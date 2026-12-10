@@ -43,6 +43,8 @@ class ReplyLedger {
     private set
   var refusedRepeated = 0L
     private set
+  var reopened = 0L
+    private set
 
   fun admit(callTurnIndex: Long, chunkSeq: Long): Admit {
     if (callTurnIndex <= cutThrough) {
@@ -64,6 +66,20 @@ class ReplyLedger {
     lastAdmittedChunk = chunkSeq
     admitted += 1
     return Admit.ACCEPT
+  }
+
+  /**
+   * RECOVERY-01 Task 10 (protocol v4, REPLY_RESUME): the cut of reply [callTurnIndex] is lifted, so its packets are admitted
+   * again from [fromChunkSeq]. Only the newest reply, and only when it is the one the last cut struck: an older reply (a
+   * newer one was admitted since) never comes back. Every reply below it stays refused. The heard mark is kept, so PLAYOUT
+   * goes on rising from where the cut left it.
+   */
+  fun reopen(callTurnIndex: Long, fromChunkSeq: Long): Boolean {
+    if (callTurnIndex < 0 || fromChunkSeq < 0 || callTurnIndex != cutThrough || callTurnIndex != currentTurn) return false
+    cutThrough = callTurnIndex - 1
+    lastAdmittedChunk = fromChunkSeq - 1
+    reopened += 1
+    return true
   }
 
   /** True when a packet already admitted (and queued for writing) may still go to the track. */

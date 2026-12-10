@@ -45,6 +45,13 @@ const HELD_RETRY_MAX_MS = 4_000;
  * turns waiting) and store the open exchange's Safety, before its tracks close. Within the 30 s grace, well before it.
  */
 const DRAIN_MS = 3_000;
+/**
+ * RECOVERY-01 Task 10 (QRE-02, silent replies): how long after a barge-in the engine waits before it records that no turn
+ * followed it (the person is not speaking, nothing recognized waits for its commit, no newer turn was committed). A short
+ * word said over QANDEEL (measured: 0.3 s) cuts the reply on the phone and may be recognized as nothing; the reply is then
+ * gone and both sides wait. This is the diagnosis of that case, not a pause added to any turn.
+ */
+export const BARGE_IN_FOLLOW_MS = 3_000;
 const BAND_ORDER = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
 
 /** What a proof or a test may observe of a call's turns: instants and counts only, never a word. */
@@ -59,7 +66,47 @@ export type CallTurnObservation =
   // S8B-05 CP4
   | { readonly kind: 'BARGE_IN'; readonly callTurnIndex: number; readonly outcome: string; readonly at: number }
   | { readonly kind: 'ECHO_EXCLUDED'; readonly words: number; readonly at: number }
+  // RECOVERY-01 Task 10 (QRE-02): a reply the person heard nothing of, and why (a class, never a word).
+  // RECOVERY-01 Task 10 (reversible interruption): what became of a speech onset over a reply. PROVISIONAL: the reply is
+  // held; RESUMED: no turn followed and it plays on; CONFIRMED: a turn followed (or the call is going) and it is stopped.
+  | { readonly kind: 'INTERRUPTION'; readonly callTurnIndex: number; readonly phase: 'PROVISIONAL' | 'RESUMED' | 'CONFIRMED'; readonly cause: InterruptionCause | null; readonly at: number }
+  /** Task 10: the recognition exactly as it came (text, band, where and how long on the call clock), kept for diagnosis. */
+  | { readonly kind: 'FALSE_NUMERIC'; readonly outcome: FalseNumericOutcome; readonly callTurnIndex: number | null; readonly text: string; readonly band: RecognizedSpeech['band'];
+      readonly startMs: number; readonly speechMs: number; readonly at: number }
+  | { readonly kind: 'REPLY_UNHEARD'; readonly callTurnIndex: number; readonly cause: ReplyUnheardCause; readonly at: number }
   | { readonly kind: 'DRAINED'; readonly outcome: 'DRAINED' | 'TIMEOUT'; readonly waiting: number; readonly at: number };
+
+/**
+ * RECOVERY-01 Task 10 (QRE-02, silent replies) — why a reply ended without the person hearing any of it:
+ *   - `person_continued`: the person spoke over it as it began (a barge-in) and their words became the next turn;
+ *   - `next_turn_before_audio`: the next turn was committed before any of its audio was sent (the reply was too slow, or
+ *     the person spoke again at once);
+ *   - `next_turn_before_heard`: its audio was sent, none was confirmed heard before the next turn closed it;
+ *   - `barge_in_no_turn`: the phone cut it for a speech onset and no turn followed (BARGE_IN_FOLLOW_MS): nothing resumes it.
+ */
+/**
+ * RECOVERY-01 Task 10 — why a provisional interruption ended as it did. RESUMED: `no_turn` (the utterance ended and nothing
+ * was recognized) or `no_speech` (the server heard no speech at all after the onset: a false detection). CONFIRMED:
+ * `turn` (the person's words are the next turn), `text` (a typed message), `closing` (the connection or the call is going)
+ * or `cannot_resume` (the reply or the phone could not take it up again: the old, final behaviour).
+ */
+export type InterruptionCause = 'no_turn' | 'no_speech' | 'false_numeric' | 'turn' | 'text' | 'closing' | 'cannot_resume';
+
+/**
+ * RECOVERY-01 Task 10 (false numeric transcription) — the longest speech, on the call clock, of an utterance that may be
+ * weighed as an unintended sound over QANDEEL's reply when its whole transcript is a bare numeral. MEASURED, not a rule
+ * of language: the three recorded incidents (the recognizer writing a 240 / 300 / 320 ms voiced sound as "0.", band HIGH)
+ * all lie under it. It is one of three conditions that must hold together (see `falseNumeric`), never a filter by itself.
+ */
+export const FALSE_NUMERIC_MAX_SPEECH_MS = 400;
+
+/** What became of a short numeral-only utterance: the held reply resumed, the playing reply went on, or it is a turn. */
+export type FalseNumericOutcome = 'resumed' | 'reply_continued' | 'kept_turn';
+
+/** A transcript that is digits and punctuation only (ASCII or Arabic-Indic digits), with at least one digit. */
+const NUMERAL_ONLY = /^(?=.*\p{Nd})[\p{Nd}\p{P}\s]+$/u;
+
+export type ReplyUnheardCause = 'person_continued' | 'next_turn_before_audio' | 'next_turn_before_heard' | 'barge_in_no_turn';
 
 /** A finished utterance not yet committed: its FINAL words in order and its place on the call clock. */
 interface SpokenTurn {
@@ -218,6 +265,10 @@ class CallTurnSession implements LiveCallSpeechStream {
   private readonly texts = new Map<string, Promise<TextTurnVerdict>>();
   private heldRetry: ReturnType<typeof setTimeout> | null = null;
   private heldAttempts = 0;
+  /** Task 10 (QRE-02): the pending checks that a barge-in was followed by a turn, by the exchange they watch. */
+  private readonly bargeInFollow = new Map<number, ReturnType<typeof setTimeout>>();
+  /** Task 10 (reversible interruption): the reply held for a speech onset whose turn is not yet known. */
+  private provisional: { readonly callTurnIndex: number; readonly reply: CallReply; readonly onsetMs: number } | null = null;
   /** S8B-05 CP4 (P5): the open exchange an older connection left, settled once before this connection's first commit. */
   private inherited: Promise<boolean> | null = null;
   private draining = false;
@@ -250,6 +301,15 @@ class CallTurnSession implements LiveCallSpeechStream {
       this.deps.observe({ kind: 'ENDPOINT', event: event.kind, atCaptureMs: event.atMs, at: Date.now() });
       if (event.kind === 'FINALIZE') this.forceEnd();
       if (event.kind === 'COMMIT_SILENCE') this.chain(() => this.commitTurn());
+    }
+    // Task 10: the phone reported an onset the server's own endpointer never heard as speech (a false detection). Once
+    // the commit silence has passed since that onset with no utterance open and nothing waiting, no turn can follow it.
+    const held = this.provisional;
+    if (held && this.endpointer.state === 'IDLE' && this.finals.length === 0 && this.backlog.length === 0
+      && captureMs + AUDIO_PACKET_MS - held.onsetMs >= CALL_ENDPOINTING.commitSilenceMs) {
+      this.chain(async () => {
+        if (this.provisional === held && this.endpointer.state === 'IDLE' && this.finals.length === 0 && this.backlog.length === 0) this.resumeProvisional('no_speech');
+      });
     }
   }
 
@@ -424,8 +484,12 @@ class CallTurnSession implements LiveCallSpeechStream {
     if (content === '' || turnStart === null) {
       // Noise, or nothing recognized: no turn. A turn waiting at the head of the backlog goes on alone.
       this.deps.signal('commit', 'no_speech');
+      // Task 10: the sound that cut QANDEEL's reply ended and was not a turn: the reply plays on (unless a turn waits).
+      if (this.backlog.length === 0) this.resumeProvisional('no_turn');
       return;
     }
+    // Task 10: a short numeral-only recognition over QANDEEL's reply that the reply can outlive is not a turn.
+    if (this.backlog.length === 0 && this.falseNumeric(content, kept, turnStart, speechEnd)) return;
     // A spoken turn still waiting at the end of the backlog and the words said since are ONE turn, in order (as speech
     // resumed before a commit is, D-A1); after a typed turn they are a turn of their own.
     const last = this.backlog[this.backlog.length - 1];
@@ -523,6 +587,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     const { words, turnStart, speechEnd } = turn;
     const content = words.map((w) => w.text.trim()).filter((t) => t !== '').join(' ');
     const band = words.reduce<RecognizedSpeech['band']>((worst, w) => (BAND_ORDER[w.band] < BAND_ORDER[worst] ? w.band : worst), 'HIGH');
+    await this.confirmProvisional('turn');
     if (!(await this.previousReady())) return this.closed ? 'DONE' : 'HELD';
     if (this.closed) return 'DONE';
     const userEnd = await this.channel.settleUserTrack();
@@ -548,6 +613,7 @@ class CallTurnSession implements LiveCallSpeechStream {
 
   /** D-05-07 / P4: the message typed during the call is its next turn, committed once by its clientTurnId and answered in text. */
   private async commitText(item: Extract<PendingTurn, { kind: 'TEXT' }>): Promise<'DONE' | 'HELD'> {
+    await this.confirmProvisional('text');
     if (!(await this.previousReady())) {
       if (!this.closed) return 'HELD';
       item.done({ kind: 'REFUSED', reason: 'UNAVAILABLE' });
@@ -576,12 +642,121 @@ class CallTurnSession implements LiveCallSpeechStream {
       this.deps.signal('commit', result ? 'refused_expected' : 'transport_failure');
       return false;
     }
-    if (result.closed) this.replies.get(result.closed.callTurnIndex)?.closedBy(result.closed.deliveryState);
+    if (result.closed) {
+      const closedReply = this.replies.get(result.closed.callTurnIndex);
+      if (closedReply instanceof CallReply && !closedReply.closed) {
+        const { bargedIn, audioSent, heardMs } = closedReply.hearing;
+        if (heardMs === 0) this.unheard(result.closed.callTurnIndex, bargedIn ? 'person_continued' : audioSent ? 'next_turn_before_heard' : 'next_turn_before_audio');
+      }
+      this.forgetBargeInFollow(result.closed.callTurnIndex);
+      closedReply?.closedBy(result.closed.deliveryState);
+    }
     this.deps.observe({ kind: 'COMMITTED', callTurnIndex: result.callTurnIndex, at: Date.now(), closed: result.closed?.deliveryState ?? null });
     this.attention?.turnCommitted();
     this.deps.signal('commit', 'success');
     this.channel.send({ type: 'TURN_COMMITTED', callTurnIndex: result.callTurnIndex, role: 'USER', turnId: result.turnId, clientTurnId });
     return true;
+  }
+
+  /**
+   * RECOVERY-01 Task 10 — the recurring false numeric transcription. The recognizer has written a brief voiced sound made
+   * while QANDEEL spoke as a numeral ("0.", band HIGH), which then stood as the person's turn and ended the reply. This
+   * weighs three things TOGETHER, and only inside the reversible interruption:
+   *   1. the utterance's whole transcript is a bare numeral;
+   *   2. its speech lasted under FALSE_NUMERIC_MAX_SPEECH_MS (measured on the recorded incidents);
+   *   3. it was made over a reply of QANDEEL's that can go on: the reply held for this onset (it resumes, from what was
+   *      heard, with the audio already produced), or a reply still playing that the phone never cut.
+   * Anything else is the person's turn exactly as before: a numeral said while QANDEEL is silent (an answer), a longer one,
+   * one with any other word, one after a turn already waiting, one over a reply that cannot be taken up again (an older
+   * phone: dropping it there would leave silence). Speech that follows is a new utterance and interrupts as always. The
+   * recognition is never discarded unseen: it is observed whole, and counted, whatever the outcome. True = not a turn.
+   */
+  private falseNumeric(content: string, words: readonly RecognizedSpeech[], turnStart: number, speechEnd: number): boolean {
+    const speechMs = speechEnd - turnStart;
+    if (speechMs >= FALSE_NUMERIC_MAX_SPEECH_MS || !NUMERAL_ONLY.test(content) || this.closed || this.draining) return false;
+    const band = words.reduce<RecognizedSpeech['band']>((worst, w) => (BAND_ORDER[w.band] < BAND_ORDER[worst] ? w.band : worst), 'HIGH');
+    const held = this.provisional;
+    const playing = held ? null : [...this.replies.entries()].find(([, r]) => r instanceof CallReply && r.playingFromMs !== null && r.playingFromMs <= turnStart) ?? null;
+    let outcome: FalseNumericOutcome = 'kept_turn';
+    if (held && this.resumeProvisional('false_numeric')) outcome = 'resumed';
+    else if (playing) outcome = 'reply_continued';
+    this.deps.observe({ kind: 'FALSE_NUMERIC', outcome, callTurnIndex: held?.callTurnIndex ?? playing?.[0] ?? null, text: content, band, startMs: turnStart, speechMs, at: Date.now() });
+    this.deps.signal('false_numeric', outcome);
+    return outcome !== 'kept_turn';
+  }
+
+  /**
+   * Task 10 (reversible interruption): no turn followed the onset, so the held reply plays on from what was heard. When it
+   * cannot (the reply stopped meanwhile, or the phone cannot resume), the interruption is made final, as it always was.
+   */
+  private resumeProvisional(cause: 'no_turn' | 'no_speech' | 'false_numeric'): boolean {
+    const held = this.provisional;
+    if (!held || this.closed || this.draining) return false;
+    if (held.reply.resume()) {
+      this.provisional = null;
+      this.forgetBargeInFollow(held.callTurnIndex);
+      this.deps.observe({ kind: 'INTERRUPTION', callTurnIndex: held.callTurnIndex, phase: 'RESUMED', cause, at: Date.now() });
+      this.deps.signal('interruption', `resumed_${cause}`);
+      return true;
+    }
+    // A numeral that cannot resume the reply is the person's turn: its commit confirms the interruption.
+    if (cause !== 'false_numeric') void this.confirmProvisional('cannot_resume');
+    return false;
+  }
+
+  /**
+   * Task 10 (reversible interruption): the interruption is real (the person's turn, a typed message, the call going) or
+   * cannot be undone. The reply stops for good exactly as a barge-in always stopped it, and the onset is recorded.
+   */
+  private async confirmProvisional(cause: Exclude<InterruptionCause, 'no_turn' | 'no_speech' | 'false_numeric'>): Promise<void> {
+    const held = this.provisional;
+    if (!held) return;
+    this.provisional = null;
+    held.reply.interrupt(held.onsetMs);
+    this.releaseHeldEvidence();
+    this.deps.observe({ kind: 'INTERRUPTION', callTurnIndex: held.callTurnIndex, phase: 'CONFIRMED', cause, at: Date.now() });
+    this.deps.signal('interruption', `confirmed_${cause}`);
+    await this.recordBargeIn(held.callTurnIndex, held.onsetMs);
+  }
+
+  private async recordBargeIn(callTurnIndex: number, captureMs: number): Promise<'APPLIED' | 'IGNORED'> {
+    const channel = this.channel;
+    const result = await this.deps.store.recordBargeIn({ userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex, captureMs }).catch(() => null);
+    this.deps.observe({ kind: 'BARGE_IN', callTurnIndex, outcome: result?.outcome ?? 'UNAVAILABLE', at: Date.now() });
+    if (!result) {
+      this.deps.signal('barge_in', 'transport_failure');
+      return 'IGNORED';
+    }
+    if (result.outcome === 'CLOSED') this.deps.observe({ kind: 'LATE', callTurnIndex, what: 'BARGE_IN' });
+    this.deps.signal('barge_in', result.outcome === 'RECORDED' || result.outcome === 'ALREADY_RECORDED' ? 'success' : 'refused_expected');
+    return result.outcome === 'RECORDED' || result.outcome === 'ALREADY_RECORDED' ? 'APPLIED' : 'IGNORED';
+  }
+
+  private unheard(callTurnIndex: number, cause: ReplyUnheardCause): void {
+    this.deps.observe({ kind: 'REPLY_UNHEARD', callTurnIndex, cause, at: Date.now() });
+    this.deps.signal('reply_unheard', cause);
+  }
+
+  private forgetBargeInFollow(callTurnIndex: number): void {
+    const timer = this.bargeInFollow.get(callTurnIndex);
+    if (timer) clearTimeout(timer);
+    this.bargeInFollow.delete(callTurnIndex);
+  }
+
+  /**
+   * Task 10 (QRE-02): a barge-in the server applied is watched once. When, BARGE_IN_FOLLOW_MS later, the person is not
+   * speaking, nothing recognized waits for its commit and the reply is still the open one, no turn followed the cut.
+   */
+  private watchBargeInFollow(callTurnIndex: number, reply: CallReply): void {
+    if (this.bargeInFollow.has(callTurnIndex)) return;
+    const timer = setTimeout(() => {
+      this.bargeInFollow.delete(callTurnIndex);
+      if (this.closed || this.draining || reply.closed || this.reply !== reply || reply.playingFromMs !== null) return;
+      if (this.endpointer.state !== 'IDLE' || this.finals.length > 0 || this.backlog.length > 0) return;
+      this.unheard(callTurnIndex, 'barge_in_no_turn');
+    }, BARGE_IN_FOLLOW_MS);
+    timer.unref?.();
+    this.bargeInFollow.set(callTurnIndex, timer);
   }
 
   private async settleUnanswered(callTurnIndex: number, userTurnId: string, content: string): Promise<void> {
@@ -707,20 +882,25 @@ class CallTurnSession implements LiveCallSpeechStream {
    */
   async bargeIn(input: { readonly callTurnIndex: number; readonly captureMs: number }): Promise<'APPLIED' | 'IGNORED'> {
     const reply = this.replies.get(input.callTurnIndex);
-    if (reply instanceof CallReply && !reply.closed) reply.interrupt(input.captureMs);
-    this.releaseHeldEvidence();
-    const channel = this.channel;
-    const result = await this.deps.store.recordBargeIn({
-      userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: input.callTurnIndex, captureMs: input.captureMs,
-    }).catch(() => null);
-    this.deps.observe({ kind: 'BARGE_IN', callTurnIndex: input.callTurnIndex, outcome: result?.outcome ?? 'UNAVAILABLE', at: Date.now() });
-    if (!result) {
-      this.deps.signal('barge_in', 'transport_failure');
-      return 'IGNORED';
+    // RECOVERY-01 Task 10 (reversible interruption): towards a phone that can resume (protocol v4), the onset only HOLDS
+    // the reply. Whether it stops for good is decided by what the person's sound becomes: a turn (confirmed, at its
+    // commit) or nothing (resumed). The onset is recorded in the call's authority only when it is confirmed.
+    if (reply instanceof CallReply && !reply.closed && this.channel.canResumeReply?.() === true && !this.closed && !this.draining) {
+      if (this.provisional?.reply === reply) return 'APPLIED';
+      if (reply.hold(input.captureMs)) {
+        this.provisional = { callTurnIndex: input.callTurnIndex, reply, onsetMs: input.captureMs };
+        this.watchBargeInFollow(input.callTurnIndex, reply);
+        this.deps.observe({ kind: 'INTERRUPTION', callTurnIndex: input.callTurnIndex, phase: 'PROVISIONAL', cause: null, at: Date.now() });
+        this.deps.signal('interruption', 'provisional');
+        return 'APPLIED';
+      }
     }
-    if (result.outcome === 'CLOSED') this.deps.observe({ kind: 'LATE', callTurnIndex: input.callTurnIndex, what: 'BARGE_IN' });
-    this.deps.signal('barge_in', result.outcome === 'RECORDED' || result.outcome === 'ALREADY_RECORDED' ? 'success' : 'refused_expected');
-    return result.outcome === 'RECORDED' || result.outcome === 'ALREADY_RECORDED' ? 'APPLIED' : 'IGNORED';
+    if (reply instanceof CallReply && !reply.closed) {
+      reply.interrupt(input.captureMs);
+      this.watchBargeInFollow(input.callTurnIndex, reply);
+    }
+    this.releaseHeldEvidence();
+    return this.recordBargeIn(input.callTurnIndex, input.captureMs);
   }
 
   /**
@@ -732,6 +912,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     const known = this.texts.get(input.clientTurnId);
     if (known) return known;
     if (this.closed || this.draining) return Promise.resolve({ kind: 'REFUSED', reason: 'UNAVAILABLE' });
+    void this.confirmProvisional('text');
     if (this.reply instanceof CallReply && !this.reply.closed) this.reply.interrupt(null);
     this.releaseHeldEvidence();
     const verdict = new Promise<TextTurnVerdict>((resolve) => {
@@ -753,6 +934,8 @@ class CallTurnSession implements LiveCallSpeechStream {
     this.draining = true;
     if (this.heldRetry) clearTimeout(this.heldRetry);
     this.heldRetry = null;
+    // Task 10: a reply held for an onset stops with the connection, its onset recorded (the next connection never resumes it).
+    void this.confirmProvisional('closing');
     for (const reply of this.replies.values()) if (reply instanceof CallReply && !reply.closed) reply.interrupt(null);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const bound = new Promise<'TIMEOUT'>((resolve) => { timer = setTimeout(() => resolve('TIMEOUT'), DRAIN_MS); });
@@ -778,6 +961,8 @@ class CallTurnSession implements LiveCallSpeechStream {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    for (const timer of this.bargeInFollow.values()) clearTimeout(timer);
+    this.bargeInFollow.clear();
     if (this.heldRetry) clearTimeout(this.heldRetry);
     this.heldRetry = null;
     // What is still waiting goes with the connection: a typed turn is refused (the phone resends it after the resume), a
@@ -787,6 +972,10 @@ class CallTurnSession implements LiveCallSpeechStream {
       else this.deps.signal('commit', 'held_at_close');
     }
     this.backlog = [];
+    if (this.provisional) {
+      this.provisional.reply.interrupt(this.provisional.onsetMs);
+      this.provisional = null;
+    }
     // QANDEEL's voice stops with the connection; a text reply is the conversation's and goes on to its close.
     for (const reply of this.replies.values()) if (reply instanceof CallReply) reply.interrupt(null);
     this.attention?.close();

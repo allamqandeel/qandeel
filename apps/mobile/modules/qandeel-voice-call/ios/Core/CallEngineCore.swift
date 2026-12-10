@@ -211,6 +211,15 @@ final class CallEngineCore {
     return admit.rawValue
   }
 
+  /// RECOVERY-01 Task 10 (protocol v4, REPLY_RESUME): the reply a barge-in cut plays on. The ledger lifts its cut of exactly
+  /// that reply; the packets the client hands next are admitted from [fromChunkSeq] and rendered like any other. False
+  /// while held, when nothing runs, or when that reply is not the one cut.
+  func resumeReply(callTurnIndex: Int64, fromChunkSeq: Int64) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    if !running || held { return false }
+    return ledger.reopen(callTurnIndex, fromChunkSeq)
+  }
+
   /// The output's next audio. Called by the render path whenever it needs more; never blocks on the network.
   func nextChunk(nowNs: UInt64) -> Chunk {
     var events: [() -> Void] = []

@@ -152,10 +152,28 @@ export function replayPresentationClock(plan: ReplayAudioPlan, moments: readonly
  * and an ordinal the answer does not name stay UNRECORDED: no time is claimed for them.
  */
 export function withReplayAvailability(clock: ReplayPresentationClock, answer: ReplayAvailability): readonly ReplayCosmosMomentInput[] {
-  return clock.inputs.map((input) => {
+  // QRE-02 correction round 01: a recording CERTIFIES when the answer places one of its own moments inside it. Only then
+  // does AFTER_END say something of a moment of that recording — its analysis settled after the presented recordings —
+  // and the moment is bound to their end (`notBeforeMs`). A recording that certifies nothing (iOS, fail-closed) gives no
+  // bound: its moments keep the source-order placement. And only the TRAILING moments are bound — those after the last
+  // moment the answer places inside a recording: an AFTER_END with a certified moment after it (S4-CORRECTION-01, Case D)
+  // "suppresses nothing after it" and keeps its source-order placement, exactly as decided then.
+  const runOf = new Map(clock.windows.map((w) => [w.momentOrdinal, w.runIndex] as const));
+  const ownRun = (input: ReplayCosmosMomentInput): number | undefined => runOf.get(input.presentedBy ?? input.ordinal);
+  const certifying = new Set<number>();
+  let lastCertified = -1;
+  clock.inputs.forEach((input, i) => {
     const a = momentAvailability(answer, input.ordinal);
+    if (a.kind !== 'IN_RECORDING') return;
+    lastCertified = i;
+    if (a.runIndex === ownRun(input)) certifying.add(a.runIndex);
+  });
+  const recordingsEndMs = clock.blocks.reduce((end, b) => (b.kind === 'RUN' ? Math.max(end, b.endMs) : end), 0);
+  return clock.inputs.map((input, i) => {
+    const a = momentAvailability(answer, input.ordinal);
+    const run = i > lastCertified ? ownRun(input) : undefined;
     const availability: ReplayCosmosAvailability = a.kind === 'IN_RECORDING' ? { kind: 'RECORDED', atMs: clock.runStartMs(a.runIndex) + a.fileMs }
-      : a.kind === 'AFTER_END' ? { kind: 'AFTER_END' } : UNRECORDED_AVAILABILITY;
+      : a.kind === 'AFTER_END' ? (run !== undefined && certifying.has(run) ? { kind: 'AFTER_END', notBeforeMs: recordingsEndMs } : { kind: 'AFTER_END' }) : UNRECORDED_AVAILABILITY;
     return { ...input, availability };
   });
 }

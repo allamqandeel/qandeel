@@ -11,6 +11,7 @@ import { tokenDeadline, type CallTransport } from '../live-call.connection';
 import { LIVE_CALL_CLOSE, LIVE_CALL_PATH, LIVE_CALL_PROTOCOL } from '../live-call.protocol';
 import { LIVE_CALL_PROTOCOL_V2 } from '../live-call.protocol-v2';
 import { LIVE_CALL_PROTOCOL_V3 } from '../live-call.protocol-v3';
+import { LIVE_CALL_PROTOCOL_V4 } from '../live-call.protocol-v4';
 import { PERSON_TIME_ZONE_HEADER, personTimeZone } from '../../../conversation/person-time-zone';
 import { acceptKey, encodeClose, encodeFrame, FrameParser, OPCODE } from './websocket-frames';
 
@@ -150,7 +151,8 @@ export class LiveCallGateway implements OnApplicationBootstrap, OnModuleDestroy 
     // RB-2 / M-2: v2 when the phone offers it, else exactly v1 (a v1 phone is answered exactly as before). INTEL-LIVE-01 CP2
     // (D-3): v3 above both, when offered; a phone that does not offer it is answered exactly as before.
     const offered = tokens(header(request, 'sec-websocket-protocol'));
-    const selected = offered.includes(LIVE_CALL_PROTOCOL_V3) ? LIVE_CALL_PROTOCOL_V3 : offered.includes(LIVE_CALL_PROTOCOL_V2) ? LIVE_CALL_PROTOCOL_V2 : offered.includes(LIVE_CALL_PROTOCOL) ? LIVE_CALL_PROTOCOL : null;
+    // RECOVERY-01 Task 10: v4 (REPLY_RESUME) above all, when offered.
+    const selected = offered.includes(LIVE_CALL_PROTOCOL_V4) ? LIVE_CALL_PROTOCOL_V4 : offered.includes(LIVE_CALL_PROTOCOL_V3) ? LIVE_CALL_PROTOCOL_V3 : offered.includes(LIVE_CALL_PROTOCOL_V2) ? LIVE_CALL_PROTOCOL_V2 : offered.includes(LIVE_CALL_PROTOCOL) ? LIVE_CALL_PROTOCOL : null;
     if (selected === null) return refuse(socket, 400, 'BAD_REQUEST');
     if (!this.admitAddress(request, socket)) {
       this.calls.signal('upgrade', 'overloaded');

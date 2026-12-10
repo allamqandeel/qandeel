@@ -51,6 +51,16 @@ export function frameText(of: PresentationBoundary | { readonly kind: 'HELD'; re
   return of.shortened ? originalAudioLengthText('RA-04', language, of.elapsedMs) : null;
 }
 
+/**
+ * QRE-02 correction round 01 (the Product Owner's decision of 2026-12-09): the frame DRAWN on the screen. A shortened
+ * pause (RA-04) no longer draws a line under the timeline - it repeated at every long silence and served the listener
+ * nothing they act on; the timeline's own marks still show where the recording was shortened, the pause is shortened
+ * exactly as before, and assistive technology is still told (`announcementText`). RA-05 (another recording) is drawn.
+ */
+export function shownFrameText(of: Parameters<typeof frameText>[0], language: ChromeLanguage): string | null {
+  return of.kind === 'CROSS_RECORDING' ? frameText(of, language) : null;
+}
+
 const GAP_ROWS = { RECONNECTION: 'RA-06', MUTED: 'RA-07', WRITER_LOSS: 'RA-08' } as const;
 
 /**
@@ -124,10 +134,10 @@ function Before({ clock, ordinal, language }: { readonly clock: ReplayAudioClock
   const run = plan.runs[place.runIndex]!;
   const first = run.spans.find((span) => span.kind === 'WINDOW') === place.window;
   let text: string | null = null;
-  if (first && place.runIndex > 0) text = frameText(plan.boundaries[place.runIndex - 1]!, language);
+  if (first && place.runIndex > 0) text = shownFrameText(plan.boundaries[place.runIndex - 1]!, language);
   else {
     const held = run.spans.find((span): span is Extract<PresentationSpan, { kind: 'HELD' }> => span.kind === 'HELD' && span.toMs === place.window.fromMs);
-    if (held !== undefined) text = frameText(held, language);
+    if (held !== undefined) text = shownFrameText(held, language);
   }
   return text === null ? null : <Frame text={text} language={language} testID={`${REPLAY_AUDIO_TEST_ID}-before-${ordinal}`} />;
 }
@@ -147,10 +157,10 @@ function Beneath({ clock, ordinal, language }: { readonly clock: ReplayAudioCloc
   const here = window !== null && presentedWindow(clock) === window;
   // The pause after this moment, while it is held: a boundary before the next run, or a held interval inside the run.
   let holding: string | null = null;
-  if (here && detail.between !== null) holding = frameText(detail.between, language);
+  if (here && detail.between !== null) holding = shownFrameText(detail.between, language);
   else if (here && run !== null && window !== null && detail.positionMs >= window.toMs) {
     const held = spanAt(run, 'HELD', detail.positionMs);
-    if (held !== null) holding = frameText(held, language);
+    if (held !== null) holding = shownFrameText(held, language);
   }
   return (
     <View testID={`${REPLAY_AUDIO_TEST_ID}-beneath-${ordinal}`} style={{ rowGap: 4 }}>

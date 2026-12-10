@@ -22,6 +22,7 @@ import type {
 import { BrainThreadContinuityProvider } from './brain-thread-continuity.provider';
 import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { withRetryReplay } from '../model-router/retry-replay-brain-client';
 
 /** The Thread-continuity binding actually used for one exchange. */
 export interface ThreadContinuityBinding {
@@ -50,7 +51,7 @@ export function brainThreadContinuityBinding(
     const real = (): BrainThreadContinuityProvider => {
       if (adapter === undefined) {
         const config = loadThreadContinuityBrainConfig(environment);
-        adapter = new BrainThreadContinuityProvider(config, createStructuredBrain('THREAD_CONTINUITY', config, 'THREAD_CONTINUITY', accounting));
+        adapter = new BrainThreadContinuityProvider(config, withRetryReplay('THREAD_CONTINUITY', createStructuredBrain('THREAD_CONTINUITY', config, 'THREAD_CONTINUITY', accounting)));
       }
       return adapter;
     };

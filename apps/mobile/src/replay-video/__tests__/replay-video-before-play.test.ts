@@ -15,7 +15,7 @@ import { CROSS, MOMENTS, REPLAY, RUN0, RUN1, VERSION, run, until, version, world
 import { REPLAY_RENDER_CONTRACT_V2 } from '../../replay-composite/projection-adapter';
 import { planFor, type ReplayAudioPlan } from '../../original-audio/replay-audio-clock';
 import type { TransientAvailabilityResult } from '../../original-audio/transient-media-api';
-import { historicalFor, videoPlan } from '../ReplayVideo';
+import { attentionFor, historicalFor, videoPlan } from '../ReplayVideo';
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -149,3 +149,41 @@ describe('CP2-B — the video before the first Play is laid out on the map the p
   });
 });
 
+
+// QRE-02 correction round 01 (the Product Owner's finding of 2026-12-09): the video draws the in-speech attention lane the
+// Replay draws. Made before the first Play, it reads the same answer once and binds it as the stage's own source does.
+describe('a video made before the first Play reads the answer of the attention lane once, bound to the map it is laid out on', () => {
+  const SOURCE = `sha256:${'c'.repeat(64)}`;
+  const attention = (mapDigest: string, source = SOURCE): TransientAvailabilityResult => ({
+    kind: 'ANSWER',
+    body: {
+      replayId: REPLAY, versionId: VERSION, revision: 1, sourceWindowBindingDigest: source, mapDigest,
+      events: [{ call: 1, seq: 1, op: 'SET', track: 'USER', subjectKey: 'manager', label: 'manager', kind: 'PERSON', confidence: 'HIGH', threadRef: null,
+        anchor: { runIndex: 0, fileMs: 1_200 }, floor: { kind: 'IN_RECORDING', runIndex: 0, fileMs: 1_900, basis: 'PRODUCED_POSITION' } }],
+    },
+  } as unknown as TransientAvailabilityResult);
+
+  it('binds the answer (one GET), beside the source windows the availability named; another map or other windows draw no lane', async () => {
+    const w = world();
+    await w.open();
+    await run(0);
+    const plan = (w.clock()!.detail() as Detail).timelinePlan!;
+    let asked = 0;
+    const read = attentionFor({ attention: () => { asked += 1; return Promise.resolve(attention(MAP)); } }, version(REPLAY_RENDER_CONTRACT_V2, MOMENTS), plan, SOURCE);
+    await run(0);
+    const bound = await read;
+    expect(bound.kind).toBe('BOUND');
+    expect(asked).toBe(1);
+    expect(w.server.calls).toHaveLength(0);
+    expect(w.playing()).toBe(false);
+    const none = attentionFor({ attention: () => null }, version(REPLAY_RENDER_CONTRACT_V2, MOMENTS), plan, null);
+    await run(0);
+    expect((await none).kind).toBe('UNAVAILABLE');
+    const otherMap = attentionFor({ attention: () => Promise.resolve(attention(`sha256:${'d'.repeat(64)}`)) }, version(REPLAY_RENDER_CONTRACT_V2, MOMENTS), plan, SOURCE);
+    await run(0);
+    expect((await otherMap).kind).toBe('REFUSED');
+    const otherWindows = attentionFor({ attention: () => Promise.resolve(attention(MAP, `sha256:${'e'.repeat(64)}`)) }, version(REPLAY_RENDER_CONTRACT_V2, MOMENTS), plan, SOURCE);
+    await run(0);
+    expect((await otherWindows).kind).toBe('REFUSED');
+  });
+});

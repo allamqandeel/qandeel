@@ -42,7 +42,7 @@ import { ReplyListenController } from './listen/reply-listen.controller';
 import { ReplyListenService } from './listen/reply-listen.service';
 import { SpeechAdmissionGuard } from './speech-admission.guard';
 import { speechRetryDelayMs } from './speech-retry.policy';
-import { AdcAccessTokenSource } from './vertex-speech/vertex-speech.auth';
+import { AdcAccessTokenSource, liveCallSpeechTokens, warmAccessToken } from './vertex-speech/vertex-speech.auth';
 import { VertexSpeechAdapter } from './vertex-speech/vertex-speech.adapter';
 import {
   loadVertexSpeechConfig, segmentTimeoutMs, VERTEX_SPEECH_LIMITS, VERTEX_SPEECH_MODEL, VERTEX_SPEECH_VOICE,
@@ -156,7 +156,7 @@ import {
       useFactory: (listen: ListenSynthesisRoute | null): ListenSynthesisRoute | null => {
         const config = loadVertexSpeechConfig();
         if (!listen || !config.projectId) return null;
-        return { ...listen, adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, new AdcAccessTokenSource(), undefined, liveCallFetch()) };
+        return { ...listen, adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, liveCallSpeechTokens(), undefined, liveCallFetch()) };
       },
       inject: [LISTEN_SYNTHESIS_ROUTE],
     },
@@ -171,6 +171,8 @@ import {
       useFactory: (): LiveCallProviderWarmUp => () => {
         const speech = loadVertexSpeechConfig();
         void liveCallWarmUp([replyBrainOrigin(), ...(speech.projectId ? [speech.baseUrl] : [])]);
+        // Task 10 (QRE-02): the speech credential too, so the call's first reply does not wait for a cold token.
+        if (speech.projectId) void warmAccessToken(liveCallSpeechTokens());
       },
     },
     LiveCallTurnEngine,

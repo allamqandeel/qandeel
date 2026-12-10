@@ -47,6 +47,13 @@ export interface LiveCallTurnChannel {
   settleQandeelTrack(): Promise<number | null>;
   send(message: ServerMessage): void;
   sendReplyAudio(packet: ReplyAudioPacket): void;
+  /**
+   * RECOVERY-01 Task 10 (reversible interruption): REPLY_RESUME towards a phone that negotiated protocol v4. Absent, or
+   * false, on any other connection: the reply the phone cut can then never be played on, and a barge-in is final at once.
+   */
+  resumeReply?(callTurnIndex: number, fromChunkSeq: number): boolean;
+  /** True when this connection's phone can be told to resume a reply it cut (protocol v4). */
+  canResumeReply?(): boolean;
   /** INTEL-LIVE-01 CP2: the call's attention towards the phone, on a v3 connection only (else NOT_LISTENING). Never awaited. */
   discloseAttention?(disclosure: LiveCallAttentionDisclosure): LiveCallAttentionDelivery;
 }

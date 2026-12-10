@@ -8,7 +8,7 @@ import { releasedSegments, REPLY_SPEECH_MAX_AUDIO_BYTES } from '../listen/reply-
 import { WAV_HEADER_BYTES } from '../listen/wav';
 import { SpeechAdmissionRefused } from '../speech-admission.guard';
 import { abortableDelay } from '../speech-retry.policy';
-import { SpeechSynthesisFailure, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
+import { SpeechSynthesisFailure, type SpeechSynthesisFailureKind, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
 import type { CallRecoveryCause, CallRecoveryLineId } from './call-failure-line';
 import type { CallTurnStore, CloseReason, DeliveryState, GenerationEnd, ProviderSettleOutcome } from './call-turn.store';
 import type { LiveCallReleasedSpeech, LiveCallReplyFailure } from './live-call-conversation.port';
@@ -69,6 +69,8 @@ export function callRetrievalTerms(text: string): string[] {
 export type CallReplyEvent =
   | { readonly kind: 'FIRST_AUDIO'; readonly callTurnIndex: number; readonly at: number }
   | { readonly kind: 'REPLY_END'; readonly callTurnIndex: number; readonly at: number; readonly deliveryState: DeliveryState; readonly chunks: number }
+  // RECOVERY-01 Task 10: a held reply taken up again from the first packet not heard (`resent` packets sent again).
+  | { readonly kind: 'REPLY_RESUMED'; readonly callTurnIndex: number; readonly fromChunk: number; readonly resent: number; readonly at: number }
   | { readonly kind: 'LATE'; readonly callTurnIndex: number; readonly what: 'CHUNK' | 'PLAYOUT' | 'BARGE_IN' }
   | { readonly kind: 'FAILURE_LINE'; readonly callTurnIndex: number; readonly chunks: number; readonly at: number; readonly line: CallRecoveryLineId; readonly cause: CallRecoveryCause };
 
@@ -171,6 +173,17 @@ export class CallReply {
    */
   private interrupted = false;
   private onsetMs: number | null = null;
+  /**
+   * RECOVERY-01 Task 10 (reversible interruption): the phone cut this reply for a speech onset and it is not yet known
+   * whether a turn follows. Nothing is sent, no new synthesis starts and the generation is not finished while it holds;
+   * what was produced is kept. `interrupt` makes it final; `resume` plays on from what was heard.
+   */
+  private held = false;
+  /**
+   * The resumed parts of this reply: from which packet, and how much later than the reply's own clock (its start + the
+   * packet's offset) that part was heard. Null until the first playout mark of the part measures it.
+   */
+  private readonly resumedParts: Array<{ readonly fromChunk: number; shiftMs: number | null }> = [];
   /** F-01 packets sent after a reply that produced nothing (chunkSeq from 0: the reply sent none). */
   private readonly failurePackets: Buffer[] = [];
   private failureClockStartMs: number | null = null;
@@ -206,9 +219,67 @@ export class CallReply {
     return this.onsetMs === null || this.clockStartMs === null ? null : { startMs: this.clockStartMs, onsetMs: this.onsetMs };
   }
 
+  /**
+   * RECOVERY-01 Task 10 (QRE-02, silent replies) — what the person got of this reply so far, for the engine's classification
+   * of a reply that ended unheard: whether the person spoke over it, whether any audio was sent, how much was confirmed heard.
+   */
+  /** Task 10: held for a speech onset whose turn is not yet known (provisional), not interrupted. */
+  get provisional(): boolean {
+    return this.held && !this.interrupted && this.closedState === null;
+  }
+
+  /**
+   * RECOVERY-01 Task 10 (reversible interruption): the phone cut this reply at `onsetMs`. Nothing more is sent; the
+   * generation, the synthesis already asked for and every packet produced are kept. False when it is already stopped.
+   */
+  hold(onsetMs: number): boolean {
+    if (this.interrupted || this.closedState !== null || this.signal.aborted) return false;
+    this.held = true;
+    this.onsetMs = onsetMs;
+    return true;
+  }
+
+  /**
+   * RECOVERY-01 Task 10 (reversible interruption): no turn followed the onset. The phone is told to take this reply again
+   * from the first packet it did not hear (REPLY_RESUME), the packets from there are sent again as they were produced (no
+   * generation, no synthesis is repeated) and the reply goes on. False when it cannot (stopped, closed, or the phone
+   * cannot resume): the caller then makes the interruption final.
+   */
+  resume(): boolean {
+    if (!this.provisional || this.signal.aborted) return false;
+    const fromChunk = Math.min(Math.floor(this.markMs / AUDIO_PACKET_MS), this.emitted.length);
+    const channel = this.deps.channel;
+    if (channel.resumeReply?.(this.callTurnIndex, fromChunk) !== true) return false;
+    this.held = false;
+    this.onsetMs = null;
+    const last = this.resumedParts[this.resumedParts.length - 1];
+    if (last && last.shiftMs === null) last.shiftMs = this.shiftAt(last.fromChunk - 1);
+    this.resumedParts.push({ fromChunk, shiftMs: null });
+    if (this.firstSentAt === null && this.emitted.length > 0) this.firstSentAt = this.deps.now();
+    for (let chunkSeq = fromChunk; chunkSeq < this.emitted.length; chunkSeq += 1) {
+      channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.emitted[chunkSeq]! });
+    }
+    this.deps.observe({ kind: 'REPLY_RESUMED', callTurnIndex: this.callTurnIndex, fromChunk, resent: this.emitted.length - fromChunk, at: this.deps.now() });
+    this.pump();
+    this.wake();
+    void this.maybeFinish().then(() => this.maybeClosePlayedOut());
+    return true;
+  }
+
+  /** How much later than the reply's own clock packet `chunk` was heard (0 before any resume). */
+  private shiftAt(chunk: number): number {
+    let shift = 0;
+    for (const part of this.resumedParts) if (part.fromChunk <= chunk && part.shiftMs !== null) shift = part.shiftMs;
+    return shift;
+  }
+
+  get hearing(): { readonly bargedIn: boolean; readonly audioSent: boolean; readonly heardMs: number } {
+    return { bargedIn: this.onsetMs !== null, audioSent: this.emitted.length > 0, heardMs: this.markMs };
+  }
+
   /** INTEL-LIVE-01 CP1: where this reply began playing on the call clock while it still plays (not closed, not stopped). */
   get playingFromMs(): number | null {
-    return this.closedState === null && !this.interrupted && this.clockStartMs !== null ? this.clockStartMs : null;
+    return this.closedState === null && !this.interrupted && !this.held && this.clockStartMs !== null ? this.clockStartMs : null;
   }
 
   safetyStored(): void {
@@ -322,6 +393,14 @@ export class CallReply {
     if (result.outcome !== 'ADVANCED' || result.markMs === null || result.clockStartMs === null) return 'IGNORED';
     this.markMs = result.markMs;
     this.clockStartMs = result.clockStartMs;
+    // Task 10: the first mark inside a resumed part says when that part is really heard: later than the reply's own
+    // clock by the time it was suspended. The QANDEEL track records it there (a NOT_SPEAKING gap in between).
+    const part = this.resumedParts[this.resumedParts.length - 1];
+    if (part && part.shiftMs === null && playedMs > part.fromChunk * AUDIO_PACKET_MS) {
+      const before = this.shiftAt(part.fromChunk - 1);
+      const heardAt = floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs));
+      part.shiftMs = Math.max(before, heardAt - this.clockStartMs, channel.qandeelEndMs() - this.clockStartMs - part.fromChunk * AUDIO_PACKET_MS);
+    }
     this.writeHeard();
     this.reportHeard();
     void this.maybeClosePlayedOut();
@@ -336,7 +415,9 @@ export class CallReply {
     try {
       if (this.written === 0 && heard > 0) channel.qandeelSilence(this.clockStartMs);
       for (; this.written < heard; this.written += 1) {
-        channel.qandeelAppend(this.emitted[this.written]!, this.clockStartMs + this.written * AUDIO_PACKET_MS);
+        const clockMs = this.clockStartMs + this.written * AUDIO_PACKET_MS + this.shiftAt(this.written);
+        if (clockMs > channel.qandeelEndMs()) channel.qandeelSilence(clockMs);
+        channel.qandeelAppend(this.emitted[this.written]!, clockMs);
       }
     } catch {
       // The QANDEEL track moved past this reply's clock: nothing more is written for it (the heard mark stays bounded by
@@ -393,6 +474,8 @@ export class CallReply {
   }
 
   private pump(): void {
+    // Task 10: no new synthesis is asked for while the reply is held (what is in flight ends on its own).
+    if (this.held) return;
     while (this.running < SEGMENT_CONCURRENCY && this.next < this.segments.length && this.next < this.stopAt && !this.signal.aborted) {
       const ahead = this.next < SEGMENT_CONCURRENCY ? 0 : this.unplayedMs();
       if (ahead > CALL_SPEECH_PACING.lookaheadMs) {
@@ -524,6 +607,9 @@ export class CallReply {
       if (outcome.retryable && await backOff(attempt, outcome.retryAfterMs, 'scheduled')) continue;
       if (outcome.retryable && !this.signal.aborted && !unneeded()) this.deps.signal('synthesis_retry', 'exhausted');
       this.deps.signal('synthesis', this.signal.aborted || unneeded() ? 'aborted' : 'provider_failure');
+      // Task 10 (QRE-02, silent replies): WHY the provider's attempt failed, as its closed class (never a word, a segment or
+      // a duration); an attempt the reply itself stopped is 'aborted' above and is not a provider failure.
+      if (!this.signal.aborted && !unneeded()) this.deps.signal('synthesis_failure', outcome.failure.toLowerCase());
       return fail();
     }
   }
@@ -554,7 +640,7 @@ export class CallReply {
   /** One provider attempt; chunks reach the emitter as they arrive, none after the abort. */
   private async attempt(production: Production, segment: Segment): Promise<
     | { kind: 'PRODUCED'; usage: SpeechSynthesisUsage }
-    | { kind: 'FAILED'; retryable: boolean; retryAfterMs: number | null; ledger: ProviderSettleOutcome }> {
+    | { kind: 'FAILED'; retryable: boolean; retryAfterMs: number | null; ledger: ProviderSettleOutcome; failure: SpeechSynthesisFailureKind }> {
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     this.signal.addEventListener('abort', onAbort, { once: true });
@@ -603,6 +689,7 @@ export class CallReply {
       this.deps.route.admission.recordFailure(failure);
       return {
         kind: 'FAILED',
+        failure: failure.kind,
         retryable: failure.retryable && production.bytes === 0,
         retryAfterMs: failure.retryAfterMs,
         ledger: !failure.providerReached ? 'CANCELLED_BEFORE_PROVIDER' : failure.audioStarted || production.bytes > 0 ? 'UNKNOWN' : 'FAILED',
@@ -684,6 +771,8 @@ export class CallReply {
     if (this.signal.aborted) return;
     const chunkSeq = this.emitted.length;
     this.emitted.push(packet);
+    // Task 10: a held reply keeps what it produces; `resume` sends it.
+    if (this.held) return;
     if (chunkSeq === 0) {
       this.firstSentAt = this.deps.now();
       this.deps.observe({ kind: 'FIRST_AUDIO', callTurnIndex: this.callTurnIndex, at: this.firstSentAt });
@@ -699,7 +788,9 @@ export class CallReply {
       const range = this.pieceRanges[this.heardPieces]!;
       if (range.endMs > this.markMs) return;
       try {
-        heard(this.pieceTexts[range.piece]!, this.clockStartMs + range.startMs, this.clockStartMs + range.endMs);
+        const startChunk = Math.floor(range.startMs / AUDIO_PACKET_MS);
+        const endChunk = Math.max(startChunk, Math.ceil(range.endMs / AUDIO_PACKET_MS) - 1);
+        heard(this.pieceTexts[range.piece]!, this.clockStartMs + range.startMs + this.shiftAt(startChunk), this.clockStartMs + range.endMs + this.shiftAt(endChunk));
       } catch {
         // The attention lane never breaks the reply.
       }
@@ -726,7 +817,7 @@ export class CallReply {
   // ------------------------------------------------------------------ finish and close
   private async maybeFinish(): Promise<void> {
     // An interrupted reply is never finished (see `interrupt`): its close keeps what was heard.
-    if (this.interrupted) return;
+    if (this.interrupted || this.held) return;
     if (this.finishing || !this.generation || !this.emitEnded || this.running > 0) return;
     this.finishing = true;
     await this.registrations;

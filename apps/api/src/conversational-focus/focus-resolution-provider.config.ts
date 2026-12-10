@@ -11,7 +11,15 @@
 // no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
 import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
-export const DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS = 8_000;
+/**
+ * QRE-02 Product Experience Correction Round 01 (2026-12-09), set from measurement, not preference. At the previous bound
+ * (8 s) the deadline cut ANSWERS IN PROGRESS: in the Product Owner's QRE-02 call the calls that finished clustered just
+ * under it (p90 7.58 s) and 528 s of provider time were cancelled; on a 30-turn synthetic conversation with the bound
+ * lifted to 20 s, 108 of 108 focus resolutions succeeded, 43 of them (40 %) after more than 8 s (p50 7.61 s, p90 10.25 s,
+ * p99 12.95 s, longest 13.46 s; latency follows the answer's length, about 6 ms per output token). 16 s is the longest
+ * observed answer plus a fifth: it lets a real answer finish and still bounds a hung call. Previous value: 8_000.
+ */
+export const DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS = 16_000;
 export const FOCUS_RESOLUTION_MAX_OUTPUT_TOKENS = 4_096;
 export const FOCUS_RESOLUTION_MAX_RETRIES = 0 as const;
 

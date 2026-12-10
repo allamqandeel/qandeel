@@ -10,7 +10,7 @@ import { REPLAY_RENDER_CONTRACT_V1 } from '../../replay-composite';
 import { originalAudioLengthText } from '../original-audio-copy';
 import { momentAt, type PresentationSpan } from '../presentation-map';
 import { planFor } from '../replay-audio-clock';
-import { announcementText, frameText, replayEndedRow } from '../ReplayAudioViews';
+import { announcementText, frameText, replayEndedRow, shownFrameText } from '../ReplayAudioViews';
 import { CROSS, MOMENTS, MOMENTS_AS_TEXT, RUN0, RUN1, pace, run, until, world } from '../__fixtures__/replay-audio-world';
 
 beforeEach(() => {
@@ -344,6 +344,10 @@ describe('the words (Copy Gate R1.1)', () => {
     expect(frameText(CROSS, 'ar')).toBe('من تسجيل آخر.');
     expect(frameText({ kind: 'SAME_RECORDING', elapsedMs: 754_000, shortened: true }, 'ar')).toBe('مضى هنا 12:34 في التسجيل، واختُصر هذا الفاصل عند الاستماع.');
     expect(frameText({ kind: 'SAME_RECORDING', elapsedMs: 2_000, shortened: false }, 'en')).toBeNull();
+    // QRE-02 correction (PO 2026-12-09): a shortened pause draws no line on the screen; another recording still does.
+    expect(shownFrameText({ kind: 'SAME_RECORDING', elapsedMs: 754_000, shortened: true }, 'ar')).toBeNull();
+    expect(shownFrameText({ kind: 'HELD', elapsedMs: 4_200, shortened: true }, 'en')).toBeNull();
+    expect(shownFrameText(CROSS, 'ar')).toBe('من تسجيل آخر.');
     expect(frameText({ kind: 'HELD', elapsedMs: 4_200, shortened: true }, 'en')).toBe('0:04 passed here in the recording; this interval is shortened for listening.');
   });
 

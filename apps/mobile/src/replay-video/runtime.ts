@@ -8,6 +8,7 @@ import type { TransientMediaFetch } from '../original-audio/transient-media-api'
 import { createReplayDistributionClient } from '../replay-distribution/client';
 import { createReplayExportAudio, createReplayWorkerRenderer, loadReplayExportNative, type ReplayExportAudioFetch } from '../replay-export';
 import { loadReplayDeliveryNative } from '../replay-export/native';
+import { timeSlicedYield } from '../replay-export/export-yield';
 import type { ReplayVideoApi } from './video-api';
 import { createReplayVideoController, type ReplayVideoController } from './video-controller';
 
@@ -46,7 +47,10 @@ export function createReplayVideoRuntime(transports: ReplayVideoTransports | nul
     authorization: transports.authorization,
     newCommandId,
     now: () => performance.now(),
-    yieldToApp: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    // Task 10 (QRE-02 correction, Workstream C): the app gets the thread back by time, not after every frame (a timer
+    // fires only on a display frame, which capped the export at the display's refresh rate; `export-yield.ts`).
+    yieldToApp: timeSlicedYield(() => performance.now(), () => new Promise((resolve) => setTimeout(resolve, 0))),
     historical: (replayId, versionId) => transient.availability(replayId, versionId),
+    attention: (replayId, versionId) => transient.attention(replayId, versionId),
   });
 }

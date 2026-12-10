@@ -437,13 +437,18 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
       const scrolled = (y: number, content: number) => act(async () => {
         list.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: content }, layoutMeasurement: { width: 390, height: 600 } } });
       });
-      const grown = () => act(async () => {
-        list.props.onContentSizeChange(390, 2000);
+      // RECOVERY-01 Task 10: the height reported is the content's real one (it used to be 2000 whatever the thread did).
+      const grown = (height = 2000) => act(async () => {
+        list.props.onContentSizeChange(390, height);
       });
       await grown(); // positioned at the newest once the history is read
       await nextFrame();
       await nextFrame();
       expect(toEnd).toHaveBeenCalledTimes(3); // and placed again while the native list may still clamp it
+      // RECOVERY-01 Task 10: opening is over once the newest turn itself is on screen.
+      await act(async () => {
+        list.props.onViewableItemsChanged({ viewableItems: [{ index: 0 }], changed: [] });
+      });
       await scrolled(1400, 2000); // the reader is at the newest
       toEnd.mockClear();
       await grown(); // the end grows: followed
@@ -455,7 +460,7 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
       expect(toEnd).toHaveBeenCalledTimes(3);
       toEnd.mockClear();
       await scrolled(1100, 2300); // mid-animation, still far from the new end
-      await grown(); // it grows again before the animation lands: still followed
+      await grown(2300); // it grows again before the animation lands: still followed
       expect(toEnd).toHaveBeenCalledTimes(1);
       await act(async () => {
         list.props.onScrollBeginDrag();
@@ -463,13 +468,146 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
       await nextFrame(); // the reader's drag cancels what was still to be applied
       expect(toEnd).toHaveBeenCalledTimes(1);
       await scrolled(400, 2300); // the reader drags up to read older turns
-      await grown();
+      await grown(2600);
       await nextFrame();
       expect(toEnd).toHaveBeenCalledTimes(1); // never pulled away from what they are reading
     } finally {
       toEnd.mockRestore();
       raf.mockRestore();
     }
+  });
+
+  // RECOVERY-01 Task 10 (device finding, 2026-12-10): the list moved by itself and did not answer a drag.
+  describe('RECOVERY-01 Task 10 — the list is moved by the thread growing, never by its own layout', () => {
+    const SELECTION = Object.freeze({ title: 'fixture: part', interactive: true, markOf: () => null, onToggle: () => undefined, bar: <></> });
+    async function mounted(props: Partial<Parameters<typeof ConversationSurface>[0]> = {}) {
+      const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+      const frames: FrameRequestCallback[] = [];
+      const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      const { view, controller } = await slotted({ threadTail: <></>, ...props });
+      const list = () => view.getByTestId('qandeel-conversation-thread');
+      return {
+        view, controller, toEnd,
+        restore: () => { toEnd.mockRestore(); raf.mockRestore(); },
+        nextFrame: () => act(async () => { for (const callback of frames.splice(0)) callback(0); }),
+        sized: (height: number) => act(async () => { list().props.onContentSizeChange(390, height); }),
+        scrolled: (y: number, content: number) => act(async () => {
+          list().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: content }, layoutMeasurement: { width: 390, height: 600 } } });
+        }),
+        rested: () => act(async () => { list().props.onMomentumScrollEnd(); }),
+        visible: (...indices: number[]) => act(async () => { list().props.onViewableItemsChanged({ viewableItems: indices.map((index) => ({ index })), changed: [] }); }),
+      };
+    }
+    /** Opened and resting at the newest turn of a 2000-high thread. */
+    async function atNewest(props: Partial<Parameters<typeof ConversationSurface>[0]> = {}) {
+      const m = await mounted(props);
+      await m.sized(2000);
+      await m.nextFrame();
+      await m.nextFrame();
+      await m.visible(0);
+      await m.scrolled(1400, 2000);
+      m.toEnd.mockClear();
+      return m;
+    }
+
+    it('a height that only wavers while a follow is under way is the list measuring itself: it is not followed again (the heights the device reported)', async () => {
+      const m = await atNewest();
+      try {
+        await m.sized(13729); // the thread grew: followed
+        await m.scrolled(13004, 13729);
+        await m.sized(13862); // taller than the follow aimed at: followed
+        await m.sized(13729); // back down: the list's own layout
+        await m.sized(13862);
+        await m.sized(13729);
+        await m.sized(13862);
+        const calls = m.toEnd.mock.calls.length;
+        for (let i = 0; i < 40; i += 1) await m.sized(i % 2 === 0 ? 13729 : 13862);
+        expect(m.toEnd.mock.calls.length).toBe(calls); // forty more of them move nothing
+        await m.sized(13995); // taller again: followed once
+        expect(m.toEnd.mock.calls.length).toBe(calls + 1);
+      } finally { m.restore(); }
+    });
+
+    it('a follow that came to rest short of the newest turn is over: the layout does not start it again', async () => {
+      const m = await atNewest();
+      try {
+        await m.sized(2400);
+        await m.nextFrame(); await m.nextFrame(); await m.nextFrame();
+        await m.scrolled(1500, 2400); // 300 short of the end
+        await m.rested();
+        m.toEnd.mockClear();
+        await m.sized(2500);
+        await m.sized(2600);
+        await m.nextFrame();
+        expect(m.toEnd).not.toHaveBeenCalled();
+      } finally { m.restore(); }
+    });
+
+    it('a follow that came to rest AT the newest turn still follows the next reply', async () => {
+      const m = await atNewest();
+      try {
+        await m.sized(2400);
+        await m.scrolled(1800, 2400);
+        await m.rested();
+        m.toEnd.mockClear();
+        await m.sized(2300); // a shorter thread end (a reply's trailer left) is still the end
+        expect(m.toEnd).toHaveBeenCalledTimes(1);
+      } finally { m.restore(); }
+    });
+
+    it('while messages are being chosen nothing is followed, and entering the mode drops a follow still to be applied', async () => {
+      const m = await atNewest();
+      try {
+        await m.sized(2400); // followed, with two more applications waiting on the next frames
+        expect(m.toEnd).toHaveBeenCalledTimes(1);
+        await m.view.rerender(<ConversationSurface controller={m.controller} language="en" insets={INSETS} onOpenAnalysis={() => undefined} threadTail={<></>} selection={SELECTION} />);
+        await m.nextFrame(); await m.nextFrame(); await m.nextFrame();
+        expect(m.toEnd).toHaveBeenCalledTimes(1); // the waiting applications were dropped
+        await m.sized(2900); // every row is laid out again for the mode
+        await m.sized(2700);
+        await m.scrolled(2100, 2700); // even at the very end of the list
+        await m.sized(3100);
+        await m.nextFrame();
+        expect(m.toEnd).toHaveBeenCalledTimes(1);
+      } finally { m.restore(); }
+    });
+
+    it('leaving the mode leaves the list where the reader put it', async () => {
+      const m = await atNewest({ selection: SELECTION });
+      try {
+        await m.scrolled(900, 2700);
+        await m.view.rerender(<ConversationSurface controller={m.controller} language="en" insets={INSETS} onOpenAnalysis={() => undefined} threadTail={<></>} />);
+        await m.sized(2300);
+        await m.nextFrame();
+        expect(m.toEnd).not.toHaveBeenCalled();
+      } finally { m.restore(); }
+    });
+
+    it('opening is a follow: rows measured after the first placement still end at the newest turn, without animation', async () => {
+      const m = await mounted();
+      try {
+        await m.sized(2242); // the first rows only
+        await m.visible(); // the newest turn is not drawn yet
+        await m.scrolled(1642, 2242); // the end of what is drawn so far is NOT the newest turn (what the device did)
+        await m.scrolled(0, 2242);
+        m.toEnd.mockClear();
+        await m.sized(4724);
+        await m.sized(8109);
+        await m.sized(10177);
+        await m.sized(10100); // a row measured shorter: placed again all the same
+        expect(m.toEnd.mock.calls.length).toBeGreaterThanOrEqual(4);
+        expect(m.toEnd.mock.calls.every(([options]) => options?.animated === false)).toBe(true);
+        await m.visible(0);
+        await m.scrolled(9500, 10100); // the newest turn is on screen at the end: opening is over
+        m.toEnd.mockClear();
+        await m.sized(10400); // a reply arrives: followed, animated
+        expect(m.toEnd).toHaveBeenCalledTimes(1);
+        expect(m.toEnd).toHaveBeenCalledWith({ animated: true });
+      } finally { m.restore(); }
+    });
   });
 });
 

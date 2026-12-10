@@ -271,8 +271,11 @@ test('the ONE speech route: Google Cloud through ADC, gemini-3.8-flash-tts, en-u
   // RE-ANCHORED by S8B-05 CP2 (contract §5, L1): the live call's synthesis is the SAME route (model, Achird, limits and
   // admission spread from it) with its own adapter instance over the call's keep-alive transport. Still one provider, one
   // request body, no fallback.
+  // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, silent replies): the call route's ADC token source is the ONE shared
+  // liveCallSpeechTokens() (an AdcAccessTokenSource, warmed when a call starts) in place of one built per route. Still
+  // ADC, still no key, still one provider and no fallback.
   assert.equal((module.match(/new VertexSpeechAdapter\(/gu) ?? []).length, 2, 'the Listen route and its live call transport, no fallback');
-  assert.match(module, /provide: LIVE_CALL_SYNTHESIS_ROUTE,[\s\S]*?return \{ \.\.\.listen, adapter: new VertexSpeechAdapter\(\{ \.\.\.config, projectId: config\.projectId \}, new AdcAccessTokenSource\(\), undefined, liveCallFetch\(\)\) \};[\s\S]*?inject: \[LISTEN_SYNTHESIS_ROUTE\]/u, 'the call route is the Listen route over the call transport');
+  assert.match(module, /provide: LIVE_CALL_SYNTHESIS_ROUTE,[\s\S]*?return \{ \.\.\.listen, adapter: new VertexSpeechAdapter\(\{ \.\.\.config, projectId: config\.projectId \}, liveCallSpeechTokens\(\), undefined, liveCallFetch\(\)\) \};[\s\S]*?inject: \[LISTEN_SYNTHESIS_ROUTE\]/u, 'the call route is the Listen route over the call transport');
   assert.doesNotMatch(module, /Fake[A-Z]\w*/u, 'no fake is composed');
   for (const path of [...files('apps/mobile/src'), 'apps/mobile/app.json', 'apps/mobile/app.config.js', 'apps/mobile/package.json']) {
     assert.doesNotMatch(read(path), /aiplatform\.googleapis|QANDEEL_VERTEX_TTS|google-auth-library/u, `${path} reaches no provider`);
@@ -320,10 +323,13 @@ test('TM-04 on VOICE_NOTE turns and spoken call replies, TM-03 only with the hin
   assert.equal((callReply.match(/withSpokenCallReply\(/gu) ?? []).length, 1);
   // RE-ANCHORED by S8B-05 CP4 (was: TM-02 on every call reply): a turn typed during the call is answered in text (D-05-07),
   // so it takes the turn's text guidance alone; every spoken call turn still takes TM-02, in that one place.
-  assert.match(callReply, /behavioralGuidance: request\.channel === 'TEXT' \? textGuidance : withSpokenCallReply\(textGuidance\)/u);
+  // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, Correction Round 01, workstream A): the spoken call reply's guidance is
+  // still TM-02 then TM-04 through the ONE withSpokenCallReply, now followed by the spoken language in effect (dialect
+  // continuity, TM-05 / TM-06). A typed turn in a call is unchanged.
+  assert.match(callReply, /behavioralGuidance: request\.channel === 'TEXT' \? textGuidance : withSpokenLanguageInEffect\(withSpokenCallReply\(textGuidance\), languageInEffect\)/u);
   assert.doesNotMatch(callReply, /withVoiceNoteChannel|VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03/u, 'the call reply adds no voice-note channel and no TM-03');
-  assert.match(codeOnly(read(POLICY)), /return `\$\{textGuidance\}\\n\\n\$\{VOICE_SPOKEN_REPLY_GUIDANCE_TM_02\}\\n\\n\$\{VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04\}`;/u,
-    'a spoken call reply is the text guidance, TM-02, then TM-04');
+  assert.match(codeOnly(read(POLICY)), /return `\$\{textGuidance\}\\n\\n\$\{VOICE_SPOKEN_REPLY_GUIDANCE_TM_02\}\\n\\n\$\{VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04\}\\n\\n\$\{VOICE_SELF_HEARING_GUIDANCE_TM_06\}`;/u,
+    'a spoken call reply is the text guidance, TM-02, then TM-04 (RE-ANCHORED by RECOVERY-01 Task 10: then TM-06, the approved self-hearing line)');
   const orchestrator = codeOnly(read('apps/api/src/conversation/conversation-orchestrator.service.ts'));
   assert.match(orchestrator, /voiceNote \? withVoiceNoteChannel\(textGuidance, \{ hints: SPEECH_HINT_POLICY !== 'OFF' \}\) : textGuidance/u);
   assert.match(read('apps/api/src/speech-rendering/speech-hints.ts'), /export const SPEECH_HINT_POLICY: SpeechHintPolicy = 'OFF';/u);

@@ -432,7 +432,10 @@ test('the slice reaches nothing later: no Thread, Home, lifecycle, LF, mobile, M
       // the accounting type. No file of the directory names a provider.
       const brainSeamAllowed = (name === 'brain-focus-resolution.provider.ts' && specifier === '../model-router/structured-brain-client')
         || (name === 'focus-resolution-provider.config.ts' && specifier === '../model-router/brain-provider')
-        || (name === 'focus-resolution-binding.ts' && ['../model-router/structured-brain.factory', '../ai-usage/ai-provider-call-accounting'].includes(specifier));
+        // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, Correction Round 01): the binding also wraps the ONE factory's client in
+        // the provider-neutral retry replay (an earlier answer of the same source turn is replayed after a provider failure,
+        // never paid for again). Still no provider named, still the binding alone.
+        || (name === 'focus-resolution-binding.ts' && ['../model-router/structured-brain.factory', '../model-router/retry-replay-brain-client', '../ai-usage/ai-provider-call-accounting'].includes(specifier));
       assert.ok(brainSeamAllowed || specifier === '../conversation-unit/cu-anchor-mapper' || specifier === '../runtime-identity/uuid-v5' || runtimeAllowed,
         `${name} imports ${specifier}; only ./*, the structured-brain seam (adapter / config / binding), ../conversation-unit/cu-anchor-mapper, the neutral ../runtime-identity/uuid-v5 helper, and (runtime files only) the T-03A2 runtime pieces are allowed`);
       if (specifier === '../runtime-identity/uuid-v5') {

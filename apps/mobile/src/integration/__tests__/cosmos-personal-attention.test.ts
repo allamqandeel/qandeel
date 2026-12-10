@@ -12,7 +12,7 @@ import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
 import { createPersonalCosmosOwner } from '../../cosmos/product';
 import { EMPTY_ATTENTION_LAYER, ProvisionalAttention } from '../../call/provisional-attention';
 import type { CallOwner } from '../../call';
-import { SPRITE, SPRITE_STRIDE, TINT } from '../../cosmos/core/stage';
+import { ATTENTION_FIELD, SPRITE, SPRITE_STRIDE, TINT, attentionFieldOf } from '../../cosmos/core/stage';
 
 const GLASS = viewportEnvelope(390, 844, { top: 104, bottom: 220 })!;
 const LIVE_HEAD = 6;
@@ -95,6 +95,47 @@ describe('INTEL-LIVE-01 CP2: the Personal owner shows the call\'s provisional at
     live.end();
     expect(owner.getSnapshot().list).toEqual(base.list);
     expect(changes).toBe(5);
+    owner.dispose();
+  });
+
+  it('QRE-02 correction: in a close view the unassociated mark keeps its own field of the view and follows the view; a topic’s mark stays its glow', async () => {
+    const h = await harness({ liveHead: LIVE_HEAD, projection });
+    const runtime = h.ready();
+    const live = callWithLayer(runtime.call);
+    const owner = createPersonalCosmosOwner({ runtime: { ...runtime, call: live.call }, language: 'ar' });
+    owner.setGlass(GLASS);
+    const ensure = async () => { const request = mapProjectionRequest(runtime.store.getState()); if (request !== null) await runtime.projection.ensure(request); await settle(); };
+    await ensure();
+    live.set(1, 'manager', 'thread-a');
+    live.set(2, 'trip', null);
+    const wide = owner.getSnapshot();
+    expect(attentionFieldOf(wide.camera)).toBeNull();
+    const emberOf = (s: typeof wide, rung: number) => s.list.layers[rung]!.labels.find((l) => l.id === 'ATTENTION:USER:trip');
+
+    owner.step('IN', null, null);
+    await ensure();
+    const close = owner.getSnapshot();
+    expect(close.rung).toBe(1);
+    const field = attentionFieldOf(close.camera)!;
+    expect(field.y).toBeCloseTo(close.camera.cy + ATTENTION_FIELD.below / close.camera.scale, 9);
+    const ember = emberOf(close, 1)!;
+    // On the glass of the close view, in the view's own field: beneath its centre, beyond a topic's orbit of Readings.
+    const gx = (ember.x - close.camera.cx) * close.camera.scale; const gy = (ember.y - close.camera.cy) * close.camera.scale;
+    expect(Math.abs(gx)).toBeLessThan(GLASS.width / 2);
+    expect(gy).toBeGreaterThan(114);
+    expect(gy).toBeLessThan(260);
+    // WORLD's own layer is as it was at the wide view, and the topic's mark is still that topic's glow (no ember of it).
+    expect(close.list.layers[0]).toEqual(wide.list.layers[0]);
+    expect(close.list.layers[1]!.labels.map((l) => l.id)).not.toContain('ATTENTION:USER:manager');
+
+    // The person's own pan: the field follows the view, never a topic.
+    const moved = { cx: close.camera.cx + 40, cy: close.camera.cy - 25, scale: close.camera.scale };
+    expect(owner.pan(moved)).toBe(true);
+    await ensure();
+    const after = owner.getSnapshot();
+    const panned = emberOf(after, 1)!;
+    expect((panned.x - after.camera.cx) * after.camera.scale).toBeCloseTo(gx, 3);
+    expect((panned.y - after.camera.cy) * after.camera.scale).toBeCloseTo(gy, 3);
     owner.dispose();
   });
 });

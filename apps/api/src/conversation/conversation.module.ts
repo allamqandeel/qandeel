@@ -43,6 +43,7 @@ import { brainFocusResolutionBinding, type FocusResolutionBindingFactory } from 
 import { brainThreadEstablishmentBinding, type ThreadEstablishmentBindingFactory } from '../thread-establishment/thread-establishment-binding';
 import { brainThreadContinuityBinding, type ThreadContinuityBindingFactory } from '../thread-lifecycle/thread-continuity-binding';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { withRetryReplay } from '../model-router/retry-replay-brain-client';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
 import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost } from '../live-analysis/call-analysis-worker.host';
@@ -74,7 +75,7 @@ function brainSegmentationBinding(): CuSegmentationBinding {
   const config = loadCuSegmentationBrainConfig();
   return {
     // AI-COST-01: every segmentation attempt passes the one accounting boundary.
-    provider: new BrainCuSegmentationProvider(config, createStructuredBrain('CU_SEGMENTATION', config, 'CU_SEGMENTATION', productionAiProviderCallAccounting())),
+    provider: new BrainCuSegmentationProvider(config, withRetryReplay('CU_SEGMENTATION', createStructuredBrain('CU_SEGMENTATION', config, 'CU_SEGMENTATION', productionAiProviderCallAccounting()))),
     providerName: config.provider,
     providerModel: config.model,
   };

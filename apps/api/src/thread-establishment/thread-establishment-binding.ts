@@ -16,6 +16,7 @@ import type { ThreadEstablishmentProvider } from './thread-establishment-provide
 import { BrainThreadEstablishmentProvider } from './brain-thread-establishment.provider';
 import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { withRetryReplay } from '../model-router/retry-replay-brain-client';
 
 /** The Thread-establishment binding actually used for one exchange. */
 export interface ThreadEstablishmentBinding {
@@ -40,7 +41,7 @@ export function brainThreadEstablishmentBinding(
   return () => {
     const config = loadThreadEstablishmentBrainConfig(environment);
     return {
-      provider: new BrainThreadEstablishmentProvider(config, createStructuredBrain('THREAD_ESTABLISHMENT', config, 'THREAD_FORMATION', accounting)),
+      provider: new BrainThreadEstablishmentProvider(config, withRetryReplay('THREAD_FORMATION', createStructuredBrain('THREAD_ESTABLISHMENT', config, 'THREAD_FORMATION', accounting))),
       providerName: config.provider,
       providerModel: config.model,
     };

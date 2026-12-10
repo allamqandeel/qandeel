@@ -50,6 +50,21 @@
  * Replay's closing knowledge (`closing`): never drawn on a frame inside the scope, visible only at t = durationMs, once
  * the whole presentation has been heard. A scope that ends before the presentation's end still lists such a disclosure
  * in `afterEnd` and draws nothing of it. The guard line is unchanged.
+ *
+ * The CLOSING SEQUENCE (QRE-02 Product Experience Correction Round 01; the Product Owner's decision of 2026-12-09, which
+ * changes the closing display alone): where MORE THAN ONE disclosure falls at the presentation's end — analysis that
+ * completed after the speech it belongs to had already been heard, or after the recording ended — the closing knowledge
+ * is no longer one jump to the last of them. Each is shown in source order after the audio has ended: closing ordinal j
+ * at durationMs + j · `closingStepMs`, the sequence never longer than `CLOSING_SEQUENCE_MAX_MS` (a longer list keeps
+ * every step and shortens the interval). No disclosure is moved earlier, no instant is invented or backdated, and
+ * nothing of the closing is drawn before t = durationMs. One closing disclosure (or none) is exactly as before.
+ *
+ * The GUIDED closing (the Product Owner's finding of 2026-12-09 on the corrected Replay: the delayed knowledge must be
+ * experienced as the knowledge before it was, not summed up in one far overview): a timeline MAY carry the closing's own
+ * times (`closingTimesMs`, laid out by the camera plan's `guidedReplayClosing` from what each closing disclosure
+ * changes and the guided shots that change deserves). Then closing disclosure j is shown at `closingTimesMs[j]` — still
+ * in source order, still never before t = durationMs, still nothing moved earlier. Without them the uniform sequence
+ * above stands.
  */
 
 /**
@@ -58,10 +73,18 @@
  * recordings (S3) — it establishes no instant on this clock, so it is placed as UNRECORDED is (S4-CORRECTION-01), and
  * never counts as certified. UNRECORDED: no time established (UNESTABLISHED, BROKEN, ORDINAL_ONLY, a refused answer, or
  * none fetched); nothing may be inferred from it.
+ *
+ * QRE-02 correction round 01 (the Product Owner's decision of 2026-12-09): AFTER_END may carry `notBeforeMs` — the end
+ * of the presented recordings on this clock — and ONLY where its own recording certified other moments, so the answer
+ * does establish one thing about it: the analysis was NOT available before the recordings ended. It is then never drawn
+ * before that bound (in a Replay that ends there: the closing sequence, after the audio), instead of at the last
+ * certified instant before it, where it never was. It is a lower bound, not an instant: the moment stays non-exact and
+ * is reported unrecorded. An AFTER_END without the bound (a call that certifies nothing: iOS, fail-closed) is placed by
+ * source order exactly as S4-CORRECTION-01 decided.
  */
 export type ReplayCosmosAvailability =
   | { readonly kind: 'RECORDED'; readonly atMs: number }
-  | { readonly kind: 'AFTER_END' }
+  | { readonly kind: 'AFTER_END'; readonly notBeforeMs?: number }
   | { readonly kind: 'UNRECORDED' };
 
 export const UNRECORDED_AVAILABILITY: ReplayCosmosAvailability = Object.freeze({ kind: 'UNRECORDED' as const });
@@ -139,6 +162,11 @@ export interface ReplayCosmosTimeline {
    * there). Never drawn on a frame inside the scope; visible only at t = durationMs, once everything has been heard.
    */
   readonly closing: readonly number[];
+  /**
+   * The guided closing: the scoped time each closing disclosure is shown at (one per `closing` entry, non-decreasing,
+   * none before `durationMs`). Absent: the uniform closing sequence.
+   */
+  readonly closingTimesMs?: readonly number[];
   /** Every moment's window on the scoped clock (clipped to the scope; a window the scope cuts is kept, not dropped). */
   readonly windows: readonly { readonly ordinal: number; readonly startMs: number; readonly endMs: number }[];
 }
@@ -214,7 +242,9 @@ export function buildReplayCosmosTimeline(
     // established, so the guards alone decide; nothing is computed or filled in, and the step says so.
     const recorded = a.kind === 'RECORDED' ? a.atMs : null;
     const available = recorded ?? -Infinity;
-    const at = Math.max(available, m.windowStartMs, m.completeAtMs, previous);
+    // AFTER_END in a certifying recording: not before the presented recordings' end (a bound, never an instant).
+    const notBefore = a.kind === 'AFTER_END' && a.notBeforeMs !== undefined ? a.notBeforeMs : -Infinity;
+    const at = Math.max(available, notBefore, m.windowStartMs, m.completeAtMs, previous);
     previous = at;
     return { m, at, recorded, held: recorded === null ? null : at - recorded };
   });
@@ -267,9 +297,47 @@ export function neutralReplayCosmosTimeline(
   };
 }
 
+/** The closing sequence's interval between two closing disclosures, and the longest the whole sequence may run. */
+export const CLOSING_STEP_MS = 900;
+export const CLOSING_SEQUENCE_MAX_MS = 20_000;
+
+/** The interval between two closing disclosures of this timeline (0: at most one, so no sequence). */
+export function closingStepMs(timeline: Pick<ReplayCosmosTimeline, 'closing'>): number {
+  const n = timeline.closing.length;
+  return n <= 1 ? 0 : Math.min(CLOSING_STEP_MS, CLOSING_SEQUENCE_MAX_MS / (n - 1));
+}
+
+/** How long after the presentation's end the last closing disclosure is shown (0: at most one closing disclosure). */
+export function closingSequenceMs(timeline: Pick<ReplayCosmosTimeline, 'closing' | 'closingTimesMs' | 'durationMs'>): number {
+  const n = timeline.closing.length;
+  if (timeline.closingTimesMs !== undefined && n > 0) return Math.max(0, timeline.closingTimesMs[n - 1]! - timeline.durationMs);
+  return Math.max(0, n - 1) * closingStepMs(timeline);
+}
+
+/** The scoped time closing disclosure j is shown at: never before the presentation's end. */
+export function closingAtMs(timeline: Pick<ReplayCosmosTimeline, 'closing' | 'closingTimesMs' | 'durationMs'>, j: number): number {
+  const guided = timeline.closingTimesMs?.[j];
+  return guided !== undefined ? Math.max(timeline.durationMs, guided) : timeline.durationMs + j * closingStepMs(timeline);
+}
+
+/** The closing disclosure shown at scoped time t (its index in `closing`), or -1 before the presentation's end / none. */
+export function closingIndexAt(timeline: Pick<ReplayCosmosTimeline, 'closing' | 'closingTimesMs' | 'durationMs'>, t: number): number {
+  const n = timeline.closing.length;
+  if (n === 0 || !(t >= timeline.durationMs)) return -1;
+  if (timeline.closingTimesMs !== undefined) {
+    // The first closing disclosure is the closing display's own (shown from the end); the rest at their guided times.
+    let j = 0;
+    while (j + 1 < n && closingAtMs(timeline, j + 1) <= t + 1e-9) j += 1;
+    return j;
+  }
+  const step = closingStepMs(timeline);
+  return step === 0 ? n - 1 : Math.min(n - 1, Math.floor((t - timeline.durationMs) / step + 1e-9));
+}
+
 /**
  * The knowledge visible at scoped time t: the latest step disclosed at or before t, else the opening knowledge; at the
- * presentation's end (t ≥ durationMs, and never before) the closing knowledge.
+ * presentation's end (t ≥ durationMs, and never before) the closing knowledge, one disclosure at a time (the closing
+ * sequence).
  */
 export function knowledgeAt(timeline: ReplayCosmosTimeline, t: number): number | null {
   let k = timeline.initialOrdinal;
@@ -277,7 +345,8 @@ export function knowledgeAt(timeline: ReplayCosmosTimeline, t: number): number |
     if (step.atMs > t) break;
     k = step.ordinal;
   }
-  if (t >= timeline.durationMs && timeline.closing.length > 0) k = timeline.closing[timeline.closing.length - 1]!;
+  const closing = closingIndexAt(timeline, t);
+  if (closing >= 0) k = timeline.closing[closing]!;
   return k;
 }
 
@@ -292,7 +361,11 @@ export function knowledgeOnFrame(timeline: ReplayCosmosTimeline, frame: number):
     if (step.frame > frame) break;
     k = step.ordinal;
   }
-  if (frame >= causalFrame(timeline.durationMs, timeline.fps) && timeline.closing.length > 0) k = timeline.closing[timeline.closing.length - 1]!;
+  // Causal, as every step: closing disclosure j is first drawn on the first frame at or after its own time.
+  for (let j = 0; j < timeline.closing.length; j += 1) {
+    if (causalFrame(closingAtMs(timeline, j), timeline.fps) > frame) break;
+    k = timeline.closing[j]!;
+  }
   return k;
 }
 

@@ -5,6 +5,7 @@ import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { plainPerformance, slicePerformance } from '../speech-rendering/speech-performance';
+import { inEffectPerformance, SpokenLanguageContinuity, withSpokenLanguageInEffect } from '../speech-rendering/spoken-language-continuity';
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 import {
   LiveCallConversationBinding, type LiveCallConversation, type LiveCallReleasedSpeech, type LiveCallReplyOutcome, type LiveCallReplyRequest,
@@ -190,6 +191,12 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
 
   private readonly callCapabilities: CallCapabilityRead | null;
 
+  /**
+   * RECOVERY-01 Task 10 (QRE-02 correction, Workstream A): the spoken language in effect in each conversation, so a reply
+   * whose brain declared none is still spoken in the conversation's language (never left to the speech provider's guess).
+   */
+  private readonly spokenLanguage = new SpokenLanguageContinuity();
+
   onModuleInit(): void {
     if (this.router?.stream) this.binding.bind(this);
   }
@@ -281,12 +288,15 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       { capabilities: capabilities.states, topics: capabilities.topics, surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
     const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
     const hypothesis = gathered.hypothesis.state === 'AVAILABLE' ? gathered.hypothesis.value : undefined;
+    // Task 10 (Workstream A): what the voice speaks when this reply declares no language: the conversation's last declared
+    // language, else the person's durable reply-language preference, else nothing (the identity follows the text).
+    const languageInEffect = request.channel === 'TEXT' ? null : this.spokenLanguage.inEffect(request.sessionId, preferences.replyLanguage);
     let assembled;
     try {
       assembled = this.integratedContextBudget.assemble({
         task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW',
         // S8B-05 CP4 (D-05-07): a message typed during the call is answered in text, without the spoken-reply guidance.
-        behavioralGuidance: request.channel === 'TEXT' ? textGuidance : withSpokenCallReply(textGuidance),
+        behavioralGuidance: request.channel === 'TEXT' ? textGuidance : withSpokenLanguageInEffect(withSpokenCallReply(textGuidance), languageInEffect),
         ...(safety.safetyGuidance ? { safetyGuidance: safety.safetyGuidance } : {}),
         messages, currentUserContent, memoryContext,
         ...(hypothesis?.coverageState === 'AVAILABLE' ? { hypothesisContext: hypothesis.context } : {}),
@@ -311,7 +321,9 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
         first = false;
         mark('first_release');
       }
-      request.release(piece, speech);
+      // A declared language is in effect from this reply on; an omitted one never resets the conversation's language.
+      if (request.channel !== 'TEXT') this.spokenLanguage.declare(request.sessionId, speech.performance.language);
+      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect) });
     };
     try {
       const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: release, signal: request.signal });

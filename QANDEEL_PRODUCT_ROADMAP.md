@@ -1,5 +1,13 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-10, `RECOVERY-01` — Task 10 prepared for closure; the Product Owner's sequencing adds Task 11.**
+> - 1 – 9.1: Tasks 1 – 9.1 CLOSED / MERGED.
+> - 10. Task 10 — `QANDEEL-REAL-EXPERIENCE-02`: the real experience on the Product Owner's Android phone was run, corrected inside the task and prepared for closure ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_10_REAL_EXPERIENCE_02_IMPLEMENTATION_RECORD_v1.md)). It waits for the Product Owner's acceptance and merge authorization; it is local and uncommitted, not merged.
+> - 11. **Task 11 — QANDEEL iOS REAL EXPERIENCE** (approved by the Product Owner, 2026-12-10): the real experience on the iPhone 11 Pro Max running iOS 27.2.1. It follows Task 10's acceptance and merge. Not started; it starts only on the Product Owner's authorization. It owns `QAN-BL-VOICE-17`.
+> - Then: `RECOVERY-01`'s final closure, then `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`).
+>
+> Unchanged: Luna, OpenAI `text-embedding-3-small`, Speechmatics and Gemini TTS (`en-us-cruz`); every independent release blocker (`QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12`, `QAN-BL-VOICE-13`, `QAN-BL-AI-10`, `QAN-BL-CI-12`, `QAN-BL-CI-04`); no production deployment. This entry records sequencing; it authorizes no implementation.
+
 > **2026-12-08, `RECOVERY-01` — Task 9.1 closed (status only; no sequencing change).**
 > - 1 – 9.1: Tasks 1 – 9.1 CLOSED / MERGED (Task 9.1, `CALL-RELIABILITY-CLOSURE-01`, through pull request #432 as `2fd1dd22`, with the documented exceptions EX-T91-01 … 03).
 > - Next: Task 10, `QANDEEL-REAL-EXPERIENCE-02` — not started; it starts only on the Product Owner's authorization.

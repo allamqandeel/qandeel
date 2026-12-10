@@ -10,6 +10,7 @@ import { LiveCallService } from '../live-call.service';
 import { encodeAudioFrame, LIVE_CALL_PATH, LIVE_CALL_PROTOCOL, MAX_BINARY_FRAME_BYTES } from '../live-call.protocol';
 import { LIVE_CALL_PROTOCOL_V2 } from '../live-call.protocol-v2';
 import { LIVE_CALL_PROTOCOL_V3 } from '../live-call.protocol-v3';
+import { LIVE_CALL_PROTOCOL_V4 } from '../live-call.protocol-v4';
 import { LIVE_CALL_STORE } from '../live-call.store';
 import { InMemoryCallAuthority } from '../testing/in-memory-call-authority';
 import { syntheticUplinkPackets } from '../testing/synthetic-voice';
@@ -200,6 +201,21 @@ describe('S8B-05 CP1 the live call gateway over a real WebSocket, with real auth
     const v2 = new Client(booted.url, 'token-b', [LIVE_CALL_PROTOCOL_V2, LIVE_CALL_PROTOCOL]);
     expect(await v2.opened()).toBe(LIVE_CALL_PROTOCOL_V2);
     v2.close();
+  }, 20_000);
+
+  it('RECOVERY-01 Task 10: selects v4 when offered, HELLO must say v: 4; a phone that does not offer it is answered as before', async () => {
+    const phone = new Client(booted.url, 'token-a', [LIVE_CALL_PROTOCOL_V4, LIVE_CALL_PROTOCOL_V3, LIVE_CALL_PROTOCOL_V2, LIVE_CALL_PROTOCOL]);
+    expect(await phone.opened()).toBe(LIVE_CALL_PROTOCOL_V4);
+    phone.send({ ...hello(), v: 4 });
+    expect(await phone.waitFor((m) => m.type === 'STATE')).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    phone.close();
+    const wrong = new Client(booted.url, 'token-a', [LIVE_CALL_PROTOCOL_V4, LIVE_CALL_PROTOCOL]);
+    expect(await wrong.opened()).toBe(LIVE_CALL_PROTOCOL_V4);
+    wrong.send({ ...hello(), v: 3 });
+    expect(await wrong.waitFor((m) => m.type === 'REFUSED')).toMatchObject({ reason: 'PROTOCOL_VIOLATION' });
+    const older = new Client(booted.url, 'token-b', [LIVE_CALL_PROTOCOL_V3, LIVE_CALL_PROTOCOL]);
+    expect(await older.opened()).toBe(LIVE_CALL_PROTOCOL_V3);
+    older.close();
   }, 20_000);
 
   it('carries a call: HELLO, real Opus audio, ACTIVE, END; the USER track is valid Ogg Opus', async () => {

@@ -157,7 +157,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
       now: () => 1000,
       yieldToApp: async () => undefined,
     };
-    const scene = { scene: { timeline: { durationMs: 4000 } }, dispose: jest.fn(() => log.push('scene disposed')) } as unknown as ReplayVideoScene;
+    const scene = { scene: { timeline: { durationMs: 4000, closing: [] }, plan: { segments: [] } }, dispose: jest.fn(() => log.push('scene disposed')) } as unknown as ReplayVideoScene;
     const build = jest.fn(() => ({ scene, presentation: { textPaceMs: [], durationMs: 4000 }, images: {} as never }));
     const controller = createReplayVideoController(ports);
     return { controller, api, log, build, cancel, finish: (o: ReplayExportOutcome) => resolve(o), setLive: (v: boolean) => { live = v; } };

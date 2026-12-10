@@ -12,6 +12,7 @@ import {
   ATTENTION_OUTBOUND_LIMIT_BYTES, attentionStateFrames, encodeServerMessageV3, LIVE_CALL_PROTOCOL_V3, parseClientMessageV3, type ClientMessageV3,
   type HelloV3,
 } from './live-call.protocol-v3';
+import { encodeServerMessageV4, LIVE_CALL_PROTOCOL_V4, parseClientMessageV4 } from './live-call.protocol-v4';
 import type { LiveCallAttentionDelivery, LiveCallAttentionDisclosure } from '../call-turn/live-call-attention.port';
 import type { LiveCallStore, TrackState } from './live-call.store';
 import { UserTrackWriter, type CallSegmentMedia, type WriterFailure } from './recording/user-track-writer';
@@ -216,6 +217,8 @@ export class LiveCallConnection {
    * Only then is an attention frame ever sent; a v1 or v2 phone is never sent one.
    */
   private readonly v3: boolean;
+  /** RECOVERY-01 Task 10: v4 was negotiated: all of v3, plus REPLY_RESUME (the reversible interruption). */
+  private readonly v4: boolean;
   private marks: ClockMarkRegistration | null = null;
 
   constructor(
@@ -230,7 +233,8 @@ export class LiveCallConnection {
   ) {
     const now = deps.clock.now();
     this.v2 = transport.subprotocol === LIVE_CALL_PROTOCOL_V2;
-    this.v3 = transport.subprotocol === LIVE_CALL_PROTOCOL_V3;
+    this.v4 = transport.subprotocol === LIVE_CALL_PROTOCOL_V4;
+    this.v3 = this.v4 || transport.subprotocol === LIVE_CALL_PROTOCOL_V3;
     this.lastInboundAt = now;
     this.frames = new Bucket(LIVE_CALL_LIMITS.framesPerSecond, LIVE_CALL_LIMITS.frameBurst, now);
     this.controls = new Bucket(LIVE_CALL_LIMITS.controlPerSecond, LIVE_CALL_LIMITS.controlPerSecond, now);
@@ -245,7 +249,7 @@ export class LiveCallConnection {
   // ------------------------------------------------------------------ inbound
   onText(text: string): void {
     if (!this.admit(true, 0)) return;
-    const message = this.v3 ? parseClientMessageV3(text) : this.v2 ? parseClientMessageV2(text) : parseClientMessage(text);
+    const message = this.v4 ? parseClientMessageV4(text) : this.v3 ? parseClientMessageV3(text) : this.v2 ? parseClientMessageV2(text) : parseClientMessage(text);
     if (!message) {
       this.violation();
       return;
@@ -626,6 +630,8 @@ export class LiveCallConnection {
       settleQandeelTrack: () => settle(this.qandeel),
       send: (message) => this.send(message),
       sendReplyAudio: (packet) => this.sendReplyAudio(packet),
+      canResumeReply: () => this.v4 && this.phase === 'ACTIVE',
+      resumeReply: (callTurnIndex, fromChunkSeq) => this.sendReplyResume(callTurnIndex, fromChunkSeq),
       discloseAttention: (disclosure) => this.discloseAttention(disclosure),
     };
   }
@@ -889,6 +895,17 @@ export class LiveCallConnection {
       : attentionStateFrames(disclosure.seq, disclosure.entries);
     for (const frame of frames) this.transport.sendText(encodeServerMessageV3(frame));
     return 'SENT';
+  }
+
+  /**
+   * RECOVERY-01 Task 10: REPLY_RESUME towards a v4 phone while the call is ACTIVE on this connection. False when it was not
+   * sent (another protocol, the call not active, a stalled consumer): the reply then stays stopped.
+   */
+  private sendReplyResume(callTurnIndex: number, fromChunkSeq: number): boolean {
+    if (!this.v4 || this.phase !== 'ACTIVE' || this.epoch === null) return false;
+    if (this.transport.bufferedBytes > LIVE_CALL_LIMITS.maxOutboundBufferBytes) return false;
+    this.transport.sendText(encodeServerMessageV4({ type: 'REPLY_RESUME', callTurnIndex, fromChunkSeq }));
+    return true;
   }
 
   /** One reply packet (REPLY_AUDIO) while the call is ACTIVE; a stalled consumer gets nothing more (it is lost by its own bound). */

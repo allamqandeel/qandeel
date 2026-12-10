@@ -7,6 +7,10 @@
  *  - Closing: the final valid historical map is HELD for `CLOSING_HOLD_MS` after the end — frames at
  *    durationMs + j · 1000 / fps, so the closing knowledge (drawn at t ≥ durationMs, never before) is what is held. No
  *    card, logo, music or new element: the same frame function at those times.
+ *  - Closing sequence (QRE-02 correction round 01, the PO's decision of 2026-12-09): where several disclosures close the
+ *    Replay, the frames after the end first step through them (`replayClosingTailMs`: each at its own time, and the
+ *    camera's way out), and the hold follows the last of them. With at most one closing disclosure the tail is 0 and
+ *    the schedule is exactly the two-second hold.
  *  - B′0: a frame whose complete state (`replayFrameFacts` without t: camera, anchor, segment, knowledge, reveal mix,
  *    attention) equals the previous frame's is NOT drawn again; the previous texture is resubmitted. Any change of the
  *    camera, the knowledge, the labels or the scene state draws the frame at full quality.
@@ -15,6 +19,7 @@
  *
  * The in-app Replay is not scheduled here: it keeps presentation time as its drift clock and its own closing policy.
  */
+import { replayClosingTailMs } from './camera-plan';
 import { replayFrameFacts, type ReplayCosmosScene, type ReplayFrameFacts } from './frame';
 
 export const EXPORT_FPS = 30;
@@ -35,9 +40,14 @@ export interface ReplayExportFrame {
   readonly facts: ReplayFrameFacts;
 }
 
-/** The video frame count: the content frames plus the closing hold. */
-export function replayExportFrameCount(durationMs: number, fps = EXPORT_FPS): number {
-  return Math.round((durationMs * fps) / 1000) + Math.round((CLOSING_HOLD_MS * fps) / 1000);
+/** The video frame count: the content frames, the closing sequence's tail (0: none) and the closing hold. */
+export function replayExportFrameCount(durationMs: number, fps = EXPORT_FPS, closingTailMs = 0): number {
+  return Math.round((durationMs * fps) / 1000) + Math.ceil((closingTailMs * fps) / 1000 - 1e-9) + Math.round((CLOSING_HOLD_MS * fps) / 1000);
+}
+
+/** The scene's own video frame count (its closing sequence included). */
+export function replayExportSceneFrameCount(scene: ReplayCosmosScene, fps = EXPORT_FPS): number {
+  return replayExportFrameCount(scene.timeline.durationMs, fps, replayClosingTailMs(scene.timeline, scene.plan));
 }
 
 /** The presentation time of video frame `index`. */
@@ -54,7 +64,7 @@ export function replayFrameStateKey(facts: ReplayFrameFacts): string {
 /** The schedule, frame by frame (lazily: a five-minute video is 9 000 frames, never all held at once). */
 export function* replayExportSchedule(scene: ReplayCosmosScene, fps = EXPORT_FPS): Generator<ReplayExportFrame> {
   const durationMs = scene.timeline.durationMs;
-  const count = replayExportFrameCount(durationMs, fps);
+  const count = replayExportSceneFrameCount(scene, fps);
   let previous: string | null = null;
   let drawn = 0;
   for (let index = 0; index < count; index += 1) {

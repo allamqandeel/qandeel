@@ -45,6 +45,7 @@ import {
   findNodeHandle,
   useWindowDimensions,
   type NativeScrollEvent,
+  type ViewToken,
   type NativeSyntheticEvent,
 } from 'react-native';
 
@@ -612,21 +613,62 @@ export function ConversationSurface({
   // S8B-03 (CP2, device finding): a scroll to an end the native list cannot hold yet (it still has the previous height)
   // is clamped short, so a follow is applied again over the next two frames — unless the reader drags in between.
   const follow = useRef(0);
+  // RECOVERY-01 Task 10 (device finding, 2026-12-10): the list moved up and down by itself and did not answer a drag.
+  // A follow moves the list; the virtualized list then re-measures its rows, which changes the content height again; and
+  // that change was taken for the thread growing, so it was followed again, without end. Three rules close the loop:
+  //   1. a follow in progress is applied again only when the content is TALLER than the height it last aimed at - a
+  //      height that only wavers is the list measuring itself, not the thread growing;
+  //   2. while the reader is choosing messages (selection mode) nothing is followed: the list is theirs;
+  //   3. opening is itself a follow, so the rows measured after the first placement still end at the newest turn
+  //      (the surface opened in the middle of the conversation when the first placement met a partly measured list).
+  //      It is over only once the NEWEST turn itself is on screen: the end of a list whose last rows are not drawn yet
+  //      is not the newest turn. Until then it is placed, never animated, on every change of height.
+  const followedHeight = useRef(0);
+  const atNewest = useRef(true);
+  const newestSeen = useRef(false);
+  const exchangeCount = useRef(0);
+  exchangeCount.current = state.exchanges.length;
+  const settling = useRef(false);
+  const selecting = useRef(false);
+  selecting.current = selection !== null;
+  const endFollow = useCallback(() => {
+    following.current = false;
+    settling.current = false;
+    followedHeight.current = 0;
+  }, []);
+  useEffect(() => {
+    if (selection === null) return;
+    // Entering selection re-lays every row: a follow still to be applied is dropped, and the place is the reader's.
+    endFollow();
+    nearNewest.current = false;
+    follow.current += 1;
+  }, [selection === null, endFollow]);
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
       const near = contentSize.height - (contentOffset.y + layoutMeasurement.height) < FOLLOW_THRESHOLD;
-      if (near) following.current = false;
+      atNewest.current = near;
+      if (near && (!settling.current || newestSeen.current || exchangeCount.current === 0)) endFollow();
       nearNewest.current = near || following.current;
       if (contentOffset.y < OLDER_THRESHOLD) controller.loadOlder();
     },
-    [controller],
+    [controller, endFollow],
   );
+  // An animated follow that has come to rest is over: the reader is near the newest turn only if the list really is.
+  // (A follow that stopped short of the end therefore ends there, and is never started again by the list's own layout.)
+  const onMomentumScrollEnd = useCallback(() => {
+    endFollow();
+    nearNewest.current = atNewest.current;
+  }, [endFollow]);
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: readonly ViewToken[] }) => {
+    newestSeen.current = viewableItems.some((item) => item.index === exchangeCount.current - 1);
+    if (newestSeen.current && settling.current && atNewest.current) endFollow();
+  }, [endFollow]);
   const onScrollBeginDrag = useCallback(() => {
-    following.current = false;
+    endFollow();
     follow.current += 1;
-  }, []);
-  const onContentSizeChange = useCallback(() => {
+  }, [endFollow]);
+  const onContentSizeChange = useCallback((_width: number, height: number) => {
     const toEnd = (animated: boolean) => {
       const mine = (follow.current += 1);
       list.current?.scrollToEnd({ animated });
@@ -640,14 +682,18 @@ export function ConversationSurface({
     if (!positioned.current) {
       if (state.history !== 'LOADING') {
         positioned.current = true;
+        following.current = true;
+        settling.current = true;
+        followedHeight.current = height;
         toEnd(false);
       }
       return;
     }
-    if (nearNewest.current) {
-      following.current = true;
-      toEnd(!reduceMotion);
-    }
+    if (selecting.current || !nearNewest.current) return;
+    if (following.current && (settling.current ? height === followedHeight.current : !(height > followedHeight.current))) return;
+    following.current = true;
+    followedHeight.current = height;
+    toEnd(!reduceMotion && !settling.current);
   }, [reduceMotion, state.history]);
 
   // ------------------------------------------------------------------------- depth control
@@ -847,6 +893,8 @@ export function ConversationSurface({
         ListFooterComponent={footer}
         onScroll={onScroll}
         onScrollBeginDrag={onScrollBeginDrag}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+        onViewableItemsChanged={onViewableItemsChanged}
         scrollEventThrottle={64}
         onContentSizeChange={onContentSizeChange}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}

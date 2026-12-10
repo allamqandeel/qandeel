@@ -19,6 +19,9 @@ import { vertexSpeechRequestBody } from './vertex-speech.request';
  *   - Usage is read from the stream's `usageMetadata` exactly; if either count is missing the usage is ABSENT, never zero.
  *   - Nothing is logged; the text, the audio, the token and any error body never leave this function.
  */
+/** The longest a request waits for its access token (a cold one measured 2.3 – 4.0 s on this host; warmed at a call's start it is immediate). */
+export const CREDENTIAL_WAIT_MS = 4_000;
+
 export class VertexSpeechAdapter implements SpeechSynthesisAdapter {
   readonly provider = 'GEMINI' as const;
   /** The style sentence rides in `speechMetadata.style`. */
@@ -28,7 +31,7 @@ export class VertexSpeechAdapter implements SpeechSynthesisAdapter {
   constructor(
     config: VertexSpeechConfig & { readonly projectId: string },
     private readonly tokens: AccessTokenSource,
-    private readonly limits: { readonly firstByteTimeoutMs: number; readonly maxAudioBytes: number } = { firstByteTimeoutMs: VERTEX_SPEECH_LIMITS.firstByteTimeoutMs, maxAudioBytes: 3_145_728 },
+    private readonly limits: { readonly firstByteTimeoutMs: number; readonly maxAudioBytes: number; readonly credentialWaitMs?: number } = { firstByteTimeoutMs: VERTEX_SPEECH_LIMITS.firstByteTimeoutMs, maxAudioBytes: 3_145_728 },
     private readonly fetchImpl: typeof fetch = fetch,
   ) {
     this.endpoint = vertexSpeechEndpoint(config);
@@ -49,11 +52,28 @@ export class VertexSpeechAdapter implements SpeechSynthesisAdapter {
   private async attempt(request: SpeechSynthesisRequest & { readonly hint: string }, emit: (audio: Buffer) => void): Promise<SpeechSynthesisResult> {
     if (request.signal.aborted) throw new SpeechSynthesisFailure('CANCELLED', false, false);
     const body = JSON.stringify(vertexSpeechRequestBody(request.text, request.hint));
+    // RECOVERY-01 Task 10 (QRE-02, silent replies): the credential is obtained before the request's own bounds start, so it
+    // has its own: it ends at the caller's abort (a reply that is gone waits for nothing) and after CREDENTIAL_WAIT_MS, as
+    // CREDENTIALS (the provider was never reached, nothing is billed), never as an unbounded silence.
     let token: string;
+    let credentialTimer: ReturnType<typeof setTimeout> | undefined;
+    let onCredentialAbort: (() => void) | undefined;
     try {
-      token = await this.tokens.accessToken();
+      const asked = this.tokens.accessToken();
+      asked.catch(() => undefined);
+      token = await Promise.race([
+        asked,
+        new Promise<never>((_, reject) => {
+          credentialTimer = setTimeout(() => reject(new Error('VERTEX_SPEECH_CREDENTIAL_TIMEOUT')), this.limits.credentialWaitMs ?? CREDENTIAL_WAIT_MS);
+          onCredentialAbort = () => reject(new Error('VERTEX_SPEECH_CREDENTIAL_ABORTED'));
+          request.signal.addEventListener('abort', onCredentialAbort, { once: true });
+        }),
+      ]);
     } catch {
-      throw new SpeechSynthesisFailure('CREDENTIALS', false, false);
+      throw new SpeechSynthesisFailure(request.signal.aborted ? 'CANCELLED' : 'CREDENTIALS', false, false);
+    } finally {
+      clearTimeout(credentialTimer);
+      if (onCredentialAbort) request.signal.removeEventListener('abort', onCredentialAbort);
     }
     const controller = new AbortController();
     let reason: 'FIRST_BYTE_TIMEOUT' | 'TIMEOUT' | 'CANCELLED' | null = null;

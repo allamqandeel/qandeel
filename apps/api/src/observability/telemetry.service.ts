@@ -141,6 +141,12 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
    ['drain',new Set(['success','incomplete','safety_unsettled'])],['barge_in',new Set(['success','refused_expected','transport_failure'])],
    ['synthesis',new Set(['success','refused_expected','overloaded','aborted','provider_failure','transport_failure'])],
    ['synthesis_retry',new Set(['scheduled','admission_wait','recovered','exhausted'])],
+   // RECOVERY-01 Task 10 (QRE-02, silent replies): the provider failure's closed class, and why a reply ended unheard.
+   ['synthesis_failure',new Set(['overloaded','unavailable','network','unauthorized','rejected','first_byte_timeout','timeout','interrupted','empty','malformed','too_large','cancelled','credentials'])],
+   // Task 10 (reversible interruption): an onset over a reply held it; it was resumed (no turn / no speech) or confirmed.
+   ['false_numeric',new Set(['resumed','reply_continued','kept_turn'])],
+   ['interruption',new Set(['provisional','resumed_no_turn','resumed_no_speech','resumed_false_numeric','confirmed_turn','confirmed_text','confirmed_closing','confirmed_cannot_resume'])],
+   ['reply_unheard',new Set(['person_continued','next_turn_before_audio','next_turn_before_heard','barge_in_no_turn'])],
    ['finish',new Set(['unavailable'])],['close',new Set(['unavailable','safety_unsettled','transport_failure'])],['qandeel_track',new Set(['integrity_failure'])],
    ['failure_line',new Set(['played','played_after_speech','none','not_applicable','person_speaking'])]])],
  // RECOVERY-01 Task 9.1 (WP-E): the voice note's live reply (S8B-04 CP2) - the same gap. Never a person, reply, segment or word.

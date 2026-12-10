@@ -16,7 +16,7 @@
 import type { ReplayDeliveryNative } from '../replay-export/native';
 import type { ReplayExportAudio, ReplayExportNative, ReplayExportOutcome, ReplayExportPresentation, ReplayExportRenderer, ReplayExportRun } from '../replay-export';
 import { startReplayVideoExport, REPLAY_EXPORT_VIDEO } from '../replay-export';
-import { replayExportFrameCount } from '../replay-cosmos';
+import { replayExportSceneFrameCount } from '../replay-cosmos';
 import type { ReplayCosmosScene, ReplayFrameImages } from '../replay-cosmos/frame';
 import { createEvidenceQueue } from '../replay-distribution/evidence-queue';
 import { createReplayDistribution, type ReplayDistributionController } from '../replay-distribution/controller';
@@ -61,6 +61,11 @@ export interface ReplayVideoPorts {
    * made before the first Play (the player's stage has then asked none). Absent: such a video is laid out without one.
    */
   readonly historical?: (replayId: string, versionId: string) => Promise<TransientAvailabilityResult>;
+  /**
+   * QRE-02 correction round 01: the version's in-speech attention answer (Lane B), on the same service, for a video made
+   * before the first Play. Absent: such a video draws no attention lane.
+   */
+  readonly attention?: (replayId: string, versionId: string) => Promise<TransientAvailabilityResult>;
 }
 
 /** What `create` lays the video out from: the scene, its presentation and the images. */
@@ -110,6 +115,8 @@ export interface ReplayVideoController {
   create(build: () => ReplayVideoBuilt | null | Promise<ReplayVideoBuilt | null>): Promise<void>;
   /** The historical availability for a video made before the first Play (`ReplayVideoPorts.historical`); null: none. */
   historical(replayId: string, versionId: string): Promise<TransientAvailabilityResult> | null;
+  /** The attention answer for a video made before the first Play (`ReplayVideoPorts.attention`); null: none. */
+  attention(replayId: string, versionId: string): Promise<TransientAvailabilityResult> | null;
   cancel(): void;
   /** The notice has been shown long enough. */
   clearNotice(): void;
@@ -214,7 +221,7 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       const capability = native.capability(REPLAY_EXPORT_VIDEO.width, REPLAY_EXPORT_VIDEO.height, scene.scene.timeline.durationMs);
       if (!capability.capable) { scene.dispose(); set({ phase: 'OFFERED', notice: 'UNAVAILABLE', cause: `INCAPABLE:${capability.reasons.join(',')}` }); return; }
       const audio = ports.audio(prepared.packageId, ports.newCommandId(), presentation);
-      const total = replayExportFrameCount(scene.scene.timeline.durationMs);
+      const total = replayExportSceneFrameCount(scene.scene);
       set({ phase: 'CREATING', percent: 0 });
       const started = startReplayVideoExport({ id: mintReplayVideoFileId(), scene: scene.scene }, {
         native, renderer: ports.renderer(scene.scene, images), liveCall: ports.liveCall,
@@ -266,6 +273,7 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
     },
 
     historical: (replayId, versionId) => ports.historical?.(replayId, versionId) ?? null,
+    attention: (replayId, versionId) => ports.attention?.(replayId, versionId) ?? null,
 
     cancel() {
       run?.cancel();

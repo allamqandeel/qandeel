@@ -34,7 +34,7 @@ import { shotsForCue, type CameraCue, type CameraSituation } from '../cosmos/cam
 import { guidedCameraAt, guidedDurationFor, guidedPath, type GuidedPath } from '../cosmos/camera-motion/path';
 import { frameCamera, ORIGIN_CAMERA, type ShotKind } from '../cosmos/camera-motion/shots';
 import { markOf, marksOf, type ReplayMomentStage } from './stages';
-import type { ReplayCosmosTimeline } from './timeline';
+import { CLOSING_STEP_MS, closingSequenceMs, knowledgeAt, type ReplayCosmosTimeline } from './timeline';
 
 export type { ShotKind };
 
@@ -104,6 +104,43 @@ const situationOf = (stage: ReplayMomentStage, view: ReplayView, topics: readonl
  * Timing is the reference view's (`REPLAY_REFERENCE_VIEW`); the cameras are `view`'s.
  */
 export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: ReadonlyMap<number, ReplayMomentStage>, view: ReplayView): ReplayCameraPlan {
+  // A timeline that carries the guided closing's times is planned with the guided closing's shots: both come from the one
+  // layout below, timed on the reference view, so the times a disclosure is shown at and the shots that show it agree.
+  if (timeline.closingTimesMs === undefined) return layout(timeline, stages, view, null).plan;
+  const rested = layout(timeline, stages, view, CLOSING_DWELL_MS);
+  return (rested.closingMs > CLOSING_GUIDED_MAX_MS ? layout(timeline, stages, view, 0) : rested).plan;
+}
+
+/** The guided closing: how long a closing change rests on the glass after its shots before the next one is shown. */
+export const CLOSING_DWELL_MS = 1200;
+/** The longest a guided closing may run; a longer one drops its rests, and beyond that the uniform sequence stands. */
+export const CLOSING_GUIDED_MAX_MS = 90_000;
+
+/** What a stage draws, as one comparable value: two closing disclosures that draw the same are one visible state. */
+const drawnOf = (stage: ReplayMomentStage): string =>
+  JSON.stringify([stage.list.layers.map((l) => [l.hits.map((h) => h.id), l.labels.map((x) => [x.id, x.text])]), stage.relations, stage.reopened]);
+
+/**
+ * The GUIDED closing (the Product Owner's finding of 2026-12-09): the knowledge that completed after the recording is
+ * shown after the audio as the knowledge before it was — each closing disclosure that CHANGES what the stage draws is
+ * shown once the camera is free, with the very shots the shot table gives that change (a topic approached, a relation
+ * revealed and followed, a Reading's appearance), rests, and only then the next; a disclosure that changes nothing drawn
+ * takes no time. The final map is framed last. Returns the timeline carrying those times (`closingTimesMs`), or the
+ * timeline as it is when there is no sequence to guide (at most one closing disclosure) or the guided closing would run
+ * longer than `CLOSING_GUIDED_MAX_MS` even without its rests (the uniform sequence then stands). Nothing is moved before
+ * the presentation's end, nothing is invented: every time follows from the disclosed stages alone, on the reference view.
+ */
+export function guidedReplayClosing(timeline: ReplayCosmosTimeline, stages: ReadonlyMap<number, ReplayMomentStage>): ReplayCosmosTimeline {
+  if (timeline.closing.length <= 1) return timeline;
+  const bare: ReplayCosmosTimeline = { ...timeline, closingTimesMs: undefined };
+  let laid = layout(bare, stages, REPLAY_REFERENCE_VIEW, CLOSING_DWELL_MS);
+  if (laid.closingMs > CLOSING_GUIDED_MAX_MS) laid = layout(bare, stages, REPLAY_REFERENCE_VIEW, 0);
+  if (laid.times === null || laid.closingMs > CLOSING_GUIDED_MAX_MS) return bare;
+  return { ...timeline, closingTimesMs: laid.times };
+}
+
+/** The one layout: the plan, and (guided: `dwell` not null) the closing's times and how long the closing runs. */
+function layout(timeline: ReplayCosmosTimeline, stages: ReadonlyMap<number, ReplayMomentStage>, view: ReplayView, dwell: number | null): { readonly plan: ReplayCameraPlan; readonly times: number[] | null; readonly closingMs: number } {
   const REF = REPLAY_REFERENCE_VIEW;
   const same = view.width === REF.width && view.height === REF.height;
   const opening = timeline.initialOrdinal === null ? null : stages.get(timeline.initialOrdinal) ?? null;
@@ -113,11 +150,14 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
   const segments: CameraSegment[] = [];
   // Two chains of the same shots: the reference view's times every segment, `view`'s is what is drawn.
   let camRef = initialRef; let cam = initial; let freeAt = 0; let n = 0;
+  /** The guided closing's phase: its segments run after the presentation's end and are not cut by it. */
+  let past = false;
   const push = (kind: ShotKind, ordinal: number, atMs: number, ids: readonly string[], toRef: NasijCamera, to: NasijCamera, fixed?: number, holdBefore = 0): void => {
     const free = freeAt + holdBefore;
     const t0 = Math.max(atMs, free);
     const path = guidedPath(REF, camRef, toRef);
-    const t1 = Math.min(timeline.durationMs, t0 + (fixed ?? guidedDurationFor(path.S)));
+    const natural = t0 + (fixed ?? guidedDurationFor(path.S));
+    const t1 = past ? natural : Math.min(timeline.durationMs, natural);
     if (t1 - t0 < 400) return;
     n += 1;
     segments.push({ id: `S${n}`, kind, t0, t1, source: { ordinal, atMs, ids: [...ids] }, from: cam, to, pathS: same ? path.S : guidedPath(view, cam, to).S });
@@ -144,9 +184,8 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
   const relationKey = (r: { a: string; b: string }) => `${r.a}|${r.b}`;
   const relationsOf = (stage: ReplayMomentStage | null) => new Map((stage?.relations ?? []).map((r) => [relationKey(r), r] as const));
   let relationsBefore = relationsOf(opening);
-  for (const step of timeline.steps) {
-    const stage = stages.get(step.ordinal);
-    if (stage === undefined) continue;
+  /** One disclosure's shots: the cues its stage gives against the stage before it, in v1.2's order. */
+  const disclose = (stage: ReplayMomentStage, step: { readonly ordinal: number; readonly atMs: number }): void => {
     const now = marksOf(stage.list);
     const topics = now.threads.filter((id) => !before.threads.includes(id));
     const readings = now.readings.filter((id) => !before.readings.includes(id));
@@ -172,6 +211,10 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
     if (changed.length > 0) play({ kind: 'RELATION_CHANGED', pairs: changed.map((c) => ({ a: c.r.a, b: c.r.b, established: c.established })) }, stage, now.threads, step.ordinal, step.atMs);
     if (appearance !== null && host !== null && hostId !== undefined) play({ kind: 'KNOWLEDGE_ADDED', topic: hostId, mark: appearance.id }, stage, now.threads, step.ordinal, step.atMs);
     before = now; last = stage; namesBefore = namesOf(stage); reopenedBefore = stage.reopened; relationsBefore = relationsNow;
+  };
+  for (const step of timeline.steps) {
+    const stage = stages.get(step.ordinal);
+    if (stage !== undefined) disclose(stage, step);
   }
   if (last !== null && timeline.steps.length > 0) {
     const room = timeline.durationMs - freeAt;
@@ -181,7 +224,61 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
       push('CLOSING_OVERVIEW', step.ordinal, Math.max(step.atMs, timeline.durationMs - 4000), [], closingRef, same ? closingRef : frameCamera(view, threadPoints(last), 1));
     }
   }
-  return { version: CAMERA_PLAN_VERSION, view, initial, segments, durationMs: timeline.durationMs };
+  // The closing sequence (QRE-02 correction round 01): several disclosures are stepped through AFTER the audio has
+  // ended, so the camera goes out to frame every topic of the final map from the presentation's end — the one segment
+  // that runs past `durationMs`. One closing disclosure (or none) plans nothing here: the plan is exactly as before.
+  let times: number[] | null = null; let closingMs = 0;
+  if (timeline.closing.length > 1 && dwell !== null) {
+    // The guided closing: each closing disclosure that changes what is drawn, at the camera's next free instant, with its
+    // own shots; then the final map.
+    past = true; times = [];
+    let cursor = Math.max(timeline.durationMs, freeAt);
+    let shownAt = timeline.durationMs;
+    let drawn = last === null ? null : drawnOf(last as ReplayMomentStage);
+    for (const ordinal of timeline.closing) {
+      const stage = stages.get(ordinal);
+      const now = stage === undefined ? drawn : drawnOf(stage);
+      if (stage === undefined || now === drawn) { times.push(shownAt); if (stage !== undefined) last = stage; continue; }
+      const at = times.length === 0 ? timeline.durationMs : cursor;
+      const had = segments.length;
+      disclose(stage, { ordinal, atMs: at });
+      times.push(at); shownAt = at; drawn = now;
+      cursor = segments.length > had ? freeAt + dwell : Math.max(cursor, at + CLOSING_STEP_MS);
+    }
+    const final = last as ReplayMomentStage | null;
+    if (final !== null) {
+      const toRef = frameCamera(REF, threadPoints(final), 1);
+      push('CLOSING_OVERVIEW', final.ordinal, cursor, [], toRef, same ? toRef : frameCamera(view, threadPoints(final), 1));
+    }
+    closingMs = Math.max(cursor, freeAt) - timeline.durationMs;
+  } else if (timeline.closing.length > 1) {
+    const final = stages.get(timeline.closing[timeline.closing.length - 1]!);
+    if (final !== undefined) {
+      const toRef = frameCamera(REF, threadPoints(final), 1);
+      const to = same ? toRef : frameCamera(view, threadPoints(final), 1);
+      const path = guidedPath(REF, camRef, toRef);
+      const t0 = Math.max(timeline.durationMs, freeAt);
+      if (path.S > 0) {
+        n += 1;
+        segments.push({ id: `S${n}`, kind: 'CLOSING_OVERVIEW', t0, t1: t0 + guidedDurationFor(path.S), source: { ordinal: final.ordinal, atMs: timeline.durationMs, ids: [] }, from: cam, to, pathS: same ? path.S : guidedPath(view, cam, to).S });
+      }
+    }
+  }
+  return { plan: { version: CAMERA_PLAN_VERSION, view, initial, segments, durationMs: timeline.durationMs }, times, closingMs };
+}
+
+/** The reveal of the last closing disclosure (the frame's REVEAL_MS, pinned equal by the closing-sequence suite). */
+export const CLOSING_SETTLE_MS = 600;
+
+/**
+ * How long the stage keeps moving after the presentation's end: the closing sequence, and the camera's way out to its
+ * overview, whichever ends later (0: at most one closing disclosure — the closing display as it always was).
+ */
+export function replayClosingTailMs(timeline: ReplayCosmosTimeline, plan: ReplayCameraPlan): number {
+  const last = plan.segments[plan.segments.length - 1];
+  const sequence = closingSequenceMs(timeline);
+  // The last closing disclosure is revealed in full (the frame's reveal time) before the stage rests.
+  return Math.max(0, sequence > 0 ? sequence + CLOSING_SETTLE_MS : 0, last === undefined ? 0 : last.t1 - timeline.durationMs);
 }
 
 const paths = new WeakMap<CameraSegment, GuidedPath>();
@@ -206,8 +303,7 @@ export function cameraAt(plan: ReplayCameraPlan, t: number): { readonly camera: 
 export function planFutureViolations(plan: ReplayCameraPlan, timeline: ReplayCosmosTimeline, stages: ReadonlyMap<number, ReplayMomentStage>): string[] {
   const out: string[] = [];
   for (const s of plan.segments) {
-    let visible: number | null = timeline.initialOrdinal;
-    for (const step of timeline.steps) if (step.atMs <= s.t0) visible = step.ordinal;
+    const visible = knowledgeAt(timeline, s.t0);
     const stage = visible === null ? null : stages.get(visible) ?? null;
     const marks = stage === null ? { threads: [], readings: [] } : marksOf(stage.list);
     for (const id of s.source.ids) if (!marks.threads.includes(id) && !marks.readings.includes(id)) out.push(`${s.id}:${id}`);

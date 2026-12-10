@@ -30,6 +30,12 @@ const LEGAL: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     barge_in: ['success', 'refused_expected', 'transport_failure'],
     synthesis: ['success', 'refused_expected', 'overloaded', 'aborted', 'provider_failure', 'transport_failure'],
     synthesis_retry: ['scheduled', 'admission_wait', 'recovered', 'exhausted'],
+    // RECOVERY-01 Task 10 (QRE-02): the provider failure's closed class, why a reply ended unheard, and what became of a
+    // speech onset over a reply (the reversible interruption).
+    synthesis_failure: ['overloaded', 'unavailable', 'network', 'unauthorized', 'rejected', 'first_byte_timeout', 'timeout', 'interrupted', 'empty', 'malformed', 'too_large', 'cancelled', 'credentials'],
+    reply_unheard: ['person_continued', 'next_turn_before_audio', 'next_turn_before_heard', 'barge_in_no_turn'],
+    false_numeric: ['resumed', 'reply_continued', 'kept_turn'],
+    interruption: ['provisional', 'resumed_no_turn', 'resumed_no_speech', 'resumed_false_numeric', 'confirmed_turn', 'confirmed_text', 'confirmed_closing', 'confirmed_cannot_resume'],
     finish: ['unavailable'],
     close: ['unavailable', 'safety_unsettled', 'transport_failure'],
     qandeel_track: ['integrity_failure'],
@@ -85,6 +91,13 @@ const DERIVED: readonly string[] = [
   'VOICE_LIVE_CALL_TURN|finish|unavailable', 'VOICE_LIVE_CALL_TURN|close|unavailable',
   // call-reply.ts backOff(cause): the two causes of a retry.
   'VOICE_LIVE_CALL_TURN|synthesis_retry|scheduled', 'VOICE_LIVE_CALL_TURN|synthesis_retry|admission_wait',
+  // RECOVERY-01 Task 10: call-reply.ts synthesis_failure (the adapter's failure kind, lower-cased); live-call-turn.engine.ts
+  // unheard(cause), resumeProvisional(cause) and confirmProvisional(cause).
+  ...['overloaded', 'unavailable', 'network', 'unauthorized', 'rejected', 'first_byte_timeout', 'timeout', 'interrupted', 'empty', 'malformed', 'too_large', 'cancelled', 'credentials']
+    .map((o) => `VOICE_LIVE_CALL_TURN|synthesis_failure|${o}`),
+  ...['person_continued', 'next_turn_before_audio', 'next_turn_before_heard', 'barge_in_no_turn'].map((o) => `VOICE_LIVE_CALL_TURN|reply_unheard|${o}`),
+  ...['resumed', 'reply_continued', 'kept_turn'].map((o) => `VOICE_LIVE_CALL_TURN|false_numeric|${o}`),
+  ...['resumed_no_turn', 'resumed_no_speech', 'resumed_false_numeric', 'confirmed_turn', 'confirmed_text', 'confirmed_closing', 'confirmed_cannot_resume'].map((o) => `VOICE_LIVE_CALL_TURN|interruption|${o}`),
   // live-reply.service.ts guarded(op): status, stream and cancel.
   ...['status', 'stream', 'cancel'].map((op) => `VOICE_LIVE_REPLY|${op}|transport_failure`),
   // R-1: live-voice-note.service.ts close(): finish carries an unusable transcript's reason, lower-cased - every member of

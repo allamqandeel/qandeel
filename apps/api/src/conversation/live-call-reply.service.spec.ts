@@ -11,8 +11,9 @@ import type { ModelProviderFailureKind } from '../model-router/provider-failure'
 import { LiveCallConversationBinding, type LiveCallReleasedSpeech, type LiveCallReplyRequest } from '../voice/call-turn/live-call-conversation.port';
 import {
   BehavioralResponsePolicyService, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03,
-  VOICE_SPOKEN_REPLY_GUIDANCE_TM_02,
+  VOICE_SELF_HEARING_GUIDANCE_TM_06, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02,
 } from './behavioral-response-policy.service';
+import { spokenLanguageInEffectLine } from '../speech-rendering/spoken-language-continuity';
 import { SafetyResponseGateService } from './safety-response-gate.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
 import type { SupabaseDataApiService } from './supabase-data-api.service';
@@ -102,6 +103,8 @@ function harness(options: {
   hypothesis?: unknown; readingSupply?: { recordReadingSupply: jest.Mock };
   // RECOVERY-01 Task 9: the capability read and the ledger, and what the COMPLETE reply's markers carried.
   replyIntents?: { readCapabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
+  // Task 10 (Workstream A): the language the brain declares on each successive reply (null = it wrote no language).
+  languages?: ReadonlyArray<string | null>;
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -144,10 +147,11 @@ function harness(options: {
       streamOptions.push(opts);
       if (options.stream === 'THROW') throw new Error('provider');
       if (options.stream !== undefined && options.stream !== 'COMPLETE') throw new ModelRouterProviderError('Model generation failed.', options.stream);
-      opts.onRelease('أهلًا بك. ', { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'warm' }], sensitive: false }, hints: [] });
+      const language = options.languages === undefined ? 'ar-EG' : options.languages[requests.length - 1] ?? null;
+      opts.onRelease('أهلًا بك. ', { performance: { language, directions: [{ at: 0, text: 'warm' }], sensitive: false }, hints: [] });
       return {
         kind: 'COMPLETE' as const, text: 'أهلًا بك. كيف حالك؟', tail: 'كيف حالك؟',
-        performance: { language: 'ar-EG', directions: [{ at: 0, text: 'warm' }, { at: 10, text: 'curious, lighter' }], sensitive: false },
+        performance: { language, directions: [{ at: 0, text: 'warm' }, { at: 10, text: 'curious, lighter' }], sensitive: false },
         hints: [], intents: (options.intents ?? { action: null, preferences: [] }) as never, routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 },
       };
     }),
@@ -275,6 +279,42 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
   });
 });
 
+describe('RECOVERY-01 Task 10 (QRE-02 correction, Workstream A) — the spoken language stays in effect across a call\'s replies', () => {
+  it('a reply whose brain declares no language is spoken in the conversation\'s established language, with its own directions', async () => {
+    // QRE-02: the brain declared the language early, then stopped writing the line for the rest of the call.
+    const h = harness({ languages: ['ar-EG', null, null, null] });
+    for (let k = 0; k < 4; k += 1) expect((await h.reply()).kind).toBe('COMPLETE');
+    // Every released piece and tail of every reply carries Egyptian Arabic to the speech route.
+    expect(h.speeches.map((x) => x.performance.language)).toEqual(Array(8).fill('ar-EG'));
+    // The directions are each reply's own (never carried, never invented).
+    expect(h.speeches.slice(2, 4).map((x) => x.performance.directions)).toEqual([[{ at: 0, text: 'warm' }], [{ at: 0, text: 'curious, lighter' }]]);
+    // The brain is told the state from the second reply on, after the static spoken guidance (TM-06 stays the static tail).
+    expect(h.requests[0]!.behavioralGuidance.endsWith(VOICE_SELF_HEARING_GUIDANCE_TM_06)).toBe(true);
+    for (const request of h.requests.slice(1)) expect(request.behavioralGuidance.endsWith(`${VOICE_SELF_HEARING_GUIDANCE_TM_06}\n\n${spokenLanguageInEffectLine('ar-EG')}`)).toBe(true);
+  });
+
+  it('an intentional change is spoken at once and stays; with nothing declared yet the identity follows the text as before', async () => {
+    const h = harness({ languages: [null, 'ar', null, 'ar-EG', null, 'en', null] });
+    for (let k = 0; k < 7; k += 1) await h.reply();
+    const perReply = h.speeches.filter((_, i) => i % 2 === 0).map((x) => x.performance.language);
+    expect(perReply).toEqual([null, 'ar', 'ar', 'ar-EG', 'ar-EG', 'en', 'en']);
+    expect(h.requests[2]!.behavioralGuidance.endsWith(spokenLanguageInEffectLine('ar'))).toBe(true);
+    expect(h.requests[6]!.behavioralGuidance.endsWith(spokenLanguageInEffectLine('en'))).toBe(true);
+  });
+
+  it('is the conversation\'s state: another conversation is untouched, and a typed in-call message neither reads nor changes it', async () => {
+    const h = harness({ languages: ['ar-EG', null, 'en', null] });
+    await h.reply();
+    await h.reply('x', { sessionId: '99999999-9999-4999-8999-999999999999' });
+    expect(h.speeches[2]!.performance.language).toBeNull();
+    // A typed message during the call is answered as text: no spoken guidance, and what it "declares" changes nothing.
+    await h.reply('x', { channel: 'TEXT' });
+    expect(h.requests[2]!.behavioralGuidance).not.toContain(VOICE_SELF_HEARING_GUIDANCE_TM_06);
+    await h.reply();
+    expect(h.speeches.at(-1)!.performance.language).toBe('ar-EG');
+  });
+});
+
 describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
   it('binds itself only when its router streams', () => {
     const h = harness();
@@ -300,7 +340,8 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     // The retrieved exchange comes first, before the window, in call order; the current turn is last.
     expect(request.context.map((m) => m.content)).toEqual(['رحلة رقمها 4471 بكرة', 'سجلتها', ...context.map((m) => m.content)]);
     // RECOVERY-01 Task 8: the spoken reply's guidance is TM-02 then TM-04 (the performance direction); never TM-03.
-    expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`)).toBe(true);
+    // Task 10: then TM-06 (QANDEEL does not hear its own voice). A first reply has no language in effect, so no state line.
+    expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_SELF_HEARING_GUIDANCE_TM_06}`)).toBe(true);
     expect(request.behavioralGuidance).not.toContain(VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03);
     expect([request.path, request.latencyBudgetMs]).toEqual(['FAST', 5_000]);
     expect(h.paths).toEqual(['rpc/call_context_exchanges_v1', 'rpc/call_turn_retrieval_v1']);
