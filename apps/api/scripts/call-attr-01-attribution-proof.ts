@@ -22,8 +22,11 @@
  *   A3  two people's calls evaluated concurrently are each charged to their own payer and Session only;
  *   A4  a Session that is not the payer's is refused by 0170 (42501) before any provider request;
  *   B1  a committed call half is admitted under the durable claim's payer, Session and own committed turn, and settled;
- *   B2  the same item, recovered by ANOTHER worker instance, is attributed exactly as its first attempt;
- *   B3  the boundary refuses (42501) a turn that is not the payer's in that Session, before any provider request;
+ *   B2  the same item, recovered by ANOTHER worker instance, is attributed exactly as its first attempt for every layer
+ *       that still owed an answer, numbered as the turn's second attempt and settled; the answer the first attempt
+ *       already has (RECOVERY-01 Task 10's retry replay: the successful segmentation) is NOT asked or charged again;
+ *   B3  the boundary refuses (42501) a turn that is not the payer's in that Session, before any provider request, and
+ *       neither person's ledger changes;
  *   T1  every voice capability row is restored exactly, and the capability events the proof wrote are gone;
  *   T2  every base table's row count is exactly as before the proof (no fixture residue, the ledger's usage included);
  *   T3  no fixture human, call or ledger row remains.
@@ -521,6 +524,14 @@ async function main(): Promise<void> {
       afterFirst.state === 'RETRY_WAIT' && afterFirst.attempts === 1, afterFirst);
 
     // Another worker instance recovers the same item when its retry falls due (the first instance is gone).
+    // RE-ANCHORED by RECOVERY-01 Task 10 (retry-replay-brain-client.ts): a half retried because a provider attempt FAILED
+    // no longer asks again for the answers it already has. Before Task 10 the recovery repeated the whole chain, so this
+    // proof expected one new row per first-attempt row. Now the first attempt's SUCCEEDED answers (the segmentation) are
+    // replayed in this process - no request, no ledger row - and only the layers that still owe an answer are attempted.
+    // What CALL-ATTR-01 proves is unchanged and is checked on exactly those attempts: payer, Session, source turn, the
+    // attempt number and the settlement. That the reused work is neither requested nor charged twice is checked as well.
+    const isSegmentation = (r: { readonly system: string }) => !r.system.includes('"developments"') && r.system.includes('"units"');
+    const requestsBeforeRecovery = deepseek.requests.length;
     await sql(`UPDATE voice_private.call_analysis_queue SET next_attempt_at = clock_timestamp() WHERE session_id = $1 AND queue_state = 'RETRY_WAIT'`, [p.session]);
     const w2 = worker();
     signal.bind(w2);
@@ -529,17 +540,33 @@ async function main(): Promise<void> {
     await waitFor(async () => (await queueOf(p.session)).some((i) => i.item === userItem.item && i.attempts === 2 && i.state !== 'CLAIMED'), 'B2 the recovered attempt settled');
     await w2.stop();
     signal.bind(null);
-    const b2 = (await ledgerOf(p.user)).slice(b1.length);
-    check('B2 the recovered item, re-claimed by another worker instance, is attributed exactly as its first attempt (payer, Session, turn)',
-      b2.length === b1.length && b2.every((r, k) => r.session === b1[k]!.session && r.turn === b1[k]!.turn && r.family === b1[k]!.family && r.user === p.user),
-      b2.map((r) => [r.family, r.session === p.session, r.turn === userItem.turn, r.attempt]));
-    check('B2 the recovery\'s attempts are numbered after the first (0170 counts per source turn)', b2.every((r) => r.attempt === 2) && b2.every((r) => r.state === settledAs(r)),
-      b2.map((r) => [r.attempt, r.family, r.state]));
+    const afterRecovery = await ledgerOf(p.user);
+    const b2 = afterRecovery.slice(b1.length);
+    const reused = b1.filter((r) => r.state === 'SUCCEEDED_USAGE_REPORTED');
+    const owed = b1.filter((r) => r.state !== 'SUCCEEDED_USAGE_REPORTED');
+    const recoveryRequests = deepseek.requests.slice(requestsBeforeRecovery);
+    check('B2 the first attempt\'s rows are untouched by the recovery (same rows, same order, same settlement and usage)',
+      JSON.stringify(afterRecovery.slice(0, b1.length)) === JSON.stringify(b1), { before: b1.length, after: afterRecovery.length });
+    check('B2 the recovered item, re-claimed by another worker instance, is attributed exactly as its first attempt (payer, Session, turn) for every layer that still owed an answer',
+      owed.length >= 1 && b2.length === owed.length
+        && b2.every((r, k) => r.user === p.user && r.session === p.session && r.turn === userItem.turn && r.session === owed[k]!.session && r.turn === owed[k]!.turn && r.family === owed[k]!.family),
+      b2.map((r) => [r.family, r.user === p.user, r.session === p.session, r.turn === userItem.turn, r.attempt]));
+    check('B2 the work that already succeeded is reused, not repeated: no second provider request and no second ledger row for it',
+      reused.length >= 1 && reused.every((r) => r.family === 'CU_SEGMENTATION')
+        && recoveryRequests.filter(isSegmentation).length === 0 && b2.every((r) => !reused.some((done) => done.family === r.family))
+        && afterRecovery.filter((r) => r.family === 'CU_SEGMENTATION').length === reused.length,
+      { reused: reused.map((r) => r.family), segmentationRequests: recoveryRequests.filter(isSegmentation).length, segmentationRows: afterRecovery.filter((r) => r.family === 'CU_SEGMENTATION').length });
+    check('B2 every provider request of the recovery is an accounted attempt (one ledger row each, none unaccounted)',
+      recoveryRequests.length === b2.length, { requests: recoveryRequests.length, rows: b2.length });
+    check('B2 the recovery\'s attempts are numbered after the first (0170 counts per source turn) and settled once with the reported usage',
+      b2.every((r) => r.attempt === 2) && b2.every((r) => r.state === settledAs(r) && r.completeness === 'COMPLETE' && tokens(r) === 111),
+      b2.map((r) => [r.attempt, r.family, r.state, r.completeness]));
 
     // The boundary itself, as the worker's scope would carry a turn that is not the payer's in that Session.
     const q = await person();
     const beforeTurnRefusal = deepseek.requests.length;
     const refusalsBeforeB3 = refusals.length;
+    const ownerLedgerBeforeB3 = JSON.stringify(await ledgerOf(p.user));
     const config = loadBrainRoleConfig(process.env, 'CU_SEGMENTATION', { timeoutMs: 10_000, maxOutputTokens: 64 });
     const accounted = createStructuredBrain('CU_SEGMENTATION', config, 'CU_SEGMENTATION', productionAiProviderCallAccounting());
     const crossTurn = await runWithAiUsageAttribution({ userId: q.user, sessionId: q.session, sourceTurnId: userItem.turn }, () => accounted.complete(
@@ -550,7 +577,12 @@ async function main(): Promise<void> {
       crossTurn !== 'ADMITTED' && JSON.stringify(refusals.slice(refusalsBeforeB3)) === JSON.stringify([{ rpc: 'begin_ai_provider_call_v1', status: 403, code: '42501' }])
         && deepseek.requests.length === beforeTurnRefusal && (await ledgerOf(q.user)).length === 0,
       { outcome: crossTurn, refusals: refusals.slice(refusalsBeforeB3).map((r) => `${r.rpc} ${r.status} ${r.code}`), providerRequests: deepseek.requests.length - beforeTurnRefusal });
-    check('B3 nothing more was charged to the turn\'s owner', (await ledgerOf(p.user)).length === b1.length * 2);
+    // Both ledgers, row for row: the refused person has none, and the turn's owner has exactly the rows of B1 and B2.
+    const ownerLedgerAfterB3 = await ledgerOf(p.user);
+    check('B3 nothing more was charged to the turn\'s owner: their ledger is row for row what it was before the refused attempt',
+      JSON.stringify(ownerLedgerAfterB3) === ownerLedgerBeforeB3 && ownerLedgerAfterB3.length === b1.length + b2.length,
+      { rows: ownerLedgerAfterB3.length, firstAttempt: b1.length, recovery: b2.length });
+    check('B3 the refused person\'s ledger is empty', (await ledgerOf(q.user)).length === 0);
   } catch (error) {
     failure = error;
   }

@@ -1,8 +1,9 @@
 # QANDEEL RECOVERY-01 Task 10 — `QANDEEL-REAL-EXPERIENCE-02`: Consolidated Implementation Record v1
 
-**Status (closure preparation, 2026-12-10):** `CLOSURE PREPARED / READY FOR PO ACCEPTANCE AND MERGE DECISION — LOCAL AND
-UNCOMMITTED ON BRANCH qre/qandeel-real-experience-02 (BASE 1d3e28c0) — NOT PUSHED, NO PULL REQUEST, NO CI RUN, NOT MERGED,
-NOT DEPLOYED — iOS TESTS OF THIS TASK NOT EXECUTED — REAL-DEVICE RESUMPTION NOT DEMONSTRATED — TASK 11 NOT STARTED`.
+**Status (closure preparation, 2026-12-10):** `CLOSURE PREPARED / READY FOR PO ACCEPTANCE AND MERGE DECISION — DRAFT PR #433 ON BRANCH
+qre/qandeel-real-experience-02 (BASE 1d3e28c0) — CI READ ON 9c5c9ab6 WITH PROPOSED EXCEPTIONS EX-T10-01 … 04 AWAITING THE
+PRODUCT OWNER (§3.4) — NOT MERGED, NOT DEPLOYED — iOS SWIFT HOST TESTS EXECUTED (79 OF 79); THE iOS SIMULATOR xcodebuild TESTS
+NOT EXECUTED — REAL-DEVICE RESUMPTION NOT DEMONSTRATED — TASK 11 NOT STARTED`.
 
 Task 10 is the Product Owner's real acceptance of QANDEEL on a physical Android phone (HONOR), with the approved
 providers: Luna (`gpt-6-luna`), OpenAI `text-embedding-3-small`, Speechmatics, Gemini TTS (`en-us-cruz`) with Task 8's
@@ -135,11 +136,11 @@ were not over an active reply and would still be committed and answered (§4, L-
 
 ### 3.2 Not executed
 
-- **Every iOS test of this task.** `CoreRulesTests.swift` (the two `reopen` tests) and the Swift changes
-  (`ReplyLedger.swift`, `CallEngineCore.swift`, `QandeelVoiceCallModule.swift`) were **not compiled and not run**: no
-  Swift toolchain exists on the development machine, they run only in CI, and no push was authorized. The iOS World gate
-  and the iOS Targeted Gate were not run on this branch.
-- No CI of any kind ran on this branch.
+- **At closure preparation, before the push (superseded by §3.4):** no iOS test of this task had been compiled or run
+  (no Swift toolchain exists on the development machine) and no CI had run on this branch.
+- **After CI on Draft PR #433 (§3.4), still not executed:** the iOS engine + adapters tests under `xcodebuild test` on
+  the iOS simulator, the iOS Release simulator app build producer with its boot smoke, and two of the three iOS Replay
+  gate cells. Their jobs were never given a macOS runner. None is recorded as a pass.
 - The Android engine bridge (`CallAudioEngine.resumeReply`) has no instrumented test; it is covered through the ledger
   rule and the phone session tests.
 
@@ -152,6 +153,75 @@ were not over an active reply and would still be committed and answered (§4, L-
   further paid validation was authorized.
 - The first-reply correction: 3.9 s from the end of the first turn to the reply in the confirmation call (2.7 – 3.8 s
   for the others). The cold-credential cause remains strongly supported, not proven.
+
+### 3.4 CI on Draft PR #433 (read on `9c5c9ab6`, 2026-12-10) and the proposed exceptions
+
+Draft PR #433: `e7fe0bdb` (the task) and `9c5c9ab6` (Mobile CI's lint: the conversation list's two ref writes moved
+out of render into a layout effect; no behaviour changed). The Product Owner reviewed the runs independently. No FAIL,
+cancelled or unexecuted job is recorded as a pass. The exceptions below are PROPOSED; none is approved by this record.
+
+| Check on `9c5c9ab6` | Result |
+|---|---|
+| Mobile CI: fast mobile contract gate (lint included), Android release APK, Android emulator boot smoke | PASS |
+| S8B-06 native call tests: iOS engine + coordinator (`swift test`, macOS host) | **PASS, 79 of 79**, the two `reopen` tests of the reversible interruption among them |
+| S8B-06 native call tests: Android module JUnit (Kotlin) | PASS |
+| iOS Targeted Gate (live call): ITG-01 … ITG-09, on the app built for the iOS simulator from this head | PASS |
+| iOS Targeted Gate: `ITG-T9` | **FAIL** (EX-T10-02) |
+| UI touch checks (separate; never a verdict) | UT-1 FAIL (its flow exceeded its 120 s bound: INFRASTRUCTURE), UT-2 and UT-3 NOT TESTED |
+| iOS World gate: iPhone 17 en, iPhone 17 ar | PASS |
+| iOS World gate: iPhone SE / 16e en | **FAIL**, at "Set the simulator language and prove the driver" (EX-T10-04) |
+| iOS Replay gate: iPhone 17 ar | PASS |
+| iOS Replay gate: iPhone 17 en, iPhone SE / 16e en | **NOT EXECUTED** (cancelled; EX-T10-03) |
+| S8B-06 native call tests: iOS engine + adapters (`xcodebuild test`, iOS simulator) | **NOT EXECUTED** (cancelled; EX-T10-03) |
+| Mobile CI: iOS Release simulator app build producer; its boot smoke (skipped after it) | **NOT EXECUTED** (cancelled; EX-T10-03) |
+| Mobile CI: validation evidence (VAL-01) | FAIL, only as the consequence of the cancelled iOS build producer |
+| API CI `verify-api` | **FAIL** at CALL-ATTR-01 T-2 (16 of 18) on the first PostgREST line; corrected, see EX-T10-01 |
+
+**EX-T10-01 — CALL-ATTR-01 T-2, B2 / B3: the proof's expectations were out of date; CORRECTED, not an exception to keep.**
+- *Cause.* The proof expected a recovered call half to ask again for the whole chain (one new ledger row per
+  first-attempt row). Task 10's retry replay (§2.1, `retry-replay-brain-client.ts`) hands back the segmentation answer
+  the first attempt already has, so the recovery made one attempt (focus resolution), not two. B2 compared two rows with
+  one; B3 counted "twice the first attempt". Every other check passed, the teardown included. The application did what
+  Task 10 intends.
+- *Correction* (`apps/api/scripts/call-attr-01-attribution-proof.ts`; the proof only, no product code). The contract is
+  not weakened. B2 now checks: the first attempt's rows are unchanged by the recovery; every layer that still owed an
+  answer is attempted again under the same payer, Session and source turn; the work that succeeded is neither requested
+  from the provider nor given a second ledger row; every provider request of the recovery is one accounted row; the
+  recovery is numbered attempt 2 and settled once with the reported usage. B3 still requires the 42501 refusal before
+  any provider request, and now compares the turn owner's ledger row for row before and after the refused attempt and
+  requires the refused person's ledger to be empty.
+- *Evidence.* Run locally through a real PostgREST (v16.6) over a throwaway clone of the local experience database,
+  with DeepSeek's transport replaced as the proof always replaces it (no provider, no cost): **22 of 22**, teardown
+  T1 – T3 included; the clone was dropped afterwards. API CI's other PostgREST lines and any step after this one did
+  not run on `9c5c9ab6`, because the loop stops at its first failure: they are NOT EXECUTED on that head.
+- *Limit, stated.* The replay store is one per process. The proof's second worker instance runs in the same process, as
+  it always has. A recovery in another process starts with an empty store and asks for the whole chain as before
+  Task 10; the proof does not exercise that case.
+
+**EX-T10-02 — `ITG-T9` FAIL: the same failure as Task 9.1's EX-T91-01 (`QAN-BL-CI-12`), present on `main` before Task 10.**
+- The failing assertion is the same in three runs: the in-call reply line (`qandeel-reply-action-in-call-<turn>`, the
+  Arabic text) not visible after the tap on the door back to the Conversation. Runs: 48082076824 (Task 9.1 head
+  `870e4e2c`), 48082130109 (`main` `2fd1dd22`, before any Task 10 change), 48576737013 (this head). ITG-01 … ITG-09 pass
+  in all three.
+- Task 9.1's record §21.10 established the cause as the harness and the simulator's dropped synthetic touch, not the
+  app, and the Product Owner authorized that merge with the exception. `QAN-BL-CI-12` stays OPEN.
+- *Not claimed.* This run's simulator log was not re-examined for the dropped touch, so the mechanism is carried from
+  Task 9.1 by the identical signature, not proven again. `ITG-T9` is a FAIL on this head. No product change is proposed.
+
+**EX-T10-03 — four macOS jobs cancelled without running: no runner was given to them.**
+- GitHub's annotation on each: "The job was not acquired by Runner of type hosted even after multiple attempts", with
+  the notice of macOS arm64 capacity constraints. Jobs: iOS engine + adapters (`xcodebuild test`), iOS Release
+  simulator app build producer, iOS Replay gate iPhone 17 en, iOS Replay gate iPhone SE / 16e en. On the earlier head
+  `e7fe0bdb` the same workflows were cancelled when `9c5c9ab6` was pushed.
+- These are NOT EXECUTED on either head. What does stand for iOS native compilation on this head: the Swift package
+  compiled and passed on the macOS host (79 of 79), and the iOS Targeted Gate, the two iPhone 17 World gate cells and
+  the iPhone 17 ar Replay gate cell each built the application for the iOS simulator and ran it. The adapters' own
+  simulator tests have no result.
+
+**EX-T10-04 — iOS World gate, iPhone SE / 16e en: the Maestro driver never proved ready.**
+- The job failed in "Set the simulator language and prove the driver", before any World case: "INFRASTRUCTURE: the
+  driver did not prove ready; one clean recovery", then "INFRASTRUCTURE: driver still not ready" ten minutes later. No
+  case ran on that device: NOT TESTED there. Both iPhone 17 cells passed.
 
 ## 4. Documented limitations (findings; none is waived)
 
