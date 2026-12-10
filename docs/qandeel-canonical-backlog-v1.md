@@ -355,6 +355,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VOICE-16` | Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-AI-10` | Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-VOICE-17` | Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone | `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-18` | Live Call Interruption: Resumption of a Held Reply Was Never Demonstrated on a Real Android Phone, and Its Documented Limits Remain (a False Numeral While QANDEEL Is Silent, an Acknowledgment Written as Letters, a Short Real Numeral Set Aside, the Stored Anchor of a Resumed Reply) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -4729,6 +4731,40 @@ R-12, R-13).
 Status (`VALIDATION — OPEN`), owner and classification (CRITICAL, a mandatory production release blocker) are
 unchanged. The real-provider validation of naming, relations and recovery is `QANDEEL-REAL-EXPERIENCE-02`'s.
 
+Progress note (2026-12-09, RECOVERY-01 Task 10 / `QANDEEL-REAL-EXPERIENCE-02`, the Product Owner's "PO Decisions & Final
+Correction Directive" §4; not a disposition — the item keeps its status, its owner and its CRITICAL / mandatory
+release-blocker classification): the Product Owner's real call of QRE-02 (9 min 45 s, the approved providers) established
+**no deep knowledge**, and the finding is consolidated here. It is NOT resolved by its immediate causes being known.
+Evidence, preserved outside `main` in `E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-02/` (the `qre2` database, the
+experience report, the Correction Round 01 report and its fidelity addendum):
+  - `reading_embeddings = 0`; zero Readings, zero information gaps, zero formal questions for the call;
+  - the Reading path refused its intent `INTENT_NOT_AUTHORIZED` ×22 and the spoken turns' eligibility `ELIGIBILITY_ASR_LOW` ×9;
+  - knowledge establishment was delayed: about two thirds of the call's topic knowledge was committed after the
+    recording ended, and only about four topic changes were committed while it ran;
+  - consequence in the product: the three deeper semantic zoom levels (SESSION / ANALYTICAL / SOURCE) had nothing to
+    show in Live or in Replay, and the guided camera had little meaningful progression inside the recorded conversation.
+  Nothing was fabricated and no empty zoom level was populated artificially. The comprehensive review was not begun inside
+  Task 10; `INTEL-SEMANTIC-REVIEW-01` remains mandatory before production release.
+
+Progress note (2026-12-10, RECOVERY-01 Task 10 / `QANDEEL-REAL-EXPERIENCE-02`, the Product Owner's "Final Targeted
+Correction — Silent Reply Reliability", semantic handoff; not a disposition — status, owner and the CRITICAL / mandatory
+release-blocker classification are unchanged; nothing here is resolved and the review was NOT begun): the findings of the
+Product Owner's third natural call (REAL-03, 2026-12-10, Focus Resolution at `low` as an experimental configuration only)
+are consolidated here for `INTEL-SEMANTIC-REVIEW-01`. Evidence is preserved outside `main` in
+`E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-02/evidence/real-03/` and `QRE-02_NATURAL_CALL_03_EVIDENCE_REPORT_v1.md`
+(the `qre2` database is kept). Confirmed observations (causes are for the review to establish):
+  - incorrect assignment of the call's content to historical topics: no new topic was created for a call about new subjects;
+  - 40 knowledge segments were absorbed by one unrelated, unnamed historical topic (created 2026-12-01), through Thread
+    Continuity;
+  - Live Attention and topic attribution disagreed: the same content was bound to a different topic by each;
+  - unnamed historical topics remain on the map;
+  - no deep knowledge again: no Readings, no information gaps, no formal questions;
+  - the live map stayed static during the call (the live camera moves only for a new topic, relation or Reading, and none
+    was established);
+  - potential Topic Continuity defects (the absorbing behaviour above) — a hypothesis, not yet demonstrated;
+  - the relationship between these results and the Focus Resolution effort level is UNVERIFIED (Focus at `low`: 66 / 66
+    resolutions completed, none timed out; that is a latency result and says nothing about semantic accuracy).
+
 ### `QAN-BL-VOICE-10` — Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker
 
 - **Title / Finding:** in the HONOR session, 12 of 34 call synthesis requests failed. Three are confirmed HTTP 429; seven
@@ -7574,24 +7610,98 @@ from the merge of pull request #432). Nothing here authorizes implementation (BG
 
 ---
 
+### `QAN-BL-VOICE-17` — Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone
+
+- **Origin.** `RECOVERY-01` Task 10 (`QANDEEL-REAL-EXPERIENCE-02`), its closure preparation (2026-12-10)
+  ([Task 10 record](e2e/QANDEEL_RECOVERY_01_TASK_10_REAL_EXPERIENCE_02_IMPLEMENTATION_RECORD_v1.md) §2.3, §3.2, §3.3). Admitted under BG-06 after the identifier was checked free.
+- **Finding.**
+  - Task 10 made the live call's interruption reversible: a speech onset over QANDEEL's reply holds the reply, and it
+    resumes from what was heard when no turn follows. On the phone this needs the native engine to lift its own cut
+    (`ReplyLedger.reopen`, bridged as `resumeReply`).
+  - The Android side was built, unit-tested (10 tests, 0 failures) and used in a real call.
+  - **The iOS side was written and never executed.** `ReplyLedger.swift`, `CallEngineCore.swift`,
+    `QandeelVoiceCallModule.swift` and the two `reopen` tests in `CoreRulesTests.swift` were not compiled and not run:
+    the development machine has no Swift toolchain, they run only in CI, and no push was authorized. No iOS gate ran on
+    the branch.
+  - Until the bridge exists in a build, an iPhone does not offer protocol v4 and keeps the earlier behaviour (a barge-in
+    stops the reply for good). That is safe; it is not the approved behaviour.
+- **Why not current work.** Task 10 was the Android real experience; the Product Owner approved the iOS real experience
+  as Task 11 and authorized no push, CI run or further validation inside Task 10.
+- **Anti-duplication.** Checked against `QAN-BL-VOICE-12` (a reply closed by the next commit keeps playing),
+  `QAN-BL-VOICE-13` (iOS call start), `QAN-BL-CI-04` and `QAN-BL-CI-12` (iOS gates' harness). None holds the reversible
+  interruption on iOS.
+- **Owner.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (established by the Product Owner, 2026-12-10).
+- **Severity.** `MEDIUM`.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.**
+  1. The Swift changes compile and `CoreRulesTests` passes in CI, the two `reopen` tests included.
+  2. On the iPhone, a real call negotiates protocol v4.
+  3. On the iPhone, a held reply is shown resuming after a sound that is not a turn, and stopping for a genuine
+     interruption, with the evidence kept.
+
+Admitted by `RECOVERY-01` Task 10 at its closure preparation (2026-12-10; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-VOICE-18` — Live Call Interruption: Resumption of a Held Reply Was Never Demonstrated on a Real Android Phone, and Its Documented Limits Remain (a False Numeral While QANDEEL Is Silent, an Acknowledgment Written as Letters, a Short Real Numeral Set Aside, the Stored Anchor of a Resumed Reply)
+
+- **Origin.** `RECOVERY-01` Task 10 (`QANDEEL-REAL-EXPERIENCE-02`), its closure preparation (2026-12-10)
+  ([Task 10 record](e2e/QANDEEL_RECOVERY_01_TASK_10_REAL_EXPERIENCE_02_IMPLEMENTATION_RECORD_v1.md) §3.3, §4). Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Documented findings of the reversible interruption and the false numeric transcription correction; the
+  Product Owner kept the current behaviour (2026-12-10) and none is waived:
+  - **Not demonstrated on a device.** No resumption of a held reply was shown on a real Android phone. The confirmation
+    call held no sound without a recognition, and the false-numeric handling was implemented after that call. The
+    engine's interruption observations are not persisted, so a call cannot show afterwards whether a reply resumed.
+  - **A false "0." while QANDEEL is silent** is committed and answered. Two of the three recorded incidents were of this
+    kind. The Product Owner decided not to extend the handling there (it cannot be told from a real numeric answer).
+  - **An acknowledgment the recognizer writes as letters** becomes a turn and is answered.
+  - **A legitimate numeral spoken in under 400 ms over QANDEEL's speech** is set aside (kept as evidence; the reply goes
+    on). 400 ms is measured on three incidents, not a rule of language.
+  - **A resumed reply's stored anchor** ends early by the length of the suspension; the recorded track is truthful.
+  - A reply resumes from the last heard 20 ms packet (possibly mid-word), 0.8 – 1.5 s after the sound; the 800 ms
+    commit can still close a turn mid-thought.
+- **Why not current work.** The Product Owner ordered no further transcription filter, no reopening of the interruption
+  architecture and no additional paid experiment (2026-12-10).
+- **Anti-duplication.** Checked against `QAN-BL-VOICE-12` (a reply closed without a phone barge-in keeps playing: a
+  different defect, still open), `QAN-BL-VOICE-10` (speech capacity) and `QAN-BL-VOICE-17` (the iOS side).
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** One of:
+  - a real Android call shows a held reply resuming, with persisted evidence, and the Product Owner decides each
+    remaining limit (accepts it as permanent, or names the task that corrects it);
+  - the Product Owner decides to close it otherwise.
+
+Admitted by `RECOVERY-01` Task 10 at its closure preparation (2026-12-10; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 65 |
+| `DEFERRED — OWNED` | 66 |
 | `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 26 |
+| `OPEN — UNASSIGNED` | 27 |
 | `CLOSED — TOMBSTONE` | 55 |
-| **Total** | **156** |
+| **Total** | **158** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 78 |
-| `MEDIUM` | 68 |
+| `MEDIUM` | 70 |
 | `LOW` | 8 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`RECOVERY-01` Task 10, `QANDEEL-REAL-EXPERIENCE-02`, its closure preparation, 2026-12-10; local, effective from
+the merge of its pull request):* 158 items (156 before). Admitted under BG-06 (2): `QAN-BL-VOICE-17` (`MEDIUM`,
+`DEFERRED — OWNED`) and `QAN-BL-VOICE-18` (`MEDIUM`, `OPEN — UNASSIGNED`). None tombstoned or re-owned; no severity
+changed. Counted mechanically from the §4 index, one row per ID: 66 / 10 / 27 / 55 by status, 2 / 78 / 70 / 8 by
+severity.
 
 *Recount (`CALL-RELIABILITY-CLOSURE-01` (`RECOVERY-01` Task 9.1), at the Product Owner's conditional merge authorization,
 2026-12-08; effective from the merge of pull request #432):* 156 items (155 before). Admitted under BG-06 (1):
@@ -10029,8 +10139,9 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 
 ### `CALL-RELIABILITY-CLOSURE-01` — Call Reliability Closure (`RECOVERY-01` Task 9.1, the closing change under the Product Owner's Final Closure Directive, 2026-12-08; effective from the merge of its pull request)
 
-- **Lifecycle:** `CLOSED / READY FOR PO MERGE DECISION`. There is one Draft pull request (#432); it is not merged, and the
-  Product Owner's explicit authorization is required. Task 10 is not started
+- **Lifecycle:** `CLOSED / MERGED`. Pull request #432 was merged as `2fd1dd22` (2026-12-08), whose tree equals the
+  reviewed head `870e4e2c`. The merge was made under the Product Owner's conditional authorization, with the documented
+  exceptions EX-T91-01 … 03. Task 10 is not started
   ([record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21).
 - **Paid validation:** complete, USD 1.721999 of 2.00 on the same ledger (record §21.6).
 - **Inherited (BG-05 / BG-08), each disposed of (record §21.8):**
@@ -10075,6 +10186,32 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
     - EX-T91-03, the World gate's S-LAND, X-PAN-ZOOMED and X-PAN-AFTER-PINCH (`QAN-BL-CI-04`, progress note).
   - Admitted under BG-06: `QAN-BL-CI-12` (`MEDIUM`, `OPEN — UNASSIGNED`).
 - **Index after this change: 156 items; 65 / 10 / 26 / 55 by status, 2 / 78 / 68 / 8 by severity.**
+
+### `RECOVERY-01` Task 10 — `QANDEEL-REAL-EXPERIENCE-02` (closure preparation, 2026-12-10; local and uncommitted; effective from the merge of its pull request)
+
+- **Lifecycle:** `CLOSURE PREPARED / READY FOR PO ACCEPTANCE AND MERGE DECISION`. Not pushed, no pull request, no CI run,
+  not merged. The task closes on the Product Owner's final acceptance and merge authorization
+  ([record](e2e/QANDEEL_RECOVERY_01_TASK_10_REAL_EXPERIENCE_02_IMPLEMENTATION_RECORD_v1.md)).
+- **Inherited as owner (BG-05):** none; no item names Task 10 as its owner.
+- **Items naming Task 10 as their real-experience acceptance (BG-08), each disposed of:**
+  - `QAN-BL-INTEL-07` — **still open, unchanged** (`VALIDATION — OPEN`, CRITICAL, a mandatory release blocker). The
+    real-provider experience happened; its findings are the progress notes of 2026-12-09 and 2026-12-10. The review
+    (`INTEL-SEMANTIC-REVIEW-01`) was not begun.
+  - `QAN-BL-MOT-05` — **still deferred**, `DEFERRED — OWNED` by `LIVE-KNOWLEDGE-MOTION-01`, unchanged. Reason: its final
+    acceptance was not given. In the real calls the live map stayed static, because no new topic, relation or Reading
+    formed for it to show; that depends on `QAN-BL-INTEL-07`.
+- **Admitted (BG-06):** `QAN-BL-VOICE-17` (`MEDIUM`, `DEFERRED — OWNED`, Task 11) and `QAN-BL-VOICE-18` (`MEDIUM`,
+  `OPEN — UNASSIGNED`).
+- **Not admitted, with the reason:** Focus Resolution at `low` is an experimental configuration of the experience stack
+  (the code default stays `medium`), a governed setting awaiting the Product Owner's decision.
+- **Unchanged:** `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12`, `QAN-BL-VOICE-13`, `QAN-BL-AI-10`, `QAN-BL-CI-12` and
+  `QAN-BL-CI-04` stay open as they were; every other item keeps its status, severity and owner.
+- **Verification, stated as it is:** the server, phone-session and Android engine tests passed; **no iOS test of this
+  task was executed**; **resumption of a held reply was not demonstrated on a real device** (record §3).
+- **Established as an owner:** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (iPhone 11 Pro Max, iOS 27.2.1; the Product Owner, 2026-12-10). It follows Task
+  10's acceptance and merge, before `RECOVERY-01`'s final closure and `INTEL-SEMANTIC-REVIEW-01`. Nothing here
+  authorizes its start (BG-07).
+- **Index after this change: 158 items; 66 / 10 / 27 / 55 by status, 2 / 78 / 70 / 8 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
@@ -10170,6 +10307,8 @@ Inherited after T-12 closure reconciliation:
 | `COSMOS-CAMERA-MOTION-UNIFICATION-01 — One Camera Foundation for Live, Replay and Exported Video` (`RECOVERY-01` Task 7) | none (Task 6's closing change left Task 7 no item). *The closing change (2026-12-06; one Draft pull request, effective from its merge):* none admitted, none tombstoned, none re-owned; Task 5's three camera obligations dispositioned (record §5); `QAN-BL-INTEL-07` untouched. *Merged as `a0e263a3` (PR #428, 2026-12-07); the post-merge closure change adds a progress note to `QAN-BL-CI-04` (the iOS World gate exception) and changes no count* |
 | `VOICE-RECOVERY — Dynamic Vocal Performance with Gemini` (`RECOVERY-01` Task 8) | `QAN-BL-VOICE-11` (owned since `LIVE-KNOWLEDGE-MOTION-01`; extended into Task 8 by the Product Owner, 2026-12-07). *Final Completion (2026-12-07; Draft PR #430, not closed):* cause demonstrated and corrected (the proof harness's finite scripted source), `DEFERRED — OWNED` → `VALIDATION — OPEN`; physical-device proof outstanding; progress notes on `QAN-BL-VOICE-10` and `QAN-BL-CI-04`; none admitted. *The closing change (2026-12-07; #430, effective from its merge):* `QAN-BL-VOICE-11` tombstoned on the physical-device proof (record §15.5); `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` admitted (each `MEDIUM`); `QAN-BL-VOICE-09`, `-10`, `-12` and `-13` owned by `CALL-RELIABILITY-CLOSURE-01` at the Product Owner's direction; iOS exceptions EX-T8-1 / EX-T8-2 accepted for `16596852` (BG-10); a diagnosis progress note on `QAN-BL-VOICE-10`; `QAN-BL-INTEL-07` untouched |
 | `CALL-RELIABILITY-CLOSURE-01 — Live Call Reliability Closure` (`RECOVERY-01` Task 9.1: after Task 9, completed before Task 10; established by the Product Owner, 2026-12-07) | `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a mandatory release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`, each `DEFERRED — OWNED` by it from `VOICE-RECOVERY`'s closing change; `QAN-BL-CI-11` (assigned by the Product Owner, Addendum v1.3-A), `QAN-BL-VOICE-14`, `QAN-BL-VOICE-15` and `QAN-BL-VOICE-16`, admitted by it (2026-12-08). Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects. It starts only on the Product Owner's explicit authorization; nothing here authorizes implementation (BG-07). *The closing change (the Product Owner's Final Closure Directive, 2026-12-08; Draft PR #432, effective from its merge; record §21.8):* `QAN-BL-VOICE-14`, `-15`, `-16`, `QAN-BL-CI-11` and `QAN-BL-VOICE-09` tombstoned; `QAN-BL-VOICE-10` (still a mandatory release-readiness blocker: about 12 Gemini TTS requests a minute serves one call, not two), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` re-owned to `UNASSIGNED`, `OPEN — UNASSIGNED`; `QAN-BL-AI-10` admitted (`MEDIUM`, `OPEN — UNASSIGNED`); Task 9's C-1 (run) and C-2 (`ITG-T9` in the iOS Targeted Gate) discharged; `QAN-BL-INTEL-07` untouched. It owns no open item |
+| `QANDEEL-REAL-EXPERIENCE-02` (`RECOVERY-01` Task 10; the Product Owner's real acceptance on a physical Android phone) | none owned at kickoff (2026-12-08). *Closure preparation (2026-12-10; local):* admitted `QAN-BL-VOICE-17` and `QAN-BL-VOICE-18`; `QAN-BL-INTEL-07` and `QAN-BL-MOT-05` reconciled, unchanged; none tombstoned |
+| `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (iPhone 11 Pro Max, iOS 27.2.1; established by the Product Owner, 2026-12-10; after Task 10's acceptance and merge, before `RECOVERY-01`'s final closure and `INTEL-SEMANTIC-REVIEW-01`; not started) | `QAN-BL-VOICE-17` (admitted by Task 10's closure preparation) |
 | `PROD-RETRY-01 — Data API 40001 Retry Hazard Closure` | `QAN-BL-PROD-06` — scope amended and resolved in the repository (migration `0150`); re-owned by its closing change to `HOSTED-DEPLOY-01` (not tombstoned: `0150` is not deployed); admitted `QAN-BL-PROD-07` |
 | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `QAN-BL-PROD-06` — the hosted deployment gate; closes only on evidence read on the hosted project itself; `QAN-BL-PROD-08` (admitted by S6-06 CP1; listed here by ACCT-DEL-01); `QAN-BL-PROD-09` (admitted by ACCT-DEL-01's closing change, 2026-10-17, at the Product Owner's direction: a **mandatory condition** — no World opens in production without an automated, fail-closed account-deletion coverage check read on the hosted project); `QAN-BL-PROD-10` (admitted by S6-07's closing change, 2026-10-18: a photo object lost from the store blocks its owner's export bundle); `QAN-BL-PROD-11` (admitted by S8B-07 CP1-B, 2026-11-08; listed here by S8B-07 R-5; narrowed by R-5 to the `TRANSIENT_HANDOVER_DEGRADED` receiver and its alert); `QAN-BL-PROD-12` (admitted by S8B-07 R-5, 2026-11-09: V-24b under CP2-A's real video load, V-35b, Replay / Live Voice pool isolation and the Replay pool's general alerts) |
 | `PROD-RETRY-02 — Post-v16 Data API Retry Semantics` | `QAN-BL-PROD-07` |

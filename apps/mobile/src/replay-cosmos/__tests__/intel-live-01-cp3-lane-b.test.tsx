@@ -14,7 +14,7 @@ import { Canvas } from '@shopify/react-native-skia';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { ProvisionalAttention } from '../../call/provisional-attention';
-import type { AttentionMark } from '../../cosmos/core/stage';
+import { ATTENTION_FIELD, attentionFieldOf, type AttentionMark } from '../../cosmos/core/stage';
 import { attentionMarksOf } from '../../cosmos/product/owners/personal';
 import { prepareStage } from '../../cosmos/skia/prepare';
 import { CROSS, MOMENTS, REPLAY, RUN0, RUN1, VERSION, moment, pace } from '../../original-audio/__fixtures__/replay-audio-world';
@@ -27,12 +27,13 @@ import type { ReplayHistoryMoment } from '../../runtime-entry';
 import { replayAttentionLane, replayAttentionMarks, replayAttentionTrack, type ReplayAttentionTimeline } from '../attention-lane';
 import { buildReplayCameraPlan } from '../camera-plan';
 import { attentionAt, attentionOnFrame, buildReplayEventTimeline } from '../event-track';
-import { replayCosmosFrame, replayFrameFacts, type ReplayCosmosScene, type ReplayFrameAttention, type ReplayFrameStage } from '../frame';
+import { replayExportSchedule } from '../export-schedule';
+import { replayAttentionAbout, replayCosmosFrame, replayFrameFacts, type ReplayCosmosScene, type ReplayFrameAttention, type ReplayFrameStage } from '../frame';
 import { replayPresentationClock, type ReplayPresentationClock } from '../presentation-clock';
 import { replayStageTimeline } from '../stage-timeline';
 import { emptyReplayStage, replayAttentionStage, type ReplayMomentStage } from '../stages';
 import { buildReplayCosmosTimeline, causalFrame, type ReplayCosmosTimeline } from '../timeline';
-import { STAGES, VIEW, sceneOf } from '../__fixtures__/synthetic-history';
+import { STAGES, VIEW, sceneOf, stageOf } from '../__fixtures__/synthetic-history';
 
 const FPS = 30;
 const paceOf = (m: ReplayHistoryMoment): number => readingPaceMs(m.text ?? '');
@@ -272,11 +273,11 @@ function attentionOf(timeline: ReplayAttentionTimeline): ReplayFrameAttention {
   const made = new Map<string, ReplayFrameStage>();
   return {
     timeline,
-    stageOf(base, state) {
-      const key = `${base.stage.ordinal}|${[...state.keys()].join(',')}`;
+    stageOf(base, state, about = null) {
+      const key = `${base.stage.ordinal}|${about?.id ?? ''}|${[...state.keys()].map((k) => `${k}=${state.get(k)!.eventId}`).join(',')}`;
       let variant = made.get(key);
       if (variant === undefined) {
-        const stage = replayAttentionStage(base.stage, replayAttentionMarks(state), false);
+        const stage = replayAttentionStage(base.stage, replayAttentionMarks(state), false, about);
         variant = { stage, prepared: prepareStage(stage.list) };
         made.set(key, variant);
       }
@@ -369,6 +370,60 @@ describe('CP3 · the frame draws Lane B over Lane A, and the export\'s facts agr
     for (let f = 0; f <= frames; f += 1) {
       expect(replayFrameFacts(s, Math.min((f * 1000) / FPS, CLOCK.durationMs)).attention).toEqual([...attentionOnFrame(LANE, f).keys()]);
     }
+  });
+
+  it('QRE-02 correction: the schedule of the video draws every change of the lane (a new subject, and new words on the same subject), never reusing the frame before it', () => {
+    // «manager» is set again inside the same call with new words: the subject list is unchanged, what is drawn is not.
+    const again = [EVENTS[0]!, { ...EVENTS[0]!, seq: 2, label: 'the new manager', anchor: { runIndex: 0, fileMs: 3_000 }, floor: produced(0, 3_600) }];
+    const lane = laneOf(bound(again))!;
+    const s = { ...scene(), attention: attentionOf(lane) };
+    const frames = [...replayExportSchedule(s)];
+    for (const step of lane.steps) {
+      const first = frames.find((f) => f.t >= step.atMs)!;
+      expect(first.reuse).toBe(false);
+      expect(first.facts.attention).toEqual([...attentionAt(lane, first.t).keys()]);
+    }
+    const before = replayFrameFacts(s, R0 + 3_599); const after = replayFrameFacts(s, R0 + 3_600);
+    expect(after.attention).toEqual(before.attention);
+    expect(after.attentionKey).not.toBe(before.attentionKey);
+    expect(tree(s, R0 + 3_600)).toMatch(/"text":"the new manager"/u);
+  });
+
+  it('QRE-02 correction: in a close view the unassociated attention keeps its own field of the view, outside the topic’s orbit; WORLD is unchanged', () => {
+    // Two topics far apart (as a real conversation's are): the embers' own centre lies between them, off a close view's glass.
+    const far = stageOf(1, { threads: [{ id: 'a1', x: -260, y: -340 }, { id: 'b2', x: 240, y: 420 }], readings: [] }, { a1: 'work', b2: 'family' });
+    const marks = replayAttentionMarks(attentionAt(LANE, R0 + 2_000));
+    expect(marks.map((m) => m.entityId)).toEqual([null]);
+    const a1 = far.list.layers[1]!.hits.find((h) => h.id === 'THREAD:a1')!;
+    const close = { cx: a1.x, cy: a1.y + 26 / 8, scale: 8 };
+    const embers = (stage: ReplayMomentStage, rung: number) => stage.list.layers[rung]!.labels.filter((l) => l.id.startsWith('ATTENTION:'));
+    const onGlass = (stage: ReplayMomentStage, rung: number, camera: { cx: number; cy: number; scale: number }) => embers(stage, rung)
+      .every((l) => Math.abs((l.x - camera.cx) * camera.scale) < VIEW.width / 2 && Math.abs((l.y - camera.cy) * camera.scale) < VIEW.height / 2);
+    // The defect: placed about the centre of both topics, the ember is off the glass of the close view.
+    const plain = replayAttentionStage(far, marks, false);
+    expect(onGlass(plain, 1, close)).toBe(false);
+    // The field is a place of the VIEW (beneath its centre), whatever the view rests on - a topic or none.
+    const about = replayAttentionAbout(close)!;
+    expect(about).toEqual(attentionFieldOf(close));
+    expect([about.x, about.y, about.fromRung]).toEqual([close.cx, close.cy + ATTENTION_FIELD.below / 8, 1]);
+    expect(replayAttentionAbout({ cx: 0, cy: 0, scale: 8 })).not.toBeNull();
+    const aimed = replayAttentionStage(far, marks, false, about);
+    expect(onGlass(aimed, 1, close)).toBe(true);
+    // It is not the viewed topic's: every ember lies beyond the orbit a topic's own Readings keep (62..114 pt at the rung).
+    for (const l of embers(aimed, 1)) expect(Math.hypot(l.x - a1.x, l.y - a1.y) * 8).toBeGreaterThan(114);
+    for (const rung of [2, 3, 4]) expect(embers(aimed, rung).length).toBe(1);
+    // WORLD is unchanged, and nothing of Lane A moves: the same bodies, lines and names at every rung.
+    expect(aimed.list.layers[0]).toEqual(plain.list.layers[0]);
+    for (const rung of [0, 1, 2, 3, 4]) {
+      expect(aimed.list.layers[rung]!.hits).toEqual(far.list.layers[rung]!.hits);
+      expect(aimed.list.layers[rung]!.labels.filter((l) => !l.id.startsWith('ATTENTION:'))).toEqual(far.list.layers[rung]!.labels);
+    }
+    // A mark with an established topic stays that topic's glow: no ember, in the field or anywhere.
+    const bound = replayAttentionStage(far, [{ ...marks[0]!, entityId: 'THREAD:a1' }], false, about);
+    expect(embers(bound, 1)).toEqual([]);
+    // A WORLD view names no field: the stage is exactly as it was.
+    expect(replayAttentionAbout({ cx: 0, cy: 0, scale: 1.4 })).toBeNull();
+    expect(replayAttentionStage(far, marks, false, null).list.digest).toBe(plain.list.digest);
   });
 
   it('C3 · seek back and forth, restart: the frame and its facts at t are the same however t was reached', () => {

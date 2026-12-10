@@ -42,6 +42,8 @@ export type LiveCallSessionEvent =
   | { readonly source: 'session'; readonly event: { readonly type: 'muteSent'; readonly muted: boolean; readonly captureMs: number; readonly cause: 'PERSON' | 'HOLD' } }
   | { readonly source: 'session'; readonly event: { readonly type: 'holdBeforeActive' } }
   /** QAN-BL-VOICE-12: the queued audio of reply `callTurnIndex`, which the server had closed, was cut and not played. */
+  /** RECOVERY-01 Task 10 (v4): REPLY_RESUME for reply `callTurnIndex`: taken up again from `fromChunkSeq`, or not (`resumed` false). */
+  | { readonly source: 'session'; readonly event: { readonly type: 'replyResume'; readonly callTurnIndex: number; readonly fromChunkSeq: number; readonly resumed: boolean } }
   | { readonly source: 'session'; readonly event: { readonly type: 'staleReplyCut'; readonly callTurnIndex: number; readonly cause: StaleReplyCause } };
 
 export type StaleReplyCause = 'COMMITTED' | 'REPLY_END' | 'NEWER_REPLY';
@@ -101,7 +103,9 @@ export class LiveCallSession {
     this.engine = options.engine;
     this.playoutIntervalMs = options.playoutIntervalMs ?? 200;
     // RB-2 / M-2: v2 (clock marks) is offered only when the engine can resolve a certified capture position (Android).
-    this.client = new LiveCallClient({ ...options, offerClockMarks: typeof options.engine.clockMark === 'function', onEvent: (event) => this.onClient(event) });
+    this.client = new LiveCallClient({ ...options, offerClockMarks: typeof options.engine.clockMark === 'function',
+      // RECOVERY-01 Task 10: v4 (REPLY_RESUME) only when the engine can lift its own cut.
+      offerReplyResume: typeof options.engine.resumeReply === 'function', onEvent: (event) => this.onClient(event) });
   }
 
   start(): void {
@@ -209,6 +213,16 @@ export class LiveCallSession {
           this.cutClosed(this.queuedTurn, 'REPLY_END');
         }
         return;
+      case 'replyResume': {
+        // RECOVERY-01 Task 10 (v4): no turn followed the onset that cut this reply, so it plays on. Only the reply cut here
+        // by the person's onset, and only while the server has not closed it: a superseded reply never comes back.
+        const { callTurnIndex, fromChunkSeq } = event.message;
+        const resumed = callTurnIndex >= this.closedBelow && callTurnIndex === this.cutThrough && !this.held
+          && this.engine.resumeReply?.(callTurnIndex, fromChunkSeq) === true;
+        if (resumed) this.cutThrough = callTurnIndex - 1;
+        this.emit({ source: 'session', event: { type: 'replyResume', callTurnIndex, fromChunkSeq, resumed } });
+        return;
+      }
       case 'connection':
         if (event.phase === 'OPEN') {
           this.connection += 1;

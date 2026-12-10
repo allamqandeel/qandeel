@@ -13,6 +13,7 @@ import type { FocusResolutionProvider } from './focus-resolution-provider.types'
 import { BrainFocusResolutionProvider } from './brain-focus-resolution.provider';
 import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { withRetryReplay } from '../model-router/retry-replay-brain-client';
 
 /** The focus-resolution binding actually used for one exchange. */
 export interface FocusResolutionBinding {
@@ -37,7 +38,7 @@ export function brainFocusResolutionBinding(
   return () => {
     const config = loadFocusResolutionBrainConfig(environment);
     return {
-      provider: new BrainFocusResolutionProvider(config, createStructuredBrain('FOCUS_RESOLUTION', config, 'FOCUS_RESOLUTION', accounting)),
+      provider: new BrainFocusResolutionProvider(config, withRetryReplay('FOCUS_RESOLUTION', createStructuredBrain('FOCUS_RESOLUTION', config, 'FOCUS_RESOLUTION', accounting))),
       providerName: config.provider,
       providerModel: config.model,
     };

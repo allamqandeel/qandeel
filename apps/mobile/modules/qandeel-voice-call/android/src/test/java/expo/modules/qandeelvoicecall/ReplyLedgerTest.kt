@@ -64,6 +64,44 @@ class ReplyLedgerTest {
     assertEquals(2L, ledger.refusedLate)
   }
 
+  // RECOVERY-01 Task 10 (protocol v4, REPLY_RESUME).
+  @Test
+  fun aReopenedReplyIsAdmittedAgainFromTheChunkNamedAndItsMarkKeepsRising() {
+    val ledger = ReplyLedger()
+    play(ledger, 2, 20)
+    ledger.advance(5 * 480)
+    assertEquals(ReplyLedger.Mark(2, 6, 140), ledger.cut(2, 7 * 480 + 100))
+    assertEquals(ReplyLedger.Admit.LATE_AFTER_CUT, ledger.admit(2, 7))
+    assertTrue(ledger.reopen(2, 7))
+    assertEquals("a chunk already heard is not played again", ReplyLedger.Admit.REPEATED_OR_REORDERED, ledger.admit(2, 6))
+    assertEquals(ReplyLedger.Admit.ACCEPT, ledger.admit(2, 7))
+    assertTrue(ledger.stillPlayable(2))
+    assertTrue(ledger.booked(2, 7, 140, 40_000, frames))
+    assertEquals(ReplyLedger.Mark(2, 7, 160), ledger.advance(40_000 + frames))
+    assertEquals("every older reply stays refused", ReplyLedger.Admit.LATE_AFTER_CUT, ledger.admit(1, 0))
+    // It can be cut again, and reopened again.
+    assertNull(ledger.cut(2, 40_000 + frames))
+    assertEquals(ReplyLedger.Admit.LATE_AFTER_CUT, ledger.admit(2, 8))
+    assertTrue(ledger.reopen(2, 8))
+    assertEquals(ReplyLedger.Admit.ACCEPT, ledger.admit(2, 8))
+    assertEquals(2L, ledger.reopened)
+  }
+
+  @Test
+  fun onlyTheNewestReplyThatWasCutCanBeReopened() {
+    val ledger = ReplyLedger()
+    play(ledger, 2, 5)
+    assertFalse("not cut", ledger.reopen(2, 0))
+    ledger.cut(2, 0)
+    assertFalse("another reply", ledger.reopen(1, 0))
+    assertFalse("another reply", ledger.reopen(3, 0))
+    assertFalse(ledger.reopen(2, -1))
+    assertEquals(ReplyLedger.Admit.ACCEPT, ledger.admit(3, 0))
+    assertFalse("a newer reply was admitted since: the old one never comes back", ledger.reopen(2, 0))
+    assertEquals(ReplyLedger.Admit.LATE_AFTER_CUT, ledger.admit(2, 0))
+    assertEquals(0L, ledger.reopened)
+  }
+
   @Test
   fun aCutWithNothingNewHeardKeepsTheLastMark() {
     val ledger = ReplyLedger()

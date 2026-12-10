@@ -14,7 +14,7 @@
  */
 import type { DisclosedThreadRelation, ThreadRelationKind } from '@qandeel/runtime';
 import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../cosmos/core/adapters';
-import type { AttentionMark, SceneInput, Stage, StageHit, StageWords } from '../cosmos/core/stage';
+import type { AttentionField, AttentionMark, SceneInput, Stage, StageHit, StageWords } from '../cosmos/core/stage';
 import type { MapScene } from '../map';
 
 /** The production owners' scene origin (owner-core ORIGIN). */
@@ -74,10 +74,18 @@ export function emptyReplayStage(): ReplayMomentStage {
  * always holds the person's field during a call; the Replay's, before its first disclosure, has nothing in it) — embers
  * only, nothing of Lane A invented. The camera plan and Lane A's stage are untouched.
  */
-export function replayAttentionStage(stage: ReplayMomentStage, marks: readonly AttentionMark[], rtl: boolean): ReplayMomentStage {
+
+/**
+ * QRE-02 correction round 01 (`about`): the field of a CLOSE view (`attentionFieldOf`, the rule Live uses too). The
+ * embers are placed about the centre of every topic, which a close view of one topic does not show: for as long as the
+ * guided camera held such a view, the call's in-speech attention was drawn off the glass (QRE-02: five and a half minutes
+ * of one still topic). With `about`, the rungs from THREAD down lay the embers in the view's own field, which belongs to
+ * no topic; WORLD is unchanged. Null / absent: exactly as before.
+ */
+export function replayAttentionStage(stage: ReplayMomentStage, marks: readonly AttentionMark[], rtl: boolean, about: AttentionField | null = null): ReplayMomentStage {
   const bare = stage.rungs.every((input) => input === null);
   const field = (): SceneInput => ({ world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities: [], focusId: null, fringe: 0, rtl });
-  const byRung = stage.rungs.map((input) => (input === null ? (bare ? field() : null) : input)).map((input) => (input === null ? null : { ...input, attention: marks }));
+  const byRung = stage.rungs.map((input) => (input === null ? (bare ? field() : null) : input)).map((input) => (input === null ? null : { ...input, attention: marks, ...(about === null ? {} : { attentionAbout: { x: about.x, y: about.y, fromRung: about.fromRung } }) }));
   const { list, held } = personalDrawList(byRung);
   return { ordinal: stage.ordinal, list, held, hosts: stage.hosts, rungs: stage.rungs, reopened: stage.reopened, relations: stage.relations };
 }

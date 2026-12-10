@@ -404,8 +404,9 @@ describe('CALL-ATTR-01 T-1: committed call analysis through the production compo
 
 describe('CTKL-01 T6-B R3: ConversationModule derives the call-analysis claim bound from the layers\' configured timeouts', () => {
   it('reads each layer\'s own default, an environment override when it is a positive integer, and the unit batch', () => {
-    expect(callAnalysisChainTimeouts({})).toEqual({ segmentationMs: 5_000, focusMs: 8_000, threadMs: 8_000, continuityMs: 8_000, unitsPerHalf: 64 });
+    // QRE-02 correction round 01 RE-ANCHOR: the focus bound is the measured 16 s (focus-resolution-provider.config.ts). Previous pins: focusMs 8_000, bound 6_164_000.
+    expect(callAnalysisChainTimeouts({})).toEqual({ segmentationMs: 5_000, focusMs: 16_000, threadMs: 8_000, continuityMs: 8_000, unitsPerHalf: 64 });
     expect(callAnalysisChainTimeouts({ FOCUS_RESOLUTION_TIMEOUT_MS: '2000', CU_SEGMENTATION_TIMEOUT_MS: 'x' })).toMatchObject({ segmentationMs: 5_000, focusMs: 2_000 });
-    expect(callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts({}))).toBe(6_164_000);
+    expect(callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts({}))).toBe(8_212_000);
   });
 });

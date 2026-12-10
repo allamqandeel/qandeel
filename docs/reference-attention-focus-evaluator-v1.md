@@ -130,6 +130,6 @@ Every prepared result carries `evaluatorVersion`, `policyVersion`, `provider`,
 ## Configuration
 
 `FOCUS_RESOLUTION_PROVIDER` (`OPENAI`), `OPENAI_API_KEY`, `FOCUS_RESOLUTION_MODEL`
-(default `gpt-5-mini`), `FOCUS_RESOLUTION_TIMEOUT_MS` (1000..20000, default 8000).
+(default `gpt-5-mini`), `FOCUS_RESOLUTION_TIMEOUT_MS` (1000..20000, default 16000; 8000 until `RECOVERY-01` Task 10, which set it from measurement: at 8 s the bound cut answers in progress).
 Nothing reads these at bootstrap; `OpenAiFocusResolutionProvider.fromEnvironment()` is
 the only reader, and no runtime path calls it in T-03B1a.

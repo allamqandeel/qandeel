@@ -15,6 +15,9 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
   /** CTKL-01 (D-CTKL-05): the upgrade's validated zone, when a test gives one. */
   timeZone?: string;
   private qandeelEnd = 0;
+  /** Task 10: a v4 phone (REPLY_RESUME) when true; the resumes sent, in order. */
+  reversible = false;
+  readonly resumes: Array<{ callTurnIndex: number; fromChunkSeq: number; audioBefore: number }> = [];
 
   constructor(
     readonly userId = '00000000-0000-4000-8000-0000000000a1',
@@ -57,6 +60,16 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
 
   send(message: ServerMessage): void {
     this.sent.push(message);
+  }
+
+  canResumeReply(): boolean {
+    return this.reversible;
+  }
+
+  resumeReply(callTurnIndex: number, fromChunkSeq: number): boolean {
+    if (!this.reversible) return false;
+    this.resumes.push({ callTurnIndex, fromChunkSeq, audioBefore: this.replyAudio.length });
+    return true;
   }
 
   sendReplyAudio(packet: ReplyAudioPacket): void {

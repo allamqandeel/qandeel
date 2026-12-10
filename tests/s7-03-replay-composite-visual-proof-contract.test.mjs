@@ -323,7 +323,9 @@ const DETECTORS = {
     // moment's completion (an audio window's END), and a missing availability is never filled in. Previous pin:
     // Math.max(available, m.windowStartMs, previous) with `recorded ?? m.windowStartMs`.
     const timeline = c('timeline.ts');
-    if (!/Math\.max\(available, m\.windowStartMs, m\.completeAtMs, previous\)/u.test(timeline)) out.push('a disclosure never precedes its availability, its moment, its speech, or the knowledge it contains');
+    // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, the closing sequence): the instant also takes notBefore (a trailing
+    // AFTER_END moment of a certifying run is never shown before the recordings' end). Every earlier bound is kept.
+    if (!/Math\.max\(available, notBefore, m\.windowStartMs, m\.completeAtMs, previous\)/u.test(timeline)) out.push('a disclosure never precedes its availability, its moment, its speech, or the knowledge it contains');
     if (!/const available = recorded \?\? -Infinity;/u.test(timeline)) out.push('a missing availability is never filled in with a time');
     // RB-2 / S4 RE-ANCHOR (PO S4 execution directive, 2026-11-24; RB-2 contract v1.1 §6.2 / §7): availability is typed
     // (RECORDED{atMs} | AFTER_END | UNRECORDED) and the policy is the caller's `mode`. Previous pin:
@@ -334,7 +336,10 @@ const DETECTORS = {
     // a disclosure at the PRESENTATION's end is the closing knowledge (drawn only at t = durationMs); one at or after the end
     // of a shorter scope is still listed after it. Previous pin: `if (d.at >= endMs) { afterEnd.push(d.m.ordinal); continue; }`.
     if (!/if \(d\.at >= endMs\) \{\n\s+if \(endMs === totalMs\) \{ closing\.push\(d\.m\.ordinal\); if \(d\.recorded === null\) unrecorded\.push\(d\.m\.ordinal\); \} else afterEnd\.push\(d\.m\.ordinal\);/u.test(timeline)) out.push('a disclosure at or after the end is listed (the closing knowledge at the presentation\'s end), never pulled back into the last frame');
-    if (!/if \(t >= timeline\.durationMs && timeline\.closing\.length > 0\)/u.test(timeline)) out.push('the closing knowledge is visible at the presentation\'s end and never before');
+    // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, the closing sequence; the Product Owner's decision of 2026-12-09): the
+    // closing knowledge is stepped through AFTER the presentation's end, so the guard lives in closingIndexAt: no closing
+    // disclosure has an index before the end. Previous pin: `if (t >= timeline.durationMs && timeline.closing.length > 0)`.
+    if (!/if \(n === 0 \|\| !\(t >= timeline\.durationMs\)\) return -1;/u.test(timeline)) out.push('the closing knowledge is visible at the presentation\'s end and never before');
     // S4-CORRECTION-01: CERTIFIED means every moment RECORDED (AFTER_END — no certified position inside the recordings — refuses
     // it like UNRECORDED), and no moment without a certified instant is ever given one. Previous pins: the refusal tested
     // `=== 'UNRECORDED'`, and AFTER_END was `Infinity` (never inside the Replay; one such moment blanked every later one).
@@ -586,16 +591,19 @@ const PLANTED = [
   // drift clock is the frame's `driftMs` input, presentation time `t` by default. Previous plant anchor: 'const clock = t / 1000;'.
   ['a frame reading the wall clock', 'cosmosViolations', edit('cosmos', 'frame.tsx', 'const clock = driftMs / 1000;', 'const clock = Date.now() / 1000;')],
   ['the live Personal owner in the Replay', 'cosmosViolations', add('cosmos', 'owner.ts', "import { createPersonalCosmosOwner } from '../cosmos/product/owners/personal';")],
-  ['a disclosure at its moment, not its availability', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'Math.max(available, m.windowStartMs, m.completeAtMs, previous)', 'Math.max(m.windowStartMs, m.completeAtMs, previous)')],
+  // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, the closing sequence): the disclosure instant also takes `notBefore` (a
+  // trailing AFTER_END moment of a certifying run is not shown before the recordings' end), and the closing is indexed by
+  // `closingIndexAt`. The same three negatives, planted in the lines as they now read.
+  ['a disclosure at its moment, not its availability', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'Math.max(available, notBefore, m.windowStartMs, m.completeAtMs, previous)', 'Math.max(notBefore, m.windowStartMs, m.completeAtMs, previous)')],
   // PR #404 RB-1 plants: each must be caught.
-  ['analysis before speech (the window start again)', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'Math.max(available, m.windowStartMs, m.completeAtMs, previous)', 'Math.max(available, m.windowStartMs, previous)')],
+  ['analysis before speech (the window start again)', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'Math.max(available, notBefore, m.windowStartMs, m.completeAtMs, previous)', 'Math.max(available, notBefore, m.windowStartMs, previous)')],
   ['a missing availability filled in with the window start', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'const available = recorded ?? -Infinity;', 'const available = recorded ?? m.windowStartMs;')],
   ['a missing availability passed off as RECORDED', 'cosmosViolations', edit('cosmos', 'timeline.ts', "availability: d.recorded === null ? 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY' : 'RECORDED'", "availability: 'RECORDED'")],
   // RB-2 / S4 plants: each must be caught.
   ['a certified timeline drawing an uncertified moment', 'cosmosViolations', edit('cosmos', 'timeline.ts', "if (options.mode === 'CERTIFIED' && moments.some", "if (options.mode === 'NEVER' && moments.some")],
   ['an AFTER_END moment given an instant it never had', 'cosmosViolations', edit('cosmos', 'timeline.ts', "const recorded = a.kind === 'RECORDED' ? a.atMs : null;", "const recorded = a.kind === 'RECORDED' ? a.atMs : a.kind === 'AFTER_END' ? m.completeAtMs : null;")],
   ['the closing knowledge pulled into the last frame', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'if (d.at >= endMs) {\n      if (endMs === totalMs)', 'if (d.at > endMs) {\n      if (endMs === totalMs)')],
-  ['the closing knowledge shown before the end', 'cosmosViolations', edit('cosmos', 'timeline.ts', "if (t >= timeline.durationMs && timeline.closing.length > 0)", "if (t >= timeline.durationMs - 1000 && timeline.closing.length > 0)")],
+  ['the closing knowledge shown before the end', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'if (n === 0 || !(t >= timeline.durationMs)) return -1;', 'if (n === 0 || !(t >= timeline.durationMs - 1000)) return -1;')],
   ['a neutral stage that opens on knowledge', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'initialOrdinal: null, steps: [],', 'initialOrdinal: moments[0]!.ordinal, steps: [],')],
   ['a timing gap made neutral again (the superseded policy)', 'cosmosViolations', edit('cosmos', 'stage-timeline.ts', "if (availability.kind !== 'BOUND') {\n    return sourceOrder(", "if (availability.kind !== 'BOUND') {\n    return neutral(")],
   ['a NOT_FOUND version drawn by source order', 'cosmosViolations', edit('cosmos', 'stage-timeline.ts', "if (availability?.kind === 'NOT_FOUND') {", "if (availability?.kind === 'NEVER') {")],

@@ -58,6 +58,41 @@ final class ReplyLedgerTests: XCTestCase {
     XCTAssertEqual(ledger.refusedLate, 2)
   }
 
+  // RECOVERY-01 Task 10 (protocol v4, REPLY_RESUME): the same rules as ReplyLedgerTest.kt.
+  func testAReopenedReplyIsAdmittedAgainFromTheChunkNamedAndItsMarkKeepsRising() {
+    let ledger = ReplyLedger()
+    play(ledger, 2, 20)
+    _ = ledger.advance(5 * 480)
+    XCTAssertEqual(ledger.cut(2, 7 * 480 + 100), ReplyLedger.Mark(callTurnIndex: 2, chunkSeq: 6, playedMs: 140))
+    XCTAssertEqual(ledger.admit(2, 7), .LATE_AFTER_CUT)
+    XCTAssertTrue(ledger.reopen(2, 7))
+    XCTAssertEqual(ledger.admit(2, 6), .REPEATED_OR_REORDERED)
+    XCTAssertEqual(ledger.admit(2, 7), .ACCEPT)
+    XCTAssertTrue(ledger.stillPlayable(2))
+    XCTAssertTrue(ledger.booked(2, 7, 140, startFrame: 40_000, frames: frames))
+    XCTAssertEqual(ledger.advance(40_000 + frames), ReplyLedger.Mark(callTurnIndex: 2, chunkSeq: 7, playedMs: 160))
+    XCTAssertEqual(ledger.admit(1, 0), .LATE_AFTER_CUT)
+    XCTAssertNil(ledger.cut(2, 40_000 + frames))
+    XCTAssertEqual(ledger.admit(2, 8), .LATE_AFTER_CUT)
+    XCTAssertTrue(ledger.reopen(2, 8))
+    XCTAssertEqual(ledger.admit(2, 8), .ACCEPT)
+    XCTAssertEqual(ledger.reopened, 2)
+  }
+
+  func testOnlyTheNewestReplyThatWasCutCanBeReopened() {
+    let ledger = ReplyLedger()
+    play(ledger, 2, 5)
+    XCTAssertFalse(ledger.reopen(2, 0))
+    _ = ledger.cut(2, 0)
+    XCTAssertFalse(ledger.reopen(1, 0))
+    XCTAssertFalse(ledger.reopen(3, 0))
+    XCTAssertFalse(ledger.reopen(2, -1))
+    XCTAssertEqual(ledger.admit(3, 0), .ACCEPT)
+    XCTAssertFalse(ledger.reopen(2, 0))
+    XCTAssertEqual(ledger.admit(2, 0), .LATE_AFTER_CUT)
+    XCTAssertEqual(ledger.reopened, 0)
+  }
+
   func testACutWithNothingNewHeardKeepsTheLastMark() {
     let ledger = ReplyLedger()
     play(ledger, 3, 5)

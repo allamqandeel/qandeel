@@ -472,8 +472,10 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
   // binding can reach DeepSeek unaccounted or with an ambient environment.
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the binding receives the provider-call ACCOUNTING and builds the adapter's client through the ONE
   // structured-brain factory (GPT-6 Luna primary, DeepSeek retained); the identity is read first, the credential on the first real call.
+  // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, Correction Round 01): the ONE factory's client is wrapped in the
+  // provider-neutral retry replay, where the adapter is built (still on the first real call, still lazy and strict).
   assert.match(binding, /export function brainThreadContinuityBinding\(\s*environment: NodeJS\.ProcessEnv,[\s\S]*?accounting: AiProviderCallAccounting,\s*\): ThreadContinuityBindingFactory \{\s*return \(\) => \{\s*const identity = loadThreadContinuityProviderIdentity\(environment\);/u);
-  assert.match(binding, /const real = \(\): BrainThreadContinuityProvider => \{\s*if \(adapter === undefined\) \{\s*const config = loadThreadContinuityBrainConfig\(environment\);\s*adapter = new BrainThreadContinuityProvider\(config, createStructuredBrain\('THREAD_CONTINUITY', config, 'THREAD_CONTINUITY', accounting\)\);/u, 'the adapter (and the credential) is built on the FIRST real call');
+  assert.match(binding, /const real = \(\): BrainThreadContinuityProvider => \{\s*if \(adapter === undefined\) \{\s*const config = loadThreadContinuityBrainConfig\(environment\);\s*adapter = new BrainThreadContinuityProvider\(config, withRetryReplay\('THREAD_CONTINUITY', createStructuredBrain\('THREAD_CONTINUITY', config, 'THREAD_CONTINUITY', accounting\)\)\);/u, 'the adapter (and the credential) is built on the FIRST real call');
   assert.match(service, /this\.continuity \?\?= this\.createContinuityBinding\(\);/u);
   assert.match(service, /this\.focus \?\?= this\.createFocusBinding\(\);/u);
   assert.match(service, /this\.thread \?\?= this\.createThreadBinding\(\);/u);

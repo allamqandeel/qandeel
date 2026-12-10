@@ -415,6 +415,19 @@ class CallAudioEngine(
     }
   }
 
+  /**
+   * RECOVERY-01 Task 10 (protocol v4, REPLY_RESUME): the reply a barge-in cut plays on. The ledger lifts its cut of exactly
+   * that reply (see [ReplyLedger.reopen]); the packets the client hands next are admitted from [fromChunkSeq] and played
+   * like any other. The volume is already on its way back (it returns once the cut frames passed the mixer). False while
+   * held, when nothing runs, or when that reply is not the one cut.
+   */
+  fun resumeReply(callTurnIndex: Long, fromChunkSeq: Long): Boolean {
+    synchronized(lock) {
+      if (!running.get() || held) return false
+      return ledger.reopen(callTurnIndex, fromChunkSeq)
+    }
+  }
+
   /** Validation only: the same local cut as a detected barge-in, at this instant, without speech. */
   fun forceBargeIn(): Boolean {
     if (!running.get()) return false

@@ -41,7 +41,7 @@ import type { ReactElement } from 'react';
 
 import { LABEL_LEGIBLE_BAND, LABEL_REST_RATIO, labelLegibility } from '../cosmos/camera-motion/legibility';
 import type { NasijCamera } from '../cosmos/core/camera';
-import { rungScale } from '../cosmos/core/stage';
+import { attentionFieldOf, rungScale, type AttentionField } from '../cosmos/core/stage';
 import { Lens, PlateFill, RungDraws, VOID } from '../cosmos/skia/parts';
 import { BLOOM_LEADER, BLOOM_VEIL, bloomUnderlayElements, bloomUnderlayOf, placeLabels, WORD_LINE_HEIGHT, type BloomVeil, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
 import type { StageHit, StageLabel } from '../cosmos/core/stage';
@@ -52,7 +52,7 @@ import { cameraAt, type ReplayCameraPlan } from './camera-plan';
 import { attentionAt, type ReplayAttentionState } from './event-track';
 import { replayLabelFontSize, replayLabelScriptRuns, type ReplayLabelFaces } from './label-typography';
 import type { ReplayMomentStage } from './stages';
-import { knowledgeAt, type ReplayCosmosTimeline } from './timeline';
+import { closingAtMs, closingIndexAt, knowledgeAt, type ReplayCosmosTimeline } from './timeline';
 
 const RUNGS = 5;
 const LABEL_WIDTH = 240; // CosmosCanvas LABEL_WIDTH
@@ -85,8 +85,20 @@ export interface ReplayFrameStage { readonly stage: ReplayMomentStage; readonly 
 export interface ReplayFrameAttention {
   readonly timeline: ReplayAttentionTimeline;
   /** `base` with `state`'s marks drawn over it; never called for an empty state (the base is drawn as it is). */
-  stageOf(base: ReplayFrameStage, state: ReplayAttentionState<ReplayAttentionPayload>): ReplayFrameStage;
+  /**
+   * QRE-02 correction round 01: `about` is the field of a close view (`replayAttentionAbout`; null: WORLD) - the variant
+   * then lays its embers in that field from THREAD down, so a close view shows the call's attention.
+   */
+  stageOf(base: ReplayFrameStage, state: ReplayAttentionState<ReplayAttentionPayload>, about?: ReplayAttentionAbout | null): ReplayFrameStage;
 }
+/** The field of a close view (`attentionFieldOf`): one rule for Live, Replay and the video. */
+export type ReplayAttentionAbout = AttentionField;
+
+/**
+ * QRE-02 correction round 01: the independent field of the view resting at `anchor` (null at WORLD). A function of the
+ * anchor alone, so the app and the export agree.
+ */
+export const replayAttentionAbout = (anchor: NasijCamera): ReplayAttentionAbout | null => attentionFieldOf(anchor);
 
 export interface ReplayCosmosScene {
   readonly timeline: ReplayCosmosTimeline;
@@ -115,6 +127,11 @@ export interface ReplayFrameFacts {
   readonly mix: number;
   /** INTEL-LIVE-01 CP3: the Lane B subjects drawn at t, oldest first (only when the scene carries Lane B). */
   readonly attention?: readonly string[];
+  /**
+   * Which event each drawn subject holds (`subject=event;…`): a later SET on the same subject changes what is drawn (its
+   * words) without changing the subject list, so the export's unchanged-frame test reads this too.
+   */
+  readonly attentionKey?: string;
 }
 
 /** What frame t shows, as facts (for tests and the proof's sidecar). */
@@ -128,9 +145,17 @@ export function replayFrameFacts(scene: ReplayCosmosScene, t: number): ReplayFra
     if (step.ordinal === knowledge) { at = step.atMs; break; }
     previous = step.ordinal;
   }
+  // The closing sequence: a closing disclosure after the first is revealed over the one before it, at its own time
+  // (the first, and a lone closing disclosure, appear as the closing display always did).
+  const closing = closingIndexAt(scene.timeline, t);
+  if (closing >= 1) { at = closingAtMs(scene.timeline, closing); previous = scene.timeline.closing[closing - 1]!; }
   const mix = at === -Infinity ? 1 : Math.min(1, REVEAL_FLOOR + (1 - REVEAL_FLOOR) * ((t - at) / REVEAL_MS));
   const facts = { t, camera, anchor, segment: segment?.id ?? null, knowledge, previous: mix < 1 ? previous : null, mix };
-  return scene.attention === undefined ? facts : { ...facts, attention: [...attentionAt(scene.attention.timeline, t).keys()] };
+  if (scene.attention === undefined) return facts;
+  const state = attentionAt(scene.attention.timeline, t);
+  let attentionKey = '';
+  for (const [subject, entry] of state) attentionKey += `${subject}=${entry.eventId};`;
+  return { ...facts, attention: [...state.keys()], ...(attentionKey === '' ? {} : { attentionKey }) };
 }
 
 // ── labels ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -364,7 +389,8 @@ function framePlanAt(scene: ReplayCosmosScene, images: ReplayFrameImages, t: num
   // Lane B: the same stages with the attention at t over them (both, so a Lane A reveal never blinks the marks).
   const lane = scene.attention;
   const state = lane === undefined ? null : attentionAt(lane.timeline, t);
-  const marked = (stage: ReplayFrameStage): ReplayFrameStage => (lane === undefined || state === null || state.size === 0 ? stage : lane.stageOf(stage, state));
+  const marked = (stage: ReplayFrameStage): ReplayFrameStage => (lane === undefined || state === null || state.size === 0 ? stage
+    : lane.stageOf(stage, state, replayAttentionAbout(anchor)));
   const cur = marked(base);
   const prev = before === null ? null : marked(before);
   const motions = plateMotions(RUNGS);

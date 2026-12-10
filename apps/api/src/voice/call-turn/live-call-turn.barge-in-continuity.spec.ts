@@ -1,6 +1,6 @@
 import { LiveCallConversationBinding, type LiveCallConversation, type LiveCallReplyOutcome, type LiveCallReplyRequest } from './live-call-conversation.port';
 import { plainPerformance } from '../../speech-rendering/speech-performance';
-import { LiveCallTurnEngine, type CallTurnObservation } from './live-call-turn.engine';
+import { BARGE_IN_FOLLOW_MS, LiveCallTurnEngine, type CallTurnObservation } from './live-call-turn.engine';
 import { LiveCallAnalysisSignal, type LiveCallAnalysisKick } from './live-call-analysis.signal';
 import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute } from './testing/fake-call-synthesis';
@@ -298,6 +298,39 @@ describe('VOICE-RECOVERY barge-in continuity over the production engine (scenari
     expect(a.channel.of('REPLY_END').filter((e) => e.callTurnIndex === 1)).toEqual([expect.objectContaining({ deliveryState: 'INTERRUPTED' })]);
     a.stream.close();
   });
+
+  it('Task 10 (silent replies): a barge-in that no turn follows is recorded as barge_in_no_turn once; one that a turn follows is not, and a reply cut before it was heard is person_continued', async () => {
+    const unheard = (p: ReturnType<typeof process_>) => p.observed.filter((o) => o.kind === 'REPLY_UNHEARD').map((o) => (o.kind === 'REPLY_UNHEARD' ? [o.callTurnIndex, o.cause] : []));
+    // (a) a short sound cuts the reply and is recognized as nothing: no turn follows.
+    const p = process_({ recognizer: new FakeCallRecognizer(lines(1), { finalDelayMs: 5 }) });
+    const a = connect(p);
+    await a.utter();
+    await until(() => a.committed().length === 1);
+    await until(() => a.audioOf(1).length >= 2);
+    await a.play(1, 0);
+    await a.speak('loud', 100);
+    expect(await a.stream.bargeIn({ callTurnIndex: 1, captureMs: a.clock() })).toBe('APPLIED');
+    await a.speak('loud', 200);
+    await a.speak('quiet', 1_000);
+    expect(unheard(p)).toEqual([]);
+    await settle(BARGE_IN_FOLLOW_MS + 300);
+    expect(unheard(p)).toEqual([[1, 'barge_in_no_turn']]);
+    expect(a.committed()).toHaveLength(1);
+    a.stream.close();
+    // (b) the natural interruption: the person's words follow and become the next turn; nothing is reported as unfollowed.
+    const q = process_({ recognizer: new FakeCallRecognizer(lines(2), { finalDelayMs: 5 }), synthesis: new FakeCallSynthesis({ firstByteMs: 300, chunkMs: 10 }) });
+    const b = connect(q);
+    await b.utter();
+    await until(() => b.committed().length === 1);
+    await b.speak('loud', 60);
+    expect(await b.stream.bargeIn({ callTurnIndex: 1, captureMs: b.clock() })).toBe('APPLIED');
+    await b.speak('loud', 300);
+    await b.speak('quiet', 1_000);
+    await until(() => b.committed().length === 2);
+    await settle(BARGE_IN_FOLLOW_MS + 300);
+    expect(unheard(q)).toEqual([[1, 'person_continued']]);
+    b.stream.close();
+  }, 20_000);
 
   it('(4) an interruption while synthesis is still producing the first audio: nothing is sent after it, the exchange closes INTERRUPTED with nothing heard, the next turn commits', async () => {
     const synthesis = new FakeCallSynthesis({ firstByteMs: 300, chunkMs: 10 });

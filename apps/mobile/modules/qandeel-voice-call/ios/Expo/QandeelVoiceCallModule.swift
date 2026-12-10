@@ -103,6 +103,11 @@ public class QandeelVoiceCallModule: Module {
       return running.core.enqueueReply(callTurnIndex: Int64(callTurnIndex), chunkSeq: Int64(chunkSeq), offsetMs: Int64(offsetMs), packet: bytes)
     }
 
+    // RECOVERY-01 Task 10 (protocol v4): REPLY_RESUME, the reply a barge-in cut plays on from `fromChunkSeq`.
+    Function("resumeReply") { (callTurnIndex: Double, fromChunkSeq: Double) -> Bool in
+      self.engine?.core.resumeReply(callTurnIndex: Int64(callTurnIndex), fromChunkSeq: Int64(fromChunkSeq)) ?? false
+    }
+
     Function("forceBargeIn") { () -> Bool in
       self.engine?.core.forceBargeIn(nowNs: VoiceProcessingAudioIO.nowNs()) ?? false
     }

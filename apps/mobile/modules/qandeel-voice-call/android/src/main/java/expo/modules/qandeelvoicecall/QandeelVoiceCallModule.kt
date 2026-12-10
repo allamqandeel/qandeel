@@ -86,6 +86,11 @@ class QandeelVoiceCallModule : Module() {
       engine?.forceBargeIn() ?: false
     }
 
+    // RECOVERY-01 Task 10 (protocol v4): REPLY_RESUME, the reply a barge-in cut plays on from `fromChunkSeq`.
+    Function("resumeReply") { callTurnIndex: Double, fromChunkSeq: Double ->
+      engine?.resumeReply(callTurnIndex.toLong(), fromChunkSeq.toLong()) ?: false
+    }
+
     // S8B-07 RB-2 / M-2: a CLOCK_MARK, under the JS session's token; false = the caller answers NOCLOCK itself.
     Function("clockMark") { token: Double ->
       engine?.clockMark(token.toLong()) ?: false

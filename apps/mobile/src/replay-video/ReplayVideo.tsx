@@ -19,6 +19,8 @@ import { ReplayDistributionSheet } from '../replay-distribution/DistributionShee
 import { ReplayVideoPreview } from '../replay-distribution/preview';
 import { exportAudioPresentation } from '../replay-export';
 import { replayMomentPaceMs, type ReplayPlayerView } from '../replay-player/player-controller';
+import { createReplayAttentionSource, type ReplayAttentionSourceState } from '../original-audio/replay-attention-source';
+import { presentationMapDigest } from '../original-audio/replay-availability';
 import { createReplayAvailabilitySource, type ReplayAvailabilitySourceState } from '../original-audio/replay-availability-source';
 import { planFor, type ReplayAudioPlan } from '../original-audio/replay-audio-clock';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
@@ -92,6 +94,30 @@ export function historicalFor(controller: Pick<ReplayVideoController, 'historica
   });
 }
 
+/**
+ * QRE-02 correction round 01: the in-speech attention answer (Lane B) for a video made before the first Play — one GET,
+ * decoded and bound by the SAME source the stage uses (`createReplayAttentionSource`), to the map the video is laid out
+ * on, beside the source windows the availability answer named (`pinned`). Anything but BOUND draws no lane.
+ */
+export function attentionFor(controller: Pick<ReplayVideoController, 'attention'>, version: ReplayHistoryVersion, plan: ReplayAudioPlan,
+  pinned: string | null): Promise<ReplayAttentionSourceState> {
+  return new Promise((resolve) => {
+    const source = createReplayAttentionSource({
+      replayId: version.replayId, versionId: version.versionId, revision: version.revision,
+      fetch: () => controller.attention(version.replayId, version.versionId) ?? Promise.resolve({ kind: 'UNAVAILABLE' as const }),
+      pinned: () => pinned, pin: () => undefined,
+    });
+    const off = source.subscribe(() => {
+      const state = source.getState();
+      if (state.kind === 'PENDING') return;
+      off();
+      source.retire();
+      resolve(state);
+    });
+    source.observe(plan);
+  });
+}
+
 /** The entry for the view shown. Always called (with no open view it offers nothing). */
 export function useReplayVideoEntry(controller: ReplayVideoController, view: ReplayPlayerView | null, stageClock: ReplayStageClock | null,
   language: ChromeLanguage): ReplayVideoEntry {
@@ -137,9 +163,16 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
     // answer once, bound by the same source to the map it is laid out on. A bare clock (no availability) stays without.
     const availability = played || stageClock?.availability === undefined ? stageClock?.availability?.() ?? null
       : await historicalFor(controller, held.version, held.moments, plan);
+    // Lane B: the played set's own bound answer, or (before the first Play) the same answer read once for this map.
+    const stageAttention = (stageClock as (ReplayStageClock & { attention?: () => ReplayAttentionSourceState }) | null)?.attention;
+    const heldAttention = played && stageAttention !== undefined ? stageAttention() : null;
+    const attention = stageClock === null ? null
+      : heldAttention !== null && heldAttention.kind === 'BOUND' ? heldAttention
+        : await attentionFor(controller, held.version, plan, availability?.kind === 'BOUND' ? availability.answer.binding.sourceWindowBindingDigest : null);
     const scene = buildReplayVideoScene({
       version: held.version, moments: held.moments, sessionId: replayViewpointKey(held.version), analysis: composite.analysis, presentation,
       availability, rtl: language === 'ar', faces: settledReplayLabelFaces() ?? null,
+      attention, mapDigest: presentationMapDigest(plan.runs, plan.boundaries),
     });
     return scene === null ? null : { scene, presentation: exportAudioPresentation(presentation), images };
   });

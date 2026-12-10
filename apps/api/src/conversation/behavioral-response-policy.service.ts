@@ -230,7 +230,13 @@ export function withVoiceNoteChannel(textGuidance: string, options: { readonly h
   return `${textGuidance}\n\n${voice}`;
 }
 
-/** VA-7: a spoken call reply's guidance, the text guidance, then TM-02, then (RECOVERY-01 Task 8) TM-04. */
+// RECOVERY-01 Task 10 (QRE-02 Correction Round 01, Workstream A) — TM-06, Copy row PROPOSED in the correction report: in
+// QRE-02 QANDEEL promised three times that its dialect was corrected while it had no way to know how it had sounded. The
+// brain writes words; it never hears the voice. One truthful line, on a live call's spoken reply only. Wording: the
+// lighter text the Product Owner approved on 2026-12-10 (no prescribed shape for the reply).
+export const VOICE_SELF_HEARING_GUIDANCE_TM_06 = 'You do not hear your own voice. If the person says it sounded wrong, such as another accent or dialect, do not claim it is fixed or that it sounds right now; just carry on in the language and dialect they want, and leave how it sounds for them to judge.';
+
+/** VA-7: a spoken call reply's guidance, the text guidance, then TM-02, then (RECOVERY-01 Task 8) TM-04, then TM-06. */
 export function withSpokenCallReply(textGuidance: string): string {
-  return `${textGuidance}\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`;
+  return `${textGuidance}\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_SELF_HEARING_GUIDANCE_TM_06}`;
 }

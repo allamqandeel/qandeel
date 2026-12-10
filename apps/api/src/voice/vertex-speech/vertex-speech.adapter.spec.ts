@@ -151,6 +151,27 @@ describe('S8B-04 Vertex speech adapter', () => {
     expect([f.kind, f.audioStarted]).toEqual(['CANCELLED', false]);
   });
 
+  it('Task 10 (silent replies): a credential that does not arrive is bounded (CREDENTIALS, provider never reached), and a caller who left does not wait for it (CANCELLED)', async () => {
+    const never = { accessToken: () => new Promise<string>(() => undefined) };
+    const slow = new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl: 'https://unused.invalid' }, never, { firstByteTimeoutMs: 300, maxAudioBytes: 64 * 1024, credentialWaitMs: 80 });
+    const ask = (signal: AbortSignal) => collectSpeechPcm(slow.synthesize({ text: 'أهلا.', voiceId: VERTEX_SPEECH_VOICE, hint: STYLE, signal, timeoutMs: 3000 }), 64 * 1024);
+    const started = Date.now();
+    const bounded = await failure(ask(new AbortController().signal));
+    expect([bounded.kind, bounded.providerReached, bounded.retryable]).toEqual(['CREDENTIALS', false, false]);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 10);
+    const left = await failure(ask(controller.signal));
+    expect([left.kind, left.providerReached]).toEqual(['CANCELLED', false]);
+    expect(server.calls).toBe(0);
+  });
+
+  it('Task 10 (silent replies): warming the credential never throws and reports whether it is ready', async () => {
+    const { warmAccessToken } = await import('./vertex-speech.auth');
+    expect(await warmAccessToken({ accessToken: async () => 'fake-adc-access-token-for-tests-only-0000' })).toBe(true);
+    expect(await warmAccessToken({ accessToken: async () => { throw new Error('VERTEX_SPEECH_NO_CREDENTIALS'); } })).toBe(false);
+  });
+
   it('no credentials: CREDENTIALS, the provider is never reached', async () => {
     const broke = new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl: 'http://127.0.0.1:9' }, { accessToken: () => Promise.reject(new Error('x')) });
     const f = await failure(collectSpeechPcm(broke.synthesize({ text: 'أهلا', voiceId: 'en-us-cruz', hint: STYLE, signal: new AbortController().signal }), 1024));

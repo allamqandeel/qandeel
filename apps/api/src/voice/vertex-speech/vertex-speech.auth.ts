@@ -19,3 +19,25 @@ export class AdcAccessTokenSource implements AccessTokenSource {
     return token;
   }
 }
+
+let callSpeechTokens: AccessTokenSource | undefined;
+
+/**
+ * RECOVERY-01 Task 10 (QRE-02, silent replies) — the ONE token source of the live call's reply synthesis, shared with the
+ * call's warm-up so the token the warm-up obtained is the one the first reply uses.
+ */
+export function liveCallSpeechTokens(): AccessTokenSource {
+  callSpeechTokens ??= new AdcAccessTokenSource();
+  return callSpeechTokens;
+}
+
+/**
+ * RECOVERY-01 Task 10 (QRE-02, silent replies) — obtains (or refreshes) the speech credential ahead of the first reply.
+ * Evidence: in both real calls (2026-12-08, 2026-12-10) the first reply's synthesis stayed in flight 3.8 – 4.4 s without
+ * a sound and the person repeated themselves; a cold credential measured 4.0 s on this host, it is fetched before the
+ * adapter's first-byte bound starts, and the connection warm-up (an unauthenticated HEAD) never fetched it. A token is
+ * not a provider request and nothing is billed. Never throws: a failure is the warm-up's alone, and the reply asks again.
+ */
+export function warmAccessToken(source: AccessTokenSource): Promise<boolean> {
+  return source.accessToken().then(() => true, () => false);
+}

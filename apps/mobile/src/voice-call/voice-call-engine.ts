@@ -132,6 +132,12 @@ export interface VoiceCallEngine {
    */
   cutReply?(): boolean;
   /**
+   * RECOVERY-01 Task 10 (protocol v4, REPLY_RESUME): lift the cut of reply `callTurnIndex` (the newest reply, cut by a
+   * barge-in) so its packets are admitted again from `fromChunkSeq`. False when that reply is not the one cut here, or
+   * nothing runs: the session then offers no resume and its packets stay refused.
+   */
+  resumeReply?(callTurnIndex: number, fromChunkSeq: number): boolean;
+  /**
    * RB-2 / M-2 (Android only; absent on iOS, which is never asked): resolve a CLOCK_MARK against the capture clock, under a
    * `token` the session never reuses (a mark's `seq` restarts on every connection). Answered once, by a `markEcho` event;
    * false = not taken (answer NOCLOCK). Never blocks or delays capture or playback.
@@ -200,6 +206,8 @@ interface NativeVoiceCall {
   setMuted(muted: boolean): void;
   enqueueReply(callTurnIndex: number, chunkSeq: number, offsetMs: number, packet: Uint8Array): ReplyAdmission;
   forceBargeIn(): boolean;
+  /** RECOVERY-01 Task 10 (v4). Absent on a native build older than the reversible interruption. */
+  resumeReply?(callTurnIndex: number, fromChunkSeq: number): boolean;
   describe(): EngineDescription | null;
   playCue(id: string, kind: string, forceAfterMs: number, notificationText: string | null): CueRequest;
   scheduleCue(id: string, kind: string, dueInMs: number, forceAfterMs: number, notificationText: string | null): CueRequest;
@@ -240,8 +248,10 @@ const MARK_ECHO_EVENT: [string, (p: Record<string, unknown>) => EngineEvent] =
 function bind(native: NativeVoiceCall): VoiceCallEngine & { forceBargeIn(): boolean } {
   // RB-2 / M-2: only Android's engine certifies a capture position; iOS stays fail-closed (no clockMark, so no v2 offer).
   const clockMark = Platform.OS === 'android' && typeof native.clockMark === 'function' ? native.clockMark.bind(native) : undefined;
+  const resumeReply = typeof native.resumeReply === 'function' ? native.resumeReply.bind(native) : undefined;
   return {
     ...(clockMark ? { clockMark: (token: number) => clockMark(token) } : {}),
+    ...(resumeReply ? { resumeReply: (callTurnIndex: number, fromChunkSeq: number) => resumeReply(callTurnIndex, fromChunkSeq) } : {}),
     start: (options) => native.start(options),
     stop: () => native.stop(),
     setMuted: (muted) => native.setMuted(muted),

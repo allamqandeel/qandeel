@@ -66,7 +66,7 @@ import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry
 import type { ReplayCompositeController } from '../replay-composite/composite-controller';
 import { replayAttentionKey, replayAttentionLane, replayAttentionMarks, replayAttentionOf, type ReplayAttentionTimeline } from './attention-lane';
 import { useReduceMotion } from '../motion/runtime/reduce-motion';
-import { buildReplayCameraPlan, cameraAt } from './camera-plan';
+import { buildReplayCameraPlan, cameraAt, guidedReplayClosing, replayClosingTailMs } from './camera-plan';
 import type { LabelTypography, ReplayCameraView, ReplayCosmosScene, ReplayFrameAttention, ReplayFrameImages, ReplayFrameStage } from './frame';
 import { REPLAY_REJOIN_MS, rejoinCameraAt } from './free-camera';
 import { replayWorldStages } from './history';
@@ -196,8 +196,10 @@ export function ReplayCosmosWorld(props: ReplayCosmosWorldProps) {
   const faces = useReplayLabelFaces(typography === 'PLATFORM_CALIBRATED');
   const scene = useMemo((): ReplayCosmosScene | null => {
     if (timeline === null || stages === null || prepared === null) return null;
+    // The guided closing (PO finding, 2026-12-09): the delayed knowledge is shown after the audio with its own shots.
+    const guided = guidedReplayClosing(timeline, stages);
     return {
-      timeline, plan: buildReplayCameraPlan(timeline, stages, { width, height }), stages: prepared.byOrdinal, empty: prepared.empty,
+      timeline: guided, plan: buildReplayCameraPlan(guided, stages, { width, height }), stages: prepared.byOrdinal, empty: prepared.empty,
       rtl, fontScale: PixelRatio.getFontScale(), typography, fonts: null, faces, ...(attention === null ? {} : { attention }),
     };
   }, [timeline, stages, prepared, width, height, rtl, typography, faces, attention]);
@@ -217,12 +219,19 @@ export function ReplayCosmosWorld(props: ReplayCosmosWorldProps) {
   const followedPace = usePlayerPacedTime(props.pacedElapsed, ordinal, pacedRange, startMs, durationMs, playing && pacedRange !== null);
   const paced = followedPace ?? own;
   const scoped = (full: number) => Math.min(durationMs, Math.max(0, full - startMs));
+  // The closing sequence (QRE-02 correction round 01): once the end has settled, the stage runs on past the
+  // presentation's end for the sequence's tail — each closing disclosure at its own time, never before the end — and
+  // rests there. A seek or a restart leaves the end, and the run starts over.
+  const closingTailMs = scene === null ? 0 : replayClosingTailMs(scene.timeline, scene.plan);
   // A text block inside an audio plan is drawn its stated allowance behind (a delay, never an advance); a text-only version
   // keeps its pace exactly.
   const behind = followed?.kind === 'PACED' ? followed.behindMs : 0;
-  const t = followed !== null && followed.kind !== 'PACED'
+  const reached = followed !== null && followed.kind !== 'PACED'
     ? scoped(followed.kind === 'END' && !settled ? followed.t - REPLAY_STAGE_AUDIO_LAG_MS : followed.t)
     : pacedRange !== null ? Math.max(0, paced - behind) : scoped(shownWindow?.windowStartMs ?? 0);
+  // At the end: the audio clock's settled end report, or a reading pace that has reached the presentation's end.
+  const atEnd = followed !== null && followed.kind !== 'PACED' ? followed.kind === 'END' && settled : durationMs > 0 && reached >= durationMs;
+  const t = reached + useClosingRun(atEnd ? clockRevision : null, closingTailMs);
   // Task 7: the free camera (presentation state only).
   const free = useFreeCamera(scene, t, width, height);
   if (scene === null) return null;
@@ -316,15 +325,15 @@ function useAttentionStages(timeline: ReplayAttentionTimeline | null, rtl: boole
     };
     const lane: ReplayFrameAttention = {
       timeline,
-      stageOf(base, state) {
-        const key = `${idOf(base)}|${replayAttentionKey(state)}`;
+      stageOf(base, state, about = null) {
+        const key = `${idOf(base)}|${about?.id ?? ''}|${replayAttentionKey(state)}`;
         const found = variants.get(key);
         if (found !== undefined) {
           variants.delete(key);
           variants.set(key, found);
           return found;
         }
-        const stage = replayAttentionStage(base.stage, replayAttentionMarks(state), rtl);
+        const stage = replayAttentionStage(base.stage, replayAttentionMarks(state), rtl, about);
         const made: ReplayFrameStage = { stage, prepared: prepareStage(stage.list) };
         if (retired) {
           release([made]);
@@ -390,6 +399,28 @@ function useSettledAfter(key: number | null, ms: number): boolean {
     return () => clearTimeout(handle);
   }, [key, ms]);
   return key !== null && settled === key;
+}
+
+/**
+ * The closing sequence's own run: the wall-clock time since the end settled (`key`: the clock's revision there; null:
+ * not at the end), up to `tailMs`, read on the display's frames. Another key, or none, starts over at 0. It runs only
+ * AFTER the presentation's end: nothing of the presentation is timed by it.
+ */
+function useClosingRun(key: number | null, tailMs: number): number {
+  const [run, setRun] = useState<{ readonly key: number; readonly ms: number } | null>(null);
+  useEffect(() => {
+    if (key === null || !(tailMs > 0)) return undefined;
+    let frame = 0;
+    const since = Date.now();
+    const tick = () => {
+      const ms = Math.min(tailMs, Date.now() - since);
+      setRun({ key, ms });
+      if (ms < tailMs) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [key, tailMs]);
+  return key !== null && run !== null && run.key === key ? Math.min(tailMs, run.ms) : 0;
 }
 
 /**

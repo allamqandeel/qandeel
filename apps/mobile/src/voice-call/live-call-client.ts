@@ -37,6 +37,7 @@ import { encodeMarkEcho, LIVE_CALL_PROTOCOL_V2, LIVE_CALL_PROTOCOL_V2_VERSION, p
 import {
   LIVE_CALL_PROTOCOL_V3, LIVE_CALL_PROTOCOL_V3_VERSION, parseServerMessageV3, type AttentionMessage, type AttentionStateMessage,
 } from './live-call-protocol-v3';
+import { LIVE_CALL_PROTOCOL_V4, LIVE_CALL_PROTOCOL_V4_VERSION, parseServerMessageV4, type ReplyResumeMessage } from './live-call-protocol-v4';
 
 /** The subset of the React Native / WHATWG WebSocket the client uses (a fake implements it in tests). */
 export interface LiveCallSocket {
@@ -71,6 +72,8 @@ export type LiveCallClientEvent =
   | { readonly type: 'callEnding'; readonly endsInMs: number }
   | { readonly type: 'turnCommitted'; readonly message: Extract<ServerMessage, { type: 'TURN_COMMITTED' }> }
   | { readonly type: 'replyEnd'; readonly message: Extract<ServerMessage, { type: 'REPLY_END' }> }
+  /** RECOVERY-01 Task 10 (v4): the reply the phone cut plays on from `fromChunkSeq`. */
+  | { readonly type: 'replyResume'; readonly message: ReplyResumeMessage }
   | { readonly type: 'replyAudio'; readonly frame: ReplyAudioFrame }
   | { readonly type: 'replyFrameDropped'; readonly reason: 'WRONG_EPOCH' | 'MALFORMED' }
   | { readonly type: 'resent'; readonly controls: number; readonly audio: number; readonly fromCaptureMs: number | null }
@@ -105,6 +108,8 @@ export interface LiveCallClientOptions {
    * (no clock marks) v3, v1. The server's selection decides; a server that selects v2 or v1 gets exactly that.
    */
   readonly offerAttention?: boolean;
+  /** RECOVERY-01 Task 10: offer v4 (REPLY_RESUME) ahead of v3; only with `offerAttention` and an engine that can resume. */
+  readonly offerReplyResume?: boolean;
   /**
    * CTKL-01 (D-CTKL-05): the phone's IANA zone, sent additively in the upgrade's `X-Qandeel-Time-Zone` header (absent:
    * no header; a server that predates it ignores it). It only sets the clock of the call's grounded context.
@@ -171,6 +176,7 @@ export class LiveCallClient {
   private v2 = false;
   /** INTEL-LIVE-01 CP2: this connection runs v3 (the server selected it): v2's clock marks plus attention. */
   private v3 = false;
+  private v4 = false;
   /** The call's state as the server last stated it. */
   callState: 'NONE' | 'CONNECTING' | 'ACTIVE' | 'ENDED' = 'NONE';
   readonly counters = { audioSent: 0, audioBuffered: 0, audioResent: 0, controlsResent: 0, replyFrames: 0, replyWrongEpoch: 0, replyMalformed: 0, reconnects: 0 };
@@ -283,7 +289,9 @@ export class LiveCallClient {
     try {
       const offered = this.options.offerClockMarks === true ? [LIVE_CALL_PROTOCOL_V2, LIVE_CALL_PROTOCOL] : LIVE_CALL_PROTOCOL;
       const withAttention = this.options.offerAttention === true ? [LIVE_CALL_PROTOCOL_V3, ...(typeof offered === 'string' ? [offered] : offered)] : offered;
-      socket = this.factory(this.options.url, withAttention, {
+      const withResume = this.options.offerAttention === true && this.options.offerReplyResume === true && Array.isArray(withAttention)
+        ? [LIVE_CALL_PROTOCOL_V4, ...withAttention] : withAttention;
+      socket = this.factory(this.options.url, withResume, {
         Authorization: `Bearer ${this.options.accessToken()}`,
         ...(this.options.timeZone !== undefined ? { 'X-Qandeel-Time-Zone': this.options.timeZone } : {}),
       });
@@ -297,10 +305,14 @@ export class LiveCallClient {
       if (this.socket !== socket) return;
       this.resuming = resume;
       this.v2 = this.options.offerClockMarks === true && socket.protocol === LIVE_CALL_PROTOCOL_V2;
+      this.v4 = this.options.offerAttention === true && this.options.offerReplyResume === true && socket.protocol === LIVE_CALL_PROTOCOL_V4;
       this.v3 = this.options.offerAttention === true && socket.protocol === LIVE_CALL_PROTOCOL_V3;
+      // RECOVERY-01 Task 10: v4 is all of v3 (attention, clock marks) plus REPLY_RESUME.
+      if (this.v4) this.v3 = true;
       this.options.onEvent({ type: 'connection', phase: 'OPEN', attempt: this.attempt });
       const hello = { type: 'HELLO' as const, v: 1 as const, callId: this.options.callId, sessionId: this.options.sessionId, clientInstanceId: this.options.clientInstanceId, resume };
-      if (this.v3) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V3_VERSION }));
+      if (this.v4) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V4_VERSION }));
+      else if (this.v3) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V3_VERSION }));
       else if (this.v2) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V2_VERSION }));
       else this.write(hello);
       this.heartbeat = this.timers.setInterval(() => {
@@ -321,7 +333,7 @@ export class LiveCallClient {
   }
 
   private onText(text: string): void {
-    const message = this.v3 ? parseServerMessageV3(text) : this.v2 ? parseServerMessageV2(text) : parseServerMessage(text);
+    const message = this.v4 ? parseServerMessageV4(text) : this.v3 ? parseServerMessageV3(text) : this.v2 ? parseServerMessageV2(text) : parseServerMessage(text);
     if (!message) {
       this.options.onEvent({ type: 'serverFault' });
       this.socket?.close(LIVE_CALL_CLOSE.PROTOCOL_ERROR, 'fault');
@@ -347,6 +359,9 @@ export class LiveCallClient {
         return;
       case 'REPLY_END':
         this.options.onEvent({ type: 'replyEnd', message });
+        return;
+      case 'REPLY_RESUME':
+        this.options.onEvent({ type: 'replyResume', message });
         return;
       case 'CLOCK_MARK':
         this.options.onEvent({ type: 'clockMark', seq: message.seq });

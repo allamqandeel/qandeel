@@ -52,6 +52,14 @@ export interface SceneInput {
    */
   readonly attention?: readonly AttentionMark[];
   /**
+   * QRE-02 correction round 01 (PO decision 2026-12-09): from rung `fromRung` down, the embers (the marks that name no
+   * body) are laid in their own field about this point (`attentionFieldOf`: a place of the VIEW, beneath its centre) instead
+   * of about the centre of every body, which a close view does not show. The field belongs to no body: it is not an orbit
+   * of the topic the view rests on. Presentation only, as an ember's place always was. Undefined: the rung's centre at
+   * every rung (the stage is byte-identical to before).
+   */
+  readonly attentionAbout?: { readonly x: number; readonly y: number; readonly fromRung: number };
+  /**
    * LIVE-KNOWLEDGE-MOTION-01: the marks (entity ids, or `TIE:${a}|${b}` for a relation strand) whose own drawing a host
    * must be able to move alone, recorded as `spans` on each layer. Undefined: no span is recorded and the stage is
    * byte-identical to before. It changes nothing that is drawn.
@@ -164,6 +172,25 @@ export const rungScale = (rung: number): number => Math.pow(8, rung);
 export function orbitOf(ordinal: number, turn = 0): { radius: number; angle: number } {
   // Golden-angle placement with a varied reach: an organic constellation, never spokes or rings that could read as rank.
   return { radius: 62 + ((ordinal * 37) % 5) * 13 + Math.floor(ordinal / 6) * 26, angle: turn + ordinal * 2.399963 };
+}
+
+/**
+ * QRE-02 correction round 01 (PO decision 2026-12-09) - the independent field of the unassociated attention marks in a
+ * CLOSE view, one rule for Live, Replay and the exported video. At WORLD the embers stay about the centre of every topic
+ * (all of them are on the glass there). From THREAD's scale down that centre is off the glass, and an orbit of the viewed
+ * topic would read as that topic's own knowledge; so the embers are laid in a low, wide band `below` points beneath the
+ * view's centre - outside a topic's own orbit of Readings (62..114 pt) - which follows the view, never a body. A mark with
+ * an established topic stays a glow of that topic, as before. The camera is never moved for a mark.
+ */
+export const ATTENTION_FIELD = { fromRung: 1, below: 178, wide: 1.2, tall: 0.42 } as const;
+export interface AttentionField { readonly id: string; readonly x: number; readonly y: number; readonly fromRung: number }
+/** The field of a view resting at `camera`; null at WORLD's scale (the embers keep the rung's centre). */
+export function attentionFieldOf(camera: { readonly cx: number; readonly cy: number; readonly scale: number }): AttentionField | null {
+  if (!(camera.scale > 0) || Math.round(Math.log(camera.scale) / Math.log(8)) < ATTENTION_FIELD.fromRung) return null;
+  const x = camera.cx; const y = camera.cy + ATTENTION_FIELD.below / camera.scale;
+  // Sixteenths of a glass point: a resting view names one field, and a float's last bits never make a second one.
+  const q = (v: number): number => Math.round(v * camera.scale * 16);
+  return { id: `${q(x)},${q(y)},${Math.round(Math.log(camera.scale) * 64)}`, x, y, fromRung: ATTENTION_FIELD.fromRung };
 }
 
 /** A Thread's nebula at a rung, in points at rest: the size `buildLayer` draws it at. */
@@ -442,8 +469,9 @@ function bodyOf(e: Entity, rung: number, k: number): { x: number; y: number; hal
  */
 function attend(input: SceneInput, rung: number, k: number, put: (x: number, y: number, size: number, sprite: number, tint: number, alpha: number) => void, labels: StageLabel[]): void {
   const drawn = input.entities.filter((e) => e.fromRung <= rung);
-  const cx = drawn.length === 0 ? 0 : drawn.reduce((sum, e) => sum + e.x, 0) / drawn.length;
-  const cy = drawn.length === 0 ? 0 : drawn.reduce((sum, e) => sum + e.y, 0) / drawn.length;
+  const about = input.attentionAbout !== undefined && rung >= input.attentionAbout.fromRung ? input.attentionAbout : null;
+  const cx = about !== null ? about.x : drawn.length === 0 ? 0 : drawn.reduce((sum, e) => sum + e.x, 0) / drawn.length;
+  const cy = about !== null ? about.y : drawn.length === 0 ? 0 : drawn.reduce((sum, e) => sum + e.y, 0) / drawn.length;
   const byId = new Map(drawn.map((e) => [e.id, e] as const));
   let embers = 0;
   for (const mark of input.attention!.slice(-ATTENTION_MARKS_PER_RUNG)) {
@@ -455,7 +483,8 @@ function attend(input: SceneInput, rung: number, k: number, put: (x: number, y: 
     }
     const o = orbitOf(embers, turnOf(mark.subjectKey));
     embers += 1;
-    const x = cx + Math.cos(o.angle) * o.radius * k; const y = cy + Math.sin(o.angle) * o.radius * k;
+    const wide = about !== null ? ATTENTION_FIELD.wide : 1; const tall = about !== null ? ATTENTION_FIELD.tall : 1;
+    const x = cx + Math.cos(o.angle) * o.radius * wide * k; const y = cy + Math.sin(o.angle) * o.radius * tall * k;
     put(x, y, 14, SPRITE.SPARK, TINT.WARM, 0.6);
     labels.push({ id: `ATTENTION:${mark.subjectKey}`, text: mark.label, x, y: y + 10 * k, emphasis: false, major: false, tint: TINT.WARM });
   }

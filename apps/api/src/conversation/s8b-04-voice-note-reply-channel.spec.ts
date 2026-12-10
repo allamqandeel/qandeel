@@ -33,7 +33,7 @@ import type { ConversationTurn } from './conversation.types';
 import type { ContextBuilder } from './context-builder.types';
 import {
   BehavioralResponsePolicyService, TEXT_V5_BEHAVIORAL_GUIDANCE, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04,
-  VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, withSpokenCallReply, withVoiceNoteChannel,
+  VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03, VOICE_SELF_HEARING_GUIDANCE_TM_06, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, withSpokenCallReply, withVoiceNoteChannel,
 } from './behavioral-response-policy.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
 import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
@@ -230,7 +230,8 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     it('TM-04 / TM-03 append to a voice note; a spoken call reply is TM-02 then TM-04 (RECOVERY-01 Task 8)', () => {
       expect(withVoiceNoteChannel('T', { hints: false })).toBe(`T\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`);
       expect(withVoiceNoteChannel('T', { hints: true })).toBe(`T\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03}`);
-      expect(withSpokenCallReply('T')).toBe(`T\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`);
+      // Task 10 (QRE-02 correction): a live call's spoken reply ends with TM-06; a voice note is unchanged.
+      expect(withSpokenCallReply('T')).toBe(`T\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_SELF_HEARING_GUIDANCE_TM_06}`);
       expect(VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04).toMatch(/^This reply will be heard in your own voice\. Begin it with one line in the form \[\[speech:LANGUAGE \| DIRECTION\]\]\./u);
       // No fixed taxonomy: the brain is never offered a list of expressions to choose from.
       expect(VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04).not.toMatch(/CALM|JOY|PLAYFUL|SURPRISE|EMPATHY|SERIOUS/u);
