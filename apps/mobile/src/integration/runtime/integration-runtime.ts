@@ -928,8 +928,8 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     const state = entry.auth.getState();
     if (state.kind !== 'AUTHENTICATED' || attemptedAuthGeneration !== state.authGeneration) return 'NOT_READY';
     if (target.kind === 'OPEN' && target.sessionId === session.bundle.sessionId) return 'SWITCHED';
-    // Pending-operation safety: a message still being sent, or a call that is up, is finished first.
-    if (switching || session.conversation.getState().submission !== null || session.call.getState().stage !== 'IDLE') return 'BUSY';
+    // Pending-operation safety: a message still being sent or waiting its turn to be sent, or a call that is up, is finished first.
+    if (switching || session.conversation.getState().submission !== null || session.conversation.getState().outbox.length > 0 || session.call.getState().stage !== 'IDLE') return 'BUSY';
     switching = true;
     // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: a topic's landing is held for the conversation it opens, before that conversation
     // is composed (its first depth is the analysis); a failed switch drops it, so it is never carried into another opening.

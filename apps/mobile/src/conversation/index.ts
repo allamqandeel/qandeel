@@ -2,7 +2,7 @@
  * W1A-01 — the Conversation owner layer: its ONE public surface.
  *
  * It owns the Conversation's presentation — the conversation-so-far as the server reports it, the
- * composer and the one unresolved submission — and the frozen visual language that presents it. It
+ * composer and the submissions not resolved yet — and the frozen visual language that presents it. It
  * owns no canonical state, no Session, no credential and no persistence: the integration owner
  * builds one controller per runtime generation over the T-12P transport and retires it with that
  * generation, and the Analysis world is reached only through the existing live catch-up seam.
@@ -15,11 +15,13 @@ export type {
   ConversationTransport,
   HistoryStatus,
   PendingSubmission,
+  QueuedSubmission,
   SubmissionPhase,
 } from './conversation-controller';
 export {
   ABANDONED_REPLY_RECHECKS,
   ABANDONED_REPLY_RECHECK_MS,
+  MAX_PENDING_SUBMISSIONS,
   MAX_SUBMISSION_LENGTH,
   PREPARING_RECHECKS,
   PREPARING_RECHECK_MS,

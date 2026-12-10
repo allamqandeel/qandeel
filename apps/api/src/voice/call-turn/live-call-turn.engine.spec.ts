@@ -35,7 +35,7 @@ function attentionBinding(attention: LiveCallAttention | undefined): LiveCallAtt
 
 function harness(script: Array<string | FakeCallLine>, options: {
   disposition?: 'ALLOW' | 'GUIDED' | 'BLOCK'; bind?: boolean; finalDelayMs?: number; conversation?: LiveCallConversation;
-  failureLine?: CallFailureLine | null; store?: InMemoryCallTurnStore; epoch?: number; attention?: LiveCallAttention;
+  failureLine?: CallFailureLine | null; store?: InMemoryCallTurnStore; epoch?: number; attention?: LiveCallAttention; protocolVersion?: number;
 } = {}) {
   const store = options.store ?? new InMemoryCallTurnStore();
   const binding = new LiveCallConversationBinding();
@@ -69,6 +69,7 @@ function harness(script: Array<string | FakeCallLine>, options: {
   engine.observe((o) => observed.push(o));
   const channel = new FakeCallTurnChannel(undefined, undefined, undefined, options.epoch ?? 1);
   channel.userEndMs = 60_000;
+  if (options.protocolVersion !== undefined) channel.protocolVersion = options.protocolVersion;
   const stream: LiveCallSpeechStream = engine.open(channel);
   let clock = 0;
   /** `ms` of loud or quiet uplink at the call's clock, yielding to the event loop as a socket would. */
@@ -657,5 +658,107 @@ describe('INTEL-LIVE-01 CP1 the call turn engine hands the provisional attention
     await broken.speak('quiet', 1_000);
     await until(() => broken.channel.of('TURN_COMMITTED').length === 1);
     broken.stream.close();
+  });
+});
+
+describe('RECOVERY-01 Task 11 the call turn engine: QANDEEL never starts a reply over a person who went on speaking', () => {
+  /** A conversation whose reply comes `ms` after the commit: the person has gone on speaking by then. */
+  const slowReply = (ms: number): LiveCallConversation => ({
+    settleSafety: async (request) => { await request.storeSafety('ALLOW'); },
+    reply: async (request): Promise<LiveCallReplyOutcome> => {
+      await request.storeSafety('ALLOW');
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      for (const piece of REPLY) {
+        if (request.signal.aborted) return { kind: 'WITHHELD_TAIL', stages: {} };
+        request.release(piece, { performance: plainPerformance(false), hints: [] });
+      }
+      return { kind: 'COMPLETE', stages: { first_release: 1 } };
+    },
+  });
+  const withheld = (h: ReturnType<typeof harness>) => h.observed.flatMap((o) => (o.kind === 'REPLY_WITHHELD' ? [`${o.callTurnIndex}:${o.phase}`] : []));
+  const unheard = (h: ReturnType<typeof harness>) => h.observed.flatMap((o) => (o.kind === 'REPLY_UNHEARD' ? [`${o.callTurnIndex}:${o.cause}`] : []));
+  const audioOf = (h: ReturnType<typeof harness>, callTurnIndex: number) => h.channel.replyAudio.filter((p) => p.callTurnIndex === callTurnIndex);
+  /** Turn 1 committed after a pause inside the thought; the person is speaking again when its reply is ready. */
+  const pausedMidThought = async (script: Array<string | FakeCallLine>) => {
+    const h = harness(script, { conversation: slowReply(200) });
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => h.channel.of('TURN_COMMITTED').length === 1);
+    await h.speak('loud', 300); // they go on, before any reply audio
+    await until(() => withheld(h).length === 1);
+    return h;
+  };
+
+  it('(a, c) the reply is withheld while they speak; their words become the next turn, which closes it unheard as withheld_person_speaking, nothing sent', async () => {
+    const h = await pausedMidThought(['كنت عايز أقول', 'إن الموضوع ده مهم']);
+    await h.speak('loud', 200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(withheld(h)).toEqual(['1:WITHHELD']);
+    expect(audioOf(h, 1)).toEqual([]);
+    expect(h.store.calls).not.toContain('beginSpeech'); // no synthesis was started for it
+    await h.speak('quiet', 1_000);
+    await until(() => h.channel.of('TURN_COMMITTED').length === 2);
+    expect(h.store.commits.map((c) => c.content)).toEqual(['كنت عايز أقول', 'إن الموضوع ده مهم']);
+    expect(h.channel.of('REPLY_END')[0]).toEqual({ type: 'REPLY_END', callTurnIndex: 1, chunks: 0, deliveryState: 'INTERRUPTED' });
+    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'INTERRUPTED', reason: 'NEXT_TURN', heardMarkMs: 0, text: '' });
+    expect(unheard(h)).toEqual(['1:withheld_person_speaking']);
+    // Never a failed or silent reply: no recovery line, no FAILED close; the next turn is answered and heard.
+    expect(h.observed.some((o) => o.kind === 'FAILURE_LINE')).toBe(false);
+    await until(() => audioOf(h, 2).length > 0 && h.store.calls.includes('finishGeneration'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(audioOf(h, 1)).toEqual([]);
+    expect(withheld(h)).toEqual(['1:WITHHELD']);
+    h.stream.close();
+  });
+
+  it('(b) their sound ends without a turn: the withheld reply is delivered from chunk 0, in order, complete', async () => {
+    const h = await pausedMidThought(['احكيلي عن يومك', []]);
+    expect(audioOf(h, 1)).toEqual([]);
+    await h.speak('quiet', 1_200); // nothing recognized: no turn
+    await until(() => withheld(h).length === 2);
+    expect(withheld(h)).toEqual(['1:WITHHELD', '1:RELEASED']);
+    await until(() => h.store.calls.includes('finishGeneration'));
+    const sent = audioOf(h, 1);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.map((p) => p.chunkSeq)).toEqual(Array.from({ length: sent.length }, (_, i) => i));
+    expect(h.channel.resumes).toEqual([]);
+    const kinds = h.observed.map((o) => (o.kind === 'REPLY_WITHHELD' ? o.phase : o.kind));
+    expect(kinds.indexOf('RELEASED')).toBeLessThan(kinds.indexOf('FIRST_AUDIO'));
+    await h.playAll(1);
+    await until(() => h.channel.of('REPLY_END').length === 1);
+    expect(h.channel.of('REPLY_END')[0]).toEqual({ type: 'REPLY_END', callTurnIndex: 1, chunks: sent.length, deliveryState: 'COMPLETE' });
+    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'COMPLETE', reason: 'PLAYED_OUT', text: REPLY.join('') });
+    expect(h.store.commits).toHaveLength(1);
+    expect(unheard(h)).toEqual([]);
+    h.stream.close();
+  });
+
+  it('(e) the connection is lost while the reply is withheld: it stops with the connection and nothing of it is ever sent', async () => {
+    const h = await pausedMidThought(['احكيلي عن يومك', 'لسه بتكلم']);
+    h.stream.close();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(audioOf(h, 1)).toEqual([]);
+    expect(withheld(h)).toEqual(['1:WITHHELD']);
+    expect(h.store.calls).not.toContain('beginSpeech');
+    expect(h.observed.some((o) => o.kind === 'FAILURE_LINE' || o.kind === 'FIRST_AUDIO')).toBe(false);
+  });
+
+  it('(e) the call drains while the reply is withheld: the words in progress are committed (N1 closes the reply), nothing of it is sent', async () => {
+    const h = await pausedMidThought(['احكيلي عن يومك', 'لسه بتكلم']);
+    await h.stream.drain();
+    h.stream.close();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(audioOf(h, 1)).toEqual([]);
+    expect(h.store.commits.map((c) => c.content)).toEqual(['احكيلي عن يومك', 'لسه بتكلم']);
+    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'INTERRUPTED', reason: 'NEXT_TURN', heardMarkMs: 0 });
+  });
+
+  it('(f) the PROTOCOL observation carries the version the connection negotiated (1 when it names none)', () => {
+    const v4 = harness([], { protocolVersion: 4 });
+    expect(v4.observed.filter((o) => o.kind === 'PROTOCOL')).toEqual([{ kind: 'PROTOCOL', version: 4, at: expect.any(Number) }]);
+    v4.stream.close();
+    const v1 = harness([]);
+    expect(v1.observed.filter((o) => o.kind === 'PROTOCOL')).toEqual([{ kind: 'PROTOCOL', version: 1, at: expect.any(Number) }]);
+    v1.stream.close();
   });
 });

@@ -14,6 +14,8 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
   token = 'token-a';
   /** CTKL-01 (D-CTKL-05): the upgrade's validated zone, when a test gives one. */
   timeZone?: string;
+  /** RECOVERY-01 Task 11: the protocol version the connection negotiated, when a test gives one. */
+  protocolVersion?: number;
   private qandeelEnd = 0;
   /** Task 10: a v4 phone (REPLY_RESUME) when true; the resumes sent, in order. */
   reversible = false;

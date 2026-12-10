@@ -26,6 +26,8 @@ export interface LiveCallTurnChannel {
   readonly callId: string;
   readonly sessionId: string;
   readonly epoch: number;
+  /** RECOVERY-01 Task 11: the protocol version this connection negotiated at its upgrade (1 – 4); absent: 1. */
+  readonly protocolVersion?: number;
   /**
    * CTKL-01 (D-CTKL-05): the person's validated IANA zone from the upgrade's `X-Qandeel-Time-Zone` header, or absent (the
    * call's grounded reading context is then read in UTC). Never logged.

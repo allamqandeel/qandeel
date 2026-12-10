@@ -5,6 +5,8 @@
  * The drafts belong to the ACCOUNT on this device, not to the generation: they survive a sign-out and are shown again
  * only to the same account (decision D3, OD-6). The recorder and the player are the platform's, created per use.
  */
+import { Platform } from 'react-native';
+
 import type { ConversationExchangeView, ForegroundSignal } from '../runtime-entry';
 import {
   createDeviceVoiceDraftFiles,
@@ -35,6 +37,18 @@ export interface VoiceNoteDevice {
   readonly pcmStream: VoicePcmStreamPort | null;
 }
 
+/**
+ * RECOVERY-01 Task 11 (iOS REAL EXPERIENCE) — whether this platform may run the live note's PCM stream BESIDE the M4A
+ * recorder. Android may: its recorder and its stream are independent inputs (S8B-04 CP2, proven on the device). iOS may
+ * not: both sit on the ONE shared audio session, and the stream's start re-categorises it and its stop deactivates it, which
+ * ends the recorder after about 0.7 s while the capture still counts (the first real iPhone: two notes stored with 11 AAC
+ * frames, `NO_SPEECH`, no reply). An iOS note is therefore transcribed by the batch path alone — the path the contract
+ * names whenever a live note is not opened (FVP-2) — and nothing else about it changes.
+ */
+export function liveNoteStreamBesideRecorder(os: string): boolean {
+  return os !== 'ios';
+}
+
 /** The platform's parts. Building them touches nothing: the store opens, and a recorder is made, on first use. */
 export function createDeviceVoiceNotes(): VoiceNoteDevice {
   const files = createDeviceVoiceDraftFiles();
@@ -44,7 +58,7 @@ export function createDeviceVoiceNotes(): VoiceNoteDevice {
     recorder: createExpoVoiceRecorderPort,
     player: createExpoVoiceNotePlayerPort(),
     screen: createCaptureScreenHold(),
-    pcmStream: createExpoVoicePcmStreamPort(),
+    pcmStream: liveNoteStreamBesideRecorder(Platform.OS) ? createExpoVoicePcmStreamPort() : null,
   };
 }
 

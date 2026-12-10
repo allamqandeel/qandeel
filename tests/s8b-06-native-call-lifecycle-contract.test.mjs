@@ -5,7 +5,8 @@
 //            `requestEndpointChange`; the ONE `phoneCall` foreground service with a CallStyle notification and a real End;
 //            the engine (CP1's, not rebuilt) owns no audio mode, route or focus inside a Telecom call.
 //   iOS      CallKit outgoing only (`CXStartCallAction`, `includesCallsInRecents = false`, no PushKit, no incoming call),
-//            `playAndRecord` / `voiceChat` + the voice-processing I/O unit, `UIBackgroundModes = [audio]` (never voip), a
+//            `playAndRecord` / `voiceChat` + the voice-processing I/O unit, `UIBackgroundModes = [audio, voip]` exactly (Task 11
+//            controlled amendment, 2026-12-10: CallKit refuses the start action on a device without voip; no PushKit), a
 //            complete engine (capture / play, VP-AEC, libopus vendored with FEC, VAD / barge-in, PLAYOUT from the
 //            presented position) that may start only inside the ACTIVE call.
 //   Shared   the frozen protocol is unchanged (the CP1 contract pins it byte for byte) and the one socket stays the
@@ -94,7 +95,7 @@ test('the config plugin: typed mods only, exactly the call declarations, Voice N
   assert.equal(plugin.SERVICE_NAME, 'expo.modules.qandeelvoicecall.CallForegroundService');
   assert.deepEqual([...plugin.SERVICE_TYPES], ['phoneCall']);
   assert.deepEqual([...plugin.PERMISSIONS], ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_PHONE_CALL', 'android.permission.MANAGE_OWN_CALLS']);
-  assert.deepEqual([...plugin.IOS_BACKGROUND_MODES], ['audio']);
+  assert.deepEqual([...plugin.IOS_BACKGROUND_MODES], ['audio', 'voip']);
   const app = JSON.parse(read('apps/mobile/app.json')).expo;
   const audio = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio')[1];
   assert.equal(audio.enableBackgroundRecording, false, 'a Voice Note never records in the background');
@@ -102,12 +103,13 @@ test('the config plugin: typed mods only, exactly the call declarations, Voice N
   assert.equal(app.ios?.infoPlist?.UIBackgroundModes, undefined, 'the call plugin is the only author of the background mode');
   const gate = read('apps/mobile/scripts/verify-voice-note-native.mjs');
   for (const plant of ['android-call-service-microphone-type', 'android-call-service-exported', 'android-second-foreground-service', 'voice-note-keeps-recording-in-background',
-    'voice-note-reaches-call-engine', 'ios-background-voip', 'ios-background-other-mode', 'ios-background-modes-twice']) {
+    'voice-note-reaches-call-engine', 'ios-pushkit-imported', 'ios-voip-push-registry', 'voip-push-dependency', 'ios-background-voip-removed', 'ios-background-audio-removed',
+    'ios-background-other-mode', 'ios-background-remote-notification', 'ios-background-modes-twice']) {
     assert.match(gate, new RegExp(`id: '${plant}'`, 'u'), `the native gate plants ${plant}`);
   }
 });
 
-test('iOS: CallKit outgoing only, the voice-chat session, audio only after didActivate, no voip, no PushKit', () => {
+test('iOS: CallKit outgoing only, the voice-chat session, audio only after didActivate, no PushKit, no voip push', () => {
   const swift = walk(IOS).filter((f) => f.endsWith('.swift') && !f.startsWith(`${IOS}/Tests/`));
   const all = swift.map((f) => strip(read(f))).join('\n');
   assert.doesNotMatch(all, /import PushKit|PKPushRegistry|reportNewIncomingCall|CXAnswerCallAction|"voip"/u, 'outgoing calls only');

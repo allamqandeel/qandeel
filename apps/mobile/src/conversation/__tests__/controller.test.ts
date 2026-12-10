@@ -7,6 +7,7 @@
 import {
   ABANDONED_REPLY_RECHECKS,
   ABANDONED_REPLY_RECHECK_MS,
+  MAX_PENDING_SUBMISSIONS,
   MAX_SUBMISSION_LENGTH,
   PREPARING_RECHECKS,
   PREPARING_RECHECK_MS,
@@ -66,7 +67,11 @@ async function loaded(r: Rig, exchanges = [exchange('fixture: earlier words')]):
 }
 
 describe('W1A-01 — sending one logical submission', () => {
-  it('Send issues the composer words ONCE under a fresh key, keeps them in the LOCKED composer, and shows no committed utterance yet', async () => {
+  // Task 11 Corrective Round 01 RE-ANCHOR (Product Owner: "disabling the composer while waiting for Qandeel's response is
+  // unacceptable"). Was: the words stay in the LOCKED composer, typing is ignored, a second Send issues nothing. Still
+  // protected: ONE request under a fresh key, and no committed utterance before the confirmation. Changed: Send empties
+  // the composer at once, typing is kept, and a second Send is queued behind the first (still ONE request in flight).
+  it('Send issues the composer words ONCE under a fresh key, frees the composer at once, and shows no committed utterance yet', async () => {
     const r = rig();
     await loaded(r, []);
     r.controller.setDraft('fixture: السلام عليكم');
@@ -75,14 +80,17 @@ describe('W1A-01 — sending one logical submission', () => {
     expect(r.transport.submissions).toEqual([{ sessionId: SESSION, submission: { content: 'fixture: السلام عليكم', idempotencyKey: 'key-1' } }]);
     const state = r.controller.getState();
     expect(state.submission).toEqual({ content: 'fixture: السلام عليكم', key: 'key-1', phase: 'AWAITING' });
-    expect(state.draft).toBe('fixture: السلام عليكم');
+    expect(state.draft).toBe('');
+    expect(state.outbox).toEqual([]);
     // The unconfirmed words are NOT a committed utterance.
     expect(state.exchanges).toEqual([]);
 
-    // Locked: typing is ignored and a second Send issues nothing.
+    // Never locked: typing is kept, and a second Send waits its turn - no second request while the first is in flight.
     r.controller.setDraft('fixture: something else');
+    expect(r.controller.getState().draft).toBe('fixture: something else');
     r.controller.send();
-    expect(r.controller.getState().draft).toBe('fixture: السلام عليكم');
+    expect(r.controller.getState().draft).toBe('');
+    expect(r.controller.getState().outbox).toEqual([{ content: 'fixture: something else', key: 'key-2' }]);
     expect(r.transport.submissions).toHaveLength(1);
   });
 
@@ -228,7 +236,10 @@ describe('W1A-01 — an outcome the client cannot confirm', () => {
     expect(r.catchUps.count).toBe(2);
   });
 
-  it('with no turn under this key, the words stay LOCKED in the composer as UNCONFIRMED — never sent again by themselves', async () => {
+  // Task 11 Corrective Round 01 RE-ANCHOR. Was: the unconfirmed words stay in the LOCKED composer and typing is ignored.
+  // Still protected: the submission stays UNCONFIRMED under its own key and is never sent again by itself. Changed: the
+  // words are held by the submission (provisional), not by the composer, which stays the reader's.
+  it('with no turn under this key, the words stay UNCONFIRMED and provisional — never sent again by themselves — and the composer stays free', async () => {
     const r = rig();
     await loaded(r, []);
     r.controller.setDraft('fixture: words');
@@ -239,12 +250,13 @@ describe('W1A-01 — an outcome the client cannot confirm', () => {
     await flush();
 
     expect(r.controller.getState().submission).toEqual({ content: 'fixture: words', key: 'key-1', phase: 'UNCONFIRMED' });
-    expect(r.controller.getState().draft).toBe('fixture: words');
+    expect(r.controller.getState().draft).toBe('');
     expect(r.transport.submissions).toHaveLength(1);
     r.controller.send();
     r.controller.setDraft('fixture: edited');
     expect(r.transport.submissions).toHaveLength(1);
-    expect(r.controller.getState().draft).toBe('fixture: words');
+    expect(r.controller.getState().draft).toBe('fixture: edited');
+    expect(r.controller.getState().submission).toEqual({ content: 'fixture: words', key: 'key-1', phase: 'UNCONFIRMED' });
   });
 
   it('"Try again" re-issues the SAME words under the SAME key, and the server answer is ONE exchange', async () => {
@@ -685,5 +697,169 @@ describe('CTKL-01 T6-B5 (PO Q5) — an answer whose analysis is PENDING is a com
     expect(r.transport.submissions.map((x) => x.submission.idempotencyKey)).toEqual(['key-1', 'key-1']);
     expect(r.controller.getState().exchanges).toEqual([answered]);
     expect(r.catchUps.pending).toEqual([true]);
+  });
+});
+
+describe('Task 11 Corrective Round 01 — the composer is never locked: a FIFO outbox, one request in flight', () => {
+  const sendWords = (r: Rig, words: string) => {
+    r.controller.setDraft(words);
+    r.controller.send();
+  };
+  const sent = (r: Rig) => r.transport.submissions.map((s) => [s.submission.idempotencyKey, s.submission.content]);
+
+  it('typing while a reply is awaited is kept, keystroke by keystroke, and sends nothing', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    for (const typed of ['f', 'fi', 'fixture: next thought']) {
+      r.controller.setDraft(typed);
+      expect(r.controller.getState().draft).toBe(typed);
+    }
+    expect(r.controller.getState().submission?.phase).toBe('AWAITING');
+    expect(r.transport.submissions).toHaveLength(1);
+  });
+
+  it('two sends: ONE request at a time, in order, each under its own key; the second goes only when the first is ANSWERED', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    expect(sent(r)).toEqual([['key-1', 'fixture: first']]);
+    expect(r.transport.pending().submits).toBe(1);
+    expect(r.controller.getState().outbox).toEqual([{ content: 'fixture: second', key: 'key-2' }]);
+
+    const first = exchange('fixture: first', { key: 'key-1' });
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: first });
+    await flush();
+    expect(sent(r)).toEqual([['key-1', 'fixture: first'], ['key-2', 'fixture: second']]);
+    expect(r.transport.pending().submits).toBe(1);
+    expect(r.controller.getState().submission).toEqual({ content: 'fixture: second', key: 'key-2', phase: 'AWAITING' });
+    expect(r.controller.getState().outbox).toEqual([]);
+    // Each issued item has its own confirmation window: the first's was stopped, the second's is armed.
+    const windows = r.timers.filter((timer) => timer.ms === SUBMISSION_CONFIRMATION_WINDOW_MS);
+    expect(windows.map((timer) => timer.cleared)).toEqual([true, false]);
+
+    const second = exchange('fixture: second', { key: 'key-2' });
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: second });
+    await flush();
+    expect(r.controller.getState().exchanges).toEqual([first, second]);
+    expect(r.controller.getState().submission).toBeNull();
+    expect(r.transport.submissions).toHaveLength(2);
+    expect(r.catchUps.count).toBe(2);
+  });
+
+  it('an UNCONFIRMED submission pauses the outbox; Try again reuses ITS key; only its answer lets the next one go', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    r.transport.answerSubmit({ kind: 'OUTCOME_UNKNOWN', reason: 'NETWORK' });
+    await flush();
+    r.transport.answerRead(page([]));
+    await flush();
+    expect(r.controller.getState().submission).toEqual({ content: 'fixture: first', key: 'key-1', phase: 'UNCONFIRMED' });
+    // Paused: nothing behind it is sent, whatever else is sent meanwhile.
+    sendWords(r, 'fixture: third');
+    expect(r.transport.submissions).toHaveLength(1);
+    expect(r.controller.getState().outbox.map((queued) => queued.key)).toEqual(['key-2', 'key-3']);
+
+    r.controller.retrySubmission();
+    expect(sent(r)).toEqual([['key-1', 'fixture: first'], ['key-1', 'fixture: first']]);
+    expect(r.controller.getState().outbox.map((queued) => queued.key)).toEqual(['key-2', 'key-3']);
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: exchange('fixture: first', { key: 'key-1' }) });
+    await flush();
+    expect(sent(r)[2]).toEqual(['key-2', 'fixture: second']);
+    expect(r.transport.submissions).toHaveLength(3);
+    expect(r.controller.getState().outbox.map((queued) => queued.key)).toEqual(['key-3']);
+  });
+
+  it('an unconfirmed submission found BY READING is the answer, and the next of the outbox goes then', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    r.transport.answerSubmit({ kind: 'OUTCOME_UNKNOWN', reason: 'NETWORK' });
+    await flush();
+    r.transport.answerRead(page([exchange('fixture: first', { key: 'key-1', replyState: 'FAILED' })]));
+    await flush();
+    expect(sent(r)).toEqual([['key-1', 'fixture: first'], ['key-2', 'fixture: second']]);
+    expect(r.controller.getState().submission?.key).toBe('key-2');
+  });
+
+  it.each([{ kind: 'REFUSED', status: 429 } as const, { kind: 'NOT_ISSUED' } as const])('a refusal ($kind) stops the outbox and loses no word: refused, then waiting, then what is being typed', async (outcome) => {
+    const r = rig(['key-1', 'key-2', 'key-3', 'key-4']);
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    sendWords(r, 'fixture: third');
+    r.controller.setDraft('fixture: being typed');
+    r.transport.answerSubmit(outcome);
+    await flush();
+
+    const state = r.controller.getState();
+    expect(state.submission).toBeNull();
+    expect(state.outbox).toEqual([]);
+    expect(state.refused).toBe(true);
+    expect(state.draft).toBe('fixture: first\nfixture: second\nfixture: third\nfixture: being typed');
+    expect(state.exchanges).toEqual([]);
+    // Nothing that waited is sent later by itself, out of its context.
+    for (const timer of [...r.timers]) if (!timer.cleared) timer.callback();
+    await flush();
+    expect(r.transport.submissions).toHaveLength(1);
+    // The reader decides: sending again is ONE new submission under a NEW key.
+    r.controller.send();
+    expect(sent(r)[1]).toEqual(['key-4', state.draft]);
+    expect(r.controller.getState().refused).toBe(false);
+  });
+
+  it('a refusal of the second item keeps the first exchange and gives back only what was not admitted', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    sendWords(r, 'fixture: third');
+    const first = exchange('fixture: first', { key: 'key-1' });
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: first });
+    await flush();
+    r.transport.answerSubmit({ kind: 'REFUSED', status: 429 });
+    await flush();
+    expect(r.controller.getState().exchanges).toEqual([first]);
+    expect(r.controller.getState().draft).toBe('fixture: second\nfixture: third');
+    expect(r.transport.submissions).toHaveLength(2);
+  });
+
+  it('retirement drops the outbox: an answer that arrives afterwards issues nothing', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    r.controller.retire();
+    expect(r.controller.getState().outbox).toEqual([]);
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: exchange('fixture: first', { key: 'key-1' }) });
+    await flush();
+    expect(r.transport.submissions).toHaveLength(1);
+    expect(r.controller.getState().exchanges).toEqual([]);
+
+    // A generation that stopped being current without being retired yet issues nothing either.
+    const stale = rig();
+    await loaded(stale, []);
+    sendWords(stale, 'fixture: first');
+    sendWords(stale, 'fixture: second');
+    stale.current.value = false;
+    stale.transport.answerSubmit({ kind: 'ANSWERED', exchange: exchange('fixture: first', { key: 'key-1' }) });
+    await flush();
+    expect(stale.transport.submissions).toHaveLength(1);
+  });
+
+  it('the unresolved submissions are bounded: past the bound Send does nothing, mints no key, and the words stay in the composer', async () => {
+    // Exactly as many keys as the bound: one more mint would throw.
+    const r = rig(Array.from({ length: MAX_PENDING_SUBMISSIONS }, (_, index) => `key-${index + 1}`));
+    await loaded(r, []);
+    for (let index = 0; index < MAX_PENDING_SUBMISSIONS; index += 1) sendWords(r, `fixture: words ${index + 1}`);
+    expect(r.controller.getState().outbox).toHaveLength(MAX_PENDING_SUBMISSIONS - 1);
+    sendWords(r, 'fixture: one too many');
+    expect(r.controller.getState().draft).toBe('fixture: one too many');
+    expect(r.controller.getState().outbox).toHaveLength(MAX_PENDING_SUBMISSIONS - 1);
+    expect(r.transport.submissions).toHaveLength(1);
   });
 });

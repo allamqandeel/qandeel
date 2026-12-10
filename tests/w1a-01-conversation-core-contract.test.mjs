@@ -123,7 +123,13 @@ test('§3 — a committed PENDING turn is re-checked only through its own key, o
 
 test('§3 — a definitive refusal gives the words back with the approved line and implies no retry', () => {
   const controller = code(read(`${LAYER}/conversation-controller.ts`));
-  assert.match(controller, /case 'REFUSED':\n\s*case 'NOT_ISSUED':[\s\S]*?update\(\{ submission: null, draft: content, refused: true \}\);/u);
+  // RECOVERY-01 Task 11 (Corrective Round 01, the dated amendment row of the W1A-01 record §3): the composer no longer
+  // locks, so a refusal ends the submission AND the outbox, and gives back every word in order, the refused ones first.
+  const refusedBranch = controller.slice(controller.indexOf("case 'REFUSED':"), controller.indexOf("case 'OUTCOME_UNKNOWN':"));
+  assert.match(refusedBranch, /case 'REFUSED':\n\s*case 'NOT_ISSUED':/u);
+  assert.match(refusedBranch, /submission: null,\n\s*outbox: Object\.freeze\(\[\]\),/u, 'the submission and everything queued behind it end together');
+  assert.match(refusedBranch, /draft: \[content, \.\.\.state\.outbox\.map\(\(queued\) => queued\.content\), state\.draft\]/u, 'no word is lost: refused, then queued, then what is being typed');
+  assert.match(refusedBranch, /refused: true,/u);
   const surface = code(read(`${LAYER}/ConversationSurface.tsx`));
   const refusal = surface.slice(surface.indexOf('testID="qandeel-conversation-refused"'), surface.indexOf('testID="qandeel-conversation-composer"'));
   assert.match(refusal, /\{copy\.sendRefused\}/u);

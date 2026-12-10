@@ -2,18 +2,22 @@
  * W1A-01 — the Conversation presentation owner for ONE runtime generation and ONE Session.
  *
  * It holds what the Conversation surface shows and nothing that is Product truth elsewhere: the
- * conversation-so-far as the server last reported it, the composer's text, and the one logical
- * submission that may be unresolved. It is not a canonical store, not a second semantic world and
+ * conversation-so-far as the server last reported it, the composer's text, and the logical
+ * submissions not resolved yet (one issued, the rest waiting their turn). It is not a canonical store, not a second semantic world and
  * not persistence. The Analysis world learns about a new reply only through the existing live
  * catch-up seam (`onReplyCommitted`), never through this object.
  *
  * ## The send rules it enforces (Product Owner, W1A-01 §3)
  *
- *   - ONE logical submission at a time. While it is unresolved the composer is locked and nothing
- *     else can be sent.
- *   - The reader's words stay in the composer until the server CONFIRMS the committed turn. They
- *     are never shown as a committed utterance before that, because the utterance role means
- *     committed human words.
+ *   - ONE request in flight at a time, in the order the reader sent (Task 11 Corrective Round 01: the composer is
+ *     never locked). A Send while another submission is unresolved joins the OUTBOX behind it, under its own key,
+ *     and is issued only when everything before it was answered - the server admits one turn at a time and builds
+ *     a reply from completed exchanges only, so this is what keeps order and context. The outbox is bounded
+ *     (`MAX_PENDING_SUBMISSIONS`); past it Send does nothing and the words stay in the composer.
+ *   - The composer is the reader's at all times: typing is never dropped, and Send empties it at once. The sent
+ *     words are held as PROVISIONAL (the issued submission and the outbox) until the server CONFIRMS the committed
+ *     turn. They are never a committed utterance before that, because the utterance role means committed human words.
+ *   - An unconfirmed submission PAUSES the outbox behind it: nothing later is issued until it resolves.
  *   - ONE idempotency key per logical submission, minted when the reader presses Send and never
  *     reused for different words. "Try again" after an unconfirmed outcome re-issues the SAME words
  *     under the SAME key, which the server resolves to the same turn, so it cannot duplicate.
@@ -22,7 +26,9 @@
  *     turn, so reply retry is outside W1A-01.
  *   - A definitive refusal before admission (a 4xx, or a request that could not be issued at all)
  *     commits nothing: the words go back to the reader, editable, with the approved "not sent" line.
- *     It implies no retry: a later Send is a NEW submission under a NEW key.
+ *     It implies no retry: a later Send is a NEW submission under a NEW key. The outbox STOPS with it: what waited
+ *     behind the refused words is never sent later out of its context, so it goes back to the composer too - the
+ *     refused words, then the waiting ones, then whatever the reader was typing, in order, a line each.
  *   - No automatic repetition of a submission. An ambiguous outcome is first RESOLVED BY READING
  *     the history (which admits nothing): a turn found under this submission's key is the answer.
  *
@@ -61,12 +67,12 @@ export interface ConversationTransport {
 }
 
 /**
- * The phase of the one logical submission.
+ * The phase of the one ISSUED logical submission.
  *
- *   AWAITING    — issued; the server has not answered yet. Composer locked, waiting line shown.
- *   UNCONFIRMED — no answer could confirm whether the words were admitted. The words stay in the
- *                 locked composer, the approved unconfirmed line is shown, and "Try again" re-issues
- *                 the SAME submission.
+ *   AWAITING    — issued; the server has not answered yet. The waiting line is shown.
+ *   UNCONFIRMED — no answer could confirm whether the words were admitted. The words stay provisional,
+ *                 the approved unconfirmed line is shown, "Try again" re-issues the SAME submission, and
+ *                 nothing behind it is issued meanwhile.
  */
 export type SubmissionPhase = 'AWAITING' | 'UNCONFIRMED';
 
@@ -74,6 +80,12 @@ export interface PendingSubmission {
   readonly content: string;
   readonly key: string;
   readonly phase: SubmissionPhase;
+}
+
+/** A submission waiting its turn in the outbox: its words and its own key, minted when Send was pressed. */
+export interface QueuedSubmission {
+  readonly content: string;
+  readonly key: string;
 }
 
 /** Where the first read of the conversation-so-far stands. */
@@ -90,12 +102,15 @@ export interface ConversationPresentationState {
   readonly calls: readonly ConversationFinishedCallView[];
   readonly hasOlder: boolean;
   readonly loadingOlder: boolean;
-  /** The composer's text. While a submission is unresolved it is that submission's words. */
+  /** The composer's text: the reader's own at all times, never a submission's words. */
   readonly draft: string;
+  /** The ONE issued submission (in flight, or unconfirmed), or null. */
   readonly submission: PendingSubmission | null;
+  /** What was sent after it and waits its turn, oldest first. Each is issued only once all before it were answered. */
+  readonly outbox: readonly QueuedSubmission[];
   /**
-   * The last submission was definitively refused before admission and its words are back in the
-   * composer. Cleared by the next Send, or when the reader empties the composer.
+   * The last submission was definitively refused before admission and its words (with any that waited behind it)
+   * are back in the composer. Cleared by the next Send, or when the reader empties the composer.
    */
   readonly refused: boolean;
 }
@@ -110,7 +125,7 @@ export interface ConversationController {
   /** Read the next older page, when there is one and none is in flight. */
   loadOlder(): void;
   setDraft(text: string): void;
-  /** Send the composer's words as ONE new logical submission. Refused while one is unresolved. */
+  /** Send the composer's words as ONE new logical submission: issued now, or queued behind the unresolved ones. */
   send(): void;
   /** Re-issue the unconfirmed submission, same words and same key. Refused in any other phase. */
   retrySubmission(): void;
@@ -146,11 +161,17 @@ export interface ConversationControllerOptions {
 export const MAX_SUBMISSION_LENGTH = 20000;
 
 /**
+ * The most submissions that may be unresolved at once: the issued one and the outbox behind it. Past it Send does
+ * nothing (the words stay in the composer), so a reader far ahead of the replies cannot pile up requests.
+ */
+export const MAX_PENDING_SUBMISSIONS = 5;
+
+/**
  * How long a submission is waited for before it is treated as unconfirmed.
  *
  * This is the frozen server generation lease (migration 0039, 120 seconds): past it, the server
  * itself stops treating the generation as live. The platform HTTP stacks set no response timeout
- * of their own, so without this a dropped connection would keep the composer locked indefinitely.
+ * of their own, so without this a dropped connection would keep the submission waiting indefinitely.
  * A late answer that arrives afterwards is still authoritative and is still applied.
  */
 export const SUBMISSION_CONFIRMATION_WINDOW_MS = 120_000;
@@ -224,6 +245,7 @@ export function createConversationController(options: ConversationControllerOpti
     loadingOlder: false,
     draft: '',
     submission: null,
+    outbox: Object.freeze([]),
     refused: false,
   });
   const listeners = new Set<() => void>();
@@ -323,22 +345,27 @@ export function createConversationController(options: ConversationControllerOpti
     confirmationTimer = null;
   }
 
-  /** Is `key` still the unresolved submission? Every late answer is checked against this. */
+  /** Is `key` still the ISSUED submission? Every late answer is checked against this (an outbox item has no answer yet). */
   const owns = (key: string) => state.submission !== null && state.submission.key === key;
 
   /**
-   * The server confirmed the committed turn: it becomes history and the composer is freed. T6-B5: an answer whose analysis
+   * The server confirmed the committed turn: it becomes history, and the next of the outbox is issued. T6-B5: an answer whose analysis
    * is PENDING is a complete answer too - the reply is shown, nothing is re-sent, and the catch-up is told it is pending.
    * R3 (review B5): ABANDONED is complete and final as well - nothing is pending, so the catch-up is told nothing more.
    */
   function commit(key: string, exchange: ConversationExchangeView, analysis?: ConversationAnalysisState): void {
     if (!owns(key)) return;
     stopConfirmationWindow();
-    update({ exchanges: mergeExchanges(state.exchanges, [exchange]), submission: null, draft: '' });
+    update({ exchanges: mergeExchanges(state.exchanges, [exchange]), submission: null });
     if (exchange.replyState === 'COMPLETED') {
       if (analysis === 'PENDING') onReplyCommitted({ analysisPending: true });
       else onReplyCommitted();
     }
+    // Strictly in order: the next words go only now that everything before them is answered.
+    const [next, ...rest] = state.outbox;
+    if (next === undefined || !live() || state.submission !== null) return;
+    update({ outbox: Object.freeze(rest) });
+    dispatch(next.content, next.key);
   }
 
   /**
@@ -381,9 +408,16 @@ export function createConversationController(options: ConversationControllerOpti
       case 'REFUSED':
       case 'NOT_ISSUED':
         // Refused before admission: nothing was committed. The words go back to the reader, editable,
-        // with the approved "not sent" line, and the submission is over. Its key dies with it.
+        // with the approved "not sent" line, and the submission is over. Its key dies with it. The outbox
+        // stops here: what waited behind it is never sent out of its context, and no word is lost - the
+        // refused words, the waiting ones and what the reader is typing now, in that order, a line each.
         stopConfirmationWindow();
-        update({ submission: null, draft: content, refused: true });
+        update({
+          submission: null,
+          outbox: Object.freeze([]),
+          draft: [content, ...state.outbox.map((queued) => queued.content), state.draft].filter((words) => words.trim().length > 0).join('\n'),
+          refused: true,
+        });
         return;
       case 'OUTCOME_UNKNOWN':
         void reconcile(content, key);
@@ -391,8 +425,21 @@ export function createConversationController(options: ConversationControllerOpti
     }
   }
 
+  /**
+   * Hand one logical submission to the serial sender: sent now when nothing else is unresolved (or when it IS the
+   * unresolved one, tried again), queued behind it otherwise. Its key stays its own for its whole life.
+   */
   function issue(content: string, key: string): void {
-    update({ submission: { content, key, phase: 'AWAITING' }, draft: content, refused: false });
+    if (state.submission !== null && state.submission.key !== key) {
+      update({ outbox: Object.freeze([...state.outbox, Object.freeze({ content, key })]) });
+      return;
+    }
+    dispatch(content, key);
+  }
+
+  /** The ONE request in flight: `content` under `key`, with its own confirmation window. */
+  function dispatch(content: string, key: string): void {
+    update({ submission: { content, key, phase: 'AWAITING' } });
     stopConfirmationWindow();
     confirmationTimer = setTimer(() => {
       confirmationTimer = null;
@@ -469,15 +516,18 @@ export function createConversationController(options: ConversationControllerOpti
       });
     },
     setDraft(text) {
-      if (!live() || state.submission !== null) return;
+      if (!live()) return;
       const draft = text.length > MAX_SUBMISSION_LENGTH ? text.slice(0, MAX_SUBMISSION_LENGTH) : text;
       // An emptied composer holds no refused words any more, so the "not sent" line goes with them.
       update(draft.length === 0 ? { draft, refused: false } : { draft });
     },
     send() {
-      if (!live() || state.submission !== null) return;
+      if (!live()) return;
       const content = state.draft;
       if (content.trim().length === 0 || content.length > MAX_SUBMISSION_LENGTH) return;
+      if ((state.submission === null ? 0 : 1) + state.outbox.length >= MAX_PENDING_SUBMISSIONS) return;
+      // The composer is the reader's again at once; the words are provisional from here.
+      update({ draft: '', refused: false });
       issue(content, newKey());
     },
     retrySubmission() {
@@ -493,6 +543,8 @@ export function createConversationController(options: ConversationControllerOpti
     retire() {
       if (retired) return;
       retired = true;
+      // The outbox goes with the generation: nothing of it is ever issued.
+      state = Object.freeze({ ...state, outbox: Object.freeze([]) });
       stopConfirmationWindow();
       for (const entry of rechecks.values()) {
         if (entry.timer !== null) clearTimer(entry.timer);
