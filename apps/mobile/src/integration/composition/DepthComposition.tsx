@@ -113,6 +113,7 @@ import type { ResponsiveInsets } from '../../responsive';
 import type { ProductLocale } from '../locale/product-locale';
 import type { IntegrationSessionRuntime, IntegrationSwitchTarget } from '../runtime/integration-runtime';
 import { LivingAnalysisMap } from './LivingAnalysisMap';
+import { noteDiag } from '../../voice-call/__validation__/t11-diagnostics';
 
 export type WorldDepth = 'CONVERSATION' | 'ANALYSIS';
 
@@ -220,6 +221,12 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   // takes no touch and is hidden from assistive technology until its fade begins: nothing the reader cannot see answers
   // a tap, and no tap lands on a control drawn somewhere else (found on HONOR: the call rail answered 400 px below).
   const [awaitingDraw, setAwaitingDraw] = useState(false);
+  // Task 11 evaluation build only (this branch never merges): content-free trace of the crossing that disables touches.
+  const awaitingSince = useRef(0);
+  useEffect(() => {
+    if (awaitingDraw) awaitingSince.current = Date.now();
+    noteDiag(`depth ${depth} leaving ${leaving ?? '-'} awaiting ${awaitingDraw ? 1 : 0}${!awaitingDraw && awaitingSince.current > 0 ? ` drew_ms ${Date.now() - awaitingSince.current}` : ''}`);
+  }, [awaitingDraw, depth, leaving]);
   // The running fade's duration; zero when no fade is running. Read on the UI runtime per frame.
   const fading = useSharedValue(0);
   // Symmetric and linear: an appearance change is not a meaning event, so it has no rise and no settle.
