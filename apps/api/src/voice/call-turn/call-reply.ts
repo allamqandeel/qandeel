@@ -71,6 +71,9 @@ export type CallReplyEvent =
   | { readonly kind: 'REPLY_END'; readonly callTurnIndex: number; readonly at: number; readonly deliveryState: DeliveryState; readonly chunks: number }
   // RECOVERY-01 Task 10: a held reply taken up again from the first packet not heard (`resent` packets sent again).
   | { readonly kind: 'REPLY_RESUMED'; readonly callTurnIndex: number; readonly fromChunk: number; readonly resent: number; readonly at: number }
+  // RECOVERY-01 Task 11: the reply's start was withheld because the person was speaking (WITHHELD, once), or the start
+  // withheld is now sent from its first packet because their speech ended without a turn (RELEASED).
+  | { readonly kind: 'REPLY_WITHHELD'; readonly callTurnIndex: number; readonly phase: 'WITHHELD' | 'RELEASED'; readonly at: number }
   | { readonly kind: 'LATE'; readonly callTurnIndex: number; readonly what: 'CHUNK' | 'PLAYOUT' | 'BARGE_IN' }
   | { readonly kind: 'FAILURE_LINE'; readonly callTurnIndex: number; readonly chunks: number; readonly at: number; readonly line: CallRecoveryLineId; readonly cause: CallRecoveryCause };
 
@@ -99,6 +102,12 @@ export interface CallReplyDeps {
    * confirmed it played to its end (only what was heard is evidence). Synchronous; never awaited.
    */
   readonly heard?: (text: string, clockStartMs: number, clockEndMs: number) => void;
+  /**
+   * RECOVERY-01 Task 11: true while the person is speaking (the server's own endpointer holds an utterance of theirs) or a
+   * turn of theirs waits for its commit. Asked only before this reply's first packet is sent: its start is then withheld
+   * (see `withholdStart`). Absent, a reply's start is never withheld. No new analysis, threshold, timer or delay.
+   */
+  readonly personSpeaking?: () => boolean;
 }
 
 type Segment = { readonly text: string; readonly style: string; readonly piece: number; readonly first: boolean; readonly last: boolean };
@@ -180,6 +189,13 @@ export class CallReply {
    */
   private held = false;
   /**
+   * RECOVERY-01 Task 11: the person was speaking when this reply was about to start (no packet of it had been sent). Its
+   * packets are kept unsent and no new synthesis is asked for, until `releaseWithheld` sends them from the first one (their
+   * speech ended without a turn) or a close stops the reply (their speech became the next turn, N1; the call is going).
+   * Once any packet was sent this is never set again: the phone's barge-in and the reversible interruption own that phase.
+   */
+  private withheld = false;
+  /**
    * The resumed parts of this reply: from which packet, and how much later than the reply's own clock (its start + the
    * packet's offset) that part was heard. Null until the first playout mark of the part measures it.
    */
@@ -251,6 +267,7 @@ export class CallReply {
     const channel = this.deps.channel;
     if (channel.resumeReply?.(this.callTurnIndex, fromChunk) !== true) return false;
     this.held = false;
+    this.withheld = false;
     this.onsetMs = null;
     const last = this.resumedParts[this.resumedParts.length - 1];
     if (last && last.shiftMs === null) last.shiftMs = this.shiftAt(last.fromChunk - 1);
@@ -273,8 +290,37 @@ export class CallReply {
     return shift;
   }
 
-  get hearing(): { readonly bargedIn: boolean; readonly audioSent: boolean; readonly heardMs: number } {
-    return { bargedIn: this.onsetMs !== null, audioSent: this.emitted.length > 0, heardMs: this.markMs };
+  get hearing(): { readonly bargedIn: boolean; readonly audioSent: boolean; readonly heardMs: number; readonly withheld: boolean } {
+    return { bargedIn: this.onsetMs !== null, audioSent: this.emitted.length > 0, heardMs: this.markMs, withheld: this.withheld };
+  }
+
+  /**
+   * RECOVERY-01 Task 11: true when this reply's start must wait: none of it has been sent to the phone and the person is
+   * speaking. The first time, it is observed once. After the first packet was sent this is always false.
+   */
+  private withholdStart(): boolean {
+    if (this.firstSentAt !== null || this.deps.personSpeaking?.() !== true) return false;
+    if (!this.withheld) {
+      this.withheld = true;
+      this.deps.observe({ kind: 'REPLY_WITHHELD', callTurnIndex: this.callTurnIndex, phase: 'WITHHELD', at: this.deps.now() });
+    }
+    return true;
+  }
+
+  /**
+   * RECOVERY-01 Task 11: the person's speech ended without becoming a turn. The reply starts from its beginning: every
+   * packet kept goes to the phone in order from chunk 0 (it never received any, so no REPLY_RESUME), synthesis is asked
+   * for again and the reply goes on as any other. False when nothing was withheld, or the reply is held, stopped or closed.
+   */
+  releaseWithheld(): boolean {
+    if (!this.withheld || this.held || this.interrupted || this.closedState !== null || this.signal.aborted) return false;
+    this.withheld = false;
+    this.deps.observe({ kind: 'REPLY_WITHHELD', callTurnIndex: this.callTurnIndex, phase: 'RELEASED', at: this.deps.now() });
+    for (let chunkSeq = 0; chunkSeq < this.emitted.length; chunkSeq += 1) this.transmit(chunkSeq);
+    this.pump();
+    this.wake();
+    void this.maybeFinish().then(() => this.maybeClosePlayedOut());
+    return true;
   }
 
   /** INTEL-LIVE-01 CP1: where this reply began playing on the call clock while it still plays (not closed, not stopped). */
@@ -476,6 +522,8 @@ export class CallReply {
   private pump(): void {
     // Task 10: no new synthesis is asked for while the reply is held (what is in flight ends on its own).
     if (this.held) return;
+    // Task 11: nor before the reply's first packet while the person is speaking (what is in flight ends on its own).
+    if (this.withholdStart()) return;
     while (this.running < SEGMENT_CONCURRENCY && this.next < this.segments.length && this.next < this.stopAt && !this.signal.aborted) {
       const ahead = this.next < SEGMENT_CONCURRENCY ? 0 : this.unplayedMs();
       if (ahead > CALL_SPEECH_PACING.lookaheadMs) {
@@ -773,11 +821,23 @@ export class CallReply {
     this.emitted.push(packet);
     // Task 10: a held reply keeps what it produces; `resume` sends it.
     if (this.held) return;
+    // Task 11: the reply never starts over the person: before its first packet is sent, what it produces is kept.
+    if (this.withholdStart()) return;
+    // The person is no longer speaking and the start is still kept: it goes now, whole, this packet included.
+    if (this.withheld) {
+      this.releaseWithheld();
+      return;
+    }
+    this.transmit(chunkSeq);
+  }
+
+  /** One produced packet towards the phone; the first one fixes when the reply's audio began. */
+  private transmit(chunkSeq: number): void {
     if (chunkSeq === 0) {
       this.firstSentAt = this.deps.now();
       this.deps.observe({ kind: 'FIRST_AUDIO', callTurnIndex: this.callTurnIndex, at: this.firstSentAt });
     }
-    this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet });
+    this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.emitted[chunkSeq]! });
   }
 
   /** INTEL-LIVE-01 CP1: the produced pieces the phone confirmed it played to their end, each once, in order. */
@@ -817,7 +877,8 @@ export class CallReply {
   // ------------------------------------------------------------------ finish and close
   private async maybeFinish(): Promise<void> {
     // An interrupted reply is never finished (see `interrupt`): its close keeps what was heard.
-    if (this.interrupted || this.held) return;
+    // Task 11: nor one whose start is withheld: it is finished once it starts, or closed by the turn the person is saying.
+    if (this.interrupted || this.held || this.withheld) return;
     if (this.finishing || !this.generation || !this.emitEnded || this.running > 0) return;
     this.finishing = true;
     await this.registrations;
@@ -921,7 +982,8 @@ export class CallReply {
   private announceEnd(deliveryState: DeliveryState): void {
     if (this.closedState) return;
     this.closedState = deliveryState;
-    const chunks = this.emitted.length + this.failurePackets.length;
+    // Task 11: a reply closed while its start was withheld sent the phone nothing (its kept packets are not counted).
+    const chunks = (this.withheld ? 0 : this.emitted.length) + this.failurePackets.length;
     this.deps.channel.send({ type: 'REPLY_END', callTurnIndex: this.callTurnIndex, chunks, deliveryState });
     this.deps.observe({ kind: 'REPLY_END', callTurnIndex: this.callTurnIndex, at: this.deps.now(), deliveryState, chunks });
   }

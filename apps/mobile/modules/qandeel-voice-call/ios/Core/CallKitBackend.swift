@@ -110,7 +110,10 @@ final class CallAudioSessionObserver {
   }
 }
 
-/// S8B-06 CP2 (iOS) — CallKit, outgoing calls only (`CXStartCallAction`): no PushKit, no incoming call, no `voip` mode.
+/// S8B-06 CP2 (iOS) — CallKit, outgoing calls only (`CXStartCallAction`): no PushKit, no VoIP push, no incoming call.
+/// The `voip` background mode IS declared (by the config plugin, next to `audio`; Task 11 controlled amendment,
+/// 2026-12-10): on a device CallKit refuses the start action without it (`CXErrorCodeRequestTransactionError`
+/// `.unentitled`, surfaced as `CALLKIT_UNAVAILABLE_1`). It adds no incoming-call path.
 /// `includesCallsInRecents = false` (a QANDEEL call never appears in the Phone app's Recents); no video, one call, a
 /// generic handle carrying the display name only (never the call id). The audio session is configured at the start
 /// action and the audio starts only at `didActivate`.

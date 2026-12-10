@@ -10,7 +10,7 @@ import { VOICE_CONSENT_COPY_ROWS, VOICE_CONSENT_VERSION } from '../voice-note-co
 import type { VoiceNotesController } from '../voice-note-controller';
 import type { VoiceNotePlayback } from '../voice-note-playback';
 import { consentRowsAreApproved, createVoiceNoteSession, withRecordingDeleted } from '../voice-note-session';
-import { createInertVoiceNoteDevice, microphoneForCall } from '../voice-note-runtime';
+import { createInertVoiceNoteDevice, liveNoteStreamBesideRecorder, microphoneForCall } from '../voice-note-runtime';
 import type { VoiceCapabilityRead, VoiceConsentRead } from '../voice-note-api';
 
 jest.mock('expo-sqlite/kv-store', () => ({ SQLiteStorage: jest.fn() }));
@@ -327,5 +327,14 @@ describe('S8B-06 CP3 — the microphone for a call, at the press', () => {
     expect(ask.asked).toEqual(['prompt']);
     const refused = device('UNDETERMINED', 'DENIED');
     await expect(microphoneForCall(refused.device)).resolves.toBe(false);
+  });
+});
+
+// RECOVERY-01 Task 11: on iOS the live note's PCM stream shares the ONE audio session with the M4A recorder and ends it after
+// about 0.7 s (two real notes: 11 AAC frames, NO_SPEECH, no reply). iOS records through the batch path alone; Android keeps both.
+describe('the live note stream beside the recorder (Task 11)', () => {
+  it('runs on Android, where the two inputs are independent, and not on iOS, where they share one audio session', () => {
+    expect(liveNoteStreamBesideRecorder('android')).toBe(true);
+    expect(liveNoteStreamBesideRecorder('ios')).toBe(false);
   });
 });

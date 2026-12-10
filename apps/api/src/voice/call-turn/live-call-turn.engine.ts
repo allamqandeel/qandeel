@@ -74,7 +74,9 @@ export type CallTurnObservation =
   | { readonly kind: 'FALSE_NUMERIC'; readonly outcome: FalseNumericOutcome; readonly callTurnIndex: number | null; readonly text: string; readonly band: RecognizedSpeech['band'];
       readonly startMs: number; readonly speechMs: number; readonly at: number }
   | { readonly kind: 'REPLY_UNHEARD'; readonly callTurnIndex: number; readonly cause: ReplyUnheardCause; readonly at: number }
-  | { readonly kind: 'DRAINED'; readonly outcome: 'DRAINED' | 'TIMEOUT'; readonly waiting: number; readonly at: number };
+  | { readonly kind: 'DRAINED'; readonly outcome: 'DRAINED' | 'TIMEOUT'; readonly waiting: number; readonly at: number }
+  // RECOVERY-01 Task 11: the protocol version this connection's phone negotiated (1 – 4), once, when the connection opens.
+  | { readonly kind: 'PROTOCOL'; readonly version: number; readonly at: number };
 
 /**
  * RECOVERY-01 Task 10 (QRE-02, silent replies) — why a reply ended without the person hearing any of it:
@@ -82,7 +84,9 @@ export type CallTurnObservation =
  *   - `next_turn_before_audio`: the next turn was committed before any of its audio was sent (the reply was too slow, or
  *     the person spoke again at once);
  *   - `next_turn_before_heard`: its audio was sent, none was confirmed heard before the next turn closed it;
- *   - `barge_in_no_turn`: the phone cut it for a speech onset and no turn followed (BARGE_IN_FOLLOW_MS): nothing resumes it.
+ *   - `barge_in_no_turn`: the phone cut it for a speech onset and no turn followed (BARGE_IN_FOLLOW_MS): nothing resumes it;
+ *   - `withheld_person_speaking` (RECOVERY-01 Task 11): the person was speaking when it was about to start, so none of it
+ *     was sent, and their words became the next turn. Deliberate, not a silent or failed reply.
  */
 /**
  * RECOVERY-01 Task 10 — why a provisional interruption ended as it did. RESUMED: `no_turn` (the utterance ended and nothing
@@ -106,7 +110,7 @@ export type FalseNumericOutcome = 'resumed' | 'reply_continued' | 'kept_turn';
 /** A transcript that is digits and punctuation only (ASCII or Arabic-Indic digits), with at least one digit. */
 const NUMERAL_ONLY = /^(?=.*\p{Nd})[\p{Nd}\p{P}\s]+$/u;
 
-export type ReplyUnheardCause = 'person_continued' | 'next_turn_before_audio' | 'next_turn_before_heard' | 'barge_in_no_turn';
+export type ReplyUnheardCause = 'person_continued' | 'next_turn_before_audio' | 'next_turn_before_heard' | 'barge_in_no_turn' | 'withheld_person_speaking';
 
 /** A finished utterance not yet committed: its FINAL words in order and its place on the call clock. */
 interface SpokenTurn {
@@ -171,6 +175,9 @@ export class LiveCallTurnEngine implements LiveCallSpeechSink {
 
   open(channel: LiveCallTurnChannel): LiveCallSpeechStream {
     const conversation = this.binding.conversation;
+    // RECOVERY-01 Task 11: which protocol this connection's phone negotiated (a version number only), for a proof to read.
+    const version = channel.protocolVersion ?? 1;
+    this.observer?.({ kind: 'PROTOCOL', version, at: Date.now() });
     if (!this.recognizer || !this.route || !conversation) {
       this.signal('open', 'not_configured');
       return NULL_LIVE_CALL_SPEECH_SINK.open(channel);
@@ -514,6 +521,26 @@ class CallTurnSession implements LiveCallSpeechStream {
       this.backlog.shift();
       this.heldAttempts = 0;
     }
+    this.releaseWithheldReply();
+  }
+
+  /**
+   * RECOVERY-01 Task 11: the person is speaking (the endpointer holds an utterance of theirs: speech, or its silence not
+   * yet judged) or a turn of theirs waits for its commit. The server's own endpointer state, nothing new. FINAL words
+   * that arrived outside an utterance are not speech in progress: nothing would ever end them.
+   */
+  private personSpeaking(): boolean {
+    return this.endpointer.state !== 'IDLE' || this.backlog.length > 0;
+  }
+
+  /**
+   * RECOVERY-01 Task 11: the person's speech ended and no turn of theirs waits (it was noise, nothing recognized, or its
+   * commit did not happen), so the open reply whose start was withheld for it, if it still is, starts from its beginning.
+   * Had their speech become a turn, its commit already closed that reply (N1). Runs after every utterance taken (`flush`).
+   */
+  private releaseWithheldReply(): void {
+    if (this.closed || this.draining || this.personSpeaking()) return;
+    if (this.reply instanceof CallReply) this.reply.releaseWithheld();
   }
 
   /**
@@ -645,8 +672,10 @@ class CallTurnSession implements LiveCallSpeechStream {
     if (result.closed) {
       const closedReply = this.replies.get(result.closed.callTurnIndex);
       if (closedReply instanceof CallReply && !closedReply.closed) {
-        const { bargedIn, audioSent, heardMs } = closedReply.hearing;
-        if (heardMs === 0) this.unheard(result.closed.callTurnIndex, bargedIn ? 'person_continued' : audioSent ? 'next_turn_before_heard' : 'next_turn_before_audio');
+        const { bargedIn, audioSent, heardMs, withheld } = closedReply.hearing;
+        // Task 11: a reply whose start was withheld for the person's speech is not a reply that came too late or was lost
+        // (a barge-in the phone reported keeps its own cause, as before).
+        if (heardMs === 0) this.unheard(result.closed.callTurnIndex, bargedIn ? 'person_continued' : withheld ? 'withheld_person_speaking' : audioSent ? 'next_turn_before_heard' : 'next_turn_before_audio');
       }
       this.forgetBargeInFollow(result.closed.callTurnIndex);
       closedReply?.closedBy(result.closed.deliveryState);
@@ -780,6 +809,8 @@ class CallTurnSession implements LiveCallSpeechStream {
       },
       // INTEL-LIVE-01 CP1: a whole piece of QANDEEL's speech, once the phone confirmed it heard it, is evidence.
       heard: (text, clockStartMs, clockEndMs) => this.attention?.evidence('QANDEEL', text, clockStartMs, clockEndMs),
+      // RECOVERY-01 Task 11: the reply's start waits while the person is speaking (asked only before its first packet).
+      personSpeaking: () => this.personSpeaking(),
       // S3: the generation failed or stopped before storing the turn's Safety: the conversation recomputes and stores it.
       ensureSafety: () => {
         const bound = this.deps.conversation();

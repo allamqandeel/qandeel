@@ -6,7 +6,7 @@ import { act, fireEvent, render, type RenderResult } from '@testing-library/reac
 import { AccessibilityInfo, FlatList, StyleSheet } from 'react-native';
 
 import { QANDEEL_INITIALS, SPEAKER_TONES } from '../../attribution';
-import { ConversationSurface, conversationCopy, createConversationController, type ConversationController } from '..';
+import { ConversationSurface, MAX_PENDING_SUBMISSIONS, conversationCopy, createConversationController, type ConversationController, type ConversationSelectionMark } from '..';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { CANONICAL_VISUAL } from '../visual/canonical-visual.generated';
 import { typeStyle } from '../visual/theme';
@@ -203,17 +203,32 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     expect(transport.submissions).toHaveLength(0);
   });
 
-  it('after Send the words stay in the LOCKED composer with the waiting line, and become an utterance only when confirmed', async () => {
+  // Task 11 Corrective Round 01 RE-ANCHOR (Product Owner: "disabling the composer while waiting for Qandeel's response is
+  // unacceptable"). Was: the words stay in the LOCKED composer (editable false, no Send). Still protected: the waiting
+  // line, and the words become an UTTERANCE only when confirmed. Changed: the composer empties and stays editable, and
+  // the words stand at once as a PROVISIONAL message - outlined, never the utterance fill.
+  it('after Send the composer is free at once, the words stand as a PROVISIONAL message with the waiting line, and become an utterance only when confirmed', async () => {
     const { view, controller, transport } = await mounted('ar', []);
     await type(view, 'fixture: مرحبا');
     await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
 
     const input = view.getByTestId('qandeel-conversation-input');
-    expect(input.props.value).toBe('fixture: مرحبا');
-    expect(input.props.editable).toBe(false);
+    expect(input.props.value).toBe('');
+    expect(input.props.editable).toBe(true);
+    // No words in the composer, so no Send (the rule of the FIELD is unchanged).
     expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
     expect(view.getByTestId('qandeel-conversation-awaiting').props.children).toBe('في انتظار رد قنديل');
     expect(view.queryAllByTestId(/^qandeel-utterance-/u)).toHaveLength(0);
+    const provisional = view.getByTestId('qandeel-provisional-key-1');
+    expect(texts(byTestId(view, 'qandeel-provisional-key-1')).map(({ text }) => text).join('')).toContain('fixture: مرحبا');
+    // On the reader's edge, but not the committed role: no fill, an outline, the secondary ink; busy to a screen reader.
+    expect(style(provisional)).toMatchObject({ alignSelf: 'flex-end', marginRight: -24, borderWidth: 1, borderColor: PALETTE.tertiary });
+    expect(style(provisional).backgroundColor).toBeUndefined();
+    expect(provisional.props.accessibilityLabel).toBe(conversationCopy('ar').userTurnName('fixture: مرحبا'));
+    expect(provisional.props.accessibilityHint).toBe('في انتظار رد قنديل');
+    expect(provisional.props.accessibilityState).toEqual({ busy: true });
+    const [{ node: words }] = texts(byTestId(view, 'qandeel-provisional-key-1')).filter(({ text }) => text.includes('fixture:'));
+    expect(style(words).color).toBe(PALETTE.secondary);
 
     const confirmed = exchange('fixture: مرحبا', { key: 'key-1' });
     await act(async () => {
@@ -224,7 +239,61 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(true);
     expect(view.getByTestId(`qandeel-utterance-${confirmed.userTurn.id}`)).toBeTruthy();
     expect(view.queryByTestId('qandeel-conversation-awaiting')).toBeNull();
+    expect(view.queryByTestId('qandeel-provisional-key-1')).toBeNull();
     expect(controller.getState().exchanges).toHaveLength(1);
+  });
+
+  it('Task 11 Corrective Round 01: while a reply is awaited the reader types and sends again; ONE request is in flight and the messages keep their order', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const { view, transport } = await mounted('en', []);
+    announce.mockClear(); // the platform mock is shared by the suite: only this test's announcements are counted
+    await type(view, 'fixture: first');
+    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    expect(announce.mock.calls).toEqual([["Waiting for QANDEEL's reply"]]);
+
+    // Typing while the reply is awaited: kept, editable, Send present - and nothing is announced per keystroke.
+    for (const typed of ['f', 'fi', 'fixture: second']) await type(view, typed);
+    const input = view.getByTestId('qandeel-conversation-input');
+    expect(input.props.value).toBe('fixture: second');
+    expect(input.props.editable).toBe(true);
+    expect(announce.mock.calls).toEqual([["Waiting for QANDEEL's reply"]]);
+    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
+    expect(transport.submissions).toHaveLength(1);
+
+    // Both stand provisionally, in the order sent, with the waiting line after the one that is in flight.
+    const order = () => walk(view.toJSON()).map((node) => node.props.testID).filter((id): id is string => typeof id === 'string' && /^qandeel-(provisional-key|conversation-awaiting|utterance-|reply-)/u.test(id));
+    expect(order()).toEqual(['qandeel-provisional-key-1', 'qandeel-conversation-awaiting', 'qandeel-provisional-key-2']);
+
+    const first = exchange('fixture: first', { key: 'key-1', reply: 'fixture: reply one' });
+    await act(async () => {
+      transport.answerSubmit({ kind: 'ANSWERED', exchange: first });
+      await flush();
+    });
+    // The first is the confirmed exchange now; the second is the one in flight, under its own key.
+    expect(order()).toEqual([`qandeel-utterance-${first.userTurn.id}`, `qandeel-reply-${first.reply!.id}`, 'qandeel-provisional-key-2', 'qandeel-conversation-awaiting']);
+    expect(transport.submissions.map((s) => s.submission)).toEqual([
+      { content: 'fixture: first', idempotencyKey: 'key-1' },
+      { content: 'fixture: second', idempotencyKey: 'key-2' },
+    ]);
+    // One announcement per item that is issued, and the reply's own - said last, so the reply's words are what is heard.
+    expect(announce.mock.calls.map(([said]) => said)).toEqual(["Waiting for QANDEEL's reply", "Waiting for QANDEEL's reply", 'QANDEEL: fixture: reply one']);
+    announce.mockRestore();
+  });
+
+  it('Task 11 Corrective Round 01: at the bound on unresolved submissions Send is not offered, the words stay in the composer, and the waiting line shows', async () => {
+    const { view, transport } = await mounted('en', []);
+    for (let index = 1; index <= MAX_PENDING_SUBMISSIONS; index += 1) {
+      await type(view, `fixture: words ${index}`);
+      await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    }
+    await type(view, 'fixture: one too many');
+    expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
+    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('fixture: one too many');
+    expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(true);
+    expect(view.getByTestId('qandeel-conversation-awaiting')).toBeTruthy();
+    expect(view.queryAllByTestId(/^qandeel-provisional-key-/u)).toHaveLength(MAX_PENDING_SUBMISSIONS);
+    expect(transport.submissions).toHaveLength(1);
   });
 
   it('an unconfirmed send shows the approved line and Try again, which re-issues the SAME key', async () => {
@@ -239,8 +308,13 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     });
     expect(view.getByTestId('qandeel-conversation-unconfirmed')).toBeTruthy();
     expect(view.getByText("It couldn't be confirmed that the message was sent.")).toBeTruthy();
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('fixture: hello');
-    expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(false);
+    // Task 11 Corrective Round 01 RE-ANCHOR. Was: the unconfirmed words stay in the composer, not editable. Still
+    // protected: the approved line, Try again, the SAME key. Changed: the words stand provisionally with the unconfirmed
+    // line as their hint, and the composer stays the reader's.
+    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
+    expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(true);
+    expect(view.getByTestId('qandeel-provisional-key-1').props.accessibilityHint).toBe("It couldn't be confirmed that the message was sent.");
+    expect(view.queryByTestId('qandeel-conversation-awaiting')).toBeNull();
     const retry = view.getByTestId('qandeel-conversation-send-retry');
     expect(retry.props.accessibilityLabel).toBe('Try again');
     await fireEvent.press(retry);
@@ -655,5 +729,57 @@ describe('COSMOS-FINAL-01 E-1 — every turn carries its speaker’s badge (PO U
     const slab = style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`));
     expect([slab.marginTop, slab.paddingTop, slab.paddingBottom, slab.paddingRight]).toEqual([22, 8, 9, 14]);
     expect(style(view.getByTestId(`qandeel-reply-${first.reply!.id}`)).marginTop).toBe(12);
+  });
+});
+
+describe('Task 11 Corrective Round 01 — the selection mark lies inside what is pressed, and a chosen message shows it on its whole row', () => {
+  async function selecting(language: ChromeLanguage) {
+    const history = [exchange('fixture: one', { reply: 'fixture: r1' }), exchange('fixture: two', { reply: 'fixture: r2' })];
+    const toggled: string[] = [];
+    const chosen = history[0].userTurn.id;
+    const selection = {
+      title: 'fixture: part', interactive: true, bar: <></>,
+      markOf: (id: string): ConversationSelectionMark => ({ mark: id === chosen ? 'IN' : 'OUT', joinAbove: false, joinBelow: false }),
+      onToggle: (id: string) => { toggled.push(id); },
+    };
+    const { view, controller } = await mounted(language, history);
+    await act(async () => {
+      await view.rerender(<ConversationSurface controller={controller} language={language} insets={INSETS} onOpenAnalysis={() => undefined} selection={selection} />);
+    });
+    return { view, history, toggled, chosen };
+  }
+
+  it.each([['ar', 'left'], ['en', 'right']] as const)('%s: the row spans both gutters and the mark stands inside it, at the reader’s END edge (%s)', async (language, end) => {
+    const { view, history, toggled } = await selecting(language);
+    for (const id of [history[0].userTurn.id, history[0].reply!.id, history[1].userTurn.id, history[1].reply!.id]) {
+      const row = byTestId(view, `qandeel-selectable-${id}`);
+      // The row reaches the screen edges (the thread's 24-point gutters) and gives the same room back to its message.
+      expect(style(row)).toMatchObject({ marginHorizontal: -24, paddingHorizontal: 24 });
+      // The mark is a descendant of the pressed row, and its whole frame is within the row's own box.
+      const mark = walk(row).find((node) => node.props.testID === `qandeel-selection-mark-${id}`)!;
+      expect(mark).toBeDefined();
+      const frame = style(mark);
+      expect(frame.position).toBe('absolute');
+      expect(frame[end] as number).toBeGreaterThanOrEqual(0);
+      expect((frame[end] as number) + (frame.width as number)).toBeLessThanOrEqual(24);
+      expect(frame[end === 'left' ? 'right' : 'left']).toBeUndefined();
+      expect(frame.top as number).toBeGreaterThanOrEqual(0);
+      expect(mark.props.pointerEvents).toBe('none');
+    }
+    // Pressing the row is what toggles: the mark is part of it.
+    await fireEvent.press(view.getByTestId(`qandeel-selectable-${history[1].reply!.id}`));
+    expect(toggled).toEqual([history[1].reply!.id]);
+  });
+
+  it('a message that is in carries the pressed presence over its whole row; one that is out carries none; the message keeps its own place', async () => {
+    const { view, history, chosen } = await selecting('ar');
+    const tint = byTestId(view, `qandeel-selection-tint-${chosen}`);
+    expect(style(tint)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(216,213,202,0.1)' });
+    expect(tint.props.pointerEvents).toBe('none');
+    expect(view.queryByTestId(`qandeel-selection-tint-${history[1].userTurn.id}`)).toBeNull();
+    // The reader's slab still bleeds to the reader's screen edge, exactly as outside the mode.
+    expect(style(view.getByTestId(`qandeel-utterance-${chosen}`))).toMatchObject({ alignSelf: 'flex-end', marginRight: -24, paddingRight: 24 });
+    // Never colour alone: the checked state says it too.
+    expect(view.getByTestId(`qandeel-selectable-${chosen}`).props.accessibilityState).toMatchObject({ checked: true });
   });
 });
