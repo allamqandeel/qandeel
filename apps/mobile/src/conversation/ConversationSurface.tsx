@@ -32,7 +32,7 @@
  *
  * Every word comes from `copy.ts`, exactly as approved. A state with no approved word says nothing.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   FlatList,
@@ -627,22 +627,28 @@ export function ConversationSurface({
   const atNewest = useRef(true);
   const newestSeen = useRef(false);
   const exchangeCount = useRef(0);
-  exchangeCount.current = state.exchanges.length;
   const settling = useRef(false);
   const selecting = useRef(false);
-  selecting.current = selection !== null;
+  // Kept current for the list's callbacks (which must keep their identity); written after render, before the list's
+  // own layout events can arrive.
+  const exchangesShown = state.exchanges.length;
+  const choosing = selection !== null;
+  useLayoutEffect(() => {
+    exchangeCount.current = exchangesShown;
+    selecting.current = choosing;
+  }, [exchangesShown, choosing]);
   const endFollow = useCallback(() => {
     following.current = false;
     settling.current = false;
     followedHeight.current = 0;
   }, []);
   useEffect(() => {
-    if (selection === null) return;
+    if (!choosing) return;
     // Entering selection re-lays every row: a follow still to be applied is dropped, and the place is the reader's.
     endFollow();
     nearNewest.current = false;
     follow.current += 1;
-  }, [selection === null, endFollow]);
+  }, [choosing, endFollow]);
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
