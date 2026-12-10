@@ -55,6 +55,9 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :CFBundleDisplayName string QANDEEL iOS Experience' "$plist"
           /usr/libexec/PlistBuddy -c 'Delete :NSLocalNetworkUsageDescription' "$plist" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c 'Add :NSLocalNetworkUsageDescription string This evaluation build reaches the QANDEEL servers on your own network.' "$plist"
+          # Task 11 hypothesis test (evaluation build only): the real iPhone refused CXStartCallAction with
+          # CXErrorCodeRequestTransactionError 1 (unentitled). The canonical app.config is not changed here.
+          /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes: string voip' "$plist"
           mkdir -p "$RUNNER_TEMP/out"
           plutil -p "$plist" > "$RUNNER_TEMP/out/Info.plist.txt"
           for e in apps/mobile/ios/*/*.entitlements; do echo "== $e"; cat "$e"; done > "$RUNNER_TEMP/out/project-entitlements.txt" 2>&1 || true
