@@ -9,6 +9,8 @@
 import { useEffect, useState } from 'react';
 import { AppState, Dimensions, StyleSheet, Text } from 'react-native';
 
+import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+
 import type { IntegrationRuntime } from '../../integration/runtime/integration-runtime';
 
 const counters = { touches: 0, lastTouchAt: 0, frames: 0, maxLagMs: 0, errors: 0, lastError: '' };
@@ -33,6 +35,15 @@ type ErrorUtilsShape = { getGlobalHandler(): (e: unknown, fatal?: boolean) => vo
 
 export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) {
   const [line, setLine] = useState('diag');
+  // The UI (main) thread's own frames and its longest gap between two of them: a worklet on the UI runtime.
+  const uiFrames = useSharedValue(0);
+  const uiMaxGapMs = useSharedValue(0);
+  useFrameCallback((frame) => {
+    'worklet';
+    uiFrames.value += 1;
+    const gap = frame.timeSincePreviousFrame ?? 0;
+    if (gap > uiMaxGapMs.value) uiMaxGapMs.value = gap;
+  });
   useEffect(() => {
     const sink = apiBaseUrl.replace(/:\d+$/, ':8845') + '/diag';
     const eu = (globalThis as { ErrorUtils?: ErrorUtilsShape }).ErrorUtils;
@@ -52,15 +63,15 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
       const window = Dimensions.get('window');
       const row = {
         n: (sequence += 1), touches: counters.touches, sinceTouchMs: counters.lastTouchAt ? Date.now() - counters.lastTouchAt : null,
-        fps: counters.frames, maxLagMs: counters.maxLagMs, phase: phaseOf?.() ?? 'NO_RUNTIME', app: AppState.currentState,
+        fps: counters.frames, uiFps: uiFrames.value, uiMaxGapMs: Math.round(uiMaxGapMs.value), maxLagMs: counters.maxLagMs, phase: phaseOf?.() ?? 'NO_RUNTIME', app: AppState.currentState,
         errors: counters.errors, lastError: counters.lastError, notes: notes.splice(0, notes.length), w: Math.round(window.width), h: Math.round(window.height),
       };
-      setLine(`t${row.touches} f${row.fps} l${row.maxLagMs} ${row.phase}`);
-      counters.frames = 0; counters.maxLagMs = 0;
+      setLine(`t${row.touches} f${row.fps} u${row.uiFps}/${row.uiMaxGapMs} l${row.maxLagMs} ${row.phase}`);
+      counters.frames = 0; counters.maxLagMs = 0; uiFrames.value = 0; uiMaxGapMs.value = 0;
       void fetch(sink, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(row) }).catch(() => undefined);
     }, 1000);
     return () => { alive = false; clearInterval(lag); clearInterval(report); };
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, uiFrames, uiMaxGapMs]);
   return <Text pointerEvents="none" style={styles.line}>{line}</Text>;
 }
 
