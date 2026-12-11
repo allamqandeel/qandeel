@@ -1,6 +1,6 @@
 # Task 11 proof of concept ONLY (this branch never merges): a command-line WebRTC AEC3 with every double-talk setting
 # reachable, built from the standalone webrtc-audio-processing sources, to study recordings from the iPhone offline.
-project('t11-aec3', 'c', 'cpp', default_options: ['cpp_std=c++17', 'buildtype=release', 'default_library=static', 'warning_level=0'])
+project('t11-aec3', 'c', 'cpp', default_options: ['cpp_std=gnu++17', 'buildtype=release', 'default_library=static', 'warning_level=0'])
 wap = subproject('webrtc-audio-processing', default_options: ['default_library=static', 'warning_level=0'])
 dep = wap.get_variable('audio_processing_dep')
 flags = ['-DNDEBUG', '-DWEBRTC_LIBRARY_IMPL']

@@ -26,6 +26,10 @@ jobs:
           git clone --depth 1 --branch v1.3 https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing.git subprojects/webrtc-audio-processing
           test "$(git -C subprojects/webrtc-audio-processing rev-parse HEAD)" = "8e258a1933d405073c9e6465628a69ac7d2a1f13"
           cp subprojects/webrtc-audio-processing/subprojects/abseil-cpp.wrap subprojects/
+          # GCC 16 refuses the library's MinGW flag that undefines __STRICT_ANSI__; GNU dialects make it unnecessary.
+          sed -i "s/, '-U__STRICT_ANSI__'//" subprojects/webrtc-audio-processing/meson.build
+          sed -i "s/'cpp_std=c++17'/'cpp_std=gnu++17'/; s/'c_std=c11'/'c_std=gnu11'/" subprojects/webrtc-audio-processing/meson.build
+          grep -n "STRICT_ANSI|_std=" subprojects/webrtc-audio-processing/meson.build || true
       - name: Build
         run: |
           cd tools/t11-aec3
