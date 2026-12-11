@@ -31,6 +31,7 @@
 import type { LiveCallClientEvent, LiveCallClientOptions, LiveCallEnd } from './live-call-client';
 import { LiveCallClient } from './live-call-client';
 import type { EngineBargeIn, EngineEvent, EngineStartOptions, ReplyAdmission, VoiceCallEngine } from './voice-call-engine';
+import { noteDiag } from './__validation__/t11-diagnostics';
 
 export type LiveCallSessionEvent =
   | { readonly source: 'client'; readonly event: LiveCallClientEvent }
@@ -271,6 +272,9 @@ export class LiveCallSession {
   private onEngine(event: EngineEvent): void {
     this.emit({ source: 'engine', event });
     switch (event.type) {
+      case 'levels':
+        noteDiag(`call levels ${JSON.stringify(event.report)}`);
+        return;
       case 'uplink':
         this.lastCaptureMs = event.captureMs;
         this.client.sendAudio(event.captureMs, event.packet);
@@ -290,6 +294,7 @@ export class LiveCallSession {
         this.flushPlayout('DRAINED');
         return;
       case 'bargeIn':
+        noteDiag('call bargeIn sent');
         if (event.action !== 'STOP') return;
         this.audibleTurn = null;
         this.cutThrough = Math.max(this.cutThrough, event.callTurnIndex);

@@ -15,6 +15,8 @@ protocol EngineSink: AnyObject {
   func cue(event: String, id: String, forced: Bool, source: String?)
   /// The engine's own clock, every `tickMs` while it runs — held included: paces the client's timers (as on Android).
   func tick(nowMs: Int64)
+  /// Task 11 EVALUATION BUILD ONLY: once a second while a reply is audible, the detector's own figures (no audio).
+  func levels(_ report: [String: Any?])
 }
 
 /// S8B-06 CP2 (iOS) — every DECISION of QANDEEL's native call audio, with no AVFoundation: the same engine as Android's
@@ -62,6 +64,8 @@ final class CallEngineCore {
   private let lock = NSLock()
   private let options: Options
   private weak var sink: EngineSink?
+  private var lvN = 0, lvAudible = 0, lvAboveEcho = 0, lvSpeech = 0, lvRun = 0, lvRunMax = 0
+  private var lvMicMax = -120.0, lvRef = -120.0
   private let encoder: UplinkOpusEncoder
   private let decoder: DownlinkOpusDecoder
   private let detector: SpeechOnsetDetector
@@ -183,10 +187,27 @@ final class CallEngineCore {
     let ref: Double? = [cueRef, replyRef].compactMap { $0 }.max()
     let decision = detector.push(frameDb: level, refDb: ref, captureMs: captureMs)
     if decision.speechFrame { lastSpeechNs = nowNs }
+    lvN += 1
+    if audible { lvAudible += 1 }
+    if level > lvMicMax { lvMicMax = level }
+    if let r = ref {
+      if r > lvRef { lvRef = r }
+      if level >= r + options.vad.echoGuardDb { lvAboveEcho += 1 }
+    }
+    if decision.speechFrame { lvSpeech += 1; lvRun += 1; if lvRun > lvRunMax { lvRunMax = lvRun } } else { lvRun = 0 }
+    var levelsReport: [String: Any?]? = nil
+    if lvN >= 50 {
+      if lvAudible > 0 {
+        levelsReport = ["audible": lvAudible, "micMaxDb": lvMicMax.rounded(), "refDb": lvRef.rounded(), "floorDb": detector.floorDb.rounded(),
+                        "aboveEcho": lvAboveEcho, "speech": lvSpeech, "runMax": lvRunMax]
+      }
+      lvN = 0; lvAudible = 0; lvAboveEcho = 0; lvSpeech = 0; lvRunMax = 0; lvMicMax = -120.0; lvRef = -120.0
+    }
     frameIndex += 1
     framesCaptured += 1
     lock.unlock()
 
+    if let report = levelsReport { sink?.levels(report) }
     if decision.kind == .onset {
       if audible { _ = bargeIn(onsetCaptureMs: decision.onsetCaptureMs, detectCaptureMs: captureMs, detectedAtNs: nowNs, forced: false) }
       else {
@@ -465,4 +486,8 @@ final class CallEngineCore {
       "cuePlaying": cuePlayer.playingId, "floorDb": detector.floorDb,
     ]
   }
+}
+
+extension EngineSink {
+  func levels(_ report: [String: Any?]) {}
 }

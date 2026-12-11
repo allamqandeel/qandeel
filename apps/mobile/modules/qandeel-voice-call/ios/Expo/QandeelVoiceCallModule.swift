@@ -214,5 +214,6 @@ public class QandeelVoiceCallModule: Module {
     func resumed(captureMs: Int64) { send("onResume", ["captureMs": captureMs]) }
     func cue(event: String, id: String, forced: Bool, source: String?) { send("onCue", ["event": event, "id": id, "forced": forced, "source": source]) }
     func tick(nowMs: Int64) { send("onTick", ["nowMs": nowMs]) }
+    func levels(_ report: [String: Any?]) { send("onLevels", report) }
   }
 }
