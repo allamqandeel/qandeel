@@ -94,7 +94,13 @@ final class VoiceProcessingAudioIO {
     picked = session.inputDataSource?.dataSourceName ?? "-"
     var echo = "-"
     if #available(iOS 18.2, *) { echo = "\(session.isEchoCancelledInputAvailable ? 1 : 0)\(session.isEchoCancelledInputEnabled ? 1 : 0)" }
-    T11Variant.micMode = "src=\(picked) echo=\(echo) all=\((session.inputDataSources ?? []).map { $0.dataSourceName }.joined(separator: "|"))"
+    if T11Variant.inputGain >= 0, session.isInputGainSettable { try? session.setInputGain(Float(T11Variant.inputGain)) }
+    let setup: [String] = [
+      "src=" + picked, "echo=" + echo, "mode=" + session.mode.rawValue.replacingOccurrences(of: "AVAudioSessionMode", with: ""),
+      "vpBefore=" + (input.isVoiceProcessingEnabled ? "1" : "0"), "gainSettable=" + (session.isInputGainSettable ? "1" : "0"), "gain=" + String(format: "%.2f", session.inputGain),
+      "inHz=" + String(Int(session.sampleRate)), "vol=" + String(format: "%.2f", session.outputVolume), "out=" + (session.currentRoute.outputs.first?.portType.rawValue ?? "-"),
+    ]
+    T11Variant.micMode = setup.joined(separator: " ")
     if !T11Variant.sessionEcho {
       do {
         try input.setVoiceProcessingEnabled(true)
@@ -104,6 +110,7 @@ final class VoiceProcessingAudioIO {
       input.isVoiceProcessingBypassed = T11Variant.bypass
     }
     if !T11Variant.sessionEcho { input.isVoiceProcessingAGCEnabled = T11Variant.agc }
+    T11Variant.micMode += " vp=" + (input.isVoiceProcessingEnabled ? "1" : "0") + " bypassed=" + (input.isVoiceProcessingBypassed ? "1" : "0")
     if #available(iOS 17.0, *), !T11Variant.sessionEcho {
       // QANDEEL's call should not push other audio down further than the system's minimum.
       input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)

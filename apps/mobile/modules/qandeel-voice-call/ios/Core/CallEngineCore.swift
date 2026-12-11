@@ -540,4 +540,6 @@ enum T11Variant {
   static var sessionEcho = false
   /// The built-in microphone's data source to prefer (a part of its name: Front / Back / Bottom), or empty.
   static var dataSource = ""
+  /// The microphone gain to ask the session for (0...1) when it lets an app set it; negative: leave it.
+  static var inputGain: Double = -1
 }
