@@ -176,6 +176,10 @@ export const MAX_PENDING_SUBMISSIONS = 5;
  */
 export const SUBMISSION_CONFIRMATION_WINDOW_MS = 120_000;
 
+/** Task 11: while a submission's request is in flight, the history is read this often, this many times at most. */
+export const EARLY_REPLY_READ_MS = 2_000;
+export const EARLY_REPLY_READS = 20;
+
 /**
  * How long a committed PENDING turn is left alone before it is re-checked: the same frozen 120 s
  * generation lease (migration 0039, fixed from the claim and never renewed), plus a margin for
@@ -258,6 +262,7 @@ export function createConversationController(options: ConversationControllerOpti
    */
   let newestAgain = false;
   let confirmationTimer: unknown = null;
+  let earlyReadTimer: unknown = null;
   /** Committed PENDING turns under re-check, by user-turn id. An entry is never removed, so its count holds. */
   const rechecks = new Map<string, { count: number; timer: unknown; inFlight: boolean }>();
   /** A0 → A1: the one pending re-read while a call record is PREPARING, and how many ran in a row. */
@@ -343,6 +348,34 @@ export function createConversationController(options: ConversationControllerOpti
   function stopConfirmationWindow(): void {
     if (confirmationTimer !== null) clearTimer(confirmationTimer);
     confirmationTimer = null;
+    if (earlyReadTimer !== null) clearTimer(earlyReadTimer);
+    earlyReadTimer = null;
+  }
+
+  /**
+   * RECOVERY-01 Task 11: the request that carries a submission answers only after the exchange is fully established,
+   * which can be long after QANDEEL's reply exists. So while it is in flight the history is READ (a pure read: it admits
+   * nothing and asks no provider anything) and the exchange under this submission's key is shown as soon as the server
+   * has it - the reader's words as committed, then the reply. The submission itself is untouched: it still ends only on
+   * its own request's answer, and nothing queued is issued earlier. Bounded: EARLY_REPLY_READS reads at most.
+   */
+  function watchEarlyReply(key: string, reads: number): void {
+    if (reads >= EARLY_REPLY_READS) return;
+    earlyReadTimer = setTimer(() => {
+      earlyReadTimer = null;
+      if (!live() || !owns(key) || state.submission?.phase !== 'AWAITING') return;
+      void transport.readHistory(sessionId).then((read) => {
+        if (!live() || !owns(key) || state.submission?.phase !== 'AWAITING') return;
+        if (read.kind === 'PAGE') {
+          const found = read.page.exchanges.find((exchange) => exchange.userTurn.idempotencyKey === key);
+          if (found !== undefined) {
+            update({ exchanges: mergeExchanges(state.exchanges, read.page.exchanges), calls: mergeCalls(state.calls, read.page.calls) });
+            if (found.replyState !== 'PENDING') return;
+          }
+        }
+        if (earlyReadTimer === null) watchEarlyReply(key, reads + 1);
+      });
+    }, EARLY_REPLY_READ_MS);
   }
 
   /** Is `key` still the ISSUED submission? Every late answer is checked against this (an outbox item has no answer yet). */
@@ -446,6 +479,7 @@ export function createConversationController(options: ConversationControllerOpti
       if (!live() || !owns(key) || state.submission?.phase !== 'AWAITING') return;
       void reconcile(content, key);
     }, SUBMISSION_CONFIRMATION_WINDOW_MS);
+    watchEarlyReply(key, 0);
     void transport.submitTurn(sessionId, { content, idempotencyKey: key }).then((outcome) => apply(content, key, outcome));
   }
 

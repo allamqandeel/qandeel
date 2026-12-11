@@ -46,7 +46,7 @@ import { createStructuredBrain } from '../model-router/structured-brain.factory'
 import { withRetryReplay } from '../model-router/retry-replay-brain-client';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
-import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost } from '../live-analysis/call-analysis-worker.host';
+import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost, callAnalysisWorkerEnabled } from '../live-analysis/call-analysis-worker.host';
 import { CALL_ANALYSIS_POLICY, callAnalysisClaimBoundMs, configuredLayerTimeoutMs, type CallAnalysisChainTimeouts } from '../live-analysis/call-analysis.worker';
 import { PostResponseIntelligenceModule } from '../post-response-intelligence/post-response-intelligence.module';
 import { ConversationSemanticRuntimeRepository } from '../live-focus/conversation-semantic-runtime.repository';
@@ -197,7 +197,10 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
         thread: ThreadEstablishmentBindingFactory,
         continuity: ThreadContinuityBindingFactory,
         permits: BackgroundPermitGate,
-      ) => new ConversationSemanticEstablishmentService(repository, segmentation, focus, thread, continuity, permits),
+        // TASK 11: a written exchange's analysis is handed to the durable analysis order only where a worker drains it in
+        // this process (the worker's own switch); with no worker the request establishes inline, as before.
+      ) => new ConversationSemanticEstablishmentService(repository, segmentation, focus, thread, continuity, permits,
+        { handOffToAnalysisOrder: callAnalysisWorkerEnabled() }),
       inject: [
         ConversationSemanticRuntimeRepository,
         CU_SEGMENTATION_BINDING_FACTORY,

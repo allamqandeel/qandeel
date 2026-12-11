@@ -35,7 +35,8 @@ function server() {
     commits: 0,
     commitScript: [] as ('COMMITTED' | 'CONFLICT' | 'CONSENT_REQUIRED')[],
     retries: 0,
-    pending: [] as { recordingId: string; status: VoiceNoteServerStatus }[],
+    pending: [] as { recordingId: string; status: VoiceNoteServerStatus; acceptedAt?: string | null }[],
+    acceptedAt: null as string | null,
     lastSignal: null as AbortSignal | null,
   };
   const api: Pick<VoiceNoteApiClient, 'upload' | 'status' | 'pending' | 'retry' | 'commitTurn' | 'deleteRecording'> = {
@@ -46,7 +47,7 @@ function server() {
         s.uploads.push({ commandId, bytes: bytes.length });
         if (!s.recordings.has(commandId)) s.recordings.set(commandId, REC);
         // LOST: the server stored it, but the answer never arrived.
-        return next === 'LOST' ? { kind: 'UNKNOWN' } : { kind: 'ACCEPTED', recordingId: s.recordings.get(commandId)!, acceptedAt: null, availableUntil: '2026-11-30T10:00:00.000Z', transcriptReady: false };
+        return next === 'LOST' ? { kind: 'UNKNOWN' } : { kind: 'ACCEPTED', recordingId: s.recordings.get(commandId)!, acceptedAt: s.acceptedAt, availableUntil: '2026-11-30T10:00:00.000Z', transcriptReady: false };
       }
       return { kind: next } as VoiceNoteUploadResult;
     },
@@ -56,7 +57,7 @@ function server() {
       if (next === 'UNAVAILABLE') return { kind: 'UNAVAILABLE' };
       return { kind: 'STATUS', view: { recordingId, sessionId: SESSION, status: next, failure: null, canRetry: s.canRetry, turnId: null, recordingAvailable: true, availableUntil: null, durationMs: 4000 } };
     },
-    pending: async () => ({ kind: 'NOTES', notes: s.pending.map((n) => ({ ...n, availableUntil: null, durationMs: 4000 })) }),
+    pending: async () => ({ kind: 'NOTES', notes: s.pending.map((n) => ({ acceptedAt: null, ...n, availableUntil: null, durationMs: 4000 })) }),
     retry: async () => {
       s.retries += 1;
       return 'RETRY_SCHEDULED';
@@ -252,6 +253,40 @@ describe('voice notes controller', () => {
     await c.restore();
     await h.tick();
     expect(c.getState().items).toEqual([expect.objectContaining({ kind: 'NOTE', phase: 'RETRYABLE', canRetry: true })]);
+  });
+
+  it('Task 11: a note carries the instant the server accepted it — from the pending list, or from its own upload', async () => {
+    const restored = harness();
+    restored.srv.s.pending = [{ recordingId: REC, status: 'FAILED_FINAL', acceptedAt: '2026-10-30T09:00:00.000Z' }];
+    restored.srv.s.statuses = ['FAILED_FINAL'];
+    const c = restored.make();
+    await c.restore();
+    // Before any status read the note already stands as what the server's list says it is: it never passes as processing.
+    expect(c.getState().items).toEqual([expect.objectContaining({ kind: 'NOTE', phase: 'FINAL', acceptedAt: '2026-10-30T09:00:00.000Z' })]);
+    await restored.tick();
+    // The status read (which names no instant) keeps it.
+    expect(c.getState().items).toEqual([expect.objectContaining({ kind: 'NOTE', phase: 'FINAL', acceptedAt: '2026-10-30T09:00:00.000Z' })]);
+
+    const sent = harness();
+    sent.srv.s.acceptedAt = '2026-10-31T10:00:05.000Z';
+    sent.srv.s.statuses = ['FAILED_RETRYABLE'];
+    const d = sent.make();
+    d.addDraft(await sent.saved('d1'));
+    await d.send('d1');
+    expect(d.getState().items).toEqual([expect.objectContaining({ kind: 'NOTE', phase: 'PROCESSING', acceptedAt: '2026-10-31T10:00:05.000Z' })]);
+    // It is remembered with the accepted note, so a restart without the server's list still knows it.
+    expect((await sent.store.list(OWNER)).accepted).toEqual([expect.objectContaining({ recordingId: REC, acceptedAt: '2026-10-31T10:00:05.000Z' })]);
+    await sent.tick();
+    expect(d.getState().items).toEqual([expect.objectContaining({ kind: 'NOTE', phase: 'RETRYABLE', acceptedAt: '2026-10-31T10:00:05.000Z' })]);
+
+    // No instant said (or one that is not an instant): the note is kept without one, and nothing fails.
+    const silent = harness();
+    silent.srv.s.pending = [{ recordingId: REC, status: 'NO_SPEECH', acceptedAt: 'yesterday' }];
+    silent.srv.s.statuses = ['NO_SPEECH'];
+    const e = silent.make();
+    await e.restore();
+    await silent.tick();
+    expect(e.getState().items).toEqual([expect.objectContaining({ kind: 'NOTE', phase: 'NO_SPEECH', acceptedAt: null })]);
   });
 
   it('a failed transcription → Try again → READY → one turn', async () => {

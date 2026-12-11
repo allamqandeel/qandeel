@@ -118,7 +118,8 @@ export interface OrchestratedTurnResult {
   /**
    * CTKL-01 T6-B5 (PO Q5): the state of the exchange's semantic establishment, stated on every completed USER + ASSISTANT
    * pair. COMPLETED: established now (or replayed from storage) and `temporal` carries it. PENDING: the database's analysis
-   * order durably owns the exchange (a deferral behind open items, or a failed establishment durably queued); the reply is
+   * order durably owns the exchange (the normal hand-off where the analysis worker runs - RECOVERY-01 Task 11: a turn no
+   * longer waits for its own analysis - or a deferral behind open items, or a failed establishment durably queued); the reply is
    * final, nothing needs to be sent again, and `temporal` is absent until the worker establishes it. A failure that was NOT
    * durably queued is never PENDING: it is a retryable 503. Absent while the exchange is not a completed pair.
    * ABANDONED (R3, review B5): the order holds the exchange but abandoned its analysis for integrity (0191 B3, confirmed

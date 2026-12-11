@@ -1,7 +1,8 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { TelemetryService } from '../../observability/telemetry.service';
-import { MAX_SEGMENTS, type SpeechHintCandidate, type SpeechPerformance } from '../../speech-rendering';
+import { fromStoredPerformance, MAX_SEGMENTS, plainPerformance, type SpeechHintCandidate, type SpeechPerformance } from '../../speech-rendering';
+import { ReplySpeechRepository } from '../../voice-media/reply-speech.repository';
 import { SpeechAdmissionRefused } from '../speech-admission.guard';
 import { abortableDelay } from '../speech-retry.policy';
 import { SpeechSynthesisFailure, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
@@ -104,6 +105,8 @@ export class LiveReplyService {
     @Inject(LIVE_REPLY_STORE) private readonly store: LiveReplyStore,
     @Optional() @Inject(LISTEN_SYNTHESIS_ROUTE) private readonly route?: ListenSynthesisRoute,
     @Optional() private readonly telemetry?: TelemetryService,
+    // RECOVERY-01 Task 11: the kept performance of a reply that was generated whole (see `LiveReply.speakUnreleased`).
+    @Optional() private readonly speech?: ReplySpeechRepository,
   ) {}
 
   /** Whether automatic voice replies can be produced on this instance at all (a synthesis route is configured). */
@@ -129,7 +132,7 @@ export class LiveReplyService {
     }
     const reply = new LiveReply(replyId, userId, this.store, route, (op, outcome) => this.signal(op, outcome), () => {
       setTimeout(() => this.replies.delete(replyId), KEEP_FINISHED_MS).unref?.();
-    });
+    }, (assistantTurnId, content) => this.keptPerformance(userId, assistantTurnId, content));
     this.replies.set(replyId, reply);
     this.signal('open', 'success');
     return reply;
@@ -198,6 +201,16 @@ export class LiveReplyService {
       if (!stored) throw new NotFoundException({ outcome: 'NOT_FOUND' });
     }
     this.signal('cancel', 'success');
+  }
+
+  /** The reply's stored performance (0232), as Listen reads it; none kept, or unreadable, is the identity alone. */
+  private async keptPerformance(userId: string, assistantTurnId: string, content: string): Promise<SpeechPerformance> {
+    try {
+      const row = this.speech ? await this.speech.readPerformance(userId, assistantTurnId) : null;
+      return row ? fromStoredPerformance(row.performance, content.length) : plainPerformance(false);
+    } catch {
+      return plainPerformance(false);
+    }
   }
 
   private async guarded<T>(op: Op, work: () => Promise<T>): Promise<T> {
@@ -274,6 +287,7 @@ class LiveReply implements LiveReplySink {
     private readonly route: ListenSynthesisRoute,
     private readonly signalOutcome: (op: Op, outcome: string) => void,
     private readonly onFinalized: () => void,
+    private readonly keptPerformance: (assistantTurnId: string, content: string) => Promise<SpeechPerformance>,
   ) {
     this.signal = this.controller.signal;
   }
@@ -322,6 +336,23 @@ class LiveReply implements LiveReplySink {
     if (this.exchange) return;
     this.exchange = { value };
     this.wake();
+    if (!this.ended && !this.cancelled) void this.speakUnreleased(value);
+  }
+
+  /**
+   * RECOVERY-01 Task 11 (iOS REAL EXPERIENCE) — the turn is done and nothing ever ended this reply: its text was generated
+   * whole instead of released piece by piece (the router at hand does not stream), or another request ran the turn. Left
+   * so, the reply stayed STREAMING with no audio until the phone gave up (the first real iPhone note: text only, no voice).
+   * The committed reply is therefore spoken whole, with the performance kept for it (as Listen speaks it), and the reply
+   * ends COMPLETE; with no committed reply to speak, it ends FAILED, so the phone is told at once instead of waiting.
+   */
+  private async speakUnreleased(value: unknown): Promise<void> {
+    const turn = committedReplyOf(value);
+    if (!turn || this.text !== '') return this.end({ kind: 'FAILED' });
+    const performance = await this.keptPerformance(turn.id, turn.content);
+    if (this.ended) return;
+    this.release(turn.content, { performance, hints: [] });
+    this.end({ kind: 'COMPLETE', assistantTurnId: turn.id });
   }
 
   status(): LiveReplyStatus {
@@ -602,12 +633,23 @@ class LiveReply implements LiveReplySink {
     // A cancel describes the AUDIO (the phone stopped listening); the text's own outcome is the conversation's.
     const state: Exclude<LiveReplyState, 'STREAMING'> = this.cancelled ? 'CANCELLED' : end?.kind === 'COMPLETE' ? (audioShort ? 'WITHHELD_TAIL' : 'COMPLETE')
       : end?.kind === 'WITHHELD_TAIL' ? 'WITHHELD_TAIL' : end?.kind === 'FAILED' ? 'FAILED' : 'CANCELLED';
-    const assistantTurnId = end && end.kind !== 'FAILED' ? end.assistantTurnId : null;
+    // Only a COMPLETE or WITHHELD_TAIL stream names its assistant turn (0188 refuses any other pairing: a reply cancelled
+    // after its text ended would otherwise never be finished in the store).
+    const assistantTurnId = end && end.kind !== 'FAILED' && (state === 'COMPLETE' || state === 'WITHHELD_TAIL') ? end.assistantTurnId : null;
     this.finalized = { state, segmentCount, audioMs: Math.round(audioBytes / BYTES_PER_MS), assistantTurnId };
     void this.store.finish({ userId: this.userId, replyId: this.replyId, ...this.finalized }).catch(() => this.signalOutcome('synthesis', 'transport_failure'));
     for (const waiter of [...this.finalWaiters]) waiter();
     this.onFinalized();
   }
+}
+
+/** The committed assistant turn of a finished exchange (the voice-note turn's answer), when it has one with words. */
+function committedReplyOf(exchange: unknown): { readonly id: string; readonly content: string } | null {
+  const turn = exchange !== null && typeof exchange === 'object' ? (exchange as { assistantTurn?: unknown }).assistantTurn : undefined;
+  if (turn === null || typeof turn !== 'object') return null;
+  const { id, role, status, content } = turn as { id?: unknown; role?: unknown; status?: unknown; content?: unknown };
+  return typeof id === 'string' && UUID.test(id) && role === 'ASSISTANT' && status === 'COMPLETED' && typeof content === 'string' && content.trim() !== ''
+    ? { id, content } : null;
 }
 
 function waitFor(listeners: Set<() => void>, gone: () => boolean): Promise<void> {

@@ -90,7 +90,7 @@ import {
   useReduceMotion,
   ConversationCatalogSurface, ConversationsEntry, type ConversationSwitchOutcome,
 } from '../../conversation';
-import { useVoiceNoteSurface, VoiceNoteSettingsSection } from '../../voice-note';
+import { orderThreadRows, useVoiceNoteSurface, VoiceNoteSettingsSection } from '../../voice-note';
 import { saveExportVoices } from '../../settings/export-file';
 import { ConversationOpening, FirstUseGate } from '../../account';
 import { AnalysisAppearanceScope, AppearanceStatusBar } from '../../appearance';
@@ -751,12 +751,12 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const replaying = replaySelection !== null;
   // S8B-03 — Voice Notes, in the Personal world's conversation only. Leaving the conversation screen in any way (the
   // depth, a destination, another world, a selection mode) stops a capture and keeps it as a draft (C-17).
+  const { exchanges, calls } = useSyncExternalStore(runtime.conversation.subscribe, runtime.conversation.getState);
   const voiceSlots = useVoiceNoteSurface(onSignOut === undefined ? null : runtime.voiceNotes, locale.language,
-    surface === 'CONVERSATION' && !replaying && !sharing);
+    surface === 'CONVERSATION' && !replaying && !sharing, exchanges);
   // S8B-06 CP3 — the live call, in the Personal world only. The owner is the generation's, above this composition:
   // crossing depths, opening the Analysis or another surface re-reads it and never reopens or ends anything.
   const callOwner = onSignOut === undefined ? null : runtime.call;
-  const { exchanges, calls } = useSyncExternalStore(runtime.conversation.subscribe, runtime.conversation.getState);
   // COSMOS-FINAL-01 E-1: the reader's own account Name, whose initials mark the reader's own turns (shown to the reader only).
   const readerName = useSyncExternalStore(runtime.account.subscribe, () => runtime.account.getState().displayName);
   // S8B-07 CP1-B (Sheet A): a finished call's recording player beside its record, in the Personal world only; leaving the
@@ -802,6 +802,15 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
       {callSlots.threadTail}
     </>
   );
+  // Task 11: a settled Voice Note that is not a turn stands at its own time in the thread, as a finished call's record
+  // does; where both follow the same exchange (or precede the first), they are in the order they happened.
+  const callTrailer = callSlots.exchangeTrailer;
+  const notePlacedRows = voiceSlots.placedRows;
+  const exchangeTrailer = useCallback(
+    (exchange: Parameters<typeof callTrailer>[0]) => orderThreadRows(callTrailer(exchange), notePlacedRows(exchange), calls),
+    [callTrailer, notePlacedRows, calls],
+  );
+  const threadHead = orderThreadRows(callSlots.threadHead, notePlacedRows(null), calls);
   // G1.2: START is Analysis-first — once the call is actually connecting, the reader is taken to the Analysis.
   // J3: an end the reader did not choose returns them to the Conversation, where writing is (and the notice says why).
   // Both are reactions to the owner's own transitions, so they run in its subscription, never as a render's effect.
@@ -878,10 +887,10 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         composerEnd={composerEnd}
         composerOverride={voiceSlots.composerOverride}
         threadTail={threadTail}
-        threadHead={callSlots.threadHead}
+        threadHead={threadHead}
         utteranceBody={voiceSlots.utteranceBody}
         replyCompanion={replyCompanion}
-        exchangeTrailer={callSlots.exchangeTrailer}
+        exchangeTrailer={exchangeTrailer}
         depthNameSuffix={callSlots.depthNameSuffix}
       />
     ) : (

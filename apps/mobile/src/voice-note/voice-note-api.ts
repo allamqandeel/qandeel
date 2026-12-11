@@ -84,6 +84,8 @@ export type VoiceNoteStatusRead = { readonly kind: 'STATUS'; readonly view: Voic
 export interface VoiceNotePendingView {
   readonly recordingId: string;
   readonly status: VoiceNoteServerStatus;
+  /** When the server accepted it: the note's place in the thread while it is not a turn (null: not said). */
+  readonly acceptedAt: string | null;
   readonly availableUntil: string | null;
   readonly durationMs: number | null;
 }
@@ -272,7 +274,7 @@ export class VoiceNoteApiClient {
     for (const entry of answer.body.notes) {
       const state = isRecord(entry) ? status(entry.status) : null;
       if (!isRecord(entry) || !isUuid(entry.recordingId) || state === null) return { kind: 'UNAVAILABLE' };
-      notes.push({ recordingId: entry.recordingId.toLowerCase(), status: state, availableUntil: instant(entry.availableUntil), durationMs: count(entry.durationMs) });
+      notes.push({ recordingId: entry.recordingId.toLowerCase(), status: state, acceptedAt: instant(entry.acceptedAt), availableUntil: instant(entry.availableUntil), durationMs: count(entry.durationMs) });
     }
     return { kind: 'NOTES', notes };
   }

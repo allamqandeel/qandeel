@@ -49,6 +49,11 @@ export type VoiceNoteItem =
       readonly recordingId: string;
       readonly durationMs: number | null;
       readonly availableUntil: string | null;
+      /**
+       * When the server accepted it: where a settled note stands in the thread (after the exchanges begun before it).
+       * Null when no answer said it; the note then stays after the thread.
+       */
+      readonly acceptedAt: string | null;
       readonly phase: VoiceNotePhase;
       /** The reader may ask again (the server's own answer). */
       readonly canRetry: boolean;
@@ -110,6 +115,9 @@ const NOTE_PHASE: Partial<Record<VoiceNoteServerStatus, VoiceNotePhase>> = {
   NO_SPEECH: 'NO_SPEECH',
   HELD_CONSENT: 'HELD_CONSENT',
 };
+
+/** An instant only when it is one (a record kept before it was remembered, or a scripted answer, may carry none). */
+const acceptedInstant = (value: unknown): string | null => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null);
 
 export function createVoiceNotesController(options: VoiceNotesControllerOptions): VoiceNotesController {
   const { owner, sessionId, api, store, files, foreground, onCommitted, isCurrent, newId } = options;
@@ -178,6 +186,7 @@ export function createVoiceNotesController(options: VoiceNotesControllerOptions)
     replace(isNote(view.recordingId), {
       kind: 'NOTE', recordingId: view.recordingId, phase, canRetry: view.canRetry,
       durationMs: view.durationMs ?? held?.durationMs ?? null, availableUntil: view.availableUntil ?? held?.availableUntil ?? null,
+      acceptedAt: held?.acceptedAt ?? null,
     });
   }
 
@@ -273,10 +282,17 @@ export function createVoiceNotesController(options: VoiceNotesControllerOptions)
     else stopPoll(recordingId);
   }
 
-  /** An accepted note shown as processing until its first status read says otherwise. */
-  function track(recordingId: string, durationMs: number | null, availableUntil: string | null): void {
-    if (noteOf(recordingId) === undefined) {
-      replace(isNote(recordingId), { kind: 'NOTE', recordingId, durationMs, availableUntil, phase: 'PROCESSING', canRetry: false });
+  /**
+   * An accepted note, shown as `phase` until its first status read says otherwise: processing, or — for a note found
+   * again by restoring — the settled state the server's pending list already names, so an old failed note is drawn at
+   * its own place at once and never passes through the end of the thread.
+   */
+  function track(recordingId: string, durationMs: number | null, availableUntil: string | null, acceptedAt: string | null, phase: VoiceNotePhase = 'PROCESSING'): void {
+    const held = noteOf(recordingId);
+    if (held === undefined) {
+      replace(isNote(recordingId), { kind: 'NOTE', recordingId, durationMs, availableUntil, acceptedAt, phase, canRetry: false });
+    } else if (held.acceptedAt === null && acceptedAt !== null) {
+      replace(isNote(recordingId), { ...held, acceptedAt });
     }
     schedule(recordingId);
   }
@@ -303,13 +319,13 @@ export function createVoiceNotesController(options: VoiceNotesControllerOptions)
           replace(isDraft(draft.draftId), { kind: 'DRAFT', draft, phase: 'READY_TO_SEND' });
         }
       }
-      for (const note of local.accepted) if (note.sessionId === sessionId) track(note.recordingId, note.durationMs, note.availableUntil);
+      for (const note of local.accepted) if (note.sessionId === sessionId) track(note.recordingId, note.durationMs, note.availableUntil, acceptedInstant(note.acceptedAt));
       const pending = await api.pending(sessionId);
       if (!live() || pending.kind !== 'NOTES') return;
       // Every pending note is confirmed by one status read, which also says whether the reader may ask again; READY and
       // COMMITTED ones are then committed (a replay answers the same turn).
       for (const note of pending.notes) {
-        if (note.status !== 'CANCELLED') track(note.recordingId, note.durationMs, note.availableUntil);
+        if (note.status !== 'CANCELLED') track(note.recordingId, note.durationMs, note.availableUntil, acceptedInstant(note.acceptedAt), NOTE_PHASE[note.status] ?? 'PROCESSING');
       }
     },
     addDraft(draft) {
@@ -340,16 +356,16 @@ export function createVoiceNotesController(options: VoiceNotesControllerOptions)
       if (!live()) return;
       switch (result.kind) {
         case 'ACCEPTED':
-          await store.accept(owner, draftId, { recordingId: result.recordingId, sessionId, durationMs: current.durationMs, availableUntil: result.availableUntil });
+          await store.accept(owner, draftId, { recordingId: result.recordingId, sessionId, durationMs: current.durationMs, availableUntil: result.availableUntil, acceptedAt: result.acceptedAt });
           if (!live()) return;
           replace(isDraft(draftId), null);
           sentHere.add(result.recordingId);
           if (result.transcriptReady) {
             replace(isNote(result.recordingId), {
-              kind: 'NOTE', recordingId: result.recordingId, durationMs: current.durationMs, availableUntil: result.availableUntil, phase: 'PROCESSING', canRetry: false,
+              kind: 'NOTE', recordingId: result.recordingId, durationMs: current.durationMs, availableUntil: result.availableUntil, acceptedAt: acceptedInstant(result.acceptedAt), phase: 'PROCESSING', canRetry: false,
             });
             await commitNow(result.recordingId);
-          } else track(result.recordingId, current.durationMs, result.availableUntil);
+          } else track(result.recordingId, current.durationMs, result.availableUntil, acceptedInstant(result.acceptedAt));
           return;
         case 'UNAVAILABLE': {
           // Nothing is known to be stored: the next Send is a NEW upload.

@@ -474,3 +474,80 @@ describe('RECOVERY-01 Task 9.1 (R-3): a voice note never retries a segment that 
     expect(store.finished).toMatchObject({ segmentCount: 0 });
   });
 });
+
+describe('RECOVERY-01 Task 11: a reply the turn finished without ever releasing or ending is spoken whole, never left STREAMING', () => {
+  const committed = (content: string) => ({ userTurn: { id: TURN }, assistantTurn: { id: ASSISTANT, role: 'ASSISTANT', status: 'COMPLETED', content } });
+
+  it('the committed reply is spoken whole through the stream already open, with the performance kept for it, and ends COMPLETE', async () => {
+    const route = new FakeRoute();
+    const store = new FakeStore();
+    const read: string[][] = [];
+    const speech = { readPerformance: async (userId: string, turnId: string) => {
+      read.push([userId, turnId]);
+      return { performance: { language: 'ar-EG', sensitive: true, directions: [{ at: 0, text: 'steady' }] } };
+    } };
+    const service = new LiveReplyService(store, route as unknown as ListenSynthesisRoute, undefined, speech as never);
+    const reply = await openReply(service);
+    const listener = new MemorySink();
+    const streaming = service.stream(USER, reply.replyId, listener);
+    service.attachExchange(USER, reply.replyId, committed(`${S0} ${S1}`));
+    await streaming;
+    expect(read).toEqual([[USER, ASSISTANT]]);
+    expect(route.calls).toEqual([`${S0} ${S1}`]); // one direction over both sentences: cut exactly as Listen cuts it
+    expect(route.styles).toEqual([composeSpeechStyle('ar-EG', 'steady', true)]);
+    expect(listener.pcm.length).toBe(4800 * 3);
+    await until(() => store.finished !== null);
+    expect(store.finished).toMatchObject({ state: 'COMPLETE', segmentCount: 1, audioMs: 300, assistantTurnId: ASSISTANT });
+    const status = await service.status(USER, reply.replyId);
+    expect(status).toMatchObject({ state: 'COMPLETE', audio: { final: true, durationMs: 300 }, text: `${S0} ${S1}` });
+  });
+
+  it('no performance kept (or none readable): the identity alone, as Listen speaks such a reply', async () => {
+    const route = new FakeRoute();
+    const service = new LiveReplyService(new FakeStore(), route as unknown as ListenSynthesisRoute, undefined,
+      { readPerformance: async () => { throw new Error('transport'); } } as never);
+    const reply = await openReply(service);
+    const streaming = service.stream(USER, reply.replyId, new MemorySink());
+    service.attachExchange(USER, reply.replyId, committed(S0));
+    await streaming;
+    expect(route.calls).toEqual([S0]);
+    expect(route.styles).toEqual([composeSpeechStyle(null, null, false)]);
+  });
+
+  it('a finished turn with no committed reply to speak ends the voice FAILED at once (the long-poll is answered, nothing is paid)', async () => {
+    const { route, store, service } = setup();
+    const reply = await openReply(service);
+    const waiting = service.status(USER, reply.replyId, 5000, { textLength: 0, final: false, exchange: true });
+    service.attachExchange(USER, reply.replyId, { userTurn: { id: TURN } });
+    expect(await waiting).toMatchObject({ state: 'FAILED', audio: { final: true, durationMs: 0 } });
+    expect(route.calls).toHaveLength(0);
+    expect(store.finished).toMatchObject({ state: 'FAILED', segmentCount: 0, audioMs: 0, assistantTurnId: null });
+  });
+
+  it('a reply the orchestrator released and ended itself is never spoken twice', async () => {
+    const { route, store, service } = setup();
+    const reply = await openReply(service);
+    const streaming = service.stream(USER, reply.replyId, new MemorySink());
+    reply.release(S0, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    service.attachExchange(USER, reply.replyId, committed(S0));
+    await streaming;
+    await until(() => store.finished !== null);
+    expect(route.calls).toEqual([S0]);
+    expect(store.finished).toMatchObject({ state: 'COMPLETE', segmentCount: 1 });
+  });
+
+  it('a reply cancelled after its text ended is finished CANCELLED without an assistant turn (the only pairing 0188 accepts)', async () => {
+    const { route, store, service } = setup();
+    route.plans = [{ parts: 3, delayMs: 15 }];
+    const reply = await openReply(service);
+    const streaming = service.stream(USER, reply.replyId, new MemorySink());
+    reply.release(S0, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await until(() => route.calls.length === 1);
+    await service.cancel(USER, reply.replyId);
+    await streaming;
+    await until(() => store.finished !== null);
+    expect(store.finished).toMatchObject({ state: 'CANCELLED', assistantTurnId: null });
+  });
+});
