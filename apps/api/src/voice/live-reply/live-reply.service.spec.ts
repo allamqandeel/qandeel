@@ -185,6 +185,32 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     for (const text of route.calls) expect(text).not.toMatch(/bright|curious|Delivery|\[\[/u);
   });
 
+  it('RECOVERY-01 Task 11: the whole audio (ranged delivery) is the SAME production read to its end, as one WAV of known length; it alone drives the synthesis', async () => {
+    const { route, service } = setup();
+    const reply = await openReply(service);
+    const whole = service.whole(USER, reply.replyId, new Promise<void>(() => undefined));
+    reply.release(S0, SPEECH);
+    reply.release(` ${S1}`, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    const wav = await whole;
+    expect(route.calls).toHaveLength(2);
+    expect(wav.readUInt32LE(40)).toBe(wav.length - 44); // a known length, never 0xffffffff
+    expect(wav.readUInt32LE(4)).toBe(wav.length - 8);
+    // A second read (the player's next byte range) is the stored audio: the same bytes, no provider work.
+    const again = await service.whole(USER, reply.replyId, new Promise<void>(() => undefined));
+    expect(again.equals(wav)).toBe(true);
+    expect(route.calls).toHaveLength(2);
+    await expect(service.whole(OTHER, reply.replyId, new Promise<void>(() => undefined))).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('RECOVERY-01 Task 11: a reply that ends with no audio has no whole audio to give (NOT_FOUND, never an empty file)', async () => {
+    const { service } = setup();
+    const reply = await openReply(service);
+    const whole = service.whole(USER, reply.replyId, new Promise<void>(() => undefined));
+    reply.end({ kind: 'FAILED' });
+    await expect(whole).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('a replay of a finished reply is the stored audio with a known length and starts no provider work', async () => {
     const { route, service } = setup();
     const reply = await openReply(service);

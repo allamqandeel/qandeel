@@ -360,8 +360,9 @@ export class VoiceNoteApiClient {
   }
 
   /** The reply's ONE audio stream, read by the player with the bearer in a header — never a URL that carries one. */
-  liveReplyAudioUrl(replyId: string): string {
-    return this.url(`/voice/live-replies/${encodeURIComponent(replyId)}/audio`);
+  liveReplyAudioUrl(replyId: string, delivery: 'stream' | 'ranged' = 'stream'): string {
+    // Task 11: 'ranged' is the whole audio with its length, readable by byte range (the iOS player takes nothing else).
+    return this.url(`/voice/live-replies/${encodeURIComponent(replyId)}/audio${delivery === 'ranged' ? '?delivery=ranged' : ''}`);
   }
 
   /** Stop the voice: no new synthesis. The text is unaffected. */
