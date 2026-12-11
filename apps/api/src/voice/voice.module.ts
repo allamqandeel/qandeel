@@ -87,13 +87,15 @@ import {
       useFactory: (): ListenSynthesisRoute | null => {
         const config = loadVertexSpeechConfig();
         if (!config.projectId) return null;
+        const tokens = new AdcAccessTokenSource();
         return {
-          adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, new AdcAccessTokenSource()),
+          adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, tokens),
           admission: new SpeechAdmissionGuard(VERTEX_SPEECH_LIMITS),
           model: VERTEX_SPEECH_MODEL,
           voiceId: VERTEX_SPEECH_VOICE,
           segmentTimeoutMs,
           retryDelayMs: (retry, retryAfterMs) => speechRetryDelayMs(VERTEX_SPEECH_LIMITS, retry, retryAfterMs),
+          warm: () => void warmAccessToken(tokens),
         };
       },
     },

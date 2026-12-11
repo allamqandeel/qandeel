@@ -116,6 +116,8 @@ export class LiveReplyService {
 
   /** Opens the reply for a committed voice-note turn; undefined when it cannot be spoken (the text path is unaffected). */
   async open(userId: string, sessionId: string, sourceTurnId: string): Promise<LiveReplySink | undefined> {
+    // Task 11: the reply will be spoken a few seconds from now; its credential is asked for now (see the route's `warm`).
+    this.route?.warm?.();
     const route = this.route;
     if (!route) return undefined;
     const replyId = randomUUID();
