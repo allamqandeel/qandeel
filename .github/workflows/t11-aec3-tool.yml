@@ -29,12 +29,14 @@ jobs:
           # GCC 16 refuses the library's MinGW flag that undefines __STRICT_ANSI__; GNU dialects make it unnecessary.
           sed -i "s/, '-U__STRICT_ANSI__'//" subprojects/webrtc-audio-processing/meson.build
           sed -i "s/'cpp_std=c++17'/'cpp_std=gnu++17'/; s/'c_std=c11'/'c_std=gnu11'/" subprojects/webrtc-audio-processing/meson.build
-          grep -n "STRICT_ANSI|_std=" subprojects/webrtc-audio-processing/meson.build || true
+          # Newer libstdc++ no longer pulls <cstdint>/<cstring> in transitively.
+          sed -i "s/^common_cxxflags = common_cflags$/common_cxxflags = common_cflags + ['-include', 'cstdint', '-include', 'cstring', '-include', 'string']/" subprojects/webrtc-audio-processing/meson.build
+          grep -n "common_cxxflags =" subprojects/webrtc-audio-processing/meson.build
       - name: Build
         run: |
           cd tools/t11-aec3
           meson setup build --buildtype=release --default-library=static
-          meson compile -C build aec3tool
+          meson compile -C build aec3tool -k 0
           ls -la build/aec3tool.exe && sha256sum build/aec3tool.exe
       - uses: actions/upload-artifact@v4
         with: {name: aec3tool-windows, path: tools/t11-aec3/build/aec3tool.exe}
