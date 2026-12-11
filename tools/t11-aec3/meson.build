@@ -3,7 +3,7 @@
 project('t11-aec3', 'c', 'cpp', default_options: ['cpp_std=gnu++17', 'buildtype=release', 'default_library=static', 'warning_level=0'])
 wap = subproject('webrtc-audio-processing', default_options: ['default_library=static', 'warning_level=0'])
 dep = wap.get_variable('audio_processing_dep')
-flags = ['-DNDEBUG', '-DWEBRTC_LIBRARY_IMPL']
+flags = ['-DNDEBUG', '-DWEBRTC_LIBRARY_IMPL', '-DWEBRTC_APM_DEBUG_DUMP=0', '-include', 'cstdint', '-include', 'cstring', '-include', 'string']
 if host_machine.system() == 'windows'
   flags += ['-DWEBRTC_WIN', '-DNOMINMAX', '-D_USE_MATH_DEFINES', '-D__STDC_FORMAT_MACROS=1']
 else

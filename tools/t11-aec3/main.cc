@@ -128,12 +128,12 @@ int main(int argc, char** argv) {
   const webrtc::StreamConfig sc(16000, 1);
   std::vector<int16_t> out(mic.size(), 0);
   std::vector<float> lin(mic.size(), 0.f);
-  int16_t far[160], scratch[160];
+  int16_t render[160], scratch[160];
   size_t linear_frames = 0;
   const auto t0 = std::chrono::steady_clock::now();
   for (size_t at = 0; at + 160 <= mic.size(); at += 160) {
-    for (size_t i = 0; i < 160; ++i) far[i] = at + i < ref.size() ? ref[at + i] : 0;
-    apm->ProcessReverseStream(far, sc, sc, scratch);
+    for (size_t i = 0; i < 160; ++i) render[i] = at + i < ref.size() ? ref[at + i] : 0;
+    apm->ProcessReverseStream(render, sc, sc, scratch);
     apm->set_stream_delay_ms(delay_ms);
     apm->ProcessStream(mic.data() + at, sc, sc, out.data() + at);
     std::array<float, 160> l;
