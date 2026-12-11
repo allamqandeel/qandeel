@@ -98,10 +98,6 @@ final class ReplayVideoWriter {
   private var audioInput: AVAssetWriterInput?
   private var started = false
   private var videoFinished = false
-  /// RECOVERY-01 Task 11 (first physical iPhone export): the audio input is marked finished the moment its last unit is
-  /// written. While it stays open with nothing more to give, the writer holds the VIDEO input not-ready to keep its
-  /// interleaving, so a video that outlasts the audio stalled near its end and the export was stopped.
-  private var audioFinished = false
 
   // The render side (the video queue only).
   private var lastBuffer: CVPixelBuffer?
@@ -446,8 +442,6 @@ final class ReplayVideoWriter {
       unitIndex += 1
       lock.lock(); audioUnits += 1; lastProgressNs = DispatchTime.now().uptimeNanoseconds; lock.unlock()
     }
-    // Every part is written to its end: the writer waits on the audio no more (see `audioFinished`).
-    if !audioFinished { input.markAsFinished(); audioFinished = true }
   }
 
   /// The part just muxed is deleted at once (its storage is the next part's); the next one, if any, is loaded and re-read.
@@ -657,7 +651,7 @@ final class ReplayVideoWriter {
         return
       }
       if !videoFinished { videoInput?.markAsFinished(); videoFinished = true }
-      if !audioFinished { audioInput?.markAsFinished(); audioFinished = true }
+      audioInput?.markAsFinished()
       let done = DispatchSemaphore(value: 0)
       writer.finishWriting { done.signal() }
       if done.wait(timeout: .now() + Self.eosWaitS) == .success { muxed = writer.status == .completed }
