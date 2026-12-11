@@ -63,7 +63,7 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.sessionEcho = (t11?["sessionEcho"] as? Bool) ?? false
       T11Variant.dataSource = (t11?["dataSource"] as? String) ?? ""
       T11Variant.defaultToSpeaker = (t11?["defaultToSpeaker"] as? Bool) ?? false
-      var core = CallEngineCore.Options.tunedForDevice()
+      var core = CallEngineCore.Options()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"
       if let vad = options["vad"] as? [String: Any] {
         if let v = vad["onsetFrames"] as? Double { core.vad.onsetFrames = Int(v) }
@@ -71,9 +71,6 @@ public class QandeelVoiceCallModule: Module {
         if let v = vad["absoluteMinDb"] as? Double { core.vad.absoluteMinDb = v }
         if let v = vad["echoGuardDb"] as? Double { core.vad.echoGuardDb = v }
       }
-      if let v = t11?["clientGainDb"] as? Double { core.loudspeakerReplyGainDb = v }
-      if let v = t11?["settleMs"] as? Double { core.echoSettleMs = Int64(v) }
-      if let v = t11?["onsetAudible"] as? Double { core.vad.onsetFramesWhileAudible = Int(v) }
       let created: IOSCallEngine
       do {
         created = try IOSCallEngine(options: core, sink: self.makeSink(), ownsSession: !platformCall, speaker: (options["route"] as? String) == "SPEAKER")
