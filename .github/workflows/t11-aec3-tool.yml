@@ -1,0 +1,36 @@
+# Task 11 proof of concept ONLY (this branch never merges): builds the offline AEC3 study tool for Windows.
+name: Task 11 AEC3 study tool (proof of concept)
+on:
+  push:
+    branches: [qre/t11-aec3-tool]
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: aec3tool.exe (MinGW, static)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: git mingw-w64-x86_64-gcc mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
+      - name: Fetch webrtc-audio-processing v1.3 (pinned commit)
+        run: |
+          cd tools/t11-aec3 && mkdir -p subprojects
+          git clone --depth 1 --branch v1.3 https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing.git subprojects/webrtc-audio-processing
+          test "$(git -C subprojects/webrtc-audio-processing rev-parse HEAD)" = "8e258a1933d405073c9e6465628a69ac7d2a1f13"
+          cp subprojects/webrtc-audio-processing/subprojects/abseil-cpp.wrap subprojects/
+      - name: Build
+        run: |
+          cd tools/t11-aec3
+          meson setup build --buildtype=release --default-library=static
+          meson compile -C build aec3tool
+          ls -la build/aec3tool.exe && sha256sum build/aec3tool.exe
+      - uses: actions/upload-artifact@v4
+        with: {name: aec3tool-windows, path: tools/t11-aec3/build/aec3tool.exe}
