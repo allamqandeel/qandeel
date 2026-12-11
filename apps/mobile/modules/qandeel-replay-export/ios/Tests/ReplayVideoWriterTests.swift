@@ -88,7 +88,9 @@ final class ReplayVideoWriterTests: XCTestCase {
     let a = try place("part-0", as: "audio-000.m4a")
     var stops: [String] = []
     let w = try writer([.init(file: a, startUs: 0)], stops: { stops.append($0) })
-    let frames = 360 // 12 s at 30 fps over a 1024 ms part
+    // 4 s at 30 fps over a 1024 ms part. Without the correction the macOS host stopped at frame 79 ("ENCODER": the video
+    // input never became ready again, about 1.6 s past the audio's end) - CI run 48812774266; with it, run 48812768717.
+    let frames = 120
     let began = Date()
     for k in 0..<frames {
       let free = ready(w, "frame \(k) of \(frames), \(String(format: "%.1f", Date().timeIntervalSince(began))) s in")
