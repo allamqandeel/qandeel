@@ -4,6 +4,7 @@
  * (the case that stopped the first physical exports), through begin / frames / finish / sanitize / commit, then deleted.
  * It runs only when the paired PC's sink answers `run` (the PC decides, once), and reports content-free notes.
  */
+import { runPlaybackSelfTest } from './t11-playback-selftest';
 import { loadReplayExportNative } from '../../replay-export/native';
 
 const W = 720;
@@ -18,6 +19,7 @@ export async function runExportSelfTest(sink: string, note: (line: string) => vo
   } catch {
     return;
   }
+  if (order.trim() === 'play') { await runPlaybackSelfTest(sink, note).catch((e: unknown) => note(`playtest threw ${e instanceof Error ? e.message.slice(0, 90) : 'non-error'}`)); return; }
   if (order.trim() !== 'run') return;
   const native = loadReplayExportNative();
   if (native === null) { note('selftest no-native'); return; }
