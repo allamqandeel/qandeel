@@ -9,7 +9,8 @@ import CallKit
 enum CallAudioSession {
   static func configure(speaker: Bool) throws {
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+    let mode: AVAudioSession.Mode = T11Variant.mode == "videoChat" ? .videoChat : (T11Variant.mode == "default" ? .default : .voiceChat)
+    try session.setCategory(.playAndRecord, mode: mode, options: [.allowBluetooth])
     try session.setPreferredIOBufferDuration(0.01)
     if speaker { try? session.overrideOutputAudioPort(.speaker) }
   }

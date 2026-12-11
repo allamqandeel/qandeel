@@ -197,7 +197,7 @@ final class CallEngineCore {
     if decision.speechFrame { lvSpeech += 1; lvRun += 1; if lvRun > lvRunMax { lvRunMax = lvRun } } else { lvRun = 0 }
     var levelsReport: [String: Any?]? = nil
     if lvN >= 50 {
-      if lvAudible > 0 {
+      if lvAudible > 0 || T11Variant.alwaysLevels {
         levelsReport = ["audible": lvAudible, "micMaxDb": lvMicMax.rounded(), "refDb": lvRef.rounded(), "floorDb": detector.floorDb.rounded(),
                         "aboveEcho": lvAboveEcho, "speech": lvSpeech, "runMax": lvRunMax]
       }
@@ -490,4 +490,11 @@ final class CallEngineCore {
 
 extension EngineSink {
   func levels(_ report: [String: Any?]) {}
+}
+
+/// Task 11 EVALUATION BUILD ONLY (never merges): the acoustic self-test's variants of the call's audio setup.
+enum T11Variant {
+  static var mode = "voiceChat"
+  static var agc = true
+  static var alwaysLevels = false
 }

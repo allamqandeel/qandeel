@@ -92,7 +92,7 @@ final class VoiceProcessingAudioIO {
       throw IOError.start("VOICE_PROCESSING_UNAVAILABLE")
     }
     input.isVoiceProcessingBypassed = false
-    input.isVoiceProcessingAGCEnabled = true
+    input.isVoiceProcessingAGCEnabled = T11Variant.agc
     if #available(iOS 17.0, *) {
       // QANDEEL's call should not push other audio down further than the system's minimum.
       input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)

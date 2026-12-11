@@ -53,6 +53,10 @@ public class QandeelVoiceCallModule: Module {
     AsyncFunction("start") { (options: [String: Any]) throws -> [String: Any?] in
       if let running = self.engine, running.core.isRunning { throw Self.fail("ALREADY_RUNNING") }
       let platformCall = (options["audioOwner"] as? String) == "PLATFORM_CALL"
+      let t11 = options["t11"] as? [String: Any]
+      T11Variant.mode = (t11?["mode"] as? String) ?? "voiceChat"
+      T11Variant.agc = (t11?["agc"] as? Bool) ?? true
+      T11Variant.alwaysLevels = (t11?["alwaysLevels"] as? Bool) ?? false
       var core = CallEngineCore.Options()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"
       if let vad = options["vad"] as? [String: Any] {

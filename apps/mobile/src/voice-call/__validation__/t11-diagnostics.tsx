@@ -56,7 +56,12 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
     });
     let alive = true;
     // Evaluation build only: the PC may order one native export self-test, a few seconds after the start.
-    const selfTest = setTimeout(() => { void runExportSelfTest(sink.slice(0, -'/diag'.length), noteDiag); }, 6000);
+    let testing = false;
+    const selfTest = setInterval(() => {
+      if (testing || AppState.currentState !== 'active') return;
+      testing = true;
+      void runExportSelfTest(sink.slice(0, -'/diag'.length), noteDiag).finally(() => { testing = false; });
+    }, 5000);
     const frame = () => { if (!alive) return; counters.frames += 1; requestAnimationFrame(frame); };
     requestAnimationFrame(frame);
     let expected = Date.now() + 100;
@@ -73,7 +78,7 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
       counters.frames = 0; counters.maxLagMs = 0; uiFrames.value = 0; uiMaxGapMs.value = 0;
       void fetch(sink, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(row) }).catch(() => undefined);
     }, 1000);
-    return () => { alive = false; clearTimeout(selfTest); clearInterval(lag); clearInterval(report); };
+    return () => { alive = false; clearInterval(selfTest); clearInterval(lag); clearInterval(report); };
   }, [apiBaseUrl, uiFrames, uiMaxGapMs]);
   return <Text pointerEvents="none" style={styles.line}>{line}</Text>;
 }
