@@ -57,7 +57,7 @@ export async function runAcousticSelfTest(sink: string, order: string, note: (li
     const primer = o.prime === '1' ? (await packetsAt(sink, String(Number(o.gain) - 20))).slice(0, 25)
       : o.prime === '2' ? ((await (await fetch(sink + '/selftest-opus?noise=' + encodeURIComponent(o.pn!))).json()) as { packets: string[] }).packets : [];
     await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: 'REPORT_ONLY', vad: { echoGuardDb: Number(o.guard), onsetFrames: Number(o.on) },
-      t11: { mode: o.raw === '1' ? 'default' : 'voiceChat', agc: true, alwaysLevels: true, sessionEcho: o.raw === '1', record: o.rec === '1', clientGainDb: Number(o.cg), settleMs: Number(o.settle), onsetAudible: Number(o.onA) } });
+      t11: { mode: o.raw === '1' ? 'default' : o.raw === '2' ? 'measurement' : 'voiceChat', agc: true, alwaysLevels: true, sessionEcho: o.raw === '1' || o.raw === '2', record: o.rec === '1', clientGainDb: Number(o.cg), settleMs: Number(o.settle), onsetAudible: Number(o.onA) } });
     note(tag + ' started ' + order.trim().slice(9));
     // 8 s without a reply: the person's speech alone (the PC's speakers), which also fixes the two clocks' offset.
     await wait(5000);

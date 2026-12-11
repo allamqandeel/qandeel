@@ -9,7 +9,7 @@ import CallKit
 enum CallAudioSession {
   static func configure(speaker: Bool) throws {
     let session = AVAudioSession.sharedInstance()
-    let mode: AVAudioSession.Mode = T11Variant.mode == "videoChat" ? .videoChat : (T11Variant.mode == "default" ? .default : .voiceChat)
+    let mode: AVAudioSession.Mode = T11Variant.mode == "videoChat" ? .videoChat : (T11Variant.mode == "default" ? .default : (T11Variant.mode == "measurement" ? .measurement : .voiceChat))
     try session.setCategory(.playAndRecord, mode: mode, options: T11Variant.defaultToSpeaker ? [.allowBluetooth, .defaultToSpeaker] : [.allowBluetooth])
     try session.setPreferredIOBufferDuration(0.01)
     if T11Variant.sessionEcho, #available(iOS 18.2, *) { try? session.setPrefersEchoCancelledInput(true) }
