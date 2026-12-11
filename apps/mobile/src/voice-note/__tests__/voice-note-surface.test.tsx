@@ -5,6 +5,7 @@
  * no play; and C-42 read before the one destructive act. The parts are the real ones (capture, notes, playback, session)
  * over a scripted recorder, server and player.
  */
+import { useSyncExternalStore } from 'react';
 import { act, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -12,9 +13,10 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import { ConversationSurface, createConversationController, type ConversationController } from '../../conversation';
 import { exchange, page, scriptedTransport } from '../../conversation/__fixtures__/conversation';
 import type { ChromeLanguage } from '../../orientation-chrome';
-import { createManualForegroundSignal, type ConversationExchangeView } from '../../runtime-entry';
+import { CALL_RECORD_TEST_ID, useCallSurface } from '../../call';
+import { createManualForegroundSignal, type ConversationExchangeView, type ConversationFinishedCallView } from '../../runtime-entry';
 import { createEphemeralVoiceDraftKeyValue, createVoiceDraftStore, type VoiceDraftFiles } from '../voice-draft-store';
-import type { VoiceCapabilityRead, VoiceConsentRead, VoiceNoteApiClient, VoiceNoteStatusRead } from '../voice-note-api';
+import type { VoiceCapabilityRead, VoiceConsentRead, VoiceNoteApiClient, VoiceNotePendingView, VoiceNoteServerStatus, VoiceNoteStatusRead } from '../voice-note-api';
 import { createVoiceNoteCapture, type VoiceRecorderPort } from '../voice-note-capture';
 import { createVoiceNotesController } from '../voice-note-controller';
 import { availableUntilText, VOICE_CONSENT_COPY_ROWS, VOICE_CONSENT_VERSION, voiceNotePair, voiceNoteText } from '../voice-note-copy';
@@ -23,7 +25,7 @@ import { CANONICAL_VISUAL } from '../../conversation/visual/canonical-visual.gen
 import { P2_CALL_GLYPHS } from '../../iconography';
 import { createVoiceNotePlayback, type VoiceNotePlayerPort } from '../voice-note-playback';
 import { createVoiceNoteSession, type VoiceNoteSession } from '../voice-note-session';
-import { useVoiceNoteSurface, voiceNoteRest, voiceNoteSeekStepMs } from '../VoiceNoteViews';
+import { orderThreadRows, useVoiceNoteSurface, voiceNoteRest, voiceNoteSeekStepMs } from '../VoiceNoteViews';
 
 jest.mock('expo-sqlite/kv-store', () => ({ SQLiteStorage: jest.fn() }));
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), File: jest.fn(), Paths: {} }));
@@ -44,8 +46,17 @@ const flush = async () => {
 function Composed({ conversation, session, language, inFront = true }: {
   conversation: ConversationController; session: VoiceNoteSession; language: ChromeLanguage; inFront?: boolean;
 }) {
-  const slots = useVoiceNoteSurface(session, language, inFront);
-  return <ConversationSurface controller={conversation} language={language} insets={INSETS} onOpenAnalysis={() => undefined} {...slots} />;
+  // As the composition does: the loaded thread places the settled notes, and a finished call's record shares the slots.
+  const { exchanges, calls } = useSyncExternalStore(conversation.subscribe, conversation.getState);
+  const { placedRows, ...slots } = useVoiceNoteSurface(session, language, inFront, exchanges);
+  const callSlots = useCallSurface(null, exchanges, language, calls);
+  return (
+    <ConversationSurface
+      controller={conversation} language={language} insets={INSETS} onOpenAnalysis={() => undefined} {...slots}
+      exchangeTrailer={(exchange) => orderThreadRows(callSlots.exchangeTrailer(exchange), placedRows(exchange), calls)}
+      threadHead={orderThreadRows(callSlots.threadHead, placedRows(null), calls)}
+    />
+  );
 }
 
 function world(options: { consent?: boolean; available?: boolean; denied?: boolean; outdated?: boolean } = {}) {
@@ -96,7 +107,11 @@ function world(options: { consent?: boolean; available?: boolean; denied?: boole
     consent: options.consent ?? true,
     available: options.available ?? true,
     uploads: 0,
-    status: 'PROCESSING' as 'PROCESSING' | 'READY' | 'FAILED_RETRYABLE',
+    status: 'PROCESSING' as VoiceNoteServerStatus,
+    /** The notes the server still holds for this Session, and each one's own status (else `status`). */
+    pending: [] as VoiceNotePendingView[],
+    statusOf: {} as Record<string, VoiceNoteServerStatus>,
+    retries: [] as string[],
     commitWith: null as ConversationExchangeView | null,
     deletes: [] as string[],
   };
@@ -105,12 +120,19 @@ function world(options: { consent?: boolean; available?: boolean; denied?: boole
       server.uploads += 1;
       return { kind: 'ACCEPTED', recordingId: REC, acceptedAt: '2026-10-31T10:00:00.000Z', availableUntil: '2026-11-30T10:00:00.000Z', transcriptReady: false } as const;
     },
-    status: async (): Promise<VoiceNoteStatusRead> => ({
-      kind: 'STATUS',
-      view: { recordingId: REC, sessionId: SESSION, status: server.status, failure: null, canRetry: server.status === 'FAILED_RETRYABLE', turnId: null, recordingAvailable: true, availableUntil: '2026-11-30T10:00:00.000Z', durationMs: 4200 },
-    }),
-    pending: async () => ({ kind: 'NOTES', notes: [] }) as const,
-    retry: async () => 'RETRY_SCHEDULED' as const,
+    status: async (recordingId: string): Promise<VoiceNoteStatusRead> => {
+      const status = server.statusOf[recordingId] ?? server.status;
+      return {
+        kind: 'STATUS',
+        view: { recordingId, sessionId: SESSION, status, failure: null, canRetry: status === 'FAILED_RETRYABLE', turnId: null, recordingAvailable: true, availableUntil: '2026-11-30T10:00:00.000Z', durationMs: 4200 },
+      };
+    },
+    pending: async () => ({ kind: 'NOTES', notes: server.pending }) as const,
+    retry: async (recordingId: string) => {
+      server.retries.push(recordingId);
+      server.statusOf[recordingId] = 'PROCESSING';
+      return 'RETRY_SCHEDULED' as const;
+    },
     commitTurn: async () => (server.commitWith === null ? { kind: 'UNKNOWN' } as const : { kind: 'COMMITTED', exchange: server.commitWith } as const),
     deleteRecording: async (id: string) => {
       server.deletes.push(id);
@@ -171,14 +193,40 @@ function world(options: { consent?: boolean; available?: boolean; denied?: boole
   };
 }
 
-async function mounted(language: ChromeLanguage, w: ReturnType<typeof world>, history: ConversationExchangeView[] = []): Promise<RenderResult> {
+async function mounted(language: ChromeLanguage, w: ReturnType<typeof world>, history: ConversationExchangeView[] = [], calls: ConversationFinishedCallView[] = []): Promise<RenderResult> {
   const view = await render(<Composed conversation={w.conversation} session={w.session} language={language} />);
   await act(async () => {
-    w.turns.answerRead(page(history));
+    w.turns.answerRead(calls.length === 0 ? page(history) : { kind: 'PAGE', page: { exchanges: history, hasOlder: false, calls } });
     await flush();
   });
   return view;
 }
+
+/** Every testID of the drawn tree, in the order it is drawn (top to bottom). */
+function drawnIds(view: RenderResult): string[] {
+  const ids: string[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node !== null && typeof node === 'object') {
+      const { props, children } = node as { props?: { testID?: unknown }; children?: unknown };
+      if (typeof props?.testID === 'string') ids.push(props.testID);
+      walk(children);
+    }
+  };
+  walk(view.toJSON());
+  return ids;
+}
+const only = (ids: string[], wanted: string[]): string[] => ids.filter((id) => wanted.includes(id));
+
+// The fixture's clock: exchange order n is created n seconds past 10:00 (2026-09-28, UTC).
+const at = (seconds: number) => new Date(Date.UTC(2026, 8, 28, 10, 0, seconds)).toISOString();
+const OLD = 'e3000000-0000-4000-8000-000000000003';
+const OLDER = 'e4000000-0000-4000-8000-000000000004';
+const held = (recordingId: string, status: VoiceNoteServerStatus, acceptedAt: string | null): VoiceNotePendingView =>
+  ({ recordingId, status, acceptedAt, availableUntil: '2026-11-30T10:00:00.000Z', durationMs: 4200 });
+const pendingRow = (recordingId: string) => `qandeel-voice-pending-${recordingId}`;
+const utterance = (e: ConversationExchangeView) => `qandeel-utterance-${e.userTurn.id}`;
+const trailer = (e: ConversationExchangeView) => `qandeel-exchange-trailer-${e.userTurn.id}`;
 
 async function press(view: RenderResult, testID: string) {
   await act(async () => {
@@ -327,6 +375,105 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     expect(draftRow).toBeTruthy();
     expect(view.getByText(voiceNoteText('C-20', language))).toBeTruthy();
     expect(w.server.uploads).toBe(0);
+  });
+
+  it('Task 11: an old failed note stands after the exchange it followed in time, before every later exchange — never at the end', async () => {
+    const w = world();
+    const [first, second, third] = [exchange('fixture: first', { order: 10 }), exchange('fixture: second', { order: 20 }), exchange('fixture: third', { order: 30 })];
+    w.server.pending = [held(OLD, 'FAILED_RETRYABLE', at(15)), held(OLDER, 'FAILED_FINAL', at(12))];
+    w.server.statusOf = { [OLD]: 'FAILED_RETRYABLE', [OLDER]: 'FAILED_FINAL' };
+    const view = await mounted(language, w, [first, second, third]);
+    await act(async () => {
+      await w.runTimers();
+    });
+    // Both followed the first exchange, in the order they were accepted; the reader's last turn is the last thing drawn.
+    expect(only(drawnIds(view), [utterance(first), pendingRow(OLDER), pendingRow(OLD), utterance(second), utterance(third)]))
+      .toEqual([utterance(first), pendingRow(OLDER), pendingRow(OLD), utterance(second), utterance(third)]);
+    expect(within(view.getByTestId(trailer(first))).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(view.queryByTestId('qandeel-voice-note-tail')).toBeNull();
+    expect(view.getByTestId('qandeel-conversation-tail').children).toHaveLength(0);
+    // The row is the same row: its approved line, and its acts where it stands.
+    expect(within(view.getByTestId(pendingRow(OLD))).getByText(voiceNoteText('C-28', language))).toBeTruthy();
+    expect(within(view.getByTestId(pendingRow(OLDER))).getByText(voiceNoteText('C-29', language))).toBeTruthy();
+    expect(view.queryByTestId(`${pendingRow(OLDER)}-retry`)).toBeNull();
+    // Trying again makes it the newest thing the reader did: it is converted after the thread.
+    await press(view, `${pendingRow(OLD)}-retry`);
+    expect(w.server.retries).toEqual([OLD]);
+    expect(within(view.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(within(view.getByTestId(trailer(first))).queryByTestId(pendingRow(OLD))).toBeNull();
+    expect(within(view.getByTestId(trailer(first))).getByTestId(pendingRow(OLDER))).toBeTruthy();
+  });
+
+  it('Task 11: a note still being converted stays after the thread; one older than every exchange stands before the first', async () => {
+    const w = world();
+    const [first, second] = [exchange('fixture: first', { order: 10 }), exchange('fixture: second', { order: 20 })];
+    w.server.pending = [held(OLDER, 'NO_SPEECH', at(5)), held(OLD, 'PROCESSING', at(15))];
+    w.server.statusOf = { [OLDER]: 'NO_SPEECH', [OLD]: 'PROCESSING' };
+    const view = await mounted(language, w, [first, second]);
+    await act(async () => {
+      await w.runTimers();
+    });
+    expect(only(drawnIds(view), [pendingRow(OLDER), utterance(first), utterance(second), pendingRow(OLD)]))
+      .toEqual([pendingRow(OLDER), utterance(first), utterance(second), pendingRow(OLD)]);
+    expect(within(view.getByTestId('qandeel-conversation-head')).getByTestId(pendingRow(OLDER))).toBeTruthy();
+    expect(within(view.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(within(view.getByTestId('qandeel-voice-note-tail')).queryByTestId(pendingRow(OLDER))).toBeNull();
+  });
+
+  it('Task 11: a settled note newer than the last exchange stands before the words the reader sent after it', async () => {
+    const w = world();
+    const last = exchange('fixture: last', { order: 10 });
+    w.server.pending = [held(OLD, 'FAILED_FINAL', at(15))];
+    w.server.statusOf = { [OLD]: 'FAILED_FINAL' };
+    const view = await mounted(language, w, [last]);
+    await act(async () => {
+      await w.runTimers();
+      w.conversation.setDraft('fixture: written after the failed note');
+      w.conversation.send();
+      await flush();
+    });
+    expect(only(drawnIds(view), [utterance(last), pendingRow(OLD), 'qandeel-conversation-provisional']))
+      .toEqual([utterance(last), pendingRow(OLD), 'qandeel-conversation-provisional']);
+    expect(view.getByTestId('qandeel-conversation-tail').children).toHaveLength(0);
+  });
+
+  it('Task 11: without an instant (or with an empty thread) a settled note stays after the thread, as before', async () => {
+    const w = world();
+    w.server.pending = [held(OLD, 'FAILED_FINAL', null)];
+    w.server.statusOf = { [OLD]: 'FAILED_FINAL' };
+    const turn = exchange('fixture: only', { order: 10 });
+    const view = await mounted(language, w, [turn]);
+    await act(async () => {
+      await w.runTimers();
+    });
+    expect(within(view.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(view.queryByTestId(trailer(turn))).toBeNull();
+    const empty = world();
+    empty.server.pending = [held(OLD, 'FAILED_FINAL', at(15))];
+    empty.server.statusOf = { [OLD]: 'FAILED_FINAL' };
+    const alone = await mounted(language, empty, []);
+    await act(async () => {
+      await empty.runTimers();
+    });
+    expect(within(alone.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+  });
+
+  it('Task 11: finished calls and settled notes after the same exchange are in the order they happened', async () => {
+    const w = world();
+    const [first, second] = [exchange('fixture: first', { order: 10 }), exchange('fixture: second', { order: 40 })];
+    const call = (callId: string, started: number, ended: number): ConversationFinishedCallView =>
+      ({ callId, startedAt: at(started), endedAt: at(ended), endReason: 'USER_ENDED', atMaxLength: false });
+    w.server.pending = [held(OLDER, 'FAILED_FINAL', at(14)), held(OLD, 'NO_SPEECH', at(18))];
+    w.server.statusOf = { [OLDER]: 'FAILED_FINAL', [OLD]: 'NO_SPEECH' };
+    const view = await mounted(language, w, [first, second], [call('f0000000-0000-4000-8000-00000000000a', 11, 12), call('f0000000-0000-4000-8000-00000000000b', 15, 16)]);
+    await act(async () => {
+      await w.runTimers();
+    });
+    // call (ended :12) · note (:14) · call (ended :16) · note (:18), all between the two exchanges.
+    expect(only(drawnIds(view), [utterance(first), CALL_RECORD_TEST_ID, pendingRow(OLDER), pendingRow(OLD), utterance(second)]))
+      .toEqual([utterance(first), CALL_RECORD_TEST_ID, pendingRow(OLDER), CALL_RECORD_TEST_ID, pendingRow(OLD), utterance(second)]);
+    expect(within(view.getByTestId(trailer(first))).getAllByTestId(CALL_RECORD_TEST_ID)).toHaveLength(2);
+    expect(view.queryByTestId(trailer(second))).toBeNull();
   });
 
   it('B8: expired and deleted recordings keep their text and offer no play; C-42 is read before deleting', async () => {

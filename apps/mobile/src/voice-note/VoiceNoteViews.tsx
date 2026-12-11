@@ -22,7 +22,7 @@
  * holds. There is no level meter, no waveform, no pulse and no recording dot. Times are tabular Western digits, an LTR
  * island inside Arabic. Every act is a tap; nothing needs a long press. Targets are 44 pt.
  */
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { Fragment, isValidElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { Linking, ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
@@ -31,12 +31,12 @@ import {
 } from '../conversation';
 import { Aperture, P2_SPINE } from '../iconography';
 import type { ChromeLanguage } from '../orientation-chrome';
-import type { ConversationExchangeView, ConversationVoiceNoteView } from '../runtime-entry';
+import type { ConversationExchangeView, ConversationFinishedCallView, ConversationVoiceNoteView } from '../runtime-entry';
 import { formatDay } from '../settings/PrivacyDataSection';
 import { VOICE_NOTE_MAX_DURATION_MS } from './voice-note-limits';
 import { availableUntilText, voiceNotePair, voiceNoteText } from './voice-note-copy';
 import type { VoiceDraftRecord } from './voice-draft-store';
-import type { VoiceNoteItem } from './voice-note-controller';
+import type { VoiceNoteItem, VoiceNotesState } from './voice-note-controller';
 import type { VoiceNoteSession } from './voice-note-session';
 import type { VoiceReplyState } from './voice-reply';
 
@@ -683,7 +683,13 @@ function DraftRow({ session, item, language, contentWidth }: {
   );
 }
 
-const NOTE_LINE: Record<Extract<VoiceNoteItem, { kind: 'NOTE' }>['phase'], string> = {
+type PendingNote = Extract<VoiceNoteItem, { kind: 'NOTE' }>;
+/** The space above a draft or note row after the thread. */
+const NOTE_ROW_GAP = 28;
+/** The same row beneath an exchange: the surface's trailer already stands 20 pt below the reply. */
+const PLACED_NOTE_ROW_GAP = 8;
+
+const NOTE_LINE: Record<PendingNote['phase'], string> = {
   PROCESSING: 'C-27',
   RETRYABLE: 'C-28',
   FINAL: 'C-29',
@@ -697,18 +703,20 @@ const NOTE_LINE: Record<Extract<VoiceNoteItem, { kind: 'NOTE' }>['phase'], strin
  * still being converted it is not yet the reader's to play or delete here (the turn will be); once settled its media row
  * plays and its slab opens C-41, and a retryable failure offers C-26.
  */
-function NoteRow({ session, item, language, contentWidth }: {
+function NoteRow({ session, item, language, contentWidth, gap = NOTE_ROW_GAP }: {
   readonly session: VoiceNoteSession;
-  readonly item: Extract<VoiceNoteItem, { kind: 'NOTE' }>;
+  readonly item: PendingNote;
   readonly language: ChromeLanguage;
   readonly contentWidth: number;
+  /** The space above it: the tail's own, or what is left of it beneath an exchange (whose trailer brings its own). */
+  readonly gap?: number;
 }) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const testID = `qandeel-voice-pending-${item.recordingId}`;
   const settled = item.phase !== 'PROCESSING' && item.phase !== 'GATE_CLOSED';
   return (
-    <View testID={testID} style={{ marginTop: 28, alignItems: readerSide(language) === 'right' ? 'flex-end' : 'flex-start' }}>
+    <View testID={testID} style={{ marginTop: gap, alignItems: readerSide(language) === 'right' ? 'flex-end' : 'flex-start' }}>
       <VoiceSlab language={language} contentWidth={contentWidth}>
         {settled ? (
           <MediaRow session={session} recordingId={item.recordingId} durationMs={item.durationMs} language={language} testID={testID} open={open} onToggle={() => setOpen(!open)} />
@@ -735,14 +743,62 @@ function NoteRow({ session, item, language, contentWidth }: {
   );
 }
 
+/**
+ * Task 11 — where the notes that are not turns stand. A note still being converted is the newest thing the reader did
+ * and stays after the thread (with the drafts). A SETTLED one (failed, no speech, held, not available now) is not: it
+ * stands at its own time — after the last loaded exchange that began no later than the server accepted it, or before
+ * the first exchange when it is older than all of them — so nothing old ever sits beneath what the reader wrote later.
+ * With no usable time, or an empty thread, it stays after the thread as before.
+ */
+export interface VoiceNotePlacement {
+  /** By the id of the exchange's user turn, oldest first. */
+  readonly after: ReadonlyMap<string, readonly PendingNote[]>;
+  readonly head: readonly PendingNote[];
+  /** The recordings drawn at a place of their own (never in the tail as well). */
+  readonly placed: ReadonlySet<string>;
+}
+
+const NO_PLACEMENT: VoiceNotePlacement = Object.freeze({ after: new Map<string, readonly PendingNote[]>(), head: Object.freeze([]), placed: new Set<string>() });
+const acceptedTime = (note: PendingNote): number => (note.acceptedAt === null ? Number.NaN : Date.parse(note.acceptedAt));
+
+export function placeVoiceNotes(items: readonly VoiceNoteItem[], exchanges: readonly ConversationExchangeView[]): VoiceNotePlacement {
+  if (exchanges.length === 0) return NO_PLACEMENT;
+  const settled = items
+    .filter((item): item is PendingNote => item.kind === 'NOTE' && item.phase !== 'PROCESSING' && !Number.isNaN(acceptedTime(item)))
+    .sort((a, b) => acceptedTime(a) - acceptedTime(b));
+  if (settled.length === 0) return NO_PLACEMENT;
+  const after = new Map<string, PendingNote[]>();
+  const head: PendingNote[] = [];
+  const placed = new Set<string>();
+  for (const note of settled) {
+    const accepted = acceptedTime(note);
+    let at: string | null = null;
+    for (const exchange of exchanges) {
+      if (Date.parse(exchange.userTurn.createdAt) <= accepted) at = exchange.userTurn.id;
+      else break;
+    }
+    if (at === null) head.push(note);
+    else after.set(at, [...(after.get(at) ?? []), note]);
+    placed.add(note.recordingId);
+  }
+  return { after, head, placed };
+}
+
 /** Notices, drafts and notes of this Session that are not (yet) turns — after the committed thread. */
-export function VoiceNoteTail({ session, language, contentWidth }: { readonly session: VoiceNoteSession; readonly language: ChromeLanguage; readonly contentWidth: number }) {
+export function VoiceNoteTail({ session, language, contentWidth, placed = NO_PLACEMENT.placed }: {
+  readonly session: VoiceNoteSession;
+  readonly language: ChromeLanguage;
+  readonly contentWidth: number;
+  /** The notes drawn at their own place in the thread, which the tail therefore does not draw. */
+  readonly placed?: ReadonlySet<string>;
+}) {
   const palette = usePalette();
   const { own, notes } = useSession(session);
-  if (own.notice === null && !notes.unrecoverable && notes.items.length === 0) return null;
+  const items = placed.size === 0 ? notes.items : notes.items.filter((item) => item.kind === 'DRAFT' || !placed.has(item.recordingId));
+  if (own.notice === null && !notes.unrecoverable && items.length === 0) return null;
   return (
     <View testID="qandeel-voice-note-tail">
-      {notes.items.map((item) =>
+      {items.map((item) =>
         item.kind === 'DRAFT'
           ? <DraftRow key={item.draft.draftId} session={session} item={item} language={language} contentWidth={contentWidth} />
           : <NoteRow key={item.recordingId} session={session} item={item} language={language} contentWidth={contentWidth} />,
@@ -821,17 +877,68 @@ export interface VoiceNoteSurfaceSlots {
   readonly composerEnd: ReactElement | null;
   readonly composerOverride: ReactElement | null;
   readonly threadTail: ReactElement | null;
+  /** Task 11: the settled notes that stand after this exchange (null: none), as the surface's trailer draws them. */
+  readonly exchangeTrailer: (exchange: ConversationExchangeView) => ReactElement | null;
+  /** Task 11: the settled notes older than every loaded exchange (null: none). */
+  readonly threadHead: ReactElement | null;
+  /** The same rows with their instants, for a composition that orders them among other things of the thread. */
+  readonly placedRows: (exchange: ConversationExchangeView | null) => readonly TimedThreadRow[];
   readonly utteranceBody: (exchange: ConversationExchangeView) => ReactElement | null;
   /** S8B-04 (CP2): QANDEEL's spoken reply to a note sent here (its released words and its control); null otherwise. */
   readonly replyCompanion: (exchange: ConversationExchangeView) => ConversationReplyCompanion | null;
 }
 
+/** One row of the thread that is not a turn, with the instant it stands at. */
+export interface TimedThreadRow {
+  readonly at: number;
+  readonly row: ReactElement;
+}
+
+const NO_ROWS: readonly TimedThreadRow[] = Object.freeze([]);
+const NO_EXCHANGES: readonly ConversationExchangeView[] = Object.freeze([]);
+const NO_NOTES_STATE: VoiceNotesState = Object.freeze({ items: Object.freeze([]), unrecoverable: false });
+const drawn = (rows: readonly ReactElement[]): ReactElement | null => (rows.length === 0 ? null : rows.length === 1 ? rows[0] : <>{rows}</>);
+
+/**
+ * Task 11 — the finished calls' records and the settled Voice Notes that follow the SAME exchange (or stand before the
+ * first one), in the order they happened: a call at the instant it ended, a note at the instant it was accepted. The
+ * call surface hands its records as one element (a row, or a fragment of rows) each keyed by its call id; a record whose
+ * end is not known here keeps its place first, directly after its turn. Each side's own order is never changed.
+ */
+export function orderThreadRows(callRows: ReactElement | null, notes: readonly TimedThreadRow[], calls: readonly ConversationFinishedCallView[]): ReactElement | null {
+  if (notes.length === 0) return callRows;
+  const noteRows = notes.map((note) => note.row);
+  if (callRows === null) return drawn(noteRows);
+  const children = callRows.type === Fragment ? (callRows.props as { children?: unknown }).children : null;
+  const parts: readonly ReactElement[] = Array.isArray(children) && children.every((child) => isValidElement(child)) ? children as ReactElement[] : [callRows];
+  const endOf = (part: ReactElement): number => {
+    const call = part.key === null ? undefined : calls.find((known) => known.callId === part.key);
+    const end = call === undefined ? Number.NaN : Date.parse(call.endedAt);
+    return Number.isNaN(end) ? Number.NEGATIVE_INFINITY : end;
+  };
+  const rows: ReactElement[] = [];
+  let next = 0;
+  parts.forEach((part, index) => {
+    const end = endOf(part);
+    while (next < notes.length && notes[next].at < end) rows.push(noteRows[next++]);
+    rows.push(part.key === null ? <Fragment key={`call-${index}`}>{part}</Fragment> : part);
+  });
+  while (next < notes.length) rows.push(noteRows[next++]);
+  return <>{rows}</>;
+}
+
 /**
  * What the composition hands the Conversation surface's neutral slots, for one Voice Note session (or none, outside the
  * Personal world). `inFront` is whether the conversation screen is what the reader sees: when it is not, a capture
- * stops and is kept (C-17) and playback pauses. The Session's drafts and notes are restored once.
+ * stops and is kept (C-17) and playback pauses. The Session's drafts and notes are restored once. `exchanges` is the
+ * loaded thread, by which a settled note finds its place (absent: every note stays after the thread).
  */
-export function useVoiceNoteSurface(session: VoiceNoteSession | null, language: ChromeLanguage, inFront: boolean): VoiceNoteSurfaceSlots {
+export function useVoiceNoteSurface(
+  session: VoiceNoteSession | null,
+  language: ChromeLanguage,
+  inFront: boolean,
+  exchanges: readonly ConversationExchangeView[] = NO_EXCHANGES,
+): VoiceNoteSurfaceSlots {
   const { height, width } = useWindowDimensions();
   const contentWidth = Math.max(0, width - 2 * THREAD_GUTTER);
   const subscribe = useCallback((listener: () => void) => {
@@ -868,14 +975,31 @@ export function useVoiceNoteSurface(session: VoiceNoteSession | null, language: 
     },
     [session, replyState, language],
   );
-  if (session === null) return { composerEnd: null, composerOverride: null, threadTail: null, utteranceBody, replyCompanion };
+  const subscribeNotes = useCallback((listener: () => void) => (session === null ? () => undefined : session.notes.subscribe(listener)), [session]);
+  const notesState = useSyncExternalStore(subscribeNotes, () => (session === null ? NO_NOTES_STATE : session.notes.getState()));
+  const placement = useMemo(() => placeVoiceNotes(notesState.items, exchanges), [notesState, exchanges]);
+  // A new function whenever the placement changes, so the thread re-draws the rows that carry a note.
+  const placedRows = useCallback((exchange: ConversationExchangeView | null): readonly TimedThreadRow[] => {
+    const notes = exchange === null ? placement.head : placement.after.get(exchange.userTurn.id);
+    if (session === null || notes === undefined || notes.length === 0) return NO_ROWS;
+    return notes.map((note) => ({
+      at: Date.parse(note.acceptedAt ?? ''),
+      row: <NoteRow key={note.recordingId} session={session} item={note} language={language} contentWidth={contentWidth} gap={exchange === null ? NOTE_ROW_GAP : PLACED_NOTE_ROW_GAP} />,
+    }));
+  }, [session, placement, language, contentWidth]);
+  const exchangeTrailer = useCallback((exchange: ConversationExchangeView) => drawn(placedRows(exchange).map((placed) => placed.row)), [placedRows]);
+  const threadHead = useMemo(() => drawn(placedRows(null).map((placed) => placed.row)), [placedRows]);
+  if (session === null) return { composerEnd: null, composerOverride: null, threadTail: null, exchangeTrailer, threadHead, placedRows, utteranceBody, replyCompanion };
   const [offered, holds, sheet] = key.split(':').map((part) => part === 'true');
   return {
     composerEnd: offered ? <VoiceNoteMicEntry session={session} language={language} /> : null,
     composerOverride: !holds ? null : sheet
       ? <VoiceConsentPanel session={session} language={language} maxHeight={Math.round(height * CONSENT_HEIGHT_SHARE)} />
       : <VoiceNoteCaptureLine session={session} language={language} />,
-    threadTail: <VoiceNoteTail session={session} language={language} contentWidth={contentWidth} />,
+    threadTail: <VoiceNoteTail session={session} language={language} contentWidth={contentWidth} placed={placement.placed} />,
+    exchangeTrailer,
+    threadHead,
+    placedRows,
     utteranceBody,
     replyCompanion,
   };

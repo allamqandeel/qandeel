@@ -52,3 +52,22 @@ describe('S8B-04 CP2 — the consent words of the real server', () => {
     expect(await client({ consentState: 'GRANTED', consentVersion: VOICE_CONSENT_VERSION, rows: [] }).consent()).toEqual({ kind: 'UNAVAILABLE' });
   });
 });
+
+describe('Task 11 — the pending notes carry the instant the server accepted them', () => {
+  const REC = 'e0000000-0000-4000-8000-000000000005';
+  const pendingOf = (notes: unknown[]) => new VoiceNoteApiClient({
+    baseUrl: 'https://api.test',
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ notes }) }),
+  }).pending('11111111-1111-4111-8111-111111111111');
+
+  it('keeps acceptedAt; an absent or unreadable one is null, never a refused list', async () => {
+    await expect(pendingOf([
+      { recordingId: REC, status: 'FAILED_FINAL', acceptedAt: '2026-10-30T09:00:00.000Z', availableUntil: null, durationMs: 4000 },
+    ])).resolves.toEqual({ kind: 'NOTES', notes: [{ recordingId: REC, status: 'FAILED_FINAL', acceptedAt: '2026-10-30T09:00:00.000Z', availableUntil: null, durationMs: 4000 }] });
+    await expect(pendingOf([{ recordingId: REC, status: 'NO_SPEECH' }, { recordingId: REC, status: 'NO_SPEECH', acceptedAt: 'yesterday' }]))
+      .resolves.toEqual({ kind: 'NOTES', notes: [
+        { recordingId: REC, status: 'NO_SPEECH', acceptedAt: null, availableUntil: null, durationMs: null },
+        { recordingId: REC, status: 'NO_SPEECH', acceptedAt: null, availableUntil: null, durationMs: null },
+      ] });
+  });
+});

@@ -29,7 +29,7 @@ function harness({ transcriptReady = false, pending = [] as { recordingId: strin
       kind: 'STATUS',
       view: { recordingId, sessionId: SESSION, status: 'READY', failure: null, canRetry: false, turnId: null, recordingAvailable: true, availableUntil: null, durationMs: 4000 },
     }),
-    pending: async () => ({ kind: 'NOTES', notes: pending.map((n) => ({ ...n, availableUntil: null, durationMs: 4000 })) }),
+    pending: async () => ({ kind: 'NOTES', notes: pending.map((n) => ({ ...n, acceptedAt: null, availableUntil: null, durationMs: 4000 })) }),
     retry: async () => 'RETRY_SCHEDULED',
     commitTurn: async (recordingId, automatic = false) => {
       commits.push({ recordingId, automatic });

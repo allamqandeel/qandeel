@@ -5,6 +5,8 @@
  * so ordering, late answers and retirement are proven rather than raced.
  */
 import {
+  EARLY_REPLY_READS,
+  EARLY_REPLY_READ_MS,
   ABANDONED_REPLY_RECHECKS,
   ABANDONED_REPLY_RECHECK_MS,
   MAX_PENDING_SUBMISSIONS,
@@ -706,6 +708,59 @@ describe('Task 11 Corrective Round 01 — the composer is never locked: a FIFO o
     r.controller.send();
   };
   const sent = (r: Rig) => r.transport.submissions.map((s) => [s.submission.idempotencyKey, s.submission.content]);
+
+  it('the reply is shown as soon as the server has it, while the request is still in flight: read, never re-sent, and the queue still waits', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    sendWords(r, 'fixture: second');
+    const early = () => r.timers.filter((timer) => timer.ms === EARLY_REPLY_READ_MS && !timer.cleared);
+    expect(early()).toHaveLength(1);
+    const readsBefore = r.transport.reads.length;
+
+    // First read: the server holds the words, no reply yet. The thread shows the exchange as pending; the read re-arms.
+    early()[0].callback();
+    const answered = exchange('fixture: first', { key: 'key-1' });
+    r.transport.answerRead(page([{ ...answered, replyState: 'PENDING', reply: null }]));
+    await flush();
+    expect(r.controller.getState().exchanges.map((e) => [e.userTurn.idempotencyKey, e.replyState])).toEqual([['key-1', 'PENDING']]);
+    expect(r.controller.getState().submission?.phase).toBe('AWAITING');
+
+    // Second read: the reply exists. It is shown; the submission is still in flight and nothing queued is issued.
+    r.timers.filter((timer) => timer.ms === EARLY_REPLY_READ_MS).at(-1)!.callback();
+    r.transport.answerRead(page([answered]));
+    await flush();
+    expect(r.controller.getState().exchanges.map((e) => e.replyState)).toEqual(['COMPLETED']);
+    expect(r.controller.getState().submission).toEqual({ content: 'fixture: first', key: 'key-1', phase: 'AWAITING' });
+    expect(r.controller.getState().outbox.map((queued) => queued.key)).toEqual(['key-2']);
+    expect(sent(r)).toEqual([['key-1', 'fixture: first']]);
+    expect(r.transport.reads.length).toBe(readsBefore + 2);
+    // The reply was found: no further early read is armed for this submission.
+    expect(r.timers.filter((timer) => timer.ms === EARLY_REPLY_READ_MS)).toHaveLength(2);
+
+    // The request's own answer ends the submission and only then lets the next one go.
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: answered });
+    await flush();
+    expect(r.controller.getState().exchanges).toHaveLength(1);
+    expect(sent(r).map(([key]) => key)).toEqual(['key-1', 'key-2']);
+  });
+
+  it('early reads are bounded and stop with the submission', async () => {
+    const r = rig();
+    await loaded(r, []);
+    sendWords(r, 'fixture: first');
+    for (let read = 0; read < EARLY_REPLY_READS + 3; read += 1) {
+      const armed = r.timers.filter((timer) => timer.ms === EARLY_REPLY_READ_MS && !timer.cleared).at(-1);
+      if (armed === undefined || r.transport.pending().reads > 0) break;
+      armed.cleared = true;
+      armed.callback();
+      r.transport.answerRead(page([]));
+      await flush();
+    }
+    expect(r.timers.filter((timer) => timer.ms === EARLY_REPLY_READ_MS)).toHaveLength(EARLY_REPLY_READS);
+    r.controller.retire();
+    expect(r.timers.filter((timer) => timer.ms === EARLY_REPLY_READ_MS && !timer.cleared)).toHaveLength(0);
+  });
 
   it('typing while a reply is awaited is kept, keystroke by keystroke, and sends nothing', async () => {
     const r = rig();

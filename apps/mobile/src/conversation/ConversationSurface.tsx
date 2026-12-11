@@ -792,15 +792,18 @@ export function ConversationSurface({
   const canSend = state.draft.trim().length > 0 && pending < MAX_PENDING_SUBMISSIONS;
   const composerDirection = state.draft.length === 0 ? fallback : directedParagraphs(state.draft, fallback)[0].direction;
 
+  // Task 11: once the server's own exchange for the issued words is in the thread (read while the request is still in
+  // flight), the thread shows it - committed words, pending line or reply - and the provisional copy steps aside.
+  const issuedShown = submission !== null && state.exchanges.some((exchange) => exchange.userTurn.idempotencyKey === submission.key);
   const waitingLine =
-    submission !== null && submission.phase === 'AWAITING' ? (
+    submission !== null && submission.phase === 'AWAITING' && !issuedShown ? (
       <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID="qandeel-conversation-awaiting" />
     ) : null;
   // The provisional words follow the committed thread in the order they will be answered: the issued ones, the waiting
   // line for their reply, then the ones still waiting their turn.
   const awaiting = pending === 0 ? null : (
     <View testID="qandeel-conversation-provisional">
-      {submission === null ? null : (
+      {submission === null || issuedShown ? null : (
         <ProvisionalRow id={submission.key} content={submission.content} hint={submission.phase === 'AWAITING' ? copy.waitingForReply : copy.sendUnconfirmed}
           copy={copy} palette={palette} language={language} contentWidth={contentWidth} readerName={readerName} />
       )}
