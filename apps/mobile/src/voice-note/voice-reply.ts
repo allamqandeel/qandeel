@@ -16,6 +16,7 @@
  *
  * The player sits behind `VoiceNotePlayerPort`, so every rule is tested without a device. Nothing is logged.
  */
+import { noteDiag } from '../voice-call/__validation__/t11-diagnostics';
 import type { ConversationExchangeView, ForegroundSignal } from '../runtime-entry';
 import type { VoiceLiveReplyKnown, VoiceLiveReplyRead, VoiceNoteApiClient } from './voice-note-api';
 import type { VoiceNotePlayer, VoiceNotePlayerPort, VoiceNotePlayerStatus } from './voice-note-playback';
@@ -123,6 +124,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
   const set = (turnId: string, next: Partial<VoiceReplyItem>) => {
     const current = state.replies[turnId];
     if (current === undefined) return;
+    if (next.phase !== undefined && next.phase !== current.phase) noteDiag('vreply ' + next.phase + ' ' + delivery);
     state = { replies: { ...state.replies, [turnId]: { ...current, ...next } } };
     for (const listener of Array.from(listeners)) listener();
   };

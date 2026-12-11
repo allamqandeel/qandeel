@@ -261,6 +261,12 @@ final class VoiceProcessingAudioIO {
     while pending16k.count >= frame {
       let f = Array(pending16k[0..<frame])
       pending16k.removeFirst(frame)
+      if T11Rec.on {
+        T11Rec.lock.lock()
+        if T11Rec.micStartNs == 0 { T11Rec.micStartNs = VoiceProcessingAudioIO.nowNs() }
+        T11Rec.mic.append(contentsOf: f)
+        T11Rec.lock.unlock()
+      }
       core.captureFrame(f, nowNs: VoiceProcessingAudioIO.nowNs())
     }
   }
@@ -288,6 +294,12 @@ final class VoiceProcessingAudioIO {
       }
       if gain < target { gain = min(target, gain + step) } else if gain > target { gain = max(target, gain - step) }
       out[i] = sample * gain
+    }
+    if T11Rec.on {
+      T11Rec.lock.lock()
+      if T11Rec.refStartNs == 0 { T11Rec.refStartNs = VoiceProcessingAudioIO.hostToNs(timestamp.pointee.mHostTime) }
+      for i in 0..<frames { T11Rec.ref.append(Int16(max(-1, min(1, out[i])) * 32767)) }
+      T11Rec.lock.unlock()
     }
     stampFrame = start
     stampFrames = outputRead - start

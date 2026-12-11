@@ -59,6 +59,7 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.alwaysLevels = (t11?["alwaysLevels"] as? Bool) ?? false
       T11Variant.bypass = (t11?["bypass"] as? Bool) ?? false
       T11Variant.micModeSent = false
+      if (t11?["record"] as? Bool) ?? false { T11Rec.begin() } else { T11Rec.end() }
       T11Variant.sessionEcho = (t11?["sessionEcho"] as? Bool) ?? false
       T11Variant.dataSource = (t11?["dataSource"] as? String) ?? ""
       T11Variant.defaultToSpeaker = (t11?["defaultToSpeaker"] as? Bool) ?? false
@@ -98,6 +99,29 @@ public class QandeelVoiceCallModule: Module {
         self.coordinator.engineStopped(created, reason: error.code)
         throw Self.fail(error.code)
       }
+    }
+
+    // Task 11 evaluation build only: the proof run's two recordings go to the paired PC (never anywhere else).
+    AsyncFunction("t11Upload") { (base: String, name: String) -> [String: Any] in
+      T11Rec.end()
+      T11Rec.lock.lock()
+      let mic = T11Rec.mic, ref = T11Rec.ref, micNs = T11Rec.micStartNs, refNs = T11Rec.refStartNs
+      T11Rec.lock.unlock()
+      let sent = NSMutableArray()
+      for (kind, samples, startNs) in [("mic", mic, micNs), ("ref", ref, refNs)] {
+        guard let url = URL(string: base + "/rec?name=" + name + "-" + kind + "&start=" + String(startNs)) else { continue }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let body = samples.withUnsafeBufferPointer { Data(buffer: $0) }
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.uploadTask(with: request, from: body) { _, response, _ in
+          if (response as? HTTPURLResponse)?.statusCode == 200 { sent.add(1) }
+          done.signal()
+        }.resume()
+        _ = done.wait(timeout: .now() + 30)
+      }
+      return ["mic": mic.count, "ref": ref.count, "sent": sent.count]
     }
 
     AsyncFunction("stop") {

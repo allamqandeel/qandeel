@@ -542,6 +542,21 @@ extension EngineSink {
 }
 
 /// Task 11 EVALUATION BUILD ONLY (never merges): the acoustic self-test's variants of the call's audio setup.
+/// Task 11 evaluation build only: the microphone signal as the engine receives it (16 kHz) and the exact output signal
+/// (24 kHz), kept in memory for one proof run and uploaded to the paired PC for an offline echo-canceller study.
+enum T11Rec {
+  static let lock = NSLock()
+  static var on = false
+  static var mic: [Int16] = []
+  static var ref: [Int16] = []
+  static var micStartNs: UInt64 = 0
+  static var refStartNs: UInt64 = 0
+  static func begin() {
+    lock.lock(); mic = []; ref = []; mic.reserveCapacity(16_000 * 45); ref.reserveCapacity(24_000 * 45); micStartNs = 0; refStartNs = 0; on = true; lock.unlock()
+  }
+  static func end() { lock.lock(); on = false; lock.unlock() }
+}
+
 enum T11Variant {
   static var mode = "voiceChat"
   static var agc = true
