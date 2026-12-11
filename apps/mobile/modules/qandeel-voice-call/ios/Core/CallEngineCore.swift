@@ -40,23 +40,6 @@ final class CallEngineCore {
   struct Options {
     var bargeInStops = true
     var vad = VadConfig()
-    /// RECOVERY-01 Task 11 (iOS): the level a reply is rendered at on the phone's OWN LOUDSPEAKER, in dB (≤ 0). The
-    /// synthesised voice arrives near digital full scale; at that level the voice-processing unit closes the microphone
-    /// for as long as the reply plays, and the person cannot be heard at all (measured on a device). Cues are untouched.
-    var loudspeakerReplyGainDb: Double = 0
-    /// How much reply audio the engine must have rendered before an onset heard over QANDEEL may cut it: the echo
-    /// canceller has not adapted yet at the very start of a call's first reply, and what it lets through there is QANDEEL.
-    var echoSettleMs: Int64 = 0
-
-    /// The values chosen on a physical iPhone (Task 11's acoustic measurements); the bare initialiser stays the
-    /// contract's defaults, which the simulated-room tests judge.
-    static func tunedForDevice() -> Options {
-      var options = Options()
-      options.loudspeakerReplyGainDb = -12
-      options.echoSettleMs = 1000
-      options.vad.onsetFramesWhileAudible = 5
-      return options
-    }
   }
 
   struct Chunk {
@@ -121,12 +104,6 @@ final class CallEngineCore {
   private(set) var silenceChunks: Int64 = 0
   private(set) var framesCaptured: Int64 = 0
   private(set) var framesDroppedHeld: Int64 = 0
-  private(set) var unsettledOnsets: Int64 = 0
-  private var replyFramesRendered: Int64 = 0
-  private var loudspeaker = false
-
-  /// Whether the output is the phone's own loudspeaker (the platform layer says so at start and on every route change).
-  func setLoudspeaker(_ on: Bool) { lock.lock(); loudspeaker = on; lock.unlock() }
 
   init(options: Options, sink: EngineSink) throws {
     self.options = options
@@ -208,12 +185,9 @@ final class CallEngineCore {
     if decision.speechFrame { lastSpeechNs = nowNs }
     frameIndex += 1
     framesCaptured += 1
-    let settled = replyFramesRendered >= options.echoSettleMs * Int64(DownlinkOpusDecoder.rate) / 1000
-    if decision.kind == .onset && audible && !settled { unsettledOnsets += 1 }
     lock.unlock()
 
     if decision.kind == .onset {
-      if audible && !settled { return }
       if audible { _ = bargeIn(onsetCaptureMs: decision.onsetCaptureMs, detectCaptureMs: captureMs, detectedAtNs: nowNs, forced: false) }
       else {
         lock.lock(); quietOnsets += 1; lock.unlock()
@@ -269,12 +243,7 @@ final class CallEngineCore {
         continue
       }
       if samples <= 0 { continue }
-      var chunk = Array(pcm[0..<samples])
-      if loudspeaker && options.loudspeakerReplyGainDb < 0 {
-        let gain = pow(10, options.loudspeakerReplyGainDb / 20)
-        for i in 0..<samples { chunk[i] = Int16((Double(chunk[i]) * gain).rounded()) }
-      }
-      replyFramesRendered += Int64(samples)
+      let chunk = Array(pcm[0..<samples])
       let start = framesWritten
       framesWritten += Int64(samples)
       if ledger.booked(next.callTurnIndex, next.chunkSeq, next.offsetMs, startFrame: start, frames: Int64(samples)) {

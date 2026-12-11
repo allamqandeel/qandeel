@@ -53,7 +53,7 @@ public class QandeelVoiceCallModule: Module {
     AsyncFunction("start") { (options: [String: Any]) throws -> [String: Any?] in
       if let running = self.engine, running.core.isRunning { throw Self.fail("ALREADY_RUNNING") }
       let platformCall = (options["audioOwner"] as? String) == "PLATFORM_CALL"
-      var core = CallEngineCore.Options.tunedForDevice()
+      var core = CallEngineCore.Options()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"
       if let vad = options["vad"] as? [String: Any] {
         if let v = vad["onsetFrames"] as? Double { core.vad.onsetFrames = Int(v) }

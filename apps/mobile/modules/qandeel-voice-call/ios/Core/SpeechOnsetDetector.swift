@@ -11,10 +11,6 @@ import Foundation
 /// server's VAD (contract §5.1). Pure: no AVFoundation, no clock.
 struct VadConfig: Equatable {
   var onsetFrames: Int = 10
-  /// RECOVERY-01 Task 11 (iOS): the run an onset needs WHILE QANDEEL IS AUDIBLE, when it differs. On an iPhone's own
-  /// speaker the voice-processing unit lets the person through only in short bursts while it plays a reply (measured on a
-  /// device), so a barge-in there is judged on a shorter run; nil keeps `onsetFrames` for both.
-  var onsetFramesWhileAudible: Int? = nil
   var floorMarginDb: Double = 10.0
   var absoluteMinDb: Double = -50.0
   var echoGuardDb: Double = -18.0
@@ -56,8 +52,7 @@ final class SpeechOnsetDetector {
     }
     if run == 0 { runStartMs = captureMs }
     run += 1
-    let needed = refDb != nil ? (config.onsetFramesWhileAudible ?? config.onsetFrames) : config.onsetFrames
-    if !declared && run >= needed {
+    if !declared && run >= config.onsetFrames {
       declared = true
       return Decision(kind: .onset, onsetCaptureMs: runStartMs, speechFrame: true)
     }

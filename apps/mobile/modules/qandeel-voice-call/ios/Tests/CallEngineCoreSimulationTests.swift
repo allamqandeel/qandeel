@@ -119,58 +119,6 @@ final class CallEngineCoreSimulationTests: XCTestCase {
     }
   }
 
-  // ------------------------------------------------------------------ RECOVERY-01 Task 11: the device tuning
-
-  func testOnTheLoudspeakerAReplyIsRenderedTwelveDecibelsLowerAndElsewhereUntouched() throws {
-    func peak(_ loud: Bool) throws -> Int {
-      let room = try Room(.tunedForDevice())
-      room.core.setLoudspeaker(loud)
-      room.enqueueReply(turn: 1, packets: 50)
-      room.run(60)
-      return room.rendered.map { abs(Int($0)) }.max() ?? 0
-    }
-    let plain = try peak(false), lowered = try peak(true)
-    XCTAssertGreaterThan(plain, 1000)
-    XCTAssertEqual(Double(lowered) / Double(plain), pow(10, -12.0 / 20), accuracy: 0.01, "−12 dB on the phone's own speaker")
-  }
-
-  func testWithTheDeviceTuningAHundredMillisecondsOverAReplyCutsItAndEightyDoNot() throws {
-    func cuts(_ frames: Int) throws -> Int {
-      let room = try Room(.tunedForDevice())
-      room.core.setLoudspeaker(true)
-      room.enqueueReply(turn: 1, packets: 250)
-      room.run(100)
-      room.person = { step in (100..<(100 + frames)).contains(step) ? Self.vowel(step: step, gain: 12000) : [Int16](repeating: 0, count: 320) }
-      room.run(100)
-      return room.sink.bargeIns.count
-    }
-    XCTAssertEqual(try cuts(4), 0, "80 ms is not an onset")
-    XCTAssertEqual(try cuts(6), 1, "the bursts the voice-processing unit lets through are enough")
-  }
-
-  func testWithTheDeviceTuningQandeelsOwnEchoStillNeverCutsItsReply() throws {
-    let room = try Room(.tunedForDevice())
-    room.core.setLoudspeaker(true)
-    room.enqueueReply(turn: 1, packets: 250)
-    room.run(300)
-    XCTAssertEqual(room.sink.bargeIns.count, 0)
-    XCTAssertEqual(room.sink.playouts.last?.mark.chunkSeq, 249)
-  }
-
-  func testWhatLeaksBeforeTheCancellerSettledNeverCutsTheFirstReplyAndSpeechAfterItDoes() throws {
-    let room = try Room(.tunedForDevice())
-    room.core.setLoudspeaker(true)
-    room.enqueueReply(turn: 1, packets: 250)
-    // The first 600 ms of the call's first reply: the canceller's leak, as loud as a person.
-    room.person = { step in (5..<30).contains(step) ? Self.vowel(step: step, gain: 12000) : [Int16](repeating: 0, count: 320) }
-    room.run(80)
-    XCTAssertEqual(room.sink.bargeIns.count, 0, "nothing cuts QANDEEL before a second of reply was rendered")
-    XCTAssertEqual(room.core.unsettledOnsets, 1)
-    room.person = { step in (90..<110).contains(step) ? Self.vowel(step: step, gain: 12000) : [Int16](repeating: 0, count: 320) }
-    room.run(60)
-    XCTAssertEqual(room.sink.bargeIns.count, 1, "and the person is heard from then on")
-  }
-
   // ------------------------------------------------------------------ echo, noise, silence: no false cut
 
   func testQandeelsOwnEchoNeverCutsItsReply() throws {

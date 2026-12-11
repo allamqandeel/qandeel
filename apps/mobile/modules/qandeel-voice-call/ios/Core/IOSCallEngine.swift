@@ -17,7 +17,6 @@ final class IOSCallEngine: CallAudioPort {
   var onStopped: ((String) -> Void)?
   private var stopped = false
   private let lock = NSLock()
-  private var routeObserver: NSObjectProtocol?
 
   init(options: CallEngineCore.Options, sink: EngineSink, ownsSession: Bool, speaker: Bool) throws {
     core = try CallEngineCore(options: options, sink: sink)
@@ -41,10 +40,6 @@ final class IOSCallEngine: CallAudioPort {
       } catch {
         throw EngineError("ENGINE_SESSION_FAILED")
       }
-    }
-    core.setLoudspeaker(CallAudioSession.endpoint() == "SPEAKER")
-    routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { [weak self] _ in
-      self?.core.setLoudspeaker(CallAudioSession.endpoint() == "SPEAKER")
     }
     do {
       try io.start()
@@ -75,7 +70,6 @@ final class IOSCallEngine: CallAudioPort {
     lock.lock()
     if stopped { lock.unlock(); return }
     stopped = true
-    if let observer = routeObserver { NotificationCenter.default.removeObserver(observer); routeObserver = nil }
     lock.unlock()
     io.stop()
     core.end(reason)
