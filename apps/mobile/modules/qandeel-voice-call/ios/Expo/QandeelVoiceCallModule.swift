@@ -62,7 +62,7 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.sessionEcho = (t11?["sessionEcho"] as? Bool) ?? false
       T11Variant.dataSource = (t11?["dataSource"] as? String) ?? ""
       T11Variant.defaultToSpeaker = (t11?["defaultToSpeaker"] as? Bool) ?? false
-      var core = CallEngineCore.Options()
+      var core = CallEngineCore.Options.tunedForDevice()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"
       if let vad = options["vad"] as? [String: Any] {
         if let v = vad["onsetFrames"] as? Double { core.vad.onsetFrames = Int(v) }
