@@ -8,7 +8,8 @@
 import { createManualForegroundSignal, type ConversationExchangeView } from '../../runtime-entry';
 import type { VoiceLiveReplyRead, VoiceNoteApiClient } from '../voice-note-api';
 import type { VoiceNotePlayer, VoiceNotePlayerPort, VoiceNotePlayerStatus } from '../voice-note-playback';
-import { createVoiceReplies, VOICE_REPLY_LOAD_TIMEOUT_MS } from '../voice-reply';
+import { replyAudioDelivery } from '../voice-note-runtime';
+import { createVoiceReplies, VOICE_REPLY_LOAD_TIMEOUT_MS, VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS } from '../voice-reply';
 
 const TURN = 't0000000-0000-4000-8000-000000000001';
 const REPLY = 'r0000000-0000-4000-8000-000000000001';
@@ -17,14 +18,14 @@ const ANSWER = { userTurn: { id: TURN, content: 'نص', idempotencyKey: null, cr
 const status = (view: Partial<Extract<VoiceLiveReplyRead, { kind: 'STATUS' }>['view']>): VoiceLiveReplyRead =>
   ({ kind: 'STATUS', view: { state: 'STREAMING', finalDurationMs: null, text: null, ...view } });
 
-function harness({ inFront = true } = {}) {
+function harness({ inFront = true, delivery = undefined as 'stream' | 'ranged' | undefined } = {}) {
   const reads: VoiceLiveReplyRead[] = [];
   const waiting: ((read: VoiceLiveReplyRead) => void)[] = [];
   const cancels: string[] = [];
   const api: Pick<VoiceNoteApiClient, 'liveReplyStatus' | 'liveReplyAudioUrl' | 'cancelLiveReply'> = {
     // Each read answers with the next scripted status, or waits for one (a long-poll).
     liveReplyStatus: () => (reads.length > 0 ? Promise.resolve(reads.shift()!) : new Promise((resolve) => waiting.push(resolve))),
-    liveReplyAudioUrl: (replyId) => `https://api.test/voice/live-replies/${replyId}/audio`,
+    liveReplyAudioUrl: (replyId, how) => `https://api.test/voice/live-replies/${replyId}/audio${how === 'ranged' ? '?delivery=ranged' : ''}`,
     cancelLiveReply: async (replyId) => {
       cancels.push(replyId);
     },
@@ -54,6 +55,7 @@ function harness({ inFront = true } = {}) {
   const replies = createVoiceReplies({
     api, player: port, authorization: () => ({ Authorization: 'Bearer test' }), foreground, isCurrent: () => true,
     onExchange: (_turn, exchange) => exchanges.push(exchange),
+    ...(delivery === undefined ? {} : { delivery }),
     setTimer: (callback, ms) => {
       const t = { callback, ms, live: true };
       timers.push(t);
@@ -78,6 +80,22 @@ function harness({ inFront = true } = {}) {
 }
 
 describe('S8B-04 CP2 — the automatic voice reply', () => {
+  it('RECOVERY-01 Task 11: on iOS the reply is asked for as a ranged delivery (whole, by byte range), with the longer bound; Android streams as before', async () => {
+    expect(replyAudioDelivery('ios')).toBe('ranged');
+    expect(replyAudioDelivery('android')).toBe('stream');
+    const ios = harness({ delivery: 'ranged' });
+    ios.replies.start(TURN, REPLY);
+    await ios.flush();
+    expect(ios.players[0]!.url).toBe(`https://api.test/voice/live-replies/${REPLY}/audio?delivery=ranged`);
+    expect(ios.players[0]!.calls).toEqual(['play']);
+    expect(ios.timers.filter((x) => x.live).map((x) => x.ms)).toContain(VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS);
+    const android = harness();
+    android.replies.start(TURN, REPLY);
+    await android.flush();
+    expect(android.players[0]!.url).toBe(`https://api.test/voice/live-replies/${REPLY}/audio`);
+    expect(android.timers.filter((x) => x.live).map((x) => x.ms)).toContain(VOICE_REPLY_LOAD_TIMEOUT_MS);
+  });
+
   it('speaks by itself on start, with the bearer in a header; text arrives by the long-poll; the answer is handed over once', async () => {
     const h = harness();
     h.replies.start(TURN, REPLY);

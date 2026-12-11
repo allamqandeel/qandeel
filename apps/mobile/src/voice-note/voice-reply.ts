@@ -59,6 +59,11 @@ export interface VoiceRepliesOptions {
   readonly isCurrent: () => boolean;
   /** Another player is about to start (a recording's own playback): this one is paused first. */
   readonly onWillPlay?: () => void;
+  /**
+   * RECOVERY-01 Task 11 — how the platform's player can read the reply's audio: 'stream' while it is produced (Android),
+   * 'ranged' once it is finished (iOS, whose player reads only a body of known length by byte range). Default 'stream'.
+   */
+  readonly delivery?: 'stream' | 'ranged';
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
@@ -81,6 +86,11 @@ export const VOICE_REPLY_STATUS_WAIT_MS = 20_000;
 export const VOICE_REPLY_STATUS_RETRY_MS = Object.freeze([1_000, 2_000, 4_000]);
 /** A voice that has not started by then cannot play now. */
 export const VOICE_REPLY_LOAD_TIMEOUT_MS = 15_000;
+/**
+ * RECOVERY-01 Task 11 — a ranged delivery (iOS) answers when the reply's audio is finished, so the first sound waits
+ * for the whole synthesis, not for its first segment: its bound is the longer one.
+ */
+export const VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS = 45_000;
 /** The player stops itself this close to the announced end (its clock reports in steps). */
 const END_SLACK_MS = 60;
 
@@ -88,6 +98,7 @@ const NOTHING_KNOWN: VoiceLiveReplyKnown = { textLength: 0, final: false, exchan
 
 export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
   const { api, player, authorization, foreground, onExchange, isCurrent } = options;
+  const delivery = options.delivery ?? 'stream';
   const setTimer = options.setTimer ?? ((callback, ms) => setTimeout(callback, ms));
   const clearTimer = options.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   let state: VoiceReplyState = { replies: {} };
@@ -192,10 +203,10 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     entry.loadTimer = setTimer(() => {
       if (entry.token !== token) return;
       cannotPlay(turnId);
-    }, VOICE_REPLY_LOAD_TIMEOUT_MS);
+    }, delivery === 'ranged' ? VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS : VOICE_REPLY_LOAD_TIMEOUT_MS);
     let created: VoiceNotePlayer;
     try {
-      created = await player.create(api.liveReplyAudioUrl(entry.replyId), headers, (status) => onStatus(turnId, token, status));
+      created = await player.create(api.liveReplyAudioUrl(entry.replyId, delivery), headers, (status) => onStatus(turnId, token, status));
     } catch {
       if (entry.token === token) cannotPlay(turnId);
       return;

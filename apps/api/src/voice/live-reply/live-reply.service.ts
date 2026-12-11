@@ -186,6 +186,25 @@ export class LiveReplyService {
     this.signal('stream', 'replayed');
   }
 
+  /**
+   * RECOVERY-01 Task 11 — the reply's whole audio as one WAV of known length, for a player that reads by byte range
+   * (iOS: its player refuses a body of unknown length and one that cannot be read by range; device-proven). It is the
+   * SAME one stream, read here to its end (it counts as the listening phone and drives the same production), so the
+   * answer comes when the reply's audio is finished; a finished reply answers at once from its stored audio.
+   */
+  async whole(userId: string, replyId: string, closed: Promise<void>): Promise<Buffer> {
+    const parts: Buffer[] = [];
+    await this.stream(userId, replyId, {
+      header: () => undefined,
+      write: (bytes) => { parts.push(bytes); return true; },
+      end: () => undefined,
+      closed,
+    });
+    const pcm = Buffer.concat(parts);
+    if (pcm.length === 0) throw new NotFoundException({ outcome: 'NO_AUDIO' });
+    return Buffer.concat([wavHeader(pcm.length), pcm]);
+  }
+
   /** The phone stopped listening: nothing new is synthesized for this reply. Its text is unaffected. */
   /** The finished turn's answer (or null when the turn failed), for the phone's next status read on this instance. */
   attachExchange(userId: string, replyId: string, exchange: unknown): void {

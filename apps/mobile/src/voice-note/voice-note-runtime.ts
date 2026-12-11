@@ -152,6 +152,7 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
   const replies = createVoiceReplies({
     api: transport.api, player: device.player, authorization: transport.authorization, foreground, isCurrent,
     onWillPlay: () => playback.pause(),
+    delivery: replyAudioDelivery(Platform.OS),
     onExchange: (turnId, exchange) => {
       const held = provisional.get(turnId);
       provisional.delete(turnId);
@@ -190,4 +191,9 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
       if (turn !== undefined) conversation.adopt(withRecordingDeleted(turn, recordingId), sessionId);
     },
   });
+}
+
+/** RECOVERY-01 Task 11: the iOS player reads a spoken reply only by byte range, once it is finished (device-proven). */
+export function replyAudioDelivery(os: string): 'stream' | 'ranged' {
+  return os === 'ios' ? 'ranged' : 'stream';
 }
