@@ -86,15 +86,25 @@ final class VoiceProcessingAudioIO {
   /// Builds the graph and starts it. The session must already be active (CallKit's `didActivate`, or the engine's own).
   func start() throws {
     let input = engine.inputNode
-    do {
-      try input.setVoiceProcessingEnabled(true)
-    } catch {
-      throw IOError.start("VOICE_PROCESSING_UNAVAILABLE")
+    let session = AVAudioSession.sharedInstance()
+    var picked = "-"
+    if !T11Variant.dataSource.isEmpty, let source = session.inputDataSources?.first(where: { $0.dataSourceName.contains(T11Variant.dataSource) }) {
+      try? session.setInputDataSource(source)
     }
-    input.isVoiceProcessingBypassed = T11Variant.bypass
-    if #available(iOS 15.0, *) { T11Variant.micMode = "\(AVCaptureDevice.activeMicrophoneMode.rawValue)/\(AVCaptureDevice.preferredMicrophoneMode.rawValue)" }
-    input.isVoiceProcessingAGCEnabled = T11Variant.agc
-    if #available(iOS 17.0, *) {
+    picked = session.inputDataSource?.dataSourceName ?? "-"
+    var echo = "-"
+    if #available(iOS 18.2, *) { echo = "\(session.isEchoCancelledInputAvailable ? 1 : 0)\(session.isEchoCancelledInputEnabled ? 1 : 0)" }
+    T11Variant.micMode = "src=\(picked) echo=\(echo) all=\((session.inputDataSources ?? []).map { $0.dataSourceName }.joined(separator: "|"))"
+    if !T11Variant.sessionEcho {
+      do {
+        try input.setVoiceProcessingEnabled(true)
+      } catch {
+        throw IOError.start("VOICE_PROCESSING_UNAVAILABLE")
+      }
+      input.isVoiceProcessingBypassed = T11Variant.bypass
+    }
+    if !T11Variant.sessionEcho { input.isVoiceProcessingAGCEnabled = T11Variant.agc }
+    if #available(iOS 17.0, *), !T11Variant.sessionEcho {
       // QANDEEL's call should not push other audio down further than the system's minimum.
       input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
     }

@@ -199,7 +199,8 @@ final class CallEngineCore {
     if lvN >= 50 {
       if lvAudible > 0 || T11Variant.alwaysLevels {
         levelsReport = ["audible": lvAudible, "micMaxDb": lvMicMax.rounded(), "refDb": lvRef.rounded(), "floorDb": detector.floorDb.rounded(),
-                        "aboveEcho": lvAboveEcho, "speech": lvSpeech, "runMax": lvRunMax, "micMode": T11Variant.micMode]
+                        "aboveEcho": lvAboveEcho, "speech": lvSpeech, "runMax": lvRunMax]
+        if !T11Variant.micModeSent { T11Variant.micModeSent = true; levelsReport = ["setup": T11Variant.micMode] }
       }
       lvN = 0; lvAudible = 0; lvAboveEcho = 0; lvSpeech = 0; lvRunMax = 0; lvMicMax = -120.0; lvRef = -120.0
     }
@@ -502,4 +503,9 @@ enum T11Variant {
   static var defaultToSpeaker = false
   /// The system microphone mode the person chose in Control Centre (active/preferred raw values), read at start.
   static var micMode = "?"
+  static var micModeSent = false
+  /// No voice-processing unit: the session's own echo-cancelled input instead (iOS 18.2+), when it offers one.
+  static var sessionEcho = false
+  /// The built-in microphone's data source to prefer (a part of its name: Front / Back / Bottom), or empty.
+  static var dataSource = ""
 }

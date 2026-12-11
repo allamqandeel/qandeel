@@ -31,10 +31,10 @@ function decode(b64: string): Uint8Array {
 }
 
 export async function runAcousticSelfTest(sink: string, order: string, note: (line: string) => void): Promise<void> {
-  const [, mode = 'voiceChat', agc = '1', gain = '0', guard = '-18', bypass = '0', dts = '0'] = order.trim().split(' ').filter((x) => x.length > 0);
+  const [, mode = 'voiceChat', agc = '1', gain = '0', guard = '-18', bypass = '0', dts = '0', pec = '0', ds = '-', onset = '10'] = order.trim().split(' ').filter((x) => x.length > 0);
   const native = requireOptionalNativeModule<EngineNative>('QandeelVoiceCall');
   if (native === null) { note('acoustic no-native'); return; }
-  const tag = `acoustic[${mode} agc=${agc} gain=${gain} guard=${guard} bypass=${bypass} dts=${dts}]`;
+  const tag = `acoustic[${mode} agc=${agc} gain=${gain} guard=${guard} b=${bypass} dts=${dts} pec=${pec} ds=${ds} on=${onset}]`;
   const subs = [
     native.addListener('onLevels', (p) => note(`${tag} levels ${JSON.stringify(p)}`)),
     native.addListener('onBargeIn', (p) => note(`${tag} BARGE_IN ${JSON.stringify(p).slice(0, 140)}`)),
@@ -42,14 +42,19 @@ export async function runAcousticSelfTest(sink: string, order: string, note: (li
   ];
   try {
     const packets = ((await (await fetch(`${sink}/selftest-opus?gain=${encodeURIComponent(gain)}`)).json()) as { packets: string[] }).packets;
-    await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: 'REPORT_ONLY', vad: { echoGuardDb: Number(guard) },
-      t11: { mode, agc: agc === '1', alwaysLevels: true, bypass: bypass === '1', defaultToSpeaker: dts === '1' } });
+    await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: 'REPORT_ONLY', vad: { echoGuardDb: Number(guard), onsetFrames: Number(onset) },
+      t11: { mode, agc: agc === '1', alwaysLevels: true, bypass: bypass === '1', defaultToSpeaker: dts === '1', sessionEcho: pec === '1', dataSource: ds === '-' ? '' : ds } });
     note(`${tag} started packets=${packets.length}`);
     await wait(6000); // the person's speech alone (the PC's speakers): the microphone path without a reply
+    // Two replies with a silence between them: the second one starts with the canceller already adapted.
     let refused = 0;
-    packets.forEach((b64, i) => { if (native.enqueueReply(1, i, i * 20, decode(b64)) !== 'ACCEPT') refused += 1; });
+    const half = Math.floor(packets.length / 2);
+    for (let i = 0; i < half; i += 1) if (native.enqueueReply(1, i, i * 20, decode(packets[i]!)) !== 'ACCEPT') refused += 1;
+    await wait(half * 20 + 3000);
+    note(`${tag} second reply`);
+    for (let i = half; i < packets.length; i += 1) if (native.enqueueReply(2, i - half, (i - half) * 20, decode(packets[i]!)) !== 'ACCEPT') refused += 1;
     note(`${tag} reply enqueued refused=${refused}`);
-    await wait(packets.length * 20 + 3000);
+    await wait((packets.length - half) * 20 + 3000);
   } catch (error) {
     note(`${tag} threw ${error instanceof Error ? error.message.slice(0, 100) : 'non-error'}`);
   } finally {

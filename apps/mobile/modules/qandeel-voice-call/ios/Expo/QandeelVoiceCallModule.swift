@@ -58,6 +58,9 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.agc = (t11?["agc"] as? Bool) ?? true
       T11Variant.alwaysLevels = (t11?["alwaysLevels"] as? Bool) ?? false
       T11Variant.bypass = (t11?["bypass"] as? Bool) ?? false
+      T11Variant.micModeSent = false
+      T11Variant.sessionEcho = (t11?["sessionEcho"] as? Bool) ?? false
+      T11Variant.dataSource = (t11?["dataSource"] as? String) ?? ""
       T11Variant.defaultToSpeaker = (t11?["defaultToSpeaker"] as? Bool) ?? false
       var core = CallEngineCore.Options()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"

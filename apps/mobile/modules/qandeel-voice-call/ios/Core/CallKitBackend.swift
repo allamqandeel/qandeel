@@ -12,6 +12,7 @@ enum CallAudioSession {
     let mode: AVAudioSession.Mode = T11Variant.mode == "videoChat" ? .videoChat : (T11Variant.mode == "default" ? .default : .voiceChat)
     try session.setCategory(.playAndRecord, mode: mode, options: T11Variant.defaultToSpeaker ? [.allowBluetooth, .defaultToSpeaker] : [.allowBluetooth])
     try session.setPreferredIOBufferDuration(0.01)
+    if T11Variant.sessionEcho, #available(iOS 18.2, *) { try? session.setPrefersEchoCancelledInput(true) }
     if speaker { try? session.overrideOutputAudioPort(.speaker) }
   }
 
