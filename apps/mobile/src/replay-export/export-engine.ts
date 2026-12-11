@@ -167,6 +167,11 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
       return { kind: 'DONE', path, frames, reused, bytes: finish.bytes, peakBytes: finish.peakBytes, encoder };
     } catch (error) {
       noteDiag(`export threw ${error instanceof Error ? error.message.slice(0, 120) : 'non-error'}`);
+      try {
+        noteDiag(`export report ${JSON.stringify(await native.finish()).slice(0, 150)}`);
+      } catch (later) {
+        noteDiag(`export report threw ${later instanceof Error ? later.message.slice(0, 100) : 'non-error'}`);
+      }
       return stopNow();
     }
   };
