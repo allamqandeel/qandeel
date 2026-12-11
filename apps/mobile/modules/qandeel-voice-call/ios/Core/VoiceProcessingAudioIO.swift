@@ -91,7 +91,8 @@ final class VoiceProcessingAudioIO {
     } catch {
       throw IOError.start("VOICE_PROCESSING_UNAVAILABLE")
     }
-    input.isVoiceProcessingBypassed = false
+    input.isVoiceProcessingBypassed = T11Variant.bypass
+    if #available(iOS 15.0, *) { T11Variant.micMode = "\(AVCaptureDevice.activeMicrophoneMode.rawValue)/\(AVCaptureDevice.preferredMicrophoneMode.rawValue)" }
     input.isVoiceProcessingAGCEnabled = T11Variant.agc
     if #available(iOS 17.0, *) {
       // QANDEEL's call should not push other audio down further than the system's minimum.

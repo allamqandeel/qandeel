@@ -2,7 +2,7 @@
  * Task 11 EVALUATION BUILD ONLY (this branch never merges). The call engine's own proof mode (no call, no server): the
  * paired PC plays a person's speech from its speakers while the phone plays a reply from its own, and the engine reports
  * what its microphone path gives the onset detector, once a second, under one variant of the audio setup.
- * Order: `acoustic <voiceChat|videoChat|default> <agc 0|1> <replyGainDb> <echoGuardDb>`.
+ * Order: `acoustic <voiceChat|videoChat|default> <agc 0|1> <replyGainDb> <echoGuardDb> <bypass 0|1> <defaultToSpeaker 0|1>`.
  */
 import { requireOptionalNativeModule } from 'expo';
 
@@ -31,10 +31,10 @@ function decode(b64: string): Uint8Array {
 }
 
 export async function runAcousticSelfTest(sink: string, order: string, note: (line: string) => void): Promise<void> {
-  const [, mode = 'voiceChat', agc = '1', gain = '0', guard = '-18'] = order.trim().split(/s+/u);
+  const [, mode = 'voiceChat', agc = '1', gain = '0', guard = '-18', bypass = '0', dts = '0'] = order.trim().split(' ').filter((x) => x.length > 0);
   const native = requireOptionalNativeModule<EngineNative>('QandeelVoiceCall');
   if (native === null) { note('acoustic no-native'); return; }
-  const tag = `acoustic[${mode} agc=${agc} gain=${gain} guard=${guard}]`;
+  const tag = `acoustic[${mode} agc=${agc} gain=${gain} guard=${guard} bypass=${bypass} dts=${dts}]`;
   const subs = [
     native.addListener('onLevels', (p) => note(`${tag} levels ${JSON.stringify(p)}`)),
     native.addListener('onBargeIn', (p) => note(`${tag} BARGE_IN ${JSON.stringify(p).slice(0, 140)}`)),
@@ -43,7 +43,7 @@ export async function runAcousticSelfTest(sink: string, order: string, note: (li
   try {
     const packets = ((await (await fetch(`${sink}/selftest-opus?gain=${encodeURIComponent(gain)}`)).json()) as { packets: string[] }).packets;
     await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: 'REPORT_ONLY', vad: { echoGuardDb: Number(guard) },
-      t11: { mode, agc: agc === '1', alwaysLevels: true } });
+      t11: { mode, agc: agc === '1', alwaysLevels: true, bypass: bypass === '1', defaultToSpeaker: dts === '1' } });
     note(`${tag} started packets=${packets.length}`);
     await wait(6000); // the person's speech alone (the PC's speakers): the microphone path without a reply
     let refused = 0;

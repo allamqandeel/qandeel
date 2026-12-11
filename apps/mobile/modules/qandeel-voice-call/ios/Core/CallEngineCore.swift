@@ -199,7 +199,7 @@ final class CallEngineCore {
     if lvN >= 50 {
       if lvAudible > 0 || T11Variant.alwaysLevels {
         levelsReport = ["audible": lvAudible, "micMaxDb": lvMicMax.rounded(), "refDb": lvRef.rounded(), "floorDb": detector.floorDb.rounded(),
-                        "aboveEcho": lvAboveEcho, "speech": lvSpeech, "runMax": lvRunMax]
+                        "aboveEcho": lvAboveEcho, "speech": lvSpeech, "runMax": lvRunMax, "micMode": T11Variant.micMode]
       }
       lvN = 0; lvAudible = 0; lvAboveEcho = 0; lvSpeech = 0; lvRunMax = 0; lvMicMax = -120.0; lvRef = -120.0
     }
@@ -497,4 +497,9 @@ enum T11Variant {
   static var mode = "voiceChat"
   static var agc = true
   static var alwaysLevels = false
+  /// CONTROL ONLY: the voice processing bypassed (never a candidate setting by itself).
+  static var bypass = false
+  static var defaultToSpeaker = false
+  /// The system microphone mode the person chose in Control Centre (active/preferred raw values), read at start.
+  static var micMode = "?"
 }

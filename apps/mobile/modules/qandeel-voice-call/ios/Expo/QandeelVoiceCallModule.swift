@@ -57,6 +57,8 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.mode = (t11?["mode"] as? String) ?? "voiceChat"
       T11Variant.agc = (t11?["agc"] as? Bool) ?? true
       T11Variant.alwaysLevels = (t11?["alwaysLevels"] as? Bool) ?? false
+      T11Variant.bypass = (t11?["bypass"] as? Bool) ?? false
+      T11Variant.defaultToSpeaker = (t11?["defaultToSpeaker"] as? Bool) ?? false
       var core = CallEngineCore.Options()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"
       if let vad = options["vad"] as? [String: Any] {
