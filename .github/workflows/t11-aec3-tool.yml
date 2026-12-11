@@ -36,7 +36,7 @@ jobs:
         run: |
           cd tools/t11-aec3
           meson setup build --buildtype=release --default-library=static
-          meson compile -C build aec3tool -k 0
+          meson compile -C build aec3tool --ninja-args=-k0
           ls -la build/aec3tool.exe && sha256sum build/aec3tool.exe
       - uses: actions/upload-artifact@v4
         with: {name: aec3tool-windows, path: tools/t11-aec3/build/aec3tool.exe}
