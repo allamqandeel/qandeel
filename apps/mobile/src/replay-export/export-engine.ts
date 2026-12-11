@@ -20,6 +20,7 @@
 import type { LiveCallSignal } from '../original-audio';
 import { EXPORT_FPS, replayExportSchedule, type ReplayCosmosScene, type ReplayExportFrame } from '../replay-cosmos';
 import type { ReplayExportNative, ReplayExportStopReason } from './native';
+import { noteDiag } from '../voice-call/__validation__/t11-diagnostics';
 
 /** CP-β.3: one part of the server's audio in the export folder, and where it starts on the video's timeline (µs). */
 export interface ReplayExportAudioPart {
@@ -100,7 +101,7 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
   const halt = (cause: ReplayExportCancelCause) => end({ kind: 'CANCELLED', cause });
   const unsubscribe = liveCall.subscribe(() => { if (liveCall.isLive()) halt('LIVE_CALL'); });
   const onStop = (reason: ReplayExportStopReason) => (reason === 'THERMAL' ? halt('THERMAL') : end({ kind: 'FAILED', reason }));
-  const watched = native.addListener('onStop', (event) => onStop(event.reason));
+  const watched = native.addListener('onStop', (event) => { noteDiag(`export onStop ${String(event.reason)}`); onStop(event.reason); });
   /** Whatever stops the export wins the race against a draw, a free slot or an encode that never returns. */
   const until = <T>(work: Promise<T>): Promise<T | typeof STOPPED> => Promise.race([work, stopped]);
   const stopNow = (): Stopped => stop ?? { kind: 'FAILED', reason: 'ENGINE' };
@@ -122,6 +123,8 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
       }));
       if (audioParts === STOPPED || stop !== null) return stopNow();
       if (audioParts === AUDIO_FAILED) return audioDetail === null ? { kind: 'FAILED', reason: 'AUDIO' } : { kind: 'FAILED', reason: 'AUDIO', detail: audioDetail };
+      const beginAt = Date.now();
+      noteDiag(`export begin audioParts=${audioParts.length}`);
       const { encoder } = native.begin(request.id, v.width, v.height, v.fps, v.bitrateCeiling, v.iframeSec,
         audioParts.map((p) => p.path), audioParts.map((p) => p.startUs));
       let drawn = false;
@@ -146,19 +149,24 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
         await ports.yieldToApp();
       }
       if (stop !== null) return stop;
+      noteDiag(`export frames=${frames} reused=${reused} encoder=${String(encoder)} ms=${Date.now() - beginAt}`);
+      const finishAt = Date.now();
       const finish = await until(native.finish());
-      if (finish === STOPPED) return stopNow();
+      if (finish === STOPPED) { noteDiag(`export finish STOPPED ms=${Date.now() - finishAt}`); return stopNow(); }
+      noteDiag(`export finish ms=${Date.now() - finishAt} ${JSON.stringify(finish).slice(0, 110)}`);
       if (!finish.ok || finish.framesOut !== frames) return { kind: 'FAILED', reason: finish.error ?? 'INCOMPLETE' };
       // Every part of the audio was muxed (CP-β.3), or the file is not the Replay's.
       if (finish.audioParts !== audioParts.length || (audioParts.length > 0 && finish.audioUnits === 0)) return { kind: 'FAILED', reason: 'AUDIO' };
       if (stop !== null) return stop;
       const current = await until(ports.revalidate().catch(() => false));
+      noteDiag(`export revalidate=${String(current === STOPPED ? 'STOPPED' : current)}`);
       if (current === STOPPED || stop !== null) return stopNow();
       if (!current) return { kind: 'REVOKED' };
       const path = native.commit();
       committed = true;
       return { kind: 'DONE', path, frames, reused, bytes: finish.bytes, peakBytes: finish.peakBytes, encoder };
-    } catch {
+    } catch (error) {
+      noteDiag(`export threw ${error instanceof Error ? error.message.slice(0, 120) : 'non-error'}`);
       return stopNow();
     }
   };

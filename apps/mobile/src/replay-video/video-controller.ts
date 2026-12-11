@@ -16,6 +16,7 @@
 import type { ReplayDeliveryNative } from '../replay-export/native';
 import type { ReplayExportAudio, ReplayExportNative, ReplayExportOutcome, ReplayExportPresentation, ReplayExportRenderer, ReplayExportRun } from '../replay-export';
 import { startReplayVideoExport, REPLAY_EXPORT_VIDEO } from '../replay-export';
+import { noteDiag } from '../voice-call/__validation__/t11-diagnostics';
 import { replayExportSceneFrameCount } from '../replay-cosmos';
 import type { ReplayCosmosScene, ReplayFrameImages } from '../replay-cosmos/frame';
 import { createEvidenceQueue } from '../replay-distribution/evidence-queue';
@@ -244,9 +245,11 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
           : outcome.kind === 'REFUSED' || outcome.kind === 'REVOKED' ? 'UNAVAILABLE' : 'FAILED';
         const cause = outcome.kind === 'FAILED' ? `FAILED:${outcome.detail ?? outcome.reason}` : outcome.kind === 'REFUSED' ? `REFUSED:${outcome.reasons.join(',')}`
           : outcome.kind === 'CANCELLED' ? `CANCELLED:${outcome.cause}` : outcome.kind === 'REVOKED' ? 'REVOKED' : 'NO_EXPORT_SET';
+        noteDiag(`video end notice=${notice} cause=${cause} setId=${setId === null ? 0 : 1}`);
         set({ phase: offered() ? 'OFFERED' : 'IDLE', percent: null, notice, cause });
         return;
       }
+      noteDiag('video DONE');
       const shown = hint;
       const distribution = createReplayDistribution({ path: outcome.path, setId, doneAt: ports.now() }, {
         client: ports.distribution, native: delivery, evidence: createEvidenceQueue(ports.distribution, ports.now), now: ports.now,
