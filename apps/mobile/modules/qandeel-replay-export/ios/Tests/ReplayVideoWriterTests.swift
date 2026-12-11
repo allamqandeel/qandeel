@@ -82,6 +82,31 @@ final class ReplayVideoWriterTests: XCTestCase {
 
   private func filesLeft() -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: ReplayExportFiles.dir(root).path)) ?? ["?"] }
 
+  /// RECOVERY-01 Task 11 (first physical iPhone export, stopped near its end twice): the video outlasts the audio by many
+  /// seconds. The writer must not hold the video input back for an audio track that has nothing more to give.
+  func testAVideoThatOutlastsItsAudioByManySecondsStillFinishesWithEveryFrame() throws {
+    let a = try place("part-0", as: "audio-000.m4a")
+    var stops: [String] = []
+    let w = try writer([.init(file: a, startUs: 0)], stops: { stops.append($0) })
+    let frames = 360 // 12 s at 30 fps over a 1024 ms part
+    let began = Date()
+    for k in 0..<frames {
+      let free = ready(w, "frame \(k) of \(frames), \(String(format: "%.1f", Date().timeIntervalSince(began))) s in")
+      XCTAssertNil(free, "the export was stopped at frame \(k): \(free ?? "") \(stops)")
+      if free != nil { return }
+      if k % 3 == 2 { try w.repeatFrame(pts(k)) }
+      else { try frame(k).withUnsafeBytes { try w.frameRgba($0.baseAddress!, byteLength: $0.count, ptsUs: pts(k)) } }
+    }
+    let r = w.finish()
+    XCTAssertEqual(r["ok"] as? Bool, true, "finish: \(String(describing: r["error"] ?? nil)) \(stops)")
+    XCTAssertEqual(r["framesIn"] as? Int, frames)
+    XCTAssertEqual(r["framesOut"] as? Int, frames, "every frame put in came out")
+    XCTAssertEqual(r["audioParts"] as? Int, 1)
+    XCTAssertGreaterThan(r["audioUnits"] as? Int ?? 0, 40, "the part's units were muxed")
+    XCTAssertEqual(stops, [], "nothing stopped the export")
+    _ = try w.commit()
+  }
+
   func testTwoServerPartsAreMuxedUnitForUnitWithoutReencodeAtTheirStartsAndEveryFrameCameOut() throws {
     let a = try place("part-0", as: "audio-000.m4a")
     let b = try place("part-1", as: "audio-001.m4a")
