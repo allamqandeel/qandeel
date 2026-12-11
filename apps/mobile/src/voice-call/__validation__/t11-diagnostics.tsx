@@ -18,7 +18,7 @@ const counters = { touches: 0, lastTouchAt: 0, frames: 0, maxLagMs: 0, errors: 0
 const notes: string[] = [];
 /** A content-free event line (a native start code, a path and its status) for the next report. */
 export function noteDiag(line: string): void {
-  if (notes.length < 40) notes.push(`${Date.now() % 1000000}:${line.slice(0, 160)}`);
+  if (notes.length < 60) notes.push(`${Date.now() % 1000000}:${line.slice(0, 230)}`);
 }
 let phaseOf: (() => string) | null = null;
 

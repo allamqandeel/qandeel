@@ -70,6 +70,9 @@ public class QandeelVoiceCallModule: Module {
         if let v = vad["absoluteMinDb"] as? Double { core.vad.absoluteMinDb = v }
         if let v = vad["echoGuardDb"] as? Double { core.vad.echoGuardDb = v }
       }
+      if let v = t11?["clientGainDb"] as? Double { core.loudspeakerReplyGainDb = v }
+      if let v = t11?["settleMs"] as? Double { core.echoSettleMs = Int64(v) }
+      if let v = t11?["onsetAudible"] as? Double { core.vad.onsetFramesWhileAudible = Int(v) }
       let created: IOSCallEngine
       do {
         created = try IOSCallEngine(options: core, sink: self.makeSink(), ownsSession: !platformCall, speaker: (options["route"] as? String) == "SPEAKER")

@@ -1,8 +1,8 @@
 /**
  * Task 11 EVALUATION BUILD ONLY (this branch never merges). The call engine's own proof mode (no call, no server): the
- * paired PC plays a person's speech from its speakers while the phone plays a reply from its own, and the engine reports
- * what its microphone path gives the onset detector, once a second, under one variant of the audio setup.
- * Order: `acoustic <voiceChat|videoChat|default> <agc 0|1> <replyGainDb> <echoGuardDb> <bypass 0|1> <defaultToSpeaker 0|1>`.
+ * paired PC plays a person's speech in timed bursts from its speakers while the phone plays two replies from its own, and
+ * the engine reports what its microphone path gives the onset detector.
+ * Order: `acoustic id=<n> gain=<dB at the source> cg=<dB in the engine> settle=<ms> onA=<frames> on=<frames> guard=<dB> prime=<0|1>`.
  */
 import { requireOptionalNativeModule } from 'expo';
 
@@ -17,7 +17,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 function decode(b64: string): Uint8Array {
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const clean = b64.replace(/=+$/u, '');
+  const clean = b64.split('=').join('');
   const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
   let bits = 0;
   let acc = 0;
@@ -30,36 +30,52 @@ function decode(b64: string): Uint8Array {
   return out;
 }
 
+async function packetsAt(sink: string, gain: string): Promise<string[]> {
+  return ((await (await fetch(sink + '/selftest-opus?gain=' + encodeURIComponent(gain))).json()) as { packets: string[] }).packets;
+}
+
 export async function runAcousticSelfTest(sink: string, order: string, note: (line: string) => void): Promise<void> {
-  const [, mode = 'voiceChat', agc = '1', gain = '0', guard = '-18', bypass = '0', dts = '0', pec = '0', ds = '-', onset = '10'] = order.trim().split(' ').filter((x) => x.length > 0);
+  const o: Record<string, string> = { id: '0', gain: '0', cg: '0', settle: '0', onA: '5', on: '10', guard: '-18', prime: '0' };
+  for (const part of order.trim().split(' ')) { const at = part.indexOf('='); if (at > 0) o[part.slice(0, at)] = part.slice(at + 1); }
   const native = requireOptionalNativeModule<EngineNative>('QandeelVoiceCall');
-  if (native === null) { note('acoustic no-native'); return; }
-  const tag = `acoustic[${mode} agc=${agc} gain=${gain} guard=${guard} b=${bypass} dts=${dts} pec=${pec} ds=${ds} on=${onset}]`;
+  const tag = 'ac' + o.id;
+  if (native === null) { note(tag + ' no-native'); return; }
+  const n = (v: unknown) => String(v);
   const subs = [
-    native.addListener('onLevels', (p) => note(`${tag} levels ${JSON.stringify(p)}`)),
-    native.addListener('onBargeIn', (p) => note(`${tag} BARGE_IN ${JSON.stringify(p).slice(0, 140)}`)),
-    native.addListener('onFault', (p) => note(`${tag} fault ${JSON.stringify(p)}`)),
+    native.addListener('onLevels', (p) => {
+      if (p.tr !== undefined) note(tag + ' T ' + n(p.tr) + ' ' + n(p.at) + ' m=' + n(p.m) + ' s=' + n(p.s) + ' r=' + n(p.r));
+      else if (p.setup !== undefined) note(tag + ' SETUP ' + n(p.setup));
+      else note(tag + ' L a=' + n(p.audible) + ' m=' + n(p.micMaxDb) + ' r=' + n(p.refDb) + ' x=' + n(p.runMax));
+    }),
+    native.addListener('onBargeIn', (p) => note(tag + ' BI o=' + n(p.onsetCaptureMs) + ' d=' + n(p.detectCaptureMs))),
+    native.addListener('onSpeech', (p) => note(tag + ' SP o=' + n(p.onsetCaptureMs) + ' d=' + n(p.detectCaptureMs))),
+    native.addListener('onFault', (p) => note(tag + ' fault ' + JSON.stringify(p).slice(0, 80))),
   ];
   try {
-    const packets = ((await (await fetch(`${sink}/selftest-opus?gain=${encodeURIComponent(gain)}`)).json()) as { packets: string[] }).packets;
-    await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: 'REPORT_ONLY', vad: { echoGuardDb: Number(guard), onsetFrames: Number(onset) },
-      t11: { mode, agc: agc === '1', alwaysLevels: true, bypass: bypass === '1', defaultToSpeaker: dts === '1', sessionEcho: pec === '1', dataSource: ds === '-' ? '' : ds } });
-    note(`${tag} started packets=${packets.length}`);
-    await wait(6000); // the person's speech alone (the PC's speakers): the microphone path without a reply
-    // Two replies with a silence between them: the second one starts with the canceller already adapted.
-    let refused = 0;
+    const packets = await packetsAt(sink, o.gain!);
+    const primer = o.prime === '1' ? (await packetsAt(sink, String(Number(o.gain) - 20))).slice(0, 25) : [];
+    await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: 'REPORT_ONLY', vad: { echoGuardDb: Number(o.guard), onsetFrames: Number(o.on) },
+      t11: { mode: 'voiceChat', agc: true, alwaysLevels: true, clientGainDb: Number(o.cg), settleMs: Number(o.settle), onsetAudible: Number(o.onA) } });
+    note(tag + ' started ' + order.trim().slice(9));
+    // 8 s without a reply: the person's speech alone (the PC's speakers), which also fixes the two clocks' offset.
+    await wait(5000);
+    primer.forEach((b64, i) => { native.enqueueReply(1, i, i * 20, decode(b64)); });
+    if (primer.length > 0) note(tag + ' primer');
+    await wait(3000);
     const half = Math.floor(packets.length / 2);
-    for (let i = 0; i < half; i += 1) if (native.enqueueReply(1, i, i * 20, decode(packets[i]!)) !== 'ACCEPT') refused += 1;
+    let refused = 0;
+    note(tag + ' reply 1');
+    for (let i = 0; i < half; i += 1) if (native.enqueueReply(2, i, i * 20, decode(packets[i]!)) !== 'ACCEPT') refused += 1;
     await wait(half * 20 + 3000);
-    note(`${tag} second reply`);
-    for (let i = half; i < packets.length; i += 1) if (native.enqueueReply(2, i - half, (i - half) * 20, decode(packets[i]!)) !== 'ACCEPT') refused += 1;
-    note(`${tag} reply enqueued refused=${refused}`);
-    await wait((packets.length - half) * 20 + 3000);
+    note(tag + ' reply 2');
+    for (let i = half; i < packets.length; i += 1) if (native.enqueueReply(3, i - half, (i - half) * 20, decode(packets[i]!)) !== 'ACCEPT') refused += 1;
+    await wait((packets.length - half) * 20 + 2500);
+    note(tag + ' refused=' + String(refused));
   } catch (error) {
-    note(`${tag} threw ${error instanceof Error ? error.message.slice(0, 100) : 'non-error'}`);
+    note(tag + ' threw ' + (error instanceof Error ? error.message.slice(0, 100) : 'non-error'));
   } finally {
     try { await native.stop(); } catch { /* not running */ }
     for (const s of subs) s.remove();
-    note(`${tag} END`);
+    note(tag + ' END');
   }
 }

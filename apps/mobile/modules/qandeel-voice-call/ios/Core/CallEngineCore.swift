@@ -81,6 +81,8 @@ final class CallEngineCore {
   private let lock = NSLock()
   private let options: Options
   private weak var sink: EngineSink?
+  private var trWasAudible = false, trLeft = 0, trStartMs: Int64 = 0
+  private var trMic: [String] = [], trRef: [String] = [], trSpeech: [String] = []
   private var lvN = 0, lvAudible = 0, lvAboveEcho = 0, lvSpeech = 0, lvRun = 0, lvRunMax = 0
   private var lvMicMax = -120.0, lvRef = -120.0
   private let encoder: UplinkOpusEncoder
@@ -218,6 +220,20 @@ final class CallEngineCore {
       if level >= r + options.vad.echoGuardDb { lvAboveEcho += 1 }
     }
     if decision.speechFrame { lvSpeech += 1; lvRun += 1; if lvRun > lvRunMax { lvRunMax = lvRun } } else { lvRun = 0 }
+    // The first 1.2 s of every audible stretch, frame by frame (microphone level, reference, speech flag).
+    var traceReport: [String: Any?]? = nil
+    if audible && !trWasAudible { trLeft = 60; trStartMs = captureMs; trMic = []; trRef = []; trSpeech = [] }
+    trWasAudible = audible
+    if trLeft > 0 {
+      trLeft -= 1
+      trMic.append(String(Int(level.rounded())))
+      trRef.append(String(Int((ref ?? -120).rounded())))
+      trSpeech.append(decision.speechFrame ? "1" : "0")
+      if trMic.count == 20 {
+        traceReport = ["tr": trStartMs, "at": captureMs - 19 * ReplyLedger.packetMs, "m": trMic.joined(separator: " "), "r": trRef.joined(separator: " "), "s": trSpeech.joined()]
+        trMic = []; trRef = []; trSpeech = []
+      }
+    }
     var levelsReport: [String: Any?]? = nil
     if lvN >= 50 {
       if lvAudible > 0 || T11Variant.alwaysLevels {
@@ -233,6 +249,7 @@ final class CallEngineCore {
     if decision.kind == .onset && audible && !settled { unsettledOnsets += 1 }
     lock.unlock()
 
+    if let report = traceReport { sink?.levels(report) }
     if let report = levelsReport { sink?.levels(report) }
     if decision.kind == .onset {
       if audible && !settled { return }
