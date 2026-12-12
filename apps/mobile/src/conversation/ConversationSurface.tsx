@@ -207,7 +207,7 @@ export interface ConversationReplyCompanion {
    * RECOVERY-01 Task 11 (PO, 2026-12-12): the reply is shown as its voice alone - the control is QANDEEL's reply, and its
    * words are not drawn (a failure still says so).
    */
-  readonly voiceOnly?: boolean;
+  readonly controlOnly?: boolean;
 }
 
 /** G1.1 / G3.2 proof geometry, in points. Craft values of the frozen composition, not tokens. */
@@ -497,7 +497,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
   const releasedText = exchange.reply === null && exchange.replyState === 'PENDING' && companion?.text ? companion.text : null;
   const failedWithoutWords = replyWithoutWords(exchange);
   // RECOVERY-01 Task 11: a reply shown as its voice alone (a failed one still says it failed).
-  const voiceOnly = companion?.voiceOnly === true && companion.control !== null && exchange.replyState !== 'FAILED' && !failedWithoutWords;
+  const controlOnly = companion?.controlOnly === true && companion.control !== null && exchange.replyState !== 'FAILED' && !failedWithoutWords;
   const companionControl = companion?.control ? (
     <View testID={`qandeel-reply-companion-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(theirs), marginTop: 4 }}>{companion.control}</View>
   ) : null;
@@ -521,12 +521,12 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       </View>
       )}
 
-      {voiceOnly ? (
+      {controlOnly ? (
         <View
-          testID={`qandeel-reply-voice-${exchange.userTurn.id}`}
+          testID={`qandeel-reply-control-${exchange.userTurn.id}`}
           style={{ alignSelf: alignSelfFor(theirs), marginTop: REPLY_GAP, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
         >
-          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-voice-${exchange.userTurn.id}`}>
+          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-control-${exchange.userTurn.id}`}>
             {companion!.control}
           </Attributed>
         </View>
@@ -558,7 +558,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       ) : (
         <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
       )}
-      {voiceOnly ? null : companionControl}
+      {controlOnly ? null : companionControl}
       {trailer === null ? null : <View testID={`qandeel-exchange-trailer-${exchange.userTurn.id}`} style={{ alignSelf: 'stretch', marginTop: 20 }}>{trailer}</View>}
     </View>
   );

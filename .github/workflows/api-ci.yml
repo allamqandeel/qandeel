@@ -1648,6 +1648,12 @@ jobs:
       # the owner's open / dismiss / list; the weakened shape as the negative control.
       - name: Verify RECOVERY-01 Task 9 capability availability and reply intents ledger (0233) against real PostgreSQL
         run: npm run verify:recovery-01:identity-capabilities-adaptation
+      # RECOVERY-01 Task 11 (0234): permanent voice messages - a note accepted under VOICE_RECORDING_V4 has no automatic
+      # expiry, the reply audio is archived to the private store with its note (claim, source, accept, reads), the note's
+      # deletion and the account erasure queue its key, the store's reconcile knows voice-reply/; the claim without the
+      # permanent-note condition as the negative control.
+      - name: Verify RECOVERY-01 Task 11 permanent voice messages (0234) against real PostgreSQL
+        run: npm run verify:recovery-01:permanent-voice-messages
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

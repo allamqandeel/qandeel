@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 
 export const MIGRATION_0193 = '0193_s8b_06_session_finished_calls_read_v1.sql';
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -64,7 +64,7 @@ async function setCapacity(capacity) {
 async function person() {
   const user = await human();
   const session = await newSession(user);
-  assert.equal((await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome, 'GRANTED');
+  assert.equal((await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome, 'GRANTED');
   return { user, session };
 }
 /** A call begun in the person's Session, activated unless `connecting`. */

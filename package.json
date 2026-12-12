@@ -353,6 +353,7 @@
     "verify:cross-topic-knowledge-links-01:unpaid-probe-attempt-refund": "node --env-file-if-exists=.env database/verify-migration-0231.mjs",
     "verify:voice-recovery-01:dynamic-vocal-performance": "node --env-file-if-exists=.env database/verify-migration-0232.mjs",
     "verify:recovery-01:identity-capabilities-adaptation": "node --env-file-if-exists=.env database/verify-migration-0233.mjs",
+    "verify:recovery-01:permanent-voice-messages": "node --env-file-if-exists=.env database/verify-migration-0234.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",

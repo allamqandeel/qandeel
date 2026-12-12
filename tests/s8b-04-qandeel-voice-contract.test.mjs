@@ -34,6 +34,7 @@ const RECORD = 'docs/e2e/QANDEEL_S8B_04_QANDEEL_VOICE_IMPLEMENTATION_RECORD_v1.m
 const AMENDMENT = 'docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-04_VA-11R_TTS_ABUSE_MONITORING_CONTROLLED_AMENDMENT_v1.0.md';
 const M0187 = 'database/migrations/0187_s8b_04_qandeel_voice_v1.sql';
 const M0188 = 'database/migrations/0188_s8b_04_fast_voice_path_v1.sql';
+const M0234 = 'database/migrations/0234_recovery_01_task_11_permanent_voice_messages_v1.sql';
 const FVP = 'docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-04_FAST_VOICE_PATH_CONTROLLED_AMENDMENT_v1.0.md';
 const MOBILE_COPY = 'apps/mobile/src/voice-note/voice-note-copy.ts';
 const POLICY = 'apps/api/src/conversation/behavioral-response-policy.service.ts';
@@ -137,7 +138,8 @@ test('K-01 … K-15 (V2): the code equals the record, 0187 installs exactly it u
   // RE-ANCHORED by CP2 (migration 0188): V2 is history under its own constant; V3 is current (the next test).
   assert.match(code, /export const VOICE_CONSENT_V2_VERSION = 'VOICE_RECORDING_V2';/u);
   assert.match(code, /export const VOICE_CONSENT_V1_VERSION = 'VOICE_RECORDING_V1';/u);
-  const inCode = kRows(between(code, 'export const VOICE_CONSENT_V2_ROWS', 'export const VOICE_CONSENT_VERSION'));
+  // RE-ANCHORED by RECOVERY-01 Task 11 (0234): V3's constants now follow V2's block (V4 is the current version).
+  const inCode = kRows(between(code, 'export const VOICE_CONSENT_V2_ROWS', 'export const VOICE_CONSENT_V3_VERSION'));
   assert.deepEqual(inCode.map((r) => r.id), ids('K', 15));
   for (const r of inCode) assert.deepEqual([r.ar, r.en], [rows.get(r.id).a, rows.get(r.id).b], `${r.id} is verbatim`);
   assert.match(code, /export function consentText[\s\S]*VOICE_CONSENT_ROWS\.map/u, 'the served text is the current version');
@@ -158,11 +160,13 @@ test('V3 (CP2): VOICE_RECORDING_V3 is V2 with K-07, K-08 and K-13 replaced, verb
   const v2Rows = approvedRows();
   const cp2 = approvedRowsCp2();
   const code = read(CONSENT);
-  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V3';/u);
+  // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12, migration 0234): V3 is history under its own constants; the current
+  // text is V4 (the V4 test below), and the phone carries V4.
+  assert.match(code, /export const VOICE_CONSENT_V3_VERSION = 'VOICE_RECORDING_V3';/u);
   const changed = kRows(between(code, 'export const VOICE_CONSENT_V3_CHANGED_ROWS', 'const V3_CHANGES'));
   assert.deepEqual(changed.map((r) => r.id), ['K-07', 'K-08', 'K-13'], 'exactly three rows change');
   for (const r of changed) assert.deepEqual([r.ar, r.en], [cp2.get(`V3 ${r.id}`).a, cp2.get(`V3 ${r.id}`).b], `V3 ${r.id} is verbatim`);
-  assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V2_ROWS\.map\(\(row\) => V3_CHANGES\.get\(row\.id\) \?\? row\);/u);
+  assert.match(code, /export const VOICE_CONSENT_V3_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V2_ROWS\.map\(\(row\) => V3_CHANGES\.get\(row\.id\) \?\? row\);/u);
   const byId = new Map(changed.map((r) => [r.id, r]));
   const v3 = ids('K', 15).map((id) => byId.get(id) ?? { id, ar: v2Rows.get(id).a, en: v2Rows.get(id).b });
   const ar = v3.map((r) => r.ar).join('\n');
@@ -180,10 +184,45 @@ test('V3 (CP2): VOICE_RECORDING_V3 is V2 with K-07, K-08 and K-13 replaced, verb
   assert.ok(migration.includes(`t.text_ar_sha256 = '${sha256(v2ar)}'`), 'V2 unchanged under 0188');
   assert.ok(migration.includes("t.version = 'VOICE_RECORDING_V1' AND NOT t.is_current"), 'V1 historical under 0188');
   assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(read(M0187))[1], v2ar, '0187 is not edited');
-  // The phone carries the same version and rows: its guard refuses any other text (title first, agree / decline last).
+});
+
+// RECOVERY-01 Task 11 (2026-12-12, migration 0234, permanent voice messages): VOICE_RECORDING_V4 is V3 with exactly K-03
+// and K-08 replaced (a voice message and the audio of its reply are kept until deleted; a call keeps 30 days). The rows are
+// a CANDIDATE for the Product Owner's Copy Gate: the API, 0234 and the phone carry the same text, under one digest.
+test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 replaced; 0234 installs exactly it under the guarded digests; the phone carries the same rows', () => {
+  const code = read(CONSENT);
+  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
+  const changed = kRows(between(code, 'export const VOICE_CONSENT_V4_CHANGED_ROWS', 'const V4_CHANGES'));
+  assert.deepEqual(changed.map((r) => r.id), ['K-03', 'K-08'], 'exactly two rows change');
+  assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V3_ROWS\.map\(\(row\) => V4_CHANGES\.get\(row\.id\) \?\? row\);/u);
+  const v2Rows = approvedRows();
+  const cp2 = approvedRowsCp2();
+  const v3ById = new Map(kRows(between(code, 'export const VOICE_CONSENT_V3_CHANGED_ROWS', 'const V3_CHANGES')).map((r) => [r.id, r]));
+  const byId = new Map(changed.map((r) => [r.id, r]));
+  const v3 = ids('K', 15).map((id) => v3ById.get(id) ?? { id, ar: v2Rows.get(id).a, en: v2Rows.get(id).b });
+  for (const r of v3ById.values()) assert.deepEqual([r.ar, r.en], [cp2.get(`V3 ${r.id}`).a, cp2.get(`V3 ${r.id}`).b], `V3 ${r.id} is still verbatim`);
+  const v4 = v3.map((r) => byId.get(r.id) ?? r);
+  assert.doesNotMatch(byId.get('K-03').ar, /30 يومًا من وصولها/u, 'a voice message has no 30 days any more');
+  assert.match(byId.get('K-03').ar, /وتُحفظ المكالمة 30 يومًا من بدايتها/u, 'a call keeps its 30 days');
+  const ar = v4.map((r) => r.ar).join('\n');
+  const en = v4.map((r) => r.en).join('\n');
+  const migration = read(M0234);
+  assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(migration)[1], ar, 'the Arabic text 0234 installs is V4, one row per line');
+  assert.equal(/\$consent_en\$([\s\S]*?)\$consent_en\$/u.exec(migration)[1], en, 'the English text 0234 installs is V4, one row per line');
+  assert.match(migration, /install_consent_text_v1\(\n  'VOICE_RECORDING_V4',/u);
+  for (const digest of [sha256(ar), sha256(en)]) {
+    assert.ok(migration.includes(`t.text_ar_sha256 = '${digest}'`) || migration.includes(`t.text_en_sha256 = '${digest}'`), 'the deploy guard requires the V4 digest');
+    assert.ok(read('database/qandeel-voice-0188-anchor.mjs').includes(digest), 'the verifiers\' anchor pins the same digest');
+  }
+  const v3ar = v3.map((r) => r.ar).join('\n');
+  assert.ok(migration.includes(`t.text_ar_sha256 = '${sha256(v3ar)}'`), 'V3 unchanged under 0234');
+  assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(read(M0188))[1], v3ar, '0188 is not edited');
   const mobile = read(MOBILE_COPY);
-  assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V3';/u);
-  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')), v3, 'the phone\'s K-01 … K-15 are the server\'s');
+  assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
+  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')), v4, 'the phone\'s K-01 … K-15 are the server\'s');
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['verify:recovery-01:permanent-voice-messages'], 'node --env-file-if-exists=.env database/verify-migration-0234.mjs');
+  assert.match(read('.github/workflows/api-ci.yml'), /run: npm run verify:recovery-01:permanent-voice-messages/u);
 });
 
 test('T2-01 … T2-07 and R-01 (CP2) are verbatim on the phone; R-01 is in no consent text', () => {

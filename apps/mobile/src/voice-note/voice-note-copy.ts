@@ -2,7 +2,8 @@
  * S8B-03 (CP2) — every word a Voice Note shows, from the Product Copy Gate of contract v1.2 §7. Rows C-12 … C-53 were
  * APPROVED verbatim, Arabic and English, by the Product Owner (C-12 on 2026-10-31 with CP1; C-13 … C-53 on 2026-10-31
  * for CP2). The consent rows are the server's current version (`GET /voice/consent`): `VOICE_RECORDING_V1` (C-01 … C-11,
- * migration 0186) until S8B-04 CP2, which carries `VOICE_RECORDING_V3` (K-01 … K-15, migration 0188; S8B-04 contract test).
+ * migration 0186) until S8B-04 CP2, which carries `VOICE_RECORDING_V3` (K-01 … K-15, migration 0188; S8B-04 contract test),
+ * until RECOVERY-01 Task 11, which carries `VOICE_RECORDING_V4` (migration 0234: a voice message is kept until deleted).
  *
  * The record's Copy Gate tables and `tests/s8b-03-personal-voice-notes-contract.test.mjs` pin every row character for
  * character. Changing one is a Copy Gate change, never an edit.
@@ -15,10 +16,11 @@ export interface VoiceNoteCopyRow {
   readonly en: string;
 }
 
-export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V3';
+export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';
 
 /**
- * K-01 … K-15, version VOICE_RECORDING_V3, exactly as the server installs them (0188) and serves them: V2 with K-07, K-08
+ * K-01 … K-15, version VOICE_RECORDING_V4, exactly as the server installs them (0234) and serves them: V3 with K-03 and K-08
+ * replaced (RECOVERY-01 Task 11, permanent voice messages; a CANDIDATE for the Product Owner's Copy Gate). V3 was V2 with K-07, K-08
  * and K-13 replaced, APPROVED verbatim by the Product Owner at the S8B-04 CP2 gate (2026-11-02). K-14 is the agree button
  * and K-15 the decline, the last two rows. Held here only to refuse a consent text that is not exactly the approved one.
  */
@@ -31,8 +33,8 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   {
     id: 'K-03',
-    ar: 'تُحفظ الرسالة الصوتية 30 يومًا من وصولها إلى قنديل، وتُحفظ المكالمة 30 يومًا من بدايتها، ثم يُحذف التسجيل تلقائيًا. ويمكن حذف أي تسجيل قبل ذلك.',
-    en: 'A voice message is kept for 30 days after it reaches Qandeel, and a call for 30 days from its start; then the recording is deleted automatically. Any recording can be deleted sooner.',
+    ar: 'تبقى الرسالة الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا. وتُحفظ المكالمة 30 يومًا من بدايتها، ثم يُحذف تسجيلها تلقائيًا. ويمكن حذف أي تسجيل في أي وقت، ويُحذف كل شيء مع حذف الحساب.',
+    en: 'A voice message stays in the conversation and isn\'t deleted automatically. A call is kept for 30 days from its start, then its recording is deleted automatically. Any recording can be deleted at any time, and everything is deleted with the account.',
   },
   {
     id: 'K-04',
@@ -56,8 +58,8 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   {
     id: 'K-08',
-    ar: 'عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت الرد التلقائي 15 دقيقة لإعادة الاستماع، ثم يُحذف.',
-    en: 'When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. The audio of an automatic reply is kept for 15 minutes so you can play it again, then deleted.',
+    ar: 'عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت الرد على رسالتك الصوتية مع المحادثة لتستمع إليه متى شئت، ويُحذف مع رسالتك أو مع حذف الحساب.',
+    en: 'When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. The audio of the reply to your voice message is kept with the conversation so you can listen to it whenever you like, and is deleted with your message or with the account.',
   },
   {
     id: 'K-09',
@@ -139,7 +141,9 @@ export const VOICE_NOTE_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   { id: 'C-43', ar: 'حذف / إلغاء', en: 'Delete / Cancel' },
   { id: 'C-44', ar: 'الرسائل الصوتية', en: 'Voice messages' },
-  { id: 'C-45', ar: 'تُحفظ التسجيلات الصوتية 30 يومًا من وصولها إلى قنديل، ثم تُحذف تلقائيًا.', en: 'Voice recordings are kept for 30 days after they reach Qandeel, then deleted automatically.' },
+  // RECOVERY-01 Task 11 (0234, permanent voice messages): C-45 v2, a CANDIDATE for the Product Owner's Copy Gate with
+  // VOICE_RECORDING_V4 (it says what K-03 says).
+  { id: 'C-45', ar: 'تبقى الرسائل الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا، وتُحفظ المكالمة 30 يومًا من بدايتها ثم يُحذف تسجيلها تلقائيًا.', en: 'Voice messages stay in the conversation and aren\'t deleted automatically; a call is kept for 30 days from its start, then its recording is deleted automatically.' },
   { id: 'C-46', ar: 'سحب الموافقة على التسجيل', en: 'Withdraw recording consent' },
   {
     id: 'C-47',

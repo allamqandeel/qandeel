@@ -1,8 +1,9 @@
 /**
  * S8B-04 (CP2, the automatic voice reply) — QANDEEL's spoken reply to a Voice Note the reader has just sent.
  *
- *   - Only a reply this runtime asked for (the reader's own Send, through `?auto=1`) is held here and speaks by itself.
- *     A conversation reopened later shows its replies as text: nothing old plays on its own.
+ *   - A reply this runtime asked for (the reader's own Send, through `?auto=1`) is held here. RECOVERY-01 Task 11 (0234,
+ *     permanent voice messages): a reply kept with its voice note comes back from the conversation's history as an audio
+ *     bar at rest, like a received voice message; nothing old plays on its own.
  *   - ONE stream per reply (the server's single audio stream), read by the platform player with the bearer in a HEADER
  *     and kept on no file. While the reply is produced its length is unknown; once the server announces it, the player
  *     stops itself there. Pause and resume act on that one player.
@@ -73,19 +74,15 @@ export interface VoiceRepliesOptions {
    * accepted). iOS shows the reply as an audio bar the reader plays, like a received voice message.
    */
   readonly autoplay?: boolean;
-  /**
-   * RECOVERY-01 Task 11 (PO device finding, 2026-12-12): the replies this Session's notes received are remembered on the
-   * phone (ids only), so a reply's audio bar is there again after the app is closed and opened while its audio is kept.
-   */
-  readonly remembered?: VoiceRepliesMemory;
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
 
-/** RECOVERY-01 Task 11: the phone's own list of the replies this Session's notes received (ids only, newest last). */
-export interface VoiceRepliesMemory {
-  load(): Promise<readonly { readonly turnId: string; readonly replyId: string }[]>;
-  remember(turnId: string, replyId: string): void;
+/** RECOVERY-01 Task 11 (0234): a voice-note turn's reply audio as the conversation's history names it. */
+export interface VoiceReplyRecord {
+  readonly turnId: string;
+  readonly replyId: string;
+  readonly playable: boolean;
 }
 
 export interface VoiceReplies {
@@ -93,6 +90,11 @@ export interface VoiceReplies {
   subscribe(listener: () => void): () => void;
   /** The reader's Send committed this turn and its reply is being produced under `replyId`: it speaks by itself. */
   start(turnId: string, replyId: string): void;
+  /**
+   * RECOVERY-01 Task 11 (0234): the replies the history names, each a bar at rest (a reply already held is left as it
+   * is). One no longer playable shows its words only, as for any reply whose voice is no longer available.
+   */
+  restore(records: readonly VoiceReplyRecord[]): void;
   /** The reader's pause / resume / replay on one reply. */
   toggle(turnId: string): Promise<void>;
   /** Pause whatever speaks and stop new synthesis of a reply still produced (leave, background, a new recording). */
@@ -324,21 +326,23 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     if (foreground.current() !== 'ACTIVE') quiet();
   });
 
-  // RECOVERY-01 Task 11: a remembered reply comes back as a bar at rest; one read of our own server says whether its audio
-  // is still kept (gone: its words are shown, as for any reply whose voice is no longer available). Its answer is already
-  // in the conversation, so it is never adopted again.
-  void options.remembered?.load().then((list) => {
+  // RECOVERY-01 Task 11 (0234): a reply the history names comes back as a bar at rest; one read of our own server gives its
+  // final length (a reply no longer playable shows its words only). Its answer is already in the conversation, so it is
+  // never adopted again.
+  function restore(records: readonly VoiceReplyRecord[]): void {
     if (!live()) return;
-    for (const { turnId, replyId } of list) {
+    let changed = false;
+    for (const { turnId, replyId, playable } of records) {
       if (held.has(turnId)) continue;
       held.set(turnId, {
         replyId, known: { ...NOTHING_KNOWN, exchange: true }, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: true,
       });
-      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: 'PAUSED', final: false, audioShort: false, positionMs: 0, durationMs: null } } };
-      void poll(turnId);
+      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: playable ? 'PAUSED' : 'GONE', final: false, audioShort: false, positionMs: 0, durationMs: null } } };
+      changed = true;
+      if (playable) void poll(turnId);
     }
-    for (const listener of Array.from(listeners)) listener();
-  }, () => undefined);
+    if (changed) for (const listener of Array.from(listeners)) listener();
+  }
 
   return {
     getState: () => state,
@@ -346,9 +350,9 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    restore,
     start(turnId, replyId) {
       if (!live() || held.has(turnId)) return;
-      options.remembered?.remember(turnId, replyId);
       held.set(turnId, {
         replyId, known: NOTHING_KNOWN, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: false,
       });

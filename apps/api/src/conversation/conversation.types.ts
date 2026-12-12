@@ -158,6 +158,11 @@ export interface ConversationHistoryExchange {
   /** S8B-03: present only for a turn that came from a Voice Note; never a storage key or a confidence band. */
   voiceNote?: { recordingId: string; available: boolean; availableUntil: string | null; durationMs: number | null };
   /**
+   * RECOVERY-01 Task 11 (0234): present only for a Voice Note turn QANDEEL answered in its voice: the reply audio's id (its
+   * play route is the live reply's), its length, and whether it can be played now (kept with its note). Never a key.
+   */
+  voiceReply?: { replyId: string; durationMs: number | null; playable: boolean };
+  /**
    * S8B-05 CP2 (CA-05-02): present only for a live call reply. The reply's content is what was heard: INTERRUPTED,
    * WITHHELD_TAIL and FAILED replies are not complete answers (an empty one is never shown as a bubble, S8B-06).
    */

@@ -10,6 +10,7 @@ import { LISTEN_SYNTHESIS_ROUTE, type ListenSynthesisRoute } from '../listen/lis
 import { releasedSegments, REPLY_SPEECH_LEASE_SECONDS, REPLY_SPEECH_MAX_AUDIO_BYTES } from '../listen/reply-listen.service';
 import { WAV_HEADER_BYTES } from '../listen/wav';
 import { LIVE_REPLY_STORE, type LiveReplyState, type LiveReplyStore, type LiveSegmentAttemptOutcome } from './live-reply.store';
+import { LiveReplyArchive } from '../../voice-media/live-reply-archive';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 /** The route's PCM: signed 16-bit little-endian mono at 24 kHz (Gemini Flash TTS), 48 bytes per millisecond. */
@@ -107,6 +108,8 @@ export class LiveReplyService {
     @Optional() private readonly telemetry?: TelemetryService,
     // RECOVERY-01 Task 11: the kept performance of a reply that was generated whole (see `LiveReply.speakUnreleased`).
     @Optional() private readonly speech?: ReplySpeechRepository,
+    // RECOVERY-01 Task 11 (0234): the archived audio of a reply to a permanent voice note, in the object store.
+    @Optional() private readonly archive?: LiveReplyArchive,
   ) {}
 
   /** Whether automatic voice replies can be produced on this instance at all (a synthesis route is configured). */
@@ -168,6 +171,19 @@ export class LiveReplyService {
     if (local) {
       if (local.userId !== userId) throw new NotFoundException({ outcome: 'NOT_FOUND' });
       return local.stream(sink);
+    }
+    // RECOVERY-01 Task 11 (0234): a reply archived with its permanent note is served whole from the object store; its PCM
+    // rows left PostgreSQL when it was archived.
+    const archive = this.archive;
+    if (archive) {
+      const archived = await this.guarded('stream', () => archive.read(userId, replyId, AbortSignal.timeout(15_000)));
+      if (archived) {
+        sink.header(archived.subarray(0, WAV_HEADER_BYTES));
+        sink.write(archived.subarray(WAV_HEADER_BYTES));
+        sink.end();
+        this.signal('stream', 'archived');
+        return;
+      }
     }
     // Another instance produced it, or it finished earlier: only a finished reply's stored audio is served from here.
     const stored = await this.guarded('stream', () => this.store.read(userId, replyId));

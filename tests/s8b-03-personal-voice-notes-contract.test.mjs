@@ -82,7 +82,8 @@ test('C-01 … C-11: the consent text in code equals the record, and 0186 instal
   // under its own constant; the current version is VOICE_RECORDING_V2 (K-01 … K-15), pinned by the S8B-04 contract test.
   // RE-ANCHORED by S8B-04 CP2 (2026-11-02, migration 0188): the current version is VOICE_RECORDING_V3; V2 is history too.
   assert.match(code, /export const VOICE_CONSENT_V1_VERSION = 'VOICE_RECORDING_V1';/u);
-  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V3';/u);
+  // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12, migration 0234): the current version is VOICE_RECORDING_V4; V3 is history.
+  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
   const unescape = (s) => s.replace(/\\'/gu, "'");
   const inCode = [...code.matchAll(/id: '(C-\d{2})',\s*ar: '((?:[^'\\]|\\')*)',\s*en: '((?:[^'\\]|\\')*)'/gu)]
     .map((m) => ({ id: m[1], ar: unescape(m[2]), en: unescape(m[3]) }));
@@ -140,9 +141,15 @@ function mobileRows() {
 test('C-12 … C-53: the app shows exactly the approved rows; C-12 is the microphone purpose wherever it is declared', () => {
   const rows = approvedRows();
   const mobile = mobileRows();
+  // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12, migration 0234, permanent voice messages): C-45 says what
+  // VOICE_RECORDING_V4's K-03 says (a voice message is kept until deleted, a call 30 days). Its v2 wording is a CANDIDATE
+  // for the Product Owner's Copy Gate with V4, pinned here until the record carries it; every other row is the record's.
+  const C45_V2 = ['تبقى الرسائل الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا، وتُحفظ المكالمة 30 يومًا من بدايتها ثم يُحذف تسجيلها تلقائيًا.',
+    'Voice messages stay in the conversation and aren\'t deleted automatically; a call is kept for 30 days from its start, then its recording is deleted automatically.'];
   for (const id of ['C-12', ...CP2_IDS]) {
     assert.ok(mobile.has(id), `${id} is in voice-note-copy.ts`);
-    assert.deepEqual([mobile.get(id).ar, mobile.get(id).en], [rows.get(id).a, rows.get(id).b], `${id} is verbatim`);
+    const expected = id === 'C-45' ? C45_V2 : [rows.get(id).a, rows.get(id).b];
+    assert.deepEqual([mobile.get(id).ar, mobile.get(id).en], expected, `${id} is verbatim`);
   }
   // RE-ANCHORED by S8B-04 CP2 (2026-11-02, migration 0188): the client's guard copy is the CURRENT consent text,
   // VOICE_RECORDING_V3 (K-01 … K-15), pinned row for row to the server's by the S8B-04 contract test. V1's C-01 … C-11

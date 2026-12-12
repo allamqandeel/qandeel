@@ -160,7 +160,8 @@ export class CallReply {
   private stopAt = Number.POSITIVE_INFINITY;
   private segmentFailed = false;
   /** RECOVERY-01 Task 11: the voice was lost because the speech provider (or the instance's pace for it) refused for capacity. */
-  private speechRefusedForCapacity = false;
+  /** The earliest segment that failed, and whether it failed for capacity: the one that ended the audio decides the line. */
+  private firstSpeechFailure: { index: number; capacity: boolean } | null = null;
   private generation: 'COMPLETE' | 'WITHHELD_TAIL' | 'FAILED' | null = null;
   private generationFailure: LiveCallReplyFailure | null = null;
   private emitEnded = false;
@@ -559,7 +560,9 @@ export class CallReply {
     const fail = (capacity = false) => {
       production.settled = 'FAILED';
       this.segmentFailed = true;
-      if (capacity) this.speechRefusedForCapacity = true;
+      if (this.firstSpeechFailure === null || production.index < this.firstSpeechFailure.index) {
+        this.firstSpeechFailure = { index: production.index, capacity };
+      }
       this.stopAt = Math.min(this.stopAt, production.index);
     };
     const { route, store, channel } = this.deps;
@@ -891,8 +894,9 @@ export class CallReply {
     // before (and whatever) the database answers. RECOVERY-01 Task 9.1: speech lost part-way (a segment could not be
     // synthesized inside its budget) is not left as silence either: the line for SPEECH follows the spoken audio.
     // RECOVERY-01 Task 11: a voice the provider refused for capacity is not a connection problem (CALL-R-01); it is said as
-    // the temporary problem it is (SPEECH_BUSY -> CALL-R-03).
-    const speechCause = this.speechRefusedForCapacity ? 'SPEECH_BUSY' : 'SPEECH';
+    // the temporary problem it is (SPEECH_BUSY -> CALL-R-03). Only the segment that ended the audio (the earliest failed)
+    // decides it: a later segment refused for pace while an earlier one failed otherwise says nothing about the cause.
+    const speechCause = this.firstSpeechFailure?.capacity === true ? 'SPEECH_BUSY' : 'SPEECH';
     if (producedMs === 0) this.sendFailureLine(this.generation === 'FAILED' ? this.generationFailure ?? 'UNKNOWN' : speechCause);
     else if (this.segmentFailed) this.sendFailureLine(speechCause);
     const channel = this.deps.channel;

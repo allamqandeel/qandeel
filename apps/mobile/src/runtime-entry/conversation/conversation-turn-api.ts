@@ -60,12 +60,24 @@ export interface ConversationVoiceNoteView {
   readonly durationMs: number | null;
 }
 
+/**
+ * RECOVERY-01 Task 11 (0234): QANDEEL's spoken reply to the reader's voice note, kept with the note: its id (the live
+ * reply's audio route), its length, and whether it can be played now. Never a storage key.
+ */
+export interface ConversationVoiceReplyView {
+  readonly replyId: string;
+  readonly durationMs: number | null;
+  readonly playable: boolean;
+}
+
 export interface ConversationExchangeView {
   readonly userTurn: ConversationUserTurnView;
   readonly replyState: ConversationReplyState;
   readonly reply: ConversationReplyView | null;
   /** S8B-03: present only for a turn that came from a Voice Note. */
   readonly voiceNote?: ConversationVoiceNoteView;
+  /** RECOVERY-01 Task 11: present only beside a voice note QANDEEL answered in its voice. */
+  readonly voiceReply?: ConversationVoiceReplyView;
   /**
    * S8B-06 CP3: present only for a reply spoken in a live call — how much of it was heard (S8B-05 CA-05-02). Only
    * COMPLETE is a reply heard whole; INTERRUPTED is never shown as complete.
@@ -259,6 +271,13 @@ function decodeVoiceNote(value: unknown): Decoded<ConversationVoiceNoteView> {
   return { ok: true, value: { recordingId: value.recordingId, available: value.available, availableUntil: until, durationMs: duration } };
 }
 
+function decodeVoiceReply(value: unknown): Decoded<ConversationVoiceReplyView> {
+  if (!isRecord(value) || !isText(value.replyId) || typeof value.playable !== 'boolean') return { ok: false };
+  const duration = value.durationMs;
+  if (duration !== null && !(typeof duration === 'number' && Number.isFinite(duration) && duration >= 0)) return { ok: false };
+  return { ok: true, value: { replyId: value.replyId, durationMs: duration, playable: value.playable } };
+}
+
 const DELIVERY_STATES: ReadonlySet<string> = new Set(['COMPLETE', 'INTERRUPTED', 'WITHHELD_TAIL', 'FAILED']);
 const END_REASONS: ReadonlySet<string> = new Set(['USER_ENDED', 'PEER_LOST_AFTER_GRACE', 'SYSTEM_INTERRUPTED', 'FAILED', 'SERVER_ENDED']);
 
@@ -309,6 +328,12 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
       const voiceNote = decodeVoiceNote(entry.voiceNote);
       if (!voiceNote.ok) return { ok: false };
       exchange = { ...exchange, voiceNote: voiceNote.value };
+    }
+    // RECOVERY-01 Task 11: a voice reply rides only beside a voice note.
+    if (entry.voiceReply !== undefined) {
+      const voiceReply = decodeVoiceReply(entry.voiceReply);
+      if (!voiceReply.ok || exchange.voiceNote === undefined) return { ok: false };
+      exchange = { ...exchange, voiceReply: voiceReply.value };
     }
     // S8B-06 CP3: a call reply's delivery state rides only beside a reply that exists.
     if (entry.deliveryState !== undefined) {

@@ -42,7 +42,8 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 
 const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/QANDEEL_REPORTS/INTEL-LIVE-01/CP1';
 const RUN_ID = process.env.INTEL_LIVE_01_RUN_ID ?? `cp1-a4-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
-const VOICE_CONSENT_V3 = 'VOICE_RECORDING_V3';
+// RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
 const WORKLOAD = Object.freeze({
   rounds: Number(process.env.INTEL_LIVE_01_A4_ROUNDS ?? 4),
   calls: Number(process.env.INTEL_LIVE_01_A4_CALLS ?? 4),
@@ -170,7 +171,7 @@ async function main(): Promise<void> {
     const session = randomUUID();
     await sql('INSERT INTO auth.users(id) VALUES ($1)', [user]);
     await sql("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [session, user]);
-    await shim.rpc('server_grant_voice_recording_consent_v1', { p_user_id: user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_V3 });
+    await shim.rpc('server_grant_voice_recording_consent_v1', { p_user_id: user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_CURRENT });
     return { user, session };
   };
 

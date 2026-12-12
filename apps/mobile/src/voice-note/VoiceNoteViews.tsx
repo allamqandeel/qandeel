@@ -23,7 +23,7 @@
  * island inside Arabic. Every act is a tap; nothing needs a long press. Targets are 44 pt.
  */
 import { Fragment, isValidElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import { Linking, Platform, ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import { Linking, ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import {
@@ -1025,10 +1025,11 @@ export function useVoiceNoteSurface(
     (exchange: ConversationExchangeView): ConversationReplyCompanion | null => {
       const item = replyState.replies[exchange.userTurn.id];
       if (session === null || item === undefined) return null;
-      // RECOVERY-01 Task 11: iOS shows the reply as its voice alone; if the voice cannot play, its words come back with
-      // the failure line, as before (never a silent text-only substitute).
-      if (Platform.OS === 'ios' && item.phase !== 'FAILED' && item.phase !== 'GONE') {
-        return { text: null, voiceOnly: true, control: <VoiceReplyBar session={session} turnId={exchange.userTurn.id} language={language} /> };
+      // RECOVERY-01 Task 11 (PO: permanent voice messages on Android and iOS): the reply is shown as its voice alone, an
+      // audio bar like a received voice message; if the voice cannot play, its words come back with the failure line, as
+      // before (never a silent text-only substitute).
+      if (item.phase !== 'FAILED' && item.phase !== 'GONE') {
+        return { text: null, controlOnly: true, control: <VoiceReplyBar session={session} turnId={exchange.userTurn.id} language={language} /> };
       }
       return { text: item.text, control: <VoiceReplyControl session={session} turnId={exchange.userTurn.id} language={language} /> };
     },

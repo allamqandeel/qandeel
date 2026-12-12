@@ -4,7 +4,7 @@
  *
  * It stands in for the whole CP2 server so the PRODUCTION mobile surface (S804UiProof: ConversationSurface + the Voice
  * Note slots + the real Session runtime, recorder, PCM stream and player) can be shown and captured for the Product
- * Owner's gate, for free: the voice capability (consent pre-granted to the version the app pins, VOICE_RECORDING_V3),
+ * Owner's gate, for free: the voice capability (consent pre-granted to the version the app pins, VOICE_RECORDING_V4),
  * the Voice Note upload (`?liveId=&liveChunks=` → transcriptReady), the live note (D-S1), the commit with
  * `?auto=1` → REPLYING, the live reply (status long-poll, ONE audio stream with a final length announced at its end,
  * DELETE), the recording's playback and the Conversation history.
@@ -31,7 +31,7 @@ const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join
 fs.mkdirSync(OUT, { recursive: true });
 const PORT = 8805;
 const TOKEN = 'Bearer s804-ui-proof-token';
-const CONSENT_VERSION = 'VOICE_RECORDING_V3'; // the version the app pins (0188, approved at the CP2 gate)
+const CONSENT_VERSION = 'VOICE_RECORDING_V4'; // the version the app pins (0234, RECOVERY-01 Task 11; V3 was 0188's)
 const SESSION_AR = 'd0000000-0000-4000-8000-000000000804';
 const SESSION_EN = 'd0000000-0000-4000-8000-000000000805';
 const SAMPLE_AR = 'E:/s8b01/artifacts/evals/s8b-01/cloud/s8b01-cp2-cloud-r1/audio/C0497.wav';

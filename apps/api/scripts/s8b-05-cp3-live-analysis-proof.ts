@@ -63,7 +63,8 @@ const { Pool } = require('pg') as { Pool: new (config: { connectionString: strin
 interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
-const VOICE_CONSENT_V3 = 'VOICE_RECORDING_V3';
+// RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const now = () => performance.now();
 
@@ -517,7 +518,7 @@ async function main(): Promise<void> {
       tracer.sessionOfUser.set(user, session);
       await sql('INSERT INTO auth.users(id) VALUES ($1)', [user]);
       await sql("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [session, user]);
-      await shim.rpc('server_grant_voice_recording_consent_v1', { p_user_id: user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_V3 });
+      await shim.rpc('server_grant_voice_recording_consent_v1', { p_user_id: user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_CURRENT });
       return { user, session };
     };
 

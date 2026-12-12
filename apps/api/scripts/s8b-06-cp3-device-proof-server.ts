@@ -145,7 +145,8 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 export const PROOF_USER = 'a8060000-0000-4000-8000-0000000000a1';
 export const PROOF_SESSION = 'a8060000-0000-4000-8000-000000000003';
 export const PROOF_BEARER = 's806cp3-proof-bearer';
-const VOICE_CONSENT_V3 = 'VOICE_RECORDING_V3';
+// RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
 const DEEPSEEK_ENV = { NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'synthetic-proof-not-a-key' } as NodeJS.ProcessEnv;
 const EVENTS = process.env.PROOF_EVENTS_FILE ?? null;
 
@@ -662,7 +663,7 @@ async function main(): Promise<void> {
   for (const scope of ['PERSONAL_LIVE_CALL', 'PERSONAL_VOICE_NOTE']) {
     await sql("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 's8b-06-cp3-device-proof', 'local synthetic device proof')", [scope]);
   }
-  await serverApi.rpc('server_grant_voice_recording_consent_v1', { p_user_id: PROOF_USER, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_V3 });
+  await serverApi.rpc('server_grant_voice_recording_consent_v1', { p_user_id: PROOF_USER, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_CURRENT });
   // RECOVERY-01 Task 9 (ITG-T9): Personal Replay launched in THIS throwaway database (0169's operator act, the ONLY way its
   // gate changes), so a prepared Replay part is AVAILABLE to 0233's capability read. The proof app reaches no Replay route.
   await sql("SELECT * FROM replay_private.set_replay_launch_capability_v1('PERSONAL_REPLAY', 'ENABLED', 'SATISFIED', 's8b-06-cp3-device-proof', 'local synthetic device proof: ITG-T9')");

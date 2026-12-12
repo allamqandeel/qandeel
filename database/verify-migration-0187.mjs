@@ -27,7 +27,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { fastVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256 } from './qandeel-voice-0188-anchor.mjs';
+import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256 } from './qandeel-voice-0188-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -229,11 +229,17 @@ async function verifyCatalogue(report) {
   await report.section('C0c VOICE_RECORDING_V2 current (K-01 ... K-15, both digests), or history once 0188 installs V3; VOICE_RECORDING_V1 historical and unchanged', async () => {
     const texts = await rows('SELECT version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version');
     const fastApplied = await fastVoiceApplied(rows);
-    assert.equal(texts.length, fastApplied ? 3 : 2, fastApplied ? 'C0c exactly three texts (0188 adds V3)' : 'C0c exactly two texts');
+    // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234, a declared re-anchor): 0234 adds V4 as current; V3 becomes history.
+    const permanentApplied = await permanentVoiceApplied(rows);
+    assert.equal(texts.length, permanentApplied ? 4 : fastApplied ? 3 : 2, permanentApplied ? 'C0c exactly four texts (0234 adds V4)' : fastApplied ? 'C0c exactly three texts (0188 adds V3)' : 'C0c exactly two texts');
     assert.deepEqual(texts.slice(0, 2).map((t) => [t.version, t.is_current]), [['VOICE_RECORDING_V1', false], ['VOICE_RECORDING_V2', !fastApplied]]);
     if (fastApplied) {
       assert.deepEqual([texts[2].version, texts[2].is_current, texts[2].text_ar_sha256, texts[2].text_en_sha256],
-        [VOICE_CONSENT_V3, true, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256], 'C0c 0188: V3 is the current approved text');
+        [VOICE_CONSENT_V3, !permanentApplied, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256], permanentApplied ? 'C0c 0234: V3 is history, unchanged' : 'C0c 0188: V3 is the current approved text');
+    }
+    if (permanentApplied) {
+      assert.deepEqual([texts[3].version, texts[3].is_current, texts[3].text_ar_sha256, texts[3].text_en_sha256],
+        [VOICE_CONSENT_V4, true, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256], 'C0c 0234: V4 is the current approved text');
     }
     assert.deepEqual([texts[0].text_ar_sha256, texts[0].text_en_sha256], [V1_AR_SHA256, V1_EN_SHA256], 'C0c V1 unchanged');
     assert.deepEqual([texts[1].text_ar_sha256, texts[1].text_en_sha256], [V2_AR_SHA256, V2_EN_SHA256], 'C0c V2 digests');
@@ -243,7 +249,7 @@ async function verifyCatalogue(report) {
     assert.equal(sha256(sql.split('$consent_ar$')[1]), V2_AR_SHA256, 'C0c the file text is the installed text');
     assert.equal(sha256(sql.split('$consent_en$')[1]), V2_EN_SHA256, 'C0c the file text is the installed text');
     const [{ text_ar: served }] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.equal(sha256(served), fastApplied ? VOICE_CONSENT_V3_AR_SHA256 : V2_AR_SHA256, fastApplied ? 'C0c the served consent text is V3' : 'C0c the served consent text is V2');
+    assert.equal(sha256(served), permanentApplied ? VOICE_CONSENT_V4_AR_SHA256 : fastApplied ? VOICE_CONSENT_V3_AR_SHA256 : V2_AR_SHA256, permanentApplied ? 'C0c the served consent text is V4' : fastApplied ? 'C0c the served consent text is V3' : 'C0c the served consent text is V2');
   });
 
   await report.section('C0d four scopes DISABLED; erasure census clean; both relations ACCOUNT_CASCADE', async () => {
@@ -298,8 +304,11 @@ async function verifyBehaviour(report) {
       assert.equal((await start(user, reply, randomUUID())).outcome, 'CONSENT_REQUIRED');
       await revoke(user);
       assert.notEqual(await grant(user, 'VOICE_RECORDING_V1'), 'GRANTED', 'V-L V1 cannot be granted');
-      if (currentConsentVersion === VOICE_CONSENT_V3) {
+      if (currentConsentVersion === VOICE_CONSENT_V3 || currentConsentVersion === VOICE_CONSENT_V4) {
         assert.notEqual(await grant(user, 'VOICE_RECORDING_V2'), 'GRANTED', 'V-L 0188: V2 cannot be granted either');
+      }
+      if (currentConsentVersion === VOICE_CONSENT_V4) {
+        assert.notEqual(await grant(user, VOICE_CONSENT_V3), 'GRANTED', 'V-L 0234: V3 cannot be granted either');
       }
       assert.equal(await grant(user), 'GRANTED');
       const ok = await readForListen(user, reply);
@@ -600,6 +609,8 @@ runVerifier('0187', async (setStage) => {
   await q("SET statement_timeout = '120s'");
   const report = createScenarioReport('0187', { query: q, restore: () => owner() });
   if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
+  // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
+  if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;
   [{ applied: performanceApplied }] = await rows("SELECT to_regprocedure('public.server_record_reply_speech_channel_v2(uuid,uuid,jsonb,jsonb)') IS NOT NULL AS applied");
   const humans = [randomUUID()];
   setStage('catalogue');

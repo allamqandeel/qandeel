@@ -30,7 +30,7 @@ const NO_LIVE_NOTE: VoiceSessionLiveNote = { begin: async () => undefined, finis
 /** A store snapshot must be the same object while nothing changes. */
 const NO_REPLY_STATE = Object.freeze({ replies: Object.freeze({}) });
 const NO_REPLIES: VoiceReplies = {
-  getState: () => NO_REPLY_STATE, subscribe: () => () => undefined, start: () => undefined, toggle: async () => undefined,
+  getState: () => NO_REPLY_STATE, subscribe: () => () => undefined, restore: () => undefined, start: () => undefined, toggle: async () => undefined,
   quiet: () => undefined, retire: () => undefined,
 };
 

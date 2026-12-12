@@ -38,13 +38,14 @@ import { captureSourceOrderApplied, SUCCESSOR_OF_0186, substitutedBody0223 } fro
 import {
   qandeelVoiceApplied, VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256,
 } from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256 } from './qandeel-voice-0188-anchor.mjs';
+import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256 } from './qandeel-voice-0188-anchor.mjs';
 import { liveCallApplied } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied } from './transient-media-0196-census.mjs';
 import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01, voiceInternals0232 } from './replay-rb2-census.mjs';
+import { permanentVoiceSuccessor, substitutedBody as permanentVoiceBody, voiceInternals0234 } from './recovery-01-task-11-0234-substitutions.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -399,7 +400,8 @@ async function verifyCatalogue(report) {
       + (await exportAudioApplied(rows) ? voiceInternals0206().length : 0) // RE-ANCHORED by S8B-07 CP-β.3 (0206's two, 2026-11-29)
       + (await distributionDeliveryApplied(rows) ? voiceInternals0207().length : 0) // RE-ANCHORED by S8B-07 CP2-B (0207's seventeen after D2 (a), 2026-11-30)
       + (await voiceInternalsCtkl01(rows)).length // RE-ANCHORED by CTKL-01 Addendum D (0220's one and 0221's two; 0222 adds none) and T6-B (0226's one fence; 0224 / 0225 / 0227 add none)
-      + (await voiceInternals0232(rows)).length; // RE-ANCHORED by RECOVERY-01 Task 8 (0232's one performance validator, 2026-12-07)
+      + (await voiceInternals0232(rows)).length // RE-ANCHORED by RECOVERY-01 Task 8 (0232's one performance validator, 2026-12-07)
+      + (await permanentVoiceApplied(rows) ? voiceInternals0234().length : 0); // RE-ANCHORED by RECOVERY-01 Task 11 (0234's three, 2026-12-12)
     // RE-ANCHORED by S8B-07 RB-2 / S3 (migration 0202, 2026-11-24): plus the one 0202 internal (verify-migration-0202).
     // S8B-05 CP3 re-anchor (migration 0191): plus 0191's eight internals (verify-migration-0191 proves their shape).
     // S8B-05 CP4 re-anchor (migration 0192): plus 0192's one internal (verify-migration-0192 proves its shape).
@@ -428,8 +430,11 @@ async function verifyCatalogue(report) {
     // S8B-04 CP2 re-anchor (migration 0188): 0188 installs VOICE_RECORDING_V3 as current; V1 and V2 stay, word for word,
     // as history. verify-migration-0188 and 0188's deploy guard pin all three digests.
     const fastApplied = await fastVoiceApplied(rows);
+    // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234, a declared re-anchor): 0234 installs VOICE_RECORDING_V4 as current;
+    // V3 stays, word for word, as history (verify-migration-0234 and 0234's deploy guard pin its digests).
+    const permanentApplied = await permanentVoiceApplied(rows);
     const texts = await rows('SELECT purpose, version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version');
-    assert.equal(texts.length, fastApplied ? 3 : voiceApplied ? 2 : 1, fastApplied ? 'C0d three consent texts (V1 and V2 history, V3 current)' : voiceApplied ? 'C0d two consent texts (V1 history, V2 current)' : 'C0d one consent text');
+    assert.equal(texts.length, permanentApplied ? 4 : fastApplied ? 3 : voiceApplied ? 2 : 1, permanentApplied ? 'C0d four consent texts (V1, V2 and V3 history, V4 current)' : fastApplied ? 'C0d three consent texts (V1 and V2 history, V3 current)' : voiceApplied ? 'C0d two consent texts (V1 history, V2 current)' : 'C0d one consent text');
     const [t] = texts;
     assert.deepEqual([t.purpose, t.version, t.is_current], ['VOICE_RECORDING', VOICE_CONSENT_V1, !voiceApplied]);
     if (voiceApplied) {
@@ -438,13 +443,17 @@ async function verifyCatalogue(report) {
     }
     if (fastApplied) {
       assert.deepEqual([texts[2].version, texts[2].is_current, texts[2].text_ar_sha256, texts[2].text_en_sha256],
-        [VOICE_CONSENT_V3, true, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256], 'C0d V3 is the current approved text');
+        [VOICE_CONSENT_V3, !permanentApplied, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256], permanentApplied ? 'C0d V3 is history, unchanged' : 'C0d V3 is the current approved text');
+    }
+    if (permanentApplied) {
+      assert.deepEqual([texts[3].version, texts[3].is_current, texts[3].text_ar_sha256, texts[3].text_en_sha256],
+        [VOICE_CONSENT_V4, true, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256], 'C0d V4 is the current approved text');
     }
     assert.deepEqual([t.text_ar_sha256, t.text_en_sha256], [CONSENT_AR_SHA256, CONSENT_EN_SHA256], 'C0d the approved digests');
     assert.deepEqual([sha256(t.text_ar), sha256(t.text_en)], [CONSENT_AR_SHA256, CONSENT_EN_SHA256], 'C0d the stored words are the approved words');
     assert.deepEqual([t.text_ar.split('\n').length, t.text_en.split('\n').length], [11, 11], 'C0d eleven rows, one per line');
     const [read] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.deepEqual([read.consent_version, read.text_ar_sha256], fastApplied ? [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256] : voiceApplied ? [VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256] : [VOICE_CONSENT_V1, CONSENT_AR_SHA256], 'C0d the read returns the current text');
+    assert.deepEqual([read.consent_version, read.text_ar_sha256], permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : fastApplied ? [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256] : voiceApplied ? [VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256] : [VOICE_CONSENT_V1, CONSENT_AR_SHA256], 'C0d the read returns the current text');
     const [constants] = await server('SELECT * FROM public.server_read_machine_asr_memory_confidence_v1()');
     assert.deepEqual([constants.high, constants.medium], [0.9, 0.75], 'C0d E13 the startup read returns the P-1 constants');
   });
@@ -505,6 +514,15 @@ async function verifyCatalogue(report) {
       if (SUCCESSOR_OF_0186[substitution.key] && await captureSourceOrderApplied(rows)) {
         assert.ok(live.some((r) => r.prosrc === substitutedBody0223(SUCCESSOR_OF_0186[substitution.key])),
           `S0 ${substitution.key}: the live body is 0223's declared successor of the 0186 body`);
+        continue;
+      }
+      // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234, 2026-12-12; a declared re-anchor): once 0234 is applied, the voice
+      // erasure is 0234's CREATE OR REPLACE statement - this 0186 statement with exactly the edit declared in
+      // database/recovery-01-task-11-0234-substitutions.mjs (the archived reply audio queued, tracked and removed).
+      const permanentSuccessor = permanentVoiceSuccessor(substitution.header);
+      if (permanentSuccessor && permanentSuccessor.origin.startsWith('0186') && await permanentVoiceApplied(rows)) {
+        assert.ok(live.some((r) => r.prosrc === permanentVoiceBody(permanentSuccessor.key)),
+          `S0 ${substitution.key}: the live body is 0234's declared successor of the 0186 body`);
         continue;
       }
       assert.ok(live.some((r) => r.prosrc === written.body), `S0 ${substitution.key}: the live body is the 0186 body`);
@@ -1298,6 +1316,8 @@ runVerifier('0186', async (setStage) => {
   const report = createScenarioReport('0186', { query: q, restore: () => owner() });
   if (await qandeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
   if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
+  // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
+  if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;
   const humans = [randomUUID()];
   setStage('catalogue');
   await verifyCatalogue(report);

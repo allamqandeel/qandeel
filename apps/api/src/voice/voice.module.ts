@@ -29,6 +29,7 @@ import {
 import { LiveReplyController } from './live-reply/live-reply.controller';
 import { LiveReplyRepository } from './live-reply/live-reply.repository';
 import { LiveReplyService } from './live-reply/live-reply.service';
+import { LiveReplyArchive, LiveReplyArchiveWorker } from '../voice-media/live-reply-archive';
 import { LIVE_REPLY_STORE } from './live-reply/live-reply.store';
 import { loadSpeechmaticsRealtimeConfig } from './speechmatics/speechmatics-realtime.config';
 import { SpeechmaticsRealtimeAdapter } from './speechmatics/speechmatics-realtime.adapter';
@@ -102,6 +103,9 @@ import {
     ReplyListenService,
     { provide: LIVE_REPLY_STORE, useClass: LiveReplyRepository },
     LiveReplyService,
+    // RECOVERY-01 Task 11 (0234): the reply audio archived with its permanent voice note, and the worker that moves it.
+    LiveReplyArchive,
+    LiveReplyArchiveWorker,
     { provide: LIVE_VOICE_NOTE_STORE, useClass: LiveVoiceNoteRepository },
     {
       provide: LIVE_VOICE_NOTE_SETTINGS,

@@ -41,7 +41,8 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { SUBSTITUTIONS, extractStatement, substitutedStatement } from './voice-foundation-0183-substitutions.mjs';
 import { SUBSTITUTIONS as NOTE_SUBSTITUTIONS, substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
 import { qandeelVoiceApplied, VOICE_CONSENT_V2, voiceInternals0187 } from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied, historicalVoiceConsentVersions, VOICE_CONSENT_V3, voiceInternals0188 } from './qandeel-voice-0188-anchor.mjs';
+import { fastVoiceApplied, historicalVoiceConsentVersions, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V4, voiceInternals0188 } from './qandeel-voice-0188-anchor.mjs';
+import { permanentVoiceSuccessor, substitutedBody as permanentVoiceBody, voiceInternals0234 } from './recovery-01-task-11-0234-substitutions.mjs';
 import { endFixtureCall, fixtureCall, liveCallApplied, voiceInternals0189 } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied, substitutedBody as liveCallBody, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
@@ -496,6 +497,14 @@ async function verifyCatalogue(report) {
     // same rules - postgres-owned, search_path pinned, PUBLIC revoked, the role matrix below. 0187's v1 writer, retired to
     // no role by 0232, is not an S0b function (verify-migration-0232 N1 / N2 and verify-migration-0187 C0b prove it).
     declared.push(...await voiceInternals0232(rows), ...await serverDefiners0232(rows));
+    // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234, 2026-12-12; a declared re-anchor): 0234's three voice_private
+    // internals (the archive's key-queue trigger, the note-permanence predicate, the note-deletion trigger), executable by
+    // no role, held to the same rules; verify-migration-0234 proves their shape.
+    if (await permanentVoiceApplied(rows)) {
+      const internals = voiceInternals0234();
+      assert.equal(internals.length, 3, 'S0b 0234 names three voice_private internals');
+      declared.push(...internals);
+    }
     const functions = await rows(`SELECT p.oid::regprocedure::text AS sig, n.nspname AS schema, p.proname AS name, p.prosecdef AS definer,
           p.proconfig AS config, pg_get_userbyid(p.proowner) AS owner,
           EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS to_public
@@ -534,9 +543,9 @@ async function verifyCatalogue(report) {
     // S8B-04 CP2 re-anchor (migration 0188): 0188 installs VOICE_RECORDING_V3 as current and keeps V1 and V2 as history;
     // its deploy guard and verify-migration-0188 pin all three texts' digests.
     const fastApplied = await fastVoiceApplied(rows);
-    assert.deepEqual([texts, grants], [fastApplied ? 3 : voiceApplied ? 2 : notesApplied ? 1 : 0, 0], 'S0c no consent text is installed (or only the approved 0186 / 0187 / 0188 texts), no grant exists');
+    assert.deepEqual([texts, grants], [await permanentVoiceApplied(rows) ? 4 : fastApplied ? 3 : voiceApplied ? 2 : notesApplied ? 1 : 0, 0], 'S0c no consent text is installed (or only the approved 0186 / 0187 / 0188 texts), no grant exists');
     if (notesApplied) {
-      const [{ current }] = await rows("SELECT count(*)::int AS current FROM voice_private.consent_texts WHERE version = $1 AND is_current", [fastApplied ? VOICE_CONSENT_V3 : voiceApplied ? VOICE_CONSENT_V2 : NOTES_CONSENT_VERSION]);
+      const [{ current }] = await rows("SELECT count(*)::int AS current FROM voice_private.consent_texts WHERE version = $1 AND is_current", [await permanentVoiceApplied(rows) ? VOICE_CONSENT_V4 : fastApplied ? VOICE_CONSENT_V3 : voiceApplied ? VOICE_CONSENT_V2 : NOTES_CONSENT_VERSION]);
       assert.equal(current, 1, fastApplied ? 'S0c the approved 0188 text is current' : voiceApplied ? 'S0c the approved 0187 text is current' : 'S0c the approved 0186 text is current');
     }
   });
@@ -908,12 +917,17 @@ async function verifyBehaviour(report) {
       const accepted = await accept(A, begun.recording_id);
       assert.equal(accepted.outcome, 'ACCEPTED');
       const row = await recordingRow(begun.recording_id);
-      const [{ exact }] = await rows("SELECT $1::timestamptz + interval '30 days' = $2::timestamptz AS exact", [row.accepted_at, row.retention_expires_at]);
-      assert.equal(exact, true, 'A6 a note expires exactly 30 days after its acceptance');
+      // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234, a declared re-anchor): a note accepted under 0234's acceptance has
+      // no automatic expiry ('infinity', its owner deletes it); before 0234, exactly 30 days. A call keeps its 30 days below.
+      const [{ exact }] = await rows(await permanentVoiceApplied(rows) ? "SELECT $2::timestamptz = 'infinity'::timestamptz AND $1::timestamptz IS NOT NULL AS exact"
+        : "SELECT $1::timestamptz + interval '30 days' = $2::timestamptz AS exact", [row.accepted_at, row.retention_expires_at]);
+      assert.equal(exact, true, 'A6 a note expires exactly 30 days after its acceptance (never, once 0234 is applied)');
       const again = await accept(A, begun.recording_id);
       assert.deepEqual([again.outcome, again.accepted_at.toISOString()], ['ACCEPTED', accepted.accepted_at.toISOString()], 'A6 the transition happens once');
       for (const [sql, token] of [
-        ["UPDATE voice_private.recordings SET retention_expires_at = retention_expires_at + interval '1 day' WHERE id = $1", 'DURABLE'],
+        // RE-ANCHORED by RECOVERY-01 Task 11 (0234): 'infinity' + 1 day is 'infinity' (no change); a permanent note is probed with a
+        // finite expiry instead, which is a change the trigger must refuse.
+        ["UPDATE voice_private.recordings SET retention_expires_at = CASE WHEN retention_expires_at = 'infinity'::timestamptz THEN accepted_at + interval '30 days' ELSE retention_expires_at + interval '1 day' END WHERE id = $1", 'DURABLE'],
         ["UPDATE voice_private.recordings SET accepted_at = accepted_at - interval '1 day' WHERE id = $1", 'DURABLE'],
         ['UPDATE voice_private.recordings SET user_id = user_id WHERE id = $1 AND false', null],
         ["UPDATE voice_private.recordings SET recording_state = 'EXPIRED', terminal_at = clock_timestamp() WHERE id = $1", 'TRANSITION_REFUSED'],
@@ -1042,7 +1056,7 @@ async function verifyBehaviour(report) {
         await q("SET LOCAL session_replication_role = 'replica'");
         // S8B-04 re-anchor (migration 0187): 0187's VOICE_RECORDING_V2 goes the same way, so the catalogue is empty.
         // S8B-04 CP2 re-anchor (migration 0188): and 0188's VOICE_RECORDING_V3.
-        await q('DELETE FROM voice_private.consent_texts WHERE version = ANY($1::text[])', [[NOTES_CONSENT_VERSION, VOICE_CONSENT_V2, VOICE_CONSENT_V3]]);
+        await q('DELETE FROM voice_private.consent_texts WHERE version = ANY($1::text[])', [[NOTES_CONSENT_VERSION, VOICE_CONSENT_V2, VOICE_CONSENT_V3, VOICE_CONSENT_V4]]);
         await q("SET LOCAL session_replication_role = 'origin'");
       }
       assert.deepEqual(await consentState(A), { consent_state: 'NOT_GRANTED', consent_version: null });
@@ -1362,6 +1376,8 @@ if (GOLDEN_MODE) {
     const report = createScenarioReport('0183', { query: q, restore: () => owner() });
     if (await qandeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
     if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
+    // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
+    if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;
     const humans = [randomUUID()];
     const versions = [`VERIFY_0183_RACE_${randomUUID().replace(/-/gu, '').slice(0, 12).toUpperCase()}`];
     setStage('catalogue');
