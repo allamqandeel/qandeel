@@ -80,3 +80,17 @@ jobs:
           nm -g libt11aec3.a 2>/dev/null | grep t11_aec3 | head
       - uses: actions/upload-artifact@v4
         with: {name: libt11aec3-ios-arm64, path: tools/t11-aec3/libt11aec3.a}
+  dtln:
+    name: DTLN-aec public weights -> ONNX (no recordings)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Convert
+        run: |
+          git clone https://github.com/breizhn/DTLN-aec.git d && git -C d checkout 9d24e128b4f409db18227b8babb343016625921f
+          python -m pip install --quiet "tensorflow==2.15.*" "tf2onnx==1.16.1" "onnx==1.15.0"
+          mkdir out
+          for m in 128 256 512; do for p in 1 2; do python -m tf2onnx.convert --tflite d/pretrained_models/dtln_aec_${m}_${p}.tflite --output out/dtln_aec_${m}_${p}.onnx --opset 13; done; done
+          cp d/LICENSE out/LICENSE-DTLN-aec && ls -la out && sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with: {name: dtln-aec-onnx, path: out}
