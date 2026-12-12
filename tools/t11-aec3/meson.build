@@ -9,4 +9,9 @@ if host_machine.system() == 'windows'
 else
   flags += ['-DWEBRTC_POSIX', '-DWEBRTC_LINUX']
 endif
-executable('aec3tool', 'main.cc', dependencies: [dep], cpp_args: flags, link_args: host_machine.system() == 'windows' ? ['-static'] : [])
+if host_machine.system() != 'ios'
+  executable('aec3tool', 'main.cc', dependencies: [dep], cpp_args: flags, link_args: host_machine.system() == 'windows' ? ['-static'] : [])
+endif
+if host_machine.system() == 'ios'
+  static_library('t11aec3capi', 'capi.cc', dependencies: [dep], cpp_args: ['-DNDEBUG', '-DWEBRTC_LIBRARY_IMPL', '-DWEBRTC_APM_DEBUG_DUMP=0', '-DWEBRTC_POSIX', '-DWEBRTC_MAC', '-DWEBRTC_IOS'])
+endif

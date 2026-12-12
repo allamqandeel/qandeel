@@ -40,3 +40,43 @@ jobs:
           ls -la build/aec3tool.exe && sha256sum build/aec3tool.exe
       - uses: actions/upload-artifact@v4
         with: {name: aec3tool-windows, path: tools/t11-aec3/build/aec3tool.exe}
+  ios:
+    name: libt11aec3.a (iOS arm64 device)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Tools
+        run: brew install meson ninja
+      - name: Fetch webrtc-audio-processing v1.3 (pinned commit)
+        run: |
+          cd tools/t11-aec3 && mkdir -p subprojects
+          git clone --depth 1 --branch v1.3 https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing.git subprojects/webrtc-audio-processing
+          test "$(git -C subprojects/webrtc-audio-processing rev-parse HEAD)" = "8e258a1933d405073c9e6465628a69ac7d2a1f13"
+          cp subprojects/webrtc-audio-processing/subprojects/abseil-cpp.wrap subprojects/
+          sed -i '' "s/^common_cxxflags = common_cflags\$/common_cxxflags = common_cflags + ['-include', 'cstdint', '-include', 'cstring', '-include', 'string']/" subprojects/webrtc-audio-processing/meson.build
+      - name: Build
+        run: |
+          cd tools/t11-aec3
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          cat > ios.cross <<CROSS
+          [binaries]
+          c = ['clang', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=15.1']
+          cpp = ['clang++', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=15.1', '-stdlib=libc++']
+          objc = ['clang', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=15.1']
+          ar = 'ar'
+          strip = 'strip'
+          [host_machine]
+          system = 'ios'
+          cpu_family = 'aarch64'
+          cpu = 'arm64'
+          endian = 'little'
+          CROSS
+          meson setup build --cross-file ios.cross --buildtype=release --default-library=static
+          meson compile -C build --ninja-args=-k0
+          find build -name '*.a' | tee libs.txt
+          libtool -static -o libt11aec3.a $(cat libs.txt)
+          ls -la libt11aec3.a && lipo -info libt11aec3.a && shasum -a 256 libt11aec3.a
+          nm -g libt11aec3.a 2>/dev/null | grep t11_aec3 | head
+      - uses: actions/upload-artifact@v4
+        with: {name: libt11aec3-ios-arm64, path: tools/t11-aec3/libt11aec3.a}
