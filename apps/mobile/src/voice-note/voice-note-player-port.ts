@@ -6,6 +6,7 @@
  */
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 
+import { noteDiag } from '../voice-call/__validation__/t11-diagnostics';
 import type { VoiceNotePlayerPort, VoiceNotePlayerStatus } from './voice-note-playback';
 
 const FAILED_STATES = new Set(['error', 'failed']);
@@ -22,9 +23,17 @@ export function playerFailed(status: { readonly playbackState: string; readonly 
 export function createExpoVoiceNotePlayerPort(): VoiceNotePlayerPort {
   return {
     async create(url, headers, onStatus) {
+      // T11 evaluation build only: why a voice-reply player fails on iOS (no URL, no header).
+      const kind = url.includes('live-replies') ? 'reply' : 'note';
+      noteDiag(`PLAYER ${kind} create`);
+      try {
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: 'doNotMix' });
       // Streaming only (S8B-07 CP1-B §15.3): never `downloadFirst`, so no copy of the audio is written to the device.
-      const player = createAudioPlayer({ uri: url, headers }, { updateInterval: 250 });
+      } catch (e) { noteDiag(`PLAYER ${kind} mode-throw ${String((e as Error)?.message ?? e).slice(0, 160)}`); throw e; }
+      let player: ReturnType<typeof createAudioPlayer>;
+      try { player = createAudioPlayer({ uri: url, headers }, { updateInterval: 250 }); }
+      catch (e) { noteDiag(`PLAYER ${kind} create-throw ${String((e as Error)?.message ?? e).slice(0, 160)}`); throw e; }
+      let seen = '';
       const subscription = player.addListener('playbackStatusUpdate', (status) => {
         const view: VoiceNotePlayerStatus = {
           loaded: status.isLoaded,
@@ -34,6 +43,8 @@ export function createExpoVoiceNotePlayerPort(): VoiceNotePlayerPort {
           finished: status.didJustFinish,
           failed: playerFailed(status),
         };
+        const sig = `${status.playbackState}|${status.isLoaded}|${status.playing}|${Math.round(status.duration)}|${view.failed}|${(status as { error?: string }).error ?? ''}`;
+        if (sig !== seen) { seen = sig; noteDiag(`PLAYER ${kind} st ${sig.slice(0, 180)} t=${Math.round(status.currentTime * 10) / 10}`); }
         onStatus(view);
       });
       return {
