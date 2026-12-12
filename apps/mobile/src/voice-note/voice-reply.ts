@@ -73,8 +73,19 @@ export interface VoiceRepliesOptions {
    * accepted). iOS shows the reply as an audio bar the reader plays, like a received voice message.
    */
   readonly autoplay?: boolean;
+  /**
+   * RECOVERY-01 Task 11 (PO device finding, 2026-12-12): the replies this Session's notes received are remembered on the
+   * phone (ids only), so a reply's audio bar is there again after the app is closed and opened while its audio is kept.
+   */
+  readonly remembered?: VoiceRepliesMemory;
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
+}
+
+/** RECOVERY-01 Task 11: the phone's own list of the replies this Session's notes received (ids only, newest last). */
+export interface VoiceRepliesMemory {
+  load(): Promise<readonly { readonly turnId: string; readonly replyId: string }[]>;
+  remember(turnId: string, replyId: string): void;
 }
 
 export interface VoiceReplies {
@@ -313,6 +324,22 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     if (foreground.current() !== 'ACTIVE') quiet();
   });
 
+  // RECOVERY-01 Task 11: a remembered reply comes back as a bar at rest; one read of our own server says whether its audio
+  // is still kept (gone: its words are shown, as for any reply whose voice is no longer available). Its answer is already
+  // in the conversation, so it is never adopted again.
+  void options.remembered?.load().then((list) => {
+    if (!live()) return;
+    for (const { turnId, replyId } of list) {
+      if (held.has(turnId)) continue;
+      held.set(turnId, {
+        replyId, known: { ...NOTHING_KNOWN, exchange: true }, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: true,
+      });
+      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: 'PAUSED', final: false, audioShort: false, positionMs: 0, durationMs: null } } };
+      void poll(turnId);
+    }
+    for (const listener of Array.from(listeners)) listener();
+  }, () => undefined);
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -321,6 +348,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     },
     start(turnId, replyId) {
       if (!live() || held.has(turnId)) return;
+      options.remembered?.remember(turnId, replyId);
       held.set(turnId, {
         replyId, known: NOTHING_KNOWN, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: false,
       });
