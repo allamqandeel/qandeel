@@ -85,6 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.10'}
       - name: Convert
         run: |
           git clone https://github.com/breizhn/DTLN-aec.git d && git -C d checkout 9d24e128b4f409db18227b8babb343016625921f
