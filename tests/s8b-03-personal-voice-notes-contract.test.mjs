@@ -142,10 +142,14 @@ test('C-12 … C-53: the app shows exactly the approved rows; C-12 is the microp
   const rows = approvedRows();
   const mobile = mobileRows();
   // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12, migration 0234, permanent voice messages): C-45 says what
-  // VOICE_RECORDING_V4's K-03 says (a voice message is kept until deleted, a call 30 days). Its v2 wording is a CANDIDATE
-  // for the Product Owner's Copy Gate with V4, pinned here until the record carries it; every other row is the record's.
-  const C45_V2 = ['تبقى الرسائل الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا، وتُحفظ المكالمة 30 يومًا من بدايتها ثم يُحذف تسجيلها تلقائيًا.',
-    'Voice messages stay in the conversation and aren\'t deleted automatically; a call is kept for 30 days from its start, then its recording is deleted automatically.'];
+  // VOICE_RECORDING_V4's K-03 says (a voice message is kept until deleted, a call 30 days). Its v2 wording is the one the
+  // Product Owner APPROVED on 2026-12-12 (Task 11 final directive §4; the English is its translation), the same text as
+  // V4's K-03, pinned here; every other row is the record's.
+  const C45_V2 = ['تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.',
+    'Your voice messages and Qandeel\'s voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.'];
+  const consentSource = readFileSync(join(root, 'apps/api/src/voice-media/voice-consent-text.ts'), 'utf8').replaceAll("\\'", "'");
+  const v4 = consentSource.slice(consentSource.indexOf('VOICE_CONSENT_V4_CHANGED_ROWS'));
+  for (const text of C45_V2) assert.ok(v4.slice(0, v4.indexOf("id: 'K-08'")).includes(text), 'C-45 v2 is the approved text, the same as V4\'s K-03');
   for (const id of ['C-12', ...CP2_IDS]) {
     assert.ok(mobile.has(id), `${id} is in voice-note-copy.ts`);
     const expected = id === 'C-45' ? C45_V2 : [rows.get(id).a, rows.get(id).b];

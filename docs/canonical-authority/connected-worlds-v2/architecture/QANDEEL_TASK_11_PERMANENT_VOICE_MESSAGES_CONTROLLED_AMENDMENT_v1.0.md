@@ -2,8 +2,13 @@
 ## Permanent Voice Messages — Controlled Amendment v1.0
 
 **Status:** `PO-AUTHORIZED 2026-12-12 (option A, Android and iOS); implemented on branch recovery/task-11-ios-real-experience;
-not merged. The consent text VOICE_RECORDING_V4 (K-03, K-08) and the Settings line C-45 v2 are COPY GATE CANDIDATES
-awaiting the Product Owner's approval of their exact wording.`
+not merged. APPROVED FORMALLY by the Product Owner's final directive (2026-12-12, §3), with the consent wording approved
+verbatim (§4): VOICE_RECORDING_V4's K-03 and the Settings line C-45 v2 are that text (the English is its translation);
+K-08's retention sentence follows it.`
+
+The approved wording (Arabic, verbatim): «تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة
+للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف
+تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.»
 It binds only when the Task 11 pull request merges on the Product Owner's explicit authorization. Until then the
 provisions it amends stay in force as written.
 **Scope:** how long a Personal Voice Note and the audio of QANDEEL's spoken reply to it are kept, how that reply is

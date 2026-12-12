@@ -54,6 +54,6 @@ export async function grantableVoiceConsent(one) {
 }
 
 // RECOVERY-01 Task 11 (0234): the digests of VOICE_RECORDING_V4 (K-01 ... K-15), pinned by 0234's deploy guard too.
-export const VOICE_CONSENT_V4_AR_SHA256 = '013c3d8e2ff17e3e508e53c42a237f42eed32b9805a89e4a0b09cb65648889ae';
-export const VOICE_CONSENT_V4_EN_SHA256 = '1e27276a9aa372f44809dd54697db476df831546107f9e9c223462cec9003bf3';
+export const VOICE_CONSENT_V4_AR_SHA256 = 'acb1f064ac8a53b90a0e081ad98b7b70508ac565db57a6835f3ec941ff4a64f6';
+export const VOICE_CONSENT_V4_EN_SHA256 = '6941d721e1c53e03bfa8c7bbbac1cdb6da8d3548e5e77b63489241c85f50c731';
 export { permanentVoiceApplied };

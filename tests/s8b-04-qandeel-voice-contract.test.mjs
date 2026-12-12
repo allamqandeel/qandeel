@@ -188,7 +188,8 @@ test('V3 (CP2): VOICE_RECORDING_V3 is V2 with K-07, K-08 and K-13 replaced, verb
 
 // RECOVERY-01 Task 11 (2026-12-12, migration 0234, permanent voice messages): VOICE_RECORDING_V4 is V3 with exactly K-03
 // and K-08 replaced (a voice message and the audio of its reply are kept until deleted; a call keeps 30 days). The rows are
-// a CANDIDATE for the Product Owner's Copy Gate: the API, 0234 and the phone carry the same text, under one digest.
+// the Product Owner's approved wording (2026-12-12; K-08's retention sentence follows it): the API, 0234 and the phone
+// carry the same text, under one digest.
 test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 replaced; 0234 installs exactly it under the guarded digests; the phone carries the same rows', () => {
   const code = read(CONSENT);
   assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
@@ -203,7 +204,8 @@ test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 repl
   for (const r of v3ById.values()) assert.deepEqual([r.ar, r.en], [cp2.get(`V3 ${r.id}`).a, cp2.get(`V3 ${r.id}`).b], `V3 ${r.id} is still verbatim`);
   const v4 = v3.map((r) => byId.get(r.id) ?? r);
   assert.doesNotMatch(byId.get('K-03').ar, /30 يومًا من وصولها/u, 'a voice message has no 30 days any more');
-  assert.match(byId.get('K-03').ar, /وتُحفظ المكالمة 30 يومًا من بدايتها/u, 'a call keeps its 30 days');
+  // K-03 is the Product Owner's approved wording of 2026-12-12 (Task 11 final directive §4), verbatim.
+  assert.equal(byId.get('K-03').ar, 'تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.', 'K-03 is the approved text; a call keeps its 30 days');
   const ar = v4.map((r) => r.ar).join('\n');
   const en = v4.map((r) => r.en).join('\n');
   const migration = read(M0234);
