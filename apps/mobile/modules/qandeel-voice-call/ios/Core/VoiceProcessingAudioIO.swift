@@ -266,13 +266,17 @@ final class VoiceProcessingAudioIO {
     }
     let frame = UplinkOpusEncoder.frameSamples
     while pending16k.count >= frame {
-      let f = Array(pending16k[0..<frame])
+      var f = Array(pending16k[0..<frame])
       pending16k.removeFirst(frame)
       if T11Rec.on {
         T11Rec.lock.lock()
         if T11Rec.micStartNs == 0 { T11Rec.micStartNs = VoiceProcessingAudioIO.nowNs() }
         T11Rec.mic.append(contentsOf: f)
         T11Rec.lock.unlock()
+      }
+      if let clean = T11Aec.process {
+        f = clean(f, VoiceProcessingAudioIO.nowNs())
+        if T11Rec.on { T11Rec.lock.lock(); T11Rec.out.append(contentsOf: f); T11Rec.lock.unlock() }
       }
       core.captureFrame(f, nowNs: VoiceProcessingAudioIO.nowNs())
     }
@@ -302,6 +306,7 @@ final class VoiceProcessingAudioIO {
       if gain < target { gain = min(target, gain + step) } else if gain > target { gain = max(target, gain - step) }
       out[i] = sample * gain
     }
+    T11Aec.pushRef?(UnsafePointer(out), frames, VoiceProcessingAudioIO.hostToNs(timestamp.pointee.mHostTime))
     if T11Rec.on {
       T11Rec.lock.lock()
       if T11Rec.refStartNs == 0 { T11Rec.refStartNs = VoiceProcessingAudioIO.hostToNs(timestamp.pointee.mHostTime) }

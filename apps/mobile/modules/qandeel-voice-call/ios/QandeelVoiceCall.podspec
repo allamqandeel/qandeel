@@ -19,6 +19,9 @@ Pod::Spec.new do |s|
   s.frameworks = 'AVFoundation', 'CallKit'
 
   s.source_files = 'Core/**/*.swift', 'Expo/**/*.swift'
+  # Task 11 evaluation build only: WebRTC AEC3 (arm64 device), a proof of concept.
+  s.vendored_libraries = 'T11/libt11aec3.a'
+  s.libraries = 'c++'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule'

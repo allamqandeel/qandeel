@@ -518,12 +518,20 @@ enum T11Rec {
   static var on = false
   static var mic: [Int16] = []
   static var ref: [Int16] = []
+  static var out: [Int16] = []
   static var micStartNs: UInt64 = 0
   static var refStartNs: UInt64 = 0
   static func begin() {
-    lock.lock(); mic = []; ref = []; mic.reserveCapacity(16_000 * 45); ref.reserveCapacity(24_000 * 45); micStartNs = 0; refStartNs = 0; on = true; lock.unlock()
+    lock.lock(); mic = []; ref = []; out = []; mic.reserveCapacity(16_000 * 45); ref.reserveCapacity(24_000 * 45); micStartNs = 0; refStartNs = 0; on = true; lock.unlock()
   }
   static func end() { lock.lock(); on = false; lock.unlock() }
+}
+
+/// Task 11 evaluation build only: the hooks an alternative echo canceller attaches to (set by the Expo module).
+enum T11Aec {
+  static var process: (([Int16], UInt64) -> [Int16])?
+  static var pushRef: ((UnsafePointer<Float>, Int, UInt64) -> Void)?
+  static var stats: (() -> String)?
 }
 
 enum T11Variant {

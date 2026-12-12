@@ -64,6 +64,7 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.sessionEcho = (t11?["sessionEcho"] as? Bool) ?? false
       T11Variant.dataSource = (t11?["dataSource"] as? String) ?? ""
       T11Variant.defaultToSpeaker = (t11?["defaultToSpeaker"] as? Bool) ?? false
+      if (t11?["aec"] as? Bool) ?? false { T11Aec3.shared.begin(makeupDb: (t11?["makeupDb"] as? Double) ?? 20, leadMs: (t11?["leadMs"] as? Double) ?? 0) } else { T11Aec3.shared.end() }
       var core = CallEngineCore.Options()
       core.bargeInStops = (options["bargeIn"] as? String) != "REPORT_ONLY"
       if let vad = options["vad"] as? [String: Any] {
@@ -103,10 +104,12 @@ public class QandeelVoiceCallModule: Module {
     AsyncFunction("t11Upload") { (base: String, name: String) -> [String: Any] in
       T11Rec.end()
       T11Rec.lock.lock()
+      let cleaned = T11Rec.out
       let mic = T11Rec.mic, ref = T11Rec.ref, micNs = T11Rec.micStartNs, refNs = T11Rec.refStartNs
       T11Rec.lock.unlock()
       let sent = NSMutableArray()
-      for (kind, samples, startNs) in [("mic", mic, micNs), ("ref", ref, refNs)] {
+      for (kind, samples, startNs) in [("mic", mic, micNs), ("ref", ref, refNs), ("dev", cleaned, micNs)] {
+        if samples.isEmpty { continue }
         guard let url = URL(string: base + "/rec?name=" + name + "-" + kind + "&start=" + String(startNs)) else { continue }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -121,6 +124,8 @@ public class QandeelVoiceCallModule: Module {
       }
       return ["mic": mic.count, "ref": ref.count, "sent": sent.count]
     }
+
+    AsyncFunction("t11Stats") { () -> [String: Any] in T11Aec3.resources() }
 
     AsyncFunction("stop") {
       self.engine?.stop("STOPPED_BY_CLIENT")
