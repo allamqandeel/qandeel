@@ -36,8 +36,13 @@ meson compile -C build
 find build -name '*.a' ! -name 'libqandeelaec3.a' | sort > build/libs.txt
 libtool -static -o build/libqandeelaec3.a $(cat build/libs.txt)
 lipo -info build/libqandeelaec3.a
+# The symbols are read into a file first: `nm | grep -q` would end nm with a broken pipe under pipefail.
+nm -g build/libqandeelaec3.a > build/symbols.txt 2>/dev/null || true
 for symbol in qandeel_aec3_create qandeel_aec3_render qandeel_aec3_capture qandeel_aec3_destroy; do
-  nm -g build/libqandeelaec3.a | grep -q " T _$symbol\$"
+  grep -q " T _$symbol\$" build/symbols.txt
 done
-cp subprojects/webrtc-audio-processing/COPYING build/LICENSE-webrtc-audio-processing
+for notice in COPYING LICENSE; do
+  if [ -f "subprojects/webrtc-audio-processing/$notice" ]; then cp "subprojects/webrtc-audio-processing/$notice" build/LICENSE-webrtc-audio-processing; fi
+done
+test -f build/LICENSE-webrtc-audio-processing
 shasum -a 256 build/libqandeelaec3.a
