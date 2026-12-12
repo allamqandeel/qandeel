@@ -9,9 +9,20 @@ import CallKit
 enum CallAudioSession {
   static func configure(speaker: Bool) throws {
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+    if EchoCanceller3.available {
+      // RECOVERY-01 Task 11 (iOS REAL EXPERIENCE): the `default` mode, no Apple voice processing, so QANDEEL's voice plays
+      // at its own level and depth, as the voice messages play it; AEC3 removes its echo from the microphone alone
+      // (`EchoCanceller3`). The bottom microphone, as measured on the Product Owner's iPhone.
+      try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
+      if #available(iOS 18.2, *) { try? session.setPrefersEchoCancelledInput(true) }
+    } else {
+      try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+    }
     try session.setPreferredIOBufferDuration(0.01)
     if speaker { try? session.overrideOutputAudioPort(.speaker) }
+    if EchoCanceller3.available, let bottom = session.inputDataSources?.first(where: { $0.dataSourceName.contains("Bottom") }) {
+      try? session.setInputDataSource(bottom)
+    }
   }
 
   static var microphoneGranted: Bool {

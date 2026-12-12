@@ -133,6 +133,33 @@ test('iOS: CallKit outgoing only, the voice-chat session, audio only after didAc
   assert.match(io, /setVoiceProcessingEnabled\(true\)/u, "Apple's voice-processing I/O: echo cancellation against the engine's own output");
 });
 
+// RECOVERY-01 Task 11 (iOS REAL EXPERIENCE, Product Owner 2026-12-12: Cruz's original strength, clarity and depth in a
+// call, no distortion, compression or attenuation): a DEVICE build that carries WebRTC AEC3 runs the session in `default`
+// mode with no voice-processing unit; AEC3 cleans the MICROPHONE alone and the output is handed to the system unchanged.
+// Without the library (the simulator, the host, every CI gate) the voice-chat path above is unchanged.
+test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it, the output untouched, the source pinned', () => {
+  const aec = strip(read(`${IOS}/Core/EchoCanceller3.swift`));
+  assert.match(aec, /#if QANDEEL_AEC3[\s\S]*@_silgen_name\("qandeel_aec3_create"\)/u, 'the C surface exists only in a build that linked it');
+  assert.match(aec, /static let echoGuardDb: Double = -60/u);
+  assert.match(aec, /private let makeup: Float = 3\.1623/u, '+10 dB on the cleaned microphone only');
+  const kit = strip(read(`${IOS}/Core/CallKitBackend.swift`));
+  assert.match(kit, /if EchoCanceller3\.available \{\s*try session\.setCategory\(\.playAndRecord, mode: \.default, options: \[\.allowBluetooth\]\)/u);
+  const io = strip(read(`${IOS}/Core/VoiceProcessingAudioIO.swift`));
+  assert.match(io, /canceller = EchoCanceller3\.make\(\)\s*if canceller == nil \{\s*do \{\s*try input\.setVoiceProcessingEnabled\(true\)/u);
+  assert.match(io, /if let aec = canceller \{ f = aec\.process\(f, nowNs: VoiceProcessingAudioIO\.nowNs\(\)\) \}\s*core\.captureFrame\(f/u);
+  assert.match(io, /out\[i\] = sample \* gain\s*\}\s*canceller\?\.pushRender\(UnsafePointer\(out\)/u, 'the reference is read after the output is written, never changing it');
+  assert.doesNotMatch(io, /tanh|outputGain|limiter/iu, 'no make-up or limiter on the output');
+  assert.doesNotMatch(walk(IOS).join('\n'), /T11Variant|T11Rec|T11Aec|libt11aec3|\.a$/mu, 'no evaluation hook and no committed library');
+  for (const f of walk(IOS).filter((p) => p.endsWith('.swift'))) assert.doesNotMatch(read(f), /T11Variant|T11Rec|T11Aec\b/u, `${f}: no evaluation hook`);
+  const podspec = read(`${IOS}/QandeelVoiceCall.podspec`);
+  assert.match(podspec, /if File\.exist\?\(File\.join\(__dir__, 'aec3', 'build', 'libqandeelaec3\.a'\)\)\s*s\.vendored_libraries = 'aec3\/build\/libqandeelaec3\.a'/u);
+  const script = read(`${IOS}/aec3/build-ios-device.sh`);
+  assert.match(script, /WAP_TAG=v1\.3\nWAP_COMMIT=8e258a1933d405073c9e6465628a69ac7d2a1f13/u);
+  assert.match(script, /test "\$\(git -C subprojects\/webrtc-audio-processing rev-parse HEAD\)" = "\$WAP_COMMIT"/u);
+  assert.match(read(`${IOS}/aec3/README.md`), /BSD-3-Clause[\s\S]*Apache-2\.0/u, 'the licences are recorded');
+  assert.match(read(`${IOS}/aec3/.gitignore`), /^build\/$/mu);
+});
+
 test('iOS: the engine is complete — libopus with FEC, the onset rules, the ledger, PLAYOUT from the presented position', () => {
   const vendored = read(`${IOS}/opus/VENDORED.md`);
   assert.match(vendored, /65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1/u);

@@ -19,8 +19,17 @@ Pod::Spec.new do |s|
   s.frameworks = 'AVFoundation', 'CallKit'
 
   s.source_files = 'Core/**/*.swift', 'Expo/**/*.swift'
-  s.pod_target_xcconfig = {
+  xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule'
   }
+  # RECOVERY-01 Task 11 (iOS REAL EXPERIENCE): WebRTC AEC3 on the call's microphone, linked only when the device library
+  # was built before `pod install` (aec3/build-ios-device.sh, aec3/README.md). It is an iOS arm64 DEVICE library: a
+  # simulator build never runs the script and keeps the voice-chat path.
+  if File.exist?(File.join(__dir__, 'aec3', 'build', 'libqandeelaec3.a'))
+    s.vendored_libraries = 'aec3/build/libqandeelaec3.a'
+    s.libraries = 'c++'
+    xcconfig['OTHER_SWIFT_FLAGS'] = '$(inherited) -DQANDEEL_AEC3'
+  end
+  s.pod_target_xcconfig = xcconfig
 end

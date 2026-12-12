@@ -61,6 +61,9 @@ final class VoiceProcessingAudioIO {
   private var stampFrames: Int64 = 0
   private var latencyNs: UInt64 = 0
 
+  /// RECOVERY-01 Task 11: AEC3 on the microphone when the build carries it (no voice-processing unit then).
+  private var canceller: EchoCanceller3?
+
   private var timer: DispatchSourceTimer?
   private let timerQueue = DispatchQueue(label: "qandeel.call.engine-clock", qos: .userInteractive)
   private var alive = false
@@ -86,14 +89,18 @@ final class VoiceProcessingAudioIO {
   /// Builds the graph and starts it. The session must already be active (CallKit's `didActivate`, or the engine's own).
   func start() throws {
     let input = engine.inputNode
-    do {
-      try input.setVoiceProcessingEnabled(true)
-    } catch {
-      throw IOError.start("VOICE_PROCESSING_UNAVAILABLE")
+    // RECOVERY-01 Task 11: a build that carries AEC3 runs with no voice-processing unit (`EchoCanceller3`).
+    canceller = EchoCanceller3.make()
+    if canceller == nil {
+      do {
+        try input.setVoiceProcessingEnabled(true)
+      } catch {
+        throw IOError.start("VOICE_PROCESSING_UNAVAILABLE")
+      }
+      input.isVoiceProcessingBypassed = false
+      input.isVoiceProcessingAGCEnabled = true
     }
-    input.isVoiceProcessingBypassed = false
-    input.isVoiceProcessingAGCEnabled = true
-    if #available(iOS 17.0, *) {
+    if canceller == nil, #available(iOS 17.0, *) {
       // QANDEEL's call should not push other audio down further than the system's minimum.
       input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
     }
@@ -184,7 +191,8 @@ final class VoiceProcessingAudioIO {
     if let s = sourceNode { engine.detach(s) }
     sinkNode = nil
     sourceNode = nil
-    try? engine.inputNode.setVoiceProcessingEnabled(false)
+    if canceller == nil { try? engine.inputNode.setVoiceProcessingEnabled(false) }
+    canceller = nil
     captureSignal.signal()
     producerSignal.signal()
   }
@@ -248,8 +256,9 @@ final class VoiceProcessingAudioIO {
     }
     let frame = UplinkOpusEncoder.frameSamples
     while pending16k.count >= frame {
-      let f = Array(pending16k[0..<frame])
+      var f = Array(pending16k[0..<frame])
       pending16k.removeFirst(frame)
+      if let aec = canceller { f = aec.process(f, nowNs: VoiceProcessingAudioIO.nowNs()) }
       core.captureFrame(f, nowNs: VoiceProcessingAudioIO.nowNs())
     }
   }
@@ -278,6 +287,8 @@ final class VoiceProcessingAudioIO {
       if gain < target { gain = min(target, gain + step) } else if gain > target { gain = max(target, gain - step) }
       out[i] = sample * gain
     }
+    // The echo reference: exactly what the system is handed, unchanged (the output path is not processed).
+    canceller?.pushRender(UnsafePointer(out), frames, hostNs: VoiceProcessingAudioIO.hostToNs(timestamp.pointee.mHostTime))
     stampFrame = start
     stampFrames = outputRead - start
     stampHostNs = VoiceProcessingAudioIO.hostToNs(timestamp.pointee.mHostTime)
