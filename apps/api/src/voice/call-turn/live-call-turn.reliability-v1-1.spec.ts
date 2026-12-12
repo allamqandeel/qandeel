@@ -251,7 +251,8 @@ describe('RECOVERY-01 Task 9.1 directive v1.1 — call reliability: breaker, bra
 
     expect([k0, k1, k2, k4, k5].map((k) => call.state(k))).toEqual(['COMPLETE', 'FAILED', 'FAILED', 'FAILED', 'COMPLETE']);
     expect(call.ends(k3)[0]).toMatchObject({ deliveryState: 'INTERRUPTED' });
-    expect([k1, k2, k3, k4].map((k) => call.lineOf(k))).toEqual(['CALL-R-03', 'CALL-R-02', null, 'CALL-R-01']);
+    // RECOVERY-01 Task 11: k4's voice was refused for capacity (429) - the temporary line, not the connection line.
+    expect([k1, k2, k3, k4].map((k) => call.lineOf(k))).toEqual(['CALL-R-03', 'CALL-R-02', null, 'CALL-R-03']);
     // A failed brain reply stores no reply text; the line is never the reply.
     for (const k of [k1, k2]) expect(call.store.exchanges[k - 1]!.closed!.text).not.toMatch(/T\d+[AB]/u);
     expect(attempts.get(`T${FROM + 3}A`)).toBe(1);

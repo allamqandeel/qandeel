@@ -5,7 +5,7 @@ import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute, type FakeCallSynthesisOptions } from './testing/fake-call-synthesis';
 import { FakeCallTurnChannel } from './testing/fake-call-turn-channel';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
-import { SpeechAdmissionGuard } from '../speech-admission.guard';
+import { SpeechAdmissionGuard, SpeechAdmissionRefused } from '../speech-admission.guard';
 import { speechRetryDelayMs } from '../speech-retry.policy';
 import { SpeechSynthesisFailure } from '../speech-synthesis.adapter';
 
@@ -297,7 +297,8 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     expect(h.signals.filter((s) => s.startsWith('synthesis_retry:'))).toEqual(['synthesis_retry:scheduled', 'synthesis_retry:scheduled', 'synthesis_retry:recovered']);
   });
 
-  it('the first segment stops at its 3 s budget and the person hears the SPEECH line; no attempt is made past it', async () => {
+  // RECOVERY-01 Task 11: a voice the provider refused for capacity (429) is the temporary-problem cause, never "connection".
+  it('the first segment stops at its 3 s budget and the person hears the SPEECH_BUSY line; no attempt is made past it', async () => {
     const p = paced();
     const asked: string[] = [];
     const h = await exchange({ script: () => OVERLOADED() }, { ...p.extra, failureLine: (cause) => { asked.push(cause); return line(4); } }, p.route);
@@ -306,7 +307,7 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     await until(() => h.ends().length === 1);
     expect(h.adapter.requests).toHaveLength(3);
     expect(p.waits).toEqual([999, 1999]);
-    expect(asked).toEqual(['SPEECH']);
+    expect(asked).toEqual(['SPEECH_BUSY']);
     expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED', chunks: 4 });
     expect(h.signals).toContain('synthesis_retry:exhausted');
   });
@@ -367,6 +368,43 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     p.reply.generationEnded('COMPLETE');
     await until(p.finished);
     expect(p.adapter.requests).toHaveLength(2);
+  });
+
+  // RECOVERY-01 Task 11 (PO device finding, 2026-12-12): after two 429s the instance's pace refused a reply's segment and the
+  // reply's audio ended there with the "connection problem" line, although nothing had been asked of the provider.
+  it('a segment the instance’s pace refuses waits and asks again inside its budget (no provider request while refused)', async () => {
+    const p = paced();
+    const real = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    let refusals = 2;
+    const admission = Object.assign(Object.create(real), {
+      enter: async (o: Parameters<SpeechAdmissionGuard['enter']>[0]) => { if (refusals > 0) { refusals -= 1; throw new SpeechAdmissionRefused('RATE_LIMITED'); } return real.enter(o); },
+    }) as SpeechAdmissionGuard;
+    const asked: string[] = [];
+    const h = await exchange({}, { ...p.extra, failureLine: (cause) => { asked.push(cause); return line(4); } }, { ...p.route, admission });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(h.adapter.requests).toHaveLength(1); // the refusals cost nothing: one request, after them
+    expect(p.waits).toEqual([999, 1999]);
+    expect(asked).toEqual([]);
+    expect(h.channel.replyAudio.length).toBeGreaterThan(0);
+    expect(h.signals).toEqual(expect.arrayContaining(['synthesis:overloaded', 'synthesis_retry:admission_wait', 'synthesis_retry:recovered']));
+  });
+
+  it('a segment the pace keeps refusing past its budget ends with the temporary line (SPEECH_BUSY), never the connection line', async () => {
+    const p = paced();
+    const real = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    const admission = Object.assign(Object.create(real), {
+      enter: async () => { throw new SpeechAdmissionRefused('RATE_LIMITED'); },
+    }) as SpeechAdmissionGuard;
+    const asked: string[] = [];
+    const h = await exchange({}, { ...p.extra, failureLine: (cause) => { asked.push(cause); return line(4); } }, { ...p.route, admission });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    expect(h.adapter.requests).toHaveLength(0);
+    expect(p.waits).toEqual([999, 1999]); // bounded by the first segment's 3 s budget
+    expect(asked).toEqual(['SPEECH_BUSY']);
   });
 
   it('the instance’s admission slot is free during the backoff (another reply may use it), and is taken again for the retry', async () => {
