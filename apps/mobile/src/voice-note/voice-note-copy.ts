@@ -20,7 +20,7 @@ export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';
 
 /**
  * K-01 … K-15, version VOICE_RECORDING_V4, exactly as the server installs them (0234) and serves them: V3 with K-03 and K-08
- * replaced (RECOVERY-01 Task 11, permanent voice messages; a CANDIDATE for the Product Owner's Copy Gate). V3 was V2 with K-07, K-08
+ * replaced (RECOVERY-01 Task 11, permanent voice messages; K-03 is the Product Owner's approved wording of 2026-12-12). V3 was V2 with K-07, K-08
  * and K-13 replaced, APPROVED verbatim by the Product Owner at the S8B-04 CP2 gate (2026-11-02). K-14 is the agree button
  * and K-15 the decline, the last two rows. Held here only to refuse a consent text that is not exactly the approved one.
  */
@@ -33,8 +33,8 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   {
     id: 'K-03',
-    ar: 'تبقى الرسالة الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا. وتُحفظ المكالمة 30 يومًا من بدايتها، ثم يُحذف تسجيلها تلقائيًا. ويمكن حذف أي تسجيل في أي وقت، ويُحذف كل شيء مع حذف الحساب.',
-    en: 'A voice message stays in the conversation and isn\'t deleted automatically. A call is kept for 30 days from its start, then its recording is deleted automatically. Any recording can be deleted at any time, and everything is deleted with the account.',
+    ar: 'تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.',
+    en: 'Your voice messages and Qandeel\'s voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.',
   },
   {
     id: 'K-04',
@@ -58,8 +58,8 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   {
     id: 'K-08',
-    ar: 'عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت الرد على رسالتك الصوتية مع المحادثة لتستمع إليه متى شئت، ويُحذف مع رسالتك أو مع حذف الحساب.',
-    en: 'When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. The audio of the reply to your voice message is kept with the conversation so you can listen to it whenever you like, and is deleted with your message or with the account.',
+    ar: 'عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت رد قنديل على رسالتك الصوتية ضمن سجل المحادثة، ويظل متاحًا للاستماع إليه ما دامت الرسالة موجودة.',
+    en: 'When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. Qandeel\'s voice reply to your voice message is kept in the conversation history and stays available to listen to for as long as the message exists.',
   },
   {
     id: 'K-09',
@@ -141,9 +141,9 @@ export const VOICE_NOTE_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   { id: 'C-43', ar: 'حذف / إلغاء', en: 'Delete / Cancel' },
   { id: 'C-44', ar: 'الرسائل الصوتية', en: 'Voice messages' },
-  // RECOVERY-01 Task 11 (0234, permanent voice messages): C-45 v2, a CANDIDATE for the Product Owner's Copy Gate with
-  // VOICE_RECORDING_V4 (it says what K-03 says).
-  { id: 'C-45', ar: 'تبقى الرسائل الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا، وتُحفظ المكالمة 30 يومًا من بدايتها ثم يُحذف تسجيلها تلقائيًا.', en: 'Voice messages stay in the conversation and aren\'t deleted automatically; a call is kept for 30 days from its start, then its recording is deleted automatically.' },
+  // RECOVERY-01 Task 11 (0234, permanent voice messages): C-45 v2, the wording the Product Owner APPROVED on 2026-12-12
+  // (final directive §4), verbatim in Arabic, the same as VOICE_RECORDING_V4's K-03; the English is its translation.
+  { id: 'C-45', ar: 'تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.', en: 'Your voice messages and Qandeel\'s voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.' },
   { id: 'C-46', ar: 'سحب الموافقة على التسجيل', en: 'Withdraw recording consent' },
   {
     id: 'C-47',

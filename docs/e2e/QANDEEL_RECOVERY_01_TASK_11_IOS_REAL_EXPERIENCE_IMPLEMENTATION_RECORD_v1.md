@@ -1,8 +1,15 @@
 # QANDEEL RECOVERY-01 Task 11 — QANDEEL iOS REAL EXPERIENCE: Implementation Record v1
 
 **Status (2026-12-12):** `FINAL INTEGRATED BUILD IN PREPARATION FOR ONE PRODUCT OWNER ACCEPTANCE TEST — NOT ACCEPTED, NOT
-MERGED, NOT CLOSED — BRANCH recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 AND C-45 v2 ARE
-COPY GATE CANDIDATES`.
+MERGED, NOT CLOSED — BRANCH recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 K-03 AND C-45 v2
+CARRY THE PRODUCT OWNER'S APPROVED WORDING (FINAL DIRECTIVE §4, 2026-12-12)`.
+
+**Final directive (Product Owner, 2026-12-12):** Default + AEC3 approved, the microphone alone processed; acceptance of
+the voice's quality rests on the Product Owner's own experience, not on the build. Interruption on this iPhone: no further
+rounds; the best stable implementation is kept; recorded as open for other iPhone models before a production release.
+Option A approved formally. The consent wording approved verbatim. Gemini 429 corrections approved. One natural
+acceptance test, then the final report; no merge or closure before acceptance and the GitHub CI review. Production
+release NOT authorized.
 
 Task 11 is the Product Owner's real experience of QANDEEL on his iPhone 11 Pro Max (iOS 27.2.1), with the approved
 providers (Luna `gpt-6-luna`, `text-embedding-3-small`, Speechmatics, Gemini TTS `en-us-cruz`, Focus Resolution at `low`

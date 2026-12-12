@@ -379,20 +379,20 @@ BEGIN
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 7. VOICE_RECORDING_V4 — K-01 … K-15, one row per line, in order: V3 with K-03 and K-08 replaced (a CANDIDATE for the
---    Product Owner's Copy Gate). install_consent_text_v1 (0183) makes V3 historical and V4 current. V1, V2 and V3 are
+-- 7. VOICE_RECORDING_V4 — K-01 … K-15, one row per line, in order: V3 with K-03 and K-08 replaced (K-03 is the Product Owner's
+--    approved wording of 2026-12-12). install_consent_text_v1 (0183) makes V3 historical and V4 current. V1, V2 and V3 are
 --    untouched. The deploy guard pins the digests; apps/api/src/voice-media/voice-consent-text.ts carries the same rows.
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT voice_private.install_consent_text_v1(
   'VOICE_RECORDING_V4',
   $consent_ar$التسجيل الصوتي وصوت قنديل
 تُحفظ كل رسالة صوتية تُرسل إلى قنديل تسجيلًا صوتيًا. وإذا استخدمت المكالمات مع قنديل عند توفرها، تُحفظ كل مكالمة تسجيلًا صوتيًا يشمل صوت قنديل كما سُمع فيها.
-تبقى الرسالة الصوتية محفوظة في المحادثة ولا تُحذف تلقائيًا. وتُحفظ المكالمة 30 يومًا من بدايتها، ثم يُحذف تسجيلها تلقائيًا. ويمكن حذف أي تسجيل في أي وقت، ويُحذف كل شيء مع حذف الحساب.
+تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.
 يُحوَّل الكلام إلى نص يفهمه قنديل ويرد عليه، ويمكن الاستماع إلى التسجيل طوال مدة حفظه.
 عندما يصبح الصوت متاحًا في إعادة عرض المحادثة، يمكن استخدام التسجيل فيها خلال مدة حفظه، وبطلب منك فقط.
 يبقى النص المستخرج في المحادثة بعد حذف التسجيل أو انتهاء مدته، ويبقى ما تذكّره قنديل منه حتى يُصحَّح أو يُطلب نسيانه.
 تحوّل خدمة Speechmatics الكلام إلى نص. أثناء تسجيل رسالة صوتية يُرسل صوتك إليها مباشرةً لتحويله لحظيًا، قبل الضغط على «إرسال»، ليصل الرد أسرع؛ ووفق شروطها تعالج هذا الصوت اللحظي في الذاكرة دون حفظه. وبعد الإرسال قد يُرسل إليها التسجيل المحفوظ أيضًا لتحويله، ويطلب قنديل منها حذفه بعد التحويل مباشرة. ولم يأذن لها قنديل باستخدام صوتك في تدريب نماذجها. وإذا ألغيت الرسالة قبل إرسالها، لا يُنشئ قنديل منها رسالة ولا يتذكر منها شيئًا، أما ما وصل إلى الخدمة قبل الإلغاء فيكون قد عولج بالفعل.
-عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت الرد على رسالتك الصوتية مع المحادثة لتستمع إليه متى شئت، ويُحذف مع رسالتك أو مع حذف الحساب.
+عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت رد قنديل على رسالتك الصوتية ضمن سجل المحادثة، ويظل متاحًا للاستماع إليه ما دامت الرسالة موجودة.
 لا تستخدم Google هذا النص لتدريب نماذجها. وقد تحتفظ بالنصوص التي ترصدها أنظمتها كإساءة استخدام محتملة مدة تصل إلى 90 يومًا، وقد يراجعها موظفون مخوّلون لديها وفق شروط خدمتها.
 لا يراجع أحد في قنديل تسجيلاتك أو محتواك الصوتي.
 قد يلتقط التسجيل أصواتًا قريبة.
@@ -402,12 +402,12 @@ SELECT voice_private.install_consent_text_v1(
 ليس الآن$consent_ar$,
   $consent_en$Voice recording and Qandeel's voice
 Each voice message sent to Qandeel is kept as an audio recording. If you use calls with Qandeel once they're available, each call is kept as an audio recording that includes Qandeel's voice as heard in it.
-A voice message stays in the conversation and isn't deleted automatically. A call is kept for 30 days from its start, then its recording is deleted automatically. Any recording can be deleted at any time, and everything is deleted with the account.
+Your voice messages and Qandeel's voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.
 Speech is converted to text that Qandeel understands and replies to, and the recording can be listened to while it's kept.
 When audio becomes available in Conversation replay, a recording can be used in it while it's kept, and only when you ask.
 The transcribed text stays in the conversation after the recording is deleted or expires, and what Qandeel remembers from it stays until it's corrected or forgotten on request.
 Speechmatics converts speech to text. While you record a voice message, your voice is streamed to it for live conversion, before you press Send, so the reply comes faster; under its terms, it processes this live audio in memory without storing it. After you send, the saved recording may also be sent to it for conversion, and Qandeel asks it to delete that recording right after conversion. Qandeel hasn't allowed it to use your audio to train its models. If you cancel a message before sending it, Qandeel creates no message and remembers nothing from it, but whatever already reached the service before you cancelled has already been processed.
-When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it's written. This also happens when you press Listen, and in calls once they're available. Your recordings aren't sent to Google. The reply text may include something you said. The audio of the reply to your voice message is kept with the conversation so you can listen to it whenever you like, and is deleted with your message or with the account.
+When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it's written. This also happens when you press Listen, and in calls once they're available. Your recordings aren't sent to Google. The reply text may include something you said. Qandeel's voice reply to your voice message is kept in the conversation history and stays available to listen to for as long as the message exists.
 Google doesn't use this text to train its models. It may keep text its systems flag as possible misuse for up to 90 days, and authorized Google staff may review it under Google's service terms.
 No one at Qandeel reviews your recordings or voice content.
 A recording may capture nearby voices.
@@ -468,8 +468,8 @@ BEGIN
      OR (SELECT count(*) FROM voice_private.consent_texts t WHERE t.is_current) <> 1
      OR NOT EXISTS (SELECT 1 FROM voice_private.consent_texts t
                      WHERE t.purpose = 'VOICE_RECORDING' AND t.version = 'VOICE_RECORDING_V4' AND t.is_current
-                       AND t.text_ar_sha256 = '013c3d8e2ff17e3e508e53c42a237f42eed32b9805a89e4a0b09cb65648889ae'
-                       AND t.text_en_sha256 = '1e27276a9aa372f44809dd54697db476df831546107f9e9c223462cec9003bf3')
+                       AND t.text_ar_sha256 = 'acb1f064ac8a53b90a0e081ad98b7b70508ac565db57a6835f3ec941ff4a64f6'
+                       AND t.text_en_sha256 = '6941d721e1c53e03bfa8c7bbbac1cdb6da8d3548e5e77b63489241c85f50c731')
      OR NOT EXISTS (SELECT 1 FROM voice_private.consent_texts t
                      WHERE t.purpose = 'VOICE_RECORDING' AND t.version = 'VOICE_RECORDING_V3' AND NOT t.is_current
                        AND t.text_ar_sha256 = '2550241d69c0cf2fc510c3b09e9fa857012ad4fe0360e3febb2b0d7452e0226b'
