@@ -880,6 +880,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         composerEnd={composerEnd}
         composerOverride={voiceSlots.composerOverride}
         threadTail={threadTail}
+        followSignal={voiceSlots.followSignal}
         threadHead={threadHead}
         utteranceBody={voiceSlots.utteranceBody}
         replyCompanion={replyCompanion}

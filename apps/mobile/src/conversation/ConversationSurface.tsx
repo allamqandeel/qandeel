@@ -166,6 +166,8 @@ export interface ConversationSurfaceProps {
    * Presentation only; it is never a turn and never changes the history.
    */
   readonly threadTail?: ReactElement | null;
+  /** RECOVERY-01 Task 11: changes when the reader sends something the surface does not hold itself (a voice note). */
+  readonly followSignal?: string | null;
   /**
    * S8B-06 CP3 R3 (J7): what the composition draws before the first loaded exchange (the record of a finished call that
    * ended before it). Presentation only; never a turn, never interactive here, hidden while a selection mode is on.
@@ -201,6 +203,11 @@ export interface ConversationReplyCompanion {
   /** The released text of a reply not yet committed (null or empty: nothing released yet). */
   readonly text: string | null;
   readonly control: ReactElement | null;
+  /**
+   * RECOVERY-01 Task 11 (PO, 2026-12-12): the reply is shown as its voice alone - the control is QANDEEL's reply, and its
+   * words are not drawn (a failure still says so).
+   */
+  readonly voiceOnly?: boolean;
 }
 
 /** G1.1 / G3.2 proof geometry, in points. Craft values of the frozen composition, not tokens. */
@@ -231,6 +238,10 @@ const UTTERANCE_GAP = 22;
 const REPLY_GAP = 12;
 const BODY_LINE = typeStyle('body').lineHeight;
 const COMPOSER_MAX_LINES = 5;
+/** RECOVERY-01 Task 11: how long the newest turn is held in place after opening, and after the reader's own send. */
+const OPENING_PIN_MS = 2500;
+const FOLLOW_PIN_MS = 1500;
+const PIN_STEP_MS = 100;
 /** How close to the newest turn the reader must be for a new reply to follow them down. */
 const FOLLOW_THRESHOLD = 96;
 /** How close to the oldest held turn scrolling must come before an older page is asked for. */
@@ -485,6 +496,8 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
   // A reply still produced shows the words released so far, as a reply's words; the committed reply replaces them.
   const releasedText = exchange.reply === null && exchange.replyState === 'PENDING' && companion?.text ? companion.text : null;
   const failedWithoutWords = replyWithoutWords(exchange);
+  // RECOVERY-01 Task 11: a reply shown as its voice alone (a failed one still says it failed).
+  const voiceOnly = companion?.voiceOnly === true && companion.control !== null && exchange.replyState !== 'FAILED' && !failedWithoutWords;
   const companionControl = companion?.control ? (
     <View testID={`qandeel-reply-companion-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(theirs), marginTop: 4 }}>{companion.control}</View>
   ) : null;
@@ -508,7 +521,16 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       </View>
       )}
 
-      {exchange.reply !== null && !failedWithoutWords ? (
+      {voiceOnly ? (
+        <View
+          testID={`qandeel-reply-voice-${exchange.userTurn.id}`}
+          style={{ alignSelf: alignSelfFor(theirs), marginTop: REPLY_GAP, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
+        >
+          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-voice-${exchange.userTurn.id}`}>
+            {companion!.control}
+          </Attributed>
+        </View>
+      ) : exchange.reply !== null && !failedWithoutWords ? (
         // QANDEEL — open on the World, from the opposite edge. No surface of its own.
         <View
           testID={`qandeel-reply-${exchange.reply.id}`}
@@ -536,7 +558,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       ) : (
         <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
       )}
-      {companionControl}
+      {voiceOnly ? null : companionControl}
       {trailer === null ? null : <View testID={`qandeel-exchange-trailer-${exchange.userTurn.id}`} style={{ alignSelf: 'stretch', marginTop: 20 }}>{trailer}</View>}
     </View>
   );
@@ -605,6 +627,7 @@ export function ConversationSurface({
   composerEnd = null,
   composerOverride = null,
   threadTail = null,
+  followSignal = null,
   threadHead = null,
   utteranceBody = null,
   replyCompanion = null,
@@ -746,7 +769,33 @@ export function ConversationSurface({
     newestSeen.current = viewableItems.some((item) => item.index === exchangeCount.current - 1);
     if (newestSeen.current && settling.current && atNewest.current) endFollow();
   }, [endFollow]);
+  // RECOVERY-01 Task 11 (device findings 2026-12-12, iPhone): the surface opened in the middle of the conversation, and
+  // in the middle again on returning from a call. A placement at the end of a list whose last rows are not measured yet
+  // lands short, and no later change of height placed it again. The newest turn is therefore PINNED for a short while:
+  // placed again every 100 ms until the time is up. Only the reader's own drag (or selection mode) releases it early.
+  const pinUntil = useRef(0);
+  const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinToNewest = useCallback((ms: number) => {
+    if (selecting.current) return;
+    pinUntil.current = Date.now() + ms;
+    nearNewest.current = true;
+    list.current?.scrollToEnd({ animated: false });
+    if (pinTimer.current !== null) return;
+    const tick = () => {
+      pinTimer.current = null;
+      if (Date.now() >= pinUntil.current || selecting.current) return;
+      list.current?.scrollToEnd({ animated: false });
+      pinTimer.current = setTimeout(tick, PIN_STEP_MS);
+    };
+    pinTimer.current = setTimeout(tick, PIN_STEP_MS);
+  }, []);
+  useEffect(() => () => {
+    pinUntil.current = 0;
+    if (pinTimer.current !== null) clearTimeout(pinTimer.current);
+    pinTimer.current = null;
+  }, []);
   const onScrollBeginDrag = useCallback(() => {
+    pinUntil.current = 0;
     endFollow();
     follow.current += 1;
   }, [endFollow]);
@@ -760,18 +809,6 @@ export function ConversationSurface({
         if (frames > 1) again(frames - 1);
       });
       again(2);
-      // RECOVERY-01 Task 11 (device finding, 2026-12-12, iPhone): the surface opened in the middle of the conversation.
-      // A placement the native list clamps short is followed by no further change of height, so nothing placed it again.
-      // While the opening's follow is still settling (the newest turn not on screen yet) the placement is repeated on
-      // a short timer, for at most three seconds, and stops at once when the reader drags or the newest turn is seen.
-      if (!animated) {
-        const settle = (left: number) => setTimeout(() => {
-          if (follow.current !== mine || !settling.current) return;
-          list.current?.scrollToEnd({ animated: false });
-          if (left > 1) settle(left - 1);
-        }, 120);
-        settle(25);
-      }
     };
     if (!positioned.current) {
       if (state.history !== 'LOADING') {
@@ -780,6 +817,7 @@ export function ConversationSurface({
         settling.current = true;
         followedHeight.current = height;
         toEnd(false);
+        pinToNewest(OPENING_PIN_MS);
       }
       return;
     }
@@ -788,7 +826,7 @@ export function ConversationSurface({
     following.current = true;
     followedHeight.current = height;
     toEnd(!reduceMotion && !settling.current);
-  }, [reduceMotion, state.history]);
+  }, [reduceMotion, state.history, pinToNewest]);
   // RECOVERY-01 Task 11 (Product Owner, device finding 2026-12-12): the reader had to scroll by hand to see the message
   // they had just sent, and QANDEEL's reply to it. A NEW newest turn, and the arrival of the newest turn's reply, now take
   // the list to the newest turn whatever the reader's place was: it is their own act (or the answer to it), not an older
@@ -801,27 +839,25 @@ export function ConversationSurface({
     if (newestKey === null || followedKey.current === newestKey) return;
     const first = followedKey.current === null;
     followedKey.current = newestKey;
-    if (first || !positioned.current || selecting.current) return;
-    nearNewest.current = true;
-    following.current = true;
-    settling.current = true;
-    newestSeen.current = false;
-    followedHeight.current = 0;
-    const mine = (follow.current += 1);
-    const place = (frames: number) => requestAnimationFrame(() => {
-      if (follow.current !== mine) return;
-      list.current?.scrollToEnd({ animated: false });
-      if (frames > 1) place(frames - 1);
-    });
-    list.current?.scrollToEnd({ animated: false });
-    place(3);
-    const settle = (left: number) => setTimeout(() => {
-      if (follow.current !== mine || !settling.current) return;
-      list.current?.scrollToEnd({ animated: false });
-      if (left > 1) settle(left - 1);
-    }, 120);
-    settle(25);
-  }, [newestKey]);
+    if (first || !positioned.current) return;
+    pinToNewest(FOLLOW_PIN_MS);
+  }, [newestKey, pinToNewest]);
+  // RECOVERY-01 Task 11 (PO, device finding 2026-12-12): read from the middle of the thread, a message the reader sends
+  // (typed, or a voice note) took the list down only once QANDEEL had answered. The reader's own send now pins the list
+  // to the newest turn at once: a new provisional submission, a new one waiting in the outbox, or a new voice note.
+  const ownKey = [state.submission?.key ?? '', state.outbox.length > 0 ? state.outbox[state.outbox.length - 1]!.key : '', followSignal ?? ''].join('|');
+  const ownSeen = useRef<string | null>(null);
+  useEffect(() => {
+    const first = ownSeen.current === null;
+    const before = ownSeen.current;
+    ownSeen.current = ownKey;
+    if (first || before === ownKey || !positioned.current) return;
+    // Only a NEW act moves the list: a submission resolving (its key leaving) is not one.
+    const [sub, queued, signal] = ownKey.split('|');
+    const [subBefore, queuedBefore, signalBefore] = (before ?? '||').split('|');
+    if ((sub !== '' && sub !== subBefore) || (queued !== '' && queued !== queuedBefore) || (signal !== '' && signal !== signalBefore)) pinToNewest(FOLLOW_PIN_MS);
+  }, [ownKey, pinToNewest]);
+
 
   // ------------------------------------------------------------------------- depth control
   const doorRef = useRef<View | null>(null);
@@ -1026,6 +1062,9 @@ export function ConversationSurface({
         keyExtractor={(exchange) => exchange.userTurn.id}
         renderItem={({ item }) => <ExchangeRow exchange={item} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
         extraData={rowInputs}
+        // RECOVERY-01 Task 11: every loaded row is drawn on opening, so the end of the list is the newest turn and not an
+        // estimate past the first ten rows (the list opened in the middle on the iPhone).
+        initialNumToRender={Math.max(10, state.exchanges.length)}
         ListHeaderComponent={state.exchanges.length > 0 ? (
           threadHead === null || selection !== null ? historyFailure : (
             <View>

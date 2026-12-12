@@ -23,7 +23,7 @@
  * island inside Arabic. Every act is a tap; nothing needs a long press. Targets are 44 pt.
  */
 import { Fragment, isValidElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import { Linking, ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import { Linking, Platform, ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import {
@@ -873,6 +873,58 @@ export function VoiceReplyControl({ session, turnId, language }: {
   );
 }
 
+/**
+ * RECOVERY-01 Task 11 (PO, 2026-12-12): QANDEEL's reply to a voice note, on iOS, as a received voice message: play /
+ * pause, the line of how much has been heard, and the time - no words, and it plays when the reader plays it. Until the
+ * reply is finished (iOS reads only finished audio) the control says the voice is being prepared.
+ */
+const REPLY_BAR_TRACK = 150;
+export function VoiceReplyBar({ session, turnId, language }: {
+  readonly session: VoiceNoteSession;
+  readonly turnId: string;
+  readonly language: ChromeLanguage;
+}) {
+  const palette = usePalette();
+  const replies = useSyncExternalStore(session.replies.subscribe, session.replies.getState);
+  const item = replies.replies[turnId];
+  if (item === undefined) return null;
+  const testID = `qandeel-voice-reply-${turnId}`;
+  const writing = readerDirection(language);
+  const ready = item.final && (item.durationMs ?? 0) > 0;
+  const playing = item.phase === 'PLAYING' || item.phase === 'PREPARING';
+  const glyph = playing ? 'pause' : 'play';
+  const action = !ready && !playing ? 'T2-05' : playing ? 'T2-01' : item.phase === 'ENDED' ? 'T2-03' : 'T2-02';
+  const separator = language === 'ar' ? '، ' : ', ';
+  const total = item.durationMs ?? 0;
+  const heard = total > 0 ? Math.min(1, item.positionMs / total) : 0;
+  const shownMs = playing || item.positionMs > 0 ? item.positionMs : item.durationMs;
+  const forward = writing === 'rtl' ? 'row-reverse' : 'row';
+  return (
+    <View
+      testID={`${testID}-bar`}
+      style={{ flexDirection: forward, alignItems: 'center', columnGap: 10, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 22, backgroundColor: palette.field }}
+    >
+      <Control
+        palette={palette}
+        language={language}
+        accessibilityLabel={`${voiceNoteText('T2-04', language)}${separator}${voiceNoteText(action, language)}`}
+        accessibilityState={{ busy: !ready && playing, disabled: !ready && !playing }}
+        onPress={() => { if (ready || playing) void session.replies.toggle(turnId); }}
+        testID={`${testID}-control`}
+        style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center', opacity: ready || playing ? 1 : 0.45 }}
+      >
+        <Glyph name={glyph} color={palette.primary} direction={writing} />
+      </Control>
+      <View style={{ width: REPLY_BAR_TRACK, height: 4, borderRadius: 2, backgroundColor: palette.tertiary, flexDirection: forward, overflow: 'hidden' }}>
+        <View testID={`${testID}-heard`} style={{ width: Math.round(REPLY_BAR_TRACK * heard), height: 4, borderRadius: 2, backgroundColor: palette.primary }} />
+      </View>
+      <Text testID={`${testID}-time`} style={{ ...typeStyle('metadata'), minWidth: 34, color: palette.secondary, fontVariant: ['tabular-nums'], writingDirection: 'ltr' }}>
+        {ready ? durationText(shownMs) : '··'}
+      </Text>
+    </View>
+  );
+}
+
 export interface VoiceNoteSurfaceSlots {
   readonly composerEnd: ReactElement | null;
   readonly composerOverride: ReactElement | null;
@@ -886,6 +938,8 @@ export interface VoiceNoteSurfaceSlots {
   readonly utteranceBody: (exchange: ConversationExchangeView) => ReactElement | null;
   /** S8B-04 (CP2): QANDEEL's spoken reply to a note sent here (its released words and its control); null otherwise. */
   readonly replyCompanion: (exchange: ConversationExchangeView) => ConversationReplyCompanion | null;
+  /** RECOVERY-01 Task 11: changes when the reader sends a new voice note (null: none). */
+  readonly followSignal: string | null;
 }
 
 /** One row of the thread that is not a turn, with the instant it stands at. */
@@ -971,6 +1025,11 @@ export function useVoiceNoteSurface(
     (exchange: ConversationExchangeView): ConversationReplyCompanion | null => {
       const item = replyState.replies[exchange.userTurn.id];
       if (session === null || item === undefined) return null;
+      // RECOVERY-01 Task 11: iOS shows the reply as its voice alone; if the voice cannot play, its words come back with
+      // the failure line, as before (never a silent text-only substitute).
+      if (Platform.OS === 'ios' && item.phase !== 'FAILED' && item.phase !== 'GONE') {
+        return { text: null, voiceOnly: true, control: <VoiceReplyBar session={session} turnId={exchange.userTurn.id} language={language} /> };
+      }
       return { text: item.text, control: <VoiceReplyControl session={session} turnId={exchange.userTurn.id} language={language} /> };
     },
     [session, replyState, language],
@@ -989,7 +1048,7 @@ export function useVoiceNoteSurface(
   }, [session, placement, language, contentWidth]);
   const exchangeTrailer = useCallback((exchange: ConversationExchangeView) => drawn(placedRows(exchange).map((placed) => placed.row)), [placedRows]);
   const threadHead = useMemo(() => drawn(placedRows(null).map((placed) => placed.row)), [placedRows]);
-  if (session === null) return { composerEnd: null, composerOverride: null, threadTail: null, exchangeTrailer, threadHead, placedRows, utteranceBody, replyCompanion };
+  if (session === null) return { composerEnd: null, composerOverride: null, threadTail: null, exchangeTrailer, threadHead, placedRows, utteranceBody, replyCompanion, followSignal: null };
   const [offered, holds, sheet] = key.split(':').map((part) => part === 'true');
   return {
     composerEnd: offered ? <VoiceNoteMicEntry session={session} language={language} /> : null,
@@ -1002,5 +1061,12 @@ export function useVoiceNoteSurface(
     placedRows,
     utteranceBody,
     replyCompanion,
+    followSignal: newestNoteKey(notesState.items),
   };
+}
+
+/** RECOVERY-01 Task 11: the newest voice note's identity, so the conversation follows the reader's own send. */
+function newestNoteKey(items: VoiceNotesState['items']): string | null {
+  const last = items.length === 0 ? undefined : items[items.length - 1];
+  return last === undefined ? null : last.kind === 'DRAFT' ? last.draft.draftId : last.recordingId;
 }
