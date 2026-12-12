@@ -76,6 +76,7 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
      ones where the person was really speaking again (0.1 – 1.5 s after the commit). The phone's barge-in detector, mirrored over
      call 3, declares the same onsets with the corrected microphone: the real interruption (67.58 s) is kept. On the phone,
      call 3's only barge-in inside a reply was that real one; the other replies played out.
+   - The offline proof is NOT proof of a real call: the correction is proven only by the Product Owner's acceptance test.
 
 ## 4. Verification (this change)
 
@@ -94,8 +95,11 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
   relation and to its independent quote in the spec, both pass). Call-turn: three new tests (sound without words never holds a
   ready reply; dense sound is held, then released at 2.5 s; words keep the hold); two of them fail under the OLD rule
   (checked by an in-place revert, restored). Root contracts: the S8B-06 pins follow `MicrophoneLevel`; the INTEL-LIVE-01
-  pin of the single FINAL site holds. `MicrophoneLevelTests` (XCTest, five cases) runs as `swift test` on the macOS
-  runner of the device build.
+  pin of the single FINAL site holds. Root contracts 1978 of 1978.
+- Integrated device build (build-only branch `qre/task-11-ios-final-build`, head `0e927734`, run 49029543047, Xcode 26.6):
+  `swift test` on the macOS runner 84 tests, 0 failures, `MicrophoneLevelTests` 5 of 5 among them; unsigned arm64
+  Release app, `aec3_linked=1`, background modes audio + voip, IPA sha256 `92bbf420…ac9961`. QANDEEL's output path is
+  not changed by this correction.
 
 ## 5. Open items (to be admitted to the backlog in the closing change, BG-08)
 
@@ -106,11 +110,18 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
    Apache-2.0 (abseil-cpp) notices.
 3. **Reply archive storage** — uncompressed WAV, 48 KB/s, kept without a time limit (cost audit).
 4. `QAN-BL-VOICE-17` (owned by Task 11): disposition at closure, after the acceptance test.
-5. **Latency** — speech end to QANDEEL's first audio was 2.3 – 3.3 s in acceptance call 3 (its four replies heard) (for the cost and latency audit).
+5. **The end of acceptance call 3 — UNRESOLVED.** The server received the phone's END (USER_ENDED) and closed in order;
+   the uplink stopped while the person was speaking. Which phone-side path sent it (the End button, CallKit / the system,
+   an engine fault, a media-services reset) cannot be shown: the build carries no diagnostics. The device's own log is
+   captured over USB during the next acceptance call.
+6. **Latency** — speech end to QANDEEL's first audio was 2.3 – 3.3 s in acceptance call 3 (its four replies heard) (for the cost and latency audit).
 
 ## 6. Cost
 
 Phase B cap USD 2.00 (Product Owner, 2026-12-10). Calculated at list prices for EVERY provider through acceptance test 1
 (2026-12-12, before any further paid request): Luna 1.5811, Gemini TTS 0.3899 (audio at an assumed 20 / 1M; 0.1980 at
 10 / 1M), Speechmatics 0.2594, embeddings 0.0001: **USD 2.04 – 2.23, above the cap**. 55 requests reported no usage and are
-not priced. No paid request is made without the Product Owner's decision.
+not priced. **Over the cap by USD 0.04 – 0.23 (calculated, not a billing statement).** Acceptance test 1 itself (three
+calls and one voice message, 2026-12-12 20:15 – 20:24Z) cost USD 0.51 – 0.54; a second acceptance test of the same length
+is estimated at about USD 0.5 – 0.6, a total of about USD 2.6 – 2.8. No paid request was made after 2026-12-12 20:23:49Z
+(the restart of the stack on the correction made none); none is made without the Product Owner's authorization.
