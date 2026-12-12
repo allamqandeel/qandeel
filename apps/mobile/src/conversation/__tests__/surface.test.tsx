@@ -518,7 +518,11 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
       await grown(); // positioned at the newest once the history is read
       await nextFrame();
       await nextFrame();
-      expect(toEnd).toHaveBeenCalledTimes(3); // and placed again while the native list may still clamp it
+      // placed again while the native list may still clamp it (RECOVERY-01 Task 11: the opening pin places it once more at once)
+      expect(toEnd).toHaveBeenCalledTimes(4);
+      await act(async () => {
+        list.props.onScrollBeginDrag(); // (the pin's later placements are their own test below; a drag releases it)
+      });
       // RECOVERY-01 Task 10: opening is over once the newest turn itself is on screen.
       await act(async () => {
         list.props.onViewableItemsChanged({ viewableItems: [{ index: 0 }], changed: [] });
@@ -545,6 +549,29 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
       await grown(2600);
       await nextFrame();
       expect(toEnd).toHaveBeenCalledTimes(1); // never pulled away from what they are reading
+    } finally {
+      toEnd.mockRestore();
+      raf.mockRestore();
+    }
+  });
+
+  // RECOVERY-01 Task 11 (device findings, 2026-12-12, iPhone): the surface opened in the middle of the conversation.
+  it('RECOVERY-01 Task 11: opening pins the newest turn for a short while, placing it again on its own; the reader’s drag releases it', async () => {
+    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(() => 0);
+    const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+    try {
+      const { view } = await slotted({ threadTail: <></> });
+      const list = view.getByTestId('qandeel-conversation-thread');
+      expect(list.props.initialNumToRender).toBeGreaterThanOrEqual(10);
+      await act(async () => { list.props.onContentSizeChange(390, 2000); });
+      const opened = toEnd.mock.calls.length;
+      await wait(350);
+      expect(toEnd.mock.calls.length).toBeGreaterThanOrEqual(opened + 2); // placed again with no change of height
+      await act(async () => { list.props.onScrollBeginDrag(); });
+      const dragged = toEnd.mock.calls.length;
+      await wait(300);
+      expect(toEnd.mock.calls.length).toBe(dragged); // the place is the reader's
     } finally {
       toEnd.mockRestore();
       raf.mockRestore();

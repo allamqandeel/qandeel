@@ -43,6 +43,10 @@ export interface VoiceReplyItem {
    * heard. A CANCELLED reply is not marked: the reader stopped it, and its audio may be whole.
    */
   readonly audioShort: boolean;
+  /** RECOVERY-01 Task 11: where the voice is (ms), for the audio bar; 0 before it plays and once it ends. */
+  readonly positionMs: number;
+  /** RECOVERY-01 Task 11: the whole length once the reply is finished (null before). */
+  readonly durationMs: number | null;
 }
 
 export interface VoiceReplyState {
@@ -65,6 +69,11 @@ export interface VoiceRepliesOptions {
    * 'ranged' once it is finished (iOS, whose player reads only a body of known length by byte range). Default 'stream'.
    */
   readonly delivery?: 'stream' | 'ranged';
+  /**
+   * RECOVERY-01 Task 11 (PO, 2026-12-12): whether the reply speaks by itself when it starts. Default true (Android, as
+   * accepted). iOS shows the reply as an audio bar the reader plays, like a received voice message.
+   */
+  readonly autoplay?: boolean;
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
@@ -100,6 +109,7 @@ const NOTHING_KNOWN: VoiceLiveReplyKnown = { textLength: 0, final: false, exchan
 export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
   const { api, player, authorization, foreground, onExchange, isCurrent } = options;
   const delivery = options.delivery ?? 'stream';
+  const autoplay = options.autoplay ?? true;
   const setTimer = options.setTimer ?? ((callback, ms) => setTimeout(callback, ms));
   const clearTimer = options.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   let state: VoiceReplyState = { replies: {} };
@@ -161,7 +171,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
   /** The voice reached the announced end (or the stream ended): it rests, and replay is offered. */
   function ended(turnId: string): void {
     releasePlayer(turnId);
-    set(turnId, { phase: 'ENDED' });
+    set(turnId, { phase: 'ENDED', positionMs: 0 });
   }
 
   function onStatus(turnId: string, token: number, status: VoiceNotePlayerStatus): void {
@@ -185,6 +195,8 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
       return;
     }
     if (status.playing && phaseOf(turnId) === 'PREPARING') set(turnId, { phase: 'PLAYING' });
+    const shownAt = state.replies[turnId]?.positionMs ?? 0;
+    if (Math.abs(status.positionMs - shownAt) >= 100) set(turnId, { positionMs: Math.max(0, status.positionMs) });
   }
 
   async function play(turnId: string): Promise<void> {
@@ -241,7 +253,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     if (view.finalDurationMs !== null && !entry.known.final) {
       entry.known = { ...entry.known, final: true };
       entry.finalDurationMs = view.finalDurationMs;
-      set(turnId, { final: true, audioShort: view.finalDurationMs > 0 && (view.state === 'WITHHELD_TAIL' || view.state === 'FAILED') });
+      set(turnId, { final: true, durationMs: view.finalDurationMs, audioShort: view.finalDurationMs > 0 && (view.state === 'WITHHELD_TAIL' || view.state === 'FAILED') });
       // No audio at all: nothing to play (the text stays).
       if (view.finalDurationMs === 0) {
         releasePlayer(turnId);
@@ -314,11 +326,11 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
       held.set(turnId, {
         replyId, known: NOTHING_KNOWN, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: false,
       });
-      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: 'PREPARING', final: false, audioShort: false } } };
+      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: autoplay ? 'PREPARING' : 'PAUSED', final: false, audioShort: false, positionMs: 0, durationMs: null } } };
       for (const listener of Array.from(listeners)) listener();
       void poll(turnId);
       // It speaks by itself only while the reader is looking at it.
-      if (foreground.current() === 'ACTIVE') void play(turnId);
+      if (autoplay && foreground.current() === 'ACTIVE') void play(turnId);
       else set(turnId, { phase: 'PAUSED' });
     },
     async toggle(turnId) {

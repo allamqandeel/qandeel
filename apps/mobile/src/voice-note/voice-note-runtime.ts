@@ -153,6 +153,8 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
     api: transport.api, player: device.player, authorization: transport.authorization, foreground, isCurrent,
     onWillPlay: () => playback.pause(),
     delivery: replyAudioDelivery(Platform.OS),
+    // RECOVERY-01 Task 11 (PO, 2026-12-12): on iOS the reply is an audio bar the reader plays; Android as accepted.
+    autoplay: Platform.OS !== 'ios',
     onExchange: (turnId, exchange) => {
       const held = provisional.get(turnId);
       provisional.delete(turnId);
