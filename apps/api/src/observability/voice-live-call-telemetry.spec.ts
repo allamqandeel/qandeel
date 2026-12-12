@@ -44,7 +44,7 @@ const LEGAL: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
   VOICE_LIVE_REPLY: {
     open: ['success', 'refused_expected', 'transport_failure'],
     status: ['transport_failure'],
-    stream: ['success', 'replayed', 'aborted', 'transport_failure'],
+    stream: ['success', 'replayed', 'archived', 'aborted', 'transport_failure'], // archived: RECOVERY-01 Task 11 (0234)
     cancel: ['success', 'transport_failure'],
     synthesis: ['success', 'refused_expected', 'overloaded', 'listener_gone', 'provider_failure', 'transport_failure'],
   },

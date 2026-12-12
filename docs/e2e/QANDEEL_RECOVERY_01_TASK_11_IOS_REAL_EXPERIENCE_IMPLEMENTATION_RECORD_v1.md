@@ -1,8 +1,9 @@
 # QANDEEL RECOVERY-01 Task 11 — QANDEEL iOS REAL EXPERIENCE: Implementation Record v1
 
-**Status (2026-12-12):** `FINAL INTEGRATED BUILD IN PREPARATION FOR ONE PRODUCT OWNER ACCEPTANCE TEST — NOT ACCEPTED, NOT
-MERGED, NOT CLOSED — BRANCH recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 K-03 AND C-45 v2
-CARRY THE PRODUCT OWNER'S APPROVED WORDING (FINAL DIRECTIVE §4, 2026-12-12)`.
+**Status (2026-12-12):** `ACCEPTANCE TEST 1 NOT PASSED — ACCEPTANCE CORRECTION (MICROPHONE LEVEL, EVIDENCE-BASED START OF A
+REPLY) IMPLEMENTED AND PROVEN OFFLINE ON THE THREE ACCEPTANCE CALLS — NOT ACCEPTED, NOT MERGED, NOT CLOSED — BRANCH
+recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 K-03 AND C-45 v2 CARRY THE PRODUCT OWNER'S
+APPROVED WORDING (FINAL DIRECTIVE §4, 2026-12-12)`.
 
 **Final directive (Product Owner, 2026-12-12):** Default + AEC3 approved, the microphone alone processed; acceptance of
 the voice's quality rests on the Product Owner's own experience, not on the build. Interruption on this iPhone: no further
@@ -33,13 +34,14 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
 | 2026-12-10 | First real iOS call: CallKit refused the outgoing call without `voip`; added by a controlled amendment ([CallKit `voip` amendment](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_TASK_11_IOS_CALLKIT_VOIP_CONTROLLED_AMENDMENT_v1.0.md)) |
 | 2026-12-11 | Corrective Round 01 and Directive 2: composer while waiting, voice-note reply, reply selection, iOS export stall, conversation follow-to-newest |
 | 2026-12-11 … 12 | Interruption on the iPhone's loudspeaker: Apple's voice-processing path made Cruz's voice muffled and quiet in calls; the loudspeaker tuning (`fddfedd2`) was withdrawn (`10a02a1d`); an evaluation build compared session modes and a WebRTC AEC3 canceller on the microphone |
+| 2026-12-12 (evening) | Acceptance test 1 NOT passed: two calls with no reply heard, a third (2 min 12 s) where QANDEEL fell silent and the call ended. Proven cause: the first build's fixed +10 dB microphone make-up (clipping; the room lifted to the server's speech threshold) and the server holding a reply's start on sound alone. The Product Owner approved a limited correction (ten conditions); §3 item 5 |
 | 2026-12-12 | Product Owner: stop further interruption experiments on this device; restore Cruz's original quality; keep the best stable interruption only if it does not degrade the voice; record interruption as an open item for other iPhones (not a general iOS claim); finish Gemini 429 and call continuity; permanent voice messages on Android and iOS; one integrated final build for one acceptance test |
 
 ## 3. What is implemented on the product branch
 
 1. **iOS call audio (Product Owner, 2026-12-12).** A device build that carries WebRTC AEC3 runs the call's session in
    `default` mode with no voice-processing unit, so Cruz plays at his own level, clarity and depth, as the voice
-   messages play him; AEC3 removes the echo from the MICROPHONE alone (+10 dB make-up on the cleaned microphone), and
+   messages play him; AEC3 removes the echo from the MICROPHONE alone (its level then set by `MicrophoneLevel`, item 5), and
    the output is handed to the system unchanged: no gain, no limiter, no compression. The barge-in detector's echo
    guard is −60 dB while the canceller runs. Without the library (the simulator, the host, every CI gate) the
    voice-chat path is unchanged. Source: `webrtc-audio-processing` v1.3 pinned by commit, built on the runner, no binary
@@ -58,6 +60,22 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
 4. Earlier Task 11 corrections (`50d16729` … `dfd6d73f`): `voip`; composer usable while a reply is pending; audible
    voice-note reply on iOS (ranged delivery); iOS export that no longer stalls when the video outlasts the audio;
    conversation opening at and following the newest turn; the reply shown as its audio bar.
+5. **Acceptance correction (Product Owner, 2026-12-12, after acceptance test 1).** Evidence outside the repository
+   (`TASK-11-IOS-REAL-EXPERIENCE/evidence/final/`: findings, the offline proof's output, the barge-in proof).
+   - *Microphone:* the fixed +10 dB is replaced by `MicrophoneLevel.swift`: up to +10 dB for a soft voice, none for a raised
+     one (the level followed falls 6 dB a second), and a peak ceiling of −3 dBFS. The acceptance uplink clipped 2251, 4327 and
+     4884 samples; the corrected level of the same audio clips none. QANDEEL's voice is untouched.
+   - *The start of a reply:* the server held a ready reply while its endpointer heard any sound, so noise held replies until the
+     person's next turn closed them. A reply's start is now held only on evidence (`WITHHOLD_EVIDENCE`): a turn of theirs
+     waiting for its commit; recognizer words during the sound, fresh within 2.5 s; or, before any words, a young (≤ 2.5 s, the
+     recognizer's measured first-words p95 of 2417 ms) and dense (≥ half its frames at the speech threshold) sound. A start held
+     for sound the evidence no longer supports is released at once. No delay is added when the person is silent.
+   - *Offline proof on the three calls* (the server's own endpointer and rule; recognizer timing simulated at the measured p50
+     and p95): the OLD rule on the recorded audio reproduces exactly which replies were heard on the phone (the model's check).
+     The correction lets call 1's first reply, call 2's last and call 3's replies 7 and 8 start; the replies still held are the
+     ones where the person was really speaking again (0.1 – 1.5 s after the commit). The phone's barge-in detector, mirrored over
+     call 3, declares the same onsets with the corrected microphone: the real interruption (67.58 s) is kept. On the phone,
+     call 3's only barge-in inside a reply was that real one; the other replies played out.
 
 ## 4. Verification (this change)
 
@@ -71,6 +89,13 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
   conversation layer: `voiceOnly` renamed `controlOnly`; the S8B-03/04/05 pins; the forward-safety mirror copies of
   them); every affected file passes after the fixes. A new S8B-06 test pins the iOS AEC3 path.
 - iOS: the Swift is compiled by the device build and by the existing simulator gates (which build the voice-chat path).
+- Acceptance correction: API Jest 409 suites / 9051 tests, of which one failed before this change's telemetry fix (the
+  archive's `stream|archived` signal was missing from the VOICE_LIVE_REPLY allow-list, so it was dropped; added to the
+  relation and to its independent quote in the spec, both pass). Call-turn: three new tests (sound without words never holds a
+  ready reply; dense sound is held, then released at 2.5 s; words keep the hold); two of them fail under the OLD rule
+  (checked by an in-place revert, restored). Root contracts: the S8B-06 pins follow `MicrophoneLevel`; the INTEL-LIVE-01
+  pin of the single FINAL site holds. `MicrophoneLevelTests` (XCTest, five cases) runs as `swift test` on the macOS
+  runner of the device build.
 
 ## 5. Open items (to be admitted to the backlog in the closing change, BG-08)
 
@@ -81,8 +106,11 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
    Apache-2.0 (abseil-cpp) notices.
 3. **Reply archive storage** — uncompressed WAV, 48 KB/s, kept without a time limit (cost audit).
 4. `QAN-BL-VOICE-17` (owned by Task 11): disposition at closure, after the acceptance test.
+5. **Latency** — speech end to QANDEEL's first audio was 2.3 – 3.3 s in acceptance call 3 (its four replies heard) (for the cost and latency audit).
 
 ## 6. Cost
 
-Phase B cap USD 2.00 (Product Owner, 2026-12-10); spent before the final acceptance test ≈ USD 1.4–1.6 (list prices;
-the exact tally is recorded at closure).
+Phase B cap USD 2.00 (Product Owner, 2026-12-10). Calculated at list prices for EVERY provider through acceptance test 1
+(2026-12-12, before any further paid request): Luna 1.5811, Gemini TTS 0.3899 (audio at an assumed 20 / 1M; 0.1980 at
+10 / 1M), Speechmatics 0.2594, embeddings 0.0001: **USD 2.04 – 2.23, above the cap**. 55 requests reported no usage and are
+not priced. No paid request is made without the Product Owner's decision.

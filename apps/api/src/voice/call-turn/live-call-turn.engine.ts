@@ -119,6 +119,18 @@ interface SpokenTurn {
   readonly speechEnd: number;
 }
 
+/**
+ * RECOVERY-01 Task 11 (acceptance correction, 2026-12-12) — the evidence that holds a reply's START while sound is heard
+ * (`personSpeaking`). The values come from measurements, not taste:
+ *   - `unconfirmedMs` 2500: the recognizer's first words after speech onset, p95 2417 ms (S8B-01 provider evidence, 20
+ *     Egyptian recordings): sound that is real speech has words by then;
+ *   - `wordsFreshMs` 2500: the same bound for words that stopped coming while the sound goes on;
+ *   - `denseShare` 0.5: the endpointer's own speech threshold met by at least half of the sound's frames from its start.
+ *     Scattered room noise stays below half; a voice that has not yet been recognized is held only while it is young
+ *     (`unconfirmedMs`), so sound without words never holds a ready reply longer than that.
+ */
+export const WITHHOLD_EVIDENCE = Object.freeze({ unconfirmedMs: 2_500, wordsFreshMs: 2_500, denseShare: 0.5 });
+
 const floor20 = (ms: number) => Math.floor(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_MS;
 const ceil20 = (ms: number) => Math.ceil(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_MS;
 
@@ -288,6 +300,15 @@ class CallTurnSession implements LiveCallSpeechStream {
    * turn's words once the reply stopped playing, so echo is never evidence of what the person said.
    */
   private heldEvidence: Array<{ readonly text: string; readonly startMs: number; readonly endMs: number }> = [];
+  /** RECOVERY-01 Task 11 (acceptance correction): the call clock just after the latest uplink frame. */
+  private uplinkMs = 0;
+  /**
+   * RECOVERY-01 Task 11 (acceptance correction): where on the call clock the recognizer last gave words (an INTERIM or a
+   * FINAL with text), as evidence that a person is speaking. Only the instant is kept: an INTERIM's words never leave the
+   * recognizer loop.
+   */
+  private wordsAtMs: number | null = null;
+  private releaseQueued = false;
 
   constructor(private readonly channel: LiveCallTurnChannel, private readonly deps: SessionDeps) {
     let attention: LiveCallAttentionSession | null = null;
@@ -304,10 +325,21 @@ class CallTurnSession implements LiveCallSpeechStream {
   push(pcm16k: Buffer, captureMs: number): void {
     if (this.closed || this.draining) return;
     this.feed(pcm16k, captureMs);
+    this.uplinkMs = captureMs + AUDIO_PACKET_MS;
     for (const event of this.endpointer.push(pcm16k, captureMs)) {
       this.deps.observe({ kind: 'ENDPOINT', event: event.kind, atCaptureMs: event.atMs, at: Date.now() });
       if (event.kind === 'FINALIZE') this.forceEnd();
       if (event.kind === 'COMMIT_SILENCE') this.chain(() => this.commitTurn());
+    }
+    // Task 11 (acceptance correction): a start withheld for sound that the evidence no longer holds as speech (noise, or
+    // speech that no recognizer words confirmed in time) is released now, never left waiting for the sound to stop.
+    const open = this.reply;
+    if (!this.releaseQueued && open instanceof CallReply && open.hearing.withheld && !this.personSpeaking()) {
+      this.releaseQueued = true;
+      void this.chain(async () => {
+        this.releaseQueued = false;
+        this.releaseWithheldReply();
+      });
     }
     // Task 10: the phone reported an onset the server's own endpointer never heard as speech (a false detection). Once
     // the commit silence has passed since that onset with no utterance open and nothing waiting, no turn can follow it.
@@ -393,6 +425,8 @@ class CallTurnSession implements LiveCallSpeechStream {
     try {
       // Only FINAL words are kept; an INTERIM never leaves this loop (never DeepSeek, Memory or analysis).
       for await (const event of session.events) {
+        // Task 11 (acceptance correction): words, interim or final, are evidence that the person is speaking; only the instant.
+        if (event.speech.text.trim() !== '') this.wordsAtMs = this.uplinkMs;
         if (event.kind !== 'FINAL' || event.speech.text.trim() === '') continue;
         this.finals.push(event.speech);
         this.attend(event.speech);
@@ -525,12 +559,24 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   /**
-   * RECOVERY-01 Task 11: the person is speaking (the endpointer holds an utterance of theirs: speech, or its silence not
-   * yet judged) or a turn of theirs waits for its commit. The server's own endpointer state, nothing new. FINAL words
-   * that arrived outside an utterance are not speech in progress: nothing would ever end them.
+   * RECOVERY-01 Task 11: whether the person is speaking, so a reply must not START now. A turn of theirs waiting for its
+   * commit always is. An utterance the endpointer holds (sound above its threshold) is only on evidence (the acceptance
+   * correction: sound alone held replies for noise until the next turn):
+   *   - the recognizer gave words during it, and not longer ago than WITHHOLD_EVIDENCE.wordsFreshMs; or
+   *   - it is young (under WITHHOLD_EVIDENCE.unconfirmedMs, about the recognizer's measured first-words p95) and dense: at
+   *     least `denseShare` of it, from its start, loud enough to be speech.
+   * Anything else (scattered noise, an echo tail, a sound no words followed in time) is not speech for a reply's start.
+   * FINAL words that arrived outside an utterance are not speech in progress either: nothing would ever end them.
    */
   private personSpeaking(): boolean {
-    return this.endpointer.state !== 'IDLE' || this.backlog.length > 0;
+    if (this.backlog.length > 0) return true;
+    if (this.endpointer.state === 'IDLE') return false;
+    const start = this.endpointer.turnStart;
+    if (start === null) return false;
+    const now = this.uplinkMs;
+    if (this.wordsAtMs !== null && this.wordsAtMs >= start && now - this.wordsAtMs <= WITHHOLD_EVIDENCE.wordsFreshMs) return true;
+    const span = Math.max(now - start, AUDIO_PACKET_MS);
+    return span <= WITHHOLD_EVIDENCE.unconfirmedMs && this.endpointer.speechMs >= span * WITHHOLD_EVIDENCE.denseShare;
   }
 
   /**

@@ -14,9 +14,10 @@ import os
 /// output, sample for sample as it is handed to the system (24 kHz), placed against the microphone by host time.
 ///
 /// Only the MICROPHONE path is processed: QANDEEL's voice reaches the loudspeaker unchanged (no gain, no limiter), as
-/// the voice messages play it. The cleaned microphone gets a fixed make-up of 10 dB (the raw microphone of the default
-/// mode is quieter than the voice-processed one), clipped at full scale. Present only in a build that linked the
-/// library (`aec3/README.md`); `EchoCanceller3.make()` is nil otherwise and the call keeps its voice-chat path.
+/// the voice messages play it. The cleaned microphone's level is set by `MicrophoneLevel` (up to +10 dB for a soft voice,
+/// none for a raised one, never clipped; the acceptance correction of the first build's fixed +10 dB). Present only in a
+/// build that linked the library (`aec3/README.md`); `EchoCanceller3.make()` is nil otherwise and the call keeps its
+/// voice-chat path.
 final class EchoCanceller3 {
   /// Whether this build carries the canceller (the device build that ran `aec3/build-ios-device.sh`).
   static var available: Bool {
@@ -48,7 +49,7 @@ final class EchoCanceller3 {
   private var refStartNs: UInt64 = 0
   private var micStartNs: UInt64 = 0
   private var micSamples: Int64 = 0
-  private let makeup: Float = 3.1623 // +10 dB
+  private var level = MicrophoneLevel()
   private var far = [Int16](repeating: 0, count: 160)
   private var source = [Float](repeating: 0, count: 244)
 
@@ -101,7 +102,7 @@ final class EchoCanceller3 {
       out.withUnsafeMutableBufferPointer { qandeel_aec3_capture(h, $0.baseAddress! + half * 160) }
       micSamples += 160
     }
-    for i in 0..<320 { out[i] = Int16(max(-32768, min(32767, Float(out[i]) * makeup))) }
+    level.apply(&out)
     return out
     #else
     return frame

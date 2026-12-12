@@ -141,7 +141,15 @@ test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it
   const aec = strip(read(`${IOS}/Core/EchoCanceller3.swift`));
   assert.match(aec, /#if QANDEEL_AEC3[\s\S]*@_silgen_name\("qandeel_aec3_create"\)/u, 'the C surface exists only in a build that linked it');
   assert.match(aec, /static let echoGuardDb: Double = -60/u);
-  assert.match(aec, /private let makeup: Float = 3\.1623/u, '+10 dB on the cleaned microphone only');
+  // Acceptance correction (2026-12-12): no fixed make-up; MicrophoneLevel gives up to +10 dB to a soft voice only, never clips.
+  assert.doesNotMatch(aec, /makeup/u, 'the fixed +10 dB make-up is gone');
+  assert.match(aec, /private var level = MicrophoneLevel\(\)/u);
+  assert.match(aec, /level\.apply\(&out\)\n    return out/u, 'the level stage runs on the cleaned microphone only');
+  const micLevel = read('apps/mobile/modules/qandeel-voice-call/ios/Core/MicrophoneLevel.swift');
+  assert.match(micLevel, /static let maxGain: Float = 3\.1623/u);
+  assert.match(micLevel, /static let ceiling: Float = 23_197/u);
+  assert.match(micLevel, /if peak \* g > MicrophoneLevel\.ceiling \{ g = MicrophoneLevel\.ceiling \/ peak \}/u);
+  assert.ok(read('apps/mobile/modules/qandeel-voice-call/ios/Tests/MicrophoneLevelTests.swift').includes('func testTheRoomIsNotLiftedForASecondAfterARaisedVoice()'));
   const kit = strip(read(`${IOS}/Core/CallKitBackend.swift`));
   assert.match(kit, /if EchoCanceller3\.available \{\s*try session\.setCategory\(\.playAndRecord, mode: \.default, options: \[\.allowBluetooth\]\)/u);
   const io = strip(read(`${IOS}/Core/VoiceProcessingAudioIO.swift`));
