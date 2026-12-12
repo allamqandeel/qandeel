@@ -535,7 +535,7 @@ enum T11Aec {
 }
 
 enum T11Variant {
-  static var mode = "voiceChat"
+  static var mode = "measurement"
   static var agc = true
   static var alwaysLevels = false
   /// CONTROL ONLY: the voice processing bypassed (never a candidate setting by itself).
@@ -545,9 +545,9 @@ enum T11Variant {
   static var micMode = "?"
   static var micModeSent = false
   /// No voice-processing unit: the session's own echo-cancelled input instead (iOS 18.2+), when it offers one.
-  static var sessionEcho = false
+  static var sessionEcho = true
   /// The built-in microphone's data source to prefer (a part of its name: Front / Back / Bottom), or empty.
-  static var dataSource = ""
+  static var dataSource = "Bottom"
   /// The microphone gain to ask the session for (0...1) when it lets an app set it; negative: leave it.
   static var inputGain: Double = -1
 }

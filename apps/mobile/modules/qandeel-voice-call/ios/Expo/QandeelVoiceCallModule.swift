@@ -53,7 +53,9 @@ public class QandeelVoiceCallModule: Module {
     AsyncFunction("start") { (options: [String: Any]) throws -> [String: Any?] in
       if let running = self.engine, running.core.isRunning { throw Self.fail("ALREADY_RUNNING") }
       let platformCall = (options["audioOwner"] as? String) == "PLATFORM_CALL"
-      let t11 = options["t11"] as? [String: Any]
+      // Task 11 evaluation build only: a REAL call (no proof options) runs the AEC3 proof-of-concept path.
+      let realCall = options["t11"] == nil
+      let t11: [String: Any]? = (options["t11"] as? [String: Any]) ?? T11Aec3.callPreset
       T11Variant.mode = (t11?["mode"] as? String) ?? "voiceChat"
       T11Variant.agc = (t11?["agc"] as? Bool) ?? true
       T11Variant.alwaysLevels = (t11?["alwaysLevels"] as? Bool) ?? false
@@ -73,6 +75,7 @@ public class QandeelVoiceCallModule: Module {
         if let v = vad["absoluteMinDb"] as? Double { core.vad.absoluteMinDb = v }
         if let v = vad["echoGuardDb"] as? Double { core.vad.echoGuardDb = v }
       }
+      if realCall { core.vad.echoGuardDb = -60 }
       let created: IOSCallEngine
       do {
         created = try IOSCallEngine(options: core, sink: self.makeSink(), ownsSession: !platformCall, speaker: (options["route"] as? String) == "SPEAKER")
@@ -125,11 +128,14 @@ public class QandeelVoiceCallModule: Module {
       return ["mic": mic.count, "ref": ref.count, "sent": sent.count]
     }
 
+    Function("t11Setup") { () -> String in T11Variant.micMode + " | " + (T11Aec.stats?() ?? "-") }
+
     AsyncFunction("t11Stats") { () -> [String: Any] in T11Aec3.resources() }
 
     AsyncFunction("stop") {
       self.engine?.stop("STOPPED_BY_CLIENT")
       self.engine = nil
+      T11Aec3.applyCallStatics()
     }
 
     Function("setMuted") { (muted: Bool) in

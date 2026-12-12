@@ -11,6 +11,10 @@ import os
 
 final class T11Aec3 {
   static let shared = T11Aec3()
+  /// What a real call uses in this evaluation build: no Apple voice processing, measurement mode, the bottom microphone, AEC3.
+  static let callPreset: [String: Any] = ["mode": "measurement", "sessionEcho": true, "aec": true, "makeupDb": 20.0, "dataSource": "Bottom", "agc": true]
+  /// CallKit configures the session before the engine starts: the statics it reads must already hold the preset.
+  static func applyCallStatics() { T11Variant.mode = "measurement"; T11Variant.sessionEcho = true; T11Variant.dataSource = "Bottom"; T11Variant.defaultToSpeaker = false; T11Variant.bypass = false }
   private var handle: UnsafeMutableRawPointer?
   private let lock = OSAllocatedUnfairLock()
   private static let capacity = 96_000

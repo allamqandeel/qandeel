@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 /**
  * RECOVERY-01 Task 11 — on-device diagnostics for the iPhone experience build. VALIDATION ONLY; this branch never merges.
  *
@@ -67,6 +68,15 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
     let expected = Date.now() + 100;
     const lag = setInterval(() => { const now = Date.now(); counters.maxLagMs = Math.max(counters.maxLagMs, now - expected); expected = now + 100; }, 100);
     let sequence = 0;
+    // Evaluation build only: what the call's audio path really is (mode, voice processing, microphone, AEC3 counters).
+    let lastSetup = '';
+    const setupWatch = setInterval(() => {
+      try {
+        const now = String((requireOptionalNativeModule<{ t11Setup(): string }>('QandeelVoiceCall'))?.t11Setup() ?? '');
+        const key = now.split('frames=')[0] ?? '';
+        if (now !== '' && (key !== lastSetup.split('frames=')[0] || Math.random() < 0.1)) { lastSetup = now; noteDiag('CALLSETUP ' + now); }
+      } catch { /* no native module */ }
+    }, 3000);
     const report = setInterval(() => {
       const window = Dimensions.get('window');
       const row = {
@@ -78,7 +88,7 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
       counters.frames = 0; counters.maxLagMs = 0; uiFrames.value = 0; uiMaxGapMs.value = 0;
       void fetch(sink, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(row) }).catch(() => undefined);
     }, 1000);
-    return () => { alive = false; clearInterval(selfTest); clearInterval(lag); clearInterval(report); };
+    return () => { alive = false; clearInterval(selfTest); clearInterval(setupWatch); clearInterval(lag); clearInterval(report); };
   }, [apiBaseUrl, uiFrames, uiMaxGapMs]);
   return <Text pointerEvents="none" style={styles.line}>{line}</Text>;
 }
