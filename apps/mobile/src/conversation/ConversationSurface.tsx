@@ -763,6 +763,33 @@ export function ConversationSurface({
     followedHeight.current = height;
     toEnd(!reduceMotion && !settling.current);
   }, [reduceMotion, state.history]);
+  // RECOVERY-01 Task 11 (Product Owner, device finding 2026-12-12): the reader had to scroll by hand to see the message
+  // they had just sent, and QANDEEL's reply to it. A NEW newest turn, and the arrival of the newest turn's reply, now take
+  // the list to the newest turn whatever the reader's place was: it is their own act (or the answer to it), not an older
+  // page loading above. It is the opening's own follow again (placed, not animated, until the newest turn is on screen),
+  // and the reader's drag still hands the place back; nothing moves while they are choosing messages.
+  const newestExchange = state.exchanges.length > 0 ? state.exchanges[state.exchanges.length - 1]! : null;
+  const newestKey = newestExchange === null ? null : newestExchange.userTurn.id + (newestExchange.reply !== null ? ':reply' : '');
+  const followedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (newestKey === null || followedKey.current === newestKey) return;
+    const first = followedKey.current === null;
+    followedKey.current = newestKey;
+    if (first || !positioned.current || selecting.current) return;
+    nearNewest.current = true;
+    following.current = true;
+    settling.current = true;
+    newestSeen.current = false;
+    followedHeight.current = 0;
+    const mine = (follow.current += 1);
+    const place = (frames: number) => requestAnimationFrame(() => {
+      if (follow.current !== mine) return;
+      list.current?.scrollToEnd({ animated: false });
+      if (frames > 1) place(frames - 1);
+    });
+    list.current?.scrollToEnd({ animated: false });
+    place(3);
+  }, [newestKey]);
 
   // ------------------------------------------------------------------------- depth control
   const doorRef = useRef<View | null>(null);
