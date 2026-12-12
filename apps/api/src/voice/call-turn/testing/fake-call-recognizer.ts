@@ -44,7 +44,7 @@ export const FAKE_CALL_INTERIM = 'INTERIM-NEVER-COMMITTED';
 export class FakeCallRecognizer implements RealtimeRecognition {
   readonly sessions: FakeCallRecognitionSession[] = [];
 
-  constructor(private readonly script: FakeCallScript, private readonly options: { finalDelayMs?: number; openDelayMs?: number; neverAnswer?: boolean } = {}) {}
+  constructor(private readonly script: FakeCallScript, private readonly options: { finalDelayMs?: number; openDelayMs?: number; neverAnswer?: boolean; interims?: 'ALWAYS' | 'NEVER' } = {}) {}
 
   async openStream(request: { readonly language: 'ar_en'; readonly signal: AbortSignal }): Promise<FinalizableRecognitionSession> {
     if (this.options.openDelayMs) await new Promise((resolve) => setTimeout(resolve, this.options.openDelayMs));
@@ -65,7 +65,7 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
 
   constructor(
     private readonly script: FakeCallScript,
-    private readonly options: { finalDelayMs?: number; neverAnswer?: boolean },
+    private readonly options: { finalDelayMs?: number; neverAnswer?: boolean; interims?: 'ALWAYS' | 'NEVER' },
     signal: AbortSignal,
   ) {
     signal.addEventListener('abort', () => this.abort(), { once: true });
@@ -79,7 +79,8 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
   async send(chunk: Buffer): Promise<void> {
     if (this.done) throw new Error('SESSION_ENDED');
     this.bytes += chunk.length;
-    if (this.bytes % (640 * 10) === 0) this.emit({ kind: 'INTERIM', speech: { text: FAKE_CALL_INTERIM, band: 'LOW', startMs: 0, endMs: 0 } });
+    // Task 11: NEVER = a recognizer that hears no words in the sound (noise), so it gives no INTERIM either.
+    if (this.options.interims !== 'NEVER' && this.bytes % (640 * 10) === 0) this.emit({ kind: 'INTERIM', speech: { text: FAKE_CALL_INTERIM, band: 'LOW', startMs: 0, endMs: 0 } });
   }
 
   readonly events: AsyncIterable<StreamingRecognitionEvent> = {

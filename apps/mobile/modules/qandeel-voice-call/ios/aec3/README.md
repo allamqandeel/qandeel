@@ -5,6 +5,11 @@ loudspeaker as the voice messages play it: no ducking, no muffling, no compressi
 from the **microphone only**, by WebRTC's AEC3, before the engine's barge-in detector and the uplink see it. The output
 path is not touched: no gain, no limiter.
 
+The cleaned microphone's level is then set by `Core/MicrophoneLevel.swift` (the acceptance correction, 2026-12-12): up
+to +10 dB for a soft voice, none for a raised one, the level it follows falling 6 dB a second, and a peak ceiling of
+−3 dBFS. It replaced a fixed +10 dB make-up that clipped a raised voice and lifted the room to the server's speech
+threshold in the first acceptance test.
+
 - **Source:** `webrtc-audio-processing` v1.3 (`https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing`),
   commit `8e258a1933d405073c9e6465628a69ac7d2a1f13`, fetched and checked by `build-ios-device.sh`; its abseil-cpp
   dependency through the library's own meson wrap.

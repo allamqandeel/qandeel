@@ -151,7 +151,8 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
    ['failure_line',new Set(['played','played_after_speech','none','not_applicable','person_speaking'])]])],
  // RECOVERY-01 Task 9.1 (WP-E): the voice note's live reply (S8B-04 CP2) - the same gap. Never a person, reply, segment or word.
  ['VOICE_LIVE_REPLY',new Map([['open',new Set(['success','refused_expected','transport_failure'])],['status',new Set(['transport_failure'])],
-   ['stream',new Set(['success','replayed','aborted','transport_failure'])],['cancel',new Set(['success','transport_failure'])],
+   // RECOVERY-01 Task 11 (0234): `archived` = a permanent voice message's reply served from its archive.
+   ['stream',new Set(['success','replayed','archived','aborted','transport_failure'])],['cancel',new Set(['success','transport_failure'])],
    ['synthesis',new Set(['success','refused_expected','overloaded','listener_gone','provider_failure','transport_failure'])]])],
  // RECOVERY-01 Task 9.1 (R-1): the live voice note's transcript (S8B-03 CP1) emitted under this domain and every signal was
  // dropped. Its opening, cancel, an unusable chunk, the finish (success or the unusable reason, lower-cased) and a close

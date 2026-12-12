@@ -53,6 +53,7 @@ export class CallEndpointer {
   private silentSince: number | null = null;
   private turnStartMs: number | null = null;
   private lastSpeechEndMs = 0;
+  private speechMsValue = 0;
 
   constructor(private readonly config: typeof CALL_ENDPOINTING = CALL_ENDPOINTING) {}
 
@@ -63,6 +64,14 @@ export class CallEndpointer {
   /** Where the current turn's speech started (null before it armed). */
   get turnStart(): number | null {
     return this.turnStartMs;
+  }
+
+  /**
+   * RECOVERY-01 Task 11 (acceptance correction): how much of the current turn, from its start, was loud enough to be speech
+   * (ms of frames at or above the threshold; 0 when IDLE). Read-only evidence: it changes none of the endpointer's events.
+   */
+  get speechMs(): number {
+    return this.stateValue === 'IDLE' ? 0 : this.speechMsValue;
   }
 
   /** Where the current turn's speech last ended. */
@@ -79,9 +88,11 @@ export class CallEndpointer {
       if (this.speechRun === 0) this.runStartMs = captureMs;
       this.speechRun += frameMs;
       this.silentSince = null;
+      if (this.stateValue !== 'IDLE') this.speechMsValue += frameMs;
       if (this.speechRun >= minSpeechMs) {
         if (this.stateValue === 'IDLE') {
           this.turnStartMs = this.runStartMs;
+          this.speechMsValue = this.speechRun;
           events.push({ kind: 'SPEECH_START', atMs: this.runStartMs });
         } else if (this.stateValue === 'FINALIZING' || this.stateValue === 'PENDING_COMMIT') {
           events.push({ kind: 'RESUMED', atMs: this.runStartMs });

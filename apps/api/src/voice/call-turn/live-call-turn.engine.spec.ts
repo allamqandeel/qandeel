@@ -36,6 +36,7 @@ function attentionBinding(attention: LiveCallAttention | undefined): LiveCallAtt
 function harness(script: Array<string | FakeCallLine>, options: {
   disposition?: 'ALLOW' | 'GUIDED' | 'BLOCK'; bind?: boolean; finalDelayMs?: number; conversation?: LiveCallConversation;
   failureLine?: CallFailureLine | null; store?: InMemoryCallTurnStore; epoch?: number; attention?: LiveCallAttention; protocolVersion?: number;
+  interims?: 'ALWAYS' | 'NEVER';
 } = {}) {
   const store = options.store ?? new InMemoryCallTurnStore();
   const binding = new LiveCallConversationBinding();
@@ -63,7 +64,7 @@ function harness(script: Array<string | FakeCallLine>, options: {
       },
     });
   }
-  const recognizer = new FakeCallRecognizer(script.map((line) => (typeof line === 'string' ? { text: line } : line)), { finalDelayMs: options.finalDelayMs ?? 5 });
+  const recognizer = new FakeCallRecognizer(script.map((line) => (typeof line === 'string' ? { text: line } : line)), { finalDelayMs: options.finalDelayMs ?? 5, interims: options.interims });
   const engine = new LiveCallTurnEngine(store, binding, recognizer, fakeCallSynthesisRoute(new FakeCallSynthesis()), undefined, undefined, options.failureLine ?? null, attentionBinding(options.attention));
   const observed: CallTurnObservation[] = [];
   engine.observe((o) => observed.push(o));
@@ -751,6 +752,62 @@ describe('RECOVERY-01 Task 11 the call turn engine: QANDEEL never starts a reply
     expect(audioOf(h, 1)).toEqual([]);
     expect(h.store.commits.map((c) => c.content)).toEqual(['احكيلي عن يومك', 'لسه بتكلم']);
     expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'INTERRUPTED', reason: 'NEXT_TURN', heardMarkMs: 0 });
+  });
+
+  // Task 11 acceptance correction (2026-12-12): on the iPhone, sound that was not speech (noise, an echo tail) held ready
+  // replies until the person's next turn closed them. The start is held only on evidence, and never for ever.
+  /** Turn 1 committed; a sound the recognizer finds no words in is heard when its reply is ready. */
+  const readyOverSound = async (soundMs: number) => {
+    const h = harness(['احكيلي عن يومك', []], { conversation: slowReply(200), interims: 'NEVER' });
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => h.channel.of('TURN_COMMITTED').length === 1);
+    await h.speak('loud', soundMs);
+    await until(() => withheld(h).length === 1);
+    return h;
+  };
+
+  it('(g) scattered noise with no words never holds a ready reply: it starts while the noise goes on, no turn', async () => {
+    const h = await readyOverSound(120);
+    expect(audioOf(h, 1)).toEqual([]);
+    // Bursts that never leave 800 ms of silence: the endpointer never settles, as in the acceptance calls.
+    for (let i = 0; i < 6 && audioOf(h, 1).length === 0; i += 1) {
+      await h.speak('quiet', 380);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      if (audioOf(h, 1).length === 0) await h.speak('loud', 120);
+    }
+    await until(() => audioOf(h, 1).length > 0);
+    expect(withheld(h)).toEqual(['1:WITHHELD', '1:RELEASED']);
+    expect(audioOf(h, 1)[0]!.chunkSeq).toBe(0);
+    expect(h.channel.of('TURN_COMMITTED')).toHaveLength(1);
+    expect(h.observed.some((o) => o.kind === 'FAILURE_LINE')).toBe(false);
+    h.stream.close();
+  });
+
+  it('(h) a dense sound is held as a person starting to speak while words may still come (2.5 s), then the reply starts', async () => {
+    const h = await readyOverSound(100);
+    await h.speak('loud', 1_900); // 2 s of dense sound and no words yet: never talked over
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(audioOf(h, 1)).toEqual([]);
+    expect(withheld(h)).toEqual(['1:WITHHELD']);
+    await h.speak('loud', 700); // past the recognizer's measured p95 with no words: not speech for a reply's start
+    await until(() => audioOf(h, 1).length > 0);
+    expect(withheld(h)).toEqual(['1:WITHHELD', '1:RELEASED']);
+    expect(h.channel.of('TURN_COMMITTED')).toHaveLength(1);
+    h.stream.close();
+  });
+
+  it('(i) words from the recognizer keep the start held past 2.5 s while the person goes on; their turn closes the reply', async () => {
+    const h = await pausedMidThought(['كنت عايز أقول', 'إن الموضوع ده مهم']);
+    await h.speak('loud', 3_000);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(audioOf(h, 1)).toEqual([]);
+    expect(withheld(h)).toEqual(['1:WITHHELD']);
+    await h.speak('quiet', 1_000);
+    await until(() => h.channel.of('TURN_COMMITTED').length === 2);
+    expect(unheard(h)).toEqual(['1:withheld_person_speaking']);
+    expect(audioOf(h, 1)).toEqual([]);
+    h.stream.close();
   });
 
   it('(f) the PROTOCOL observation carries the version the connection negotiated (1 when it names none)', () => {
