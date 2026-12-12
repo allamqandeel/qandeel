@@ -68,6 +68,9 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
     let expected = Date.now() + 100;
     const lag = setInterval(() => { const now = Date.now(); counters.maxLagMs = Math.max(counters.maxLagMs, now - expected); expected = now + 100; }, 100);
     let sequence = 0;
+    // Evaluation build only: the call's local barge-ins, holds and resumes, counted for the Protocol v4 proof.
+    const callNative = requireOptionalNativeModule<{ addListener(e: string, l: (p: Record<string, unknown>) => void): { remove(): void } }>('QandeelVoiceCall');
+    const callSubs = callNative === null ? [] : ['onBargeIn', 'onHold', 'onResume'].map((name) => callNative.addListener(name, (p) => noteDiag('CALLEV ' + name + ' ' + JSON.stringify(p).slice(0, 150))));
     // Evaluation build only: what the call's audio path really is (mode, voice processing, microphone, AEC3 counters).
     let lastSetup = '';
     const setupWatch = setInterval(() => {
@@ -88,7 +91,7 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
       counters.frames = 0; counters.maxLagMs = 0; uiFrames.value = 0; uiMaxGapMs.value = 0;
       void fetch(sink, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(row) }).catch(() => undefined);
     }, 1000);
-    return () => { alive = false; clearInterval(selfTest); clearInterval(setupWatch); clearInterval(lag); clearInterval(report); };
+    return () => { alive = false; for (const s of callSubs) s.remove(); clearInterval(selfTest); clearInterval(setupWatch); clearInterval(lag); clearInterval(report); };
   }, [apiBaseUrl, uiFrames, uiMaxGapMs]);
   return <Text pointerEvents="none" style={styles.line}>{line}</Text>;
 }

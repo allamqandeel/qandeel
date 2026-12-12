@@ -61,6 +61,7 @@ public class QandeelVoiceCallModule: Module {
       T11Variant.alwaysLevels = (t11?["alwaysLevels"] as? Bool) ?? false
       T11Variant.bypass = (t11?["bypass"] as? Bool) ?? false
       T11Variant.micModeSent = false
+      T11Variant.outputGain = Float(pow(10, ((t11?["outputGainDb"] as? Double) ?? 0) / 20))
       T11Variant.inputGain = (t11?["inputGain"] as? Double) ?? -1
       if (t11?["record"] as? Bool) ?? false { T11Rec.begin() } else { T11Rec.end() }
       T11Variant.sessionEcho = (t11?["sessionEcho"] as? Bool) ?? false

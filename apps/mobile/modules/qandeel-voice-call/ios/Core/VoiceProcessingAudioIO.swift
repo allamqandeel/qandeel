@@ -304,7 +304,10 @@ final class VoiceProcessingAudioIO {
         outputRead += 1
       }
       if gain < target { gain = min(target, gain + step) } else if gain > target { gain = max(target, gain - step) }
-      out[i] = sample * gain
+      var y = sample * gain * T11Variant.outputGain
+      // Task 11 evaluation only: a soft limiter above 0.7 of full scale, so a make-up of Cruz's level cannot clip.
+      if T11Variant.outputGain != 1 { let m = abs(y); if m > 0.7 { y = (y < 0 ? -1 : 1) * (0.7 + 0.3 * tanh((m - 0.7) / 0.3)) } }
+      out[i] = y
     }
     T11Aec.pushRef?(UnsafePointer(out), frames, VoiceProcessingAudioIO.hostToNs(timestamp.pointee.mHostTime))
     if T11Rec.on {

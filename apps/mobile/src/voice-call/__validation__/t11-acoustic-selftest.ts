@@ -37,7 +37,7 @@ async function packetsAt(sink: string, gain: string): Promise<string[]> {
 }
 
 export async function runAcousticSelfTest(sink: string, order: string, note: (line: string) => void): Promise<void> {
-  const o: Record<string, string> = { id: '0', gain: '0', cg: '0', settle: '0', onA: '5', on: '10', guard: '-18', prime: '0', pn: '-50', raw: '0', rec: '0', ig: '-1', aec: '0', mk: '20', lead: '0', src: '', stop: '0', abs: '-50', fm: '10' };
+  const o: Record<string, string> = { id: '0', gain: '0', cg: '0', settle: '0', onA: '5', on: '10', guard: '-18', prime: '0', pn: '-50', raw: '0', rec: '0', ig: '-1', aec: '0', mk: '20', lead: '0', src: '', stop: '0', abs: '-50', fm: '10', og: '0' };
   for (const part of order.trim().split(' ')) { const at = part.indexOf('='); if (at > 0) o[part.slice(0, at)] = part.slice(at + 1); }
   const native = requireOptionalNativeModule<EngineNative>('QandeelVoiceCall');
   const tag = 'ac' + o.id;
@@ -58,7 +58,7 @@ export async function runAcousticSelfTest(sink: string, order: string, note: (li
     const primer = o.prime === '1' ? (await packetsAt(sink, String(Number(o.gain) - 20))).slice(0, 25)
       : o.prime === '2' ? ((await (await fetch(sink + '/selftest-opus?noise=' + encodeURIComponent(o.pn!))).json()) as { packets: string[] }).packets : [];
     await native.start({ audioOwner: 'PROOF', route: 'SPEAKER', bargeIn: o.stop === '1' ? 'STOP' : 'REPORT_ONLY', vad: { echoGuardDb: Number(o.guard), onsetFrames: Number(o.on), absoluteMinDb: Number(o.abs), floorMarginDb: Number(o.fm) },
-      t11: { mode: o.raw === '1' ? 'default' : o.raw === '2' ? 'measurement' : 'voiceChat', agc: true, alwaysLevels: true, sessionEcho: o.raw === '1' || o.raw === '2', record: o.rec === '1', aec: o.aec === '1', makeupDb: Number(o.mk), leadMs: Number(o.lead), dataSource: o.src, inputGain: Number(o.ig), clientGainDb: Number(o.cg), settleMs: Number(o.settle), onsetAudible: Number(o.onA) } });
+      t11: { mode: o.raw === '1' ? 'default' : o.raw === '2' ? 'measurement' : 'voiceChat', agc: true, alwaysLevels: true, sessionEcho: o.raw === '1' || o.raw === '2', record: o.rec === '1', aec: o.aec === '1', makeupDb: Number(o.mk), leadMs: Number(o.lead), dataSource: o.src, outputGainDb: Number(o.og), inputGain: Number(o.ig), clientGainDb: Number(o.cg), settleMs: Number(o.settle), onsetAudible: Number(o.onA) } });
     note(tag + ' started ' + order.trim().slice(9));
     note(tag + ' STAT0 ' + JSON.stringify(await native.t11Stats()));
     // 8 s without a reply: the person's speech alone (the PC's speakers), which also fixes the two clocks' offset.

@@ -550,4 +550,6 @@ enum T11Variant {
   static var dataSource = "Bottom"
   /// The microphone gain to ask the session for (0...1) when it lets an app set it; negative: leave it.
   static var inputGain: Double = -1
+  /// A linear make-up of the reply's level at the output (1 = none), with a soft limiter; evaluation only.
+  static var outputGain: Float = 1
 }
