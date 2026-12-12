@@ -38,7 +38,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import {
   AccessibilityInfo,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -663,6 +665,18 @@ export function ConversationSurface({
     announced.current = { submission: phase, refused: state.refused, failed, replies, history: state.history };
   }, [state, copy]);
 
+  // RECOVERY-01 Task 11 (device finding, 2026-12-12, iPhone): with the keyboard up, the composer kept the home
+  // indicator's inset below its line, an empty band between the field and the keyboard. The keyboard covers that area,
+  // so the inset is dropped while it is up. iOS only: Android's accepted layout is not touched.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const composerBottomInset = keyboardUp ? 0 : insets.bottom;
+
   // -------------------------------------------------------------------------------- scrolling
   // Open at the newest turn; follow a new reply down only when the reader is already near it; never
   // pull a reader away from older turns they are reading. Older pages load as the top approaches.
@@ -746,6 +760,18 @@ export function ConversationSurface({
         if (frames > 1) again(frames - 1);
       });
       again(2);
+      // RECOVERY-01 Task 11 (device finding, 2026-12-12, iPhone): the surface opened in the middle of the conversation.
+      // A placement the native list clamps short is followed by no further change of height, so nothing placed it again.
+      // While the opening's follow is still settling (the newest turn not on screen yet) the placement is repeated on
+      // a short timer, for at most three seconds, and stops at once when the reader drags or the newest turn is seen.
+      if (!animated) {
+        const settle = (left: number) => setTimeout(() => {
+          if (follow.current !== mine || !settling.current) return;
+          list.current?.scrollToEnd({ animated: false });
+          if (left > 1) settle(left - 1);
+        }, 120);
+        settle(25);
+      }
     };
     if (!positioned.current) {
       if (state.history !== 'LOADING') {
@@ -789,6 +815,12 @@ export function ConversationSurface({
     });
     list.current?.scrollToEnd({ animated: false });
     place(3);
+    const settle = (left: number) => setTimeout(() => {
+      if (follow.current !== mine || !settling.current) return;
+      list.current?.scrollToEnd({ animated: false });
+      if (left > 1) settle(left - 1);
+    }, 120);
+    settle(25);
   }, [newestKey]);
 
   // ------------------------------------------------------------------------- depth control
@@ -1077,7 +1109,7 @@ export function ConversationSurface({
       {selection !== null ? null : composerOverride !== null ? (
         <View
           testID="qandeel-conversation-composer-override"
-          style={{ backgroundColor: palette.field, paddingTop: 10, paddingBottom: insets.bottom + 10, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }}
+          style={{ backgroundColor: palette.field, paddingTop: 10, paddingBottom: composerBottomInset + 10, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }}
         >
           {composerOverride}
         </View>
@@ -1087,7 +1119,7 @@ export function ConversationSurface({
         style={{
           backgroundColor: palette.field,
           paddingTop: 10,
-          paddingBottom: insets.bottom + 10,
+          paddingBottom: composerBottomInset + 10,
           paddingLeft: insets.left + 20,
           paddingRight: insets.right + 14,
           flexDirection: endSide === 'right' ? 'row' : 'row-reverse',
