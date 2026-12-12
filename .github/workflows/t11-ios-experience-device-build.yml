@@ -1,0 +1,112 @@
+name: Task 11 iOS experience device build (unsigned)
+
+# RECOVERY-01 Task 11 (iOS REAL EXPERIENCE). VALIDATION ONLY; lives on a build branch that never merges.
+#
+# Builds the Product for a PHYSICAL iPhone (arm64, Release, the iphoneos SDK) with the Task 11 experience entry as its
+# root, UNSIGNED, and uploads it as an .ipa. Signing happens on the device owner's PC with the owner's own free Apple
+# account; no certificate, profile, token or address is used or produced here. The repository is public, so this build
+# carries NOTHING private: the experience's origins and identity are a file placed in the app on the owner's PC after
+# download (`qandeel-experience.json`); without it the app starts nothing.
+#
+# The Product's bundle identity and entitlements in the repository are untouched. Only this ephemeral checkout changes:
+# the mobile manifest's `main`, and two keys of the generated Info.plist (a display name that tells the experience build
+# from the Product, and the local-network purpose text, because the experience's servers are on the home network).
+on:
+  push:
+    branches: ['qre/task-11-ios-experience-build', 'qre/task-11-ios-final-build']
+  workflow_dispatch:
+concurrency:
+  group: t11-ios-experience-device-build-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CI: 1
+  EXPO_NO_TELEMETRY: 1
+jobs:
+  device-build:
+    name: Unsigned arm64 device app (Release, iphoneos)
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Stop Spotlight indexing on this ephemeral runner
+        run: sudo mdutil -a -i off || echo "mdutil did not answer; indexing is unchanged"
+      - name: Select Xcode 26.6 explicitly (never the runner default)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version | grep -x 'Xcode 26.6'
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - {name: Install dependencies from the root lockfile, run: npm ci}
+      - name: Select the Task 11 experience entry (this ephemeral checkout only; recorded)
+        run: |
+          node -e "const fs=require('fs');const f='apps/mobile/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));if(p.main!=='expo-router/entry')throw new Error('main is not the Product entry');p.main='src/voice-call/__validation__/t11-experience-entry.tsx';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+          grep -n '"main"' apps/mobile/package.json
+      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - name: Mark the experience build (display name, local-network purpose; this checkout only)
+        run: |
+          plist="$(ls apps/mobile/ios/*/Info.plist | grep -v Pods | head -n 1)"
+          echo "plist=$plist"
+          /usr/libexec/PlistBuddy -c 'Delete :CFBundleDisplayName' "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleDisplayName string QANDEEL iOS Experience' "$plist"
+          /usr/libexec/PlistBuddy -c 'Delete :NSLocalNetworkUsageDescription' "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :NSLocalNetworkUsageDescription string This evaluation build reaches the QANDEEL servers on your own network.' "$plist"
+          mkdir -p "$RUNNER_TEMP/out"
+          plutil -p "$plist" > "$RUNNER_TEMP/out/Info.plist.txt"
+          for e in apps/mobile/ios/*/*.entitlements; do echo "== $e"; cat "$e"; done > "$RUNNER_TEMP/out/project-entitlements.txt" 2>&1 || true
+      - name: Build WebRTC AEC3 for the device (pinned source; linked by the pod only when present)
+        run: |
+          brew install meson ninja
+          bash apps/mobile/modules/qandeel-voice-call/ios/aec3/build-ios-device.sh
+          test -f apps/mobile/modules/qandeel-voice-call/ios/aec3/build/libqandeelaec3.a
+      - name: Install CocoaPods dependencies
+        working-directory: apps/mobile/ios
+        run: |
+          pod install
+          # The call's AEC3 path is compiled in only when the pod saw the library.
+          grep -l -- '-DQANDEEL_AEC3' "Pods/Target Support Files/QandeelVoiceCall/"*.xcconfig
+      - name: Build the Release device app, unsigned
+        run: |
+          set -o pipefail
+          workspace="$(ls -d apps/mobile/ios/*.xcworkspace | head -n 1)"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          echo "workspace=$workspace scheme=$scheme"
+          xcodebuild -quiet -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath apps/mobile/ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          app="$(find apps/mobile/ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$app"
+          echo "IOS_APP_PATH=$app" >> "$GITHUB_ENV"
+      - name: Package the .ipa and record what it is
+        run: |
+          out="$RUNNER_TEMP/out"
+          exe="$IOS_APP_PATH/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$IOS_APP_PATH/Info.plist")"
+          test -f "$IOS_APP_PATH/main.jsbundle"
+          test ! -e "$IOS_APP_PATH/qandeel-experience.json"
+          {
+            echo "head=$(git rev-parse HEAD)"
+            echo "entry=src/voice-call/__validation__/t11-experience-entry.tsx"
+            xcodebuild -version
+            echo "bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$IOS_APP_PATH/Info.plist")"
+            echo "minimum_os=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$IOS_APP_PATH/Info.plist")"
+            echo "background_modes=$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$IOS_APP_PATH/Info.plist" | tr '\n' ' ')"
+            echo "archs=$(lipo -archs "$exe")"
+            echo "plugins=$(ls "$IOS_APP_PATH/PlugIns" 2>/dev/null | tr '\n' ' ')"
+            echo "frameworks=$(ls "$IOS_APP_PATH/Frameworks" 2>/dev/null | tr '\n' ' ')"
+            echo "app_size=$(du -sh "$IOS_APP_PATH" | cut -f1)"
+            echo "aec3_linked=$(nm "$exe" 2>/dev/null | grep -c " T _qandeel_aec3_create$")"
+          } | tee "$out/build.txt"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$IOS_APP_PATH" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$out/qandeel-t11-experience-unsigned.ipa" Payload)
+          shasum -a 256 "$out/qandeel-t11-experience-unsigned.ipa" | tee "$out/SHA256SUMS.txt"
+      - name: Upload the unsigned app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t11-ios-experience-unsigned-${{ github.sha }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: warn
+          retention-days: 14
