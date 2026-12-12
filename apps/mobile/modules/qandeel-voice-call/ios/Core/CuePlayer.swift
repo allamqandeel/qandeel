@@ -87,6 +87,7 @@ final class CuePlayer {
   /// The contract's provider-free fallback (D-05-02): `T5` two notes, `T1` three, 660 Hz, 140 ms each with 90 ms between,
   /// at −20 dBFS, with 10 ms raised-cosine edges. No file, no provider.
   static func tone(_ kind: String, rate: Int = Int(DownlinkOpusDecoder.rate)) -> [Int16] {
+    if kind == "CONNECT" { return connectSweep(rate: rate) }
     let notes = kind == "T1" ? 3 : 2
     let note = rate * 140 / 1000
     let gap = rate * 90 / 1000
@@ -102,6 +103,29 @@ final class CuePlayer {
         else { env = 1.0 }
         out[start + i] = Int16((amplitude * env * sin(2 * Double.pi * 660.0 * Double(i) / Double(rate))).rounded())
       }
+    }
+    return out
+  }
+}
+
+extension CuePlayer {
+  /// RECOVERY-01 Task 11 (connect sound): one soft rising sweep across the speech band (300 Hz → 4 kHz and its octave,
+  /// 360 ms, −22 dBFS peak, 30 ms raised-cosine edges). Broadband on purpose: an echo canceller adapts only where its
+  /// reference has energy, so a single-frequency beep would leave the rest of the speech band unlearnt.
+  static func connectSweep(rate: Int) -> [Int16] {
+    let n = rate * 360 / 1000
+    let edge = rate * 30 / 1000
+    let amplitude = 32767.0 * pow(10.0, -22.0 / 20.0)
+    let f0 = 300.0, f1 = 4000.0, span = Double(n) / Double(rate), k = log(f1 / f0)
+    var out = [Int16](repeating: 0, count: n)
+    for i in 0..<n {
+      let t = Double(i) / Double(rate)
+      let phase = 2 * Double.pi * f0 * span / k * (exp(t / span * k) - 1)
+      let env: Double
+      if i < edge { env = 0.5 - 0.5 * cos(Double.pi * Double(i) / Double(edge)) }
+      else if i >= n - edge { env = 0.5 - 0.5 * cos(Double.pi * Double(n - 1 - i) / Double(edge)) }
+      else { env = 1.0 }
+      out[i] = Int16((amplitude * env * (0.8 * sin(phase) + 0.2 * sin(2 * phase))).rounded())
     }
     return out
   }
