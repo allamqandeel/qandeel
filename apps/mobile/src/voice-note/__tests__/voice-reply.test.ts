@@ -8,8 +8,9 @@
 import { createManualForegroundSignal, type ConversationExchangeView } from '../../runtime-entry';
 import type { VoiceLiveReplyRead, VoiceNoteApiClient } from '../voice-note-api';
 import type { VoiceNotePlayer, VoiceNotePlayerPort, VoiceNotePlayerStatus } from '../voice-note-playback';
-import { replyAudioDelivery } from '../voice-note-runtime';
-import { createVoiceReplies, VOICE_REPLY_LOAD_TIMEOUT_MS, VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS } from '../voice-reply';
+import { rememberedReplies, replyAudioDelivery } from '../voice-note-runtime';
+import { createEphemeralVoiceDraftKeyValue } from '../voice-draft-store';
+import { createVoiceReplies, type VoiceRepliesMemory, VOICE_REPLY_LOAD_TIMEOUT_MS, VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS } from '../voice-reply';
 
 const TURN = 't0000000-0000-4000-8000-000000000001';
 const REPLY = 'r0000000-0000-4000-8000-000000000001';
@@ -18,7 +19,7 @@ const ANSWER = { userTurn: { id: TURN, content: 'نص', idempotencyKey: null, cr
 const status = (view: Partial<Extract<VoiceLiveReplyRead, { kind: 'STATUS' }>['view']>): VoiceLiveReplyRead =>
   ({ kind: 'STATUS', view: { state: 'STREAMING', finalDurationMs: null, text: null, ...view } });
 
-function harness({ inFront = true, delivery = undefined as 'stream' | 'ranged' | undefined } = {}) {
+function harness({ inFront = true, delivery = undefined as 'stream' | 'ranged' | undefined, autoplay = undefined as boolean | undefined, remembered = undefined as VoiceRepliesMemory | undefined } = {}) {
   const reads: VoiceLiveReplyRead[] = [];
   const waiting: ((read: VoiceLiveReplyRead) => void)[] = [];
   const cancels: string[] = [];
@@ -56,6 +57,8 @@ function harness({ inFront = true, delivery = undefined as 'stream' | 'ranged' |
     api, player: port, authorization: () => ({ Authorization: 'Bearer test' }), foreground, isCurrent: () => true,
     onExchange: (_turn, exchange) => exchanges.push(exchange),
     ...(delivery === undefined ? {} : { delivery }),
+    ...(autoplay === undefined ? {} : { autoplay }),
+    ...(remembered === undefined ? {} : { remembered }),
     setTimer: (callback, ms) => {
       const t = { callback, ms, live: true };
       timers.push(t);
@@ -78,6 +81,52 @@ function harness({ inFront = true, delivery = undefined as 'stream' | 'ranged' |
   const item = () => replies.getState().replies[TURN];
   return { replies, players, foreground, exchanges, cancels, timers, flush, answer, item };
 }
+
+describe('RECOVERY-01 Task 11 — the iOS reply bar: played by the reader, and still there after the app is opened again', () => {
+  it('without autoplay a started reply rests, unplayed, until the reader plays it', async () => {
+    const h = harness({ delivery: 'ranged', autoplay: false });
+    h.replies.start(TURN, REPLY);
+    await h.flush();
+    expect(h.players).toHaveLength(0);
+    expect(h.item()!.phase).toBe('PAUSED');
+    await h.answer(status({ state: 'COMPLETE', finalDurationMs: 7400, text: 'نص' }));
+    expect(h.item()!.durationMs).toBe(7400);
+    await h.replies.toggle(TURN);
+    expect(h.players).toHaveLength(1);
+    expect(h.players[0]!.calls).toEqual(['play']);
+    h.players[0]!.report({ playing: true, positionMs: 2500 });
+    expect(h.item()!.positionMs).toBe(2500);
+  });
+
+  it('a reply is remembered by its ids; a new runtime brings it back at rest, reads whether its audio is kept, and never adopts its answer again', async () => {
+    const kv = createEphemeralVoiceDraftKeyValue();
+    const first = harness({ autoplay: false, remembered: rememberedReplies(kv, 'owner-1', 'session-1') });
+    first.replies.start(TURN, REPLY);
+    await first.flush();
+    const stored = await kv.getItem('voice-replies:owner-1:session-1');
+    expect(JSON.parse(stored ?? '[]')).toEqual([{ turnId: TURN, replyId: REPLY }]);
+    expect(stored).not.toMatch(/نص/u); // ids only, never words
+    const again = harness({ autoplay: false, remembered: rememberedReplies(kv, 'owner-1', 'session-1') });
+    await again.flush();
+    expect(again.item()!.phase).toBe('PAUSED');
+    await again.answer(status({ state: 'COMPLETE', finalDurationMs: 5000, text: 'نص' }));
+    expect(again.item()!.final).toBe(true);
+    expect(again.exchanges).toHaveLength(0);
+    // Another Session's list is its own.
+    const other = harness({ autoplay: false, remembered: rememberedReplies(kv, 'owner-1', 'session-2') });
+    await other.flush();
+    expect(other.item()).toBeUndefined();
+  });
+
+  it('a remembered reply whose audio is no longer kept is GONE (its words are shown, not a bar)', async () => {
+    const kv = createEphemeralVoiceDraftKeyValue();
+    await kv.setItem('voice-replies:o:s', JSON.stringify([{ turnId: TURN, replyId: REPLY }]));
+    const h = harness({ autoplay: false, remembered: rememberedReplies(kv, 'o', 's') });
+    await h.flush();
+    await h.answer({ kind: 'NOT_FOUND' } as VoiceLiveReplyRead);
+    expect(h.item()!.phase).toBe('GONE');
+  });
+});
 
 describe('S8B-04 CP2 — the automatic voice reply', () => {
   it('RECOVERY-01 Task 11: on iOS the reply is asked for as a ranged delivery (whole, by byte range), with the longer bound; Android streams as before', async () => {

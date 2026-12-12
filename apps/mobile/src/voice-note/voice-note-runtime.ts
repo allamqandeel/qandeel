@@ -15,6 +15,7 @@ import {
   createVoiceDraftStore,
   type VoiceDraftFiles,
   type VoiceDraftStore,
+  type VoiceDraftKeyValue,
 } from './voice-draft-store';
 import type { VoiceNoteApiClient } from './voice-note-api';
 import { createVoiceNoteCapture, type VoiceRecorderPort } from './voice-note-capture';
@@ -25,7 +26,7 @@ import { createCaptureScreenHold, createExpoVoiceRecorderPort } from './voice-no
 import { createVoiceNoteSession, withRecordingDeleted, type VoiceNoteSession } from './voice-note-session';
 import { createVoiceLiveNotes, type VoicePcmStreamPort } from './voice-live-note';
 import { createExpoVoicePcmStreamPort } from './voice-pcm-stream-port';
-import { createVoiceReplies } from './voice-reply';
+import { createVoiceReplies, type VoiceRepliesMemory } from './voice-reply';
 
 export interface VoiceNoteDevice {
   readonly store: VoiceDraftStore;
@@ -35,6 +36,8 @@ export interface VoiceNoteDevice {
   readonly screen: { hold(): void; release(): void };
   /** S8B-04 (CP2, D-S1): the PCM stream beside the recorder for the live note; null: no live note on this device. */
   readonly pcmStream: VoicePcmStreamPort | null;
+  /** RECOVERY-01 Task 11: where the replies a Session's notes received are remembered (ids only); null: not remembered. */
+  readonly replyMemory?: VoiceDraftKeyValue | null;
 }
 
 /**
@@ -49,12 +52,45 @@ export function liveNoteStreamBesideRecorder(os: string): boolean {
   return os !== 'ios';
 }
 
+/** RECOVERY-01 Task 11: the phone's list of a Session's voice replies (reply ids only; never words or audio). */
+const VOICE_REPLY_MEMORY_DATABASE_NAME = 'qandeel-voice-replies';
+const VOICE_REPLY_MEMORY_LIMIT = 40;
+export function rememberedReplies(kv: VoiceDraftKeyValue, owner: string, sessionId: string): VoiceRepliesMemory {
+  const key = `voice-replies:${owner}:${sessionId}`;
+  let list: { turnId: string; replyId: string }[] | null = null;
+  const read = async () => {
+    if (list !== null) return list;
+    try {
+      const parsed: unknown = JSON.parse((await kv.getItem(key)) ?? '[]');
+      list = Array.isArray(parsed)
+        ? parsed.filter((e): e is { turnId: string; replyId: string } => typeof e?.turnId === 'string' && typeof e?.replyId === 'string')
+        : [];
+    } catch {
+      list = [];
+    }
+    return list;
+  };
+  let writing: Promise<void> = Promise.resolve();
+  return {
+    load: async () => [...(await read())],
+    remember(turnId, replyId) {
+      writing = writing.then(async () => {
+        const next = (await read()).filter((e) => e.turnId !== turnId);
+        next.push({ turnId, replyId });
+        list = next.slice(-VOICE_REPLY_MEMORY_LIMIT);
+        await kv.setItem(key, JSON.stringify(list));
+      }).catch(() => undefined);
+    },
+  };
+}
+
 /** The platform's parts. Building them touches nothing: the store opens, and a recorder is made, on first use. */
 export function createDeviceVoiceNotes(): VoiceNoteDevice {
   const files = createDeviceVoiceDraftFiles();
   return {
     files,
     store: createVoiceDraftStore(createVoiceDraftKeyValue(), files),
+    replyMemory: createVoiceDraftKeyValue(VOICE_REPLY_MEMORY_DATABASE_NAME),
     recorder: createExpoVoiceRecorderPort,
     player: createExpoVoiceNotePlayerPort(),
     screen: createCaptureScreenHold(),
@@ -155,6 +191,7 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
     delivery: replyAudioDelivery(Platform.OS),
     // RECOVERY-01 Task 11 (PO, 2026-12-12): on iOS the reply is an audio bar the reader plays; Android as accepted.
     autoplay: Platform.OS !== 'ios',
+    ...(device.replyMemory ? { remembered: rememberedReplies(device.replyMemory, owner, sessionId) } : {}),
     onExchange: (turnId, exchange) => {
       const held = provisional.get(turnId);
       provisional.delete(turnId);
