@@ -21,8 +21,10 @@ struct Handle { rtc::scoped_refptr<webrtc::AudioProcessing> apm; };
 }  // namespace
 
 extern "C" {
-void* t11_aec3_create(void) {
+// external_delay != 0: the caller states the echo delay on every capture frame (AEC3 skips its own delay search).
+void* t11_aec3_create_ex(int external_delay) {
   webrtc::EchoCanceller3Config c;
+  c.delay.use_external_delay_estimator = external_delay != 0;
   auto* h = new Handle();
   h->apm = webrtc::AudioProcessingBuilder().SetEchoControlFactory(std::make_unique<Factory>(c)).Create();
   webrtc::AudioProcessing::Config cfg;
@@ -35,6 +37,7 @@ void* t11_aec3_create(void) {
   h->apm->ApplyConfig(cfg);
   return h;
 }
+void* t11_aec3_create(void) { return t11_aec3_create_ex(0); }
 // The audio about to be played (160 samples). Call before the capture frame it will echo into.
 void t11_aec3_render(void* p, const short* far160) {
   auto* h = static_cast<Handle*>(p);

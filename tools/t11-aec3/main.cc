@@ -97,6 +97,7 @@ int main(int argc, char** argv) {
     {"audibility.hf", [&](float v) { c.echo_audibility.audibility_threshold_hf = v; }},
     {"hb.max_gain_during_echo", [&](float v) { s.high_bands_suppression.max_gain_during_echo = v; }},
     {"delay.default", [&](float v) { c.delay.default_delay = static_cast<size_t>(v); }},
+    {"delay.external", [&](float v) { c.delay.use_external_delay_estimator = v != 0; }},
     {"delay.headroom_samples", [&](float v) { c.delay.delay_headroom_samples = static_cast<size_t>(v); }},
     {"hp", [&](float v) { high_pass = v != 0; }},
     {"ns", [&](float v) { noise = v != 0; }},
