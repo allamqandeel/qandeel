@@ -78,3 +78,13 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     await expect(new CognitiveConsentService(api(() => { throw new Error('down'); }) as never).act(U, 'withdraw', { commandId: C })).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
+
+describe('INTEL-SEMANTIC-REVIEW-01 cognition module wiring', () => {
+  it('is a resolved import of the post-response module (no import-order cycle at load)', async () => {
+    const { PostResponseIntelligenceModule } = await import('../post-response-intelligence/post-response-intelligence.module');
+    const { CognitionModule } = await import('./cognition.module');
+    const imports = Reflect.getMetadata('imports', PostResponseIntelligenceModule) as unknown[];
+    expect(imports).toContain(CognitionModule);
+    expect(imports.every((m) => m !== undefined)).toBe(true);
+  });
+});
