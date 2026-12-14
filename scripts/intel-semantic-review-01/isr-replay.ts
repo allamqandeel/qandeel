@@ -22,7 +22,7 @@ import 'reflect-metadata';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PostgrestEmulator, userToken } from '../ctkl-01/memory/postgrest-emulator';
 import { InProcessStream } from '../ctkl-01/acceptance/in-process-stream';
@@ -35,14 +35,15 @@ const CEILING_USD = Number(process.env.ISR_CEILING_USD ?? 'NaN');
 const PORT = 55630;
 if (!/^isr_[a-z0-9_]+$/u.test(DB)) throw new Error('ISR_DB must name the disposable isr_* database');
 if (!OUT || !CASE_FILE) throw new Error('ISR_OUT and ISR_CASE_FILE are required');
-if (!(CEILING_USD > 0 && CEILING_USD <= 3)) throw new Error('ISR_CEILING_USD must be in (0, 3]');
+if (!(CEILING_USD > 0 && CEILING_USD <= 30)) throw new Error('ISR_CEILING_USD must be in (0, 30]');
 mkdirSync(OUT, { recursive: true });
 const REPO = resolve(__dirname, '..', '..');
 const log = (line: string) => console.log(`[isr-01 replay] ${line}`);
 
 // ------------------------------------------------------------------------------------------------ the case
-export interface ReplayTurn { id: string; text: string; modality?: 'TEXT' | 'SPOKEN'; }
-export interface ReplayConversation { id: string; turns: ReplayTurn[]; }
+export interface AsrWord { w: string; c: number | null; startMs?: number; endMs?: number }
+export interface ReplayTurn { id: string; text: string; modality?: 'TEXT' | 'SPOKEN' | 'SPOKEN_NOTE' | 'SPOKEN_CALL'; asr?: { words: AsrWord[] }; }
+export interface ReplayConversation { id: string; day?: number; turns: ReplayTurn[]; }
 export interface ReplayCase { schema: 'ISR01_CASE_V1'; id: string; timeZone: string; conversations: ReplayConversation[]; settleEachTurn?: boolean; }
 const theCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
 if (theCase.schema !== 'ISR01_CASE_V1' || !Array.isArray(theCase.conversations)) throw new Error('not an ISR01_CASE_V1 case');
@@ -76,6 +77,8 @@ function installProviderTagger(): void {
     let body: Json = {};
     try { body = JSON.parse(String(init.body ?? '{}')); } catch { /* the guard refuses it */ }
     const scope = turnScope.getStore();
+    // The brief QANDEEL replied from, per turn (outside the repository): the baseline of same-conversation knowledge (A1-K1).
+    if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, input: body?.input ?? null, instructions: body?.instructions ?? null }) + '\n');
     const role = url.endsWith('/v1/embeddings') ? (scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
     if (spentUsd() >= CEILING_USD) {
       calls.push({ n: null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: 0, refusedByCeiling: true });
@@ -97,7 +100,7 @@ function persistCalls(): Json[] {
 }
 
 // ------------------------------------------------------------------------------------------------ the composition
-async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json }> {
+async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json }> {
   installProviderTagger();
   if (guard.mode === 'simulated') {
     const { registerAcceptanceSimulatedBuilders } = await import('../ctkl-01/acceptance/simulated-builders');
@@ -117,7 +120,8 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
     .compile();
   const app = ref.createNestApplication({ logger: ['error', 'warn'] });
   await app.init();
-  return { app, emu, conversations: app.get(ConversationService) };
+  const { VoiceNotesService } = await import('../../apps/api/src/voice-media/voice-notes.service');
+  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService) };
 }
 
 async function waitSettled(emu: PostgrestEmulator, user: string, label: string, ceilingMs = 900_000): Promise<number> {
@@ -134,21 +138,60 @@ async function waitSettled(emu: PostgrestEmulator, user: string, label: string, 
   }
 }
 
+// ------------------------------------------------------------------------------------------------ spoken turns
+// A VOICE MESSAGE enters the product at the RECOGNITION BOUNDARY: what the recogniser heard (words with their confidences,
+// from the case's fixture) becomes a READY note exactly as the transcription worker would have left it: the band and the
+// uncertain tokens are computed by the PRODUCTION classifier (classifyVoiceNote). Then the PRODUCTION commit
+// (VoiceNotesService.commitTurn: server_commit_voice_note_turn_v1, the voice source with its band, the unchanged
+// Orchestrator with modality VOICE_NOTE and the semantic establishment) runs. Not exercised, because they are not cognition:
+// the upload, the storage of the audio and the provider job. A turn inside a CALL is not yet replayed through the live call
+// path; it is replayed as a written turn and recorded as such (modalityApproximation), never presented as a call.
+async function enableVoiceNotes(emu: PostgrestEmulator, user: string): Promise<void> {
+  await emu.owner(`UPDATE voice_private.voice_launch_capability_states SET feature_flag_state = 'ENABLED', launch_requirements_state = 'WAIVED_BY_AUTHORIZED_GOVERNANCE'
+    WHERE capability_scope = 'PERSONAL_VOICE_NOTE'`);
+  await emu.owner(`INSERT INTO voice_private.recording_consents (id, user_id, purpose, consent_version, grant_command_id, granted_at)
+    SELECT gen_random_uuid(), $1, 'VOICE_RECORDING', t.version, gen_random_uuid(), clock_timestamp() FROM voice_private.consent_texts t
+     WHERE t.purpose = 'VOICE_RECORDING' AND t.is_current`, [user]);
+}
+async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: string, turn: ReplayTurn): Promise<{ recordingId: string; band: string; uncertain: number; durationMs: number }> {
+  const { classifyVoiceNote } = await import('../../apps/api/src/voice/asr-confidence/asr-confidence');
+  let clock = 0;
+  const words = (turn.asr?.words ?? []).map((x) => {
+    const startMs = x.startMs ?? clock; const endMs = x.endMs ?? startMs + 120 + 70 * [...x.w].length; clock = endMs + 80;
+    return { text: x.w, confidence: x.c, startMs, endMs };
+  });
+  const classified = classifyVoiceNote(words) as Json;
+  if (classified.kind !== 'TRANSCRIBED') throw new Error(`spoken turn ${turn.id}: the production classifier answered ${classified.kind}`);
+  const recordingId = randomUUID(); const durationMs = clock;
+  await emu.owner(`INSERT INTO voice_private.recordings (id, user_id, session_id, recording_kind, begin_command_id, recording_state, accepted_at, retention_expires_at, created_at)
+    VALUES ($1, $2, $3, 'VOICE_NOTE', gen_random_uuid(), 'STORED', now(), now() + interval '30 days', now())`, [recordingId, user, sessionId]);
+  await emu.owner(`INSERT INTO voice_private.note_transcriptions (recording_id, user_id, session_id, state, duration_ms, transcript_text, transcript_sha256, asr_confidence_band, uncertain_tokens, created_at, updated_at)
+    VALUES ($1, $2, $3, 'READY', $4, $5, encode(sha256(convert_to($5, 'UTF8')), 'hex'), $6, $7::text[], clock_timestamp(), clock_timestamp())`,
+    [recordingId, user, sessionId, durationMs, classified.text, classified.band, classified.uncertainTokens]);
+  return { recordingId, band: classified.band, uncertain: classified.uncertainTokens.length, durationMs };
+}
+
 // ------------------------------------------------------------------------------------------------ what was understood
 async function understanding(emu: PostgrestEmulator, user: string): Promise<Json> {
   const q = (sql: string) => emu.owner(sql, [user]);
   return {
     sessions: await q('SELECT id, created_at FROM public.conversation_sessions WHERE user_id = $1 ORDER BY created_at'),
-    units: await q(`SELECT id, session_id, session_position, source_turn_id, source_role, source_modality, ordinal_within_turn, char_length(committed_text) AS chars
+    // The committed text is written here, OUTSIDE the repository, for the scorer (placement of each unit against the labels).
+    units: await q(`SELECT id, session_id, session_position, source_turn_id, source_role, source_modality, ordinal_within_turn, char_length(committed_text) AS chars, committed_text
       FROM public.conversation_units WHERE user_id = $1 ORDER BY session_id, session_position`),
+    // The present architecture's placement of every unit (ESTABLISH_NEW / ATTEND_EXISTING / REOPEN_EXISTING → a Thread; NO_THREAD_ACTION → none).
+    unitResults: await q(`SELECT cu_id, outcome, thread_id, emerging_focus_id FROM public.conversation_thread_semantic_unit_results WHERE user_id = $1`).catch((e: Json) => [{ error: String(e?.message ?? e) }]),
+    establishmentEvidence: await q(`SELECT e.thread_id, e.cu_id, e.evidence_role, u.source_role FROM public.conversation_thread_establishment_evidence e JOIN public.conversation_units u ON u.id = e.cu_id WHERE e.user_id = $1`).catch((e: Json) => [{ error: String(e?.message ?? e) }]),
+    aliases: await q(`SELECT thread_id, alias FROM public.conversation_thread_aliases WHERE user_id = $1`).catch(() => []),
     threads: await q(`SELECT t.id, t.established_session_id, t.established_cu_id, t.established_sp, t.establishment_path, t.created_at, n.name_text, n.prompt_version
       FROM public.conversation_threads t LEFT JOIN public.conversation_thread_semantic_names n ON n.thread_id = t.id WHERE t.user_id = $1 ORDER BY t.created_at`),
     bindings: await q('SELECT emerging_focus_id, thread_id, session_id, bound_cu_id, bound_sp, binding_kind FROM public.conversation_thread_focus_bindings WHERE user_id = $1'),
     attention: await q(`SELECT e.* FROM public.conversation_emerging_focus_attention_events e JOIN public.conversation_emerging_focuses f ON f.id = e.emerging_focus_id
       JOIN public.conversation_sessions s ON s.id = f.session_id WHERE s.user_id = $1`).catch((e: Json) => [{ error: String(e?.message ?? e) }]),
     relations: await q('SELECT thread_id, related_thread_id, relation, created_at FROM public.conversation_thread_semantic_relations WHERE user_id = $1 ORDER BY created_at').catch((e: Json) => [{ error: String(e?.message ?? e) }]),
-    memories: await q('SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1'),
-    readings: await q("SELECT status, count(*)::int AS n FROM public.hypotheses WHERE user_id = $1 GROUP BY status"),
+    // Kept for the baseline of later measures (grounding, ownership, Readings) so the baseline is not re-run for them.
+    memories: await q('SELECT id, scope, type, content, source, confidence, status, created_at FROM public.memories WHERE user_id = $1 ORDER BY created_at'),
+    readings: await q('SELECT id, statement, type, domain, origin, status, supporting_evidence_ids, created_at FROM public.hypotheses WHERE user_id = $1 ORDER BY created_at'),
     executions: await q('SELECT state, current_stage, count(*)::int AS n FROM public.post_response_intelligence_executions WHERE user_id = $1 GROUP BY 1, 2'),
     diagnostics: await q('SELECT path, failure_class, count(*)::int AS n FROM voice_private.semantic_analysis_diagnostics WHERE user_id = $1 GROUP BY 1, 2').catch(() => []),
   };
@@ -180,20 +223,28 @@ async function main(): Promise<void> {
   await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
   const turns: Json[] = []; const replies: Json[] = [];
   const settleEach = theCase.settleEachTurn !== false;
-  let skippedSpoken = 0;
+  let skippedSpoken = 0; let callAsText = 0; let voiceNotes = 0;
+  if (theCase.conversations.some((cv) => cv.turns.some((t) => t.modality === 'SPOKEN_NOTE'))) await enableVoiceNotes(c.emu, user);
   for (const conversation of theCase.conversations) {
     const session: Json = await c.conversations.createSession(user, userToken(user));
     for (const turn of conversation.turns) {
       if (turn.modality === 'SPOKEN') { skippedSpoken += 1; continue; }
+      const asNote = turn.modality === 'SPOKEN_NOTE';
+      if (turn.modality === 'SPOKEN_CALL') callAsText += 1;
       const t0 = Date.now();
-      const rec: Json = { conversation: conversation.id, turn: turn.id, session: session.id, chars: turn.text.length, startedAt: t0 };
+      const rec: Json = { conversation: conversation.id, turn: turn.id, session: session.id, chars: turn.text.length, startedAt: t0, modality: turn.modality ?? 'TEXT', ...(turn.modality === 'SPOKEN_CALL' ? { modalityApproximation: 'CALL_TURN_AS_WRITTEN' } : {}) };
       // The product's turn admission bound (0131: 40 admissions per rolling 10 minutes per person) refuses a turn BEFORE any
       // provider request; a replay faster than a person meets it, so a refused admission is waited out and retried (the
       // wait is recorded). Any other failure, or a refusal after a provider request was made for the turn, is final.
       for (let attempt = 1; ; attempt += 1) {
         const callsBefore = calls.length;
         try {
-          const result: Json = await turnScope.run({ conversation: conversation.id, turn: turn.id }, () => c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, theCase.timeZone));
+          const result: Json = await turnScope.run({ conversation: conversation.id, turn: turn.id }, async () => {
+            if (!asNote) return c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, theCase.timeZone);
+            const note = rec.voiceNote ?? (rec.voiceNote = await injectVoiceNote(c.emu, user, session.id, turn));
+            voiceNotes += attempt === 1 ? 1 : 0;
+            return c.notes.commitTurn(user, userToken(user), note.recordingId, false);
+          });
           rec.userTurnId = result?.userTurn?.id ?? null; rec.assistantTurnId = result?.assistantTurn?.id ?? null;
           rec.replyChars = String(result?.assistantTurn?.content ?? '').length;
           replies.push({ conversation: conversation.id, turn: turn.id, reply: result?.assistantTurn?.content ?? null });
@@ -231,7 +282,7 @@ async function main(): Promise<void> {
   }
   const usd = rows.reduce((s, r) => s + Number(r.usd ?? 0), 0);
   const replayed = turns.filter((t) => !t.error).length;
-  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken,
+  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: callAsText,
     finalSettleMs, usd, usdPerReplayedTurn: replayed ? usd / replayed : null, byRole, guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`done: ${replayed}/${turns.length} turns, USD ${usd.toFixed(6)} (guard cumulative ${guard!.spend().settledUsd.toFixed(6)})`);
   await c.app.close();
