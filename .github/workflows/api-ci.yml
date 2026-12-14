@@ -1654,6 +1654,12 @@ jobs:
       # permanent-note condition as the negative control.
       - name: Verify RECOVERY-01 Task 11 permanent voice messages (0234) against real PostgreSQL
         run: npm run verify:recovery-01:permanent-voice-messages
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 (0235): the cognitive-analysis consent (states, the person's four acts, the
+      # 30-day erasure due time), the immediate-exclusion fences (the write fence under the person's lock, the read filter,
+      # suppression marks), activation modes and content-free decision records with 90-day retention; two committed race
+      # tests (A1-P8), the account erasure, and a write fence without its epoch check as the negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 cognitive consent foundation (0235) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:cognitive-consent-foundation
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
