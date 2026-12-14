@@ -5,13 +5,13 @@
 //        zero cost: the guard's refusal proof (open / tiny cap / concurrent reservation), on ISR-01's own state files
 //   node scripts/intel-semantic-review-01/isr-launch.mjs --simulated --case=<abs case.json> [--ceiling-usd=0.50]
 //        zero cost: no key; the local stand-in answers every request below the guard
-//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=3.00 --case=<abs case.json> --ceiling-usd=<x>
-//        PAID, inside the Product Owner's USD 3.00 TOTAL hard cap (2026-12-14, OD-6), cumulative across every paid run
+//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=30.00 --case=<abs case.json> --ceiling-usd=<x>
+//        PAID, inside the Product Owner's USD 30.00 TOTAL hard cap (2026-12-15; USD 3.00 before, OD-6), cumulative across every paid run
 //
 // 1. The child's environment is built from an allow-list (OS basics, MODEL_PROVIDER=openai, the declared qualification mode
 //    as the mechanism the evaluation runs under, hybrid retrieval ON, operator `*_REASONING_EFFORT` overrides). --paid reads
 //    the per-user key FILE into the child's environment only (never printed, logged or written).
-// 2. --paid refuses unless --confirm-cap-usd=3.00 is given and the cumulative state has not reached the cap. The state lives
+// 2. --paid refuses unless --confirm-cap-usd=30.00 is given and the cumulative state has not reached the cap. The state lives
 //    OUTSIDE the repository and is never reset by this launcher.
 // 3. Each run gets a FRESH database cloned from the migrated template (isr-db.mjs) and its own output directory, outside the
 //    repository: E:\QANDEEL_REPORTS\INTEL-SEMANTIC-REVIEW-01\runs\<mode>\<stamp>-<case id>\.
@@ -25,7 +25,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-const CAP_USD = 3.0;
+const CAP_USD = 30.0; // PO 2026-12-15, raised from 3.00 (cumulative; the guard's CAP_RAISES records the raise in the state)
+const PRIOR_CAPS = [3.0];
 const REPORTS = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
 const KEY_FILE = join(homedir(), '.qandeel', 'openai-api-key.txt');
 const log = (line) => console.log(`[isr-01 launch] ${line}`);
@@ -34,9 +35,9 @@ const refuse = (why) => { console.error(`[isr-01 launch] NOT RUN: ${why}; nothin
 const args = process.argv.slice(2);
 const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
-if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=3.00 --case=<abs> --ceiling-usd=<x>');
+if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x>');
 const mode = modes[0].slice(2);
-for (const a of args) if (!['--guard-test', '--simulated', '--paid'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir)=/u.test(a)) refuse(`unknown argument ${a}`);
+for (const a of args) if (!['--guard-test', '--simulated', '--paid'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template)=/u.test(a)) refuse(`unknown argument ${a}`);
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
@@ -70,7 +71,7 @@ if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse('--case=
 const theCase = JSON.parse(readFileSync(casePath, 'utf8'));
 if (theCase.schema !== 'ISR01_CASE_V1' || !/^[a-z0-9][a-z0-9-]{0,40}$/u.test(theCase.id ?? '')) refuse('the case is not an ISR01_CASE_V1 file with a short lower-case id');
 const ceiling = opt('ceiling-usd') ?? (mode === 'simulated' ? '0.50' : undefined);
-if (!ceiling || !/^\d\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= CAP_USD)) refuse(`--ceiling-usd=<USD in (0, ${CAP_USD}]> is required`);
+if (!ceiling || !/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= CAP_USD)) refuse(`--ceiling-usd=<USD in (0, ${CAP_USD}]> is required`);
 
 const spendState = join(stateDir, mode, 'spend-state.json');
 let key = '';
@@ -79,7 +80,7 @@ else {
   if (opt('confirm-cap-usd') !== CAP_USD.toFixed(2)) refuse(`--paid requires the explicit --confirm-cap-usd=${CAP_USD.toFixed(2)}`);
   if (existsSync(spendState)) {
     const state = JSON.parse(readFileSync(spendState, 'utf8'));
-    if (state.schema !== 'ISR01_SPEND_STATE_V1' || state.mode !== 'paid' || state.capUsd !== CAP_USD) refuse('the paid spend state does not belong to this cap');
+    if (state.schema !== 'ISR01_SPEND_STATE_V1' || state.mode !== 'paid' || (state.capUsd !== CAP_USD && !PRIOR_CAPS.includes(state.capUsd))) refuse('the paid spend state does not belong to this cap');
     if (state.settledUsd >= CAP_USD) refuse(`the cap of USD ${CAP_USD} is reached (settled USD ${state.settledUsd.toFixed(6)})`);
     if (state.settledUsd + Number(ceiling) > CAP_USD) log(`note: settled USD ${state.settledUsd.toFixed(6)} + ceiling ${ceiling} exceeds the cap; the guard stops the run at the cap`);
     log(`resuming the cumulative paid state: settled USD ${state.settledUsd.toFixed(6)} of ${CAP_USD} over ${state.attempts.length} attempt(s)`);
@@ -92,7 +93,9 @@ const stamp = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
 const db = `isr_${mode === 'paid' ? 'p' : 's'}${stamp}`;
 const out = join(REPORTS, 'runs', mode, `${stamp}-${theCase.id}`);
 mkdirSync(out, { recursive: true }); mkdirSync(dirname(spendState), { recursive: true });
-const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', db], { cwd: REPO, encoding: 'utf8' });
+const template = opt('template') ?? 'isr_tpl';
+if (!/^isr_[a-z0-9_]{1,40}$/u.test(template)) refuse('--template=<isr_ name>');
+const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', db, `--from=${template}`], { cwd: REPO, encoding: 'utf8' });
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 log(`${mode.toUpperCase()} replay; head ${head}; case ${theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${CAP_USD}; out ${out}`);

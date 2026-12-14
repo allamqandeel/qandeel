@@ -1,7 +1,8 @@
 'use strict';
 // INTEL-SEMANTIC-REVIEW-01 (ISR-01) — network and spend guard PRELOAD for ARC 1's paid calibration and evaluation runs
 // (operator-only; never a CI step; never imported by production code). DERIVED from scripts/ctkl-01/openai-guard.cjs by
-// three changes only: (1) the Product Owner's ISR-01 hard cap of USD 3.00 TOTAL (2026-12-14, OD-6), cumulative across every
+// three changes only: (1) the Product Owner's ISR-01 hard cap (USD 3.00 TOTAL 2026-12-14, OD-6; raised to USD 30.00 TOTAL
+// 2026-12-15), cumulative across every
 // paid run of one state file; (2) its own spend-state schema (ISR01_SPEND_STATE_V1), so a CTKL-01 state is never resumed;
 // (3) the declared disposable database is the ISR-01 loopback cluster 127.0.0.1:55630 (scripts/intel-semantic-review-01/
 // isr-db.mjs). The global name and the CTKL_* variables are kept so scripts/ctkl-01/simulated-openai.cjs and the shared
@@ -51,9 +52,14 @@ const OPENAI_HOST = 'api.openai.com';
 // A token is at least one UTF-8 byte, so a body of at most 272,000 bytes can never cross the 272,000-token long-context
 // threshold; a larger body COULD, and is refused before sending.
 const LONG_CONTEXT_MAX_BODY_BYTES = 272_000;
-// The Product Owner's ceiling for this verification: USD 1.00 in total, cumulative across every paid run of one state file.
-const HARD_CAP_USD = 3.00; // ISR-01: the Product Owner's total hard cap (2026-12-14, OD-6)
-const HARD_MAX_ATTEMPTS = 2000;
+// ISR-01: the Product Owner's total hard cap. 2026-12-14 (OD-6): USD 3.00. Raised 2026-12-15 ("ARC 1 — Continued
+// Implementation & Baseline Authorization", §1) to USD 30.00 TOTAL, cumulative with the USD 0.7888 already spent. Each
+// raise is an entry of CAP_RAISES; a state at an earlier cap is carried forward ONLY along that list, with the raise
+// recorded in the state (never reset, never a fresh state).
+const HARD_CAP_USD = 30.00;
+const CAP_RAISES = [{ fromUsd: 3.00, toUsd: 30.00, authority: 'PO 2026-12-15 ARC 1 Continued Implementation & Baseline Authorization §1' }];
+// The baseline replays thousands of turns (each turn ~10 requests); the attempt ceiling is a runaway stop, not a budget.
+const HARD_MAX_ATTEMPTS = 40000;
 
 // ------------------------------------------------------------------------------------------------ 1. environment scrub
 // Inherited database / provider / proxy variables are deleted (names recorded, values never read). Kept: the key, the
@@ -94,6 +100,15 @@ if (fs.existsSync(statePath)) {
   spend = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   if (spend.schema !== 'ISR01_SPEND_STATE_V1') throw new Error('CTKL01_GUARD: the spend state is not a CTKL-01 state');
   if (spend.mode !== MODE) throw new Error(`CTKL01_GUARD: the spend state belongs to a ${spend.mode} run, not ${MODE}`);
+  // An authorized raise carries a state forward (recorded); anything else is refused.
+  for (const r of CAP_RAISES) if (spend.capUsd === r.fromUsd && CAP_USD === r.toUsd && !process.env.CTKL_CAP_USD) {
+    (spend.capRaises ??= []).push({ ...r, at: new Date().toISOString(), settledUsdAtRaise: spend.settledUsd, attemptsAtRaise: spend.attempts.length });
+    spend.capUsd = r.toUsd;
+  }
+  if (spend.maxAttempts !== MAX_ATTEMPTS && !process.env.CTKL_MAX_ATTEMPTS && MAX_ATTEMPTS === HARD_MAX_ATTEMPTS && spend.maxAttempts < MAX_ATTEMPTS) {
+    (spend.attemptCeilingRaises ??= []).push({ from: spend.maxAttempts, to: MAX_ATTEMPTS, at: new Date().toISOString() });
+    spend.maxAttempts = MAX_ATTEMPTS;
+  }
   if (spend.capUsd !== CAP_USD || spend.maxAttempts !== MAX_ATTEMPTS) throw new Error('CTKL01_GUARD: the spend state caps differ from the declared caps');
   // A request that was reserved and never settled (a crash mid-request) stays charged at its reservation, never zero.
   for (const a of spend.attempts) if (!a.settled) { a.settled = true; a.actualUsd = a.reservationUsd; a.usageSource = 'unsettled-at-crash'; spend.settledUsd += a.reservationUsd; }
