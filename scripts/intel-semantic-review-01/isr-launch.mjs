@@ -34,10 +34,11 @@ const refuse = (why) => { console.error(`[isr-01 launch] NOT RUN: ${why}; nothin
 
 const args = process.argv.slice(2);
 const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const JUDGE = args.includes('--judge');
 const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
 if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x>');
 const mode = modes[0].slice(2);
-for (const a of args) if (!['--guard-test', '--simulated', '--paid'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd)=/u.test(a)) refuse(`unknown argument ${a}`);
+for (const a of args) if (!['--guard-test', '--simulated', '--paid', '--judge'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd|score|cases|judge-out)=/u.test(a)) refuse(`unknown argument ${a}`);
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
@@ -66,9 +67,9 @@ if (mode === 'guard-test') {
   process.exit(failed ? 1 : 0);
 }
 
-const casePath = opt('case');
-if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse('--case=<absolute path of an ISR01_CASE_V1 file> is required');
-const theCase = JSON.parse(readFileSync(casePath, 'utf8'));
+const casePath = JUDGE ? (opt('score') ?? '') : opt('case');
+if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse(JUDGE ? '--score=<absolute isr-score output>' : '--case=<absolute path of an ISR01_CASE_V1 file> is required');
+const theCase = JUDGE ? { schema: 'ISR01_CASE_V1', id: 'judge' } : JSON.parse(readFileSync(casePath, 'utf8'));
 if (theCase.schema !== 'ISR01_CASE_V1' || !/^[a-z0-9][a-z0-9-]{0,40}$/u.test(theCase.id ?? '')) refuse('the case is not an ISR01_CASE_V1 file with a short lower-case id');
 const ceiling = opt('ceiling-usd') ?? (mode === 'simulated' ? '0.50' : undefined);
 if (!ceiling || !/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= CAP_USD)) refuse(`--ceiling-usd=<USD in (0, ${CAP_USD}]> is required`);
@@ -113,6 +114,19 @@ else {
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'ascii').trim();
   if (key.length < 20) refuse('the OpenAI key file is empty or too short');
+}
+if (JUDGE) {
+  if (mode !== 'paid' || laneCap === undefined) { key = ''; refuse('--judge runs paid, in a lane (--state-dir, --lane-cap-usd)'); }
+  const judgeOut = opt('judge-out'); const judgeCases = opt('cases');
+  if (!judgeOut || !isAbsolute(judgeOut) || !judgeCases) { key = ''; refuse('--judge-out=<abs> and --cases=<dirs> are required'); }
+  const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: 'isr01-judge', CTKL_CAP_USD: laneCap,
+    ISR_JUDGE_SCORE: casePath, ISR_JUDGE_CASES: judgeCases, ISR_JUDGE_OUT: judgeOut };
+  key = '';
+  const code = node([GUARD], [join(HERE, 'isr-judge.mjs')], env).status ?? 1;
+  env.OPENAI_API_KEY = '';
+  const state = JSON.parse(readFileSync(spendState, 'utf8'));
+  log(`judge exited ${code}; lane settled USD ${state.settledUsd.toFixed(6)} of ${state.capUsd}`);
+  process.exit(code);
 }
 const stamp = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
 const db = `isr_${mode === 'paid' ? 'p' : 's'}${stamp}`;
