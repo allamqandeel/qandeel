@@ -26,6 +26,12 @@ const FRAME_BYTES = (REPLY_SAMPLE_RATE * AUDIO_PACKET_MS * 2) / 1000;
  * the same way. Every value is PROPOSED (a governed setting, S8B-08 tunes it from real use).
  */
 export const CALL_SPEECH_RETRY = Object.freeze({ maxAttempts: 4, firstSegmentBudgetMs: 3_000, laterSegmentBudgetMs: 7_000 });
+/**
+ * RECOVERY-01 Task 11 (final call reliability, audio continuity): a reply packet sent more than this after its playback
+ * instant (counted from the reply's first packet sent at playback pace) is a gap the person hears. 100 ms: below it, the
+ * network's own jitter; a diagnostic threshold only, it changes nothing that is sent.
+ */
+export const DOWNLINK_LATE_MS = 100;
 /** At most two segments synthesize at once (the next one is prepared while the current one plays). */
 const SEGMENT_CONCURRENCY = 2;
 /**
@@ -175,6 +181,9 @@ export class CallReply {
   private clockStartMs: number | null = null;
   /** Pacing (CALL_SPEECH_PACING): when the first packet was sent, and a pending re-check. */
   private firstSentAt: number | null = null;
+  /** Task 11: where the downlink's playback pace is counted from (see `pace`), and how many packets left late. */
+  private paceBase: { readonly at: number; readonly chunk: number } | null = null;
+  private lateSends = 0;
   private paceWaiting = false;
   private written = 0;
   private closing = false;
@@ -207,6 +216,8 @@ export class CallReply {
   private readonly failurePackets: Buffer[] = [];
   private failureClockStartMs: number | null = null;
   private failureWritten = 0;
+  /** Task 11: the recovery line was resumed after a hold: its next heard part is placed where it is really heard. */
+  private lineResumed = false;
   /** INTEL-LIVE-01 CP1: each produced piece's range in the reply, and how many were reported heard. */
   private readonly pieceRanges: Array<{ readonly piece: number; readonly startMs: number; readonly endMs: number }> = [];
   private heardPieces = 0;
@@ -244,7 +255,22 @@ export class CallReply {
    */
   /** Task 10: held for a speech onset whose turn is not yet known (provisional), not interrupted. */
   get provisional(): boolean {
-    return this.held && !this.interrupted && this.closedState === null;
+    return this.held && !this.interrupted && (this.closedState === null || this.failurePackets.length > 0);
+  }
+
+  /**
+   * RECOVERY-01 Task 11 (final call reliability, reply #5): the recovery line is part of what the phone plays for this
+   * exchange, and a speech onset can cut it after the exchange closed (a reply that produced nothing closes as soon as its
+   * line is sent). While some of it is not heard, it is held and resumed like the reply's own speech.
+   */
+  private get lineUnheard(): boolean {
+    return this.failurePackets.length > 0 && this.failureWritten < this.failurePackets.length;
+  }
+
+  /** Task 11: whether a speech onset can hold this reply now (its speech, or its recovery line, still to be heard). */
+  get canHold(): boolean {
+    if (this.interrupted) return false;
+    return (this.closedState === null && !this.signal.aborted) || this.lineUnheard;
   }
 
   /**
@@ -252,7 +278,7 @@ export class CallReply {
    * generation, the synthesis already asked for and every packet produced are kept. False when it is already stopped.
    */
   hold(onsetMs: number): boolean {
-    if (this.interrupted || this.closedState !== null || this.signal.aborted) return false;
+    if (!this.canHold) return false;
     this.held = true;
     this.onsetMs = onsetMs;
     return true;
@@ -265,21 +291,43 @@ export class CallReply {
    * cannot resume): the caller then makes the interruption final.
    */
   resume(): boolean {
-    if (!this.provisional || this.signal.aborted) return false;
-    const fromChunk = Math.min(Math.floor(this.markMs / AUDIO_PACKET_MS), this.emitted.length);
+    if (!this.provisional) return false;
+    // Task 11: a reply already stopped (closed after its line was sent) resumes only its recovery line.
+    const lineOnly = this.signal.aborted;
+    if (lineOnly && !this.lineUnheard) return false;
+    const replyFrom = Math.min(Math.floor(this.markMs / AUDIO_PACKET_MS), this.emitted.length);
+    // The reply's own speech was heard to its end and its recovery line was cut: the line goes on from its first packet not
+    // heard (its packets follow the reply's in chunkSeq).
+    const fromChunk = replyFrom === this.emitted.length && this.failurePackets.length > 0
+      ? this.emitted.length + Math.min(this.failureWritten, this.failurePackets.length) : replyFrom;
+    if (lineOnly && fromChunk < this.emitted.length) return false;
     const channel = this.deps.channel;
     if (channel.resumeReply?.(this.callTurnIndex, fromChunk) !== true) return false;
     this.held = false;
     this.withheld = false;
     this.onsetMs = null;
-    const last = this.resumedParts[this.resumedParts.length - 1];
-    if (last && last.shiftMs === null) last.shiftMs = this.shiftAt(last.fromChunk - 1);
-    this.resumedParts.push({ fromChunk, shiftMs: null });
+    if (fromChunk < this.emitted.length) {
+      const last = this.resumedParts[this.resumedParts.length - 1];
+      if (last && last.shiftMs === null) last.shiftMs = this.shiftAt(last.fromChunk - 1);
+      this.resumedParts.push({ fromChunk, shiftMs: null });
+    }
+    // The line is heard later than where it was first placed on the QANDEEL track (failurePlayout places it again).
+    if (this.failurePackets.length > 0) this.lineResumed = true;
     if (this.firstSentAt === null && this.emitted.length > 0) this.firstSentAt = this.deps.now();
+    // Task 11: the phone plays again from here: the pace is counted from this instant.
+    if (fromChunk < this.emitted.length) this.paceBase = { at: this.deps.now(), chunk: fromChunk };
     for (let chunkSeq = fromChunk; chunkSeq < this.emitted.length; chunkSeq += 1) {
       channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.emitted[chunkSeq]! });
     }
-    this.deps.observe({ kind: 'REPLY_RESUMED', callTurnIndex: this.callTurnIndex, fromChunk, resent: this.emitted.length - fromChunk, at: this.deps.now() });
+    // Task 11: the recovery line already sent goes again after the reply's packets, from where it was cut (before, only the
+    // reply's own packets were sent again: a line cut by the onset was lost, and the person was left in silence).
+    for (let line = Math.max(0, fromChunk - this.emitted.length); line < this.failurePackets.length; line += 1) {
+      const chunkSeq = this.emitted.length + line;
+      channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.failurePackets[line]! });
+    }
+    const resent = this.emitted.length + this.failurePackets.length - fromChunk;
+    this.deps.observe({ kind: 'REPLY_RESUMED', callTurnIndex: this.callTurnIndex, fromChunk, resent, at: this.deps.now() });
+    if (lineOnly) return true;
     this.pump();
     this.wake();
     void this.maybeFinish().then(() => this.maybeClosePlayedOut());
@@ -424,7 +472,9 @@ export class CallReply {
     if (this.failurePackets.length > 0 && playedMs > this.producedMs) {
       const reply = this.markMs < this.producedMs || this.clockStartMs === null
         ? await this.playout({ chunkSeq: this.emitted.length - 1, playedMs: this.producedMs }) : 'IGNORED';
-      const line = this.failurePlayout(playedMs - this.producedMs, this.clockStartMs === null ? null : this.clockStartMs + this.producedMs);
+      // Task 11: after the reply's resumed part (its shift included), never before the QANDEEL track's end.
+      const line = this.failurePlayout(playedMs - this.producedMs,
+        this.clockStartMs === null ? null : this.clockStartMs + this.producedMs + this.shiftAt(this.emitted.length - 1));
       return reply === 'APPLIED' || line === 'APPLIED' ? 'APPLIED' : 'IGNORED';
     }
     if (!this.closed && this.clockStartMs !== null && playedMs <= this.markMs) return 'IGNORED';
@@ -486,10 +536,20 @@ export class CallReply {
       ?? Math.max(channel.qandeelEndMs(), floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs)));
     const heard = Math.min(Math.floor(playedMs / AUDIO_PACKET_MS), this.failurePackets.length);
     if (heard <= this.failureWritten) return 'IGNORED';
+    // Task 11: the first mark after the line was resumed says when its next packet was really heard (later than its first
+    // placement by the time it was held): the rest of the line goes there, with a NOT_SPEAKING gap before it.
+    if (this.lineResumed) {
+      this.lineResumed = false;
+      const heardAt = floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - (playedMs - this.failureWritten * AUDIO_PACKET_MS)));
+      this.failureClockStartMs = Math.max(this.failureClockStartMs, heardAt - this.failureWritten * AUDIO_PACKET_MS,
+        channel.qandeelEndMs() - this.failureWritten * AUDIO_PACKET_MS);
+    }
     try {
       if (this.failureWritten === 0) channel.qandeelSilence(this.failureClockStartMs);
       for (; this.failureWritten < heard; this.failureWritten += 1) {
-        channel.qandeelAppend(this.failurePackets[this.failureWritten]!, this.failureClockStartMs + this.failureWritten * AUDIO_PACKET_MS);
+        const clockMs = this.failureClockStartMs + this.failureWritten * AUDIO_PACKET_MS;
+        if (clockMs > channel.qandeelEndMs()) channel.qandeelSilence(clockMs);
+        channel.qandeelAppend(this.failurePackets[this.failureWritten]!, clockMs);
       }
     } catch {
       this.failureWritten = Number.POSITIVE_INFINITY;
@@ -576,8 +636,16 @@ export class CallReply {
     // The next attempt, when one is allowed and its wait still ends inside the budget; the wait ends early at the abort.
     const backOff = async (attempt: number, retryAfterMs: number | null, cause: 'scheduled' | 'admission_wait'): Promise<boolean> => {
       if (attempt >= CALL_SPEECH_RETRY.maxAttempts || this.signal.aborted || unneeded()) return false;
-      const delay = route.retryDelayMs(attempt, retryAfterMs);
-      if (delay === null || this.deps.now() - startedAt + delay > budgetMs) return false;
+      const routeDelay = route.retryDelayMs(attempt, retryAfterMs);
+      if (routeDelay === null) return false;
+      // RECOVERY-01 Task 11 (final call reliability, reply #5): a backoff drawn longer than the budget left is shortened to
+      // end at the budget, when at least half of it (and all of any Retry-After) still fits. Before, such a draw gave the
+      // segment up: reply #5's first segment ended 1.3 s into its 3 s budget after two refusals, and the person heard the
+      // recovery line instead of a third attempt. No attempt is added beyond `maxAttempts`, none starts past the budget,
+      // and a wait is never shorter than half the route's own (the HONOR 429 burst was lost to quick retries).
+      const left = budgetMs - (this.deps.now() - startedAt);
+      const delay = routeDelay <= left ? routeDelay : left >= routeDelay / 2 && left >= (retryAfterMs ?? 0) ? left : null;
+      if (delay === null) return false;
       retried = true;
       this.deps.signal('synthesis_retry', cause);
       await this.pause(delay);
@@ -841,7 +909,28 @@ export class CallReply {
       this.firstSentAt = this.deps.now();
       this.deps.observe({ kind: 'FIRST_AUDIO', callTurnIndex: this.callTurnIndex, at: this.firstSentAt });
     }
+    this.pace(chunkSeq);
     this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.emitted[chunkSeq]! });
+  }
+
+  /**
+   * RECOVERY-01 Task 11 (final call reliability, audio continuity): whether packet `chunkSeq` left the server in time to be
+   * played without a gap, judged on the server's own send instants: from the first packet sent (or the last resume, or the
+   * last late packet) every later one is due one packet length after the one before it. A packet sent more than
+   * DOWNLINK_LATE_MS after it was due means the phone had nothing to play for that long (a gap the person hears). Counted
+   * per reply and signalled once at its end (a closed label, never a duration or a word).
+   */
+  private pace(chunkSeq: number): void {
+    const now = this.deps.now();
+    if (this.paceBase === null) {
+      this.paceBase = { at: now, chunk: chunkSeq };
+      return;
+    }
+    const due = this.paceBase.at + (chunkSeq - this.paceBase.chunk) * AUDIO_PACKET_MS;
+    if (now - due > DOWNLINK_LATE_MS) {
+      this.lateSends += 1;
+      this.paceBase = { at: now, chunk: chunkSeq };
+    }
   }
 
   /** INTEL-LIVE-01 CP1: the produced pieces the phone confirmed it played to their end, each once, in order. */
@@ -993,6 +1082,8 @@ export class CallReply {
     // Task 11: a reply closed while its start was withheld sent the phone nothing (its kept packets are not counted).
     const chunks = (this.withheld ? 0 : this.emitted.length) + this.failurePackets.length;
     this.deps.channel.send({ type: 'REPLY_END', callTurnIndex: this.callTurnIndex, chunks, deliveryState });
+    // Task 11: a reply whose audio was sent says once whether it left the server at the pace it plays.
+    if (this.paceBase !== null) this.deps.signal('downlink', this.lateSends > 0 ? 'starved' : 'continuous');
     this.deps.observe({ kind: 'REPLY_END', callTurnIndex: this.callTurnIndex, at: this.deps.now(), deliveryState, chunks });
   }
 }

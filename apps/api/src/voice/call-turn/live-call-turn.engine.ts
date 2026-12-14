@@ -92,9 +92,14 @@ export type CallTurnObservation =
  * RECOVERY-01 Task 10 — why a provisional interruption ended as it did. RESUMED: `no_turn` (the utterance ended and nothing
  * was recognized) or `no_speech` (the server heard no speech at all after the onset: a false detection). CONFIRMED:
  * `turn` (the person's words are the next turn), `text` (a typed message), `closing` (the connection or the call is going)
- * or `cannot_resume` (the reply or the phone could not take it up again: the old, final behaviour).
+ * or `cannot_resume` (the reply or the phone could not take it up again: the old, final behaviour). RECOVERY-01 Task 11
+ * (final call reliability): RESUMED `no_words` (a sound the server heard ended, and a recognizer that gives words as it
+ * hears them gave none for it, so the reply plays on without waiting for the commit silence and the final).
  */
-export type InterruptionCause = 'no_turn' | 'no_speech' | 'false_numeric' | 'turn' | 'text' | 'closing' | 'cannot_resume';
+export type InterruptionCause = 'no_turn' | 'no_speech' | 'no_words' | 'false_numeric' | 'turn' | 'text' | 'closing' | 'cannot_resume';
+
+/** Task 10: a reply held for a speech onset whose turn is not yet known. */
+type HeldReply = { readonly callTurnIndex: number; readonly reply: CallReply; readonly onsetMs: number };
 
 /**
  * RECOVERY-01 Task 10 (false numeric transcription) — the longest speech, on the call clock, of an utterance that may be
@@ -287,7 +292,11 @@ class CallTurnSession implements LiveCallSpeechStream {
   /** Task 10 (QRE-02): the pending checks that a barge-in was followed by a turn, by the exchange they watch. */
   private readonly bargeInFollow = new Map<number, ReturnType<typeof setTimeout>>();
   /** Task 10 (reversible interruption): the reply held for a speech onset whose turn is not yet known. */
-  private provisional: { readonly callTurnIndex: number; readonly reply: CallReply; readonly onsetMs: number } | null = null;
+  private provisional: HeldReply | null = null;
+  /** Task 11 (reply #12): held words are being decided (one decision at a time). */
+  private resolvingHeld = false;
+  /** Task 11: this call's recognizer gives words as it hears them (an INTERIM with words was seen). */
+  private interimsSeen = false;
   /** S8B-05 CP4 (P5): the open exchange an older connection left, settled once before this connection's first commit. */
   private inherited: Promise<boolean> | null = null;
   private draining = false;
@@ -341,15 +350,65 @@ class CallTurnSession implements LiveCallSpeechStream {
         this.releaseWithheldReply();
       });
     }
-    // Task 10: the phone reported an onset the server's own endpointer never heard as speech (a false detection). Once
-    // the commit silence has passed since that onset with no utterance open and nothing waiting, no turn can follow it.
     const held = this.provisional;
-    if (held && this.endpointer.state === 'IDLE' && this.finals.length === 0 && this.backlog.length === 0
-      && captureMs + AUDIO_PACKET_MS - held.onsetMs >= CALL_ENDPOINTING.commitSilenceMs) {
+    if (!held || this.backlog.length > 0 || this.resolvingHeld) return;
+    const wordsSinceOnset = this.wordsAtMs !== null && this.wordsAtMs > held.onsetMs;
+    if (this.endpointer.state === 'IDLE') {
+      // Task 10: the phone reported an onset the server's own endpointer never heard as speech (a false detection). Once
+      // the commit silence has passed since that onset with no utterance open and nothing waiting, no turn can follow it.
+      // Task 11 (final call reliability): unless the recognizer gave words since the onset (quiet speech, below the
+      // endpointer's level): those are decided below, never resumed over.
+      if (this.finals.length === 0 && !wordsSinceOnset) {
+        if (captureMs + AUDIO_PACKET_MS - held.onsetMs >= CALL_ENDPOINTING.commitSilenceMs) {
+          this.chain(async () => {
+            if (this.provisional === held && this.endpointer.state === 'IDLE' && this.finals.length === 0 && this.backlog.length === 0) this.resumeProvisional('no_speech');
+          });
+        }
+        return;
+      }
+      // Task 11 (reply #12): words the recognizer gave while the endpointer heard no speech (it opens no utterance for them,
+      // so no commit would ever come, and the no-speech resume waited for them to leave: the held reply waited for ever).
+      // Once no word came for the commit silence, they are decided now: the person's turn, or the reply plays on.
+      if (this.wordsAtMs === null || this.uplinkMs - this.wordsAtMs >= CALL_ENDPOINTING.commitSilenceMs) this.decideHeldWords(held);
+      return;
+    }
+    // Task 11 (audio continuity): the endpointer heard a sound after the onset and it has ended (FINALIZE: half a second of
+    // silence). A recognizer that gives words as it hears them (INTERIMs seen in this call) gave none since the onset: no
+    // turn is coming, and the reply plays on now instead of after the commit silence and the recognizer's final. Words
+    // that still come later make the person's turn at the commit, as speech over a playing reply always does.
+    if (this.endpointer.state !== 'SPEAKING' && this.interimsSeen && !wordsSinceOnset && this.finals.length === 0) {
       this.chain(async () => {
-        if (this.provisional === held && this.endpointer.state === 'IDLE' && this.finals.length === 0 && this.backlog.length === 0) this.resumeProvisional('no_speech');
+        if (this.provisional === held && this.endpointer.state !== 'SPEAKING' && this.finals.length === 0 && this.backlog.length === 0
+          && !(this.wordsAtMs !== null && this.wordsAtMs > held.onsetMs)) this.resumeProvisional('no_words');
       });
     }
+  }
+
+  /**
+   * Task 11 (reply #12): a held reply's onset was followed by recognized words the endpointer never heard as speech. The
+   * recognizer is asked for its final now (ForceEndOfUtterance, bounded by its own timeout); its words, less the reply's
+   * own echo, are the person's turn (the interruption is then confirmed at its commit, as for any turn), and nothing left
+   * resumes the reply. One decision at a time; nothing is decided while an utterance is open or a turn waits.
+   */
+  private decideHeldWords(held: HeldReply): void {
+    this.resolvingHeld = true;
+    void this.chain(async () => {
+      try {
+        const still = () => this.provisional === held && this.endpointer.state === 'IDLE' && this.backlog.length === 0 && !this.closed && !this.draining;
+        if (!still()) return;
+        this.forceEnd();
+        await this.finalAccepted;
+        if (!still()) return;
+        const words = this.finals;
+        const turnStart = words.length === 0 ? null : Math.max(held.onsetMs, Math.min(...words.map((w) => this.captureOf(w.startMs))));
+        const speechEnd = words.length === 0 ? 0 : Math.max(...words.map((w) => this.captureOf(w.endMs)));
+        this.deps.signal('commit', 'held_words');
+        this.takeUtterance(turnStart === null ? null : { turnStart, speechEnd: Math.max(turnStart, speechEnd) });
+        await this.flush();
+      } finally {
+        this.resolvingHeld = false;
+      }
+    });
   }
 
   private chain(work: () => Promise<void>): Promise<void> {
@@ -426,7 +485,10 @@ class CallTurnSession implements LiveCallSpeechStream {
       // Only FINAL words are kept; an INTERIM never leaves this loop (never DeepSeek, Memory or analysis).
       for await (const event of session.events) {
         // Task 11 (acceptance correction): words, interim or final, are evidence that the person is speaking; only the instant.
-        if (event.speech.text.trim() !== '') this.wordsAtMs = this.uplinkMs;
+        if (event.speech.text.trim() !== '') {
+          this.wordsAtMs = this.uplinkMs;
+          if (event.kind === 'INTERIM') this.interimsSeen = true;
+        }
         if (event.kind !== 'FINAL' || event.speech.text.trim() === '') continue;
         this.finals.push(event.speech);
         this.attend(event.speech);
@@ -504,9 +566,10 @@ class CallTurnSession implements LiveCallSpeechStream {
    * CP4 (§5.2 step 5): FINAL words that end before a barge-in's onset, while the reply it stopped was playing, are the
    * reply's residual echo, never the person's: they are left out, and the turn starts at the onset.
    */
-  private takeUtterance(): void {
-    let turnStart = this.endpointer.turnStart;
-    const speechEnd = this.endpointer.speechEnd;
+  private takeUtterance(span?: { readonly turnStart: number; readonly speechEnd: number } | null): void {
+    // Task 11 (reply #12): held words carry their own span (the endpointer opened none); null = no words at all.
+    let turnStart = span === undefined ? this.endpointer.turnStart : span?.turnStart ?? null;
+    const speechEnd = span === undefined ? this.endpointer.speechEnd : span?.speechEnd ?? 0;
     const words = this.finals;
     this.finals = [];
     this.endpointer.reset();
@@ -764,7 +827,7 @@ class CallTurnSession implements LiveCallSpeechStream {
    * Task 10 (reversible interruption): no turn followed the onset, so the held reply plays on from what was heard. When it
    * cannot (the reply stopped meanwhile, or the phone cannot resume), the interruption is made final, as it always was.
    */
-  private resumeProvisional(cause: 'no_turn' | 'no_speech' | 'false_numeric'): boolean {
+  private resumeProvisional(cause: 'no_turn' | 'no_speech' | 'no_words' | 'false_numeric'): boolean {
     const held = this.provisional;
     if (!held || this.closed || this.draining) return false;
     if (held.reply.resume()) {
@@ -783,7 +846,7 @@ class CallTurnSession implements LiveCallSpeechStream {
    * Task 10 (reversible interruption): the interruption is real (the person's turn, a typed message, the call going) or
    * cannot be undone. The reply stops for good exactly as a barge-in always stopped it, and the onset is recorded.
    */
-  private async confirmProvisional(cause: Exclude<InterruptionCause, 'no_turn' | 'no_speech' | 'false_numeric'>): Promise<void> {
+  private async confirmProvisional(cause: Exclude<InterruptionCause, 'no_turn' | 'no_speech' | 'no_words' | 'false_numeric'>): Promise<void> {
     const held = this.provisional;
     if (!held) return;
     this.provisional = null;
@@ -962,7 +1025,8 @@ class CallTurnSession implements LiveCallSpeechStream {
     // RECOVERY-01 Task 10 (reversible interruption): towards a phone that can resume (protocol v4), the onset only HOLDS
     // the reply. Whether it stops for good is decided by what the person's sound becomes: a turn (confirmed, at its
     // commit) or nothing (resumed). The onset is recorded in the call's authority only when it is confirmed.
-    if (reply instanceof CallReply && !reply.closed && this.channel.canResumeReply?.() === true && !this.closed && !this.draining) {
+    // Task 11 (reply #5): the reply's recovery line, still to be heard after the exchange closed, is held the same way.
+    if (reply instanceof CallReply && reply.canHold && this.channel.canResumeReply?.() === true && !this.closed && !this.draining) {
       if (this.provisional?.reply === reply) return 'APPLIED';
       if (reply.hold(input.captureMs)) {
         this.provisional = { callTurnIndex: input.callTurnIndex, reply, onsetMs: input.captureMs };

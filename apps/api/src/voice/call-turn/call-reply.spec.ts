@@ -835,3 +835,77 @@ describe('RECOVERY-01 Task 11 — a reply never STARTS over a person who is spea
     expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
   });
 });
+
+describe('RECOVERY-01 Task 11 — final call reliability: the first segment\'s retry and the downlink pace', () => {
+  const OVERLOADED = () => new SpeechSynthesisFailure('OVERLOADED', false, true);
+  const PRODUCTION = { retryBaseMs: 1_000, retryCapMs: 4_000, retryAfterMaxMs: 4_000 };
+
+  it('reply #5: a backoff drawn past the first segment\'s budget is shortened to end at it, so the third attempt is still made (never given up 1.3 s into 3 s)', async () => {
+    // A virtual clock: each provider refusal takes 140 ms (reply #5: ~140 ms each), each wait takes what it waits.
+    let t = 0;
+    const waits: number[] = [];
+    const h = await exchange(
+      { script: (_text, attempt) => (attempt <= 2 ? ((t += 140), OVERLOADED()) : null) },
+      { now: () => t, sleep: async (ms: number) => { waits.push(ms); t += ms; } },
+      { retryDelayMs: (retry: number, retryAfterMs: number | null) => speechRetryDelayMs(PRODUCTION, retry, retryAfterMs, () => 0.999_999) },
+    );
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    // 140 + 999 + 140 = 1 279 ms used; the draw (1 999) would end past 3 000: the wait ends at the budget instead.
+    expect(waits).toEqual([999, 1_721]);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'FAILED', 'SUCCEEDED']);
+    expect(h.channel.replyAudio.length).toBeGreaterThan(0);
+    expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+    expect(h.signals.filter((s) => s.startsWith('synthesis_retry:'))).toEqual(['synthesis_retry:scheduled', 'synthesis_retry:scheduled', 'synthesis_retry:recovered']);
+  });
+
+  it('a remainder shorter than half the drawn backoff is not waited for: the segment ends at once with its line (no hurried retry)', async () => {
+    let t = 0;
+    const waits: number[] = [];
+    const asked: string[] = [];
+    const h = await exchange(
+      { script: () => ((t += 900), OVERLOADED()) },
+      { now: () => t, sleep: async (ms: number) => { waits.push(ms); t += ms; }, failureLine: (cause) => { asked.push(cause); return { id: 'CALL-R-03' as const, packets: [Buffer.from([0xf0, 1])] }; } },
+      { retryDelayMs: (retry: number, retryAfterMs: number | null) => speechRetryDelayMs(PRODUCTION, retry, retryAfterMs, () => 0.999_999) },
+    );
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    // 900 + 999 + 900 = 2 799 ms used: 201 ms left is under half of the 1 999 drawn.
+    expect(waits).toEqual([999]);
+    expect(h.adapter.requests).toHaveLength(2);
+    expect(asked).toEqual(['SPEECH_BUSY']);
+  });
+
+  it('downlink: a reply whose speech is ready ahead of its playback says `continuous` once, at its end', async () => {
+    const h = await exchange();
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    await h.play(0, h.channel.replyAudio.length);
+    await until(() => h.ends().length === 1);
+    expect(h.signals.filter((s) => s.startsWith('downlink:'))).toEqual(['downlink:continuous']);
+  });
+
+  it('downlink: a later segment whose first audio leaves after the audio before it has played says `starved` (a gap the person hears)', async () => {
+    let attempt = 0;
+    const h = await exchange({ firstByteMs: () => (attempt++ === 0 ? 0 : 600) });
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    await h.play(0, h.channel.replyAudio.length);
+    await until(() => h.ends().length === 1);
+    expect(h.signals.filter((s) => s.startsWith('downlink:'))).toEqual(['downlink:starved']);
+  });
+
+  it('downlink: a reply that sent nothing says nothing of its pace', async () => {
+    const h = await exchange({ failFirst: 99 }, { failureLine: () => null });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    expect(h.signals.some((s) => s.startsWith('downlink:'))).toBe(false);
+  });
+});

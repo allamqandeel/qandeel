@@ -1,9 +1,10 @@
 # QANDEEL RECOVERY-01 Task 11 — QANDEEL iOS REAL EXPERIENCE: Implementation Record v1
 
-**Status (2026-12-12):** `ACCEPTANCE TEST 1 NOT PASSED — ACCEPTANCE CORRECTION (MICROPHONE LEVEL, EVIDENCE-BASED START OF A
-REPLY) IMPLEMENTED AND PROVEN OFFLINE ON THE THREE ACCEPTANCE CALLS — NOT ACCEPTED, NOT MERGED, NOT CLOSED — BRANCH
-recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 K-03 AND C-45 v2 CARRY THE PRODUCT OWNER'S
-APPROVED WORDING (FINAL DIRECTIVE §4, 2026-12-12)`.
+**Status (2026-12-14):** `ACCEPTANCE TEST 2 NOT ACCEPTED (CALL EXPERIENCE) — MICROPHONE, NO HOLD ON NOISE AND PERMANENT VOICE
+MESSAGES ACCEPTED BY THE PRODUCT OWNER — FINAL CALL RELIABILITY CORRECTION (TELEMETRY, FALSE-INTERRUPTION GAPS, FAILED
+REPLY, REVERSIBLE BARGE-IN) IMPLEMENTED SERVER-SIDE AND PROVEN BY LOCAL TESTS ONLY — NOT ACCEPTED, NOT MERGED, NOT CLOSED —
+BRANCH recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 K-03 AND C-45 v2 CARRY THE PRODUCT
+OWNER'S APPROVED WORDING (FINAL DIRECTIVE §4, 2026-12-12)`.
 
 **Final directive (Product Owner, 2026-12-12):** Default + AEC3 approved, the microphone alone processed; acceptance of
 the voice's quality rests on the Product Owner's own experience, not on the build. Interruption on this iPhone: no further
@@ -36,6 +37,8 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
 | 2026-12-11 … 12 | Interruption on the iPhone's loudspeaker: Apple's voice-processing path made Cruz's voice muffled and quiet in calls; the loudspeaker tuning (`fddfedd2`) was withdrawn (`10a02a1d`); an evaluation build compared session modes and a WebRTC AEC3 canceller on the microphone |
 | 2026-12-12 (evening) | Acceptance test 1 NOT passed: two calls with no reply heard, a third (2 min 12 s) where QANDEEL fell silent and the call ended. Proven cause: the first build's fixed +10 dB microphone make-up (clipping; the room lifted to the server's speech threshold) and the server holding a reply's start on sound alone. The Product Owner approved a limited correction (ten conditions); §3 item 5 |
 | 2026-12-12 | Product Owner: stop further interruption experiments on this device; restore Cruz's original quality; keep the best stable interruption only if it does not degrade the voice; record interruption as an open item for other iPhones (not a general iOS claim); finish Gemini 429 and call continuity; permanent voice messages on Android and iOS; one integrated final build for one acceptance test |
+| 2026-12-12 (night) | Acceptance test 2 (one call, 3 min 17 s, 13 turns, and a voice message): no reply held at its start, no uplink clipping, the call ended by the Product Owner's tap (device log), the voice message kept and played. NOT accepted for the call experience: silent gaps inside replies, reply #5 failed with ~14 s of silence, reply #12 not resumed after a passing interruption |
+| 2026-12-13 | Product Owner: "Final Call Reliability Correction" (telemetry, audio continuity, failed replies, reversible barge-in, preservation, verification by recordings and free local tests only); §3 item 6 |
 
 ## 3. What is implemented on the product branch
 
@@ -78,6 +81,36 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
      call 3's only barge-in inside a reply was that real one; the other replies played out.
    - The offline proof is NOT proof of a real call: the correction is proven only by the Product Owner's acceptance test.
 
+6. **Final call reliability correction (Product Owner, 2026-12-13, after acceptance test 2).** Server-side only: the
+   installed iOS build, Cruz's path, the microphone correction, Android, Replay and export are unchanged. Evidence outside
+   the repository (`evidence/final/`: the call's timeline, its QANDEEL-track gap rows, the telemetry proof).
+   - *Telemetry (why both acceptance tests recorded no call events):* the API exports its OpenTelemetry metrics only to an
+     explicit OTLP endpoint and the local harness never set one, so every closed-label call signal went to a no-op meter. The
+     harness now runs a local OTLP/HTTP sink on 127.0.0.1 (closed labels and counts only, `run/<label>/telemetry.jsonl`)
+     and flushes the SDK's meter provider every 2 s from its own launcher (the product's reader exports once a minute;
+     `instrumentation.ts` is pinned by the PROD-SEC-01 contract and is NOT changed). New closed outcomes: `interruption|resumed_no_words`, `commit|held_words`, `downlink|continuous|starved`.
+   - *The gaps inside replies #1, #3, #7 were false interruptions, not a speech buffer running dry.* A NOT_SPEAKING gap
+     inside one reply on the QANDEEL track can only come from a resume (the track is written at the reply's clock plus a
+     resumed part's measured shift): the phone cut the reply on a short sound (a transient of −14 to −20 dBFS on the
+     uplink, or a soft one) and the server resumed it 0.7 – 2.0 s later, after the commit silence and the recognizer's
+     final. A sound the endpointer heard, that ended (FINALIZE, 0.5 s of silence) with no recognizer word since the onset,
+     now resumes the reply at once (`no_words`), only with a recognizer known in that call to give words as it hears them.
+     Words that still come later make the person's turn at the commit, as before. Whether a reply's audio ever leaves the
+     server slower than it plays is now measured per reply (`downlink`); the recording alone cannot show it.
+   - *Reply #5:* its first segment was refused twice by the provider in ~140 ms each (a retryable class; which one is not
+     stored, the telemetry now records it); the second backoff drawn (1 – 2 s) would have ended past the 3 s budget, so the
+     segment was given up 1.3 s into it. A backoff drawn past the budget is now shortened to end at it when at least half
+     of it (and all of any Retry-After) fits. The recovery line was then cut 240 ms in by a short sound (the line was still
+     near-silent there, so not its echo) after the exchange had closed, and nothing resumed it: the person waited in
+     silence until they spoke. A recovery line still to be heard is now held and resumed like the reply's own speech
+     (Protocol v4, REPLY_RESUME; the phone's ledger already accepts it), and a resume also sends again the recovery line
+     that followed a reply's speech (it was lost).
+   - *Reply #12:* after the phone's onset the person spoke below the server endpointer's level; the recognizer gave FINAL
+     words on its own, the endpointer opened no utterance, so no commit could come, and the no-speech resume waited for those
+     words to leave: the held reply waited ~10 s until the person spoke again. Words recognized during a hold that the
+     endpointer never took for speech are now decided once no word came for the commit silence: the recognizer's final is
+     asked for, and the words (less the reply's own echo) are the person's turn, or the reply resumes.
+
 ## 4. Verification (this change)
 
 - Database: `verify-migration-0234.mjs` 12 of 12 on a fresh cluster (B1 … B8, C0 … C2 and the negative control N1);
@@ -101,6 +134,23 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
   Release app, `aec3_linked=1`, background modes audio + voip, IPA sha256 `92bbf420…ac9961`. QANDEEL's output path is
   not changed by this correction.
 
+- Final call reliability correction (§3 item 6): API type-check clean; six new engine tests
+  (`live-call-turn.final-call-reliability.t11.spec.ts`) and five reply tests; each fix's tests fail with that fix reverted
+  in place (reply #12: 2, quick resume: 1, recovery-line hold: 2, backoff: 1; the files restored byte for byte). The fake
+  recognizer gives words only for sound (it gave an INTERIM every 200 ms of silence, which hid the reply #12 state). The
+  telemetry path proven end to end with the API's own build and the harness flush: with the endpoint, the five legal signals
+  written by the running flush before shutdown (an illegal one dropped); without it, no export (the acceptance calls'
+  state). A first attempt changed `instrumentation.ts`; the PROD-SEC-01 root contract refused it (byte pin) and it was
+  reverted.
+  Through the full stack (the complete AppModule, 2026-12-14 04:22Z): the first export reached the sink 2 s after the
+  stack was ready, then the closed-label signals every 2 s (the call domain's sweep among them); the provider ledger
+  unchanged (last paid request 2026-12-12 22:18:43Z), the stack stopped again.
+- Product Owner's checks (2026-12-14): the voice's generation and its playout timing are not changed for the gaps (they
+  were false interruptions); the downlink signal only measures. Two more tests: a quick resume makes no new reply or
+  speech request and resends from the heard mark, each chunk once (nothing heard is repeated); a real word the recognizer
+  gives only after the quick resume is still the person's turn (no word dropped). Words decided during a hold pass the
+  same Task 10 echo rule as every turn (only words ending inside the reply's playback before the onset are excluded).
+
 ## 5. Open items (to be admitted to the backlog in the closing change, BG-08)
 
 1. **Interruption on other iPhone models** — on this iPhone 11 Pro Max a person's voice over QANDEEL's loudspeaker is
@@ -110,11 +160,16 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
    Apache-2.0 (abseil-cpp) notices.
 3. **Reply archive storage** — uncompressed WAV, 48 KB/s, kept without a time limit (cost audit).
 4. `QAN-BL-VOICE-17` (owned by Task 11): disposition at closure, after the acceptance test.
-5. **The end of acceptance call 3 — UNRESOLVED.** The server received the phone's END (USER_ENDED) and closed in order;
-   the uplink stopped while the person was speaking. Which phone-side path sent it (the End button, CallKit / the system,
-   an engine fault, a media-services reset) cannot be shown: the build carries no diagnostics. The device's own log is
-   captured over USB during the next acceptance call.
-6. **Latency** — speech end to QANDEEL's first audio was 2.3 – 3.3 s in acceptance call 3 (its four replies heard) (for the cost and latency audit).
+5. **The end of acceptance call 3 (test 1) — UNRESOLVED.** The server received the phone's END (USER_ENDED) and closed in
+   order; the uplink stopped while the person was speaking. Which phone-side path sent it cannot be shown for that call. In
+   acceptance test 2 the device log (USB) shows the call ended by a tap in the app.
+7. **False interruptions on this iPhone** — short sounds cut QANDEEL's reply four times in acceptance test 2 (replies #1,
+   #3, #7 twice) and once its recovery line; the correction shortens the resume and resumes the line, it does not stop the
+   phone's cut (the onset detector and AEC3 are not reopened, Product Owner 2026-12-13).
+8. **Words the endpointer never hears outside a hold** — recognized words below the endpointer's level while no reply is
+   held still wait for the person's next loud utterance (they join that turn); decided here only during a hold.
+6. **Latency** — speech end to QANDEEL's first audio was 2.3 – 3.3 s in acceptance call 3 of test 1 and 2.4 – 4.0 s in
+   acceptance test 2 (for the cost and latency audit).
 
 ## 6. Cost
 
@@ -125,3 +180,9 @@ not priced. **Over the cap by USD 0.04 – 0.23 (calculated, not a billing state
 calls and one voice message, 2026-12-12 20:15 – 20:24Z) cost USD 0.51 – 0.54; a second acceptance test of the same length
 is estimated at about USD 0.5 – 0.6, a total of about USD 2.6 – 2.8. No paid request was made after 2026-12-12 20:23:49Z
 (the restart of the stack on the correction made none); none is made without the Product Owner's authorization.
+
+Cap raised to **USD 3.00 for the whole of Task 11** (Product Owner, 2026-12-12: to complete the acceptance test, not for new
+development rounds). Acceptance test 2 (2026-12-12 22:13 – 22:18Z) cost USD 0.51 – 0.55; the calculated total for every
+provider is **USD 2.55 – 2.78** (Luna 2.0148, Gemini TTS 0.4569, Speechmatics 0.3057, embeddings 0.0001), inside the cap.
+The last paid request was 2026-12-12 22:18:43Z; the final call reliability correction made none (recordings and free local
+tests only).

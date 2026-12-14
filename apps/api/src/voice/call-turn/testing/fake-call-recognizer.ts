@@ -56,6 +56,10 @@ export class FakeCallRecognizer implements RealtimeRecognition {
 
 export class FakeCallRecognitionSession implements FinalizableRecognitionSession {
   bytes = 0;
+  /** Task 11 (final call reliability): the audio sent that carried sound (silence gives a recognizer no words). */
+  soundBytes = 0;
+  /** Task 11: whether sound sent now gives words (INTERIMs); a test turns it off for a sound that is not speech. */
+  hearsWords: boolean;
   finalizes = 0;
   ended = false;
   private readonly queue: StreamingRecognitionEvent[] = [];
@@ -68,7 +72,16 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
     private readonly options: { finalDelayMs?: number; neverAnswer?: boolean; interims?: 'ALWAYS' | 'NEVER' },
     signal: AbortSignal,
   ) {
+    this.hearsWords = options.interims !== 'NEVER';
     signal.addEventListener('abort', () => this.abort(), { once: true });
+  }
+
+  /**
+   * Task 11 (final call reliability, reply #12): a FINAL the recognizer gives on its own end of utterance, with no
+   * ForceEndOfUtterance asked (a real recognizer does; the scripted lines answer finalize() only).
+   */
+  hear(final: FakeCallFinal): void {
+    this.emit({ kind: 'FINAL', speech: { text: final.text, band: final.band ?? 'HIGH', startMs: final.startMs ?? 0, endMs: final.endMs ?? 0 } });
   }
 
   private emit(event: StreamingRecognitionEvent): void {
@@ -79,8 +92,12 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
   async send(chunk: Buffer): Promise<void> {
     if (this.done) throw new Error('SESSION_ENDED');
     this.bytes += chunk.length;
+    // Task 11 (final call reliability): words come only from sound, as with a real recognizer: digital silence gives none
+    // (it gave an INTERIM every 200 ms before, which no recognizer does, and which hid a held reply waiting for words).
+    if (!chunk.some((byte) => byte !== 0)) return;
+    this.soundBytes += chunk.length;
     // Task 11: NEVER = a recognizer that hears no words in the sound (noise), so it gives no INTERIM either.
-    if (this.options.interims !== 'NEVER' && this.bytes % (640 * 10) === 0) this.emit({ kind: 'INTERIM', speech: { text: FAKE_CALL_INTERIM, band: 'LOW', startMs: 0, endMs: 0 } });
+    if (this.hearsWords && this.soundBytes % (640 * 10) === 0) this.emit({ kind: 'INTERIM', speech: { text: FAKE_CALL_INTERIM, band: 'LOW', startMs: 0, endMs: 0 } });
   }
 
   readonly events: AsyncIterable<StreamingRecognitionEvent> = {
