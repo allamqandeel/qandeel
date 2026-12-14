@@ -33,7 +33,11 @@ async function template() {
   await admin.end();
   const c = client(name); await c.connect();
   const applied = []; const skipped = [];
-  await c.query(readFileSync(join(REPO, 'database', 'supabase-compatible-bootstrap.sql'), 'utf8'));
+  // Roles are cluster-wide: a second template on the same cluster finds them already created, so only those three
+  // statements are made idempotent; the rest of the bootstrap runs exactly as written.
+  const bootstrap = readFileSync(join(REPO, 'database', 'supabase-compatible-bootstrap.sql'), 'utf8')
+    .replace(/^CREATE ROLE (anon|authenticated|service_role) NOLOGIN;$/gmu, (_, r) => `DO $r$ BEGIN CREATE ROLE ${r} NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $r$;`);
+  await c.query(bootstrap);
   const dir = join(REPO, 'database', 'migrations');
   for (const f of readdirSync(dir).filter((x) => /^\d{4}_.*\.sql$/u.test(x)).sort()) {
     if (f.startsWith('0216_') && !vector) { skipped.push(f); continue; }
