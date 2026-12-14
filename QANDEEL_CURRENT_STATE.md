@@ -1,5 +1,12 @@
 # QANDEEL — Current State
 
+> **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
+> - Phase C contract accepted with final corrections; the binding approval annex decides OD-1 … OD-8 and adds immediate knowledge exclusion ([record](docs/e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md)).
+> - Paid API: **USD 3.00 TOTAL hard cap** for initial calibration; the USD 80 / 200 budgets are not approved. ARC 2 and ARC 3 are not authorized. PRODUCTION RELEASE NOT AUTHORIZED; no merge without the Product Owner.
+> - Stage 1 in progress on `intel/intel-semantic-review-01-arc1` (no pull request yet): replay harness and spend guard; migration `0235` (cognitive-analysis consent, immediate-exclusion fences, activation modes, decision records); the consent API and gate; OD-5 preservation of the RB-2, S8B-03 and S8B-05/06 execution contracts.
+> - `QAN-BL-INTEL-07` re-owned to `INTEL-SEMANTIC-REVIEW-01` (status `VALIDATION — OPEN`, CRITICAL, production-release blocker — unchanged).
+>
+
 > **RECOVERY-01 — `CLOSED` (2026-12-14; the Product Owner's Final Closure Authorization).** Every executing task is merged (Tasks 1 – 11, pull requests #422 … #434; Task 11 as `87219b70`), and the real experience is accepted on Android (Task 10) and iOS (Task 11) under the decisions and exceptions recorded in their records. Not deployed. **PRODUCTION RELEASE NOT AUTHORIZED.**
 > - Kept unchanged: every approved exception, limit and carried obligation (the iPhone 17 en World gate cell is read in the first ordinary future CI cycle), and every production-release blocker (`QAN-BL-INTEL-07` CRITICAL, `QAN-BL-VOICE-10` and the rest).
 > - Every remaining known problem is an item of the [canonical backlog](docs/qandeel-canonical-backlog-v1.md) (165 items; 65 / 10 / 34 / 56); not every item has an owner: 34 have the status `OPEN — UNASSIGNED`, and with `QAN-BL-VIS-05` and `QAN-BL-INTEL-20` (`VALIDATION — OPEN`, owner `UNASSIGNED`) 36 unresolved items have no owner. The Product Owner's decisions (2026-12-14) on items owned by closed `RECOVERY-01` tasks: `QAN-BL-INTEL-07` moves to `INTEL-SEMANTIC-REVIEW-01` when its contract is approved; `QAN-BL-INTEL-05`'s validation joins the next task's scope; `QAN-BL-MOT-05` keeps its release blocker and is reviewed after the semantic correction; `QAN-BL-NAV-05` is a candidate for the proposed KNOWLEDGE WORLD SCALABILITY & NAVIGATION task when approved. No item closed; no field changed.

@@ -1,0 +1,54 @@
+# QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
+
+**Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
+**Status:** `ARC 1 IN PROGRESS — stage 1 (Foundation)`. ARC 2 and ARC 3 are not authorized. No production release.
+**Branch:** `intel/intel-semantic-review-01-arc1` (from `153d906f`, which carries the four local RECOVERY-01 closure
+documentation commits; `main` = `87219b70`). No pull request yet.
+
+## 1. Authority
+
+| Document | Where | Status |
+|---|---|---|
+| Phase C implementation contract v1 | [intel-semantic-review-01/…_PHASE_C_IMPLEMENTATION_CONTRACT_v1.md](intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_PHASE_C_IMPLEMENTATION_CONTRACT_v1.md) | Accepted with final corrections (2026-12-14) |
+| Phase C approval annex v1 | [intel-semantic-review-01/…_PHASE_C_APPROVAL_ANNEX_v1.md](intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_PHASE_C_APPROVAL_ANNEX_v1.md) | Binding over the contract where they differ |
+| Digests | [intel-semantic-review-01/SHA256SUMS](intel-semantic-review-01/SHA256SUMS) | Byte-exact copies of the delivered files |
+
+The Product Owner's "ARC 1 — Semantic Foundation / Final Contract Approval & Implementation Authorization" (2026-12-14)
+decided OD-1 … OD-8 (annex §2), corrected section 10 (annex §3), added immediate knowledge exclusion (annex §4) and set an
+initial **USD 3.00 total hard cap** for paid calibration (the USD 80 and 200 budgets are not approved).
+
+The Phase A and Phase B reports and every case built from the Product Owner's conversations stay outside the repository
+(OD-4): nothing of his private content is in this record, the repository, GitHub or CI.
+
+## 2. Stage 1 — what is implemented (2026-12-14)
+
+| WP | Change | Proof (local) |
+|---|---|---|
+| WP1.8 Harness | `scripts/intel-semantic-review-01/`: disposable template and clones on a loopback cluster; the ISR-01 spend guard (USD 3.00 cumulative, prospective reservation, refusal of every other host / model / endpoint); offline replay of a case through the production `AppModule`; per-role usage, the product's own ledger and what was understood, written outside the repository | Guard test: open / tiny cap / concurrent reservation PASS; simulated replays; paid calibration (§3) |
+| WP1.0 Consent (database) | Migration `0235`: the `COGNITIVE_ANALYSIS` catalogue (empty — Copy Gate), the person's grant / pause / resume / withdraw, the 30-day erasure due time (OD-1), the consent **epoch**, suppression marks, the **write fence** under the person's lock and the **read filter** (annex §4) | `verify-migration-0235` 11/11, incl. two committed race tests (A1-P8), the read filter (A1-P7), account erasure, a negative control |
+| WP1.5 Decision records | Content-free records, 90-day retention prune, logged reads (OD-7) | same verifier, B6 |
+| WP1.6 Activation modes | `LEGACY / SHADOW / ACTIVE / HELD` per person and responsibility; operator change; automatic `HELD` | same verifier, B5 |
+| WP1.0 Consent (API) | `CognitionModule`: `GET /understanding/consent`, `POST …/grant|pause|resume|withdraw`; the fail-closed `CognitionGateService` | unit tests 15/15; route census |
+| WP1.0 Gate wiring | Post-response analysis asks the gate before enrichment and every provider | dispatcher spec 269/269; negative control by in-place disablement |
+| OD-5 | RB-2 v1.1 + v1.1.1, S8B-03 v1.2, S8B-05/06 v1.2 and DEC-R1-1 preserved verbatim in [`docs/canonical-authority/preserved-execution-contracts/`](../canonical-authority/preserved-execution-contracts/README.md) | `sha256sum -c SHA256SUMS` |
+| Backlog | `QAN-BL-INTEL-07` re-owned to this task (status and blocker flag unchanged) | task-closure governance test 25/25 |
+
+**Transition rule (0235).** Until the first Copy-Gated text is installed, every person's state is `GATE_NOT_INSTALLED`
+and analysis is permitted exactly as before; pause, withdrawal and suppression bind from the moment they are recorded.
+Installing the text (an operator act shipped with stage 1) makes consent binding.
+
+**Not yet done in stage 1:** the gate at the semantic establishment and embedding entries (after WP1.3 separates evidence
+from interpretation, so that a pause never loses committed evidence); item erasure and conversation deletion with
+propagation; the revision ledger and projections (WP1.1); episodes (WP1.2); evidence ownership (WP1.3); hearing
+confidence (WP1.4); unified retrieval (WP1.7); the mobile consent screen (after the Copy Gate); the reference set and
+the baseline (after the next budget).
+
+## 3. Calibration
+
+Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
+Implementation Progress Report" delivered to the Product Owner outside the repository. Paid requests are stopped after
+calibration until the next budget is approved.
+
+## 4. Change log
+
+- 2026-12-14 — record opened at the first checkpoint (Calibration & Initial Implementation Progress).

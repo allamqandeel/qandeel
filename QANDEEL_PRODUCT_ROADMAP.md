@@ -1,5 +1,12 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
+> - Phase C contract accepted with final corrections; the binding approval annex decides OD-1 … OD-8 and adds immediate knowledge exclusion ([record](docs/e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md)).
+> - Paid API: **USD 3.00 TOTAL hard cap** for initial calibration; the USD 80 / 200 budgets are not approved. ARC 2 and ARC 3 are not authorized. PRODUCTION RELEASE NOT AUTHORIZED; no merge without the Product Owner.
+> - Stage 1 in progress on `intel/intel-semantic-review-01-arc1` (no pull request yet): replay harness and spend guard; migration `0235` (cognitive-analysis consent, immediate-exclusion fences, activation modes, decision records); the consent API and gate; OD-5 preservation of the RB-2, S8B-03 and S8B-05/06 execution contracts.
+> - `QAN-BL-INTEL-07` re-owned to `INTEL-SEMANTIC-REVIEW-01` (status `VALIDATION — OPEN`, CRITICAL, production-release blocker — unchanged).
+>
+
 > **2026-12-14, `RECOVERY-01` — CLOSED (the Product Owner's Final Closure Authorization).**
 > - 1 – 11: every `RECOVERY-01` task CLOSED / MERGED (#422 … #434); real experience accepted on Android and iOS.
 > - Next approved in sequence: **`INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`)**. Not started: its scope and execution contract are discussed and approved separately before any implementation.
