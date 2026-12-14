@@ -1,0 +1,80 @@
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { CognitionGateService, assertContentFree } from './cognition-gate.service';
+import { CognitiveConsentService } from './cognitive-consent.service';
+
+const U = '11111111-1111-4111-8111-111111111111';
+const C = '22222222-2222-4222-8222-222222222222';
+const api = (impl: (name: string, body: Record<string, unknown>) => unknown) => ({ rpc: jest.fn(async (name: string, body: Record<string, unknown>) => impl(name, body)) });
+
+describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
+  it('begin: permitted with the epoch the committing transaction must still find', async () => {
+    const gate = new CognitionGateService(api(() => [{ permitted: true, consent_state: 'GRANTED_CURRENT', epoch: '7' }]) as never);
+    await expect(gate.begin(U)).resolves.toEqual({ permitted: true, consentState: 'GRANTED_CURRENT', epoch: 7 });
+  });
+
+  it('begin: FAIL-CLOSED when the database cannot answer or answers something unknown', async () => {
+    for (const impl of [() => { throw new Error('down'); }, () => [], () => [{ permitted: true, consent_state: 'SOMETHING', epoch: 1 }], () => [{ permitted: true, consent_state: 'GRANTED_CURRENT', epoch: 0 }]]) {
+      const gate = new CognitionGateService(api(impl) as never);
+      await expect(gate.begin(U)).resolves.toEqual({ permitted: false, consentState: 'UNAVAILABLE', epoch: null });
+    }
+  });
+
+  it('usable: only what the database still allows, in the caller\'s order, without duplicates; nothing when it cannot answer', async () => {
+    const a = '33333333-3333-4333-8333-333333333333'; const b = '44444444-4444-4444-8444-444444444444';
+    const rpc = api((_n, body) => (body.p_subject_ids as string[]).filter((id) => id !== a).map((subject_id) => ({ subject_id })));
+    const gate = new CognitionGateService(rpc as never);
+    await expect(gate.usable(U, 'MEMORY', [b, a, b, 'not-a-uuid'])).resolves.toEqual([b]);
+    expect(rpc.rpc).toHaveBeenCalledWith('server_cognition_read_filter_v1', { p_user_id: U, p_subject_kind: 'MEMORY', p_subject_ids: [b, a] });
+    await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).usable(U, 'MEMORY', [b])).resolves.toEqual([]);
+  });
+
+  it('mode: LEGACY by default as the database answers; an unreadable mode is HELD', async () => {
+    await expect(new CognitionGateService(api(() => [{ mode: 'LEGACY' }]) as never).mode(U, 'INTERPRETATION')).resolves.toBe('LEGACY');
+    await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).mode(U, 'INTERPRETATION')).resolves.toBe('HELD');
+    await expect(new CognitionGateService(api(() => [{ mode: 'X' }]) as never).mode(U, 'INTERPRETATION')).resolves.toBe('HELD');
+  });
+
+  it('decision records are content-free: free text, a long list, a bad id or a negative cost is refused before the database', () => {
+    const ok = { responsibility: 'INTERPRETATION', mode: 'SHADOW', decisionKind: 'ATTRIBUTE_UNIT', outcome: 'SHADOW_ONLY' } as const;
+    expect(() => assertContentFree(ok)).not.toThrow();
+    expect(() => assertContentFree({ ...ok, reasonCode: 'he said he is tired' })).toThrow(/reasonCode/u);
+    expect(() => assertContentFree({ ...ok, decisionKind: 'x' })).toThrow(/decisionKind/u);
+    expect(() => assertContentFree({ ...ok, subjectIds: ['topic: work'] })).toThrow(/subjectIds/u);
+    expect(() => assertContentFree({ ...ok, promptVersion: 'v 1 with words' })).toThrow(/promptVersion/u);
+    expect(() => assertContentFree({ ...ok, costMicroUsd: -1 })).toThrow(/costMicroUsd/u);
+    expect(() => assertContentFree({ ...ok, subjectIds: Array.from({ length: 65 }, () => U) })).toThrow(/subjectIds/u);
+  });
+});
+
+describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
+  it('state: the person\'s state without epoch or internal ids', async () => {
+    const svc = new CognitiveConsentService(api(() => [{ consent_state: 'GATE_NOT_INSTALLED', consent_version: null, current_version: null, epoch: 3,
+      analysis_permitted: true, knowledge_usable: true, withdrawn_at: null, erase_due_at: null }]) as never);
+    const s = await svc.state(U);
+    expect(s).toEqual({ consentState: 'GATE_NOT_INSTALLED', grantedVersion: null, currentVersion: null, understandingActive: true, knowledgeInUse: true, erasureDueAt: null });
+    expect(JSON.stringify(s)).not.toMatch(/epoch/u);
+  });
+
+  it('grant: a well-formed command reaches the database; anything else is refused; a conflict is a bad request', async () => {
+    const rpc = api(() => [{ outcome: 'GRANTED', epoch: 2 }]);
+    const svc = new CognitiveConsentService(rpc as never);
+    await expect(svc.grant(U, { commandId: C, version: 'COGNITIVE_ANALYSIS_V1' })).resolves.toEqual({ outcome: 'GRANTED' });
+    expect(rpc.rpc).toHaveBeenCalledWith('server_grant_cognitive_consent_v1', { p_user_id: U, p_command_id: C, p_consent_version: 'COGNITIVE_ANALYSIS_V1' });
+    for (const body of [null, {}, { commandId: C }, { commandId: 'x', version: 'COGNITIVE_ANALYSIS_V1' }, { commandId: C, version: 'VOICE_RECORDING_V4' }, { commandId: C, version: 'COGNITIVE_ANALYSIS_V1', userId: U }]) {
+      await expect(svc.grant(U, body)).rejects.toBeInstanceOf(BadRequestException);
+    }
+    await expect(new CognitiveConsentService(api(() => [{ outcome: 'COMMAND_CONFLICT' }]) as never).grant(U, { commandId: C, version: 'COGNITIVE_ANALYSIS_V1' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('pause / resume / withdraw: each its own database act; an unknown outcome or a failure is unavailable', async () => {
+    const calls: string[] = [];
+    const outcomes: Record<string, string> = { server_pause_cognitive_analysis_v1: 'PAUSED', server_resume_cognitive_analysis_v1: 'RESUMED', server_withdraw_cognitive_consent_v1: 'WITHDRAWN' };
+    const svc = new CognitiveConsentService(api((name) => { calls.push(name); return [{ outcome: outcomes[name] }]; }) as never);
+    await expect(svc.act(U, 'pause', { commandId: C })).resolves.toEqual({ outcome: 'PAUSED' });
+    await expect(svc.act(U, 'resume', { commandId: C })).resolves.toEqual({ outcome: 'RESUMED' });
+    await expect(svc.act(U, 'withdraw', { commandId: C })).resolves.toEqual({ outcome: 'WITHDRAWN' });
+    expect(calls).toEqual(Object.keys(outcomes));
+    await expect(new CognitiveConsentService(api(() => [{ outcome: 'GRANTED' }]) as never).act(U, 'pause', { commandId: C })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(new CognitiveConsentService(api(() => { throw new Error('down'); }) as never).act(U, 'withdraw', { commandId: C })).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});

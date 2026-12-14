@@ -1,0 +1,98 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import {
+  ACTIVATION_MODES, COGNITIVE_CONSENT_STATES, type ActivationMode, type CognitionWorkPermit, type CognitiveConsentState, type CognitiveDecision,
+  type CognitiveResponsibility, type SuppressionKind,
+} from './cognition.types';
+
+const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const VERSION = /^[A-Za-z0-9_.:-]{1,64}$/u;
+
+/**
+ * INTEL-SEMANTIC-REVIEW-01 — the cognition gate (contract §4.2, §5.4 rules 4–5; approval annex §4). Every analysing
+ * responsibility calls `begin` at its entry and carries the epoch to its committing transaction, where the database's write
+ * fence (cognition_private.write_fence_v1) decides; every read that supplies knowledge passes its candidates through
+ * `usable`. FAIL-CLOSED: when the database cannot answer, no analysis begins and no knowledge is supplied.
+ */
+@Injectable()
+export class CognitionGateService {
+  private readonly logger = new Logger('CognitionGate');
+
+  constructor(private readonly serverApi: SupabaseServiceRoleApiService) {}
+
+  /** The read fence at work start. */
+  async begin(userId: string): Promise<CognitionWorkPermit> {
+    try {
+      const rows = await this.serverApi.rpc<{ permitted: boolean; consent_state: string; epoch: number | string }[]>('server_cognition_begin_v1', { p_user_id: userId });
+      const row = Array.isArray(rows) ? rows[0] : undefined;
+      if (!row || !COGNITIVE_CONSENT_STATES.includes(row.consent_state as CognitiveConsentState)) return closed();
+      const epoch = Number(row.epoch);
+      if (!Number.isSafeInteger(epoch) || epoch < 1) return closed();
+      return { permitted: row.permitted === true, consentState: row.consent_state as CognitiveConsentState, epoch };
+    } catch {
+      this.logger.warn('cognition gate unavailable: no analysis begins');
+      return closed();
+    }
+  }
+
+  /** The read filter: of these subjects, those that may be supplied now (consent state and suppression marks). */
+  async usable(userId: string, kind: SuppressionKind, ids: readonly string[]): Promise<string[]> {
+    const unique = [...new Set(ids)].filter((id) => UUID.test(id));
+    if (unique.length === 0) return [];
+    if (unique.length > 2000) throw new Error('COGNITION_READ_FILTER_TOO_MANY');
+    try {
+      const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_cognition_read_filter_v1', { p_user_id: userId, p_subject_kind: kind, p_subject_ids: unique });
+      const allowed = new Set((Array.isArray(rows) ? rows : []).map((r) => r.subject_id));
+      return ids.filter((id, i) => allowed.has(id) && ids.indexOf(id) === i);
+    } catch {
+      this.logger.warn('cognition read filter unavailable: nothing is supplied');
+      return [];
+    }
+  }
+
+  async mode(userId: string, responsibility: CognitiveResponsibility): Promise<ActivationMode> {
+    try {
+      const rows = await this.serverApi.rpc<{ mode: string }[]>('server_activation_mode_v1', { p_user_id: userId, p_responsibility: responsibility });
+      const mode = Array.isArray(rows) ? rows[0]?.mode : undefined;
+      // An unreadable mode is HELD: no new writer acts on it (§9.4); the legacy path keeps its own gate.
+      return ACTIVATION_MODES.includes(mode as ActivationMode) ? (mode as ActivationMode) : 'HELD';
+    } catch {
+      return 'HELD';
+    }
+  }
+
+  /** Automatic HELD after repeated failure (§5.4 rule 6). */
+  async hold(userId: string, responsibility: CognitiveResponsibility, reasonCode: string): Promise<boolean> {
+    if (!CODE.test(reasonCode)) throw new Error('COGNITION_REASON_CODE_INVALID');
+    const rows = await this.serverApi.rpc<{ outcome: string }[]>('server_hold_cognitive_responsibility_v1', { p_user_id: userId, p_responsibility: responsibility, p_reason: reasonCode });
+    return Array.isArray(rows) && rows[0]?.outcome === 'CHANGED';
+  }
+
+  /** Records one content-free decision. Refuses anything that is not a code, an id, a version or a number. */
+  async recordDecision(userId: string, decision: CognitiveDecision): Promise<string> {
+    assertContentFree(decision);
+    const id = await this.serverApi.rpc<string>('server_record_cognitive_decision_v1', { p_user_id: userId, p_record: decision });
+    return id;
+  }
+}
+
+function closed(): CognitionWorkPermit {
+  return { permitted: false, consentState: 'UNAVAILABLE', epoch: null };
+}
+
+export function assertContentFree(d: CognitiveDecision): void {
+  const fail = (field: string) => { throw new Error(`COGNITION_DECISION_FIELD_INVALID:${field}`); };
+  if (!CODE.test(d.decisionKind)) fail('decisionKind');
+  if (d.reasonCode !== undefined && !CODE.test(d.reasonCode)) fail('reasonCode');
+  for (const [field, list, max] of [['subjectIds', d.subjectIds, 64], ['providerCallIds', d.providerCallIds, 16]] as const) {
+    if (list !== undefined && (list.length > max || list.some((id) => !UUID.test(id)))) fail(field);
+  }
+  if (d.sessionId !== undefined && !UUID.test(d.sessionId)) fail('sessionId');
+  for (const [field, value] of [['promptVersion', d.promptVersion], ['model', d.model]] as const) {
+    if (value !== undefined && !VERSION.test(value)) fail(field);
+  }
+  for (const [field, value] of [['consentEpoch', d.consentEpoch], ['costMicroUsd', d.costMicroUsd], ['durationMs', d.durationMs]] as const) {
+    if (value !== undefined && !(Number.isSafeInteger(value) && value >= 0)) fail(field);
+  }
+}

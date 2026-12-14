@@ -89,6 +89,12 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // S8A-05 CP2 — this item, at the revision seen, as a Public topic draft's source (0180): it resolves the source, as
   // setting a conversation source does, so it takes the same strict class. No new class.
   'POST /understanding/items/:ref/public-topic': 'SECURITY_SENSITIVE',
+  // INTEL-SEMANTIC-REVIEW-01 (WP1.0): the cognitive-analysis consent; a grant is consent, as the voice grant.
+  'GET /understanding/consent': 'AUTHENTICATED',
+  'POST /understanding/consent/grant': 'SECURITY_SENSITIVE',
+  'POST /understanding/consent/pause': 'AUTHENTICATED',
+  'POST /understanding/consent/resume': 'AUTHENTICATED',
+  'POST /understanding/consent/withdraw': 'AUTHENTICATED',
 
   // Activity & Notifications (A3-01). The attention read is polled while the app is in the foreground (30 s cadence).
   'GET /activity/items': 'AUTHENTICATED',
