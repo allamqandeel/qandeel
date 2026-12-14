@@ -103,7 +103,7 @@ function scoreCase(c, dir) {
   const open = (u.executions ?? []).filter((x) => x.state === 'RUNNING' || x.state === 'PENDING').reduce((s, x) => s + Number(x.n), 0);
   const replyMs = turns.filter((t) => !t.error).map((t) => t.replyMs);
   return {
-    caseId: c.id, set: c.set, categories: c.categories, head: started.head, turns: summary.turns, replayed: summary.replayed, usd: summary.usd,
+    caseId: c.id, set: c.set, categories: c.categories, head: started.head, runDir: dir, turns: summary.turns, replayed: summary.replayed, usd: summary.usd,
     voiceNotes: summary.voiceNotes ?? 0, callTurnsAsWritten: summary.callTurnsAsWritten ?? 0,
     topics: { mustExist: must.length, discovered, created: threads.length, falseTopics, duplicates, absorbed, absorbedRefs },
     noTopicCase: e.noTopic === true, noTopicViolated: e.noTopic === true && threads.length > 0,

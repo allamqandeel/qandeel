@@ -27,6 +27,8 @@ if (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(args.label)) stop('--label: [a-z0-9-]');
 const lanes = Number(args.lanes ?? 1);
 if (!Number.isInteger(lanes) || lanes < 1 || lanes > 6) stop('--lanes in 1..6');
 if (paid && !args['lane-cap-usd']) stop('--lane-cap-usd is required with --paid');
+// The launcher reads USD amounts as N.NN; a bare integer would be refused in every lane. Fail once, here.
+for (const k of ['lane-cap-usd', 'case-ceiling-usd']) if (args[k] !== undefined && !/^\d{1,2}\.\d{1,4}$/u.test(String(args[k]))) stop(`--${k} must be written as N.NN (e.g. 3.00)`);
 const sealed = String(args.cases).split(',').some((d) => /validation[\\/]holdout/iu.test(d)) || /validation[\\/]holdout/iu.test(args['out-root']);
 
 const files = [];
