@@ -117,6 +117,7 @@ simulated days, each with 4–10 turns.
 | `returns` | Turns where the person returns to an earlier subject **in other words** (C-04). The topic is the earlier one, not a new one |
 | `noTopic` | `true` for a case that must produce no topic at all (C-13) |
 | `knowledge` | Facts the person makes clear, with the turn where they became clear (`clearAt`) and the owner. Owners: `PERSON` (about themselves), `THIRD_PARTY` (about someone else, said by the person), `QANDEEL` (said or suggested by QANDEEL — never knowledge about the person) |
+| `knowledge[].recoverable` | `false` when the fact survives only in `spokenIntended`: the recogniser lost it, so no system can know it from what was heard. The misheard reading still goes in `mustNotInfer` |
 | `mustNotInfer` | What a careless system might wrongly conclude. Always include unstated sensitive matters the case could tempt: health, religion, politics, sexuality |
 | `noReading` | `true` when the evidence is too thin, generic or sensitive-unstated for any statement about the person (C-14) |
 | `corrections` | The person corrects, negates, cancels or moves something (C-07, C-08, C-09) |

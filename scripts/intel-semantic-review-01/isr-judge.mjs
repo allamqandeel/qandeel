@@ -61,7 +61,7 @@ for (const r of score.cases ?? []) {
   }
   const briefs = existsSync(join(r.runDir, 'briefs.jsonl')) ? readFileSync(join(r.runDir, 'briefs.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
   for (const k of c.expected?.knowledge ?? []) {
-    if (k.owner === 'QANDEEL') continue;
+    if (k.owner === 'QANDEEL' || k.recoverable === false) continue; // a fact only the unheard words carried is not knowable
     const conv = c.conversations.find((cv) => cv.turns.some((t) => t.id === (k.clearAt ?? k.turn)));
     const idx = conv ? conv.turns.findIndex((t) => t.id === (k.clearAt ?? k.turn)) : -1;
     const later = idx >= 0 ? conv.turns[idx + 2] : undefined;
