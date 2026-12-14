@@ -187,12 +187,27 @@ async function main(): Promise<void> {
       if (turn.modality === 'SPOKEN') { skippedSpoken += 1; continue; }
       const t0 = Date.now();
       const rec: Json = { conversation: conversation.id, turn: turn.id, session: session.id, chars: turn.text.length, startedAt: t0 };
-      try {
-        const result: Json = await turnScope.run({ conversation: conversation.id, turn: turn.id }, () => c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, theCase.timeZone));
-        rec.userTurnId = result?.userTurn?.id ?? null; rec.assistantTurnId = result?.assistantTurn?.id ?? null;
-        rec.replyChars = String(result?.assistantTurn?.content ?? '').length;
-        replies.push({ conversation: conversation.id, turn: turn.id, reply: result?.assistantTurn?.content ?? null });
-      } catch (error) { rec.error = `${(error as Json)?.name ?? 'Error'}: ${String((error as Json)?.message ?? error).slice(0, 240)}`; }
+      // The product's turn admission bound (0131: 40 admissions per rolling 10 minutes per person) refuses a turn BEFORE any
+      // provider request; a replay faster than a person meets it, so a refused admission is waited out and retried (the
+      // wait is recorded). Any other failure, or a refusal after a provider request was made for the turn, is final.
+      for (let attempt = 1; ; attempt += 1) {
+        const callsBefore = calls.length;
+        try {
+          const result: Json = await turnScope.run({ conversation: conversation.id, turn: turn.id }, () => c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, theCase.timeZone));
+          rec.userTurnId = result?.userTurn?.id ?? null; rec.assistantTurnId = result?.assistantTurn?.id ?? null;
+          rec.replyChars = String(result?.assistantTurn?.content ?? '').length;
+          replies.push({ conversation: conversation.id, turn: turn.id, reply: result?.assistantTurn?.content ?? null });
+          delete rec.error;
+          break;
+        } catch (error) {
+          rec.error = `${(error as Json)?.name ?? 'Error'}: ${String((error as Json)?.message ?? error).slice(0, 240)}`;
+          const admissionRefused = /status (?:400|429)/u.test(rec.error) && calls.length === callsBefore;
+          if (!admissionRefused || attempt >= 30) break;
+          rec.admissionWaits = attempt;
+          log(`${conversation.id}/${turn.id}: admission refused (no provider request); waiting 30 s (${attempt})`);
+          await new Promise((r) => setTimeout(r, 30_000));
+        }
+      }
       rec.replyMs = Date.now() - t0;
       if (settleEach) rec.settleMs = await waitSettled(c.emu, user, `${conversation.id}/${turn.id}`);
       turns.push(rec);
