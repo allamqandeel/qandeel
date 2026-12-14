@@ -28,6 +28,22 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
     await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).usable(U, 'MEMORY', [b])).resolves.toEqual([]);
   });
 
+  it('evidence (0236): the database outcome for the de-duplicated ids; anything unknown, malformed or failing is UNAVAILABLE', async () => {
+    const t = '55555555-5555-4555-8555-555555555555';
+    for (const outcome of ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED']) {
+      const rpc = api(() => outcome);
+      await expect(new CognitionGateService(rpc as never).evidence(U, [t, t])).resolves.toBe(outcome);
+      expect(rpc.rpc).toHaveBeenCalledWith('server_cognition_evidence_v1', { p_user_id: U, p_evidence_ids: [t] });
+    }
+    await expect(new CognitionGateService(api(() => 'SOMETHING') as never).evidence(U, [t])).resolves.toBe('UNAVAILABLE');
+    await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).evidence(U, [t])).resolves.toBe('UNAVAILABLE');
+    const untouched = api(() => 'PROCEED');
+    for (const ids of [[], ['not-a-uuid'], Array.from({ length: 17 }, (_, i) => `55555555-5555-4555-8555-${String(i).padStart(12, '0')}`)]) {
+      await expect(new CognitionGateService(untouched as never).evidence(U, ids)).resolves.toBe('UNAVAILABLE');
+    }
+    expect(untouched.rpc).not.toHaveBeenCalled();
+  });
+
   it('mode: LEGACY by default as the database answers; an unreadable mode is HELD', async () => {
     await expect(new CognitionGateService(api(() => [{ mode: 'LEGACY' }]) as never).mode(U, 'INTERPRETATION')).resolves.toBe('LEGACY');
     await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).mode(U, 'INTERPRETATION')).resolves.toBe('HELD');

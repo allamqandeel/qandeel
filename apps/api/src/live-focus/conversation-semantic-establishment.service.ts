@@ -412,6 +412,22 @@ export class ConversationSemanticEstablishmentService {
    * times (counted from its own content-free diagnostics) is completed provider-free: kept whole and uncertain, never
    * asked again and never lost. An unreachable provider is never counted - it is waited for, unpaid.
    */
+  /**
+   * ISR-01 WP1.0 (migration 0236): analysis the write fence would refuse - a turn of a paused or not-permitted period, an
+   * epoch a later command changed, a barred conversation - asks no provider. It completes PROVIDER_FREE: its units are kept
+   * whole with the explicit uncertain outcome and nothing of the interpretation layers is recorded (no backfill later: a
+   * retry, a recovery reader or the call queue meets the same answer). Unanswerable is a refusal (fail-closed). A precheck
+   * only: the commit's own fence decides, in its own transaction.
+   */
+  private async cognitionMode(userId: string, evidenceIds: readonly string[], mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<FocusEvaluationMode> {
+    const read = this.repository.readCognitionEvidence?.bind(this.repository);
+    if (mode === 'PROVIDER_FREE' || !read) return mode;
+    const outcome = await read({ userId, evidenceIds }).catch(() => 'UNAVAILABLE');
+    if (outcome === 'PROCEED') return mode;
+    notes.add('COGNITION_NOT_PERMITTED');
+    return 'PROVIDER_FREE';
+  }
+
   private async paidAttemptsSpent(userId: string, turn: ConversationTurn, failureClass: SemanticFailureClass): Promise<boolean> {
     if (!PROVIDER_FREE_AFTER.has(failureClass)) return false;
     const read = this.repository.readSemanticFailureHistory?.bind(this.repository);
@@ -541,6 +557,8 @@ export class ConversationSemanticEstablishmentService {
     const snapshots = await this.readSnapshots(userId, userTurn, assistantTurn, userBatchId, assistantBatchId);
     const replayed = this.canonicalDelivery(userTurn.session_id, snapshots);
     if (replayed) return replayed;
+    // ISR-01 WP1.0 (0236): analysis the write fence would refuse asks no provider (completed provider-free).
+    const cognitionMode = await this.cognitionMode(userId, [userTurn.id, assistantTurn.id], mode, notes);
 
     // PROD-SEC-02: an exchange that is not yet established is provider-bearing work, so it runs only under the
     // exchange's database work lease (migration 0131). The request that generated the reply already holds it; a
@@ -555,7 +573,7 @@ export class ConversationSemanticEstablishmentService {
       : await this.permits.acquire(userId, 'TEXT_SEMANTIC_ANALYSIS', { respectCriticalWindow: false, maxWaitMs: TEXT_SEMANTIC_PERMIT_WAIT_MS });
     if (!backgroundPermitHeld && permit === null) throw new ConversationSemanticUnavailableError('BACKGROUND_CAPACITY_DEFERRED');
     try {
-      return await this.runEstablishment(userId, userTurn, assistantTurn, snapshots, userBatchId, assistantBatchId, mode, notes, claimToken);
+      return await this.runEstablishment(userId, userTurn, assistantTurn, snapshots, userBatchId, assistantBatchId, cognitionMode, notes, claimToken);
     } finally {
       await permit?.release();
     }
@@ -680,12 +698,14 @@ export class ConversationSemanticEstablishmentService {
     // C. The half's FINAL-chain snapshot before any provider.
     const snapshot = await this.repository.readIntegratedBatchSnapshot({ sessionId: turn.session_id, userId, sourceTurnId: turn.id, batchId });
     if (halfState(snapshot) === 'COMPLETE') return replay();
+    // ISR-01 WP1.0 (0236): analysis the write fence would refuse asks no provider (completed provider-free).
+    const cognitionMode = await this.cognitionMode(userId, [turn.id], mode, notes);
 
     // D. One authoritative context, read outside any database lock, and E. the half's segmentation (the zero-unit batch
     // for an empty reply), concurrently: the segmentation reads no context and the context read waits on no provider, so
     // neither waits for the other (both precede F, and the commit still checks the context's exact tokens).
     const contextRead = this.repository.readRuntimeContext({ sessionId: turn.session_id, userId });
-    const segmented = this.segment(userId, turn, batchId, snapshot.source_frontier, { liveCallHalf: item.half, mode, notes });
+    const segmented = this.segment(userId, turn, batchId, snapshot.source_frontier, { liveCallHalf: item.half, mode: cognitionMode, notes });
     contextRead.catch(() => undefined);
     segmented.catch(() => undefined);
     const [firstContext, half] = await Promise.all([contextRead, segmented]);
@@ -695,7 +715,7 @@ export class ConversationSemanticEstablishmentService {
     for (;;) {
       try {
         // F -> J for the one half, against ONE context: no later turn is visible to it.
-        const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, mode, notes);
+        const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, cognitionMode, notes);
         // K. One half commit against the context's exact input versions (current_sp and the world Thread identity version).
         const committed = await commit({
           ...coordinates,

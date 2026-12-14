@@ -1075,6 +1075,37 @@ describe('INTEL-RECOVERY-01: one analysis order, bounded recovery and content-fr
     expect(recorded[0].codes).toEqual(expect.arrayContaining(['WHOLE_TURN_PROVIDER_FREE', 'FOCUS_UNCERTAIN_PROVIDER_FREE', 'PROVIDER_FREE_COMPLETION']));
   });
 
+  // ISR-01 WP1.0 (migration 0236): analysis the write fence would refuse asks no provider.
+  it.each(['DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'])(
+    'ISR-01: an exchange whose evidence answers %s is completed provider-free (units uncertain, no provider, noted)', async (outcome) => {
+      const h = harness();
+      const recorded = withRecovery(h);
+      const evidence = jest.fn(async () => outcome);
+      (h.boundary as ConversationSemanticRuntimeBoundary).readCognitionEvidence = evidence;
+      const b = build(h);
+      await b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+      expect(evidence).toHaveBeenCalledWith({ userId: USER, evidenceIds: [userTurn.id, assistantTurn.id] });
+      expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+      const [request] = h.commitRequests;
+      expect([...request.userFocusUnits, ...request.assistantFocusUnits].map((u) => u.attention.kind)).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
+      expect(recorded[0].codes).toEqual(expect.arrayContaining(['COGNITION_NOT_PERMITTED', 'WHOLE_TURN_PROVIDER_FREE']));
+    });
+
+  it('ISR-01: a permitted exchange (PROCEED) is analysed as before; a failing precheck refuses rather than analyses', async () => {
+    const h = harness();
+    withRecovery(h);
+    (h.boundary as ConversationSemanticRuntimeBoundary).readCognitionEvidence = jest.fn(async () => 'PROCEED');
+    const b = build(h);
+    await b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    expect(providerCounts(b)[0]).toBeGreaterThan(0);
+    const failing = harness();
+    withRecovery(failing);
+    (failing.boundary as ConversationSemanticRuntimeBoundary).readCognitionEvidence = jest.fn(async () => { throw new Error('down'); });
+    const c = build(failing);
+    await c.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    expect(providerCounts(c)).toEqual([0, 0, 0, 0, 0]);
+  });
+
   it('a written exchange whose context keeps moving is completed provider-free at once, never refused (no endless paid retry)', async () => {
     const h = harness({ commit: async (request, call) => { if (call <= 2) throw focusStale(); return defaultCommit(request); } });
     const recorded = withRecovery(h);

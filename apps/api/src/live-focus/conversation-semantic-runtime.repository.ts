@@ -87,6 +87,11 @@ export interface ConversationSemanticRuntimeBoundary {
   readUnanalysedWrittenExchanges?(request: { userId: string; sessionId: string; beforeUserTurnId: string }): Promise<readonly UnanalysedWrittenExchange[]>;
   /** INTEL-RECOVERY-01 (0210, C3): how many paid provider attempts a turn's analysis has failed, and the latest class. */
   readSemanticFailureHistory?(request: { userId: string; sourceTurnId: string }): Promise<SemanticFailureHistory>;
+  /**
+   * ISR-01 WP1.0 (0236): may analysis resting on these turns begin now (PROCEED), or would the write fence of the commit
+   * refuse it? A precheck before any provider request; the commit's own fence decides. Never content.
+   */
+  readCognitionEvidence?(request: { userId: string; evidenceIds: readonly string[] }): Promise<string>;
 }
 
 export interface ThreadUnderstandingRecord {
@@ -296,6 +301,11 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
     const row = Array.isArray(rows) ? rows[0] : undefined;
     if (!row || !Number.isSafeInteger(row.paid_failures) || row.paid_failures < 0) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
     return { paidFailures: row.paid_failures, latestClass: row.latest_class ?? null };
+  }
+
+  async readCognitionEvidence(request: { userId: string; evidenceIds: readonly string[] }): Promise<string> {
+    const outcome = await this.serviceApi.rpc<unknown>('server_cognition_evidence_v1', { p_user_id: request.userId, p_evidence_ids: [...new Set(request.evidenceIds)] });
+    return typeof outcome === 'string' ? outcome : 'UNAVAILABLE';
   }
 
   async recordSemanticAnalysisDiagnostics(request: SemanticAnalysisDiagnosticsRecord): Promise<void> {
