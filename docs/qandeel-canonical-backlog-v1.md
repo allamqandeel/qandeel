@@ -4020,6 +4020,10 @@ Tombstoned under BG-08 ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL
 
 Admitted by `INTEL-04` at its closing change (2026-11-04) under BG-06. Nothing here authorizes implementation (BG-07).
 
+*Progress note (`RECOVERY-01` FINAL CLOSURE, the Product Owner's decision, 2026-12-14; no field changed; not a disposition):*
+its owner task `INTEL-RECOVERY-01` is closed; its validation is included in the scope of the next task
+(`INTEL-SEMANTIC-REVIEW-01`), building on the existing implementation. Status and exit criterion unchanged.
+
 ### `QAN-BL-INTEL-06` — In-Speech Incremental Understanding and Evolving Map Attention
 
 - **Title / Finding:** during a long uninterrupted personal live-call monologue, QANDEEL's recognizer receives partial/interim text, but the call engine does not forward it to semantic analysis. User-turn commitment waits for an endpointer silence boundary; the ordered analysis worker begins from already-committed halves and its default background permit respects the First Audio critical window. The Living Analysis Map therefore has no established in-speech semantic progression to present during a continuously spoken turn, and Replay/video cannot reconstruct such progression from the subsequent durable commit.
@@ -4791,6 +4795,10 @@ are consolidated here for `INTEL-SEMANTIC-REVIEW-01`. Evidence is preserved outs
   - the relationship between these results and the Focus Resolution effort level is UNVERIFIED (Focus at `low`: 66 / 66
     resolutions completed, none timed out; that is a latency result and says nothing about semantic accuracy).
 
+*Progress note (`RECOVERY-01` FINAL CLOSURE, the Product Owner's decision, 2026-12-14; no field changed; not a disposition):*
+its owner task `INTEL-RECOVERY-01` is closed; the item moves to `INTEL-SEMANTIC-REVIEW-01` when that task's execution
+contract is approved. Status, CRITICAL classification and production-release blocker flag unchanged.
+
 ### `QAN-BL-VOICE-10` — Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker
 
 - **Title / Finding:** in the HONOR session, 12 of 34 call synthesis requests failed. Three are confirmed HTTP 429; seven
@@ -5484,6 +5492,11 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
   - **Status, owner, severity and blocker flag are unchanged.** Engineering acceptance, visual acceptance, the
     rebase on #424, CI, the iOS gate (BG-10), C10 and `QANDEEL-REAL-EXPERIENCE-02` are all still pending.
 
+*Progress note (`RECOVERY-01` FINAL CLOSURE, the Product Owner's decision, 2026-12-14; no field changed; not a disposition):*
+its owner task `LIVE-KNOWLEDGE-MOTION-01` is closed; the item keeps its production-release blocker flag and is
+reviewed after the semantic understanding is corrected, to verify the knowledge motion produced by real knowledge.
+Status and exit criterion unchanged.
+
 ### `QAN-BL-NAV-05` — «Go to this place» Does Nothing When a Knowledge Change Rebuilds the Map Under the Open PEEK (Freshness Race)
 
 - **Origin.** `LIVE-KNOWLEDGE-MOTION-01` HONOR proof (2026-12-03; [record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §7, finding 4). Admitted under BG-06 at
@@ -5521,6 +5534,10 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
   - The live natural-call validation (a physical device, a real call, a knowledge change during it) is **retained as an
     obligation of `QANDEEL-REAL-EXPERIENCE-02`**. It was not tested, and no natural call is claimed.
   - The item is dispositioned at this task's closure (BG-08) on those terms ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §10).
+
+*Progress note (`RECOVERY-01` FINAL CLOSURE, the Product Owner's decision, 2026-12-14; no field changed; not a disposition):*
+its owner task `SEMANTIC-ZOOM-RICHNESS-01` is closed; the item is a candidate for the proposed task
+KNOWLEDGE WORLD SCALABILITY & NAVIGATION when that task is formally approved. Status and exit criterion unchanged.
 
 ### `QAN-BL-VOICE-11` — Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker
 
@@ -10496,17 +10513,19 @@ At the closure preparation:
   obligation (among them the iPhone 17 en World gate cell, read in the first ordinary future CI cycle, `QAN-BL-CI-04`)
   and every production-release blocker, with its status, severity and owner (`QAN-BL-INTEL-07` CRITICAL among them).
 - **Residue.** Every remaining problem known to `RECOVERY-01` is an item of this backlog; no qualifying residue is left
-  only in a record, a report or a review. Not every item has an owner: 36 open items carry `UNASSIGNED` (BG-02: no owner
-  is invented).
-- **Items whose owner task is a closed `RECOVERY-01` task (named, not re-owned here; fields unchanged):**
-  - `QAN-BL-INTEL-07` (`VALIDATION — OPEN`, CRITICAL; owner `INTEL-RECOVERY-01`, "consolidates
-    INTEL-SEMANTIC-REVIEW-01"): the Product Owner names `INTEL-SEMANTIC-REVIEW-01` as the next approved task for it; it
-    takes the item at its own kickoff (BG-05), after its scope and execution contract are discussed and approved
-    separately. Not started; nothing here authorizes it (BG-07).
-  - `QAN-BL-INTEL-05` (`VALIDATION — OPEN`; owner `INTEL-RECOVERY-01`), `QAN-BL-MOT-05` (`DEFERRED — OWNED`; owner
-    `LIVE-KNOWLEDGE-MOTION-01`) and `QAN-BL-NAV-05` (`DEFERRED — OWNED`; owner `SEMANTIC-ZOOM-RICHNESS-01`): their owner
-    tasks are closed and they stay open with their exit criteria. Re-owning them (or recording them `UNASSIGNED`) is the
-    Product Owner's decision, a governance task, not made at this closure.
+  only in a record, a report or a review. Not every item has an owner (BG-02: no owner is invented): 34 items have the status `OPEN — UNASSIGNED`, and two
+  `VALIDATION — OPEN` items (`QAN-BL-VIS-05`, `QAN-BL-INTEL-20`) also have the owner `UNASSIGNED`, so 36 unresolved items
+  have no owner. The status count (34) is the one in §7.
+- **Items whose owner task is a closed `RECOVERY-01` task: the Product Owner's decisions (2026-12-14; no field changed,
+  no item closed before its exit criterion is met, no implementation started):**
+  - `QAN-BL-INTEL-07` (`VALIDATION — OPEN`, CRITICAL, production-release blocker): moves to `INTEL-SEMANTIC-REVIEW-01`
+    when that task's execution contract is approved.
+  - `QAN-BL-INTEL-05` (`VALIDATION — OPEN`): its validation is included in the next task's scope, building on the existing
+    implementation.
+  - `QAN-BL-MOT-05` (`DEFERRED — OWNED`, HIGH, production-release blocker): keeps its blocker flag; it is reviewed after the
+    semantic understanding is corrected, to verify the knowledge motion produced by real knowledge.
+  - `QAN-BL-NAV-05` (`DEFERRED — OWNED`): a candidate for the proposed task KNOWLEDGE WORLD SCALABILITY & NAVIGATION,
+    when that task is formally approved (not approved yet).
 - **Index unchanged by this closure: 165 items; 65 / 10 / 34 / 56 by status, 2 / 78 / 76 / 9 by severity.**
 - Local, by the Product Owner's direction: lands with the next task's first suitable change; no separate pull request, no CI.
 
