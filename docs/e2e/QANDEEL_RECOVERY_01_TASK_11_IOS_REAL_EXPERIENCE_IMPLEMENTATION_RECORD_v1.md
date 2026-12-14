@@ -38,6 +38,7 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
 | 2026-12-12 (evening) | Acceptance test 1 NOT passed: two calls with no reply heard, a third (2 min 12 s) where QANDEEL fell silent and the call ended. Proven cause: the first build's fixed +10 dB microphone make-up (clipping; the room lifted to the server's speech threshold) and the server holding a reply's start on sound alone. The Product Owner approved a limited correction (ten conditions); §3 item 5 |
 | 2026-12-12 | Product Owner: stop further interruption experiments on this device; restore Cruz's original quality; keep the best stable interruption only if it does not degrade the voice; record interruption as an open item for other iPhones (not a general iOS claim); finish Gemini 429 and call continuity; permanent voice messages on Android and iOS; one integrated final build for one acceptance test |
 | 2026-12-12 (night) | Acceptance test 2 (one call, 3 min 17 s, 13 turns, and a voice message): no reply held at its start, no uplink clipping, the call ended by the Product Owner's tap (device log), the voice message kept and played. NOT accepted for the call experience: silent gaps inside replies, reply #5 failed with ~14 s of silence, reply #12 not resumed after a passing interruption |
+| 2026-12-14 | Acceptance test 3 (call 7ac48973, 3 min 46 s, 12 turns), on the correction and the new diagnostics, cap USD 3.50: 10 replies heard, no failed reply, no recovery line; 10 false interruptions, 9 resumed automatically (6 `no_words`, 3 `no_speech`) 0.54 – 1.06 s after the cut, one real interruption kept; every reply's downlink continuous; ended by the Product Owner's tap. Awaiting the Product Owner's verdict |
 | 2026-12-13 | Product Owner: "Final Call Reliability Correction" (telemetry, audio continuity, failed replies, reversible barge-in, preservation, verification by recordings and free local tests only); §3 item 6 |
 
 ## 3. What is implemented on the product branch
@@ -182,6 +183,13 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
    connection alone does not explain it: NOT changed on a guess. Measurements added for the next acceptance call (harness
    only, content-free): every provider request's new or reused connection, connect and TLS time, time to headers and
    OpenAI's own processing time; the call engine's endpoint, final, commit and first-audio events.
+   **Measured in acceptance test 3:** commit to the first audio sent 2.40 s for the first reply against 1.32 – 1.73 s
+   (median 1.37 s) for the later ones; the phone started each reply ~50 ms after it was sent, the first included. Of the
+   first reply's +0.91 s against the second: the embedding +0.63 s (0.87 s, of which OpenAI's processing was 65 ms and a new
+   connection ~0.1 s; the later embeddings 0.22 – 0.33 s, processing 53 – 98 ms, a new connection adding ~0.09 s), the
+   brain's first sentence +0.19 s, Gemini's first answer +0.10 s. The first requests after an idle period wait on the
+   provider's side outside its processing time (the call's first two background requests to the same API: 1.4 – 1.6 s);
+   no connection warm-up removes it; only a real request would, which is not made (Product Owner, 2026-12-14).
 
 ## 6. Cost
 
