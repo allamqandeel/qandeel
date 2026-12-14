@@ -4570,6 +4570,17 @@ The status is unchanged.
   - iPhone 17 ar, X-PAN-AFTER-PINCH: FAIL. The median was −106, 0 for −120, 0, as on passing runs; the worst pair was
     72 pt, from one pair that moved −50, −18 while the others moved −106, 0.
   - Recorded as exceptions, not waived. Pull request #432 was merged under the Product Owner's authorization with them.
+- **Progress note (`RECOVERY-01` Task 11, the Product Owner's GitHub CI review, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md),
+  EX-T11-03 PROPOSED, not approved).** On pull request #434's head `3339a475` (run 49234942734):
+  - iPhone 17 ar: S-LAND, U-TAP, U-LAND, U-EMPTY and P-LAND NOT TESTED, each after a Maestro timeout (`exit 124` on a
+    tap, two launches and the orientation); 26 cases PASS. The same cell passed on main `b8eab425`.
+  - iPhone 17 en: CANCELLED before it ran (no macOS runner acquired); not covered by any exception.
+  - iPhone SE / 16e en, X-PAN-ZOOMED: NOT TESTED for a new reason. Task 11's calm (`calmCrowdedLight`) dims a bead's halo
+    where it overlaps its Thread's nebula, and the bead cores' bright areas fell below the analyser's 12-pixel node bound
+    (for example 15 → 10 pixels), leaving two cores for the three-core constellation. The analyser's own detector on both
+    runs' screenshots finds the same six cores moved by the same `0, −44` as main's PASS. The pan is not at fault; the
+    case's identity rule now has fewer node cores to stand on in a crowded synthetic Thread. Neither the bounds nor the
+    case changed.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
@@ -5126,6 +5137,14 @@ On CP2-B's pushed head `b8021406` (run `46447416771`), the simulator's `testChrm
 failed on the same writer's `finish` ("no end of stream", after 30.6 s) before any `chrm` check ran. The other 24
 simulator tests passed, and the macOS host's and the Kotlin tests passed. Recorded as case 3's symptom, not as a `chrm`
 result. The run was not repeated.
+
+*Progress note (`RECOVERY-01` Task 11, the Product Owner's GitHub CI review, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md),
+EX-T11-02 and EX-T11-04 PROPOSED, not approved):* on pull request #434's head `3339a475`, the simulator's new
+`testAVideoThatOutlastsItsAudioByManySecondsStillFinishesWithEveryFrame` (120 frames over a 1024 ms part) timed out
+waiting for a free slot at frame 5 (6.5 s in) after an 11.5 s warm-up; earlier runs of the same rule stalled at frames 7 and
+175. On the macOS host the same head passes it (120 / 120, 8.8 s), and without Task 11's correction the host stopped at
+frame 79. Export with audio was accepted on the physical iPhone (Task 11 acceptance test 3). The Replay gate's iPhone 17 en
+`C-SEEK-PLAYING` was NOT TESTED again on Maestro's late touches, as on Task 10's `4db42352`.
 
 ### `QAN-BL-REPLAY-S9-01` — Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression
 
@@ -7613,6 +7632,10 @@ Draft #432). Nothing here authorizes implementation (BG-07).
 
 Admitted by `CALL-RELIABILITY-CLOSURE-01` at the Product Owner's conditional merge authorization (2026-12-08; effective
 from the merge of pull request #432). Nothing here authorizes implementation (BG-07).
+
+*Progress note (`RECOVERY-01` Task 11, the Product Owner's GitHub CI review, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md),
+EX-T11-01 PROPOSED, not approved):* on pull request #434's head `3339a475` (run 49234942695) `ITG-T9` FAILED and `UT-1`
+FAILED (its flow exceeded its 120 s bound): the same signature as main `b8eab425` (run 48620891221) and Task 10's heads.
 
 ---
 

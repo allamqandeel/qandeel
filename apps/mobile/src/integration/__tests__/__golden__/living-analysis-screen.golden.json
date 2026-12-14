@@ -2359,7 +2359,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -2420,7 +2420,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -10361,7 +10361,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -10422,7 +10422,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -18363,7 +18363,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -18424,7 +18424,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -22362,7 +22362,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -22423,7 +22423,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -30364,7 +30364,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": false,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": false
@@ -30423,7 +30423,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -34453,7 +34453,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -34514,7 +34514,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -38584,7 +38584,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -38645,7 +38645,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -43025,7 +43025,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -43086,7 +43086,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]
@@ -46928,7 +46928,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": false,
-             "accessibilityLabel": "← the whole world",
+             "accessibilityLabel": "← The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": false
@@ -46987,7 +46987,7 @@
                  }
                 },
                 "children": [
-                 "← the whole world"
+                 "← The whole world"
                 ]
                }
               ]
@@ -51018,7 +51018,7 @@
             "type": "View",
             "props": {
              "accessibilityElementsHidden": true,
-             "accessibilityLabel": "the whole world",
+             "accessibilityLabel": "The whole world",
              "accessibilityRole": "button",
              "accessibilityState": {
               "disabled": true
@@ -51079,7 +51079,7 @@
                  }
                 },
                 "children": [
-                 "the whole world"
+                 "The whole world"
                 ]
                }
               ]

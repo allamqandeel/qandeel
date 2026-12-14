@@ -444,7 +444,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   // home, and in the overview (where the selected Overview chip, any tap or any gesture is the way back).
   const atHome = overview || (snapshot.rung === 0 && snapshot.camera.cx === 0 && snapshot.camera.cy === 0);
   // U-9: the Back chip stands at the left in both languages, so its arrow points the one way it leads.
-  const backText = snapshot.rung > 0 ? `← ${names[snapshot.rung - 1]}` : copy.wholeWorld;
+  const backText = snapshot.rung > 0 ? `← ${copy.chip(names[snapshot.rung - 1])}` : copy.wholeWorld;
   const bearing = absence.kind === 'REGION_EMPTY' ? absence.bearing : null;
 
   // Nothing here is mirrored by language (Product Owner, 2026-11-15, §16 U-9): Back left, Overview right (its

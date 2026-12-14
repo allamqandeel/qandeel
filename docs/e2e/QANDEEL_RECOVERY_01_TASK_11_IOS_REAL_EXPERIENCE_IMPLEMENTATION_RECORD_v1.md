@@ -3,8 +3,11 @@
 **Status (2026-12-14):** `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` — the Product Owner ACCEPTED the call
 experience, Cruz's voice, topics on the map, Replay and Export (acceptance test 3, 2026-12-14; interruption under its
 conditional deferral, `QAN-BL-VOICE-19`); the Personal world's light correction (§3 item 7) implemented on Android and iOS
-and verified, its before / after comparison submitted for visual approval; the Copy Gate proposal (§3 item 7) awaiting the
-Product Owner. NOT MERGED, NOT CLOSED. PRODUCTION RELEASE NOT AUTHORIZED.
+and verified, its correction accepted architecturally and its before / after comparison submitted for final visual
+approval; the Copy Gate APPROVED and applied (§3 item 7); the six backlog admissions approved. The GitHub CI review of pull
+request #434 (§7): the API proof re-anchored to 0234 (a test defect, fixed and proven locally); the other failures are the
+test environment's or the harness's, with exceptions EX-T11-01 … 04 PROPOSED, awaiting the Product Owner. NOT MERGED, NOT
+CLOSED. PRODUCTION RELEASE NOT AUTHORIZED.
 
 **Final directive (Product Owner, 2026-12-12):** Default + AEC3 approved, the microphone alone processed; acceptance of
 the voice's quality rests on the Product Owner's own experience, not on the build. Interruption on this iPhone: no further
@@ -129,11 +132,14 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
      Known behaviour: when a new topic forms beside others, their light settles to the new crowd in one step.
    - *The zoom level's caption* (the rail's current word, "THE WHOLE WORLD" / "THE CONVERSATION") gains a soft dark backing
      (`beadWord`), so it reads over a bright world. Presentation only.
-   - *Copy Gate proposal (awaiting the Product Owner; no string changed):* the chips mix lower case ("the whole world",
-     "← threads") with sentence case ("Overview", "This conversation", "All my topics now"). Proposed: a standalone depth
-     word on a chip begins with a capital ("The whole world", "← Threads"); the same words inside sentences ("Showing
-     threads.") and Arabic are unchanged. The interface language policy (the device language; topic names in the person's
-     own words) is unchanged.
+   - *Copy Gate (APPROVED by the Product Owner, 2026-12-14; applied):* the chips mixed lower case ("the whole world",
+     "← threads") with sentence case ("Overview", "This conversation", "All my topics now"). A standalone English depth
+     word on a chip now begins with a capital ("The whole world", "← Threads": `chipWord`, `cosmos/product/copy.ts`; the
+     back chip only). The words themselves, the same words inside sentences ("Showing threads."), the rail beads (drawn in
+     capitals by their style), the accessibility labels built from the rung names and all Arabic are unchanged; so is the
+     interface language policy (the device language; topic names in the person's own words). Proven by
+     `cosmos-chip-copy-gate.test.ts`; the Living Analysis golden re-anchored once, its diff exactly the back chip's text and
+     label in 10 cases (§7.3).
    - *Topic-name crowding and choosing / moving between topics* is a separate problem the light correction does not close
      (`QAN-BL-VIS-06`).
 
@@ -265,3 +271,72 @@ Cap raised to **USD 3.50** (Product Owner, for acceptance test 3). Acceptance te
 USD 0.49 – 0.52; the calculated total for every provider is **USD 3.04 – 3.30**, inside the cap. The last paid request was
 2026-12-14 04:49:52Z; none was made to warm a service, and the world's light correction made none (synthetic data, free
 local tests).
+
+## 7. GitHub CI review of pull request #434 (Product Owner, 2026-12-14)
+
+Head `3339a475` read once, every failing, cancelled and skipped check. CANCELLED, SKIPPED and NOT TESTED are not counted
+as success anywhere below. No test was weakened; no voice, call or provider code changed; no paid request, no human test.
+
+### 7.1 Classification
+
+| Check | Result on `3339a475` | Cause | Class |
+| --- | --- | --- | --- |
+| verify-api (API CI) | FAIL: `prove:voice-media-lifecycle:postgrest` V03, `retention_expires_at.getTime is not a function`; every later PostgREST proof of the loop NOT RUN | The 0185 proof still asserted a note's 30-day expiry; under 0234 a note accepted now is kept until its owner deletes it (`'infinity'`, which pg does not read as a Date) | **Test defect, fixed** (§7.2) |
+| Validation evidence (VAL-01) ×2 | FAIL | Records the two gates above and below as NOT GREEN (`api-ci API_HEAVY`, `mobile-ci MOBILE_NATIVE_BINARY`) | Derived: follows them |
+| Android Release APK (x86_64) — BUILD PRODUCER | FAIL | The hosted runner lost communication with the server; no Android native change in Task 11; the same job succeeded on main `b8eab425` | **Infrastructure**: runs again on the next head |
+| iOS export rules + writer (`xcodebuild test`, iOS simulator) | FAIL: `testAVideoThatOutlastsItsAudioByManySecondsStillFinishesWithEveryFrame`, `timedOut` then "no free slot" at frame 5 of 120 (6.5 s in) | The simulator's software encoder did not free a slot within the test's 10 s bound; the same test on the macOS host (`swift test`, same head) PASSES (120 / 120 frames, 8.8 s) and without the Task 11 fix stopped at frame 79 ("ENCODER", run 48812774266); the stall frame on the simulator varies run to run (5, 7, 175); every other writer test passes in the same job; the same job failed on main `9820c4e9` on another writer test for the same encoder speed | **Infrastructure** (`QAN-BL-CI-06`): EX-T11-04 proposed |
+| iOS Targeted Gate — live call | FAIL: `ITG-T9` FAIL, `UT-1` FAIL (its flow exceeded its 120 s bound) | Identical signature on main `b8eab425` (run 48620891221) and Task 10's `4db42352` and `9c5c9ab6` | **Harness** (`QAN-BL-CI-12`): EX-T11-01 proposed |
+| iOS Replay gate — iPhone 17 en | FAIL: `C-SEEK-PLAYING` NOT TESTED (Maestro delivered the touches too late for its precondition) | Identical on Task 10's `4db42352` (run 48602566369); the ar and SE / 16e cells PASS every functional case; `IOS-NATIVE-AUDIO` is NOT TESTED by construction in every cell (the Product Owner accepted Replay on the iPhone) | **Infrastructure / harness timing** (`QAN-BL-CI-06`): EX-T11-02 proposed |
+| iOS World gate — iPhone 17 ar | FAIL: S-LAND, U-TAP, U-LAND, U-EMPTY, P-LAND NOT TESTED; 26 cases PASS | Each follows a Maestro timeout (`exit 124`: `sl-1` tap, `u-launch`, `ue-launch`, `pl-l` orientation). Shared and Public are not touched by Task 11's calm (Personal only) | **Infrastructure** (`QAN-BL-CI-04`): EX-T11-03 (a) |
+| iOS World gate — iPhone SE / 16e en | FAIL: X-PAN-ZOOMED NOT TESTED; 30 cases PASS | See §7.4: Task 11's calm made the bead cores' bright area smaller than the analyser's 12-pixel node bound; the pan itself moved all six cores by one rigid shift | **Harness measurement after an approved render change**: EX-T11-03 (b) |
+| iOS World gate — iPhone 17 en | CANCELLED: no macOS runner acquired ("capacity constraints") | Nothing ran | **Infrastructure**: NOT EXECUTED; runs again on the next head |
+| VAL-01 API / Mobile contract subsets; Android emulator boot smoke | SKIPPED | Not selected by the plan / waived (`QAN-BL-CI-03`) | Not success; unchanged policy |
+
+### 7.2 The API proof: re-anchored and proven
+
+`database/prove-0185-voice-media-lifecycle-postgrest.mjs` V03 / V04, RE-ANCHORED to 0234 without weakening: with 0234
+applied (`voice_private.live_reply_archives` exists) a note accepted is `'infinity'` exactly, the answer names its acceptance
+and no expiry (`availableUntil` present and null), and reads never change retention (compared as PostgreSQL's own text);
+before 0234 the 30-day assertions stand unchanged. Calls keep their 30 days (V09 unchanged). The other proofs of the loop
+write their fixture rows directly and assume nothing about a note accepted through the API.
+
+Locally, on a fresh database of the verification cluster (bootstrap + every migration except `0216`, pgvector, which this
+PC lacks and no voice path uses; synthetic data only), the rebuilt API, PostgREST v16.6 and `rclone serve s3` on loopback
+with the CI's throwaway values: `prove:voice-media-lifecycle:postgrest` PASS (27 s); the proof as it stood on `3339a475`,
+on the same database, FAILS with CI's exact error (the control, from a temporary copy deleted after). The proofs CI never
+reached on this head: `prove:personal-voice-notes:postgrest` PASS, `prove:qandeel-voice-listen:integration` 10 / 10,
+`prove:live-call-synthetic:integration` PASS, `prove:live-call-spoken-turn-synthetic:integration` (single call) PASS,
+`prove:call-attr-01-attribution:integration` 22 / 22. PostgREST v12.2.9, v13.0.8, v14.18 and v16.4 are CI's (not available
+here).
+
+### 7.3 The Copy Gate change
+
+Mobile Jest 391 suites: before the golden's re-anchor the only failures were its 10 cases, exactly the chip text; after
+it, the golden 15 / 15 and `cosmos/product` 170 / 170; type-check and lint clean; the root contracts that read these files
+36 / 36. Golden sha256 `3a3c4b76…` → `756a6995…`.
+
+### 7.4 X-PAN-ZOOMED on iPhone SE: what changed
+
+The analyser (`scripts/cosmos-ios-world/xcui-analyse.mjs`) needs three bead cores of at least 12 bright pixels moving by
+one shift. Re-running its own detector (`nodes.mjs --all`) on the two runs' `pan-z-before` / `pan-z-after` screenshots
+(artifacts `ios-world-gate-small-en`, synthetic world): the same six cores in the same places in both runs, moved by the
+same `0, −44` for the `0, −60` drag (main `b8eab425` measured `0, −44` and PASSED within its tolerance). Their bright
+areas fell (for example 15 → 10, 14 → 9, 12 → 10 pixels): the calm dims a bead's halo where it overlaps its Thread's
+nebula, and the halo had lifted the pixels around each core over the analyser's brightness level. Three cores fell below
+12, so the constellation had two and the case is NOT TESTED. The app moved the world exactly as the drag asked. Neither the
+analyser's bounds nor the case changed. If the Product Owner prefers the case measured again rather than an exception, the
+product alternative is to keep a bead's own halo out of the calm (a visible change to the approved light, to be re-shown).
+
+### 7.5 Proposed exceptions (awaiting the Product Owner; none is a PASS)
+
+- **EX-T11-01** — iOS Targeted Gate `ITG-T9` and `UT-1` FAIL: the harness (`QAN-BL-CI-12`), the same signature on main
+  and on Task 10; the call path is accepted on the physical iPhone (acceptance test 3).
+- **EX-T11-02** — iOS Replay gate iPhone 17 en `C-SEEK-PLAYING` NOT TESTED: Maestro's touch timing (`QAN-BL-CI-06`), as on
+  Task 10; the other cells pass it; Replay accepted on the physical iPhone.
+- **EX-T11-03** — iOS World gate: (a) iPhone 17 ar, five cases NOT TESTED after Maestro timeouts (`QAN-BL-CI-04`); (b)
+  iPhone SE / 16e en X-PAN-ZOOMED NOT TESTED (§7.4, `QAN-BL-CI-04` progress note). The iPhone 17 en cell must RUN on the
+  next head: a cancelled cell is not covered by any exception.
+- **EX-T11-04** — iOS export writer on the simulator: the simulator's encoder (`QAN-BL-CI-06`); the rule proven on the
+  macOS host (pass with the fix, stop at frame 79 without it) and Export accepted on the physical iPhone.
+
+The next head's checks are read once; any new failure is reported, not excepted in advance.

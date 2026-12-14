@@ -16,6 +16,11 @@
  * Third batch (Slice D, Contract v1.5 §19.9): the PO APPROVED three ACCESSIBILITY-ONLY rows on 2026-11-16 (SD-7) — the
  * Detail Sheet handle's expand / collapse / close actions. They are never shown as visible words, and the zoom labels
  * (`moreDetail` / `lessDetail`) are never reused for the sheet.
+ *
+ * RECOVERY-01 Task 11 Copy Gate (APPROVED by the Product Owner, 2026-12-14): an English depth word that stands ALONE on a
+ * chip starts with a capital ("The whole world", "← Threads"), as the other chips do ("Overview"). Only the chip's form
+ * changes (`chipWord`): the words themselves, every sentence that uses them, the rail beads, the accessibility labels
+ * built from the rung names and all Arabic are unchanged, and so is the interface language policy.
  */
 
 import { semanticDepthWord, type ChromeLanguage } from '../../orientation-chrome';
@@ -47,8 +52,10 @@ export interface CosmosProductCopy {
   readonly regionEmpty: string;
   /** The presentation-only whole-world framing (eases out; writes no canonical camera). */
   readonly overview: string;
-  /** At the first rung, away from the origin: the way back to the world's centre (T-08's WORLD depth word). */
+  /** At the first rung, away from the origin: the way back to the world's centre (T-08's WORLD depth word, in its chip form). */
   readonly wholeWorld: string;
+  /** A rung name as it stands alone on a chip (the back chip): `chipWord` of the name. */
+  readonly chip: (word: string) => string;
   /** Slice D — the Detail Sheet handle's accessibility actions (accessibility only; never visible words). */
   readonly sheetExpand: string;
   readonly sheetCollapse: string;
@@ -79,6 +86,14 @@ const WORDS = {
   },
 } as const;
 
+/**
+ * RECOVERY-01 Task 11 Copy Gate (PO, 2026-12-14): the chip form of a word. English starts with a capital; Arabic has no
+ * letter case and is returned exactly.
+ */
+export function chipWord(language: ChromeLanguage, word: string): string {
+  return language === 'en' && word.length > 0 ? word.charAt(0).toLocaleUpperCase('en') + word.slice(1) : word;
+}
+
 const PERSONAL_DEPTHS = ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'] as const;
 
 export function cosmosProductCopy(language: ChromeLanguage): CosmosProductCopy {
@@ -86,6 +101,7 @@ export function cosmosProductCopy(language: ChromeLanguage): CosmosProductCopy {
   return {
     rungs: { PERSONAL: personal, SHARED: FIELD_RUNGS[language], PUBLIC: FIELD_RUNGS[language] },
     ...WORDS[language],
-    wholeWorld: semanticDepthWord(language, 'WORLD'),
+    wholeWorld: chipWord(language, semanticDepthWord(language, 'WORLD')),
+    chip: (word) => chipWord(language, word),
   };
 }
