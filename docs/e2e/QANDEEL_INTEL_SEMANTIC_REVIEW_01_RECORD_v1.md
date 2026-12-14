@@ -49,6 +49,17 @@ Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast 
 Implementation Progress Report" delivered to the Product Owner outside the repository. Paid requests are stopped after
 calibration until the next budget is approved.
 
+Numbers only (no content):
+- Paid: two replays through the production composition (8 and 55 turns, 617 requests): **USD 0.7888 of 3.00**
+  (guard-settled; timed-out requests charged at their reservation).
+- Present path: USD 0.0086 per turn over 380 real turns (free reading of the real-experience ledger); USD 0.0142 per
+  turn in a 55-turn conversation; USD 0.0028 per turn in a short new one. The contract assumed 0.007.
+- Focus Resolution and Thread Establishment are about 80 % of the spend: 19–24 k input tokens per request (max 38 k),
+  86–90 % of it billed as cache writes.
+- Re-forecast: baseline B-0 ≈ USD 22; ARC 1 ≈ 131 expected (≈ 65 minimum). The next tranche asked for is USD 30
+  (baseline once + spoken fixtures).
+
 ## 4. Change log
 
 - 2026-12-14 — record opened at the first checkpoint (Calibration & Initial Implementation Progress).
+- 2026-12-15 — paid calibration done (USD 0.7888); paid requests stopped pending the next budget.
