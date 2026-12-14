@@ -47,8 +47,8 @@ export class PostgrestEmulator {
   constructor(connectionString: string, private readonly options: { passThrough?: boolean; prefixes?: readonly string[]; poolMax?: number; observe?: (call: { name: string; role: string; sub: string | null; body: Json; value: unknown }) => void } = {}) {
     const prefixes = options.prefixes ?? ['t6m_'];
     // INTEL-SEMANTIC-REVIEW-01: its own disposable loopback cluster (127.0.0.1:55630, scripts/intel-semantic-review-01/
-    // isr-db.mjs) is the one other address allowed; the database-name prefixes still apply.
-    const m = /^postgres:\/\/postgres:postgres@127\.0\.0\.1:(?:55561|55630)\/([a-z][a-z0-9_]*)$/u.exec(connectionString);
+    // isr-db.mjs) and its pgvector twin (127.0.0.1:55640) are the other addresses allowed; the database-name prefixes still apply.
+    const m = /^postgres:\/\/postgres:postgres@127\.0\.0\.1:(?:55561|55630|55640)\/([a-z][a-z0-9_]*)$/u.exec(connectionString);
     if (!m || !prefixes.some((p) => /^[a-z][a-z0-9]*_$/u.test(p) && m[1].startsWith(p))) throw new Error(`emulator: a disposable ${prefixes.join(' / ')} database on 127.0.0.1:55561 only`);
     this.pool = new Pool({ connectionString, max: options.poolMax ?? 8 });
   }

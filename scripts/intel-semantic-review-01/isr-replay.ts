@@ -32,7 +32,8 @@ const DB = process.env.ISR_DB ?? '';
 const OUT = process.env.ISR_OUT ?? '';
 const CASE_FILE = process.env.ISR_CASE_FILE ?? '';
 const CEILING_USD = Number(process.env.ISR_CEILING_USD ?? 'NaN');
-const PORT = 55630;
+// The launcher's declared disposable cluster (55630 without pgvector, 55640 with it); the guard enforces the same two.
+const PORT = Number(process.env.CTKL_DISPOSABLE_DB?.split(':')[1] ?? 55630);
 if (!/^isr_[a-z0-9_]+$/u.test(DB)) throw new Error('ISR_DB must name the disposable isr_* database');
 if (!OUT || !CASE_FILE) throw new Error('ISR_OUT and ISR_CASE_FILE are required');
 if (!(CEILING_USD > 0 && CEILING_USD <= 30)) throw new Error('ISR_CEILING_USD must be in (0, 30]');

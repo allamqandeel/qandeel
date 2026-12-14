@@ -39,7 +39,7 @@ const JUDGE = args.includes('--judge');
 const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
 if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x>');
 const mode = modes[0].slice(2);
-for (const a of args) if (!['--guard-test', '--simulated', '--paid', '--judge'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd|score|cases|judge-out)=/u.test(a)) refuse(`unknown argument ${a}`);
+for (const a of args) if (!['--guard-test', '--simulated', '--paid', '--judge'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd|score|cases|judge-out|db-port)=/u.test(a)) refuse(`unknown argument ${a}`);
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
@@ -137,13 +137,15 @@ if (!isAbsolute(outRoot) || !resolve(outRoot).toLowerCase().startsWith(REPORTS.t
 const out = join(outRoot, `${stamp}-${theCase.id}`);
 mkdirSync(out, { recursive: true }); mkdirSync(dirname(spendState), { recursive: true });
 const template = opt('template') ?? 'isr_tpl';
+const dbPort = opt('db-port') ?? '55630';
+if (!['55630', '55640'].includes(dbPort)) refuse('--db-port is 55630 (no pgvector) or 55640 (pgvector)');
 if (!/^isr_[a-z0-9_]{1,40}$/u.test(template)) refuse('--template=<isr_ name>');
-const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', db, `--from=${template}`], { cwd: REPO, encoding: 'utf8' });
+const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', db, `--from=${template}`, `--port=${dbPort}`], { cwd: REPO, encoding: 'utf8' });
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const sealed = /validation[\\/]holdout/iu.test(casePath);
 log(`${mode.toUpperCase()} replay; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
-const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: '127.0.0.1:55630',
+const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${dbPort}`,
   ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}) };
 key = '';
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];

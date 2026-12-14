@@ -53,6 +53,7 @@ for (const c of todo) { const i = load.indexOf(Math.min(...load)); queues[i].pus
 const results = [];
 const runOne = (lane, c) => new Promise((res) => {
   const a = [join(HERE, 'isr-launch.mjs'), paid ? '--paid' : '--simulated', `--case=${c.f}`, `--ceiling-usd=${args['case-ceiling-usd']}`, `--template=${args.template}`, `--out-root=${outRoot}`];
+  if (args['db-port']) a.push(`--db-port=${args['db-port']}`);
   if (paid) a.push(`--confirm-cap-usd=${args['confirm-cap-usd'] ?? ''}`, `--state-dir=${join(REPORTS, 'spend', 'lanes', `${args.label}-L${lane}`)}`, `--lane-cap-usd=${args['lane-cap-usd']}`);
   const t0 = Date.now(); let tail = '';
   const p = spawn(process.execPath, a, { cwd: resolve(HERE, '..', '..'), stdio: ['ignore', 'pipe', 'pipe'] });

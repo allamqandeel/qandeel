@@ -277,7 +277,8 @@ const allowOpenAISocket = (host, port) => !SIMULATED && host === OPENAI_HOST && 
 // ONLY when the launcher declares it (CTKL_DISPOSABLE_DB=127.0.0.1:55561, set for the acceptance stage alone) and ONLY that
 // exact loopback address and port (the shared disposable cluster; never :55492). Every other loopback port, host or pipe
 // stays refused; without the declaration nothing changes (the self-test probes both).
-const DISPOSABLE_DB = process.env.CTKL_DISPOSABLE_DB === '127.0.0.1:55630' ? Object.freeze({ host: '127.0.0.1', port: 55630 }) : null;
+// Two loopback clusters only: 55630 (the ISR-01 cluster, no pgvector) and 55640 (PostgreSQL 17.10 + pgvector 0.8.7, the CI pin).
+const DISPOSABLE_DB = ['127.0.0.1:55630', '127.0.0.1:55640'].includes(process.env.CTKL_DISPOSABLE_DB ?? '') ? Object.freeze({ host: '127.0.0.1', port: Number(process.env.CTKL_DISPOSABLE_DB.split(':')[1]) }) : null;
 const allowDisposableDb = (host, port) => DISPOSABLE_DB !== null && host === DISPOSABLE_DB.host && port === DISPOSABLE_DB.port;
 const originalConnect = net.Socket.prototype.connect;
 function target(args) {
