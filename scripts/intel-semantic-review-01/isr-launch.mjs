@@ -18,7 +18,7 @@
 // 4. --ceiling-usd bounds this run beneath the cap (the runner refuses further requests once reached; production meets that as
 //    a provider failure, recorded as such).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +37,7 @@ const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.l
 const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
 if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x>');
 const mode = modes[0].slice(2);
-for (const a of args) if (!['--guard-test', '--simulated', '--paid'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template)=/u.test(a)) refuse(`unknown argument ${a}`);
+for (const a of args) if (!['--guard-test', '--simulated', '--paid'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd)=/u.test(a)) refuse(`unknown argument ${a}`);
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
@@ -74,16 +74,41 @@ const ceiling = opt('ceiling-usd') ?? (mode === 'simulated' ? '0.50' : undefined
 if (!ceiling || !/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= CAP_USD)) refuse(`--ceiling-usd=<USD in (0, ${CAP_USD}]> is required`);
 
 const spendState = join(stateDir, mode, 'spend-state.json');
+// LANES (parallel paid runs). Each parallel lane has its OWN spend state (a guard state is written by one process only)
+// with a LOWER cap (CTKL_CAP_USD): the lane's share. The task's cap holds across every paid state: before a lane runs,
+// the settled amount of every OTHER paid state plus this lane's whole cap must stay within USD 30.00.
+const laneCap = opt('lane-cap-usd');
+const SPEND_ROOT = join(REPORTS, 'spend');
+const paidStates = () => {
+  const found = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const q = join(d, f); if (statSync(q).isDirectory()) walk(q); else if (f === 'spend-state.json') found.push(q); } };
+  if (existsSync(SPEND_ROOT)) walk(SPEND_ROOT);
+  return found.map((q) => ({ q, s: JSON.parse(readFileSync(q, 'utf8')) })).filter((x) => x.s.mode === 'paid');
+};
+if (laneCap !== undefined) {
+  if (mode !== 'paid' || !opt('state-dir') || !/^\d{1,2}\.\d{1,4}$/u.test(laneCap) || !(Number(laneCap) > 0)) refuse('--lane-cap-usd=<USD> needs --paid and its own --state-dir');
+  // Another OPEN lane counts at its whole cap (it may still spend it); a closed lane and the main state at what they settled.
+  const others = paidStates().filter((x) => x.q !== spendState).reduce((a, x) => a + (x.q.includes(`${join('spend', 'lanes')}`) && !x.s.closed ? Number(x.s.capUsd) : Number(x.s.settledUsd ?? 0)), 0);
+  if (others + Number(laneCap) > CAP_USD + 1e-9) refuse(`the lane cap USD ${laneCap} + USD ${others.toFixed(6)} settled elsewhere would exceed the task cap of USD ${CAP_USD}`);
+  log(`lane: cap USD ${laneCap}; settled in the other paid states USD ${others.toFixed(6)}`);
+}
 let key = '';
 if (mode === 'simulated') { rmSync(spendState, { force: true }); key = 'sk-simulated'; }
 else {
   if (opt('confirm-cap-usd') !== CAP_USD.toFixed(2)) refuse(`--paid requires the explicit --confirm-cap-usd=${CAP_USD.toFixed(2)}`);
   if (existsSync(spendState)) {
     const state = JSON.parse(readFileSync(spendState, 'utf8'));
-    if (state.schema !== 'ISR01_SPEND_STATE_V1' || state.mode !== 'paid' || (state.capUsd !== CAP_USD && !PRIOR_CAPS.includes(state.capUsd))) refuse('the paid spend state does not belong to this cap');
+    if (state.schema !== 'ISR01_SPEND_STATE_V1' || state.mode !== 'paid' || (laneCap !== undefined ? state.capUsd !== Number(laneCap) : (state.capUsd !== CAP_USD && !PRIOR_CAPS.includes(state.capUsd)))) refuse('the paid spend state does not belong to this cap');
+    if (state.closed) refuse('this lane is closed; a new lane gets a new state');
     if (state.settledUsd >= CAP_USD) refuse(`the cap of USD ${CAP_USD} is reached (settled USD ${state.settledUsd.toFixed(6)})`);
     if (state.settledUsd + Number(ceiling) > CAP_USD) log(`note: settled USD ${state.settledUsd.toFixed(6)} + ceiling ${ceiling} exceeds the cap; the guard stops the run at the cap`);
     log(`resuming the cumulative paid state: settled USD ${state.settledUsd.toFixed(6)} of ${CAP_USD} over ${state.attempts.length} attempt(s)`);
+  }
+  if (laneCap === undefined) {
+    const open = paidStates().filter((x) => x.q !== spendState && !x.s.closed && x.q.includes(join('spend', 'lanes')));
+    if (open.length) refuse(`${open.length} paid lane(s) are open; the main state runs only when every lane is closed`);
+    const elsewhere = paidStates().filter((x) => x.q !== spendState).reduce((t, x) => t + Number(x.s.settledUsd ?? 0), 0);
+    if (existsSync(spendState) && elsewhere > 0) refuse('closed lanes hold spend; the main state would not see it — run paid work in lanes');
   }
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'ascii').trim();
@@ -91,16 +116,19 @@ else {
 }
 const stamp = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
 const db = `isr_${mode === 'paid' ? 'p' : 's'}${stamp}`;
-const out = join(REPORTS, 'runs', mode, `${stamp}-${theCase.id}`);
+const outRoot = opt('out-root') ?? join(REPORTS, 'runs', mode);
+if (!isAbsolute(outRoot) || !resolve(outRoot).toLowerCase().startsWith(REPORTS.toLowerCase())) refuse('--out-root must be an absolute path under the ISR-01 reports folder');
+const out = join(outRoot, `${stamp}-${theCase.id}`);
 mkdirSync(out, { recursive: true }); mkdirSync(dirname(spendState), { recursive: true });
 const template = opt('template') ?? 'isr_tpl';
 if (!/^isr_[a-z0-9_]{1,40}$/u.test(template)) refuse('--template=<isr_ name>');
 const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', db, `--from=${template}`], { cwd: REPO, encoding: 'utf8' });
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
-log(`${mode.toUpperCase()} replay; head ${head}; case ${theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${CAP_USD}; out ${out}`);
+const sealed = /validation[\\/]holdout/iu.test(casePath);
+log(`${mode.toUpperCase()} replay; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
 const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: '127.0.0.1:55630',
-  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}) };
+  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}) };
 key = '';
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];
 const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], driver, env).status ?? 1;
@@ -109,5 +137,5 @@ if (existsSync(spendState)) {
   const state = JSON.parse(readFileSync(spendState, 'utf8'));
   log(`spend state (${state.mode}): ${state.attempts.length} attempt(s), settled USD ${state.settledUsd.toFixed(6)} of cap ${state.capUsd}`);
 }
-log(`runner exited ${code}; results in ${out}`);
+log(`runner exited ${code}; results in ${sealed ? '(sealed)' : out}`);
 process.exit(code);
