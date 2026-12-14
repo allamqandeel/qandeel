@@ -1,0 +1,110 @@
+// INTEL-SEMANTIC-REVIEW-01 (ISR-01) — operator launcher for ARC 1's offline replay runs (WP1.8; operator-only; never a CI
+// step). Pattern of scripts/ctkl-01/ctkl-launch.mjs.
+//
+//   node scripts/intel-semantic-review-01/isr-launch.mjs --guard-test
+//        zero cost: the guard's refusal proof (open / tiny cap / concurrent reservation), on ISR-01's own state files
+//   node scripts/intel-semantic-review-01/isr-launch.mjs --simulated --case=<abs case.json> [--ceiling-usd=0.50]
+//        zero cost: no key; the local stand-in answers every request below the guard
+//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=3.00 --case=<abs case.json> --ceiling-usd=<x>
+//        PAID, inside the Product Owner's USD 3.00 TOTAL hard cap (2026-12-14, OD-6), cumulative across every paid run
+//
+// 1. The child's environment is built from an allow-list (OS basics, MODEL_PROVIDER=openai, the declared qualification mode
+//    as the mechanism the evaluation runs under, hybrid retrieval ON, operator `*_REASONING_EFFORT` overrides). --paid reads
+//    the per-user key FILE into the child's environment only (never printed, logged or written).
+// 2. --paid refuses unless --confirm-cap-usd=3.00 is given and the cumulative state has not reached the cap. The state lives
+//    OUTSIDE the repository and is never reset by this launcher.
+// 3. Each run gets a FRESH database cloned from the migrated template (isr-db.mjs) and its own output directory, outside the
+//    repository: E:\QANDEEL_REPORTS\INTEL-SEMANTIC-REVIEW-01\runs\<mode>\<stamp>-<case id>\.
+// 4. --ceiling-usd bounds this run beneath the cap (the runner refuses further requests once reached; production meets that as
+//    a provider failure, recorded as such).
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, '..', '..');
+const CAP_USD = 3.0;
+const REPORTS = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
+const KEY_FILE = join(homedir(), '.qandeel', 'openai-api-key.txt');
+const log = (line) => console.log(`[isr-01 launch] ${line}`);
+const refuse = (why) => { console.error(`[isr-01 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
+
+const args = process.argv.slice(2);
+const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
+if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=3.00 --case=<abs> --ceiling-usd=<x>');
+const mode = modes[0].slice(2);
+for (const a of args) if (!['--guard-test', '--simulated', '--paid'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir)=/u.test(a)) refuse(`unknown argument ${a}`);
+
+const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
+  'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
+const PASS = /^(?:[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR)$/u;
+const baseEnv = () => {
+  const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
+  Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
+  for (const [n, v] of Object.entries(process.env)) if (PASS.test(n)) env[n] = v;
+  return Object.assign(env, { NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' });
+};
+const node = (preloads, script, env) => spawnSync(process.execPath, [...preloads.flatMap((p) => ['--require', p]), ...script], { cwd: REPO, env, stdio: 'inherit' });
+const GUARD = join(HERE, 'isr-guard.cjs');
+const SIMULATED = join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs');
+const stateDir = opt('state-dir') ?? join(REPORTS, 'spend');
+
+if (mode === 'guard-test') {
+  const dir = join(stateDir, 'guard-test');
+  rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  let failed = 0;
+  for (const [phase, cap] of [['open', ''], ['tiny', '0.00001'], ['race', '0.00008']]) {
+    const env = { ...baseEnv(), OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: join(dir, `${phase}-spend-state.json`), CTKL_GUARD_TEST_PHASE: phase,
+      CTKL_RUN_LABEL: `isr01-guard-test-${phase}`, ...(cap ? { CTKL_CAP_USD: cap } : {}) };
+    if (node([GUARD, SIMULATED], [join(REPO, 'scripts', 'ctkl-01', 'guard-selftest.cjs')], env).status !== 0) failed += 1;
+  }
+  log(failed ? `guard test FAILED (${failed} phase(s))` : 'guard test PASSED (open / tiny cap / concurrent reservation)');
+  process.exit(failed ? 1 : 0);
+}
+
+const casePath = opt('case');
+if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse('--case=<absolute path of an ISR01_CASE_V1 file> is required');
+const theCase = JSON.parse(readFileSync(casePath, 'utf8'));
+if (theCase.schema !== 'ISR01_CASE_V1' || !/^[a-z0-9][a-z0-9-]{0,40}$/u.test(theCase.id ?? '')) refuse('the case is not an ISR01_CASE_V1 file with a short lower-case id');
+const ceiling = opt('ceiling-usd') ?? (mode === 'simulated' ? '0.50' : undefined);
+if (!ceiling || !/^\d\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= CAP_USD)) refuse(`--ceiling-usd=<USD in (0, ${CAP_USD}]> is required`);
+
+const spendState = join(stateDir, mode, 'spend-state.json');
+let key = '';
+if (mode === 'simulated') { rmSync(spendState, { force: true }); key = 'sk-simulated'; }
+else {
+  if (opt('confirm-cap-usd') !== CAP_USD.toFixed(2)) refuse(`--paid requires the explicit --confirm-cap-usd=${CAP_USD.toFixed(2)}`);
+  if (existsSync(spendState)) {
+    const state = JSON.parse(readFileSync(spendState, 'utf8'));
+    if (state.schema !== 'ISR01_SPEND_STATE_V1' || state.mode !== 'paid' || state.capUsd !== CAP_USD) refuse('the paid spend state does not belong to this cap');
+    if (state.settledUsd >= CAP_USD) refuse(`the cap of USD ${CAP_USD} is reached (settled USD ${state.settledUsd.toFixed(6)})`);
+    if (state.settledUsd + Number(ceiling) > CAP_USD) log(`note: settled USD ${state.settledUsd.toFixed(6)} + ceiling ${ceiling} exceeds the cap; the guard stops the run at the cap`);
+    log(`resuming the cumulative paid state: settled USD ${state.settledUsd.toFixed(6)} of ${CAP_USD} over ${state.attempts.length} attempt(s)`);
+  }
+  if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
+  key = readFileSync(KEY_FILE, 'ascii').trim();
+  if (key.length < 20) refuse('the OpenAI key file is empty or too short');
+}
+const stamp = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
+const db = `isr_${mode === 'paid' ? 'p' : 's'}${stamp}`;
+const out = join(REPORTS, 'runs', mode, `${stamp}-${theCase.id}`);
+mkdirSync(out, { recursive: true }); mkdirSync(dirname(spendState), { recursive: true });
+const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', db], { cwd: REPO, encoding: 'utf8' });
+if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
+const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+log(`${mode.toUpperCase()} replay; head ${head}; case ${theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${CAP_USD}; out ${out}`);
+const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: '127.0.0.1:55630',
+  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}) };
+key = '';
+const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];
+const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], driver, env).status ?? 1;
+env.OPENAI_API_KEY = '';
+if (existsSync(spendState)) {
+  const state = JSON.parse(readFileSync(spendState, 'utf8'));
+  log(`spend state (${state.mode}): ${state.attempts.length} attempt(s), settled USD ${state.settledUsd.toFixed(6)} of cap ${state.capUsd}`);
+}
+log(`runner exited ${code}; results in ${out}`);
+process.exit(code);

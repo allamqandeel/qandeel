@@ -1,0 +1,17 @@
+{
+  "schema": "ISR01_CASE_V1",
+  "id": "smoke-synthetic",
+  "note": "Authored, synthetic (no private data): the harness smoke case. Two conversations; a new subject beside an older one.",
+  "timeZone": "Africa/Cairo",
+  "conversations": [
+    { "id": "C1", "turns": [
+      { "id": "t1", "text": "أهلا يا قنديل، عامل إيه؟" },
+      { "id": "t2", "text": "أنا بفكر أغير شغلي، الشركة اللي أنا فيها بقالها سنة مش بتزود المرتبات والمدير مش بيسمع لحد." },
+      { "id": "t3", "text": "وكمان المواصلات بتاخد مني ساعتين كل يوم، فبقيت بدور على حاجة قريبة من البيت." }
+    ] },
+    { "id": "C2", "turns": [
+      { "id": "t4", "text": "بنتي الصغيرة عندها امتحانات الأسبوع الجاي وأنا قلقان عليها شوية." },
+      { "id": "t5", "text": "على فكرة، روحت مقابلة امبارح في شركة جديدة في المعادي، كانت كويسة." }
+    ] }
+  ]
+}
