@@ -48,7 +48,12 @@ for (const file of files) {
       turnIds.set(t.id, t);
       if (typeof t.text !== 'string' || t.text.trim() === '') bad(id, `turn ${t.id}.text`, 'required');
       if (t.modality !== undefined && !MOD.has(t.modality)) bad(id, `turn ${t.id}.modality`, 'SPOKEN_NOTE or SPOKEN_CALL');
-      if (t.modality) {
+      const rec = t.asr?.recorded;
+      if (t.modality && rec) {
+        // A historical voice turn (H / W): what the product recorded at the time.
+        if (!['HIGH', 'MEDIUM', 'LOW', null].includes(rec.band ?? null) || !Array.isArray(rec.uncertainTokens) || !Number.isInteger(rec.durationMs)) bad(id, `turn ${t.id}.asr.recorded`, '{ band, uncertainTokens[], durationMs }');
+        if (!['H', 'W'].includes(c.set)) bad(id, `turn ${t.id}.asr.recorded`, 'only in H / W');
+      } else if (t.modality) {
         const w = t.asr?.words;
         if (!Array.isArray(w) || w.length === 0 || w.some((x) => typeof x?.w !== 'string' || !(x.c >= 0 && x.c <= 1))) bad(id, `turn ${t.id}.asr.words`, 'each { w, c in [0,1] }');
         else if (w.map((x) => x.w).join(' ') !== t.text) bad(id, `turn ${t.id}.text`, 'must equal asr words joined by single spaces');

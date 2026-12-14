@@ -42,7 +42,9 @@ const log = (line: string) => console.log(`[isr-01 replay] ${line}`);
 
 // ------------------------------------------------------------------------------------------------ the case
 export interface AsrWord { w: string; c: number | null; startMs?: number; endMs?: number }
-export interface ReplayTurn { id: string; text: string; modality?: 'TEXT' | 'SPOKEN' | 'SPOKEN_NOTE' | 'SPOKEN_CALL'; asr?: { words: AsrWord[] }; }
+// asr.recorded: a HISTORICAL voice message (the Product Owner's stored test data) keeps the band and uncertain tokens the
+// product recorded at the time; they are injected verbatim instead of being recomputed from words.
+export interface ReplayTurn { id: string; text: string; modality?: 'TEXT' | 'SPOKEN' | 'SPOKEN_NOTE' | 'SPOKEN_CALL'; asr?: { words?: AsrWord[]; recorded?: { band: string; uncertainTokens: string[]; durationMs: number } }; }
 export interface ReplayConversation { id: string; day?: number; turns: ReplayTurn[]; }
 export interface ReplayCase { schema: 'ISR01_CASE_V1'; id: string; timeZone: string; conversations: ReplayConversation[]; settleEachTurn?: boolean; }
 const theCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
@@ -160,7 +162,9 @@ async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: 
     const startMs = x.startMs ?? clock; const endMs = x.endMs ?? startMs + 120 + 70 * [...x.w].length; clock = endMs + 80;
     return { text: x.w, confidence: x.c, startMs, endMs };
   });
-  const classified = classifyVoiceNote(words) as Json;
+  const recorded = turn.asr?.recorded;
+  const classified = (recorded ? { kind: 'TRANSCRIBED', text: turn.text, band: recorded.band, uncertainTokens: recorded.uncertainTokens } : classifyVoiceNote(words)) as Json;
+  if (recorded) clock = recorded.durationMs;
   if (classified.kind !== 'TRANSCRIBED') throw new Error(`spoken turn ${turn.id}: the production classifier answered ${classified.kind}`);
   const recordingId = randomUUID(); const durationMs = clock;
   await emu.owner(`INSERT INTO voice_private.recordings (id, user_id, session_id, recording_kind, begin_command_id, recording_state, accepted_at, retention_expires_at, created_at)
