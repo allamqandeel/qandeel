@@ -1660,6 +1660,12 @@ jobs:
       # tests (A1-P8), the account erasure, and a write fence without its epoch check as the negative control.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 cognitive consent foundation (0235) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:cognitive-consent-foundation
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.0 (0236): the immediate-exclusion fences wired into the present knowledge
+      # paths - evidence epoch stamps, the write fence on every knowledge table (the unit chain commits its units, uncertain,
+      # when refused), the thread understanding fence, the read fences of the knowledge reads; committed race tests per writer
+      # (pause, resume without backfill, withdrawal, suppression, both orders) and three negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 immediate-exclusion fences (0236) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:immediate-exclusion-fences
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
