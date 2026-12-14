@@ -21,4 +21,10 @@ export interface ListenSynthesisRoute {
    * null when that Retry-After is longer than the policy waits (no retry). `speech-retry.policy.ts`.
    */
   retryDelayMs(retry: number, retryAfterMs: number | null): number | null;
+  /**
+   * RECOVERY-01 Task 11: obtains the speech credential ahead of the first segment (a cold one takes 2.3 - 4.0 s on a host
+   * and the adapter waits CREDENTIAL_WAIT_MS for it: a voice note's first spoken reply after a start failed as
+   * CREDENTIALS with nothing said). Not a provider request, nothing is billed, never throws. Optional: tests omit it.
+   */
+  warm?(): void;
 }

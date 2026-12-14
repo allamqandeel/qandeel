@@ -19,6 +19,9 @@ final class IOSCallEngine: CallAudioPort {
   private let lock = NSLock()
 
   init(options: CallEngineCore.Options, sink: EngineSink, ownsSession: Bool, speaker: Bool) throws {
+    var options = options
+    // RECOVERY-01 Task 11: with AEC3 on the microphone the detector hears the person without QANDEEL's echo.
+    if EchoCanceller3.available { options.vad.echoGuardDb = EchoCanceller3.echoGuardDb }
     core = try CallEngineCore(options: options, sink: sink)
     io = VoiceProcessingAudioIO(core: core)
     self.ownsSession = ownsSession

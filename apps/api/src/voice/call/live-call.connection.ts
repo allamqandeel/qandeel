@@ -620,6 +620,7 @@ export class LiveCallConnection {
       callId: this.callId!,
       sessionId: this.sessionId!,
       epoch: this.epoch!,
+      protocolVersion: this.v4 ? 4 : this.v3 ? 3 : this.v2 ? 2 : 1,
       ...(this.timeZone !== undefined ? { timeZone: this.timeZone } : {}),
       accessToken: () => this.accessToken,
       latestCaptureMs: () => this.latestCaptureMs,

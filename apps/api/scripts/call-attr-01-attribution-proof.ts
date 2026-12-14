@@ -72,7 +72,8 @@ const { Pool } = require('pg') as { Pool: new (config: { connectionString: strin
 interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>>; rowCount: number | null }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
-const VOICE_CONSENT_V3 = 'VOICE_RECORDING_V3';
+// RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
 const USER_TEXT = 'أنا وصاحبي بنفكر نفتح كافيه صغير.';
 const REPLY_TEXT = 'فكرة حلوة، احكيلي أكتر.';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -479,7 +480,7 @@ async function main(): Promise<void> {
 
     const p = await person();
     const asOwner = async (name: string, args: unknown[]) => (await sql(`SELECT * FROM public.${name}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args))[0]!;
-    await asOwner('server_grant_voice_recording_consent_v1', [p.user, randomUUID(), VOICE_CONSENT_V3]);
+    await asOwner('server_grant_voice_recording_consent_v1', [p.user, randomUUID(), VOICE_CONSENT_CURRENT]);
     const call = randomUUID();
     calls.push(call);
     assert.equal((await asOwner('server_begin_call_v1', [p.user, p.session, call, randomUUID()])).outcome, 'BEGUN');

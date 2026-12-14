@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { viewportEnvelope } from '../../../map/camera';
 import { semanticDepthWord } from '../../../orientation-chrome';
 import { compileStage } from '../../core/stage';
+import { chipWord } from '../copy';
 import { COSMOS_BACK_TEST_ID, COSMOS_NEAREST_TEST_ID, COSMOS_OVERVIEW_COMPANION_TEST_ID, COSMOS_OVERVIEW_TEST_ID, COSMOS_RAIL_TEST_ID, COSMOS_REGISTER_ROW_TEST_ID, COSMOS_REGISTER_TEST_ID, COSMOS_WORLD_VIEW_TEST_ID, CosmosWorldView, cosmosProductCopy, labelReservedOf, railTopOf, usableCentre, type CosmosWorldOwner, type CosmosWorldSnapshot } from '..';
 
 const GLASS = viewportEnvelope(390, 844, { top: 104, bottom: 220 })!;
@@ -80,7 +81,9 @@ describe('CosmosWorldView — the stage over an owner', () => {
     set({ rung: 1, camera: { cx: 0, cy: 0, scale: 8 } });
     view = await mount(owner);
     const back = view.getByTestId(COSMOS_BACK_TEST_ID);
-    expect(back.props.accessibilityLabel).toBe(`← ${semanticDepthWord('en', 'WORLD')}`);
+    // RE-ANCHORED by RECOVERY-01 Task 11 Copy Gate (PO, 2026-12-14): the shallower rung's word in its chip form (a capital).
+    expect(back.props.accessibilityLabel).toBe(`← ${chipWord('en', semanticDepthWord('en', 'WORLD'))}`);
+    expect(back.props.accessibilityLabel).toBe('← The whole world');
     acts.length = 0;
     await press(view, COSMOS_BACK_TEST_ID);
     expect(acts.map((a) => a.kind)).toEqual(['back']);

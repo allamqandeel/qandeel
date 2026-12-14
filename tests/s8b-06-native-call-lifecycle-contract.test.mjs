@@ -5,7 +5,8 @@
 //            `requestEndpointChange`; the ONE `phoneCall` foreground service with a CallStyle notification and a real End;
 //            the engine (CP1's, not rebuilt) owns no audio mode, route or focus inside a Telecom call.
 //   iOS      CallKit outgoing only (`CXStartCallAction`, `includesCallsInRecents = false`, no PushKit, no incoming call),
-//            `playAndRecord` / `voiceChat` + the voice-processing I/O unit, `UIBackgroundModes = [audio]` (never voip), a
+//            `playAndRecord` / `voiceChat` + the voice-processing I/O unit, `UIBackgroundModes = [audio, voip]` exactly (Task 11
+//            controlled amendment, 2026-12-10: CallKit refuses the start action on a device without voip; no PushKit), a
 //            complete engine (capture / play, VP-AEC, libopus vendored with FEC, VAD / barge-in, PLAYOUT from the
 //            presented position) that may start only inside the ACTIVE call.
 //   Shared   the frozen protocol is unchanged (the CP1 contract pins it byte for byte) and the one socket stays the
@@ -94,7 +95,7 @@ test('the config plugin: typed mods only, exactly the call declarations, Voice N
   assert.equal(plugin.SERVICE_NAME, 'expo.modules.qandeelvoicecall.CallForegroundService');
   assert.deepEqual([...plugin.SERVICE_TYPES], ['phoneCall']);
   assert.deepEqual([...plugin.PERMISSIONS], ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_PHONE_CALL', 'android.permission.MANAGE_OWN_CALLS']);
-  assert.deepEqual([...plugin.IOS_BACKGROUND_MODES], ['audio']);
+  assert.deepEqual([...plugin.IOS_BACKGROUND_MODES], ['audio', 'voip']);
   const app = JSON.parse(read('apps/mobile/app.json')).expo;
   const audio = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio')[1];
   assert.equal(audio.enableBackgroundRecording, false, 'a Voice Note never records in the background');
@@ -102,12 +103,13 @@ test('the config plugin: typed mods only, exactly the call declarations, Voice N
   assert.equal(app.ios?.infoPlist?.UIBackgroundModes, undefined, 'the call plugin is the only author of the background mode');
   const gate = read('apps/mobile/scripts/verify-voice-note-native.mjs');
   for (const plant of ['android-call-service-microphone-type', 'android-call-service-exported', 'android-second-foreground-service', 'voice-note-keeps-recording-in-background',
-    'voice-note-reaches-call-engine', 'ios-background-voip', 'ios-background-other-mode', 'ios-background-modes-twice']) {
+    'voice-note-reaches-call-engine', 'ios-pushkit-imported', 'ios-voip-push-registry', 'voip-push-dependency', 'ios-background-voip-removed', 'ios-background-audio-removed',
+    'ios-background-other-mode', 'ios-background-remote-notification', 'ios-background-modes-twice']) {
     assert.match(gate, new RegExp(`id: '${plant}'`, 'u'), `the native gate plants ${plant}`);
   }
 });
 
-test('iOS: CallKit outgoing only, the voice-chat session, audio only after didActivate, no voip, no PushKit', () => {
+test('iOS: CallKit outgoing only, the voice-chat session, audio only after didActivate, no PushKit, no voip push', () => {
   const swift = walk(IOS).filter((f) => f.endsWith('.swift') && !f.startsWith(`${IOS}/Tests/`));
   const all = swift.map((f) => strip(read(f))).join('\n');
   assert.doesNotMatch(all, /import PushKit|PKPushRegistry|reportNewIncomingCall|CXAnswerCallAction|"voip"/u, 'outgoing calls only');
@@ -129,6 +131,41 @@ test('iOS: CallKit outgoing only, the voice-chat session, audio only after didAc
   assert.match(module, /#if targetEnvironment\(simulator\)\s*let backend = AudioSessionOnlyBackend\(\)\s*#else\s*let backend = CallKitBackend/u, 'CallKit on every device; the session-only path on the simulator alone');
   const io = strip(read(`${IOS}/Core/VoiceProcessingAudioIO.swift`));
   assert.match(io, /setVoiceProcessingEnabled\(true\)/u, "Apple's voice-processing I/O: echo cancellation against the engine's own output");
+});
+
+// RECOVERY-01 Task 11 (iOS REAL EXPERIENCE, Product Owner 2026-12-12: Cruz's original strength, clarity and depth in a
+// call, no distortion, compression or attenuation): a DEVICE build that carries WebRTC AEC3 runs the session in `default`
+// mode with no voice-processing unit; AEC3 cleans the MICROPHONE alone and the output is handed to the system unchanged.
+// Without the library (the simulator, the host, every CI gate) the voice-chat path above is unchanged.
+test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it, the output untouched, the source pinned', () => {
+  const aec = strip(read(`${IOS}/Core/EchoCanceller3.swift`));
+  assert.match(aec, /#if QANDEEL_AEC3[\s\S]*@_silgen_name\("qandeel_aec3_create"\)/u, 'the C surface exists only in a build that linked it');
+  assert.match(aec, /static let echoGuardDb: Double = -60/u);
+  // Acceptance correction (2026-12-12): no fixed make-up; MicrophoneLevel gives up to +10 dB to a soft voice only, never clips.
+  assert.doesNotMatch(aec, /makeup/u, 'the fixed +10 dB make-up is gone');
+  assert.match(aec, /private var level = MicrophoneLevel\(\)/u);
+  assert.match(aec, /level\.apply\(&out\)\n    return out/u, 'the level stage runs on the cleaned microphone only');
+  const micLevel = read('apps/mobile/modules/qandeel-voice-call/ios/Core/MicrophoneLevel.swift');
+  assert.match(micLevel, /static let maxGain: Float = 3\.1623/u);
+  assert.match(micLevel, /static let ceiling: Float = 23_197/u);
+  assert.match(micLevel, /if peak \* g > MicrophoneLevel\.ceiling \{ g = MicrophoneLevel\.ceiling \/ peak \}/u);
+  assert.ok(read('apps/mobile/modules/qandeel-voice-call/ios/Tests/MicrophoneLevelTests.swift').includes('func testTheRoomIsNotLiftedForASecondAfterARaisedVoice()'));
+  const kit = strip(read(`${IOS}/Core/CallKitBackend.swift`));
+  assert.match(kit, /if EchoCanceller3\.available \{\s*try session\.setCategory\(\.playAndRecord, mode: \.default, options: \[\.allowBluetooth\]\)/u);
+  const io = strip(read(`${IOS}/Core/VoiceProcessingAudioIO.swift`));
+  assert.match(io, /canceller = EchoCanceller3\.make\(\)\s*if canceller == nil \{\s*do \{\s*try input\.setVoiceProcessingEnabled\(true\)/u);
+  assert.match(io, /if let aec = canceller \{ f = aec\.process\(f, nowNs: VoiceProcessingAudioIO\.nowNs\(\)\) \}\s*core\.captureFrame\(f/u);
+  assert.match(io, /out\[i\] = sample \* gain\s*\}\s*canceller\?\.pushRender\(UnsafePointer\(out\)/u, 'the reference is read after the output is written, never changing it');
+  assert.doesNotMatch(io, /tanh|outputGain|limiter/iu, 'no make-up or limiter on the output');
+  assert.doesNotMatch(walk(IOS).join('\n'), /T11Variant|T11Rec|T11Aec|libt11aec3|\.a$/mu, 'no evaluation hook and no committed library');
+  for (const f of walk(IOS).filter((p) => p.endsWith('.swift'))) assert.doesNotMatch(read(f), /T11Variant|T11Rec|T11Aec\b/u, `${f}: no evaluation hook`);
+  const podspec = read(`${IOS}/QandeelVoiceCall.podspec`);
+  assert.match(podspec, /if File\.exist\?\(File\.join\(__dir__, 'aec3', 'build', 'libqandeelaec3\.a'\)\)\s*s\.vendored_libraries = 'aec3\/build\/libqandeelaec3\.a'/u);
+  const script = read(`${IOS}/aec3/build-ios-device.sh`);
+  assert.match(script, /WAP_TAG=v1\.3\nWAP_COMMIT=8e258a1933d405073c9e6465628a69ac7d2a1f13/u);
+  assert.match(script, /test "\$\(git -C subprojects\/webrtc-audio-processing rev-parse HEAD\)" = "\$WAP_COMMIT"/u);
+  assert.match(read(`${IOS}/aec3/README.md`), /BSD-3-Clause[\s\S]*Apache-2\.0/u, 'the licences are recorded');
+  assert.match(read(`${IOS}/aec3/.gitignore`), /^build\/$/mu);
 });
 
 test('iOS: the engine is complete — libopus with FEC, the onset rules, the ledger, PLAYOUT from the presented position', () => {

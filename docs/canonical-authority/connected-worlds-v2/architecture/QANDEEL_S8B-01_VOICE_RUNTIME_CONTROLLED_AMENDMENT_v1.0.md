@@ -132,6 +132,9 @@ implementing task merges. **What no amendment changes:**
     - `RECORD_AUDIO` and `NSMicrophoneUsageDescription`, with the Copy-Gated purpose string;
     - at S8B-06, `UIBackgroundModes: audio` (no `voip`), plus `FOREGROUND_SERVICE_PHONE_CALL` and
       `FOREGROUND_SERVICE_MICROPHONE` only where the compliance note requires them.
+      *(Amended 2026-12-10 by the [Task 11 iOS CallKit `voip` controlled amendment](QANDEEL_TASK_11_IOS_CALLKIT_VOIP_CONTROLLED_AMENDMENT_v1.0.md): the iOS
+      modes are exactly `audio` + `voip`; no PushKit, no incoming call. PO-authorized, binds when the Task 11 pull
+      request merges; the line above is kept as written.)*
   - The microphone is requested only at explicit intent (G1.2 §5).
   - The image picker's own microphone stays off.
 - **Implemented by:** S8B-03 (microphone), S8B-06 (background).

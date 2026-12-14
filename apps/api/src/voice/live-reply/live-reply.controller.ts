@@ -31,6 +31,8 @@ const bounded = (value: unknown, max: number): number => {
  *                                                     answers when something is newer than what the phone has
  *   GET    /voice/live-replies/:replyId/audio         ONE WAV stream: every segment in order while produced (length unknown),
  *                                                     or the stored audio with its known length (replay: no provider work)
+ *                                                     ?delivery=ranged (Task 11, iOS): the whole audio once finished, with
+ *                                                     its length, readable by byte range (206)
  *   DELETE /voice/live-replies/:replyId               stop: no new synthesis; the text is unaffected
  */
 @Controller('voice')
@@ -47,9 +49,30 @@ export class LiveReplyController {
   }
 
   @Get('live-replies/:replyId/audio')
-  async audio(@Req() request: AuthenticatedRequest, @Res() response: RawResponse, @Param('replyId') replyId: string): Promise<void> {
+  async audio(@Req() request: AuthenticatedRequest, @Res() response: RawResponse, @Param('replyId') replyId: string,
+    @Query('delivery') delivery?: string): Promise<void> {
     response.setHeader('Cache-Control', PRIVATE_NO_STORE);
     const closed = new Promise<void>((resolve) => response.once('close', () => resolve()));
+    if (delivery === 'ranged') {
+      const wav = await this.replies.whole(request.authenticatedUser.userId, replyId, closed);
+      if (response.destroyed) return;
+      const span = byteRange(headerOf(request, 'range'), wav.length);
+      response.setHeader('Content-Type', 'audio/wav');
+      response.setHeader('Accept-Ranges', 'bytes');
+      if (span === 'UNSATISFIABLE') {
+        response.statusCode = 416;
+        response.setHeader('Content-Range', `bytes */${wav.length}`);
+        response.end();
+        return;
+      }
+      const [from, to] = span ?? [0, wav.length - 1];
+      response.statusCode = span === null ? 200 : 206;
+      if (span !== null) response.setHeader('Content-Range', `bytes ${from}-${to}/${wav.length}`);
+      response.setHeader('Content-Length', String(to - from + 1));
+      response.write(wav.subarray(from, to + 1));
+      response.end();
+      return;
+    }
     let started = false;
     await this.replies.stream(request.authenticatedUser.userId, replyId, {
       header: (bytes) => {
@@ -80,4 +103,24 @@ export class LiveReplyController {
   async cancel(@Req() request: AuthenticatedRequest, @Param('replyId') replyId: string): Promise<void> {
     await this.replies.cancel(request.authenticatedUser.userId, replyId);
   }
+}
+
+function headerOf(request: unknown, name: string): string | undefined {
+  const value = (request as { headers?: Record<string, string | string[] | undefined> }).headers?.[name];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** One byte range of a body of `total` bytes: null when none was asked (the whole body), or UNSATISFIABLE. */
+export function byteRange(header: string | undefined, total: number): readonly [number, number] | null | 'UNSATISFIABLE' {
+  if (header === undefined) return null;
+  const match = /^bytes=(\d*)-(\d*)$/u.exec(header.trim());
+  if (!match || (match[1] === '' && match[2] === '')) return null;
+  if (match[1] === '') {
+    const suffix = Number(match[2]);
+    return suffix === 0 ? 'UNSATISFIABLE' : [Math.max(0, total - suffix), total - 1];
+  }
+  const from = Number(match[1]);
+  if (from >= total) return 'UNSATISFIABLE';
+  const to = match[2] === '' ? total - 1 : Math.min(Number(match[2]), total - 1);
+  return to < from ? 'UNSATISFIABLE' : [from, to];
 }

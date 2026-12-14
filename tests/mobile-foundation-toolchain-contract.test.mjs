@@ -198,8 +198,9 @@ test('app config carries provisional technical identifiers only and no architect
   // instead of `false`, which would strip the microphone from the whole app.
   // S8B-06 CP2 RE-ANCHOR (contract v1.0 §9 / §11, A6 06-CP2): exactly one more plugin, the native call's own (typed
   // manifest + Info.plist mods only, no dangerous mod): the phoneCall foreground service, its two permissions and
-  // MANAGE_OWN_CALLS on Android, UIBackgroundModes audio (never voip) on iOS. It precedes expo-audio, whose background
-  // switches stay OFF — the Voice Note never records in the background (C-17).
+  // MANAGE_OWN_CALLS on Android, UIBackgroundModes exactly audio + voip on iOS (Task 11 controlled amendment,
+  // 2026-12-10: CallKit refuses an outgoing call on a device without voip; still no PushKit, no incoming call). It
+  // precedes expo-audio, whose background switches stay OFF — the Voice Note never records in the background (C-17).
   assert.deepEqual(expo.plugins, ['expo-router', './plugins/with-qandeel-launch-identity', './plugins/with-qandeel-push', ['expo-notifications', { mode: 'production' }],
     './plugins/with-qandeel-voice-backup',
     './plugins/with-qandeel-voice-call',

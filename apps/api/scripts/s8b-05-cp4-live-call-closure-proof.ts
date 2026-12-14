@@ -77,7 +77,8 @@ const { Pool } = require('pg') as { Pool: new (config: { connectionString: strin
 interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
-const VOICE_CONSENT_V3 = 'VOICE_RECORDING_V3';
+// RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
 const TOKENS = new Map<string, string>();
 const PACKETS = syntheticUplinkPackets(500);
 const SILENCE = (() => {
@@ -544,7 +545,7 @@ async function main(): Promise<void> {
     await sql("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [session, user]);
     const token = `synthetic-${randomUUID()}`;
     TOKENS.set(token, user);
-    await serverApi.rpc('server_grant_voice_recording_consent_v1', { p_user_id: user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_V3 });
+    await serverApi.rpc('server_grant_voice_recording_consent_v1', { p_user_id: user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_CURRENT });
     const phone = new SyntheticPhone(token, randomUUID(), session, randomUUID());
     phones.push(phone);
     return { user, session, token, phone };

@@ -9,9 +9,20 @@ import CallKit
 enum CallAudioSession {
   static func configure(speaker: Bool) throws {
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+    if EchoCanceller3.available {
+      // RECOVERY-01 Task 11 (iOS REAL EXPERIENCE): the `default` mode, no Apple voice processing, so QANDEEL's voice plays
+      // at its own level and depth, as the voice messages play it; AEC3 removes its echo from the microphone alone
+      // (`EchoCanceller3`). The bottom microphone, as measured on the Product Owner's iPhone.
+      try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
+      if #available(iOS 18.2, *) { try? session.setPrefersEchoCancelledInput(true) }
+    } else {
+      try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+    }
     try session.setPreferredIOBufferDuration(0.01)
     if speaker { try? session.overrideOutputAudioPort(.speaker) }
+    if EchoCanceller3.available, let bottom = session.inputDataSources?.first(where: { $0.dataSourceName.contains("Bottom") }) {
+      try? session.setInputDataSource(bottom)
+    }
   }
 
   static var microphoneGranted: Bool {
@@ -110,7 +121,10 @@ final class CallAudioSessionObserver {
   }
 }
 
-/// S8B-06 CP2 (iOS) — CallKit, outgoing calls only (`CXStartCallAction`): no PushKit, no incoming call, no `voip` mode.
+/// S8B-06 CP2 (iOS) — CallKit, outgoing calls only (`CXStartCallAction`): no PushKit, no VoIP push, no incoming call.
+/// The `voip` background mode IS declared (by the config plugin, next to `audio`; Task 11 controlled amendment,
+/// 2026-12-10): on a device CallKit refuses the start action without it (`CXErrorCodeRequestTransactionError`
+/// `.unentitled`, surfaced as `CALLKIT_UNAVAILABLE_1`). It adds no incoming-call path.
 /// `includesCallsInRecents = false` (a QANDEEL call never appears in the Phone app's Recents); no video, one call, a
 /// generic handle carrying the display name only (never the call id). The audio session is configured at the start
 /// action and the audio starts only at `didActivate`.

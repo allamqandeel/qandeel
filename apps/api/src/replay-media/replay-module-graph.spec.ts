@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { isVoiceKey } from '../voice-media/private-audio-object.store';
 
 // S8B-07 CP1-B — V-33 (static): no Replay work on a Live Voice host, and no Voice Gateway on the Replay pool.
 // The import graphs are walked from each entry point over the real source files (relative imports, `import` and
@@ -51,10 +52,14 @@ describe('V-33: the API (the Voice Gateway\'s process) holds no Replay work', ()
     }
   });
 
-  it('the API\'s private audio store still refuses a processing-file key (its key rule is unchanged)', () => {
+  // RE-ANCHORED by RECOVERY-01 Task 11 (0234): the rule gained `voice-reply/` (a permanent note's reply audio) and still
+  // refuses every processing-file key.
+  it('the API\'s private audio store still refuses a processing-file key', () => {
     const store = readFileSync(join(SRC, 'voice-media/private-audio-object.store.ts'), 'utf8');
-    expect(store).toContain("const VOICE_KEY = /^voice-(?:note|call)\\/[0-9a-f-]{36}$/u;");
-    expect(store).toContain("export const VOICE_KEY_PREFIXES = ['voice-note/', 'voice-call/'] as const;");
+    expect(store).toContain("const VOICE_KEY = /^voice-(?:note|call|reply)\\/[0-9a-f-]{36}$/u;");
+    expect(isVoiceKey('voice-transient/00000000-0000-0000-0000-000000000000')).toBe(false);
+    expect(isVoiceKey('voice-reply/00000000-0000-0000-0000-000000000000')).toBe(true);
+    expect(store).toContain("export const VOICE_KEY_PREFIXES = ['voice-note/', 'voice-call/', 'voice-reply/'] as const;");
   });
 });
 

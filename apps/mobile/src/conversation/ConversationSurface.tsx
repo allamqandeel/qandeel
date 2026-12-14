@@ -8,7 +8,9 @@
  *     reader's own screen edge — RIGHT in Arabic, LEFT in English (G1.1 closure §1, §3);
  *   - QANDEEL speaks open on the World from the opposite edge, with no surface of its own;
  *   - the composer is the FIELD role: one lower line with its Send at the end edge, shown only while
- *     there are words to send;
+ *     there are words to send. It is the reader's at all times (Task 11 Corrective Round 01): words already sent and
+ *     not yet confirmed stand at the thread's tail as PROVISIONAL - on the reader's edge, outlined and never filled,
+ *     because the UTTERANCE fill means committed words;
  *   - every paragraph takes its OWN direction from its words, independently of its speaker's side;
  *   - the upper chrome's own control is the Conversation → Analysis depth control (B-07). No Replay, Understanding,
  *     Settings, Global Shell, Voice or Shared/Public entry is here. A3-01 (P3 §3): the non-Analysis upper chrome also
@@ -36,7 +38,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import {
   AccessibilityInfo,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -54,13 +58,13 @@ import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationExchangeView } from '../runtime-entry';
 import { directedParagraphs, oppositeSide, readerDirection, readerSide, withDirectionMark, type PhysicalSide } from './bidi';
 import type { ConversationController } from './conversation-controller';
-import { MAX_SUBMISSION_LENGTH } from './conversation-controller';
+import { MAX_PENDING_SUBMISSIONS, MAX_SUBMISSION_LENGTH } from './conversation-controller';
 import { conversationCopy, type ConversationCopy } from './copy';
 import { Control, MIN_TARGET } from './visual/Control';
 import { useConversationTypeface } from './visual/fonts';
 import { Glyph } from './visual/Glyph';
 import { useReduceMotion } from './visual/reduce-motion';
-import { typeStyle, usePalette, type ConversationPalette } from './visual/theme';
+import { typeStyle, usePalette, withAlpha, type ConversationPalette } from './visual/theme';
 
 export const CONVERSATION_SURFACE_TEST_ID = 'qandeel-conversation';
 
@@ -162,6 +166,8 @@ export interface ConversationSurfaceProps {
    * Presentation only; it is never a turn and never changes the history.
    */
   readonly threadTail?: ReactElement | null;
+  /** RECOVERY-01 Task 11: changes when the reader sends something the surface does not hold itself (a voice note). */
+  readonly followSignal?: string | null;
   /**
    * S8B-06 CP3 R3 (J7): what the composition draws before the first loaded exchange (the record of a finished call that
    * ended before it). Presentation only; never a turn, never interactive here, hidden while a selection mode is on.
@@ -197,6 +203,11 @@ export interface ConversationReplyCompanion {
   /** The released text of a reply not yet committed (null or empty: nothing released yet). */
   readonly text: string | null;
   readonly control: ReactElement | null;
+  /**
+   * RECOVERY-01 Task 11 (PO, 2026-12-12): the reply is shown as its voice alone - the control is QANDEEL's reply, and its
+   * words are not drawn (a failure still says so).
+   */
+  readonly controlOnly?: boolean;
 }
 
 /** G1.1 / G3.2 proof geometry, in points. Craft values of the frozen composition, not tokens. */
@@ -227,6 +238,10 @@ const UTTERANCE_GAP = 22;
 const REPLY_GAP = 12;
 const BODY_LINE = typeStyle('body').lineHeight;
 const COMPOSER_MAX_LINES = 5;
+/** RECOVERY-01 Task 11: how long the newest turn is held in place after opening, and after the reader's own send. */
+const OPENING_PIN_MS = 2500;
+const FOLLOW_PIN_MS = 1500;
+const PIN_STEP_MS = 100;
 /** How close to the newest turn the reader must be for a new reply to follow them down. */
 const FOLLOW_THRESHOLD = 96;
 /** How close to the oldest held turn scrolling must come before an older page is asked for. */
@@ -275,11 +290,13 @@ function Attributed({ who, readerName, testID, children }: {
 }
 
 /** A turn's words, paragraph by paragraph, each in its own direction and aligned to its own start. */
-function Paragraphs({ text, fallback, palette, role }: {
+function Paragraphs({ text, fallback, palette, role, ink }: {
   readonly text: string;
   readonly fallback: 'rtl' | 'ltr';
   readonly palette: ConversationPalette;
   readonly role: 'body';
+  /** The words' ink; the primary one unless the turn is not committed yet. */
+  readonly ink?: string;
 }) {
   const paragraphs = useMemo(() => directedParagraphs(text, fallback), [text, fallback]);
   return (
@@ -290,7 +307,7 @@ function Paragraphs({ text, fallback, palette, role }: {
           key={index}
           style={{
             ...typeStyle(role),
-            color: palette.primary,
+            color: ink ?? palette.primary,
             textAlign: textAlignFor(paragraph.direction === 'rtl' ? 'right' : 'left'),
             writingDirection: paragraph.direction,
           }}
@@ -334,6 +351,11 @@ function StatusLine({ text, tone, side, palette, testID, language }: {
  * S7-02: one message inside a selection mode. The message keeps its own look; it becomes a checkbox of the mode (or,
  * when it is not selectable, stays what it is), with its mark in the END gutter: a shape, never colour alone. The gap
  * above the message is inside it, so the range's joining line runs unbroken from one message to the next.
+ *
+ * Task 11 Corrective Round 01: the row spans both thread gutters, so the mark lies INSIDE what is pressed (it used to
+ * stand outside it, and a tap on the ring did nothing); the message's own place on screen is unchanged. A message that
+ * is in, or being pressed, carries the pressed presence over its whole row, so a tap answers even when the mark of a
+ * tall message is off screen. The presence is never the only sign: the mark and the checked state still say it.
  */
 function Selectable({ id, label, gap, side, selection, palette, language, children }: {
   readonly id: string;
@@ -348,7 +370,7 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
 }) {
   const state = selection.markOf(id);
   const end = oppositeSide(readerSide(language));
-  const inset = -THREAD_GUTTER + SELECTION_MARK_INSET;
+  const inset = SELECTION_MARK_INSET;
   const lineInset = inset + (SELECTION_MARK - palette.markerThickness) / 2;
   const at = (offset: number) => (end === 'left' ? { left: offset } : { right: offset });
   const dotTop = gap + SELECTION_MARK_TOP;
@@ -364,8 +386,10 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
       accessibilityLanguage={language}
       disabled={!selectable || !selection.interactive}
       onPress={() => selection.onToggle(id)}
-      style={{ paddingTop: gap }}
+      style={{ paddingTop: gap, marginHorizontal: -THREAD_GUTTER, paddingHorizontal: THREAD_GUTTER }}
     >
+      {({ pressed }) => (
+        <>
       {selectable && state.joinAbove ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, height: dotTop, width: palette.markerThickness, backgroundColor: palette.selectedMarker, ...at(lineInset) }} />
       ) : null}
@@ -391,7 +415,58 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
           {state.beneath}
         </Text>
       ) : null}
+      {selectable && (state.mark === 'IN' || pressed) ? (
+        <View
+          testID={`qandeel-selection-tint-${id}`}
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: withAlpha(palette.pressedInk, palette.pressedPresence) }}
+        />
+      ) : null}
+        </>
+      )}
     </Pressable>
+  );
+}
+
+/**
+ * Task 11 Corrective Round 01: the reader's words after Send and before the server's confirmation. They stand on the
+ * reader's own edge at once, but never in the UTTERANCE role, which means committed words: no fill, an outline in the
+ * tertiary ink and the words in the secondary ink. To a screen reader the turn is busy, and its hint is the approved
+ * line of its state. No word here is new.
+ */
+function ProvisionalRow({ id, content, hint, copy, palette, language, contentWidth, readerName }: {
+  readonly id: string;
+  readonly content: string;
+  readonly hint: string;
+  readonly copy: ConversationCopy;
+  readonly palette: ConversationPalette;
+  readonly language: ChromeLanguage;
+  readonly contentWidth: number;
+  readonly readerName: string | null;
+}) {
+  const mine = readerSide(language);
+  return (
+    <View
+      testID={`qandeel-provisional-${id}`}
+      accessible
+      accessibilityLabel={copy.userTurnName(content)}
+      accessibilityHint={hint}
+      accessibilityState={{ busy: true }}
+      accessibilityLanguage={language}
+      style={{
+        ...slabStyle(mine, contentWidth, palette),
+        backgroundColor: undefined,
+        borderWidth: 1,
+        borderColor: palette.tertiary,
+        // The slab bleeds to the reader's screen edge: no line is drawn along it.
+        ...(mine === 'right' ? { borderRightWidth: 0 } : { borderLeftWidth: 0 }),
+        marginTop: UTTERANCE_GAP,
+      }}
+    >
+      <Attributed who="READER" readerName={readerName} testID={`qandeel-speaker-${id}`}>
+        <Paragraphs text={content} fallback={readerDirection(language)} palette={palette} role="body" ink={palette.secondary} />
+      </Attributed>
+    </View>
   );
 }
 
@@ -421,6 +496,8 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
   // A reply still produced shows the words released so far, as a reply's words; the committed reply replaces them.
   const releasedText = exchange.reply === null && exchange.replyState === 'PENDING' && companion?.text ? companion.text : null;
   const failedWithoutWords = replyWithoutWords(exchange);
+  // RECOVERY-01 Task 11: a reply shown as its voice alone (a failed one still says it failed).
+  const controlOnly = companion?.controlOnly === true && companion.control !== null && exchange.replyState !== 'FAILED' && !failedWithoutWords;
   const companionControl = companion?.control ? (
     <View testID={`qandeel-reply-companion-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(theirs), marginTop: 4 }}>{companion.control}</View>
   ) : null;
@@ -444,7 +521,16 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       </View>
       )}
 
-      {exchange.reply !== null && !failedWithoutWords ? (
+      {controlOnly ? (
+        <View
+          testID={`qandeel-reply-control-${exchange.userTurn.id}`}
+          style={{ alignSelf: alignSelfFor(theirs), marginTop: REPLY_GAP, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
+        >
+          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-control-${exchange.userTurn.id}`}>
+            {companion!.control}
+          </Attributed>
+        </View>
+      ) : exchange.reply !== null && !failedWithoutWords ? (
         // QANDEEL — open on the World, from the opposite edge. No surface of its own.
         <View
           testID={`qandeel-reply-${exchange.reply.id}`}
@@ -472,7 +558,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       ) : (
         <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
       )}
-      {companionControl}
+      {controlOnly ? null : companionControl}
       {trailer === null ? null : <View testID={`qandeel-exchange-trailer-${exchange.userTurn.id}`} style={{ alignSelf: 'stretch', marginTop: 20 }}>{trailer}</View>}
     </View>
   );
@@ -541,6 +627,7 @@ export function ConversationSurface({
   composerEnd = null,
   composerOverride = null,
   threadTail = null,
+  followSignal = null,
   threadHead = null,
   utteranceBody = null,
   replyCompanion = null,
@@ -600,6 +687,18 @@ export function ConversationSurface({
     }
     announced.current = { submission: phase, refused: state.refused, failed, replies, history: state.history };
   }, [state, copy]);
+
+  // RECOVERY-01 Task 11 (device finding, 2026-12-12, iPhone): with the keyboard up, the composer kept the home
+  // indicator's inset below its line, an empty band between the field and the keyboard. The keyboard covers that area,
+  // so the inset is dropped while it is up. iOS only: Android's accepted layout is not touched.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const composerBottomInset = keyboardUp ? 0 : insets.bottom;
 
   // -------------------------------------------------------------------------------- scrolling
   // Open at the newest turn; follow a new reply down only when the reader is already near it; never
@@ -670,7 +769,33 @@ export function ConversationSurface({
     newestSeen.current = viewableItems.some((item) => item.index === exchangeCount.current - 1);
     if (newestSeen.current && settling.current && atNewest.current) endFollow();
   }, [endFollow]);
+  // RECOVERY-01 Task 11 (device findings 2026-12-12, iPhone): the surface opened in the middle of the conversation, and
+  // in the middle again on returning from a call. A placement at the end of a list whose last rows are not measured yet
+  // lands short, and no later change of height placed it again. The newest turn is therefore PINNED for a short while:
+  // placed again every 100 ms until the time is up. Only the reader's own drag (or selection mode) releases it early.
+  const pinUntil = useRef(0);
+  const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinToNewest = useCallback((ms: number) => {
+    if (selecting.current) return;
+    pinUntil.current = Date.now() + ms;
+    nearNewest.current = true;
+    list.current?.scrollToEnd({ animated: false });
+    if (pinTimer.current !== null) return;
+    const tick = () => {
+      pinTimer.current = null;
+      if (Date.now() >= pinUntil.current || selecting.current) return;
+      list.current?.scrollToEnd({ animated: false });
+      pinTimer.current = setTimeout(tick, PIN_STEP_MS);
+    };
+    pinTimer.current = setTimeout(tick, PIN_STEP_MS);
+  }, []);
+  useEffect(() => () => {
+    pinUntil.current = 0;
+    if (pinTimer.current !== null) clearTimeout(pinTimer.current);
+    pinTimer.current = null;
+  }, []);
   const onScrollBeginDrag = useCallback(() => {
+    pinUntil.current = 0;
     endFollow();
     follow.current += 1;
   }, [endFollow]);
@@ -692,6 +817,7 @@ export function ConversationSurface({
         settling.current = true;
         followedHeight.current = height;
         toEnd(false);
+        pinToNewest(OPENING_PIN_MS);
       }
       return;
     }
@@ -700,7 +826,38 @@ export function ConversationSurface({
     following.current = true;
     followedHeight.current = height;
     toEnd(!reduceMotion && !settling.current);
-  }, [reduceMotion, state.history]);
+  }, [reduceMotion, state.history, pinToNewest]);
+  // RECOVERY-01 Task 11 (Product Owner, device finding 2026-12-12): the reader had to scroll by hand to see the message
+  // they had just sent, and QANDEEL's reply to it. A NEW newest turn, and the arrival of the newest turn's reply, now take
+  // the list to the newest turn whatever the reader's place was: it is their own act (or the answer to it), not an older
+  // page loading above. It is the opening's own follow again (placed, not animated, until the newest turn is on screen),
+  // and the reader's drag still hands the place back; nothing moves while they are choosing messages.
+  const newestExchange = state.exchanges.length > 0 ? state.exchanges[state.exchanges.length - 1]! : null;
+  const newestKey = newestExchange === null ? null : newestExchange.userTurn.id + (newestExchange.reply !== null ? ':reply' : '');
+  const followedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (newestKey === null || followedKey.current === newestKey) return;
+    const first = followedKey.current === null;
+    followedKey.current = newestKey;
+    if (first || !positioned.current) return;
+    pinToNewest(FOLLOW_PIN_MS);
+  }, [newestKey, pinToNewest]);
+  // RECOVERY-01 Task 11 (PO, device finding 2026-12-12): read from the middle of the thread, a message the reader sends
+  // (typed, or a voice note) took the list down only once QANDEEL had answered. The reader's own send now pins the list
+  // to the newest turn at once: a new provisional submission, a new one waiting in the outbox, or a new voice note.
+  const ownKey = [state.submission?.key ?? '', state.outbox.length > 0 ? state.outbox[state.outbox.length - 1]!.key : '', followSignal ?? ''].join('|');
+  const ownSeen = useRef<string | null>(null);
+  useEffect(() => {
+    const first = ownSeen.current === null;
+    const before = ownSeen.current;
+    ownSeen.current = ownKey;
+    if (first || before === ownKey || !positioned.current) return;
+    // Only a NEW act moves the list: a submission resolving (its key leaving) is not one.
+    const [sub, queued, signal] = ownKey.split('|');
+    const [subBefore, queuedBefore, signalBefore] = (before ?? '||').split('|');
+    if ((sub !== '' && sub !== subBefore) || (queued !== '' && queued !== queuedBefore) || (signal !== '' && signal !== signalBefore)) pinToNewest(FOLLOW_PIN_MS);
+  }, [ownKey, pinToNewest]);
+
 
   // ------------------------------------------------------------------------- depth control
   const doorRef = useRef<View | null>(null);
@@ -724,14 +881,34 @@ export function ConversationSurface({
   }
 
   const submission = state.submission;
-  const locked = submission !== null;
-  const canSend = !locked && state.draft.trim().length > 0;
+  // Sent and not confirmed yet: the issued submission, then what waits its turn behind it, in the order sent.
+  const pending = (submission === null ? 0 : 1) + state.outbox.length;
+  // The composer is never locked: Send is there whenever there are words, until the bound on unresolved submissions.
+  const canSend = state.draft.trim().length > 0 && pending < MAX_PENDING_SUBMISSIONS;
   const composerDirection = state.draft.length === 0 ? fallback : directedParagraphs(state.draft, fallback)[0].direction;
 
-  const awaiting =
-    submission !== null && submission.phase === 'AWAITING' ? (
+  // Task 11: once the server's own exchange for the issued words is in the thread (read while the request is still in
+  // flight), the thread shows it - committed words, pending line or reply - and the provisional copy steps aside.
+  const issuedShown = submission !== null && state.exchanges.some((exchange) => exchange.userTurn.idempotencyKey === submission.key);
+  const waitingLine =
+    submission !== null && submission.phase === 'AWAITING' && !issuedShown ? (
       <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID="qandeel-conversation-awaiting" />
     ) : null;
+  // The provisional words follow the committed thread in the order they will be answered: the issued ones, the waiting
+  // line for their reply, then the ones still waiting their turn.
+  const awaiting = pending === 0 ? null : (
+    <View testID="qandeel-conversation-provisional">
+      {submission === null || issuedShown ? null : (
+        <ProvisionalRow id={submission.key} content={submission.content} hint={submission.phase === 'AWAITING' ? copy.waitingForReply : copy.sendUnconfirmed}
+          copy={copy} palette={palette} language={language} contentWidth={contentWidth} readerName={readerName} />
+      )}
+      {waitingLine}
+      {state.outbox.map((queued) => (
+        <ProvisionalRow key={queued.key} id={queued.key} content={queued.content} hint={copy.waitingForReply}
+          copy={copy} palette={palette} language={language} contentWidth={contentWidth} readerName={readerName} />
+      ))}
+    </View>
+  );
   // The handed tail follows the committed thread and is hidden while a selection mode is on.
   const footer =
     threadTail === null || selection !== null ? awaiting : (
@@ -885,6 +1062,9 @@ export function ConversationSurface({
         keyExtractor={(exchange) => exchange.userTurn.id}
         renderItem={({ item }) => <ExchangeRow exchange={item} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
         extraData={rowInputs}
+        // RECOVERY-01 Task 11: every loaded row is drawn on opening, so the end of the list is the newest turn and not an
+        // estimate past the first ten rows (the list opened in the middle on the iPhone).
+        initialNumToRender={Math.max(10, state.exchanges.length)}
         ListHeaderComponent={state.exchanges.length > 0 ? (
           threadHead === null || selection !== null ? historyFailure : (
             <View>
@@ -943,7 +1123,7 @@ export function ConversationSurface({
         </View>
       ) : null}
 
-      {/* A definitive refusal: the words are back in the composer, editable. No retry is offered. */}
+      {/* A definitive refusal: the words (and any that waited behind them) are back in the composer, editable. No retry is offered. */}
       {selection === null && submission === null && state.refused ? (
         <View
           testID="qandeel-conversation-refused"
@@ -968,7 +1148,7 @@ export function ConversationSurface({
       {selection !== null ? null : composerOverride !== null ? (
         <View
           testID="qandeel-conversation-composer-override"
-          style={{ backgroundColor: palette.field, paddingTop: 10, paddingBottom: insets.bottom + 10, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }}
+          style={{ backgroundColor: palette.field, paddingTop: 10, paddingBottom: composerBottomInset + 10, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }}
         >
           {composerOverride}
         </View>
@@ -978,7 +1158,7 @@ export function ConversationSurface({
         style={{
           backgroundColor: palette.field,
           paddingTop: 10,
-          paddingBottom: insets.bottom + 10,
+          paddingBottom: composerBottomInset + 10,
           paddingLeft: insets.left + 20,
           paddingRight: insets.right + 14,
           flexDirection: endSide === 'right' ? 'row' : 'row-reverse',
@@ -994,7 +1174,8 @@ export function ConversationSurface({
             placeholderTextColor={palette.tertiary}
             value={state.draft}
             onChangeText={controller.setDraft}
-            editable={!locked}
+            // Never locked: the reader goes on writing while a reply is awaited (Task 11 Corrective Round 01).
+            editable
             multiline
             maxLength={MAX_SUBMISSION_LENGTH}
             // Enter makes a new line; the Send control is the only way to send (§3.1).
@@ -1021,7 +1202,7 @@ export function ConversationSurface({
           <Control palette={palette} language={language} accessibilityLabel={copy.sendName} onPress={controller.send} testID="qandeel-conversation-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
             <Glyph name="send" color={palette.primary} direction={fallback} />
           </Control>
-        ) : !locked && composerEnd !== null ? (
+        ) : pending === 0 && composerEnd !== null ? (
           <View testID="qandeel-conversation-composer-end">{composerEnd}</View>
         ) : null}
       </View>

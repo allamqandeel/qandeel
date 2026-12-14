@@ -216,6 +216,17 @@ const TEXT_PROVIDER_FREE_NOW: ReadonlySet<SemanticFailureClass> = new Set(['INTE
 /** CTKL-01 T6-B R3: what a request states about an exchange the durable analysis order owns. */
 type QueuedStatement = Pick<OrchestratedTurnResult, 'semanticEstablishment' | 'temporal'>;
 
+/**
+ * TASK 11 (PO directive: the next message never waits for the previous message's knowledge analysis). `handOffToAnalysisOrder`:
+ * a completed written exchange that is not yet established is handed to the session's durable analysis order (0221) and the
+ * request answers PENDING at once, with no provider call; the call analysis worker establishes it, in order. OFF unless the
+ * wiring says a worker drains that order in this process (ConversationModule: callAnalysisWorkerEnabled) - with no worker
+ * the request establishes inline, exactly as before, so nothing is left undrained.
+ */
+export interface SemanticEstablishmentWiring {
+  readonly handOffToAnalysisOrder?: boolean;
+}
+
 /** S8B-05 CP3 (A1 §3): how long a text exchange's establishment waits for a shared background permit before deferring. */
 export const TEXT_SEMANTIC_PERMIT_WAIT_MS = 5_000;
 
@@ -249,6 +260,8 @@ export class ConversationSemanticEstablishmentService {
     private readonly createContinuityBinding: ThreadContinuityBindingFactory,
     // S8B-05 CP3 (A1 §3): the shared background permits; a runtime without them (unit tests) is ungated.
     private readonly permits: BackgroundPermitGate = UNGATED_BACKGROUND_PERMITS,
+    // TASK 11: OFF by default (unit tests, a process with no worker): the request establishes inline.
+    private readonly wiring: SemanticEstablishmentWiring = {},
   ) {}
 
   /**
@@ -267,6 +280,11 @@ export class ConversationSemanticEstablishmentService {
       // call analysis worker establishes it after them, so it is never analysed ahead of them, nor with their hindsight.
       const deferred = await this.deferBehindOpenItems(userId, userTurn, assistantTurn);
       if (deferred) return { ...result, ...deferred };
+      // TASK 11: the request does not wait for this exchange's analysis. Not yet established: the durable order takes it
+      // (with every earlier unestablished written exchange, oldest first) and the worker establishes it; the answer is the
+      // reply, PENDING. Anything else (already stored, not owned, refused, unavailable, OFF) continues inline below.
+      const handedOff = await this.handOff(userId, userTurn, assistantTurn);
+      if (handedOff) return { ...result, ...handedOff };
       // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
       // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
       // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
@@ -284,6 +302,23 @@ export class ConversationSemanticEstablishmentService {
       }
       throw new ServiceUnavailableException('Conversation semantic establishment is unavailable.', { cause: error });
     }
+  }
+
+  /**
+   * TASK 11: the hand-off of a not-yet-established written exchange to the durable analysis order, or null when the request
+   * must establish it itself. It asks no provider and never throws. Null when the hand-off is OFF; when the exchange is
+   * already stored (the inline path replays it, zero providers) or its stored state cannot be read or is partial (the inline
+   * path fails closed as before); and when the order did not take it - another request's live work lease (IN_PROGRESS:
+   * nothing was queued, so PENDING would be untrue), ALREADY_ESTABLISHED, a live call, an enqueue that did not land.
+   */
+  private async handOff(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement | null> {
+    if (this.wiring.handOffToAnalysisOrder !== true) return null;
+    try {
+      if (await this.replayStored(userId, userTurn, assistantTurn) !== null) return null;
+    } catch {
+      return null;
+    }
+    return this.recoverDurably(userId, userTurn, assistantTurn);
   }
 
   /**

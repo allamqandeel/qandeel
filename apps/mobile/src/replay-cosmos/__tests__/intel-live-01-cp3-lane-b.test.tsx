@@ -305,7 +305,11 @@ describe('CP3 · C1: a Replay without Lane B draws exactly what it drew before C
   // magnified WORLD names of a WORLD <-> THREAD move are no longer cut at the frame's edges. With only that factor reverted
   // in place (the v1.3 camera plan and the SP evidence selection kept) this test yields the previous pin (9e665185…b129);
   // the facts are unchanged (the synthetic plan is v1.2's, number for number). C1's claim is unaffected: no Lane B.
-  const GOLDEN = '7e1093caaf9417313a53ad5d66d488e6327f48a565250f1672b12d41ea52f9c1';
+  // DECLARED RE-ANCHOR (RECOVERY-01 Task 11, Product Owner 2026-12-14: the world's visual calm): the Personal world's diffuse
+  // lights are calmed where nebulae overlap (`calmCrowdedLight` in stage.ts, the ONE stage Live, Replay and the video draw).
+  // With only that call reverted in place this test yields the previous pin (7e1093ca…f9c1); the facts are unchanged.
+  // C1's claim is unaffected: the new pin is again computed with no Lane B.
+  const GOLDEN = '7d1b28671a3958f32791156fa6bf24c8edf6d67a14e7feebabfd142de1bbef35';
   const goldenScene = (): ReplayCosmosScene => {
     const inputs = [1, 2, 3, 4, 5, 6].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: ordinal * 4000, availability: { kind: 'UNRECORDED' as const } }));
     const r = buildReplayCosmosTimeline(inputs, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY', durationMs: 26_000 });

@@ -2,7 +2,7 @@
  * S8B-03 (CP2, contract §7.6, OD-4) — «الرسائل الصوتية» / Voice messages in the ONE General Settings destination.
  *
  *   C-44  the group's name;
- *   C-45  the retention, in words: 30 days from when a recording reached QANDEEL (`accepted_at`), then deleted;
+ *   C-45  the retention, in words (v2, RECOVERY-01 Task 11 / 0234): a voice message is kept until deleted; a call 30 days;
  *   C-46  while the reader's consent is GRANTED: the withdrawal, behind its consequence C-47 (the one destructive act
  *         after the consequence, with Cancel — the approved word of C-43); once withdrawn, C-48 says so.
  *

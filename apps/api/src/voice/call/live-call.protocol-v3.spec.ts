@@ -126,6 +126,14 @@ describe('INTEL-LIVE-01 CP2 the connection under v3, v2 and v1', () => {
     }
   });
 
+  // RECOVERY-01 Task 11: the engine is told which protocol the phone negotiated (a version number only), for its PROTOCOL observation.
+  it('the channel carries the negotiated protocol version: 4, 3, 2, and 1 when the upgrade selected none', async () => {
+    for (const [protocol, v] of [['qandeel.live-call.v4', 4], [LIVE_CALL_PROTOCOL_V3, 3], [LIVE_CALL_PROTOCOL_V2, 2], [undefined, 1]] as const) {
+      const { channel } = await call(protocol, v);
+      expect(channel!.protocolVersion).toBe(v);
+    }
+  });
+
   it('v3 with a v2 HELLO is a violation', async () => {
     const { transport } = await call(LIVE_CALL_PROTOCOL_V3, 2);
     expect(transport.sent[0]).toEqual({ type: 'REFUSED', reason: 'PROTOCOL_VIOLATION', msgId: null });

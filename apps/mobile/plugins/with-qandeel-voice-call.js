@@ -15,11 +15,20 @@
 //   microphone-mute broadcast) and the permissions BLUETOOTH_CONNECT, MANAGE_OWN_CALLS and MODIFY_AUDIO_SETTINGS. QANDEEL
 //   never asks the person for BLUETOOTH_CONNECT; Bluetooth routing is Telecom's.
 //
-// iOS (the generated Info.plist): `UIBackgroundModes` gains `audio`, and only `audio` — the call's audio keeps running
-// with the screen locked or the app in the background. NOT `voip` (no PushKit, no incoming call: the contract's calls are
-// outgoing only). Voice Notes are unaffected: their recorder is expo-audio's, whose own background recording stays off
+// iOS (the generated Info.plist): `UIBackgroundModes` gains exactly `audio` and `voip`, and nothing else.
+//   - `audio` keeps the call's audio running with the screen locked or the app in the background.
+//   - `voip` is what lets CallKit accept the call at all on a device. Task 11 controlled amendment (Product Owner,
+//     Corrective Round 01, 2026-12-10; docs/canonical-authority/connected-worlds-v2/architecture/
+//     QANDEEL_TASK_11_IOS_CALLKIT_VOIP_CONTROLLED_AMENDMENT_v1.0.md): on the first real iPhone, with `audio` alone,
+//     `CXCallController.request(CXStartCallAction)` was refused with `CXErrorCodeRequestTransactionError` code 1
+//     (`.unentitled`), which Apple documents as most commonly a missing `voip` value in `UIBackgroundModes`. The iOS
+//     Simulator never showed it, because the simulator uses the audio-session-only backend and never reaches CallKit.
+//   The calls stay OUTGOING ONLY, started by the person's own action: no PushKit, no VoIP push, no incoming-call
+//   infrastructure, no other background mode (the native gate and the S8B-06 CP2 contract pin all of that). Declaring
+//   `voip` is not proof of App Store acceptance; that stays App Review's decision (the amendment records the risk).
+// Voice Notes are unaffected: their recorder is expo-audio's, whose own background recording stays off
 // (app.json `enableBackgroundRecording: false`), and a Voice Note capture stops itself the moment the app leaves the
-// foreground (src/voice-note/voice-note-capture.ts, C-17), so the `audio` mode never keeps a Voice Note recording.
+// foreground (src/voice-note/voice-note-capture.ts, C-17), so neither mode ever keeps a Voice Note recording.
 const { AndroidConfig, withAndroidManifest, withInfoPlist } = require('expo/config-plugins');
 
 const SERVICE_NAME = 'expo.modules.qandeelvoicecall.CallForegroundService';
@@ -29,7 +38,7 @@ const PERMISSIONS = Object.freeze([
   'android.permission.FOREGROUND_SERVICE_PHONE_CALL',
   'android.permission.MANAGE_OWN_CALLS',
 ]);
-const IOS_BACKGROUND_MODES = Object.freeze(['audio']);
+const IOS_BACKGROUND_MODES = Object.freeze(['audio', 'voip']);
 
 function withAndroidCall(config) {
   return withAndroidManifest(config, (mod) => {

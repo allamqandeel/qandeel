@@ -102,6 +102,20 @@
  * is drawn inside ONE clip Group (wide open while the rung is seen, empty while its opacity is 0). The golden was
  * regenerated ONCE (old sha256 18aff4c0…, new fa4bbd3a…). Before it was committed, every clip Group of the new recording was
  * replaced by its children and the result compared with the old recording: byte-identical. Nothing else changed.
+ *
+ * RECOVERY-01 Task 11 (Product Owner, 2026-12-14: the world's visual calm) — DECLARED RE-ANCHOR: in the Personal world a
+ * diffuse light (a nebula's fibres and puff, a halo) is calmed where other nebulae overlap it (`calmCrowdedLight`,
+ * stage.ts), and the current depth's word on the rail gains a soft dark backing (`beadWord`). The golden was regenerated
+ * ONCE (old sha256 fa4bbd3a…, new 3a3c4b76…). Before it was committed, a leaf-by-leaf comparison of the two recordings
+ * proved: no structural difference; 258 differing leaves, each an atlas colour's alpha that FELL (none rose, no colour
+ * channel, position, size, rotation or sprite changed); 13 added `style` props, one per case, each exactly the backing on
+ * the current depth's word View. With the two changes reverted in place, the old golden passes unchanged.
+ *
+ * RECOVERY-01 Task 11 Copy Gate (APPROVED by the Product Owner, 2026-12-14) — DECLARED RE-ANCHOR: an English depth word that
+ * stands alone on a chip starts with a capital (`chipWord`, cosmos/product/copy.ts). The golden was regenerated ONCE (old
+ * sha256 3a3c4b76…, new 756a6995…). Its diff is exactly 20 lines in 10 cases: the back chip's text and
+ * accessibility label, "the whole world" -> "The whole world" (9) and "← the whole world" -> "← The whole world" (1). The
+ * rail beads, every sentence and all Arabic are unchanged.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

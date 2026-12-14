@@ -361,6 +361,10 @@ export class ConversationService {
     // S8B-03: which of these turns came from a Voice Note, and whether its recording can still be played (no key, no band).
     const voiceRows = this.voiceNotes && users.length > 0 ? await this.voiceNotes.sessionVoiceTurns(userId, sessionId, users.map((turn) => turn.id)) : [];
     const voiceByTurn = new Map(voiceRows.map((row) => [row.turn_id, row]));
+    // RECOVERY-01 Task 11 (0234): the reply audio of each voice-note turn, kept with its note (WhatsApp-like history).
+    const voiceTurnIds = voiceRows.map((row) => row.turn_id);
+    const replyAudioRows = this.voiceNotes && voiceTurnIds.length > 0 ? await this.voiceNotes.sessionVoiceReplies(userId, sessionId, voiceTurnIds) : [];
+    const replyAudioByTurn = new Map(replyAudioRows.map((row) => [row.turn_id, row]));
     // S8B-05 CP2 (CA-05-02): a live call reply's delivery state rides beside it, additively.
     const deliveryRows = this.voiceNotes && assistants.length > 0
       ? await this.voiceNotes.callReplyDelivery(userId, sessionId, assistants.map((turn) => turn.id)) : [];
@@ -399,13 +403,20 @@ export class ConversationService {
       const intents = listed === undefined ? undefined : heard ? listed
         : listed.preferences.length > 0 ? { action: null, preferences: listed.preferences } : undefined;
       const voice = voiceByTurn.get(userTurn.id);
+      const replyAudio = replyAudioByTurn.get(userTurn.id);
       return {
         userTurn: { id: userTurn.id, content: userTurn.content, idempotencyKey: userTurn.idempotency_key, createdAt: userTurn.created_at },
         ...(voice ? { voiceNote: {
           recordingId: voice.recording_id,
           available: voice.available === true,
-          availableUntil: voice.available_until === null ? null : new Date(voice.available_until).toISOString(),
+          // RECOVERY-01 Task 11 (0234): a permanent note has no deadline (the read gives 'infinity'): null, never a date.
+          availableUntil: finiteIso(voice.available_until),
           durationMs: voice.duration_ms === null ? null : Number(voice.duration_ms),
+        } } : {}),
+        ...(voice && replyAudio ? { voiceReply: {
+          replyId: replyAudio.reply_id,
+          durationMs: replyAudio.audio_ms === null ? null : Number(replyAudio.audio_ms),
+          playable: replyAudio.playable === true,
         } } : {}),
         // A reply exists only as a COMPLETED assistant turn, and FAILED is the committed turn's own
         // terminal state. Anything else is still outstanding — never reported as failed or answered.
@@ -453,4 +464,11 @@ export class ConversationService {
     }
     return { content: value.content, ...(typeof value.idempotencyKey === 'string' ? { idempotencyKey: value.idempotencyKey } : {}) };
   }
+}
+
+/** A database instant as ISO text; null for none and for 'infinity' (a voice note with no automatic expiry). */
+function finiteIso(value: string | null): string | null {
+  if (value === null) return null;
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }

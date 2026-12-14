@@ -206,7 +206,10 @@ export class VoiceMediaService {
     const accepted = await this.repository.acceptNote(userId, recordingId, byteSize).catch(() => undefined);
     if (accepted === undefined) throw this.failed('upload', unavailable());
     const availableUntil = instant(accepted.retention_expires_at);
-    if (accepted.outcome !== 'ACCEPTED' || availableUntil === null || Date.parse(availableUntil) <= Date.now()) {
+    // RECOVERY-01 Task 11 (0234): a note accepted under VOICE_RECORDING_V4 has no automatic expiry ('infinity'): it has
+    // no deadline to pass, and the answer carries none (null), exactly as its first answer did.
+    const permanent = accepted.retention_expires_at === 'infinity';
+    if (accepted.outcome !== 'ACCEPTED' || (!permanent && (availableUntil === null || Date.parse(availableUntil) <= Date.now()))) {
       this.signal('upload', 'refused_expected');
       throw notFound();
     }

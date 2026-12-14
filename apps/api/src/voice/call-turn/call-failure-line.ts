@@ -18,6 +18,8 @@ import { wavToPcm } from '../listen/wav';
  *
  * Which line (truthful per failure; nothing is claimed that did not happen):
  *   TRANSIENT, TIMEOUT           the brain failed in a way that may pass (after the router's one bounded retry)  -> CALL-R-03
+ *   SPEECH_BUSY                  the speech provider refused for capacity (HTTP 429), or the instance's pace for -> CALL-R-03
+ *                                it, inside the segment's budget (RECOVERY-01 Task 11): temporary, not the connection
  *   SPEECH, UNAVAILABLE          the reply's voice, or the call's own services, could not be reached            -> CALL-R-01
  *   PERMANENT, REFUSAL, UNKNOWN  no claim about the cause and no promise that trying again will work           -> CALL-R-02
  *   INTERRUPTED                  the person spoke, or the call is going: no line
@@ -38,13 +40,13 @@ const LINE_IDS = Object.keys(CALL_RECOVERY_LINES) as CallRecoveryLineId[];
  * retry), UNAVAILABLE (the reply could not be prepared: no brain bound, the context or the Safety could not be read or
  * stored), or SPEECH (the text was generated but none of its voice could be produced).
  */
-export type CallRecoveryCause = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE' | 'SPEECH';
+export type CallRecoveryCause = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE' | 'SPEECH' | 'SPEECH_BUSY';
 
 export function callRecoveryLineId(cause: CallRecoveryCause, language: FailureLineLanguage): CallRecoveryLineId | null {
   if (cause === 'INTERRUPTED') return null;
   if (language === 'en') return 'CALL-R-EN';
   switch (cause) {
-    case 'TRANSIENT': case 'TIMEOUT': return 'CALL-R-03';
+    case 'TRANSIENT': case 'TIMEOUT': case 'SPEECH_BUSY': return 'CALL-R-03';
     case 'SPEECH': case 'UNAVAILABLE': return 'CALL-R-01';
     default: return 'CALL-R-02';
   }

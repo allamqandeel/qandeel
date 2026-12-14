@@ -39,7 +39,7 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import { voiceInternals0189 } from './live-call-0189-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -97,7 +97,7 @@ async function setGate(scope = LIVE, flag = 'ENABLED', requirements = 'SATISFIED
     [scope, flag, requirements]);
 }
 const grant = async (user) =>
-  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome;
+  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome;
 const revoke = async (user) => (await one('SELECT * FROM public.server_revoke_voice_recording_consent_v1($1, $2)', [user, randomUUID()])).outcome;
 async function ready() {
   const user = await human();

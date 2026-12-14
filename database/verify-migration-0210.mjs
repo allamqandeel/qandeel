@@ -29,7 +29,7 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import { readFileSync } from 'node:fs';
 import { SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './intel-recovery-0210-substitutions.mjs';
 
@@ -81,7 +81,7 @@ async function activeCall() {
   const user = await human();
   const session = await newSession(user);
   await setGate();
-  assert.equal((await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome, 'GRANTED');
+  assert.equal((await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome, 'GRANTED');
   const call = randomUUID();
   assert.equal((await one('SELECT * FROM public.server_begin_call_v1($1, $2, $3, $4)', [user, session, call, randomUUID()])).outcome, 'BEGUN');
   const a = await one('SELECT * FROM public.server_activate_call_v1($1, $2, 1)', [user, call]);

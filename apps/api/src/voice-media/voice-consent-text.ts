@@ -116,13 +116,13 @@ export const VOICE_CONSENT_V2_ROWS: ReadonlyArray<VoiceConsentRow> = [
 ];
 
 /**
- * S8B-04 (CP2) — the CURRENT voice recording consent text, version VOICE_RECORDING_V3, APPROVED verbatim by the Product
+ * S8B-04 (CP2) — the voice recording consent text, version VOICE_RECORDING_V3 (historical since RECOVERY-01 Task 11), APPROVED verbatim by the Product
  * Owner at the CP2 gate (2026-11-02; K-07 as corrected, v1.1). V3 is V2 with exactly three rows replaced: K-07 (the voice
  * sent to Speechmatics while recording, Realtime apart from Batch), K-08 (QANDEEL's automatic spoken reply and its 15-minute
  * audio) and K-13 (withdrawal also stops spoken replies). Migration 0188 installs exactly these rows (each on its own line,
  * in order) as the one current version, with the Fast Voice Path, and its deploy guard pins their SHA-256.
  */
-export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V3';
+export const VOICE_CONSENT_V3_VERSION = 'VOICE_RECORDING_V3';
 
 export const VOICE_CONSENT_V3_CHANGED_ROWS: ReadonlyArray<VoiceConsentRow> = [
   {
@@ -145,7 +145,36 @@ export const VOICE_CONSENT_V3_CHANGED_ROWS: ReadonlyArray<VoiceConsentRow> = [
 const V3_CHANGES = new Map(VOICE_CONSENT_V3_CHANGED_ROWS.map((row) => [row.id, row]));
 
 /** K-01 … K-15 of V3: V2's rows in order, the three changed rows in their places. */
-export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V2_ROWS.map((row) => V3_CHANGES.get(row.id) ?? row);
+export const VOICE_CONSENT_V3_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V2_ROWS.map((row) => V3_CHANGES.get(row.id) ?? row);
+
+/**
+ * RECOVERY-01 Task 11 (permanent voice messages, the Product Owner's option A, 2026-12-12) — the CURRENT voice recording
+ * consent text, version VOICE_RECORDING_V4: V3 with exactly two rows replaced. K-03: a voice message is no longer deleted
+ * automatically after 30 days (a call still is); K-08: the audio of QANDEEL's spoken reply to a voice message is kept with
+ * the conversation instead of for 15 minutes. Every other row is V3's, word for word. Migration 0234 installs exactly
+ * these rows (each on its own line, in order) as the one current version; a person who agreed to V3 is asked again.
+ * K-03 is the wording the Product Owner APPROVED on 2026-12-12 (Task 11 final directive §4), verbatim in Arabic; the
+ * English is its translation. K-08's retention sentence follows the same approved wording; its Google disclosure is V3's.
+ */
+export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';
+
+export const VOICE_CONSENT_V4_CHANGED_ROWS: ReadonlyArray<VoiceConsentRow> = [
+  {
+    id: 'K-03',
+    ar: 'تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.',
+    en: 'Your voice messages and Qandeel\'s voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.',
+  },
+  {
+    id: 'K-08',
+    ar: 'عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت رد قنديل على رسالتك الصوتية ضمن سجل المحادثة، ويظل متاحًا للاستماع إليه ما دامت الرسالة موجودة.',
+    en: 'When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. Qandeel\'s voice reply to your voice message is kept in the conversation history and stays available to listen to for as long as the message exists.',
+  },
+];
+
+const V4_CHANGES = new Map(VOICE_CONSENT_V4_CHANGED_ROWS.map((row) => [row.id, row]));
+
+/** K-01 … K-15 of V4 (current): V3's rows in order, the two changed rows in their places. */
+export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V3_ROWS.map((row) => V4_CHANGES.get(row.id) ?? row);
 
 /** The installed text of one language of the CURRENT version: its rows, in order, one per line. */
 export function consentText(language: 'ar' | 'en'): string {

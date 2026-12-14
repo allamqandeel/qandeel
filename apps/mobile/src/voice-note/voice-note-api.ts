@@ -84,6 +84,8 @@ export type VoiceNoteStatusRead = { readonly kind: 'STATUS'; readonly view: Voic
 export interface VoiceNotePendingView {
   readonly recordingId: string;
   readonly status: VoiceNoteServerStatus;
+  /** When the server accepted it: the note's place in the thread while it is not a turn (null: not said). */
+  readonly acceptedAt: string | null;
   readonly availableUntil: string | null;
   readonly durationMs: number | null;
 }
@@ -272,7 +274,7 @@ export class VoiceNoteApiClient {
     for (const entry of answer.body.notes) {
       const state = isRecord(entry) ? status(entry.status) : null;
       if (!isRecord(entry) || !isUuid(entry.recordingId) || state === null) return { kind: 'UNAVAILABLE' };
-      notes.push({ recordingId: entry.recordingId.toLowerCase(), status: state, availableUntil: instant(entry.availableUntil), durationMs: count(entry.durationMs) });
+      notes.push({ recordingId: entry.recordingId.toLowerCase(), status: state, acceptedAt: instant(entry.acceptedAt), availableUntil: instant(entry.availableUntil), durationMs: count(entry.durationMs) });
     }
     return { kind: 'NOTES', notes };
   }
@@ -358,8 +360,9 @@ export class VoiceNoteApiClient {
   }
 
   /** The reply's ONE audio stream, read by the player with the bearer in a header — never a URL that carries one. */
-  liveReplyAudioUrl(replyId: string): string {
-    return this.url(`/voice/live-replies/${encodeURIComponent(replyId)}/audio`);
+  liveReplyAudioUrl(replyId: string, delivery: 'stream' | 'ranged' = 'stream'): string {
+    // Task 11: 'ranged' is the whole audio with its length, readable by byte range (the iOS player takes nothing else).
+    return this.url(`/voice/live-replies/${encodeURIComponent(replyId)}/audio${delivery === 'ranged' ? '?delivery=ranged' : ''}`);
   }
 
   /** Stop the voice: no new synthesis. The text is unaffected. */

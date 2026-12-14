@@ -83,7 +83,10 @@ test('the store: sources read-only by key class, processing files only under voi
   assert.ok(store.includes('const TRANSIENT_KEY = /^voice-transient\\/[0-9a-f-]{36}$/u;'));
   assert.doesNotMatch(store, /PutObjectCommand\(\{[^}]*SOURCE|DeleteObjectCommand\(\{[^}]*SOURCE/u);
   const voice = read('apps/api/src/voice-media/private-audio-object.store.ts');
-  assert.ok(voice.includes("const VOICE_KEY = /^voice-(?:note|call)\\/[0-9a-f-]{36}$/u;"), 'the API store still refuses voice-transient/');
+  // RE-ANCHORED by RECOVERY-01 Task 11 (0234, 2026-12-12): the API store also holds the archived voice replies (voice-reply/);
+  // voice-transient/ stays the media worker's alone.
+  assert.ok(voice.includes("const VOICE_KEY = /^voice-(?:note|call|reply)\\/[0-9a-f-]{36}$/u;"), 'the API store still refuses voice-transient/');
+  assert.doesNotMatch(voice, /'voice-transient\//u, 'the API store names no transient prefix');
 });
 
 test('the specs that prove the behaviour exist', () => {

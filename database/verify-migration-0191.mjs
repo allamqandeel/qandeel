@@ -43,7 +43,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS, substitutedStatement, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied, substitutedBody as substitutedBody0192 } from './live-call-0192-substitutions.mjs';
 import { intelRecoveryApplied } from './intel-recovery-0210-substitutions.mjs';
@@ -120,7 +120,7 @@ async function setPermits(total, minimum, weight, perUser, lease = 120) {
     [total, minimum, weight, perUser, lease]);
 }
 const grant = async (user) =>
-  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome;
+  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome;
 /** A call begun and activated (optionally in an existing session of the person). */
 async function activeCall(existing = null) {
   const user = existing?.user ?? await human();

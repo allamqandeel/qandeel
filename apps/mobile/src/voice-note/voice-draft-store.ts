@@ -46,6 +46,8 @@ export interface VoiceAcceptedNote {
   readonly sessionId: string;
   readonly durationMs: number | null;
   readonly availableUntil: string | null;
+  /** When the server accepted it (absent in a record kept before this was remembered). */
+  readonly acceptedAt?: string | null;
 }
 
 interface StoredValue {

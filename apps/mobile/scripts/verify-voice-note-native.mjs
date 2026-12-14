@@ -15,9 +15,17 @@
 // live call now declares, through its own typed plugin, EXACTLY: FOREGROUND_SERVICE + FOREGROUND_SERVICE_PHONE_CALL +
 // MANAGE_OWN_CALLS and the ONE service `CallForegroundService` (not exported, type `phoneCall` only) on Android, and
 // `UIBackgroundModes = [audio]` on iOS. Everything else stays refused as before — no microphone / media / other
-// foreground-service type, no second service, no `voip`, no other background mode — and a Voice Note still cannot record
+// foreground-service type, no second service, no other background mode — and a Voice Note still cannot record
 // in the background: expo-audio's background switches stay off, the capture still stops the moment the app leaves the
 // foreground (C-17), and nothing in src/voice-note reaches the call engine.
+//
+// TASK 11 RE-ANCHOR (controlled amendment, Product Owner, Corrective Round 01, 2026-12-10;
+// docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_TASK_11_IOS_CALLKIT_VOIP_CONTROLLED_AMENDMENT_v1.0.md).
+// The iOS truth is now EXACTLY `UIBackgroundModes = [audio, voip]`: on a real iPhone CallKit refuses the outgoing call's
+// start action (`CXErrorCodeRequestTransactionError` `.unentitled`) while `voip` is missing. The gate stays as strict as
+// before in both directions — `voip` missing fails, `audio` missing fails, any third mode (`fetch`,
+// `remote-notification`, …) fails — and it now also proves what `voip` must never bring with it: no PushKit and no
+// VoIP-push / incoming-call code in any local module's iOS sources, and no VoIP-push or CallKit wrapper dependency.
 //
 // It then PLANTS a defect for every
 // check family and requires each one to be caught, discards the generated `android/` and `ios/` output, and requires the
@@ -42,7 +50,12 @@ const backupRules = (resource) => join(projectDir, BACKUP_MODULE, 'android/src/m
 /** S8B-06 CP2: the live call's declarations, the only foreground-service / background-audio surface the app may carry. */
 const CALL_FOREGROUND_PERMISSIONS = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_PHONE_CALL'];
 const CALL_SERVICE = 'expo.modules.qandeelvoicecall.CallForegroundService';
-const CALL_IOS_BACKGROUND_MODES = ['audio'];
+const CALL_IOS_BACKGROUND_MODES = ['audio', 'voip'];
+/** Task 11: `voip` is declared for the OUTGOING CallKit call only. None of this may exist (comments are not code). */
+const MODULES_DIR = 'modules';
+const CALLKIT_SOURCE = 'modules/qandeel-voice-call/ios/Core/CallKitBackend.swift';
+const VOIP_PUSH_CODE = /\bPushKit\b|\bPKPush[A-Za-z]*|\bpushRegistry\s*\(|reportNewIncomingCall|CXAnswerCallAction/u;
+const VOIP_PUSH_DEPENDENCIES = ['react-native-voip-push-notification', 'react-native-callkeep', 'expo-voip-push-token', '@config-plugins/react-native-callkeep'];
 const CAPTURE_SOURCE = 'src/voice-note/voice-note-capture.ts';
 
 /** The approved C-12 row, read from the copy module the app shows (one source for the app and the native build). */
@@ -145,18 +158,41 @@ export function checkIos(iosRoot, purpose) {
   const value = /<key>NSMicrophoneUsageDescription<\/key>\s*<string>([^<]*)<\/string>/u.exec(plist)?.[1] ?? null;
   const xml = (text) => text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/'/gu, '&apos;');
   if (value !== purpose.en && value !== xml(purpose.en)) failures.push(`ios: NSMicrophoneUsageDescription is ${JSON.stringify(value)}, not C-12`);
-  // S8B-06 CP2: the live call's `audio`, and nothing else; never `voip`.
+  // S8B-06 CP2 + the Task 11 amendment: the live call's `audio` and `voip`, exactly, and nothing else.
   const modeBlocks = [...plist.matchAll(/<key>UIBackgroundModes<\/key>\s*<array>([\s\S]*?)<\/array>/gu)];
   const modes = modeBlocks.flatMap((m) => [...m[1].matchAll(/<string>([^<]*)<\/string>/gu)].map((s) => s[1]));
   if (plist.split('<key>UIBackgroundModes</key>').length - 1 !== modeBlocks.length || modeBlocks.length > 1) failures.push('ios: UIBackgroundModes is malformed or declared twice');
-  if (JSON.stringify(modes) !== JSON.stringify(CALL_IOS_BACKGROUND_MODES)) failures.push(`ios: UIBackgroundModes is ${JSON.stringify(modes)}, not the live call's ["audio"] only`);
-  if (/<string>voip<\/string>/u.test(plist)) failures.push('ios: voip must not exist');
+  if (JSON.stringify(modes) !== JSON.stringify(CALL_IOS_BACKGROUND_MODES)) failures.push(`ios: UIBackgroundModes is ${JSON.stringify(modes)}, not exactly the live call's ${JSON.stringify(CALL_IOS_BACKGROUND_MODES)}`);
   for (const [lang, text] of [['ar', purpose.ar], ['en', purpose.en]]) {
     const stringsFile = join(project, 'Supporting', `${lang}.lproj`, 'InfoPlist.strings');
     const strings = existsSync(stringsFile) ? read(stringsFile) : '';
     if (!strings.includes(`NSMicrophoneUsageDescription = ${JSON.stringify(text)};`)) failures.push(`ios: ${lang}.lproj/InfoPlist.strings does not carry C-12`);
   }
   return failures;
+}
+
+/** Task 11: the `voip` mode serves the outgoing CallKit call and nothing else — no PushKit import, no push registry, no
+ *  incoming-call report or answer action in any local module's iOS sources, and no VoIP-push / CallKit wrapper package.
+ *  (The app's ordinary notifications are expo-notifications' APNs alerts; they are not VoIP pushes and are not this check's.) */
+export function checkNoVoipPush(iosSources, packageJson) {
+  const failures = [];
+  const code = (text) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/gu, '$1');
+  for (const [file, text] of iosSources) {
+    const found = VOIP_PUSH_CODE.exec(code(text));
+    if (found !== null) failures.push(`ios: ${file} carries VoIP-push / incoming-call code (${found[0].trim()})`);
+  }
+  const pkg = JSON.parse(packageJson);
+  for (const name of VOIP_PUSH_DEPENDENCIES) {
+    if (pkg.dependencies?.[name] !== undefined || pkg.devDependencies?.[name] !== undefined) failures.push(`config: ${name} is a dependency`);
+  }
+  return failures;
+}
+
+function moduleIosSources() {
+  const dir = join(projectDir, MODULES_DIR);
+  return readdirSync(dir, { recursive: true }).map((f) => String(f).replace(/\\/gu, '/'))
+    .filter((f) => /^[^/]+\/ios\//u.test(f) && /\.(swift|m|mm|h)$/u.test(f))
+    .map((f) => [`${MODULES_DIR}/${f}`, read(join(dir, f))]);
 }
 
 /** S8B-06 CP2: with background audio declared for the call, a Voice Note still stops when the app leaves the foreground
@@ -183,6 +219,7 @@ function sourceChecks(purpose) {
     ...checkConfig(read(join(projectDir, 'app.json')), { ar: read(join(projectDir, 'locales/ar.json')), en: read(join(projectDir, 'locales/en.json')) }, purpose),
     ...checkPickerSource(read(join(projectDir, PICKER_SOURCE))),
     ...checkVoiceNoteForeground(read(join(projectDir, CAPTURE_SOURCE)), voiceNoteSources()),
+    ...checkNoVoipPush(moduleIosSources(), read(join(projectDir, 'package.json'))),
   ];
 }
 
@@ -216,6 +253,12 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
       mutate: (text) => text.replace("if (foreground.current() !== 'ACTIVE') void finish('LEFT_SCREEN');", '/* kept recording */') },
     { id: 'voice-note-reaches-call-engine', file: join(projectDir, CAPTURE_SOURCE), check: () => sourceChecks(purpose),
       mutate: (text) => text.replace("import type { ForegroundSignal } from '../runtime-entry';", "import type { ForegroundSignal } from '../runtime-entry';\nimport '../voice-call/voice-call-engine';") },
+    { id: 'ios-pushkit-imported', file: join(projectDir, CALLKIT_SOURCE), check: () => sourceChecks(purpose),
+      mutate: (text) => text.replace('import CallKit\n', 'import CallKit\nimport PushKit\n') },
+    { id: 'ios-voip-push-registry', file: join(projectDir, CALLKIT_SOURCE), check: () => sourceChecks(purpose),
+      mutate: (text) => text.replace('  let kind = "CALLKIT"\n', '  let kind = "CALLKIT"\n  private let pushes = PKPushRegistry(queue: nil)\n') },
+    { id: 'voip-push-dependency', file: join(projectDir, 'package.json'), check: () => sourceChecks(purpose),
+      mutate: (text) => text.replace('"dependencies": {', '"dependencies": {\n    "react-native-voip-push-notification": "3.3.3",') },
     { id: 'android-backup-unwired', file: manifest, check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace(' android:dataExtractionRules="@xml/qandeel_data_extraction_rules"', '') },
     { id: 'android-backup-rule-dropped', file: backupRules('qandeel_backup_rules'), check: () => checkAndroid(androidRoot),
@@ -225,8 +268,12 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     ...(iosRoot === null ? [] : [
       { id: 'ios-purpose-changed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>NSMicrophoneUsageDescription<\/key>\s*<string>)[^<]*/u, '$1Allow $(PRODUCT_NAME) to access your microphone') },
-      { id: 'ios-background-voip', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
-        mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>)/u, '$1\n      <string>voip</string>') },
+      { id: 'ios-background-voip-removed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+        mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)\s*<string>voip<\/string>/u, '$1') },
+      { id: 'ios-background-audio-removed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+        mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)\s*<string>audio<\/string>/u, '$1') },
+      { id: 'ios-background-remote-notification', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+        mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)(\s*<\/array>)/u, '$1\n      <string>remote-notification</string>$2') },
       { id: 'ios-background-other-mode', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>)/u, '$1\n      <string>fetch</string>') },
       { id: 'ios-background-modes-twice', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),

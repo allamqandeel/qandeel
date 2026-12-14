@@ -1,8 +1,9 @@
 /**
  * S8B-04 (CP2, the automatic voice reply) — QANDEEL's spoken reply to a Voice Note the reader has just sent.
  *
- *   - Only a reply this runtime asked for (the reader's own Send, through `?auto=1`) is held here and speaks by itself.
- *     A conversation reopened later shows its replies as text: nothing old plays on its own.
+ *   - A reply this runtime asked for (the reader's own Send, through `?auto=1`) is held here. RECOVERY-01 Task 11 (0234,
+ *     permanent voice messages): a reply kept with its voice note comes back from the conversation's history as an audio
+ *     bar at rest, like a received voice message; nothing old plays on its own.
  *   - ONE stream per reply (the server's single audio stream), read by the platform player with the bearer in a HEADER
  *     and kept on no file. While the reply is produced its length is unknown; once the server announces it, the player
  *     stops itself there. Pause and resume act on that one player.
@@ -42,6 +43,10 @@ export interface VoiceReplyItem {
    * heard. A CANCELLED reply is not marked: the reader stopped it, and its audio may be whole.
    */
   readonly audioShort: boolean;
+  /** RECOVERY-01 Task 11: where the voice is (ms), for the audio bar; 0 before it plays and once it ends. */
+  readonly positionMs: number;
+  /** RECOVERY-01 Task 11: the whole length once the reply is finished (null before). */
+  readonly durationMs: number | null;
 }
 
 export interface VoiceReplyState {
@@ -59,8 +64,25 @@ export interface VoiceRepliesOptions {
   readonly isCurrent: () => boolean;
   /** Another player is about to start (a recording's own playback): this one is paused first. */
   readonly onWillPlay?: () => void;
+  /**
+   * RECOVERY-01 Task 11 — how the platform's player can read the reply's audio: 'stream' while it is produced (Android),
+   * 'ranged' once it is finished (iOS, whose player reads only a body of known length by byte range). Default 'stream'.
+   */
+  readonly delivery?: 'stream' | 'ranged';
+  /**
+   * RECOVERY-01 Task 11 (PO, 2026-12-12): whether the reply speaks by itself when it starts. Default true (Android, as
+   * accepted). iOS shows the reply as an audio bar the reader plays, like a received voice message.
+   */
+  readonly autoplay?: boolean;
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
+}
+
+/** RECOVERY-01 Task 11 (0234): a voice-note turn's reply audio as the conversation's history names it. */
+export interface VoiceReplyRecord {
+  readonly turnId: string;
+  readonly replyId: string;
+  readonly playable: boolean;
 }
 
 export interface VoiceReplies {
@@ -68,6 +90,11 @@ export interface VoiceReplies {
   subscribe(listener: () => void): () => void;
   /** The reader's Send committed this turn and its reply is being produced under `replyId`: it speaks by itself. */
   start(turnId: string, replyId: string): void;
+  /**
+   * RECOVERY-01 Task 11 (0234): the replies the history names, each a bar at rest (a reply already held is left as it
+   * is). One no longer playable shows its words only, as for any reply whose voice is no longer available.
+   */
+  restore(records: readonly VoiceReplyRecord[]): void;
   /** The reader's pause / resume / replay on one reply. */
   toggle(turnId: string): Promise<void>;
   /** Pause whatever speaks and stop new synthesis of a reply still produced (leave, background, a new recording). */
@@ -81,6 +108,11 @@ export const VOICE_REPLY_STATUS_WAIT_MS = 20_000;
 export const VOICE_REPLY_STATUS_RETRY_MS = Object.freeze([1_000, 2_000, 4_000]);
 /** A voice that has not started by then cannot play now. */
 export const VOICE_REPLY_LOAD_TIMEOUT_MS = 15_000;
+/**
+ * RECOVERY-01 Task 11 — a ranged delivery (iOS) answers when the reply's audio is finished, so the first sound waits
+ * for the whole synthesis, not for its first segment: its bound is the longer one.
+ */
+export const VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS = 45_000;
 /** The player stops itself this close to the announced end (its clock reports in steps). */
 const END_SLACK_MS = 60;
 
@@ -88,6 +120,8 @@ const NOTHING_KNOWN: VoiceLiveReplyKnown = { textLength: 0, final: false, exchan
 
 export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
   const { api, player, authorization, foreground, onExchange, isCurrent } = options;
+  const delivery = options.delivery ?? 'stream';
+  const autoplay = options.autoplay ?? true;
   const setTimer = options.setTimer ?? ((callback, ms) => setTimeout(callback, ms));
   const clearTimer = options.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   let state: VoiceReplyState = { replies: {} };
@@ -148,7 +182,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
   /** The voice reached the announced end (or the stream ended): it rests, and replay is offered. */
   function ended(turnId: string): void {
     releasePlayer(turnId);
-    set(turnId, { phase: 'ENDED' });
+    set(turnId, { phase: 'ENDED', positionMs: 0 });
   }
 
   function onStatus(turnId: string, token: number, status: VoiceNotePlayerStatus): void {
@@ -172,6 +206,8 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
       return;
     }
     if (status.playing && phaseOf(turnId) === 'PREPARING') set(turnId, { phase: 'PLAYING' });
+    const shownAt = state.replies[turnId]?.positionMs ?? 0;
+    if (Math.abs(status.positionMs - shownAt) >= 100) set(turnId, { positionMs: Math.max(0, status.positionMs) });
   }
 
   async function play(turnId: string): Promise<void> {
@@ -192,10 +228,10 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     entry.loadTimer = setTimer(() => {
       if (entry.token !== token) return;
       cannotPlay(turnId);
-    }, VOICE_REPLY_LOAD_TIMEOUT_MS);
+    }, delivery === 'ranged' ? VOICE_REPLY_RANGED_LOAD_TIMEOUT_MS : VOICE_REPLY_LOAD_TIMEOUT_MS);
     let created: VoiceNotePlayer;
     try {
-      created = await player.create(api.liveReplyAudioUrl(entry.replyId), headers, (status) => onStatus(turnId, token, status));
+      created = await player.create(api.liveReplyAudioUrl(entry.replyId, delivery), headers, (status) => onStatus(turnId, token, status));
     } catch {
       if (entry.token === token) cannotPlay(turnId);
       return;
@@ -228,7 +264,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     if (view.finalDurationMs !== null && !entry.known.final) {
       entry.known = { ...entry.known, final: true };
       entry.finalDurationMs = view.finalDurationMs;
-      set(turnId, { final: true, audioShort: view.finalDurationMs > 0 && (view.state === 'WITHHELD_TAIL' || view.state === 'FAILED') });
+      set(turnId, { final: true, durationMs: view.finalDurationMs, audioShort: view.finalDurationMs > 0 && (view.state === 'WITHHELD_TAIL' || view.state === 'FAILED') });
       // No audio at all: nothing to play (the text stays).
       if (view.finalDurationMs === 0) {
         releasePlayer(turnId);
@@ -290,22 +326,41 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     if (foreground.current() !== 'ACTIVE') quiet();
   });
 
+  // RECOVERY-01 Task 11 (0234): a reply the history names comes back as a bar at rest; one read of our own server gives its
+  // final length (a reply no longer playable shows its words only). Its answer is already in the conversation, so it is
+  // never adopted again.
+  function restore(records: readonly VoiceReplyRecord[]): void {
+    if (!live()) return;
+    let changed = false;
+    for (const { turnId, replyId, playable } of records) {
+      if (held.has(turnId)) continue;
+      held.set(turnId, {
+        replyId, known: { ...NOTHING_KNOWN, exchange: true }, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: true,
+      });
+      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: playable ? 'PAUSED' : 'GONE', final: false, audioShort: false, positionMs: 0, durationMs: null } } };
+      changed = true;
+      if (playable) void poll(turnId);
+    }
+    if (changed) for (const listener of Array.from(listeners)) listener();
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    restore,
     start(turnId, replyId) {
       if (!live() || held.has(turnId)) return;
       held.set(turnId, {
         replyId, known: NOTHING_KNOWN, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: false,
       });
-      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: 'PREPARING', final: false, audioShort: false } } };
+      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: autoplay ? 'PREPARING' : 'PAUSED', final: false, audioShort: false, positionMs: 0, durationMs: null } } };
       for (const listener of Array.from(listeners)) listener();
       void poll(turnId);
       // It speaks by itself only while the reader is looking at it.
-      if (foreground.current() === 'ACTIVE') void play(turnId);
+      if (autoplay && foreground.current() === 'ACTIVE') void play(turnId);
       else set(turnId, { phase: 'PAUSED' });
     },
     async toggle(turnId) {

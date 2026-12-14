@@ -40,7 +40,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -102,7 +102,7 @@ async function setGate(scope = LIVE, flag = 'ENABLED', requirements = 'SATISFIED
   await rows("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, $2, $3, 'verify-0221', 'real-PostgreSQL proof')", [scope, flag, requirements]);
 }
 const grant = async (user) =>
-  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome;
+  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome;
 async function activeCall(user, session) {
   await setGate();
   assert.equal(await grant(user), 'GRANTED');

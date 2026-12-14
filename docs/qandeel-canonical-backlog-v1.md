@@ -355,8 +355,14 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VOICE-16` | Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-AI-10` | Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
-| `QAN-BL-VOICE-17` | Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone | `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-17` | Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone | `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-18` | Live Call Interruption: Resumption of a Held Reply Was Never Demonstrated on a Real Android Phone, and Its Documented Limits Remain (a False Numeral While QANDEEL Is Silent, an Acknowledgment Written as Letters, a Short Real Numeral Set Aside, the Stored Anchor of a Resumed Reply) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-VIS-06` | Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-VOICE-19` | Live Call Interruption on the iPhone Loudspeaker: Short Sounds Cut QANDEEL's Reply (Resumed by the Server) and a Person's Voice Over It Is Not Reliably Detected on the iPhone 11 Pro Max; Other iPhone Models Never Tried | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-VOICE-20` | Live Call: Words the Recognizer Hears Below the Endpointer's Level While No Reply Is Held Wait for the Person's Next Loud Utterance | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
+| `QAN-BL-VOICE-21` | Live Call Latency: Speech End to QANDEEL's First Audio 2.3 – 4.0 s, and a Call's First Reply About 0.9 s Slower (the First Provider Requests After an Idle Period) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-LAUNCH-07` | A Distributed iOS Build Must Carry the Third-Party Notices of the Call's Echo Canceller (BSD-3-Clause webrtc-audio-processing, Apache-2.0 abseil-cpp) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-PROD-14` | Permanent Voice Messages: the Reply Archive Is Uncompressed WAV (48 KB/s) Kept Without a Time Limit — Storage Cost Not Audited | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -4564,6 +4570,17 @@ The status is unchanged.
   - iPhone 17 ar, X-PAN-AFTER-PINCH: FAIL. The median was −106, 0 for −120, 0, as on passing runs; the worst pair was
     72 pt, from one pair that moved −50, −18 while the others moved −106, 0.
   - Recorded as exceptions, not waived. Pull request #432 was merged under the Product Owner's authorization with them.
+- **Progress note (`RECOVERY-01` Task 11, the Product Owner's GitHub CI review, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md),
+  EX-T11-03 PROPOSED, not approved).** On pull request #434's head `3339a475` (run 49234942734):
+  - iPhone 17 ar: S-LAND, U-TAP, U-LAND, U-EMPTY and P-LAND NOT TESTED, each after a Maestro timeout (`exit 124` on a
+    tap, two launches and the orientation); 26 cases PASS. The same cell passed on main `b8eab425`.
+  - iPhone 17 en: CANCELLED before it ran (no macOS runner acquired); not covered by any exception.
+  - iPhone SE / 16e en, X-PAN-ZOOMED: NOT TESTED for a new reason. Task 11's calm (`calmCrowdedLight`) dims a bead's halo
+    where it overlaps its Thread's nebula, and the bead cores' bright areas fell below the analyser's 12-pixel node bound
+    (for example 15 → 10 pixels), leaving two cores for the three-core constellation. The analyser's own detector on both
+    runs' screenshots finds the same six cores moved by the same `0, −44` as main's PASS. The pan is not at fault; the
+    case's identity rule now has fewer node cores to stand on in a crowded synthetic Thread. Neither the bounds nor the
+    case changed.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
@@ -5120,6 +5137,14 @@ On CP2-B's pushed head `b8021406` (run `46447416771`), the simulator's `testChrm
 failed on the same writer's `finish` ("no end of stream", after 30.6 s) before any `chrm` check ran. The other 24
 simulator tests passed, and the macOS host's and the Kotlin tests passed. Recorded as case 3's symptom, not as a `chrm`
 result. The run was not repeated.
+
+*Progress note (`RECOVERY-01` Task 11, the Product Owner's GitHub CI review, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md),
+EX-T11-02 and EX-T11-04 PROPOSED, not approved):* on pull request #434's head `3339a475`, the simulator's new
+`testAVideoThatOutlastsItsAudioByManySecondsStillFinishesWithEveryFrame` (120 frames over a 1024 ms part) timed out
+waiting for a free slot at frame 5 (6.5 s in) after an 11.5 s warm-up; earlier runs of the same rule stalled at frames 7 and
+175. On the macOS host the same head passes it (120 / 120, 8.8 s), and without Task 11's correction the host stopped at
+frame 79. Export with audio was accepted on the physical iPhone (Task 11 acceptance test 3). The Replay gate's iPhone 17 en
+`C-SEEK-PLAYING` was NOT TESTED again on Maestro's late touches, as on Task 10's `4db42352`.
 
 ### `QAN-BL-REPLAY-S9-01` — Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression
 
@@ -7608,6 +7633,10 @@ Draft #432). Nothing here authorizes implementation (BG-07).
 Admitted by `CALL-RELIABILITY-CLOSURE-01` at the Product Owner's conditional merge authorization (2026-12-08; effective
 from the merge of pull request #432). Nothing here authorizes implementation (BG-07).
 
+*Progress note (`RECOVERY-01` Task 11, the Product Owner's GitHub CI review, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md),
+EX-T11-01 PROPOSED, not approved):* on pull request #434's head `3339a475` (run 49234942695) `ITG-T9` FAILED and `UT-1`
+FAILED (its flow exceeded its 120 s bound): the same signature as main `b8eab425` (run 48620891221) and Task 10's heads.
+
 ---
 
 ### `QAN-BL-VOICE-17` — Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone
@@ -7632,7 +7661,7 @@ from the merge of pull request #432). Nothing here authorizes implementation (BG
   interruption on iOS.
 - **Owner.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (established by the Product Owner, 2026-12-10).
 - **Severity.** `MEDIUM`.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.**
   1. The Swift changes compile and `CoreRulesTests` passes in CI, the two `reopen` tests included.
   2. On the iPhone, a real call negotiates protocol v4.
@@ -7641,6 +7670,14 @@ from the merge of pull request #432). Nothing here authorizes implementation (BG
 
 Admitted by `RECOVERY-01` Task 10 at its closure preparation (2026-12-10; effective from the merge of its pull request).
 Nothing here authorizes implementation (BG-07).
+
+*Closure preparation of `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (2026-12-14; effective from the merge of its pull request):* every exit criterion is met.
+1. The Swift changes compiled and `swift test` passed on the macOS runner (run 49029543047: 84 tests, 0 failures),
+   `testAReopenedReplyIsAdmittedAgainFromTheChunkNamedAndItsMarkKeepsRising` and `testOnlyTheNewestReplyThatWasCutCanBeReopened` among them.
+2. The Product Owner's iPhone 11 Pro Max negotiated protocol v4 in acceptance test 3 (call 7ac48973, 2026-12-14).
+3. In that call nine held replies resumed after sounds that were not a turn (six `no_words`, three `no_speech`), and one
+   genuine interruption stopped the reply; the evidence is kept outside the public repository ([Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §2, §5).
+Tombstoned under BG-08. What the call also showed on this iPhone (short sounds cut the reply) is admitted as `QAN-BL-VOICE-19`.
 
 ---
 
@@ -7678,24 +7715,155 @@ Nothing here authorizes implementation (BG-07).
 
 ---
 
+### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, the Product Owner's review of the world on the iPhone (2026-12-14), [Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §3 item 7. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** With 22 topics, the names of neighbouring topics overlap where the topics gather, and picking one topic or
+  moving from one to the next is hard on the phone (the same on Android). The Product Owner recorded it as a separate
+  problem that the world's light correction (Task 11) does not close.
+- **Why not current work.** Task 11's world correction is presentation of light only; the Product Owner forbade capping,
+  removing or hiding topics, knowledge or relations to relieve the crowding, and approved no change of label layout or
+  navigation.
+- **Anti-duplication.** Checked against `QAN-BL-VIS-01` (a heavy-history density and level-of-detail STRESS PROOF owned by
+  `LA-SCALE-01`; it proves scale, it does not design the reading and choosing of crowded names), `QAN-BL-NAV-04` (the
+  detail surface beyond the PEEK) and `QAN-BL-VIS-04` (the sheet scrolling during a call). None holds it.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** In a world of at least 22 crowded topics, on Android and iOS, each topic's name can be read and the
+  topic chosen and left for its neighbour without hiding or capping any topic, and the Product Owner accepts it.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-VOICE-19` — Live Call Interruption on the iPhone Loudspeaker: Short Sounds Cut QANDEEL's Reply (Resumed by the Server) and a Person's Voice Over It Is Not Reliably Detected on the iPhone 11 Pro Max; Other iPhone Models Never Tried
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, acceptance tests 2 and 3 and the Product Owner's directives of 2026-12-12 and 2026-12-13 ([Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §5 items 1 and 7). Admitted under BG-06 after the identifier was checked free.
+- **Finding.**
+  - On this iPhone 11 Pro Max, through the loudspeaker with the WebRTC AEC3 canceller on the microphone, a person's voice
+    over QANDEEL is not reliably detected (other voice assistants behave the same on this device).
+  - Short sounds cut a reply: four times in acceptance test 2, ten in acceptance test 3. The server now resumes such a
+    cut 0.54 – 1.06 s later (nine of ten in test 3), so the person hears a short pause, not a lost reply.
+  - No other iPhone model was tried. It is not claimed as a property of iOS.
+- **Why not current work.** The Product Owner stopped interruption experiments on this device (2026-12-12), kept the best
+  stable implementation, did not reopen the onset detector or AEC3 (2026-12-13), and accepted the call experience
+  (2026-12-14) with interruption under this deferral.
+- **Anti-duplication.** `QAN-BL-VOICE-17` (the iOS reversible interruption's existence, tombstoned with this admission),
+  `QAN-BL-VOICE-18` (Android limits), `QAN-BL-VOICE-12` (a reply closed without a barge-in). None holds the iPhone
+  loudspeaker's detection.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** Before a production iOS release: on at least two other iPhone models a real call shows genuine
+  interruptions detected and short sounds not cutting the reply (or cut and resumed), with the evidence kept; or the
+  Product Owner decides otherwise.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-VOICE-20` — Live Call: Words the Recognizer Hears Below the Endpointer's Level While No Reply Is Held Wait for the Person's Next Loud Utterance
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, the final call reliability correction (2026-12-13), [Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §5 item 8. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Words the recognizer finalizes while the server's endpointer heard no speech are decided at once only during
+  a held reply (Task 11). Outside a hold they wait and join the person's next loud utterance, so a soft-spoken turn can
+  go unanswered until the person speaks again.
+- **Why not current work.** The Product Owner bounded the correction to the hold (2026-12-13); no paid test was authorized.
+- **Anti-duplication.** `QAN-BL-VOICE-18` (Android interruption limits), `QAN-BL-VOICE-12`. None holds it.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `LOW`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** Soft words outside a hold make the person's turn without waiting for another utterance, proven by a
+  test and a real call; or the Product Owner accepts the behaviour.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-VOICE-21` — Live Call Latency: Speech End to QANDEEL's First Audio 2.3 – 4.0 s, and a Call's First Reply About 0.9 s Slower (the First Provider Requests After an Idle Period)
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, acceptance tests 1 – 3 and the Product Owner's first-reply question (2026-12-14), [Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §5 item 6. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Speech end to QANDEEL's first audio was 2.3 – 3.3 s (test 1) and 2.4 – 4.0 s (test 2). In test 3, commit to
+  the first audio sent was 2.40 s for the call's first reply against a median of 1.37 s for the later ones; the excess sits
+  in the first provider requests after an idle period (the meaning-door embedding +0.63 s, the brain +0.19 s, the voice
+  +0.10 s), waiting on the provider's side outside its processing time. No connection warm-up removes it; a real request
+  would, and none is made (Product Owner, 2026-12-14).
+- **Why not current work.** The Product Owner accepted the call experience (2026-12-14) and authorized no paid warm-up.
+- **Anti-duplication.** `QAN-BL-VOICE-10` (speech capacity, 429), `QAN-BL-AI-10`. No item holds call latency.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** A latency budget for the live call decided by the Product Owner and met on a real call, the first
+  reply included; or the Product Owner accepts the measured latency.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-LAUNCH-07` — A Distributed iOS Build Must Carry the Third-Party Notices of the Call's Echo Canceller (BSD-3-Clause webrtc-audio-processing, Apache-2.0 abseil-cpp)
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, the iOS call audio (2026-12-12), [Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §3 item 1 and §5 item 2. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The device build links WebRTC AEC3 (`webrtc-audio-processing` v1.3, BSD-3-Clause) and abseil-cpp
+  (Apache-2.0). The build copies their licence files; the app shows no third-party notices yet.
+- **Why not current work.** Task 11's builds are for the Product Owner's own iPhone; no distribution is authorized.
+- **Anti-duplication.** `QAN-BL-LAUNCH-01` … `06` hold other launch obligations; none holds third-party notices.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** Any distributed iOS build shows the required notices, checked before release.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-PROD-14` — Permanent Voice Messages: the Reply Archive Is Uncompressed WAV (48 KB/s) Kept Without a Time Limit — Storage Cost Not Audited
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, permanent voice messages (option A, migration 0234; 2026-12-12), [Task 11 record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md) §3 item 2 and §5 item 3. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Each archived spoken reply is stored as uncompressed WAV at 48 KB/s with no time limit. The storage and egress
+  cost per active person is not measured.
+- **Why not current work.** Option A was approved for the experience; its cost audit was not part of it.
+- **Anti-duplication.** `QAN-BL-PROD-11` … `13` (Replay hand-over, pool proofs, analysis capacity). None holds it.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** The archive's format and retention are decided by the Product Owner with a measured cost, before a
+  production release.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 66 |
+| `DEFERRED — OWNED` | 65 |
 | `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 27 |
-| `CLOSED — TOMBSTONE` | 55 |
-| **Total** | **158** |
+| `OPEN — UNASSIGNED` | 33 |
+| `CLOSED — TOMBSTONE` | 56 |
+| **Total** | **164** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 78 |
-| `MEDIUM` | 70 |
-| `LOW` | 8 |
+| `MEDIUM` | 75 |
+| `LOW` | 9 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`RECOVERY-01` Task 11, QANDEEL iOS REAL EXPERIENCE, its closure preparation, 2026-12-14; effective from the
+merge of its pull request):* 164 items (158 before). Tombstoned (1, `DEFERRED — OWNED` before): `QAN-BL-VOICE-17`.
+Admitted under BG-06 (6, each `OPEN — UNASSIGNED`): `QAN-BL-VIS-06`, `QAN-BL-VOICE-19`, `QAN-BL-VOICE-21`,
+`QAN-BL-LAUNCH-07` and `QAN-BL-PROD-14` (`MEDIUM`), `QAN-BL-VOICE-20` (`LOW`). No item re-owned; no severity changed.
+Counted mechanically from the §4 index, one row per ID: 65 / 10 / 33 / 56 by status, 2 / 78 / 75 / 9 by severity.
 
 *Recount (`RECOVERY-01` Task 10, `QANDEEL-REAL-EXPERIENCE-02`, its closure preparation, 2026-12-10; local, effective from
 the merge of its pull request):* 158 items (156 before). Admitted under BG-06 (2): `QAN-BL-VOICE-17` (`MEDIUM`,
@@ -10212,6 +10380,30 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   10's acceptance and merge, before `RECOVERY-01`'s final closure and `INTEL-SEMANTIC-REVIEW-01`. Nothing here
   authorizes its start (BG-07).
 - **Index after this change: 158 items; 66 / 10 / 27 / 55 by status, 2 / 78 / 70 / 8 by severity.**
+
+### `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (closure preparation, 2026-12-14; effective from the merge of its pull request)
+
+- **Lifecycle:** `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION`. Not merged. The task closes on the Product
+  Owner's final authorization ([record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md)).
+- **Inherited as owner (BG-05):** `QAN-BL-VOICE-17` — **tombstoned**: all three exit criteria met (the Swift reopen tests
+  in CI; protocol v4 and nine resumptions plus one genuine interruption on the iPhone in acceptance test 3).
+- **Items touching Task 11, unchanged:** `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12`, `QAN-BL-VOICE-13`, `QAN-BL-VOICE-18`,
+  `QAN-BL-AI-10`, `QAN-BL-CI-04`, `QAN-BL-CI-12`, `QAN-BL-INTEL-07` and `QAN-BL-MOT-05` keep their status, severity
+  and owner. `QAN-BL-VIS-01` (density stress proof) is unchanged: the world's light correction is proven headlessly from
+  4 to 500 topics but that is not `LA-SCALE-01`'s heavy-history proof.
+- **Admitted (BG-06), the record's open items:** `QAN-BL-VOICE-19` (items 1 and 7: interruption on the iPhone
+  loudspeaker, other models), `QAN-BL-LAUNCH-07` (item 2: third-party notices), `QAN-BL-PROD-14` (item 3: the reply
+  archive's storage), `QAN-BL-VOICE-21` (item 6: latency, the first reply), `QAN-BL-VOICE-20` (item 8: soft words outside
+  a hold), and `QAN-BL-VIS-06` (the Product Owner, 2026-12-14: topic-name crowding and choosing / moving between topics, a
+  problem the light correction does not close).
+- **Not admitted, with the reason:**
+  - item 5 (the end of acceptance call 3 of test 1, unresolved): it did not recur in acceptance tests 2 and 3, whose ends
+    the device log shows as the Product Owner's tap; no evidence remains to act on.
+  - Focus Resolution at `low`: an experimental configuration of the experience stack (the code default stays `medium`),
+    as in Task 10.
+  - The Copy Gate proposal on the world's chips (sentence case for a standalone depth word): a decision for the Product
+    Owner inside this task, not residue.
+- **Index after this change: 164 items; 65 / 10 / 33 / 56 by status, 2 / 78 / 75 / 9 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

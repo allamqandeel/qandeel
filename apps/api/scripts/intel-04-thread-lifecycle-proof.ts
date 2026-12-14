@@ -67,7 +67,8 @@ const { Pool } = require('pg') as { Pool: new (config: { connectionString: strin
 interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
-const VOICE_CONSENT_V3 = 'VOICE_RECORDING_V3';
+// RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
 const NOT_CANONICAL = 'THREAD_LIFECYCLE_TRANSITIONS_NOT_CANONICAL';
 /** The call's committed CUs: turn 1's USER CU, its cut reply none, turn 2's USER and ASSISTANT, turn 3's two USER and its ASSISTANT. */
 const CALL_CUS = ['1:USER', '2:USER', '3:ASSISTANT', '4:USER', '5:USER', '6:ASSISTANT'];
@@ -467,7 +468,7 @@ async function main(): Promise<void> {
       signal.bind(w);
       w.start();
       const p = await person();
-      await shim.rpc('server_grant_voice_recording_consent_v1', { p_user_id: p.user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_V3 });
+      await shim.rpc('server_grant_voice_recording_consent_v1', { p_user_id: p.user, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_CURRENT });
       const call = randomUUID();
       assert.equal((await one('server_begin_call_v1', { p_user_id: p.user, p_session_id: p.session, p_call_id: call, p_client_instance_id: randomUUID() })).outcome, 'BEGUN');
       const activated = await one('server_activate_call_v1', { p_user_id: p.user, p_call_id: call, p_connection_epoch: 1 });

@@ -227,6 +227,10 @@ async function main() {
   const revoke = async (user) => (await svc('SELECT * FROM public.server_revoke_voice_recording_consent_v1($1, $2)', [user, randomUUID()]))[0].outcome;
   const recording = async (id) => (await rows(`SELECT recording_state, sealed_by, accepted_at, started_at, retention_expires_at
       FROM voice_private.recordings WHERE id = $1`, [id]))[0];
+  // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): a voice note accepted once 0234 is applied has no automatic expiry
+  // (retention_expires_at = 'infinity', which pg does not read as a Date), so retention is compared as PostgreSQL's own text.
+  const retentionOf = async (id) => (await rows('SELECT retention_expires_at::text AS r FROM voice_private.recordings WHERE id = $1', [id]))[0].r;
+  const permanentNotesApplied = async () => (await rows("SELECT to_regclass('voice_private.live_reply_archives') IS NOT NULL AS applied"))[0].applied;
   const keysOf = async (id) => (await rows('SELECT track, segment_index, storage_key, object_state FROM voice_private.recording_objects WHERE recording_id = $1 ORDER BY track, segment_index', [id]));
   const queuedOf = async (keys) => (await rows('SELECT storage_key, not_before > clock_timestamp() AS waiting FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY($1::text[]) ORDER BY 1', [keys]));
   const dueNow = (keys) => rows('UPDATE introduction_sharing_private.media_erasure_queue SET not_before = clock_timestamp(), lease_id = NULL, lease_until = NULL WHERE storage_key = ANY($1::text[])', [keys]);
@@ -342,7 +346,7 @@ async function main() {
     await rows("SELECT * FROM voice_private.install_consent_text_v1($1, 'نص موافقة للإثبات فقط', 'proof-only consent text')", [consentVersion]);
     assert.deepEqual([await grant(a), await grant(b)], ['GRANTED', 'GRANTED']);
 
-    stage = 'V03 B1 a note: exactly the database key, byte for byte, no key to the client, 30 days from acceptance';
+    stage = 'V03 B1 a note: exactly the database key, byte for byte, no key to the client, its retention from acceptance (0234: none)';
     const noteBytes = synth(300 * 1024, 3);
     const up = await upload(tokens.a, sessionA, noteBytes);
     assert.equal(up.json?.outcome, 'ACCEPTED', `V03 ACCEPTED (${JSON.stringify(up.json)})`);
@@ -354,8 +358,18 @@ async function main() {
     assert.equal(readFileSync(fileOf(noteKey)).equals(noteBytes), true, 'V03 the stored object is the uploaded bytes');
     const n0 = await recording(note);
     assert.equal(n0.recording_state, 'STORED');
-    assert.equal(n0.retention_expires_at.getTime() - n0.accepted_at.getTime(), 30 * 86_400_000, 'V03 expiry is accepted_at + 30 days');
-    assert.equal(Date.parse(up.json.availableUntil), n0.retention_expires_at.getTime(), 'V03 the answer names that expiry');
+    const r0 = await retentionOf(note);
+    if (await permanentNotesApplied()) {
+      // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): before 0234 a note expired 30 days after acceptance; now it is
+      // kept until its owner deletes it (calls keep their 30 days: V09 below is unchanged).
+      assert.equal(r0, 'infinity', 'V03 a note accepted under 0234 has no automatic expiry');
+      assert.equal(n0.accepted_at instanceof Date, true, 'V03 the note was accepted at an instant');
+      assert.equal(Date.parse(up.json.acceptedAt), n0.accepted_at.getTime(), 'V03 the answer names that acceptance');
+      assert.equal(Object.hasOwn(up.json, 'availableUntil') && up.json.availableUntil === null, true, 'V03 the answer names no expiry');
+    } else {
+      assert.equal(n0.retention_expires_at.getTime() - n0.accepted_at.getTime(), 30 * 86_400_000, 'V03 expiry is accepted_at + 30 days');
+      assert.equal(Date.parse(up.json.availableUntil), n0.retention_expires_at.getTime(), 'V03 the answer names that expiry');
+    }
 
     stage = 'V04 B1 B8 whole and Range reads';
     const listed = await send(tokens.a, 'GET', `/voice/recordings/${note}`);
@@ -375,7 +389,7 @@ async function main() {
     const beyond = await send(tokens.a, 'GET', objectPath, { headers: { Range: `bytes=${noteBytes.length}-` } });
     assert.equal(beyond.status, 416, 'V04 an unsatisfiable range is 416');
     noStore(beyond, 'V04 416');
-    assert.equal((await recording(note)).retention_expires_at.getTime(), n0.retention_expires_at.getTime(), 'V04 reads never extend retention');
+    assert.equal(await retentionOf(note), r0, 'V04 reads never change retention');
 
     stage = 'V05 B11 B10 another human, a client-sent key, no token';
     let mark = logSize();
@@ -848,8 +862,9 @@ async function main() {
       // with the proof version gone it is the current text again, exactly as 0186 left it. Before 0186 nothing matches.
       // S8B-04 re-anchor (migration 0187): once 0187 is applied the text restored is VOICE_RECORDING_V2 (V1 stays history).
       // S8B-04 CP2 re-anchor (migration 0188): once 0188 is applied it is VOICE_RECORDING_V3 (V1 and V2 stay history).
+      // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): once 0234 is applied it is VOICE_RECORDING_V4 (V1 ... V3 stay history).
       await rows(`UPDATE voice_private.consent_texts SET is_current = true WHERE version = (SELECT max(version) FROM voice_private.consent_texts
-                    WHERE version IN ('VOICE_RECORDING_V1', 'VOICE_RECORDING_V2', 'VOICE_RECORDING_V3')) AND NOT EXISTS
+                    WHERE version IN ('VOICE_RECORDING_V1', 'VOICE_RECORDING_V2', 'VOICE_RECORDING_V3', 'VOICE_RECORDING_V4')) AND NOT EXISTS
                     (SELECT 1 FROM voice_private.consent_texts t WHERE t.purpose = 'VOICE_RECORDING' AND t.is_current)`);
       if (gates) {
         await rows('DELETE FROM voice_private.voice_launch_capability_events WHERE id > $1', [gates.lastEvent]);

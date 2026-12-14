@@ -5,6 +5,8 @@
  * The drafts belong to the ACCOUNT on this device, not to the generation: they survive a sign-out and are shown again
  * only to the same account (decision D3, OD-6). The recorder and the player are the platform's, created per use.
  */
+import { Platform } from 'react-native';
+
 import type { ConversationExchangeView, ForegroundSignal } from '../runtime-entry';
 import {
   createDeviceVoiceDraftFiles,
@@ -13,6 +15,8 @@ import {
   createVoiceDraftStore,
   type VoiceDraftFiles,
   type VoiceDraftStore,
+  type VoiceDraftKeyValue,
+  voiceDraftDatabaseFiles,
 } from './voice-draft-store';
 import type { VoiceNoteApiClient } from './voice-note-api';
 import { createVoiceNoteCapture, type VoiceRecorderPort } from './voice-note-capture';
@@ -23,7 +27,7 @@ import { createCaptureScreenHold, createExpoVoiceRecorderPort } from './voice-no
 import { createVoiceNoteSession, withRecordingDeleted, type VoiceNoteSession } from './voice-note-session';
 import { createVoiceLiveNotes, type VoicePcmStreamPort } from './voice-live-note';
 import { createExpoVoicePcmStreamPort } from './voice-pcm-stream-port';
-import { createVoiceReplies } from './voice-reply';
+import { createVoiceReplies, type VoiceReplyRecord } from './voice-reply';
 
 export interface VoiceNoteDevice {
   readonly store: VoiceDraftStore;
@@ -35,8 +39,35 @@ export interface VoiceNoteDevice {
   readonly pcmStream: VoicePcmStreamPort | null;
 }
 
+/**
+ * RECOVERY-01 Task 11 (iOS REAL EXPERIENCE) — whether this platform may run the live note's PCM stream BESIDE the M4A
+ * recorder. Android may: its recorder and its stream are independent inputs (S8B-04 CP2, proven on the device). iOS may
+ * not: both sit on the ONE shared audio session, and the stream's start re-categorises it and its stop deactivates it, which
+ * ends the recorder after about 0.7 s while the capture still counts (the first real iPhone: two notes stored with 11 AAC
+ * frames, `NO_SPEECH`, no reply). An iOS note is therefore transcribed by the batch path alone — the path the contract
+ * names whenever a live note is not opened (FVP-2) — and nothing else about it changes.
+ */
+export function liveNoteStreamBesideRecorder(os: string): boolean {
+  return os !== 'ios';
+}
+
+/**
+ * RECOVERY-01 Task 11 (0234): an earlier build of this task kept a phone-side list of reply ids in this database; the
+ * replies now come from the server's history, so the list is retired and its files are removed (ids only, never words
+ * or audio). Nothing else uses this name.
+ */
+const RETIRED_VOICE_REPLY_MEMORY_DATABASE_NAME = 'qandeel-voice-replies';
+export function removeRetiredReplyMemory(): void {
+  try {
+    for (const file of voiceDraftDatabaseFiles(RETIRED_VOICE_REPLY_MEMORY_DATABASE_NAME)) if (file.exists) file.delete();
+  } catch {
+    // Best-effort: the next start tries again.
+  }
+}
+
 /** The platform's parts. Building them touches nothing: the store opens, and a recorder is made, on first use. */
 export function createDeviceVoiceNotes(): VoiceNoteDevice {
+  removeRetiredReplyMemory();
   const files = createDeviceVoiceDraftFiles();
   return {
     files,
@@ -44,7 +75,7 @@ export function createDeviceVoiceNotes(): VoiceNoteDevice {
     recorder: createExpoVoiceRecorderPort,
     player: createExpoVoiceNotePlayerPort(),
     screen: createCaptureScreenHold(),
-    pcmStream: createExpoVoicePcmStreamPort(),
+    pcmStream: liveNoteStreamBesideRecorder(Platform.OS) ? createExpoVoicePcmStreamPort() : null,
   };
 }
 
@@ -119,6 +150,8 @@ export interface VoiceNoteSessionRuntimeOptions {
   readonly conversation: {
     adopt(exchange: ConversationExchangeView, sessionId: string): void;
     getState(): { readonly exchanges: readonly ConversationExchangeView[] };
+    /** RECOVERY-01 Task 11 (0234): the history's changes, so the replies it names come back as audio bars. */
+    subscribe?(listener: () => void): () => void;
   };
   readonly newId?: () => string;
   /** S8B-07 CP1-B (§7): the phone's one playback slot; absent, the S8B-03 behaviour, unchanged. */
@@ -138,6 +171,10 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
   const replies = createVoiceReplies({
     api: transport.api, player: device.player, authorization: transport.authorization, foreground, isCurrent,
     onWillPlay: () => playback.pause(),
+    delivery: replyAudioDelivery(Platform.OS),
+    // RECOVERY-01 Task 11 (PO, 2026-12-12; permanent voice messages): the reply is an audio bar the reader plays, on both
+    // platforms, like a received voice message; nothing speaks by itself.
+    autoplay: false,
     onExchange: (turnId, exchange) => {
       const held = provisional.get(turnId);
       provisional.delete(turnId);
@@ -145,6 +182,26 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
       else if (held !== undefined) conversation.adopt({ ...held, replyState: 'FAILED' }, sessionId);
     },
   });
+  // RECOVERY-01 Task 11 (0234, permanent voice messages): every reply the history names comes back as an audio bar, now
+  // and whenever the history changes (an older page, a reopened conversation); the subscription ends with the replies.
+  const restoreFromHistory = () => {
+    const records: VoiceReplyRecord[] = [];
+    for (const exchange of conversation.getState().exchanges) {
+      if (exchange.voiceReply !== undefined) {
+        records.push({ turnId: exchange.userTurn.id, replyId: exchange.voiceReply.replyId, playable: exchange.voiceReply.playable });
+      }
+    }
+    if (records.length > 0) replies.restore(records);
+  };
+  restoreFromHistory();
+  const stopHistory = conversation.subscribe?.(restoreFromHistory) ?? null;
+  const sessionReplies: typeof replies = {
+    ...replies,
+    retire() {
+      stopHistory?.();
+      replies.retire();
+    },
+  };
   const liveNotes = createVoiceLiveNotes({ api: transport.api, stream: device.pcmStream, newId });
   return createVoiceNoteSession({
     api: transport.api,
@@ -165,7 +222,7 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
       },
     }),
     playback,
-    replies,
+    replies: sessionReplies,
     liveNote: { begin: () => liveNotes.begin(sessionId), finish: () => liveNotes.finish(), cancel: () => liveNotes.cancel() },
     foreground,
     newId,
@@ -176,4 +233,9 @@ export function createVoiceNoteSessionRuntime(options: VoiceNoteSessionRuntimeOp
       if (turn !== undefined) conversation.adopt(withRecordingDeleted(turn, recordingId), sessionId);
     },
   });
+}
+
+/** RECOVERY-01 Task 11: the iOS player reads a spoken reply only by byte range, once it is finished (device-proven). */
+export function replyAudioDelivery(os: string): 'stream' | 'ranged' {
+  return os === 'ios' ? 'ranged' : 'stream';
 }

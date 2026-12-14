@@ -207,7 +207,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // follows 0231; the window grows by that one name (43 -> 44).
   // RE-ANCHORED by RECOVERY-01 Task 9 (2026-12-07; a declared re-anchor): exactly 0233, the capability availability and the
   // reply intents ledger, follows 0232; the window grows by that one name (44 -> 45).
-  assert.deepEqual(migrations.slice(-45), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12; a declared re-anchor): exactly 0234, the permanent voice messages,
+  // follows 0233; the window grows by that one name (45 -> 46).
+  assert.deepEqual(migrations.slice(-46), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -247,7 +249,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0228, Task 6 D, CANDIDATE): memory compound coverage and the corrected label.
     '0228_cross_topic_knowledge_links_01_memory_compound_and_correction_label_v1.sql', '0229_cross_topic_knowledge_links_01_memory_integrity_residuals_v1.sql', '0230_cross_topic_knowledge_links_01_automatic_recovery_redrive_v1.sql', '0231_cross_topic_knowledge_links_01_unpaid_probe_attempt_refund_v1.sql',
     '0232_voice_recovery_01_task_08_dynamic_vocal_performance_v1.sql',
-    '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql'],
+    '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql', '0234_recovery_01_task_11_permanent_voice_messages_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
@@ -616,8 +618,12 @@ test('F-01 recovery: the call plays its pinned recovery recordings (Listen F-01 
   // callers are the finish's, and only a failed segment reaches the second; a generation failure after audio plays none.
   assert.match(reply, /if \(this\.interrupted \|\| this\.closed \|\| this\.failurePackets\.length > 0\) return;/u,
     'once, never over a closed or interrupted exchange');
-  assert.match(reply, /if \(producedMs === 0\) this\.sendFailureLine\(this\.generation === 'FAILED' \? this\.generationFailure \?\? 'UNKNOWN' : 'SPEECH'\);\n\s*else if \(this\.segmentFailed\) this\.sendFailureLine\('SPEECH'\);/u,
-    'after reply audio, only the SPEECH line of a segment that could not be synthesized');
+  // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12, Gemini 429 in calls): the speech cause is SPEECH, or SPEECH_BUSY (the
+  // temporary line, CALL-R-03) when the segment that ended the audio was refused for capacity.
+  assert.match(reply, /const speechCause = this\.firstSpeechFailure\?\.capacity === true \? 'SPEECH_BUSY' : 'SPEECH';/u,
+    'the earliest failed segment decides SPEECH or SPEECH_BUSY');
+  assert.match(reply, /if \(producedMs === 0\) this\.sendFailureLine\(this\.generation === 'FAILED' \? this\.generationFailure \?\? 'UNKNOWN' : speechCause\);\n\s*else if \(this\.segmentFailed\) this\.sendFailureLine\(speechCause\);/u,
+    'after reply audio, only the speech line of a segment that could not be synthesized');
   assert.equal(reply.match(/this\.sendFailureLine\(/gu)?.length, 2, 'the finish is the only caller');
   assert.match(codeOnly(read(`${CALL_TURN_DIR}live-call-turn.engine.ts`)), /if \(this\.endpointer\.state !== 'IDLE' \|\| this\.backlog\.length > 0 \|\| this\.finals\.length > 0\) \{/u,
     'never over a person already speaking again');

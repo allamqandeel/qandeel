@@ -34,7 +34,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import { MIGRATION_0190, SUBSTITUTIONS, substitutedStatement, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -97,7 +97,7 @@ async function setCapacity(capacity) {
       p.max_call_seconds, 'verify-0190', 'real-PostgreSQL proof') FROM voice_private.live_call_policy p`, [capacity]);
 }
 const grant = async (user) =>
-  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome;
+  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome;
 /** A call begun and activated, with track counters: { user, session, client, call, recording, epoch, next: {USER, QANDEEL} }. */
 async function activeCall() {
   const user = await human();

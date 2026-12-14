@@ -204,6 +204,13 @@ export class VoiceNotesRepository {
     return this.all<SessionVoiceTurnRow>('server_read_session_voice_turns_v1', { p_user_id: userId, p_session_id: sessionId, p_turn_ids: turnIds });
   }
 
+  /** RECOVERY-01 Task 11 (0234): the reply audio of these voice-note turns: its id, length and whether it is playable now. */
+  sessionVoiceReplies(userId: string, sessionId: string, turnIds: readonly string[]) {
+    return this.all<{ turn_id: string; reply_id: string; audio_ms: number | string | null; playable: boolean }>('server_read_session_voice_replies_v1', {
+      p_user_id: userId, p_session_id: sessionId, p_turn_ids: turnIds,
+    });
+  }
+
   /** S8B-05 CP2 (CA-05-02, 0190): the delivery state of the live call replies among these assistant turns (others: no row). */
   callReplyDelivery(userId: string, sessionId: string, assistantTurnIds: readonly string[]) {
     return this.all<{ turn_id: string; delivery_state: 'COMPLETE' | 'INTERRUPTED' | 'WITHHELD_TAIL' | 'FAILED' }>('server_read_call_reply_delivery_v1', {

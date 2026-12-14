@@ -29,6 +29,7 @@ import {
 import { LiveReplyController } from './live-reply/live-reply.controller';
 import { LiveReplyRepository } from './live-reply/live-reply.repository';
 import { LiveReplyService } from './live-reply/live-reply.service';
+import { LiveReplyArchive, LiveReplyArchiveWorker } from '../voice-media/live-reply-archive';
 import { LIVE_REPLY_STORE } from './live-reply/live-reply.store';
 import { loadSpeechmaticsRealtimeConfig } from './speechmatics/speechmatics-realtime.config';
 import { SpeechmaticsRealtimeAdapter } from './speechmatics/speechmatics-realtime.adapter';
@@ -87,19 +88,24 @@ import {
       useFactory: (): ListenSynthesisRoute | null => {
         const config = loadVertexSpeechConfig();
         if (!config.projectId) return null;
+        const tokens = new AdcAccessTokenSource();
         return {
-          adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, new AdcAccessTokenSource()),
+          adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, tokens),
           admission: new SpeechAdmissionGuard(VERTEX_SPEECH_LIMITS),
           model: VERTEX_SPEECH_MODEL,
           voiceId: VERTEX_SPEECH_VOICE,
           segmentTimeoutMs,
           retryDelayMs: (retry, retryAfterMs) => speechRetryDelayMs(VERTEX_SPEECH_LIMITS, retry, retryAfterMs),
+          warm: () => void warmAccessToken(tokens),
         };
       },
     },
     ReplyListenService,
     { provide: LIVE_REPLY_STORE, useClass: LiveReplyRepository },
     LiveReplyService,
+    // RECOVERY-01 Task 11 (0234): the reply audio archived with its permanent voice note, and the worker that moves it.
+    LiveReplyArchive,
+    LiveReplyArchiveWorker,
     { provide: LIVE_VOICE_NOTE_STORE, useClass: LiveVoiceNoteRepository },
     {
       provide: LIVE_VOICE_NOTE_SETTINGS,

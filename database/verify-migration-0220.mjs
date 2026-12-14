@@ -43,7 +43,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
-import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import pg from 'pg';
 
 const evidence = {};
@@ -130,7 +130,7 @@ async function setGate(scope = LIVE, flag = 'ENABLED', requirements = 'SATISFIED
     [scope, flag, requirements]);
 }
 const grant = async (user) =>
-  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), VOICE_CONSENT_V3])).outcome;
+  (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome;
 async function activeCall(existing = null) {
   const user = existing?.user ?? await human();
   const session = existing?.session ?? await newSession(user);

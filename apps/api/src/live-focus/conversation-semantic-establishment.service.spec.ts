@@ -2,7 +2,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConversationLiveDelivery } from '@qandeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { DataApiError } from '../conversation/supabase-data-api.service';
-import { ForegroundTurnDeadlineExceededError, runForegroundTurnWork } from '../conversation/foreground-turn-work';
+import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, runForegroundTurnWork } from '../conversation/foreground-turn-work';
 import type { CuSegmentationBinding } from '../conversation-unit/conversation-temporal-establishment.service';
 import type { CommittedConversationUnit } from '../conversation-unit/conversation-unit.types';
 import type { SourceAnchor } from '../conversation-unit/cu-anchor-mapper';
@@ -1885,5 +1885,136 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221) acceptance: a failed disclosure 
     expect(m.readiness()).toBe('NOT_ESTABLISHED');
     expect(dispatch().stage).toBe('FRONTIER_WAIT');
     await worker.stop();
+  });
+});
+
+describe('TASK 11: a written exchange is handed to the durable analysis order instead of being analysed inside the request', () => {
+  type Recovery = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['enqueueTextExchangeRecovery']>>[0];
+  type Recorded = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordSemanticAnalysisDiagnostics']>>[0];
+  type Outcome = 'ENQUEUED' | 'ALREADY_QUEUED' | 'ALREADY_ESTABLISHED' | 'IN_PROGRESS';
+  const order = (h: ReturnType<typeof harness>, outcome: Outcome | Error = 'ENQUEUED') => {
+    const requests: Recovery[] = [];
+    const recorded: Recorded[] = [];
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => 'NOT_DEFERRED' as const);
+    boundary.recordSemanticAnalysisDiagnostics = jest.fn(async (request: Recorded) => { recorded.push(request); });
+    boundary.readUnanalysedWrittenExchanges = jest.fn(async () => []);
+    boundary.enqueueTextExchangeRecovery = jest.fn(async (request: Recovery) => {
+      requests.push(request);
+      if (outcome instanceof Error) throw outcome;
+      return outcome;
+    });
+    return { requests, recorded, boundary };
+  };
+  const handingOff = (h: ReturnType<typeof harness>, enabled = true) => {
+    const b = build(h);
+    const service = new ConversationSemanticEstablishmentService(h.boundary, b.segmentationFactory, b.focusFactory, b.threadFactory, b.continuityFactory,
+      undefined, { handOffToAnalysisOrder: enabled });
+    return { ...b, service };
+  };
+  const stored = (batchId: string) => (batchId === USER_BATCH ? complete(USER_BATCH, 'USER', 1, 2, 4) : complete(ASSISTANT_BATCH, 'ASSISTANT', 3, 2, 4));
+  const bindings = (b: ReturnType<typeof handingOff>) => [b.segmentationFactory, b.focusFactory, b.threadFactory, b.continuityFactory].map((f) => f.mock.calls.length);
+
+  it('nothing stored: ONE enqueue under the request\'s own work lease, PENDING at once - no provider, no binding, no context, no commit, no catch-up', async () => {
+    const h = harness();
+    const d = order(h);
+    const b = handingOff(h);
+    const gate = workGate('GRANTED');
+    const result = await runForegroundTurnWork(gate, 90_000, async () => {
+      // the reply's generation took this exchange's work lease before the semantic phase
+      await enterForegroundTurnWork(SESSION, USER_TURN);
+      return b.service.establish(USER, exchange);
+    });
+    expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
+    expect(result.temporal).toBeUndefined();
+    expect(d.requests).toEqual([{ userId: USER, sessionId: SESSION, userTurnId: USER_TURN, assistantTurnId: ASSISTANT_TURN, ownWorkLeaseId: 'lease-semantic' }]);
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(bindings(b)).toEqual([0, 0, 0, 0]);
+    expect(h.readRuntimeContext).not.toHaveBeenCalled();
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(d.boundary.readUnanalysedWrittenExchanges).not.toHaveBeenCalled();
+    expect(d.recorded.map((r) => [r.analysisPath, r.outcome, r.failureClass])).toEqual([['TEXT', 'DEFERRED', null]]);
+    // the lease goes back when the request ends: right after the reply and the enqueue
+    expect(gate.begin).toHaveBeenCalledTimes(1);
+    expect(gate.end).toHaveBeenCalledWith(USER_TURN, 'lease-semantic');
+    expect(JSON.stringify([d.requests, d.recorded])).not.toMatch(/[؀-ۿ]/u);
+  });
+
+  it('stored batches: replayed COMPLETED as before, zero providers, and nothing is enqueued', async () => {
+    const h = harness({ snapshots: stored });
+    const d = order(h);
+    const b = handingOff(h);
+    const result = await b.service.establish(USER, exchange);
+    expect([result.semanticEstablishment, result.temporal?.liveHead]).toEqual(['COMPLETED', 4]);
+    expect(d.requests).toEqual([]);
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+  });
+
+  it('ALREADY_QUEUED (a replay of the same exchange while the order holds it): PENDING, zero providers; a COMPLETE item answers its stored establishment', async () => {
+    const h = harness();
+    const d = order(h, 'ALREADY_QUEUED');
+    d.boundary.readTextExchangeAnalysisState = jest.fn(async () => 'CLAIMED' as const);
+    const b = handingOff(h);
+    expect(await b.service.establish(USER, exchange)).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
+    expect(d.requests).toHaveLength(1);
+    expect(d.requests[0].ownWorkLeaseId).toBeNull();
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+
+    // the worker committed between the hand-off's own read and the enqueue's answer
+    const done = harness({ snapshots: (batchId, round) => (round <= 1 ? absent() : stored(batchId)) });
+    const dd = order(done, 'ALREADY_QUEUED');
+    dd.boundary.readTextExchangeAnalysisState = jest.fn(async () => 'COMPLETE' as const);
+    const bd = handingOff(done);
+    const completed = await bd.service.establish(USER, exchange);
+    expect([completed.semanticEstablishment, completed.temporal?.liveHead]).toEqual(['COMPLETED', 4]);
+    expect(providerCounts(bd)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('the order did not take it (the enqueue throws - a live call, a transport failure - or answers IN_PROGRESS / ALREADY_ESTABLISHED): the inline path runs exactly as before', async () => {
+    const inline = build();
+    const expected = await inline.service.establish(USER, exchange);
+    for (const outcome of [new Error('LIVE_CALL_IN_PROGRESS'), 'IN_PROGRESS', 'ALREADY_ESTABLISHED'] as const) {
+      const h = harness();
+      const d = order(h, outcome);
+      const b = handingOff(h);
+      expect(await b.service.establish(USER, exchange)).toEqual(expected);
+      expect(d.requests).toHaveLength(1);
+      expect(providerCounts(b)).toEqual(providerCounts(inline));
+      expect(h.commitRequests).toEqual(inline.h.commitRequests);
+      expect(d.boundary.readUnanalysedWrittenExchanges).toHaveBeenCalledTimes(1);
+      expect(d.recorded.map((r) => r.outcome)).not.toContain('DEFERRED');
+    }
+  });
+
+  it('a stored state that cannot be read, or is partial, is never handed off: the inline path decides (and fails closed) as before', async () => {
+    const h = harness({ snapshots: (batchId) => (batchId === USER_BATCH ? complete(USER_BATCH, 'USER', 1, 2, 2) : absent()) });
+    const b = handingOff(h);
+    await expect(b.service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('an exchange behind open items is still deferred first: the hand-off is never asked, and the order keeps it behind them', async () => {
+    const h = harness();
+    const d = order(h);
+    d.boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => 'DEFERRED' as const);
+    const b = handingOff(h);
+    expect(await b.service.establish(USER, exchange)).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
+    expect(d.requests).toEqual([]);
+    expect(h.readIntegratedBatchSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('OFF (the default, and a process with no worker): the request establishes inline and the order is not asked', async () => {
+    for (const service of [(h: ReturnType<typeof harness>) => build(h), (h: ReturnType<typeof harness>) => handingOff(h, false)]) {
+      const h = harness();
+      const d = order(h);
+      const b = service(h);
+      const result = await b.service.establish(USER, exchange);
+      expect(result.semanticEstablishment).toBe('COMPLETED');
+      expect(result.temporal).toBeDefined();
+      expect(d.requests).toEqual([]);
+      expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    }
   });
 });

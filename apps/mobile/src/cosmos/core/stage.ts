@@ -446,6 +446,9 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       if (a !== undefined && c !== undefined) curve(line(TINT.PALE, 0.28, 0.8), a.x, a.y, c.x, c.y, 0.22);
     }
   }
+  // RECOVERY-01 Task 11: the Personal world's light is calmed where its nebulae crowd, BEFORE the call's attention is
+  // added (a live attention glow keeps its full light).
+  if (input.world === 'PERSONAL') calmCrowdedLight(sprites);
   if (input.attention !== undefined && input.attention.length > 0) attend(input, rung, k, put, labels);
   const layer: StageLayer = { rung, sprites, lines: [...lineSets.values()].filter((l) => l.data.length > 0), labels, hits };
   return input.track === undefined ? layer : { ...layer, spans };
@@ -514,6 +517,59 @@ export function compileStage(input: SceneInput): Stage {
     horizon = { cx, cy, r: Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 + 58 };
   }
   return { world: input.world, layers, bounds, horizon, fringe: input.fringe ?? 0, digest: digestOf(layers) };
+}
+
+/**
+ * RECOVERY-01 Task 11 (Product Owner, 2026-12-14: the world's visual calm, Android and iOS, at any number of topics). Light
+ * is added (`plus`) and nothing bounded the sum: where many of the person's topics overlap, their nebulae added past white
+ * and lost every hue (22 topics: a fifth of the cluster white; 500 packed: nine tenths). In the Personal world each diffuse
+ * light - a nebula's fibres and puff, and a body's halo - now shines at `alpha / sqrt((1 + w) * (1 + w / knee))`, where
+ * `w` is how many OTHER nebulae overlap its centre (each fibre counts 1 at its own centre, falling to 0 at `reach` of its
+ * size; two fibres make one topic).
+ *  - A light with no neighbour (w = 0) keeps exactly its alpha: a sparse world is drawn exactly as it was.
+ *  - A crowd's summed light grows as sqrt(n) at first and is then BOUNDED (about sqrt(knee) of one topic's) however many
+ *    topics there are, so the sky neither whitens nor darkens as the world grows. Measured headlessly from 4 to 500 topics,
+ *    packed, even and clustered (Task 11 record).
+ *  - Untouched: every core (a topic's own point stays white-hot), spark, mote, hairline, label, hit and span, and the call's
+ *    attention (added after this).
+ * Presentation only: nothing is removed, moved, ranked or capped. Live, Replay and the exported video all compile their
+ * Personal stage here. The work is linear in the sprites (a grid one reach wide).
+ */
+export const CROWD_CALM = { reach: 0.5, knee: 4 } as const;
+const isFibre = (sprite: number): boolean => sprite === SPRITE.FIBRE_A || sprite === SPRITE.FIBRE_B || sprite === SPRITE.FIBRE_C;
+const isDiffuse = (sprite: number): boolean => isFibre(sprite) || sprite === SPRITE.PUFF || sprite === SPRITE.HALO;
+/** The factor a diffuse light's alpha is multiplied by, among `w` overlapping topics. Exported for its tests. */
+export const crowdCalmOf = (w: number): number => (w > 0 ? 1 / Math.sqrt((1 + w) * (1 + w / CROWD_CALM.knee)) : 1);
+/** Calms one layer's diffuse light in place (`sprites` as `buildLayer` laid them). Exported for its tests. */
+export function calmCrowdedLight(s: Sprites): void {
+  const fx: number[] = []; const fy: number[] = []; const fr: number[] = [];
+  for (let i = 0; i < s.length; i += SPRITE_STRIDE) if (isFibre(s[i + 3])) { fx.push(s[i]); fy.push(s[i + 1]); fr.push(s[i + 2] * CROWD_CALM.reach); }
+  if (fx.length === 0) return;
+  let cell = 0; for (const r of fr) if (r > cell) cell = r;
+  if (!(cell > 0)) return;
+  // Bucketed on a grid one (largest) reach wide: each light meets only its 3 x 3 cells.
+  const grid = new Map<string, number[]>();
+  for (let j = 0; j < fx.length; j += 1) {
+    const key = `${Math.floor(fx[j] / cell)}|${Math.floor(fy[j] / cell)}`;
+    const bucket = grid.get(key); if (bucket === undefined) grid.set(key, [j]); else bucket.push(j);
+  }
+  const alphas: number[] = [];
+  for (let i = 0; i < s.length; i += SPRITE_STRIDE) {
+    if (!isDiffuse(s[i + 3])) continue;
+    const x = s[i]; const y = s[i + 1]; const cx = Math.floor(x / cell); const cy = Math.floor(y / cell);
+    let w = 0;
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      const bucket = grid.get(`${cx + dx}|${cy + dy}`); if (bucket === undefined) continue;
+      for (const j of bucket) {
+        const d = Math.hypot(fx[j] - x, fy[j] - y);
+        // A light never counts the fibres of its own body (drawn at its own centre).
+        if (d > 1e-6) w += Math.max(0, 1 - d / fr[j]);
+      }
+    }
+    alphas.push(i + 5, s[i + 5] * crowdCalmOf(w / 2));
+  }
+  // Written after every weight is read: the weights depend on positions only, never on another light's alpha.
+  for (let n = 0; n < alphas.length; n += 2) s[alphas[n]] = alphas[n + 1];
 }
 
 /** Draw operations of one resting frame, excluding the prepared atmosphere: one atlas draw plus the hairline sets. */
