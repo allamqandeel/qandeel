@@ -18,6 +18,7 @@
 // 4. --ceiling-usd bounds this run beneath the cap (the runner refuses further requests once reached; production meets that as
 //    a provider failure, recorded as such).
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -129,7 +130,8 @@ if (JUDGE) {
   process.exit(code);
 }
 const stamp = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
-const db = `isr_${mode === 'paid' ? 'p' : 's'}${stamp}`;
+// Unique per run: parallel lanes start within the same second.
+const db = `isr_${mode === 'paid' ? 'p' : 's'}${stamp}_${randomBytes(3).toString('hex')}`;
 const outRoot = opt('out-root') ?? join(REPORTS, 'runs', mode);
 if (!isAbsolute(outRoot) || !resolve(outRoot).toLowerCase().startsWith(REPORTS.toLowerCase())) refuse('--out-root must be an absolute path under the ISR-01 reports folder');
 const out = join(outRoot, `${stamp}-${theCase.id}`);
