@@ -20,6 +20,17 @@ describe('MemoryRetrievalIndexRepository.retrieveSemanticCandidates (S8A-03 CP2)
     expect(result[0].memory).not.toHaveProperty('hits');
   });
 
+  // ISR-01 WP1.0 (0236): the read fence at read time - a barred Memory (or every Memory, when the gate cannot answer) is never supplied.
+  it('ISR-01: supplies only the candidates the cognition gate still allows', async () => {
+    const dataApi = { request: jest.fn().mockResolvedValue([row(), row({ id: 'm2' })]) } as unknown as jest.Mocked<MemoryDataApiService>;
+    const usable = jest.fn().mockResolvedValue(['m2']);
+    const result = await new MemoryRetrievalIndexRepository(dataApi, { usable } as never).retrieveSemanticCandidates('token-a', 'user-a', ['x'], 12);
+    expect(usable).toHaveBeenCalledWith('user-a', 'MEMORY', ['m1', 'm2']);
+    expect(result.map((c) => c.memory.id)).toEqual(['m2']);
+    usable.mockResolvedValueOnce([]);
+    await expect(new MemoryRetrievalIndexRepository(dataApi, { usable } as never).retrieveSemanticCandidates('token-a', 'user-a', ['x'], 12)).resolves.toEqual([]);
+  });
+
   it.each([
     [row({ user_id: 'user-b' })], [row({ status: 'FORGOTTEN' })], [row({ hits: '2' })], [row({ unsettled: 'no' })], [row({ slot: 3 })],
   ])('fails closed on a foreign, retired or malformed row %#', async (bad) => {

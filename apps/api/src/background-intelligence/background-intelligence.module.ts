@@ -6,8 +6,10 @@ import { BACKGROUND_INTELLIGENCE_DATA_API } from './background-intelligence.type
 import { MemoryWriteEvaluatorService } from '../memory/memory-write-evaluator.service';
 import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
 import { BackgroundIntelligenceEnrichmentService } from './background-intelligence-enrichment.service';
+import { CognitionModule } from '../cognition/cognition.module';
 
 @Module({
+  imports: [CognitionModule],
   providers: [BackgroundIntelligenceContextFactory, { provide: BACKGROUND_INTELLIGENCE_DATA_API, useClass: BackgroundIntelligenceDataApiService }, MemoryWriteEvaluatorService, HimReasoningConsumptionService, BackgroundIntelligenceAuthorityService, BackgroundIntelligenceEnrichmentService],
   exports: [BackgroundIntelligenceAuthorityService, BackgroundIntelligenceEnrichmentService],
 })

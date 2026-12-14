@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { projectHimIntelligenceSnapshot } from '../human-model/him-intelligence-snapshot.projector';
 import { readingRetrievalEntry, type DurableReadingRetrievalKeys } from '../hypothesis/reading-retrieval-keys.authority';
 import { HIM_UUID, projectHimContextualCurrentSlot } from '../human-model/him-contextual-current-projection';
@@ -43,7 +44,11 @@ const CONTEXT_READING_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-
 
 @Injectable()
 export class BackgroundIntelligenceEnrichmentService {
- constructor(@Inject(BACKGROUND_INTELLIGENCE_DATA_API)private readonly data:BackgroundIntelligenceDataApiService,private readonly evaluator:MemoryWriteEvaluatorService,private readonly himReasoning:HimReasoningConsumptionService){}
+ constructor(@Inject(BACKGROUND_INTELLIGENCE_DATA_API)private readonly data:BackgroundIntelligenceDataApiService,private readonly evaluator:MemoryWriteEvaluatorService,private readonly himReasoning:HimReasoningConsumptionService,@Optional()private readonly cognition?:CognitionGateService){}
+ // ISR-01 WP1.0 (0236): the read fence of the Memories this execution supplies to its capture: only what may be used now
+ // (consent state, suppression marks at read time). FAIL-CLOSED: the gate answers nothing when it cannot answer.
+ private async usableMemories<T>(context:BackgroundIntelligenceExecutionContext,rows:T[],id:(row:T)=>string):Promise<T[]>{return this.usableOf(context,'MEMORY',rows,id);}
+ private async usableOf<T>(context:BackgroundIntelligenceExecutionContext,kind:'MEMORY'|'READING',rows:T[],id:(row:T)=>string):Promise<T[]>{if(!this.cognition||!Array.isArray(rows)||rows.length===0)return rows;const allowed=new Set(await this.cognition.usable(context.userId,kind,rows.map(id)));return rows.filter(row=>allowed.has(id(row)));}
  // S8B-02 P-1: the MACHINE_ASR band confidences, read once from controlled configuration; an invalid value refuses to start.
  private readonly machineAsrConfidence=loadMachineAsrMemoryConfidence();
 
@@ -148,23 +153,23 @@ export class BackgroundIntelligenceEnrichmentService {
  // current Memories its duplicate / reversal screen reads (the same bound the deterministic writer reads).
  async listUnindexedMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string}>>{this.assert(context);return this.data.listUnindexedMemories(context,limit);}
  /** S8A-03 Living Personal Memory (0172): the owner's current-state Memories a capture may find restated or ended. */
- async listCurrentStateMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string;terms:string[]}>>{this.assert(context);return this.data.listCurrentStateMemories(context,limit);}
- async listKnownMemories(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listKnownMemories(context,limit);}
+ async listCurrentStateMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string;terms:string[]}>>{this.assert(context);return this.usableMemories(context,await this.data.listCurrentStateMemories(context,limit),row=>row.memoryId);}
+ async listKnownMemories(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.usableMemories(context,await this.data.listKnownMemories(context,limit),row=>row.memoryId);}
  // S8B-03 (E6 / E7 / E12): the source turn's voice band (content-free), for Open Understanding and generation eligibility.
  async readTurnVoiceProvenance(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnVoiceProvenance(context);}
  /** INTEL-RECOVERY-01 (P9): the structural fact that the turn issued or answered a Memory command (content-free). */
  async readTurnIsMemoryCommand(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnIsMemoryCommand(context);}
  async listRecentTurns(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listRecentTurns(context,limit);}
- async listCaptureScreenMemories(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<MemoryRecord[]>{this.assert(context);return this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT,now);}
+ async listCaptureScreenMemories(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<MemoryRecord[]>{this.assert(context);return this.usableMemories(context,await this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT,now),row=>row.id);}
 
- async listEligibleEvidence(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<ReadonlyArray<EvidenceItem>>{this.assert(context);return projectEligibleEvidence(context.userId,await this.data.listActiveMemories(context,EVIDENCE_CANDIDATE_LIMIT,now),now).slice(0,MAX_ELIGIBLE_EVIDENCE);}
+ async listEligibleEvidence(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<ReadonlyArray<EvidenceItem>>{this.assert(context);return projectEligibleEvidence(context.userId,await this.usableMemories(context,await this.data.listActiveMemories(context,EVIDENCE_CANDIDATE_LIMIT,now),row=>row.id),now).slice(0,MAX_ELIGIBLE_EVIDENCE);}
 
  // INTEL-TM-01 (PG-02): the ONE background list of current Hypotheses, and it holds only those QANDEEL may rely on.
  // Association and generation read nothing else, so an item linked to forgotten, disabled or corrected information,
  // or left with no eligible support, is never offered to a provider, never a collision key and never a target. The
  // reliance read follows the list read and is pinned to its versions; a malformed answer throws (fail closed).
  async listReliableActiveHypotheses(context:BackgroundIntelligenceExecutionContext):Promise<ReadonlyArray<HypothesisRecord>>{
-  this.assert(context);const active=await this.data.listActiveHypotheses(context,MAX_ACTIVE_HYPOTHESES);
+  this.assert(context);const active=await this.usableOf(context,'READING',await this.data.listActiveHypotheses(context,MAX_ACTIVE_HYPOTHESES),row=>row.id);
   if(!Array.isArray(active))throw new Error('BACKGROUND_HYPOTHESIS_LIST_INTEGRITY');if(active.length===0)return active;
   return reliableOnly(active,projectEvidenceReliance(active,await this.data.readHypothesisEvidenceReliance(context,active.map(item=>item.id))));
  }
