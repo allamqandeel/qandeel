@@ -49,6 +49,9 @@ const sha = (stage: Stage) => createHash('sha256').update(JSON.stringify(stage))
 // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, continuation round 2026-12-04 §2): a Personal topic's and Reading's name now
 // carries its own mark's point (`ax`, `ay`), for its leader. With only that reverted in stage.ts the previous pins
 // (personal 07e5555f…, personalInspected 2f5ba921…) are produced again; Public and Shared are unchanged.
+// DECLARED RE-ANCHOR (RECOVERY-01 Task 11, Product Owner 2026-12-14: the world's visual calm): the Personal world's diffuse
+// lights are calmed where nebulae overlap (`calmCrowdedLight`). With only that call reverted in place in stage.ts the previous
+// pins (personal 13bb1d22…, personalInspected 5290cb6c…) are produced again; Public and Shared are unchanged (Personal only).
 const GOLDEN = join(__dirname, '__golden__', 'stage-attention-undefined.golden.json');
 const WRITE = process.env.QANDEEL_WRITE_GOLDEN === '1';
 

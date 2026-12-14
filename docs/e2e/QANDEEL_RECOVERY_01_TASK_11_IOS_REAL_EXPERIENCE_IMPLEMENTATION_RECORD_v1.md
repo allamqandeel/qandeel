@@ -1,10 +1,10 @@
 # QANDEEL RECOVERY-01 Task 11 — QANDEEL iOS REAL EXPERIENCE: Implementation Record v1
 
-**Status (2026-12-14):** `ACCEPTANCE TEST 2 NOT ACCEPTED (CALL EXPERIENCE) — MICROPHONE, NO HOLD ON NOISE AND PERMANENT VOICE
-MESSAGES ACCEPTED BY THE PRODUCT OWNER — FINAL CALL RELIABILITY CORRECTION (TELEMETRY, FALSE-INTERRUPTION GAPS, FAILED
-REPLY, REVERSIBLE BARGE-IN) IMPLEMENTED SERVER-SIDE AND PROVEN BY LOCAL TESTS ONLY — NOT ACCEPTED, NOT MERGED, NOT CLOSED —
-BRANCH recovery/task-11-ios-real-experience (NOT PUSHED AT THIS WRITING) — CONSENT V4 K-03 AND C-45 v2 CARRY THE PRODUCT
-OWNER'S APPROVED WORDING (FINAL DIRECTIVE §4, 2026-12-12)`.
+**Status (2026-12-14):** `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` — the Product Owner ACCEPTED the call
+experience, Cruz's voice, topics on the map, Replay and Export (acceptance test 3, 2026-12-14; interruption under its
+conditional deferral, `QAN-BL-VOICE-19`); the Personal world's light correction (§3 item 7) implemented on Android and iOS
+and verified, its before / after comparison submitted for visual approval; the Copy Gate proposal (§3 item 7) awaiting the
+Product Owner. NOT MERGED, NOT CLOSED. PRODUCTION RELEASE NOT AUTHORIZED.
 
 **Final directive (Product Owner, 2026-12-12):** Default + AEC3 approved, the microphone alone processed; acceptance of
 the voice's quality rests on the Product Owner's own experience, not on the build. Interruption on this iPhone: no further
@@ -38,8 +38,9 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
 | 2026-12-12 (evening) | Acceptance test 1 NOT passed: two calls with no reply heard, a third (2 min 12 s) where QANDEEL fell silent and the call ended. Proven cause: the first build's fixed +10 dB microphone make-up (clipping; the room lifted to the server's speech threshold) and the server holding a reply's start on sound alone. The Product Owner approved a limited correction (ten conditions); §3 item 5 |
 | 2026-12-12 | Product Owner: stop further interruption experiments on this device; restore Cruz's original quality; keep the best stable interruption only if it does not degrade the voice; record interruption as an open item for other iPhones (not a general iOS claim); finish Gemini 429 and call continuity; permanent voice messages on Android and iOS; one integrated final build for one acceptance test |
 | 2026-12-12 (night) | Acceptance test 2 (one call, 3 min 17 s, 13 turns, and a voice message): no reply held at its start, no uplink clipping, the call ended by the Product Owner's tap (device log), the voice message kept and played. NOT accepted for the call experience: silent gaps inside replies, reply #5 failed with ~14 s of silence, reply #12 not resumed after a passing interruption |
-| 2026-12-14 | Acceptance test 3 (call 7ac48973, 3 min 46 s, 12 turns), on the correction and the new diagnostics, cap USD 3.50: 10 replies heard, no failed reply, no recovery line; 10 false interruptions, 9 resumed automatically (6 `no_words`, 3 `no_speech`) 0.54 – 1.06 s after the cut, one real interruption kept; every reply's downlink continuous; ended by the Product Owner's tap. Awaiting the Product Owner's verdict |
 | 2026-12-13 | Product Owner: "Final Call Reliability Correction" (telemetry, audio continuity, failed replies, reversible barge-in, preservation, verification by recordings and free local tests only); §3 item 6 |
+| 2026-12-14 | Acceptance test 3 (call 7ac48973, 3 min 46 s, 12 turns), on the correction and the new diagnostics, cap USD 3.50: 10 replies heard, no failed reply, no recovery line; 10 false interruptions, 9 resumed automatically (6 `no_words`, 3 `no_speech`) 0.54 – 1.06 s after the cut, one real interruption kept; every reply's downlink continuous; ended by the Product Owner's tap. **ACCEPTED by the Product Owner** (call experience, Cruz, topics on the map, Replay, Export; interruption under its conditional deferral) |
+| 2026-12-14 | Product Owner: the world's visual quality on the iPhone (white burn-out where topics gather, the zoom caption lost); diagnosis approved; the Personal world's light correction on Android and iOS, scalable (4 – 500 topics), with no change to voice, calls or providers; §3 item 7 |
 
 ## 3. What is implemented on the product branch
 
@@ -112,6 +113,30 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
      endpointer never took for speech are now decided once no word came for the commit silence: the recognizer's final is
      asked for, and the words (less the reply's own echo) are the person's turn, or the reply resumes.
 
+7. **The Personal world's light at any number of topics (Product Owner, 2026-12-14; Android and iOS).**
+   Evidence outside the repository (`TASK-11-IOS-REAL-EXPERIENCE/evidence/world-visual/`, the diagnosis
+   `TASK11_WORLD_VISUAL_DIAGNOSIS_v1.md`).
+   - *Cause:* not iOS. The world's light is added (`plus`) and nothing bounded the sum: the Product Owner's 22 topics
+     (Task 10's world had ~10, the approved reference 3 – 4) added past white where they gather. The same data on the
+     Android emulator shows the same burn-out; the world code has no platform branch. Layer isolation (22 topics): 20.7 % of
+     the cluster white with everything, 12.9 % from the nebulae alone, 0 % from the cores or the plates.
+   - *Correction* (`calmCrowdedLight`, `apps/mobile/src/cosmos/core/stage.ts`): in the Personal world each diffuse light
+     (a nebula's fibres and puff, a body's halo) shines at `alpha / sqrt((1 + w)(1 + w / 4))`, `w` the other nebulae
+     overlapping its centre. A topic with no neighbour keeps its light exactly; a crowd's summed light is bounded (about
+     twice one topic's) however many topics there are, and never falls as topics are added. Cores, sparks, motes, hairlines
+     (relations), labels, hits, spans (knowledge motion) and the call's attention glow are untouched; nothing is removed,
+     moved, ranked or capped. Public and Shared are unchanged. Live, Replay and the exported video compile the same stage.
+     Known behaviour: when a new topic forms beside others, their light settles to the new crowd in one step.
+   - *The zoom level's caption* (the rail's current word, "THE WHOLE WORLD" / "THE CONVERSATION") gains a soft dark backing
+     (`beadWord`), so it reads over a bright world. Presentation only.
+   - *Copy Gate proposal (awaiting the Product Owner; no string changed):* the chips mix lower case ("the whole world",
+     "← threads") with sentence case ("Overview", "This conversation", "All my topics now"). Proposed: a standalone depth
+     word on a chip begins with a capital ("The whole world", "← Threads"); the same words inside sentences ("Showing
+     threads.") and Arabic are unchanged. The interface language policy (the device language; topic names in the person's
+     own words) is unchanged.
+   - *Topic-name crowding and choosing / moving between topics* is a separate problem the light correction does not close
+     (`QAN-BL-VIS-06`).
+
 ## 4. Verification (this change)
 
 - Database: `verify-migration-0234.mjs` 12 of 12 on a fresh cluster (B1 … B8, C0 … C2 and the negative control N1);
@@ -152,7 +177,36 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
   gives only after the quick resume is still the person's turn (no word dropped). Words decided during a hold pass the
   same Task 10 echo rule as every turn (only words ending inside the reply's playback before the onset are excluded).
 
-## 5. Open items (to be admitted to the backlog in the closing change, BG-08)
+- World light correction (§3 item 7):
+  - Headless pixels with CanvasKit, the app's own drawing (plates, rung sprites, veil, lens), SYNTHETIC topics at 4, 10, 22,
+    50, 100 and 500, packed, even and clustered (`crowd-calm-pixels.test.tsx`). Before the correction: hueless bright
+    ("washed") 20 % of the cluster at 22 packed, 61 % at 100, 91 % at 500, 63 % at 500 clustered; mean chroma down to 4.
+    After: washed at most 3.8 % (500 clustered), 2.6 % (500 packed), 0.3 % (500 even); the mean light never below the
+    4-topic world's of the same layout (packed 58.5 → 83.2 at 500, clustered 53.1 → 60.9); mean chroma at least 33.5.
+  - Contracts (`crowd-calm.test.ts`, 7 tests): a sparse world is drawn exactly as each topic alone (4, 22, 500 topics); in
+    a crowd only diffuse light changes, only downward, every place, size, kind, tint, turn, core, label and hit kept; all
+    five rungs calmed by one rule and a tracked mark keeps its span; the attention glow keeps its light; Public and Shared
+    untouched; the work linear (16 × the sprites < 64 × the time) and a fraction of compiling the stage (500 topics, six
+    Readings each: compile 1.3 s, calm 0.3 s, once per stage, never per frame).
+  - Both new test files fail with the correction reverted in place (restored byte for byte).
+  - Declared re-anchors, each proven to come from this change alone by an in-place revert that reproduces the previous pin:
+    the stage golden (Personal pins only; Public and Shared unchanged), Replay's Lane B golden (the one stage Live, Replay
+    and the video draw), and the Living Analysis screen golden (a leaf-by-leaf comparison: 258 atlas alphas that fell, none
+    rose, 13 caption backings, no structural change).
+  - Mobile: type-check clean; Jest 390 suites, 4754 tests (4751 passed, 3 skipped). In the full run one older suite
+    (`s4-03-proof-world`) exceeded its 5 s test timeout while an Android build ran on the same machine; it passes alone.
+  - Real app, before / after on the Product Owner's own world (22 topics), the Android emulator (x86_64 preview build of
+    this exact change; the evidence outside the repository, `evidence/world-visual/FINAL-*`): hueless bright area of the
+    world 3.9 → 0.3 % (the whole world), 2.1 → 0.5 % (the conversation's overview), 5.1 → 0.2 % (all my topics now); mean
+    light 72 → 48, still above the approved reference world's 34 (SEMANTIC-ZOOM-RICHNESS-01). Colours, cores, fibres and
+    relation strands visible; the zoom caption readable over the world. The iOS app draws the same stage (no platform branch).
+
+## 5. Open items (each disposed of in the backlog at this closure preparation, BG-08)
+
+Admitted: items 1 and 7 → `QAN-BL-VOICE-19`; 2 → `QAN-BL-LAUNCH-07`; 3 → `QAN-BL-PROD-14`; 6 → `QAN-BL-VOICE-21`;
+8 → `QAN-BL-VOICE-20`; topic-name crowding → `QAN-BL-VIS-06`. Item 4: `QAN-BL-VOICE-17` tombstoned (its exit criteria met).
+Item 5: not admitted (it did not recur in tests 2 and 3, ended by the Product Owner's tap per the device log).
+
 
 1. **Interruption on other iPhone models** — on this iPhone 11 Pro Max a person's voice over QANDEEL's loudspeaker is
    not reliably detected; other voice assistants behave the same on this device. To verify on other iPhones; it is not
@@ -206,3 +260,8 @@ development rounds). Acceptance test 2 (2026-12-12 22:13 – 22:18Z) cost USD 0.
 provider is **USD 2.55 – 2.78** (Luna 2.0148, Gemini TTS 0.4569, Speechmatics 0.3057, embeddings 0.0001), inside the cap.
 The last paid request was 2026-12-12 22:18:43Z; the final call reliability correction made none (recordings and free local
 tests only).
+
+Cap raised to **USD 3.50** (Product Owner, for acceptance test 3). Acceptance test 3 (call 7ac48973) cost about
+USD 0.49 – 0.52; the calculated total for every provider is **USD 3.04 – 3.30**, inside the cap. The last paid request was
+2026-12-14 04:49:52Z; none was made to warm a service, and the world's light correction made none (synthetic data, free
+local tests).

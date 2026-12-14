@@ -537,7 +537,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
                   no touch, so a finger of a pinch that lands on it still reaches the stage (a centred target sits in its
                   band; the bead is disabled at the current depth, so no touch on the word ever did anything). */}
               {on ? (
-                <View collapsable={false} pointerEvents="none">
+                <View collapsable={false} pointerEvents="none" style={styles.beadWord}>
                   <Text style={[styles.beadText, rtl && styles.beadTextArabic]}>{name}</Text>
                 </View>
               ) : null}
@@ -628,6 +628,9 @@ const styles = StyleSheet.create({
   beadDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.void, borderWidth: 1, borderColor: C.goldDim },
   beadPast: { backgroundColor: C.goldDim },
   beadOn: { width: 9, height: 9, borderRadius: 5, backgroundColor: C.gold, borderWidth: 4, borderColor: 'rgba(236, 204, 138, 0.3)' },
+  // RECOVERY-01 Task 11 (PO, 2026-12-14): the current depth's word sits over the world's light; a soft dark backing (the
+  // chips' glass, in the void's hue) keeps it legible over a bright nebula as over dark sky. Presentation only.
+  beadWord: { backgroundColor: 'rgba(5, 6, 15, 0.62)', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 },
   beadText: { fontSize: 10, letterSpacing: 1.8, color: C.gold, textShadowColor: C.void, textShadowRadius: 8, textTransform: 'uppercase' },
   beadTextArabic: { fontSize: 13, letterSpacing: 0, textTransform: 'none' },
   relation: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0 },
