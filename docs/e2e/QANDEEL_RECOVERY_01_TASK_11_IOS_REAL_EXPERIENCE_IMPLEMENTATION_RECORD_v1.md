@@ -1,6 +1,14 @@
 # QANDEEL RECOVERY-01 Task 11 — QANDEEL iOS REAL EXPERIENCE: Implementation Record v1
 
-**Status (2026-12-14):** `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` — the Product Owner ACCEPTED the call
+**Status (2026-12-14):** `CLOSED / MERGED` via pull request #434 as `87219b70` (squash, 2026-12-14; the tree equals the
+reviewed head `4855c0ca`); not deployed. PRODUCTION RELEASE NOT AUTHORIZED. The Product Owner accepted the call experience,
+Cruz's voice, topics on the map, Replay and Export (acceptance test 3; interruption under `QAN-BL-VOICE-19`), approved the
+world's light correction (topic crowding stays `QAN-BL-VIS-06`) and the Copy Gate, and APPROVED the CI exceptions
+EX-T11-01 … EX-T11-05 (§7.5, §7.10; none is a PASS). After the merge: `QAN-BL-CI-13` admitted (§7.8), the test
+environment's security cleanup done (§8), and the iPhone 17 en World gate cell carried to the first ordinary future CI
+cycle. This closing record is local, to land with the next task's first suitable change (no separate pull request, no CI).
+
+*Before the merge:* `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` — the Product Owner ACCEPTED the call
 experience, Cruz's voice, topics on the map, Replay and Export (acceptance test 3, 2026-12-14; interruption under its
 conditional deferral, `QAN-BL-VOICE-19`); the Personal world's light correction (§3 item 7) implemented on Android and iOS
 and verified, its correction accepted architecturally and its before / after comparison submitted for final visual
@@ -327,7 +335,7 @@ nebula, and the halo had lifted the pixels around each core over the analyser's 
 analyser's bounds nor the case changed. If the Product Owner prefers the case measured again rather than an exception, the
 product alternative is to keep a bead's own halo out of the calm (a visible change to the approved light, to be re-shown).
 
-### 7.5 Proposed exceptions (awaiting the Product Owner; none is a PASS)
+### 7.5 Exceptions (APPROVED by the Product Owner, 2026-12-14; none is a PASS)
 
 - **EX-T11-01** — iOS Targeted Gate `ITG-T9` and `UT-1` FAIL: the harness (`QAN-BL-CI-12`), the same signature on main
   and on Task 10; the call path is accepted on the physical iPhone (acceptance test 3).
@@ -417,7 +425,7 @@ arrives after settlement, is a harness / product question to be owned, proposed 
   NOT EXECUTED, not PASS: an iPhone-17-English-only defect cannot be ruled out by this evidence, and main's P-TAP failure
   on that cell has not been re-observed since.
 
-### 7.10 Proposed additions (awaiting the Product Owner; none is a PASS)
+### 7.10 Additions (APPROVED by the Product Owner, 2026-12-14; none is a PASS)
 
 - **EX-T11-03 (c)** — iPhone 17 en World gate NOT EXECUTED on `3339a475` and `4855c0ca` (no runner); replaces the
   "must RUN on the next head" condition, with the condition that the cell runs on the first main run after the merge and
@@ -427,7 +435,30 @@ arrives after settlement, is a harness / product question to be owned, proposed 
   ITG-06 passed on `3339a475` with identical call, server and gate code.
 - **Cancelled on `4855c0ca`, PASS on `3339a475`** with no file of theirs changed: the iOS Replay gate iPhone 17 ar, the
   export host tests and the iOS boot smoke. NOT EXECUTED on this head.
-- **To own at closure:** the ITG-07 ordering assumption (§7.8) is cross-task residue; it is proposed for admission to the
-  canonical backlog in the closing change (owner the Product Owner's choice), not left in this record only.
+- **Owned:** the ITG-07 ordering assumption (§7.8) is admitted as `QAN-BL-CI-13` (`MEDIUM`, `OPEN — UNASSIGNED`).
 - The re-run of five single jobs requested on `4855c0ca` was cancelled at the Product Owner's order before any job
   produced a result; nothing from it is used as evidence.
+
+## 8. Merge and closure (2026-12-14)
+
+- **Merge.** The Product Owner approved EX-T11-01 … EX-T11-05 and pull request #434 was squash-merged as `87219b70`. Its
+  tree is identical to the reviewed head `4855c0ca` (`git rev-parse` of both trees: `e473c13b…`). Not deployed.
+- **CI after the merge.** No re-run and no cycle (the Product Owner). The iPhone 17 en World gate cell, NOT EXECUTED on
+  every Task 11 head, is read in the first ordinary future CI cycle that runs the World gate (`QAN-BL-CI-04`).
+- **Backlog.** `QAN-BL-CI-13` admitted (165 items; 65 / 10 / 34 / 56 by status, 2 / 78 / 76 / 9 by severity); progress
+  notes on `QAN-BL-CI-04`, `CI-06` and `CI-12` record the approvals. Every item Task 11 inherited keeps the disposition of
+  its closure preparation (§5).
+- **Security cleanup of the test environment** (no user data deleted; the Product Owner's database `pg/data` and every
+  conversation, voice message and evidence file kept):
+  - the inbound firewall rule "QANDEEL Task 11 iOS experience (temporary)" removed (elevated, approved by the Product
+    Owner at the prompt); no listener remains on 8806, 8831, 8843 – 8845, 55610 or 55620;
+  - the local signing secret of the experience stack rotated: every token minted for the iPhone (the paired IPAs'
+    bearers) and every other locally minted token no longer verifies; the stack reads the new secret at its next start;
+  - the test CA's and the TLS front's private keys deleted; the public certificates kept as evidence. The Product Owner
+    removes the trusted root certificate "qandeel-task11-root" from the iPhone himself (Settings);
+  - the experience stack, the TLS front, the database sampler and both PostgreSQL clusters are stopped; the synthetic
+    verification cluster `pgv` is kept, stopped;
+  - not touched: the Apple ID's own entries that iloader keeps in Windows Credential Manager (the Product Owner's
+    account; iloader needs them to re-sign the app every 7 days); the Product Owner removes them if he wishes.
+- **Lifecycle.** `CLOSED / MERGED` (BG-09). Next: `RECOVERY-01` FINAL CLOSURE, then `INTEL-SEMANTIC-REVIEW-01`, each
+  only on the Product Owner's authorization. PRODUCTION RELEASE NOT AUTHORIZED.

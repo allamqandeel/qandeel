@@ -1,5 +1,11 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-14, `RECOVERY-01` — Task 11 CLOSED / MERGED (status only; no sequencing change).**
+> - 1 – 11: Tasks 1 – 11 CLOSED / MERGED (Task 11, QANDEEL iOS REAL EXPERIENCE, through pull request #434 as `87219b70`; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md)).
+> - Next: `RECOVERY-01`'s final closure, then `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`), each only on the Product Owner's authorization.
+>
+> Unchanged: Luna, OpenAI `text-embedding-3-small`, Speechmatics and Gemini TTS (`en-us-cruz`); every independent release blocker; no production deployment. This entry records sequencing; it authorizes no implementation.
+
 > **2026-12-14, `RECOVERY-01` — Task 11 prepared for closure (status only; no sequencing change).**
 > - 1 – 10: Tasks 1 – 10 CLOSED / MERGED (Task 10, `QANDEEL-REAL-EXPERIENCE-02`, through pull request #433 as `b8eab425`).
 > - 11. Task 11 — QANDEEL iOS REAL EXPERIENCE: accepted by the Product Owner for the call experience, Cruz's voice, topics on the map, Replay and Export (2026-12-14); the world's light correction submitted for visual approval; prepared for closure ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md)). Not merged; it waits for the Product Owner's final authorization.

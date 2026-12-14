@@ -363,6 +363,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VOICE-21` | Live Call Latency: Speech End to QANDEEL's First Audio 2.3 – 4.0 s, and a Call's First Reply About 0.9 s Slower (the First Provider Requests After an Idle Period) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-LAUNCH-07` | A Distributed iOS Build Must Carry the Third-Party Notices of the Call's Echo Canceller (BSD-3-Clause webrtc-audio-processing, Apache-2.0 abseil-cpp) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-PROD-14` | Permanent Voice Messages: the Reply Archive Is Uncompressed WAV (48 KB/s) Kept Without a Time Limit — Storage Cost Not Audited | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-CI-13` | iOS Targeted Gate `ITG-07` Requires the Person's Correction Before the Turn Settles, an Order the Live Attention Contract Does Not Promise; a Correction That Arrives After the Settlement Is Not Shown Live | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -4581,6 +4582,14 @@ The status is unchanged.
     runs' screenshots finds the same six cores moved by the same `0, −44` as main's PASS. The pan is not at fault; the
     case's identity rule now has fewer node cores to stand on in a crowded synthetic Thread. Neither the bounds nor the
     case changed.
+- **Progress note (`RECOVERY-01` Task 11, after its merge, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md).7 – §7.10).**
+  The Product Owner APPROVED EX-T11-03 (a) – (d); Task 11 merged via pull request #434 as `87219b70`. On head `4855c0ca`
+  (run 49271506640): iPhone 17 ar S-EXPANDED and S-CONV-ENTRY FAIL after a Maestro timeout (`exit 124`; both PASS on
+  `3339a475`, S-LAND expanding the same sheet in the same run); iPhone SE / 16e en X-PAN-ZOOMED NOT TESTED as before,
+  every other case PASS; **iPhone 17 en CANCELLED again (no macOS runner): NOT EXECUTED on any Task 11 head.** Its last PASS
+  is `d5bd6c87` (2026-12-08); main `b8eab425` failed P-TAP. **Carried obligation:** the first ordinary future CI cycle
+  that runs the World gate reads the iPhone 17 en cell; no dedicated cycle is started for it (the Product Owner,
+  2026-12-14).
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
@@ -5145,6 +5154,10 @@ waiting for a free slot at frame 5 (6.5 s in) after an 11.5 s warm-up; earlier r
 175. On the macOS host the same head passes it (120 / 120, 8.8 s), and without Task 11's correction the host stopped at
 frame 79. Export with audio was accepted on the physical iPhone (Task 11 acceptance test 3). The Replay gate's iPhone 17 en
 `C-SEEK-PLAYING` was NOT TESTED again on Maestro's late touches, as on Task 10's `4db42352`.
+
+*Progress note (`RECOVERY-01` Task 11, after its merge, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md).10):* the Product Owner
+APPROVED EX-T11-02 and EX-T11-04 and Task 11 merged via pull request #434 as `87219b70` (the tree equals the reviewed head `4855c0ca`). On `4855c0ca` both recurred with the same signatures; the
+export host tests were CANCELLED (no runner; PASS on `3339a475`).
 
 ### `QAN-BL-REPLAY-S9-01` — Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression
 
@@ -7637,6 +7650,10 @@ from the merge of pull request #432). Nothing here authorizes implementation (BG
 EX-T11-01 PROPOSED, not approved):* on pull request #434's head `3339a475` (run 49234942695) `ITG-T9` FAILED and `UT-1`
 FAILED (its flow exceeded its 120 s bound): the same signature as main `b8eab425` (run 48620891221) and Task 10's heads.
 
+*Progress note (`RECOVERY-01` Task 11, after its merge, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md).10):* the Product Owner
+APPROVED EX-T11-01 and EX-T11-05 and Task 11 merged via pull request #434 as `87219b70` (the tree equals the reviewed head `4855c0ca`). On `4855c0ca` the gate stopped earlier, at ITG-07, an
+ordering race admitted as `QAN-BL-CI-13`; `ITG-T9` was not reached there.
+
 ---
 
 ### `QAN-BL-VOICE-17` — Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone
@@ -7840,24 +7857,70 @@ Nothing here authorizes implementation (BG-07).
 
 ---
 
+### `QAN-BL-CI-13` — iOS Targeted Gate `ITG-07` Requires the Person's Correction Before the Turn Settles, an Order the Live Attention Contract Does Not Promise; a Correction That Arrives After the Settlement Is Not Shown Live
+
+- **Origin.** `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE, the iOS Targeted Gate on pull request #434's head
+  `4855c0ca` (run 49271506665, artifact 16748157286), compared with the passing run on `3339a475` (run 49234942695)
+  ([record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md).8, EX-T11-05). Admitted under BG-06 at the Product Owner's direction after the merge (2026-12-14), after the
+  identifier was checked free.
+- **Finding.**
+  - ITG-07 waits 60 s for the live attention lane to write the scenario's USER `SET` and then its correction
+    (`WITHDRAW`) (`scripts/ios-targeted-gate/run-live-call-gate.sh`, `07-written`).
+  - In both runs the `SET` is written at once, the person's turn commits while the scenario is still speaking, and each
+    later piece of evidence is admitted with a `DEFERRED_PERMIT` (a reply in its critical window), retried once a second,
+    until the turn's USER half is permitted about 10 s after the commit (10 330 ms passing, 10 701 ms failing).
+  - Passing: the correction was admitted 0.37 s before the permit; `WITHDRAW` and `SET` were written. Failing: it was
+    admitted 0.6 s after the settlement; migration 0204's one writer recorded it and refused its events
+    (`STALE_AFTER_SETTLEMENT`), as contracted ("no late evaluation overwrites newer understanding"). The settled turn's
+    own analysis holds that speech; the open `SET` expired with the call.
+  - No file of the API, the call, the lane, the mobile call or the gate differs between the two heads. Both runners
+    were heavily loaded (1-minute load up to 350 passing, 265 failing); load alone does not separate them.
+  - So the gate assumes an order the contract does not promise, and the same order can occur on a real phone: then the
+    person's correction is not shown live on the provisional mark. Existing behaviour since INTEL-LIVE-01, not Task 11's.
+- **Why not current work.** The Product Owner accepted EX-T11-05 and directed no product change, no new test and no CI
+  cycle at Task 11's merge (2026-12-14).
+- **Anti-duplication.** Checked against `QAN-BL-CI-12` (`ITG-T9`: language, in-call navigation, `UT-3`),
+  `QAN-BL-CI-04` (the World gate), `QAN-BL-CI-01` … `CI-11`, `QAN-BL-VOICE-12` / `VOICE-13` (call defects) and the
+  INTEL-LIVE-01 records (the lane's contract). None holds ITG-07's ordering or a correction after settlement.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`. The gate can turn red with correct code and hides the cases after it (ITG-08, 04, 09, 05, 06,
+  T9); the product effect is limited to the provisional live mark.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.**
+  1. The Product Owner decides whether a correction that arrives after the turn's settlement should still be shown live
+     (a product decision on the INTEL-LIVE-01 contract) or the settled record is enough.
+  2. ITG-07 then waits for what the contract promises in either order (no weaker check: the `SET` and the settled
+     record, or the correction, each asserted).
+  3. An iOS Targeted Gate run shows ITG-07 PASS with the cases after it executed.
+
+Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE after its merge (2026-12-14; pull request #434, `87219b70`).
+Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
 | `DEFERRED — OWNED` | 65 |
 | `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 33 |
+| `OPEN — UNASSIGNED` | 34 |
 | `CLOSED — TOMBSTONE` | 56 |
-| **Total** | **164** |
+| **Total** | **165** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 78 |
-| `MEDIUM` | 75 |
+| `MEDIUM` | 76 |
 | `LOW` | 9 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`RECOVERY-01` Task 11, QANDEEL iOS REAL EXPERIENCE, after its merge, 2026-12-14; pull request #434 as
+`87219b70`):* 165 items (164 before). Admitted under BG-06 (1, `OPEN — UNASSIGNED`, `MEDIUM`): `QAN-BL-CI-13`. None
+tombstoned or re-owned; no severity changed. Counted mechanically from the §4 index, one row per ID: 65 / 10 / 34 / 56 by
+status, 2 / 78 / 76 / 9 by severity.
 
 *Recount (`RECOVERY-01` Task 11, QANDEEL iOS REAL EXPERIENCE, its closure preparation, 2026-12-14; effective from the
 merge of its pull request):* 164 items (158 before). Tombstoned (1, `DEFERRED — OWNED` before): `QAN-BL-VOICE-17`.
@@ -10381,7 +10444,20 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   authorizes its start (BG-07).
 - **Index after this change: 158 items; 66 / 10 / 27 / 55 by status, 2 / 78 / 70 / 8 by severity.**
 
-### `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (closure preparation, 2026-12-14; effective from the merge of its pull request)
+### `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (closure preparation, 2026-12-14; CLOSED / MERGED via pull request #434 as `87219b70`, 2026-12-14)
+
+- **Lifecycle now:** `CLOSED / MERGED` via pull request #434 as `87219b70` (2026-12-14; squash; the tree equals the reviewed
+  head `4855c0ca`); not deployed; PRODUCTION RELEASE NOT AUTHORIZED. Exceptions EX-T11-01 … EX-T11-05 APPROVED by the
+  Product Owner (record §7.5, §7.10); none is a PASS. This post-merge closing record is local, to land with the next
+  task's first suitable change (the Product Owner: no separate pull request, no CI cycle).
+- **Admitted after the merge (BG-06):** `QAN-BL-CI-13` (`MEDIUM`, `OPEN — UNASSIGNED`): ITG-07's ordering and a correction
+  after settlement (record §7.8).
+- **Carried obligation (no item):** the iPhone 17 en World gate cell is read in the first ordinary future CI cycle
+  (`QAN-BL-CI-04` progress note).
+- **Index after the merge: 165 items; 65 / 10 / 34 / 56 by status, 2 / 78 / 76 / 9 by severity.**
+
+At the closure preparation:
+
 
 - **Lifecycle:** `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION`. Not merged. The task closes on the Product
   Owner's final authorization ([record](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md)).
