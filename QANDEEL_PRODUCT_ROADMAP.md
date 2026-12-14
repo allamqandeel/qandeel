@@ -1,5 +1,11 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-14, `RECOVERY-01` — CLOSED (the Product Owner's Final Closure Authorization).**
+> - 1 – 11: every `RECOVERY-01` task CLOSED / MERGED (#422 … #434); real experience accepted on Android and iOS.
+> - Next approved in sequence: **`INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`)**. Not started: its scope and execution contract are discussed and approved separately before any implementation.
+>
+> Unchanged: the approved providers; every exception, limit and carried obligation; every independent production-release blocker; no production deployment. PRODUCTION RELEASE NOT AUTHORIZED. This entry records sequencing; it authorizes no implementation.
+
 > **2026-12-14, `RECOVERY-01` — Task 11 CLOSED / MERGED (status only; no sequencing change).**
 > - 1 – 11: Tasks 1 – 11 CLOSED / MERGED (Task 11, QANDEEL iOS REAL EXPERIENCE, through pull request #434 as `87219b70`; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md)).
 > - Next: `RECOVERY-01`'s final closure, then `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`), each only on the Product Owner's authorization.

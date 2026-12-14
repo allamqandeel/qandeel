@@ -1,12 +1,18 @@
 # QANDEEL — Current State
 
+> **RECOVERY-01 — `CLOSED` (2026-12-14; the Product Owner's Final Closure Authorization).** Every executing task is merged (Tasks 1 – 11, pull requests #422 … #434; Task 11 as `87219b70`), and the real experience is accepted on Android (Task 10) and iOS (Task 11) under the decisions and exceptions recorded in their records. Not deployed. **PRODUCTION RELEASE NOT AUTHORIZED.**
+> - Kept unchanged: every approved exception, limit and carried obligation (the iPhone 17 en World gate cell is read in the first ordinary future CI cycle), and every production-release blocker (`QAN-BL-INTEL-07` CRITICAL, `QAN-BL-VOICE-10` and the rest).
+> - Every remaining known problem is an item of the [canonical backlog](docs/qandeel-canonical-backlog-v1.md) (165 items; 65 / 10 / 34 / 56); not every item has an owner (36 open items are `UNASSIGNED`). `QAN-BL-INTEL-05`, `QAN-BL-MOT-05` and `QAN-BL-NAV-05` still name a closed `RECOVERY-01` task as owner; their re-owning is the Product Owner's decision.
+> - **Next approved task: `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`). Not started: its scope and execution contract are discussed and approved separately first.**
+> - This closure is recorded locally, to land with the next task's first suitable change (no separate pull request, no CI).
+>
 > **RECOVERY-01 TASK 11 — QANDEEL iOS REAL EXPERIENCE — `CLOSED / MERGED` via pull request #434 as `87219b70` (2026-12-14; the tree equals the reviewed head `4855c0ca`; not deployed; PRODUCTION RELEASE NOT AUTHORIZED; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md)).**
 > - Accepted by the Product Owner (2026-12-14): the call experience, Cruz's voice, topics on the map, Replay and Export; interruption under its conditional deferral (`QAN-BL-VOICE-19`); the world's light correction (topic crowding stays `QAN-BL-VIS-06`).
 > - Implemented: iOS call audio (default session, WebRTC AEC3 on the microphone alone), the microphone's level, reply starts held only on evidence, permanent voice messages (0234, Android and iOS), Gemini 429 handling, the final call reliability correction (server-side), the Personal world's light correction at any number of topics (Android and iOS; proven headlessly from 4 to 500 synthetic topics) with a readable zoom caption, and the approved Copy Gate (English chip words capitalised; Arabic unchanged).
 > - CI: exceptions EX-T11-01 … EX-T11-05 APPROVED (none is a PASS). **Carried obligation:** the iPhone 17 en World gate cell, NOT EXECUTED on every Task 11 head, is read in the first ordinary future CI cycle (`QAN-BL-CI-04`); no dedicated cycle.
 > - Backlog: 165 items (65 / 10 / 34 / 56). At the closure preparation `QAN-BL-VOICE-17` was tombstoned and `QAN-BL-VIS-06`, `QAN-BL-VOICE-19`, `QAN-BL-VOICE-20`, `QAN-BL-VOICE-21`, `QAN-BL-LAUNCH-07`, `QAN-BL-PROD-14` admitted; after the merge `QAN-BL-CI-13` (ITG-07's ordering) admitted. `QAN-BL-INTEL-07` (CRITICAL) and `QAN-BL-VOICE-10` remain release blockers; every production-release blocker stands.
 > - The test environment's security cleanup is done (record §8); the Product Owner removes the test root certificate from the iPhone. This post-merge closing record is local, to land with the next task's first suitable change.
-> - **Next: `RECOVERY-01`'s final closure, then `INTEL-SEMANTIC-REVIEW-01`, each only on the Product Owner's authorization.**
+> - Next at the time: `RECOVERY-01`'s final closure (done, above), then `INTEL-SEMANTIC-REVIEW-01`.
 >
 > *Before the merge:* Task 11 was `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` (2026-12-14; branch `recovery/task-11-ios-real-experience`).
 

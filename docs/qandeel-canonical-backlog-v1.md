@@ -10481,6 +10481,35 @@ At the closure preparation:
     Owner inside this task, not residue.
 - **Index after this change: 164 items; 65 / 10 / 33 / 56 by status, 2 / 78 / 75 / 9 by severity.**
 
+### `RECOVERY-01` — FINAL CLOSURE (the Product Owner's Final Closure Authorization, 2026-12-14)
+
+- **Lifecycle:** `RECOVERY-01` is `CLOSED` as of 2026-12-14, on the Product Owner's formal authorization after review
+  of the final closure report. Every executing task is merged: Task 1 `REPLAY-RECOVERY-01` (#422, `2dd88a2d`), Task 2
+  `INTEL-RECOVERY-01` (#423, `82344540`), Task 3 `MAP-RECOVERY-01` (#424, `62cd3c7a`), Task 4
+  `LIVE-KNOWLEDGE-MOTION-01` (#425, `7b1b5fcb`), Task 5 `SEMANTIC-ZOOM-RICHNESS-01` (#426, `c2b5daec`), Task 6
+  `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (#427, `4c4102dc`), Task 7 `COSMOS-CAMERA-MOTION-UNIFICATION-01` (#428, `a0e263a3`;
+  closure #429), Task 8 `VOICE-RECOVERY` (#430, `f86d817d`), Task 9 (#431, `c5e4dd8a`), Task 9.1
+  `CALL-RELIABILITY-CLOSURE-01` (#432, `2fd1dd22`), Task 10 `QANDEEL-REAL-EXPERIENCE-02` (#433, `b8eab425`), Task 11
+  QANDEEL iOS REAL EXPERIENCE (#434, `87219b70`). The real experience is accepted on Android (Task 10) and on iOS
+  (Task 11) under the decisions and exceptions recorded in their records. Not deployed. PRODUCTION RELEASE NOT AUTHORIZED.
+- **Kept, unchanged:** every approved exception (each task's own record; none is a PASS), every limit, every carried
+  obligation (among them the iPhone 17 en World gate cell, read in the first ordinary future CI cycle, `QAN-BL-CI-04`)
+  and every production-release blocker, with its status, severity and owner (`QAN-BL-INTEL-07` CRITICAL among them).
+- **Residue.** Every remaining problem known to `RECOVERY-01` is an item of this backlog; no qualifying residue is left
+  only in a record, a report or a review. Not every item has an owner: 36 open items carry `UNASSIGNED` (BG-02: no owner
+  is invented).
+- **Items whose owner task is a closed `RECOVERY-01` task (named, not re-owned here; fields unchanged):**
+  - `QAN-BL-INTEL-07` (`VALIDATION — OPEN`, CRITICAL; owner `INTEL-RECOVERY-01`, "consolidates
+    INTEL-SEMANTIC-REVIEW-01"): the Product Owner names `INTEL-SEMANTIC-REVIEW-01` as the next approved task for it; it
+    takes the item at its own kickoff (BG-05), after its scope and execution contract are discussed and approved
+    separately. Not started; nothing here authorizes it (BG-07).
+  - `QAN-BL-INTEL-05` (`VALIDATION — OPEN`; owner `INTEL-RECOVERY-01`), `QAN-BL-MOT-05` (`DEFERRED — OWNED`; owner
+    `LIVE-KNOWLEDGE-MOTION-01`) and `QAN-BL-NAV-05` (`DEFERRED — OWNED`; owner `SEMANTIC-ZOOM-RICHNESS-01`): their owner
+    tasks are closed and they stay open with their exit criteria. Re-owning them (or recording them `UNASSIGNED`) is the
+    Product Owner's decision, a governance task, not made at this closure.
+- **Index unchanged by this closure: 165 items; 65 / 10 / 34 / 56 by status, 2 / 78 / 76 / 9 by severity.**
+- Local, by the Product Owner's direction: lands with the next task's first suitable change; no separate pull request, no CI.
+
 ## 8. What is deliberately not in this backlog
 
 - **Current unresolved blockers.** By BG-01 they do not belong here at all.
