@@ -170,6 +170,18 @@ repository (`E:/QANDEEL_REPORTS/TASK-11-IOS-REAL-EXPERIENCE/`); no personal conv
    held still wait for the person's next loud utterance (they join that turn); decided here only during a hold.
 6. **Latency** — speech end to QANDEEL's first audio was 2.3 – 3.3 s in acceptance call 3 of test 1 and 2.4 – 4.0 s in
    acceptance test 2 (for the cost and latency audit).
+   **The first reply of a call (Product Owner, 2026-12-14), from the stored evidence of every Task 11 call (no paid
+   request):** speech end to first audio, median 3.60 s for a call's first reply against 2.78 s for the later ones (14 and
+   80 replies). By stage, the first against the later medians: the call becomes ACTIVE in 0.32 s; the commit 0.81 against
+   0.80 s (no recognizer penalty); the brain's first sentence 0.69 against 0.66 s, and the speech request to the first
+   audio 0.99 against 0.85 s (the Task 10 warm-up of the brain's connection and the speech credential holds: no multi-second
+   first synthesis). The excess is in the turn's meaning-door embedding, which runs before the brain: after an idle of more
+   than five minutes it took 1.18 s (median, 21) against 0.33 s within a call, +0.87 s in four of the ten calls with a
+   heard first reply; three others carried a longer first commit (the person paused and went on). The embedding does not
+   use the call's warmed transport, but a new connection to that origin measures ~0.1 s (TCP + TLS) from this PC, so the
+   connection alone does not explain it: NOT changed on a guess. Measurements added for the next acceptance call (harness
+   only, content-free): every provider request's new or reused connection, connect and TLS time, time to headers and
+   OpenAI's own processing time; the call engine's endpoint, final, commit and first-audio events.
 
 ## 6. Cost
 
