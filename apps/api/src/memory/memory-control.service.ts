@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Optional } from '@nestjs/common';
-import { CognitionGateService } from '../cognition/cognition-gate.service';
+import { Injectable } from '@nestjs/common';
 import type { CreateMemoryInput, MemoryRecord, MemorySubject, MemoryType } from './memory.types';
 import { MemoryControlRepository } from './memory-control.repository';
 import {
@@ -18,7 +17,7 @@ import {
   voiceForgetQuestion, type MemoryControlLanguage,
 } from './memory-control.copy';
 import type {
-  MemoryCommandVoiceReader, MemoryCommandVoiceSource, MemoryControlKind, MemoryControlOutcome, MemoryControlPlan, NaturalReversal, PendingCorrectionSubjectClarification, PendingMemoryClarification,
+  MemoryCommandVoiceReader, MemoryCommandVoiceSource, MemoryControlKind, MemoryControlPlan, NaturalReversal, PendingCorrectionSubjectClarification, PendingMemoryClarification,
   PendingSubjectClarification,
 } from './memory-control.types';
 
@@ -61,20 +60,7 @@ export class MemoryControlService {
   constructor(
     private readonly repository: MemoryControlRepository,
     private readonly evaluator: MemoryWriteEvaluatorService,
-    // ISR-01 WP1.0 (0244): the person's FORGET becomes the suppression command; absent (tests), the erasure sweep records it.
-    @Optional() private readonly cognition?: CognitionGateService,
   ) {}
-
-  /**
-   * ISR-01 WP1.0 (0244): after the turn's own commit, a FORGOTTEN outcome (typed, or the answer that confirms a spoken
-   * FORGET) is recorded as the person's suppression command for exactly the forgotten Memory, so 0236's fences bind from
-   * its commit and 0237's erasure replaces the tombstone. Never throws; the reply and what the person sees are unchanged.
-   */
-  async recordCommittedDeletion(userId: string, sourceTurnId: string, outcome: MemoryControlOutcome): Promise<void> {
-    if (outcome !== 'FORGOTTEN' || !this.cognition) return;
-    // The gate never throws; this guard keeps the committed FORGET answered whatever happens (the sweep records it).
-    await this.cognition.recordPersonDeletions(userId, sourceTurnId).catch(() => undefined);
-  }
 
   /** S8B-03 (E13): the P-1 band confidences, read once; the startup check proves they equal the database constants. */
   private readonly machineAsrConfidence: MachineAsrMemoryConfidence = loadMachineAsrMemoryConfidence();
