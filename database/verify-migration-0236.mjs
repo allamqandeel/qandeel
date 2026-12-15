@@ -38,10 +38,12 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
 const b = new pg.Client({ connectionString: URL_ });
+const c = new pg.Client({ connectionString: URL_ }); // a second writer (D1)
 const q = (sql, v = []) => a.query(sql, v);
 const rows = async (sql, v = []) => (await a.query(sql, v)).rows;
 const one = async (sql, v = []) => (await rows(sql, v))[0];
@@ -86,7 +88,13 @@ const EXPECTED_TRIGGERS = {
 };
 const REWRITTEN = ['public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
   'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)', 'public.server_read_reading_embedding_work_v1(text,integer,integer)',
-  'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)'];
+  'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)',
+  'public.read_him_brain_context_for_turn_v1(uuid,uuid,uuid)', 'public.background_read_him_brain_context_source_v1(uuid)',
+  'public.get_user_current_personal_world_v1()', 'replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)',
+  'voice_private.settle_call_attention_half_v1(uuid,integer,text)', 'public.server_cognition_read_filter_v1(uuid,text,uuid[])'];
+/** The owner's own view never asks for usable knowledge (consent bars use, not the view); the reply / analysis readers do. */
+const OWNER_VIEW = ['public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', 'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)',
+  'public.get_user_current_personal_world_v1()', 'replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)'];
 
 // ------------------------------------------------------------------------------------------------------ the session helpers
 async function server(sql, v = [], c = a) {
@@ -284,7 +292,7 @@ async function memory(u) {
   return id;
 }
 const MODEL = 'text-embedding-3-small';
-const DIMS = 512;
+const DIMS = 768; // the one configuration valid both before 0216 (512 | 768 | 1536) and on pgvector (768)
 const VECTOR = Array.from({ length: DIMS }, () => 1 / Math.sqrt(DIMS));
 const work = async () => server('SELECT hypothesis_id, content_sha256 FROM public.server_read_reading_embedding_work_v1($1, $2, 64)', [MODEL, DIMS]);
 const embed = (u, entries) => server('SELECT public.server_record_reading_embeddings_v1($1, $2, $3, $4::jsonb) AS n', [u, MODEL, DIMS, JSON.stringify(entries)]);
@@ -295,9 +303,108 @@ async function newest(ids) {
   await q('COMMIT');
 }
 
+// ------------------------------------------------------------------------- the live call (verify-migration-0222.mjs's path)
+const LIVE = 'PERSONAL_LIVE_CALL';
+let liveGateOpened = false;
+async function openLiveGate() {
+  if (liveGateOpened) return;
+  await q("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 'verify-0236', 'real-PostgreSQL proof')", [LIVE]);
+  liveGateOpened = true;
+}
+async function closeLiveGate() {
+  if (!liveGateOpened) return;
+  await q("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'DISABLED', 'UNSATISFIED', 'verify-0236', 'closed again after the proof')", [LIVE]);
+  liveGateOpened = false;
+}
+const srv1 = async (sql, v = []) => (await server(sql, v))[0];
+/** An ACTIVE call of a new person, through the call's own commands. */
+async function activeCall() {
+  const u = await person();
+  const s = await newSession(u);
+  await openLiveGate();
+  assert.equal((await srv1('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [u, randomUUID(), await grantableVoiceConsent(srv1)])).outcome, 'GRANTED');
+  const call = randomUUID();
+  assert.equal((await srv1('SELECT * FROM public.server_begin_call_v1($1, $2, $3, $4)', [u, s, call, randomUUID()])).outcome, 'BEGUN');
+  const on = await srv1('SELECT * FROM public.server_activate_call_v1($1, $2, 1)', [u, call]);
+  assert.equal(on.outcome, 'ACTIVE');
+  return { u, s, call, recording: on.recording_id, epoch: 1, next: { USER: 0, QANDEEL: 0 }, end: { USER: 0, QANDEEL: 0 } };
+}
+async function audio(x, track, endMs) {
+  const r = await srv1('SELECT * FROM public.server_add_call_segment_v2($1, $2, $3, $4, $5, $6, $7, 4096, 20)',
+    [x.u, x.recording, x.epoch, track, x.next[track], x.end[track], endMs]);
+  assert.equal(r.outcome, 'ADDED');
+  x.next[track] += 1;
+  x.end[track] = endMs;
+}
+async function spokenTurn(x, content = 'fixture: spoken words') {
+  await audio(x, 'USER', x.end.USER + 1000);
+  const r = await srv1('SELECT * FROM public.server_commit_live_call_turn_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)',
+    [x.u, x.call, x.epoch, randomUUID(), randomUUID(), 'SPEECH', content, 'HIGH', x.end.USER - 1000, x.end.USER, [], randomUUID(), randomUUID()]);
+  assert.equal(r.outcome, 'COMMITTED');
+  assert.equal((await srv1('SELECT * FROM public.server_store_call_turn_safety_v1($1, $2, $3, $4)', [x.u, x.call, r.call_turn_index, 'ALLOW'])).outcome, 'STORED');
+  return { idx: r.call_turn_index, turn: r.turn_id, content, from: x.end.USER - 1000, to: x.end.USER };
+}
+async function playedReply(x, idx, text = 'fixture: a reply') {
+  assert.equal((await srv1('SELECT * FROM public.server_register_call_reply_segment_v1($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+    [x.u, x.call, x.epoch, idx, 0, text, 0, 400, []])).outcome, 'REGISTERED');
+  assert.equal((await srv1('SELECT * FROM public.server_finish_call_reply_generation_v1($1, $2, $3, $4, $5, $6)', [x.u, x.call, x.epoch, idx, 'COMPLETE', 400])).outcome, 'FINISHED');
+  const start = x.end.QANDEEL;
+  assert.equal((await srv1('SELECT * FROM public.server_confirm_call_playout_v1($1, $2, $3, $4, $5, $6)', [x.u, x.call, x.epoch, idx, 400, start])).outcome, 'ADVANCED');
+  await audio(x, 'QANDEEL', start + 400);
+  const closed = await srv1('SELECT * FROM public.server_close_live_call_exchange_v1($1, $2, $3, $4, $5, $6, $7)', [x.u, x.call, x.epoch, idx, 'PLAYED_OUT', randomUUID(), randomUUID()]);
+  assert.equal(closed.outcome, 'CLOSED');
+  return { turn: closed.assistant_turn_id, content: text };
+}
+const HALF_SQL = (() => {
+  const jsonb = new Set([9, 10, 11, 12, 13]);
+  return `SELECT * FROM public.server_commit_call_analysis_half_v1(${Array.from({ length: 40 }, (_, i) => (jsonb.has(i + 1) ? `$${i + 1}::jsonb` : `$${i + 1}`)).join(',')})`;
+})();
+/** The worker's claim of the session's head item (one worker token per call: the session lease stays with it); asserts the half. */
+async function claimHead(x, idx, half) {
+  x.worker ??= randomUUID();
+  const token = x.worker;
+  const r = await srv1('SELECT * FROM public.server_claim_call_analysis_item_v1($1, $2)', [x.s, token]);
+  assert.deepEqual([r.outcome, r.call_turn_index, r.half], ['CLAIMED', idx, half], JSON.stringify(r));
+  return token;
+}
+/** The half commit through the real entry point (the claim fence, then 0222's coordinator), on connection `on`. */
+async function commitHalf(x, token, idx, half, turn, content, { uncertain = false, on = a } = {}) {
+  const p = payload(content, randomUUID(), uncertain);
+  const [clock] = (await on.query('SELECT (SELECT nullif(current_sp, 0) FROM public.session_semantic_clocks WHERE session_id = $1) AS sp', [x.s])).rows;
+  const [world] = (await on.query('SELECT COALESCE((SELECT current_version FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1), 0)::text AS v', [x.u])).rows;
+  return (await server(HALF_SQL, [token, x.s, x.u, x.call, idx, half, turn, randomUUID(), JSON.stringify(p.units), JSON.stringify(p.bundles),
+    JSON.stringify(p.threads), JSON.stringify(p.lifecycles), JSON.stringify(p.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE,
+    ...CONTINUITY_PROVENANCE, 'live-focus-reducer-v1', clock.sp, world.v], on))[0];
+}
+const endCall = async (x) => assert.equal((await srv1('SELECT * FROM public.server_end_call_v1($1, $2, $3, $4)', [x.u, x.call, x.epoch, 'USER_ENDED'])).outcome, 'ENDED');
+/** A unit on an existing turn (the owner's fixture write, as units()), numbered on from the session's clock. */
+async function unitOn(u, s, turn) {
+  const sp = Number((await one('SELECT coalesce((SELECT current_sp FROM public.session_semantic_clocks WHERE session_id = $1), 0) AS sp', [s])).sp) + 1;
+  const [batch, unit] = [randomUUID(), randomUUID()];
+  await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256,
+             unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version)
+           VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`, [batch, u, s, turn, Buffer.from(`${s}:${turn}`)]);
+  await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality,
+             ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+           VALUES ($1, $2, $3, $4, $5, 'USER', 'RESOLVED', 'LIVE_CALL_SPEECH', 0, 0, 1, 'x', sha256(convert_to('x', 'UTF8')), $6)`, [unit, u, s, turn, batch, sp]);
+  await q(`INSERT INTO public.session_semantic_clocks (session_id, user_id, current_sp) VALUES ($1, $2, $3)
+           ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
+  return { id: unit, sp };
+}
+/** A turn's units and interpretations (as leftBy, for one turn). */
+const halfLeft = async (turn) => leftBy({ userTurn: turn, assistantTurn: turn });
+/** One provisional-attention evaluation through its writer (0204), on connection `on`. */
+const attend = (x, from, to, events, on = a) => server(`SELECT outcome FROM public.server_record_call_attention_evaluation_v1($1, $2, 1, 'USER', $3, $4, $5, $6, $7, 300, 1200, 900, 60, $8::jsonb)`,
+  [x.u, x.call, from, to, events ? 'DEVELOPMENTS' : 'NONE', to + 50, to + 400, events ? JSON.stringify(events) : null], on).then((r) => r[0].outcome);
+const setEvent = (key, anchor, evidence, threadRef = null) => ({ op: 'SET', subjectKey: key, label: `subject ${key}`, kind: 'TOPIC', confidence: 'HIGH', threadRef, anchorClockMs: anchor, evidenceClockMs: evidence });
+const attentionLeft = async (call) => one(`SELECT (SELECT count(*)::int FROM voice_private.call_attention_evaluations WHERE call_id = $1) AS evaluations,
+  (SELECT count(*)::int FROM voice_private.call_attention_events WHERE call_id = $1 AND op = 'SET') AS sets`, [call]);
+const settleHalf = (x, idx, half) => server('SELECT outcome, confirmed, expired FROM public.server_settle_call_attention_v1($1, $2, $3, $4)', [x.u, x.call, idx, half])
+  .then((r) => [r[0].outcome, r[0].confirmed, r[0].expired]);
+
 // ------------------------------------------------------------------------------------------------------------- catalogue
 async function catalogue(report) {
-  await report.section('C0 catalogue: the stamps, the 32 fence triggers, the precheck, the rewritten definitions', async () => {
+  await report.section('C0 catalogue: the stamps, the 32 fence triggers, the precheck and filters, the rewritten definitions, the lock order', async () => {
     const t = await one("SELECT c.relrowsecurity rls, pg_get_userbyid(c.relowner) owner FROM pg_class c WHERE c.oid = 'cognition_private.evidence_epochs'::regclass");
     assert.deepEqual(t, { rls: true, owner: 'postgres' });
     for (const role of ['anon', 'authenticated', 'service_role']) {
@@ -322,6 +429,17 @@ async function catalogue(report) {
       has_function_privilege('authenticated', p.oid, 'EXECUTE') au, has_function_privilege('anon', p.oid, 'EXECUTE') an FROM pg_proc p
       WHERE p.oid = 'public.server_cognition_evidence_v1(uuid,uuid[])'::regprocedure`);
     assert.deepEqual(pre, { d: true, o: 'postgres', s: true, au: false, an: false });
+    const view = await one(`SELECT p.prosecdef d, pg_get_userbyid(p.proowner) o, has_function_privilege('service_role', p.oid, 'EXECUTE') s,
+      has_function_privilege('authenticated', p.oid, 'EXECUTE') au, has_function_privilege('anon', p.oid, 'EXECUTE') an FROM pg_proc p
+      WHERE p.oid = 'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])'::regprocedure`);
+    assert.deepEqual(view, { d: true, o: 'postgres', s: true, au: false, an: false }, 'the owner-view filter is service_role only');
+    for (const fn of OWNER_VIEW) {
+      const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
+      assert.ok(!src.includes('knowledge_usable'), `${fn}: the owner's own view is not hidden by consent`);
+    }
+    const lock = (await one("SELECT prosrc s FROM pg_proc WHERE oid = 'cognition_private.lock_person_v1(uuid,boolean)'::regprocedure")).s;
+    assert.ok(lock.indexOf('pg_try_advisory_xact_lock') < lock.indexOf('pg_advisory_xact_lock(') && lock.indexOf('pg_advisory_xact_lock(') < lock.indexOf('FOR UPDATE'),
+      'the command tries the advisory lock without queueing, then waits; the head row after the advisory lock');
     assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'cognition_private'::regnamespace
       AND (has_function_privilege('service_role', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
            OR has_function_privilege('anon', p.oid, 'EXECUTE'))`), [], 'no application role executes a cognition_private internal');
@@ -456,6 +574,186 @@ async function writers(report) {
   });
 }
 
+// ------------------------------------------------------- the live call, the per-table races and the lock (real entry points)
+async function liveAndTables(report) {
+  await report.section('W6 RACE both orders, the call half through server_commit_call_analysis_half_v1: refused late, the units commit uncertain; the command waits', async () => {
+    const x = await activeCall();
+    const t1 = await spokenTurn(x);
+    const r1 = await playedReply(x, t1.idx);
+    assert.equal(await suppress(x.u, 'MEMORY', [randomUUID()]), 'SUPPRESSED'); // a deletion after the first exchange was said
+    const t2 = await spokenTurn(x);
+    const r2 = await playedReply(x, t2.idx);
+    await endCall(x); // the worker analyses a call's halves once the call no longer holds the session
+    // command-first: the first exchange's halves, analysed after the command, are refused; their evidence commits uncertain
+    let token = await claimHead(x, t1.idx, 'USER');
+    await q('BEGIN');
+    try { await discarded(() => commitHalf(x, token, t1.idx, 'USER', t1.turn, t1.content), 'DISCARD_CONSENT_CHANGED'); } finally { await q('ROLLBACK'); }
+    assert.deepEqual(await halfLeft(t1.turn), { units: 0, interpretations: 0, uncertain: 0 }, 'nothing of the late result');
+    assert.equal((await commitHalf(x, token, t1.idx, 'USER', t1.turn, t1.content, { uncertain: true })).outcome, 'COMMITTED', 'the provider-free completion');
+    assert.deepEqual(await halfLeft(t1.turn), { units: 1, interpretations: 0, uncertain: 1 }, 'the evidence commits with the explicit uncertain outcome');
+    token = await claimHead(x, t1.idx, 'ASSISTANT');
+    assert.equal((await commitHalf(x, token, t1.idx, 'ASSISTANT', r1.turn, r1.content, { uncertain: true })).outcome, 'COMMITTED');
+    // writer-first: the second exchange (said after the command) commits first; the deletion of the conversation waits for it
+    token = await claimHead(x, t2.idx, 'USER');
+    await q('BEGIN');
+    assert.equal((await commitHalf(x, token, t2.idx, 'USER', t2.turn, t2.content)).outcome, 'COMMITTED', 'permitted under the current epoch');
+    const waiting = await waitsOnLock(b);
+    const deletion = suppress(x.u, 'SESSION', [x.s]);
+    assert.ok(await waiting(), 'the deletion waits for the half\'s committing transaction');
+    await q('COMMIT');
+    assert.equal(await deletion, 'SUPPRESSED');
+    assert.deepEqual(await halfLeft(t2.turn), { units: 1, interpretations: 1, uncertain: 0 }, 'committed before the command: kept (and barred)');
+    token = await claimHead(x, t2.idx, 'ASSISTANT');
+    await q('BEGIN');
+    // its reply was said before the deletion of the conversation: the epoch decides first (DISCARD_SUPPRESSED is W8's and F1's)
+    try { await discarded(() => commitHalf(x, token, t2.idx, 'ASSISTANT', r2.turn, r2.content), 'DISCARD_CONSENT_CHANGED'); } finally { await q('ROLLBACK'); }
+    assert.equal((await commitHalf(x, token, t2.idx, 'ASSISTANT', r2.turn, r2.content, { uncertain: true })).outcome, 'COMMITTED', 'the barred conversation\'s evidence still commits');
+  });
+
+  await report.section('W7 RACE both orders, the live attention through server_record_call_attention_evaluation_v1 and its settlement: refused late; the settlement expires what it would confirm', async () => {
+    // writer-first, then command-first, on one call
+    const x = await activeCall();
+    const t1 = await spokenTurn(x);
+    await q('BEGIN');
+    assert.equal(await attend(x, 0, t1.to, [setEvent('first', t1.from, t1.to)]), 'RECORDED', 'permitted under the call\'s epoch');
+    const waiting = await waitsOnLock(b);
+    const deletion = suppress(x.u, 'MEMORY', [randomUUID()]);
+    assert.ok(await waiting(), 'the command waits for the evaluation\'s committing transaction');
+    await q('COMMIT');
+    assert.equal(await deletion, 'SUPPRESSED');
+    assert.deepEqual(await attentionLeft(x.call), { evaluations: 1, sets: 1 }, 'committed before the command: kept');
+    const t2 = await spokenTurn(x);
+    await q('BEGIN');
+    try { await discarded(() => attend(x, t1.to, t2.to, [setEvent('late', t2.from, t2.to)]), 'DISCARD_CONSENT_CHANGED'); } finally { await q('ROLLBACK'); }
+    assert.deepEqual(await attentionLeft(x.call), { evaluations: 1, sets: 1 }, 'the late evaluation records nothing (its coverage row neither)');
+    await endCall(x);
+    // the settlement (server_settle_call_attention_v1 -> settle_call_attention_half_v1, also the sweep's): it confirms a subject
+    // the turn's own topic layer carries only while the fence proceeds; otherwise the subject expires and the half still settles
+    const settled = async (barTopic) => {
+      const y = await activeCall();
+      const t = await spokenTurn(y);
+      const unit = await unitOn(y.u, y.s, t.turn);
+      const thread = await topic(y.u, y.s, unit);
+      assert.equal(await attend(y, 0, t.to, [setEvent('topic', t.from, t.to, thread)]), 'RECORDED');
+      if (barTopic) assert.equal(await suppress(y.u, 'THREAD', [thread]), 'SUPPRESSED');
+      await q("UPDATE voice_private.call_analysis_queue SET queue_state = 'COMPLETE', settled_at = clock_timestamp() WHERE call_id = $1 AND call_turn_index = $2 AND half = 'USER'", [y.call, t.idx]);
+      const out = await settleHalf(y, t.idx, 'USER');
+      await endCall(y);
+      return out;
+    };
+    assert.deepEqual(await settled(false), ['SETTLED', 1, 0], 'control: its topic confirms it');
+    assert.deepEqual(await settled(true), ['SETTLED', 0, 1], 'the deleted topic is never confirmed: the subject expires, the settlement still settles');
+  });
+
+  await report.section('W8 RACE both orders, hypothesis_updates and information_gaps under their execution: refused late; the command waits for a committing writer', async () => {
+    for (const [table, insert] of [
+      ['hypothesis_updates', (u, r) => q(`INSERT INTO public.hypothesis_updates (id, user_id, hypothesis_id, before_version, after_version, evidence_id, evidence_role)
+           VALUES (gen_random_uuid(), $1, $2, 1, 2, 'memory:' || gen_random_uuid()::text, 'SUPPORTING')`, [u, r])],
+      ['information_gaps', (u, r) => q(`INSERT INTO public.information_gaps (id, user_id, information_needed, why_it_matters, related_hypothesis_ids)
+           VALUES (gen_random_uuid(), $1, 'synthetic need', 'synthetic reason', ARRAY[$2::uuid])`, [u, r])],
+    ]) {
+      const u = await person();
+      const s = await newSession(u);
+      const r = await reading(u, s, `synthetic reading for ${table}`);
+      const count = async () => Number((await one(`SELECT count(*) n FROM public.${table} WHERE user_id = $1`, [u])).n);
+      // writer-first
+      const e1 = await exchange(u, s);
+      const x1 = await execution(e1);
+      await q('BEGIN');
+      await owned(x1);
+      await insert(u, r);
+      const waiting = await waitsOnLock(b);
+      const deletion = suppress(u, 'MEMORY', [randomUUID()]);
+      assert.ok(await waiting(), `${table}: the command waits for the writer's committing transaction`);
+      await q('COMMIT');
+      assert.equal(await deletion, 'SUPPRESSED');
+      assert.equal(await count(), 1, `${table}: committed before the command: kept`);
+      // command-first: the same execution, retried after the command
+      await q('BEGIN');
+      try { await owned(x1); await discarded(() => insert(u, r), 'DISCARD_CONSENT_CHANGED'); } finally { await q('ROLLBACK'); }
+      // a fresh execution of a turn said after the command, on a Reading deleted since
+      assert.equal(await suppress(u, 'READING', [r]), 'SUPPRESSED');
+      const x3 = await execution(await exchange(u, s));
+      await q('BEGIN');
+      try { await owned(x3); await discarded(() => insert(u, r), 'DISCARD_SUPPRESSED'); } finally { await q('ROLLBACK'); }
+      assert.equal(await count(), 1, `${table}: nothing late was recorded`);
+    }
+  });
+
+  await report.section('D1 LOCK ORDER: two writers and a command interleaved (the second writer holding a row the first needs) - no deadlock, no wait behind the command', async () => {
+    const u = await person();
+    const [s1, s2] = [await newSession(u), await newSession(u)];
+    const [e1, e2] = [await exchange(u, s1), await exchange(u, s2)];
+    const [x1, x2] = [await execution(e1), await execution(e2)];
+    const [r1, r2] = [await reading(u, s1, 'synthetic reading one'), await reading(u, s2, 'synthetic reading two')];
+    const row = 'SELECT id FROM public.conversation_sessions WHERE id = $1 FOR UPDATE';
+    const update = (on, rr) => on.query(`INSERT INTO public.hypothesis_updates (id, user_id, hypothesis_id, before_version, after_version, evidence_id, evidence_role)
+      VALUES (gen_random_uuid(), $1, $2, 1, 2, 'memory:' || gen_random_uuid()::text, 'SUPPORTING')`, [u, rr]);
+    const gap = (on, rr) => on.query(`INSERT INTO public.information_gaps (id, user_id, information_needed, why_it_matters, related_hypothesis_ids)
+      VALUES (gen_random_uuid(), $1, 'synthetic need', 'synthetic reason', ARRAY[$2::uuid])`, [u, rr]);
+    // writer A (a): inside the fence, the person's lock SHARED
+    await q('BEGIN');
+    await owned(x1);
+    await gap(a, r1);
+    // the command (b): a deletion; it must not queue in front of the second writer
+    const started = Date.now();
+    const deletion = suppress(u, 'MEMORY', [randomUUID()]);
+    await new Promise((r) => setTimeout(r, 150));
+    // writer B (c): first a data row, then its fenced write
+    await c.query('BEGIN');
+    await c.query(row, [s2]);
+    await c.query("SELECT set_config('qandeel.post_response_owner', $1, true)", [`${x2}:1`]);
+    const tB = Date.now();
+    await update(c, r2);
+    assert.ok(Date.now() - tB < 500, 'the second writer\'s shared request is granted at once (the command does not queue in front of it)');
+    // writer A now needs the row writer B holds: it waits for B, B commits, A commits, then the command
+    const aNeedsRow = a.query(row, [s2]);
+    await new Promise((r) => setTimeout(r, 100));
+    await c.query('COMMIT');
+    await aNeedsRow;
+    await q('COMMIT');
+    assert.equal(await deletion, 'SUPPRESSED', 'the command completes after both writers, with no deadlock');
+    assert.ok(Date.now() - started < 15000);
+    assert.equal(Number((await one(`SELECT (SELECT count(*) FROM public.information_gaps WHERE user_id = $1)
+      + (SELECT count(*) FROM public.hypothesis_updates WHERE user_id = $1) AS n`, [u])).n), 2, 'both writers committed');
+    await q('BEGIN');
+    try { await owned(x1); await discarded(() => gap(a, r1), 'DISCARD_CONSENT_CHANGED'); } finally { await q('ROLLBACK'); }
+  });
+
+  await report.section('F2 the read filters and the owner\'s personal world (A1-P7): a Reading barred by its conversation; a barred topic leaves the world, a barred origin hides QANDEEL\'s name', async () => {
+    const u = await person();
+    const s = await newSession(u);
+    const r = await reading(u, s, 'synthetic reading of the conversation');
+    const m = await memory(u);
+    const filter = async (fn, kind, ids) => (await server(`SELECT subject_id FROM public.${fn}($1, $2, $3)`, [u, kind, ids])).map((x) => x.subject_id);
+    assert.deepEqual(await filter('server_cognition_read_filter_v1', 'READING', [r]), [r]);
+    const other = await newSession(u);
+    const [u1, u1b] = await units(u, other, ['USER', 'USER']);
+    const [, , u2] = await units(u, s, ['USER', 'USER', 'USER']); // a third place: the homes are placed at (sp, 9)
+    const [kept, barred, foreign] = [await topic(u, other, u1), await topic(u, other, u1b), await topic(u, s, u2)];
+    const [n1] = await units(u, other, ['USER']);
+    const [n2] = await units(u, s, ['USER']);
+    assert.equal(await understand(u, kept, 'synthetic kept name', [], { s: other, sp: n1.sp }), 'RECORDED');
+    assert.equal(await understand(u, foreign, 'synthetic foreign name', [], { s, sp: n2.sp }), 'RECORDED');
+    const world = async () => {
+      const [w] = await asPerson(u, 'SELECT threads FROM public.get_user_current_personal_world_v1()');
+      return Object.fromEntries(w.threads.map((t) => [t.id, t.name.source]));
+    };
+    const before = await world();
+    assert.ok(kept in before && barred in before && foreign in before);
+    assert.equal(before[foreign], 'QANDEEL_NAME', 'control: the name shows before the deletion');
+    assert.equal(await suppress(u, 'SESSION', [s]), 'SUPPRESSED');
+    assert.deepEqual(await filter('server_cognition_read_filter_v1', 'READING', [r]), [], 'use: a Reading of a barred conversation is barred');
+    assert.deepEqual(await filter('server_cognition_suppression_filter_v1', 'READING', [r]), [], 'the owner\'s view: the same');
+    assert.deepEqual(await filter('server_cognition_suppression_filter_v1', 'MEMORY', [m]), [m]);
+    assert.equal(await suppress(u, 'THREAD', [barred]), 'SUPPRESSED');
+    const after = await world();
+    assert.ok(!(barred in after), 'a barred topic leaves the personal world');
+    assert.equal(after[kept], 'QANDEEL_NAME', 'a topic of another conversation keeps its name');
+    assert.ok(foreign in after && after[foreign] === 'NONE', 'a topic established in a barred conversation shows no name or wording from it');
+  });
+}
+
 // ---------------------------------------------------------- pause, resume, withdraw (a committed synthetic consent text)
 async function consent(report) {
   await q("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي للاختبار', 'synthetic test consent text')", [TEXT_VERSION]);
@@ -528,9 +826,36 @@ async function consent(report) {
     const next = await exchange(u, s);
     await discardedNow(() => commitExchange(next), 'DISCARD_NOT_PERMITTED');
   });
+
+  await ownerView(report, granted);
 }
 
 // ------------------------------------------------------------------------------------------------------- the read fences
+/** P4 (run inside consent()): withdrawal bars USE, never the owner's own view. */
+async function ownerView(report, granted) {
+  await report.section('P4 WITHDRAW bars use, not the owner\'s view: the reply context and the use filter supply nothing; the topic page, the relations, the world and the owner filter still show', async () => {
+    const u = await granted();
+    const s = await newSession(u);
+    const [u1, u2] = await units(u, s, ['USER', 'USER']);
+    const [t1, t2] = [await topic(u, s, u1), await topic(u, s, u2)];
+    const r = await reading(u, s, 'synthetic reading kept in view');
+    await bind(u, s, t1, r, u1.sp);
+    const [u3] = await units(u, s, ['USER']);
+    assert.equal(await understand(u, t1, 'synthetic topic', [{ relatedThreadId: t2, relation: 'RELATED' }], { s, sp: u3.sp }), 'RECORDED');
+    const m = await memory(u);
+    const filter = async (fn, kind, ids) => (await server(`SELECT subject_id FROM public.${fn}($1, $2, $3)`, [u, kind, ids])).map((x) => x.subject_id);
+    assert.deepEqual(await contextOf(u, s), [r]);
+    assert.equal((await command('server_withdraw_cognitive_consent_v1', u)).rows[0].outcome, 'WITHDRAWN');
+    assert.deepEqual(await contextOf(u, s), [], 'the reply context: nothing');
+    assert.deepEqual(await filter('server_cognition_read_filter_v1', 'MEMORY', [m]), [], 'use: nothing');
+    assert.deepEqual(await filter('server_cognition_suppression_filter_v1', 'MEMORY', [m]), [m], 'the owner\'s view: still shown');
+    assert.deepEqual(await topicKnowledge(u, t1), [r], 'the topic page: still shown');
+    assert.equal((await relationsOf(u, [t1, t2])).length, 1, 'the relations: still shown');
+    const [w] = await asPerson(u, 'SELECT threads FROM public.get_user_current_personal_world_v1()');
+    assert.deepEqual(w.threads.map((t) => t.id).sort(), [t1, t2].sort(), 'the personal world: still shown');
+  });
+}
+
 async function reads(report) {
   await report.section('F1 the read fences at read time (A1-P7): Readings, Memory links, topics, relations, conversations', async () => {
     const u = await person();
@@ -645,7 +970,8 @@ async function removeText() {
 }
 
 runVerifier('0236', async (setStage) => {
-  await a.connect(); await b.connect();
+  await a.connect(); await b.connect(); await c.connect();
+  await c.query("SET lock_timeout = '20s'");
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '120s'");
   await b.query('SET ROLE service_role'); await b.query("SET lock_timeout = '20s'");
   assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the verifier runs on a database whose catalogue is empty');
@@ -656,6 +982,7 @@ runVerifier('0236', async (setStage) => {
   setStage('catalogue'); await catalogue(report);
   setStage('transition'); await transition(report);
   setStage('writers'); await writers(report);
+  setStage('live and tables'); await liveAndTables(report); await closeLiveGate();
   setStage('reads'); await reads(report);
   setStage('controls'); await controls(report);
   setStage('consent'); await consent(report);
@@ -670,7 +997,7 @@ runVerifier('0236', async (setStage) => {
   report.print();
   report.assertAllPassed();
 }, async () => {
-  try { await q('ROLLBACK').catch(() => undefined); await erase('cleanup'); await removeText(); } finally {
-    await a.end().catch(() => undefined); await b.end().catch(() => undefined);
+  try { await q('ROLLBACK').catch(() => undefined); await c.query('ROLLBACK').catch(() => undefined); await closeLiveGate(); await erase('cleanup'); await removeText(); } finally {
+    await a.end().catch(() => undefined); await b.end().catch(() => undefined); await c.end().catch(() => undefined);
   }
 });
