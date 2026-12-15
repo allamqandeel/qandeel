@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { MEMORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import {
   memoryContextFixedBytes,
@@ -49,7 +50,14 @@ interface RankedMemory extends Candidate { relevance: number; score: number }
 
 @Injectable()
 export class MemoryRetrieverService {
-  constructor(private readonly runtime: MemoryRuntimeService) {}
+  constructor(private readonly runtime: MemoryRuntimeService, @Optional() private readonly cognition?: CognitionGateService) {}
+
+  /** ISR-01 WP1.0 (0236): the reply context's read fence - only the Memories that may be USED now (consent and marks). */
+  private async usable<T>(userId: string, rows: readonly T[] | undefined, id: (row: T) => string): Promise<T[] | undefined> {
+    if (!this.cognition || rows === undefined || rows.length === 0) return rows === undefined ? undefined : [...rows];
+    const allowed = new Set(await this.cognition.usable(userId, 'MEMORY', rows.map(id)));
+    return rows.filter((row) => allowed.has(id(row)));
+  }
 
   shouldRetrieve(content: string): boolean {
     const normalized = normalize(content);
@@ -70,10 +78,16 @@ export class MemoryRetrieverService {
   async retrieve(userId: string, accessToken: string, content: string): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
     const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
-    const [knowledge, recent, semantic] = await Promise.all([
+    const [unfencedKnowledge, unfencedRecent, semantic] = await Promise.all([
       this.knowledge(accessToken),
       recall ? this.runtime.listActiveForUser(userId, accessToken, MEMORY_CANDIDATE_LIMIT) : Promise.resolve([]),
       terms.length > 0 ? this.semantic(userId, accessToken, terms) : Promise.resolve([]),
+    ]);
+    // ISR-01 WP1.0 (0236): the knowledge picture (personal_knowledge_sources_v2) and the recall path supply nothing deleted,
+    // and nothing at all while the person's consent bars use (the semantic path is fenced in its repository).
+    const [knowledge, recent] = await Promise.all([
+      this.usable(userId, unfencedKnowledge, (row) => row.id),
+      this.usable(userId, unfencedRecent, (memory) => memory.id).then((rows) => rows ?? []),
     ]);
     if (knowledge === undefined) return recall || terms.length > 0 ? this.degraded(accessToken, content, recent, semantic) : [];
     // RECOVERY-01 Task 9 (WP-E, G2): the knowledge read is bounded (PERSONAL_KNOWLEDGE_SOURCE_LIMIT), so a recalled Memory

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { MemoryDataApiService } from './memory-data-api.service';
 import { withMemorySubject } from './memory-subject';
 import { MEMORY_SOURCES, MEMORY_TYPES, type MemoryRecord, type PersonalKnowledgeSource, type SemanticMemoryCandidate } from './memory.types';
@@ -8,7 +9,7 @@ import { MEMORY_SOURCES, MEMORY_TYPES, type MemoryRecord, type PersonalKnowledge
 // caller's own token and RLS; it writes nothing and no definer is involved.
 @Injectable()
 export class MemoryRetrievalIndexRepository {
-  constructor(private readonly dataApi: MemoryDataApiService) {}
+  constructor(private readonly dataApi: MemoryDataApiService, @Optional() private readonly cognition?: CognitionGateService) {}
 
   // S8A-03 CP2 (migration 0171): the semantic read. SECURITY INVOKER under the caller's own RLS, and eligibility
   // (ACTIVE, unexpired, the caller's own) is decided from public.memories at read time - never from the index. A row
@@ -18,12 +19,17 @@ export class MemoryRetrievalIndexRepository {
       method: 'POST', body: JSON.stringify({ p_terms: terms, p_limit: limit }),
     });
     if (!Array.isArray(rows)) throw new Error('MEMORY_SEMANTIC_READ_INTEGRITY');
-    return rows.map((row: Record<string, unknown>) => {
+    const candidates = rows.map((row: Record<string, unknown>) => {
       if (row?.user_id !== userId || row.status !== 'ACTIVE' || typeof row.hits !== 'number' || typeof row.unsettled !== 'boolean' ||
           !(row.slot === null || typeof row.slot === 'string')) throw new Error('MEMORY_SEMANTIC_READ_INTEGRITY');
       const { hits, slot, unsettled, ...memory } = row;
       return { memory: withMemorySubject(memory as unknown as MemoryRecord), hits: hits as number, slot: slot as string | null, unsettled: unsettled as boolean };
     });
+    // ISR-01 WP1.0 (0236): the read fence - only the Memories that may be used now (consent state, suppression marks at
+    // read time). FAIL-CLOSED: the gate supplies nothing when it cannot answer.
+    if (!this.cognition || candidates.length === 0) return candidates;
+    const usable = new Set(await this.cognition.usable(userId, 'MEMORY', candidates.map((candidate) => candidate.memory.id)));
+    return candidates.filter((candidate) => usable.has(candidate.memory.id));
   }
 
   // S8A-03 Living Personal Memory (migration 0172): the rows the knowledge picture is projected from. SECURITY INVOKER

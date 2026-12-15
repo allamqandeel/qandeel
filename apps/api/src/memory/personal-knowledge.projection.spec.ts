@@ -219,6 +219,19 @@ describe('S8A-03 Living Personal Memory - the read path', () => {
     await pending;
   });
 
+  // ISR-01 WP1.0 (0236): the reply context's read fence - only what may be USED now (the marks and the consent state).
+  it('ISR-01: supplies only the knowledge the cognition gate allows: a deleted Memory never, and nothing while use is barred', async () => {
+    const [kept, deleted] = [row('أنا ساكن في المعادي.', { slot: 'RESIDENCE' }), row('شغلي في المستشفى.', { slot: 'WORK' })];
+    const usable = jest.fn(async (_u: string, _k: string, ids: readonly string[]) => ids.filter((x) => x !== deleted.id));
+    const r = runtime(async () => [kept, deleted]);
+    const context = await new MemoryRetrieverService(r as unknown as MemoryRuntimeService, { usable } as never).retrieve('user-a', 'token-a', 'تمام');
+    expect(contents(context)).toEqual([kept.content]);
+    expect(usable).toHaveBeenCalledWith('user-a', 'MEMORY', [kept.id, deleted.id]);
+    const barred = await new MemoryRetrieverService(runtime(async () => [kept, deleted]) as unknown as MemoryRuntimeService, { usable: jest.fn(async () => []) } as never)
+      .retrieve('user-a', 'token-a', 'تمام');
+    expect(barred).toEqual([]);
+  });
+
   it('is fail-soft: a failed knowledge read with nothing to serve serves nothing, and reads no standing', async () => {
     const r = { ...runtime(async () => { throw new Error('PERSONAL_KNOWLEDGE_READ_INTEGRITY'); }), readHistoricalMemoryIds: jest.fn() };
     await expect(new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', 'تمام')).resolves.toEqual([]);

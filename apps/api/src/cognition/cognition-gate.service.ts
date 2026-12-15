@@ -51,6 +51,42 @@ export class CognitionGateService {
     }
   }
 
+  /**
+   * WP1.0 (migration 0236): the OWNER'S VIEW of their own records - of the given subjects, those not barred by a
+   * suppression mark (a deleted item or conversation; a Reading also by its conversation's mark), whatever the consent
+   * state: a pause or a withdrawal bars use, not the person's own view. FAIL-CLOSED: nothing when it cannot answer.
+   */
+  async unsuppressed(userId: string, kind: SuppressionKind, ids: readonly string[]): Promise<string[]> {
+    const unique = [...new Set(ids)].filter((id) => UUID.test(id));
+    if (unique.length === 0) return [];
+    if (unique.length > 2000) throw new Error('COGNITION_READ_FILTER_TOO_MANY');
+    try {
+      const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_cognition_suppression_filter_v1', { p_user_id: userId, p_subject_kind: kind, p_subject_ids: unique });
+      const allowed = new Set((Array.isArray(rows) ? rows : []).map((r) => r.subject_id));
+      return ids.filter((id, i) => allowed.has(id) && ids.indexOf(id) === i);
+    } catch {
+      this.logger.warn('cognition suppression filter unavailable: nothing is shown');
+      return [];
+    }
+  }
+
+  /**
+   * WP1.0 (migration 0236): may work that rests on this evidence (turn or call ids) begin now? PROCEED, or the write
+   * fence's refusal the commit would meet (the evidence stamped in a paused period, an epoch changed since, a barred
+   * conversation). A precheck only: the committing transaction's fence decides. FAIL-CLOSED: unanswerable is UNAVAILABLE.
+   */
+  async evidence(userId: string, evidenceIds: readonly string[]): Promise<EvidenceOutcome> {
+    const ids = [...new Set(evidenceIds)];
+    if (!UUID.test(userId) || ids.length === 0 || ids.length > 16 || !ids.every((id) => UUID.test(id))) return 'UNAVAILABLE';
+    try {
+      const outcome = await this.serverApi.rpc<unknown>('server_cognition_evidence_v1', { p_user_id: userId, p_evidence_ids: ids });
+      return (EVIDENCE_OUTCOMES as readonly unknown[]).includes(outcome) ? (outcome as EvidenceOutcome) : 'UNAVAILABLE';
+    } catch {
+      this.logger.warn('cognition evidence fence unavailable: no analysis begins');
+      return 'UNAVAILABLE';
+    }
+  }
+
   async mode(userId: string, responsibility: CognitiveResponsibility): Promise<ActivationMode> {
     try {
       const rows = await this.serverApi.rpc<{ mode: string }[]>('server_activation_mode_v1', { p_user_id: userId, p_responsibility: responsibility });
@@ -76,6 +112,9 @@ export class CognitionGateService {
     return id;
   }
 }
+
+export const EVIDENCE_OUTCOMES = ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'] as const;
+export type EvidenceOutcome = (typeof EVIDENCE_OUTCOMES)[number];
 
 function closed(): CognitionWorkPermit {
   return { permitted: false, consentState: 'UNAVAILABLE', epoch: null };

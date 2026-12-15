@@ -1,4 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { noteCognitionDiscardIdentity } from '../cognition/cognition-discard';
 
 /**
  * T-03B1b2 - the bounded, OPAQUE upstream failure identity of a Data API
@@ -53,6 +54,8 @@ export async function parseDataApiUpstreamIdentity(response: Response): Promise<
     const record = body as Record<string, unknown>;
     const databaseCode = boundedIdentityValue(record.code);
     const databaseMessage = boundedIdentityValue(record.message);
+    // ISR-01 WP1.0 (0236): the write fence's refusal reaches an owner's discard scope (code and fixed message only).
+    noteCognitionDiscardIdentity(databaseCode, databaseMessage);
     return {
       ...(databaseCode !== undefined ? { databaseCode } : {}),
       ...(databaseMessage !== undefined ? { databaseMessage } : {}),
