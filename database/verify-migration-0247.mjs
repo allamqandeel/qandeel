@@ -37,6 +37,7 @@ import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
+import { derivedBar0262Applied } from './isr-01-0262-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -260,7 +261,15 @@ async function catalogue(report) {
     }
     assert.match(await src('public.list_conversation_sessions_v1(integer)'), /subject_barred_v1\(u, 'SESSION', s\.id\)/u);
     const step = await src('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)');
-    for (const needle of ['erasure_reevaluate_evidence_items_v1(p_run)', 'erasure_reevaluate_kept_readings_v1(p_run)', 'erasure_evidence_items_v1(r)',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (§6A / DEC-14, 2026-12-15; a declared re-anchor): once 0262 is
+    // applied the kept-Reading re-evaluation is made once at the run's completion (erase_run_v1), after its kept Memories are
+    // read again, not at step 7 while the run is open (a derived-barred Reading would be refused by the write fence there).
+    if (await derivedBar0262Applied(rows)) {
+      assert.ok(!step.includes('erasure_reevaluate_kept_readings_v1('), 'the step no longer re-evaluates while the run is open');
+      assert.equal((await src('cognition_private.erase_run_v1(uuid,integer)')).split('erasure_reevaluate_kept_readings_v1(v_run)').length - 1, 1,
+        'the run completion re-evaluates the kept Readings once');
+    } else assert.ok(step.includes('erasure_reevaluate_kept_readings_v1(p_run)'), 'the live erasure step carries erasure_reevaluate_kept_readings_v1(p_run)');
+    for (const needle of ['erasure_reevaluate_evidence_items_v1(p_run)', 'erasure_evidence_items_v1(r)',
       'erasure_understanding_revisions_v1(r)', 'erase_knowledge_embeddings_v1(p_run)', 'erasure_hearing_sessions_v1(r)', 'erasure_episode_sessions_v1(r)',
       'erasure_withdraw_replays_v1(p_run)', 'erase_session_replays_and_voice_v1(p_run)']) {
       assert.ok(step.includes(needle), `the live erasure step carries ${needle} (this and every earlier counted edit)`);
