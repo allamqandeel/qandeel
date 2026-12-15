@@ -3,7 +3,7 @@
 //
 //   C0  catalogue: both tables default-deny, postgres-owned, no role privilege; the episodes registered ACCOUNT_CASCADE and
 //       cascading from the account, the conversation, the call and the turns; the derived-only guard, the evidence-form
-//       write fence (BEFORE INSERT), the one-row policy and its silence in force (5 min, EPISODE_V1: 0240's initial 30 min, set to 5 by 0246, PO DEC-02); the derive and read
+//       write fence (BEFORE INSERT), the one-row policy and its silence in force (5 min, EPISODE_V1: 0240's initial 30 min, set to 5 by 0245, PO DEC-02); the derive and read
 //       functions service_role's only; no application role executes a cognition_private internal; OFF THE HOT PATH and
 //       NEVER A GATE: no trigger outside the episode tables and no function outside 0240's own family and 0237's two
 //       erasure functions reads the episodes; 0236's knowledge write fence still guards exactly its 32 relations; 0237's
@@ -59,8 +59,8 @@ const committedUsers = [];
 const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9240';
 let textInstalled = false;
 const MIN = 60_000;
-// ISR-01 DEC-02 (migration 0246): the silence in force is 5 minutes (0240 began at a conservative 30, flagged for the PO).
-// RE-ANCHORED by 0246 (was: 30 * MIN, 'INITIAL_CONSERVATIVE_DEFAULT'); every assertion below keeps its strength.
+// ISR-01 DEC-02 (migration 0245): the silence in force is 5 minutes (0240 began at a conservative 30, flagged for the PO).
+// RE-ANCHORED by 0245 (was: 30 * MIN, 'INITIAL_CONSERVATIVE_DEFAULT'); every assertion below keeps its strength.
 const SILENCE = 5 * MIN;
 const DEFAULT_REASON = 'PO_DEC_02_FIVE_MINUTES';
 const T0 = Date.parse('2026-03-02T09:00:00.000Z');
@@ -209,7 +209,7 @@ async function catalogue(report) {
     assert.deepEqual(await trig('cognition_private.guard_episode_record_v1()', 2 | 8 | 16), [TABLES[0]], 'derived-only: BEFORE UPDATE OR DELETE');
     assert.deepEqual(await trig('cognition_private.guard_episode_policy_v1()', 2 | 4 | 8), [TABLES[1]], 'the policy is one row');
     assert.deepEqual(await one('SELECT rule_version, silence_ms, reason FROM cognition_private.episode_policy'),
-      { rule_version: 'EPISODE_V1', silence_ms: SILENCE, reason: DEFAULT_REASON }, 'the silence in force: 5 minutes (DEC-02, 0246)');
+      { rule_version: 'EPISODE_V1', silence_ms: SILENCE, reason: DEFAULT_REASON }, 'the silence in force: 5 minutes (DEC-02, 0245)');
     for (const fn of SERVER_FNS) {
       const p = await one(`SELECT has_function_privilege('service_role', $1, 'EXECUTE') s, has_function_privilege('authenticated', $1, 'EXECUTE') au,
                                   has_function_privilege('anon', $1, 'EXECUTE') an, p.prosecdef d, p.proconfig = ARRAY['search_path=""']::text[] cfg FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]);
@@ -317,7 +317,7 @@ async function rules(report) {
       (e) => e.code === '55000', 'the policy is one row');
     await assert.rejects(q('DELETE FROM cognition_private.episode_policy'), (e) => e.code === '55000');
     try {
-      // RE-ANCHORED by 0246 (was: 10 min against 30): a shorter silence than the one in force, 2 min against 5.
+      // RE-ANCHORED by 0245 (was: 10 min against 30): a shorter silence than the one in force, 2 min against 5.
       assert.deepEqual(await setSilence(2 * MIN), { outcome: 'CHANGED', silence_ms: 2 * MIN });
       const out = await derive(u, s);
       assert.equal(out.silence_ms, 2 * MIN);
@@ -334,7 +334,7 @@ async function rules(report) {
 
   await report.section('E4 deterministic re-derivation: same evidence, same episodes - twice, after a loss, in another write order', async () => {
     const u = await person();
-    // RE-ANCHORED by 0246 (was: + 10 / 20 / 21 / 25 * MIN and 4 * MIN, fractions of the 30-minute silence): the same timeline
+    // RE-ANCHORED by 0245 (was: + 10 / 20 / 21 / 25 * MIN and 4 * MIN, fractions of the 30-minute silence): the same timeline
     // in fractions of the silence in force (S/3, 2S/3), so every relation of the original holds (a gap under the silence, a
     // call that starts before the run's silence ends: CALL_STARTED).
     const third = SILENCE / 3;

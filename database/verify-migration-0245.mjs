@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0246 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1 completion, PO decision DEC-02: the
+// Real-PostgreSQL verifier for migration 0245 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1 completion, PO decision DEC-02: the
 // episode silence is five minutes). Synthetic data only: no provider is called; the turns hold placeholder text.
 //
 //   P1  the policy: one row, EPISODE_V1, 300 000 ms, reason PO_DEC_02_FIVE_MINUTES, set through 0240's own operator act;
@@ -239,9 +239,9 @@ async function scenarios(report) {
     assert.ok(body.includes('episode_policy'), 'the derivation reads the policy in force (no constant)');
     await q('BEGIN');
     try {
-      assert.deepEqual({ ...(await one('SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, $2)', [7 * MIN, 'VERIFY_0246'])) },
+      assert.deepEqual({ ...(await one('SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, $2)', [7 * MIN, 'VERIFY_0245'])) },
         { outcome: 'CHANGED', silence_ms: 7 * MIN }, 'still tunable by the same act');
-      await assert.rejects(q('SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, $2)', [59_999, 'VERIFY_0246']), 'under 1 minute refused');
+      await assert.rejects(q('SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, $2)', [59_999, 'VERIFY_0245']), 'under 1 minute refused');
     } finally { await q('ROLLBACK'); }
     assert.equal((await one('SELECT silence_ms FROM cognition_private.episode_policy')).silence_ms, SILENCE, 'the rollback keeps 5 minutes');
   });
@@ -346,7 +346,7 @@ async function scenarios(report) {
     const only = await turn(t1.u, fresh, 0); // committed before the mutant: a new conversation of the same person
     await q('BEGIN');
     try {
-      await q(`CREATE FUNCTION public.verify_0246_episode_ends_topic() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+      await q(`CREATE FUNCTION public.verify_0245_episode_ends_topic() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
                BEGIN
                  PERFORM set_config('session_replication_role', 'replica', true);
                  UPDATE public.thread_reading_bindings SET unbound_sp = 2, unbound_event_sequence = 1 WHERE user_id = NEW.user_id AND unbound_sp IS NULL
@@ -354,14 +354,14 @@ async function scenarios(report) {
                  PERFORM set_config('session_replication_role', 'origin', true);
                  RETURN NEW;
                END$$`);
-      await q(`CREATE TRIGGER verify_0246_episode_ends_topic AFTER INSERT ON cognition_private.conversation_episodes
-               FOR EACH ROW EXECUTE FUNCTION public.verify_0246_episode_ends_topic()`);
+      await q(`CREATE TRIGGER verify_0245_episode_ends_topic AFTER INSERT ON cognition_private.conversation_episodes
+               FOR EACH ROW EXECUTE FUNCTION public.verify_0245_episode_ends_topic()`);
       await assert.rejects(catalogueCheck(), /only 0240's family/, 'S1 detects a function outside the family reading the episodes');
       await assert.rejects(continuity(t1.u, fresh, { turns: 1, expected: [[1, 'MESSAGE_RUN', only, only, 1, at(SILENCE), 'SILENCE']], before: t1.before }), /topic side \(bindings\)/,
         'T1\'s continuity check detects the topic ended by an episode');
       assert.notEqual((await topicSide(t1.u)).bindings, t1.before.bindings, 'the mutant did unbind the Reading');
     } finally { await q('ROLLBACK'); }
-    assert.equal((await one("SELECT count(*)::int n FROM pg_proc WHERE proname = 'verify_0246_episode_ends_topic'")).n, 0, 'the mutant is gone');
+    assert.equal((await one("SELECT count(*)::int n FROM pg_proc WHERE proname = 'verify_0245_episode_ends_topic'")).n, 0, 'the mutant is gone');
     assert.equal((await topicSide(t1.u)).bindings, t1.before.bindings, 'restored: the Reading stays bound');
   });
 
@@ -369,7 +369,7 @@ async function scenarios(report) {
     assert.ok(b1, 'B1 ran');
     await q('BEGIN');
     try {
-      await q('SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, $2)', [30 * MIN, 'VERIFY_0246_CONTROL']);
+      await q('SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, $2)', [30 * MIN, 'VERIFY_0245_CONTROL']);
       await derive(b1.u, b1.s);
       const got = await runs(b1.s);
       assert.notDeepEqual(got, b1.expected, 'the 30-minute silence no longer splits at 5:00 / 5:01 (B1\'s assertion would fail)');
@@ -396,11 +396,11 @@ async function erase(label = 'A1') {
   }
 }
 
-runVerifier('0246', async (setStage) => {
+runVerifier('0245', async (setStage) => {
   await a.connect();
   await q("SET lock_timeout = '20s'");
   await q("SET statement_timeout = '120s'");
-  const report = createScenarioReport('0246', {
+  const report = createScenarioReport('0245', {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
   });
