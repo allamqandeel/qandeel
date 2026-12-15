@@ -187,11 +187,13 @@ describe('ISR-01 S1-D — the copy gate', () => {
     expect(Object.keys(copy).sort()).toEqual([...UNDERSTANDING_DELETION_COPY_GATE.arabicApproved, ...UNDERSTANDING_DELETION_COPY_GATE.reused].sort());
   });
 
-  it('the gate: Arabic APPROVED (its source named), English PROPOSED - never English approved', () => {
+  // ISR-01 ARC 1 G2 Closure (the PO, 2026-12-15: "All 31 English DEC-22 strings are APPROVED verbatim"): both languages APPROVED.
+  it('the gate: Arabic APPROVED (its source named), English APPROVED - no row left PROPOSED', () => {
     expect(UNDERSTANDING_DELETION_COPY_GATE.approvedSource).toBe('PO Final Decisions & G2 Closure Directions, 2026-12-15');
-    expect(UNDERSTANDING_DELETION_COPY_GATE.status).toMatch(/^ARABIC APPROVED .* ENGLISH PROPOSED — not approved — Product Copy Gate/u);
-    expect(UNDERSTANDING_DELETION_COPY_GATE.englishProposed).toEqual(UNDERSTANDING_DELETION_COPY_GATE.arabicApproved);
-    expect(UNDERSTANDING_DELETION_COPY_GATE.englishApproved).toEqual([]);
+    expect(UNDERSTANDING_DELETION_COPY_GATE.status).toMatch(/^ARABIC APPROVED .* ENGLISH APPROVED \(PO, 2026-12-15; DEC-22 English, verbatim\) — Product Copy Gate/u);
+    expect(UNDERSTANDING_DELETION_COPY_GATE.status).not.toMatch(/PROPOSED/u);
+    expect(UNDERSTANDING_DELETION_COPY_GATE.englishApproved).toEqual(UNDERSTANDING_DELETION_COPY_GATE.arabicApproved);
+    expect(UNDERSTANDING_DELETION_COPY_GATE.englishProposed).toEqual([]);
     expect(Object.keys(UNDERSTANDING_DELETION_COPY_GATE.dec22Rows)).toEqual([...UNDERSTANDING_DELETION_COPY_GATE.arabicApproved]);
   });
 

@@ -60,7 +60,7 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
     en: 'Speechmatics converts speech to text. While you record a voice message, your voice is streamed to it for live conversion, before you press Send, so the reply comes faster; under its terms, it processes this live audio in memory without storing it. After you send, the saved recording may also be sent to it for conversion, and Qandeel asks it to delete that recording right after conversion. Qandeel hasn\'t allowed it to use your audio to train its models. If you cancel a message before sending it, Qandeel creates no message and remembers nothing from it, but whatever already reached the service before you cancelled has already been processed.',
   },
   // VOICE_RECORDING_V5 (ISR-01 ARC 1 G2 Closure, migration 0261): K-16, right after K-07. Arabic APPROVED verbatim (DEC-22
-  // row 31, as amended in the PO's Final Decisions & G2 Closure Directions §1, 2026-12-15); English PROPOSED - not approved.
+  // row 31, as amended in the PO's Final Decisions & G2 Closure Directions §1, 2026-12-15); English APPROVED verbatim (2026-12-15).
   { id: 'K-16', ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', en: 'During calls, your voice is sent to Speechmatics to be converted to text.' },
   {
     id: 'K-08',

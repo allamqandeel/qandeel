@@ -184,7 +184,7 @@ export const VOICE_CONSENT_V4_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSE
  * Directions, 2026-12-15, §1) — the CURRENT voice recording consent text, version VOICE_RECORDING_V5: V4's fifteen rows,
  * word for word, with ONE new row, K-16, the Speechmatics disclosure of calls, placed right after K-07 (the Speechmatics
  * row) and before the two decisions (K-14, K-15), which stay the last two rows. No approved V4 wording is altered.
- * K-16's Arabic is APPROVED verbatim (§1, row 31); its English is PROPOSED — not approved — Product Copy Gate.
+ * K-16's Arabic is APPROVED verbatim (§1, row 31); its English is APPROVED verbatim (the PO, 2026-12-15, DEC-22 English).
  * Migration 0261 installs exactly these rows (each on its own line, in order) as the one current version; a person who
  * agreed to V4 is asked again before the next voice message and before the next call.
  */
@@ -193,7 +193,7 @@ export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';
 export const VOICE_CONSENT_V5_ADDED_ROW: VoiceConsentRow = {
   id: 'K-16',
   ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', // APPROVED (Arabic) — DEC-22 row 31, as amended (§1)
-  en: 'During calls, your voice is sent to Speechmatics to be converted to text.', // PROPOSED — not approved — Product Copy Gate
+  en: 'During calls, your voice is sent to Speechmatics to be converted to text.', // APPROVED (English) — DEC-22 row 31, 2026-12-15
 };
 
 /** The V4 row K-16 follows. */

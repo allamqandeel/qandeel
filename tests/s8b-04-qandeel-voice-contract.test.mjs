@@ -231,14 +231,14 @@ test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 repl
 
 // INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (2026-12-15, migration 0261; the PO's Final Decisions & G2 Closure Directions §1,
 // DEC-22 row 31): VOICE_RECORDING_V5 is V4 word for word with ONE new row, K-16 - the APPROVED Arabic «أثناء المكالمات، يُرسل
-// صوتك إلى Speechmatics لتحويله إلى نص.» and its PROPOSED English - right after K-07, the decisions still last. The API, 0261
+// صوتك إلى Speechmatics لتحويله إلى نص.» and its English (APPROVED verbatim, 2026-12-15) - right after K-07, the decisions still last. The API, 0261
 // and the phone carry the same text, under one digest; V4 stays history, unchanged.
 const M0261 = 'database/migrations/0261_intel_semantic_review_01_voice_consent_v5_v1.sql';
 test('V5 (ISR-01 G2 Closure): VOICE_RECORDING_V5 is V4 with K-16 after K-07; 0261 installs exactly it under the guarded digests; V4 history; the phone carries the same rows', () => {
   const code = read(CONSENT);
   assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
   assert.ok(code.includes("  id: 'K-16',\n  ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', // APPROVED (Arabic)"), 'K-16 Arabic is the approved sentence, verbatim');
-  assert.ok(code.includes("  en: 'During calls, your voice is sent to Speechmatics to be converted to text.', // PROPOSED — not approved — Product Copy Gate"), 'K-16 English is marked PROPOSED');
+  assert.ok(code.includes("  en: 'During calls, your voice is sent to Speechmatics to be converted to text.', // APPROVED (English) — DEC-22 row 31, 2026-12-15"), 'K-16 English is marked APPROVED (the PO, 2026-12-15)');
   assert.match(code, /export const VOICE_CONSENT_V5_ADDED_AFTER = 'K-07';/u);
   assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V4_ROWS\.flatMap\(\(row\) => \(row\.id === VOICE_CONSENT_V5_ADDED_AFTER \? \[row, VOICE_CONSENT_V5_ADDED_ROW\] : \[row\]\)\);/u);
   const v2Rows = approvedRows();

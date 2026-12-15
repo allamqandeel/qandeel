@@ -93,16 +93,17 @@ describe('ISR-01 DEC-22 — the management words: Arabic APPROVED, English PROPO
     expect(keys.map((key) => shown('ar', key))).toEqual(APPROVED_AR);
   });
 
-  it('the gate: Arabic APPROVED (its source named), English PROPOSED - never English approved; the three amended rows named', () => {
+  // ISR-01 ARC 1 G2 Closure (the PO, 2026-12-15: "All 31 English DEC-22 strings are APPROVED verbatim"): both languages APPROVED.
+  it('the gate: Arabic APPROVED (its source named), English APPROVED - no row left PROPOSED; the three amended rows named', () => {
     expect(COGNITIVE_CONSENT_COPY_GATE.approvedSource).toBe('PO Final Decisions & G2 Closure Directions, 2026-12-15');
-    expect(COGNITIVE_CONSENT_COPY_GATE.status).toMatch(/^ARABIC APPROVED .* ENGLISH PROPOSED — not approved — Product Copy Gate$/u);
-    expect(COGNITIVE_CONSENT_COPY_GATE.englishProposed).toEqual(COGNITIVE_CONSENT_COPY_GATE.arabicApproved);
-    expect(COGNITIVE_CONSENT_COPY_GATE.englishApproved).toEqual([]);
+    expect(COGNITIVE_CONSENT_COPY_GATE.status).toMatch(/^ARABIC APPROVED .* ENGLISH APPROVED \(PO, 2026-12-15; DEC-22 English, verbatim\) — Product Copy Gate$/u);
+    expect(COGNITIVE_CONSENT_COPY_GATE.englishApproved).toEqual(COGNITIVE_CONSENT_COPY_GATE.arabicApproved);
+    expect(COGNITIVE_CONSENT_COPY_GATE.englishProposed).toEqual([]);
     expect(Object.keys(COGNITIVE_CONSENT_COPY_GATE.dec22Rows)).toEqual([...COGNITIVE_CONSENT_COPY_GATE.arabicApproved]);
     expect(COGNITIVE_CONSENT_COPY_GATE.amended.map((key) => COGNITIVE_CONSENT_COPY_GATE.dec22Rows[key])).toEqual([19, 22, 28]);
     // Every word of the screen is gated: the new rows, the two DEC-01 buttons, the two reused rows.
     expect(Object.keys(cognitiveConsentCopy('en')).sort()).toEqual([...COGNITIVE_CONSENT_COPY_GATE.arabicApproved, ...COGNITIVE_CONSENT_COPY_GATE.approved, ...COGNITIVE_CONSENT_COPY_GATE.reused].sort());
-    for (const key of COGNITIVE_CONSENT_COPY_GATE.englishProposed) expect(shown('en', key).trim()).not.toBe('');
+    for (const key of COGNITIVE_CONSENT_COPY_GATE.englishApproved) expect(shown('en', key).trim()).not.toBe('');
   });
 
   it('the English of the amended rows follows the amended Arabic: "the knowledge QANDEEL formed about you", no "all"', () => {

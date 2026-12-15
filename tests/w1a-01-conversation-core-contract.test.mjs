@@ -87,14 +87,17 @@ test('§2 — no other production module of the layer, and no W1A composition, w
   // PROPOSED. The gate records one status per language (Arabic APPROVED with its source, English PROPOSED, no English
   // approved), and DEC-22 row 30 (B-5: the video copies outside QANDEEL are not deleted) is an eighth row (videoCopiesOutside)
   // in the same two tables, now typed GateRows. The protection is the same: those two frozen tables alone leave the scan.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (the PO, 2026-12-15: "All 31 English DEC-22 strings are APPROVED
+  // verbatim"; a declared re-anchor): the gate now records English APPROVED too, and no row PROPOSED. The two frozen tables
+  // still alone leave the scan. Previously: English PROPOSED, no English approved.
   const ISR01_DELETION_COPY = `${LAYER}/deletion-copy.ts`;
   const ISR01_PROPOSED_KEYS = ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'];
   const withoutIsr01ProposedTables = (text) => {
-    assert.match(text, /status: 'ARABIC APPROVED \(PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 1-7, 30\) · ENGLISH PROPOSED — not approved — Product Copy Gate \(ISR-01 S1-D\)/u,
-      `${ISR01_DELETION_COPY} is marked Arabic APPROVED and English PROPOSED for the Product Copy Gate`);
+    assert.match(text, /status: 'ARABIC APPROVED \(PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 1-7, 30\) · ENGLISH APPROVED \(PO, 2026-12-15; DEC-22 English, verbatim\) — Product Copy Gate \(ISR-01 S1-D\)/u,
+      `${ISR01_DELETION_COPY} is marked Arabic APPROVED and English APPROVED`);
     const listed = ISR01_PROPOSED_KEYS.map((key) => `'${key}'`).join(', ');
-    assert.ok(text.includes(`  arabicApproved: [${listed}],\n  englishProposed: [${listed}],\n  englishApproved: [],\n`),
-      `${ISR01_DELETION_COPY} approves exactly its eight Arabic rows and claims no English approved`);
+    assert.ok(text.includes(`  arabicApproved: [${listed}],\n  englishProposed: [],\n  englishApproved: [${listed}],\n`),
+      `${ISR01_DELETION_COPY} approves exactly its eight rows in both languages and leaves none PROPOSED`);
     let rest = text;
     for (const table of ['AR', 'EN']) {
       const head = `const ${table}: GateRows = Object.freeze({`;

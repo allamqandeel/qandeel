@@ -1,11 +1,11 @@
 /**
- * ARABIC APPROVED — PO Final Decisions & G2 Closure Directions, 2026-12-15 (DEC-22). ENGLISH PROPOSED — not approved —
- * Product Copy Gate.
+ * ARABIC APPROVED — PO Final Decisions & G2 Closure Directions, 2026-12-15 (DEC-22). ENGLISH APPROVED verbatim — the
+ * Product Owner, 2026-12-15 (DEC-22 English).
  *
  * ISR-01 S1-D — the words of the person's own deletion of a topic, a Reading and a conversation, in ONE place. Arabic is
  * authoritative and written first. ISR-01 ARC 1 G2 Closure (DEC-22): the Arabic of every NEW row below is APPROVED verbatim
- * by the Product Owner (DEC-22 rows 1-7 and 30); the English of every new row stays PROPOSED until the Product Owner
- * approves it, word for word, through the Product Copy Gate.
+ * by the Product Owner (DEC-22 rows 1-7 and 30); the English of every new row is APPROVED verbatim by the Product Owner
+ * (2026-12-15, "All 31 English DEC-22 strings are APPROVED verbatim").
  *
  * DEC-22 row 30 (B-5, migration 0254): the conversation's deletion erases its Replay video; the copies saved to the phone or
  * shared outside QANDEEL cannot be. `videoCopiesOutside` says so with both conversation deletion confirmations. The phone
@@ -31,11 +31,11 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const UNDERSTANDING_DELETION_COPY_GATE = {
-  status: 'ARABIC APPROVED (PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 1-7, 30) · ENGLISH PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D): 8 new rows (deleteOpenConversationConfirm: DEC-15; videoCopiesOutside: B-5); 4 rows REUSE approved wording',
+  status: 'ARABIC APPROVED (PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 1-7, 30) · ENGLISH APPROVED (PO, 2026-12-15; DEC-22 English, verbatim) — Product Copy Gate (ISR-01 S1-D): 8 new rows (deleteOpenConversationConfirm: DEC-15; videoCopiesOutside: B-5); 4 rows REUSE approved wording',
   approvedSource: 'PO Final Decisions & G2 Closure Directions, 2026-12-15',
   arabicApproved: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'],
-  englishProposed: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'],
-  englishApproved: [],
+  englishProposed: [],
+  englishApproved: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'],
   /** The row numbers of the DEC-22 copy message. */
   dec22Rows: { deleteTopic: 1, deleteTopicConfirm: 2, deleteReading: 3, deleteReadingConfirm: 4, deleteConversation: 5, deleteConversationConfirm: 6, deleteOpenConversationConfirm: 7, videoCopiesOutside: 30 },
   reused: ['confirm', 'cancel', 'failed', 'tryAgain'],
@@ -78,14 +78,14 @@ const AR: GateRows = Object.freeze({
 });
 
 const EN: GateRows = Object.freeze({
-  deleteTopic: 'Delete topic', // PROPOSED — not approved — Product Copy Gate (DEC-22 row 1)
-  deleteTopicConfirm: "Delete this topic? This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 2)
-  deleteReading: 'Delete Reading', // PROPOSED — not approved — Product Copy Gate (DEC-22 row 3)
-  deleteReadingConfirm: "Delete this Reading? This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 4)
-  deleteConversation: 'Delete conversation', // PROPOSED — not approved — Product Copy Gate (DEC-22 row 5)
-  deleteConversationConfirm: "Delete this conversation? What QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 6)
-  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 7, DEC-15)
-  videoCopiesOutside: "Videos you saved to your phone or shared outside QANDEEL can't be deleted by QANDEEL.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 30, B-5)
+  deleteTopic: 'Delete topic', // APPROVED (English) — DEC-22 English, 2026-12-15 (row 1)
+  deleteTopicConfirm: "Delete this topic? This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 2)
+  deleteReading: 'Delete Reading', // APPROVED (English) — DEC-22 English, 2026-12-15 (row 3)
+  deleteReadingConfirm: "Delete this Reading? This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 4)
+  deleteConversation: 'Delete conversation', // APPROVED (English) — DEC-22 English, 2026-12-15 (row 5)
+  deleteConversationConfirm: "Delete this conversation? What QANDEEL understood only from it is deleted with it. This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 6)
+  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what QANDEEL understood only from it is deleted with it. This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 7, DEC-15)
+  videoCopiesOutside: "Videos you saved to your phone or shared outside QANDEEL can't be deleted by QANDEEL.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 30, B-5)
 });
 
 /** The copy for one Product language. There is no default language. */

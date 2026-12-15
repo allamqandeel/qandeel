@@ -12,29 +12,29 @@
  * REUSED approved wording: «إلغاء» / "Cancel" (COSMOS E-2 Product Copy Gate, conversation/catalog/copy.ts) and T-14's
  * frozen network sentence (account/copy.ts `network`).
  *
- * ARABIC APPROVED, ENGLISH PROPOSED — every other string below (DEC-22 rows 8-29). ISR-01 ARC 1 G2 Closure: the Product
+ * ARABIC APPROVED, ENGLISH APPROVED — every other string below (DEC-22 rows 8-29). ISR-01 ARC 1 G2 Closure: the Product
  * Owner APPROVED their Arabic verbatim (PO Final Decisions & G2 Closure Directions, 2026-12-15, §1), rows 19, 22 and 28 in
- * the amended wording that section gives. Their English stays PROPOSED — not approved — for the Product Copy Gate until the
- * Product Owner approves it word for word (the English of the amended rows 19, 22 and 28 is newly written to match). The
+ * the amended wording that section gives. Their English is APPROVED verbatim by the Product Owner (2026-12-15, "All 31
+ * English DEC-22 strings are APPROVED verbatim"; the English of the amended rows 19, 22 and 28 was newly written to match). The
  * wording follows the approved text's own words and claims nothing the server does not do.
  */
 import type { ChromeLanguage } from '../orientation-chrome';
 
 /**
  * ISR-01 ARC 1 G2 Closure (DEC-22) — the gate of the management words: one status per language. Arabic APPROVED by the
- * Product Owner, English PROPOSED; `dec22Rows` numbers each row as the DEC-22 copy message does.
+ * Product Owner, English APPROVED (2026-12-15); `dec22Rows` numbers each row as the DEC-22 copy message does.
  */
 export const COGNITIVE_CONSENT_COPY_GATE = {
-  status: 'ARABIC APPROVED (PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 8-29, rows 19 / 22 / 28 as amended) · ENGLISH PROPOSED — not approved — Product Copy Gate',
+  status: 'ARABIC APPROVED (PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 8-29, rows 19 / 22 / 28 as amended) · ENGLISH APPROVED (PO, 2026-12-15; DEC-22 English, verbatim) — Product Copy Gate',
   approvedSource: 'PO Final Decisions & G2 Closure Directions, 2026-12-15',
   arabicApproved: ['stateOn', 'statePaused', 'stateNotGranted', 'stateNewVersion', 'stateWithdrawn', 'stateErasing', 'stateErased', 'stateBlocked',
     'pause', 'resume', 'withdraw', 'erase', 'withdrawConfirmBody', 'withdrawConfirm', 'eraseConfirmBody', 'eraseConfirm',
     'stateUnderstandingHeld', 'stateRequestErasing', 'stateRequestErased', 'stateRequestBlocked', 'eraseNeverGrantedConfirmBody', 'statePausedNewVersion'],
-  englishProposed: ['stateOn', 'statePaused', 'stateNotGranted', 'stateNewVersion', 'stateWithdrawn', 'stateErasing', 'stateErased', 'stateBlocked',
+  englishProposed: [],
+  englishApproved: ['stateOn', 'statePaused', 'stateNotGranted', 'stateNewVersion', 'stateWithdrawn', 'stateErasing', 'stateErased', 'stateBlocked',
     'pause', 'resume', 'withdraw', 'erase', 'withdrawConfirmBody', 'withdrawConfirm', 'eraseConfirmBody', 'eraseConfirm',
     'stateUnderstandingHeld', 'stateRequestErasing', 'stateRequestErased', 'stateRequestBlocked', 'eraseNeverGrantedConfirmBody', 'statePausedNewVersion'],
-  englishApproved: [],
-  /** The rows the Product Owner replaced verbatim (§1): their English is newly written, PROPOSED. */
+  /** The rows the Product Owner replaced verbatim (§1): their English was newly written, then APPROVED. */
   amended: ['erase', 'eraseConfirmBody', 'eraseNeverGrantedConfirmBody'],
   dec22Rows: {
     stateOn: 8, statePaused: 9, stateNotGranted: 10, stateNewVersion: 11, stateWithdrawn: 12, stateErasing: 13, stateErased: 14, stateBlocked: 15,
@@ -61,7 +61,7 @@ export interface CognitiveConsentCopy {
   readonly cancel: string;
   /** REUSED approved (T-14). */
   readonly failed: string;
-  // ---------------------------------------------- DEC-22: Arabic APPROVED (2026-12-15), English PROPOSED (Copy Gate)
+  // ---------------------------------------------- DEC-22: Arabic APPROVED (2026-12-15), English APPROVED (2026-12-15)
   /** The management section's state line, per state. */
   readonly stateOn: string;
   readonly statePaused: string;
@@ -81,7 +81,7 @@ export interface CognitiveConsentCopy {
   readonly withdrawConfirm: string;
   readonly eraseConfirmBody: string;
   readonly eraseConfirm: string;
-  // ---------------- ISR-01 ARC 1 Final Corrective Round (DEC-17 / DEC-19): Arabic APPROVED, English PROPOSED (DEC-22)
+  // ---------------- ISR-01 ARC 1 Final Corrective Round (DEC-17 / DEC-19): Arabic APPROVED, English APPROVED (DEC-22)
   /** DEC-17: the state line of a person who never granted while QANDEEL holds knowledge of them (no text installed yet). */
   readonly stateUnderstandingHeld: string;
   /** DEC-17: the state of a never-granted person's "delete everything" request (no consent was withdrawn). */
@@ -128,28 +128,28 @@ const EN: CognitiveConsentCopy = Object.freeze({
   decline: COGNITIVE_CONSENT_BUTTONS.en.decline,
   cancel: 'Cancel', // REUSED approved wording — COSMOS E-2 Product Copy Gate (Slice B)
   failed: 'Couldn’t connect. Try again.', // REUSED — T-14's frozen network sentence
-  stateOn: 'The analysis is on, with your consent.', // PROPOSED
-  statePaused: 'The analysis is paused. QANDEEL still uses the existing knowledge.', // PROPOSED
-  stateNotGranted: 'You haven’t agreed to the analysis.', // PROPOSED
-  stateNewVersion: 'The consent text has changed. The analysis is stopped until you agree to the new text.', // PROPOSED
-  stateWithdrawn: (day: string) => `You withdrew your consent. The analysis and the use of the knowledge have stopped, and the knowledge will be deleted on ${day} unless you renew your consent.`, // PROPOSED
-  stateErasing: 'You withdrew your consent. The knowledge is being deleted now.', // PROPOSED
-  stateErased: 'You withdrew your consent, and the knowledge has been deleted.', // PROPOSED
-  stateBlocked: 'You withdrew your consent. The knowledge is no longer used, but its deletion couldn’t be completed.', // PROPOSED
-  pause: 'Pause the analysis', // PROPOSED
-  resume: 'Resume the analysis', // PROPOSED
-  withdraw: 'Withdraw consent', // PROPOSED
-  erase: 'Delete the knowledge QANDEEL formed about you now', // PROPOSED (newly written for the amended row 19)
-  withdrawConfirmBody: 'The analysis and the use of the knowledge stop at once, and the knowledge is deleted within 30 days unless you renew your consent.', // PROPOSED
-  withdrawConfirm: 'Withdraw consent', // PROPOSED
-  eraseConfirmBody: 'Your consent will be withdrawn and the knowledge QANDEEL formed about you will be deleted. Your conversations, and what you explicitly asked it to remember, stay. The deletion can’t be undone.', // PROPOSED (newly written for the amended row 22)
-  eraseConfirm: 'Delete', // PROPOSED
-  stateUnderstandingHeld: 'QANDEEL holds knowledge it formed from your conversations.', // PROPOSED (DEC-17)
-  stateRequestErasing: 'The knowledge is being deleted now.', // PROPOSED (DEC-17)
-  stateRequestErased: 'The knowledge has been deleted.', // PROPOSED (DEC-17)
-  stateRequestBlocked: 'The knowledge is no longer used, but its deletion couldn’t be completed.', // PROPOSED (DEC-17)
-  eraseNeverGrantedConfirmBody: 'The knowledge QANDEEL formed about you will be deleted. Your conversations, and what you explicitly asked it to remember, stay. The deletion can’t be undone.', // PROPOSED (newly written for the amended row 28; DEC-17)
-  statePausedNewVersion: 'The analysis is paused, and the consent text has changed. To resume the analysis, agree to the new text.', // PROPOSED (DEC-19)
+  stateOn: 'The analysis is on, with your consent.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  statePaused: 'The analysis is paused. QANDEEL still uses the existing knowledge.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateNotGranted: 'You haven’t agreed to the analysis.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateNewVersion: 'The consent text has changed. The analysis is stopped until you agree to the new text.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateWithdrawn: (day: string) => `You withdrew your consent. The analysis and the use of the knowledge have stopped, and the knowledge will be deleted on ${day} unless you renew your consent.`, // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateErasing: 'You withdrew your consent. The knowledge is being deleted now.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateErased: 'You withdrew your consent, and the knowledge has been deleted.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateBlocked: 'You withdrew your consent. The knowledge is no longer used, but its deletion couldn’t be completed.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  pause: 'Pause the analysis', // APPROVED (English) — DEC-22 English, 2026-12-15
+  resume: 'Resume the analysis', // APPROVED (English) — DEC-22 English, 2026-12-15
+  withdraw: 'Withdraw consent', // APPROVED (English) — DEC-22 English, 2026-12-15
+  erase: 'Delete the knowledge QANDEEL formed about you now', // APPROVED (English) — DEC-22 English, 2026-12-15 (row 19, newly written, then approved)
+  withdrawConfirmBody: 'The analysis and the use of the knowledge stop at once, and the knowledge is deleted within 30 days unless you renew your consent.', // APPROVED (English) — DEC-22 English, 2026-12-15
+  withdrawConfirm: 'Withdraw consent', // APPROVED (English) — DEC-22 English, 2026-12-15
+  eraseConfirmBody: 'Your consent will be withdrawn and the knowledge QANDEEL formed about you will be deleted. Your conversations, and what you explicitly asked it to remember, stay. The deletion can’t be undone.', // APPROVED (English) — DEC-22 English, 2026-12-15 (newly written for the amended row 22)
+  eraseConfirm: 'Delete', // APPROVED (English) — DEC-22 English, 2026-12-15
+  stateUnderstandingHeld: 'QANDEEL holds knowledge it formed from your conversations.', // APPROVED (English) — DEC-22 English, 2026-12-15 (DEC-17)
+  stateRequestErasing: 'The knowledge is being deleted now.', // APPROVED (English) — DEC-22 English, 2026-12-15 (DEC-17)
+  stateRequestErased: 'The knowledge has been deleted.', // APPROVED (English) — DEC-22 English, 2026-12-15 (DEC-17)
+  stateRequestBlocked: 'The knowledge is no longer used, but its deletion couldn’t be completed.', // APPROVED (English) — DEC-22 English, 2026-12-15 (DEC-17)
+  eraseNeverGrantedConfirmBody: 'The knowledge QANDEEL formed about you will be deleted. Your conversations, and what you explicitly asked it to remember, stay. The deletion can’t be undone.', // APPROVED (English) — DEC-22 English, 2026-12-15 (newly written for the amended row 28; DEC-17)
+  statePausedNewVersion: 'The analysis is paused, and the consent text has changed. To resume the analysis, agree to the new text.', // APPROVED (English) — DEC-22 English, 2026-12-15 (DEC-19)
 });
 
 export function cognitiveConsentCopy(language: ChromeLanguage): CognitiveConsentCopy {
