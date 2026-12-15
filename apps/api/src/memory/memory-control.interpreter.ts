@@ -99,9 +99,11 @@ const DISABLE_EN = /(?:^|[,;.]\s*|\bbut\s+|\band\s+)(?:please\s+)?(?:don'?t|do\s
 const KEEP_CLAUSE = /^(?:(?:مت|ما\s?ت)نساش|خليك\s+فاكر|[اإ]فتكر|[اإ]حفظ|keep|remember|don'?t\s+forget|you\s+can\s+keep)\s*(?:(?:[اإأ]ن|that)\s+)?/iu;
 
 // ---- FORGET.
+// ISR-01 G2 Closure (§6B): the Modern Standard Arabic imperative «انسَ» (written «انس» once its harakat are cleaned) and
+// its negative «لا تتذكر» are the same command as «انسى» / «متفتكرش».
 const FORGET_AR = [
-  /^(?:[اإ]نسى|[اإ]نسي)\s+(.+)$/u,
-  /^(?:مت|ما\s?ت)فتكرش\s+(.+)$/u,
+  /^(?:[اإ]نسى|[اإ]نسي|[اإ]نس)\s+(.+)$/u,
+  /^(?:(?:مت|ما\s?ت)فتكرش|لا\s+تتذكر)\s+(.+)$/u,
   /^(?:مش\s+(?:عايزك|عاوزك)|بلاش)\s+(?:تفتكر|تحتفظ\s+ب|تخزن)\s*(.+)$/u,
   /^(?:[اإ]مسح|شيل)\s+من\s+(?:ذاكرتك|دماغك)\s+(.+)$/u,
   /^(?:[اإ]مسح|شيل)\s+(.+)$/u,
@@ -111,6 +113,30 @@ const FORGET_EN = [
   /^(?:don'?t|do\s+not|stop)\s+remember(?:ing)?\s+(.+)$/iu,
   /^(?:delete|erase|remove)\s+(.+)$/iu,
 ];
+/**
+ * ISR-01 G2 Closure (§6B): a CLEAR request frame around the same forget verb is the same command, so the person's natural
+ * phrasing reaches this one interpreter (and, through it, the person's own command path, which no cognitive hold stops)
+ * instead of the analysis that infers a forget. Each frame is rewritten to the imperative it asks for and then read by
+ * the FORGET grammar above, unchanged: every rule of that grammar (never-mind idioms, questions, anchoring) still applies.
+ * Only frames that ask: «عايزك / عاوزك / عايزاك / عاوزاك / محتاجك تنسى …», «أريدك أن تنسى …», «أرجوك انسى …», «خلاص انسى …»;
+ * "I want / need you to forget …", "I'd like you to forget …", "go ahead and delete …", "I don't want you to remember …".
+ * A hedge or a possibility («ممكن تنسى …», «يمكن …», "maybe …", "could you …") is not a frame, so it stays conversation.
+ */
+export const FORGET_REQUEST_FRAMES: ReadonlyArray<readonly [RegExp, (match: RegExpMatchArray) => string]> = [
+  [/^(?:(?:أنا|انا)\s+)?(?:عايزك|عاوزك|عايزاك|عاوزاك|محتاجك|[أا]ريدك\s+[أا]ن|[أا]رجوك|خلاص)\s+(?:ت|[اإ])?(نسى|نسي|نس|مسح)\s+(.+)$/u,
+    (m) => `ا${m[1]} ${m[2]}`],
+  [/^(?:(?:أنا|انا)\s+)?(?:عايزك|عاوزك|عايزاك|عاوزاك|محتاجك|[أا]ريدك\s+[أا]ن|[أا]رجوك|خلاص)\s+ت?شيل\s+(.+)$/u, (m) => `شيل ${m[1]}`],
+  [/^(?:i\s+(?:want|need)\s+you\s+to|i'?d\s+like\s+you\s+to|go\s+ahead\s+and)\s+(forget|delete|erase|remove)\s+(.+)$/iu, (m) => `${m[1]} ${m[2]}`],
+  [/^i\s+(?:don'?t|do\s+not)\s+want\s+you\s+to\s+remember\s+(.+)$/iu, (m) => `don't remember ${m[1]}`],
+];
+function unframeForget(text: string): string {
+  for (const [frame, imperative] of FORGET_REQUEST_FRAMES) {
+    const match = text.match(frame);
+    if (match) return imperative(match);
+  }
+  return text;
+}
+
 /** "forget it" / «انساها» are "never mind", never a Memory command. */
 const NEVER_MIND = /^(?:it|about\s+it|that|this|it\s+all|everything|all\s+of\s+it|الموضوع(?:\s+ده)?|خالص|كل\s+حاجة)(?:\s*[,،].*)?$/iu;
 
@@ -126,9 +152,11 @@ const REMEMBER_EN = [
 const CONVERSATION_REFERENCE = /\b(?:i\s+told\s+you|i\s+said|we\s+talked|we\s+discussed|you\s+said|i\s+mentioned)\b|قلتلك|قولتلك|قلت\s+لك|اتكلمنا|حكيتلك|قولتهولك/iu;
 
 // ---- CORRECT: a negated first-person clause, then the replacement clause. MEM-AR-01B: «غيرت رأيي» may open it.
-const CORRECT_AR = /^(?:(?:لا|لأ|على\s+فكرة|غيرت\s+(?:رأيي|رايي|رأيى|رايى))[،,]?\s+)?(?:(?:أنا|انا)\s+)?(?:مش|مبقتش|ما\s?بقتش|مابقيتش|ماعدتش|معدتش|لم\s+[اأ]عد|لست)\s+(.+?)\s*(?:[،,؛;.]|\s(?:بل|لكن|بس))\s*(?:(?:بل|لكن|بس)\s+)?(?:(?:أنا|انا)\s+)?(?:(?:دلوقتي|حاليا|حاليًا|بقيت|بقت|بقى)\s+)*(.+)$/u;
-const CORRECT_EN_DO = /^(?:(?:no|actually)[,.]?\s+)?i\s+(?:don'?t|do\s+not|no\s+longer|didn'?t)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but|\s+—|\s+-)\s*(?:(?:now|actually|but)[,]?\s+)?i\s+(.+)$/iu;
-const CORRECT_EN_BE = /^(?:(?:no|actually)[,.]?\s+)?i(?:'m|\s+am)\s+(?:not|no\s+longer)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but)\s*(?:(?:now|actually)[,]?\s+)?i(?:'m|\s+am)\s+(.+)$/iu;
+// ISR-01 G2 Closure (§6B): so may the person saying plainly that it is wrong - «غلط / ده غلط / مش صح / تصحيح», "that's
+// wrong", "that's not right / true", "correction". The correction itself is still the same two-clause statement.
+const CORRECT_AR = /^(?:(?:لا|لأ|على\s+فكرة|غيرت\s+(?:رأيي|رايي|رأيى|رايى)|(?:(?:ده|دا|دي)\s+)?غلط|مش\s+صح|تصحيح)[،,:]?\s+)?(?:(?:أنا|انا)\s+)?(?:مش|مبقتش|ما\s?بقتش|مابقيتش|ماعدتش|معدتش|لم\s+[اأ]عد|لست)\s+(.+?)\s*(?:[،,؛;.]|\s(?:بل|لكن|بس))\s*(?:(?:بل|لكن|بس)\s+)?(?:(?:أنا|انا)\s+)?(?:(?:دلوقتي|حاليا|حاليًا|بقيت|بقت|بقى)\s+)*(.+)$/u;
+const CORRECT_EN_DO = /^(?:(?:no|actually|that'?s\s+(?:wrong|not\s+right|not\s+true)|correction)[,.:]?\s+)?i\s+(?:don'?t|do\s+not|no\s+longer|didn'?t)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but|\s+—|\s+-)\s*(?:(?:now|actually|but)[,]?\s+)?i\s+(.+)$/iu;
+const CORRECT_EN_BE = /^(?:(?:no|actually|that'?s\s+(?:wrong|not\s+right|not\s+true)|correction)[,.:]?\s+)?i(?:'m|\s+am)\s+(?:not|no\s+longer)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but)\s*(?:(?:now|actually)[,]?\s+)?i(?:'m|\s+am)\s+(.+)$/iu;
 
 /** Nothing QANDEEL should keep as "remembered" is phrased as a question, and no question answers a clarification. */
 const QUESTION = /[؟?]/u;
@@ -144,9 +172,10 @@ export function interpretMemoryControl(content: string): MemoryControlIntent | n
   const disable = disableIntent(text);
   if (disable !== undefined) return disable;
 
+  const forgetText = unframeForget(text);
   for (const pattern of [...FORGET_AR, ...FORGET_EN]) {
-    const match = text.match(pattern);
-    if (match) return forgetIntent(text, match[1]);
+    const match = forgetText.match(pattern);
+    if (match) return forgetIntent(forgetText, match[1]);
   }
 
   const remember = text.match(REMEMBER_AR) ?? REMEMBER_EN.map((pattern) => text.match(pattern)).find(Boolean);
