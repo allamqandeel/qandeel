@@ -803,6 +803,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): 0259's lineage
     // relation reads the person's own Threads (a topic name's establishing turn), exactly 0251's lineage read, set-based.
     '0259_intel_semantic_review_01_set_based_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (§4 / §6A, 0262, 2026-12-15; a declared re-anchor): the reviewed
+    // operator repair re-applies a revision through 0242's ledger write, whose columns name thread_id / related_thread_id
+    // exactly as 0242 and 0253 do; it writes no Thread / Home table and establishes nothing.
+    '0262_intel_semantic_review_01_derived_bar_held_repair_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
