@@ -374,9 +374,6 @@ function untouchable(name: string): never {
 
 describe('W3-MEGA-M conversational Memory control through the production turn route', () => {
   let store: CanonicalStore;
-  // ISR-01 WP1.0 (0244): the person's deletion command after the turn's commit; each call records what was committed then.
-  let personDeletions: jest.Mock;
-  let committedAtCall: Row[][];
   let conversations: ConversationService;
   let sessionA: string;
   let keys = 0;
@@ -404,10 +401,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const serviceApi = { rpc: (name: string, body: Row) => store.rpc(name, body) };
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
-    committedAtCall = [];
-    personDeletions = jest.fn(async () => { committedAtCall.push(store.commands.map((c) => ({ ...c }))); return { suppressed: 1, pending: false }; });
-    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), new MemoryWriteEvaluatorService(),
-      { recordPersonDeletions: personDeletions } as never);
+    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), new MemoryWriteEvaluatorService());
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
       repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('BEHAVIORAL_POLICY'),
@@ -1398,53 +1392,22 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.commands).toHaveLength(0);
     });
   });
-  describe('ISR-01 WP1.0 (0244): the person FORGET reaches the suppression command', () => {
-    it('a typed FORGET calls the command once, after its commit, for exactly the turn that recorded the FORGOTTEN deletion', async () => {
+  describe('ISR-01 DEC-11 (0245): a FORGET is bound by the database in its own transaction - the route makes no second call', () => {
+    it('a typed FORGET is ONE server call (the finalize); nothing runs after its commit to bind or prevent it', async () => {
       const coffee = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
-      const tea = store.remember(A, 'أنا بحب الشاي.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
-      const { reply, userTurn } = await say('انسى إني بحب القهوة');
-      expect(reply).toMatch(/^حسنًا، نسيت «أنا بحب القهوة.?»/u);
-      expect(personDeletions).toHaveBeenCalledTimes(1);
-      expect(personDeletions).toHaveBeenCalledWith(A, userTurn.id);
-      // Called after the commit: the FORGOTTEN row of that turn, naming only the forgotten Memory, was already recorded.
-      expect(committedAtCall[0]).toEqual([expect.objectContaining({ source_turn_id: userTurn.id, kind: 'FORGET', outcome: 'FORGOTTEN', target_memory_id: coffee.id })]);
-      expect(memoryOf(coffee.id).status).toBe('DELETED');
-      expect(memoryOf(tea.id).status).toBe('ACTIVE');
-    });
-
-    it('the spoken-style two-step FORGET (a question, then the answer) calls it only for the answering turn that deleted', async () => {
-      const mine = store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
-      store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
-      await say('انسى إن عيد الميلاد يوم ٥ مارس');
-      expect(personDeletions).not.toHaveBeenCalled();
-      const answer = await say('1');
-      expect(personDeletions).toHaveBeenCalledTimes(1);
-      expect(personDeletions).toHaveBeenCalledWith(A, answer.userTurn.id);
-      expect(store.commands[1]).toEqual(expect.objectContaining({ source_turn_id: answer.userTurn.id, outcome: 'FORGOTTEN' }));
-      expect([mine.id, store.commands[1].target_memory_id]).toContain(store.commands[1].target_memory_id);
-    });
-
-    it('no other outcome calls it: inspect, remember, correct, disable, a target not found', async () => {
-      store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
-      store.remember(A, 'أنا بحب الشاي.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
-      await say('إنت فاكر عني إيه؟');
-      await say('افتكر إني بحب الكتب.');
-      await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.');
-      await say('متعتمدش على إني بحب الشاي');
-      await say('انسى إني بحب السباحة');
-      expect(store.commands).toHaveLength(5);
-      expect(store.commands.map((c) => c.outcome)).not.toContain('FORGOTTEN');
-      expect(personDeletions).not.toHaveBeenCalled();
-    });
-
-    it('a failing command never undoes the delete or the reply: the FORGET stays committed (the database sweep records it later)', async () => {
-      personDeletions.mockRejectedValue(new Error('down'));
-      const coffee = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
-      const { reply, assistantTurn } = await say('انسى إني بحب القهوة');
-      expect(assistantTurn?.status).toBe('COMPLETED');
+      const { reply } = await say('انسى إني بحب القهوة');
       expect(reply).toMatch(/^حسنًا، نسيت/u);
       expect(memoryOf(coffee.id).status).toBe('DELETED');
-      expect(personDeletions).toHaveBeenCalledTimes(1);
+      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2']);
+    });
+
+    it('the two-step FORGET is one finalize per turn and no other server call', async () => {
+      store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
+      store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
+      await say('انسى إن عيد الميلاد يوم ٥ مارس');
+      await say('1');
+      expect(store.commands[1]).toEqual(expect.objectContaining({ outcome: 'FORGOTTEN' }));
+      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2', 'server_finalize_memory_control_turn_v2']);
     });
   });
 });
