@@ -584,6 +584,13 @@ async function behaviour(report) {
     assert.equal(await suppress(A, 'SESSION', [c.session]), 'SUPPRESSED');
     await owner();
     await q('ALTER TABLE public.replay_source_manifest_versions DISABLE TRIGGER replay_source_manifest_versions_isr_fence');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6, 2026-12-15; a declared re-anchor): 0259 adds
+    // the write side of the same fence on the stored analysis (projection, semantic cut assessments); the control disables
+    // the whole fence, so those are disabled too when installed (verify-migration-0259 proves each on its own).
+    for (const [table, trigger] of [['replay_analytical_projection_versions', 'replay_analytical_projection_versions_isr_fence'],
+      ['replay_semantic_cut_assessments', 'replay_semantic_cut_assessments_isr_fence']]) {
+      if (await count('SELECT count(*) FROM pg_trigger WHERE tgname = $1', [trigger]) === 1) await q(`ALTER TABLE public.${table} DISABLE TRIGGER ${trigger}`);
+    }
     assert.equal((await open(A, c.session)).outcome, 'OPENED', 'disabled: a Replay of the deleted conversation is built');
   });
 }
