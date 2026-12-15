@@ -87,13 +87,19 @@ describe('ISR-01 DEC-02 — the call turn engine\'s reading of who is active', (
     h.stream.close();
   });
 
-  it('a recognizer that failed is never taken for silence (ACTIVE): the person may be speaking unheard', async () => {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-20, 2026-12-15; a declared re-anchor): a failed
+  // recognizer held the reading ACTIVE for ever, so a call on a dead recognizer could only end at its 60-minute maximum. The
+  // failure is still never taken for silence: the server's VAD stands in for it (any sound is ACTIVE and restarts the clock),
+  // and only the VAD's silence, with nobody else active, is QUIET (live-call-turn.call-silence-dec20.spec.ts).
+  it('a recognizer that failed is never taken for silence: any sound the VAD hears is ACTIVE (it may be speech unheard)', async () => {
     const store = new InMemoryCallTurnStore();
     store.failNext = 'beginTranscription';
     const h = harness([], { store });
     await until(() => store.calls.includes('beginTranscription'));
     await new Promise((resolve) => setTimeout(resolve, 10));
+    await h.speak('loud', 200);
     expect(h.state()).toBe('ACTIVE');
+    expect(h.channel.activity).toBe(1); // the VAD's onset restarted the clock
     h.stream.close();
   });
 
