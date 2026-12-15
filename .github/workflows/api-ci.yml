@@ -1666,6 +1666,14 @@ jobs:
       # (pause, resume without backfill, withdrawal, suppression, both orders) and three negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 immediate-exclusion fences (0236) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:immediate-exclusion-fences
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.3 (0238): evidence and ownership - every reference of an evidence item
+      # carries one of CA-06's eight owners and the cited unit's own speaker; the database refuses an item resting only on
+      # PROPOSED / HYPOTHETICAL / INFERRED (A1-G2), an identity decision on QANDEEL's units only (A1-G3), QANDEEL's words as
+      # the person's (A2-M3) and CONFIRMED without a named later route (CA-04); LEGACY writes nothing, SHADOW keeps only the
+      # content-free verdict (and compares the present identity decisions), the 0236 fences cover both tables; the account
+      # erasure, and two negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 evidence and ownership (0238) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:evidence-ownership
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

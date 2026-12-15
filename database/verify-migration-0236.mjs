@@ -86,6 +86,8 @@ const EXPECTED_TRIGGERS = {
   'public.reading_embeddings': ['READING:hypothesis_id'],
   'voice_private.call_attention_events': ['CALL:call_id', 'SESSION:session_id', 'THREAD:thread_ref'],
 };
+/** Knowledge tables a later migration fences with the same trigger, declared there and proven by its own verifier. */
+const LATER_FENCED = new Set(['cognition_private.evidence_items', 'cognition_private.evidence_references']);
 const REWRITTEN = ['public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
   'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)', 'public.server_read_reading_embedding_work_v1(text,integer,integer)',
   'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)',
@@ -415,9 +417,12 @@ async function catalogue(report) {
     const stamps = await rows(`SELECT tgrelid::regclass::text rel, (tgtype & 1) = 1 AS per_row, (tgtype & 2) = 0 AS after, (tgtype & 4) = 4 AS ins
                                  FROM pg_trigger WHERE NOT tgisinternal AND tgfoid = 'cognition_private.stamp_evidence_epoch_v1()'::regprocedure ORDER BY 1`);
     assert.deepEqual(stamps, [{ rel: 'conversation_turns', per_row: true, after: true, ins: true }, { rel: 'voice_private.calls', per_row: true, after: true, ins: true }]);
-    const fences = await rows(`SELECT n.nspname || '.' || c.relname AS rel, t.tgtype, t.tgenabled, encode(t.tgargs, 'escape') AS args
+    const fences = (await rows(`SELECT n.nspname || '.' || c.relname AS rel, t.tgtype, t.tgenabled, encode(t.tgargs, 'escape') AS args
                                  FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-                                WHERE NOT t.tgisinternal AND t.tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure`);
+                                WHERE NOT t.tgisinternal AND t.tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure`))
+      // DECLARED (ISR-01 WP1.3, 0238): the same fence on 0238's own two knowledge tables, declared and proven by
+      // verify-migration-0238.mjs; every other trigger of this function still has to be one of 0236's 32.
+      .filter((f) => !LATER_FENCED.has(f.rel));
     assert.equal(fences.length, 32, 'every knowledge table is fenced');
     for (const f of fences) {
       assert.ok(EXPECTED_TRIGGERS[f.rel], `${f.rel} declared`);
