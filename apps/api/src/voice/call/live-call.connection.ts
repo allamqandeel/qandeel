@@ -665,6 +665,7 @@ export class LiveCallConnection {
       resumeReply: (callTurnIndex, fromChunkSeq) => this.sendReplyResume(callTurnIndex, fromChunkSeq),
       discloseAttention: (disclosure) => this.discloseAttention(disclosure),
       conversationActivity: () => this.conversationActivity(),
+      recognitionLost: () => this.recognitionLost(),
     };
   }
 
@@ -741,18 +742,35 @@ export class LiveCallConnection {
     this.arm('max-length', Math.max(0, endsAt - now), () => this.enqueue(() => this.endByServer()));
   }
 
-  private async endByServer(): Promise<void> {
+  /**
+   * The server's own end of an ACTIVE call: at its maximum length or after 5 minutes of real silence (SERVER_ENDED), or,
+   * ISR-01 G2 Closure §5, when the call's speech recognizer could not be recovered inside the connection (FAILED: the call
+   * could not go on; the phone shows its approved STOPPED notice, LCE-20). The same path either way: what the person was
+   * saying is committed first, the tracks are written, then the authority ends the call and the phone is told.
+   */
+  private async endByServer(reason: 'SERVER_ENDED' | 'FAILED' = 'SERVER_ENDED'): Promise<void> {
     if (this.phase !== 'ACTIVE') return;
     // S8B-05 CP4: as at the person's END, what they were saying at the maximum length is committed first.
     await this.speech?.drain().catch(() => undefined);
     await this.flushTracks();
-    const ended = await this.deps.store.end({ userId: this.userId, callId: this.callId!, epoch: this.epoch!, reason: 'SERVER_ENDED' }).catch(() => null);
+    const ended = await this.deps.store.end({ userId: this.userId, callId: this.callId!, epoch: this.epoch!, reason }).catch(() => null);
     if (!ended) return this.lose(LIVE_CALL_CLOSE.REFUSED, 'UNAVAILABLE');
     if (ended.outcome === 'FENCED') return this.beFenced();
     this.ended = true;
-    this.deps.signal('end', 'success');
-    this.send(this.state_('ENDED', (ended.endReason as CallEndReason | null) ?? 'SERVER_ENDED'));
+    this.deps.signal('end', reason === 'FAILED' ? 'refused_expected' : 'success');
+    this.send(this.state_('ENDED', (ended.endReason as CallEndReason | null) ?? reason));
     await this.shut(LIVE_CALL_CLOSE.NORMAL, 'ENDED');
+  }
+
+  /**
+   * ISR-01 G2 Closure §5: the speech recognizer could not be recovered inside this connection (its bounded attempts and
+   * deadline are spent). QANDEEL cannot understand the person, and the server's VAD is never a permanent substitute: the
+   * call ends now, safely and clearly, in the connection's order. Never a reconnect: a fault the recovery could not mend
+   * is not one a reconnect is asked to mend.
+   */
+  private recognitionLost(): void {
+    if (this.phase !== 'ACTIVE') return;
+    this.enqueue(() => this.endByServer('FAILED'));
   }
 
   private checkSilence(): void {
