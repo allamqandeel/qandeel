@@ -172,7 +172,8 @@ export function interpretMemoryControl(content: string): MemoryControlIntent | n
   const disable = disableIntent(text);
   if (disable !== undefined) return disable;
 
-  const forgetText = unframeForget(text);
+  // A framed request is a command only as a statement: «عايزك تنسى …؟» is a question, and stays conversation.
+  const forgetText = QUESTION.test(raw) ? text : unframeForget(text);
   for (const pattern of [...FORGET_AR, ...FORGET_EN]) {
     const match = forgetText.match(pattern);
     if (match) return forgetIntent(forgetText, match[1]);
