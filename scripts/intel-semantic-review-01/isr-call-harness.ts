@@ -2,7 +2,7 @@
 // validation, FIX-03). Operator / test tool: never a CI step against a shared database, never imported by production code.
 //
 //   ISR_DB=isr_<name> node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.json \
-//     scripts/intel-semantic-review-01/isr-call-harness.ts [--scenario=<id>[,<id>]] [--out=<file.json>]
+//     scripts/intel-semantic-review-01/isr-call-harness.ts [--scenario=<id>[,<id>]] [--out=<file.json>] [--negative=no-precheck]
 //
 // ISR_DB names a DISPOSABLE isr_* database on 127.0.0.1:55640 (or :55630), migrated through ISR-01's migrations (isr-db.mjs
 // clone / apply). Everything it writes is synthetic and stays in that database.
@@ -15,6 +15,13 @@
 //   - QANDEEL's reply: a fake LiveCallConversation (fixed synthetic pieces, Safety ALLOW) - no reply generation, no provider;
 //   - the synthesis route: FakeCallSynthesis; the object store: the in-memory store (segment bytes are not kept);
 //   - the socket: a fake transport; the access token: synthetic (authentication is not exercised).
+// ISR-01 ARC 1 Final Corrective Round (B-6.7): the call's ANALYSIS WORKER runs too, in process, as the worker host composes
+// it (call-analysis-worker.host.ts): the real CallAnalysisWorker over the real CallAnalysisRepository and the real
+// ConversationSemanticEstablishmentService over the real ConversationSemanticRuntimeRepository (its mode-aware cognition
+// precheck included), kicked by the call through the real LiveCallAnalysisSignal. What stands in: the four provider
+// BINDINGS (segmentation proposes the legal zero-unit batch; focus, Thread and continuity refuse and are counted - none is
+// reached by a zero-unit half), the permits (ungated: one call, one session) and the Safety of an ended call (ALLOW).
+// Every provider call is COUNTED, per claimed item.
 // No provider of any kind is called: the global fetch is the emulator's, which refuses every other origin.
 //
 // After each scenario it RECONCILES the script against what is durable and reports every MISMATCH CLASS it finds:
@@ -28,6 +35,11 @@
 //   M-ANALYSIS    the post-call analysis queue does not hold each committed half once, or holds work on a turn committed
 //                 while analysis was not permitted, or the turn's evidence stamp (0236) is not the consent state at commit
 //   M-FORGET      the subject forgotten mid-call is still usable after the command
+//   M-WORKER      (B-6.7) a queued half is not settled COMPLETE by the worker once the call ended
+//   M-PROVIDER    (B-6.7) a half of a turn not permitted at its commit, or of a person whose INTERPRETATION is HELD, asked a
+//                 provider; or, in a run with no consent act and nothing held, a half with words was completed without asking
+//   M-OWED        (B-6.7) a person turn committed while a responsibility is HELD has no HELD_OWED record (0252), or one
+//                 committed while nothing is held has one
 // A mismatch is a FINDING of the harness, reported by class with counts and ids only (never text).
 //
 // Long calls with a REAL recorder (cases ad-013, ad-065): `--recorder=<module>` loads a module exporting
@@ -53,6 +65,8 @@ interface Kit {
   InMemoryPrivateAudioObjectStore: Json; SupabaseServiceRoleApiService: Json; LiveCallTurnEngine: Json; CallTurnRepository: Json;
   LiveCallConversationBinding: Json; FakeCallRecognizer: Json; FakeCallSynthesis: Json; fakeCallSynthesisRoute: Json;
   encodeAudioFrame: Json; decodeReplyAudioFrame: Json; OpusPacketEncoder: Json; UPLINK_OPUS: Json; synthPcm: Json; plainPerformance: Json;
+  CallAnalysisWorker: Json; CallAnalysisRepository: Json; ConversationSemanticEstablishmentService: Json; ConversationSemanticRuntimeRepository: Json;
+  UNGATED_BACKGROUND_PERMITS: Json; LiveCallAnalysisSignal: Json;
 }
 
 /** The phone's side of the socket: it keeps the server's messages and the reply audio frames it would play. */
@@ -88,7 +102,8 @@ type Step =
   | { kind: 'PAUSE' } | { kind: 'RESUME' } | { kind: 'WITHDRAW' }
   | { kind: 'FORGET' }
   | { kind: 'RECONNECT' };
-interface Scenario { id: string; title: string; steps: Step[] }
+/** `hold`: the responsibility set HELD by the operator before the call (B-6.7: the call goes on, its analysis asks nothing). */
+interface Scenario { id: string; title: string; steps: Step[]; hold?: string }
 // Synthetic lines (no person's words).
 const L = (n: number) => `سطر اصطناعي رقم ${n}`;
 export const SCENARIOS: Scenario[] = [
@@ -98,6 +113,7 @@ export const SCENARIOS: Scenario[] = [
   { id: 'C4', title: 'consent withdrawn mid-call', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'WITHDRAW' }, { kind: 'SAY', text: L(2) }] },
   { id: 'C5', title: 'pause mid-call, then resume', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'PAUSE' }, { kind: 'SAY', text: L(2) }, { kind: 'RESUME' }, { kind: 'SAY', text: L(3) }] },
   { id: 'C6', title: 'FORGET spoken mid-call (the deletion command of the turn)', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'FORGET' }, { kind: 'SAY', text: L(2) }] },
+  { id: 'C7', title: 'INTERPRETATION HELD by the operator before the call (B-6.7)', hold: 'INTERPRETATION', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'SAY', text: L(2) }] },
 ];
 
 // ------------------------------------------------------------------------------------------------ the run
@@ -155,6 +171,12 @@ async function load(): Promise<Kit> {
     FakeCallRecognizer: recognizer.FakeCallRecognizer, FakeCallSynthesis: synthesis.FakeCallSynthesis, fakeCallSynthesisRoute: synthesis.fakeCallSynthesisRoute,
     encodeAudioFrame: protocol.encodeAudioFrame, decodeReplyAudioFrame: protocol.decodeReplyAudioFrame, OpusPacketEncoder: codec.OpusPacketEncoder, UPLINK_OPUS: codec.UPLINK_OPUS, synthPcm: voice.synthPcm,
     plainPerformance: (await import(`${api}/speech-rendering/speech-performance`)).plainPerformance,
+    CallAnalysisWorker: (await import(`${api}/live-analysis/call-analysis.worker`)).CallAnalysisWorker,
+    CallAnalysisRepository: (await import(`${api}/live-analysis/call-analysis.repository`)).CallAnalysisRepository,
+    ConversationSemanticEstablishmentService: (await import(`${api}/live-focus/conversation-semantic-establishment.service`)).ConversationSemanticEstablishmentService,
+    ConversationSemanticRuntimeRepository: (await import(`${api}/live-focus/conversation-semantic-runtime.repository`)).ConversationSemanticRuntimeRepository,
+    UNGATED_BACKGROUND_PERMITS: (await import(`${api}/live-analysis/background-permits`)).UNGATED_BACKGROUND_PERMITS,
+    LiveCallAnalysisSignal: (await import(`${api}/voice/call-turn/live-call-analysis.signal`)).LiveCallAnalysisSignal,
   };
 }
 
@@ -188,8 +210,28 @@ async function runScenario(kit: Kit, emu: PostgrestEmulator, scenario: Scenario)
   }
 }
 
+/** B-6.7: per claimed item, the provider calls its work made (one worker, one session: the items run one at a time). */
+interface WorkerTally { items: Array<{ callTurnIndex: number; half: string; calls: number; outcome: string | null; failure: string | null }>; strayCalls: number }
+
+/** The four provider bindings of the establishment, counted (no provider exists behind them). */
+function countedBindings(tally: WorkerTally) {
+  let current: WorkerTally['items'][number] | null = null;
+  const count = () => { if (current) current.calls += 1; else tally.strayCalls += 1; };
+  const binding = (provider: Json) => () => ({ provider, providerName: 'HARNESS_FAKE', providerModel: 'harness-fake' });
+  // Segmentation: the legal zero-unit proposal (`1 turn = 0..N committed CUs`), so no later layer is asked.
+  const segmentation = { propose: async () => { count(); return { units: [] }; } };
+  // Any other layer: counted, then refused (a zero-unit half never reaches it; reaching it is a finding).
+  const refusing = () => new Proxy({}, { get: (_t, prop) => (prop === 'then' ? undefined : async () => { count(); throw new Error('HARNESS_UNEXPECTED_LAYER'); }) });
+  const observe = (o: Json) => {
+    if (o.kind === 'CLAIMED') { current = { callTurnIndex: o.callTurnIndex, half: o.half, calls: 0, outcome: null, failure: null }; tally.items.push(current); }
+    if (o.kind === 'SETTLED' && current) { current.outcome = o.outcome; current.failure = o.failure; current = null; }
+  };
+  return { segmentation: binding(segmentation), focus: binding(refusing()), thread: binding(refusing()), continuity: binding(refusing()), observe };
+}
+
 async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scenario, expose: (f: () => Json) => void): Promise<Json> {
   const { user, session } = await person(emu);
+  if (scenario.hold) await emu.owner('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, \'HELD\', \'ISR_CALL_HARNESS\')', [user, scenario.hold]);
   const callId = randomUUID();
   const phone = randomUUID();
   const serverApi = new kit.SupabaseServiceRoleApiService();
@@ -218,7 +260,27 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   const recorder = opt('recorder');
   // A real recorder (long calls, ad-013 / ad-065) replaces only the recognizer: `createRecognizer(lines)` of the given module.
   const recognizer = recorder ? (await import(resolve(recorder))).createRecognizer(lines) : new kit.FakeCallRecognizer(() => lines[Math.min(nextLine++, lines.length - 1)], { finalDelayMs: 5 });
-  const engine = new kit.LiveCallTurnEngine(new kit.CallTurnRepository(serverApi), binding, recognizer, kit.fakeCallSynthesisRoute(new kit.FakeCallSynthesis()));
+  // B-6.7: the analysis worker, composed as its host composes it, kicked by the call through the signal.
+  const tally: WorkerTally = { items: [], strayCalls: 0 };
+  const fakes = countedBindings(tally);
+  const runtime = new kit.ConversationSemanticRuntimeRepository(serverApi);
+  // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
+  // before 0236 / 0259. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).
+  if (opt('negative') === 'no-precheck') runtime.readCognitionEvidence = async () => 'PROCEED';
+  const signal = new kit.LiveCallAnalysisSignal();
+  const worker = new kit.CallAnalysisWorker({
+    store: new kit.CallAnalysisRepository(serverApi),
+    semantic: new kit.ConversationSemanticEstablishmentService(runtime, fakes.segmentation, fakes.focus,
+      fakes.thread, fakes.continuity, kit.UNGATED_BACKGROUND_PERMITS),
+    permits: kit.UNGATED_BACKGROUND_PERMITS,
+    safety: { settleEndedCallSafety: async (request: Json) => { await request.storeSafety('ALLOW'); } },
+    start: 'AFTER_FIRST_AUDIO',
+    maxClaimHoldMs: 120_000,
+    observe: fakes.observe,
+  });
+  signal.bind(worker);
+  worker.start();
+  const engine = new kit.LiveCallTurnEngine(new kit.CallTurnRepository(serverApi), binding, recognizer, kit.fakeCallSynthesisRoute(new kit.FakeCallSynthesis()), undefined, signal);
   const committed: number[] = [];
   const observations: string[] = [];
   engine.observe((o: Json) => { observations.push(o.kind === 'ENDPOINT' ? `ENDPOINT:${o.event}` : o.kind); if (o.kind === 'COMMITTED') committed.push(Date.now()); });
@@ -230,7 +292,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     const connection = new kit.LiveCallConnection(transport, user, Date.now() + 3_600_000, {
       store: callStore, media, speech: engine, authenticate: async () => ({ userId: user }), registry,
       clock: { now: () => Date.now(), setTimeout: (fn: () => void, ms: number) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout: (h: Json) => clearTimeout(h) },
-      signal: (op: string, outcome: string) => void signals.push(`${op}:${outcome}`), analysisKick: (s: string) => void kicks.push(s),
+      signal: (op: string, outcome: string) => void signals.push(`${op}:${outcome}`), analysisKick: (s: string) => { kicks.push(s); signal.kick(s, 'CALL_ACTIVATED'); },
     }, 'synthetic-token', 'Africa/Cairo');
     return { transport, connection };
   };
@@ -319,8 +381,17 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   live.connection.onText(JSON.stringify({ type: 'END', msgId: (msgId += 1) }));
   await until('the call ENDED', async () => (await emu.owner('SELECT state FROM voice_private.calls WHERE id = $1', [callId]))[0]?.state === 'ENDED');
   encoder.close();
+  // B-6.7: the worker drains the call's analysis order (every half terminal), then stops.
+  const settled = await until('the call\'s analysis settled', async () => {
+    worker.kick(session, 'SCAN');
+    const [open] = await emu.owner("SELECT count(*)::int n FROM voice_private.call_analysis_queue WHERE call_id = $1 AND queue_state NOT IN ('COMPLETE', 'ABANDONED_INTEGRITY')", [callId]);
+    return open.n === 0;
+  }, 60_000).then(() => true, () => false);
+  await worker.stop();
+  signal.bind(null);
   await pause(300);
-  return reconcile(emu, { user, session, callId, scenario, said: said.map((s) => s.text), replied, interrupted, forgotten, consentAt, reconnects: scenario.steps.filter((s) => s.kind === 'RECONNECT').length, kicks: kicks.length, timeline });
+  return reconcile(emu, { user, session, callId, scenario, said: said.map((s) => s.text), replied, interrupted, forgotten, consentAt, reconnects: scenario.steps.filter((s) => s.kind === 'RECONNECT').length, kicks: kicks.length, timeline,
+    worker: { drained: settled, ...tally } });
 }
 
 // ------------------------------------------------------------------------------------------------ reconciliation
@@ -374,9 +445,9 @@ async function reconcile(emu: PostgrestEmulator, run: Json): Promise<Json> {
   const queuedWhileNotPermitted = users.filter((t: Json) => t.permitted === false && perTurn.has(t.id)).length;
   const unstamped = users.filter((t: Json) => t.permitted === null).length;
   if (notQueued > 0 || twice > 0) add('M-ANALYSIS', { committedTurns: users.length, notQueued, queuedMoreThanTwoHalves: twice });
-  // Not a mismatch: the queue orders the call's halves whatever the consent (the units are evidence); the worker's precheck
-  // (server_cognition_evidence_v1) completes a not-permitted half provider-free and the 0236 fence refuses any late result.
-  // The worker is not run here, so it is reported as an observation for the run that does.
+  // Not a mismatch: the queue orders the call's halves whatever the consent (the units are evidence); the worker's mode-aware
+  // precheck (server_cognition_legacy_evidence_v1, 0259) completes a not-permitted half provider-free and the 0236 fence
+  // refuses any late result. Reported as an observation; M-PROVIDER below reconciles what the worker did with it.
   const observations: Json[] = [];
   if (queuedWhileNotPermitted > 0) observations.push({ kind: 'QUEUED_WHILE_NOT_PERMITTED', halves: queuedWhileNotPermitted });
   if (unstamped > 0) add('M-ANALYSIS', { turnsWithoutEvidenceStamp: unstamped });
@@ -396,6 +467,34 @@ async function reconcile(emu: PostgrestEmulator, run: Json): Promise<Json> {
        WHERE u.session_id = $1 AND NOT ee.analysis_permitted`, [run.session]);
     if (pausedUnits.some((u: Json) => supplied.has(u.id))) add('M-HEARING', { pausedUnitsSupplied: pausedUnits.filter((u: Json) => supplied.has(u.id)).length });
   }
+  // M-WORKER / M-PROVIDER (B-6.7): what the worker did with each queued half, and the provider calls each asked.
+  const turnById = new Map(turns.map((t: Json) => [t.id, t]));
+  const permittedOfHalf = (q: Json): boolean | null => {
+    const own = turnById.get(q.turn_id) as Json;
+    if (q.half === 'USER' || (own && own.permitted !== null)) return own?.permitted ?? null;
+    // The reply's half follows its person turn's stamp.
+    const index = Number(q.call_turn_index) - 1;
+    return users[index]?.permitted ?? null;
+  };
+  const states = await emu.owner('SELECT turn_id, half, call_turn_index, queue_state, last_failure FROM voice_private.call_analysis_queue WHERE call_id = $1', [run.callId]);
+  const unsettled = states.filter((q: Json) => q.queue_state !== 'COMPLETE');
+  if (!run.worker.drained || unsettled.length > 0) add('M-WORKER', { halves: states.length, notComplete: unsettled.length, states: [...new Set(unsettled.map((q: Json) => q.queue_state))] });
+  const callsOf = (q: Json) => run.worker.items.filter((i: Json) => i.callTurnIndex === Number(q.call_turn_index) && i.half === q.half).reduce((n: number, i: Json) => n + i.calls, 0);
+  const held = Boolean(run.scenario.hold);
+  const refusedAsked = states.filter((q: Json) => (held || permittedOfHalf(q) === false) && callsOf(q) > 0).length;
+  const quiet = !held && run.consentAt.length === 0;
+  const withWords = (q: Json) => ((turnById.get(q.turn_id) as Json)?.content ?? '').length > 0;
+  const unaskedWhilePermitted = quiet ? states.filter((q: Json) => q.queue_state === 'COMPLETE' && withWords(q) && callsOf(q) === 0).length : 0;
+  if (refusedAsked > 0 || unaskedWhilePermitted > 0 || run.worker.strayCalls > 0) {
+    add('M-PROVIDER', { refusedHalvesThatAsked: refusedAsked, permittedHalvesNeverAsked: unaskedWhilePermitted, callsOutsideAnItem: run.worker.strayCalls });
+  }
+  const providerCalls = run.worker.items.reduce((n: number, i: Json) => n + i.calls, 0) + run.worker.strayCalls;
+  // M-OWED (0252 / B-6.5): a person turn committed while HELD (and permitted) is owed; none is while nothing is held.
+  const owed = await emu.owner("SELECT subject_ids[1] AS turn_id FROM cognition_private.decision_records WHERE user_id = $1 AND outcome = 'HELD_OWED'", [run.user]);
+  const owedTurns = new Set(owed.map((o: Json) => o.turn_id));
+  const owedExpected = held ? users.filter((t: Json) => t.permitted !== false).length : 0;
+  const owedFound = users.filter((t: Json) => owedTurns.has(t.id)).length;
+  if (owedFound !== owedExpected || owed.length !== owedFound) add('M-OWED', { expected: owedExpected, owedTurns: owedFound, owedRecords: owed.length });
   // M-FORGET
   for (const memory of run.forgotten) {
     const usable = await emu.asService("SELECT subject_id FROM public.server_cognition_read_filter_v1($1, 'MEMORY', $2)", [run.user, [memory]]);
@@ -404,7 +503,8 @@ async function reconcile(emu: PostgrestEmulator, run: Json): Promise<Json> {
   return {
     counts: { said: run.said.length, durableUserTurns: users.length, durableQandeelTurns: assistants.length, replied: run.replied.length, bargeIns: run.interrupted,
       interruptedDurable, reconnects: run.reconnects, recordings: recordings.length, recordingObjects: recordings[0]?.objects ?? 0, episodes: episodes.length,
-      hearingMaps: maps.length, evidenceItems: items, analysisQueue: queue.length, analysisKicks: run.kicks, units: unitIds.length },
+      hearingMaps: maps.length, evidenceItems: items, analysisQueue: queue.length, analysisKicks: run.kicks, units: unitIds.length,
+      analysisComplete: states.length - unsettled.length, workerClaims: run.worker.items.length, providerCalls, owedRecords: owed.length },
     timeline: run.timeline,
     observations,
     mismatches,

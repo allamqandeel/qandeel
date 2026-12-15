@@ -14,25 +14,50 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 const DB = process.env.ISR_CALL_HARNESS_DB ?? '';
 
+function harness(dir, extra = []) {
+  const out = join(dir, 'report.json');
+  const run = spawnSync(process.execPath, [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'),
+    join(HERE, 'isr-call-harness.ts'), `--out=${out}`, ...extra], { cwd: REPO, env: { ...process.env, ISR_DB: DB }, encoding: 'utf8', timeout: 600_000 });
+  return { run, report: run.status === 0 ? JSON.parse(readFileSync(out, 'utf8')) : null };
+}
+
 test('ISR-01 live call reconciliation: every scenario runs through the real call path and reconciles with no mismatch class', { skip: !DB && 'ISR_CALL_HARNESS_DB is not set' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'isr-call-'));
   try {
-    const out = join(dir, 'report.json');
-    const run = spawnSync(process.execPath, [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'),
-      join(HERE, 'isr-call-harness.ts'), `--out=${out}`], { cwd: REPO, env: { ...process.env, ISR_DB: DB }, encoding: 'utf8', timeout: 600_000 });
+    const { run, report } = harness(dir);
     assert.equal(run.status, 0, 'the harness completed every scenario');
-    const report = JSON.parse(readFileSync(out, 'utf8'));
-    assert.deepEqual(report.scenarios.map((s) => s.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    assert.deepEqual(report.scenarios.map((s) => s.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']);
     for (const s of report.scenarios) {
       assert.equal(s.error, undefined, `${s.id} ran`);
       assert.deepEqual(s.mismatches, [], `${s.id}: no mismatch class`);
       assert.equal(s.counts.durableUserTurns, s.counts.said, `${s.id}: every spoken line is a durable turn`);
       assert.equal(s.counts.analysisQueue, 2 * s.counts.durableUserTurns, `${s.id}: each exchange's two halves are queued once`);
+      // B-6.7: the analysis worker ran and settled every half.
+      assert.equal(s.counts.analysisComplete, s.counts.analysisQueue, `${s.id}: the worker settled every half COMPLETE`);
     }
+    // B-6.7: a plain call asks the (fake) provider once per half; INTERPRETATION HELD asks nothing, the call goes on, and the
+    // person's turns are owed.
+    const plain = report.scenarios.find((s) => s.id === 'C1');
+    assert.equal(plain.counts.providerCalls, plain.counts.analysisQueue, 'C1: one counted segmentation per half');
+    const held = report.scenarios.find((s) => s.id === 'C7');
+    assert.equal(held.counts.providerCalls, 0, 'C7: no provider call under HELD');
+    assert.equal(held.counts.owedRecords, held.counts.durableUserTurns, 'C7: each person turn committed while HELD is owed');
+    assert.equal(held.counts.durableQandeelTurns, held.counts.said, 'C7: every turn answered (the conversation is not disrupted)');
     const barge = report.scenarios.find((s) => s.id === 'C2');
     assert.equal(barge.counts.interruptedDurable, 1, 'the barge-in is durable');
     const pause = report.scenarios.find((s) => s.id === 'C5');
     assert.deepEqual(pause.observations, [{ kind: 'QUEUED_WHILE_NOT_PERMITTED', halves: 1 }], 'the paused turn is queued and stamped not permitted');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ISR-01 B-6.7 NEGATIVE CONTROL: with the worker precheck answering PROCEED, the reconciliation finds M-PROVIDER', { skip: !DB && 'ISR_CALL_HARNESS_DB is not set' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'isr-call-neg-'));
+  try {
+    const { run, report } = harness(dir, ['--scenario=C5,C7', '--negative=no-precheck']);
+    assert.equal(run.status, 0, 'the harness ran');
+    for (const s of report.scenarios) assert.ok(s.mismatches.some((m) => m.class === 'M-PROVIDER'), `${s.id}: M-PROVIDER found`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
