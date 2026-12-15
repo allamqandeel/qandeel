@@ -15,6 +15,7 @@
 //            closure (0.5 %), Readings resting only on a FORGOTTEN Memory (0.5 %, derived) beside Readings that keep another
 //            support (not barred), forgotten Memories (5 % of Memories); plus a second person of the same size (the global
 //            HNSW index holds other people's rows too). Writes the synthetic ids to <file.json> (outside the repository).
+//   exclude  --state=<file.json>  (a corpus built before 0255: adds 0255's excluded Readings to the FULL people, as build does)
 //   measure  --state=<file.json> --raw=<file.json> --plans=<dir> [--runs=20] [--runs-large=10] [--queries=20]
 //            [--concurrency=1,4,8] [--per-client=10] [--per-client-large=3]
 //            measures whichever bar the database carries (per-item: knowledge_item_barred_v1; set-based: 0256's
@@ -64,6 +65,12 @@ const q = (sql, v = [], on = db) => on.query(sql, v);
 const H = (x) => `((sin(${x}) * 43758.5453) - floor(sin(${x}) * 43758.5453) - 0.5)`;
 const VECTOR_SQL = (n, c) => `(SELECT array_agg((${H(`(${c})::float8 * 12.9898 + j * 78.233`)} + ${NOISE} * ${H(`(${n})::float8 * 39.3467 + j * 11.135 + 0.5`)})::real ORDER BY j)
                                 FROM generate_series(1, ${DIMS}) j)`;
+/** 0255 (B-4) exclusions for a FULL person ($2), only where 0255 is installed: 0.5% of the Readings. Also run by `exclude`. */
+const has0255 = async () => (await q("SELECT to_regclass('cognition_private.sensitive_inference_exclusions') IS NOT NULL AS t")).rows[0].t;
+const EXCLUSIONS_SQL = `INSERT INTO cognition_private.sensitive_inference_exclusions (user_id, subject_kind, subject_id, hypothesis_id, rule_version, categories)
+  SELECT $1::uuid, 'READING', h.id, h.id, 'readiness', ARRAY['HEALTH'] FROM public.hypotheses h
+   WHERE $2::boolean AND to_regclass('cognition_private.sensitive_inference_exclusions') IS NOT NULL
+     AND h.user_id = $1 AND substr(h.statement, 19)::int % 200 = 31 ON CONFLICT DO NOTHING`;
 
 async function replica(work) {
   await q('BEGIN');
@@ -119,6 +126,8 @@ async function corpus(size, forgetting) {
                FROM public.hypotheses h WHERE h.user_id = $2 AND h.statement = 'synthetic reading 13'`, [run, p.u]);
     await q(`INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id)
              SELECT $1, $2, 'READING', h.id FROM public.hypotheses h WHERE h.user_id = $2 AND substr(h.statement, 19)::int % 200 = 13`, [run, p.u]);
+    // 0255 (B-4), where installed: FULL also carries Readings excluded as an unstated sensitive inference (0.5%).
+    if (await has0255()) await q(EXCLUSIONS_SQL, [p.u, forgetting]);
     // The vectors, keyed to each item's CURRENT digest (the search joins on it) - barred Readings included, so a bar that
     // misses one would show it.
     await q(`INSERT INTO cognition_private.knowledge_embeddings (user_id, item_kind, item_id, hypothesis_id, embedding_model, dimensions, text_format, content_sha256, embedding)
@@ -389,7 +398,7 @@ function compare() {
     corpus: {
       FULL: ['READING mark 0.5%', 'Readings of a deleted conversation 1%', 'owner-deletion lineage closure 0.5%',
         'Readings resting only on a forgotten Memory 0.5% (derived, barred)', 'Readings resting on a forgotten and a kept Memory 0.5% (not barred)',
-        'forgotten Memories 5% of Memories', 'Memories = Readings / 10'],
+        'forgotten Memories 5% of Memories', 'Memories = Readings / 10', 'Readings excluded as an unstated sensitive inference 0.5% (0255, B-4)'],
       PLAIN: 'the same without forgotten Memories (the G2 readiness corpus shape: the derived-Reading computation short-circuits)',
       people: 'both variants of every size live in one database and one global HNSW index',
     },
@@ -399,6 +408,15 @@ function compare() {
   }, null, 2));
 }
 
-const main = command === 'build' ? build : command === 'measure' ? measure : command === 'compare' ? async () => compare() : null;
-if (!main) { console.error('usage: build | measure | compare'); process.exit(2); }
+/** A corpus built before 0255 was installed gains 0255's reason afterwards (the same rows `build` writes where it is). */
+async function exclude() {
+  await db.connect();
+  if (!(await has0255())) throw new Error('0255 is not installed');
+  const { people } = JSON.parse(readFileSync(arg('state'), 'utf8'));
+  for (const p of people) await q(EXCLUSIONS_SQL, [p.u, p.variant === 'FULL']);
+  await q('ANALYZE cognition_private.sensitive_inference_exclusions');
+}
+
+const main = command === 'build' ? build : command === 'exclude' ? exclude : command === 'measure' ? measure : command === 'compare' ? async () => compare() : null;
+if (!main) { console.error('usage: build | exclude | measure | compare'); process.exit(2); }
 main().then(() => db?.end(), async (e) => { console.error(e); await db?.end().catch(() => undefined); process.exit(1); });

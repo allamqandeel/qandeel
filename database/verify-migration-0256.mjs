@@ -18,7 +18,11 @@
 //       keeping a live support stays), statuses that are not knowledge, lineage through all six paths with permitted and
 //       not-permitted evidence epochs, a second person's marks on the first person's ids: old and new agree on every
 //       (person, kind, id) - subject_barred, in_deletion_closure, reading_barred, barred_ids, knowledge_item_barred (every
-//       item kind, every session), the lineage, the paused lineage, the unbarred item set, the paused item set, both filters
+//       item kind, every session), the lineage, the paused lineage, the unbarred item set, the paused item set, both filters.
+//       0255 (B-4): a Reading excluded as an unstated sensitive inference (barred by the old chain too, so identical), and a
+//       topic whose QANDEEL name is excluded: its topic-name item (whose text IS that name) is barred by the new bar only -
+//       the REFERENCE is the old chain plus exactly that one declared rule, and the delta against the pure old chain is
+//       counted and must be exactly the excluded names' topic-name items
 //   E2  RANDOMIZED EQUIVALENCE: 24 seeded random worlds (every reason drawn at random, two people), the same comparisons
 //   R1  READERS, old body vs new body on the world, under every consent state (gate not installed, GRANTED, PAUSED,
 //       WITHDRAWN) and mode: the hybrid search, the index work reader, both filters, the topic page - byte for byte; the
@@ -36,6 +40,8 @@
 //       FORGET (a derived Reading) and a consent WITHDRAWAL each COMMIT while a retrieval loop runs: every read STARTED after
 //       the commit was acknowledged excludes the item (search, filter, relation); a transaction whose snapshot predates the
 //       commit is the only reader that may still see it (the snapshot model; a new transaction never does)
+//   X13 / X14 NEGATIVE CONTROLS (0255): the excluded-Reading branch dropped from the relation; the excluded-name rule dropped
+//       from the unbarred items - each caught by the equivalence
 //   X1..X12 NEGATIVE CONTROLS (each an in-place weakening, rolled back): each bar reason dropped from the relation (marks,
 //       closure, the closure's origin, a conversation's Readings, derived Readings), the kind map weakened, the missing-id
 //       fail-closed removed, a lineage path dropped - each caught by the equivalence; a STALE CACHED bar caught by the race
@@ -93,8 +99,17 @@ async function installOld() {
       `${fn}: the re-derived body is the pre-0256 body`);
     for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
     await q(body);
+    if (fn === ITEM_BARRED) {
+      // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0256's declared rule for
+      // a topic-name item of a QANDEEL name 0255 excluded (0243's text format 1 is that name). Nothing else differs.
+      await q(body.replace(`FUNCTION ${SCRATCH}.knowledge_item_barred_v1(`, `FUNCTION ${SCRATCH}.knowledge_item_barred_pure_v1(`));
+      assert.equal(body.split(OLD_ITEM_BAR_END).length - 1, 1, 'the old item bar ends once');
+      await q(body.replace(OLD_ITEM_BAR_END, `${OLD_ITEM_BAR_END}      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))\n`));
+    }
   }
 }
+const ITEM_BARRED = 'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)';
+const OLD_ITEM_BAR_END = '    ELSE true END\n';
 /** Replaces exactly one occurrence of `from` in the live definition of `fn` and installs it (inside the scenario). */
 async function rewrite(fn, from, to) {
   await asOwner();
@@ -214,6 +229,11 @@ async function buildWorld(u, plan) {
           [ref(l.item), u, exec, `مفتاح ${l.item}`]);
       }
     }
+    for (const x of plan.exclusions ?? []) {
+      await q(`INSERT INTO cognition_private.sensitive_inference_exclusions (user_id, subject_kind, subject_id, hypothesis_id, thread_id, rule_version, categories)
+               VALUES ($1, $2, $3, $4, $5, 'verify-0256', ARRAY['HEALTH'])`,
+      [u, x.kind, id[x.ref], x.kind === 'READING' ? id[x.ref] : null, x.kind === 'THREAD_NAME' ? id[x.ref] : null]);
+    }
     for (const e of plan.epochs) {
       await q('INSERT INTO cognition_private.evidence_epochs (evidence_id, user_id, epoch, analysis_permitted) VALUES ($1, $2, 1, $3) ON CONFLICT DO NOTHING',
         [ref(e.turn), u, e.permitted]);
@@ -227,7 +247,7 @@ function fixedPlan() {
   return {
     sessions: ['S1', 'S2', 'S3'],
     memories: [{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }, { name: 'M5' }, { name: 'M6', active: false }],
-    threads: [{ name: 'T1' }, { name: 'T2' }, { name: 'T3' }, { name: 'T4', named: false }],
+    threads: [{ name: 'T1' }, { name: 'T2' }, { name: 'T3' }, { name: 'T4', named: false }, { name: 'T5' }, { name: 'T6' }],
     readings: [
       { name: 'R1', bind: [{ thread: 'T1' }] },                         // plain
       { name: 'R2', bind: [{ thread: 'T1' }] },                         // its own mark
@@ -245,7 +265,10 @@ function fixedPlan() {
       { name: 'R14', scope: 'S3' },                                     // a consent-erased conversation's
       { name: 'R15', status: 'RETIRED', support: ['M1'] },              // not knowledge
       { name: 'R16', support: ['M5'] },                                 // a Memory in the consent run only: kept
+      { name: 'R17', bind: [{ thread: 'T1' }] },                        // excluded as an unstated sensitive inference (0255)
+      { name: 'R18', support: ['M4'], bind: [{ thread: 'T5' }] },       // bound to a topic whose NAME is excluded: kept
     ],
+    exclusions: [{ kind: 'READING', ref: 'R17' }, { kind: 'THREAD_NAME', ref: 'T5' }, { kind: 'THREAD_NAME', ref: 'T3' } /* also in a closure */],
     marks: [
       { kind: 'READING', ref: 'R2' }, { kind: 'READING', ref: 'R13' }, { kind: 'SESSION', ref: 'S2' },
       { kind: 'SESSION', ref: 'S3', reason: 'CONSENT_ERASURE' }, { kind: 'MEMORY', ref: 'M1' }, { kind: 'MEMORY', ref: 'M3', reason: 'CONSENT_ERASURE' },
@@ -303,7 +326,9 @@ function randomPlan(seed) {
   for (const r of readings) if (rnd() < 0.4) lineage.push({ item: r.name, via: 'keys', turn: `l${n += 1}` });
   const turns = [...lineage.map((l) => l.turn), ...threads.map((t) => `${t.name}:turn`)];
   const epochs = some(turns, 0.6).map((t) => ({ turn: t, permitted: rnd() < 0.5 }));
-  return { sessions, memories, threads, readings, marks, closure, consentRun, lineage, epochs };
+  const exclusions = [...some(readings.map((r) => r.name), 0.1).map((ref) => ({ kind: 'READING', ref })),
+    ...some(threads.map((t) => t.name), 0.25).map((ref) => ({ kind: 'THREAD_NAME', ref }))];
+  return { sessions, memories, threads, readings, marks, closure, consentRun, lineage, epochs, exclusions };
 }
 
 // ------------------------------------------------------------------------------------------------------------ equivalence
@@ -322,6 +347,11 @@ async function equivalence(users, ids, sessions) {
       (SELECT count(*) FROM u, k WHERE (SELECT array_agg(x ORDER BY x) FROM unnest(cognition_private.barred_ids_v1(u, k)) x)
                                     IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(${SCRATCH}.barred_ids_v1(u, k)) x)) barred_ids_diff,
       (SELECT count(*) FROM u, ik, i, s WHERE cognition_private.knowledge_item_barred_v1(u, ik, i, s) IS DISTINCT FROM ${SCRATCH}.knowledge_item_barred_v1(u, ik, i, s)) item_barred_diff,
+      (SELECT count(*) FROM u, ik, i, s WHERE ${SCRATCH}.knowledge_item_barred_v1(u, ik, i, s) IS DISTINCT FROM ${SCRATCH}.knowledge_item_barred_pure_v1(u, ik, i, s)) name_rule_delta,
+      (SELECT count(*) FROM u, ik, i, s WHERE ${SCRATCH}.knowledge_item_barred_v1(u, ik, i, s) IS DISTINCT FROM ${SCRATCH}.knowledge_item_barred_pure_v1(u, ik, i, s)
+         AND NOT (ik = 'TOPIC_NAME_GIST' AND EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x
+                                                       WHERE x.user_id = u AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = i))) name_rule_stray,
+      (SELECT count(*) FROM u, i WHERE cognition_private.sensitive_inference_excluded_v1(u, 'READING', i)) excluded_readings,
       (SELECT count(*) FROM u, ik, i WHERE (SELECT array_agg(x ORDER BY x) FROM unnest(cognition_private.knowledge_item_lineage_v1(u, ik, i)) x)
                                        IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(${SCRATCH}.knowledge_item_lineage_v1(u, ik, i)) x)) lineage_diff,
       (SELECT count(*) FROM u, ik, i WHERE cardinality(cognition_private.knowledge_item_lineage_v1(u, ik, i)) > 0) lineage_nonempty,
@@ -347,7 +377,7 @@ async function equivalence(users, ids, sessions) {
   [users, ids, sessions, SUBJECT_KINDS, ITEM_KINDS]);
   return Object.fromEntries(Object.entries(r).map(([key, v]) => [key, Number(v)]));
 }
-const DIFFS = ['subject_barred_diff', 'closure_diff', 'reading_barred_diff', 'barred_ids_diff', 'item_barred_diff', 'lineage_diff', 'paused_diff',
+const DIFFS = ['name_rule_stray', 'subject_barred_diff', 'closure_diff', 'reading_barred_diff', 'barred_ids_diff', 'item_barred_diff', 'lineage_diff', 'paused_diff',
   'unbarred_set_diff', 'paused_set_diff', 'read_filter_diff', 'suppression_filter_diff'];
 const assertEquivalent = (e, label) => {
   for (const d of DIFFS) assert.equal(e[d], 0, `${label}: ${d} = ${e[d]} (old and new bar disagree)`);
@@ -562,13 +592,21 @@ async function verifyBehaviour(report) {
     // The expected verdicts, by name (the new bar).
     const barred = async (n) => (await one('SELECT cognition_private.reading_barred_v1($1, $2) b', [f.u, f.w[n]])).b;
     for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R13', 'R14']) assert.equal(await barred(n), true, `${n} is barred`);
-    for (const n of ['R1', 'R5', 'R8', 'R9', 'R16']) assert.equal(await barred(n), false, `${n} is not barred`);
+    for (const n of ['R1', 'R5', 'R8', 'R9', 'R16', 'R18']) assert.equal(await barred(n), false, `${n} is not barred`);
+    // 0255 (B-4): the excluded Reading is barred alike by old and new; the excluded NAME's topic-name item by the new bar
+    // (and the reference) only: T5 (live) and T3 (already in a closure: no delta); name_rule_stray = 0 proves nothing else differs.
+    assert.equal(await barred('R17'), true, 'R17 (an excluded sensitive inference) is barred');
+    assert.equal(e.excluded_readings, 1);
+    assert.ok(e.name_rule_delta >= f.sessions.length + 1, `the name rule bars exactly T5's topic-name item (every session argument): ${e.name_rule_delta}`);
+    const gist = async (n) => (await one("SELECT cognition_private.knowledge_item_barred_v1($1, 'TOPIC_NAME_GIST', $2, NULL) b", [f.u, f.w[n]])).b;
+    assert.deepEqual([await gist('T1'), await gist('T5'), await gist('T6')], [false, true, false], 'only the excluded name\'s topic-name item');
+    assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'THREAD', $2) b", [f.u, f.w.T5])).b, false, 'the topic itself stays');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'SESSION', $2) b", [f.u, f.w.S1])).b, false, 'a closure SESSION subject never bars');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'READING', $2) b", [f.v, f.w.R1])).b, true, "V's own mark bars for V");
   });
 
   await scenario('E2 RANDOMIZED EQUIVALENCE: 24 seeded random worlds of two people, old and new bar identical', async () => {
-    let barred = 0;
+    let [barred, delta, excluded] = [0, 0, 0];
     for (let seed = 1; seed <= 24; seed += 1) {
       await q('SAVEPOINT world');
       const [u, v] = [await human(), await human()];
@@ -577,9 +615,12 @@ async function verifyBehaviour(report) {
       const e = await equivalence([u, v], [...new Set([...Object.values(a), ...Object.values(b), randomUUID()])], [a.S0, a.S1, b.S0]);
       assertEquivalent(e, `seed ${seed}`);
       barred += e.subject_barred_true + e.reading_barred_true;
+      delta += e.name_rule_delta;
+      excluded += e.excluded_readings;
       await q('ROLLBACK TO SAVEPOINT world');
     }
     assert.ok(barred > 100, 'the random worlds bar things');
+    assert.ok(delta > 0 && excluded > 0, `the random worlds carry 0255's reasons: ${delta} name-rule items, ${excluded} excluded Readings`);
   });
 
   await scenario('R1 READERS: search, index work reader, filters, topic page answer as their old bodies under every consent state and mode', async () => {
@@ -589,7 +630,8 @@ async function verifyBehaviour(report) {
       const found = await readersAgree(f.u, f.w, `${mode} / gate not installed`);
       const ids = new Set(found.map((r) => r.item_id));
       for (const n of ['R1', 'R5', 'R8', 'R9', 'M4', 'T1']) assert.ok(ids.has(f.w[n]), `${mode}: ${n} is found`);
-      for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R14', 'M1', 'M2', 'M3', 'T2', 'T3']) assert.ok(!ids.has(f.w[n]), `${mode}: ${n} is not found`);
+      for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R14', 'R17', 'M1', 'M2', 'M3', 'T2', 'T3', 'T5']) assert.ok(!ids.has(f.w[n]), `${mode}: ${n} is not found`);
+      assert.ok(ids.has(f.w.T6) && ids.has(f.w.R18), `${mode}: a named topic and a Reading of the excluded-name topic are found`);
     }
     await installText();
     assert.equal((await one('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [f.u, TEXT_VERSION])).outcome, 'GRANTED');
@@ -748,6 +790,10 @@ async function verifyBehaviour(report) {
     'SELECT cognition_private.knowledge_item_bar_id_v1(p_kind, p_item_id, p_session_id) IS NULL\n      OR EXISTS', 'SELECT EXISTS');
   await control('X8 NEGATIVE CONTROL: a lineage path dropped (the Reading keys)', 'cognition_private.knowledge_lineage_v1(uuid)',
     'WHERE k.user_id = p_user_id', 'WHERE false');
+  await control('X13 NEGATIVE CONTROL: the excluded-Reading branch (0255) dropped from the relation', 'cognition_private.barred_set_v1(uuid)',
+    "x.user_id = p_user_id AND x.subject_kind = 'READING' UNION ALL", "false AND x.subject_kind = 'READING' UNION ALL");
+  await control('X14 NEGATIVE CONTROL: the excluded-name rule (0255) dropped from the unbarred items', 'cognition_private.unbarred_knowledge_items_v1(uuid)',
+    "WHERE i.item_kind = 'TOPIC_NAME_GIST' AND x.user_id = p_user_id", "WHERE false AND x.user_id = p_user_id");
 
   await scenario('X9 NEGATIVE CONTROL: the RETRIEVAL owed exclusion removed - a held retrieval owes the turn', async () => {
     const f = await fixedWorld();

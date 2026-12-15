@@ -27,6 +27,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { reverse0256, setBasedBar0256Applied } from './isr-01-0256-anchor.mjs';
 
 const a = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const q = (sql, v = []) => a.query(sql, v);
@@ -141,8 +142,19 @@ async function catalogue(report) {
            OR has_function_privilege('anon', p.oid, 'EXECUTE'))`), [], 'no application role executes a cognition_private internal');
     const earlier = { [READING_BARRED]: ['ISR-01 0249 DEC-11', 'suppression_marks', 'subject_barred_v1'],
       [BARRED_IDS]: ['ISR-01 0249 DEC-11', 'erasure_run_subjects', 'suppression_marks'], [NAMES]: ['name_revision_at_v1(t.user_id, t.id, NULL, NULL)', 'coalesce(v.name_text, n.name_text)'] };
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0256
+    // is applied the two Reading primitives are defined over the set-based relation barred_set_v1, which carries 0255's
+    // marked comment once (its branch); each primitive's body before 0256 (the live body with exactly 0256's counted edit
+    // undone) is checked as before.
+    const setBased = await setBasedBar0256Applied(rows);
+    if (setBased) {
+      const set = (await one("SELECT prosrc FROM pg_proc WHERE oid = 'cognition_private.barred_set_v1(uuid)'::regprocedure")).prosrc;
+      assert.equal(set.split(MARK).length - 1, 1, 'barred_set_v1: exactly one 0255 branch');
+      assert.ok(set.includes("FROM cognition_private.sensitive_inference_exclusions x WHERE x.user_id = p_user_id AND x.subject_kind = 'READING'"), 'barred_set_v1: the excluded Readings');
+    }
     for (const [fn, marks] of Object.entries(earlier)) {
-      const src = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
+      const live = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
+      const src = setBased && fn !== NAMES ? reverse0256(live.replace(/\r\n/gu, '\n'), fn) : live;
       assert.equal(src.split(MARK).length - 1, 1, `${fn}: exactly one 0255 edit`);
       for (const m of marks) assert.ok(src.includes(m), `${fn}: keeps ${m}`);
     }
@@ -228,7 +240,10 @@ async function controls(report, w) {
     await report.section(name, async () => {
       await q('BEGIN');
       try {
-        await rewrite(fn, mutate);
+        // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once
+        // 0256 is applied 0255's Reading line lives once, in barred_set_v1, which both primitives and the read filter read;
+        // the same weakening removes it there.
+        await rewrite(fn !== NAMES && await setBasedBar0256Applied(rows) ? 'cognition_private.barred_set_v1(uuid)' : fn, mutate);
         await check();
       } finally { await q('ROLLBACK'); }
       // The real definition is back: the item is excluded again.

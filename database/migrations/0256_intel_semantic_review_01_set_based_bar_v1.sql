@@ -32,8 +32,10 @@
 --                                  erasure) or in an owner deletion's closure - what subject_barred_v1 answered per id
 --   barred_set_v1(u)               (kind, id) barred_subjects_v1 plus the READINGS barred through another subject: a Reading
 --                                  formed in a marked conversation (0236) and a Reading resting only on forgotten Memories
---                                  (0249's readings_resting_on_barred_memories_v1, computed once) - what reading_barred_v1
---                                  answered per Reading; every other kind exactly as barred_subjects_v1
+--                                  (0249's readings_resting_on_barred_memories_v1, computed once) and a Reading excluded as
+--                                  an unstated sensitive inference (0255, B-4) - what reading_barred_v1 answered per
+--                                  Reading; every other kind exactly as barred_subjects_v1. (A topic-name item whose QANDEEL
+--                                  name 0255 excluded is barred by the knowledge-item bar: its text IS that name.)
 --   knowledge_item_bar_kind_v1 / knowledge_item_bar_id_v1   the subject a knowledge item is barred through (0243's map:
 --                                  READING -> READING, MEMORY_ITEM -> MEMORY, TOPIC_NAME_GIST -> THREAD, EPISODE_DIGEST ->
 --                                  its conversation); NULL = barred (an unknown kind, a digest without its conversation)
@@ -49,7 +51,7 @@
 --   in_deletion_closure_v1, subject_barred_v1, reading_barred_v1, barred_ids_v1, knowledge_item_barred_v1,
 --   knowledge_item_lineage_v1, knowledge_item_paused_lineage_v1.
 -- The earlier counted edits these bodies carried (0247's closure branch, 0249's derived Readings) are not lost: their
--- semantics are the relation's branches, which the deploy guard checks (0249's marked line moved verbatim with its branch).
+-- semantics are the relation's branches, which the deploy guard checks (0249's marked line moved verbatim with its branch; 0255's marked comment likewise).
 --
 -- B-1. THE READERS THAT BARRED PER ITEM, now set-based (counted edits of their live definitions):
 --   public.server_unified_retrieval_v1          (0243) the hybrid search: its items are unbarred_knowledge_items_v1
@@ -113,6 +115,7 @@ $$;
 CREATE FUNCTION cognition_private.barred_set_v1(p_user_id uuid)
 RETURNS TABLE (kind text, id uuid)
 LANGUAGE sql STABLE AS $$
+  SELECT 'READING'::text, x.subject_id FROM cognition_private.sensitive_inference_exclusions x WHERE x.user_id = p_user_id AND x.subject_kind = 'READING' UNION ALL -- ISR-01 0255 B-4: a sensitive inference not stated
   SELECT 'READING'::text, r.id FROM unnest(cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) r(id) UNION ALL -- ISR-01 0249 DEC-11: derived Readings
   SELECT b.kind, b.id FROM cognition_private.barred_subjects_v1(p_user_id) b
   UNION ALL
@@ -142,6 +145,10 @@ LANGUAGE sql STABLE AS $$
      AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b
                       WHERE b.kind = cognition_private.knowledge_item_bar_kind_v1(i.item_kind)
                         AND b.id = cognition_private.knowledge_item_bar_id_v1(i.item_kind, i.item_id, i.session_id))
+     -- ISR-01 (0256, B-1 with 0255 B-4): a topic-name item's text is QANDEEL's name (0243's text format 1); a name excluded
+     -- as an unstated sensitive inference is never retrieved nor indexed (the topic itself stays).
+     AND NOT EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x
+                      WHERE i.item_kind = 'TOPIC_NAME_GIST' AND x.user_id = p_user_id AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = i.item_id)
 $$;
 
 CREATE FUNCTION cognition_private.knowledge_lineage_v1(p_user_id uuid)
@@ -229,15 +236,17 @@ SELECT pg_temp.isr01_0256_edit('cognition_private.reading_barred_v1(uuid,uuid)',
                    ON m.user_id = p_user_id AND m.subject_kind = 'SESSION' AND h.scope = 'CONVERSATION_SESSION:' || m.subject_id::text
                   WHERE h.id = p_hypothesis_id AND h.user_id = p_user_id)
       OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0249 DEC-11: derived Readings
+      OR cognition_private.sensitive_inference_excluded_v1(p_user_id, 'READING', p_hypothesis_id) -- ISR-01 0255 B-4: a sensitive inference not stated
 $e$,
     'to', $e$  -- ISR-01 (0256, B-1): the one definition - a Reading in the person's barred set (its own mark or closure, its
-  -- conversation's mark, resting only on forgotten Memories).
+  -- conversation's mark, resting only on forgotten Memories, excluded as an unstated sensitive inference - 0255).
   SELECT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'READING' AND b.id = p_hypothesis_id)
 $e$)));
 
 SELECT pg_temp.isr01_0256_edit('cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT coalesce(array_agg(DISTINCT x.id), '{}'::uuid[]) FROM (
+    SELECT x.subject_id AS id FROM cognition_private.sensitive_inference_exclusions x WHERE p_kind = 'READING' AND x.user_id = p_user_id AND x.subject_kind = 'READING' UNION ALL -- ISR-01 0255 B-4: a sensitive inference not stated
     SELECT r.r AS id FROM unnest(CASE WHEN p_kind = 'READING' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE '{}'::uuid[] END) r(r) UNION ALL -- ISR-01 0249 DEC-11: derived Readings
     SELECT m.subject_id AS id FROM cognition_private.suppression_marks m WHERE m.user_id = p_user_id AND m.subject_kind = p_kind
     UNION ALL
@@ -269,6 +278,8 @@ $e$,
       OR EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b
                   WHERE b.kind = cognition_private.knowledge_item_bar_kind_v1(p_kind)
                     AND b.id = cognition_private.knowledge_item_bar_id_v1(p_kind, p_item_id, p_session_id))
+      -- ISR-01 (0256, B-1 with 0255 B-4): a topic-name item of a QANDEEL name excluded as an unstated sensitive inference.
+      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))
 $e$)));
 
 SELECT pg_temp.isr01_0256_edit('cognition_private.knowledge_item_lineage_v1(uuid,text,uuid)', jsonb_build_array(
@@ -457,13 +468,20 @@ BEGIN
     RAISE EXCEPTION 'ISR-01 0256: a bar relation is not inlinable';
   END IF;
   -- Every earlier bar reason is a branch of the one relation: the marks (0235), the owner-deletion closure (0247), a
-  -- conversation's Readings (0236), the derived Readings (0249, its marked line kept verbatim).
+  -- conversation's Readings (0236), the derived Readings (0249, its marked line kept verbatim), an excluded sensitive
+  -- inference (0255, its marked comment kept verbatim).
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_set_v1(uuid)'::regprocedure);
   IF strpos(v_src, 'cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) r(id) UNION ALL -- ISR-01 0249 DEC-11: derived Readings') = 0
      OR strpos(v_src, '''CONVERSATION_SESSION:'' || m.subject_id::text') = 0 OR strpos(v_src, 'cognition_private.barred_subjects_v1(p_user_id)') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_subjects_v1(uuid)'::regprocedure), 'cognition_private.suppression_marks m') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_subjects_v1(uuid)'::regprocedure), 'cognition_private.owner_deletion_closure_v1(p_user_id)') = 0
-     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.owner_deletion_closure_v1(uuid)'::regprocedure), 'r.origin = ''OWNER_DELETION''') = 0 THEN
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.owner_deletion_closure_v1(uuid)'::regprocedure), 'r.origin = ''OWNER_DELETION''') = 0
+     -- 0255 (B-4): an excluded Reading is barred (its marked comment kept), an excluded name's topic-name item too, and 0255's
+     -- own line in the current-names relation (not edited here) is still in place.
+     OR strpos(v_src, 'FROM cognition_private.sensitive_inference_exclusions x WHERE x.user_id = p_user_id AND x.subject_kind = ''READING'' UNION ALL -- ISR-01 0255 B-4: a sensitive inference not stated') = 0
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.unbarred_knowledge_items_v1(uuid)'::regprocedure), 'x.subject_kind = ''THREAD_NAME''') = 0
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)'::regprocedure), 'sensitive_inference_excluded_v1(p_user_id, ''THREAD_NAME'', p_item_id)') = 0
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.current_thread_names_v1()'::regprocedure), 'ISR-01 0255 B-4') = 0 THEN
     RAISE EXCEPTION 'ISR-01 0256: the one relation lost a bar reason';
   END IF;
   -- Every per-item function is defined in terms of the relation; no reader of 0256's list still bars per item.

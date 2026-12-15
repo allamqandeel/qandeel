@@ -252,8 +252,12 @@ async function catalogue(report) {
       assert.match(await src('cognition_private.subject_barred_v1(uuid,text,uuid)'), /barred_subjects_v1\(p_user_id\) b WHERE b\.kind = p_kind AND b\.id = p_subject_id/u);
       assert.match(await src('cognition_private.barred_subjects_v1(uuid)'), /owner_deletion_closure_v1\(p_user_id\)/u);
       assert.match(await src('cognition_private.in_deletion_closure_v1(uuid,text,uuid)'), /owner_deletion_closure_v1\(p_user_id\)/u);
-    } else assert.match(await src('cognition_private.subject_barred_v1(uuid,text,uuid)'), /in_deletion_closure_v1\(p_user_id, p_kind, p_subject_id\)/u);
-    assert.match(await src('cognition_private.barred_ids_v1(uuid,text)'), /erasure_run_subjects/u);
+      assert.match(await src('cognition_private.barred_ids_v1(uuid,text)'), /barred_set_v1\(p_user_id\) b WHERE b\.kind = p_kind/u);
+      assert.match(await src('cognition_private.owner_deletion_closure_v1(uuid)'), /erasure_run_subjects/u);
+    } else {
+      assert.match(await src('cognition_private.subject_barred_v1(uuid,text,uuid)'), /in_deletion_closure_v1\(p_user_id, p_kind, p_subject_id\)/u);
+      assert.match(await src('cognition_private.barred_ids_v1(uuid,text)'), /erasure_run_subjects/u);
+    }
     assert.match(await src('public.list_conversation_sessions_v1(integer)'), /subject_barred_v1\(u, 'SESSION', s\.id\)/u);
     const step = await src('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)');
     for (const needle of ['erasure_reevaluate_evidence_items_v1(p_run)', 'erasure_reevaluate_kept_readings_v1(p_run)', 'erasure_evidence_items_v1(r)',
