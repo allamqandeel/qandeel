@@ -52,6 +52,27 @@ const POST_GUARD = (() => {
   return M0226.slice(start, end + 'END$$;'.length);
 })();
 
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15; declared):
+ * when 0256 is applied, a census guard admits exactly `cognition_private.erasure_detach_kept_origins_v1` as a writer and
+ * excludes it from the caller reach, as it already does for `personal_data_private.erase_personal_account_v1`. Each edit
+ * must apply exactly once, and the function must be executable by no role. Without 0256 the guard runs unchanged.
+ */
+async function withKeptOriginDetach(guard) {
+  const [{ applied }] = await rows("SELECT to_regproc('cognition_private.erasure_detach_kept_origins_v1') IS NOT NULL AS applied");
+  if (!applied) return guard;
+  const [grants] = await rows(`SELECT has_function_privilege('service_role', p.oid, 'EXECUTE') AS service, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+      has_function_privilege('anon', p.oid, 'EXECUTE') AS anon FROM pg_proc p WHERE p.oid = 'cognition_private.erasure_detach_kept_origins_v1'::regproc`);
+  assert.deepEqual([grants.service, grants.authed, grants.anon], [false, false, false], '0256 detach is executable by no role');
+  const writersAt = "  declared_writers constant text[] := ARRAY[\n    'personal_data_private.erase_personal_account_v1',";
+  const reachAt = "WHERE w <> 'personal_data_private.erase_personal_account_v1'";
+  assert.equal(guard.split(writersAt).length, 2, 'the declared writers open exactly once');
+  assert.equal(guard.split(reachAt).length, 2, 'the reach excludes the erasure writer exactly once');
+  return guard
+    .replace(writersAt, "  declared_writers constant text[] := ARRAY[\n    'cognition_private.erasure_detach_kept_origins_v1',\n    'personal_data_private.erase_personal_account_v1',")
+    .replace(reachAt, "WHERE w NOT IN ('personal_data_private.erase_personal_account_v1', 'cognition_private.erasure_detach_kept_origins_v1')");
+}
+
 const ROUTE = ['FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT'];
 const HEAD = 'voice_private.call_analysis_head_v1(uuid)';
 const STATE = 'public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid)';
@@ -320,14 +341,18 @@ async function verifyCatalogue(report) {
     const [policy] = await rows('SELECT * FROM voice_private.call_analysis_policy_v1()');
     assert.deepEqual([policy.max_provider_attempts, policy.retry_base_seconds, policy.parked_retry_seconds, policy.daily_attempt_budget, policy.integrity_confirmations, policy.item_lease_seconds],
       [3, 2, 300, 2000, 2, 120]);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15;
+    // declared): with 0256 applied, the post-guard's census admits exactly 0256's kept-origin detach as an erasure writer,
+    // excluded from the caller reach like 0222's own erasure writer (see withKeptOriginDetach). Nothing else changes.
+    const GUARD = await withKeptOriginDetach(POST_GUARD);
     await q('BEGIN');
     try {
-      await q(POST_GUARD);
+      await q(GUARD);
       await q('SAVEPOINT plant');
       await q(`CREATE FUNCTION public.zz_verify_0226_planted_caller_v1() RETURNS void LANGUAGE plpgsql AS $f$
         BEGIN PERFORM public.persist_conversation_unit_focus_semantics_v1(NULL); END $f$`);
       let error = null;
-      try { await q(POST_GUARD); } catch (e) { error = e; }
+      try { await q(GUARD); } catch (e) { error = e; }
       assert.ok(error && /reaching an analysis-context writer/u.test(error.message), 'the post-guard refuses a planted caller');
     } finally {
       await q('ROLLBACK');

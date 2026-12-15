@@ -34,6 +34,7 @@ import { readFileSync } from 'node:fs';
 import { SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './intel-recovery-0210-substitutions.mjs';
 import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
 import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
+import { knowledgeIdentity0256Applied, reanchored0256 } from './isr-01-0256-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -232,6 +233,7 @@ async function verifyCatalogue(report) {
     // exactly 0236's counted edits, read from 0236's own text (isr-01-0236-anchor.mjs); a reader 0236 does not edit is unchanged.
     const fenced = await fences0236Applied(rows);
     const repointed = await readers0253Applied(rows);
+    const identityApplied = await knowledgeIdentity0256Applied(rows);
     assert.deepEqual(readers.map((r) => r.key), ['name-current-personal-world', 'name-historical-projection', 'name-call-attention-threads', 'name-replay-resolver']);
     for (const substitution of readers) {
       assert.ok(MIGRATION.includes(substitutedStatement(substitution)), `0210 writes ${substitution.key} verbatim`);
@@ -241,7 +243,11 @@ async function verifyCatalogue(report) {
       const fencedBody = fenced ? reanchored0236(substitutedBody(substitution), name) : substitutedBody(substitution);
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0253; a declared re-anchor): once 0253 is applied the four
       // readers read the current / as-of projections - the body above plus exactly 0253's counted edits (isr-01-0253-anchor.mjs).
-      const derived = repointed ? reanchored0253(fencedBody, name) : fencedBody;
+      const repointedBody = repointed ? reanchored0253(fencedBody, name) : fencedBody;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15; a
+      // declared re-anchor): once 0256 is applied a kept topic's origin may be erased, so a reader 0256 edits reports a
+      // NULL origin as JSON null - the body above plus exactly 0256's counted edits (isr-01-0256-anchor.mjs).
+      const derived = identityApplied ? reanchored0256(repointedBody, name) : repointedBody;
       assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);

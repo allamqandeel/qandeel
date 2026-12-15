@@ -52,6 +52,26 @@ const declaredList = (name) => {
   return [...M0222.slice(start, M0222.indexOf('];', start)).matchAll(/'([a-z_.0-9]+)'/gu)].map((m) => m[1]);
 };
 const normalize = (text) => text.replace(/\r\n/gu, '\n');
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15; declared):
+ * when 0256 is applied, a census guard admits exactly `cognition_private.erasure_detach_kept_origins_v1` as a writer and
+ * excludes it from the caller reach, as it already does for `personal_data_private.erase_personal_account_v1`. Each edit
+ * must apply exactly once, and the function must be executable by no role. Without 0256 the guard runs unchanged.
+ */
+async function withKeptOriginDetach(guard) {
+  const [{ applied }] = await rows("SELECT to_regproc('cognition_private.erasure_detach_kept_origins_v1') IS NOT NULL AS applied");
+  if (!applied) return guard;
+  const [grants] = await rows(`SELECT has_function_privilege('service_role', p.oid, 'EXECUTE') AS service, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+      has_function_privilege('anon', p.oid, 'EXECUTE') AS anon FROM pg_proc p WHERE p.oid = 'cognition_private.erasure_detach_kept_origins_v1'::regproc`);
+  assert.deepEqual([grants.service, grants.authed, grants.anon], [false, false, false], '0256 detach is executable by no role');
+  const writersAt = "  declared_writers constant text[] := ARRAY[\n    'personal_data_private.erase_personal_account_v1',";
+  const reachAt = "WHERE w <> 'personal_data_private.erase_personal_account_v1'";
+  assert.equal(guard.split(writersAt).length, 2, 'the declared writers open exactly once');
+  assert.equal(guard.split(reachAt).length, 2, 'the reach excludes the erasure writer exactly once');
+  return guard
+    .replace(writersAt, "  declared_writers constant text[] := ARRAY[\n    'cognition_private.erasure_detach_kept_origins_v1',\n    'personal_data_private.erase_personal_account_v1',")
+    .replace(reachAt, "WHERE w NOT IN ('personal_data_private.erase_personal_account_v1', 'cognition_private.erasure_detach_kept_origins_v1')");
+}
 
 /** The declared edits (0222 header, THE RULE), applied to a v1 body; each must apply exactly once. */
 const VALIDATION_V1 = `  IF p_expected_same_sp_event_sequence IS NULL OR p_expected_same_sp_event_sequence < 0
@@ -482,9 +502,14 @@ async function verifyBehaviour(report) {
       // its own transaction); 0226's post-guard re-states the census with them. Nothing else of the guard changes.
       // Previously: 0222's list only.
       const fenced = (await rows("SELECT to_regproc('public.server_commit_finalized_exchange_v1') IS NOT NULL AS applied"))[0].applied;
-      const GUARD = fenced ? GUARD_0222.replace("    'commit_finalized_exchange_with_full_semantic_chain_v2'];",
+      const GUARD_FENCED = fenced ? GUARD_0222.replace("    'commit_finalized_exchange_with_full_semantic_chain_v2'];",
         "    'commit_finalized_exchange_with_full_semantic_chain_v2',\n    'server_commit_call_analysis_half_v1',\n    'server_commit_finalized_exchange_v1'];") : GUARD_0222;
-      assert.ok(!fenced || GUARD !== GUARD_0222, 'the 0226 re-anchor applies exactly to the declared callers');
+      assert.ok(!fenced || GUARD_FENCED !== GUARD_0222, 'the 0226 re-anchor applies exactly to the declared callers');
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15;
+      // declared): once 0256 is applied, the census holds exactly one more writer, 0256's erasure step that detaches a KEPT
+      // topic's founding origin (UPDATE of conversation_threads, origin columns only). Like 0222's own erasure writer it is
+      // excluded from the caller reach (only the erasure step and the two mutation guards name it); no role may execute it.
+      const GUARD = await withKeptOriginDetach(GUARD_FENCED);
       await q(GUARD);
       const writers = declaredList('declared_writers');
       assert.ok(writers.length === 11 && writers.every((w) => !/post_response|hypothesis|memory|capture|gap|confidence/u.test(w)), 'no post-response function writes an analysis-context table');
