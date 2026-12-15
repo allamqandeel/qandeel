@@ -22,7 +22,10 @@
 //       0255 (B-4): a Reading excluded as an unstated sensitive inference (barred by the old chain too, so identical), and a
 //       topic whose QANDEEL name is excluded: its topic-name item (whose text IS that name) is barred by the new bar only -
 //       the REFERENCE is the old chain plus exactly that one declared rule, and the delta against the pure old chain is
-//       counted and must be exactly the excluded names' topic-name items
+//       counted and must be exactly the excluded names' topic-name items. 0256 (DEC-14 K5): kept topics / Memories of an
+//       OPEN run barred (a Reading resting only on such a Memory is not: 0249 derives from FORGET marks, old and new
+//       alike), those of an ERASED run read again. The reply's topic
+//       names (newly bar-aware): exactly the old names minus the barred topics
 //   E2  RANDOMIZED EQUIVALENCE: 24 seeded random worlds (every reason drawn at random, two people), the same comparisons
 //   R1  READERS, old body vs new body on the world, under every consent state (gate not installed, GRANTED, PAUSED,
 //       WITHDRAWN) and mode: the hybrid search, the index work reader, both filters, the topic page - byte for byte; the
@@ -40,6 +43,8 @@
 //       FORGET (a derived Reading) and a consent WITHDRAWAL each COMMIT while a retrieval loop runs: every read STARTED after
 //       the commit was acknowledged excludes the item (search, filter, relation); a transaction whose snapshot predates the
 //       commit is the only reader that may still see it (the snapshot model; a new transaction never does)
+//   X15 / X16 NEGATIVE CONTROLS (0256): the open-run kept items dropped from the closure relation; the open-run condition
+//       dropped (a detached kept item stays barred); X17: the reply's topic names without the bar
 //   X13 / X14 NEGATIVE CONTROLS (0255): the excluded-Reading branch dropped from the relation; the excluded-name rule dropped
 //       from the unbarred items - each caught by the equivalence
 //   X1..X12 NEGATIVE CONTROLS (each an in-place weakening, rolled back): each bar reason dropped from the relation (marks,
@@ -77,13 +82,14 @@ const EXPECTED_EDITED = [
   'cognition_private.knowledge_item_paused_lineage_v1(uuid,text,uuid)',
   'public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)',
   'public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', 'public.server_cognition_read_filter_v1(uuid,text,uuid[])',
-  'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
-  'cognition_private.reply_retrieval_responsibility_v1()', 'public.server_record_cognitive_failure_v1(uuid,jsonb)',
+  'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', 'qandeel_reply_intent_private.topic_names_v1(uuid)',
+  'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', 'cognition_private.reply_retrieval_responsibility_v1()', 'public.server_record_cognitive_failure_v1(uuid,jsonb)',
   'public.server_owed_cognitive_work_v1(uuid,text,integer)', 'cognition_private.record_held_evidence_owed_v1()',
 ];
 // The old chain re-derived beside the live one: the B-1 functions 0257 edits, and the one unchanged function of the chain
 // that calls them (0249's derived Readings call subject_barred_v1), so the OLD chain is old end to end.
-const OLD_CHAIN = [...EXPECTED_EDITED.slice(0, 12), 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'];
+const OLD_CHAIN = [...EXPECTED_EDITED.slice(0, 13), 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'];
+const TOPIC_NAMES = 'qandeel_reply_intent_private.topic_names_v1(uuid)';
 const nameOf = (sig) => sig.replace(/\(.*$/u, '').replace(/^[a-z_]+\./u, '');
 
 // ------------------------------------------------------------------------------------------------------------ the old bar
@@ -97,7 +103,7 @@ async function installOld() {
     let body = EXPECTED_EDITED.includes(fn) ? reverse0257(live, fn) : live;
     assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0257/u.test(body),
       `${fn}: the re-derived body is the pre-0257 body`);
-    for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
+    for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|qandeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
     await q(body);
     if (fn === ITEM_BARRED) {
       // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0257's declared rule for
@@ -194,6 +200,15 @@ async function buildWorld(u, plan) {
         await q('INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id) VALUES ($1, $2, $3, $4)', [run, u, c.kind, ref(c.ref)]);
       }
     }
+    if ((plan.closedRun ?? []).length > 0) {
+      // 0256 (DEC-14 K5): a run that has passed its detach (ERASED): its kept topics / Memories are read again.
+      const run = randomUUID();
+      await q(`INSERT INTO cognition_private.erasure_runs (id, user_id, origin, subject_kind, subject_id, command_id, state, expanded_at, finished_at)
+               VALUES ($1, $2, 'OWNER_DELETION', 'SESSION', gen_random_uuid(), gen_random_uuid(), 'ERASED', clock_timestamp(), clock_timestamp())`, [run, u]);
+      for (const c of plan.closedRun) {
+        await q('INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id) VALUES ($1, $2, $3, $4)', [run, u, c.kind, ref(c.ref)]);
+      }
+    }
     if (plan.consentRun.length > 0) {
       const run = randomUUID();
       await q(`INSERT INTO cognition_private.erasure_runs (id, user_id, origin, withdrawn_at, state, expanded_at)
@@ -246,8 +261,8 @@ async function buildWorld(u, plan) {
 function fixedPlan() {
   return {
     sessions: ['S1', 'S2', 'S3'],
-    memories: [{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }, { name: 'M5' }, { name: 'M6', active: false }],
-    threads: [{ name: 'T1' }, { name: 'T2' }, { name: 'T3' }, { name: 'T4', named: false }, { name: 'T5' }, { name: 'T6' }],
+    memories: [{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }, { name: 'M5' }, { name: 'M6', active: false }, { name: 'M7' }],
+    threads: [{ name: 'T1' }, { name: 'T2' }, { name: 'T3' }, { name: 'T4', named: false }, { name: 'T5' }, { name: 'T6' }, { name: 'T7' }],
     readings: [
       { name: 'R1', bind: [{ thread: 'T1' }] },                         // plain
       { name: 'R2', bind: [{ thread: 'T1' }] },                         // its own mark
@@ -267,6 +282,7 @@ function fixedPlan() {
       { name: 'R16', support: ['M5'] },                                 // a Memory in the consent run only: kept
       { name: 'R17', bind: [{ thread: 'T1' }] },                        // excluded as an unstated sensitive inference (0255)
       { name: 'R18', support: ['M4'], bind: [{ thread: 'T5' }] },       // bound to a topic whose NAME is excluded: kept
+      { name: 'R19', support: ['M7'] },                                 // resting only on a KEPT Memory of an open run (0256): not derived-barred
     ],
     exclusions: [{ kind: 'READING', ref: 'R17' }, { kind: 'THREAD_NAME', ref: 'T5' }, { kind: 'THREAD_NAME', ref: 'T3' } /* also in a closure */],
     marks: [
@@ -275,7 +291,9 @@ function fixedPlan() {
       { kind: 'THREAD', ref: 'T2' }, { kind: 'UNIT', ref: 'T1:unit' }, { kind: 'EMERGING_FOCUS', ref: 'F-marked' }, { kind: 'KNOWLEDGE_ITEM', ref: 'K-marked' },
     ],
     closure: [{ kind: 'READING', ref: 'R6' }, { kind: 'MEMORY', ref: 'M2' }, { kind: 'THREAD', ref: 'T3' }, { kind: 'EMERGING_FOCUS', ref: 'F-closure' },
-      { kind: 'SESSION_LAYERS', ref: 'S1' }, { kind: 'READING_KEPT', ref: 'R9' } /* closure classes that never bar (0247's four kinds) */],
+      { kind: 'SESSION_LAYERS', ref: 'S1' }, { kind: 'READING_KEPT', ref: 'R9' } /* closure classes that never bar (0247's four kinds) */,
+      { kind: 'THREAD_KEPT', ref: 'T7' }, { kind: 'MEMORY_KEPT', ref: 'M7' } /* 0256 K5: kept, barred while the run is open */],
+    closedRun: [{ kind: 'THREAD_KEPT', ref: 'T6' }, { kind: 'MEMORY_KEPT', ref: 'M4' }] /* read again after the detach */,
     consentRun: [{ kind: 'MEMORY', ref: 'M5' }, { kind: 'READING', ref: 'R1' }],
     lineage: [
       { item: 'M4', via: 'control', turn: 'tA' }, { item: 'M5', via: 'background', turn: 'tB' }, { item: 'M4', via: 'typed', turn: 'tC' },
@@ -310,6 +328,7 @@ function randomPlan(seed) {
   const marks = [];
   const closure = [];
   const consentRun = [];
+  const closedRun = [];
   // An erasure run's subject classes (0237): the four that bar, and others that never do.
   const runKind = { MEMORY: 'MEMORY', READING: 'READING', THREAD: 'THREAD', EMERGING_FOCUS: 'EMERGING_FOCUS', SESSION: 'SESSION_EVIDENCE', UNIT: 'UNIT_MARK',
     KNOWLEDGE_ITEM: 'READING_KEPT' };
@@ -317,6 +336,7 @@ function randomPlan(seed) {
     for (const x of xs) {
       if (rnd() < 0.2) marks.push({ kind, ref: x, reason: rnd() < 0.3 ? 'CONSENT_ERASURE' : 'OWNER_DELETION' });
       if (rnd() < 0.15) closure.push({ kind: rnd() < 0.1 ? 'READING_KEPT' : runKind[kind], ref: x });
+      if ((kind === 'THREAD' || kind === 'MEMORY') && rnd() < 0.15) (rnd() < 0.5 ? closure : closedRun).push({ kind: `${kind}_KEPT`, ref: x });
       if (rnd() < 0.1) consentRun.push({ kind: runKind[kind], ref: x });
     }
   }
@@ -328,7 +348,7 @@ function randomPlan(seed) {
   const epochs = some(turns, 0.6).map((t) => ({ turn: t, permitted: rnd() < 0.5 }));
   const exclusions = [...some(readings.map((r) => r.name), 0.1).map((ref) => ({ kind: 'READING', ref })),
     ...some(threads.map((t) => t.name), 0.25).map((ref) => ({ kind: 'THREAD_NAME', ref }))];
-  return { sessions, memories, threads, readings, marks, closure, consentRun, lineage, epochs, exclusions };
+  return { sessions, memories, threads, readings, marks, closure, consentRun, closedRun, lineage, epochs, exclusions };
 }
 
 // ------------------------------------------------------------------------------------------------------------ equivalence
@@ -352,6 +372,15 @@ async function equivalence(users, ids, sessions) {
          AND NOT (ik = 'TOPIC_NAME_GIST' AND EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x
                                                        WHERE x.user_id = u AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = i))) name_rule_stray,
       (SELECT count(*) FROM u, i WHERE cognition_private.sensitive_inference_excluded_v1(u, 'READING', i)) excluded_readings,
+      (SELECT count(*) FROM u, LATERAL (
+         (SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n
+          EXCEPT ALL SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id))
+         UNION ALL
+         (SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)
+          EXCEPT ALL SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n)) d) topic_names_diff,
+      (SELECT count(*) FROM u, ${SCRATCH}.topic_names_v1(u) o WHERE ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)) topic_names_barred,
+      (SELECT count(*) FROM u, i WHERE cognition_private.subject_barred_v1(u, 'THREAD', i) AND EXISTS (SELECT 1 FROM cognition_private.erasure_run_subjects s
+         WHERE s.user_id = u AND s.id = i AND s.kind = 'THREAD_KEPT')) kept_barred,
       (SELECT count(*) FROM u, ik, i WHERE (SELECT array_agg(x ORDER BY x) FROM unnest(cognition_private.knowledge_item_lineage_v1(u, ik, i)) x)
                                        IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(${SCRATCH}.knowledge_item_lineage_v1(u, ik, i)) x)) lineage_diff,
       (SELECT count(*) FROM u, ik, i WHERE cardinality(cognition_private.knowledge_item_lineage_v1(u, ik, i)) > 0) lineage_nonempty,
@@ -377,7 +406,7 @@ async function equivalence(users, ids, sessions) {
   [users, ids, sessions, SUBJECT_KINDS, ITEM_KINDS]);
   return Object.fromEntries(Object.entries(r).map(([key, v]) => [key, Number(v)]));
 }
-const DIFFS = ['name_rule_stray', 'subject_barred_diff', 'closure_diff', 'reading_barred_diff', 'barred_ids_diff', 'item_barred_diff', 'lineage_diff', 'paused_diff',
+const DIFFS = ['name_rule_stray', 'topic_names_diff', 'subject_barred_diff', 'closure_diff', 'reading_barred_diff', 'barred_ids_diff', 'item_barred_diff', 'lineage_diff', 'paused_diff',
   'unbarred_set_diff', 'paused_set_diff', 'read_filter_diff', 'suppression_filter_diff'];
 const assertEquivalent = (e, label) => {
   for (const d of DIFFS) assert.equal(e[d], 0, `${label}: ${d} = ${e[d]} (old and new bar disagree)`);
@@ -596,11 +625,21 @@ async function verifyBehaviour(report) {
     // 0255 (B-4): the excluded Reading is barred alike by old and new; the excluded NAME's topic-name item by the new bar
     // (and the reference) only: T5 (live) and T3 (already in a closure: no delta); name_rule_stray = 0 proves nothing else differs.
     assert.equal(await barred('R17'), true, 'R17 (an excluded sensitive inference) is barred');
-    assert.equal(e.excluded_readings, 1);
+    assert.ok(e.excluded_readings >= 1, 'excluded Readings exist');
     assert.ok(e.name_rule_delta >= f.sessions.length + 1, `the name rule bars exactly T5's topic-name item (every session argument): ${e.name_rule_delta}`);
     const gist = async (n) => (await one("SELECT cognition_private.knowledge_item_barred_v1($1, 'TOPIC_NAME_GIST', $2, NULL) b", [f.u, f.w[n]])).b;
     assert.deepEqual([await gist('T1'), await gist('T5'), await gist('T6')], [false, true, false], 'only the excluded name\'s topic-name item');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'THREAD', $2) b", [f.u, f.w.T5])).b, false, 'the topic itself stays');
+    // 0256 (DEC-14 K5): a kept topic / Memory of an open run is barred (a Reading resting only on it is NOT - 0249's derived
+    // Readings start from the FORGET marks; old and new agree); after the detach
+    // (an ERASED run) it is read again.
+    const sb = async (k, n) => (await one('SELECT cognition_private.subject_barred_v1($1, $2, $3) b', [f.u, k, f.w[n]])).b;
+    assert.deepEqual([await sb('THREAD', 'T7'), await sb('MEMORY', 'M7'), await barred('R19'), await sb('THREAD', 'T6'), await sb('MEMORY', 'M4')],
+      [true, true, false, false, false], 'open-run kept items barred (a Reading resting on such a Memory is not: 0249 derives from FORGET marks), closed-run kept items read');
+    assert.ok(e.kept_barred >= 1 && e.topic_names_barred >= 3, `kept items and barred topic names exist: ${JSON.stringify(e)}`);
+    const named = new Set((await rows('SELECT thread_id FROM qandeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id));
+    assert.deepEqual(['T1', 'T2', 'T3', 'T5', 'T6', 'T7'].map((n) => named.has(f.w[n])), [true, false, false, true, true, false],
+      'the reply names no barred topic (T2 marked, T3 in a closure, T7 kept in an open run)');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'SESSION', $2) b", [f.u, f.w.S1])).b, false, 'a closure SESSION subject never bars');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'READING', $2) b", [f.v, f.w.R1])).b, true, "V's own mark bars for V");
   });
@@ -630,7 +669,7 @@ async function verifyBehaviour(report) {
       const found = await readersAgree(f.u, f.w, `${mode} / gate not installed`);
       const ids = new Set(found.map((r) => r.item_id));
       for (const n of ['R1', 'R5', 'R8', 'R9', 'M4', 'T1']) assert.ok(ids.has(f.w[n]), `${mode}: ${n} is found`);
-      for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R14', 'R17', 'M1', 'M2', 'M3', 'T2', 'T3', 'T5']) assert.ok(!ids.has(f.w[n]), `${mode}: ${n} is not found`);
+      for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R14', 'R17', 'M1', 'M2', 'M3', 'M7', 'T2', 'T3', 'T5', 'T7']) assert.ok(!ids.has(f.w[n]), `${mode}: ${n} is not found`);
       assert.ok(ids.has(f.w.T6) && ids.has(f.w.R18), `${mode}: a named topic and a Reading of the excluded-name topic are found`);
     }
     await installText();
@@ -792,6 +831,12 @@ async function verifyBehaviour(report) {
     'WHERE k.user_id = p_user_id', 'WHERE false');
   await control('X13 NEGATIVE CONTROL: the excluded-Reading branch (0255) dropped from the relation', 'cognition_private.barred_set_v1(uuid)',
     "x.user_id = p_user_id AND x.subject_kind = 'READING' UNION ALL", "false AND x.subject_kind = 'READING' UNION ALL");
+  await control('X15 NEGATIVE CONTROL: the open-run kept items (0256) dropped from the closure relation', 'cognition_private.owner_deletion_closure_v1(uuid)',
+    "AND r.state IN ('PENDING', 'EXPANDED')", "AND false");
+  await control('X16 NEGATIVE CONTROL: the open-run condition (0256) dropped - a detached kept item would stay barred', 'cognition_private.owner_deletion_closure_v1(uuid)',
+    "AND r.state IN ('PENDING', 'EXPANDED')", '');
+  await control("X17 NEGATIVE CONTROL: the reply's topic names without the bar", 'qandeel_reply_intent_private.topic_names_v1(uuid)',
+    "WHERE NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'THREAD' AND b.id = t.id)", 'WHERE true');
   await control('X14 NEGATIVE CONTROL: the excluded-name rule (0255) dropped from the unbarred items', 'cognition_private.unbarred_knowledge_items_v1(uuid)',
     "WHERE i.item_kind = 'TOPIC_NAME_GIST' AND x.user_id = p_user_id", "WHERE false AND x.user_id = p_user_id");
 

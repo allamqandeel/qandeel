@@ -59,6 +59,11 @@
 --                                               paused-lineage refusal as an anti-join of paused_lineage_items_v1
 --   public.server_cognition_read_filter_v1 / server_cognition_suppression_filter_v1 (0236) the API's filters: one anti-join
 --   public.get_my_thread_knowledge_v2           (0236 / 0253) the topic page: its conversations and Readings anti-joined
+-- and one reader that did not bar at all (a pre-existing gap package c2 reported): the reply's topic names
+--   qandeel_reply_intent_private.topic_names_v1 (0253) a barred topic is no longer named to the reply (one anti-join)
+-- 0256 (c2, DEC-14 K5): a kept topic / Memory is barred while its deletion run is open - a branch of the closure relation.
+-- Left per row (reported): 0256's conversations page (subject_barred_v1 per listed conversation, a paginated page; its
+-- marked line is kept byte-identical, so it is not edited here) and the topic page's one check of its own topic.
 -- Everything else is unchanged and already reads the relation through the per-item functions or barred_ids_v1 (v5, the
 -- personal world, the Replay moment analysis: computed once per call, as before). No reader gains a LIMIT, a sample or a
 -- cap: the bar removes exactly the barred items, every other item stays a candidate.
@@ -101,6 +106,11 @@ LANGUAGE sql STABLE AS $$
   SELECT s.kind, s.id FROM cognition_private.erasure_run_subjects s
     JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION'
    WHERE s.user_id = p_user_id AND s.kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
+  UNION ALL
+  -- ISR-01 (0256) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
+  SELECT k.kind, s.id FROM (VALUES ('THREAD'), ('MEMORY')) k(kind)
+    JOIN cognition_private.erasure_run_subjects s ON s.user_id = p_user_id AND s.kind = k.kind || '_KEPT'
+    JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION' AND r.state IN ('PENDING', 'EXPANDED')
 $$;
 
 CREATE FUNCTION cognition_private.barred_subjects_v1(p_user_id uuid)
@@ -212,9 +222,13 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.in_deletion_closure_v1(uuid,te
     'from', $e$  SELECT p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
      AND EXISTS (SELECT 1 FROM cognition_private.erasure_run_subjects s
                    JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION'
-                  WHERE s.id = p_id AND s.kind = p_kind AND s.user_id = p_user_id)
+                  WHERE s.id = p_id AND s.user_id = p_user_id
+                    AND (s.kind = p_kind
+                         -- ISR-01 (0256) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
+                         OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED'))))
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - the person's owner-deletion closure relation, this id pushed into it.
+    'to', $e$  -- ISR-01 (0257, B-1): the one definition - the person's owner-deletion closure relation (with 0256's open-run kept
+  -- topics / Memories), this id pushed into it.
   SELECT EXISTS (SELECT 1 FROM cognition_private.owner_deletion_closure_v1(p_user_id) c WHERE c.kind = p_kind AND c.id = p_id)
 $e$)));
 
@@ -257,7 +271,10 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.barred_ids_v1(uuid,text)', jso
     -- ISR-01 (0247): the items of the person's owner deletions' lineage closures (DEC-11).
     SELECT s.id FROM cognition_private.erasure_run_subjects s
       JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION'
-     WHERE s.user_id = p_user_id AND s.kind = p_kind AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')) x
+     WHERE s.user_id = p_user_id AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
+       AND (s.kind = p_kind
+            -- ISR-01 (0256) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
+            OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED')))) x
 $e$,
     'to', $e$  -- ISR-01 (0257, B-1): the one definition - the person's barred set of this kind.
   SELECT coalesce(array_agg(DISTINCT b.id), '{}'::uuid[]) FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = p_kind
@@ -368,7 +385,18 @@ SELECT pg_temp.isr01_0257_edit('public.server_cognition_suppression_filter_v1(uu
     'to', $e$    WHERE s IS NOT NULL   -- ISR-01 (0257, B-1): the set-based bar
       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = p_subject_kind AND b.id = s);$e$)));
 
--- 4-4. The topic page (0236 / 0253): its conversations and its Readings anti-joined.
+-- 4-4. The reply's topic names (qandeel_reply_intent_private.topic_names_v1, 0253): every topic in force was named, a barred
+-- one too (a pre-existing gap reported by package c2). One anti-join of the set-based bar on the topics read
+-- (0253's edited lines kept byte-identical and contiguous).
+SELECT pg_temp.isr01_0257_edit('qandeel_reply_intent_private.topic_names_v1(uuid)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$    FROM public.conversation_threads th
+$e$,
+    'to', $e$    FROM (SELECT t.* FROM public.conversation_threads t   -- ISR-01 (0257, B-1): never a barred topic (set-based)
+           WHERE NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'THREAD' AND b.id = t.id)) th
+$e$)));
+
+-- 4-5. The topic page (0236 / 0253): its conversations and its Readings anti-joined.
 SELECT pg_temp.isr01_0257_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$       AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', b.session_id)
@@ -481,7 +509,17 @@ BEGIN
      OR strpos(v_src, 'FROM cognition_private.sensitive_inference_exclusions x WHERE x.user_id = p_user_id AND x.subject_kind = ''READING'' UNION ALL -- ISR-01 0255 B-4: a sensitive inference not stated') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.unbarred_knowledge_items_v1(uuid)'::regprocedure), 'x.subject_kind = ''THREAD_NAME''') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)'::regprocedure), 'sensitive_inference_excluded_v1(p_user_id, ''THREAD_NAME'', p_item_id)') = 0
-     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.current_thread_names_v1()'::regprocedure), 'ISR-01 0255 B-4') = 0 THEN
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.current_thread_names_v1()'::regprocedure), 'ISR-01 0255 B-4') = 0
+     -- 0256 (DEC-14 K5): a kept topic / Memory is barred while its run is open (the marked comment kept verbatim).
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.owner_deletion_closure_v1(uuid)'::regprocedure),
+               '-- ISR-01 (0256) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.') = 0
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.owner_deletion_closure_v1(uuid)'::regprocedure),
+               's.kind = k.kind || ''_KEPT''') = 0
+     -- the reply's topic names: bar-aware, 0253's line kept
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'qandeel_reply_intent_private.topic_names_v1(uuid)'::regprocedure),
+               'barred_set_v1(p_user_id) b WHERE b.kind = ''THREAD'' AND b.id = t.id)) th') = 0
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'qandeel_reply_intent_private.topic_names_v1(uuid)'::regprocedure),
+               'cognition_private.thread_in_force_v1(p_user_id, th.id, NULL, NULL);   -- ISR-01 (0253): topics in force only') = 0 THEN
     RAISE EXCEPTION 'ISR-01 0257: the one relation lost a bar reason';
   END IF;
   -- Every per-item function is defined in terms of the relation; no reader of 0257's list still bars per item.

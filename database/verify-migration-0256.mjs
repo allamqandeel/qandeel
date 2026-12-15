@@ -34,6 +34,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
+import { EDITED_0257, reverse0257, setBasedBar0257Applied } from './isr-01-0257-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -371,8 +372,18 @@ async function verifyCatalogue(report) {
     const cmd = await one(`SELECT has_function_privilege('service_role', $1::regprocedure, 'EXECUTE') s,
         has_function_privilege('authenticated', $1::regprocedure, 'EXECUTE') au`, [CMD]);
     assert.deepEqual(cmd, { s: true, au: false }, 'the person command stays service_role\'s only');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0257
+    // is applied the closure primitives are defined over the set-based relation owner_deletion_closure_v1, which carries
+    // this migration's K5 branch (its marked comment verbatim); each primitive's body before 0257 (the live body with exactly
+    // 0257's counted edit undone) is checked as before.
+    const setBased = await setBasedBar0257Applied(rows);
+    if (setBased) {
+      const closure = (await one("SELECT prosrc FROM pg_proc WHERE oid = 'cognition_private.owner_deletion_closure_v1(uuid)'::regprocedure")).prosrc;
+      for (const mark of ['ISR-01 (0256) DEC-14 (K5)', "s.kind = k.kind || '_KEPT'", "r.state IN ('PENDING', 'EXPANDED')"]) assert.ok(closure.includes(mark), `the closure relation carries ${mark}`);
+    }
     for (const [fn, marks] of Object.entries(EDITED)) {
-      const src = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
+      const live = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
+      const src = setBased && EDITED_0257.includes(fn) ? reverse0257(live.replace(/\r\n/gu, '\n'), fn) : live;
       for (const mark of marks) assert.ok(src.includes(mark), `${fn} carries ${mark}`);
     }
     const expand = (await one("SELECT prosrc FROM pg_proc WHERE oid = 'cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'::regprocedure")).prosrc;
@@ -702,8 +713,14 @@ async function verifyControls(report) {
     assert.ok(failed !== null || (state.state !== 'ERASED' && state.next_step <= 6), `N3 the detach is refused (${failed?.message ?? state.state})`);
   });
   await scenario('N4 NEGATIVE CONTROL: without the no-gap bar the kept topic is drawn before its detach, naming the deleted conversation', async () => {
-    await rewrite('cognition_private.in_deletion_closure_v1(uuid,text,uuid)', "s.kind = p_kind || '_KEPT'", "false AND s.kind = p_kind || '_KEPT'");
-    await rewrite('cognition_private.barred_ids_v1(uuid,text)', "s.kind = p_kind || '_KEPT'", "false AND s.kind = p_kind || '_KEPT'");
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0257
+    // is applied the no-gap bar is one branch of the closure relation that both primitives read; the same weakening there.
+    if (await setBasedBar0257Applied(rows)) {
+      await rewrite('cognition_private.owner_deletion_closure_v1(uuid)', "s.kind = k.kind || '_KEPT'", "false AND s.kind = k.kind || '_KEPT'");
+    } else {
+      await rewrite('cognition_private.in_deletion_closure_v1(uuid,text,uuid)', "s.kind = p_kind || '_KEPT'", "false AND s.kind = p_kind || '_KEPT'");
+      await rewrite('cognition_private.barred_ids_v1(uuid,text)', "s.kind = p_kind || '_KEPT'", "false AND s.kind = p_kind || '_KEPT'");
+    }
     const w = await world();
     assert.equal(await del(w.u, 'SESSION', w.s1), 'DELETED');
     const drawn = await worldOf(w.u, w.A.id);
