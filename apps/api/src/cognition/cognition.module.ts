@@ -5,14 +5,16 @@ import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-
 import { CognitionGateService } from './cognition-gate.service';
 import { CognitiveConsentController } from './cognitive-consent.controller';
 import { CognitiveConsentService } from './cognitive-consent.service';
+import { UnitHearingConfidenceReader } from './unit-hearing-confidence.reader';
 
 /**
  * INTEL-SEMANTIC-REVIEW-01 (ARC 1 stage 1) — the cognitive-analysis consent and the cognition gate. It imports no AI runtime
  * or provider. It exports the gate, which every analysing responsibility consults at its entry (contract §5.4 rule 5).
+ * ISR-01 WP1.4 (0239): it also exports the one reader of per-unit hearing confidence (SHADOW / ACTIVE attribution only).
  */
 @Module({
   controllers: [CognitiveConsentController],
-  providers: [SupabaseAuthService, SupabaseAuthGuard, SupabaseServiceRoleApiService, CognitiveConsentService, CognitionGateService],
-  exports: [CognitionGateService],
+  providers: [SupabaseAuthService, SupabaseAuthGuard, SupabaseServiceRoleApiService, CognitiveConsentService, CognitionGateService, UnitHearingConfidenceReader],
+  exports: [CognitionGateService, UnitHearingConfidenceReader],
 })
 export class CognitionModule {}
