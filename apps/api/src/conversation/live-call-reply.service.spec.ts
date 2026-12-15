@@ -236,7 +236,12 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
     const h = harness({ replyIntents });
     expect((await h.reply()).context?.capabilities).toBe('READ');
     expect((await h.reply()).context?.capabilities).toBe('LAST_KNOWN_GOOD');
-    expect(h.requests[1].behavioralGuidance).toContain('Topics of this conversation, newest first: «التكلفة»');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (DEC-11, drill A1-P4, 2026-12-15; a declared re-anchor): the recent reading
+    // keeps the capability states (so no capability turns UNKNOWN) but names no topic; a topic is named only from a fresh READ,
+    // because another API instance's kept copy is not reached by the deletion purge.
+    expect(h.requests[1].behavioralGuidance).not.toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
+    expect(h.requests[1].behavioralGuidance).not.toContain('«التكلفة»');
+    expect(h.requests[0].behavioralGuidance).toContain('Topics of this conversation, newest first: «التكلفة»');
     expect((await h.reply()).context?.capabilities).toBe('UNREAD');
     // The refusal dropped the kept reading: the next failed read is UNREAD too.
     expect((await h.reply()).context?.capabilities).toBe('UNREAD');

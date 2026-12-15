@@ -44,6 +44,7 @@ const API_SPECS = [
   'src/live-attention/call-attention.repository.spec.ts',
   'src/conversation/conversation-orchestrator.service.spec.ts',
   'src/cognition/in-process-cache.census.spec.ts',
+  'src/conversation/live-call-capability-read.spec.ts',
 ];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -79,6 +80,7 @@ export const DRILLS = {
     scenarios: {
       '0236': ['W4', 'W5', 'F1'], '0237': ['D2'],
       api: ['A1-P4-K0', 'every class-level Map / Set / WeakMap is in the reviewed census', 'A1-P4-K1', 'A1-P4-K2', 'A1-P4-K3', 'A1-P4-K4', 'A1-P4-K5', 'A1-P4-K6', 'A1-P4-K7', 'A1-P4-I1',
+        'the fallback after a failed read keeps the states and drops the topics the fresh read had named',
         'ISR-01 A1-P4: an ERASED account leaves the caches of this process at once',
         'a refusal that escapes the steps records SKIPPED / NOT_ELIGIBLE / COGNITION_KNOWLEDGE_DISCARDED and ACKs (no retry)',
         'control: the same failure without the fence',
@@ -92,7 +94,7 @@ export const DRILLS = {
       '§4.6 s.5 indexes and embeddings': ['0236 W4', '0236 W5', '0237 D2', 'api A1-P4-I1'],
       '§4.6 s.6 in-process caches: inventory (the DEC-11 census, 0249; its entries holding person-derived text purged)': ['api DEC-11 census (0249)', 'api A1-P4-K0 (census: registered with the purge)'],
       '§4.6 s.6 / DEC-11 purged on the person\'s command': ['api A1-P4-K1 (registry)', 'api A1-P4-K2 (retry replay)', 'api A1-P4-K3 (call capability topics)',
-        'api A1-P4-K4 (retrieval memo)', 'api A1-P4-K5 (pause, withdraw)', 'api A1-P4-K6 (topic, Reading, conversation deletion)', 'api A1-P4-K7 (Memory FORGET)', 'api account erasure'],
+        'api A1-P4-K4 (retrieval memo)', 'api DEC-11 cross-instance: a stale capability reading never names a topic', 'api A1-P4-K5 (pause, withdraw)', 'api A1-P4-K6 (topic, Reading, conversation deletion)', 'api A1-P4-K7 (Memory FORGET)', 'api account erasure'],
       'DEC-11 late results / PO §3 in-flight (analysis, capture)': ['api dispatcher: refusal terminal, no retry', 'api dispatcher control', 'api dispatcher swallowed refusal'],
       'DEC-11 late results / PO §3 in-flight (text exchange and call halves)': ['api establishment: half', 'api establishment: exchange', 'api runtime repository 47d'],
       'DEC-11 late results / PO §3 in-flight (live attention, embedding)': ['api call attention FENCED', 'api A1-P4-I1'],
@@ -100,10 +102,10 @@ export const DRILLS = {
     },
     notApplicable: ['Replay analysis has no writer: Replay\'s moment analysis is computed at read time through 0236\'s read filter (7i), so no late result exists'],
     uncovered: [],
-    pending: ['DEC-11 across API instances: the purge is a signal of the process that ran the command; another instance\'s copy of the call capability reading '
-      + '(the person\'s topic names, at most 30 s, used only when the fresh read fails or exceeds 250 ms) is not signalled. The retry replay and the retrieval memo '
-      + 'are safe across instances (a replayed answer commits only through the 0236 fence; the memo holds the turn\'s own query, results are re-read through '
-      + '0243\'s filter). Closing it needs a cross-instance signal or a fence re-check on the fallback reading - a decision, not made here'],
+    // Closed at integration (2026-12-15): the call's LAST_KNOWN_GOOD reading keeps only the capability states and never names a
+    // topic, so another instance's un-purged copy cannot speak a deleted topic. The retry replay commits only through the 0236
+    // fence and the retrieval memo is re-read through 0243's filter, so neither depends on a cross-instance signal.
+    pending: [],
   },
   'A1-P5': {
     title: 'Suppression and no return: barred evidence is never used again; no late result, retry, restart, rollback or later conversation revives deleted knowledge',

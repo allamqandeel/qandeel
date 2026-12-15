@@ -25,6 +25,11 @@ import { UNREAD_TURN_CAPABILITIES, type CapabilityReadOutcome, type TurnCapabili
  *
  * ISR-01 WP1.0 (contract §4.6 step 6, DEC-11): the kept reading names the person's topics, so it is dropped at once when
  * the person pauses, withdraws or deletes (cognition/person-cache-purge.ts); the next turn reads afresh.
+ * ISR-01 integration (DEC-11, drill A1-P4): the purge is a signal of the process that ran the command, and another API
+ * instance's kept reading is not reached by it. So a LAST_KNOWN_GOOD reading never names a topic: it supplies only the
+ * capability states (what the app can do, not what was understood), and the topics come from a fresh READ alone. A topic
+ * the person deleted on another instance can therefore never be named from a stale copy; the bound (250 ms), the age
+ * (30 s) and every other rule above are unchanged.
  */
 export interface CallCapabilityReadPolicy {
   readonly boundMs: number;
@@ -34,6 +39,8 @@ export interface CallCapabilityReadPolicy {
 }
 
 export const CALL_CAPABILITY_READ: CallCapabilityReadPolicy = Object.freeze({ boundMs: 250, lastKnownGoodMaxAgeMs: 30_000, maxEntries: 512 });
+
+const NO_TOPICS: readonly string[] = Object.freeze([]) as readonly string[];
 
 export type CallCapabilitySource = 'READ' | 'LAST_KNOWN_GOOD' | 'UNREAD';
 
@@ -76,7 +83,7 @@ export class CallCapabilityRead {
     if (read?.outcome === 'READ') return { capabilities: read.capabilities, source: 'READ' };
     if (read?.outcome === 'REFUSED') return { capabilities: UNREAD_TURN_CAPABILITIES, source: 'UNREAD' };
     const kept = this.kept.get(key);
-    if (kept && this.now() - kept.at <= this.policy.lastKnownGoodMaxAgeMs) return { capabilities: kept.capabilities, source: 'LAST_KNOWN_GOOD' };
+    if (kept && this.now() - kept.at <= this.policy.lastKnownGoodMaxAgeMs) return { capabilities: { states: kept.capabilities.states, topics: NO_TOPICS }, source: 'LAST_KNOWN_GOOD' };
     return { capabilities: UNREAD_TURN_CAPABILITIES, source: 'UNREAD' };
   }
 
