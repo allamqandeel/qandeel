@@ -63,7 +63,7 @@ async function apply() {
   const name = args[1];
   if (!NAME.test(name ?? '')) stop('apply <isr_name> --files=<migration.sql,...>');
   const files = opt('files', '').split(',').filter(Boolean);
-  if (!files.length || files.some((f) => !/^d{4}_[a-z0-9_]+.sql$/u.test(f))) stop('--files must name migration files');
+  if (!files.length || files.some((f) => !/^\d{4}_[a-z0-9_]+\.sql$/u.test(f))) stop('--files must name migration files');
   const c = client(name); await c.connect();
   for (const f of files) {
     try { await c.query(readFileSync(join(REPO, 'database', 'migrations', f), 'utf8')); }
