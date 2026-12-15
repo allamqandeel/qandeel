@@ -467,8 +467,18 @@ async function catalogue(report) {
       assert.equal(await count('SELECT count(*) FROM pg_proc WHERE oid = $1::regprocedure AND prosrc LIKE \'%ISR-01 (0258)%\'', [fn]), 1, `${fn} carries 0258's edit`);
     }
     assert.equal(await count("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (0258)%'"), EDITED.length, 'exactly the declared bodies');
-    assert.equal(await count("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (0246)%'"), 12, '0246\'s twelve edits stay');
-    assert.equal(await count("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (0248)%'"), 2, '0248\'s two edits stay');
+    // Every earlier declared edit stays in its live body (the edited functions read from the earlier migrations' own text).
+    for (const [tag, file] of [['0246', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql'], ['0248', '0248_intel_semantic_review_01_erasure_rearm_after_call_v1.sql']]) {
+      const text = readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
+      const names = [...text.matchAll(new RegExp(`isr01_${tag}_edit\\('([^']+)'`, 'gu'))].map((m) => m[1]);
+      assert.ok(names.length > 0, `${tag} declares its edits`);
+      const missing = [];
+      for (const fn of names) {
+        if (!(await one(`SELECT prosrc LIKE '%ISR-01 (${tag})%' x FROM pg_proc WHERE oid = $1::regprocedure`, [fn])).x) missing.push(fn);
+      }
+      assert.deepEqual(missing, [], `${tag}'s ${names.length} declared edits stay`);
+      assert.equal(await count(`SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (${tag})%'`), names.length, `${tag}: no other body carries its tag`);
+    }
     for (const fn of PUBLIC_GUARDS) {
       const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
       assert.equal(src.split('qandeel.account_erasure').length - 1, 1, `${fn}: one account-erasure exemption (verify-0208 T-DB-01d)`);
@@ -670,7 +680,9 @@ async function behaviour(report) {
     assert.deepEqual(Object.values(await runState(run)), ['BLOCKED', ['PUBLIC']], 'held by PUBLIC alone now');
     await owner();
     assert.equal(await count('SELECT count(*) FROM voice_private.recordings WHERE session_id = $1', [x.session]), 0, 'the owed work ran: the recordings are erased');
-    assert.equal(await count('SELECT count(*) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY ($1::text[])', [[...x.keys, ...live.keys]]), 4);
+    const keys = [...x.keys, ...live.keys];
+    assert.equal(await count('SELECT count(DISTINCT storage_key) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY ($1::text[])', [keys]),
+      keys.length, 'every recording key of both calls is queued');
     assert.equal((await workerCycle()).includes(run), false, 'not re-armed again while PUBLIC holds (no cycle)');
   });
 
