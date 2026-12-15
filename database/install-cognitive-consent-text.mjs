@@ -7,9 +7,12 @@
 //   * reads the approved text as BYTES from docs/e2e/intel-semantic-review-01/consent/ (COGNITIVE_ANALYSIS_V1.ar.txt /
 //     .en.txt) and checks each file's SHA-256 against that folder's SHA256SUMS BEFORE anything else; any departure (a
 //     changed character, a BOM, a CRLF, a missing line) is refused before connecting;
-//   * installs it through 0235's operator function cognition_private.install_consent_text_v1 - the only way a text enters
-//     the catalogue - and proves, before it commits, that the catalogue now holds exactly those bytes with exactly those
-//     digests as the one current text;
+//   * installs it through the operator function cognition_private.install_consent_text_v2 (0256; 0235's act with the
+//     providers named) - the only way a text enters the catalogue - WITH THE PROVIDERS IT DISCLOSES (ISR-01 0256, DEC-18 /
+//     B-3: COGNITIVE_ANALYSIS_V1 names OpenAI, so its version records {OPENAI}; the API refuses, before any data is sent,
+//     every cognitive-analysis call to a provider the consent in force does not name). It refuses unless the approved text
+//     itself names each provider in both languages, and proves, before it commits, that the catalogue now holds exactly
+//     those bytes with exactly those digests and exactly those providers as the one current text;
 //   * is idempotent: the version already installed with exactly the approved text and still current is left as it is;
 //     the same version with any other text, a version no longer current, or ANOTHER current text is refused and nothing
 //     is written (a version is never edited, and an unknown text is never superseded silently).
@@ -28,6 +31,12 @@ import pg from 'pg';
 
 export const CONFIRMATION = 'COGNITIVE_ANALYSIS_V1';
 export const VERSION = 'COGNITIVE_ANALYSIS_V1';
+/**
+ * ISR-01 (0256, DEC-18): the providers COGNITIVE_ANALYSIS_V1 discloses («تُعالج النصوص والمعرفة المستخلصة منها بواسطة OpenAI»),
+ * each with the name the approved text must carry in both languages. A version naming another provider is a new text,
+ * through the Copy Gate.
+ */
+export const ANALYSIS_PROVIDERS = Object.freeze({ OPENAI: 'OpenAI' });
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const CONSENT_DIR = resolve(HERE, '../docs/e2e/intel-semantic-review-01/consent');
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -103,6 +112,12 @@ export async function installCognitiveConsentTextV1(client, { inTransaction = fa
       || sha256(Buffer.from(text.textEn, 'utf8')) !== approved.sha256En) {
     throw new ConsentInstallRefused('refused: the text to install is not the approved text (SHA256SUMS)');
   }
+  const providers = Object.keys(ANALYSIS_PROVIDERS).sort();
+  for (const [code, name] of Object.entries(ANALYSIS_PROVIDERS)) {
+    if (!text.textAr.includes(name) || !text.textEn.includes(name)) {
+      throw new ConsentInstallRefused(`refused: the text does not name ${code} (${name}) in both languages; a version records only providers its text discloses`);
+    }
+  }
   if (inTransaction) {
     // `inTransaction` requires the caller's OPEN transaction block: a SAVEPOINT in autocommit is refused by PostgreSQL with
     // 25P01. A caller in autocommit passes inTransaction: false (this call then opens and ends its own transaction).
@@ -118,13 +133,14 @@ export async function installCognitiveConsentTextV1(client, { inTransaction = fa
     await client.query('BEGIN');
   }
   try {
-    const select = `SELECT version, text_ar, text_en, text_ar_sha256, text_en_sha256, is_current FROM cognition_private.consent_texts
+    const select = `SELECT version, text_ar, text_en, text_ar_sha256, text_en_sha256, is_current, analysis_providers FROM cognition_private.consent_texts
                      WHERE purpose = 'COGNITIVE_ANALYSIS'`;
     const [existing] = (await client.query(`${select} AND version = $1`, [text.version])).rows;
     let result;
     if (existing !== undefined) {
       if (existing.text_ar !== text.textAr || existing.text_en !== text.textEn
-          || existing.text_ar_sha256 !== approved.sha256Ar || existing.text_en_sha256 !== approved.sha256En) {
+          || existing.text_ar_sha256 !== approved.sha256Ar || existing.text_en_sha256 !== approved.sha256En
+          || !sameProviders(existing.analysis_providers, providers)) {
         throw new ConsentInstallRefused(`refused: ${text.version} is installed with another text; an installed version is never rewritten`);
       }
       if (!existing.is_current) throw new ConsentInstallRefused(`refused: ${text.version} is installed but no longer current`);
@@ -134,22 +150,27 @@ export async function installCognitiveConsentTextV1(client, { inTransaction = fa
       if (current.length > 0) {
         throw new ConsentInstallRefused(`refused: COGNITIVE_ANALYSIS already has a current text (${current[0].version}) that is not the approved one`);
       }
-      const [row] = (await client.query('SELECT outcome FROM cognition_private.install_consent_text_v1($1, $2, $3)',
-        [text.version, text.textAr, text.textEn])).rows;
+      const [row] = (await client.query('SELECT outcome FROM cognition_private.install_consent_text_v2($1, $2, $3, $4::text[])',
+        [text.version, text.textAr, text.textEn, providers])).rows;
       if (row?.outcome !== 'INSTALLED') throw new ConsentInstallRefused(`refused: ${text.version} was not installed`);
       result = 'INSTALLED';
     }
     const now = (await client.query(`${select} AND is_current`)).rows;
     if (now.length !== 1 || now[0].version !== text.version || now[0].text_ar !== text.textAr || now[0].text_en !== text.textEn
-        || now[0].text_ar_sha256 !== approved.sha256Ar || now[0].text_en_sha256 !== approved.sha256En) {
-      throw new ConsentInstallRefused(`refused: ${text.version} is not, byte for byte, the one current text`);
+        || now[0].text_ar_sha256 !== approved.sha256Ar || now[0].text_en_sha256 !== approved.sha256En
+        || !sameProviders(now[0].analysis_providers, providers)) {
+      throw new ConsentInstallRefused(`refused: ${text.version} is not, byte for byte and provider for provider, the one current text`);
     }
     await client.query(inTransaction ? 'RELEASE SAVEPOINT install_cognitive_consent_text' : 'COMMIT');
-    return { version: text.version, result, sha256Ar: approved.sha256Ar, sha256En: approved.sha256En };
+    return { version: text.version, result, sha256Ar: approved.sha256Ar, sha256En: approved.sha256En, providers };
   } catch (error) {
     await client.query(inTransaction ? 'ROLLBACK TO SAVEPOINT install_cognitive_consent_text' : 'ROLLBACK');
     throw error;
   }
+}
+
+function sameProviders(stored, expected) {
+  return Array.isArray(stored) && stored.length === expected.length && [...stored].sort().every((p, i) => p === expected[i]);
 }
 
 async function main(argv) {
@@ -164,7 +185,7 @@ async function main(argv) {
   await client.connect();
   try {
     const r = await installCognitiveConsentTextV1(client);
-    console.log(`${r.version}: ${r.result} (ar ${r.sha256Ar}, en ${r.sha256En})`);
+    console.log(`${r.version}: ${r.result} (ar ${r.sha256Ar}, en ${r.sha256En}; providers ${r.providers.join(",")})`);
   } finally {
     await client.end();
   }

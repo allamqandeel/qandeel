@@ -1789,6 +1789,12 @@ jobs:
       # way and the pre-0253 way); six negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 revision readers (0253) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:revision-readers
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0256): B-3 / DEC-18 the providers of a consent version and the
+      # per-person coverage the API asks before every cognitive-analysis provider call; DEC-17 erase-now without prior consent
+      # through 0237 (barred at the commit, no withdrawal invented); DEC-19 a resume under an older version is refused. The
+      # catalogue stays EMPTY; N1-N6 disable one live clause each inside a rolled-back transaction.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider binding, erase-now and resume rule (0256) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:provider-binding
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
