@@ -60,7 +60,22 @@
 -- DELETION. A summary is removed with its unit (ON DELETE CASCADE from conversation_units), a map with its turn or its
 -- recording, and both with the account (ON DELETE CASCADE from users; registered ACCOUNT_CASCADE). Otherwise both are
 -- append-only for every role: a delete is admitted only once the parent row is gone (the cascade) or inside the governed
--- account / personal erasure.
+-- account / personal erasure - which is also 0237's gate: cognition_private.erase_run_v1 opens 0130's Personal erasure
+-- boundary for its own transaction, where cognition_private.account_erasure_v1() is true.
+--   * A DELETED CONVERSATION (0237, OWNER_DELETION of kind SESSION). Hearing confidence exists only for voice units, and a
+--     voice unit's turn always carries a voice source, so 0237 never erases such a conversation's evidence (the run ends
+--     BLOCKED with the VOICE residue class; the units and turns stay, barred by the conversation's mark): nothing would
+--     cascade. 0237's step 9 (the conversation's derived layers) therefore erases the conversation's summaries AND its
+--     hearing maps explicitly, and its residue check counts one still standing (section 7b: two declared, counted edits of
+--     the live erasure_step_v1 / erasure_remaining_v1, as 0238 made its own; 0237's and 0238's files are not touched). A
+--     late map or summary is refused by the write fence (the conversation's mark stays). The 30-day CONSENT erasure keeps
+--     them: like the units, turns and recordings it keeps (OD-1), hearing confidence is evidence of what was heard, not
+--     something QANDEEL understood - and nothing reads it while the person's knowledge is not usable.
+--   * A DELETED VOICE NOTE (§4.4; the owner's delete, server_delete_voice_recording_v1, is a state change and the recording
+--     row persists until the account erasure): from the delete on, its words-free map is NO LONGER USABLE - the reader
+--     never answers a unit whose turn came from a Voice Note recording that is DELETED / EXPIRED / DISCARDED (0234's
+--     "stops being readable" set), no new summary is computed from its map, and a map is not recorded for it (NOT_FOUND).
+--     The rows themselves (numbers and offsets only) stay until the account erasure or a conversation erasure.
 -- =====================================================================================================================
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -205,7 +220,16 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('unit-hearing-turn:' || p_turn_id::text, 0));
 END$$;
 
--- The map of a USER voice turn: a call turn's own, or the map of the Voice Note recording the turn was committed from.
+-- A Voice Note recording its owner deleted (or that expired / was discarded): 0234's "stops being readable" set. Its map is
+-- no longer usable (§4.4), though the row stays until the account erasure.
+CREATE FUNCTION cognition_private.heard_recording_gone_v1(p_recording_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM voice_private.recordings r
+                  WHERE r.id = p_recording_id AND r.recording_state IN ('EXPIRED', 'DELETED', 'DISCARDED'))
+$$;
+
+-- The map of a USER voice turn: a call turn's own, or the map of the Voice Note recording the turn was committed from
+-- (not once that recording is deleted).
 CREATE FUNCTION cognition_private.heard_map_for_turn_v1(p_turn_id uuid) RETURNS cognition_private.heard_word_maps
 LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
@@ -215,7 +239,8 @@ BEGIN
   IF FOUND THEN RETURN v_map; END IF;
   SELECT m.* INTO v_map FROM public.conversation_turn_voice_sources vs
     JOIN cognition_private.heard_word_maps m ON m.recording_id = vs.recording_id AND m.source_kind = 'VOICE_NOTE'
-   WHERE vs.turn_id = p_turn_id AND vs.source_role = 'USER' AND vs.source_modality = 'VOICE_NOTE';
+   WHERE vs.turn_id = p_turn_id AND vs.source_role = 'USER' AND vs.source_modality = 'VOICE_NOTE'
+     AND NOT cognition_private.heard_recording_gone_v1(vs.recording_id);
   RETURN v_map;
 END$$;
 
@@ -349,6 +374,7 @@ BEGIN
       LEFT JOIN public.conversation_turns t ON t.id = n.committed_turn_id
      WHERE n.recording_id = p_source_id AND n.user_id = p_user_id
        AND n.state IN ('DELETION_PENDING', 'READY', 'COMMITTED')
+       AND NOT cognition_private.heard_recording_gone_v1(n.recording_id)
        FOR SHARE OF n;
     IF NOT FOUND THEN RETURN QUERY SELECT 'NOT_FOUND'::text, 0; RETURN; END IF;
     IF v_text_digest IS DISTINCT FROM (p_map ->> 'textSha256') OR v_text_length IS DISTINCT FROM v_length THEN
@@ -433,8 +459,63 @@ BEGIN
      WHERE h.user_id = p_user_id AND h.unit_id = ANY (p_unit_ids)
        AND NOT cognition_private.subject_barred_v1(p_user_id, 'UNIT', h.unit_id)
        AND NOT cognition_private.subject_barred_v1(p_user_id, 'SESSION', h.session_id)
+       -- §4.4: a Voice Note its owner deleted keeps no usable hearing confidence (the row may persist until account erasure).
+       AND NOT EXISTS (SELECT 1 FROM public.conversation_turn_voice_sources vs
+                        WHERE vs.turn_id = h.source_turn_id AND vs.source_modality = 'VOICE_NOTE'
+                          AND cognition_private.heard_recording_gone_v1(vs.recording_id))
      ORDER BY h.unit_id;
 END$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 7b. COEXISTENCE WITH 0237 (a deleted conversation's hearing confidence is erased with its derived layers)
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The conversations whose hearing confidence a run erases: the deleted conversation of an OWNER_DELETION of kind SESSION
+-- (never the 30-day consent erasure, which keeps evidence; see DELETION in the header).
+CREATE FUNCTION cognition_private.erasure_hearing_sessions_v1(p_run uuid) RETURNS uuid[]
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT coalesce(array_agg(s.id ORDER BY s.id), '{}'::uuid[])
+    FROM cognition_private.erasure_run_subjects s JOIN cognition_private.erasure_runs r ON r.id = s.run_id
+   WHERE s.run_id = p_run AND s.kind = 'SESSION_LAYERS' AND r.origin = 'OWNER_DELETION' AND r.subject_kind = 'SESSION'
+$$;
+
+CREATE FUNCTION pg_temp.isr01_0239_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_def text := pg_catalog.pg_get_functiondef(p_function);
+  v_edit jsonb;
+  v_found integer;
+BEGIN
+  FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
+    v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
+    IF v_found <> (v_edit ->> 'count')::integer THEN
+      RAISE EXCEPTION 'ISR-01 0239: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+    END IF;
+    v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
+  END LOOP;
+  EXECUTE v_def;
+END$$;
+
+-- 7b-1. erasure_step_v1, step 9 (the conversation's derived layers): its summaries and its hearing maps, inside the gate.
+SELECT pg_temp.isr01_0239_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$    -- The live call's provisional attention (the voice module's derived layer; the recording is the voice module's).$e$,
+    'to', $e$    -- ISR-01 (0239): a deleted conversation's hearing confidence - its per-unit summaries and its hearing maps.
+    n := n + cognition_private.erase_where_v1('cognition_private.unit_hearing_confidences',
+               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_hearing_sessions_v1(r)))
+           + cognition_private.erase_where_v1('cognition_private.heard_word_maps',
+               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_hearing_sessions_v1(r)));
+    -- The live call's provisional attention (the voice module's derived layer; the recording is the voice module's).$e$)));
+
+-- 7b-2. erasure_remaining_v1: a summary or a map of the deleted conversation still standing is residue.
+SELECT pg_temp.isr01_0239_edit('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$      OR EXISTS (SELECT 1 FROM cognition_private.erasure_evidence_items_v1(p_run.id))$e$,
+    'to', $e$      OR EXISTS (SELECT 1 FROM cognition_private.erasure_evidence_items_v1(p_run.id))
+      OR EXISTS (SELECT 1 FROM cognition_private.unit_hearing_confidences x
+                  WHERE x.session_id = ANY (cognition_private.erasure_hearing_sessions_v1(p_run.id)))
+      OR EXISTS (SELECT 1 FROM cognition_private.heard_word_maps x
+                  WHERE x.session_id = ANY (cognition_private.erasure_hearing_sessions_v1(p_run.id)))$e$)));
+DROP FUNCTION pg_temp.isr01_0239_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 8. PRIVILEGES AND ERASURE COVERAGE
@@ -492,5 +573,11 @@ BEGIN
            AND t.tgrelid = 'public.conversation_units'::regclass
            AND t.tgfoid = 'cognition_private.unit_hearing_on_commit_v1()'::regprocedure) <> 1 THEN
     RAISE EXCEPTION 'ISR-01 0239: the hearing fence or the unit commit trigger is not installed';
+  END IF;
+  IF NOT (SELECT bool_and(p.prosrc LIKE '%cognition_private.erasure_hearing_sessions_v1(%'
+                      AND p.prosrc LIKE '%cognition_private.erasure_evidence_items_v1(%') FROM pg_proc p
+           WHERE p.oid IN ('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
+                           'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)'::regprocedure)) THEN
+    RAISE EXCEPTION 'ISR-01 0239: the 0237 erasure does not cover hearing confidence (or lost 0238''s edits)';
   END IF;
 END$$;

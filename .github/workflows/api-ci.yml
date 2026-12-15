@@ -1684,7 +1684,8 @@ jobs:
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.4 (0239): hearing confidence per conversation unit (data only) - the
       # UNIT_HEARING_V1 conformance fixtures shared with the TypeScript twin, a real producer, both race orders of map and
       # unit, the evidence-form write fence (both orders), the activation-mode-gated reader and its read fence, deletion with
-      # the unit and the account, and three negative controls.
+      # the unit and the account, the coexistence with 0237 (a deleted conversation's summaries and maps erased inside its
+      # gate; an owner-deleted Voice Note no longer readable; the account erasure complete), and five negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 unit hearing confidence (0239) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:unit-hearing-confidence
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis

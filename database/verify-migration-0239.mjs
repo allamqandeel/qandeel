@@ -6,7 +6,8 @@
 //       the account and from their parent (unit; turn; recording); the append-only guard, the evidence-form write fence
 //       (BEFORE INSERT on both tables) and the unit commit trigger (AFTER INSERT, USER voice units only); the record and
 //       read functions service_role's only; no application role executes a cognition_private internal; 0236's knowledge
-//       write fence still guards exactly its 32 relations; the band and uncertain-token columns are untouched
+//       write fence still guards exactly its 32 relations (0238's two tables set aside); 0237's live erasure carries
+//       0238's and 0239's declared edits; the band and uncertain-token columns are untouched
 //   F1  UNIT_HEARING_V1 conformance: every shared fixture case (apps/api/src/voice/asr-confidence/unit-hearing.fixtures.json)
 //       recorded through the database gives the TypeScript twin's summary exactly - Voice Note cases map-first (the note's
 //       transcript, then its units), call cases units-first (the units, then the call turn's map)
@@ -26,9 +27,19 @@
 //       (evidence); a suppressed unit and another person's units are never supplied; after a withdrawal nothing is
 //   D1  deletion: the summary leaves with its unit (governed personal erasure) and the map with its turn; both are
 //       append-only otherwise (a recording leaves only with the account: E1)
+//   X1  a conversation deleted through 0237 (OWNER_DELETION, SESSION): the run ends BLOCKED (VOICE: the voice module holds
+//       the units and turns, so nothing cascades) and step 9 has erased every map and summary of that conversation inside
+//       0237's gate; another conversation keeps its own; a late map is DISCARDED_SUPPRESSED, a late unit gets no summary
+//   X2  a Voice Note its owner deleted (server_delete_voice_recording_v1): its units are no longer supplied (the call's in
+//       the same conversation still are), no map is recorded for it (NOT_FOUND), its map is never applied to a later unit;
+//       the words-free rows persist until the account erasure
+//   X3  the account erasure is complete for that person: every map (the deleted note's included), summary, erasure run
+//       and recording leaves with the account
 //   N1  NEGATIVE CONTROL: the hearing fence without its conversation check - the barred conversation's map is recorded
 //   N2  NEGATIVE CONTROL: the reader without its mode check - a LEGACY person's summary is supplied
 //   N3  NEGATIVE CONTROL: the summary without its digest check - another text's map is applied to the unit
+//   N4  NEGATIVE CONTROL: 0237 without 0239's two edits - the conversation's erasure finishes with its hearing confidence
+//   N5  NEGATIVE CONTROL: the reader without its deleted-note fence - a deleted Voice Note's summaries are supplied
 //   E1  the account erasure removes every map and summary with the account; nothing remains
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -223,8 +234,17 @@ async function catalogue(report) {
                                  WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                                    AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`);
     assert.deepEqual(exposed, [], 'no application role executes a cognition_private internal');
-    assert.equal(Number((await one(`SELECT count(*) n FROM pg_trigger WHERE NOT tgisinternal AND tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure`)).n), 32,
-      '0236\'s knowledge write fence still guards exactly its 32 relations');
+    // 0238 fences its own two evidence tables with 0236's trigger (declared and proven by verify-migration-0238.mjs); 0239
+    // adds none to it (its tables carry their own evidence-form fence): every other trigger is still one of 0236's 32.
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_trigger WHERE NOT tgisinternal AND tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure
+        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references')`)).n), 32,
+      '0236\'s knowledge write fence still guards exactly its 32 relations (0238\'s two set aside)');
+    // 0237 coexistence: the live erasure carries 0238's and 0239's declared edits.
+    for (const fn of ['cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', 'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)']) {
+      const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
+      assert.equal(src.split('cognition_private.erasure_hearing_sessions_v1(').length - 1, 2, `${fn}: 0239's edit, once (both tables)`);
+      assert.ok(src.includes('cognition_private.erasure_evidence_items_v1('), `${fn}: 0238's edit kept`);
+    }
     const noteCols = (await rows(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'voice_private' AND table_name = 'note_transcriptions'
                                    AND column_name IN ('asr_confidence_band', 'uncertain_tokens')`)).map((r) => r.column_name).sort();
     assert.deepEqual(noteCols, ['asr_confidence_band', 'uncertain_tokens'], 'the turn band and uncertain tokens stay where they were');
@@ -525,6 +545,97 @@ async function deletion(report) {
   });
 }
 
+// ------------------------------------------------------------------------------------------- coexistence with 0237 (X1-X3)
+const runOf = async (u, kind, id) => (await one(`SELECT id FROM cognition_private.erasure_runs
+    WHERE user_id = $1 AND origin = 'OWNER_DELETION' AND subject_kind = $2 AND subject_id = $3`, [u, kind, id]))?.id;
+/** Advances one 0237 run (the job's entry point, as service_role) until it finishes. */
+async function toEnd(run) {
+  for (let i = 0; i < 20; i += 1) {
+    const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
+    if (!['IN_PROGRESS', 'RETRY'].includes(r.outcome)) return r;
+  }
+  throw new Error('the erasure run did not finish');
+}
+const hearingCount = async (where, v) => Number((await one(`SELECT (SELECT count(*) FROM cognition_private.heard_word_maps WHERE ${where})
+    + (SELECT count(*) FROM cognition_private.unit_hearing_confidences WHERE ${where}) AS n`, v)).n);
+/** A person the reader may answer for: SHADOW attribution and, once a consent text exists, a granted consent. */
+async function readablePerson() {
+  const u = await person();
+  if (textInstalled) assert.equal((await command('server_grant_cognitive_consent_v1', u, [TEXT_VERSION])).rows[0].outcome, 'GRANTED');
+  assert.equal(await setMode(u, 'SHADOW'), 'CHANGED');
+  return u;
+}
+/** One voice conversation: a committed Voice Note turn and a call turn, each cut into units and mapped. */
+async function voiceConversation(u) {
+  const s = await newSession(u);
+  const note = await voiceNote(u, s, T1);
+  const noteUnits = await cut(u, s, note.turn, T1, [[0, 6], [6, cp(T1)]], { modality: 'VOICE_NOTE' });
+  assert.equal((await record(u, 'VOICE_NOTE', note.recording, T1_MAP())).outcome, 'RECORDED');
+  const call = await callTurn(u, s, T1);
+  const callUnits = await cut(u, s, call.turn, T1, [[0, cp(T1)]], { modality: 'LIVE_CALL_SPEECH' });
+  assert.equal((await record(u, 'LIVE_CALL_TURN', call.turn, T1_MAP())).outcome, 'RECORDED');
+  return { s, note, call, units: [...noteUnits, ...callUnits] };
+}
+let coexistencePerson = null;
+async function coexistence(report) {
+  await report.section('X1 a conversation deleted through 0237: its summaries and hearing maps are erased inside the gate; another conversation keeps its own', async () => {
+    const u = await readablePerson();
+    coexistencePerson = u;
+    const gone = await voiceConversation(u);
+    const kept = await voiceConversation(u);
+    assert.equal(await hearingCount('session_id = $1', [gone.s]), 5, 'two maps and three summaries before');
+    assert.equal((await readHearing(u, gone.units)).length, 3);
+    assert.equal(await suppress(u, 'SESSION', [gone.s]), 'SUPPRESSED');
+    assert.deepEqual(await readHearing(u, gone.units), [], 'barred at once (the read fence, before any erasure)');
+    const run = await runOf(u, 'SESSION', gone.s);
+    assert.ok(run, 'the deletion recorded its 0237 run');
+    const end = await toEnd(run);
+    // A voice conversation's evidence is the voice module's: 0237 keeps the units and turns (BLOCKED, VOICE), so nothing
+    // would cascade - step 9 erases the hearing confidence explicitly.
+    assert.equal(end.outcome, 'BLOCKED');
+    assert.deepEqual(end.residue_classes, ['VOICE']);
+    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_units WHERE session_id = $1', [gone.s])).n), 3, 'the units stay (evidence held by the voice module)');
+    assert.equal(await hearingCount('session_id = $1', [gone.s]), 0, 'every map and summary of the deleted conversation is erased');
+    assert.equal(await hearingCount('session_id = $1', [kept.s]), 5, 'the other conversation keeps its own');
+    assert.equal((await readHearing(u, kept.units)).length, 3);
+    assert.equal((await one(`SELECT reason_code FROM cognition_private.decision_records
+        WHERE user_id = $1 AND responsibility = 'ERASURE' AND decision_kind = 'OWNER_DELETION' AND subject_ids = ARRAY[$2::uuid]`, [u, gone.s]))?.reason_code,
+      'EVIDENCE_HELD_BY_OTHER_MODULE', 'the content-free deletion record');
+    // Nothing returns: a late map is refused by the write fence (the conversation's mark stays), a late unit gets no summary.
+    assert.equal((await record(u, 'LIVE_CALL_TURN', gone.call.turn, T1_MAP())).outcome, 'DISCARDED_SUPPRESSED');
+    assert.equal((await record(u, 'VOICE_NOTE', gone.note.recording, T1_MAP())).outcome, 'DISCARDED_SUPPRESSED');
+    const [late] = await cut(u, gone.s, gone.call.turn, T1, [[0, cp(T1)]], { modality: 'LIVE_CALL_SPEECH' });
+    assert.equal(await summaryOf(late), undefined);
+    assert.equal(await hearingCount('session_id = $1', [gone.s]), 0);
+    assert.equal((await toEnd(run)).outcome, 'ALREADY_FINISHED');
+  });
+  await report.section('X2 a Voice Note its owner deleted: its hearing confidence is no longer readable nor applied, though the rows persist', async () => {
+    const u = coexistencePerson;
+    const v = await voiceConversation(u);
+    const noteUnits = v.units.slice(0, 2);
+    const callUnit = v.units[2];
+    assert.equal((await readHearing(u, v.units)).length, 3);
+    const [del] = await server('SELECT * FROM public.server_delete_voice_recording_v1($1, $2)', [u, v.note.recording]);
+    assert.equal(del.outcome, 'DELETED');
+    assert.equal((await one('SELECT recording_state FROM voice_private.recordings WHERE id = $1', [v.note.recording])).recording_state, 'DELETED');
+    assert.deepEqual((await readHearing(u, v.units)).map((r) => r.unit_id), [callUnit], 'the deleted note\'s units are never supplied; the call\'s still are');
+    assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.heard_word_maps WHERE recording_id = $1', [v.note.recording])).n), 1,
+      'the words-free map row persists until the account erasure');
+    assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.unit_hearing_confidences WHERE unit_id = ANY ($1)', [noteUnits])).n), 2);
+    assert.equal((await record(u, 'VOICE_NOTE', v.note.recording, T1_MAP())).outcome, 'NOT_FOUND', 'no map is recorded for a deleted note');
+    const [late] = await cut(u, v.s, v.note.turn, T1, [[0, cp(T1)]], { modality: 'VOICE_NOTE' });
+    assert.equal(await summaryOf(late), undefined, 'its map is never applied to a later unit');
+  });
+  await report.section('X3 the account erasure is complete: every map (the deleted note\'s included), summary and erasure run leaves with the account', async () => {
+    const u = coexistencePerson;
+    assert.ok(await hearingCount('user_id = $1', [u]) > 0);
+    await erase('X3', [u]);
+    assert.equal(await hearingCount('user_id = $1', [u]), 0);
+    assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.erasure_runs WHERE user_id = $1', [u])).n), 0, 'the 0237 run left with the account');
+    assert.equal(Number((await one('SELECT count(*) n FROM voice_private.recordings WHERE user_id = $1', [u])).n), 0, 'and the recordings');
+  });
+}
+
 // ------------------------------------------------------------------------------------------------------- negative controls
 async function controls(report) {
   const rewrite = async (fn, from, to) => {
@@ -570,11 +681,43 @@ async function controls(report) {
       assert.ok(await summaryOf(skewed), 'without the digest check a map of another text is applied');
     } finally { await q('ROLLBACK'); }
   });
+  await report.section('N4 NEGATIVE CONTROL: 0237 without 0239\'s two edits ends the conversation\'s erasure with its hearing confidence still standing', async () => {
+    const u = await readablePerson();
+    const v = await voiceConversation(u);
+    assert.equal(await suppress(u, 'SESSION', [v.s]), 'SUPPRESSED');
+    const run = await runOf(u, 'SESSION', v.s);
+    await q('BEGIN');
+    try {
+      await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)',
+        "    n := n + cognition_private.erase_where_v1('cognition_private.unit_hearing_confidences',\n               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_hearing_sessions_v1(r)))\n           + cognition_private.erase_where_v1('cognition_private.heard_word_maps',\n               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_hearing_sessions_v1(r)));\n", '');
+      await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
+        '\n      OR EXISTS (SELECT 1 FROM cognition_private.unit_hearing_confidences x\n                  WHERE x.session_id = ANY (cognition_private.erasure_hearing_sessions_v1(p_run.id)))\n      OR EXISTS (SELECT 1 FROM cognition_private.heard_word_maps x\n                  WHERE x.session_id = ANY (cognition_private.erasure_hearing_sessions_v1(p_run.id)))', '');
+      const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
+      assert.equal(r.outcome, 'BLOCKED', 'without the edits the run finishes');
+      assert.equal(await hearingCount('session_id = $1', [v.s]), 5, 'and the deleted conversation\'s hearing confidence would remain');
+    } finally { await q('ROLLBACK'); }
+    assert.equal((await toEnd(run)).outcome, 'BLOCKED');
+    assert.equal(await hearingCount('session_id = $1', [v.s]), 0, 'with the edits it is erased');
+  });
+  await report.section('N5 NEGATIVE CONTROL: the reader without its deleted-note fence supplies a deleted Voice Note\'s summaries', async () => {
+    const u = await readablePerson();
+    const v = await voiceConversation(u);
+    assert.equal((await server('SELECT * FROM public.server_delete_voice_recording_v1($1, $2)', [u, v.note.recording]))[0].outcome, 'DELETED');
+    await q('BEGIN');
+    try {
+      await rewrite('public.server_read_unit_hearing_v1(uuid,uuid[])',
+        "                          AND cognition_private.heard_recording_gone_v1(vs.recording_id))", "                          AND false)");
+      assert.equal((await readHearing(u, v.units)).length, 3, 'without the fence the deleted note\'s units would be supplied');
+    } finally { await q('ROLLBACK'); }
+    assert.equal((await readHearing(u, v.units)).length, 1);
+  });
 }
 
 // ----------------------------------------------------------------------------------------------------- erasure, cleanup
-async function erase(label = 'E1') {
-  for (const u of committedUsers.splice(0)) {
+async function erase(label = 'E1', only = null) {
+  const users = only ?? committedUsers.splice(0);
+  if (only) for (const u of only) committedUsers.splice(committedUsers.indexOf(u), 1);
+  for (const u of users) {
     const [del] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
         VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [u]);
     const [{ outcome }] = await server('SELECT public.server_erase_account_v1($1) AS outcome', [del.id]);
@@ -620,6 +763,7 @@ runVerifier('0239', async (setStage) => {
   setStage('races'); await races(report);
   setStage('reads'); await reads(report);
   setStage('deletion'); await deletion(report);
+  setStage('coexistence'); await coexistence(report);
   setStage('controls'); await controls(report);
   setStage('erasure');
   await report.section('E1 the account erasure removes every map and summary with the account; nothing remains', async () => {
