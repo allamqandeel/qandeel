@@ -298,7 +298,11 @@ test('no database, Supabase, Nest, runtime, mobile or B1 runtime import; only th
           specifier === '../model-router/brain-provider' ||
           specifier === '../conversation-unit/cu-anchor-mapper' ||
           specifier === '../conversational-focus/conversational-focus.types' ||
-          specifier === '../conversational-focus/durable-focus-payload.types',
+          specifier === '../conversational-focus/durable-focus-payload.types' ||
+          // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the
+          // pure, CPU-only sensitive-inference check (no I/O, no provider, no database) that the adapter's instruction and the
+          // name normaliser (thread-understanding.ts) share; nothing else of the boundary changes.
+          specifier === '../cognition/sensitive-inference',
         `${name} imports ${specifier}; only ./*, the structured-brain seam (adapter) and role loader (config), the pure T-03A1 anchor helper and the two B1 type modules are allowed`,
       );
       if (specifier === '../model-router/structured-brain-client') assert.equal(name, 'brain-thread-establishment.provider.ts', `only the adapter reaches the structured-brain seam (${name})`);
@@ -886,7 +890,10 @@ test('the provider schema is strict, closed and structurally incapable of an off
   assert.doesNotMatch(config, /OPENAI_API_KEY|gpt-/u);
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9; was -v1): the prompt also asks for
   // the topic's name and relations, so its version moved; the decision, paths, evidence and anchor rules are unchanged.
-  assert.match(config, /export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v2';/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the
+  // sensitive-inference formation rule joins the instruction (the PO's B-4 order), so its version moved v2 -> v3; the
+  // decision, paths, evidence, anchor and naming rules are unchanged.
+  assert.match(config, /export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v3';/u);
   assert.match(types, /export const THREAD_ESTABLISHMENT_EVALUATOR_VERSION = 'thread-establishment-evaluator-v1';/u);
   assert.match(types, /export const THREAD_ESTABLISHMENT_POLICY_VERSION = 'stage-1.3-thread-establishment-v1';/u);
   assert.match(providerTypes, /export const THREAD_ESTABLISHMENT_SCHEMA_VERSION = 1 as const;/u);
