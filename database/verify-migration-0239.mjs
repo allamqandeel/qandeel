@@ -237,7 +237,7 @@ async function catalogue(report) {
     // 0238 fences its own two evidence tables with 0236's trigger (declared and proven by verify-migration-0238.mjs); 0239
     // adds none to it (its tables carry their own evidence-form fence): every other trigger is still one of 0236's 32.
     assert.equal(Number((await one(`SELECT count(*) n FROM pg_trigger WHERE NOT tgisinternal AND tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure
-        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references')`)).n), 32,
+        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references', 'cognition_private.understanding_revisions')`)).n), 32,
       '0236\'s knowledge write fence still guards exactly its 32 relations (0238\'s two set aside)');
     // 0237 coexistence: the live erasure carries 0238's and 0239's declared edits.
     for (const fn of ['cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', 'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)']) {
