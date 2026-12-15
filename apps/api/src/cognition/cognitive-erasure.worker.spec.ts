@@ -42,7 +42,7 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive erasure worker (0237)', () => {
     spy.mockRestore();
   });
 
-  it('DEC-04 (ISR-01 0245): a cycle calls the two erasure functions and nothing else - no deletion is bound or prevented here', async () => {
+  it('DEC-04 (ISR-01 0249): a cycle calls the two erasure functions and nothing else - no deletion is bound or prevented here', async () => {
     const rpc = api((name) => (name === 'server_claim_cognitive_erasures_v1' ? [{ run_id: R1 }] : [{ outcome: 'ERASED' }]));
     await new CognitiveErasureWorker(rpc as never).runOnce();
     expect([...new Set(rpc.rpc.mock.calls.map(([name]) => name))].sort()).toEqual(['server_claim_cognitive_erasures_v1', 'server_erase_cognitive_run_v1']);

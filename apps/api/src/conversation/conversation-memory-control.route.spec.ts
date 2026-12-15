@@ -1392,7 +1392,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.commands).toHaveLength(0);
     });
   });
-  describe('ISR-01 DEC-11 (0245): a FORGET is bound by the database in its own transaction - the route makes no second call', () => {
+  describe('ISR-01 DEC-11 (0249): a FORGET is bound by the database in its own transaction - the route makes no second call', () => {
     it('a typed FORGET is ONE server call (the finalize); nothing runs after its commit to bind or prevent it', async () => {
       const coffee = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
       const { reply } = await say('انسى إني بحب القهوة');

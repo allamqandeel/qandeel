@@ -54,7 +54,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { bodyHolderOf, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0245-anchors.mjs';
+import { bodyHolderOf, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 
 const evidence = {};
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -273,7 +273,7 @@ async function verifyCatalogue(report) {
     assert.equal(lines.filter((line) => line.includes(MARK)).length, 1, 'L1 carries exactly one marked PO-D7 line');
     const [{ h }] = await rows('SELECT md5($1) AS h', [lines.filter((line) => !line.includes(MARK)).join('\n')]);
     assert.equal(h, L1_0213, 'L1 without the marked line is 0213 §7c byte for byte');
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0245 (DEC-11; database/isr-01-0245-anchors.mjs): once 0245 is applied v6 is the
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0249 (DEC-11; database/isr-01-0249-anchors.mjs): once 0249 is applied v6 is the
     // retrying entry point; the pinned v6 body lives in its owner-only core with exactly ONE added marked line, removed here.
     const atomicity = await forgetAtomicityApplied((t) => rows(t));
     for (const [fn, pin] of PINS) {

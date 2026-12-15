@@ -22,12 +22,12 @@
 //       left to a Product Owner decision)
 //   E1  the account erasure still removes everything; nothing remains
 //
-// SUPERSEDED by 0245 (ISR-01 DEC-11, the Product Owner's Stage 1 Completion Decisions, 2026-12-15: "No gap is accepted
-// between confirming a deletion and preventing use on every path"). Once 0245 is applied the after-commit path this file
+// SUPERSEDED by 0249 (ISR-01 DEC-11, the Product Owner's Stage 1 Completion Decisions, 2026-12-15: "No gap is accepted
+// between confirming a deletion and preventing use on every path"). Once 0249 is applied the after-commit path this file
 // proves no longer exists: the suppression is bound INSIDE the deleting transaction (a deferred constraint trigger on the
 // deletion records), 0244's two entry points are dropped, and the sweep is removed from the worker. On such a database
 // this verifier proves the retirement (S0: the entry points are gone, the internal reader stays and is empty, the install
-// instant is unchanged) and the account erasure; verify-migration-0245.mjs proves the successor (every scenario above, at
+// instant is unchanged) and the account erasure; verify-migration-0249.mjs proves the successor (every scenario above, at
 // the FORGET's own commit, plus the races and the historical tombstones of DEC-12).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -325,7 +325,7 @@ async function erase(label = 'E1') {
 }
 
 async function superseded(report) {
-  await report.section('S0 SUPERSEDED by 0245: the after-commit entry points are gone; the integrity reader stays and is empty; the install instant is fixed', async () => {
+  await report.section('S0 SUPERSEDED by 0249: the after-commit entry points are gone; the integrity reader stays and is empty; the install instant is fixed', async () => {
     assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
       AND p.proname IN ('server_record_person_deletions_v1', 'server_pending_person_deletions_v1')`), [], 'both entry points are dropped');
     assert.equal(await count('SELECT count(*) FROM cognition_private.pending_person_deletions_v1(NULL, NULL)'), 0, 'no committed FORGET is unbound');
@@ -352,8 +352,8 @@ runVerifier('0244', async (setStage) => {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); await b.query('ROLLBACK').catch(() => undefined); },
   });
-  const supersededBy0245 = (await one("SELECT to_regprocedure('public.server_record_person_deletions_v1(uuid,uuid)') IS NULL AND to_regprocedure('cognition_private.bind_person_deletion_v1()') IS NOT NULL AS s")).s;
-  if (supersededBy0245) {
+  const supersededBy0249 = (await one("SELECT to_regprocedure('public.server_record_person_deletions_v1(uuid,uuid)') IS NULL AND to_regprocedure('cognition_private.bind_person_deletion_v1()') IS NOT NULL AS s")).s;
+  if (supersededBy0249) {
     setStage('superseded'); await superseded(report);
   } else {
     setStage('catalogue'); await catalogue(report);

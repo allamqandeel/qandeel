@@ -2,12 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 /**
- * INTEL-SEMANTIC-REVIEW-01 DEC-11 (migration 0245) - "prevented at once" includes caches: no API in-process cache may keep
+ * INTEL-SEMANTIC-REVIEW-01 DEC-11 (migration 0249) - "prevented at once" includes caches: no API in-process cache may keep
  * serving a Memory, or knowledge derived from it, after the person's FORGET commits.
  *
  * THE CENSUS. Every class-level Map / Set / WeakMap of the API (outside tests) is listed here with what it holds. None
  * holds a Memory item or a Reading: Memories and Readings are read from the database on every use, through the read fences
- * that 0245 makes exact at the FORGET's commit. The two that hold text derived from private conversation are bypassed at
+ * that 0249 makes exact at the FORGET's commit. The two that hold text derived from private conversation are bypassed at
  * the write: SemanticRetryReplay replays a provider answer for the same analysis input only, and that analysis still
  * commits through the 0236 write fence, which refuses it once the FORGET advanced the person's epoch; the unified
  * retrieval memo holds a turn's query vector only (its candidates are asked of the database every time - the
@@ -75,7 +75,7 @@ function sources(dir: string): string[] {
   });
 }
 
-describe('ISR-01 DEC-11 (0245): no API in-process cache keeps serving a forgotten Memory', () => {
+describe('ISR-01 DEC-11 (0249): no API in-process cache keeps serving a forgotten Memory', () => {
   it('every class-level Map / Set / WeakMap is in the reviewed census, and none holds a Memory item or a Reading', () => {
     const found: string[] = [];
     for (const file of sources(ROOT)) {

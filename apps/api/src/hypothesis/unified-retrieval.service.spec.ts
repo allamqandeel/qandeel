@@ -52,13 +52,13 @@ describe('ISR-01 WP1.7 UnifiedRetrievalService', () => {
     expect(embedder.calls).toBe(3);
   });
 
-  it('ISR-01 DEC-11 (0245): the memo holds the query vector only - every search of the same turn asks the database again, so a FORGET that commits between two searches is honoured by the second', async () => {
+  it('ISR-01 DEC-11 (0249): the memo holds the query vector only - every search of the same turn asks the database again, so a FORGET that commits between two searches is honoured by the second', async () => {
     const embedder = fakeReadingEmbedder(768);
     let forgotten = false;
     const rpc = api(() => (forgotten ? [] : [row()]));
     const service = new UnifiedRetrievalService(rpc, readingQueryEmbedding(embedder, 1_000, 'OPEN'));
     expect((await service.search(request())).candidates.map((c) => c.itemId)).toEqual([ITEM]);
-    forgotten = true; // the database's read fence drops the item from the FORGET's commit (verify-migration-0245 I1)
+    forgotten = true; // the database's read fence drops the item from the FORGET's commit (verify-migration-0249 I1)
     expect((await service.search(request())).candidates).toEqual([]);
     expect(rpc.rpc.mock.calls.filter(([name]) => name === 'server_unified_retrieval_v1')).toHaveLength(2);
     expect(embedder.calls).toBe(1);

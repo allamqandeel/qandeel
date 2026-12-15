@@ -41,8 +41,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
  * person's withdrawal and deletions it completes are already live. COGNITIVE_ERASURE_DISABLED=true switches it off, the
  * same operator switch the Privacy & Data pass has; COGNITIVE_ERASURE_POLL_MS tunes the cadence (at least 1 s).
  *
- * IT PREVENTS NOTHING (DEC-04, ISR-01 0245): every deletion is excluded from use at the deletion's own commit - the 0235
- * suppression is bound inside the deleting transaction (0245, every FORGET path) and the 0236 fences read it - so stopping
+ * IT PREVENTS NOTHING (DEC-04, ISR-01 0249): every deletion is excluded from use at the deletion's own commit - the 0235
+ * suppression is bound inside the deleting transaction (0249, every FORGET path) and the 0236 fences read it - so stopping
  * this worker delays only the physical erasure, never the prevention. It calls the two erasure functions and nothing else
  * (0244's after-commit sweep is retired with its database functions).
  */

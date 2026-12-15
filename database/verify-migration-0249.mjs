@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0245 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1 completion, the Product Owner's
+// Real-PostgreSQL verifier for migration 0249 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1 completion, the Product Owner's
 // DEC-11 / DEC-04 / DEC-12): a Memory FORGET and its suppression are ONE transaction on every path, without deadlock, and
 // the historical FORGET tombstones get their governed erasure. Synthetic data only: no provider is called and no text of
 // any real conversation exists in this file. No erasure worker runs here except where a scenario says "the worker erases"
@@ -49,7 +49,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { CAPTURE_CORE_V6, CAPTURE_V6, FINALIZE_CORE_V2, FINALIZE_V2, FORGET_ATOMICITY_MARK, withoutForgetAtomicityLine } from './isr-01-0245-anchors.mjs';
+import { CAPTURE_CORE_V6, CAPTURE_V6, FINALIZE_CORE_V2, FINALIZE_V2, FORGET_ATOMICITY_MARK, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { dryRunForgetTombstones } from './isr-01-dec12-forget-tombstones.mjs';
 
 const URL_ = process.env.DATABASE_URL;
@@ -68,7 +68,7 @@ const DIMS = 768;
 const RESP = 'INTERPRETATION';
 const evidence = {};
 
-// The live bodies 0245 keeps byte for byte in its cores (0186 / 0228 + 0229 pins) and 0236's two read-fence primitives.
+// The live bodies 0249 keeps byte for byte in its cores (0186 / 0228 + 0229 pins) and 0236's two read-fence primitives.
 const PIN_FINALIZE_V2 = '307a9a7f3b7d633aacb8f0788aa362ad';
 const PIN_CAPTURE_V6 = '0f3c48086968952cc8934118321970ab';
 const PIN_READING_BARRED = 'f90bf6dca26d16a4664d745a677593cf';
@@ -138,7 +138,7 @@ async function person({ granted = false, mode = null } = {}) {
     assert.equal((await server('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, $2, $3)', [id, randomUUID(), TEXT_VERSION]))[0].outcome, 'GRANTED');
   }
   if (mode) {
-    assert.equal((await one("SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'VERIFY_0245')", [id, RESP, mode])).outcome, 'CHANGED');
+    assert.equal((await one("SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'VERIFY_0249')", [id, RESP, mode])).outcome, 'CHANGED');
   }
   return id;
 }
@@ -215,7 +215,7 @@ async function execution(u, s, turn) {
 async function fencedExecution(u, s, turn) {
   const id = randomUUID();
   await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, processing_path,
-             safety_disposition, state, current_stage, attempt_count) VALUES ($1, $2, $3, $4, $5, '2.0', 'FAST', 'ALLOW', 'RUNNING', 'VERIFIER_0245', 1)`,
+             safety_disposition, state, current_stage, attempt_count) VALUES ($1, $2, $3, $4, $5, '2.0', 'FAST', 'ALLOW', 'RUNNING', 'VERIFIER_0249', 1)`,
   [id, randomUUID(), u, s, turn]);
   await q('INSERT INTO public.post_response_intelligence_fenced_executions (execution_id) VALUES ($1)', [id]);
   for (const key of ['MEMORY_WRITE', 'UNDERSTANDING_CAPTURE_PROVIDER']) {
@@ -314,7 +314,7 @@ async function catalogue(report) {
       assert.deepEqual([r.d, r.o, r.cfg, r.s, r.au, r.an], [true, 'postgres', ['search_path=""'], false, false, false], `${core}: definer, owner-only`);
       const marked = r.prosrc.split('\n').filter((line) => line.includes(FORGET_ATOMICITY_MARK));
       assert.equal(marked.length, 1, `${core}: exactly one marked line`);
-      assert.match(marked[0], /^ {2}IF .* THEN PERFORM cognition_private\.begin_person_deletion_v1\(.*\); END IF; -- ISR-01 0245 DEC-11: the person's lock FIRST$/u);
+      assert.match(marked[0], /^ {2}IF .* THEN PERFORM cognition_private\.begin_person_deletion_v1\(.*\); END IF; -- ISR-01 0249 DEC-11: the person's lock FIRST$/u);
       assert.equal((await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(r.prosrc)])).h, pin, `${core}: the live body byte for byte, the marked line removed`);
     }
     for (const [entry, core] of [[FINALIZE_V2, 'server_finalize_memory_control_turn_core_v2('], [CAPTURE_V6, 'complete_post_response_personal_capture_core_v6(']]) {
@@ -722,7 +722,7 @@ async function controls(report) {
     const onlyOnM = await reading(u, [m]);
     await forget(u, s, m);
     const read = async () => (await server('SELECT subject_id FROM public.server_cognition_read_filter_v1($1, $2, $3)', [u, 'READING', [onlyOnM]], a)).map((r) => r.subject_id);
-    assert.deepEqual(await read(), [], 'with 0245: barred at once');
+    assert.deepEqual(await read(), [], 'with 0249: barred at once');
     await q('BEGIN');
     try {
       for (const fn of [READING_BARRED, BARRED_IDS]) await rewrite(fn, (d) => d.split('\n').filter((line) => !line.includes(FORGET_ATOMICITY_MARK)).join('\n'));
@@ -829,17 +829,17 @@ async function erase(label = 'E1') {
   }
 }
 
-runVerifier('0245', async (setStage) => {
+runVerifier('0249', async (setStage) => {
   await a.connect(); await b.connect(); await c.connect();
   const vector = await a.query("SELECT extversion FROM pg_extension WHERE extname = 'vector'");
-  if (vector.rowCount !== 1) throw new Error('verify-migration-0245 requires the pgvector extension (migration 0216) for the 0243 index reader');
+  if (vector.rowCount !== 1) throw new Error('verify-migration-0249 requires the pgvector extension (migration 0216) for the 0243 index reader');
   for (const client of [a, b, c]) {
     pids.set(client, (await client.query('SELECT pg_backend_pid() p')).rows[0].p);
     await client.query("SET lock_timeout = '20s'");
     await client.query("SET statement_timeout = '120s'");
   }
   assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the verifier runs on a database whose catalogue is empty');
-  const report = createScenarioReport('0245', {
+  const report = createScenarioReport('0249', {
     query: q,
     restore: async () => {
       for (const client of [a, b, c]) { await client.query('ROLLBACK').catch(() => undefined); await client.query('RESET ROLE').catch(() => undefined); }
@@ -854,7 +854,7 @@ runVerifier('0245', async (setStage) => {
   setStage('account');
   await report.section('E1 the account erasure removes everything; nothing remains', async () => { await erase(); await removeText(); });
   report.print();
-  console.log(`0245 EVIDENCE ${JSON.stringify(evidence)}`);
+  console.log(`0249 EVIDENCE ${JSON.stringify(evidence)}`);
   report.assertAllPassed();
 }, async () => {
   try {

@@ -90,7 +90,7 @@ const THREAD_PROVENANCE = ['thread-establishment-evaluator-v1', 'stage-1.3-threa
 const CONTINUITY_PROVENANCE = ['thread-continuity-evaluator-v1', 'stage-1.3-thread-lifecycle-v1', 'OPENAI', 'gpt-5-mini', 'thread-continuity-identity-v1', 1, 'thread-lifecycle-reducer-v1'];
 const LF_REDUCER_VERSION = 'live-focus-reducer-v1';
 /**
- * ISR-01 0245 (DEC-11): a Memory FORGET binds its 0235 suppression in its own transaction, which advances the person's
+ * ISR-01 0249 (DEC-11): a Memory FORGET binds its 0235 suppression in its own transaction, which advances the person's
  * epoch; the analysis of every turn stamped before it - the FORGET exchange's own included - is then refused by the
  * 0236 fence, and the API completes it provider-free (the explicit "uncertain" outcome). Detected at the start.
  */

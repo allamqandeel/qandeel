@@ -50,7 +50,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { bodyHolderOf, CAPTURE_CORE_V6, forgetAtomicityApplied } from './isr-01-0245-anchors.mjs';
+import { bodyHolderOf, CAPTURE_CORE_V6, forgetAtomicityApplied } from './isr-01-0249-anchors.mjs';
 
 const evidence = {};
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -247,9 +247,9 @@ async function verifyCatalogue(report) {
     const start = M0228.indexOf('DO $$', M0228.indexOf('-- 6. DEPLOY GUARD.'));
     const end = M0228.indexOf('END$$;', start);
     assert.ok(start > 0 && end > start, 'the deploy guard of 0228');
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0245 (DEC-11; database/isr-01-0245-anchors.mjs): once 0245 is applied v6 is the
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0249 (DEC-11; database/isr-01-0249-anchors.mjs): once 0249 is applied v6 is the
     // retrying entry point and its body (the 0228 body plus one marked line) lives in its owner-only core; the guard's body
-    // rule ("v6 runs v4 and v4 alone") is read there, its posture rules on v6 itself. verify-migration-0245 proves the wrapper.
+    // rule ("v6 runs v4 and v4 alone") is read there, its posture rules on v6 itself. verify-migration-0249 proves the wrapper.
     const guard = M0228.slice(start, end + 'END$$;'.length);
     const atomicity = await forgetAtomicityApplied((t) => rows(t));
     assert.equal(guard.split('(SELECT prosrc FROM pg_proc WHERE oid = v6)').length - 1, 3, 'the guard reads v6\'s body three times');
@@ -598,8 +598,8 @@ async function verifyBehaviour(report) {
     // The negative controls install a defective function (from its own live definition) and require the scenario to FAIL.
     const defective = async (fn, mutate) => {
       await owner();
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0245 (DEC-11; database/isr-01-0245-anchors.mjs): v6's body lives in its
-      // owner-only core once 0245 is applied (v6 runs it whole), so the weakening is installed there.
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0249 (DEC-11; database/isr-01-0249-anchors.mjs): v6's body lives in its
+      // owner-only core once 0249 is applied (v6 runs it whole), so the weakening is installed there.
       const holder = bodyHolderOf(fn, await forgetAtomicityApplied((t) => rows(t)));
       const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [holder]);
       const weakened = mutate(normalize(def));

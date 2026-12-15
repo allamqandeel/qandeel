@@ -5,7 +5,7 @@
 // the 0235+ objects), what the governed erasure of those Memories would delete - AGGREGATES ONLY: no id, no content, no
 // person is ever returned; persons are pseudonymised P1, P2, ... in descending order of their tombstones.
 //
-// Scope (the same as cognition_private.historical_forget_tombstones_v1, 0245): every FORGET deletion record - typed / spoken
+// Scope (the same as cognition_private.historical_forget_tombstones_v1, 0249): every FORGET deletion record - typed / spoken
 // (memory_control_commands FORGET / FORGOTTEN) and the capture's (background_memory_commands FORGET) - created before 0244's
 // install instant (every record, when 0244 is absent) whose target is not already marked. Integrity verdict per tombstone:
 // BIND (the target exists, is the person's own, and is DELETED), TARGET_MISSING, TARGET_OF_ANOTHER_PERSON,

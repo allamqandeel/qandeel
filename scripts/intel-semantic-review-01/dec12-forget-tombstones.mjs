@@ -5,7 +5,7 @@
 //            would delete, AGGREGATES ONLY (database/isr-01-dec12-forget-tombstones.mjs) - no id, no content, persons as
 //            P1, P2, ... Runs on any database of the product, with or without the 0235+ objects.
 //   execute  --url=<postgres url> --limit=<n>
-//            The operator act (cognition_private.operator_bind_historical_forget_tombstones_v1(true, n), migration 0245):
+//            The operator act (cognition_private.operator_bind_historical_forget_tombstones_v1(true, n), migration 0249):
 //            binds the person's own 0235 suppression for each BIND tombstone; the CognitiveErasureWorker then erases each
 //            Memory's closure through 0237's governed gate. REFUSED on any database whose name does not start with
 //            "isr_" (the disposable verification clones): the Product Owner sees the dry run's result before any execution

@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0245 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1 completion, DEC-11 / DEC-04 / DEC-12: the person's Memory FORGET
+-- 0249 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1 completion, DEC-11 / DEC-04 / DEC-12: the person's Memory FORGET
 --        and its suppression are ONE transaction on every path; the historical FORGET tombstones get their governed erasure.
 --
 -- Authority: the Product Owner's Stage 1 Completion Decisions (2026-12-15, docs/e2e/intel-semantic-review-01/
@@ -77,11 +77,11 @@ BEGIN
      OR to_regprocedure('cognition_private.lock_person_v1(uuid,boolean)') IS NULL
      OR to_regprocedure('cognition_private.person_lock_key_v1(uuid)') IS NULL
      OR to_regprocedure('public.server_suppress_cognitive_subjects_v1(uuid,uuid,text,uuid[])') IS NULL THEN
-    RAISE EXCEPTION 'ISR-01 0245: 0235 / 0236 / 0244 must be applied first';
+    RAISE EXCEPTION 'ISR-01 0249: 0235 / 0236 / 0244 must be applied first';
   END IF;
   IF to_regproc('public.server_finalize_memory_control_turn_core_v2') IS NOT NULL
      OR to_regproc('public.complete_post_response_personal_capture_core_v6') IS NOT NULL THEN
-    RAISE EXCEPTION 'ISR-01 0245: already applied';
+    RAISE EXCEPTION 'ISR-01 0249: already applied';
   END IF;
 END$$;
 
@@ -152,13 +152,13 @@ BEGIN
        'CREATE OR REPLACE FUNCTION public.server_finalize_memory_control_turn_v2(',
        'CREATE FUNCTION public.server_finalize_memory_control_turn_core_v2(',
        E'  -- Lock order: the source turn first, then the answered command, then the owner lock, then the Memory rows.\n',
-       E'  IF p_outcome = ''FORGOTTEN'' THEN PERFORM cognition_private.begin_person_deletion_v1(p_user_id); END IF; -- ISR-01 0245 DEC-11: the person''s lock FIRST\n'
+       E'  IF p_outcome = ''FORGOTTEN'' THEN PERFORM cognition_private.begin_person_deletion_v1(p_user_id); END IF; -- ISR-01 0249 DEC-11: the person''s lock FIRST\n'
        || E'  -- Lock order: the source turn first, then the answered command, then the owner lock, then the Memory rows.\n'),
       ('public.complete_post_response_personal_capture_v6'::text,
        'CREATE OR REPLACE FUNCTION public.complete_post_response_personal_capture_v6(',
        'CREATE FUNCTION public.complete_post_response_personal_capture_core_v6(',
        E'  IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, ''UNDERSTANDING_CAPTURE_PROVIDER'') THEN RETURN ''NO_OP''; END IF;\n',
-       E'  IF coalesce(cardinality(p_forget_memory_ids), 0) > 0 THEN PERFORM cognition_private.begin_person_deletion_v1((SELECT e.user_id FROM public.post_response_intelligence_executions e WHERE e.id = p_execution_id)); END IF; -- ISR-01 0245 DEC-11: the person''s lock FIRST\n'
+       E'  IF coalesce(cardinality(p_forget_memory_ids), 0) > 0 THEN PERFORM cognition_private.begin_person_deletion_v1((SELECT e.user_id FROM public.post_response_intelligence_executions e WHERE e.id = p_execution_id)); END IF; -- ISR-01 0249 DEC-11: the person''s lock FIRST\n'
        || E'  IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, ''UNDERSTANDING_CAPTURE_PROVIDER'') THEN RETURN ''NO_OP''; END IF;\n')
     ) AS e(fn, old_header, new_header, anchor, replacement) LOOP
     SELECT pg_catalog.pg_get_functiondef(p.oid), md5(replace(p.prosrc, E'\r', '')) INTO v_def, v_md5
@@ -166,16 +166,16 @@ BEGIN
     v_def := replace(v_def, E'\r', '');
     -- Each substitution is counted: exactly one occurrence, or nothing is created.
     v_n := (length(v_def) - length(replace(v_def, edit.old_header, ''))) / length(edit.old_header);
-    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0245: % header found % times', edit.fn, v_n; END IF;
+    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0249: % header found % times', edit.fn, v_n; END IF;
     v_n := (length(v_def) - length(replace(v_def, edit.anchor, ''))) / length(edit.anchor);
-    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0245: % anchor found % times', edit.fn, v_n; END IF;
+    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0249: % anchor found % times', edit.fn, v_n; END IF;
     v_out := replace(replace(v_def, edit.old_header, edit.new_header), edit.anchor, edit.replacement);
     EXECUTE v_out;
     -- Byte-identical to the live body except the one marked line.
     IF (SELECT md5(array_to_string(ARRAY(SELECT l FROM unnest(string_to_array(replace(p.prosrc, E'\r', ''), E'\n')) WITH ORDINALITY u(l, o)
-                                          WHERE l NOT LIKE '%-- ISR-01 0245 DEC-11:%' ORDER BY o), E'\n'))
+                                          WHERE l NOT LIKE '%-- ISR-01 0249 DEC-11:%' ORDER BY o), E'\n'))
           FROM pg_catalog.pg_proc p WHERE p.oid = to_regproc(substring(edit.new_header FROM 'FUNCTION ([a-z0-9_.]+)\('))) IS DISTINCT FROM v_md5 THEN
-      RAISE EXCEPTION 'ISR-01 0245: the core of % is not the live body plus one marked line', edit.fn;
+      RAISE EXCEPTION 'ISR-01 0249: the core of % is not the live body plus one marked line', edit.fn;
     END IF;
   END LOOP;
 END$$;
@@ -255,7 +255,7 @@ END$$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3b. DERIVED KNOWLEDGE AT ONCE: a Reading resting only on forgotten Memories is barred from the FORGET's commit
 -- ---------------------------------------------------------------------------------------------------------------------
--- Until 0245 a Reading whose support was a forgotten Memory stayed readable until the erasure worker's cycle judged it
+-- Until 0249 a Reading whose support was a forgotten Memory stayed readable until the erasure worker's cycle judged it
 -- (0237's multi-source rule) - immediate prevention relied on the cycle (DEC-04 forbids it). The read and write fences now
 -- apply the SAME rule at once: a Reading citing a barred Memory (supporting or contradicting) is barred unless support
 -- remains - a supporting evidence Memory outside the barred Memories' deletion closure (0237's: whole chains, recorded
@@ -314,15 +314,15 @@ BEGIN
       ('cognition_private.reading_barred_v1(uuid,uuid)'::text,
        E'                  WHERE h.id = p_hypothesis_id AND h.user_id = p_user_id)\n',
        E'                  WHERE h.id = p_hypothesis_id AND h.user_id = p_user_id)\n'
-       || E'      OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0245 DEC-11: derived Readings\n'),
+       || E'      OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0249 DEC-11: derived Readings\n'),
       ('cognition_private.barred_ids_v1(uuid,text)'::text,
        E'    SELECT m.subject_id AS id FROM cognition_private.suppression_marks m WHERE m.user_id = p_user_id AND m.subject_kind = p_kind\n',
-       E'    SELECT r.r AS id FROM unnest(CASE WHEN p_kind = ''READING'' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE ''{}''::uuid[] END) r(r) UNION ALL -- ISR-01 0245 DEC-11: derived Readings\n'
+       E'    SELECT r.r AS id FROM unnest(CASE WHEN p_kind = ''READING'' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE ''{}''::uuid[] END) r(r) UNION ALL -- ISR-01 0249 DEC-11: derived Readings\n'
        || E'    SELECT m.subject_id AS id FROM cognition_private.suppression_marks m WHERE m.user_id = p_user_id AND m.subject_kind = p_kind\n')
     ) AS e(fn, anchor, replacement) LOOP
     v_def := replace(pg_catalog.pg_get_functiondef(edit.fn::regprocedure), E'\r', '');
     v_n := (length(v_def) - length(replace(v_def, edit.anchor, ''))) / length(edit.anchor);
-    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0245: % anchor found % times', edit.fn, v_n; END IF;
+    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0249: % anchor found % times', edit.fn, v_n; END IF;
     EXECUTE replace(v_def, edit.anchor, edit.replacement);
   END LOOP;
 END$$;
@@ -339,7 +339,7 @@ BEGIN
             ORDER BY p.recorded_at, p.command_id LOOP
     SELECT s.outcome INTO v_outcome FROM public.server_suppress_cognitive_subjects_v1(r.user_id, r.command_id, 'MEMORY', ARRAY[r.subject_id]) s;
     IF v_outcome NOT IN ('SUPPRESSED', 'NOTHING_TO_SUPPRESS') THEN
-      RAISE EXCEPTION 'ISR-01 0245: a pending 0244 deletion could not be bound (%)', v_outcome;
+      RAISE EXCEPTION 'ISR-01 0249: a pending 0244 deletion could not be bound (%)', v_outcome;
     END IF;
   END LOOP;
 END$$;
@@ -437,20 +437,20 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0245: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0249: an application role executes a cognition_private internal';
   END IF;
   IF (SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND t.tgdeferrable AND t.tginitdeferred
         AND t.tgfoid = 'cognition_private.bind_person_deletion_v1()'::regprocedure
         AND t.tgrelid IN ('public.memory_control_commands'::regclass, 'public.background_memory_commands'::regclass)) <> 2 THEN
-    RAISE EXCEPTION 'ISR-01 0245: the two deferred bindings are not in place';
+    RAISE EXCEPTION 'ISR-01 0249: the two deferred bindings are not in place';
   END IF;
   IF NOT has_function_privilege('service_role', 'public.server_finalize_memory_control_turn_v2(uuid,uuid,uuid,uuid,text,text,uuid,uuid,text,text,double precision,double precision,timestamp with time zone,uuid[],uuid,text,uuid,text,text,text,uuid,uuid,uuid)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.complete_post_response_personal_capture_v6(uuid,uuid[],text[],text[],double precision[],timestamp with time zone[],text[],text[],text[],text[],text[],uuid[],text[],text[],uuid[],text[],uuid[],uuid[],uuid[],uuid[],uuid[],text[],text[],double precision[],text[],text[],text[],text[],uuid[],integer)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'ISR-01 0245: the runtime entry points lost their grant';
+    RAISE EXCEPTION 'ISR-01 0249: the runtime entry points lost their grant';
   END IF;
   IF to_regproc('public.server_record_person_deletions_v1') IS NOT NULL OR to_regproc('public.server_pending_person_deletions_v1') IS NOT NULL
      OR EXISTS (SELECT 1 FROM cognition_private.pending_person_deletions_v1(NULL, NULL)) THEN
-    RAISE EXCEPTION 'ISR-01 0245: 0244''s after-commit path is not retired';
+    RAISE EXCEPTION 'ISR-01 0249: 0244''s after-commit path is not retired';
   END IF;
   -- Every earlier ISR-01 counted edit is still present (0236's fence and lock, 0237's erasure-run trigger on the marks).
   IF NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND t.tgrelid = 'cognition_private.suppression_marks'::regclass
@@ -459,6 +459,6 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgrelid = 'public.memories'::regclass AND t.tgname = 'memories_cognition_fence')
      OR position('readings_resting_on_barred_memories_v1' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.reading_barred_v1(uuid,uuid)'::regprocedure)) = 0
      OR position('readings_resting_on_barred_memories_v1' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_ids_v1(uuid,text)'::regprocedure)) = 0 THEN
-    RAISE EXCEPTION 'ISR-01 0245: an earlier ISR-01 edit is missing';
+    RAISE EXCEPTION 'ISR-01 0249: an earlier ISR-01 edit is missing';
   END IF;
 END$$;
