@@ -57,5 +57,21 @@ async function clone() {
   await admin.end();
   console.log(JSON.stringify({ clone: name, from, port }));
 }
+// apply <isr_name> --files=0245_a.sql[,0246_b.sql]: applies migration files of this worktree, in the order given, to a
+// clone of a template that already carries every earlier migration (parallel work packages share one template).
+async function apply() {
+  const name = args[1];
+  if (!NAME.test(name ?? '')) stop('apply <isr_name> --files=<migration.sql,...>');
+  const files = opt('files', '').split(',').filter(Boolean);
+  if (!files.length || files.some((f) => !/^d{4}_[a-z0-9_]+.sql$/u.test(f))) stop('--files must name migration files');
+  const c = client(name); await c.connect();
+  for (const f of files) {
+    try { await c.query(readFileSync(join(REPO, 'database', 'migrations', f), 'utf8')); }
+    catch (e) { await c.query('ROLLBACK').catch(() => undefined); await c.end(); stop(`${f}: ${e.message}`); }
+  }
+  await c.end();
+  console.log(JSON.stringify({ applied: files, db: name, port }));
+}
 const cmd = args[0];
-if (cmd === 'template') await template(); else if (cmd === 'clone') await clone(); else stop('usage: template | clone <name>');
+if (cmd === 'template') await template(); else if (cmd === 'clone') await clone(); else if (cmd === 'apply') await apply();
+else stop('usage: template | clone <name> | apply <name> --files=...');
