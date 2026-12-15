@@ -3,7 +3,7 @@
 //
 //   node scripts/intel-semantic-review-01/isr-drills.mjs [--out=<file.json>]
 //       with DATABASE_URL naming a DISPOSABLE loopback database (127.0.0.1 / localhost, name ^isr_[a-z0-9_]+$) migrated
-//       through 0241 and 0248 (scripts/intel-semantic-review-01/isr-db.mjs template / clone).
+//       through 0241 and 0252 (scripts/intel-semantic-review-01/isr-db.mjs template / clone).
 //
 // The contract makes two sets of drills a precondition of stage 2 (§5.2: "Stage 2 must not start before erasure drills
 // A1-P2…P5 and rollback drills A1-R1…R4 pass on the foundation"; CB-5, CB-7). A drill here is not new logic: it is the
@@ -27,8 +27,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-// ISR-01 WP1.1 (0248, provisional number): the revision readers' verifier runs the merge / retirement drills on synthetic rows.
-const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0248'];
+// ISR-01 WP1.1 (0252, provisional number): the revision readers' verifier runs the merge / retirement drills on synthetic rows.
+const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0252'];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
 const stop = (why) => { console.error(`[isr-drills] STOP: ${why}`); process.exit(2); };
@@ -85,9 +85,9 @@ export const DRILLS = {
   'A1-R2': {
     title: 'A merge and a retirement made, then rollback: both stay in force; the retired topic is not rebuilt',
     contract: ['§9.4 drill A1-R2', 'CB-7'],
-    scenarios: { '0241': ['A1-R2', 'N5'], '0248': ['D1', 'X4'] },
+    scenarios: { '0241': ['A1-R2', 'N5'], '0252': ['D1', 'X4'] },
     notApplicable: ['merge and retirement WRITERS (WP3.1 stewardship) do not exist in stage 1: the drill runs on SYNTHETIC ledger rows through the '
-      + 'ledger triggers (verify-0248 D1); re-run against the writers when WP3.1 lands'],
+      + 'ledger triggers (verify-0252 D1); re-run against the writers when WP3.1 lands'],
     uncovered: [],
     pending: [],
   },
@@ -102,8 +102,8 @@ export const DRILLS = {
   'A1-R4': {
     title: 'ACTIVE -> LEGACY for one responsibility: legacy writers read the current projection and create no conflicting assertion on revised data',
     contract: ['§9.4 drill A1-R4', '§9.3 precondition', 'CB-7'],
-    scenarios: { '0241': ['A1-R4', 'C1', 'N5'], '0238': ['L1'], '0248': ['D2', 'I1', 'A1', 'X6'] },
-    notApplicable: ['revised data is formed by stage-2 writers that do not exist in stage 1: the drill runs on SYNTHETIC ledger rows (verify-0248 D2)'],
+    scenarios: { '0241': ['A1-R4', 'C1', 'N5'], '0238': ['L1'], '0252': ['D2', 'I1', 'A1', 'X6'] },
+    notApplicable: ['revised data is formed by stage-2 writers that do not exist in stage 1: the drill runs on SYNTHETIC ledger rows (verify-0252 D2)'],
     uncovered: [],
     pending: [],
   },

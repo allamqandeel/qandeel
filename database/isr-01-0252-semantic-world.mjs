@@ -1,4 +1,4 @@
-// INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0248): the frozen T-03D Session 1 (and its quiet exchange), committed through
+// INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0252): the frozen T-03D Session 1 (and its quiet exchange), committed through
 // the FINAL coordinator's full semantic chain (`commit_finalized_exchange_with_full_semantic_chain_v1`) - the same history
 // `replay-composite-proof-world.mjs` and `verify-migration-0072.mjs` build, copied here verbatim as a factory so a verifier
 // can build it inside its own (rolled-back) transaction. The runtime-context readers (focus / lifecycle context, the

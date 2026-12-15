@@ -1,16 +1,16 @@
-// Real-PostgreSQL verifier for migration 0248 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.1 completion: every required
+// Real-PostgreSQL verifier for migration 0252 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.1 completion: every required
 // reader re-pointed to the current and as-of projections of the understanding-revision ledger; the A1-H1 proof on the
 // Replay digest). Synthetic data only: no provider is called; every unit, name and wording is placeholder text, and every
 // revision is a SYNTHETIC LEDGER ROW (stage 1 forms none). Every scenario runs inside one transaction that is ROLLED BACK.
 //
 //   C0  catalogue: the primitives postgres-owned in cognition_private, no application role executes any; the three
 //       relations inlinable (LANGUAGE sql, STABLE, no SET, not SECURITY DEFINER) and inlined into a reader (no Function
-//       Scan); the declared edits are exactly the migration's (isr-01-0248-anchor.mjs), each reverses to the pre-0248 body
-//       (which names nothing of 0248) and every earlier edit is still in the live body; no re-pointed reader reads a raw
+//       Scan); the declared edits are exactly the migration's (isr-01-0252-anchor.mjs), each reverses to the pre-0252 body
+//       (which names nothing of 0252) and every earlier edit is still in the live body; no re-pointed reader reads a raw
 //       first name / first binding / unit result
 //   I1  EMPTY LEDGER = TODAY: on a fixture world (two Sessions, established topics with Homes, first names, a wording, a
 //       continuity binding, unit results of every attributed kind) every re-pointed reader answers byte for byte what its
-//       pre-0248 body answers (the bodies re-derived by reversing 0248's counted edits); the relations equal their tables
+//       pre-0252 body answers (the bodies re-derived by reversing 0252's counted edits); the relations equal their tables
 //       (current and as-of at every position); every topic is in force
 //   N1  NAME: a revision changes the current name everywhere a present reader shows it, and NOT an as-of reading before it
 //       (the Replay resolver at the Session's positions up to its bound; known after it, and from the start of a later
@@ -31,7 +31,7 @@
 //   E1  erasure: 0237's topic deletion erases the revisions naming it and the readers answer as before them; the account
 //       erasure leaves nothing
 //   H1  A1-H1 ON THE DIGEST: Replays opened before revisions keep their bound digest exactly (every point, every
-//       version) through the re-pointed projection; the same through the pre-0248 projection ("the old way"); a Replay
+//       version) through the re-pointed projection; the same through the pre-0252 projection ("the old way"); a Replay
 //       opened after the revisions binds the as-of state and also re-derives exactly
 //   X1..X6 NEGATIVE CONTROLS (each an in-place weakening, restored by the rollback): the as-of projection reading the
 //       current view is caught by the digest equality; the resolver ignoring the bound is caught by the name equality; the
@@ -43,8 +43,8 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
-import { createSemanticWorld } from './isr-01-0248-semantic-world.mjs';
-import { EDITED_0248, LEDGER_READERS_ADDED_0248, declaredEdits0248, reverse0248 } from './isr-01-0248-anchor.mjs';
+import { createSemanticWorld } from './isr-01-0252-semantic-world.mjs';
+import { EDITED_0252, LEDGER_READERS_ADDED_0252, declaredEdits0252, reverse0252 } from './isr-01-0252-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -69,7 +69,7 @@ const EXPECTED_EDITED = [
   'public.get_conversation_thread_lifecycle_runtime_context_v1(uuid,uuid)', 'public.derive_thread_reading_appearances_for_grounding_v1()',
   'public.build_hypothesis_subject_grounding_universe_v1(uuid)', 'public.get_conversation_thread_identity_dossier_page_v1(uuid,bigint,uuid,integer)',
 ];
-// Earlier edits each re-pointed reader carried before 0248, still present after it.
+// Earlier edits each re-pointed reader carried before 0252, still present after it.
 const EARLIER_MARKS = {
   'replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)': ['INTEL-RECOVERY-01 (0210)'],
   'public.get_user_current_personal_world_v1()': ['ISR-01 (0236)', 'INTEL-RECOVERY-01 (0210)'],
@@ -204,7 +204,7 @@ async function world({ full = false } = {}) {
 async function revision(w, fields) {
   await owner();
   const id = randomUUID();
-  const r = { kind: 'NAME', author: 'OPERATOR', reason: 'VERIFY_0248', ...fields };
+  const r = { kind: 'NAME', author: 'OPERATOR', reason: 'VERIFY_0252', ...fields };
   const head = (await one('SELECT cognition_private.revision_head_v1($1) h', [r.thread])).h;
   await q(`INSERT INTO cognition_private.understanding_revisions (id, user_id, revision_kind, author, reason_code, thread_id, related_thread_id, relation,
              subject_cu_id, subject_focus_id, reading_id, name_text, reinstates_revision_id, supersedes_revision_id, evidence_item_id, anchor_session_id,
@@ -228,7 +228,7 @@ async function evidenceItem(w, unit, itemClass = 'IDENTITY') {
 }
 async function setMode(u, responsibility, mode) {
   await owner();
-  const [r] = await rows("SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'VERIFY_0248')", [u, responsibility, mode]);
+  const [r] = await rows("SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'VERIFY_0252')", [u, responsibility, mode]);
   return r.outcome;
 }
 async function suppress(u, kind, ids) {
@@ -314,14 +314,14 @@ async function snapshot(w, call) {
   out.attention = await capture(() => rows('SELECT * FROM public.server_read_call_attention_threads_v1($1, $2, 16)', [w.u, call]));
   return out;
 }
-/** Installs every re-pointed reader's pre-0248 body (0248's counted edits reversed), inside the open transaction. */
-async function installPre0248() {
+/** Installs every re-pointed reader's pre-0252 body (0252's counted edits reversed), inside the open transaction. */
+async function installPre0252() {
   await owner();
-  for (const fn of EDITED_0248) {
+  for (const fn of EDITED_0252) {
     const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-    const before = reverse0248(live, fn);
-    assert.ok(!before.includes('0248') && !/current_thread_names_v1|projected_(focus_bindings|unit_results)_v1|thread_in_force_v1|name_revision_at_v1|revision_readable_v1/u.test(before),
-      `${fn}: the reversed body is the pre-0248 body`);
+    const before = reverse0252(live, fn);
+    assert.ok(!before.includes('0252') && !/current_thread_names_v1|projected_(focus_bindings|unit_results)_v1|thread_in_force_v1|name_revision_at_v1|revision_readable_v1/u.test(before),
+      `${fn}: the reversed body is the pre-0252 body`);
     await q(before);
   }
 }
@@ -352,7 +352,7 @@ const nameEquality = async (u, version = 'v2') => {
 async function verifyCatalogue(report) {
   await report.section('C0 catalogue: private primitives, inlinable relations, the declared edits exactly, earlier edits kept, no raw reader left', async () => {
     await owner();
-    assert.deepEqual([...EDITED_0248].sort(), [...EXPECTED_EDITED].sort(), 'the migration edits exactly the declared readers');
+    assert.deepEqual([...EDITED_0252].sort(), [...EXPECTED_EDITED].sort(), 'the migration edits exactly the declared readers');
     const added = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'cognition_private'::regnamespace
         AND p.proname IN ('revision_readable_v1', 'revision_in_view_v1', 'name_revision_at_v1', 'focus_revision_at_v1', 'unit_revision_at_v1',
           'current_thread_names_v1', 'projected_focus_bindings_v1', 'projected_unit_results_v1', 'thread_in_force_v1', 'understanding_latest_at_v1',
@@ -375,12 +375,12 @@ async function verifyCatalogue(report) {
         LEFT JOIN cognition_private.current_thread_names_v1() n ON n.thread_id = b.thread_id WHERE b.session_id = $1::uuid`, [randomUUID()]))
       .map((r) => r['QUERY PLAN']).join('\n');
     assert.ok(!/Function Scan/u.test(plan), 'the relations are inlined into the reader (no Function Scan)');
-    for (const fn of EDITED_0248) {
+    for (const fn of EDITED_0252) {
       const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-      const edits = declaredEdits0248(fn);
+      const edits = declaredEdits0252(fn);
       assert.ok(edits.length > 0, `${fn}: declared edits`);
-      for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0248's edit ${e.count} time(s)`);
-      reverse0248(live, fn);
+      for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0252's edit ${e.count} time(s)`);
+      reverse0252(live, fn);
       for (const mark of EARLIER_MARKS[fn] ?? []) assert.ok(live.includes(mark), `${fn}: keeps ${mark}`);
     }
     const raw = await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.oid = ANY ($1::regprocedure[])
@@ -388,9 +388,9 @@ async function verifyCatalogue(report) {
         AND p.pronamespace <> 'cognition_private'::regnamespace
         AND (p.prosrc ~ 'public\\.conversation_thread_semantic_names[^_]' OR p.prosrc ~ 'FROM public\\.conversation_thread_focus_bindings '
              OR p.prosrc ~ 'JOIN public\\.conversation_thread_focus_bindings ' OR p.prosrc ~ 'FROM public\\.conversation_thread_semantic_unit_results '
-             OR p.prosrc ~ 'JOIN public\\.conversation_thread_semantic_unit_results ')`, [EDITED_0248]);
+             OR p.prosrc ~ 'JOIN public\\.conversation_thread_semantic_unit_results ')`, [EDITED_0252]);
     assert.deepEqual(raw, [], 'no re-pointed reader reads a raw first name, first binding or unit result');
-    assert.ok(LEDGER_READERS_ADDED_0248.length > 0);
+    assert.ok(LEDGER_READERS_ADDED_0252.length > 0);
     assert.equal(Number((await one("SELECT count(*) n FROM pg_indexes WHERE indexname = 'isr01_semantic_unit_results_focus_idx'")).n), 1, 'the focus index');
     assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.understanding_revisions')).n), 0, 'stage 1: the ledger is empty');
   });
@@ -407,7 +407,7 @@ async function verifyBehaviour(report) {
     }
   };
 
-  await scenario('I1 EMPTY LEDGER = TODAY: every re-pointed reader answers byte for byte its pre-0248 body; the relations equal their tables', async () => {
+  await scenario('I1 EMPTY LEDGER = TODAY: every re-pointed reader answers byte for byte its pre-0252 body; the relations equal their tables', async () => {
     const w = await world({ full: true });
     const call = await fixtureCall(q, rows, { id: randomUUID(), user: w.u, session: w.s2, startedAt: new Date().toISOString() });
     await owner();
@@ -433,11 +433,11 @@ async function verifyBehaviour(report) {
     }
     assert.ok(now[`lifecycle-context:${w.s0.session}`][0].session_focus_thread_bindings.length === 2, 'the T-03D bindings are read');
     const refused = Object.values(now).filter((v) => v?.refused).length;
-    console.log(`0248 I1 readers compared: ${Object.keys(now).length} (refusals compared as refusals: ${refused})`);
-    await installPre0248();
+    console.log(`0252 I1 readers compared: ${Object.keys(now).length} (refusals compared as refusals: ${refused})`);
+    await installPre0252();
     const before = await snapshot(w, call);
     assert.equal(Object.keys(now).length, Object.keys(before).length);
-    for (const key of Object.keys(now)) assert.deepEqual(now[key], before[key], `${key}: identical to the pre-0248 body`);
+    for (const key of Object.keys(now)) assert.deepEqual(now[key], before[key], `${key}: identical to the pre-0252 body`);
   });
 
   await scenario('N1 NAME: the current name changes everywhere it is shown; an as-of reading before the revision does not; alias first; A1-H1 names', async () => {
@@ -590,7 +590,7 @@ async function verifyBehaviour(report) {
     // The legacy name writer cannot overwrite a correction: QANDEEL's first-name record wins only where none exists, and
     // the projection puts the correction above it.
     assert.equal((await one('SELECT name_text FROM public.conversation_thread_semantic_names WHERE thread_id = $1', [w.A.id])).name_text, 'اسم أ', 'the first record stays');
-    const readers = await rows("SELECT count(*) n FROM pg_proc p WHERE p.oid = ANY ($1::regprocedure[]) AND p.prosrc ~ 'activation_modes|server_activation_mode_v1'", [EDITED_0248]);
+    const readers = await rows("SELECT count(*) n FROM pg_proc p WHERE p.oid = ANY ($1::regprocedure[]) AND p.prosrc ~ 'activation_modes|server_activation_mode_v1'", [EDITED_0252]);
     assert.equal(readers[0].n, '0', 'no re-pointed reader reads a mode');
   });
 
@@ -665,10 +665,10 @@ async function verifyBehaviour(report) {
     const bound = await digestEquality(w.u);
     assert.deepEqual(bound, { replays: 2, projections: 2, points: 9, point_mismatches: 0, projection_mismatches: 0, unavailable: 0 },
       'the re-pointed projection reproduces every bound digest (empty ledger)');
-    // The old way: the pre-0248 projection reproduces them too (same transaction, then the live bodies back).
+    // The old way: the pre-0252 projection reproduces them too (same transaction, then the live bodies back).
     await q('SAVEPOINT old_way');
-    await installPre0248();
-    assert.deepEqual(await digestEquality(w.u), bound, 'the pre-0248 projection reproduces the same digests');
+    await installPre0252();
+    assert.deepEqual(await digestEquality(w.u), bound, 'the pre-0252 projection reproduces the same digests');
     await q('ROLLBACK TO SAVEPOINT old_way');
     // Revisions after the Replays: their bound digests are unchanged (as-of: never hindsight).
     await revision(w, { kind: 'REATTRIBUTION', thread: w.C.id, focus: w.F2 });
@@ -749,12 +749,12 @@ async function verifyBehaviour(report) {
   });
 }
 
-runVerifier('0248', async (setStage) => {
+runVerifier('0252', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '120s'");
   await owner();
-  const report = createScenarioReport('0248', { query: q, restore: () => owner() });
+  const report = createScenarioReport('0252', { query: q, restore: () => owner() });
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');

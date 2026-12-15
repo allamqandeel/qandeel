@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0248 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1, WP1.1 (completion): EVERY REQUIRED READER RE-POINTED to the
+-- 0252 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1, WP1.1 (completion): EVERY REQUIRED READER RE-POINTED to the
 --        `current` and `as-of` projections of the understanding-revision ledger (0242), the projections completed for every
 --        revision kind the readers need, and the A1-H1 proof on the Replay DIGEST. Provisional number (integration may
 --        renumber it).
@@ -18,7 +18,7 @@
 --
 -- NOTHING IS WRITTEN HERE AND NOTHING IS ACTIVATED. Stage 1 forms no revision; every person stays LEGACY and every ledger is
 -- EMPTY. With an empty ledger every re-pointed reader answers exactly what it answered before (proven byte for byte by
--- verify-migration-0248 against the pre-0248 bodies, re-derived by reversing this file's counted edits).
+-- verify-migration-0252 against the pre-0252 bodies, re-derived by reversing this file's counted edits).
 --
 -- THE PROJECTION PRIMITIVES (cognition_private; no application role executes them):
 --   revision_readable_v1(revision)          THE READ FENCE THROUGH THE PROJECTIONS (annex §4): a revision counts only while
@@ -255,7 +255,7 @@ CREATE INDEX isr01_semantic_unit_results_focus_idx ON public.conversation_thread
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. 0242's PROJECTIONS READ THE FENCE (three counted edits), and the status primitive on them
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.isr01_0248_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0252_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -265,30 +265,30 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0248: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0252: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
   EXECUTE v_def;
 END$$;
 
-SELECT pg_temp.isr01_0248_edit('cognition_private.understanding_name_at_v1(uuid,uuid,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('cognition_private.understanding_name_at_v1(uuid,uuid,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$       AND cognition_private.revision_known_at_v1(r.id, p_session_id, p_sp) IS NOT NULL$e$,
     'to', $e$       AND cognition_private.revision_known_at_v1(r.id, p_session_id, p_sp) IS NOT NULL
-       AND cognition_private.revision_readable_v1(r.id)   -- ISR-01 (0248): the read fence through the projection$e$)));
+       AND cognition_private.revision_readable_v1(r.id)   -- ISR-01 (0252): the read fence through the projection$e$)));
 
-SELECT pg_temp.isr01_0248_edit('cognition_private.understanding_status_at_v1(uuid,uuid,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('cognition_private.understanding_status_at_v1(uuid,uuid,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$         AND cognition_private.revision_known_at_v1(x.id, p_session_id, p_sp) IS NOT NULL$e$,
     'to', $e$         AND cognition_private.revision_known_at_v1(x.id, p_session_id, p_sp) IS NOT NULL
-         AND cognition_private.revision_readable_v1(x.id)   -- ISR-01 (0248): the read fence through the projection$e$)));
+         AND cognition_private.revision_readable_v1(x.id)   -- ISR-01 (0252): the read fence through the projection$e$)));
 
-SELECT pg_temp.isr01_0248_edit('cognition_private.understanding_attribution_at_v1(uuid,text,uuid,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('cognition_private.understanding_attribution_at_v1(uuid,text,uuid,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$     AND cognition_private.revision_known_at_v1(r.id, p_session_id, p_sp) IS NOT NULL$e$,
     'to', $e$     AND cognition_private.revision_known_at_v1(r.id, p_session_id, p_sp) IS NOT NULL
-     AND cognition_private.revision_readable_v1(r.id)   -- ISR-01 (0248): the read fence through the projection$e$)));
+     AND cognition_private.revision_readable_v1(r.id)   -- ISR-01 (0252): the read fence through the projection$e$)));
 
 -- A topic in force at (s, p): no MERGE / RETIREMENT in view (a REINSTATEMENT restores it exactly, CA-01 item 5).
 CREATE FUNCTION cognition_private.thread_in_force_v1(p_user_id uuid, p_thread_id uuid, p_session_id uuid, p_sp integer) RETURNS boolean
@@ -336,7 +336,7 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. THE REPLAY NAME RESOLVER (as-of, rule N): the revision source after the alias, before QANDEEL's first name
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0248_edit('replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  v_name text;
 BEGIN$e$,
@@ -345,7 +345,7 @@ BEGIN$e$,
 BEGIN$e$),
   jsonb_build_object('count', 1,
     'from', $e$  -- INTEL-RECOVERY-01 (0210): 1b. QANDEEL's name (its establishing judgement), once the Thread is established at p.$e$,
-    'to', $e$  -- ISR-01 (0248, CA-01 items 6-7): 1a. the newest NAME revision KNOWN at p (its per-Session bound: never hindsight)
+    'to', $e$  -- ISR-01 (0252, CA-01 items 6-7): 1a. the newest NAME revision KNOWN at p (its per-Session bound: never hindsight)
   -- and not barred at read time. On the wire it is QANDEEL's name; its evidence is the revision's known-at class.
   SELECT r.name_text, cognition_private.revision_known_at_v1(r.id, p_session_id, p_sp) INTO v_name, v_known
     FROM cognition_private.understanding_revisions r
@@ -359,30 +359,30 @@ BEGIN$e$),
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. THE HISTORICAL PROJECTION (as-of at its own Session and TC; rule A): the Replay digest's source
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0248_edit('public.get_session_historical_projection_v1(uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_session_historical_projection_v1(uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 2,
     'from', $e$EXISTS (SELECT 1 FROM public.conversation_thread_focus_bindings fb$e$,
-    'to', $e$EXISTS (SELECT 1 FROM cognition_private.projected_focus_bindings_v1(p_session_id, p_tc) fb /* ISR-01 (0248) as-of */$e$)));
+    'to', $e$EXISTS (SELECT 1 FROM cognition_private.projected_focus_bindings_v1(p_session_id, p_tc) fb /* ISR-01 (0252) as-of */$e$)));
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. THE PRESENT READERS (current; rules N, A, S)
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0248_edit('public.get_user_current_personal_world_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_user_current_personal_world_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON$e$,
     'to', $e$LEFT JOIN cognition_private.current_thread_names_v1() qn ON$e$),
   jsonb_build_object('count', 1,
     'from', $e$             AND NOT (t.id = ANY (cognition_private.barred_ids_v1(caller, 'THREAD')))$e$,
     'to', $e$             AND NOT (t.id = ANY (cognition_private.barred_ids_v1(caller, 'THREAD')))
-             -- ISR-01 (0248, CA-01 item 5): a merged or retired topic is not drawn in the current world.
+             -- ISR-01 (0252, CA-01 item 5): a merged or retired topic is not drawn in the current world.
              AND cognition_private.thread_in_force_v1(caller, t.id, NULL, NULL)$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.get_session_historical_projection_v2(uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_session_historical_projection_v2(uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON$e$,
     'to', $e$LEFT JOIN cognition_private.current_thread_names_v1() qn ON$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.server_read_call_attention_threads_v1(uuid,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.server_read_call_attention_threads_v1(uuid,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$),
@@ -395,37 +395,37 @@ SELECT pg_temp.isr01_0248_edit('public.server_read_call_attention_threads_v1(uui
   jsonb_build_object('count', 1,
     'from', $e$    JOIN public.conversation_threads t ON t.id = l.id AND t.user_id = p_user_id$e$,
     'to', $e$    JOIN public.conversation_threads t ON t.id = l.id AND t.user_id = p_user_id
-     AND cognition_private.thread_in_force_v1(p_user_id, t.id, NULL, NULL)   -- ISR-01 (0248): topics in force only$e$)));
+     AND cognition_private.thread_in_force_v1(p_user_id, t.id, NULL, NULL)   -- ISR-01 (0252): topics in force only$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON$e$,
     'to', $e$LEFT JOIN cognition_private.current_thread_names_v1() qn ON$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON$e$,
     'to', $e$LEFT JOIN cognition_private.current_thread_names_v1() qn ON$e$)));
 
-SELECT pg_temp.isr01_0248_edit('qandeel_reply_intent_private.topic_names_v1(uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('qandeel_reply_intent_private.topic_names_v1(uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$LEFT JOIN public.conversation_thread_semantic_names sn ON$e$,
     'to', $e$LEFT JOIN cognition_private.current_thread_names_v1() sn ON$e$),
   jsonb_build_object('count', 1,
     'from', $e$   WHERE th.user_id = p_user_id;$e$,
     'to', $e$   WHERE th.user_id = p_user_id
-     AND cognition_private.thread_in_force_v1(p_user_id, th.id, NULL, NULL);   -- ISR-01 (0248): topics in force only$e$)));
+     AND cognition_private.thread_in_force_v1(p_user_id, th.id, NULL, NULL);   -- ISR-01 (0252): topics in force only$e$)));
 
-SELECT pg_temp.isr01_0248_edit('qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$FROM public.conversation_thread_semantic_names sn$e$,
     'to', $e$FROM cognition_private.current_thread_names_v1() sn$e$),
   jsonb_build_object('count', 1,
     'from', $e$             WHERE sn.user_id = p_user_id) x$e$,
     'to', $e$             WHERE sn.user_id = p_user_id
-               AND cognition_private.thread_in_force_v1(p_user_id, sn.thread_id, NULL, NULL)) x   -- ISR-01 (0248)$e$)));
+               AND cognition_private.thread_in_force_v1(p_user_id, sn.thread_id, NULL, NULL)) x   -- ISR-01 (0252)$e$)));
 
-SELECT pg_temp.isr01_0248_edit('qandeel_reply_intent_private.topic_positions_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('qandeel_reply_intent_private.topic_positions_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$),
@@ -433,7 +433,7 @@ SELECT pg_temp.isr01_0248_edit('qandeel_reply_intent_private.topic_positions_v1(
     'from', $e$FROM public.conversation_thread_semantic_unit_results r$e$,
     'to', $e$FROM cognition_private.projected_unit_results_v1(NULL, NULL) r$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$),
@@ -441,7 +441,7 @@ SELECT pg_temp.isr01_0248_edit('public.get_my_thread_conversations_v1(uuid,times
     'from', $e$FROM public.conversation_thread_semantic_unit_results r$e$,
     'to', $e$FROM cognition_private.projected_unit_results_v1(NULL, NULL) r$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.session_thread_ids_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.session_thread_ids_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$),
@@ -449,12 +449,12 @@ SELECT pg_temp.isr01_0248_edit('public.session_thread_ids_v1(uuid,uuid)', jsonb_
     'from', $e$FROM public.conversation_thread_semantic_unit_results r$e$,
     'to', $e$FROM cognition_private.projected_unit_results_v1(NULL, NULL) r$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.conversation_thread_cu_relation_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.conversation_thread_cu_relation_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 2,
     'from', $e$public.conversation_thread_focus_bindings b$e$,
     'to', $e$cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$)));
 
-SELECT pg_temp.isr01_0248_edit('voice_private.call_attention_turn_threads_v1(uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('voice_private.call_attention_turn_threads_v1(uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$JOIN public.conversation_thread_semantic_unit_results r ON$e$,
     'to', $e$JOIN cognition_private.projected_unit_results_v1(NULL, NULL) r ON$e$),
@@ -462,7 +462,7 @@ SELECT pg_temp.isr01_0248_edit('voice_private.call_attention_turn_threads_v1(uui
     'from', $e$JOIN public.conversation_thread_focus_bindings b ON$e$,
     'to', $e$JOIN cognition_private.projected_focus_bindings_v1(NULL, NULL) b ON$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.derive_conversation_effective_live_focus_v1(public.conversation_units)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.derive_conversation_effective_live_focus_v1(public.conversation_units)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$SELECT * INTO result_row FROM public.conversation_thread_semantic_unit_results r WHERE$e$,
     'to', $e$SELECT * INTO result_row FROM cognition_private.projected_unit_results_v1(NULL, NULL) r WHERE$e$),
@@ -470,35 +470,35 @@ SELECT pg_temp.isr01_0248_edit('public.derive_conversation_effective_live_focus_
     'from', $e$anchored := EXISTS (SELECT 1 FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$anchored := EXISTS (SELECT 1 FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.derive_conversation_thread_lifecycle_transitions_v1(public.conversation_units)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.derive_conversation_thread_lifecycle_transitions_v1(public.conversation_units)', jsonb_build_array(
   jsonb_build_object('count', 2,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.get_conversation_thread_lifecycle_runtime_context_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_conversation_thread_lifecycle_runtime_context_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 2,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.derive_thread_reading_appearances_for_grounding_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.derive_thread_reading_appearances_for_grounding_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$SELECT b.* FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$SELECT b.* FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.build_hypothesis_subject_grounding_universe_v1(uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.build_hypothesis_subject_grounding_universe_v1(uuid)', jsonb_build_array(
   jsonb_build_object('count', 2,
     'from', $e$FROM public.conversation_thread_focus_bindings b$e$,
     'to', $e$FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b$e$)));
 
-SELECT pg_temp.isr01_0248_edit('public.get_conversation_thread_identity_dossier_page_v1(uuid,bigint,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0252_edit('public.get_conversation_thread_identity_dossier_page_v1(uuid,bigint,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$     WHERE t.user_id = p_user_id
        AND (p_after_thread_id IS NULL OR$e$,
     'to', $e$     WHERE t.user_id = p_user_id
-       AND cognition_private.thread_in_force_v1(p_user_id, t.id, NULL, NULL)   -- ISR-01 (0248): no re-binding to a retired topic
+       AND cognition_private.thread_in_force_v1(p_user_id, t.id, NULL, NULL)   -- ISR-01 (0252): no re-binding to a retired topic
        AND (p_after_thread_id IS NULL OR$e$)));
 
-DROP FUNCTION pg_temp.isr01_0248_edit(regprocedure, jsonb);
+DROP FUNCTION pg_temp.isr01_0252_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 6. THE A1-H1 PROOFS (counts only; operator / verifier, no application role)
@@ -608,7 +608,7 @@ BEGIN
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 8. DEPLOY GUARD: every re-pointed reader carries 0248's edit AND every earlier edit it carried; nothing is reachable
+-- 8. DEPLOY GUARD: every re-pointed reader carries 0252's edit AND every earlier edit it carried; nothing is reachable
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -644,7 +644,7 @@ BEGIN
     v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = v_fn::regprocedure);
     FOR v_mark IN SELECT jsonb_array_elements_text(v_marks -> v_fn) LOOP
       IF strpos(v_src, v_mark) = 0 THEN
-        RAISE EXCEPTION 'ISR-01 0248: % lost an edit (%)', v_fn, v_mark;
+        RAISE EXCEPTION 'ISR-01 0252: % lost an edit (%)', v_fn, v_mark;
       END IF;
     END LOOP;
   END LOOP;
@@ -669,12 +669,12 @@ BEGIN
         'public.derive_thread_reading_appearances_for_grounding_v1()'::regprocedure,
         'public.build_hypothesis_subject_grounding_universe_v1(uuid)'::regprocedure)
       AND (p.prosrc LIKE '%public.conversation_thread_focus_bindings %' OR p.prosrc LIKE '%public.conversation_thread_semantic_unit_results %')) THEN
-    RAISE EXCEPTION 'ISR-01 0248: a re-pointed reader still reads a raw first name or first binding';
+    RAISE EXCEPTION 'ISR-01 0252: a re-pointed reader still reads a raw first name or first binding';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0248: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0252: an application role executes a cognition_private internal';
   END IF;
   -- The relations must stay inlinable (LANGUAGE sql, STABLE, no SET, not SECURITY DEFINER), or every reader scans whole tables.
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid IN ('cognition_private.current_thread_names_v1()'::regprocedure,
@@ -682,6 +682,6 @@ BEGIN
                  'cognition_private.projected_unit_results_v1(uuid,integer)'::regprocedure)
                AND (p.prosecdef OR p.proconfig IS NOT NULL OR p.provolatile <> 's'
                     OR p.prolang <> (SELECT l.oid FROM pg_language l WHERE l.lanname = 'sql'))) THEN
-    RAISE EXCEPTION 'ISR-01 0248: a projection relation is not inlinable';
+    RAISE EXCEPTION 'ISR-01 0252: a projection relation is not inlinable';
   END IF;
 END$$;
