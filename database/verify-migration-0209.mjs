@@ -41,7 +41,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { ABSENT_POINT_DIGEST_PREIMAGE, SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './replay-recovery-0209-substitutions.mjs';
-import { reanchored0249, replayErasure0249Applied } from './isr-01-0246-anchor.mjs';
+import { reanchored0246, replayErasure0246Applied } from './isr-01-0246-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -211,7 +211,7 @@ async function verifyCatalogue(report) {
       // DECLARED (ISR-01 Stage 1 completion s1f, 0246): with 0246 applied a body it edits is the derived body plus exactly
       // 0246's counted edits (isr-01-0246-anchor.mjs; verify-migration-0246.mjs proves them): the conversation list reads the
       // person's deletion of the conversation. Every other body is unchanged.
-      const derived = await replayErasure0249Applied(rows) ? reanchored0249(substitutedBody(s), `${schema}.${name}`) : substitutedBody(s);
+      const derived = await replayErasure0246Applied(rows) ? reanchored0246(substitutedBody(s), `${schema}.${name}`) : substitutedBody(s);
       assert.equal(live[0].prosrc, derived, `${s.key}: the live body is the derived body`);
     }
   });
