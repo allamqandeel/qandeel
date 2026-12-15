@@ -1,4 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { noteCognitionDiscardOfResponse } from '../cognition/cognition-discard';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 
 // Explicit, server-only privileged channel for the narrow Hypothesis authority
@@ -31,7 +32,11 @@ export class HypothesisServiceRoleApiService {
     } catch {
       throw new ServiceUnavailableException('Server Hypothesis authority is unavailable.');
     }
-    if (!response.ok) throw new MemoryDataApiError(response.status);
+    if (!response.ok) {
+      // ISR-01 WP1.0 (0236): the write fence's refusal reaches an owner's discard scope (code and fixed message only).
+      await noteCognitionDiscardOfResponse(response);
+      throw new MemoryDataApiError(response.status);
+    }
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
   }

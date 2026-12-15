@@ -4,6 +4,8 @@
 // Nothing is logged.
 
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
+import { isCognitionDiscardIdentity } from '../cognition/cognition-discard';
 import {
   ATTENTION_CONFIDENCES, ATTENTION_KINDS, type AttentionThread, type AttentionTrack, type OpenSubject, type RecordedOutcome,
 } from './provisional-attention.types';
@@ -97,15 +99,26 @@ export class CallAttentionRepository implements CallAttentionStore, CallAttentio
   constructor(private readonly serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>) {}
 
   async record(input: AttentionRecordInput): Promise<AttentionRecordResult> {
-    const row = first<{ outcome: string; accounted_to_clock_ms: unknown; first_event_seq: unknown; last_event_seq: unknown }>(
-      await this.serviceApi.rpc('server_record_call_attention_evaluation_v1', {
+    let rows: unknown;
+    try {
+      rows = await this.serviceApi.rpc('server_record_call_attention_evaluation_v1', {
         p_user_id: input.userId, p_call_id: input.callId, p_connection_epoch: input.epoch, p_track: input.track,
         p_covers_from_clock_ms: input.coversFromClockMs, p_covers_to_clock_ms: input.coversToClockMs, p_outcome: input.outcome,
         p_admitted_clock_ms: input.admittedClockMs, p_produced_clock_ms: input.producedClockMs, p_provider_ms: input.providerMs,
         p_prompt_tokens: input.promptTokens, p_cache_hit_tokens: input.cacheHitTokens, p_completion_tokens: input.completionTokens,
         p_events: input.events,
-      }),
-    );
+      });
+    } catch (error) {
+      // ISR-01 WP1.0 (0236): the write fence refused the evaluation (a pause, a withdrawal or a deletion since the call's
+      // evidence was stamped): nothing was written, and re-evaluating would only meet the same refusal. TERMINAL: the
+      // attention of this call stops, as for a fenced writer; no provider is asked again.
+      const identity = error instanceof DataApiError ? readDataApiUpstreamIdentity(error) : null;
+      if (identity && isCognitionDiscardIdentity(identity.databaseCode, identity.databaseMessage)) {
+        return { outcome: 'FENCED', accountedToClockMs: null, firstEventSeq: null, lastEventSeq: null };
+      }
+      throw error;
+    }
+    const row = first<{ outcome: string; accounted_to_clock_ms: unknown; first_event_seq: unknown; last_event_seq: unknown }>(rows);
     if (!row || !WRITE_OUTCOMES.has(row.outcome)) throw new Error('The attention writer returned an unknown outcome.');
     return {
       outcome: row.outcome as AttentionWriteOutcome, accountedToClockMs: num(row.accounted_to_clock_ms),

@@ -18,6 +18,7 @@
 // LF label, SP or same-SP sequence crosses this boundary as authority.
 
 import { DataApiError, readDataApiUpstreamIdentity, type DataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
+import { CognitionKnowledgeDiscardedError, isCognitionDiscardIdentity } from '../cognition/cognition-discard';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import type { SemanticFailureClass } from './semantic-failure-class';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -187,6 +188,8 @@ function typedExchange(error: unknown): never {
   const identity = upstreamIdentity(error);
   if (identity) {
     const { databaseCode, databaseMessage } = identity;
+    // ISR-01 WP1.0 (0236): the write fence refused the interpretation; nothing was written (terminal, never retried).
+    if (isCognitionDiscardIdentity(databaseCode, databaseMessage)) throw new CognitionKnowledgeDiscardedError();
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(EXCHANGE_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(EXCHANGE_ORDER[databaseMessage]);
     }
@@ -197,6 +200,7 @@ function typedCallHalf(error: unknown): never {
   const identity = upstreamIdentity(error);
   if (identity) {
     const { databaseCode, databaseMessage } = identity;
+    if (isCognitionDiscardIdentity(databaseCode, databaseMessage)) throw new CognitionKnowledgeDiscardedError();
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(CALL_HALF_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(CALL_HALF_ORDER[databaseMessage]);
     }

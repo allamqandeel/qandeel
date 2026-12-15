@@ -59,6 +59,7 @@
 // context (A1 §3); its semantics and its reply are unchanged.
 
 import { ServiceUnavailableException } from '@nestjs/common';
+import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
@@ -602,12 +603,13 @@ export class ConversationSemanticEstablishmentService {
     const segmentationProvenance = segmentationProvenanceOf(halves[0].batch, halves[1].batch);
 
     let retriesLeft = MAX_SEMANTIC_STALE_CONTEXT_RETRIES;
+    let evaluationMode = mode;
     for (;;) {
       try {
         // F -> J: prepared inputs, sequential B1, one B1 canonicalization,
         // sequential Thread layer + LF, one Thread, one final Thread-layer and
         // one LF canonicalization.
-        const evaluated = await this.evaluateExchange(userTurn.session_id, userId, halves, context, mode, notes);
+        const evaluated = await this.evaluateExchange(userTurn.session_id, userId, halves, context, evaluationMode, notes);
         // K. One integrated commit against the context's exact input versions (current_sp and the world Thread identity
         // version; CTKL-01 0222: the Same-SP sequence is no input).
         const committed = await this.repository.commitFinalizedExchangeWithFullSemanticChain({
@@ -647,6 +649,15 @@ export class ConversationSemanticEstablishmentService {
         const fresh = await this.readSnapshots(userId, userTurn, assistantTurn, userBatchId, assistantBatchId);
         const winner = this.canonicalDelivery(userTurn.session_id, fresh);
         if (winner) return winner;
+        // ISR-01 WP1.0 (0236): the write fence refused the interpretation - TERMINAL for it, never retried. The same
+        // segmentation is completed provider-free at once (units kept, uncertain), so the evidence commits, the session's
+        // order moves on, and no provider is asked again.
+        if (error instanceof CognitionKnowledgeDiscardedError) {
+          if (evaluationMode === 'PROVIDER_FREE') throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+          evaluationMode = 'PROVIDER_FREE';
+          notes.add('COGNITION_KNOWLEDGE_DISCARDED');
+          continue;
+        }
         // Recovery step 2: only the two exact typed stale conditions, with
         // neither batch present, earn ONE shared semantic re-evaluation.
         // Segmentation is reused; the source frontiers must not have moved.
@@ -712,10 +723,11 @@ export class ConversationSemanticEstablishmentService {
     let context = firstContext;
 
     let retriesLeft = MAX_SEMANTIC_STALE_CONTEXT_RETRIES;
+    let evaluationMode = cognitionMode;
     for (;;) {
       try {
         // F -> J for the one half, against ONE context: no later turn is visible to it.
-        const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, cognitionMode, notes);
+        const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, evaluationMode, notes);
         // K. One half commit against the context's exact input versions (current_sp and the world Thread identity version).
         const committed = await commit({
           ...coordinates,
@@ -742,6 +754,13 @@ export class ConversationSemanticEstablishmentService {
         // Recovery step 1: the database is authoritative; a stored half is the answer, partial history fails closed.
         const fresh = await this.repository.readIntegratedBatchSnapshot({ sessionId: turn.session_id, userId, sourceTurnId: turn.id, batchId });
         if (halfState(fresh) === 'COMPLETE') return replay();
+        // ISR-01 WP1.0 (0236): as the exchange - the refused half completes provider-free at once, never retried.
+        if (error instanceof CognitionKnowledgeDiscardedError) {
+          if (evaluationMode === 'PROVIDER_FREE') throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+          evaluationMode = 'PROVIDER_FREE';
+          notes.add('COGNITION_KNOWLEDGE_DISCARDED');
+          continue;
+        }
         // Recovery step 2: only the two exact typed stale conditions earn ONE re-evaluation; segmentation is reused.
         const stale = error instanceof StaleConversationalFocusContextError || error instanceof StaleThreadIdentityContextError;
         if (!stale) throw error;
