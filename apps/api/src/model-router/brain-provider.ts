@@ -48,6 +48,13 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
  *
  * The REPLY is not a role of this registry and is not cognitive analysis: it answers the person's turn and must work fully
  * when analysis is not granted (contract §4.3); its provider is the operator's MODEL_PROVIDER (reply-router.factory.ts).
+ *
+ * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): each service's consent is independent, so neither the reply
+ * nor the SHARED_WORLD / PUBLIC_WORLD roles are bound to the cognitive-analysis consent. No disclosure in force names their
+ * provider (the cognitive consent names OpenAI for analysis only; the voice consent names Speechmatics and Google; the
+ * Shared permissions and Public publication copy name none; no terms or privacy surface exists - QAN-BL-AI-01), so they
+ * stay as they are - a reported blocking gap, not an invented consent - behind the providers' SYNTHETIC_ONLY gates, which a
+ * production process refuses.
  */
 export type BrainRoleConsent = 'COGNITIVE_ANALYSIS' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
 

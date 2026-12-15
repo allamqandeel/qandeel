@@ -29,7 +29,7 @@ import {
 import { THREAD_ESTABLISHMENT_DECISIONS, THREAD_ESTABLISHMENT_PATHS } from './thread-establishment.types';
 import { MAX_TOPIC_NAME_CHARS, TOPIC_RELATIONS } from './thread-understanding';
 import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
 /** AI-COST-01: composed only with an accounted client (`thread-establishment-binding.ts`); there is no unaccounted factory. */
 export class BrainThreadEstablishmentProvider implements ThreadEstablishmentProvider {
@@ -62,6 +62,8 @@ export class BrainThreadEstablishmentProvider implements ThreadEstablishmentProv
       return parseProposal(response.content, request);
     } catch (error) {
       if (error instanceof ThreadEstablishmentProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new ThreadEstablishmentProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new ThreadEstablishmentProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new ThreadEstablishmentProviderError('UNAVAILABLE');
       throw new ThreadEstablishmentProviderError('PROVIDER_ERROR');

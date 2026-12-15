@@ -2,7 +2,7 @@ import { currentAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { BrainProvider } from './brain-provider';
 import type { ReadingEmbedder } from './embeddings/reading-embedder';
-import type { StructuredBrainCallOptions, StructuredBrainClient, StructuredBrainCompletion, StructuredBrainRequest } from './structured-brain-client';
+import { isBrainProviderNotCovered, type StructuredBrainCallOptions, type StructuredBrainClient, type StructuredBrainCompletion, type StructuredBrainRequest } from './structured-brain-client';
 
 // INTEL-SEMANTIC-REVIEW-01 (ISR-01) ARC 1 Final Corrective Round, B-3 / DEC-18 (2026-12-15): COGNITIVE ANALYSIS IS BOUND TO
 // THE PROVIDER ITS CONSENT NAMES.
@@ -22,6 +22,19 @@ import type { StructuredBrainCallOptions, StructuredBrainClient, StructuredBrain
 // It answers only "to whom". Whether analysis may run at all stays the consent gate's (0235 / 0236: begin, evidence and
 // write fences). A future provider change is therefore mechanical: a provider the current consent version does not name is
 // refused for every person until a new version naming it is installed (Copy Gate) and granted.
+//
+// ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): the remaining processing paths.
+//   - The turn's QUERY EMBEDDING (the reply's knowledge retrieval: reading the person's analysed knowledge, DEC-16) is bound
+//     here too (hypothesis/reading-query-embedding.ts): a refusal sends nothing and the meaning door answers NOT_COVERED -
+//     the reply goes on without it, never refused.
+//   - The REPLY MODEL, and the Shared World and Public World roles, are NOT bound to this consent (each service's consent is
+//     independent: refusing analysis never blocks ordinary conversation). No disclosure in force names their provider (the
+//     consent catalogue, the voice consent's rows K-01 ... K-15, the Shared / Public permission copy, and no terms or privacy
+//     surface exists: QAN-BL-AI-01), so nothing can be bound for them without inventing a consent: a reported blocking gap,
+//     the paths unchanged (both providers stay SYNTHETIC_ONLY and are refused by a production process).
+//   - A refusal is its OWN outcome, PROVIDER_NOT_COVERED, never a technical failure: the adapters report it so
+//     (structured-brain-client.ts isBrainProviderNotCovered), the cognition gate records it so, and 0261 keeps it out of
+//     the automatic HELD count (0241 / 0259).
 
 /** The answer of the database (0257), per person and provider. */
 export interface CognitiveProviderCoverage {
@@ -29,6 +42,9 @@ export interface CognitiveProviderCoverage {
 }
 
 export type CognitiveProviderRefusal = 'NOT_COVERED' | 'UNATTRIBUTED' | 'COVERAGE_UNAVAILABLE';
+
+/** The reason code of a consent refusal wherever it is recorded (decision records, 0261; the adapters' own code). */
+export const PROVIDER_NOT_COVERED = 'PROVIDER_NOT_COVERED';
 
 /** Raised BEFORE the provider is called. It carries no request content. */
 export class CognitiveProviderNotCoveredError extends Error {
@@ -73,6 +89,20 @@ export async function requireCognitiveProviderCoverage(provider: BrainProvider, 
   if (covered !== true) throw new CognitiveProviderNotCoveredError(provider, 'NOT_COVERED');
 }
 
+/**
+ * Whether a failure is a consent refusal of this binding, however it was wrapped: the refusal itself, or an adapter's /
+ * a wrapper's error carrying PROVIDER_NOT_COVERED (its `code` or `providerCode`), along the cause chain. Identity and
+ * codes only; no message text is read.
+ */
+export function isCognitiveProviderNotCovered(error: unknown): boolean {
+  for (let current: unknown = error, depth = 0; current instanceof Error && depth < 6; current = current.cause, depth += 1) {
+    if (isBrainProviderNotCovered(current)) return true;
+    const carried = current as { code?: unknown; providerCode?: unknown };
+    if (carried.code === PROVIDER_NOT_COVERED || carried.providerCode === PROVIDER_NOT_COVERED) return true;
+  }
+  return false;
+}
+
 /** A cognitive-analysis structured brain: every attempt asks the consent first (`coverage` resolved at the call). */
 export function bindStructuredBrainToConsent(
   client: StructuredBrainClient,
@@ -87,7 +117,10 @@ export function bindStructuredBrainToConsent(
   };
 }
 
-/** The knowledge / Reading index embedder (OpenAI text-embedding-3-small): every batch asks the consent first. */
+/**
+ * The knowledge / Reading index embedder and the turn's query embedder (OpenAI text-embedding-3-small): every call asks the
+ * consent first (G2 Closure §3: the query embedding is the reply's knowledge retrieval, bound to this consent's providers).
+ */
 export function bindReadingEmbedderToConsent(
   embedder: ReadingEmbedder,
   coverage: () => CognitiveProviderCoverage = productionCognitiveProviderCoverage,

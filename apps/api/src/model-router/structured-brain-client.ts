@@ -79,6 +79,20 @@ export function isBrainUnavailable(error: unknown): boolean {
   return value.status === 502 || value.status === 503 || value.status === 504;
 }
 
+/**
+ * ISR-01 ARC 1 G2 Closure (decisions §3, 2026-12-15): the attempt was refused BEFORE any request because the person's
+ * consent in force does not name the provider (model-router/cognitive-provider-binding.ts; 0257). It is not a provider
+ * failure: nothing was sent, nothing was paid, and asking again cannot succeed until the consent or the provider changes.
+ * Every analysis adapter reports it as its own `PROVIDER_NOT_COVERED` - never PROVIDER_ERROR, TIMEOUT or UNAVAILABLE - and
+ * it never counts toward the automatic HELD (0261). Only the consent's own answer (NOT_COVERED) is a refusal: an
+ * unattributed call (a composition defect) and an unanswerable coverage read (the database) stay technical failures, as
+ * before. Checked by name, like isBrainUnavailable, so no adapter imports the binding module.
+ */
+export function isBrainProviderNotCovered(error: unknown): boolean {
+  return error instanceof Error && error.name === 'CognitiveProviderNotCoveredError'
+    && (error as { refusal?: unknown }).refusal === 'NOT_COVERED';
+}
+
 /** The provider refused the credential itself (missing, invalid, revoked, or without the needed permission). */
 export function isBrainCredentialFailure(error: unknown): boolean {
   const value = error as { status?: unknown } | null;
