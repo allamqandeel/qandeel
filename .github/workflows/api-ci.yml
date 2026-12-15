@@ -1818,7 +1818,7 @@ jobs:
       # catalogue stays EMPTY; N1-N6 disable one live clause each inside a rolled-back transaction.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider binding, erase-now and resume rule (0257) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-binding
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0258): B-1 the SET-BASED read bar - one inlinable
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0259): B-1 the SET-BASED read bar - one inlinable
       # relation of the person's barred ids (with 0255's excluded sensitive inferences and 0256's open-run kept topics /
       # Memories), anti-joined once per query by every reader that barred per item, and by the reply's topic names; the per-item
       # functions defined over it. Old and new bar (the old re-derived from the declared edits) identical on an exhaustive
@@ -1826,7 +1826,7 @@ jobs:
       # state; deletion / FORGET / consent races over two connections (no read started after the commit sees the item).
       # DEC-16: RETRIEVAL its own responsibility (LEGACY / SHADOW / ACTIVE / HELD, the automatic hold, decision records, owes
       # nothing). Seventeen negative controls.
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0258) against real PostgreSQL
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0259) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:set-based-bar
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

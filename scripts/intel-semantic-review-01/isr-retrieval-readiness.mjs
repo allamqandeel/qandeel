@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 / B-1 (migrations 0243 / 0251 / 0258) - RETRIEVAL READINESS EVIDENCE on real
+// INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 / B-1 (migrations 0243 / 0251 / 0259) - RETRIEVAL READINESS EVIDENCE on real
 // pgvector, BEFORE and AFTER the set-based read bar, on the SAME data and the SAME machine.
 //
 // DETERMINISTIC FAKE VECTORS ONLY. No embedding provider is called, no key is read, nothing costs anything: every vector is
@@ -18,7 +18,7 @@
 //   exclude  --state=<file.json>  (a corpus built before 0255: adds 0255's excluded Readings to the FULL people, as build does)
 //   measure  --state=<file.json> --raw=<file.json> --plans=<dir> [--runs=20] [--runs-large=10] [--queries=20]
 //            [--concurrency=1,4,8] [--per-client=10] [--per-client-large=3]
-//            measures whichever bar the database carries (per-item: knowledge_item_barred_v1; set-based: 0258's
+//            measures whichever bar the database carries (per-item: knowledge_item_barred_v1; set-based: 0259's
 //            unbarred_knowledge_items_v1) - p50 / p95 of the bar alone and of the full hybrid query (the engine and the
 //            authenticated reply consumer), the concurrency effect (1 / 4 / 8 parallel clients), the EXPLAIN (ANALYZE,
 //            BUFFERS) plans (the hybrid's inner statements through auto_explain), the meaning stage against an exact
@@ -326,7 +326,7 @@ async function measure() {
   const results = prior?.label === label ? prior.results : [];
   for (const p of state.people.filter((x) => only === null || only.includes(x.size))) {
     if (results.some((r) => r.size === p.size && r.variant === p.variant)) continue;   // resumable
-    // The person's retrieval responsibility ACTIVE (whichever responsibility the database names: INTERPRETATION before 0258,
+    // The person's retrieval responsibility ACTIVE (whichever responsibility the database names: INTERPRETATION before 0259,
     // RETRIEVAL after - DEC-16); the operator act, as a synthetic person on a disposable clone.
     await q("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_READINESS')", [p.u, resp]);
     const r = await measureSize(p, queries, resp, shape);

@@ -1,10 +1,10 @@
-// Real-PostgreSQL verifier for migration 0258 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round): B-1 THE
+// Real-PostgreSQL verifier for migration 0259 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round): B-1 THE
 // SET-BASED READ BAR and DEC-16 THE RETRIEVAL RESPONSIBILITY. Synthetic data only: no provider is called, every text is
 // placeholder text. Every scenario but the races runs inside one transaction that is ROLLED BACK; the races commit a
 // synthetic person over three connections and remove it through the governed account erasure.
 //
-// The OLD bar is not remembered, it is RE-DERIVED: every function 0258 edits is reversed through its declared counted edits
-// (isr-01-0258-anchor.mjs) and installed beside the live one in a scratch schema (isr0258_old, inside the rolled-back
+// The OLD bar is not remembered, it is RE-DERIVED: every function 0259 edits is reversed through its declared counted edits
+// (isr-01-0259-anchor.mjs) and installed beside the live one in a scratch schema (isr0259_old, inside the rolled-back
 // transaction), its calls to the other bar functions re-pointed there, so the old per-item chain is compared, whole, with the
 // new set-based one on the same rows.
 //
@@ -60,9 +60,9 @@ import process from 'node:process';
 import pg from 'pg';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { EDITED_0258, RELATIONS_0258, RESPONSIBILITIES_0258, declaredEdits0258, reverse0258 } from './isr-01-0258-anchor.mjs';
+import { EDITED_0259, RELATIONS_0259, RESPONSIBILITIES_0259, declaredEdits0259, reverse0259 } from './isr-01-0259-anchor.mjs';
 
-const LABEL = '0258';
+const LABEL = '0259';
 const URL_ = process.env.DATABASE_URL;
 if (!URL_) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
 const owner = new pg.Client({ connectionString: URL_ });
@@ -72,7 +72,7 @@ const q = (s, v = []) => owner.query(s, v);
 const rows = async (s, v = []) => (await q(s, v)).rows;
 const one = async (s, v = []) => (await rows(s, v))[0];
 const asOwner = async () => { await q('RESET ROLE'); await q("SELECT set_config('request.jwt.claims', '', false)"); };
-const SCRATCH = 'isr0258_old';
+const SCRATCH = 'isr0259_old';
 const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9257';
 const SUBJECT_KINDS = ['MEMORY', 'READING', 'THREAD', 'SESSION', 'UNIT', 'EMERGING_FOCUS', 'KNOWLEDGE_ITEM'];
 const ITEM_KINDS = ['READING', 'MEMORY_ITEM', 'TOPIC_NAME_GIST', 'EPISODE_DIGEST', 'OTHER_KIND'];
@@ -88,7 +88,7 @@ const EXPECTED_EDITED = [
   'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', 'cognition_private.reply_retrieval_responsibility_v1()', 'public.server_record_cognitive_failure_v1(uuid,jsonb)',
   'public.server_owed_cognitive_work_v1(uuid,text,integer)', 'cognition_private.record_held_evidence_owed_v1()',
 ];
-// The old chain re-derived beside the live one: the B-1 functions 0258 edits, and the one unchanged function of the chain
+// The old chain re-derived beside the live one: the B-1 functions 0259 edits, and the one unchanged function of the chain
 // that calls them (0249's derived Readings call subject_barred_v1), so the OLD chain is old end to end.
 const OLD_CHAIN = [...EXPECTED_EDITED.slice(0, 13), 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'];
 const TOPIC_NAMES = 'qandeel_reply_intent_private.topic_names_v1(uuid)';
@@ -102,13 +102,13 @@ async function installOld() {
   const names = OLD_CHAIN.map(nameOf);
   for (const fn of OLD_CHAIN) {
     const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-    let body = EXPECTED_EDITED.includes(fn) ? reverse0258(live, fn) : live;
-    assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0258/u.test(body),
-      `${fn}: the re-derived body is the pre-0258 body`);
+    let body = EXPECTED_EDITED.includes(fn) ? reverse0259(live, fn) : live;
+    assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0259/u.test(body),
+      `${fn}: the re-derived body is the pre-0259 body`);
     for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|qandeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
     await q(body);
     if (fn === ITEM_BARRED) {
-      // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0258's declared rule for
+      // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0259's declared rule for
       // a topic-name item of a QANDEEL name 0255 excluded (0243's text format 1 is that name). Nothing else differs.
       await q(body.replace(`FUNCTION ${SCRATCH}.knowledge_item_barred_v1(`, `FUNCTION ${SCRATCH}.knowledge_item_barred_pure_v1(`));
       assert.equal(body.split(OLD_ITEM_BAR_END).length - 1, 1, 'the old item bar ends once');
@@ -248,7 +248,7 @@ async function buildWorld(u, plan) {
     }
     for (const x of plan.exclusions ?? []) {
       await q(`INSERT INTO cognition_private.sensitive_inference_exclusions (user_id, subject_kind, subject_id, hypothesis_id, thread_id, rule_version, categories)
-               VALUES ($1, $2, $3, $4, $5, 'verify-0258', ARRAY['HEALTH'])`,
+               VALUES ($1, $2, $3, $4, $5, 'verify-0259', ARRAY['HEALTH'])`,
       [u, x.kind, id[x.ref], x.kind === 'READING' ? id[x.ref] : null, x.kind === 'THREAD_NAME' ? id[x.ref] : null]);
     }
     for (const e of plan.epochs) {
@@ -432,7 +432,7 @@ async function fixedWorld() {
 // ------------------------------------------------------------------------------------------------------------ readers
 async function setMode(u, resp, mode) {
   await asOwner();
-  const [r] = await rows("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'ISR_0258_VERIFIER')", [u, resp, mode]);
+  const [r] = await rows("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'ISR_0259_VERIFIER')", [u, resp, mode]);
   assert.ok(r, `mode ${resp} -> ${mode}`);
 }
 async function installText() {
@@ -484,7 +484,7 @@ async function racePerson(n) {
     await q("INSERT INTO public.reading_retrieval_terms (hypothesis_id, user_id, term) SELECT r, $2, 'ww' FROM unnest($1::uuid[]) r", [readings, u]);
     await q('COMMIT');
     const byOrd = (k) => readings.filter((_, i) => (i + 1) % 5 === k);
-    await q("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'RETRIEVAL', 'ACTIVE', 'ISR_0258_VERIFIER')", [u]);
+    await q("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'RETRIEVAL', 'ACTIVE', 'ISR_0259_VERIFIER')", [u]);
     return { u, s1, s2, m, readings, inS2: byOrd(1), onM: byOrd(2), plain: byOrd(0) };
   } catch (e) { await q('ROLLBACK'); throw e; }
 }
@@ -550,8 +550,8 @@ async function erasePersons() {
 async function verifyCatalogue(report) {
   await report.section('C0 catalogue: private inlinable relations inlined; the declared edits exactly; indexes; DEC-16 declared; nobody activated', async () => {
     await asOwner();
-    assert.deepEqual([...EDITED_0258].sort(), [...EXPECTED_EDITED].sort(), 'the migration edits exactly the declared functions');
-    for (const fn of RELATIONS_0258) {
+    assert.deepEqual([...EDITED_0259].sort(), [...EXPECTED_EDITED].sort(), 'the migration edits exactly the declared functions');
+    for (const fn of RELATIONS_0259) {
       const p = await one(`SELECT pg_get_userbyid(p.proowner) o, p.prosecdef, p.proconfig, p.provolatile, p.proisstrict, l.lanname
           FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = $1::regprocedure`, [fn]);
       assert.deepEqual([p.o, p.prosecdef, p.proconfig, p.proisstrict, p.lanname], ['postgres', false, null, false, 'sql'], `${fn}: postgres-owned, inlinable`);
@@ -572,10 +572,10 @@ async function verifyCatalogue(report) {
       `a single id is pushed into every branch:\n${probe}`);
     for (const fn of EXPECTED_EDITED) {
       const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-      const edits = declaredEdits0258(fn);
+      const edits = declaredEdits0259(fn);
       assert.ok(edits.length > 0, `${fn}: declared edits`);
-      for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0258's edit ${e.count} time(s)`);
-      assert.ok(!reverse0258(live, fn).includes('0258'), `${fn}: reverses to the pre-0258 body`);
+      for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0259's edit ${e.count} time(s)`);
+      assert.ok(!reverse0259(live, fn).includes('0259'), `${fn}: reverses to the pre-0259 body`);
     }
     for (const idx of ['isr01_hypotheses_user_scope_idx', 'isr01_reading_retrieval_keys_user_idx']) {
       assert.equal(Number((await one('SELECT count(*) n FROM pg_indexes WHERE indexname = $1', [idx])).n), 1, idx);
@@ -586,15 +586,15 @@ async function verifyCatalogue(report) {
       ['cognition_private.activation_hold_policy', 'cognition_activation_hold_policy_responsibility_check'],
       ['cognition_private.knowledge_index_leases', 'cognition_knowledge_index_leases_responsibility_check']]) {
       const def = (await one('SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid = $1::regclass AND conname = $2', [table, con])).d;
-      for (const r of RESPONSIBILITIES_0258) assert.ok(def.includes(`'${r}'`), `${table} accepts ${r}`);
+      for (const r of RESPONSIBILITIES_0259) assert.ok(def.includes(`'${r}'`), `${table} accepts ${r}`);
     }
     assert.deepEqual((await rows('SELECT responsibility, failure_threshold, window_seconds FROM cognition_private.activation_hold_policy ORDER BY 1')).map((r) => r.responsibility),
-      [...RESPONSIBILITIES_0258].sort(), 'a hold policy for each responsibility');
+      [...RESPONSIBILITIES_0259].sort(), 'a hold policy for each responsibility');
     assert.deepEqual(await one("SELECT failure_threshold, window_seconds, reason FROM cognition_private.activation_hold_policy WHERE responsibility = 'RETRIEVAL'"),
       { failure_threshold: 3, window_seconds: 3600, reason: 'CONSERVATIVE_DEFAULT' }, 'the conservative default');
     const trig = (await one(`SELECT pg_get_triggerdef(t.oid) d FROM pg_trigger t WHERE t.tgrelid = 'cognition_private.decision_records'::regclass
         AND t.tgname = 'cognition_decision_records_hold_on_repeated_failure'`)).d;
-    for (const r of RESPONSIBILITIES_0258) assert.ok(trig.includes(`'${r}'`), `the automatic hold evaluates ${r}`);
+    for (const r of RESPONSIBILITIES_0259) assert.ok(trig.includes(`'${r}'`), `the automatic hold evaluates ${r}`);
     assert.ok(!(await one("SELECT prosrc s FROM pg_proc WHERE oid = 'cognition_private.legacy_writer_responsibility_v1(text)'::regprocedure")).s.includes('RETRIEVAL'),
       "0252's legacy-stop map names no RETRIEVAL writer");
     assert.equal(Number((await one("SELECT count(*) n FROM cognition_private.activation_modes WHERE mode <> 'LEGACY'")).n), 0, 'every person stays LEGACY');
@@ -712,7 +712,7 @@ async function verifyBehaviour(report) {
       const head = (await one('SELECT cognition_private.revision_head_v1($1) h', [r.thread])).h;
       await replica(() => q(`INSERT INTO cognition_private.understanding_revisions (id, user_id, revision_kind, author, reason_code, thread_id, related_thread_id,
           subject_cu_id, reading_id, name_text, supersedes_revision_id, evidence_item_id, anchor_session_id, anchor_sp)
-        VALUES (gen_random_uuid(), $1, $2, $3, 'VERIFY_0258', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        VALUES (gen_random_uuid(), $1, $2, $3, 'VERIFY_0259', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [f.u, r.kind, r.author ?? 'OPERATOR', r.thread, r.related ?? null, r.cu ?? null, r.reading ?? null, r.name ?? null, head, r.evidence ?? null,
         r.session ?? null, r.session ? 1 : null]));
     };
