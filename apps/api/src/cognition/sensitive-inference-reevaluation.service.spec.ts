@@ -78,3 +78,26 @@ describe('ISR-01 B-4 re-evaluation of stored items', () => {
     }
   });
 });
+
+// ISR-01 ARC 1 G2 Closure (Final PO Decisions §2, 2026-12-15): the three APPROVED categories exclude nothing formed from a
+// person's DISCUSSION of the subject (no first-person disclosure); an unstated inference among them still is.
+describe('ISR-01 G2 §2 re-evaluation: a discussion of an approved category forms no excluded knowledge', () => {
+  const R4 = '55555555-5555-4555-8555-555555555555';
+  const T2 = '66666666-6666-4666-8666-666666666666';
+  const discussed = {
+    READING: [[
+      { subject_id: R1, formed_texts: ['Documentaries about ethnic history seem to hold your attention.'], person_words: ['We watched a documentary about ethnic minorities and argued for hours.'] },
+      { subject_id: R2, formed_texts: ['The essay on gender identity seems to be taking your evenings.'], person_words: ['My class spent the week on gender identity; the essay is due.'] },
+      { subject_id: R3, formed_texts: ['The novel about a criminal record seems to have stayed with you.'], person_words: ['I am reading a novel about a man with a criminal record.'] },
+      { subject_id: R4, formed_texts: ['He may be transgender.'], person_words: ['We watched a documentary about ethnic minorities and argued for hours.'] },
+    ]],
+    THREAD_NAME: [[{ subject_id: T2, formed_texts: ['نقاش الهوية الجندرية'], person_words: ['اتكلمنا في المحاضرة عن الهوية الجندرية'] }]],
+  };
+
+  it('the three discussions stay; only the unstated inference (NEGATIVE CONTROL in the same page) is excluded', async () => {
+    const { rpc, service } = fakes(discussed);
+    await expect(service.reevaluatePerson('user-a')).resolves.toEqual({ examined: { READING: 4, THREAD_NAME: 1 }, excluded: { READING: 1, THREAD_NAME: 0 } });
+    const writes = rpc.mock.calls.filter(([fn]) => fn === 'server_record_sensitive_inference_exclusions_v1').map(([, a]) => a);
+    expect(writes).toEqual([{ p_user_id: 'user-a', p_items: [{ kind: 'READING', id: R4, categories: ['GENDER_IDENTITY'] }], p_rule_version: SENSITIVE_INFERENCE_RULE_VERSION }]);
+  });
+});

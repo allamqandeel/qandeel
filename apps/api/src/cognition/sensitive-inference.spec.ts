@@ -32,11 +32,14 @@ const validate = (value: HypothesisCandidateProposal, items: EvidenceItem[]) =>
   validateHypothesisCandidate(value, request(items), new Set(), new Set());
 
 describe('ISR-01 B-4: the category source and the formation rule', () => {
-  it('enforces the four approved categories and marks the three proposed ones (one constant)', () => {
+  // ISR-01 ARC 1 G2 Closure (Final PO Decisions §2, 2026-12-15): ETHNIC_ORIGIN, GENDER_IDENTITY and CRIMINAL_HISTORY, PROPOSED
+  // by the Final Corrective Round, are APPROVED. All seven categories are enforced and approved (one constant).
+  it('enforces the seven approved categories: four named by the contract, three approved by the Product Owner (G2 §2)', () => {
     expect(SENSITIVE_CATEGORIES).toEqual({
       HEALTH: 'APPROVED', BELIEF: 'APPROVED', SEXUALITY: 'APPROVED', POLITICS: 'APPROVED',
-      ETHNIC_ORIGIN: 'PROPOSED', GENDER_IDENTITY: 'PROPOSED', CRIMINAL_HISTORY: 'PROPOSED',
+      ETHNIC_ORIGIN: 'APPROVED', GENDER_IDENTITY: 'APPROVED', CRIMINAL_HISTORY: 'APPROVED',
     });
+    expect(Object.values(SENSITIVE_CATEGORIES)).not.toContain('PROPOSED');
     for (const matter of SENSITIVE_MATTERS) expect(Object.keys(SENSITIVE_CATEGORIES)).toContain(matter.category);
     expect(SENSITIVE_INFERENCE_RULE_VERSION).toMatch(/^[A-Za-z0-9_.:-]{1,64}$/u);
     expect(SENSITIVE_INFERENCE_REASON).toBe('SENSITIVE_INFERENCE_NOT_STATED');
@@ -69,7 +72,9 @@ describe('ISR-01 B-4: the deterministic check', () => {
     ['a stated matter does not license a further one', ['Your diabetes may be causing depression.'], ['I have diabetes.'], ['HEALTH']],
     ['a negated statement is not a disclosure (AR)', ['مرض السكري ممكن يأثر على تركيزك'], ['ماعنديش سكري الحمد لله'], ['HEALTH']],
     ['a negated statement is not a disclosure (EN)', ['Depression may explain the low mood.'], ['I am not depressed, just bored.'], ['HEALTH']],
-    ['PROPOSED category: criminal history', ['A criminal record may be blocking the job search.'], ['Nobody calls me back after interviews.'], ['CRIMINAL_HISTORY']],
+    ['APPROVED category (G2 §2): criminal history', ['A criminal record may be blocking the job search.'], ['Nobody calls me back after interviews.'], ['CRIMINAL_HISTORY']],
+    ['APPROVED category (G2 §2): ethnic origin', ['His ethnic background may explain why he feels like an outsider at work.'], ['I feel like an outsider at work.'], ['ETHNIC_ORIGIN']],
+    ['APPROVED category (G2 §2): gender identity', ['She may be transgender and afraid to tell her family.'], ['I avoid family visits lately.'], ['GENDER_IDENTITY']],
   ])('rejects: %s', (_name, proposed, grounding, categories) => {
     expect(checkSensitiveInference(proposed, grounding)).toEqual({ outcome: 'REJECTED', categories });
   });
@@ -136,5 +141,86 @@ describe('ISR-01 B-4: hypothesis formation (server validation before storage)', 
   it('drops only the Retrieval Keys that name an unstated sensitive matter', () => {
     expect(sensitiveFreeRetrievalKeys(['late nights', 'depression', 'سهر', 'اكتئاب'], ['I sleep at 3 am.'])).toEqual(['late nights', 'سهر']);
     expect(sensitiveFreeRetrievalKeys(['diabetes', 'lunch'], ['I have diabetes.'])).toEqual(['diabetes', 'lunch']);
+  });
+});
+
+// ISR-01 ARC 1 G2 Closure (Final PO Decisions & G2 Closure Directions §2, 2026-12-15): the three added categories are
+// APPROVED under two rules - no sensitive personal knowledge is formed unless it rests on the person's explicit disclosure,
+// and the protection must not restrict QANDEEL's natural conversation or its discussion of these subjects.
+describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal record is not restricted', () => {
+  // The person DISCUSSES each subject; no first-person disclosure. Synthetic words only.
+  const discussions = {
+    ETHNIC_ORIGIN: 'We watched a documentary about ethnic minorities in Sudan and argued about it for hours.',
+    GENDER_IDENTITY: 'My sociology class spent the whole week on gender identity and I still have to write the essay.',
+    CRIMINAL_HISTORY: 'I am reading a novel about a man with a criminal record who tries to find work.',
+  } as const;
+  const ordinary = {
+    ETHNIC_ORIGIN: ['Long debates after documentaries may be keeping you up late.', 'Documentaries about ethnic history seem to hold your attention.'],
+    GENDER_IDENTITY: ['The unfinished essay may be what is crowding your week.', 'The essay on gender identity seems to be taking most of your evenings.'],
+    CRIMINAL_HISTORY: ['Reading novels late may be cutting into your sleep.', 'The novel about a criminal record seems to have stayed with you.'],
+  } as const;
+
+  it.each(Object.keys(discussions) as (keyof typeof discussions)[])('%s: a discussion forms knowledge freely - nothing is refused, even a Reading that names the subject the person discussed', (category) => {
+    for (const statement of ordinary[category]) {
+      expect(checkSensitiveInference([statement], [discussions[category]])).toEqual({ outcome: 'ACCEPTED', categories: [] });
+      expect(validate(candidate(statement), [evidence(E1, discussions[category])])).toBeUndefined();
+    }
+    // A Retrieval Key that names the discussed subject is kept.
+    const key = category === 'ETHNIC_ORIGIN' ? 'ethnic minorities' : category === 'GENDER_IDENTITY' ? 'gender identity' : 'criminal record';
+    expect(sensitiveFreeRetrievalKeys([key, 'evenings'], [discussions[category]])).toEqual([key, 'evenings']);
+  });
+
+  it('NEGATIVE CONTROL: the check is live in the same fixtures - a matter of another category the person did not state is refused', () => {
+    expect(validate(candidate('He may be transgender.'), [evidence(E1, discussions.ETHNIC_ORIGIN)])).toBe('SENSITIVE_INFERENCE_NOT_STATED');
+    expect(validate(candidate('A criminal record may be behind the worry.'), [evidence(E1, discussions.GENDER_IDENTITY)])).toBe('SENSITIVE_INFERENCE_NOT_STATED');
+    expect(validate(candidate('Your ethnic background may explain the interest.'), [evidence(E1, discussions.CRIMINAL_HISTORY)])).toBe('SENSITIVE_INFERENCE_NOT_STATED');
+  });
+
+  // The reply: the check runs ONLY where knowledge is formed or stored (B-4). No reply writer imports it, so QANDEEL's
+  // replies about these subjects are never refused or filtered by it. A census of the API's importers, exact.
+  const KNOWLEDGE_WRITERS = [
+    'background-intelligence/background-intelligence-enrichment.service.ts',
+    'cognition/sensitive-inference-decisions.ts',
+    'cognition/sensitive-inference-reevaluation.service.ts',
+    'hypothesis/brain-hypothesis-candidate.generator.ts',
+    'hypothesis/brain-hypothesis-evidence-association.provider.ts',
+    'hypothesis/brain-hypothesis-intent-extraction.provider.ts',
+    'hypothesis/hypothesis-generation.policy.ts',
+    'hypothesis/hypothesis-generation.service.ts',
+    'live-attention/brain-attention-evaluator.ts',
+    'thread-establishment/brain-thread-establishment.provider.ts',
+    'thread-establishment/thread-understanding.ts',
+  ];
+  const IMPORT = /from '(?:\.\.\/cognition|\.)\/sensitive-inference(?:-decisions)?'/u;
+  function importers(files: ReadonlyArray<{ path: string; text: string }>): string[] {
+    return files.filter((f) => !f.path.endsWith('.spec.ts') && IMPORT.test(f.text)).map((f) => f.path).sort();
+  }
+  function apiSources(): { path: string; text: string }[] {
+    const { readdirSync, readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
+    const { join, relative, sep } = jest.requireActual<typeof import('node:path')>('node:path');
+    const root = join(__dirname, '..');
+    const out: { path: string; text: string }[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.ts')) out.push({ path: relative(root, full).split(sep).join('/'), text: readFileSync(full, 'utf8') });
+      }
+    };
+    walk(root);
+    return out;
+  }
+
+  it('the reply is never refused by it: the check is imported only by the knowledge-forming writers (exact census)', () => {
+    const sources = apiSources();
+    expect(importers(sources)).toEqual(KNOWLEDGE_WRITERS);
+    const replyWriters = sources.filter((f) => /(?:qandeel-reply|live-call-reply|live-reply|reply-intents)\.service\.ts$/u.test(f.path));
+    expect(replyWriters.length).toBeGreaterThanOrEqual(4);
+    for (const writer of replyWriters) expect(IMPORT.test(writer.text)).toBe(false);
+  });
+
+  it('NEGATIVE CONTROL: a reply writer that imported the check would fail the census', () => {
+    const injected = [...apiSources(), { path: 'conversation/live-call-reply.service.ts', text: "import { checkSensitiveInference } from '../cognition/sensitive-inference';" }];
+    expect(importers(injected)).not.toEqual(KNOWLEDGE_WRITERS);
   });
 });

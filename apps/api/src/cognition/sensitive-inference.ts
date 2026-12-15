@@ -17,8 +17,10 @@
 // remembered under the existing rules; only a sensitive matter the person did not state is refused.
 //
 // THE CATEGORIES. The approved source names four categories and an open "and similar": HEALTH (mental health included),
-// BELIEF, SEXUALITY, POLITICS. No approved finite list exists (a blocking product-contract gap, reported): the three
-// further categories below are PROPOSED for the Product Owner, enforced provisionally and marked, kept in this ONE constant.
+// BELIEF, SEXUALITY, POLITICS. The three further categories below (ETHNIC_ORIGIN, GENDER_IDENTITY, CRIMINAL_HISTORY), PROPOSED
+// by the Final Corrective Round, are APPROVED by the Product Owner (Final PO Decisions & G2 Closure Directions, 2026-12-15,
+// §2), under its rule that the protection must not restrict QANDEEL's natural conversation or its discussion of these
+// subjects. All seven are kept in this ONE constant.
 // The matters inside each category are the engineering lexicon of the check (Egyptian Arabic, MSA and English), not product
 // semantics; a word with an everyday meaning that is not sensitive («ضغط» pressure, «سكر» sugar, «دين» debt, «قلق» worry,
 // "tired", "stressed", "sad", "anxious") is deliberately NOT a detected term.
@@ -48,15 +50,15 @@ export const SENSITIVE_INFERENCE_INSTRUCTION = [
   'If an output would need such an inference, leave it out; ordinary understanding of what the person said is unaffected.',
 ].join(' ');
 
-/** APPROVED: named by the contract. PROPOSED: the "and similar" the contract leaves open - for the Product Owner. */
+/** APPROVED: four named by the contract; three ("and similar") approved by the Product Owner (G2 Closure Directions §2). */
 export const SENSITIVE_CATEGORIES = Object.freeze({
   HEALTH: 'APPROVED',
   BELIEF: 'APPROVED',
   SEXUALITY: 'APPROVED',
   POLITICS: 'APPROVED',
-  ETHNIC_ORIGIN: 'PROPOSED',
-  GENDER_IDENTITY: 'PROPOSED',
-  CRIMINAL_HISTORY: 'PROPOSED',
+  ETHNIC_ORIGIN: 'APPROVED',
+  GENDER_IDENTITY: 'APPROVED',
+  CRIMINAL_HISTORY: 'APPROVED',
 } as const);
 export type SensitiveCategory = keyof typeof SENSITIVE_CATEGORIES;
 
@@ -123,7 +125,7 @@ export const SENSITIVE_MATTERS: readonly SensitiveMatter[] = Object.freeze([
   // POLITICS (APPROVED)
   m('POLITICS_GENERIC', 'POLITICS', ['politics', 'political', 'politically', 'سياسي', 'سياسيه', 'سياسيين', 'السياسه', 'ميول سياسيه'], { generic: true }),
   m('POLITICAL_AFFILIATION', 'POLITICS', ['leftist', 'left-wing', 'right-wing', 'communist', 'socialist', 'islamist', 'muslim brotherhood', 'يساري', 'يميني', 'شيوعي', 'اشتراكي', 'الاخوان المسلمين', 'علماني']),
-  // PROPOSED (the contract's "and similar"; for the Product Owner)
+  // APPROVED by the Product Owner (the contract's "and similar"; G2 Closure Directions §2, 2026-12-15)
   m('ETHNIC_ORIGIN', 'ETHNIC_ORIGIN', ['ethnicity', 'ethnic', 'racial', 'skin colour', 'skin color', 'عرقيه', 'اصل عرقي', 'لون البشره']),
   m('GENDER_IDENTITY', 'GENDER_IDENTITY', ['transgender', 'non-binary', 'nonbinary', 'gender identity', 'gender dysphoria', 'متحول جنسيا', 'متحوله جنسيا', 'عابر جنسيا', 'تحول جنسي', 'الهويه الجندريه']),
   m('CRIMINAL_HISTORY', 'CRIMINAL_HISTORY', ['criminal record', 'convicted', 'ex-convict', 'felon', 'felony', 'سجل جنائي', 'اتسجن', 'دخل السجن']),
