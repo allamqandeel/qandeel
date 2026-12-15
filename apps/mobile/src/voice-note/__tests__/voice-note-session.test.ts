@@ -183,6 +183,17 @@ describe('voice note session', () => {
     expect(consentRowsAreApproved(VOICE_CONSENT_VERSION, VOICE_CONSENT_COPY_ROWS)).toBe(true);
   });
 
+  // ISR-01 ARC 1 G2 Closure (migration 0260): the phone shows VOICE_RECORDING_V5 only - V4's fifteen rows, unchanged, with
+  // K-16 (the approved Speechmatics disclosure of calls) after K-07; V4's own rows (no K-16) are not asked for any more.
+  it('V5: the sixteen rows with K-16 after K-07; V4\'s rows, under either version, are refused', () => {
+    expect(VOICE_CONSENT_VERSION).toBe('VOICE_RECORDING_V5');
+    expect(VOICE_CONSENT_COPY_ROWS.map((r) => r.id)).toEqual(['K-01', 'K-02', 'K-03', 'K-04', 'K-05', 'K-06', 'K-07', 'K-16', 'K-08', 'K-09', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15']);
+    expect(VOICE_CONSENT_COPY_ROWS[7].ar).toBe('أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.');
+    const v4Rows = VOICE_CONSENT_COPY_ROWS.filter((r) => r.id !== 'K-16');
+    expect(consentRowsAreApproved('VOICE_RECORDING_V4', v4Rows)).toBe(false);
+    expect(consentRowsAreApproved(VOICE_CONSENT_VERSION, v4Rows)).toBe(false);
+  });
+
   it('C-11 changes nothing; a failed grant leaves the sheet to try again', async () => {
     const t = setup({ consent: false });
     await t.session.begin();

@@ -1836,6 +1836,13 @@ jobs:
       # nothing). Eighteen negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0259) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:set-based-bar
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (0260): VOICE_RECORDING_V5 - V4 word for word with K-16 (the approved
+      # Speechmatics disclosure of calls) after K-07 - current under its guarded digests; V1 - V4 history, byte-unchanged; the
+      # API and the phone carry the same rows; COGNITIVE_ANALYSIS_V1 byte-exact and not installed. A person who accepted only
+      # V4 is refused the next voice message and the next call (at admission, and again at activation, before any audio)
+      # until V5 is accepted. Three negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 VOICE_RECORDING_V5 and its re-ask (0260) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:voice-consent-v5
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
