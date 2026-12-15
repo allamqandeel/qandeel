@@ -3,6 +3,7 @@ import type { VoiceMediaService } from '../voice-media/voice-media.service';
 import type { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 import { DEFAULT_ASR_BAND_THRESHOLDS } from './asr-confidence/asr-confidence';
 import type { ProviderJobId } from './batch-transcription-jobs.port';
+import { buildHeardWordMap, type HeardWordMap } from './asr-confidence/heard-word-map';
 import { buildM4aFixture } from './testing/m4a-fixture.writer';
 import { FakeBatchTranscriptionJobs } from './testing/fake-batch-transcription-jobs';
 import { VOICE_WORKER_LIMITS, VoiceNoteTranscriptionWorker, type VoiceWorkerClock } from './voice-note-transcription.worker';
@@ -45,6 +46,8 @@ class Model {
   /** When an attempt was first seen terminal: the model's stand-in for settled_at, which the grace counts from. */
   readonly terminalSince = new Map<string, number>();
   readonly events: string[] = [];
+  /** ISR-01 WP1.4: the hearing maps the worker recorded (numbers and offsets only). */
+  readonly heardMaps: { userId: string; recordingId: string; map: HeardWordMap }[] = [];
   private readonly crashes = new Map<string, 'before' | 'after'>();
 
   crash(method: string, when: 'before' | 'after' = 'before') { this.crashes.set(method, when); return this; }
@@ -148,6 +151,10 @@ class Model {
       const state = this.settleNote('READY', null);
       if (state === 'DELETION_PENDING') this.lease = lease;
       return { outcome: 'RECORDED', state };
+    }),
+    recordHeardWords: async (userId: string, recordingId: string, map: HeardWordMap) => this.hook('recordHeardWords', () => {
+      this.heardMaps.push({ userId, recordingId, map });
+      return { outcome: 'RECORDED', units_summarised: 0 };
     }),
     recordProviderDeletion: async (attemptId: string, report: ProviderDeletionReport) => this.hook('recordProviderDeletion', () => {
       const a = this.attempt(attemptId);
@@ -538,5 +545,59 @@ describe('the ledger row a lost settlement left PENDING (record §5 decision 5)'
     expect(await worker().recoverSettlements()).toBe(4);
     model.crash('unsettledAttempts');
     expect(await worker().recoverSettlements()).toBe(0);
+  });
+});
+
+describe('ISR-01 WP1.4 — the transcript hearing map (0239), bookkeeping beside the note', () => {
+  const heard = [
+    { text: 'أنا', confidence: 0.99, startMs: 0, endMs: 300 },
+    { text: 'مش', confidence: 0.6, startMs: 350, endMs: 500 },
+    { text: 'رايح', confidence: null, startMs: 550, endMs: 900 },
+  ];
+
+  it('records the map of the EXACT recorded transcript, after the transcript and before the provider deletion', async () => {
+    jobs.words = heard;
+    await worker().runOnce();
+    expect(model.transcript).toBe('أنا مش رايح');
+    expect(model.band).toBe('LOW');
+    const expected = buildHeardWordMap('أنا مش رايح', [{ text: 'أنا مش رايح', words: heard }], DEFAULT_ASR_BAND_THRESHOLDS.high);
+    expect(expected.kind).toBe('MAP');
+    expect(model.heardMaps).toEqual([{ userId: USER, recordingId: REC, map: (expected as { map: HeardWordMap }).map }]);
+    expect(model.events.filter((e) => ['recordTranscript', 'recordHeardWords', 'recordProviderDeletion', 'settleAttempt'].includes(e)))
+      .toEqual(['recordTranscript', 'recordHeardWords', 'settleAttempt', 'recordProviderDeletion']);
+  });
+
+  it('the map holds offsets and numbers only, never a word', async () => {
+    jobs.words = heard;
+    await worker().runOnce();
+    expect(JSON.stringify(model.heardMaps)).not.toMatch(/[؀-ۿ]/u);
+  });
+
+  it('a failing map record changes nothing: same state, band, ledger and deletion as without it', async () => {
+    jobs.words = heard;
+    await worker().runOnce();
+    const baseline = { state: model.state, transcript: model.transcript, band: model.band, ledger: model.ledger.length, deletion: model.attempts[0].deletion };
+    model = new Model();
+    jobs = new FakeBatchTranscriptionJobs();
+    jobs.words = heard;
+    model.crash('recordHeardWords', 'before');
+    await worker().runOnce();
+    expect(model.heardMaps).toEqual([]);
+    expect({ state: model.state, transcript: model.transcript, band: model.band, ledger: model.ledger.length, deletion: model.attempts[0].deletion }).toEqual(baseline);
+  });
+
+  it('no speech, or a transcript the store did not record, records no map', async () => {
+    jobs.words = [];
+    await worker().runOnce();
+    expect(model.state).toBe('NO_SPEECH');
+    expect(model.heardMaps).toEqual([]);
+
+    model = new Model();
+    jobs = new FakeBatchTranscriptionJobs();
+    jobs.words = heard;
+    model.consent = true;
+    model.repository.recordTranscript = async () => ({ outcome: 'NOTE_MOVED_ON', state: 'CANCELLED' });
+    await worker().runOnce();
+    expect(model.heardMaps).toEqual([]);
   });
 });
