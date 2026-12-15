@@ -8,6 +8,9 @@ import {
   type TextTurnVerdict,
 } from '../call/live-call-speech.port';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
+import { DEFAULT_ASR_BAND_THRESHOLDS } from '../asr-confidence/asr-confidence';
+import { buildHeardWordMap } from '../asr-confidence/heard-word-map';
+import type { RecognizedWord } from '../batch-transcription-jobs.port';
 import { LIVE_VOICE_NOTE_MODEL } from '../live-note/live-voice-note.repository';
 import type { FinalizableRecognitionSession, RecognizedSpeech, SpeechRecognitionUsage } from '../speech-recognition.adapter';
 import { LIVE_NOTE_BYTES_PER_MS, type RealtimeRecognition } from '../live-note/live-voice-note.service';
@@ -29,6 +32,11 @@ export const LIVE_CALL_RECOGNITION = Symbol('LIVE_CALL_RECOGNITION');
  * over the call's own keep-alive transport (L1). Null without a configured project: a committed turn is then not answered.
  */
 export const LIVE_CALL_SYNTHESIS_ROUTE = Symbol('LIVE_CALL_SYNTHESIS_ROUTE');
+/**
+ * ISR-01 WP1.4 (0239): T_HIGH in force for the call's recognizer (VOICE_ASR_BAND_HIGH), the value its FINAL bands were
+ * judged against; the hearing map of a committed turn records it. Unbound: the approved default.
+ */
+export const LIVE_CALL_HEARING_THRESHOLD = Symbol('LIVE_CALL_HEARING_THRESHOLD');
 
 /** Uplink waiting for the recognizer to open (or for its send to accept), at most this much; beyond it the turn path stops. */
 const MAX_PENDING_RECOGNITION_MS = 10_000;
@@ -183,6 +191,8 @@ export class LiveCallTurnEngine implements LiveCallSpeechSink {
     @Optional() @Inject(LIVE_CALL_FAILURE_LINE) private readonly failureLine?: CallFailureLine | null,
     // INTEL-LIVE-01 CP1: the provisional attention lane, registered by its owner at start; unbound, nothing is handed.
     @Optional() private readonly attention?: LiveCallAttentionBinding,
+    // ISR-01 WP1.4: T_HIGH of the call's recognizer, for the committed turn's hearing map (bookkeeping only).
+    @Optional() @Inject(LIVE_CALL_HEARING_THRESHOLD) private readonly hearingThresholdHigh?: number | null,
   ) {}
 
   /** A proof's or a test's observer of instants and counts (no words); one at a time. */
@@ -207,6 +217,7 @@ export class LiveCallTurnEngine implements LiveCallSpeechSink {
       },
       failureLine: this.failureLine ?? null,
       attention: this.attention?.attention ?? null,
+      hearingThresholdHigh: this.hearingThresholdHigh ?? DEFAULT_ASR_BAND_THRESHOLDS.high,
     });
   }
 
@@ -239,6 +250,8 @@ interface SessionDeps {
   readonly observe: (observation: CallTurnObservation) => void;
   readonly failureLine: CallFailureLine | null;
   readonly attention: LiveCallAttention | null;
+  /** ISR-01 WP1.4: T_HIGH the committed turn's hearing map records. */
+  readonly hearingThresholdHigh: number;
 }
 
 /** S8B-05 CP4: a turn waiting for its commit, in the call's order: a finished utterance, or a message typed during the call. */
@@ -742,9 +755,38 @@ class CallTurnSession implements LiveCallSpeechStream {
     if (result!.outcome !== 'COMMITTED') return 'DONE';
     // A turn the connection drains as it goes is committed, never answered (no one would hear it): its Safety is stored so
     // the next commit can close its exchange (N1), on this call's next connection.
-    if (this.draining) await this.settleUnanswered(result!.callTurnIndex!, result!.turnId!, content);
-    else this.answer(result!.callTurnIndex!, result!.turnId!, content);
+    if (this.draining) {
+      this.recordHearing(result!.turnId!, content, words);
+      await this.settleUnanswered(result!.callTurnIndex!, result!.turnId!, content);
+    } else {
+      this.answer(result!.callTurnIndex!, result!.turnId!, content);
+      this.recordHearing(result!.turnId!, content, words);
+    }
     return 'DONE';
+  }
+
+  /**
+   * ISR-01 WP1.4 (0239) — the committed turn's hearing map: where each FINAL word lies in the committed content, with the
+   * provider's confidence (numbers and offsets only), so each unit later cut from this turn gets its own hearing confidence.
+   * A pure bookkeeping addition OFF the turn's path: scheduled after the reply has started, never awaited, never a failure
+   * of the call, and it changes no order, permit, timer or reply. A FINAL without its words (a recognizer that reports
+   * none) records nothing: the turn's units then carry the turn's band alone, as before. Nothing is logged.
+   */
+  private recordHearing(turnId: string, content: string, finals: readonly RecognizedSpeech[]): void {
+    const record = this.deps.store.recordHeardWords;
+    if (!record) return;
+    const userId = this.channel.userId;
+    const thresholdHigh = this.deps.hearingThresholdHigh;
+    setImmediate(() => {
+      try {
+        const pieces = finals.map((final) => ({ text: final.text, words: (final as RecognizedSpeech & { words?: readonly RecognizedWord[] }).words }));
+        const built = buildHeardWordMap(content, pieces, thresholdHigh);
+        if (built.kind !== 'MAP') return;
+        record.call(this.deps.store, { userId, turnId, map: built.map }).catch(() => undefined);
+      } catch {
+        // Bookkeeping only.
+      }
+    });
   }
 
   /** D-05-07 / P4: the message typed during the call is its next turn, committed once by its clientTurnId and answered in text. */

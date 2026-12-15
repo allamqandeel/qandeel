@@ -2,6 +2,7 @@ import type {
   BargeInResult, CallTurnStore, CloseReason, CloseResult, CommitInput, CommitResult, DeliveryState, GenerationEnd, OpenExchange, PlayoutResult,
   ProviderSettleOutcome, SafetyDisposition, TextReplyState,
 } from '../call-turn.store';
+import type { HeardWordMap } from '../../asr-confidence/heard-word-map';
 
 interface Exchange {
   readonly index: number;
@@ -35,6 +36,10 @@ export class InMemoryCallTurnStore implements CallTurnStore {
   readonly ledger = new Map<string, { kind: 'SPEECH' | 'TRANSCRIPTION'; callTurnIndex: number | null; outcome: ProviderSettleOutcome | 'PENDING'; usage: Record<string, number> }>();
   readonly calls: string[] = [];
   readonly commits: CommitInput[] = [];
+  /** ISR-01 WP1.4: the hearing maps recorded (kept apart from `calls`: bookkeeping, not a call turn command). */
+  readonly heardMaps: { userId: string; turnId: string; map: HeardWordMap; content: string | null }[] = [];
+  /** ISR-01 WP1.4: a test may make the hearing map record fail ('THROW') or never answer ('HANG'). */
+  heardWords: 'OK' | 'THROW' | 'HANG' = 'OK';
   /** A test may make one command fail. */
   failNext: string | null = null;
   epoch = 1;
@@ -196,6 +201,13 @@ export class InMemoryCallTurnStore implements CallTurnStore {
     if (input.epoch !== this.epoch) return 'FENCED';
     this.ledger.set(input.providerCallId, { kind: 'TRANSCRIPTION', callTurnIndex: null, outcome: 'PENDING', usage: {} });
     return 'BEGUN';
+  }
+
+  async recordHeardWords(input: { userId: string; turnId: string; map: HeardWordMap }): Promise<string> {
+    if (this.heardWords === 'THROW') throw new Error('STORE_DOWN');
+    if (this.heardWords === 'HANG') return new Promise<string>(() => undefined);
+    this.heardMaps.push({ ...input, content: this.exchanges.find((e) => e.userTurnId === input.turnId)?.content ?? null });
+    return 'RECORDED';
   }
 
   async settle(input: { providerCallId: string; outcome: ProviderSettleOutcome; usage: Record<string, number> }) {

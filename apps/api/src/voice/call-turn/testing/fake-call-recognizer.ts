@@ -2,6 +2,7 @@ import type { RealtimeRecognition } from '../../live-note/live-voice-note.servic
 import type {
   AsrConfidenceBand, FinalizableRecognitionSession, SpeechRecognitionUsage, StreamingRecognitionEvent,
 } from '../../speech-recognition.adapter';
+import type { RecognizedWord } from '../../batch-transcription-jobs.port';
 
 /**
  * One scripted FINAL. S8B-05 CP4: `startMs` / `endMs` place it on the recognizer's stream (0 when not given), and a list
@@ -12,6 +13,8 @@ export interface FakeCallFinal {
   readonly band?: AsrConfidenceBand;
   readonly startMs?: number;
   readonly endMs?: number;
+  /** ISR-01 WP1.4: the FINAL's words, as the Speechmatics adapter carries them (absent: a recognizer that reports none). */
+  readonly words?: readonly RecognizedWord[];
 }
 export type FakeCallLine = FakeCallFinal | readonly FakeCallFinal[];
 /**
@@ -81,7 +84,7 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
    * ForceEndOfUtterance asked (a real recognizer does; the scripted lines answer finalize() only).
    */
   hear(final: FakeCallFinal): void {
-    this.emit({ kind: 'FINAL', speech: { text: final.text, band: final.band ?? 'HIGH', startMs: final.startMs ?? 0, endMs: final.endMs ?? 0 } });
+    this.emit({ kind: 'FINAL', speech: { text: final.text, band: final.band ?? 'HIGH', startMs: final.startMs ?? 0, endMs: final.endMs ?? 0, ...(final.words ? { words: final.words } : {}) } });
   }
 
   private emit(event: StreamingRecognitionEvent): void {
@@ -124,7 +127,7 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
     const line = typeof this.script === 'function' ? this.script() : this.script[this.next];
     this.next += 1;
     const finals: readonly FakeCallFinal[] = line === undefined ? [] : Array.isArray(line) ? line : [line as FakeCallFinal];
-    for (const f of finals) this.emit({ kind: 'FINAL', speech: { text: f.text, band: f.band ?? 'HIGH', startMs: f.startMs ?? 0, endMs: f.endMs ?? 0 } });
+    for (const f of finals) this.emit({ kind: 'FINAL', speech: { text: f.text, band: f.band ?? 'HIGH', startMs: f.startMs ?? 0, endMs: f.endMs ?? 0, ...(f.words ? { words: f.words } : {}) } });
     return 'ANSWERED';
   }
 

@@ -13,7 +13,7 @@ import { CALL_TURN_STORE } from './call-turn/call-turn.store';
 import { LiveCallAnalysisSignal } from './call-turn/live-call-analysis.signal';
 import { LiveCallConversationBinding } from './call-turn/live-call-conversation.port';
 import { LiveCallAttentionBinding } from './call-turn/live-call-attention.port';
-import { LIVE_CALL_RECOGNITION, LIVE_CALL_SYNTHESIS_ROUTE, LiveCallTurnEngine } from './call-turn/live-call-turn.engine';
+import { LIVE_CALL_HEARING_THRESHOLD, LIVE_CALL_RECOGNITION, LIVE_CALL_SYNTHESIS_ROUTE, LiveCallTurnEngine } from './call-turn/live-call-turn.engine';
 import { liveCallFetch, liveCallWarmUp } from '../http-transport/live-call-keep-alive-fetch';
 import { LIVE_CALL_PROVIDER_WARM_UP, type LiveCallProviderWarmUp } from './call/live-call-warm-up';
 import { replyBrainOrigin } from '../model-router/reply-router.factory';
@@ -181,6 +181,8 @@ import {
         if (speech.projectId) void warmAccessToken(liveCallSpeechTokens());
       },
     },
+    // ISR-01 WP1.4 (0239): T_HIGH of the call's recognizer, for a committed turn's hearing map (bookkeeping only).
+    { provide: LIVE_CALL_HEARING_THRESHOLD, useFactory: (): number => loadSpeechmaticsRealtimeConfig().thresholds.high },
     LiveCallTurnEngine,
     { provide: LIVE_CALL_SPEECH_SINK, useExisting: LiveCallTurnEngine },
     LiveCallService,
