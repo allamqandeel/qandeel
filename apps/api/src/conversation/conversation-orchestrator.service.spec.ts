@@ -69,6 +69,7 @@ import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
 import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { personCachePurge } from '../cognition/person-cache-purge';
 
 // RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
 // self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
@@ -635,6 +636,23 @@ describe('ConversationOrchestratorService', () => {
 
   describe('W3-MEGA-M conversational Memory control', () => {
     const plan = { kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: 'm-1', candidateMemoryIds: [], reply: 'done', replyIfChanged: 'changed' };
+
+    it("A1-P4-K7 (ISR-01 §4.6 step 6) a committed FORGET purges this process's caches of the person at once, after its commit; another outcome does not", async () => {
+      repository.claimTurn.mockResolvedValue(claimed);
+      memoryControl.plan.mockResolvedValue(plan);
+      const purge = jest.spyOn(personCachePurge, 'purgePerson');
+      try {
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'FORGOTTEN', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user']]);
+        expect(purge.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeMemoryControlTurn.mock.invocationCallOrder[0]);
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'TARGET_NOT_FOUND', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user']]);
+      } finally {
+        purge.mockRestore();
+      }
+    });
 
     it('an ALLOW Memory command is finalized by the ONE atomic command, with no other lane and no provider', async () => {
       repository.claimTurn.mockResolvedValue(claimed);

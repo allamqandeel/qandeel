@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { personCachePurge } from './person-cache-purge';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -42,6 +43,9 @@ export class PersonDeletionService {
       // A contended person lock (2 s, 55P03) or an outage: nothing was recorded; the client retries with the same command.
       this.logger.warn('person deletion unavailable: nothing recorded');
       throw unavailable();
+    } finally {
+      // ISR-01 A1-P4 (§4.6 step 6): this process's caches of the person are purged at once, also when the answer is lost.
+      personCachePurge.purgePerson(userId);
     }
     if (outcome === 'DELETED' || outcome === 'ALREADY_DELETED') return { outcome };
     if (outcome === 'NOT_FOUND') throw notFound();

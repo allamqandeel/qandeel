@@ -20,8 +20,13 @@
 // "drills over every row of this table"). The split below is this runner's, declared and reviewable: P2 item deletion,
 // P3 conversation deletion and the 30-day erasure, P4 indexes, embeddings and caches (the contract's traceability ties
 // PO-2's embeddings to A1-P4), P5 suppression and no return.
+//
+// A drill may also name API scenarios (key `api`): Jest tests of apps/api, matched by the start of their title, run once
+// in one Jest process (API_SPECS) - the in-process caches and the in-flight refusals of A1-P4 live in the API, not in the
+// database. A drill's optional `covers` says which scenario exercises which contract row.
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +34,17 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 // ISR-01 WP1.1 (0253, provisional number): the revision readers' verifier runs the merge / retirement drills on synthetic rows.
 const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0246', '0253'];
+/** The Jest specs of apps/api that hold the drills' API scenarios (run once, in band). */
+const API_SPECS = [
+  'src/cognition/person-cache-purge.spec.ts',
+  'src/account/account-erasure.spec.ts',
+  'src/post-response-intelligence/post-response-intelligence-dispatcher.service.spec.ts',
+  'src/live-focus/conversation-semantic-establishment.service.spec.ts',
+  'src/live-focus/conversation-semantic-runtime.repository.spec.ts',
+  'src/live-attention/call-attention.repository.spec.ts',
+  'src/conversation/conversation-orchestrator.service.spec.ts',
+  'src/cognition/in-process-cache.census.spec.ts',
+];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
 const stop = (why) => { console.error(`[isr-drills] STOP: ${why}`); process.exit(2); };
@@ -60,10 +76,34 @@ export const DRILLS = {
   'A1-P4': {
     title: 'Indexes, embeddings and caches: index terms and vectors of deleted items removed and never re-written',
     contract: ['§4.6 s.5', '§4.6 s.6', 'PO-2', 'CB-5'],
-    scenarios: { '0236': ['W4', 'W5', 'F1'], '0237': ['D2'] },
-    notApplicable: [],
-    uncovered: ['§4.6 s.6 in-process caches (keyed by person, purged on the deletion event, else 10-minute bound): no executable scenario exists'],
-    pending: [],
+    scenarios: {
+      '0236': ['W4', 'W5', 'F1'], '0237': ['D2'],
+      api: ['A1-P4-K0', 'every class-level Map / Set / WeakMap is in the reviewed census', 'A1-P4-K1', 'A1-P4-K2', 'A1-P4-K3', 'A1-P4-K4', 'A1-P4-K5', 'A1-P4-K6', 'A1-P4-K7', 'A1-P4-I1',
+        'ISR-01 A1-P4: an ERASED account leaves the caches of this process at once',
+        'a refusal that escapes the steps records SKIPPED / NOT_ELIGIBLE / COGNITION_KNOWLEDGE_DISCARDED and ACKs (no retry)',
+        'control: the same failure without the fence',
+        'a refusal a step swallowed still turns the execution',
+        'ISR-01: a half the write fence refuses commits its evidence provider-free at once',
+        'ISR-01: an exchange the write fence refuses at commit is completed provider-free at once',
+        '47d. ISR-01 WP1.0 (0236): the write fence',
+        'a refused evaluation answers FENCED'],
+    },
+    covers: {
+      '§4.6 s.5 indexes and embeddings': ['0236 W4', '0236 W5', '0237 D2', 'api A1-P4-I1'],
+      '§4.6 s.6 in-process caches: inventory (the DEC-11 census, 0249; its entries holding person-derived text purged)': ['api DEC-11 census (0249)', 'api A1-P4-K0 (census: registered with the purge)'],
+      '§4.6 s.6 / DEC-11 purged on the person\'s command': ['api A1-P4-K1 (registry)', 'api A1-P4-K2 (retry replay)', 'api A1-P4-K3 (call capability topics)',
+        'api A1-P4-K4 (retrieval memo)', 'api A1-P4-K5 (pause, withdraw)', 'api A1-P4-K6 (topic, Reading, conversation deletion)', 'api A1-P4-K7 (Memory FORGET)', 'api account erasure'],
+      'DEC-11 late results / PO §3 in-flight (analysis, capture)': ['api dispatcher: refusal terminal, no retry', 'api dispatcher control', 'api dispatcher swallowed refusal'],
+      'DEC-11 late results / PO §3 in-flight (text exchange and call halves)': ['api establishment: half', 'api establishment: exchange', 'api runtime repository 47d'],
+      'DEC-11 late results / PO §3 in-flight (live attention, embedding)': ['api call attention FENCED', 'api A1-P4-I1'],
+      'PO-2 / CB-5 no return': ['0236 F1'],
+    },
+    notApplicable: ['Replay analysis has no writer: Replay\'s moment analysis is computed at read time through 0236\'s read filter (7i), so no late result exists'],
+    uncovered: [],
+    pending: ['DEC-11 across API instances: the purge is a signal of the process that ran the command; another instance\'s copy of the call capability reading '
+      + '(the person\'s topic names, at most 30 s, used only when the fresh read fails or exceeds 250 ms) is not signalled. The retry replay and the retrieval memo '
+      + 'are safe across instances (a replayed answer commits only through the 0236 fence; the memo holds the turn\'s own query, results are re-read through '
+      + '0243\'s filter). Closing it needs a cross-instance signal or a fence re-check on the fallback reading - a decision, not made here'],
   },
   'A1-P5': {
     title: 'Suppression and no return: barred evidence is never used again; no late result, retry, restart, rollback or later conversation revives deleted knowledge',
@@ -124,6 +164,29 @@ function parse(label, stdout) {
   return results;
 }
 
+/** Runs API_SPECS once (Jest, in band, from apps/api) and keeps each test's title and outcome; no failure text is kept. */
+function runApiScenarios() {
+  const t0 = Date.now();
+  const out = join(tmpdir(), `isr-drills-api-${process.pid}.json`);
+  const run = spawnSync(process.execPath, [join(REPO, 'node_modules', 'jest', 'bin', 'jest.js'), '--runInBand', '--json', `--outputFile=${out}`, ...API_SPECS], {
+    cwd: join(REPO, 'apps', 'api'), env: { ...process.env, NODE_ENV: 'test' }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  let tests = [];
+  try {
+    const report = JSON.parse(readFileSync(out, 'utf8'));
+    tests = report.testResults.flatMap((file) => file.assertionResults.map((t) => ({ title: t.title, ok: t.status === 'passed' })));
+  } catch { tests = []; } finally { rmSync(out, { force: true }); }
+  const summary = { exitCode: run.status, scenarios: tests.length, passed: tests.filter((t) => t.ok).length, failed: tests.filter((t) => !t.ok).length,
+    durationMs: Date.now() - t0 };
+  console.error(`[isr-drills] apps/api specs: ${summary.passed}/${summary.scenarios} (exit ${run.status})`);
+  return { tests, summary };
+}
+
+/** An API scenario: every test whose title starts with it must pass, and at least one must exist (null: none ran). */
+function apiOutcome(api, prefix) {
+  const matching = api.tests.filter((t) => t.title === prefix || t.title.startsWith(`${prefix} `) || t.title.startsWith(prefix));
+  return matching.length === 0 ? null : matching.every((t) => t.ok);
+}
+
 function main() {
   const url = process.env.DATABASE_URL;
   if (!url) stop('DATABASE_URL is required');
@@ -147,13 +210,16 @@ function main() {
     console.error(`[isr-drills] verify-migration-${v}: ${verifiers[v].passed}/${verifiers[v].scenarios} (exit ${run.status})`);
   }
 
+  const api = runApiScenarios();
+  verifiers.api = api.summary;
   const drills = {};
   for (const [id, d] of Object.entries(DRILLS)) {
     const scenarios = Object.entries(d.scenarios).flatMap(([v, ids]) => ids.map((s) => ({
-      verifier: v, id: s, ok: outcomes[v]?.has(s) ? outcomes[v].get(s) : null })));
+      verifier: v, id: s, ok: v === 'api' ? apiOutcome(api, s) : outcomes[v]?.has(s) ? outcomes[v].get(s) : null })));
     const failed = scenarios.some((s) => s.ok !== true);
     const verdict = failed ? 'FAIL' : d.uncovered.length + d.pending.length > 0 ? 'INCOMPLETE' : 'PASS';
-    drills[id] = { title: d.title, contract: d.contract, verdict, scenarios, notApplicable: d.notApplicable, uncovered: d.uncovered, pending: d.pending };
+    drills[id] = { title: d.title, contract: d.contract, verdict, scenarios, ...(d.covers ? { covers: d.covers } : {}), notApplicable: d.notApplicable,
+      uncovered: d.uncovered, pending: d.pending };
   }
   const report = { report: 'ISR-01 ARC 1 stage-1 drills (A1-P2…P5, A1-R1…R4)', version: 1, generatedAt: new Date().toISOString(), gitHead: head,
     database: { host: 'loopback', name: db }, verifiers, drills };

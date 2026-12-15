@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { currentAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { personCachePurge } from '../cognition/person-cache-purge';
 import type { StructuredBrainCallOptions, StructuredBrainClient, StructuredBrainCompletion, StructuredBrainRequest } from './structured-brain-client';
 
 /**
@@ -24,6 +25,11 @@ import type { StructuredBrainCallOptions, StructuredBrainClient, StructuredBrain
  *
  * The answers are derived from private conversation text: they stay in memory only, bounded and expiring, are never
  * logged and never leave this process.
+ *
+ * ISR-01 WP1.0 (contract §4.6 step 6, DEC-11): each answer is kept under its PERSON too, and every answer of a person is
+ * dropped at once when that person pauses, withdraws or deletes (cognition/person-cache-purge.ts). In another process a
+ * replayed answer can only feed a retry of the same turn's analysis, whose commit meets the 0236 write fence - refused
+ * (terminal) when the turn's evidence is no longer permitted or is suppressed - and it expires within 10 minutes.
  */
 export interface RetryReplayPolicy {
   readonly ttlMs: number;
@@ -32,12 +38,12 @@ export interface RetryReplayPolicy {
 
 export const RETRY_REPLAY_POLICY: RetryReplayPolicy = Object.freeze({ ttlMs: 10 * 60 * 1000, maxAnswers: 600 });
 
-interface Answer { readonly turnId: string; readonly completion: StructuredBrainCompletion; readonly storedAt: number; readonly order: number }
+interface Answer { readonly turnId: string; readonly userId: string | null; readonly completion: StructuredBrainCompletion; readonly storedAt: number; readonly order: number }
 
 export class SemanticRetryReplay {
   private readonly answers = new Map<string, Answer>();
   /** Per source turn: the order number of its latest failed provider attempt. */
-  private readonly failures = new Map<string, { readonly order: number; readonly at: number }>();
+  private readonly failures = new Map<string, { readonly order: number; readonly at: number; readonly userId: string | null }>();
   private order = 0;
   private replayedCount = 0;
 
@@ -59,20 +65,29 @@ export class SemanticRetryReplay {
     return answer.completion;
   }
 
-  keep(key: string, turnId: string, completion: StructuredBrainCompletion): void {
+  keep(key: string, turnId: string, completion: StructuredBrainCompletion, userId: string | null = null): void {
     if (typeof completion.content !== 'string') return;
     this.order += 1;
     this.answers.delete(key);
-    this.answers.set(key, { turnId, completion: { content: completion.content, usage: null }, storedAt: this.now(), order: this.order });
+    this.answers.set(key, { turnId, userId, completion: { content: completion.content, usage: null }, storedAt: this.now(), order: this.order });
     this.trim(this.answers);
   }
 
-  failed(turnId: string): void {
+  failed(turnId: string, userId: string | null = null): void {
     this.order += 1;
     this.failures.delete(turnId);
-    this.failures.set(turnId, { order: this.order, at: this.now() });
+    this.failures.set(turnId, { order: this.order, at: this.now(), userId });
     this.trim(this.failures);
   }
+
+  /** ISR-01 §4.6 step 6: every answer (and failure mark) kept for the person is dropped at once. */
+  purgePerson(userId: string): void {
+    for (const [key, answer] of [...this.answers]) if (answer.userId === userId) this.answers.delete(key);
+    for (const [turnId, failure] of [...this.failures]) if (failure.userId === userId) this.failures.delete(turnId);
+  }
+
+  /** How many answers are held (a count; for the specs). */
+  get size(): number { return this.answers.size; }
 
   private trim(map: Map<string, unknown>): void {
     while (map.size > this.policy.maxAnswers) {
@@ -85,6 +100,7 @@ export class SemanticRetryReplay {
 
 /** The one replay store of this process's call-analysis chain (segmentation, focus, Thread formation and continuity). */
 export const semanticRetryReplay = new SemanticRetryReplay();
+personCachePurge.register((userId) => semanticRetryReplay.purgePerson(userId));
 
 function requestKey(role: string, turnId: string, request: StructuredBrainRequest): string {
   return createHash('sha256')
@@ -101,8 +117,10 @@ function requestKey(role: string, turnId: string, request: StructuredBrainReques
 export function withRetryReplay(role: string, client: StructuredBrainClient, replay: SemanticRetryReplay = semanticRetryReplay): StructuredBrainClient {
   return {
     async complete(request: StructuredBrainRequest, options: StructuredBrainCallOptions): Promise<StructuredBrainCompletion> {
-      const turnId = currentAiUsageAttribution()?.sourceTurnId;
+      const attribution = currentAiUsageAttribution();
+      const turnId = attribution?.sourceTurnId;
       if (turnId === undefined) return client.complete(request, options);
+      const userId = attribution?.userId ?? null;
       const key = requestKey(role, turnId, request);
       const earlier = replay.take(key, turnId);
       if (earlier !== null) return earlier;
@@ -110,10 +128,10 @@ export function withRetryReplay(role: string, client: StructuredBrainClient, rep
       try {
         completion = await client.complete(request, options);
       } catch (error) {
-        replay.failed(turnId);
+        replay.failed(turnId, userId);
         throw error;
       }
-      replay.keep(key, turnId, completion);
+      replay.keep(key, turnId, completion, userId);
       return completion;
     },
   };

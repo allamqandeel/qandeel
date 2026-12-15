@@ -57,6 +57,7 @@ interface ReplyIntentTurn {
 }
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 import { actionAttempted } from '../reply-intents/reply-intents';
+import { personCachePurge } from '../cognition/person-cache-purge';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
 // maximum foreground orchestration time spent waiting for OPTIONAL Human
@@ -281,6 +282,9 @@ export class ConversationOrchestratorService {
           });
           if (!finalized) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
           if (memoryControl.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
+          // ISR-01 A1-P4 (§4.6 step 6): the FORGET and its suppression committed together (0249); this process's caches of the
+          // person are purged at once, before the turn is answered.
+          if (finalized.outcome === 'FORGOTTEN') personCachePurge.purgePerson(userId);
           this.telemetry.recordTurnOutcome('completed',selection.path);
           this.speakWhole(options.liveReply, finalized.assistantTurn);
           return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };

@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms } from '../memory/memory-retrieval-terms';
+import { personCachePurge } from '../cognition/person-cache-purge';
 import type { ReadingEmbedder } from '../model-router/embeddings/reading-embedder';
 import { HypothesisServiceRoleApiService } from './hypothesis-service-role-api.service';
 import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
@@ -95,14 +96,23 @@ export interface UnifiedRetrievalRpc {
 }
 
 @Injectable()
-export class UnifiedRetrievalService {
+export class UnifiedRetrievalService implements OnModuleDestroy {
   private readonly logger = new Logger('UnifiedRetrieval');
   private readonly memo = new Map<string, { readonly expiresAt: number; readonly textSha: string; readonly outcome: Promise<ReadingQueryOutcome> }>();
+
+  private readonly unregisterPurge: () => void;
 
   constructor(
     @Inject(HypothesisServiceRoleApiService) private readonly serverApi: UnifiedRetrievalRpc,
     @Optional() @Inject(READING_QUERY_EMBEDDING) private readonly queryEmbedding: ReadingQueryEmbedding | null = null,
-  ) {}
+  ) {
+    // ISR-01 §4.6 step 6: the person's command purges the memo at once (cognition/person-cache-purge.ts).
+    this.unregisterPurge = personCachePurge.register((userId) => this.purgePerson(userId));
+  }
+
+  onModuleDestroy(): void {
+    this.unregisterPurge();
+  }
 
   /** The clock of the memo's bound (replaced only by the specs). */
   now: () => number = Date.now;

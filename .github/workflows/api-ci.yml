@@ -1774,6 +1774,13 @@ jobs:
       # isolation, dimension 768), seven negative controls, the account erasure. FAKE vectors only.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 retrieval consumer and index worker (0251) against real PostgreSQL with pgvector
         run: npm run verify:intel-semantic-review-01:retrieval-consumer
+      # INTEL-SEMANTIC-REVIEW-01 (WP1.6, DEC-10 / DEC-03 / DEC-08): the HELD semantics. ACTIVE and HELD stop the present
+      # writer of that responsibility (the legacy writer never resumes by itself); reading correct permitted knowledge,
+      # corrections, deletions and consents continue; the person's turns committed while HELD are owed and offered after the
+      # operator's recovery; owed work survives the retention prune; hearing of paused evidence never becomes analysis; five
+      # negative controls (each mechanism disabled in place inside a rolled-back transaction).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 HELD semantics (0252) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:held-semantics
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.1 completion (0253, provisional number): every required reader re-pointed to
       # the current / as-of projections of the revision ledger - with an empty ledger every reader byte-identical to its
       # pre-0253 body (on a complete T-03D semantic history and fixture Sessions); NAME, REATTRIBUTION, MERGE / RETIREMENT /

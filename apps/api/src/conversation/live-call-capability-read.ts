@@ -1,3 +1,4 @@
+import { personCachePurge, type PersonCachePurge } from '../cognition/person-cache-purge';
 import { UNREAD_TURN_CAPABILITIES, type CapabilityReadOutcome, type TurnCapabilities } from '../reply-intents/reply-intents.service';
 
 /**
@@ -21,6 +22,9 @@ import { UNREAD_TURN_CAPABILITIES, type CapabilityReadOutcome, type TurnCapabili
  * max 18 ms. 250 ms is two orders of magnitude above every observed healthy read; a read slower than that is the Data API
  * being slow, and the person should not wait for it: the bound is the most it can add to the first text (warm first-text
  * p95 0.79 s, target 2 s). Nothing here logs or stores a capability, a topic or a token.
+ *
+ * ISR-01 WP1.0 (contract §4.6 step 6, DEC-11): the kept reading names the person's topics, so it is dropped at once when
+ * the person pauses, withdraws or deletes (cognition/person-cache-purge.ts); the next turn reads afresh.
  */
 export interface CallCapabilityReadPolicy {
   readonly boundMs: number;
@@ -47,7 +51,15 @@ export class CallCapabilityRead {
     private readonly read: Reader,
     private readonly policy: CallCapabilityReadPolicy = CALL_CAPABILITY_READ,
     private readonly now: () => number = () => Date.now(),
-  ) {}
+    purge: PersonCachePurge | null = personCachePurge,
+  ) {
+    purge?.register((userId) => this.purgePerson(userId));
+  }
+
+  /** Every kept reading of the person (each of their conversations) is dropped. */
+  purgePerson(userId: string): void {
+    for (const key of [...this.kept.keys()]) if (key.startsWith(`${userId}\u0000`)) this.kept.delete(key);
+  }
 
   async forTurn(request: { readonly userId: string; readonly accessToken: string; readonly sessionId: string | null }): Promise<CallCapabilities> {
     const key = `${request.userId}\u0000${request.sessionId ?? ''}`;
