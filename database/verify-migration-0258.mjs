@@ -26,6 +26,8 @@
 //       OPEN run barred (a Reading resting only on such a Memory is not: 0249 derives from FORGET marks, old and new
 //       alike), those of an ERASED run read again. The reply's topic
 //       names (newly bar-aware): exactly the old names minus the barred topics
+//   K1  DEC-17 (0257): a never-granted person's erase-now - its request run (CONSENT_ERASURE, no withdrawal) bars nothing by
+//       itself; 0257's marks (its INSERT, verbatim) bar every subject at once; old and new identical before and after
 //   E2  RANDOMIZED EQUIVALENCE: 24 seeded random worlds (every reason drawn at random, two people), the same comparisons
 //   R1  READERS, old body vs new body on the world, under every consent state (gate not installed, GRANTED, PAUSED,
 //       WITHDRAWN) and mode: the hybrid search, the index work reader, both filters, the topic page - byte for byte; the
@@ -642,6 +644,28 @@ async function verifyBehaviour(report) {
       'the reply names no barred topic (T2 marked, T3 in a closure, T7 kept in an open run)');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'SESSION', $2) b", [f.u, f.w.S1])).b, false, 'a closure SESSION subject never bars');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'READING', $2) b", [f.v, f.w.R1])).b, true, "V's own mark bars for V");
+  });
+
+  await scenario('K1 DEC-17 (0257) erase-now of a never-granted person: its request run never bars by itself, its marks bar at once, old and new alike', async () => {
+    const f = await fixedWorld();
+    // 0257's request run (CONSENT_ERASURE, no withdrawal, the command) with its expanded closure: by itself it bars nothing
+    // (0247's closure is owner deletion only), then 0257's step c) - its marks, verbatim - bar every subject at the commit.
+    const command = randomUUID();
+    const run = (await one(`INSERT INTO cognition_private.erasure_runs (user_id, origin, command_id, state, expanded_at)
+      VALUES ($1, 'CONSENT_ERASURE', $2, 'EXPANDED', clock_timestamp()) RETURNING id`, [f.u, command])).id;
+    const subjects = [['THREAD', 'T1'], ['READING', 'R1'], ['MEMORY', 'M5']];
+    for (const [k, n] of subjects) await q('INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id) VALUES ($1, $2, $3, $4)', [run, f.u, k, f.w[n]]);
+    const verdicts = async () => Promise.all(subjects.map(async ([k, n]) => (await one('SELECT cognition_private.subject_barred_v1($1, $2, $3) b', [f.u, k, f.w[n]])).b));
+    assert.deepEqual(await verdicts(), [false, false, false], 'the request run alone bars nothing');
+    assertEquivalent(await equivalence([f.u, f.v], f.ids, f.sessions), 'the request run expanded');
+    await q(`INSERT INTO cognition_private.suppression_marks (user_id, subject_kind, subject_id, reason, command_id)
+      SELECT $1, s.kind, s.id, 'CONSENT_ERASURE', $2 FROM cognition_private.erasure_run_subjects s
+       WHERE s.run_id = $3 AND s.kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
+      ON CONFLICT (user_id, subject_kind, subject_id) DO NOTHING`, [f.u, command, run]);
+    assert.deepEqual(await verdicts(), [true, true, true], 'barred at the commit, through the marks');
+    const named = (await rows('SELECT thread_id FROM qandeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id);
+    assert.ok(!named.includes(f.w.T1), 'the reply no longer names the erased topic');
+    assertEquivalent(await equivalence([f.u, f.v], f.ids, f.sessions), 'the erase-now marks');
   });
 
   await scenario('E2 RANDOMIZED EQUIVALENCE: 24 seeded random worlds of two people, old and new bar identical', async () => {
