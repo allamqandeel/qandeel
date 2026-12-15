@@ -108,9 +108,7 @@ export class CognitionGateService {
     const all = new Set<string>(LEGACY_WRITER_RESPONSIBILITIES);
     if (!UUID.test(userId)) return all;
     try {
-      const rows = await this.serverApi.rpc<{ responsibility: string }[]>('server_legacy_writer_stops_v1', { p_user_id: userId });
-      if (!Array.isArray(rows) || rows.some((r) => typeof r?.responsibility !== 'string' || !CODE.test(r.responsibility))) return all;
-      return new Set(rows.map((r) => r.responsibility));
+      return await readLegacyWriterStops(this.serverApi, userId);
     } catch {
       this.logger.warn('legacy writer stops unavailable: no present writer begins');
       return all;
@@ -189,6 +187,17 @@ export class CognitionGateService {
 
 /** ISR-01 B-6.1 (0259): the responsibilities that replace a present writer (0252's map, completed by 0259). */
 export const LEGACY_WRITER_RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'READING_FORMATION'] as const;
+
+/**
+ * ISR-01 B-6.1 (migration 0259): the ONE reader of server_legacy_writer_stops_v1 (the gate above and the live call's
+ * attention lane both ask through it). Throws LEGACY_WRITER_STOPS_UNREADABLE on an answer that is not a list of codes; the
+ * caller decides what unanswerable means for it (the gate: every writer stopped; the lane: not ready, retried).
+ */
+export async function readLegacyWriterStops(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>, userId: string): Promise<ReadonlySet<string>> {
+  const rows = await serviceApi.rpc<{ responsibility: string }[]>('server_legacy_writer_stops_v1', { p_user_id: userId });
+  if (!Array.isArray(rows) || rows.some((r) => typeof r?.responsibility !== 'string' || !CODE.test(r.responsibility))) throw new Error('LEGACY_WRITER_STOPS_UNREADABLE');
+  return new Set(rows.map((r) => r.responsibility));
+}
 
 export const EVIDENCE_OUTCOMES = ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'] as const;
 export type EvidenceOutcome = (typeof EVIDENCE_OUTCOMES)[number];

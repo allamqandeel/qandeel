@@ -15,6 +15,7 @@ import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common'
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { readLegacyWriterStops } from '../cognition/cognition-gate.service';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import {
@@ -136,11 +137,8 @@ export function signallingAttentionSettlement(
  * HELD (0252's map; DEC-10). One content-free read (codes only). Throws when the database cannot answer.
  */
 export function legacyAttentionWriterStopped(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>): (userId: string) => Promise<boolean> {
-  return async (userId) => {
-    const rows = await serviceApi.rpc<{ responsibility: string }[]>('server_legacy_writer_stops_v1', { p_user_id: userId });
-    if (!Array.isArray(rows)) throw new Error('LEGACY_WRITER_STOPS_UNREADABLE');
-    return rows.some((r) => r?.responsibility === 'RECONCILIATION');
-  };
+  // The cognition gate's one reader of the stopped present writers: the lane itself calls nothing outside 0204.
+  return async (userId) => (await readLegacyWriterStops(serviceApi, userId)).has('RECONCILIATION');
 }
 
 /** The production lane, or null when it is OFF. */

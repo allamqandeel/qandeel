@@ -352,8 +352,11 @@ async function rtHuman() {
 async function rtAsOwnerOf(user, work) {
   await rtOwner();
   await rt.q("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: user, role: 'authenticated' })]);
-  // After a refusal the transaction is aborted: the caller's ROLLBACK TO SAVEPOINT restores the claims.
-  try { return await work(); } finally { await rt.q("SELECT set_config('request.jwt.claims', '', true)").catch(() => undefined); }
+  // A refusal propagates with the transaction aborted: the caller's ROLLBACK TO SAVEPOINT (rtRefused) or the scenario's
+  // ROLLBACK undoes the claims with it (they are transaction-local); nothing is swallowed here.
+  const result = await work();
+  await rt.q("SELECT set_config('request.jwt.claims', '', true)");
+  return result;
 }
 async function rtRefused(operation, code, message) {
   await rt.q('SAVEPOINT rf');
@@ -384,7 +387,8 @@ const rtSuppress = async (u, kind, ids) => {
 async function replayScenario(report, name, body) {
   await rtOwner();
   await rt.q('BEGIN');
-  try { await report.section(name, body); } finally { await rt.q('ROLLBACK').catch(() => undefined); await rtOwner().catch(() => undefined); }
+  // ROLLBACK ends an aborted transaction too; nothing is swallowed.
+  try { await report.section(name, body); } finally { await rt.q('ROLLBACK'); await rtOwner(); }
 }
 
 // ------------------------------------------------------------------------------------------------------------ catalogue
@@ -845,7 +849,8 @@ runVerifier('0259', async (setStage) => {
   await rt.q("SET lock_timeout = '20s'"); await rt.q("SET statement_timeout = '180s'");
   const full = createScenarioReport('0259', {
     query: q,
-    restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
+    // Best-effort restore of the owner connection (outside a transaction ROLLBACK only warns; RESET ROLE cannot fail).
+    restore: async () => { await q('ROLLBACK'); await q('RESET ROLE'); },
   });
   // VERIFY_0259_ONLY=<regex>: run only the matching scenarios (local diagnosis; CI runs all of them).
   const only = process.env.VERIFY_0259_ONLY ? new RegExp(process.env.VERIFY_0259_ONLY, 'u') : null;

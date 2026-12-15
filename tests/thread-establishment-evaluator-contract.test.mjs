@@ -781,6 +781,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
     '0252_intel_semantic_review_01_held_semantics_v1.sql',
     '0253_intel_semantic_review_01_revision_readers_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6, 2026-12-15; a declared re-anchor): 0259's
+    // deploy guard names the Thread table once, as a LITERAL argument of 0252's map reader (the map's own INTERPRETATION entry
+    // is checked kept); it creates, alters, drops or writes no Thread / Home table and establishes no Thread.
+    '0259_intel_semantic_review_01_held_semantics_complete_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

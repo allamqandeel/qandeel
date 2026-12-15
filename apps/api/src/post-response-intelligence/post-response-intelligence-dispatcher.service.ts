@@ -112,7 +112,9 @@ export class PostResponseIntelligenceDispatcherService{
   // Hypothesis without its required Confidence evaluation. Missing, legacy,
   // malformed, foreign, reordered or inconsistent durable generation state
   // quarantines: nothing is inferred or repaired from current Hypothesis rows.
-  if(completed.has('HYPOTHESIS_PERSISTENCE'))return stops.has('READING_FORMATION')?this.terminal(execution,'SKIPPED','NOT_ELIGIBLE',LEGACY_WRITER_STOPPED):this.resumeGenerationConfidence(execution,effects,budget);
+  // ISR-01 B-6.1 (0259): READING_FORMATION stopped, a persisted generation is not resumed (no confidence provider).
+  if(completed.has('HYPOTHESIS_PERSISTENCE')&&stops.has('READING_FORMATION'))return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE',LEGACY_WRITER_STOPPED);
+  if(completed.has('HYPOTHESIS_PERSISTENCE'))return this.resumeGenerationConfidence(execution,effects,budget);
   const persistedMemory=effects.find(effect=>effect.effect_key==='MEMORY_WRITE'&&effect.state==='COMPLETED');let freshEvidenceId:string|undefined;
   if(persistedMemory){if(persistedMemory.result_code==='NO_FRESH_EVIDENCE'&&persistedMemory.result_reference===null){}else if(persistedMemory.result_code==='FRESH_EVIDENCE_CREATED'&&validEvidenceReference(persistedMemory.result_reference))freshEvidenceId=persistedMemory.result_reference;else return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_RECOVERY');}
   else{
@@ -129,7 +131,7 @@ export class PostResponseIntelligenceDispatcherService{
   // Evidence and contract are unchanged) and BEFORE Association. See captureUnderstanding below.
   // ISR-01 B-6.1 / B-6.2 (0259): Memory capture is CONSOLIDATION's present writer: stopped, it neither claims nor asks.
   // A capture already durably COMPLETED is still recovered as before (zero provider calls).
-  const understanding=stops.has('CONSOLIDATION')&&!effects.some(effect=>effect.effect_key==='UNDERSTANDING_CAPTURE_PROVIDER'&&effect.state==='COMPLETED')?'DONE':await this.captureUnderstanding(execution,effects,completed,budget,context,turn.content,interrupted);
+  const understanding=await this.captureUnderstanding(execution,effects,completed,budget,context,turn.content,interrupted,stops.has('CONSOLIDATION'));
   if(understanding==='FAILED')return false;
   if(understanding==='INTERRUPTED')return this.interrupted(execution,'UNDERSTANDING_CAPTURE_PROVIDER',interrupted);
   if(understanding==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'UNDERSTANDING_CAPTURE_PROVIDER');
@@ -433,10 +435,12 @@ export class PostResponseIntelligenceDispatcherService{
  // atomic 0171 command writes every verified Memory, the backfill index and the typed completion together. A
  // transport failure after the claim leaves the effect CLAIMED. CTKL-01 C-16: the next delivery re-runs its ONE provider
  // request once, through the recovery slot (the atomic command means nothing of the interrupted run was written).
- private async captureUnderstanding(execution:IntelligenceExecution,effects:readonly IntelligenceEffectState[],completed:Set<IntelligenceEffect>,budget:PostResponseProviderBudget,context:BackgroundIntelligenceExecutionContext,content:string,interrupted:RecoverableIntelligenceEffect|undefined):Promise<'DONE'|'FAILED'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'QUARANTINED'|'RECOVERY_EXHAUSTED'|'INTERRUPTED'>{
+ private async captureUnderstanding(execution:IntelligenceExecution,effects:readonly IntelligenceEffectState[],completed:Set<IntelligenceEffect>,budget:PostResponseProviderBudget,context:BackgroundIntelligenceExecutionContext,content:string,interrupted:RecoverableIntelligenceEffect|undefined,stopped=false):Promise<'DONE'|'FAILED'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'QUARANTINED'|'RECOVERY_EXHAUSTED'|'INTERRUPTED'>{
   if(!this.understanding)return'DONE';
   const durable=effects.find(effect=>effect.effect_key==='UNDERSTANDING_CAPTURE_PROVIDER'&&effect.state==='COMPLETED');
   if(durable){if(!validUnderstandingCaptureResult(durable))return'QUARANTINED';budget.recover('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
+  // ISR-01 B-6.1 / B-6.2 (0259): CONSOLIDATION stopped, a capture not yet durable neither claims nor asks.
+  if(stopped)return'DONE';
   let plan:Awaited<ReturnType<PersonalUnderstandingCaptureService['prepare']>>;try{plan=await this.understanding.prepare(context,content);}catch{return'FAILED';}
   if(!plan)return'DONE';
   let opened:ProviderEffectOpening;if(interrupted==='UNDERSTANDING_CAPTURE_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'UNDERSTANDING_CAPTURE_PROVIDER');else if(budget.authorize('UNDERSTANDING_CAPTURE_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'UNDERSTANDING_CAPTURE_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('UNDERSTANDING_CAPTURE_PROVIDER');opened='OPEN';}if(opened!=='OPEN')return opened;
