@@ -45,6 +45,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { REACH_CALL_0249, REACH_OFF_0249, replayErasure0249Applied, voiceDeletionEnd0249 } from './isr-01-0246-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -552,10 +553,14 @@ async function coexistence(report) {
     assert.equal(homeRev.outcome, 'APPLIED');
     assert.equal(await suppress(u, 'SESSION', [voice]), 'SUPPRESSED');
     const end = await toEnd(await runOf(u, 'SESSION', voice));
-    assert.equal(end.outcome, 'BLOCKED', 'the voice evidence stays with the voice module');
+    // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 the conversation's reach erases a voice
+    // conversation with no live call (ERASED, §4.4 row 2 / §4.6 s.8); the step this scenario proves still erases its own rows
+    // (N4 keeps the voice-held path and proves it). Every other assertion is unchanged.
+    const want = voiceDeletionEnd0249(await replayErasure0249Applied(rows));
+    assert.equal(end.outcome, want.outcome, 'the voice evidence stays with the voice module - or, with 0246, is erased with the conversation');
     assert.equal(await ledger('id = $1', [anchored.revision_id]), 0, 'the revision anchored in the deleted conversation is erased inside the gate');
     assert.equal(await ledger('id = $1', [homeRev.revision_id]), 1, 'the later revision from the other conversation is kept');
-    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_sessions WHERE id = $1', [voice])).n), 1, 'BLOCKED: the session row stays');
+    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_sessions WHERE id = $1', [voice])).n), want.stays, 'BLOCKED: the session row stays (with 0246: ERASED, it is gone)');
     assert.equal((await revise(u, { author: 'INTERPRETATION', threadId: t.id, nameText: 'اسم', sessionId: voice, evidenceItemId: evHome })).outcome,
       'DISCARDED_SUPPRESSED', 'nothing is anchored in it again');
   });
@@ -650,6 +655,8 @@ async function controls(report) {
         `    n := n + cognition_private.erase_where_v1('cognition_private.understanding_revisions',`, `    n := n + 0 * cognition_private.erase_where_v1('cognition_private.understanding_revisions', 'false') + 0 * length(`);
       await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
         '      OR EXISTS (SELECT 1 FROM cognition_private.erasure_understanding_revisions_v1(p_run.id))', '');
+      // DECLARED RE-ANCHOR (0246): the control stays on the voice-held path it was written for - 0246's reach removed too.
+      if (await replayErasure0249Applied(rows)) await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', REACH_CALL_0249, REACH_OFF_0249);
       await q('SET ROLE service_role');
       for (let i = 0; i < 30; i += 1) {
         const [x] = (await q('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run])).rows;
@@ -658,7 +665,7 @@ async function controls(report) {
       await q('RESET ROLE');
       assert.equal(await ledger('id = $1', [r.revision_id]), 1, 'weakened: the revision outlives its deleted conversation');
     } finally { await q('ROLLBACK'); }
-    assert.equal((await toEnd(run)).outcome, 'BLOCKED');
+    assert.equal((await toEnd(run)).outcome, voiceDeletionEnd0249(await replayErasure0249Applied(rows)).outcome);
     assert.equal(await ledger('id = $1', [r.revision_id]), 0, 'with the edits, erased');
   });
 

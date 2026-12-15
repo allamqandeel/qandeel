@@ -49,6 +49,7 @@ import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody, voiceIntern
 import { replayRecoveryApplied, replayRecoverySuccessor, substitutedBody as replayRecoveryBody } from './replay-recovery-0209-substitutions.mjs';
 import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
+import { replayErasure0249Applied, unanchored0249 } from './isr-01-0246-anchor.mjs';
 import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01, voiceInternals0232, serverDefiners0232 } from './replay-rb2-census.mjs';
 
 // S8B-03 re-anchor (migration 0186): the approved consent text 0186 installs, and the one current text after any run.
@@ -885,7 +886,10 @@ async function verifyBehaviour(report) {
       for (const name of RECREATED_BY_0208) assert.ok(by0208.has(name), `A5s 0208 re-creates ${name}`);
       for (const f of live) {
         assert.equal(new RegExp(`FUNCTION ${f.name.replace('.', '\\.')}\\(`, 'u').test(ours), false, `A5s 0183 / 0184 never re-create ${f.name}`);
-        const body = f.prosrc.replace(/\r\n/gu, '\n');
+        // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 applied the distribution guard carries exactly
+        // 0246's counted edit (the conversation's reach); the body compared is the live body with exactly that edit reversed.
+        const raw = f.prosrc.replace(/\r\n/gu, '\n');
+        const body = NARROWED_BY_0208.includes(f.name) && await replayErasure0249Applied(rows) ? unanchored0249(raw, f.name) : raw;
         // REPLAY-RECOVERY-01 (0209), declared: the approvers derivation is 0208's statement plus exactly 0209's 'approvers'
         // edits (the creator's own conversation TURN is a source item); verify-migration-0209 R00a proves the chain.
         const recovered = RECREATED_BY_0208.includes(f.name) ? replayRecoverySuccessor(`FUNCTION ${f.name}(`, '0208') : null;
