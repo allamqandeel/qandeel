@@ -70,7 +70,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
  // ISR-01 WP1.0 (0236): a write the fence refused mid-analysis (a deletion / pause / withdrawal since the precheck) is TERMINAL:
  // the discarded outcome is recorded and the delivery acknowledged - never a retry (it would only meet the same refusal).
  describe('ISR-01: the write fence\'s refusal is terminal',()=>{
-  // ISR-01 B-6.1 (0259): the gate also answers the stopped present writers (none: every person today is LEGACY).
+  // ISR-01 B-6.1 (0258): the gate also answers the stopped present writers (none: every person today is LEGACY).
   const proceed=()=>({begin:jest.fn().mockResolvedValue({permitted:true,consentState:'GRANTED_CURRENT',epoch:4}),usable:jest.fn().mockResolvedValue([id.session]),evidence:jest.fn().mockResolvedValue('PROCEED'),legacyWriterStops:jest.fn().mockResolvedValue(new Set())});
   const running={id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:'RUNNING',attempt_count:1} as const;
   const refusedWrite=async()=>{noteCognitionDiscardIdentity('55000','COGNITION_KNOWLEDGE_DISCARDED');throw new PostResponseDatabaseError('post-response write refused','REFUSED');};
@@ -78,7 +78,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   it('control: the same failure without the fence\'s identity is NOT terminalized as discarded',async()=>{const s=setup({cognition:proceed()} as never);s.ledger.acquire.mockResolvedValueOnce(running);s.enrichment.evaluateAndWriteMemory.mockImplementationOnce((async()=>{throw new PostResponseDatabaseError('post-response write refused','REFUSED');}) as never);await s.service.dispatch(JSON.stringify(event('2.0','ALLOW'))).catch(()=>undefined);expect(s.ledger.finish).not.toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','COGNITION_KNOWLEDGE_DISCARDED',1);});
   it('a refusal a step swallowed still turns the execution\'s end into the discarded outcome, never COMPLETED',async()=>{const s=setup({cognition:proceed()} as never);s.ledger.acquire.mockResolvedValueOnce(running);s.enrichment.evaluateAndWriteMemory.mockImplementationOnce((async()=>{noteCognitionDiscardIdentity('55000','COGNITION_KNOWLEDGE_DISCARDED');return{decision:'SKIP',reason:'NO_SUPPORTED_EXPLICIT_PATTERN'};}) as never);await expect(s.service.dispatch(JSON.stringify(event('2.0','ALLOW')))).resolves.toBe(true);expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','COGNITION_KNOWLEDGE_DISCARDED',1);expect(s.ledger.finish).not.toHaveBeenCalledWith(id.execution,'COMPLETED',expect.anything(),expect.anything(),1);});
  });
- // ISR-01 B-6.1 / B-6.2 (migration 0259, DEC-10): a present writer whose responsibility is ACTIVE or HELD for the person does
+ // ISR-01 B-6.1 / B-6.2 (migration 0258, DEC-10): a present writer whose responsibility is ACTIVE or HELD for the person does
  // not run - it is stopped BEFORE its provider, so it pays nothing. Memory capture is CONSOLIDATION's; Association, updates,
  // information gaps, Intent, Candidate, persistence and Confidence are READING_FORMATION's.
  describe('ISR-01 B-6.1: the present writers stopped by the modes of the person ask no provider',()=>{

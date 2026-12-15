@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0259 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, blocker B-6: COMPLETE HELD SEMANTICS.
+-- 0258 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, blocker B-6: COMPLETE HELD SEMANTICS.
 --        The seven items 0252 left open (its final integration number, confirmed 2026-12-15).
 --
 -- Authority (binding order): the Final Corrective Decisions (2026-12-15) B-6 and its three rules ("under HELD the legacy
@@ -48,7 +48,7 @@
 --       FORGET write no post-response owner token), so a held responsibility never stops a command of the person.
 --       NOT MAPPED, deliberately: B-4's sensitive-inference exclusions (0255, cognition_private.sensitive_inference_exclusions,
 --       and its SENSITIVE_INFERENCE_CHECK / _REEVALUATION decision records) - a protection that only REMOVES use of an
---       inference, like a deletion; HELD never keeps a sensitive inference in use, so it keeps running (verify-0259 C0 / K2).
+--       inference, like a deletion; HELD never keeps a sensitive inference in use, so it keeps running (verify-0258 C0 / K2).
 -- B-6.3 LIVE ATTENTION SETTLEMENT STOPS. 0204's settlement (also the sweep) confirmed an open attention subject to its
 --       topic whenever 0236's fence proceeded - the legacy reconciliation writing topic knowledge under HELD. Now, while
 --       RECONCILIATION is ACTIVE or HELD, an open subject is EXPIRED (the knowledge-free outcome 0236 already uses for a
@@ -81,7 +81,7 @@
 --       availability), but its STORED analytical projection (replay_analytical_projection_versions / _points) and semantic
 --       cut assessments had only that read filter: a build racing a conversation's deletion could still write them. Now a
 --       BEFORE INSERT fence on both refuses a Replay of a deleted conversation (under the person's lock SHARED, 0246's
---       posture and its existing REPLAY_NOT_AVAILABLE). Their writers are a census (verify-migration-0259): a new writer
+--       posture and its existing REPLAY_NOT_AVAILABLE). Their writers are a census (verify-migration-0258): a new writer
 --       fails it.
 -- B-6.7 (the call harness running the analysis worker) is in scripts/intel-semantic-review-01/isr-call-harness.ts.
 --
@@ -90,7 +90,7 @@
 -- provider seams and prompts. Every person today is LEGACY: nothing here changes what they see or what is written for them.
 -- =====================================================================================================================
 
-CREATE FUNCTION pg_temp.isr01_0259_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0258_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -100,7 +100,7 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0259: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0258: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
@@ -110,12 +110,12 @@ END$$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- B-6.2 THE MAP: Memory capture, information gaps and the indexes (a counted edit of 0252's map)
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0259_edit('cognition_private.legacy_writer_responsibility_v1(text)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.legacy_writer_responsibility_v1(text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$      THEN 'READING_FORMATION'
     ELSE NULL END$e$,
     'to', $e$      THEN 'READING_FORMATION'
-    -- ISR-01 (0259, B-6.2): Memory capture is CONSOLIDATION's (§7.1 WP4.1), with the rows its command writes with the Memory.
+    -- ISR-01 (0258, B-6.2): Memory capture is CONSOLIDATION's (§7.1 WP4.1), with the rows its command writes with the Memory.
     WHEN p_relation IN ('public.memories', 'public.memory_subject_attributions', 'public.memory_retrieval_terms', 'public.memory_person_labels',
                         'public.memory_compound_coverages')
       THEN 'CONSOLIDATION'
@@ -166,11 +166,11 @@ END$$;
 
 -- The Reading meaning index (0214) never offers a Reading whose present indexer is stopped for its person: no embedding
 -- request is made for it (the record writer's 0252 stop stays the commit's decision).
-SELECT pg_temp.isr01_0259_edit('public.server_read_reading_embedding_work_v1(text,integer,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_read_reading_embedding_work_v1(text,integer,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$             AND NOT EXISTS (SELECT 1 FROM public.reading_embeddings e
 $e$,
-    'to', $e$             -- ISR-01 (0259, B-6.1): never offered to the embedder while the indexer is stopped for the person.
+    'to', $e$             -- ISR-01 (0258, B-6.1): never offered to the embedder while the indexer is stopped for the person.
              AND NOT cognition_private.legacy_writer_stopped_v1(h.user_id, 'public.reading_embeddings')
              AND NOT EXISTS (SELECT 1 FROM public.reading_embeddings e
 $e$)));
@@ -178,12 +178,12 @@ $e$)));
 -- ---------------------------------------------------------------------------------------------------------------------
 -- B-6.3 LIVE ATTENTION SETTLEMENT: never CONFIRMED while RECONCILIATION's present writer is stopped
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0259_edit('voice_private.settle_call_attention_half_v1(uuid,integer,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('voice_private.settle_call_attention_half_v1(uuid,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$                                           jsonb_build_object('kind', 'THREAD', 'id', v_open.thread_ref)), true) = 'PROCEED';
 $e$,
     'to', $e$                                           jsonb_build_object('kind', 'THREAD', 'id', v_open.thread_ref)), true) = 'PROCEED'
-                   -- ISR-01 (0259, B-6.3 / DEC-10): the legacy settlement confirms nothing while RECONCILIATION is ACTIVE or
+                   -- ISR-01 (0258, B-6.3 / DEC-10): the legacy settlement confirms nothing while RECONCILIATION is ACTIVE or
                    -- HELD; the subject expires (no topic knowledge) and the work is owed through the call's turns.
                    AND NOT cognition_private.legacy_writer_stopped_v1(v_q.user_id, 'voice_private.call_attention_events');
 $e$)));
@@ -191,11 +191,11 @@ $e$)));
 -- ---------------------------------------------------------------------------------------------------------------------
 -- B-6.4 PERSON REVISIONS: never stopped by a HELD responsibility (a counted edit of 0242's writer)
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0259_edit('public.server_record_understanding_revision_v1(uuid,jsonb)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_record_understanding_revision_v1(uuid,jsonb)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  IF v_mode = 'HELD' THEN
     v_outcome := 'HELD_OWED';$e$,
-    'to', $e$  -- ISR-01 (0259, B-6.4): HELD stops QANDEEL's stewardship writer and the operator's acts, never the person's own
+    'to', $e$  -- ISR-01 (0258, B-6.4): HELD stops QANDEEL's stewardship writer and the operator's acts, never the person's own
   -- correction (§9.4, DEC-10 d): under HELD a PERSON revision is applied as under ACTIVE.
   IF v_mode = 'HELD' AND v_author <> 'PERSON' THEN
     v_outcome := 'HELD_OWED';$e$)));
@@ -205,10 +205,10 @@ SELECT pg_temp.isr01_0259_edit('public.server_record_understanding_revision_v1(u
 -- ---------------------------------------------------------------------------------------------------------------------
 -- The append-only guard admits the deletion of an owed outcome inside this migration's erasure (its transaction-bound
 -- setting), and nothing else new. The account erasure and the 90-day prune before it are left exactly as they are.
-SELECT pg_temp.isr01_0259_edit('cognition_private.guard_append_only_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.guard_append_only_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  RAISE EXCEPTION 'COGNITION_RECORD_IS_APPEND_ONLY'$e$,
-    'to', $e$  -- ISR-01 (0259, B-6.5): owed work erased with its evidence or at withdrawal - the owed outcomes only.
+    'to', $e$  -- ISR-01 (0258, B-6.5): owed work erased with its evidence or at withdrawal - the owed outcomes only.
   IF TG_OP = 'DELETE' AND TG_TABLE_NAME = 'decision_records'
      AND pg_catalog.current_setting('cognition.owed_erasure', true) = pg_catalog.txid_current()::text THEN
     IF OLD.outcome IN ('HELD_OWED', 'FAILED_OWED') THEN RETURN OLD; END IF;
@@ -278,12 +278,12 @@ CREATE TRIGGER consent_heads_erase_owed_work_at_withdrawal AFTER UPDATE ON cogni
     EXECUTE FUNCTION cognition_private.erase_owed_work_at_withdrawal_v1();
 
 -- The retention prune: an unsettled owed record outlives 90 days only while it can still be processed lawfully.
-SELECT pg_temp.isr01_0259_edit('public.server_prune_cognitive_decisions_v1(integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_prune_cognitive_decisions_v1(integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$                AND s.subject_ids[1] = x.subject_ids[1] AND s.outcome NOT IN ('HELD_OWED', 'FAILED_OWED') AND s.recorded_at > x.recorded_at))
 $e$,
     'to', $e$                AND s.subject_ids[1] = x.subject_ids[1] AND s.outcome NOT IN ('HELD_OWED', 'FAILED_OWED') AND s.recorded_at > x.recorded_at)
-       -- ISR-01 (0259, B-6.5): ... and only while its evidence and consent still allow it (§4.8: "as the analysed item").
+       -- ISR-01 (0258, B-6.5): ... and only while its evidence and consent still allow it (§4.8: "as the analysed item").
        OR cognition_private.owed_work_void_v1(x))
 $e$)));
 
@@ -320,7 +320,7 @@ CREATE TRIGGER replay_analytical_projection_versions_isr_fence BEFORE INSERT ON 
 CREATE TRIGGER replay_semantic_cut_assessments_isr_fence BEFORE INSERT ON public.replay_semantic_cut_assessments
     FOR EACH ROW EXECUTE FUNCTION cognition_private.refuse_barred_replay_analysis_v1();
 
-DROP FUNCTION pg_temp.isr01_0259_edit(regprocedure, jsonb);
+DROP FUNCTION pg_temp.isr01_0258_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- PRIVILEGES: the internals belong to no application role; the two prechecks are service_role's only
@@ -355,7 +355,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0259: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0258: an application role executes a cognition_private internal';
   END IF;
   -- B-6.2: the map, with 0252's own entries kept; every mapped relation carries 0236's fence (or is the inline writer's).
   IF cognition_private.legacy_writer_responsibility_v1('public.conversation_unit_focus_semantics') <> 'INTERPRETATION'
@@ -365,54 +365,54 @@ BEGIN
      OR cognition_private.legacy_writer_responsibility_v1('public.information_gaps') <> 'READING_FORMATION'
      OR cognition_private.legacy_writer_responsibility_v1('public.reading_embeddings') IS DISTINCT FROM cognition_private.reply_retrieval_responsibility_v1()
      OR cognition_private.legacy_writer_responsibility_v1('cognition_private.evidence_items') IS NOT NULL THEN
-    RAISE EXCEPTION 'ISR-01 0259: the legacy writer map is not the declared one';
+    RAISE EXCEPTION 'ISR-01 0258: the legacy writer map is not the declared one';
   END IF;
   IF EXISTS (SELECT 1 FROM unnest(ARRAY['public.memories', 'public.memory_subject_attributions', 'public.memory_retrieval_terms', 'public.memory_person_labels',
         'public.memory_compound_coverages', 'public.information_gaps', 'public.reading_retrieval_keys', 'public.reading_retrieval_terms',
         'public.reading_embeddings']) r
      WHERE NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgrelid = to_regclass(r)
                          AND t.tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure)) THEN
-    RAISE EXCEPTION 'ISR-01 0259: a newly mapped legacy table carries no write fence';
+    RAISE EXCEPTION 'ISR-01 0258: a newly mapped legacy table carries no write fence';
   END IF;
   -- 0252's stop is still in the write fence after the person-act exemption, and in the inline fence.
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure);
   IF v_src NOT LIKE '%ISR-01 (0252, DEC-10)%' OR v_src NOT LIKE '%IF v_person_act_possible AND cardinality(v_sources) = 0 AND cardinality(v_lineage) = 0 THEN RETURN NEW; END IF;%' THEN
-    RAISE EXCEPTION 'ISR-01 0259: the write fence lost 0252''s stop or 0236''s person-act exemption';
+    RAISE EXCEPTION 'ISR-01 0258: the write fence lost 0252''s stop or 0236''s person-act exemption';
   END IF;
   -- B-6.1: the embedding work reader keeps 0236's consent and bar, gains the stop.
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_read_reading_embedding_work_v1(text,integer,integer)'::regprocedure);
-  IF v_src NOT LIKE '%ISR-01 (0259, B-6.1)%' OR v_src NOT LIKE '%ISR-01 (0236)%' OR v_src NOT LIKE '%cognition_private.analysis_permitted_v1(%' THEN
-    RAISE EXCEPTION 'ISR-01 0259: the Reading embedding work reader lost 0236''s fence or lacks the stop';
+  IF v_src NOT LIKE '%ISR-01 (0258, B-6.1)%' OR v_src NOT LIKE '%ISR-01 (0236)%' OR v_src NOT LIKE '%cognition_private.analysis_permitted_v1(%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the Reading embedding work reader lost 0236''s fence or lacks the stop';
   END IF;
   -- B-6.3: the settlement keeps 0236's fence and gains the stop.
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'voice_private.settle_call_attention_half_v1(uuid,integer,text)'::regprocedure);
-  IF v_src NOT LIKE '%ISR-01 (0236)%cognition_private.evidence_fence_v1(%ISR-01 (0259, B-6.3 / DEC-10)%' THEN
-    RAISE EXCEPTION 'ISR-01 0259: the attention settlement lost 0236''s fence or lacks the stop';
+  IF v_src NOT LIKE '%ISR-01 (0236)%cognition_private.evidence_fence_v1(%ISR-01 (0258, B-6.3 / DEC-10)%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the attention settlement lost 0236''s fence or lacks the stop';
   END IF;
   -- B-6.4
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_record_understanding_revision_v1(uuid,jsonb)'::regprocedure);
-  IF v_src NOT LIKE '%ISR-01 (0259, B-6.4)%' OR v_src NOT LIKE '%v_resp := CASE WHEN v_author IN (''PERSON'', ''OPERATOR'') THEN ''STEWARDSHIP'' ELSE v_author END;%' THEN
-    RAISE EXCEPTION 'ISR-01 0259: the revision writer does not carry the PERSON rule';
+  IF v_src NOT LIKE '%ISR-01 (0258, B-6.4)%' OR v_src NOT LIKE '%v_resp := CASE WHEN v_author IN (''PERSON'', ''OPERATOR'') THEN ''STEWARDSHIP'' ELSE v_author END;%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the revision writer does not carry the PERSON rule';
   END IF;
   -- B-6.5: the guard keeps the account erasure and the 90-day prune; the prune keeps 0252's settlement rule.
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.guard_append_only_v1()'::regprocedure);
-  IF v_src NOT LIKE '%cognition_private.account_erasure_v1()%' OR v_src NOT LIKE '%cognition.retention_prune%' OR v_src NOT LIKE '%ISR-01 (0259, B-6.5)%' THEN
-    RAISE EXCEPTION 'ISR-01 0259: the append-only guard lost an earlier admission or lacks the owed erasure';
+  IF v_src NOT LIKE '%cognition_private.account_erasure_v1()%' OR v_src NOT LIKE '%cognition.retention_prune%' OR v_src NOT LIKE '%ISR-01 (0258, B-6.5)%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the append-only guard lost an earlier admission or lacks the owed erasure';
   END IF;
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_prune_cognitive_decisions_v1(integer)'::regprocedure);
-  IF v_src NOT LIKE '%ISR-01 (0252, DEC-10)%' OR v_src NOT LIKE '%ISR-01 (0259, B-6.5)%' THEN
-    RAISE EXCEPTION 'ISR-01 0259: the prune lost 0252''s exemption or lacks the retention bound';
+  IF v_src NOT LIKE '%ISR-01 (0252, DEC-10)%' OR v_src NOT LIKE '%ISR-01 (0258, B-6.5)%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the prune lost 0252''s exemption or lacks the retention bound';
   END IF;
   IF (SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND (
         (t.tgrelid = 'cognition_private.suppression_marks'::regclass AND t.tgfoid = 'cognition_private.erase_owed_work_of_deleted_conversation_v1()'::regprocedure)
      OR (t.tgrelid = 'cognition_private.consent_heads'::regclass AND t.tgfoid = 'cognition_private.erase_owed_work_at_withdrawal_v1()'::regprocedure)
      OR (t.tgrelid IN ('public.replay_analytical_projection_versions'::regclass, 'public.replay_semantic_cut_assessments'::regclass)
          AND t.tgfoid = 'cognition_private.refuse_barred_replay_analysis_v1()'::regprocedure))) <> 4 THEN
-    RAISE EXCEPTION 'ISR-01 0259: a trigger of this migration is not installed';
+    RAISE EXCEPTION 'ISR-01 0258: a trigger of this migration is not installed';
   END IF;
   -- 0252's owed-evidence trigger is still in place (owed work keeps being recorded while HELD).
   IF NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND t.tgrelid = 'public.conversation_turns'::regclass
                   AND t.tgfoid = 'cognition_private.record_held_evidence_owed_v1()'::regprocedure) THEN
-    RAISE EXCEPTION 'ISR-01 0259: 0252''s owed-evidence trigger is missing';
+    RAISE EXCEPTION 'ISR-01 0258: 0252''s owed-evidence trigger is missing';
   END IF;
 END$$;

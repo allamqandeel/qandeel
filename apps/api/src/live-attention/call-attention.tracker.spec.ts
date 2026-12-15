@@ -421,7 +421,7 @@ describe('INTEL-RECOVERY-01 C4: the stepped prior-text window', () => {
   });
 });
 
-// ISR-01 B-6.1 / B-6.3 (migration 0259, DEC-10): while RECONCILIATION is ACTIVE or HELD for the person the present attention
+// ISR-01 B-6.1 / B-6.3 (migration 0258, DEC-10): while RECONCILIATION is ACTIVE or HELD for the person the present attention
 // writer is stopped: the lane never becomes ready (no permit, no evaluation, no provider request), and a responsibility held
 // during the call stops it at the next committed turn. The voice path, the permits and the queue are untouched.
 describe('ISR-01 B-6.1: the provisional attention lane of a stopped present writer evaluates nothing', () => {

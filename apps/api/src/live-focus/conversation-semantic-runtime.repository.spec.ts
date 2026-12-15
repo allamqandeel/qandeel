@@ -294,7 +294,7 @@ describe('INTEL-RECOVERY-01 completion round: the three 0210 commands', () => {
   });
 });
 
-// ISR-01 B-6.1 (migration 0259): the precheck before any provider request is mode-aware - 0236's evidence fence, then the
+// ISR-01 B-6.1 (migration 0258): the precheck before any provider request is mode-aware - 0236's evidence fence, then the
 // stop of the present interpretation writer (INTERPRETATION ACTIVE / HELD answers DISCARD_LEGACY_WRITER_STOPPED).
 describe('ISR-01 B-6.1: the interpretation precheck asks the mode-aware fence', () => {
   it('names INTERPRETATION and the de-duplicated evidence; answers the database outcome; anything else is UNAVAILABLE', async () => {

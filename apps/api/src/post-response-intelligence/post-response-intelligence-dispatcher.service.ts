@@ -2,7 +2,7 @@ import{randomUUID}from'node:crypto';import{cognitionDiscardNoted,runInCognitionD
 import type{BackgroundIntelligenceExecutionContext}from'../background-intelligence/background-intelligence-authority.service';import{BackgroundIntelligenceEnrichmentService}from'../background-intelligence/background-intelligence-enrichment.service';import{HypothesisGenerationIntentExtractionService}from'../hypothesis/hypothesis-generation-intent-extraction.service';import type{AuthorizedHypothesisGenerationIntent}from'../hypothesis/hypothesis-generation-intent-authority.types';import{HypothesisGenerationRequestAssemblerService}from'../hypothesis/hypothesis-generation-request-assembler.service';import{HYPOTHESIS_CANDIDATE_GENERATOR,type BoundHypothesisCandidateGenerator}from'../hypothesis/hypothesis-candidate-generator-provider.types';import type{HimHypothesisGenerationContext}from'../hypothesis/him-hypothesis-generation-context';import type{HypothesisEvidenceAssociationSnapshot}from'../hypothesis/hypothesis-evidence-association.types';import{isValidRuntimeEventEnvelope,type RuntimeEventEnvelope}from'../runtime-events/runtime-event.types';import{recoverAssociationResult,toDurableAssociationResult}from'./durable-association-result';import type{AssociationRecovery,DurableAssociationResult}from'./durable-association-result';import{recoverConfidenceBatchResult}from'./durable-confidence-batch-result';import{recoverCandidateProviderResult,recoverHypothesisPersistenceResult}from'./durable-generation-result';import type{CandidateProviderRecovery,DurableCandidateProviderResult}from'./durable-generation-result';import{recoverHimBrainContextResult}from'./durable-him-brain-context-result';import type{DurableHimBrainContextResult}from'./durable-him-brain-context-result';import{recoverHypothesisUpdateBatchResult}from'./durable-hypothesis-update-batch-result';import{recoverDurableIntentProviderResult}from'./durable-intent-provider-result';import{ModelAssistedHypothesisAssociationService}from'./model-assisted-hypothesis-association.service';import{PostResponseIntelligenceRepository}from'./post-response-intelligence.repository';import{POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE}from'./post-response-provider-budget';import type{PostResponseProviderBudget,PostResponseProviderEffect}from'./post-response-provider-budget';import{PostResponseProviderBudgetService}from'./post-response-provider-budget.service';import{classifyOperationalFailure}from'../observability/operational-failure';import{TelemetryService}from'../observability/telemetry.service';import type{ConfidenceBatchCommandStatus,HimBrainContextCommandStatus,IntelligenceEffect,IntelligenceEffectState,IntelligenceExecution,PostResponseDispatchOptions,RecoverableIntelligenceEffect}from'./post-response-intelligence.types';import{POST_RESPONSE_DELIVERY_CEILING,POST_RESPONSE_FRONTIER_FINAL_STAGES,POST_RESPONSE_FRONTIER_NOT_ESTABLISHED_OUTCOME,POST_RESPONSE_RECOVERY_EXHAUSTED_STAGE_SUFFIX,RECOVERABLE_INTELLIGENCE_EFFECTS}from'./post-response-intelligence.types';import{SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED}from'../hypothesis/hypothesis-subject-grounding.types';import type{AuthorizedSubjectGroundingUniverse}from'../hypothesis/hypothesis-subject-grounding.types';
 
 type ProviderEffectOpening='OPEN'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'RECOVERY_EXHAUSTED';
-/** ISR-01 B-6.1 (0259): the stage of an execution whose present writer is stopped for the person (ACTIVE or HELD). */
+/** ISR-01 B-6.1 (0258): the stage of an execution whose present writer is stopped for the person (ACTIVE or HELD). */
 export const LEGACY_WRITER_STOPPED='LEGACY_WRITER_STOPPED';
 /** ISR-01 WP1.0: one delivery's discard scope, and the execution it owns once the cognition precheck passed. */
 type CognitionDispatchScope=CognitionDiscardScope&{execution?:IntelligenceExecution};
@@ -47,7 +47,7 @@ export class PostResponseIntelligenceDispatcherService{
    const interrupted=interruption?.effect;const owner=execution.attempt_count;if(!v2)return this.terminal(execution,'SKIPPED','LEGACY_UNSUPPORTED','VALIDATION');const authorized=await this.authority.authorize(event);if(authorized.outcome!=='AUTHORIZED'||!authorized.context)return this.terminal(execution,'QUARANTINED',authorized.outcome==='NOT_AUTHORIZED_OWNER_MISMATCH'?'CANONICAL_MISMATCH':'AUTHORITY_REJECTED','AUTHORITY');if(execution.safety_disposition!=='ALLOW')return this.terminal(execution,'SKIPPED','SAFETY_SKIPPED','SAFETY');const context=authorized.context;
    // INTEL-SEMANTIC-REVIEW-01 (WP1.0, contract §4.2; annex §4): no analysis without the person's permission at the start, and none of a
    // conversation the person deleted. FAIL-CLOSED: an unanswerable gate skips. Pause / withdrawal stop it at the next execution.
-   // ISR-01 B-6.1 (migration 0259): the present writers stopped for the person (ACTIVE or HELD): read once, before any provider.
+   // ISR-01 B-6.1 (migration 0258): the present writers stopped for the person (ACTIVE or HELD): read once, before any provider.
    let stops:ReadonlySet<string>=new Set();
    if(this.cognition){const permit=await this.cognition.begin(context.userId);if(!permit.permitted||(await this.cognition.usable(context.userId,'SESSION',[context.sessionId])).length===0
      // WP1.0 (0236): nor of a turn of a paused period, nor of one whose epoch a later command changed (no backfill: a
@@ -112,7 +112,7 @@ export class PostResponseIntelligenceDispatcherService{
   // Hypothesis without its required Confidence evaluation. Missing, legacy,
   // malformed, foreign, reordered or inconsistent durable generation state
   // quarantines: nothing is inferred or repaired from current Hypothesis rows.
-  // ISR-01 B-6.1 (0259): READING_FORMATION stopped, a persisted generation is not resumed (no confidence provider).
+  // ISR-01 B-6.1 (0258): READING_FORMATION stopped, a persisted generation is not resumed (no confidence provider).
   if(completed.has('HYPOTHESIS_PERSISTENCE')&&stops.has('READING_FORMATION'))return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE',LEGACY_WRITER_STOPPED);
   if(completed.has('HYPOTHESIS_PERSISTENCE'))return this.resumeGenerationConfidence(execution,effects,budget);
   const persistedMemory=effects.find(effect=>effect.effect_key==='MEMORY_WRITE'&&effect.state==='COMPLETED');let freshEvidenceId:string|undefined;
@@ -129,7 +129,7 @@ export class PostResponseIntelligenceDispatcherService{
    else{try{const result=stops.has('CONSOLIDATION')?{decision:'SKIP' as const,reason:LEGACY_WRITER_STOPPED}:await this.enrichment.evaluateAndWriteMemory(context,turn.content,owner);if(!await this.ledger.completeMemory(execution.id,result,owner))return true;completed.add('MEMORY_WRITE');if(result.decision==='WRITE')freshEvidenceId=result.evidenceId;}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'MEMORY_WRITE',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE');}}}
   // S8A-03 CP2 (QIR-005 v2): the fourth provider effect, AFTER the deterministic MEMORY_WRITE (whose result, fresh
   // Evidence and contract are unchanged) and BEFORE Association. See captureUnderstanding below.
-  // ISR-01 B-6.1 / B-6.2 (0259): Memory capture is CONSOLIDATION's present writer: stopped, it neither claims nor asks.
+  // ISR-01 B-6.1 / B-6.2 (0258): Memory capture is CONSOLIDATION's present writer: stopped, it neither claims nor asks.
   // A capture already durably COMPLETED is still recovered as before (zero provider calls).
   const understanding=await this.captureUnderstanding(execution,effects,completed,budget,context,turn.content,interrupted,stops.has('CONSOLIDATION'));
   if(understanding==='FAILED')return false;
@@ -138,7 +138,7 @@ export class PostResponseIntelligenceDispatcherService{
   if(understanding==='LOST')return true;
   if(understanding==='PROVIDER_BUDGET_EXHAUSTED')return this.providerBudgetExhausted(execution);
   if(understanding==='QUARANTINED')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','UNDERSTANDING_CAPTURE_PROVIDER');
-  // ISR-01 B-6.1 / B-6.2 (0259): everything from here (Association, updates, information gaps, Intent, Candidate, persistence,
+  // ISR-01 B-6.1 / B-6.2 (0258): everything from here (Association, updates, information gaps, Intent, Candidate, persistence,
   // Confidence) is READING_FORMATION's present writer: stopped, the execution ends here, before any of their providers.
   if(stops.has('READING_FORMATION'))return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE',LEGACY_WRITER_STOPPED);
   // A durably COMPLETED ASSOCIATION_PROVIDER carries its own post-authority result, so a redelivery recovers the exact NO_ASSOCIATION or authorized command batch instead of losing it with the process. Recovery is deterministic: a legacy result-less completion, a malformed payload, or a payload bound to different Evidence is INDETERMINATE and quarantines - never a provider replay, never inference. Fresh and recovered Association converge on the same durable-equivalent value, which A2.3c consumes below.
@@ -439,7 +439,7 @@ export class PostResponseIntelligenceDispatcherService{
   if(!this.understanding)return'DONE';
   const durable=effects.find(effect=>effect.effect_key==='UNDERSTANDING_CAPTURE_PROVIDER'&&effect.state==='COMPLETED');
   if(durable){if(!validUnderstandingCaptureResult(durable))return'QUARANTINED';budget.recover('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
-  // ISR-01 B-6.1 / B-6.2 (0259): CONSOLIDATION stopped, a capture not yet durable neither claims nor asks.
+  // ISR-01 B-6.1 / B-6.2 (0258): CONSOLIDATION stopped, a capture not yet durable neither claims nor asks.
   if(stopped)return'DONE';
   let plan:Awaited<ReturnType<PersonalUnderstandingCaptureService['prepare']>>;try{plan=await this.understanding.prepare(context,content);}catch{return'FAILED';}
   if(!plan)return'DONE';

@@ -353,11 +353,11 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // thirteen): the fourteenth call site asks server_cognition_evidence_v1 whether analysis resting on these turns may begin
   // (the immediate-exclusion precheck before any provider request; the commit's own 0236 write fence still decides). A read
   // only: it commits nothing, and the two coordinators above stay the only writers of a semantic chain.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6.1, migration 0259, 2026-12-15; a declared
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6.1, migration 0258, 2026-12-15; a declared
   // re-anchor; was: server_cognition_evidence_v1): the same fourteenth call site asks the MODE-AWARE precheck,
   // server_cognition_legacy_evidence_v1 - 0236's precheck unchanged, then 0252's stop of the INTERPRETATION writer - so a
   // stopped person's analysis asks no provider. Still a read only; still fourteen call sites.
-  assert.ok(repository.includes("'server_cognition_legacy_evidence_v1'"), 'the repository calls the mode-aware 0236 / 0259 cognition evidence precheck');
+  assert.ok(repository.includes("'server_cognition_legacy_evidence_v1'"), 'the repository calls the mode-aware 0236 / 0258 cognition evidence precheck');
   assert.doesNotMatch(repository, /'server_cognition_evidence_v1'/u, 'the repository no longer asks the precheck that ignores the modes');
   assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 14, 'exactly fourteen RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,

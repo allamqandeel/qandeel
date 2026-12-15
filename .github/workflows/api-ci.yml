@@ -1818,13 +1818,13 @@ jobs:
       # catalogue stays EMPTY; N1-N6 disable one live clause each inside a rolled-back transaction.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider binding, erase-now and resume rule (0257) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-binding
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-6 (0259): the complete HELD semantics.
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-6 (0258): the complete HELD semantics.
       # Every present writer asks the person's modes before any provider (mode-aware precheck, stopped-writer read, embedding
       # work reader); Memory capture, information gaps and the indexes are mapped; the attention settlement confirms nothing
       # while RECONCILIATION is ACTIVE / HELD; PERSON revisions are never stopped by HELD; owed work is erased with its
       # conversation, at withdrawal, and once it can no longer be processed lawfully; the stored Replay analysis has a write
       # fence and a writer census; every person command works with every responsibility HELD; ten negative controls.
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 complete HELD semantics (0259) against real PostgreSQL
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 complete HELD semantics (0258) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:held-complete
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

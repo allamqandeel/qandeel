@@ -99,7 +99,7 @@ export class CognitionGateService {
   }
 
   /**
-   * ISR-01 B-6.1 (migration 0259): the responsibilities whose PRESENT (legacy) writer is stopped for this person now - those
+   * ISR-01 B-6.1 (migration 0258): the responsibilities whose PRESENT (legacy) writer is stopped for this person now - those
    * ACTIVE or HELD (0252, DEC-10: under HELD the legacy writer does not resume). A present writer asks it BEFORE any provider
    * request, so a stopped writer pays nothing; the committing transaction's fence still decides. A LEGACY person (every
    * person today) answers the empty set. FAIL-CLOSED: unanswerable stops every present writer (an unreadable mode is HELD).
@@ -185,11 +185,11 @@ export class CognitionGateService {
   }
 }
 
-/** ISR-01 B-6.1 (0259): the responsibilities that replace a present writer (0252's map, completed by 0259). */
+/** ISR-01 B-6.1 (0258): the responsibilities that replace a present writer (0252's map, completed by 0258). */
 export const LEGACY_WRITER_RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'READING_FORMATION'] as const;
 
 /**
- * ISR-01 B-6.1 (migration 0259): the ONE reader of server_legacy_writer_stops_v1 (the gate above and the live call's
+ * ISR-01 B-6.1 (migration 0258): the ONE reader of server_legacy_writer_stops_v1 (the gate above and the live call's
  * attention lane both ask through it). Throws LEGACY_WRITER_STOPS_UNREADABLE on an answer that is not a list of codes; the
  * caller decides what unanswerable means for it (the gate: every writer stopped; the lane: not ready, retried).
  */

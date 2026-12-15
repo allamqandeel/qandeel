@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0259 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round, blocker
+// Real-PostgreSQL verifier for migration 0258 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round, blocker
 // B-6): COMPLETE HELD SEMANTICS - the seven items 0252 left open (DEC-10, DEC-03, DEC-06, DEC-08, DEC-11; contract §4.8,
 // §7.1, §9.3, §9.4; approval annex §4; OD-1). Synthetic data only: no provider is called and no text of any real
 // conversation exists in this file.
@@ -240,7 +240,7 @@ async function newest(ids) {
 }
 
 // ------------------------------------------------------------------------------------------ modes, decisions, owed work
-const setMode = (u, responsibility, mode, reason = 'VERIFY_0259', on = a) =>
+const setMode = (u, responsibility, mode, reason = 'VERIFY_0258', on = a) =>
   on.query('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [u, responsibility, mode, reason]);
 async function fail(u, responsibility, subject) {
   const [r] = await server('SELECT decision_id, mode, held FROM public.server_record_cognitive_failure_v1($1, $2::jsonb)',
@@ -256,7 +256,7 @@ const settle = (u, responsibility, kind, subject) => server('SELECT public.serve
 const precheck = async (u, responsibility, ids) => (await server(`SELECT ${PRECHECK.replace('(uuid,text,uuid[])', '')}($1, $2, $3) AS o`, [u, responsibility, ids]))[0].o;
 const stopsOf = async (u) => (await server('SELECT responsibility FROM public.server_legacy_writer_stops_v1($1)', [u])).map((r) => r.responsibility);
 const revise = async (u, r) => (await server(`SELECT * FROM ${REVISION.replace('(uuid,jsonb)', '')}($1, $2::jsonb)`,
-  [u, JSON.stringify({ revisionId: randomUUID(), kind: 'NAME', author: 'OPERATOR', reasonCode: 'VERIFY_0259', basisRevisionId: null, ...r })]))[0];
+  [u, JSON.stringify({ revisionId: randomUUID(), kind: 'NAME', author: 'OPERATOR', reasonCode: 'VERIFY_0258', basisRevisionId: null, ...r })]))[0];
 const prune = async () => { for (let i = 0; i < 40; i += 1) if (Number((await server('SELECT public.server_prune_cognitive_decisions_v1(1000) AS n'))[0].n) === 0) return; };
 async function oldOwed(u, { session = null, epoch = null, subject = randomUUID(), outcome = 'HELD_OWED' } = {}) {
   await q(`INSERT INTO cognition_private.decision_records (user_id, responsibility, mode, decision_kind, outcome, subject_ids, session_id, consent_epoch, recorded_at)
@@ -270,12 +270,12 @@ const LIVE = 'PERSONAL_LIVE_CALL';
 let liveGateOpened = false;
 async function openLiveGate() {
   if (liveGateOpened) return;
-  await q("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 'verify-0259', 'real-PostgreSQL proof')", [LIVE]);
+  await q("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 'verify-0258', 'real-PostgreSQL proof')", [LIVE]);
   liveGateOpened = true;
 }
 async function closeLiveGate() {
   if (!liveGateOpened) return;
-  await q("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'DISABLED', 'UNSATISFIED', 'verify-0259', 'closed again after the proof')", [LIVE]);
+  await q("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'DISABLED', 'UNSATISFIED', 'verify-0258', 'closed again after the proof')", [LIVE]);
   liveGateOpened = false;
 }
 const srv1 = async (sql, v = []) => (await server(sql, v))[0];
@@ -418,16 +418,16 @@ async function catalogue(report) {
       'the sensitive-inference exclusions belong to no present writer');
     assert.equal(await count(`SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal
       AND t.tgrelid = 'cognition_private.sensitive_inference_exclusions'::regclass`), 0, 'and carry no fence or stop trigger');
-    const work0 = await has(WORK, 'ISR-01 (0236)', 'cognition_private.reading_barred_v1(h.user_id, h.id)', 'ISR-01 (0259, B-6.1)');
-    assert.ok(work0.indexOf('ISR-01 (0236)') < work0.indexOf('ISR-01 (0259, B-6.1)'));
-    const settle0 = await has(SETTLE, 'ISR-01 (0236)', "cognition_private.evidence_fence_v1(v_q.user_id, ARRAY[p_call_id]", 'ISR-01 (0259, B-6.3 / DEC-10)');
-    assert.ok(settle0.indexOf('evidence_fence_v1') < settle0.indexOf('ISR-01 (0259'), 'the stop follows 0236\'s fence');
+    const work0 = await has(WORK, 'ISR-01 (0236)', 'cognition_private.reading_barred_v1(h.user_id, h.id)', 'ISR-01 (0258, B-6.1)');
+    assert.ok(work0.indexOf('ISR-01 (0236)') < work0.indexOf('ISR-01 (0258, B-6.1)'));
+    const settle0 = await has(SETTLE, 'ISR-01 (0236)', "cognition_private.evidence_fence_v1(v_q.user_id, ARRAY[p_call_id]", 'ISR-01 (0258, B-6.3 / DEC-10)');
+    assert.ok(settle0.indexOf('evidence_fence_v1') < settle0.indexOf('ISR-01 (0258'), 'the stop follows 0236\'s fence');
     await has(REVISION, "IF v_mode = 'HELD' AND v_author <> 'PERSON' THEN", "v_resp := CASE WHEN v_author IN ('PERSON', 'OPERATOR') THEN 'STEWARDSHIP' ELSE v_author END;");
     await has(GUARD, 'cognition_private.account_erasure_v1()', "current_setting('cognition.retention_prune', true)", "current_setting('cognition.owed_erasure', true)");
-    await has(PRUNE, 'ISR-01 (0252, DEC-10)', 'ISR-01 (0259, B-6.5)', 'cognition_private.owed_work_void_v1(x)');
+    await has(PRUNE, 'ISR-01 (0252, DEC-10)', 'ISR-01 (0258, B-6.5)', 'cognition_private.owed_work_void_v1(x)');
     const fence = await has(FENCE, 'ISR-01 (0252, DEC-10)');
     assert.ok(fence.indexOf('THEN RETURN NEW; END IF;') < fence.indexOf('ISR-01 (0252, DEC-10)'), 'the person\'s own act is exempt before the stop');
-    // The map: 0252's entries unchanged; 0259's nine relations; the new path's unmapped.
+    // The map: 0252's entries unchanged; 0258's nine relations; the new path's unmapped.
     const map = async (r) => (await one(`SELECT ${MAP.replace('(text)', '')}($1) AS m`, [r])).m;
     for (const [rel, resp] of [['public.conversation_threads', 'INTERPRETATION'], ['voice_private.call_attention_events', 'RECONCILIATION'],
       ['public.hypotheses', 'READING_FORMATION'], ['public.memories', 'CONSOLIDATION'], ['public.memory_subject_attributions', 'CONSOLIDATION'],
@@ -606,7 +606,7 @@ async function commandsUnderHeld(report) {
     const barred = async () => (await one('SELECT cognition_private.reading_barred_v1($1, $2) b', [u, reading])).b;
     assert.equal(await barred(), false, 'fixture: the Reading is not barred before the exclusion');
     const recorded = await server('SELECT * FROM public.server_record_sensitive_inference_exclusions_v1($1, $2::jsonb, $3)',
-      [u, JSON.stringify([{ kind: 'READING', id: reading, categories: ['HEALTH'] }]), 'ISR_0259_SYNTHETIC']);
+      [u, JSON.stringify([{ kind: 'READING', id: reading, categories: ['HEALTH'] }]), 'ISR_0258_SYNTHETIC']);
     assert.deepEqual(recorded.map((r) => [r.subject_kind, r.subject_id]), [['READING', reading]], 'recorded under HELD');
     assert.equal(await barred(), true, 'the excluded Reading is barred at once under HELD');
     assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE user_id = $1 AND outcome = 'HELD_OWED'", [u]), 0, 'nothing of it is owed');
@@ -774,7 +774,7 @@ async function controls(report) {
     await control(async () => {
       await rewrite(REVISION, "  IF v_mode = 'HELD' AND v_author <> 'PERSON' THEN", "  IF v_mode = 'HELD' THEN");
       assert.equal((await rows(`SELECT * FROM ${REVISION.replace('(uuid,jsonb)', '')}($1, $2::jsonb)`, [u, JSON.stringify({ revisionId: randomUUID(), kind: 'NAME',
-        author: 'PERSON', reasonCode: 'VERIFY_0259', basisRevisionId: null, threadId: t, nameText: 'اسم' })]))[0].outcome, 'HELD_OWED');
+        author: 'PERSON', reasonCode: 'VERIFY_0258', basisRevisionId: null, threadId: t, nameText: 'اسم' })]))[0].outcome, 'HELD_OWED');
     });
     assert.equal((await revise(u, { author: 'PERSON', threadId: t, nameText: 'اسم' })).outcome, 'APPLIED');
   });
@@ -859,18 +859,18 @@ async function erase(label = 'E1') {
   }
 }
 
-runVerifier('0259', async (setStage) => {
+runVerifier('0258', async (setStage) => {
   await a.connect(); await b.connect(); await rt.client.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '180s'");
   await b.query("SET lock_timeout = '20s'");
   await rt.q("SET lock_timeout = '20s'"); await rt.q("SET statement_timeout = '180s'");
-  const full = createScenarioReport('0259', {
+  const full = createScenarioReport('0258', {
     query: q,
     // Best-effort restore of the owner connection (outside a transaction ROLLBACK only warns; RESET ROLE cannot fail).
     restore: async () => { await q('ROLLBACK'); await q('RESET ROLE'); },
   });
-  // VERIFY_0259_ONLY=<regex>: run only the matching scenarios (local diagnosis; CI runs all of them).
-  const only = process.env.VERIFY_0259_ONLY ? new RegExp(process.env.VERIFY_0259_ONLY, 'u') : null;
+  // VERIFY_0258_ONLY=<regex>: run only the matching scenarios (local diagnosis; CI runs all of them).
+  const only = process.env.VERIFY_0258_ONLY ? new RegExp(process.env.VERIFY_0258_ONLY, 'u') : null;
   const report = only ? { ...full, section: (name, body) => (only.test(name) ? full.section(name, async () => {
     try { await body(); } catch (e) { console.error(e); throw e; } }) : undefined) } : full;
   setStage('catalogue'); await catalogue(report);

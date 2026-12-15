@@ -62,7 +62,7 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
     expect(untouched.rpc).not.toHaveBeenCalled();
   });
 
-  it('legacyWriterStops (0259): the stopped present writers as the database answers; LEGACY is none; unanswerable or malformed stops all', async () => {
+  it('legacyWriterStops (0258): the stopped present writers as the database answers; LEGACY is none; unanswerable or malformed stops all', async () => {
     const all = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'READING_FORMATION'];
     const rpc = api(() => [{ responsibility: 'CONSOLIDATION' }]);
     expect([...await new CognitionGateService(rpc as never).legacyWriterStops(U)]).toEqual(['CONSOLIDATION']);

@@ -46,7 +46,7 @@ export interface LiveAttentionParts {
   readonly config?: Partial<ProvisionalAttentionConfig>;
   readonly observe?: (callId: string, observation: AttentionObservation) => void;
   readonly signal?: (op: string, outcome: string) => void;
-  /** ISR-01 B-6.1 (0259): is the person's present attention writer (RECONCILIATION) stopped now? Throws when unanswerable. */
+  /** ISR-01 B-6.1 (0258): is the person's present attention writer (RECONCILIATION) stopped now? Throws when unanswerable. */
   readonly legacyWriterStopped?: (userId: string) => Promise<boolean>;
 }
 
@@ -133,7 +133,7 @@ export function signallingAttentionSettlement(
 }
 
 /**
- * ISR-01 B-6.1 / B-6.3 (migration 0259): the person's present attention writer is stopped while RECONCILIATION is ACTIVE or
+ * ISR-01 B-6.1 / B-6.3 (migration 0258): the person's present attention writer is stopped while RECONCILIATION is ACTIVE or
  * HELD (0252's map; DEC-10). One content-free read (codes only). Throws when the database cannot answer.
  */
 export function legacyAttentionWriterStopped(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>): (userId: string) => Promise<boolean> {

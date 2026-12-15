@@ -265,7 +265,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   const fakes = countedBindings(tally);
   const runtime = new kit.ConversationSemanticRuntimeRepository(serverApi);
   // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
-  // before 0236 / 0259. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).
+  // before 0236 / 0258. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).
   if (opt('negative') === 'no-precheck') runtime.readCognitionEvidence = async () => 'PROCEED';
   const signal = new kit.LiveCallAnalysisSignal();
   const worker = new kit.CallAnalysisWorker({
@@ -446,7 +446,7 @@ async function reconcile(emu: PostgrestEmulator, run: Json): Promise<Json> {
   const unstamped = users.filter((t: Json) => t.permitted === null).length;
   if (notQueued > 0 || twice > 0) add('M-ANALYSIS', { committedTurns: users.length, notQueued, queuedMoreThanTwoHalves: twice });
   // Not a mismatch: the queue orders the call's halves whatever the consent (the units are evidence); the worker's mode-aware
-  // precheck (server_cognition_legacy_evidence_v1, 0259) completes a not-permitted half provider-free and the 0236 fence
+  // precheck (server_cognition_legacy_evidence_v1, 0258) completes a not-permitted half provider-free and the 0236 fence
   // refuses any late result. Reported as an observation; M-PROVIDER below reconciles what the worker did with it.
   const observations: Json[] = [];
   if (queuedWhileNotPermitted > 0) observations.push({ kind: 'QUEUED_WHILE_NOT_PERMITTED', halves: queuedWhileNotPermitted });
