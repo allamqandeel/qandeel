@@ -62,6 +62,20 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
     expect(untouched.rpc).not.toHaveBeenCalled();
   });
 
+  it('legacyWriterStops (0258): the stopped present writers as the database answers; LEGACY is none; unanswerable or malformed stops all', async () => {
+    const all = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'READING_FORMATION'];
+    const rpc = api(() => [{ responsibility: 'CONSOLIDATION' }]);
+    expect([...await new CognitionGateService(rpc as never).legacyWriterStops(U)]).toEqual(['CONSOLIDATION']);
+    expect(rpc.rpc).toHaveBeenCalledWith('server_legacy_writer_stops_v1', { p_user_id: U });
+    expect([...await new CognitionGateService(api(() => []) as never).legacyWriterStops(U)]).toEqual([]);
+    for (const answer of [() => { throw new Error('down'); }, () => null, () => [{ responsibility: 'free text' }], () => [{}]]) {
+      expect([...await new CognitionGateService(api(answer) as never).legacyWriterStops(U)].sort()).toEqual([...all].sort());
+    }
+    const untouched = api(() => []);
+    expect([...await new CognitionGateService(untouched as never).legacyWriterStops('not-a-uuid')].sort()).toEqual([...all].sort());
+    expect(untouched.rpc).not.toHaveBeenCalled();
+  });
+
   it('mode: LEGACY by default as the database answers; an unreadable mode is HELD', async () => {
     await expect(new CognitionGateService(api(() => [{ mode: 'LEGACY' }]) as never).mode(U, 'INTERPRETATION')).resolves.toBe('LEGACY');
     await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).mode(U, 'INTERPRETATION')).resolves.toBe('HELD');

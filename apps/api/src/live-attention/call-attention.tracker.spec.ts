@@ -420,3 +420,85 @@ describe('INTEL-RECOVERY-01 C4: the stepped prior-text window', () => {
     expect(steps).toBe(9);
   });
 });
+
+// ISR-01 B-6.1 / B-6.3 (migration 0258, DEC-10): while RECONCILIATION is ACTIVE or HELD for the person the present attention
+// writer is stopped: the lane never becomes ready (no permit, no evaluation, no provider request), and a responsibility held
+// during the call stops it at the next committed turn. The voice path, the permits and the queue are untouched.
+describe('ISR-01 B-6.1: the provisional attention lane of a stopped present writer evaluates nothing', () => {
+  function stoppable(answer: () => Promise<boolean>) {
+    const store = new InMemoryAttentionStore();
+    const evaluator = new FakeAttentionEvaluator();
+    const timers = new ManualTimers();
+    const signals: string[] = [];
+    let permitsAsked = 0;
+    const permits: BackgroundPermitGate = { acquire: async () => { permitsAsked += 1; return { waitedMs: 0, release: async () => undefined }; } };
+    const tracker = new CallAttentionTracker({
+      userId: 'u1', callId: 'c1', epoch: 1, evaluator, store, permits, captureClock: () => 2_000, now: () => 1_000_000, timers,
+      signal: (op, outcome) => signals.push(`${op}:${outcome}`), legacyWriterStopped: answer,
+    });
+    return { tracker, evaluator, timers, signals, permitsAsked: () => permitsAsked };
+  }
+
+  it('stopped when the call starts: FENCED before ready - no permit asked, nothing evaluated', async () => {
+    const h = stoppable(async () => true);
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'نعم', 400, 800);
+    h.tracker.turnCommitted();
+    await flush();
+    expect(h.tracker.snapshot()).toMatchObject({ ready: false, stopped: 'FENCED' });
+    expect(h.permitsAsked()).toBe(0);
+    expect(h.evaluator.inputs).toHaveLength(0);
+  });
+
+  it('NEGATIVE CONTROL: not stopped (LEGACY) - the same evidence is evaluated as before', async () => {
+    const h = stoppable(async () => false);
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'نعم', 400, 800);
+    await flush();
+    expect(h.tracker.snapshot()).toMatchObject({ ready: true, stopped: null });
+    expect(h.evaluator.inputs).toHaveLength(1);
+  });
+
+  it('held during the call: the next committed turn stops the lane; later evidence is never evaluated', async () => {
+    let stopped = false;
+    const h = stoppable(async () => stopped);
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'first', 0, 500);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(1);
+    stopped = true;
+    h.tracker.turnCommitted();
+    await flush();
+    expect(h.tracker.snapshot().stopped).toBe('FENCED');
+    h.tracker.evidence('USER', 'second', 600, 900);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(1);
+  });
+
+  it('unanswerable at the start: never ready until it answers (retried); unanswerable on a turn: signalled, the commit fence still decides', async () => {
+    let calls = 0;
+    const h = stoppable(async () => { calls += 1; if (calls === 1 || calls === 3) throw new Error('down'); return false; });
+    const starting = h.tracker.start();
+    await flush();
+    expect(h.tracker.snapshot().ready).toBe(false);
+    expect(h.signals).toContain('attention:state_unavailable');
+    h.timers.fire();
+    await starting;
+    expect(h.tracker.snapshot()).toMatchObject({ ready: true, stopped: null });
+    h.tracker.turnCommitted();
+    await flush();
+    expect(h.signals).toContain('attention:legacy_stop_unavailable');
+    expect(h.tracker.snapshot().stopped).toBeNull();
+  });
+});
+
+describe('ISR-01 B-6.1: the production lane asks the database which present writers are stopped', () => {
+  it('stopped only while RECONCILIATION is among them; an unreadable answer throws (the lane retries at its start)', async () => {
+    const { legacyAttentionWriterStopped } = await import('./live-attention.provider');
+    const ask = (rows: unknown) => legacyAttentionWriterStopped({ rpc: jest.fn(async () => rows) as never });
+    await expect(ask([{ responsibility: 'RECONCILIATION' }])('u1')).resolves.toBe(true);
+    await expect(ask([{ responsibility: 'INTERPRETATION' }])('u1')).resolves.toBe(false);
+    await expect(ask([])('u1')).resolves.toBe(false);
+    await expect(ask(null)('u1')).rejects.toThrow('LEGACY_WRITER_STOPS_UNREADABLE');
+  });
+});

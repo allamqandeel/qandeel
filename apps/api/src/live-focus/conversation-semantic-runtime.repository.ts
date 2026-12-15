@@ -91,6 +91,8 @@ export interface ConversationSemanticRuntimeBoundary {
   /**
    * ISR-01 WP1.0 (0236): may analysis resting on these turns begin now (PROCEED), or would the write fence of the commit
    * refuse it? A precheck before any provider request; the commit's own fence decides. Never content.
+   * ISR-01 B-6.1 (0258): mode-aware - while INTERPRETATION is ACTIVE or HELD for the person its present writer is stopped
+   * (DISCARD_LEGACY_WRITER_STOPPED), so the analysis completes provider-free and pays nothing.
    */
   readCognitionEvidence?(request: { userId: string; evidenceIds: readonly string[] }): Promise<string>;
 }
@@ -308,7 +310,10 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
   }
 
   async readCognitionEvidence(request: { userId: string; evidenceIds: readonly string[] }): Promise<string> {
-    const outcome = await this.serviceApi.rpc<unknown>('server_cognition_evidence_v1', { p_user_id: request.userId, p_evidence_ids: [...new Set(request.evidenceIds)] });
+    // ISR-01 B-6.1 (0258): 0236's precheck, then the stop of the present interpretation writer (INTERPRETATION ACTIVE / HELD).
+    const outcome = await this.serviceApi.rpc<unknown>('server_cognition_legacy_evidence_v1', {
+      p_user_id: request.userId, p_responsibility: 'INTERPRETATION', p_evidence_ids: [...new Set(request.evidenceIds)],
+    });
     return typeof outcome === 'string' ? outcome : 'UNAVAILABLE';
   }
 

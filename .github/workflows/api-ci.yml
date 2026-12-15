@@ -1818,6 +1818,14 @@ jobs:
       # catalogue stays EMPTY; N1-N6 disable one live clause each inside a rolled-back transaction.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider binding, erase-now and resume rule (0257) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-binding
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-6 (0258): the complete HELD semantics.
+      # Every present writer asks the person's modes before any provider (mode-aware precheck, stopped-writer read, embedding
+      # work reader); Memory capture, information gaps and the indexes are mapped; the attention settlement confirms nothing
+      # while RECONCILIATION is ACTIVE / HELD; PERSON revisions are never stopped by HELD; owed work is erased with its
+      # conversation, at withdrawal, and once it can no longer be processed lawfully; the stored Replay analysis has a write
+      # fence and a writer census; every person command works with every responsibility HELD; ten negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 complete HELD semantics (0258) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:held-complete
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0259): B-1 the SET-BASED read bar - one inlinable
       # relation of the person's barred ids (with 0255's excluded sensitive inferences and 0256's open-run kept topics /
       # Memories), anti-joined once per query by every reader that barred per item, and by the reply's topic names; the per-item

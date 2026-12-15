@@ -70,6 +70,10 @@ const OWED_FN = SERVER[1];
 // ISR-01 0252 (DEC-10) adds the two mode readers of the HELD semantics: the present writer's stop (read by 0236's fences)
 // and the owed-evidence trigger. They are listed only once 0252 is installed (see owedEvidenceInstalled).
 const MODE_READERS_0252 = ['cognition_private.legacy_writer_stopped_v1', 'cognition_private.record_held_evidence_owed_v1'];
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6, 2026-12-15; a declared re-anchor): 0258's
+// stopped-writer read (the mode-aware precheck of every present writer, before any provider) reads the person's modes; it
+// is listed only once 0258 is installed. The census is not loosened: every other mode reader is still named exactly.
+const MODE_READERS_0258 = ['cognition_private.legacy_stopped_responsibilities_v1'];
 const MODE_READERS = ['cognition_private.change_mode_v1', 'cognition_private.hold_on_repeated_failure_v1', 'cognition_private.knowledge_mode_active_v1',
   'cognition_private.shadow_legacy_identity_ownership_v1',
   'public.server_activation_mode_v1', 'public.server_claim_knowledge_index_work_v1', 'public.server_hold_cognitive_responsibility_v1', 'public.server_read_conversation_episodes_v1', 'public.server_read_unit_hearing_v1',
@@ -244,6 +248,7 @@ const owed = async (u, responsibility = 'INTERPRETATION') =>
 const owedItems = async (u, responsibility) => (await owed(u, responsibility)).map((r) => r.subject_ids[0]);
 /** ISR-01 0252 (DEC-10): whether a person's turn committed during HELD is recorded as owed work (and the legacy writer stops). */
 const owedEvidenceInstalled = async () => (await one("SELECT to_regprocedure('cognition_private.record_held_evidence_owed_v1()') IS NOT NULL AS x")).x;
+const heldCompleteInstalled = async () => (await one("SELECT to_regprocedure('cognition_private.legacy_stopped_responsibilities_v1(uuid)') IS NOT NULL AS x")).x;
 
 // ---------------------------------------------------------------------------------------------- evidence items (0238)
 const ref = (unit, owner = 'STATED') => ({ cuId: unit.id, owner });
@@ -327,7 +332,8 @@ async function catalogue(report) {
   await report.section('C1 the present path reads no mode: every function reading a person\'s mode is the new path\'s', async () => {
     const readers = (await rows(`SELECT DISTINCT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                   WHERE p.prosrc ~ 'activation_modes|server_activation_mode_v1' ORDER BY 1`)).map((r) => r.f);
-    assert.deepEqual(readers, [...MODE_READERS, ...(await owedEvidenceInstalled() ? MODE_READERS_0252 : [])].sort(), 'a mode change can change only what these functions do');
+    assert.deepEqual(readers, [...MODE_READERS, ...(await owedEvidenceInstalled() ? MODE_READERS_0252 : []), ...(await heldCompleteInstalled() ? MODE_READERS_0258 : [])].sort(),
+      'a mode change can change only what these functions do');
   });
 }
 

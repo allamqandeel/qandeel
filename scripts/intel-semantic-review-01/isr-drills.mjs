@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 // ISR-01 WP1.1 (0253, provisional number): the revision readers' verifier runs the merge / retirement drills on synthetic rows.
-const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0246', '0253'];
+const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0246', '0253', '0258'];
 /** The Jest specs of apps/api that hold the drills' API scenarios (run once, in band). */
 const API_SPECS = [
   'src/cognition/person-cache-purge.spec.ts',
@@ -45,6 +45,9 @@ const API_SPECS = [
   'src/conversation/conversation-orchestrator.service.spec.ts',
   'src/cognition/in-process-cache.census.spec.ts',
   'src/conversation/live-call-capability-read.spec.ts',
+  // ISR-01 ARC 1 Final Corrective Round B-6.1 / B-6.3 (0258): the gate's stopped-writer read and the attention lane's stop.
+  'src/cognition/cognition.spec.ts',
+  'src/live-attention/call-attention.tracker.spec.ts',
 ];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -79,6 +82,8 @@ export const DRILLS = {
     contract: ['§4.6 s.5', '§4.6 s.6', 'PO-2', 'CB-5'],
     scenarios: {
       '0236': ['W4', 'W5', 'F1'], '0237': ['D2'],
+      // ISR-01 ARC 1 Final Corrective Round B-6.6 (0258): the stored Replay analysis is write-fenced, with a writer census.
+      '0258': ['X1', 'X2', 'N10'],
       api: ['A1-P4-K0', 'every class-level Map / Set / WeakMap is in the reviewed census', 'A1-P4-K1', 'A1-P4-K2', 'A1-P4-K3', 'A1-P4-K4', 'A1-P4-K5', 'A1-P4-K6', 'A1-P4-K7', 'A1-P4-I1',
         'the fallback after a failed read keeps the states and drops the topics the fresh read had named',
         'ISR-01 A1-P4: an ERASED account leaves the caches of this process at once',
@@ -99,8 +104,12 @@ export const DRILLS = {
       'DEC-11 late results / PO §3 in-flight (text exchange and call halves)': ['api establishment: half', 'api establishment: exchange', 'api runtime repository 47d'],
       'DEC-11 late results / PO §3 in-flight (live attention, embedding)': ['api call attention FENCED', 'api A1-P4-I1'],
       'PO-2 / CB-5 no return': ['0236 F1'],
+      'Replay analysis (B-6.6): the stored analytical projection and cut assessments of a barred conversation cannot be written': ['0258 X1', '0258 X2 (writer census)', '0258 N10'],
     },
-    notApplicable: ['Replay analysis has no writer: Replay\'s moment analysis is computed at read time through 0236\'s read filter (7i), so no late result exists'],
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6.6, 2026-12-15; a declared re-anchor): Replay's
+    // moment analysis is read through 0236's read filter, but its analytical projection and cut assessments ARE stored by three
+    // writers (0258's census X2); they are now write-fenced (X1, N10), so the item is covered, no longer "not applicable".
+    notApplicable: [],
     uncovered: [],
     // Closed at integration (2026-12-15): the call's LAST_KNOWN_GOOD reading keeps only the capability states and never names a
     // topic, so another instance's un-purged copy cannot speak a deleted topic. The retry replay commits only through the 0236
@@ -113,6 +122,8 @@ export const DRILLS = {
     scenarios: {
       '0235': ['R1', 'R2', 'N1'], '0236': ['W1', 'P2', 'N1', 'N2'], '0237': ['D1', 'D3', 'L1', 'N1', 'N4'], '0238': ['F1'], '0239': ['N1'],
       '0240': ['R1', 'R2', 'N2'], '0241': ['P5L', 'A1-R3'],
+      // B-6.5 (0258): owed work is erased with its conversation, at withdrawal, and once no longer lawfully processable.
+      '0258': ['O2', 'O3', 'O4', 'O5', 'N6', 'N7', 'N8', 'N9'],
     },
     notApplicable: [],
     uncovered: [],
@@ -121,7 +132,18 @@ export const DRILLS = {
   'A1-R1': {
     title: 'ACTIVE -> HELD -> ACTIVE mid-conversation: no evidence lost; owed work processed; nothing duplicated',
     contract: ['§9.4 drill A1-R1', 'CB-7'],
-    scenarios: { '0241': ['A1-R1', 'H1', 'H2', 'H5', 'H6', 'O1', 'N1', 'N2', 'N3'] },
+    scenarios: {
+      '0241': ['A1-R1', 'H1', 'H2', 'H5', 'H6', 'O1', 'N1', 'N2', 'N3'],
+      // B-6.1 - B-6.4 and the PO rule (0258): the stopped writers ask no provider, the completed map, the attention
+      // settlement, PERSON revisions, every person command under HELD, owed work offered after the return to ACTIVE.
+      '0258': ['P1', 'P2', 'M1', 'A1', 'R1', 'K1', 'K2', 'O1', 'N1', 'N2', 'N3', 'N4', 'N5'],
+      api: ['CONSOLIDATION stopped: no Memory write and no capture', 'READING_FORMATION stopped: the execution ends SKIPPED',
+        'an unanswerable gate stops every present writer (fail-closed)', 'NEGATIVE CONTROL: nothing stopped (LEGACY)',
+        'names INTERPRETATION and the de-duplicated evidence', 'legacyWriterStops (0258)',
+        'stopped when the call starts: FENCED before ready', 'held during the call: the next committed turn stops the lane',
+        'unanswerable at the start: never ready until it answers', 'NEGATIVE CONTROL: not stopped (LEGACY)',
+        'stopped only while RECONCILIATION is among them'],
+    },
     notApplicable: [],
     uncovered: [],
     pending: [],

@@ -98,6 +98,23 @@ export class CognitionGateService {
     }
   }
 
+  /**
+   * ISR-01 B-6.1 (migration 0258): the responsibilities whose PRESENT (legacy) writer is stopped for this person now - those
+   * ACTIVE or HELD (0252, DEC-10: under HELD the legacy writer does not resume). A present writer asks it BEFORE any provider
+   * request, so a stopped writer pays nothing; the committing transaction's fence still decides. A LEGACY person (every
+   * person today) answers the empty set. FAIL-CLOSED: unanswerable stops every present writer (an unreadable mode is HELD).
+   */
+  async legacyWriterStops(userId: string): Promise<ReadonlySet<string>> {
+    const all = new Set<string>(LEGACY_WRITER_RESPONSIBILITIES);
+    if (!UUID.test(userId)) return all;
+    try {
+      return await readLegacyWriterStops(this.serverApi, userId);
+    } catch {
+      this.logger.warn('legacy writer stops unavailable: no present writer begins');
+      return all;
+    }
+  }
+
   async mode(userId: string, responsibility: CognitiveResponsibility): Promise<ActivationMode> {
     try {
       const rows = await this.serverApi.rpc<{ mode: string }[]>('server_activation_mode_v1', { p_user_id: userId, p_responsibility: responsibility });
@@ -166,6 +183,20 @@ export class CognitionGateService {
     const id = await this.serverApi.rpc<string>('server_record_cognitive_decision_v1', { p_user_id: userId, p_record: decision });
     return id;
   }
+}
+
+/** ISR-01 B-6.1 (0258): the responsibilities that replace a present writer (0252's map, completed by 0258). */
+export const LEGACY_WRITER_RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'READING_FORMATION'] as const;
+
+/**
+ * ISR-01 B-6.1 (migration 0258): the ONE reader of server_legacy_writer_stops_v1 (the gate above and the live call's
+ * attention lane both ask through it). Throws LEGACY_WRITER_STOPS_UNREADABLE on an answer that is not a list of codes; the
+ * caller decides what unanswerable means for it (the gate: every writer stopped; the lane: not ready, retried).
+ */
+export async function readLegacyWriterStops(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>, userId: string): Promise<ReadonlySet<string>> {
+  const rows = await serviceApi.rpc<{ responsibility: string }[]>('server_legacy_writer_stops_v1', { p_user_id: userId });
+  if (!Array.isArray(rows) || rows.some((r) => typeof r?.responsibility !== 'string' || !CODE.test(r.responsibility))) throw new Error('LEGACY_WRITER_STOPS_UNREADABLE');
+  return new Set(rows.map((r) => r.responsibility));
 }
 
 export const EVIDENCE_OUTCOMES = ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'] as const;

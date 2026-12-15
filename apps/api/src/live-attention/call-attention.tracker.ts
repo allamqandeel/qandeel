@@ -52,6 +52,12 @@ export interface CallAttentionTrackerDeps {
   readonly timers?: { readonly set: (fn: () => void, ms: number) => unknown; readonly clear: (handle: unknown) => void };
   /** INTEL-LIVE-01 CP2: towards the phone (protocol v3); absent where nothing listens. */
   readonly disclose?: (disclosure: LiveCallAttentionDisclosure) => LiveCallAttentionDelivery;
+  /**
+   * ISR-01 B-6.1 / B-6.3 (migration 0258): is the present attention writer (RECONCILIATION) stopped for the person now -
+   * ACTIVE or HELD (DEC-10)? Asked before the lane is ready and on every committed turn, so a stopped lane evaluates
+   * nothing and pays nothing. Throws when it cannot answer. Absent: never stopped here (the commit's fence still decides).
+   */
+  readonly legacyWriterStopped?: () => Promise<boolean>;
 }
 
 /**
@@ -192,6 +198,7 @@ export class CallAttentionTracker {
   /** A turn was committed: the Threads it may have bound are re-read; a degraded lane accounts for what it did not evaluate. */
   turnCommitted(): void {
     if (this.stopped || !this.ready) return;
+    void this.checkLegacyStop();
     void this.refreshThreads();
     if (this.degraded) void this.flushDegraded();
     // CP2: the turn's settlement will close what the phone shows of it; on this instance it is signalled (`settled`).
@@ -251,6 +258,11 @@ export class CallAttentionTracker {
           this.stop('CALL_ENDED');
           return;
         }
+        // ISR-01 B-6.1 (0258): a stopped present writer never becomes ready: no evaluation, no provider request.
+        if (this.deps.legacyWriterStopped && await this.deps.legacyWriterStopped()) {
+          this.stop('FENCED');
+          return;
+        }
         for (const s of state) this.adopt(s.track, s.accountedToClockMs, s.openSubjects);
         await this.refreshThreads();
         if (this.stopped) return;
@@ -263,6 +275,20 @@ export class CallAttentionTracker {
         this.deps.signal?.('attention', 'state_unavailable');
         await new Promise<void>((resolve) => this.timers.set(resolve, Math.min(this.config.backoffMs, this.config.permitRetryMs * 2 ** attempt)));
       }
+    }
+  }
+
+  /**
+   * ISR-01 B-6.1 (0258): a responsibility put in ACTIVE or HELD during the call stops the lane at the next committed turn
+   * (the evaluation in flight is abandoned; its late result would be refused by the commit's fence). An unanswerable check
+   * changes nothing here: the commit's own fence still refuses every write of a stopped writer.
+   */
+  private async checkLegacyStop(): Promise<void> {
+    if (!this.deps.legacyWriterStopped) return;
+    try {
+      if (await this.deps.legacyWriterStopped()) this.stop('FENCED');
+    } catch {
+      this.deps.signal?.('attention', 'legacy_stop_unavailable');
     }
   }
 

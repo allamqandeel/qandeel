@@ -333,10 +333,20 @@ async function catalogue(report) {
       FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE NOT t.tgisinternal AND t.tgfoid = $1::regprocedure ORDER BY 1`, [FENCE]);
     const byResp = (r) => mapped.filter((m) => m.resp === r).length;
-    assert.deepEqual([byResp('INTERPRETATION'), byResp('RECONCILIATION'), byResp('READING_FORMATION'), byResp(null)], [16, 1, 6, 13],
-      '16 interpretation tables, the attention events, 6 Reading tables; 13 others (Memory capture, gaps, indexes and the new path) unmapped');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6, 2026-12-15; a declared re-anchor): 0258 maps
+    // what 0252 left unmapped - Memory capture (5 tables, CONSOLIDATION), information gaps and the Reading retrieval keys /
+    // terms (READING_FORMATION), the Reading meaning index (the retrieval responsibility: reply_retrieval_responsibility_v1()).
+    // 0252's own 23 entries are asserted unchanged and the new path's tables stay unmapped; once 0258 is installed exactly
+    // four relations (the new path's) remain unmapped. Nothing is loosened: every count is still exact.
+    const heldComplete = (await one("SELECT to_regprocedure('cognition_private.legacy_stopped_responsibilities_v1(uuid)') IS NOT NULL AS x")).x;
+    const index = heldComplete ? (await one('SELECT cognition_private.reply_retrieval_responsibility_v1() AS r')).r : null;
+    if (heldComplete) assert.equal(mapped.find((m) => m.r === 'reading_embeddings')?.resp, index, 'the meaning index follows the retrieval responsibility');
+    assert.deepEqual([byResp('INTERPRETATION'), byResp('RECONCILIATION'), byResp('READING_FORMATION'), byResp('CONSOLIDATION'), byResp(null)],
+      heldComplete ? [16 + (index === 'INTERPRETATION' ? 1 : 0), 1, 9, 5, 4] : [16, 1, 6, 0, 13],
+      heldComplete ? "0252's 23 entries and 0258's 9 (Memory capture, gaps, Reading keys / terms, the meaning index); the new path's 4 unmapped"
+        : '16 interpretation tables, the attention events, 6 Reading tables; 13 others (Memory capture, gaps, indexes and the new path) unmapped');
     for (const fresh of ['cognition_private.evidence_items', 'cognition_private.evidence_references', 'cognition_private.understanding_revisions',
-      'cognition_private.knowledge_embeddings', 'public.memories']) assert.equal(mapped.find((m) => m.r === fresh)?.resp ?? null, null, `${fresh} is not a stopped legacy table`);
+      'cognition_private.knowledge_embeddings', ...(heldComplete ? [] : ['public.memories'])]) assert.equal(mapped.find((m) => m.r === fresh)?.resp ?? null, null, `${fresh} is not a stopped legacy table`);
   });
 }
 
