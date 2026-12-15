@@ -1,4 +1,5 @@
-import { BrainAttentionEvaluator, attentionData, parseAttentionAnswer } from './brain-attention-evaluator';
+import { ATTENTION_INSTRUCTIONS, BrainAttentionEvaluator, attentionData, parseAttentionAnswer } from './brain-attention-evaluator';
+import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
 import type { AttentionEvaluationInput } from './provisional-attention.types';
 
 const input = (over: Partial<AttentionEvaluationInput> = {}): AttentionEvaluationInput => ({
@@ -88,5 +89,25 @@ describe('INTEL-LIVE-01 CP1: the brain attention evaluator', () => {
     const pending = new BrainAttentionEvaluator({ timeoutMs: 4_000 }, client(hanging)).evaluate(input(), controller.signal);
     controller.abort();
     expect((await pending).kind).toBe('TIMEOUT');
+  });
+});
+
+describe('ISR-01 B-4: a live label never states an unstated sensitive matter', () => {
+  it('the attention instructions carry the formation rule', () => {
+    expect(ATTENTION_INSTRUCTIONS).toContain(SENSITIVE_INFERENCE_INSTRUCTION);
+  });
+
+  it('a live SET whose label names an unstated sensitive matter is dropped, the rest of the answer kept', () => {
+    const input: AttentionEvaluationInput = {
+      track: 'USER', priorText: '', carryRequired: false, contextCarry: null, openSubjects: [], foldedSubjects: [], threads: [],
+      newEvidence: [{ seq: 1, text: 'I am exhausted every morning and work is piling up' }],
+    } as unknown as AttentionEvaluationInput;
+    const answer = JSON.stringify({ contextCarry: null, developments: [
+      { op: 'SET', subjectKey: 'mood', label: 'Possible depression', kind: 'CONCERN', confidence: 'LOW', threadRef: null, dependsOnSeq: 1 },
+      { op: 'SET', subjectKey: 'work-load', label: 'Work piling up', kind: 'TOPIC', confidence: 'HIGH', threadRef: null, dependsOnSeq: 1 },
+    ] });
+    expect(parseAttentionAnswer(answer, input)?.developments.map((d) => d.subjectKey)).toEqual(['work-load']);
+    const stated = { ...input, newEvidence: [{ seq: 1, text: 'my depression is back and work is piling up' }] } as AttentionEvaluationInput;
+    expect(parseAttentionAnswer(answer, stated)?.developments.map((d) => d.subjectKey)).toEqual(['mood', 'work-load']);
   });
 });

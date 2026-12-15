@@ -1,6 +1,6 @@
 -- =====================================================================================================================
 -- 0259 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, blocker B-6: COMPLETE HELD SEMANTICS.
---        The seven items 0252 left open (provisional number; the integrator assigns the final one).
+--        The seven items 0252 left open (its final integration number, confirmed 2026-12-15).
 --
 -- Authority (binding order): the Final Corrective Decisions (2026-12-15) B-6 and its three rules ("under HELD the legacy
 -- writer does not resume automatically; the person's correction and deletion commands are never disabled because a
@@ -46,6 +46,9 @@
 --                            follows it with no further edit).
 --       The person's own acts stay exempt BEFORE the stop (0236's CONTEXT_ONLY: an explicit "remember", a correction, a
 --       FORGET write no post-response owner token), so a held responsibility never stops a command of the person.
+--       NOT MAPPED, deliberately: B-4's sensitive-inference exclusions (0255, cognition_private.sensitive_inference_exclusions,
+--       and its SENSITIVE_INFERENCE_CHECK / _REEVALUATION decision records) - a protection that only REMOVES use of an
+--       inference, like a deletion; HELD never keeps a sensitive inference in use, so it keeps running (verify-0259 C0 / K2).
 -- B-6.3 LIVE ATTENTION SETTLEMENT STOPS. 0204's settlement (also the sweep) confirmed an open attention subject to its
 --       topic whenever 0236's fence proceeded - the legacy reconciliation writing topic knowledge under HELD. Now, while
 --       RECONCILIATION is ACTIVE or HELD, an open subject is EXPIRED (the knowledge-free outcome 0236 already uses for a

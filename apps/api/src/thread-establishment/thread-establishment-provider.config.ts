@@ -21,7 +21,8 @@ export const THREAD_ESTABLISHMENT_MAX_RETRIES = 0 as const;
  * travels in the instruction (DeepSeek JSON Output), so the identity changed.
  */
 // INTEL-RECOVERY-01 (C1 / C2): v2 adds the topic name, the relations to known topics and the sub-topic guidance.
-export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v2';
+// v3 (ISR-01 ARC 1 Final Corrective Round, B-4, 2026-12-15): the sensitive-inference formation rule joins the instruction.
+export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v3';
 
 export interface ThreadEstablishmentBrainConfig extends BrainRoleConfig {
   timeoutMs: number;

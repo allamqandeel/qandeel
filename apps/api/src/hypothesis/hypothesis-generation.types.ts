@@ -91,6 +91,8 @@ export type HypothesisCandidateRejectionReason =
   | 'EVIDENCE_ROLE_CONFLICT'
   /** MEM-AR-01C CC-H1: the candidate cites no eligible supporting Evidence. */
   | 'NO_SUPPORTING_EVIDENCE'
+  /** ISR-01 B-4: the candidate names a sensitive matter its supporting Evidence (the person's own words) does not state. */
+  | 'SENSITIVE_INFERENCE_NOT_STATED'
   | SubjectGroundingRejectionReason
   | ReadingRelationshipRejectionReason;
 

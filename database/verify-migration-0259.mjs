@@ -417,6 +417,11 @@ async function catalogue(report) {
     const has = async (fn, ...marks) => { const s = await src(fn); for (const m of marks) assert.ok(s.includes(m), `${fn}: ${m}`); return s; };
     await has(MAP, "WHEN p_relation = 'voice_private.call_attention_events' THEN 'RECONCILIATION'", "THEN 'CONSOLIDATION'",
       "WHEN p_relation = 'public.reading_embeddings' THEN cognition_private.reply_retrieval_responsibility_v1()");
+    // B-4's exclusions (0255) are a protection, not a present writer: unmapped (HELD never stops them) and unfenced.
+    assert.equal((await one("SELECT cognition_private.legacy_writer_responsibility_v1('cognition_private.sensitive_inference_exclusions') r")).r, null,
+      'the sensitive-inference exclusions belong to no present writer');
+    assert.equal(await count(`SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal
+      AND t.tgrelid = 'cognition_private.sensitive_inference_exclusions'::regclass`), 0, 'and carry no fence or stop trigger');
     const work0 = await has(WORK, 'ISR-01 (0236)', 'cognition_private.reading_barred_v1(h.user_id, h.id)', 'ISR-01 (0259, B-6.1)');
     assert.ok(work0.indexOf('ISR-01 (0236)') < work0.indexOf('ISR-01 (0259, B-6.1)'));
     const settle0 = await has(SETTLE, 'ISR-01 (0236)', "cognition_private.evidence_fence_v1(v_q.user_id, ARRAY[p_call_id]", 'ISR-01 (0259, B-6.3 / DEC-10)');
@@ -593,6 +598,22 @@ async function commandsUnderHeld(report) {
     const now = (await server('SELECT * FROM public.server_erase_cognitive_understanding_now_v1($1, $2)', [w, randomUUID()]))[0];
     assert.deepEqual([now.outcome, now.run_state], ['ERASED', 'ERASED'], 'the 0250 erase-now under HELD');
     for (const r of RESPONSIBILITIES) assert.equal((await server('SELECT mode FROM public.server_activation_mode_v1($1, $2)', [u, r]))[0].mode, 'HELD', 'no command moves a mode');
+  });
+  // B-4 (0255) under HELD: the sensitive-inference exclusion is a protection that only REMOVES use (DEC-10: corrections,
+  // deletions and consents persist; a HELD responsibility never keeps a sensitive inference in use). It is not a present
+  // writer of knowledge, so HELD keeps it running: recorded and binding at once with every responsibility HELD.
+  await report.section('K2 every responsibility HELD: the sensitive-inference exclusion (0255) is still recorded and bars the Reading at once', async () => {
+    const u = await granted();
+    for (const r of RESPONSIBILITIES) await setMode(u, r, 'HELD');
+    const s = await newSession(u);
+    const reading = await personReading(u, s);
+    const barred = async () => (await one('SELECT cognition_private.reading_barred_v1($1, $2) b', [u, reading])).b;
+    assert.equal(await barred(), false, 'fixture: the Reading is not barred before the exclusion');
+    const recorded = await server('SELECT * FROM public.server_record_sensitive_inference_exclusions_v1($1, $2::jsonb, $3)',
+      [u, JSON.stringify([{ kind: 'READING', id: reading, categories: ['HEALTH'] }]), 'ISR_0259_SYNTHETIC']);
+    assert.deepEqual(recorded.map((r) => [r.subject_kind, r.subject_id]), [['READING', reading]], 'recorded under HELD');
+    assert.equal(await barred(), true, 'the excluded Reading is barred at once under HELD');
+    assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE user_id = $1 AND outcome = 'HELD_OWED'", [u]), 0, 'nothing of it is owed');
   });
 }
 
