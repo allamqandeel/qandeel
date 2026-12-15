@@ -151,8 +151,12 @@ export function decodeTopicKnowledgePage(value: unknown, threadId: string, limit
   const thread = exact(page.thread, ['id', 'name', 'origin']);
   if (thread === null || thread.id !== threadId) return null;
   const name = decodeName(thread.name);
-  const origin = exact(thread.origin, ['sessionId', 'sp']);
-  if (name === null || origin === null || !uuid(origin.sessionId) || typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1) return null;
+  if (name === null) return null;
+  // ISR-01 B-2 / DEC-14 (migration 0255): a topic kept after its founding conversation was deleted has no origin (null).
+  if (thread.origin !== null) {
+    const origin = exact(thread.origin, ['sessionId', 'sp']);
+    if (origin === null || !uuid(origin.sessionId) || typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1) return null;
+  }
   const readings: TopicKnowledgeReading[] = [];
   const seen = new Set<string>();
   for (const item of page.readings) {

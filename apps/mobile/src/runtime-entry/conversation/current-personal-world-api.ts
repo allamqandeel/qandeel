@@ -62,8 +62,9 @@ function decodeThread(value: unknown): CurrentPersonalThread | null {
   if (row === null) return null;
   const home = exact(row.home, ['x', 'y']);
   const name = exact(row.name, ['text', 'source']);
-  const origin = exact(row.origin, ['sessionId', 'sp']);
-  if (home === null || name === null || origin === null) return null;
+  // ISR-01 B-2 / DEC-14 (migration 0255): a topic kept after its founding conversation was deleted has no origin (null).
+  const origin = row.origin === null ? null : exact(row.origin, ['sessionId', 'sp']);
+  if (home === null || name === null || (row.origin !== null && origin === null)) return null;
   if (typeof row.id !== 'string' || row.id === '') return null;
   if (typeof home.x !== 'string' || typeof home.y !== 'string' || !INTEGER_TEXT.test(home.x) || !INTEGER_TEXT.test(home.y)) return null;
   const source = name.source;
@@ -72,13 +73,13 @@ function decodeThread(value: unknown): CurrentPersonalThread | null {
   if (text !== null && typeof text !== 'string') return null;
   // The name is a closed pair: text exactly when it has a source.
   if ((source === 'NONE') !== (text === null) || text === '') return null;
-  if (typeof origin.sessionId !== 'string' || origin.sessionId === '') return null;
-  if (typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1) return null;
+  if (origin !== null && (typeof origin.sessionId !== 'string' || origin.sessionId === '')) return null;
+  if (origin !== null && (typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1)) return null;
   return {
     id: row.id,
     home: { x: home.x, y: home.y },
     name: { text: text as string | null, source: source as ThreadNameSource },
-    origin: { sessionId: origin.sessionId, sp: origin.sp },
+    origin: origin === null ? null : { sessionId: origin.sessionId as string, sp: origin.sp as number },
   };
 }
 

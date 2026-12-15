@@ -985,7 +985,9 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   const [contentHeight, setContentHeight] = useState(0);
   const overflows = contentHeight > room + 0.5;
   // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: where it began, inside that conversation's analysis, the topic inspected and framed.
-  const openSource = thread === null ? null : () => onOpenTopic(thread.id, thread.origin.sessionId, thread.origin.sp);
+  // ISR-01 B-2 / DEC-14: a topic whose founding conversation was deleted has no origin, so no source to open.
+  const source = thread === null ? null : thread.origin;
+  const openSource = thread === null || source === null ? null : () => onOpenTopic(thread.id, source.sessionId, source.sp);
   return (
     <>
       <CosmosSheetStage expanded={false}>

@@ -186,8 +186,16 @@ function threadName(raw: unknown, path: string): DisclosedThreadName {
   if ((source === 'NONE') !== (value === null)) return reject('INCOHERENT_FAMILY', `${path}: a name carries text exactly when it has a source`);
   return { text: value, source };
 }
-/** The origin is the person's own Session and a Session Position; a Thread established here originates at its establishing SP. */
-function threadOrigin(raw: unknown, path: string, establishedInSession: boolean, establishedSp: number | null): DisclosedThreadOrigin {
+/**
+ * The origin is the person's own Session and a Session Position; a Thread established here originates at its establishing SP.
+ * ISR-01 B-2 / DEC-14 (migration 0255): a topic kept after its founding conversation was deleted has no origin (null), and
+ * so is never "established here".
+ */
+function threadOrigin(raw: unknown, path: string, establishedInSession: boolean, establishedSp: number | null): DisclosedThreadOrigin | null {
+  if (raw === null) {
+    if (establishedInSession) return reject('INCOHERENT_FAMILY', `${path}: a Thread established here has its origin here`);
+    return null;
+  }
   const origin = shape(raw, path, THREAD_ORIGIN_KEYS);
   const at = integer(origin.sp, `${path}.sp`);
   if (at < 1) return reject('MALFORMED_SHAPE', `${path}.sp: must be a Session Position`);
