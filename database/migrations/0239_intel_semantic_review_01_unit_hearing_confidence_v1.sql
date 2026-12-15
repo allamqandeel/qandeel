@@ -37,8 +37,9 @@
 --     text keeps the provider's): only recognized words carry a confidence.
 --
 -- ORDER INDEPENDENCE. The summary is computed by whichever arrives second: the unit's commit (AFTER INSERT trigger on
--- conversation_units) when the map already exists, or the map's record when units already exist. Both take the turn's
--- transaction-scoped advisory lock (key 'unit-hearing-turn:<turn>') first, so neither can miss the other. The Voice Note
+-- conversation_units) when the map already exists, or the map's record when units already exist. Both take the person's
+-- lock shared and then the turn's transaction-scoped advisory lock (key 'unit-hearing-turn:<turn>'), so neither can miss
+-- the other and no wait cycle forms. The Voice Note
 -- map writer also reads the note FOR SHARE, which the turn commit (server_commit_voice_note_turn_v1) locks FOR UPDATE.
 -- The unit trigger never fails the unit's commit: units are EVIDENCE (0236), so any failure of this bookkeeping is
 -- swallowed in its own subtransaction and the unit commits without a summary (readers then have none).
@@ -49,7 +50,7 @@
 -- (0236's lock order: the person's advisory lock, then the head; a command takes them exclusively), and a row whose
 -- conversation (SESSION) or unit (UNIT) is barred by a suppression mark is NOT RECORDED (the trigger answers NULL; the
 -- evidence commit that carries it is never aborted). The READ fence: server_read_unit_hearing_v1 supplies nothing when
--- the person's knowledge is not usable (paused, withdrawn) and never a barred unit or conversation, at read time.
+-- the person's knowledge is not usable (withdrawn; a pause stops new analysis only, as in 0236) and never a barred unit or conversation, at read time.
 --
 -- ACTIVATION MODES (§9.3). Recording is evidence and does not depend on a mode. USE does: the one reader answers only
 -- when the person's INTERPRETATION responsibility (the attribution of talk, WP2.1) is SHADOW or ACTIVE. Under LEGACY (the
@@ -195,10 +196,14 @@ CREATE TRIGGER cognition_unit_hearing_confidences_hearing_fence BEFORE INSERT ON
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. THE SUMMARY, ITS TURN LOCK AND ITS MAP
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE FUNCTION cognition_private.hearing_turn_lock_v1(p_turn_id uuid) RETURNS void
-LANGUAGE sql VOLATILE SET search_path = '' AS $$
-  SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('unit-hearing-turn:' || p_turn_id::text, 0))
-$$;
+-- The person's lock SHARED first, then the turn's: 0236's order (the person's lock before anything a command waits on), so
+-- whoever holds a turn's lock already holds the person's, and no wait cycle can form with a command or another writer.
+CREATE FUNCTION cognition_private.hearing_turn_lock_v1(p_user_id uuid, p_turn_id uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = '' AS $$
+BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock_shared(cognition_private.person_lock_key_v1(p_user_id));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('unit-hearing-turn:' || p_turn_id::text, 0));
+END$$;
 
 -- The map of a USER voice turn: a call turn's own, or the map of the Voice Note recording the turn was committed from.
 CREATE FUNCTION cognition_private.heard_map_for_turn_v1(p_turn_id uuid) RETURNS cognition_private.heard_word_maps
@@ -256,7 +261,7 @@ CREATE FUNCTION cognition_private.unit_hearing_on_commit_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   BEGIN
-    PERFORM cognition_private.hearing_turn_lock_v1(NEW.source_turn_id);
+    PERFORM cognition_private.hearing_turn_lock_v1(NEW.user_id, NEW.source_turn_id);
     PERFORM cognition_private.summarise_unit_hearing_v1(NEW, cognition_private.heard_map_for_turn_v1(NEW.source_turn_id));
   EXCEPTION WHEN OTHERS THEN
     -- Bookkeeping only: the unit commits without a summary (its readers then have none).
@@ -363,7 +368,7 @@ BEGIN
 
   -- The turn's lock BEFORE the map exists for any reader: a unit committing now either finished (its units are read below)
   -- or waits for this transaction (and then finds the map).
-  IF v_turn IS NOT NULL THEN PERFORM cognition_private.hearing_turn_lock_v1(v_turn); END IF;
+  IF v_turn IS NOT NULL THEN PERFORM cognition_private.hearing_turn_lock_v1(p_user_id, v_turn); END IF;
 
   SELECT * INTO v_existing FROM cognition_private.heard_word_maps m
    WHERE (p_source_kind = 'VOICE_NOTE' AND m.recording_id = p_source_id) OR (p_source_kind = 'LIVE_CALL_TURN' AND m.turn_id = p_source_id);

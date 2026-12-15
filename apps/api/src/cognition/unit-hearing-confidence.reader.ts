@@ -43,7 +43,7 @@ const num = (value: number | string | null): number | null => (value === null ? 
 /**
  * ISR-01 WP1.4 — the ONE reader of per-unit hearing confidence (contract §6 WP1.4: "used for attribution now"; §9.3).
  * The database (server_read_unit_hearing_v1) answers only when the person's INTERPRETATION responsibility is SHADOW or
- * ACTIVE, only while their knowledge is usable (not paused or withdrawn), and never for a deleted unit or conversation.
+ * ACTIVE, only while their knowledge is usable (not withdrawn: a pause stops new analysis only, 0236), and never for a deleted unit or conversation.
  * Under LEGACY (the default) and HELD it answers nothing, so today's behaviour is unchanged. FAIL-CLOSED: nothing when the
  * database cannot answer; a reader without a summary keeps the turn's band (contract §9.2), as today.
  */
