@@ -50,6 +50,8 @@ describe('ISR-01 S1-D — delete a conversation from the catalog', () => {
     await press(view, `qandeel-conversation-delete-${OTHER}`);
     expect(sent).toEqual([]);
     expect(view.getByTestId('qandeel-conversation-delete-explanation').props.children).toBe(copy.deleteConversationConfirm);
+    // ISR-01 G2 Closure (DEC-22 row 30, B-5): the video copies outside QANDEEL are named with the confirmation.
+    expect(view.getByTestId('qandeel-conversation-delete-copies-outside').props.children).toBe(copy.videoCopiesOutside);
     expect(view.getByTestId('qandeel-conversation-delete-confirm').props.accessibilityLabel).toBe(copy.confirm);
     expect(view.getByTestId('qandeel-conversation-delete-cancel').props.accessibilityLabel).toBe(copy.cancel);
     await press(view, 'qandeel-conversation-delete-confirm');
@@ -66,6 +68,7 @@ describe('ISR-01 S1-D — delete a conversation from the catalog', () => {
     await press(view, `qandeel-conversation-delete-${OPEN}`);
     expect(sent).toEqual([]);
     expect(view.getByTestId('qandeel-conversation-delete-explanation').props.children).toBe(copy.deleteOpenConversationConfirm);
+    expect(view.getByTestId('qandeel-conversation-delete-copies-outside').props.children).toBe(copy.videoCopiesOutside);
     expect(copy.deleteOpenConversationConfirm).not.toBe(copy.deleteConversationConfirm);
     await press(view, 'qandeel-conversation-delete-cancel');
     expect(sent).toEqual([]);

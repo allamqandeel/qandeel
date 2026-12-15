@@ -1,9 +1,16 @@
 /**
- * PROPOSED copy - not approved - Product Copy Gate.
+ * ARABIC APPROVED — PO Final Decisions & G2 Closure Directions, 2026-12-15 (DEC-22). ENGLISH PROPOSED — not approved —
+ * Product Copy Gate.
  *
  * ISR-01 S1-D — the words of the person's own deletion of a topic, a Reading and a conversation, in ONE place. Arabic is
- * authoritative and written first. Every NEW row below is PROPOSED: none is approved, and the Product Copy Gate decides
- * them word for word before this can close.
+ * authoritative and written first. ISR-01 ARC 1 G2 Closure (DEC-22): the Arabic of every NEW row below is APPROVED verbatim
+ * by the Product Owner (DEC-22 rows 1-7 and 30); the English of every new row stays PROPOSED until the Product Owner
+ * approves it, word for word, through the Product Copy Gate.
+ *
+ * DEC-22 row 30 (B-5, migration 0254): the conversation's deletion erases its Replay video; the copies saved to the phone or
+ * shared outside QANDEEL cannot be. `videoCopiesOutside` says so with both conversation deletion confirmations. The phone
+ * holds no per-conversation record of a saved or shared video (the delivery evidence is the server's, and a lower bound),
+ * so the sentence is shown with every conversation deletion; it is true of every conversation.
  *
  * Plain and honest, and nothing more than what is true: the item is deleted, and the deletion cannot be undone. A
  * conversation's confirmation also says that what QANDEEL understood only from it goes with it. The open conversation's
@@ -24,9 +31,13 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const UNDERSTANDING_DELETION_COPY_GATE = {
-  status: 'PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D): 7 new rows PROPOSED (deleteOpenConversationConfirm: DEC-15); 4 rows REUSE approved wording',
-  proposed: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm'],
-  approved: [],
+  status: 'ARABIC APPROVED (PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 1-7, 30) · ENGLISH PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D): 8 new rows (deleteOpenConversationConfirm: DEC-15; videoCopiesOutside: B-5); 4 rows REUSE approved wording',
+  approvedSource: 'PO Final Decisions & G2 Closure Directions, 2026-12-15',
+  arabicApproved: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'],
+  englishProposed: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'],
+  englishApproved: [],
+  /** The row numbers of the DEC-22 copy message. */
+  dec22Rows: { deleteTopic: 1, deleteTopicConfirm: 2, deleteReading: 3, deleteReadingConfirm: 4, deleteConversation: 5, deleteConversationConfirm: 6, deleteOpenConversationConfirm: 7, videoCopiesOutside: 30 },
   reused: ['confirm', 'cancel', 'failed', 'tryAgain'],
 } as const;
 
@@ -42,6 +53,8 @@ export interface UnderstandingDeletionCopy {
   readonly deleteConversationConfirm: string;
   /** ISR-01 Final Corrective Round (DEC-15): the confirmation for the conversation open now, which ends before it is deleted. */
   readonly deleteOpenConversationConfirm: string;
+  /** DEC-22 row 30 (B-5): with both conversation confirmations - the video copies outside QANDEEL are not deleted. */
+  readonly videoCopiesOutside: string;
   /** The confirming act. REUSED. */
   readonly confirm: string;
   readonly cancel: string;
@@ -51,26 +64,28 @@ export interface UnderstandingDeletionCopy {
   readonly tryAgain: string;
 }
 
-type Proposed = Pick<UnderstandingDeletionCopy, (typeof UNDERSTANDING_DELETION_COPY_GATE.proposed)[number]>;
+type GateRows = Pick<UnderstandingDeletionCopy, (typeof UNDERSTANDING_DELETION_COPY_GATE.arabicApproved)[number]>;
 
-const AR: Proposed = Object.freeze({
-  deleteTopic: 'حذف الموضوع', // PROPOSED — not approved — Product Copy Gate
-  deleteTopicConfirm: 'حذف هذا الموضوع؟ لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate
-  deleteReading: 'حذف القراءة', // PROPOSED — not approved — Product Copy Gate
-  deleteReadingConfirm: 'حذف هذه القراءة؟ لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate
-  deleteConversation: 'حذف المحادثة', // PROPOSED — not approved — Product Copy Gate
-  deleteConversationConfirm: 'حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate
-  deleteOpenConversationConfirm: 'هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate (DEC-15)
+const AR: GateRows = Object.freeze({
+  deleteTopic: 'حذف الموضوع', // APPROVED (Arabic) — PO Final Decisions & G2 Closure Directions, 2026-12-15 — DEC-22 row 1
+  deleteTopicConfirm: 'حذف هذا الموضوع؟ لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 2
+  deleteReading: 'حذف القراءة', // APPROVED (Arabic) — DEC-22 row 3
+  deleteReadingConfirm: 'حذف هذه القراءة؟ لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 4
+  deleteConversation: 'حذف المحادثة', // APPROVED (Arabic) — DEC-22 row 5
+  deleteConversationConfirm: 'حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 6
+  deleteOpenConversationConfirm: 'هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 7 (DEC-15)
+  videoCopiesOutside: 'الفيديوهات التي حفظتها على هاتفك أو شاركتها خارج قنديل لا يمكن لقنديل حذفها.', // APPROVED (Arabic) — DEC-22 row 30 (B-5)
 });
 
-const EN: Proposed = Object.freeze({
-  deleteTopic: 'Delete topic', // PROPOSED — not approved — Product Copy Gate
-  deleteTopicConfirm: "Delete this topic? This can't be undone.", // PROPOSED — not approved — Product Copy Gate
-  deleteReading: 'Delete Reading', // PROPOSED — not approved — Product Copy Gate
-  deleteReadingConfirm: "Delete this Reading? This can't be undone.", // PROPOSED — not approved — Product Copy Gate
-  deleteConversation: 'Delete conversation', // PROPOSED — not approved — Product Copy Gate
-  deleteConversationConfirm: "Delete this conversation? What QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate
-  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-15)
+const EN: GateRows = Object.freeze({
+  deleteTopic: 'Delete topic', // PROPOSED — not approved — Product Copy Gate (DEC-22 row 1)
+  deleteTopicConfirm: "Delete this topic? This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 2)
+  deleteReading: 'Delete Reading', // PROPOSED — not approved — Product Copy Gate (DEC-22 row 3)
+  deleteReadingConfirm: "Delete this Reading? This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 4)
+  deleteConversation: 'Delete conversation', // PROPOSED — not approved — Product Copy Gate (DEC-22 row 5)
+  deleteConversationConfirm: "Delete this conversation? What QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 6)
+  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 7, DEC-15)
+  videoCopiesOutside: "Videos you saved to your phone or shared outside QANDEEL can't be deleted by QANDEEL.", // PROPOSED — not approved — Product Copy Gate (DEC-22 row 30, B-5)
 });
 
 /** The copy for one Product language. There is no default language. */

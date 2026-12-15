@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 
 import { UnderstandingApiClient, type RuntimeHttpFetch } from '../../runtime-entry';
 import { COGNITIVE_CONSENT_BUTTONS, cognitiveConsentCopy, consentTextParts } from '..';
+import { COGNITIVE_CONSENT_COPY_GATE } from '../consent-copy';
 
 const CONSENT_DIR = resolve(__dirname, '../../../../../docs/e2e/intel-semantic-review-01/consent');
 const SUMS = new Map(readFileSync(join(CONSENT_DIR, 'SHA256SUMS'), 'utf8').split('\n').filter(Boolean)
@@ -50,6 +51,65 @@ describe('ISR-01 consent — approved words', () => {
       const copy = cognitiveConsentCopy(language);
       const words = Object.values(copy).map((value) => (typeof value === 'function' ? value('DAY') : value)) as string[];
       for (const consentLine of text.split('\n').filter((line) => line.length > 40)) expect(words).not.toContain(consentLine);
+    }
+  });
+});
+
+// ISR-01 ARC 1 G2 Closure (DEC-22, PO Final Decisions & G2 Closure Directions, 2026-12-15, §1): the Product Copy Gate of
+// the management words - the Arabic of rows 8-29 APPROVED verbatim (19, 22 and 28 as amended); the English PROPOSED.
+describe('ISR-01 DEC-22 — the management words: Arabic APPROVED, English PROPOSED', () => {
+  const APPROVED_AR = [
+    'التحليل يعمل بموافقتك.',
+    'التحليل متوقف مؤقتًا. ما زال قنديل يستخدم المعرفة الموجودة.',
+    'لم توافق على التحليل.',
+    'تغيّر نص الموافقة. التحليل متوقف حتى توافق على النص الجديد.',
+    'سحبت موافقتك. توقف التحليل واستخدام المعرفة، وستُحذف المعرفة في {اليوم} ما لم تجدد موافقتك.',
+    'سحبت موافقتك. يجري حذف المعرفة الآن.',
+    'سحبت موافقتك، وحُذفت المعرفة.',
+    'سحبت موافقتك. توقف استخدام المعرفة، وتعذّر إكمال حذفها.',
+    'إيقاف التحليل مؤقتًا',
+    'استئناف التحليل',
+    'سحب الموافقة',
+    'حذف المعرفة التي كوّنها قنديل عنك الآن',
+    'سيتوقف التحليل واستخدام المعرفة فورًا، وتُحذف المعرفة خلال 30 يومًا ما لم تجدد موافقتك.',
+    'سحب الموافقة',
+    'ستُسحب موافقتك وتُحذف المعرفة التي كوّنها قنديل عنك. تبقى محادثاتك وما طلبت منه صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.',
+    'حذف',
+    'لدى قنديل معرفة كوّنها من محادثاتك.',
+    'يجري حذف المعرفة الآن.',
+    'حُذفت المعرفة.',
+    'توقف استخدام المعرفة، وتعذّر إكمال حذفها.',
+    'ستُحذف المعرفة التي كوّنها قنديل عنك. تبقى محادثاتك وما طلبت منه صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.',
+    'التحليل متوقف مؤقتًا، وتغيّر نص الموافقة. لاستئناف التحليل وافق على النص الجديد.',
+  ];
+  const shown = (language: 'ar' | 'en', key: string): string => {
+    const value = (cognitiveConsentCopy(language) as unknown as Record<string, string | ((day: string) => string)>)[key];
+    return typeof value === 'function' ? value(language === 'ar' ? '{اليوم}' : '{day}') : value;
+  };
+
+  it('the Arabic of rows 8-29 is the APPROVED wording, verbatim, in DEC-22 order', () => {
+    const keys = Object.entries(COGNITIVE_CONSENT_COPY_GATE.dec22Rows).sort(([, a], [, b]) => a - b).map(([key]) => key);
+    expect(Object.values(COGNITIVE_CONSENT_COPY_GATE.dec22Rows).sort((a, b) => a - b)).toEqual(Array.from({ length: 22 }, (_, i) => 8 + i));
+    expect(keys.map((key) => shown('ar', key))).toEqual(APPROVED_AR);
+  });
+
+  it('the gate: Arabic APPROVED (its source named), English PROPOSED - never English approved; the three amended rows named', () => {
+    expect(COGNITIVE_CONSENT_COPY_GATE.approvedSource).toBe('PO Final Decisions & G2 Closure Directions, 2026-12-15');
+    expect(COGNITIVE_CONSENT_COPY_GATE.status).toMatch(/^ARABIC APPROVED .* ENGLISH PROPOSED — not approved — Product Copy Gate$/u);
+    expect(COGNITIVE_CONSENT_COPY_GATE.englishProposed).toEqual(COGNITIVE_CONSENT_COPY_GATE.arabicApproved);
+    expect(COGNITIVE_CONSENT_COPY_GATE.englishApproved).toEqual([]);
+    expect(Object.keys(COGNITIVE_CONSENT_COPY_GATE.dec22Rows)).toEqual([...COGNITIVE_CONSENT_COPY_GATE.arabicApproved]);
+    expect(COGNITIVE_CONSENT_COPY_GATE.amended.map((key) => COGNITIVE_CONSENT_COPY_GATE.dec22Rows[key])).toEqual([19, 22, 28]);
+    // Every word of the screen is gated: the new rows, the two DEC-01 buttons, the two reused rows.
+    expect(Object.keys(cognitiveConsentCopy('en')).sort()).toEqual([...COGNITIVE_CONSENT_COPY_GATE.arabicApproved, ...COGNITIVE_CONSENT_COPY_GATE.approved, ...COGNITIVE_CONSENT_COPY_GATE.reused].sort());
+    for (const key of COGNITIVE_CONSENT_COPY_GATE.englishProposed) expect(shown('en', key).trim()).not.toBe('');
+  });
+
+  it('the English of the amended rows follows the amended Arabic: "the knowledge QANDEEL formed about you", no "all"', () => {
+    expect(shown('en', 'erase')).toBe('Delete the knowledge QANDEEL formed about you now');
+    for (const key of ['eraseConfirmBody', 'eraseNeverGrantedConfirmBody']) {
+      expect(shown('en', key)).toMatch(/the knowledge QANDEEL formed about you will be deleted/iu);
+      expect(shown('en', key)).not.toMatch(/\ball\b|\bnow\b/iu);
     }
   });
 });
