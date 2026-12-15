@@ -1715,6 +1715,13 @@ jobs:
       # consent erasure through 0237, the account erasure, and seven negative controls. FAKE vectors only.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 unified retrieval (0243) against real PostgreSQL with pgvector
         run: npm run verify:intel-semantic-review-01:unified-retrieval
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.0 (0244): the person's own Memory FORGET (typed, two-step, and the capture's)
+      # reaches the 0235 suppression command after the delete's commit - exactly the deleted subject, command id = the
+      # deletion row's id - then immediate exclusion (a late write refused, the read filters drop it), the worker's erasure,
+      # nothing resurrectable; idempotence, isolation, a contended lock that fails whole and is swept, the account erasure,
+      # and two negative controls (the tombstone alone binds nothing; the cut-over).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 person deletion commands (0244) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:person-commands
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
