@@ -329,10 +329,13 @@ async function verifyCatalog() {
   }
   const setters = await rows(`SELECT n.nspname || '.' || p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE p.prosrc ~ 'set_config\\(''qandeel\\.personal_erasure''' ORDER BY 1`);
-  assert.deepEqual(setters.map((s) => s.fn), ['personal_data_private.erase_personal_account_v1'], 'only the erasure opens the boundary');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (erasure, 2026-12-15; a declared re-anchor): the governed erasure of barred
+  // knowledge (0237, cognition_private.erase_run_v1, contract §4.5: 'under the existing erasure gate') is the second function
+  // that opens this boundary and writes its authorization, for its own transaction only, and closes it before it returns.
+  assert.deepEqual(setters.map((s) => s.fn), ['cognition_private.erase_run_v1', 'personal_data_private.erase_personal_account_v1'], 'only the governed erasures open the boundary');
   const writers = await rows(`SELECT n.nspname || '.' || p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE p.prosrc ~* 'INSERT\\s+INTO\\s+personal_data_private\\.erasure_authorizations' ORDER BY 1`);
-  assert.deepEqual(writers.map((s) => s.fn), ['personal_data_private.erase_personal_account_v1'], 'only the erasure writes the authorization');
+  assert.deepEqual(writers.map((s) => s.fn), ['cognition_private.erase_run_v1', 'personal_data_private.erase_personal_account_v1'], 'only the governed erasures write the authorization');
 }
 
 // ------------------------------------------------------------------------------------------------------

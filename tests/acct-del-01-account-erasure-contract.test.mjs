@@ -107,12 +107,21 @@ function ownershipViolations(w) {
   // distribution guards in place with exactly 0169's prefix, so it NAMES the setting - only as a guard READING it
   // (`current_setting('qandeel.account_erasure', true) = txid_current()`) and in its own check that the prefix is not
   // already there. It opens nothing and replaces no coordinator: the two detectors above still hold for it. Pinned exactly.
-  const READERS = ['0208_s8b_07_replay_dist_01_v1.sql'];
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0235, declared): cognition_private.account_erasure_v1() lets the account
+  // erasure delete the append-only consent / decision rows. It NAMES the setting once, only as a guard READING it
+  // (`current_setting('qandeel.account_erasure', true) = txid_current()` AND erasure_authorized_v1()); it opens nothing and
+  // writes no authorization (the two detectors above hold for it). Pinned exactly below.
+  const READERS = ['0208_s8b_07_replay_dist_01_v1.sql', '0235_intel_semantic_review_01_cognitive_consent_foundation_v1.sql'];
   const owners = w.migrations.filter(([, t]) => /qandeel\.account_erasure/u.test(t)).map(([f]) => f);
   if (JSON.stringify(owners) !== JSON.stringify([...OWNERS, ...READERS].filter((f) => w.migrations.some(([m]) => m === f)))) {
     out.push(`only 0164, 0169 and 0183 name qandeel.account_erasure, and 0208 only reads it (got ${owners})`);
   }
-  for (const [f, t] of w.migrations.filter(([m]) => READERS.includes(m))) {
+  for (const [f, t] of w.migrations.filter(([m]) => m === '0235_intel_semantic_review_01_cognitive_consent_foundation_v1.sql')) {
+    const named = (t.match(/qandeel\.account_erasure/gu) ?? []).length;
+    const reads = (t.match(/current_setting\('qandeel\.account_erasure', true\) = pg_catalog\.txid_current\(\)::text\s+AND account_erasure_private\.erasure_authorized_v1\(\)/gu) ?? []).length;
+    if (named !== 1 || reads !== 1) out.push(`${f} names qandeel.account_erasure other than as its one authorized guard read`);
+  }
+  for (const [f, t] of w.migrations.filter(([m]) => m === '0208_s8b_07_replay_dist_01_v1.sql')) {
     const named = (t.match(/qandeel\.account_erasure/gu) ?? []).length;
     const reads = (t.match(/current_setting\(''qandeel\.account_erasure'', true\) = pg_catalog\.txid_current\(\)::text/gu) ?? []).length;
     const checks = (t.match(/strpos\(source, 'qandeel\.account_erasure'\) > 0/gu) ?? []).length;

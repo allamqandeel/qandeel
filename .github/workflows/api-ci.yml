@@ -1666,6 +1666,21 @@ jobs:
       # (pause, resume without backfill, withdrawal, suppression, both orders) and three negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 immediate-exclusion fences (0236) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:immediate-exclusion-fences
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.0 (0237): the governed erasure of barred knowledge - a deleted Memory,
+      # Reading, topic or conversation is physically erased with everything derived from it under the existing Personal erasure
+      # gate (the multi-source rule keeps a still-supported Reading), and the 30-day automatic erasure of a withdrawn person;
+      # the person's lock and the head re-judged (a renewal that commits first wins), bounded resumable passes, the resurrection
+      # guard, the account erasure of the new records, and four negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 erasure (0237) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:erasure
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.3 (0238): evidence and ownership - every reference of an evidence item
+      # carries one of CA-06's eight owners and the cited unit's own speaker; the database refuses an item resting only on
+      # PROPOSED / HYPOTHETICAL / INFERRED (A1-G2), an identity decision on QANDEEL's units only (A1-G3), QANDEEL's words as
+      # the person's (A2-M3) and CONFIRMED without a named later route (CA-04); LEGACY writes nothing, SHADOW keeps only the
+      # content-free verdict (and compares the present identity decisions), the 0236 fences cover both tables; the account
+      # erasure, the 0237 topic / conversation / 30-day erasures of the items (whole, inside 0237's gate), three negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 evidence and ownership (0238) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:evidence-ownership
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.4 (0239): hearing confidence per conversation unit (data only) - the
       # UNIT_HEARING_V1 conformance fixtures shared with the TypeScript twin, a real producer, both race orders of map and
       # unit, the evidence-form write fence (both orders), the activation-mode-gated reader and its read fence, deletion with
