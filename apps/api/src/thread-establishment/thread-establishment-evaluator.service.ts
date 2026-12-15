@@ -152,7 +152,11 @@ export class ThreadEstablishmentEvaluatorService {
       provenance: this.provenance(),
     };
     const understanding = result.decision === 'ESTABLISH_THREAD'
-      ? readThreadUnderstanding(proposal.topicName, proposal.relatedTopics, input.knownTopics ?? [])
+      // ISR-01 B-4: the name is checked against the person's own units of the conversation (never QANDEEL's words).
+      ? readThreadUnderstanding(proposal.topicName, proposal.relatedTopics, input.knownTopics ?? [], [
+        ...input.priorContext.priorCus.flatMap((cu) => (cu.sourceRole === 'USER' ? [cu.committedText] : [])),
+        ...(input.currentCu.sourceRole === 'USER' ? [input.currentCu.committedText] : []),
+      ])
       : null;
     return { result, understanding };
   }

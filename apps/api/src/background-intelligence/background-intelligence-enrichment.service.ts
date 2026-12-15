@@ -25,7 +25,8 @@ import { hypothesisInputBounded } from '../hypothesis/hypothesis-generation-elig
 import type { HypothesisGenerationEligibilityAssessment } from '../hypothesis/hypothesis-generation-eligibility.types';
 import { MAX_ACTIVE_HYPOTHESES, type HypothesisRecord } from '../hypothesis/hypothesis.types';
 import { MAX_GENERATED_HYPOTHESIS_CANDIDATES, type HypothesisCandidateGenerator, type HypothesisGenerationInput, type HypothesisGenerationRequest } from '../hypothesis/hypothesis-generation.types';
-import { hypothesisCollisionKey, normalizeGenerationInput, validateGenerationEvidenceIds, validateHypothesisCandidate } from '../hypothesis/hypothesis-generation.policy';
+import { hypothesisCollisionKey, normalizeGenerationInput, supportingStatements, validateGenerationEvidenceIds, validateHypothesisCandidate } from '../hypothesis/hypothesis-generation.policy';
+import { recordSensitiveInferenceRejections, sensitiveFreeRetrievalKeys } from '../cognition/sensitive-inference-decisions';
 import { PERSONAL_EVIDENCE_REEVALUATION_LIMIT, projectEvidenceReliance, reliableOnly } from '../hypothesis/hypothesis-evidence-reliance';
 import { authorizeSubjectGroundingHandles } from '../hypothesis/hypothesis-subject-grounding.authority';
 import { authorizeReadingRelationships } from '../hypothesis/hypothesis-reading-relationship.authority';
@@ -227,16 +228,19 @@ export class BackgroundIntelligenceEnrichmentService {
   // or a malformed list rejects the candidate - never a silent un-relating) and the authorized selection travels in the
   // durable plan beside the frozen candidate shape, only when Readings were offered at all.
   const request:HypothesisGenerationRequest=withRelatableReadings({userId:context.userId,problem,domain,scope,eligibleEvidence:requested as EvidenceItem[],existingActiveHypotheses:await this.listReliableActiveHypotheses(context),maxCandidateCount:MAX_GENERATED_HYPOTHESIS_CANDIDATES,...(himContext?{himContext}:{}),...(subjectGroundingUniverse?{eligibleSubjectGroundings:subjectGroundingUniverse.entries}:{})});const proposals=await generator.generate(request);if(!Array.isArray(proposals))throw new BadRequestException('Generator returned an invalid candidate batch.');
-  const accepted:DurableGenerationCandidate[]=[],subjectGroundings:DurableSubjectGroundingSelection[]=[],readingRelationships:DurableReadingRelationshipSelection[]=[],readingRetrievalKeys:DurableReadingRetrievalKeys[]=[],seen=new Set<string>(),active=new Set(request.existingActiveHypotheses.map(item=>hypothesisCollisionKey(item.statement,item.scope)));
-  for(let index=0;index<proposals.length;index++){if(index>=request.maxCandidateCount)continue;const reason=validateHypothesisCandidate(proposals[index],request,seen,active);if(reason)continue;const proposal=proposals[index];
+  let sensitiveRejections=0;const accepted:DurableGenerationCandidate[]=[],subjectGroundings:DurableSubjectGroundingSelection[]=[],readingRelationships:DurableReadingRelationshipSelection[]=[],readingRetrievalKeys:DurableReadingRetrievalKeys[]=[],seen=new Set<string>(),active=new Set(request.existingActiveHypotheses.map(item=>hypothesisCollisionKey(item.statement,item.scope)));
+  for(let index=0;index<proposals.length;index++){if(index>=request.maxCandidateCount)continue;const reason=validateHypothesisCandidate(proposals[index],request,seen,active);if(reason){if(reason==='SENSITIVE_INFERENCE_NOT_STATED')sensitiveRejections++;continue;}const proposal=proposals[index];
    const grounding=authorizeSubjectGroundingHandles(proposal.subjectGroundingHandles,request.eligibleSubjectGroundings);if(grounding.status!=='AUTHORIZED')continue;
    const related=authorizeReadingRelationships(proposal.relatedReadingIds,request.relatableReadingIds);if(related.status!=='AUTHORIZED')continue;
    accepted.push({hypothesisId:randomUUID(),statement:proposal.statement,type:proposal.type,domain:proposal.domain,scope:proposal.scope,supportingEvidenceIds:[...proposal.supportingEvidenceIds],contradictingEvidenceIds:[...proposal.contradictingEvidenceIds],assumptions:[...proposal.assumptions],disconfirmingConditions:[...proposal.disconfirmingConditions]});
    subjectGroundings.push({hypothesisId:accepted[accepted.length-1].hypothesisId,handles:[...grounding.handles]});
    readingRelationships.push({hypothesisId:accepted[accepted.length-1].hypothesisId,relatedReadingIds:[...related.relatedReadingIds]});
    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): every accepted candidate carries its lawful Retrieval Keys and index terms.
-   readingRetrievalKeys.push(readingRetrievalEntry(accepted[accepted.length-1].hypothesisId,proposal.statement,proposal.retrievalKeys));
+   // ISR-01 B-4: a Retrieval Key naming a sensitive matter the supporting Evidence does not state is dropped (never the candidate).
+   readingRetrievalKeys.push(readingRetrievalEntry(accepted[accepted.length-1].hypothesisId,proposal.statement,sensitiveFreeRetrievalKeys(proposal.retrievalKeys,supportingStatements(proposal,request))));
    active.add(hypothesisCollisionKey(proposal.statement,proposal.scope));}
+  // ISR-01 B-4: each refused sensitive inference is counted in the decision records (codes only; never the text).
+  if(sensitiveRejections>0)await recordSensitiveInferenceRejections(this.cognition,context.userId,'READING_FORMATION',sensitiveRejections);
   return accepted.length===0?{code:'NO_ACCEPTED_CANDIDATES'}:{code:'VALIDATED_CANDIDATES',candidates:accepted,subjectGroundings,...(request.relatableReadingIds?{readingRelationships}:{}),readingRetrievalKeys};
  }
 

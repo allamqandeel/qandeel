@@ -3,6 +3,7 @@
 // `validProposal` are the enforcement (exact keys, supplied domain, scope, Evidence IDs and grounding handles only), as
 // they always also were. The request validation and the provider data are unchanged.
 import { MACHINE_ASR_SOURCE_GUIDANCE } from '../memory/machine-asr-model-copy';
+import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
 import { EVIDENCE_KINDS } from '../memory/evidence.types';
 import {
   HYPOTHESIS_DOMAINS, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS,
@@ -72,6 +73,9 @@ const INSTRUCTIONS = [
   'Do not infer trends from a single himContext snapshot, and do not infer diagnosis, fixed personality, traits, certainty, or readiness from it.',
   'Never manufacture Evidence IDs from himContext; only the supplied Evidence IDs are valid Evidence identities.',
   'himContext may help form or distinguish plausible hypotheses but cannot bypass server validation or the Evidence-based support rules, and must not be used to rank or select a winner.',
+  // ISR-01 B-4 (sensitive inference; PO order 2026-12-15): the formation rule. The server check (hypothesis-generation.policy)
+  // refuses any proposal that names a sensitive matter its supporting Evidence does not state.
+  SENSITIVE_INFERENCE_INSTRUCTION,
 ].join(' ');
 
 // T-03C R2: the subject-grounding guidance joins the instruction ONLY when the

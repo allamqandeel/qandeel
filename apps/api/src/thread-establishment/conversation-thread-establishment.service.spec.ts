@@ -538,7 +538,7 @@ describe('the finalized-exchange semantic chain (cases 51-62)', () => {
     expect(request.threadPolicyVersion).toBe('stage-1.3-thread-establishment-v1');
     expect([request.threadProvider, request.threadModel, request.threadPromptVersion, request.threadSchemaVersion])
       // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the establishment prompt also asks for the topic's name and relations.
-      .toEqual(['DEEPSEEK', 'deepseek-flash', 'thread-establishment-evidence-path-deepseek-v2', 1]);
+      .toEqual(['DEEPSEEK', 'deepseek-flash', 'thread-establishment-evidence-path-deepseek-v3', 1]);
   });
 
   it('62. a zero / zero exchange proposes no focus and no Thread, yet still commits its technical capture once', async () => {
@@ -658,14 +658,14 @@ describe('bounded recovery and phase separation (cases 63-73)', () => {
     const provenance = {
       threadEvaluatorVersion: 'thread-establishment-evaluator-v1', threadPolicyVersion: 'stage-1.3-thread-establishment-v1',
       // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the establishment prompt also asks for the topic's name and relations.
-      threadProvider: 'DEEPSEEK', threadModel: 'deepseek-flash', threadPromptVersion: 'thread-establishment-evidence-path-deepseek-v2', threadSchemaVersion: 1,
+      threadProvider: 'DEEPSEEK', threadModel: 'deepseek-flash', threadPromptVersion: 'thread-establishment-evidence-path-deepseek-v3', threadSchemaVersion: 1,
     };
     const agreeing = {
       sessionId: SESSION, cuId: U1_ID, sourceTurnId: USER_TURN, sourceRole: 'USER' as const, emergingFocusId: null,
       decision: 'NO_ESTABLISHMENT' as const, path: null, noEstablishmentReason: 'NO_INDEPENDENT_FOCUS' as const,
       evidenceCuIds: [], explicitSelectionGrounding: null,
       // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the establishment prompt also asks for the topic's name and relations.
-      provenance: { evaluatorVersion: 'thread-establishment-evaluator-v1', policyVersion: 'stage-1.3-thread-establishment-v1', provider: 'DEEPSEEK', model: 'deepseek-flash', promptVersion: 'thread-establishment-evidence-path-deepseek-v2', schemaVersion: 1 },
+      provenance: { evaluatorVersion: 'thread-establishment-evaluator-v1', policyVersion: 'stage-1.3-thread-establishment-v1', provider: 'DEEPSEEK', model: 'deepseek-flash', promptVersion: 'thread-establishment-evidence-path-deepseek-v3', schemaVersion: 1 },
     };
     expect(() => assertThreadProvenanceAgreement([agreeing], provenance)).not.toThrow();
     for (const drift of [{ model: 'another-model' }, { provider: 'ANOTHER' }, { promptVersion: 'v9' }, { schemaVersion: 2 }, { evaluatorVersion: 'v9' }, { policyVersion: 'v9' }]) {
