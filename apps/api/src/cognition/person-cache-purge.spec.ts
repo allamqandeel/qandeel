@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
 import { CALL_CAPABILITY_READ, CallCapabilityRead } from '../conversation/live-call-capability-read';
@@ -27,101 +25,6 @@ const S2 = '00000000-0000-4000-8000-00000000c002';
 const T = (n: number) => `00000000-0000-4000-8000-0000000d${String(n).padStart(4, '0')}`;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-/**
- * K0: THE INVENTORY. Every process-lifetime Map / Set / WeakMap of apps/api (a class field or a module binding; a constant
- * named in capitals is a fixed vocabulary and exempt) is classified here. A new one fails this census until it is
- * classified, so no cache that can hold a person's knowledge is added without a purge or a stated guarantee.
- *   PURGED            holds something derived from the person's conversations; registered with personCachePurge, purged
- *                     at once by pause / withdraw / deletion / account erasure (K2-K4); otherwise its own bound (<= 10 min)
- *   IN_FLIGHT_FENCED  work or deliveries in flight (ids, promises, timers); its result commits only through the 0236 write
- *                     fence (refused, terminal, when the command committed first - I1-I6), or is evidence, not knowledge
- *   SCOPED            lives inside one request, call or computation and is dropped with it; nothing survives a request
- *   NOT_PERSON_DATA   transport, timers, rate limits, listeners, registries, fixtures: nothing of a person's knowledge
- */
-const INVENTORY: Record<string, 'PURGED' | 'IN_FLIGHT_FENCED' | 'SCOPED' | 'NOT_PERSON_DATA'> = {
-  'conversation/live-call-capability-read.ts#kept': 'PURGED', // the person's topics (last-known-good, 30 s)
-  'hypothesis/unified-retrieval.service.ts#memo': 'PURGED', // the turn's query vector (10 min); results re-read through 0243's filter
-  'model-router/retry-replay-brain-client.ts#answers': 'PURGED', // model answers of the analysis chain (10 min)
-  'model-router/retry-replay-brain-client.ts#failures': 'PURGED', // per-turn failure marks of the same store
-  'live-analysis/call-analysis.worker.ts#draining': 'IN_FLIGHT_FENCED',
-  'live-analysis/call-analysis.worker.ts#again': 'IN_FLIGHT_FENCED',
-  'live-analysis/call-analysis.worker.ts#timers': 'IN_FLIGHT_FENCED',
-  'live-analysis/call-analysis.worker.ts#inFlight': 'IN_FLIGHT_FENCED',
-  'live-analysis/call-analysis.worker.ts#wakers': 'IN_FLIGHT_FENCED',
-  'live-attention/call-attention.tracker.ts#phoneOpen': 'IN_FLIGHT_FENCED',
-  'post-response-intelligence/post-response-intelligence-consumer.service.ts#held': 'IN_FLIGHT_FENCED',
-  'post-response-intelligence/post-response-intelligence-consumer.service.ts#busyLanes': 'IN_FLIGHT_FENCED',
-  'post-response-intelligence/post-response-intelligence-consumer.service.ts#attempts': 'IN_FLIGHT_FENCED',
-  'replay-media/media-worker.service.ts#inFlight': 'IN_FLIGHT_FENCED',
-  'voice/live-note/live-voice-note.service.ts#entries': 'IN_FLIGHT_FENCED', // words of a note being recognised: evidence
-  'voice/live-note/live-voice-note.service.ts#byUser': 'IN_FLIGHT_FENCED',
-  'voice/live-reply/live-reply.service.ts#replies': 'IN_FLIGHT_FENCED',
-  'voice/call-turn/live-call-turn.engine.ts#replies': 'SCOPED', // one call's replies
-  'voice/call-turn/live-call-turn.engine.ts#texts': 'SCOPED',
-  'voice/call-turn/live-call-turn.engine.ts#bargeInFollow': 'SCOPED',
-  'voice/call/live-call.connection.ts#byCall': 'SCOPED',
-  'voice/call/live-call.connection.ts#timers': 'SCOPED',
-  'voice/call/live-call.connection.ts#endingNotices': 'SCOPED',
-  'voice/call/live-call.service.ts#live': 'SCOPED',
-  'voice/call/live-call.clock-marks.ts#calls': 'SCOPED',
-  'shared-world/shared-attribution-notes.ts#matchCache': 'SCOPED', // reset in finally around one synchronous scan
-  'shared-world/shared-attribution-notes.ts#nameCache': 'SCOPED',
-  'thread-establishment/home-placement/home-placement-engine.ts#cells': 'SCOPED', // one placement computation's index
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#semanticsByCuId': 'SCOPED', // one walk (ThreadLayerWalk)
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#positionByCuId': 'SCOPED',
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#committedTextByCuId': 'SCOPED',
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#focusGroundingHandleIds': 'SCOPED',
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#startedCuByFocusId': 'SCOPED',
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#handleGrounding': 'SCOPED',
-  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts#bindings': 'SCOPED',
-  'memory/memory-retriever.service.ts#uncoveredHistorical': 'SCOPED', // a default parameter
-  'speech-rendering/spoken-language-continuity.ts#entries': 'NOT_PERSON_DATA', // a language tag per conversation (12 h)
-  'ai-usage/provider-reachability.ts#listeners': 'NOT_PERSON_DATA',
-  'brain-eval/brain-eval.golden-round2.suite.ts#byId': 'NOT_PERSON_DATA',
-  'brain-eval/brain-eval.golden-round3.suite.ts#byId': 'NOT_PERSON_DATA',
-  'cognition/person-cache-purge.ts#purgers': 'NOT_PERSON_DATA',
-  'conversation/supabase-data-api.service.ts#upstreamFailureIdentity': 'NOT_PERSON_DATA',
-  'memory/memory-data-api.service.ts#upstreamFailureIdentity': 'NOT_PERSON_DATA',
-  'http-security/route-rate-limit.census.ts#resolved': 'NOT_PERSON_DATA',
-  'http-transport/live-call-keep-alive-fetch.ts#lastWarmUp': 'NOT_PERSON_DATA',
-  'human-model/him-calculation.registry.ts#models': 'NOT_PERSON_DATA',
-  'human-model/him-definition.registry.ts#definitions': 'NOT_PERSON_DATA',
-  'memory/memory-control.resolution.ts#words': 'NOT_PERSON_DATA',
-  'push/push-transport.ts#sessions': 'NOT_PERSON_DATA',
-  'voice/call/gateway/live-call.gateway.ts#upgrades': 'NOT_PERSON_DATA',
-  'voice/call-turn/call-reply.ts#waiters': 'NOT_PERSON_DATA',
-  'voice/live-reply/live-reply.service.ts#finalWaiters': 'NOT_PERSON_DATA',
-  'voice/live-reply/live-reply.service.ts#progressWaiters': 'NOT_PERSON_DATA',
-  'voice/speechmatics/speechmatics-realtime.adapter.ts#timers': 'NOT_PERSON_DATA',
-  'voice/speechmatics/speechmatics-realtime.adapter.ts#namedTimers': 'NOT_PERSON_DATA',
-  'voice-media/private-audio-object.store.ts#objects': 'NOT_PERSON_DATA', // the in-memory store of specs and local runs
-  'voice-media/private-audio-object.store.ts#failing': 'NOT_PERSON_DATA',
-};
-
-function processStores(): string[] {
-  const root = join(__dirname, '..');
-  const field = /^(?: {2}(?:(?:private|protected|public|static)\s+)*(?:readonly\s+)?|(?:export\s+)?(?:const|let)\s+)(\w+)\s*(?::[^=\n]*)?=\s*new\s+(?:Map|Set|WeakMap)\b/gmu;
-  const lazy = /^(?:export\s+)?let\s+(\w+)\s*:\s*(?:Map|Set)<[^\n]*=\s*null;/gmu;
-  const found = new Set<string>();
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) { if (entry.name !== 'testing') walk(path); continue; }
-      if (!entry.name.endsWith('.ts') || entry.name.endsWith('.spec.ts') || entry.name.endsWith('.d.ts')) continue;
-      const source = readFileSync(path, 'utf8');
-      for (const re of [field, lazy]) {
-        re.lastIndex = 0;
-        for (let m = re.exec(source); m !== null; m = re.exec(source)) {
-          if (/^[A-Z][A-Z0-9_]*$/u.test(m[1]!)) continue;
-          found.add(`${relative(root, path).split(sep).join('/')}#${m[1]}`);
-        }
-      }
-    }
-  };
-  walk(root);
-  return [...found].sort();
-}
-
 const capabilities = (topics: string[]): CapabilityReadOutcome => ({
   outcome: 'READ',
   capabilities: { states: capabilityStates({ sharedInvitation: true, sharedBirth: true, replayCreation: true, voiceNotes: true, liveCall: true, introductions: true, publicEntry: false }), topics },
@@ -129,14 +32,6 @@ const capabilities = (topics: string[]): CapabilityReadOutcome => ({
 
 describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s command; in-flight results are refused', () => {
   afterEach(() => jest.restoreAllMocks());
-
-  it('A1-P4-K0 every process-lifetime store of apps/api is classified; every PURGED one is registered', () => {
-    const stores = processStores();
-    expect(stores.filter((s) => !(s in INVENTORY))).toEqual([]);
-    expect(Object.keys(INVENTORY).filter((s) => !stores.includes(s))).toEqual([]);
-    // The process registry holds the module store (retry replay) from import time; the others register per instance (K3, K4).
-    expect(personCachePurge.size).toBeGreaterThanOrEqual(1);
-  });
 
   it('A1-P4-K1 the registry: every cache purges; one that throws stops no other; unregister removes it', () => {
     const registry = new PersonCachePurge();

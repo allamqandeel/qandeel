@@ -89,6 +89,19 @@ describe('ISR-01 DEC-11 (0249): no API in-process cache keeps serving a forgotte
     for (const holds of Object.values(HOLDS)) expect(holds).not.toMatch(/\b(memory|memories|reading|readings)\b/iu);
   });
 
+  // ISR-01 drill A1-P4 (§4.6 step 6): the census entries that hold something derived from the person's conversations are
+  // purged at once by the person's command (pause, withdraw, FORGET, deletion, account erasure) through personCachePurge;
+  // each cache's purge is proved in person-cache-purge.spec.ts (K2-K4), each command's in K5-K7 and the account erasure spec.
+  it("A1-P4-K0 every census entry holding something derived from the person's conversations registers with the person cache purge", () => {
+    const purged = ['conversation/live-call-capability-read.ts:kept', 'hypothesis/unified-retrieval.service.ts:memo',
+      'model-router/retry-replay-brain-client.ts:answers', 'model-router/retry-replay-brain-client.ts:failures'];
+    for (const entry of purged) {
+      expect(Object.keys(HOLDS)).toContain(entry);
+      const source = readFileSync(join(ROOT, entry.split(':')[0]!), 'utf8');
+      expect(source.includes('personCachePurge.register(') || source.includes('purge?.register(')).toBe(true);
+    }
+  });
+
   it('no cache module of the API names Memory items (no LRU or cache library in the API)', () => {
     const offenders = sources(ROOT).filter((file) => /from ['"](lru-cache|node-cache|cache-manager|@nestjs\/cache-manager)['"]/u.test(readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);

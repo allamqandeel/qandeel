@@ -89,7 +89,7 @@ export const DRILLS = {
     },
     covers: {
       '§4.6 s.5 indexes and embeddings': ['0236 W4', '0236 W5', '0237 D2', 'api A1-P4-I1'],
-      '§4.6 s.6 in-process caches: inventory (every process store classified)': ['api A1-P4-K0', 'api DEC-11 census (0249)'],
+      '§4.6 s.6 in-process caches: inventory (the DEC-11 census, 0249; its entries holding person-derived text purged)': ['api DEC-11 census (0249)', 'api A1-P4-K0 (census: registered with the purge)'],
       '§4.6 s.6 / DEC-11 purged on the person\'s command': ['api A1-P4-K1 (registry)', 'api A1-P4-K2 (retry replay)', 'api A1-P4-K3 (call capability topics)',
         'api A1-P4-K4 (retrieval memo)', 'api A1-P4-K5 (pause, withdraw)', 'api A1-P4-K6 (topic, Reading, conversation deletion)', 'api A1-P4-K7 (Memory FORGET)', 'api account erasure'],
       'DEC-11 late results / PO §3 in-flight (analysis, capture)': ['api dispatcher: refusal terminal, no retry', 'api dispatcher control', 'api dispatcher swallowed refusal'],
