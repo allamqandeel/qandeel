@@ -1812,6 +1812,12 @@ jobs:
       # the server end path and refuses every late result; eight negative controls; account erasure.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 knowledge identity (0256) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:knowledge-identity
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0257): B-3 / DEC-18 the providers of a consent version and the
+      # per-person coverage the API asks before every cognitive-analysis provider call; DEC-17 erase-now without prior consent
+      # through 0237 (barred at the commit, no withdrawal invented); DEC-19 a resume under an older version is refused. The
+      # catalogue stays EMPTY; N1-N6 disable one live clause each inside a rolled-back transaction.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider binding, erase-now and resume rule (0257) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:provider-binding
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-6 (0259): the complete HELD semantics.
       # Every present writer asks the person's modes before any provider (mode-aware precheck, stopped-writer read, embedding
       # work reader); Memory capture, information gaps and the indexes are mapped; the attention settlement confirms nothing

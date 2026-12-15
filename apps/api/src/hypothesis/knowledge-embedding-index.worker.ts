@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } f
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { createReadingEmbedder, readReadingEmbeddingsSettings, type ReadingEmbedder, type ReadingEmbeddingsSettings } from '../model-router/embeddings/reading-embedder';
+import { bindReadingEmbedderToConsent } from '../model-router/cognitive-provider-binding';
 import { HypothesisServiceRoleApiService } from './hypothesis-service-role-api.service';
 import { runKnowledgeEmbeddingIndexCycle, type KnowledgeEmbeddingIndexCycle, type UnifiedRetrievalRpc } from './unified-retrieval.service';
 
@@ -108,7 +109,8 @@ export class KnowledgeEmbeddingIndexWorker implements OnModuleInit, OnModuleDest
 
   onModuleInit(): void {
     if (!this.enabled || this.stopped || this.settings === null) return;
-    this.embedder ??= createReadingEmbedder(this.settings, process.env, productionAiProviderCallAccounting());
+    // ISR-01 (B-3 / DEC-18): the index embeds a person's knowledge - bound to the provider their consent in force names.
+    this.embedder ??= bindReadingEmbedderToConsent(createReadingEmbedder(this.settings, process.env, productionAiProviderCallAccounting()));
     this.timer = setInterval(() => void this.runOnce(), this.settings.indexIntervalMs);
     this.timer.unref();
   }

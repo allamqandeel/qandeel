@@ -53,6 +53,17 @@ export interface CognitiveConsentCopy {
   readonly withdrawConfirm: string;
   readonly eraseConfirmBody: string;
   readonly eraseConfirm: string;
+  // ------------------------------------------ PROPOSED (Copy Gate), ISR-01 ARC 1 Final Corrective Round (DEC-17 / DEC-19)
+  /** DEC-17: the state line of a person who never granted while QANDEEL holds knowledge of them (no text installed yet). */
+  readonly stateUnderstandingHeld: string;
+  /** DEC-17: the state of a never-granted person's "delete everything" request (no consent was withdrawn). */
+  readonly stateRequestErasing: string;
+  readonly stateRequestErased: string;
+  readonly stateRequestBlocked: string;
+  /** DEC-17: the in-place confirmation when nothing was granted (no "your consent is withdrawn"). */
+  readonly eraseNeverGrantedConfirmBody: string;
+  /** DEC-19: paused while a newer consent text is current - the analysis resumes only by agreeing to the new text. */
+  readonly statePausedNewVersion: string;
 }
 
 const AR: CognitiveConsentCopy = Object.freeze({
@@ -76,6 +87,12 @@ const AR: CognitiveConsentCopy = Object.freeze({
   withdrawConfirm: 'سحب الموافقة', // PROPOSED
   eraseConfirmBody: 'ستُسحب موافقتك وتُحذف المعرفة كلها الآن. تبقى محادثاتك وما طلبت من قنديل صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.', // PROPOSED
   eraseConfirm: 'حذف', // PROPOSED
+  stateUnderstandingHeld: 'لدى قنديل معرفة كوّنها من محادثاتك.', // PROPOSED (DEC-17)
+  stateRequestErasing: 'يجري حذف المعرفة الآن.', // PROPOSED (DEC-17)
+  stateRequestErased: 'حُذفت المعرفة.', // PROPOSED (DEC-17)
+  stateRequestBlocked: 'توقف استخدام المعرفة، وتعذّر إكمال حذفها.', // PROPOSED (DEC-17)
+  eraseNeverGrantedConfirmBody: 'ستُحذف المعرفة التي كوّنها قنديل من محادثاتك كلها الآن. تبقى محادثاتك وما طلبت من قنديل صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.', // PROPOSED (DEC-17)
+  statePausedNewVersion: 'التحليل متوقف مؤقتًا، وتغيّر نص الموافقة. لاستئناف التحليل وافق على النص الجديد.', // PROPOSED (DEC-19)
 });
 
 const EN: CognitiveConsentCopy = Object.freeze({
@@ -99,6 +116,12 @@ const EN: CognitiveConsentCopy = Object.freeze({
   withdrawConfirm: 'Withdraw consent', // PROPOSED
   eraseConfirmBody: 'Your consent is withdrawn and all the knowledge is deleted now. Your conversations, and what you explicitly asked QANDEEL to remember, stay. The deletion can’t be undone.', // PROPOSED
   eraseConfirm: 'Delete', // PROPOSED
+  stateUnderstandingHeld: 'QANDEEL holds knowledge it formed from your conversations.', // PROPOSED (DEC-17)
+  stateRequestErasing: 'The knowledge is being deleted now.', // PROPOSED (DEC-17)
+  stateRequestErased: 'The knowledge has been deleted.', // PROPOSED (DEC-17)
+  stateRequestBlocked: 'The knowledge is no longer used, but its deletion couldn’t be completed.', // PROPOSED (DEC-17)
+  eraseNeverGrantedConfirmBody: 'All the knowledge QANDEEL formed from your conversations is deleted now. Your conversations, and what you explicitly asked QANDEEL to remember, stay. The deletion can’t be undone.', // PROPOSED (DEC-17)
+  statePausedNewVersion: 'The analysis is paused, and the consent text has changed. To resume the analysis, agree to the new text.', // PROPOSED (DEC-19)
 });
 
 export function cognitiveConsentCopy(language: ChromeLanguage): CognitiveConsentCopy {

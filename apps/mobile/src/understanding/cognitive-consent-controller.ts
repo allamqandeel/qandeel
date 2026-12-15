@@ -57,6 +57,23 @@ export interface CognitiveConsentControllerOptions {
   readonly newCommandId?: () => string;
 }
 
+/**
+ * ISR-01 (DEC-01 / DEC-19) — WHERE the consent screen may appear at all: only over the Conversation depth of a signed-in
+ * person, never over the Analysis depth, a live call, Replay, the «فهم قنديل» / Understanding surface, or the notification
+ * education sheet. (Whether it appears THERE is `consentScreenShown`: the server must ask.)
+ */
+export interface ConsentScreenPlace {
+  readonly depth: 'CONVERSATION' | 'ANALYSIS';
+  readonly signedIn: boolean;
+  readonly educationShown: boolean;
+  readonly replayOpen: boolean;
+  readonly callLive: boolean;
+  readonly understandingShown: boolean;
+}
+export function consentScreenPlaceAllows(place: ConsentScreenPlace): boolean {
+  return place.depth === 'CONVERSATION' && place.signedIn && !place.educationShown && !place.replayOpen && !place.callLive && !place.understandingShown;
+}
+
 /** Whether the consent screen is shown now: the server asks, and the person has not just said "Not now" to this text. */
 export function consentScreenShown(state: CognitiveConsentControllerState): boolean {
   const view = state.view;
