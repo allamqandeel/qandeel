@@ -25,6 +25,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createReplayRuntime } from './replay-verifier-support.mjs';
+import { directPathClosed0266 } from './isr-01-0266-anchor.mjs';
 
 // ------------------------------------------------------------------ relations
 export const V = Object.freeze({
@@ -246,9 +247,24 @@ export function createReplayVersionRuntime(databaseUrl) {
     rows('SELECT * FROM public.resolve_replay_current_version_v1($1, $2)', [replay, user]);
   const truthCurrency = (version) =>
     rows('SELECT * FROM public.derive_replay_version_truth_currency_v1($1)', [version]);
-  /** K(TC) straight from the canonical projection, for the no-hindsight proofs. */
-  const canonicalProjection = (session, tc) =>
-    rows('SELECT * FROM public.get_session_historical_projection_v1($1, $2)', [session, tc]);
+  /**
+   * K(TC) straight from the canonical projection, for the no-hindsight proofs.
+   *
+   * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+   * 2026-12-15; a declared re-anchor): from 0266 no application role executes V1 (the raw as-of source reads no bar; the
+   * person reads V2). K(TC) is read through the SAME definer with the SAME caller's claims, only the role being V1's owner
+   * (isr-01-0266-anchor.mjs); the caller's role is restored after it (on a refusal, the caller's ROLLBACK TO SAVEPOINT
+   * restores it: SET LOCAL is subtransaction-scoped). Before 0266 it is read exactly as written.
+   */
+  const canonicalProjection = async (session, tc) => {
+    const read = () => rows('SELECT * FROM public.get_session_historical_projection_v1($1, $2)', [session, tc]);
+    const [{ who }] = await rows('SELECT current_user AS who');
+    if (who === 'postgres' || !(await directPathClosed0266(rows))) return read();
+    await q('RESET ROLE');
+    const out = await read();
+    await q(`SET LOCAL ROLE ${who}`);
+    return out;
+  };
 
   /** Fresh opaque identities for one preview. */
   const freshPreview = (replay, expectedRevision) => ({

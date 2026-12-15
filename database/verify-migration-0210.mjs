@@ -36,6 +36,7 @@ import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
 import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
 import { knowledgeIdentity0256Applied, reanchored0256 } from './isr-01-0256-anchor.mjs';
 import { reanchored0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
+import { reanchored0266, sessionRefusal0266Applied } from './isr-01-0266-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -236,6 +237,7 @@ async function verifyCatalogue(report) {
     const repointed = await readers0253Applied(rows);
     const identityApplied = await knowledgeIdentity0256Applied(rows);
     const topicBarApplied = await topicBar0263Applied(rows);
+    const sessionRefusalApplied = await sessionRefusal0266Applied(rows);
     assert.deepEqual(readers.map((r) => r.key), ['name-current-personal-world', 'name-historical-projection', 'name-call-attention-threads', 'name-replay-resolver']);
     for (const substitution of readers) {
       assert.ok(MIGRATION.includes(substitutedStatement(substitution)), `0210 writes ${substitution.key} verbatim`);
@@ -254,7 +256,12 @@ async function verifyCatalogue(report) {
       // re-anchor): once 0263 is applied a barred topic (an open erasure run's kept topic included) is in no attention context and
       // is unnamed on the session map, whose barred Readings are withheld - the body above plus exactly 0263's counted edits
       // (isr-01-0263-anchor.mjs); a reader 0263 does not edit (the personal world, the Replay resolver) is unchanged.
-      const derived = topicBarApplied ? reanchored0263(identityBody, name) : identityBody;
+      const topicBody = topicBarApplied ? reanchored0263(identityBody, name) : identityBody;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+      // 2026-12-15; a declared re-anchor): once 0266 is applied the session map refuses a deleted conversation (its SESSION
+      // mark) like another person's - the body above plus exactly 0266's counted edits (isr-01-0266-anchor.mjs); a reader
+      // 0266 does not edit is unchanged.
+      const derived = sessionRefusalApplied ? reanchored0266(topicBody, name) : topicBody;
       assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);

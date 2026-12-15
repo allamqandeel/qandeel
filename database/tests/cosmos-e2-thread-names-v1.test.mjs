@@ -42,7 +42,10 @@ test('0198 is the last migration, forward-only, one transaction, and replaces no
   assert.doesNotMatch(code, /ALTER TABLE public\.conversation_thread_homes\b|ALTER TABLE public\.conversation_emerging_focuses\b/u);
   assert.doesNotMatch(code, /^\s*(?:UPDATE\s+\S+\s+SET|DELETE FROM|TRUNCATE)\b/gmu, 'no backfill, no rewrite, no deletion');
   // The 0072 definition of V1 is the one and only definition in the repository.
-  const definitions = migrations.filter((name) => /FUNCTION public\.get_session_historical_projection_v1\(/u.test(read(`../migrations/${name}`)));
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+  // 2026-12-15; a declared re-anchor): 0266 names V1 in a REVOKE (no application role executes it any more), which is no
+  // definition; a definition is a CREATE [OR REPLACE] FUNCTION statement, and 0072 still writes the only one.
+  const definitions = migrations.filter((name) => /CREATE (?:OR REPLACE )?FUNCTION public\.get_session_historical_projection_v1\(/u.test(read(`../migrations/${name}`)));
   assert.deepEqual(definitions, ['0072_historical_coverage_projection_disclosure_v1.sql'], 'V1 is defined once, in 0072');
 });
 

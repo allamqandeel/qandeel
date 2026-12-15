@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import pg from 'pg';
+import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
 
 const { Client } = pg;
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
@@ -75,8 +76,13 @@ async function outcomeOf(operation) {
     await q('ROLLBACK TO SAVEPOINT s'); await q('RELEASE SAVEPOINT s');
   }
 }
-async function sameRefusal(session, tc) {
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+// 2026-12-15; a declared re-anchor): from 0266 no application role executes V1, so V1's answer is read through the SAME
+// definer with the SAME caller's claims (`uid`, or none), only the role being V1's owner; V2 is still read as the person.
+async function sameRefusal(session, tc, uid) {
+  await identity(await asOfProjectionRole0266(rows), uid);
   const one = await outcomeOf(() => projectV1(session, tc));
+  await identity('authenticated', uid);
   const two = await outcomeOf(() => projectV2(session, tc));
   assert.deepEqual(two, one, 'V2 answers exactly as V1 answers: V2 re-derives nothing');
   if ('rows' in one) assert.equal(one.rows, 0, 'nothing of another person, or of no Session, is visible');
@@ -141,11 +147,9 @@ try {
   stage = 'T2 V2 refuses as V1 refuses';
   await identity('authenticated', a);
   const [session] = await rows('SELECT * FROM public.create_conversation_session_v1($1)', [randomUUID()]);
-  await sameRefusal(randomUUID(), 1);
-  await identity('authenticated', b);
-  await sameRefusal(session.id, 1);
-  await identity('authenticated', null);
-  await sameRefusal(session.id, 1);
+  await sameRefusal(randomUUID(), 1, a);
+  await sameRefusal(session.id, 1, b);
+  await sameRefusal(session.id, 1, null);
   await identity('anon');
   await rejected(() => projectV2(session.id, 1), ['42501']);
 

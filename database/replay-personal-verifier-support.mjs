@@ -16,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createReplayVersionRuntime } from './replay-version-verifier-support.mjs';
+import { V1_0266, directPathClosed0266 } from './isr-01-0266-anchor.mjs';
 
 /** The eleven exposed wrappers of 0169, by exact signature. */
 export const W = Object.freeze({
@@ -196,10 +197,25 @@ export function createPersonalReplayRuntime(databaseUrl) {
     return momentReadsRetired;
   }
 
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+  // 2026-12-15; a declared re-anchor): from 0266 no application role executes the raw as-of projection V1 (it reads no bar;
+  // the person reads V2). A historical scenario that reads V1 as a person runs the SAME definer as the SAME human - the
+  // claims are the human's own; only the role is V1's owner, exactly as the retired commands and moment reads above.
+  let asOfClosed = null;
+  async function directAsOfRead(fn) {
+    if (fn !== V1_0266) return false;
+    if (asOfClosed === null) {
+      await rt.asRole('postgres');
+      asOfClosed = await directPathClosed0266(rows);
+    }
+    return asOfClosed;
+  }
+
   /** Calls one wrapper as exactly `uid` through the role PostgREST switches to; the claims are the human's own. */
   async function call(uid, fn, args = []) {
     const viaDefiner = (RETIRED.has(fn) && await stepByStepRetired()) || await supersededMomentRead(fn);
-    await rt.asRole(viaDefiner ? 'postgres' : 'authenticated', uid);
+    const asOwner = viaDefiner || await directAsOfRead(fn);
+    await rt.asRole(asOwner ? 'postgres' : 'authenticated', uid);
     const name = (viaDefiner ? fn.replace(/^public\./u, 'replay_private.') : fn).replace(/\(.*$/u, '');
     const params = args.map((_, i) => `$${i + 1}`).join(', ');
     // On a refusal the transaction is aborted: the caller's ROLLBACK TO SAVEPOINT restores the role (SET LOCAL is

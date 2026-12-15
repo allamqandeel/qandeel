@@ -85,6 +85,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 import { readers0253Applied } from './isr-01-0253-anchor.mjs';
+import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -110,6 +111,13 @@ async function identity(role, uid = null) {
   await q('RESET ROLE');
   if (role !== 'postgres') await q(`SET LOCAL ROLE ${role}`);
   await q("SELECT set_config('request.jwt.claims', $1, true)", [uid ? JSON.stringify({ sub: uid, role }) : '']);
+}
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+// 2026-12-15; a declared re-anchor): from 0266 no application role executes V1 (the raw as-of source reads no bar; the
+// person reads V2). A proof of V1's own semantics as a person runs the SAME definer with that person's own claims, only the
+// role being V1's owner (isr-01-0266-anchor.mjs); before 0266 (the deployment-span database) it is `authenticated`, as written.
+async function asOfReader(uid) {
+  await identity(await asOfProjectionRole0266(rows), uid);
 }
 async function rejected(operation, token, codes = ['22023']) {
   assertions += 1;
@@ -437,7 +445,7 @@ async function quietExchange(owner, world, beforeFinalize = null) {
 
 // ------------------------------------------------------------ projection
 async function project(owner, session, tc) {
-  await identity('authenticated', owner);
+  await asOfReader(owner);
   const row = await one('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [session, tc]);
   await identity('postgres');
   return row;
@@ -570,7 +578,7 @@ async function verifyDeploymentSpan() {
     // 8 + 9. Historical projection fails closed at EVERY Session Position the
     // Session now has - and outside them - with HISTORICAL_COVERAGE_UNAVAILABLE:
     // no TC is addressable, no PINNED semantics exist, no partial Timeline.
-    await identity('authenticated', owner);
+    await asOfReader(owner);
     for (const tc of [0, 1, 5, 6, 9, 10, 11, 12]) {
       await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, tc]), 'HISTORICAL_COVERAGE_UNAVAILABLE', ['55000']);
     }
@@ -626,7 +634,10 @@ async function verifyStaticAuthority() {
   // application role at all (only the definer-owned universe builder calls it).
   strict((await definer(CAUSAL_FRONTIER)).volatility, 's', `${CAUSAL_FRONTIER} is STABLE: the immutable causal frontier is derived, never written`);
   // THE AUTHORITY POSTURE.
-  const authenticatedExecutable = [PROJECTION];
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+  // 2026-12-15; a declared re-anchor): from 0266 V1 is executed by no application role (its readers V2 / the relations /
+  // the Replay definers call it as its owner); before 0266 the person executed it.
+  const authenticatedExecutable = (await asOfProjectionRole0266(rows)) === 'postgres' ? [] : [PROJECTION];
   // MEM-AR-01C (migration 0152, A2 E-1): the execution-associated Memory writer keeps its body and its association
   // check, but no application role executes it any more - its successor is background_record_memory_v1.
   const serviceExecutable = [PERSIST, UPDATE_BATCH, CONFIDENCE_BATCH, SYNC_V1, BUILD_UNIVERSE, GROUNDED_COMPLETION];
@@ -774,6 +785,7 @@ async function verifyCoverage(owner, legacyOwner) {
   strict((await one('SELECT count(*)::int n FROM public.session_historical_baselines WHERE session_id=$1', [legacy])).n, 0, 'and never fabricates a baseline');
   await identity('authenticated', owner);
   eq(await one('SELECT live_head FROM public.get_session_temporal_state_v1($1)', [legacy]), { live_head: 1 }, 'the frozen T-03A2 delivery serves the legacy Session');
+  await asOfReader(owner);
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [legacy, 1]), 'HISTORICAL_COVERAGE_UNAVAILABLE', ['55000']);
   // A Session with NO coverage decision at all: the runtime is equally
   // ungated, no baseline can be cut, and the projection refuses the same way.
@@ -788,14 +800,14 @@ async function verifyCoverage(owner, legacyOwner) {
   const [undecidedCommit] = await legacyCommit(undecided, owner, undecidedTurns.userTurn, randomUUID(), [unit(USER_TEXT, U1)]);
   strict(undecidedCommit.session_position, 1, 'a Session without a coverage decision still commits Session Positions');
   strict((await one('SELECT count(*)::int n FROM public.session_historical_baselines WHERE session_id=$1', [undecided])).n, 0, 'no baseline without a COVERED decision');
-  await identity('authenticated', owner);
+  await asOfReader(owner);
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [undecided, 1]), 'HISTORICAL_COVERAGE_UNAVAILABLE', ['55000']);
   owner = owner1;
   // A new Session is COVERED at creation and, before its first Moment, has no
   // addressable TC (technical absence, never UNKNOWN_AT_TC).
   const fresh = await newSession(owner);
   eq(await one('SELECT coverage_state FROM public.session_historical_coverage WHERE session_id=$1', [fresh]), { coverage_state: 'COVERED' }, 'a new Session is COVERED at creation');
-  await identity('authenticated', owner);
+  await asOfReader(owner);
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [fresh, 1]), 'LIVE_HEAD_NOT_ESTABLISHED', ['55000']);
   await identity('postgres');
   await rejected(() => q("UPDATE public.session_historical_coverage SET coverage_state='COVERED' WHERE session_id=$1", [legacy]), 'CANONICAL_HISTORICAL_ROW_IS_IMMUTABLE', ['55000']);
@@ -861,7 +873,14 @@ async function verifyBaselineAndFamilies(owner, other, legacy) {
   await rejected(() => project(other, world.session, 1), 'FORBIDDEN', ['42501']);
   await identity('anon');
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, 1]), 'permission denied', ['42501']);
-  await identity('authenticated', owner);
+  if (await asOfProjectionRole0266(rows) === 'postgres') {
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+    // 2026-12-15; a declared re-anchor): from 0266 the owner too is refused V1 directly (the person reads V2, which applies
+    // the bar); the refusals below run the same definer with the owner's own claims.
+    await identity('authenticated', owner);
+    await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, 1]), 'permission denied', ['42501']);
+  }
+  await asOfReader(owner);
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, 0]), 'SESSION_POSITION_NOT_ADDRESSABLE');
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, 6]), 'SESSION_POSITION_NOT_ADDRESSABLE');
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, null]), 'SESSION_POSITION_NOT_ADDRESSABLE');
@@ -1754,7 +1773,7 @@ async function verifyPreservationAndTracking(owner, other, legacy, worldState, r
   // Z66-05: a missing baseline is technical corruption, never epistemic absence.
   await q('SAVEPOINT corruption');
   await asReplica(() => q('DELETE FROM public.session_historical_baselines WHERE session_id=$1', [world.session]));
-  await identity('authenticated', owner);
+  await asOfReader(owner);
   await rejected(() => q('SELECT * FROM public.get_session_historical_projection_v1($1,$2)', [world.session, 1]), 'HISTORICAL_BASELINE_MISSING', ['55000']);
   await identity('postgres');
   await q('ROLLBACK TO SAVEPOINT corruption'); await q('RELEASE SAVEPOINT corruption');

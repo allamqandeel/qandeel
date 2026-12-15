@@ -37,6 +37,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createPersonalReplayRuntime, W } from './replay-personal-verifier-support.mjs';
+import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
 
 const OUT = process.argv[2];
 if (!OUT) throw new Error('usage: node database/replay-composite-proof-world.mjs <out.json> [--player]');
@@ -598,7 +599,9 @@ async function main() {
     // set of Thread ids known at each TC, which the E08 Reading event does not touch.)
     capture.canonicalThreadsAtTc = {};
     for (const tc of [1, 2, 3, 4, 5, 6]) {
-      await identity('authenticated', owner);
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+      // 2026-12-15; a declared re-anchor): from 0266 V1 is read with the owner's claims as V1's owner (no application role).
+      await identity(await asOfProjectionRole0266(rows), owner);
       const [k] = await rows('SELECT to_jsonb(p) AS row FROM public.get_session_historical_projection_v1($1, $2) p', [world.session, tc]);
       capture.canonicalThreadsAtTc[String(tc)] = k.row.threads.map((thread) => thread.id).sort();
     }

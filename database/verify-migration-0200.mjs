@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
+import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
 
 const { Client } = pg;
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
@@ -47,8 +48,12 @@ async function outcomeOf(operation) {
 
 const V1 = 'public.get_session_historical_projection_v1(uuid,integer)';
 const V2 = 'public.get_session_historical_projection_v2(uuid,integer)';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+// 2026-12-15; a declared re-anchor): from 0266 no application role executes V1; V1 is read through the SAME definer with
+// the SAME caller's claims, only the role being V1's owner. V2 is still read as the person.
+const roleFor = async (version) => (version === 'v1' ? asOfProjectionRole0266(rows) : 'authenticated');
 const project = async (version, owner, session, tc) => {
-  await identity('authenticated', owner);
+  await identity(await roleFor(version), owner);
   const result = await rows(`SELECT * FROM public.get_session_historical_projection_${version}($1, $2)`, [session, tc]);
   await identity('postgres');
   return result;
@@ -155,7 +160,7 @@ try {
 
   stage = 'T1 fails closed as V1 does';
   await identity('postgres');
-  const noCaller = async (version) => outcomeOf(async () => { await identity('authenticated', null); return rows(`SELECT * FROM public.get_session_historical_projection_${version}($1, 2)`, [world.session]); });
+  const noCaller = async (version) => outcomeOf(async () => { await identity(await roleFor(version), null); return rows(`SELECT * FROM public.get_session_historical_projection_${version}($1, 2)`, [world.session]); });
   const refusedNoCaller = await noCaller('v2');
   assert.ok(refusedNoCaller.code, 'no caller is refused');
   assert.deepEqual(refusedNoCaller, await noCaller('v1'), 'refused exactly as V1 refuses');
