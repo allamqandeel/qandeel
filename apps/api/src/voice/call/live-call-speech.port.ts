@@ -63,6 +63,13 @@ export interface LiveCallTurnChannel {
    * conversational-silence clock starts again from zero. Synchronous, never awaited; nothing is carried (no word, no instant).
    */
   conversationActivity?(): void;
+  /**
+   * ISR-01 G2 Closure §5 (the PO's Final Decisions, 2026-12-15): the call's speech recognizer failed and could not be
+   * recovered inside this connection within its bounded attempts. QANDEEL cannot understand the person, and the VAD is
+   * never a permanent substitute: the connection ends the call through its server end (reason FAILED). Synchronous, never
+   * awaited; nothing is carried.
+   */
+  recognitionLost?(): void;
 }
 
 /**

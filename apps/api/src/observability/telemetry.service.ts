@@ -138,7 +138,9 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['VOICE_LIVE_CALL_TURN',new Map([['open',new Set(['not_configured'])],['attention',new Set(['integrity_failure'])],
    // Task 11 (reply #12): `held_words` = words heard during a hold that the endpointer never took for speech, decided.
    ['commit',new Set(['success','no_speech','held_words','held_safety_unsettled','held_at_close','refused_expected',...OPERATION_FAILURES])],
-   ['recognition',new Set(['refused_expected','provider_failure','transport_failure'])],['echo',new Set(['excluded'])],['resume',new Set(['inherited_safety_settled'])],
+   ['recognition',new Set(['refused_expected','provider_failure','transport_failure'])],
+   // ISR-01 G2 Closure §5: the recognizer's in-connection recovery, as outcome codes only (never audio or a transcript).
+   ['recognition_recovery',new Set(['started','attempt','recovered','exhausted','late_event_ignored'])],['echo',new Set(['excluded'])],['resume',new Set(['inherited_safety_settled'])],
    ['drain',new Set(['success','incomplete','safety_unsettled'])],['barge_in',new Set(['success','refused_expected','transport_failure'])],
    ['synthesis',new Set(['success','refused_expected','overloaded','aborted','provider_failure','transport_failure'])],
    ['synthesis_retry',new Set(['scheduled','admission_wait','recovered','exhausted'])],

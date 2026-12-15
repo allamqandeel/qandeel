@@ -12,7 +12,7 @@ import { DEFAULT_ASR_BAND_THRESHOLDS } from '../asr-confidence/asr-confidence';
 import { buildHeardWordMap } from '../asr-confidence/heard-word-map';
 import type { RecognizedWord } from '../batch-transcription-jobs.port';
 import { LIVE_VOICE_NOTE_MODEL } from '../live-note/live-voice-note.repository';
-import type { FinalizableRecognitionSession, RecognizedSpeech, SpeechRecognitionUsage } from '../speech-recognition.adapter';
+import type { FinalizableRecognitionSession, RecognizedSpeech, SpeechRecognitionUsage, StreamingRecognitionEvent } from '../speech-recognition.adapter';
 import { LIVE_NOTE_BYTES_PER_MS, type RealtimeRecognition } from '../live-note/live-voice-note.service';
 import { CallEndpointer, CALL_ENDPOINTING, type EndpointerEvent } from './call-endpointer';
 import { CallReply, callRetrievalTerms, type CallReplyEvent } from './call-reply';
@@ -21,6 +21,7 @@ import { CALL_TURN_STORE, type CallTurnStore, type CommitResult, type DeliverySt
 import { LiveCallAnalysisSignal } from './live-call-analysis.signal';
 import { LiveCallConversationBinding, type LiveCallReplyOutcome } from './live-call-conversation.port';
 import { LiveCallAttentionBinding, type LiveCallAttention, type LiveCallAttentionSession } from './live-call-attention.port';
+import { nextRecoveryDelay, RECOGNIZER_RECOVERY, type RecognizerRecoveryPolicy } from './recognizer-recovery';
 
 /**
  * S8B-05 CP2 (§3) — the call's realtime recognizer, bound by VoiceModule when the Speechmatics server key is set, INDEPENDENT of
@@ -37,6 +38,11 @@ export const LIVE_CALL_SYNTHESIS_ROUTE = Symbol('LIVE_CALL_SYNTHESIS_ROUTE');
  * judged against; the hearing map of a committed turn records it. Unbound: the approved default.
  */
 export const LIVE_CALL_HEARING_THRESHOLD = Symbol('LIVE_CALL_HEARING_THRESHOLD');
+/**
+ * ISR-01 G2 Closure §5: the recognizer recovery's values. Unbound in production (RECOGNIZER_RECOVERY, the one place they
+ * are set); a test binds the same shape scaled down in time.
+ */
+export const LIVE_CALL_RECOGNIZER_RECOVERY = Symbol('LIVE_CALL_RECOGNIZER_RECOVERY');
 
 /** Uplink waiting for the recognizer to open (or for its send to accept), at most this much; beyond it the turn path stops. */
 const MAX_PENDING_RECOGNITION_MS = 10_000;
@@ -193,6 +199,8 @@ export class LiveCallTurnEngine implements LiveCallSpeechSink {
     @Optional() private readonly attention?: LiveCallAttentionBinding,
     // ISR-01 WP1.4: T_HIGH of the call's recognizer, for the committed turn's hearing map (bookkeeping only).
     @Optional() @Inject(LIVE_CALL_HEARING_THRESHOLD) private readonly hearingThresholdHigh?: number | null,
+    // ISR-01 G2 Closure §5: the recognizer recovery's values (unbound: RECOGNIZER_RECOVERY).
+    @Optional() @Inject(LIVE_CALL_RECOGNIZER_RECOVERY) private readonly recoveryPolicy?: RecognizerRecoveryPolicy | null,
   ) {}
 
   /** A proof's or a test's observer of instants and counts (no words); one at a time. */
@@ -218,6 +226,7 @@ export class LiveCallTurnEngine implements LiveCallSpeechSink {
       failureLine: this.failureLine ?? null,
       attention: this.attention?.attention ?? null,
       hearingThresholdHigh: this.hearingThresholdHigh ?? DEFAULT_ASR_BAND_THRESHOLDS.high,
+      recovery: this.recoveryPolicy ?? RECOGNIZER_RECOVERY,
     });
   }
 
@@ -252,6 +261,49 @@ interface SessionDeps {
   readonly attention: LiveCallAttention | null;
   /** ISR-01 WP1.4: T_HIGH the committed turn's hearing map records. */
   readonly hearingThresholdHigh: number;
+  /** ISR-01 G2 Closure §5: the recognizer's in-connection recovery (RECOGNIZER_RECOVERY unless a test scales it). */
+  readonly recovery: RecognizerRecoveryPolicy;
+}
+
+/**
+ * ISR-01 G2 Closure §5 — one recognizer session of a connection. Its generation names it: a result or a failure of a lease
+ * that is no longer the current one is late and set aside. `baseMs`: where its own stream time 0 lies on the connection's
+ * recognizer timeline (0 for the first; for a reopened one, the first frame replayed into it).
+ */
+interface RecognizerLease {
+  readonly generation: number;
+  readonly abort: AbortController;
+  providerCallId: string | null;
+  session: FinalizableRecognitionSession | null;
+  baseMs: number;
+  sentBytes: number;
+  sending: Promise<void>;
+  /** Closed by this connection (failed and disposed, or ended with it): nothing it says is used any more. */
+  disposed: boolean;
+  /** Its one bound (`stableMs`): its opening, then (in a recovery) its stability. */
+  watch: ReturnType<typeof setTimeout> | null;
+}
+
+/** ISR-01 G2 Closure §5: what a session streamed, as the gateway measured it (D-2), else unknown (never zero). */
+function measuredUsage(lease: RecognizerLease): SpeechRecognitionUsage {
+  return lease.sentBytes > 0
+    ? { completeness: 'COMPLETE', audioInputMs: Math.round(lease.sentBytes / LIVE_NOTE_BYTES_PER_MS), source: 'GATEWAY_MEASURED' }
+    : { completeness: 'ABSENT' };
+}
+
+/** ISR-01 G2 Closure §5: a reopened session's result, its times placed at `baseMs` on the connection's recognizer timeline. */
+function onTimeline(event: StreamingRecognitionEvent, baseMs: number): StreamingRecognitionEvent {
+  if (baseMs === 0) return event;
+  const speech = event.speech as RecognizedSpeech & { readonly words?: readonly RecognizedWord[] };
+  const words = speech.words?.map((w) => ({ ...w, startMs: w.startMs + baseMs, endMs: w.endMs + baseMs }));
+  return { kind: event.kind, speech: { ...speech, startMs: speech.startMs + baseMs, endMs: speech.endMs + baseMs, ...(words ? { words } : {}) } };
+}
+
+/** ISR-01 G2 Closure §5 — a recovery under way: since when, the attempts made, its one timer (backoff, open or stability). */
+interface RecoveryEpisode {
+  readonly startedAt: number;
+  attempts: number;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 /** S8B-05 CP4: a turn waiting for its commit, in the call's order: a finished utterance, or a message typed during the call. */
@@ -273,17 +325,34 @@ const REFUSAL_OF_COMMIT: Readonly<Partial<Record<string, RefusalReason>>> = {
 
 class CallTurnSession implements LiveCallSpeechStream {
   private readonly endpointer = new CallEndpointer();
-  private readonly recognitionAbort = new AbortController();
-  private recognition: FinalizableRecognitionSession | null = null;
+  /**
+   * ISR-01 G2 Closure §5: the ONE recognizer session of this connection (its generation, its own abort, ledger row, sends
+   * and place on the recognizer timeline). A new one is made only once the previous one is closed and disposed.
+   */
+  private lease: RecognizerLease | null = null;
+  /** The generation of the current lease; a result or a failure of any other generation is late and set aside. */
+  private generation = 0;
+  /** The current lease failed and no new one is open yet: the single-flight guard of a failure (see claimFailure). */
   private recognitionFailed = false;
-  private providerCallId: string | null = null;
-  /** Uplink received before the recognizer opened, sent to it in order once it does. */
+  /** ISR-01 G2 Closure §5: the recovery under way (null: none). */
+  private recovery: RecoveryEpisode | null = null;
+  /** Recoveries begun on this connection (RECOGNIZER_RECOVERY.maxRecoveriesPerConnection). */
+  private recoveries = 0;
+  /** The recognizer could not be recovered: the call is being ended; no recognizer opens again on this connection. */
+  private recognitionLost = false;
+  /** Who waits for the next recognizer session (a finalize asked in the reopen gap). */
+  private sessionWaiters: Array<() => void> = [];
+  /**
+   * Uplink received while no recognizer session can take it (before the first one opened, or in a recovery's reopen gap),
+   * sent to the next one in order. `pendingFromMs`: where its first frame lies on the recognizer timeline.
+   */
   private pending: Buffer[] = [];
-  private sending: Promise<void> = Promise.resolve();
-  private sentBytes = 0;
+  private pendingFromMs = 0;
   /**
    * S8B-05 CP4: where the recognizer's stream time lies on the call's clock. The stream is fed frames back to back; a
    * break is kept wherever the fed capture instants are not contiguous (a mute, a resend gap), so a word's end maps back.
+   * ISR-01 G2 Closure §5: this is one timeline across the connection's recognizer sessions; each session's own stream
+   * time starts at its lease's `baseMs` on it (its results are placed back on it as they arrive).
    */
   private streamMs = 0;
   private readonly streamBreaks: Array<{ readonly streamMs: number; readonly captureMs: number }> = [];
@@ -343,6 +412,11 @@ class CallTurnSession implements LiveCallSpeechStream {
     void this.openRecognition();
   }
 
+  /** ISR-01 G2 Closure §5: whether a recovery of the recognizer is under way (the server's VAD bridges it meanwhile). */
+  private get recovering(): boolean {
+    return this.recovery !== null;
+  }
+
   // ------------------------------------------------------------------ uplink
   push(pcm16k: Buffer, captureMs: number): void {
     if (this.closed || this.draining) return;
@@ -352,7 +426,8 @@ class CallTurnSession implements LiveCallSpeechStream {
       this.deps.observe({ kind: 'ENDPOINT', event: event.kind, atCaptureMs: event.atMs, at: Date.now() });
       // ISR-01 DEC-20: with the recognizer failed, the VAD's sound onset stands for the words it can no longer give: the
       // person may be speaking unheard, so the call's silence clock starts again from zero (a reading; nothing else moves).
-      if (this.recognitionFailed && (event.kind === 'SPEECH_START' || event.kind === 'RESUMED')) this.channel.conversationActivity?.();
+      // ISR-01 G2 Closure §5: the same while the recognizer is being recovered (the VAD is the bridge).
+      if ((this.recognitionFailed || this.recovering) && (event.kind === 'SPEECH_START' || event.kind === 'RESUMED')) this.channel.conversationActivity?.();
       if (event.kind === 'FINALIZE') this.forceEnd();
       if (event.kind === 'COMMIT_SILENCE') this.chain(() => this.commitTurn());
     }
@@ -392,7 +467,10 @@ class CallTurnSession implements LiveCallSpeechStream {
     // silence). A recognizer that gives words as it hears them (INTERIMs seen in this call) gave none since the onset: no
     // turn is coming, and the reply plays on now instead of after the commit silence and the recognizer's final. Words
     // that still come later make the person's turn at the commit, as speech over a playing reply always does.
-    if (this.endpointer.state !== 'SPEAKING' && this.interimsSeen && !wordsSinceOnset && this.finals.length === 0) {
+    // ISR-01 G2 Closure §5: not while the recognizer is being recovered: no recognizer gives words as it hears them then,
+    // so its silence says nothing. The VAD holds the reply, and the recovered recognizer's words (or none) decide it at
+    // the commit, as for any sound over a held reply.
+    if (this.endpointer.state !== 'SPEAKING' && this.interimsSeen && !this.recovering && !wordsSinceOnset && this.finals.length === 0) {
       this.chain(async () => {
         if (this.provisional === held && this.endpointer.state !== 'SPEAKING' && this.finals.length === 0 && this.backlog.length === 0
           && !(this.wordsAtMs !== null && this.wordsAtMs > held.onsetMs)) this.resumeProvisional('no_words');
@@ -433,22 +511,32 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   private feed(pcm: Buffer, captureMs: number): void {
-    if (this.recognitionFailed) return;
+    if (this.recognitionLost) return;
     const last = this.streamBreaks[this.streamBreaks.length - 1];
     if (!last || last.captureMs + (this.streamMs - last.streamMs) !== captureMs) this.streamBreaks.push({ streamMs: this.streamMs, captureMs });
+    const at = this.streamMs;
     this.streamMs += AUDIO_PACKET_MS;
-    if (!this.recognition) {
+    const lease = this.lease;
+    if (!lease?.session || this.recognitionFailed) {
+      if (this.pending.length === 0) this.pendingFromMs = at;
       this.pending.push(pcm);
-      if (this.pending.length * AUDIO_PACKET_MS > MAX_PENDING_RECOGNITION_MS) this.failRecognition();
+      if (this.pending.length * AUDIO_PACKET_MS > MAX_PENDING_RECOGNITION_MS) {
+        // ISR-01 G2 Closure §5: the bound keeps the most recent audio (the oldest goes first). Waiting this long for a
+        // recognizer opening for the first time is its failure (the recovery takes over); in a recovery, its own attempts
+        // and deadline bound the wait.
+        this.pending.shift();
+        this.pendingFromMs += AUDIO_PACKET_MS;
+        if (!this.recovering) this.failRecognition(this.generation);
+      }
       return;
     }
-    this.send(pcm);
+    this.send(lease, pcm);
   }
 
-  private send(pcm: Buffer): void {
-    const session = this.recognition!;
-    this.sentBytes += pcm.length;
-    this.sending = this.sending.then(() => session.send(pcm)).catch(() => this.failRecognition());
+  private send(lease: RecognizerLease, pcm: Buffer): void {
+    const session = lease.session!;
+    lease.sentBytes += pcm.length;
+    lease.sending = lease.sending.then(() => (lease.disposed ? undefined : session.send(pcm))).catch(() => this.failRecognition(lease.generation));
   }
 
   /** A recognizer stream instant on the call's clock. */
@@ -465,41 +553,70 @@ class CallTurnSession implements LiveCallSpeechStream {
     return at.captureMs + (streamMs - at.streamMs);
   }
 
+  /**
+   * Opens this connection's recognizer session: its ledger row, then the provider's stream. ISR-01 G2 Closure §5: each
+   * opening is a new lease of a new generation, made only once the previous lease was closed and disposed (exactly one
+   * session per connection at any time). Its opening is bounded (`stableMs`): one that has produced no session by then
+   * has failed. The audio buffered meanwhile is replayed into it, in order.
+   */
   private async openRecognition(): Promise<void> {
+    if (this.closed || this.recognitionLost) return;
+    this.generation += 1;
+    const lease: RecognizerLease = {
+      generation: this.generation, abort: new AbortController(), providerCallId: null, session: null, baseMs: 0, sentBytes: 0, sending: Promise.resolve(),
+      disposed: false, watch: null,
+    };
+    this.lease = lease;
+    this.recognitionFailed = false;
+    this.watch(lease);
     const providerCallId = randomUUID();
     const begun = await this.deps.store.beginTranscription({
       userId: this.channel.userId, callId: this.channel.callId, epoch: this.channel.epoch, providerCallId, model: LIVE_VOICE_NOTE_MODEL,
     }).catch(() => 'UNAVAILABLE');
-    if (begun !== 'BEGUN' || this.closed) {
-      this.recognitionFailed = true;
-      this.pending = [];
-      this.deps.signal('recognition', 'refused_expected');
+    if (begun === 'BEGUN') lease.providerCallId = providerCallId;
+    // Closed, failed, or no longer the current lease while it opened: it is closed for good, its row settled.
+    if (lease.disposed || this.closed || !this.current(lease.generation)) {
+      this.dispose(lease);
       return;
     }
-    this.providerCallId = providerCallId;
+    if (begun !== 'BEGUN') {
+      this.failRecognition(lease.generation, 'refused_expected');
+      return;
+    }
     let session: FinalizableRecognitionSession;
     try {
-      session = await this.deps.recognizer.openStream({ language: 'ar_en', signal: this.recognitionAbort.signal });
+      session = await this.deps.recognizer.openStream({ language: 'ar_en', signal: lease.abort.signal });
     } catch {
-      this.failRecognition();
-      await this.settleRecognition({ completeness: 'ABSENT' }, 'FAILED');
+      this.failRecognition(lease.generation);
       return;
     }
-    if (this.closed) {
+    if (lease.disposed || this.closed || !this.current(lease.generation)) {
       session.abort();
-      await this.settleRecognition({ completeness: 'ABSENT' }, 'FAILED');
+      this.dispose(lease);
       return;
     }
-    this.recognition = session;
-    for (const pcm of this.pending) this.send(pcm);
+    lease.session = session;
+    lease.baseMs = this.pending.length > 0 ? this.pendingFromMs : this.streamMs;
+    for (const pcm of this.pending) this.send(lease, pcm);
     this.pending = [];
-    void this.readEvents(session);
+    void this.readEvents(lease, session);
+    this.watch(lease);
+    this.wakeSessionWaiters();
   }
 
-  private async readEvents(session: FinalizableRecognitionSession): Promise<void> {
+  private async readEvents(lease: RecognizerLease, session: FinalizableRecognitionSession): Promise<void> {
     try {
       // Only FINAL words are kept; an INTERIM never leaves this loop (never DeepSeek, Memory or analysis).
-      for await (const event of session.events) {
+      for await (const result of session.events) {
+        // ISR-01 G2 Closure §5: a result of a recognizer this connection closed (failed and disposed, or past) is set aside.
+        if (lease.disposed || !this.current(lease.generation)) {
+          if (!this.closed) this.deps.signal('recognition_recovery', 'late_event_ignored');
+          continue;
+        }
+        // ISR-01 G2 Closure §5: a reopened recognizer's times are placed back on the call's recognizer timeline; and any
+        // result proves it alive.
+        const event = onTimeline(result, lease.baseMs);
+        this.confirmRecovered(lease);
         // Task 11 (acceptance correction): words, interim or final, are evidence that the person is speaking; only the instant.
         if (event.speech.text.trim() !== '') {
           this.wordsAtMs = this.uplinkMs;
@@ -513,8 +630,11 @@ class CallTurnSession implements LiveCallSpeechStream {
         this.attend(event.speech);
       }
     } catch {
-      this.failRecognition();
+      this.failRecognition(lease.generation);
+      return;
     }
+    // ISR-01 G2 Closure §5: a stream that ended by itself while this connection still used it has failed.
+    if (!lease.disposed && !this.closed) this.failRecognition(lease.generation);
   }
 
   /** INTEL-LIVE-01 CP1: one FINAL segment as evidence, on the call clock (held while a reply plays: see heldEvidence). */
@@ -553,21 +673,153 @@ class CallTurnSession implements LiveCallSpeechStream {
     for (const h of held) if (!this.isEcho(h.endMs)) this.attention.evidence('USER', h.text, h.startMs, h.endMs);
   }
 
-  private failRecognition(): void {
-    if (this.recognitionFailed) return;
+  /**
+   * ISR-01 G2 Closure §5: the recognizer of `generation` failed (its stream broke or ended, a send or a finalize was
+   * refused, it could not be opened). A failure of a past generation is late and set aside; of the current one, only the
+   * first counts (single flight). The failed session is closed and disposed at once (its ledger row settled) before any
+   * other opens; the recovery opens the next after its backoff, or ends the call when none is left.
+   */
+  private failRecognition(generation: number, outcome: 'provider_failure' | 'refused_expected' = 'provider_failure'): void {
+    if (this.closed || this.recognitionLost) return;
+    if (!this.current(generation)) {
+      this.deps.signal('recognition_recovery', 'late_event_ignored');
+      return;
+    }
+    if (!this.claimFailure()) return;
+    if (this.lease) this.dispose(this.lease);
+    this.deps.signal('recognition', outcome);
+    this.recover();
+  }
+
+  /** ISR-01 G2 Closure §5: the generation (epoch) check: whether a recognizer event belongs to the current lease. */
+  private current(generation: number): boolean {
+    return generation === this.generation;
+  }
+
+  /** ISR-01 G2 Closure §5: the single-flight guard: the first failure of the current lease claims its recovery. */
+  private claimFailure(): boolean {
+    if (this.recognitionFailed) return false;
     this.recognitionFailed = true;
+    return true;
+  }
+
+  /** Closes a failed lease for good: no result of it is used, its session and opening are aborted, its row is settled. */
+  private dispose(lease: RecognizerLease): void {
+    lease.disposed = true;
+    if (lease.watch) clearTimeout(lease.watch);
+    lease.watch = null;
+    lease.abort.abort();
+    lease.session?.abort();
+    void this.settleLease(lease, measuredUsage(lease), 'FAILED');
+  }
+
+  /**
+   * ISR-01 G2 Closure §5: the next step of the recovery (RECOGNIZER_RECOVERY). A failure with no recovery under way begins
+   * one (at most `maxRecoveriesPerConnection` on a connection); each failure inside it waits its backoff and opens the
+   * next recognizer, until `maxAttempts` or the deadline: then the recognizer is lost and the call is ended.
+   */
+  private recover(): void {
+    const policy = this.deps.recovery;
+    let episode = this.recovery;
+    if (episode === null) {
+      if (this.recoveries >= policy.maxRecoveriesPerConnection) return this.loseRecognition();
+      this.recoveries += 1;
+      episode = { startedAt: Date.now(), attempts: 0, timer: null };
+      this.recovery = episode;
+      this.deps.signal('recognition_recovery', 'started');
+    }
+    const delay = nextRecoveryDelay(policy, episode.attempts, Date.now() - episode.startedAt);
+    if (delay === null) return this.loseRecognition();
+    episode.attempts += 1;
+    this.deps.signal('recognition_recovery', 'attempt');
+    const current = episode;
+    episode.timer = setTimeout(() => {
+      current.timer = null;
+      if (this.closed || this.recovery !== current) return;
+      void this.openRecognition();
+    }, delay);
+  }
+
+  /**
+   * ISR-01 G2 Closure §5: a lease's one bound, `stableMs`: an opening that has produced no session by then has failed; a
+   * reopened session that stayed healthy that long is recovered. A first session outside a recovery needs only the first.
+   */
+  private watch(lease: RecognizerLease): void {
+    if (lease.watch) clearTimeout(lease.watch);
+    lease.watch = null;
+    if (lease.session !== null && !this.recovering) return;
+    lease.watch = setTimeout(() => {
+      lease.watch = null;
+      if (lease.disposed || this.closed || !this.current(lease.generation)) return;
+      if (lease.session === null) this.failRecognition(lease.generation);
+      else this.confirmRecovered(lease);
+    }, this.deps.recovery.stableMs);
+  }
+
+  /** ISR-01 G2 Closure §5: the reopened recognizer gave a result or stayed healthy: the recovery is over. */
+  private confirmRecovered(lease: RecognizerLease): void {
+    const episode = this.recovery;
+    if (episode === null || lease.disposed || lease.session === null || !this.current(lease.generation)) return;
+    if (lease.watch) clearTimeout(lease.watch);
+    lease.watch = null;
+    if (episode.timer) clearTimeout(episode.timer);
+    this.recovery = null;
+    this.deps.signal('recognition_recovery', 'recovered');
+  }
+
+  /**
+   * ISR-01 G2 Closure §5: no recognizer could be recovered. QANDEEL must not go on unable to understand the person (the
+   * VAD is never a permanent substitute): the connection is asked to end the call through its server end.
+   */
+  private loseRecognition(): void {
+    if (this.recognitionLost) return;
+    this.recognitionLost = true;
+    if (this.recovery?.timer) clearTimeout(this.recovery.timer);
+    this.recovery = null;
     this.pending = [];
-    this.recognition?.abort();
-    this.deps.signal('recognition', 'provider_failure');
+    this.wakeSessionWaiters();
+    this.deps.signal('recognition_recovery', 'exhausted');
+    this.channel.recognitionLost?.();
+  }
+
+  /** The next recognizer session (or the recovery's end, or the close): a final asked in the reopen gap waits for it. */
+  private nextSession(): Promise<void> {
+    return new Promise<void>((resolve) => this.sessionWaiters.push(resolve));
+  }
+
+  private wakeSessionWaiters(): void {
+    const waiters = this.sessionWaiters;
+    this.sessionWaiters = [];
+    for (const wake of waiters) wake();
   }
 
   /** ForceEndOfUtterance (500 ms of silence); the final is accepted on its answer or its own 1000 ms timeout. */
   private forceEnd(): void {
-    const session = this.recognition;
-    if (!session || this.recognitionFailed) return;
-    this.finalAccepted = session.finalize().then(
-      (answer) => this.deps.observe({ kind: 'FINAL_ACCEPTED', answered: answer === 'ANSWERED', at: Date.now() }),
-      () => this.failRecognition(),
+    if (this.recognitionLost) return;
+    const lease = this.lease;
+    if (lease?.session && !this.recognitionFailed) {
+      this.finalAccepted = this.finalizeOn(lease);
+      return;
+    }
+    // ISR-01 G2 Closure §5: in a recovery's reopen gap the final is asked of the next recognizer, once the audio buffered
+    // for it (this utterance's) was replayed into it; the recovery's own bounds bound the wait.
+    if (!this.recovering) return;
+    this.finalAccepted = this.nextSession().then(() => {
+      const next = this.lease;
+      return next?.session && !this.recognitionFailed && !this.recognitionLost ? this.finalizeOn(next) : undefined;
+    });
+  }
+
+  private finalizeOn(lease: RecognizerLease): Promise<void> {
+    const session = lease.session!;
+    // A reopened session is asked only after the replayed audio was handed to it (never ahead of it).
+    const asked = this.recovering ? lease.sending.then(() => session.finalize()) : session.finalize();
+    return asked.then(
+      (answer) => {
+        this.deps.observe({ kind: 'FINAL_ACCEPTED', answered: answer === 'ANSWERED', at: Date.now() });
+        if (answer === 'ANSWERED') this.confirmRecovered(lease);
+      },
+      () => this.failRecognition(lease.generation),
     ).then(() => new Promise<void>((resolve) => setImmediate(resolve)));
   }
 
@@ -653,6 +905,9 @@ class CallTurnSession implements LiveCallSpeechStream {
   private personSpeaking(): boolean {
     if (this.backlog.length > 0) return true;
     if (this.endpointer.state === 'IDLE') return false;
+    // ISR-01 G2 Closure §5: while the recognizer is being recovered no words can confirm speech: the VAD stands in for
+    // them (a sound it hears as speech now may be the person, unheard), only until the recognizer is back.
+    if (this.recovering && this.endpointer.state === 'SPEAKING') return true;
     const start = this.endpointer.turnStart;
     if (start === null) return false;
     const now = this.uplinkMs;
@@ -1075,10 +1330,15 @@ class CallTurnSession implements LiveCallSpeechStream {
    *     for its commit and the technical delays still are;
    *   - a reply's playing is bounded in time (CallReply.active, CALL_PLAYOUT_BOUND): a lost playout-end confirmation never
    *     holds the clock.
+   *
+   * ISR-01 G2 Closure §5 (the PO's Final Decisions, binding over DEC-20 where they differ): a failed recognizer is now
+   * recovered inside the connection (RECOGNIZER_RECOVERY). The recovery is a technical delay, like the opening: ACTIVE,
+   * muted or not, so its time never counts as silence; it is bounded by its attempts and deadline. The VAD reading above
+   * is left only for a recognizer that could not be recovered, while the call it ends is being ended.
    */
   conversationState(reading: LiveCallConversationReading = {}): LiveCallConversationState {
     if (this.closed || this.draining) return 'ACTIVE';
-    if (this.recognition === null && !this.recognitionFailed) return 'ACTIVE';
+    if ((this.lease?.session == null && !this.recognitionFailed) || this.recovering) return 'ACTIVE';
     const muted = reading.muted === true;
     if (this.backlog.length > 0 || this.heldRetry !== null || this.resolvingHeld) return 'ACTIVE';
     if (!muted && (this.finals.length > 0 || this.provisional !== null)) return 'ACTIVE';
@@ -1215,36 +1475,46 @@ class CallTurnSession implements LiveCallSpeechStream {
     // QANDEEL's voice stops with the connection; a text reply is the conversation's and goes on to its close.
     for (const reply of this.replies.values()) if (reply instanceof CallReply) reply.interrupt(null);
     this.attention?.close();
+    // ISR-01 G2 Closure §5: a recovery under way stops with the connection (the next connection opens its own recognizer,
+    // with a fresh count and a fresh silence clock); nothing it would have opened is left behind.
+    if (this.recovery?.timer) clearTimeout(this.recovery.timer);
+    this.recovery = null;
+    this.pending = [];
+    this.wakeSessionWaiters();
     void this.endRecognition();
   }
 
   private async endRecognition(): Promise<void> {
-    const session = this.recognition;
+    const lease = this.lease;
+    // A lease that failed was settled when it was disposed.
+    if (!lease || lease.disposed) return;
+    lease.disposed = true;
+    if (lease.watch) clearTimeout(lease.watch);
+    lease.watch = null;
+    const session = lease.session;
     if (!session) {
-      this.recognitionAbort.abort();
+      // Its opening, still under way, settles its own row when it lands.
+      lease.abort.abort();
       return;
     }
-    await this.sending.catch(() => undefined);
+    await lease.sending.catch(() => undefined);
     let usage: SpeechRecognitionUsage = { completeness: 'ABSENT' };
-    let failed = this.recognitionFailed;
-    if (!failed) {
-      try {
-        usage = (await session.end()).usage;
-      } catch {
-        failed = true;
-      }
+    let failed = false;
+    try {
+      usage = (await session.end()).usage;
+    } catch {
+      failed = true;
     }
-    if (usage.completeness === 'ABSENT' && this.sentBytes > 0) {
-      // The gateway measured what it streamed even when the provider's session broke (D-2: the bytes it sent).
-      usage = { completeness: 'COMPLETE', audioInputMs: Math.round(this.sentBytes / LIVE_NOTE_BYTES_PER_MS), source: 'GATEWAY_MEASURED' };
-    }
-    await this.settleRecognition(usage, failed ? 'FAILED' : 'SUCCEEDED');
+    // The gateway measured what it streamed even when the provider's session broke (D-2: the bytes it sent).
+    if (usage.completeness === 'ABSENT') usage = measuredUsage(lease);
+    await this.settleLease(lease, usage, failed ? 'FAILED' : 'SUCCEEDED');
   }
 
-  private async settleRecognition(usage: SpeechRecognitionUsage, outcome: 'SUCCEEDED' | 'FAILED'): Promise<void> {
-    if (!this.providerCallId) return;
-    const providerCallId = this.providerCallId;
-    this.providerCallId = null;
+  /** One recognizer session's ledger row, settled once (a row never begun, or already settled, is left as it is). */
+  private async settleLease(lease: RecognizerLease, usage: SpeechRecognitionUsage, outcome: 'SUCCEEDED' | 'FAILED'): Promise<void> {
+    if (!lease.providerCallId) return;
+    const providerCallId = lease.providerCallId;
+    lease.providerCallId = null;
     const measured = usage.completeness === 'COMPLETE' && 'audioInputMs' in usage;
     await this.deps.store.settle({
       userId: this.channel.userId, providerCallId, outcome, completeness: measured ? 'COMPLETE' : 'ABSENT',
