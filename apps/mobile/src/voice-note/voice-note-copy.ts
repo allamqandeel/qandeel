@@ -4,7 +4,7 @@
  * for CP2). The consent rows are the server's current version (`GET /voice/consent`): `VOICE_RECORDING_V1` (C-01 … C-11,
  * migration 0186) until S8B-04 CP2, which carries `VOICE_RECORDING_V3` (K-01 … K-15, migration 0188; S8B-04 contract test),
  * until RECOVERY-01 Task 11, which carries `VOICE_RECORDING_V4` (migration 0234: a voice message is kept until deleted),
- * until ISR-01 ARC 1 G2 Closure, which carries `VOICE_RECORDING_V5` (migration 0260: V4 + K-16, calls' Speechmatics use).
+ * until ISR-01 ARC 1 G2 Closure, which carries `VOICE_RECORDING_V5` (migration 0261: V4 + K-16, calls' Speechmatics use).
  *
  * The record's Copy Gate tables and `tests/s8b-03-personal-voice-notes-contract.test.mjs` pin every row character for
  * character. Changing one is a Copy Gate change, never an edit.
@@ -20,7 +20,7 @@ export interface VoiceNoteCopyRow {
 export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';
 
 /**
- * VOICE_RECORDING_V5 (0260): V4's K-01 … K-15 word for word, with K-16 (the Speechmatics disclosure of calls) right after
+ * VOICE_RECORDING_V5 (0261): V4's K-01 … K-15 word for word, with K-16 (the Speechmatics disclosure of calls) right after
  * K-07; sixteen rows, the two decisions still the last two. V4 below:
  * K-01 … K-15, version VOICE_RECORDING_V4, exactly as the server installs them (0234) and serves them: V3 with K-03 and K-08
  * replaced (RECOVERY-01 Task 11, permanent voice messages; K-03 is the Product Owner's approved wording of 2026-12-12). V3 was V2 with K-07, K-08
@@ -59,7 +59,7 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
     ar: 'تحوّل خدمة Speechmatics الكلام إلى نص. أثناء تسجيل رسالة صوتية يُرسل صوتك إليها مباشرةً لتحويله لحظيًا، قبل الضغط على «إرسال»، ليصل الرد أسرع؛ ووفق شروطها تعالج هذا الصوت اللحظي في الذاكرة دون حفظه. وبعد الإرسال قد يُرسل إليها التسجيل المحفوظ أيضًا لتحويله، ويطلب قنديل منها حذفه بعد التحويل مباشرة. ولم يأذن لها قنديل باستخدام صوتك في تدريب نماذجها. وإذا ألغيت الرسالة قبل إرسالها، لا يُنشئ قنديل منها رسالة ولا يتذكر منها شيئًا، أما ما وصل إلى الخدمة قبل الإلغاء فيكون قد عولج بالفعل.',
     en: 'Speechmatics converts speech to text. While you record a voice message, your voice is streamed to it for live conversion, before you press Send, so the reply comes faster; under its terms, it processes this live audio in memory without storing it. After you send, the saved recording may also be sent to it for conversion, and Qandeel asks it to delete that recording right after conversion. Qandeel hasn\'t allowed it to use your audio to train its models. If you cancel a message before sending it, Qandeel creates no message and remembers nothing from it, but whatever already reached the service before you cancelled has already been processed.',
   },
-  // VOICE_RECORDING_V5 (ISR-01 ARC 1 G2 Closure, migration 0260): K-16, right after K-07. Arabic APPROVED verbatim (DEC-22
+  // VOICE_RECORDING_V5 (ISR-01 ARC 1 G2 Closure, migration 0261): K-16, right after K-07. Arabic APPROVED verbatim (DEC-22
   // row 31, as amended in the PO's Final Decisions & G2 Closure Directions §1, 2026-12-15); English PROPOSED - not approved.
   { id: 'K-16', ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', en: 'During calls, your voice is sent to Speechmatics to be converted to text.' },
   {
@@ -231,7 +231,7 @@ export function availableUntilText(language: ChromeLanguage, date: string): stri
   return voiceNoteText('C-40', language).replace('{date}', date);
 }
 
-/** The consent text of one language, the rows in order (sixteen in V5), one per line: what 0260 installs and pins. */
+/** The consent text of one language, the rows in order (sixteen in V5), one per line: what 0261 installs and pins. */
 export function voiceConsentText(language: ChromeLanguage): string {
   return VOICE_CONSENT_COPY_ROWS.map((row) => row[language]).join('\n');
 }

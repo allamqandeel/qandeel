@@ -196,8 +196,8 @@ async function verifyCatalogue(report) {
 
   await report.section('C2 VOICE_RECORDING_V4 current (the API\'s rows), V3 history; V4 = V3 with exactly K-03 and K-08 replaced', async () => {
     const texts = await rows(`SELECT version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version`);
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0260 installs VOICE_RECORDING_V5 (V4 + K-16 after K-07) as current; V4 is history, word for word, and
-    // the API still carries every V4 line (V5 keeps them all; verify-migration-0260 pins V5 itself).
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0261 installs VOICE_RECORDING_V5 (V4 + K-16 after K-07) as current; V4 is history, word for word, and
+    // the API still carries every V4 line (V5 keeps them all; verify-migration-0261 pins V5 itself).
     const v5Applied = await voiceConsentV5Applied(rows);
     assert.deepEqual(texts.map((t) => [t.version, t.is_current]), [['VOICE_RECORDING_V1', false], ['VOICE_RECORDING_V2', false], [VOICE_CONSENT_V3, false], [VOICE_CONSENT_V4, !v5Applied],
       ...(v5Applied ? [[VOICE_CONSENT_V5, true]] : [])]);
@@ -229,7 +229,7 @@ async function verifyBehaviour(report) {
       const user = await human();
       const session = await newSession(user);
       assert.notEqual(await grant(user, VOICE_CONSENT_V3), 'GRANTED', 'B1 V3 can no longer be granted');
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the grantable text is V5 once 0260 is applied (V4 is then refused, as V3 is here).
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the grantable text is V5 once 0261 is applied (V4 is then refused, as V3 is here).
       assert.equal(await grant(user, await voiceConsentV5Applied(rows) ? VOICE_CONSENT_V5 : VOICE_CONSENT_V4), 'GRANTED');
       const recording = randomUUID();
       await owner();

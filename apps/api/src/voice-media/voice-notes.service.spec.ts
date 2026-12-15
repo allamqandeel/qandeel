@@ -19,7 +19,7 @@ const COMMAND = 'dddddddd-0000-4000-8000-000000000001';
 
 function setup(overrides: Partial<Record<keyof VoiceNotesRepository, jest.Mock>> = {}, rpc = jest.fn()) {
   const notes = {
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2
     // Closure Directions §1; a declared re-anchor): the current version is VOICE_RECORDING_V5.
     consentText: jest.fn().mockResolvedValue({ consent_version: 'VOICE_RECORDING_V5', text_ar: consentText('ar'), text_en: consentText('en') }),
     commitTurn: jest.fn(), status: jest.fn(), retry: jest.fn(), pending: jest.fn(), capability: jest.fn(),
@@ -58,14 +58,14 @@ describe('VoiceNotesService (S8B-03 CP1)', () => {
     const { service } = setup({ consentText: jest.fn().mockResolvedValue(v3Text) }, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));
     await expect(statusOf(service.consent(USER))).resolves.toBe(503);
     // V4 is V3 with exactly K-03 and K-08 replaced; neither speaks of an automatic deletion of a voice message or its reply.
-    // RE-ANCHORED by ISR-01 ARC 1 G2 Closure (0260): V4 is history under its own constant; V5 keeps every V4 row.
+    // RE-ANCHORED by ISR-01 ARC 1 G2 Closure (0261): V4 is history under its own constant; V5 keeps every V4 row.
     expect(VOICE_CONSENT_V4_ROWS.filter((row, i) => row !== VOICE_CONSENT_V3_ROWS[i]).map((r) => r.id)).toEqual(['K-03', 'K-08']);
     expect(consentText('ar')).not.toMatch(/15 دقيقة|تُحفظ الرسالة الصوتية 30/u);
     expect(consentText('en')).not.toMatch(/15 minutes|voice message is kept for 30/u);
   });
 
-  // ISR-01 ARC 1 G2 Closure (migration 0260): the current version is VOICE_RECORDING_V5; V4 is history and not served, so a
-  // person who agreed to V4 is asked again (the database's consent state decides; verify-migration-0260 R1 / R2).
+  // ISR-01 ARC 1 G2 Closure (migration 0261): the current version is VOICE_RECORDING_V5; V4 is history and not served, so a
+  // person who agreed to V4 is asked again (the database's consent state decides; verify-migration-0261 R1 / R2).
   it('serves no consent text (503) when the installed current version is V4, even word for word', async () => {
     const v4Text = { consent_version: VOICE_CONSENT_V4_VERSION, text_ar: VOICE_CONSENT_V4_ROWS.map((r) => r.ar).join('\n'), text_en: VOICE_CONSENT_V4_ROWS.map((r) => r.en).join('\n') };
     const { service } = setup({ consentText: jest.fn().mockResolvedValue(v4Text) }, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));

@@ -183,7 +183,7 @@ describe('voice note session', () => {
     expect(consentRowsAreApproved(VOICE_CONSENT_VERSION, VOICE_CONSENT_COPY_ROWS)).toBe(true);
   });
 
-  // ISR-01 ARC 1 G2 Closure (migration 0260): the phone shows VOICE_RECORDING_V5 only - V4's fifteen rows, unchanged, with
+  // ISR-01 ARC 1 G2 Closure (migration 0261): the phone shows VOICE_RECORDING_V5 only - V4's fifteen rows, unchanged, with
   // K-16 (the approved Speechmatics disclosure of calls) after K-07; V4's own rows (no K-16) are not asked for any more.
   it('V5: the sixteen rows with K-16 after K-07; V4\'s rows, under either version, are refused', () => {
     expect(VOICE_CONSENT_VERSION).toBe('VOICE_RECORDING_V5');

@@ -12,14 +12,14 @@ import { permanentVoiceApplied } from './recovery-01-task-11-0234-substitutions.
 // as the one current text and keeps V3 as history, unchanged; a fixture grants V4 once 0234 is applied.
 export const VOICE_CONSENT_V4 = 'VOICE_RECORDING_V4';
 
-// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2 Closure
-// Directions §1; a declared re-anchor): 0260 installs VOICE_RECORDING_V5 (V4 + K-16, the Speechmatics disclosure of calls)
-// as the one current text and keeps V4 as history, unchanged; a fixture grants V5 once 0260 is applied.
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure
+// Directions §1; a declared re-anchor): 0261 installs VOICE_RECORDING_V5 (V4 + K-16, the Speechmatics disclosure of calls)
+// as the one current text and keeps V4 as history, unchanged; a fixture grants V5 once 0261 is applied.
 export const VOICE_CONSENT_V5 = 'VOICE_RECORDING_V5';
 export const VOICE_CONSENT_V5_AR_SHA256 = '5fc8677ecb56fad9f3548c24a5fc5c5207cf1dfcb84bb7ae170b9432958434d2';
 export const VOICE_CONSENT_V5_EN_SHA256 = '09d0abfe18dc0d583e1eb4ec9ac77be601dcc6558e394041bdbd32f48019df5a';
 /**
- * 0260 is applied: VOICE_RECORDING_V5 is the current text. Read through the service_role reader (0186), so a verifier may
+ * 0261 is applied: VOICE_RECORDING_V5 is the current text. Read through the service_role reader (0186), so a verifier may
  * ask as the owner or as service_role. `rows(sql)` returns the rows.
  */
 export async function voiceConsentV5Applied(rows) {
@@ -67,7 +67,7 @@ export function historicalVoiceConsentVersions(current) {
  * one current approved text, VOICE_RECORDING_V4 once 0234 is applied (V3 before). `one(sql)` returns the first row.
  */
 export async function grantableVoiceConsent(one) {
-  // RE-ANCHORED by ISR-01 ARC 1 G2 Closure (0260): VOICE_RECORDING_V5 once 0260 is applied.
+  // RE-ANCHORED by ISR-01 ARC 1 G2 Closure (0261): VOICE_RECORDING_V5 once 0261 is applied.
   if (await voiceConsentV5Applied(async (sql) => [await one(sql)])) return VOICE_CONSENT_V5;
   return await permanentVoiceApplied(async (sql) => [await one(sql)]) ? VOICE_CONSENT_V4 : VOICE_CONSENT_V3;
 }

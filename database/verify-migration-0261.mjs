@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0260 (INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure: VOICE_RECORDING_V5, the Product
+// Real-PostgreSQL verifier for migration 0261 (INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure: VOICE_RECORDING_V5, the Product
 // Owner's Final Decisions & G2 Closure Directions, 2026-12-15, §1 - DEC-22 row 31 and "VOICE_RECORDING_V5 is approved.
 // Consent is re-asked before any voice processing that the new version covers"). Synthetic data only: no provider is called,
 // no object store is touched, and no text of any real conversation exists in this file. Behaviour runs inside one
@@ -17,9 +17,9 @@
 //       recording opened) once a newer text is current - the API opens the recognizer only on ACTIVE
 //   N1  NEGATIVE CONTROL: with the "current text" condition removed from voice_private.consent_state_v1 (re-installed in the
 //       rolled-back transaction), the V4-only person's voice message is accepted and their call begun (R1 / R2 fail)
-//   N2  NEGATIVE CONTROL: with V4 current again (the state before 0260, in the rolled-back transaction), the same V4-only
+//   N2  NEGATIVE CONTROL: with V4 current again (the state before 0261, in the rolled-back transaction), the same V4-only
 //       person is admitted - the refusal is V5's
-//   N3  NEGATIVE CONTROL: 0260's own deploy guard refuses a changed V4 (its stored text altered), and a V5 that is not current
+//   N3  NEGATIVE CONTROL: 0261's own deploy guard refuses a changed V4 (its stored text altered), and a V5 that is not current
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ import {
 } from './qandeel-voice-0188-anchor.mjs';
 import { VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256 } from './qandeel-voice-0187-anchor.mjs';
 
-export const MIGRATION_0260 = '0260_intel_semantic_review_01_voice_consent_v5_v1.sql';
+export const MIGRATION_0261 = '0261_intel_semantic_review_01_voice_consent_v5_v1.sql';
 const V1_AR_SHA256 = '1c2f6a050372da5175a918d040c1259031df798beff5eacfd2a947f3dc4d3f3d';
 const V1_EN_SHA256 = 'ea01b715e384c14a239f4e18c0366d77006bb86d931ff326ee95e93c88bd1426';
 const K16 = { ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', en: 'During calls, your voice is sent to Speechmatics to be converted to text.' };
@@ -42,8 +42,8 @@ const { q, rows, asRole } = rt;
 const owner = () => asRole('postgres');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
-const M0260 = read(`./migrations/${MIGRATION_0260}`);
-const GUARD = M0260.slice(M0260.indexOf('DO $$\nBEGIN\n  IF (SELECT count(*) FROM voice_private.consent_texts) <> 5'), M0260.lastIndexOf('END$$;') + 'END$$;'.length);
+const M0261 = read(`./migrations/${MIGRATION_0261}`);
+const GUARD = M0261.slice(M0261.indexOf('DO $$\nBEGIN\n  IF (SELECT count(*) FROM voice_private.consent_texts) <> 5'), M0261.lastIndexOf('END$$;') + 'END$$;'.length);
 
 // ------------------------------------------------------------------ helpers
 async function server(sql, values = []) {
@@ -67,12 +67,12 @@ async function newSession(user) {
 async function openGates() {
   await owner();
   for (const scope of ['PERSONAL_VOICE_NOTE', 'PERSONAL_LIVE_CALL']) {
-    await rows("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 'verify-0260', 'real-PostgreSQL proof')", [scope]);
+    await rows("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 'verify-0261', 'real-PostgreSQL proof')", [scope]);
   }
 }
 const grant = async (user, version) => (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), version])).outcome;
 const consentState = async (user) => (await one('SELECT * FROM public.server_voice_consent_state_v1($1)', [user]));
-/** A person who accepted VOICE_RECORDING_V4 before 0260 and nothing since: their open grant names V4. */
+/** A person who accepted VOICE_RECORDING_V4 before 0261 and nothing since: their open grant names V4. */
 async function v4OnlyPerson() {
   const user = await human();
   await owner();
@@ -95,18 +95,18 @@ const begin = async (user, session, call = randomUUID()) =>
   ({ call, ...(await one('SELECT * FROM public.server_begin_call_v1($1, $2, $3, $4)', [user, session, call, randomUUID()])) });
 const activate = (user, call, epoch = 1) => one('SELECT * FROM public.server_activate_call_v1($1, $2, $3)', [user, call, epoch]);
 const recordingOfCall = async (call) => (await rows('SELECT id FROM voice_private.recordings WHERE call_id = $1', [call]))[0] ?? null;
-/** Runs 0260's deploy guard as written in the migration; returns the error message, or null when it passes. */
+/** Runs 0261's deploy guard as written in the migration; returns the error message, or null when it passes. */
 async function guardRefusal() {
   await owner();
-  await q('SAVEPOINT guard_0260');
+  await q('SAVEPOINT guard_0261');
   try {
     await q(GUARD);
     return null;
   } catch (error) {
     return error.message;
   } finally {
-    await q('ROLLBACK TO SAVEPOINT guard_0260');
-    await q('RELEASE SAVEPOINT guard_0260');
+    await q('ROLLBACK TO SAVEPOINT guard_0261');
+    await q('RELEASE SAVEPOINT guard_0261');
   }
 }
 /** The approved rows of a TypeScript row table (`{ id: 'K-..', ar: '…', en: '…' }`, quotes unescaped), in order. */
@@ -145,7 +145,7 @@ async function verifyCatalogue(report) {
     assert.deepEqual([served.consent_version, served.text_ar_sha256, served.text_en_sha256], [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256], 'C1 the served text is V5');
     await q('BEGIN');
     try {
-      assert.equal(await guardRefusal(), null, 'C1 0260\'s deploy guard passes on the installed state');
+      assert.equal(await guardRefusal(), null, 'C1 0261\'s deploy guard passes on the installed state');
     } finally {
       await q('ROLLBACK');
     }
@@ -227,7 +227,7 @@ async function verifyBehaviour(report) {
       const begun = await begin(user, session);
       assert.equal(begun.outcome, 'BEGUN');
       await owner();
-      await rows("SELECT * FROM voice_private.install_consent_text_v1('VERIFY_0260_NEXT', 'نص', 'text')");
+      await rows("SELECT * FROM voice_private.install_consent_text_v1('VERIFY_0261_NEXT', 'نص', 'text')");
       const refused = await activate(user, begun.call);
       assert.equal(refused.outcome, 'CONSENT_REQUIRED', 'R3 activation refuses: the API opens the recognizer only on ACTIVE');
       assert.equal(await recordingOfCall(begun.call), null, 'R3 no recording was opened');
@@ -244,10 +244,10 @@ async function verifyBehaviour(report) {
       assert.equal((await consentState(user)).consent_state, 'GRANTED_CURRENT', 'N1 V4 passes for current');
       assert.equal(await acceptNote(user, await pendingNote(user, session)), 'ACCEPTED', 'N1 R1 would fail: the message is accepted under V4');
       assert.equal((await begin(user, session)).outcome, 'BEGUN', 'N1 R2 would fail: the call is admitted under V4');
-      assert.match(await guardRefusal() ?? '', /the voice consent state no longer requires the current text/u, 'N1 0260\'s guard refuses the weakened state');
+      assert.match(await guardRefusal() ?? '', /the voice consent state no longer requires the current text/u, 'N1 0261\'s guard refuses the weakened state');
     });
 
-    await report.isolated('N2 NEGATIVE CONTROL: with V4 current again (before 0260) the same V4-only person is admitted - the refusal is V5\'s', async () => {
+    await report.isolated('N2 NEGATIVE CONTROL: with V4 current again (before 0261) the same V4-only person is admitted - the refusal is V5\'s', async () => {
       await owner();
       await q("SET LOCAL session_replication_role = 'replica'");
       await q("UPDATE voice_private.consent_texts SET is_current = false WHERE purpose = 'VOICE_RECORDING' AND is_current");
@@ -258,10 +258,10 @@ async function verifyBehaviour(report) {
       assert.equal((await consentState(user)).consent_state, 'GRANTED_CURRENT');
       assert.equal(await acceptNote(user, await pendingNote(user, session)), 'ACCEPTED');
       assert.equal((await begin(user, session)).outcome, 'BEGUN');
-      assert.match(await guardRefusal() ?? '', /VOICE_RECORDING_V5 must be the current approved text/u, 'N2 0260\'s guard refuses a V5 that is not current');
+      assert.match(await guardRefusal() ?? '', /VOICE_RECORDING_V5 must be the current approved text/u, 'N2 0261\'s guard refuses a V5 that is not current');
     });
 
-    await report.isolated('N3 NEGATIVE CONTROL: 0260\'s deploy guard refuses a V4 whose stored text changed by one character', async () => {
+    await report.isolated('N3 NEGATIVE CONTROL: 0261\'s deploy guard refuses a V4 whose stored text changed by one character', async () => {
       await owner();
       await q("SET LOCAL session_replication_role = 'replica'");
       await q(`UPDATE voice_private.consent_texts SET text_en = text_en || '.', text_en_sha256 = encode(sha256(convert_to(text_en || '.', 'UTF8')), 'hex')
@@ -274,11 +274,11 @@ async function verifyBehaviour(report) {
   }
 }
 
-runVerifier('0260', async (setStage) => {
+runVerifier('0261', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '120s'");
-  const report = createScenarioReport('0260', { query: q, restore: () => owner() });
+  const report = createScenarioReport('0261', { query: q, restore: () => owner() });
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');

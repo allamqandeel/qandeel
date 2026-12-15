@@ -201,7 +201,7 @@ async function verifyCatalogue(report) {
         encode(sha256(convert_to(text_en, 'UTF8')), 'hex') AS en FROM voice_private.consent_texts ORDER BY version`);
     // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): V3 is history, word for word, and V4 the one current text.
     const permanentApplied = await permanentVoiceApplied(rows);
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): V4 is history, word for word, and V5 the one current text.
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): V4 is history, word for word, and V5 the one current text.
     const v5Applied = await voiceConsentV5Applied(rows);
     assert.deepEqual(texts.map((t) => [t.version, t.is_current, t.ar, t.en]), [
       ['VOICE_RECORDING_V1', false, V1_AR_SHA256, V1_EN_SHA256], ['VOICE_RECORDING_V2', false, V2_AR_SHA256, V2_EN_SHA256],
@@ -215,7 +215,7 @@ async function verifyCatalogue(report) {
     assert.deepEqual([sha256(sql.split('$consent_ar$')[1]), sha256(sql.split('$consent_en$')[1])], [VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256],
       'the file text is the installed text');
     const [served] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.deepEqual([served.consent_version, sha256(served.text_ar)], v5Applied ? [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256] : permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256], 'the served text is the current one (V4 once 0234 is applied, V5 once 0260 is)');
+    assert.deepEqual([served.consent_version, sha256(served.text_ar)], v5Applied ? [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256] : permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256], 'the served text is the current one (V4 once 0234 is applied, V5 once 0261 is)');
     const scopes = await rows('SELECT feature_flag_state AS f, launch_requirements_state AS r FROM voice_private.voice_launch_capability_states');
     assert.equal(scopes.length, 4);
     assert.ok(scopes.every((s) => s.f === 'DISABLED' && s.r === 'UNSATISFIED'));

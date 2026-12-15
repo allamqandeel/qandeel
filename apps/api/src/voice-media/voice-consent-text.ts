@@ -7,7 +7,7 @@
  * S8B-04 (CP1): VOICE_RECORDING_V1 is HISTORY from migration 0187 on - installed, unchanged, no longer current.
  * S8B-04 (CP2): VOICE_RECORDING_V2 is HISTORY from migration 0188 on.
  * RECOVERY-01 Task 11: VOICE_RECORDING_V3 is HISTORY from migration 0234 on.
- * ISR-01 ARC 1 G2 Closure: VOICE_RECORDING_V4 is HISTORY from migration 0260 on. The current version is VOICE_RECORDING_V5.
+ * ISR-01 ARC 1 G2 Closure: VOICE_RECORDING_V4 is HISTORY from migration 0261 on. The current version is VOICE_RECORDING_V5.
  */
 export const VOICE_CONSENT_V1_VERSION = 'VOICE_RECORDING_V1';
 
@@ -151,7 +151,7 @@ export const VOICE_CONSENT_V3_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSE
 
 /**
  * RECOVERY-01 Task 11 (permanent voice messages, the Product Owner's option A, 2026-12-12) — the voice recording consent
- * text, version VOICE_RECORDING_V4 (HISTORY from migration 0260 on: installed, unchanged, no longer current; never edited):
+ * text, version VOICE_RECORDING_V4 (HISTORY from migration 0261 on: installed, unchanged, no longer current; never edited):
  * V3 with exactly two rows replaced. K-03: a voice message is no longer deleted
  * automatically after 30 days (a call still is); K-08: the audio of QANDEEL's spoken reply to a voice message is kept with
  * the conversation instead of for 15 minutes. Every other row is V3's, word for word. Migration 0234 installs exactly
@@ -185,7 +185,7 @@ export const VOICE_CONSENT_V4_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSE
  * word for word, with ONE new row, K-16, the Speechmatics disclosure of calls, placed right after K-07 (the Speechmatics
  * row) and before the two decisions (K-14, K-15), which stay the last two rows. No approved V4 wording is altered.
  * K-16's Arabic is APPROVED verbatim (§1, row 31); its English is PROPOSED — not approved — Product Copy Gate.
- * Migration 0260 installs exactly these rows (each on its own line, in order) as the one current version; a person who
+ * Migration 0261 installs exactly these rows (each on its own line, in order) as the one current version; a person who
  * agreed to V4 is asked again before the next voice message and before the next call.
  */
 export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';

@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0260 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 G2 Closure: VOICE_RECORDING_V5, the Speechmatics disclosure of calls.
+-- 0261 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 G2 Closure: VOICE_RECORDING_V5, the Speechmatics disclosure of calls.
 --        Provisional number (integration may renumber it).
 --
 -- Authority: the Product Owner's "ARC 1 — Final PO Decisions & G2 Closure Directions" (2026-12-15, docs/e2e/
@@ -92,22 +92,22 @@ BEGIN
                      WHERE t.purpose = 'VOICE_RECORDING' AND t.version = 'VOICE_RECORDING_V1' AND NOT t.is_current
                        AND t.text_ar_sha256 = '1c2f6a050372da5175a918d040c1259031df798beff5eacfd2a947f3dc4d3f3d'
                        AND t.text_en_sha256 = 'ea01b715e384c14a239f4e18c0366d77006bb86d931ff326ee95e93c88bd1426') THEN
-    RAISE EXCEPTION 'ISR-01 0260: VOICE_RECORDING_V5 must be the current approved text and V1 - V4 historical and unchanged';
+    RAISE EXCEPTION 'ISR-01 0261: VOICE_RECORDING_V5 must be the current approved text and V1 - V4 historical and unchanged';
   END IF;
   -- The re-ask rests on 0183's state: only a grant of the current text is GRANTED_CURRENT.
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'voice_private.consent_state_v1(uuid)'::regprocedure)
        NOT LIKE '%t.version = v_version AND t.is_current%' THEN
-    RAISE EXCEPTION 'ISR-01 0260: the voice consent state no longer requires the current text';
+    RAISE EXCEPTION 'ISR-01 0261: the voice consent state no longer requires the current text';
   END IF;
   -- Call admission and activation refuse without the current consent (0189 / 0191), before any audio reaches the recognizer.
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_begin_call_v1(uuid,uuid,uuid,uuid)'::regprocedure)
        NOT LIKE '%voice_private.consent_state_v1(p_user_id) <> ''GRANTED_CURRENT''%'
      OR (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_activate_call_v1(uuid,uuid,bigint)'::regprocedure)
        NOT LIKE '%voice_private.consent_state_v1(p_user_id) <> ''GRANTED_CURRENT''%' THEN
-    RAISE EXCEPTION 'ISR-01 0260: call admission no longer checks the current voice consent';
+    RAISE EXCEPTION 'ISR-01 0261: call admission no longer checks the current voice consent';
   END IF;
   -- COGNITIVE_ANALYSIS_V1 stays NOT installed: the cognition consent catalogue is empty.
   IF EXISTS (SELECT 1 FROM cognition_private.consent_texts) THEN
-    RAISE EXCEPTION 'ISR-01 0260: the cognition consent catalogue must stay empty';
+    RAISE EXCEPTION 'ISR-01 0261: the cognition consent catalogue must stay empty';
   END IF;
 END$$;

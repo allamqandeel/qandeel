@@ -434,8 +434,8 @@ async function verifyCatalogue(report) {
     // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234, a declared re-anchor): 0234 installs VOICE_RECORDING_V4 as current;
     // V3 stays, word for word, as history (verify-migration-0234 and 0234's deploy guard pin its digests).
     const permanentApplied = await permanentVoiceApplied(rows);
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0260 installs VOICE_RECORDING_V5 as current; V4 stays, word for word, as history (verify-migration-0260 and
-    // 0260's deploy guard pin every digest).
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0261 installs VOICE_RECORDING_V5 as current; V4 stays, word for word, as history (verify-migration-0261 and
+    // 0261's deploy guard pin every digest).
     const v5Applied = await voiceConsentV5Applied(rows);
     const texts = await rows('SELECT purpose, version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version');
     assert.equal(texts.length, v5Applied ? 5 : permanentApplied ? 4 : fastApplied ? 3 : voiceApplied ? 2 : 1, permanentApplied ? 'C0d four consent texts (V1, V2 and V3 history, V4 current)' : fastApplied ? 'C0d three consent texts (V1 and V2 history, V3 current)' : voiceApplied ? 'C0d two consent texts (V1 history, V2 current)' : 'C0d one consent text');
@@ -1331,7 +1331,7 @@ runVerifier('0186', async (setStage) => {
   if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
   // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
   if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the teardown restores VOICE_RECORDING_V5 as current.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the teardown restores VOICE_RECORDING_V5 as current.
   if (await voiceConsentV5Applied(rows)) currentConsentVersion = VOICE_CONSENT_V5;
   const humans = [randomUUID()];
   setStage('catalogue');
