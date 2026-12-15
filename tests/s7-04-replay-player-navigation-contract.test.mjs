@@ -85,12 +85,12 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // by its whole file name. Still not a pattern.
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-5, 2026-12-15; a declared re-anchor): the PO's binding
 // B-5 requirement (the erasure reaches the public and shared Replay copies QANDEEL holds; the re-arm covers REPLAY / PUBLIC
-// holds) is migration 0258, the ninth, named by its whole file name. Still not a pattern.
+// holds) is migration 0254, the ninth, named by its whole file name. Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
   '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
-  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0258_intel_semantic_review_01_replay_public_erasure_v1.sql']);
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql']);
 
 const PLAYER = 'apps/mobile/src/replay-player';
 /** REPLAY-RECOVERY-01: the S7-04 lifecycle client, RETIRED. It must not exist; it is read only to prove that. */
@@ -673,7 +673,7 @@ test('S8B-07 CP1-A: the S-1 re-anchor admits exactly the approved 0195, and the 
     '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
   '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
-  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0258_intel_semantic_review_01_replay_public_erasure_v1.sql']);
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql']);
   for (const name of APPROVED_LATER_REPLAY_MIGRATIONS) assert.ok(w.migrations.includes(name), name + ' is in the repository');
   assert.deepEqual(DETECTORS.apiViolations(w), [], 'the approved 0195 is admitted');
   const later = w.migrations.filter((name) => name.slice(0, 4) > '0169' && /replay/iu.test(name));

@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0258 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1, Stage 1 Final Corrective Round (work package c5, blocker B-5): THE
+-- 0254 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1, Stage 1 Final Corrective Round (work package c5, blocker B-5): THE
 --        PUBLIC AND SHARED REPLAY REACH OF A CONVERSATION'S DELETION, THE COPIES OUTSIDE QANDEEL REPORTED, AND THE
 --        RE-ARM OF EVERY HELD DELETION (VOICE, REPLAY, PUBLIC) ONCE WHAT HELD IT HAS GONE.
 --
@@ -15,14 +15,14 @@
 -- are not touched"); 0107 (CW2-05 §31-32: Replay claims no recall of an exported external copy; a private source never
 -- forces a Public Experience to ABSENT - "CW2-05 declines to invent that rule").
 --
--- Before 0258, 0246's reach (erase_session_replays_and_voice_v1) left a deleted conversation's Replay WHOLE, as PUBLIC
+-- Before 0254, 0246's reach (erase_session_replays_and_voice_v1) left a deleted conversation's Replay WHOLE, as PUBLIC
 -- residue, as soon as the person had prepared it for Public World: the PUBLISH package's bridge draft (a never-published
 -- Public Experience no one else can see) held the Replay, its versions, its packages, its uploaded public media and the
 -- bridge's Public rows for ever, and the run ended BLOCKED (PUBLIC). Its export delivery evidence was never erased at
 -- all. And 0248 re-armed only a run the voice module held, and only once NOTHING held it: a deletion held by a call AND a
 -- Replay / Public class was never re-armed, so its recordings stayed after the call ended.
 --
--- THE INVENTORY (the census in verify-0258, so a new location fails it):
+-- THE INVENTORY (the census in verify-0254, so a new location fails it):
 --   personal Replay rows               every relation of the Replay family hangs off public.replays by a deleting-
 --                                      restrict foreign key: 0246's recursive delete (erase_module_rows_v1) takes them;
 --   Shared World                       no Personal Replay can reach it: a distribution package is MY_WORLD only
@@ -155,7 +155,7 @@ END$$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. THE COUNTED EDITS OF LIVE DEFINITIONS (every earlier edit left byte-identical)
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.isr01_0258_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0254_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -165,7 +165,7 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0258: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0254: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
@@ -173,25 +173,25 @@ BEGIN
 END$$;
 
 -- 3a. session_replays_v1 (0246): a Public artifact holds the Replay only when it is not the bridge's own draft for it.
-SELECT pg_temp.isr01_0258_edit('cognition_private.session_replays_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('cognition_private.session_replays_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$                             AND (EXISTS (SELECT 1 FROM public.replay_public_distribution_artifacts a WHERE a.distribution_package_version_id = p.id)
-$e$, 'to', $e$                             -- ISR-01 (0258): B-5 - the bridge's own never-published draft of this Replay is the reach's, not a hold.
+$e$, 'to', $e$                             -- ISR-01 (0254): B-5 - the bridge's own never-published draft of this Replay is the reach's, not a hold.
                              AND (EXISTS (SELECT 1 FROM public.replay_public_distribution_artifacts a WHERE a.distribution_package_version_id = p.id
                                             AND cognition_private.replay_artifact_held_v1(p_user_id, x.replay_id, a.public_experience_id))
 $e$)));
 
 -- 3b. erase_session_replays_and_voice_v1 (0246): the copies outside QANDEEL reported, the delivery evidence erased, and
 --     the bridge's Public rows after the Replays.
-SELECT pg_temp.isr01_0258_edit('cognition_private.erase_session_replays_and_voice_v1(cognition_private.erasure_runs)', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('cognition_private.erase_session_replays_and_voice_v1(cognition_private.erasure_runs)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  v_packages uuid[];
 $e$, 'to', $e$  v_packages uuid[];
-  -- ISR-01 (0258): B-5 - the bridge's Public experiences of the erased packages, and the bridge-only identity.
+  -- ISR-01 (0254): B-5 - the bridge's Public experiences of the erased packages, and the bridge-only identity.
   v_bridge uuid[];
   v_identity uuid;
 $e$),
   jsonb_build_object('count', 1, 'from', $e$  v_packages := ARRAY(SELECT p.id FROM public.replay_distribution_package_versions p WHERE p.replay_id = ANY (v_replays));
 $e$, 'to', $e$  v_packages := ARRAY(SELECT p.id FROM public.replay_distribution_package_versions p WHERE p.replay_id = ANY (v_replays));
-  -- ISR-01 (0258): B-5 - proven the bridge's before anything is deleted (the hold kept every other artifact's Replay).
+  -- ISR-01 (0254): B-5 - proven the bridge's before anything is deleted (the hold kept every other artifact's Replay).
   v_bridge := ARRAY(SELECT DISTINCT a.public_experience_id FROM public.replay_public_distribution_artifacts a
                      WHERE a.distribution_package_version_id = ANY (v_packages) ORDER BY 1);
   IF NOT (v_bridge <@ account_erasure_private.replay_bridge_experiences_v1(u)) THEN
@@ -201,7 +201,7 @@ $e$, 'to', $e$  v_packages := ARRAY(SELECT p.id FROM public.replay_distribution_
                      THEN account_erasure_private.replay_bridge_identity_v1(u) END;
 $e$),
   jsonb_build_object('count', 1, 'from', $e$  -- The conversation's Replays, whole (versions, projections, render contracts, selections, manifests, private
-$e$, 'to', $e$  -- ISR-01 (0258): B-5 - a copy already saved to the phone or handed to the share sheet left QANDEEL: it cannot be
+$e$, 'to', $e$  -- ISR-01 (0254): B-5 - a copy already saved to the phone or handed to the share sheet left QANDEEL: it cannot be
   -- reached, and it is reported (content-free), never claimed erased. Then the delivery evidence goes with its packages.
   INSERT INTO cognition_private.decision_records (user_id, responsibility, mode, decision_kind, outcome, reason_code, subject_ids,
                                                   session_id)
@@ -220,64 +220,64 @@ $e$),
   END IF;
 $e$, 'to', $e$    DELETE FROM cognition_private.replay_version_withdrawals w WHERE w.replay_version_id = ANY (v_versions);
   END IF;
-  -- ISR-01 (0258): B-5 - the Public rows the Replay bridge wrote for these packages (REPLAY-DIST-01 §10, scoped).
+  -- ISR-01 (0254): B-5 - the Public rows the Replay bridge wrote for these packages (REPLAY-DIST-01 §10, scoped).
   v_n := v_n + cognition_private.erase_replay_public_bridge_v1(u, v_bridge, v_identity);
 $e$)));
 
 -- 3c. The four Public guards admit the conversation's reach (before their account-erasure exemption, left as it was).
-SELECT pg_temp.isr01_0258_edit('public.reject_public_experience_history_mutation_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('public.reject_public_experience_history_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0258): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0254): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
     IF pg_catalog.current_setting($e$)));
-SELECT pg_temp.isr01_0258_edit('public.reject_publication_package_mutation_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('public.reject_publication_package_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0258): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0254): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
     IF pg_catalog.current_setting($e$)));
-SELECT pg_temp.isr01_0258_edit('public.reject_publication_approval_state_mutation_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('public.reject_publication_approval_state_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0258): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0254): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
     IF pg_catalog.current_setting($e$)));
-SELECT pg_temp.isr01_0258_edit('public.reject_public_command_history_mutation_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('public.reject_public_command_history_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0258): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0254): B-5 - the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
     IF pg_catalog.current_setting($e$)));
 
 -- 3d. erasure_rearmable_v1 (0248): any held run, re-armed once a class that held it no longer holds the conversation.
-SELECT pg_temp.isr01_0258_edit('cognition_private.erasure_rearmable_v1(cognition_private.erasure_runs)', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('cognition_private.erasure_rearmable_v1(cognition_private.erasure_runs)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$     AND 'VOICE' = ANY (coalesce(p_run.residue_classes, '{}'::text[]))
-$e$, 'to', $e$     -- ISR-01 (0258): B-5 - a run any module held (VOICE, REPLAY or PUBLIC), not the voice module's alone.
+$e$, 'to', $e$     -- ISR-01 (0254): B-5 - a run any module held (VOICE, REPLAY or PUBLIC), not the voice module's alone.
      AND coalesce(cardinality(p_run.residue_classes), 0) > 0
 $e$),
   jsonb_build_object('count', 1, 'from', $e$     AND cardinality(cognition_private.session_evidence_residue_v1(p_run.user_id, p_run.subject_id)) = 0
-$e$, 'to', $e$     -- ISR-01 (0258): B-5 - a class that held it no longer holds the conversation (the call ended, the recording
+$e$, 'to', $e$     -- ISR-01 (0254): B-5 - a class that held it no longer holds the conversation (the call ended, the recording
      -- finalised, a Replay / Public hold cleared): the owed work runs although another class may still hold the evidence.
      AND NOT (p_run.residue_classes <@ cognition_private.session_evidence_residue_v1(p_run.user_id, p_run.subject_id))
 $e$)));
 
 -- 3e. rearm_voice_held_erasures_v1 (0248): every held run is a candidate (the predicate decides).
-SELECT pg_temp.isr01_0258_edit('cognition_private.rearm_voice_held_erasures_v1(integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0254_edit('cognition_private.rearm_voice_held_erasures_v1(integer)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$       AND 'VOICE' = ANY (coalesce(r.residue_classes, '{}'::text[]))
-$e$, 'to', $e$       -- ISR-01 (0258): B-5 - every held run, not the voice module's alone (the predicate decides).
+$e$, 'to', $e$       -- ISR-01 (0254): B-5 - every held run, not the voice module's alone (the predicate decides).
        AND coalesce(cardinality(r.residue_classes), 0) > 0
 $e$)));
 
-DROP FUNCTION pg_temp.isr01_0258_edit(regprocedure, jsonb);
+DROP FUNCTION pg_temp.isr01_0254_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. PRIVILEGES
@@ -293,10 +293,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0258: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0254: an application role executes a cognition_private internal';
   END IF;
-  -- 0258's nine counted edits are in place.
-  IF (SELECT count(*) FROM pg_proc p WHERE p.prosrc LIKE '%ISR-01 (0258)%' AND p.oid IN (
+  -- 0254's nine counted edits are in place.
+  IF (SELECT count(*) FROM pg_proc p WHERE p.prosrc LIKE '%ISR-01 (0254)%' AND p.oid IN (
         'cognition_private.session_replays_v1(uuid,uuid)'::regprocedure,
         'cognition_private.erase_session_replays_and_voice_v1(cognition_private.erasure_runs)'::regprocedure,
         'public.reject_public_experience_history_mutation_v1()'::regprocedure,
@@ -305,7 +305,7 @@ BEGIN
         'public.reject_public_command_history_mutation_v1()'::regprocedure,
         'cognition_private.erasure_rearmable_v1(cognition_private.erasure_runs)'::regprocedure,
         'cognition_private.rearm_voice_held_erasures_v1(integer)'::regprocedure)) <> 8 THEN
-    RAISE EXCEPTION 'ISR-01 0258: a counted edit is not in place';
+    RAISE EXCEPTION 'ISR-01 0254: a counted edit is not in place';
   END IF;
   -- Every earlier counted edit is still in place: 0246's twelve, 0248's two, and the 0237 erasure's (0238 ... 0243).
   IF (SELECT count(*) FROM pg_proc p WHERE p.prosrc LIKE '%ISR-01 (0246)%' AND p.oid IN (
@@ -321,12 +321,12 @@ BEGIN
         'public.reject_replay_distribution_mutation_v1()'::regprocedure,
         'replay_private.reject_personal_replay_launch_evidence_mutation_v1()'::regprocedure,
         'voice_private.account_erasure_delete_v1()'::regprocedure)) <> 12 THEN
-    RAISE EXCEPTION 'ISR-01 0258: a 0246 counted edit is missing';
+    RAISE EXCEPTION 'ISR-01 0254: a 0246 counted edit is missing';
   END IF;
   IF (SELECT count(*) FROM pg_proc p WHERE p.prosrc LIKE '%ISR-01 (0248)%' AND p.oid IN (
         'public.server_claim_cognitive_erasures_v1(integer)'::regprocedure,
         'cognition_private.guard_erasure_run_v1()'::regprocedure)) <> 2 THEN
-    RAISE EXCEPTION 'ISR-01 0258: a 0248 counted edit is missing';
+    RAISE EXCEPTION 'ISR-01 0254: a 0248 counted edit is missing';
   END IF;
   IF NOT (SELECT bool_and(p.prosrc LIKE '%cognition_private.erasure_understanding_revisions_v1(%'
                       AND p.prosrc LIKE '%cognition_private.erasure_episode_sessions_v1(%'
@@ -336,12 +336,12 @@ BEGIN
                            OR p.prosrc LIKE '%cognition_private.erasure_embedding_targeted_v1(%')) FROM pg_proc p
            WHERE p.oid IN ('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
                            'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)'::regprocedure)) THEN
-    RAISE EXCEPTION 'ISR-01 0258: an earlier counted edit of the 0237 erasure (0238 / 0239 / 0240 / 0242 / 0243) is missing';
+    RAISE EXCEPTION 'ISR-01 0254: an earlier counted edit of the 0237 erasure (0238 / 0239 / 0240 / 0242 / 0243) is missing';
   END IF;
   -- The reach still carries 0246's statements, and the Public bridge runs after the Replays.
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.erase_session_replays_and_voice_v1(cognition_private.erasure_runs)'::regprocedure)
        NOT LIKE '%distribution_delivery_evidence%erase_module_rows_v1(''public.replays''%erase_replay_public_bridge_v1(u, v_bridge, v_identity)%' THEN
-    RAISE EXCEPTION 'ISR-01 0258: the reach does not report and erase the delivery evidence, then the Replays, then the bridge';
+    RAISE EXCEPTION 'ISR-01 0254: the reach does not report and erase the delivery evidence, then the Replays, then the bridge';
   END IF;
   -- The account erasure keeps its one exemption in every Public guard (verify-0208 T-DB-01d).
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid IN (
@@ -350,12 +350,12 @@ BEGIN
         'public.reject_publication_approval_state_mutation_v1()'::regprocedure,
         'public.reject_public_command_history_mutation_v1()'::regprocedure)
         AND (length(p.prosrc) - length(replace(p.prosrc, 'qandeel.account_erasure', ''))) / length('qandeel.account_erasure') <> 1) THEN
-    RAISE EXCEPTION 'ISR-01 0258: a Public guard lost or doubled its account-erasure exemption';
+    RAISE EXCEPTION 'ISR-01 0254: a Public guard lost or doubled its account-erasure exemption';
   END IF;
   -- Not narrowed: a published or reconciled Replay stays outside every erasure (0208's decision).
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid IN ('public.reject_public_publication_state_mutation_v1()'::regprocedure,
                                                      'public.reject_replay_post_finalization_mutation_v1()'::regprocedure)
                 AND p.prosrc LIKE '%cognition.replay_reach%') THEN
-    RAISE EXCEPTION 'ISR-01 0258: the publication state or the reconciliation evidence must not admit the reach';
+    RAISE EXCEPTION 'ISR-01 0254: the publication state or the reconciliation evidence must not admit the reach';
   END IF;
 END$$;

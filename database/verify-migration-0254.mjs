@@ -1,4 +1,4 @@
-// INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, work package c5 (blocker B-5) - migration 0258:
+// INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, work package c5 (blocker B-5) - migration 0254:
 // the public and shared Replay reach of a conversation's deletion, the copies outside QANDEEL reported, and the re-arm of
 // every held deletion (VOICE, REPLAY, PUBLIC) once what held it has gone. Real PostgreSQL; every scenario runs in its own
 // transaction and is ROLLED BACK (nothing is committed).
@@ -69,7 +69,7 @@ const REARM = 'cognition_private.rearm_voice_held_erasures_v1(integer)';
 const PUBLIC_GUARDS = Object.freeze(['public.reject_public_experience_history_mutation_v1()', 'public.reject_publication_package_mutation_v1()',
   'public.reject_publication_approval_state_mutation_v1()', 'public.reject_public_command_history_mutation_v1()']);
 const EDITED = Object.freeze([HOLD, REACH, ...PUBLIC_GUARDS, REARMABLE, REARM]);
-const MIGRATION = readFileSync(new URL('./migrations/0258_intel_semantic_review_01_replay_public_erasure_v1.sql', import.meta.url), 'utf8')
+const MIGRATION = readFileSync(new URL('./migrations/0254_intel_semantic_review_01_replay_public_erasure_v1.sql', import.meta.url), 'utf8')
   .replace(/\r\n/gu, '\n');
 
 // ------------------------------------------------------------------------------------------------------------ the census
@@ -84,7 +84,7 @@ const REPLAY_HOLD = Object.freeze(['public.replay_reconciliation_commands', 'pub
 /** Outside the family, every relation that names a Replay, a version or a package: each named by the reach. */
 const OUTSIDE_FAMILY = Object.freeze({
   'cognition_private.replay_version_withdrawals': 'REACH 0246: deleted with the versions',
-  'voice_private.distribution_delivery_evidence': 'REACH 0258: reported (COPIES_OUTSIDE_QANDEEL), then deleted',
+  'voice_private.distribution_delivery_evidence': 'REACH 0254: reported (COPIES_OUTSIDE_QANDEEL), then deleted',
   'voice_private.export_audio_fingerprints': 'REACH 0246: working copy fingerprints',
   'voice_private.export_audio_layouts': 'REACH 0246: export layouts',
   'voice_private.export_delivery_windows': 'REACH 0246: delivery windows',
@@ -283,7 +283,7 @@ async function callReplay(user) {
 }
 async function gate(open) {
   await owner();
-  await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1($1, $2, $3, 'verify-0258', 'real-PostgreSQL proof')`,
+  await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1($1, $2, $3, 'verify-0254', 'real-PostgreSQL proof')`,
     [GATE, open ? 'ENABLED' : 'DISABLED', open ? 'SATISFIED' : 'UNSATISFIED']);
 }
 const prepare = async (r, destination) => (await rt.call(r.user, G.PREPARE, [randomUUID(), r.replay, r.version, destination]))[0];
@@ -410,11 +410,11 @@ async function rewrite(fn, from, to) {
   assert.equal(def.split(from).length - 1, 1, `${fn}: the in-place disablement matches exactly once`);
   await q(def.split(from).join(to));
 }
-/** 0258's declared edit of `fn` (read from the migration text): [{from, to}], for an in-place reversal. */
+/** 0254's declared edit of `fn` (read from the migration text): [{from, to}], for an in-place reversal. */
 function declared(name) {
-  const head = `SELECT pg_temp.isr01_0258_edit('${name}(`;
+  const head = `SELECT pg_temp.isr01_0254_edit('${name}(`;
   const start = MIGRATION.indexOf(head);
-  assert.ok(start >= 0, `0258 edits ${name}`);
+  assert.ok(start >= 0, `0254 edits ${name}`);
   const block = MIGRATION.slice(start, MIGRATION.indexOf('$e$)));', start) + '$e$)'.length);
   return [...block.matchAll(/jsonb_build_object\('count', (\d+), 'from', \$e\$([\s\S]*?)\$e\$,\s*'to', \$e\$([\s\S]*?)\$e\$\)/gu)]
     .map((m) => ({ from: m[2], to: m[3] }));
@@ -464,9 +464,9 @@ async function catalogue(report) {
   await report.section('C1 catalogue: eight counted edits and every earlier one; four Public guards admit the reach before their one exemption', async () => {
     await owner();
     for (const fn of EDITED) {
-      assert.equal(await count('SELECT count(*) FROM pg_proc WHERE oid = $1::regprocedure AND prosrc LIKE \'%ISR-01 (0258)%\'', [fn]), 1, `${fn} carries 0258's edit`);
+      assert.equal(await count('SELECT count(*) FROM pg_proc WHERE oid = $1::regprocedure AND prosrc LIKE \'%ISR-01 (0254)%\'', [fn]), 1, `${fn} carries 0254's edit`);
     }
-    assert.equal(await count("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (0258)%'"), EDITED.length, 'exactly the declared bodies');
+    assert.equal(await count("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (0254)%'"), EDITED.length, 'exactly the declared bodies');
     // Every earlier declared edit stays in its live body (the edited functions read from the earlier migrations' own text).
     for (const [tag, file] of [['0246', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql'], ['0248', '0248_intel_semantic_review_01_erasure_rearm_after_call_v1.sql']]) {
       const text = readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
@@ -690,8 +690,8 @@ async function behaviour(report) {
     const x = await world();
     await revert(HOLD);                                         // the 0246 hold: the bridge draft held the Replay
     const { run, end } = await deleteConversation(x.user, x.session);
-    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['PUBLIC']], 'held as before 0258');
-    for (const e of declared('cognition_private.session_replays_v1')) await rewrite(HOLD, e.from, e.to);   // 0258's hold again
+    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['PUBLIC']], 'held as before 0254');
+    for (const e of declared('cognition_private.session_replays_v1')) await rewrite(HOLD, e.from, e.to);   // 0254's hold again
     assert.equal((await workerCycle()).includes(run), true, 'the hold cleared: re-armed');
     assert.deepEqual(Object.values(await runState(run)), ['ERASED', null]);
     assert.deepEqual(nonZero(await held(x)), []);
@@ -785,12 +785,12 @@ async function behaviour(report) {
   });
 }
 
-runVerifier('0258', async (setStage) => {
+runVerifier('0254', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '180s'");
   await owner();
-  const report = createScenarioReport('0258', { query: q, restore: () => owner() });
+  const report = createScenarioReport('0254', { query: q, restore: () => owner() });
   const gates = async () => JSON.stringify(await rows('SELECT * FROM voice_private.voice_launch_capability_states ORDER BY 1'));
   const gatesBefore = await gates();
   setStage('catalogue');

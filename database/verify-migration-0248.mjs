@@ -10,7 +10,7 @@
 //   V2  an active recording (the call ended, the recording still RECORDING): BLOCKED; the recording finalises -> ERASED
 //   V3  no cycling: a run whose evidence was already in its closure (a residue found by the last step) is never re-armed;
 //       a run held by VOICE and then by another class (REPLAY) is re-armed once at the end of the call, its owed voice work
-//       runs, and it stays BLOCKED (REPLAY), never re-armed again (RE-ANCHORED, B-5 / 0258)
+//       runs, and it stays BLOCKED (REPLAY), never re-armed again (RE-ANCHORED, B-5 / 0254)
 //   N1  NEGATIVE CONTROL: without the claim's re-arm the run stays BLOCKED after the call ends (the deletion never completes)
 //   N2  NEGATIVE CONTROL: the guard refuses the re-arm transition outside the re-arm (no setting), and refuses it inside the
 //       re-arm's setting while the call is still live
@@ -229,7 +229,7 @@ async function behaviour(report) {
     await q('ROLLBACK TO SAVEPOINT v3');
     // Another class (REPLAY) in the residue that still holds the conversation.
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-5, 2026-12-15; a declared re-anchor): B-5
-    // requires the owed work of a REPLAY / PUBLIC-held deletion to be re-armed after the call too (0258 generalises
+    // requires the owed work of a REPLAY / PUBLIC-held deletion to be re-armed after the call too (0254 generalises
     // erasure_rearmable_v1: re-armed once any recorded holding class no longer holds). The run was held by VOICE alone; the
     // call ended, so it IS re-armed once, its owed voice work runs (the recording erased, its keys queued), it ends BLOCKED
     // by the class still holding it (REPLAY, VOICE gone), and it is never re-armed again while REPLAY holds (no cycling).
