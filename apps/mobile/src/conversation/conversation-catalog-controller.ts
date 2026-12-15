@@ -11,6 +11,7 @@
  * Retired with the generation like every other controller: a late answer never reaches a replaced list.
  */
 import type { ConversationCatalogApiClient, ConversationCatalogEntry } from '../runtime-entry';
+import { createUnderstandingDeletionCommands, type UnderstandingDeletionResult } from './understanding-deletion';
 
 export type ConversationCatalogStatus = 'IDLE' | 'LOADING' | 'READY' | 'UNAVAILABLE';
 
@@ -37,13 +38,23 @@ export interface ConversationCatalogController {
   rename(sessionId: string, title: string): Promise<boolean>;
   /** COSMOS E-2 Slice A: append the person's alias for one of their Personal topics; the projection is re-read by the caller. */
   renameThread(threadId: string, alias: string): Promise<boolean>;
+  /**
+   * ISR-01 S1-D: the person's confirmed deletion of one of their conversations - never the one open now (its session runtime
+   * is bound to it; the person opens another first). Once the server says it is gone the row leaves the list at once and is
+   * never listed again in this generation, even by a read already on its way; the list is then read again. A failure
+   * changes nothing, and a retry sends the SAME command.
+   */
+  deleteConversation(sessionId: string): Promise<UnderstandingDeletionResult>;
   retire(): void;
 }
 
 export interface ConversationCatalogControllerOptions {
-  readonly transport: Pick<ConversationCatalogApiClient, 'listSessions' | 'renameSession' | 'setThreadAlias'>;
+  readonly transport: Pick<ConversationCatalogApiClient, 'listSessions' | 'renameSession' | 'setThreadAlias'>
+    & Partial<Pick<ConversationCatalogApiClient, 'deleteConversation'>>;
   readonly currentSessionId: string;
   readonly isCurrent: () => boolean;
+  /** ISR-01 S1-D: the command id of a new confirmed deletion (tests pin it). */
+  readonly newCommandId?: () => string;
 }
 
 export function createConversationCatalogController(options: ConversationCatalogControllerOptions): ConversationCatalogController {
@@ -57,8 +68,12 @@ export function createConversationCatalogController(options: ConversationCatalog
     state = { ...state, ...next };
     for (const listener of Array.from(listeners)) listener();
   };
+  // ISR-01 S1-D: a conversation the person deleted in this generation is never listed again, whatever a read still carries.
+  const deleted = new Set<string>();
+  const deletions = createUnderstandingDeletionCommands(options.newCommandId);
+  const listed = (entries: readonly ConversationCatalogEntry[]) => entries.filter((entry) => !deleted.has(entry.sessionId));
 
-  return {
+  const controller: ConversationCatalogController = {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -73,7 +88,7 @@ export function createConversationCatalogController(options: ConversationCatalog
       void options.transport.listSessions().then((outcome) => {
         reading = false;
         if (!live()) return;
-        if (outcome.kind === 'LISTED') set({ status: 'READY', entries: outcome.entries });
+        if (outcome.kind === 'LISTED') set({ status: 'READY', entries: listed(outcome.entries) });
         else set({ status: 'UNAVAILABLE' });
       }, () => {
         reading = false;
@@ -106,11 +121,26 @@ export function createConversationCatalogController(options: ConversationCatalog
       const outcome = await options.transport.setThreadAlias(threadId, alias);
       return live() && outcome.kind === 'ALIASED';
     },
+    async deleteConversation(sessionId) {
+      const send = options.transport.deleteConversation;
+      if (!live() || send === undefined || sessionId === state.currentSessionId) return 'FAILED';
+      const result = await deletions.delete('conversations', sessionId, (_target, id, commandId) => send.call(options.transport, id, commandId));
+      if (result !== 'DELETED' || !live()) return result;
+      deleted.add(sessionId);
+      set({
+        entries: listed(state.entries),
+        renaming: state.renaming === sessionId ? null : state.renaming,
+        renameFailed: state.renaming === sessionId ? false : state.renameFailed,
+      });
+      controller.refresh();
+      return result;
+    },
     retire() {
       retired = true;
       listeners.clear();
     },
   };
+  return controller;
 }
 
 /** The name a row is shown under: the person's title, else their first words, else nothing (the surface says "untitled"). */

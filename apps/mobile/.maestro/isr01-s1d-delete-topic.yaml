@@ -1,0 +1,58 @@
+# ISR-01 S1-D — delete a topic from its page (the PEEK of a topic of «كل موضوعاتي الآن» / All my topics now).
+# NOT RUN (written only; device evidence = NOT TESTED). Synthetic proof account only.
+# From the Conversation: open the Analysis, choose the «all my topics» mode, focus the topic (a tap on its mark at
+# TOPIC_POINT, e.g. "50%,42%", which the driver computes), then: ask → the confirmation → Cancel sends nothing and the
+# topic stays → ask again → confirm → the PEEK leaves (the topic is gone from the world).
+# Every testID is the app's own (LivingAnalysisMap.tsx, PeekDeleteAct.tsx). Input: PREFIX, TOPIC_POINT.
+appId: com.qandeel.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-depth-to-analysis"
+    timeout: 60000
+- tapOn:
+    id: "qandeel-depth-to-analysis"
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-personal-world-mode:current"
+    timeout: 30000
+- tapOn:
+    id: "qandeel-personal-world-mode:current"
+- tapOn:
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
+    point: "${TOPIC_POINT}"
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-personal-current-peek"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "qandeel-personal-current-peek:delete:ask"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: ${PREFIX}-01-topic-page
+# Cancel: nothing is sent and the topic stays.
+- tapOn:
+    id: "qandeel-personal-current-peek:delete:ask"
+- assertVisible:
+    id: "qandeel-personal-current-peek:delete:explanation"
+- takeScreenshot: ${PREFIX}-02-confirmation
+- tapOn:
+    id: "qandeel-personal-current-peek:delete:cancel"
+- assertNotVisible:
+    id: "qandeel-personal-current-peek:delete:explanation"
+- assertVisible:
+    id: "qandeel-personal-current-peek"
+# Confirm: the topic leaves.
+- tapOn:
+    id: "qandeel-personal-current-peek:delete:ask"
+- tapOn:
+    id: "qandeel-personal-current-peek:delete:confirm"
+- extendedWaitUntil:
+    notVisible:
+      id: "qandeel-personal-current-peek"
+    timeout: 30000
+- assertNotVisible:
+    id: "qandeel-personal-current-peek:delete:failed"
+- takeScreenshot: ${PREFIX}-03-topic-gone

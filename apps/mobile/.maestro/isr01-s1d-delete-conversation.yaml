@@ -1,0 +1,50 @@
+# ISR-01 S1-D — delete a conversation from the conversation catalog («المحادثات» / Conversations).
+# NOT RUN (written only; device evidence = NOT TESTED). Synthetic proof account only.
+# From the Conversation: open the catalog, then on the row of CONVERSATION (a conversation that is NOT the open one; the
+# open one offers no deletion): ask → the confirmation → Cancel sends nothing and the row stays → ask again → confirm →
+# the row leaves the list; the open conversation's row is still there (OPEN, its id) and offers no deletion.
+# Every testID is the app's own (ConversationCatalogSurface.tsx). Input: PREFIX, CONVERSATION, OPEN.
+appId: com.qandeel.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-conversations-entry"
+    timeout: 60000
+- tapOn:
+    id: "qandeel-conversations-entry"
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-conversation-catalog-title"
+    timeout: 30000
+- assertNotVisible:
+    id: "qandeel-conversation-delete-${OPEN}"
+- scrollUntilVisible:
+    element:
+      id: "qandeel-conversation-delete-${CONVERSATION}"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: ${PREFIX}-01-catalog
+# Cancel: nothing is sent and the row stays.
+- tapOn:
+    id: "qandeel-conversation-delete-${CONVERSATION}"
+- assertVisible:
+    id: "qandeel-conversation-delete-explanation"
+- takeScreenshot: ${PREFIX}-02-confirmation
+- tapOn:
+    id: "qandeel-conversation-delete-cancel"
+- assertNotVisible:
+    id: "qandeel-conversation-delete-explanation"
+- assertVisible:
+    id: "qandeel-conversation-row-${CONVERSATION}"
+# Confirm: the row leaves the list.
+- tapOn:
+    id: "qandeel-conversation-delete-${CONVERSATION}"
+- tapOn:
+    id: "qandeel-conversation-delete-confirm"
+- extendedWaitUntil:
+    notVisible:
+      id: "qandeel-conversation-row-${CONVERSATION}"
+    timeout: 30000
+- assertNotVisible:
+    id: "qandeel-conversation-delete-failed"
+- takeScreenshot: ${PREFIX}-03-conversation-gone

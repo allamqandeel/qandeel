@@ -48,6 +48,10 @@ export type { RelatedReadings, TopicKnowledgeWalk } from './topic-knowledge';
 export { continueTopicKnowledgeWalk, FIRST_TOPIC_KNOWLEDGE_PAGE, relatedReadingsOf, topicKnowledgeRereadTarget } from './topic-knowledge';
 export { CONVERSATIONS_ENTRY_TEST_ID, ConversationsEntry } from './ConversationsEntry';
 export { CONVERSATION_CATALOG_TEST_ID, ConversationCatalogSurface, whenOf as conversationWhenOf, type ConversationLandingRequest, type ConversationSwitchOutcome, type ConversationSwitchTarget } from './ConversationCatalogSurface';
+// ISR-01 S1-D: the person's own deletion of a topic, a Reading or a conversation (copy PROPOSED, not approved).
+export type { UnderstandingDeletionCommands, UnderstandingDeletionResult, UnderstandingDeletionSend } from './understanding-deletion';
+export { createUnderstandingDeletionCommands, mintDeletionCommandId } from './understanding-deletion';
+export { UNDERSTANDING_DELETION_COPY_GATE, understandingDeletionCopy, type UnderstandingDeletionCopy } from './deletion-copy';
 
 export type { DirectedParagraph, ParagraphDirection, PhysicalSide } from './bidi';
 export { directedParagraphs, oppositeSide, paragraphDirection, readerDirection, readerSide, withDirectionMark } from './bidi';

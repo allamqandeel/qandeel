@@ -29,6 +29,7 @@ import {
 } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement, substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
+import { reanchored0246, replayErasure0246Applied } from './isr-01-0246-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole, rejected } = rt;
@@ -299,7 +300,11 @@ async function verifyPosture(report) {
       const prior = priorBody('public', name);
       assert.ok(prior, `A06 ${fn} was defined before 0169`);
       const at = prior.body.search(/\bBEGIN\b/u);
-      assert.equal(await live(fn), prior.body.slice(0, at + 5) + PREFIX + prior.body.slice(at + 5), `A06 ${fn} is the ${prior.file} body plus exactly the prefix`);
+      // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 applied each guard also carries exactly 0246's
+      // counted edit (the conversation's reach of a person's deletion, checked before this prefix's exemption, which is unchanged).
+      const prefixed = prior.body.slice(0, at + 5) + PREFIX + prior.body.slice(at + 5);
+      assert.equal(await live(fn), await replayErasure0246Applied(rows) ? reanchored0246(prefixed, fn.slice(0, fn.indexOf('('))) : prefixed,
+        `A06 ${fn} is the ${prior.file} body plus exactly the prefix`);
     }
     const disabled = await rows(`SELECT t.tgrelid::regclass::text rel FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
       WHERE NOT t.tgisinternal AND t.tgenabled <> 'O' AND p.oid = ANY($1::regprocedure[])`, [[...GUARDS, P.EVIDENCE_GUARD]]);
