@@ -51,3 +51,19 @@ Tests:
 - `apps/api/src/voice/call/live-call.call-silence-dec20.spec.ts`
 
 One DEC-02 engine test was declared re-anchored (a failed recognizer: ACTIVE becomes VAD-read).
+
+## Addendum — G2 Closure §5 Recognizer recovery (PO Final Decisions, 2026-12-15)
+
+§5 decides what the DEC-20 row above reported as not decided by the contracts. A recognizer that dies inside a connection is
+reopened in that connection (a new ASR session and ledger row, as on a reconnect) under `RECOGNIZER_RECOVERY`
+(`apps/api/src/voice/call-turn/recognizer-recovery.ts`). Its time is a technical delay (ACTIVE, muted or not) and never
+counts as silence. The 5-minute rule and its 1 s slack are unchanged. The DEC-20 VAD reading of a failed recognizer now
+applies only when recovery is exhausted, and then for no longer than the server end takes: the call ends FAILED through
+the existing server end, and the phone shows the approved STOPPED notice (LCE-20). No protocol field, message, close code
+or end reason is added. The person is never asked to reconnect.
+
+Tests:
+- `apps/api/src/voice/call-turn/live-call-turn.recognizer-recovery.spec.ts`
+- `apps/api/src/voice/call/live-call.call-recognizer-recovery.spec.ts`
+
+The DEC-20 engine spec was declared re-anchored: its VAD-reading scenarios now run with no recovery attempt left.
