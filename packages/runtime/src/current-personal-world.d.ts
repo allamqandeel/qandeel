@@ -15,8 +15,11 @@ export interface CurrentPersonalThread {
   readonly home: { readonly x: string; readonly y: string };
   /** The served name under the 0198 law: the person's alias, else the grounding wording of their own words, else NONE. */
   readonly name: DisclosedThreadName;
-  /** Where the Thread was established: the person's own Session and the Session Position. */
-  readonly origin: DisclosedThreadOrigin;
+  /**
+   * Where the Thread was established: the person's own Session and the Session Position. Null for a topic kept after its
+   * founding conversation was deleted (ISR-01 B-2 / DEC-14, migration 0255): its origin is erased, never re-invented.
+   */
+  readonly origin: DisclosedThreadOrigin | null;
 }
 
 export interface CurrentPersonalWorld {

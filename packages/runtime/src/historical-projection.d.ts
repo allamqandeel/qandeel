@@ -92,7 +92,10 @@ export interface DisclosedThread {
   readonly home: DisclosedHome;
   readonly state: ThreadStateAtTc;
   readonly name: DisclosedThreadName;
-  /** Null only on a frozen wire that predates D-4 (the Replay render contracts); the live projection always discloses it. */
+  /**
+   * Null on a frozen wire that predates D-4 (the Replay render contracts), and for a topic kept after its founding
+   * conversation was deleted (ISR-01 B-2 / DEC-14, migration 0255: its origin is erased provenance).
+   */
   readonly origin: DisclosedThreadOrigin | null;
 }
 
