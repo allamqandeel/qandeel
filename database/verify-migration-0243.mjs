@@ -39,6 +39,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { SEARCH_BAR_WEAKENING_0254, setBasedBar0254Applied } from './isr-01-0254-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -501,7 +502,10 @@ async function controls(report) {
     assert.equal(await suppress(f.u, 'MEMORY', [f.M1]), 'SUPPRESSED');
     await q('BEGIN');
     try {
-      await rewrite(SEARCH, '       AND NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)\n', '\n');
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0254 is applied the
+      // search's bar is the set-based relation in its FROM clause; the same weakening reads the person's items without it.
+      await rewrite(SEARCH, ...((await setBasedBar0254Applied(rows)) ? SEARCH_BAR_WEAKENING_0254
+        : ['       AND NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)\n', '\n']));
       assert.ok((await search(f.u, { terms: ['beta'] })).some((h) => h.item_id === f.M1), 'weakened: the deleted Memory is supplied');
     } finally { await q('ROLLBACK'); }
     assert.ok(!(await search(f.u, { terms: ['beta'] })).some((h) => h.item_id === f.M1));

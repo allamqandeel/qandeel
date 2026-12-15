@@ -36,6 +36,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { setBasedBar0254Applied } from './isr-01-0254-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -245,7 +246,13 @@ async function catalogue(report) {
       AND (has_function_privilege('service_role', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
            OR has_function_privilege('anon', p.oid, 'EXECUTE'))`), [], 'no application role executes a cognition_private internal');
     const src = async (f) => (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [f])).prosrc;
-    assert.match(await src('cognition_private.subject_barred_v1(uuid,text,uuid)'), /in_deletion_closure_v1\(p_user_id, p_kind, p_subject_id\)/u);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0254 is
+    // applied the per-item bar reads the set-based relation, whose closure branch is owner_deletion_closure_v1 (the same rows).
+    if (await setBasedBar0254Applied(rows)) {
+      assert.match(await src('cognition_private.subject_barred_v1(uuid,text,uuid)'), /barred_subjects_v1\(p_user_id\) b WHERE b\.kind = p_kind AND b\.id = p_subject_id/u);
+      assert.match(await src('cognition_private.barred_subjects_v1(uuid)'), /owner_deletion_closure_v1\(p_user_id\)/u);
+      assert.match(await src('cognition_private.in_deletion_closure_v1(uuid,text,uuid)'), /owner_deletion_closure_v1\(p_user_id\)/u);
+    } else assert.match(await src('cognition_private.subject_barred_v1(uuid,text,uuid)'), /in_deletion_closure_v1\(p_user_id, p_kind, p_subject_id\)/u);
     assert.match(await src('cognition_private.barred_ids_v1(uuid,text)'), /erasure_run_subjects/u);
     assert.match(await src('public.list_conversation_sessions_v1(integer)'), /subject_barred_v1\(u, 'SESSION', s\.id\)/u);
     const step = await src('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)');
@@ -450,8 +457,14 @@ async function scenarios(report) {
 // ------------------------------------------------------------------------------------------------------- negative controls
 async function controls(report) {
   await report.section('N1 NEGATIVE CONTROL: without the closure bar the derived topic is supplied and a new write naming A\'s Memory proceeds', async () => {
-    await without('cognition_private.in_deletion_closure_v1(uuid,text,uuid)',
-      `CREATE OR REPLACE FUNCTION cognition_private.in_deletion_closure_v1(p_user_id uuid, p_kind text, p_id uuid) RETURNS boolean
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0254 is applied
+    // the closure is the relation owner_deletion_closure_v1 (in_deletion_closure_v1 and the set-based bar both read it); the same
+    // weakening empties it.
+    const setBased = await setBasedBar0254Applied(rows);
+    await without(setBased ? 'cognition_private.owner_deletion_closure_v1(uuid)' : 'cognition_private.in_deletion_closure_v1(uuid,text,uuid)', setBased
+      ? `CREATE OR REPLACE FUNCTION cognition_private.owner_deletion_closure_v1(p_user_id uuid) RETURNS TABLE (kind text, id uuid)
+       LANGUAGE sql STABLE AS $$ SELECT NULL::text, NULL::uuid WHERE false $$`
+      : `CREATE OR REPLACE FUNCTION cognition_private.in_deletion_closure_v1(p_user_id uuid, p_kind text, p_id uuid) RETURNS boolean
        LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$`, async () => {
         const x = await twoConversations();
         assert.equal(await del(x.u, 'SESSION', x.A), 'DELETED');

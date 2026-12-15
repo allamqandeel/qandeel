@@ -463,7 +463,9 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
       assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_/u,
         `${file} never defines, mirrors or calls an engine`);
       assert.deepEqual([...text.matchAll(/CREATE (?:OR REPLACE )?FUNCTION ([^\s(]+)/gu)].map((m) => m[1]),
-        file.endsWith('0247.mjs') ? ['cognition_private.in_deletion_closure_v1', '${fn.replace', '${fn.replace'] : [],
+        // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0254 is applied the
+        // 0247 verifier's closure control empties the closure RELATION instead (owner_deletion_closure_v1), rolled back the same way.
+        file.endsWith('0247.mjs') ? ['cognition_private.owner_deletion_closure_v1', 'cognition_private.in_deletion_closure_v1', '${fn.replace', '${fn.replace'] : [],
         `${file} creates no function beyond its rolled-back negative controls`);
       continue;
     }
@@ -860,7 +862,10 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     '0242_intel_semantic_review_01_revision_ledger_v1.sql', '0243_intel_semantic_review_01_unified_retrieval_v1.sql',
     '0245_intel_semantic_review_01_episode_silence_5min_v1.sql', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql',
     '0247_intel_semantic_review_01_person_deletion_routes_v1.sql', '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
-    '0252_intel_semantic_review_01_held_semantics_v1.sql', '0253_intel_semantic_review_01_revision_readers_v1.sql'];
+    '0252_intel_semantic_review_01_held_semantics_v1.sql', '0253_intel_semantic_review_01_revision_readers_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): 0254's lineage
+    // relation reads the person's own Threads (a topic name's establishing turn), exactly 0251's lineage read, set-based.
+    '0254_intel_semantic_review_01_set_based_bar_v1.sql'];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,
