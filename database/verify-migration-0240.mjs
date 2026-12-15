@@ -229,7 +229,7 @@ async function catalogue(report) {
                                  WHERE NOT t.tgisinternal AND t.tgrelid <> ALL ($1::regclass[]) AND (p.prosrc ~ 'conversation_episodes|episode_policy|derive_episodes_v1|materialise_episodes_v1')`, [TABLES]);
     assert.deepEqual(foreign, [], 'no trigger on an evidence or knowledge table derives or reads an episode');
     assert.equal(Number((await one(`SELECT count(*) n FROM pg_trigger WHERE NOT tgisinternal AND tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure
-        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references')`)).n), 32,
+        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references', 'cognition_private.knowledge_embeddings')`)).n), 32,
       '0236\'s knowledge write fence still guards exactly its 32 relations (0238\'s two set aside; 0240 adds none)');
     for (const fn of ['cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', 'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)']) {
       const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;

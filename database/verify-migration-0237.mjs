@@ -304,7 +304,7 @@ async function catalogue(report) {
     // DECLARED (ISR-01 WP1.3, 0238): 0238 fences its own two evidence tables with the same trigger, declared and proven by
     // verify-migration-0238.mjs; every other trigger of this function is still one of 0236's 32.
     assert.equal(await count(`SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure
-        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references')`), 32, '0236 unchanged');
+        AND tgrelid::regclass::text NOT IN ('cognition_private.evidence_items', 'cognition_private.evidence_references', 'cognition_private.knowledge_embeddings')`), 32, '0236 unchanged');
     assert.equal((await one(`SELECT tgtype FROM pg_trigger WHERE tgrelid = 'cognition_private.suppression_marks'::regclass
         AND tgfoid = 'cognition_private.record_owner_deletion_v1()'::regprocedure`))?.tgtype, 5, 'the deletion is recorded AFTER INSERT of its mark, per row');
     for (const fn of ['public.server_claim_cognitive_erasures_v1(integer)', 'public.server_erase_cognitive_run_v1(uuid,integer)']) {

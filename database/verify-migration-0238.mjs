@@ -257,7 +257,9 @@ async function catalogue(report) {
     const fences = await rows(`SELECT n.nspname || '.' || c.relname AS rel, t.tgtype, t.tgenabled, encode(t.tgargs, 'escape') AS args
                                  FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
                                 WHERE NOT t.tgisinternal AND t.tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure
-                                  AND n.nspname = 'cognition_private' ORDER BY 1`);
+                                  AND n.nspname = 'cognition_private'
+                                  -- DECLARED (ISR-01 WP1.7, 0243): its knowledge vectors, proven by verify-migration-0243.mjs.
+                                  AND c.relname <> 'knowledge_embeddings' ORDER BY 1`);
     assert.deepEqual(fences.map((f) => f.rel), Object.keys(FENCES).sort(), 'the 0236 write fence covers both new knowledge tables');
     for (const f of fences) {
       assert.equal(f.tgtype, 7, `${f.rel}: BEFORE INSERT FOR EACH ROW`);
