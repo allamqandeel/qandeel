@@ -57,6 +57,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
 import { substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
+import { FINALIZE_CORE_V2, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0245-anchors.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -400,7 +401,12 @@ async function verifyCatalog() {
     // test, pinned by verify-migration-0229); it is compared here with that one line removed.
     const residualsStanding = name === 'public.personal_evidence_standing_v1'
       && (await one("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present")).present;
-    const liveLines = (await liveBody(signature)).split('\n');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0245 (DEC-11; a declared re-anchor, database/isr-01-0245-anchors.mjs): once 0245
+    // is applied, the finalize's body lives in its owner-only core with exactly ONE added line marked '-- ISR-01 0245 DEC-11:'
+    // (the person's lock first) and v2 is the retrying entry point; the body is compared here from the core, that line removed.
+    const atomicity = name === 'public.server_finalize_memory_control_turn_v2' && await forgetAtomicityApplied((t) => rows(t));
+    const liveLines = atomicity ? normalizeBody(withoutForgetAtomicityLine(await liveBody(FINALIZE_CORE_V2))).split('\n')
+      : (await liveBody(signature)).split('\n');
     if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
     const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })
