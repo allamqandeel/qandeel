@@ -478,6 +478,12 @@ test('anti-scope: no Return-to-Live-Focus, no Go Live + Locate, no Map geometry,
     // byte stays frozen.
     .replace("import { HttpSecurityModule } from './http-security/http-security.module';\n", '')
     .replace('imports: [HttpSecurityModule,', 'imports: [')
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
+    // re-anchor): the application root also composes CognitionModule (the consent routes and the fail-closed cognition gate,
+    // a Personal cognition boundary, not a Conversation capability). It is stripped the same way, so every other byte stays
+    // frozen.
+    .replace("import { CognitionModule } from './cognition/cognition.module';\n", '')
+    .replace(', AccountModule, UnderstandingModule, CognitionModule],', ', AccountModule, UnderstandingModule],')
     // W3-MEGA-U re-anchor: the application root also composes UnderstandingModule (a Personal depth, not a Conversation
     // capability). It is stripped the same way, so every other byte stays frozen.
     .replace("import { UnderstandingModule } from './understanding/understanding.module';\n", '')

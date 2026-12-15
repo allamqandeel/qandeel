@@ -206,6 +206,12 @@ test('AC-B3-01 resolved by T-03D: the B3-ONLY runtime is still never registered 
     // byte stays frozen.
     .replace("import { HttpSecurityModule } from './http-security/http-security.module';\n", '')
     .replace('imports: [HttpSecurityModule,', 'imports: [')
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
+    // re-anchor): the application root also composes CognitionModule (the consent routes and the fail-closed cognition gate,
+    // a Personal cognition boundary, not a Conversation capability). It is stripped the same way, so every other byte stays
+    // frozen.
+    .replace("import { CognitionModule } from './cognition/cognition.module';\n", '')
+    .replace(', AccountModule, UnderstandingModule, CognitionModule],', ', AccountModule, UnderstandingModule],')
     // W3-MEGA-U re-anchor: the application root also composes UnderstandingModule (a Personal depth, not a Conversation
     // capability). It is stripped the same way, so every other byte stays frozen.
     .replace("import { UnderstandingModule } from './understanding/understanding.module';\n", '')
@@ -221,7 +227,14 @@ test('AC-B3-01 resolved by T-03D: the B3-ONLY runtime is still never registered 
     .filter((file) => !file.startsWith(`${LIFECYCLE_DIR}/`))
     .filter((file) => !file.startsWith('apps/api/src/live-focus/'))
     .filter((file) => /thread-lifecycle|ConversationThreadLifecycle|ThreadContinuity|thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier|thread_lifecycle_runtime_context|thread_lifecycle_integrated_batch_snapshot|thread_lifecycle_cutover_ready/u.test(stripComments(read(file))));
-  assert.deepEqual(referencing, ['apps/api/src/conversation/conversation.module.ts'], 'only the FINAL-chain wiring in ConversationModule references the directory');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0249, DEC-11 "prevented at once" includes caches, 2026-12-15; a
+  // declared re-anchor): the API in-process cache census spec (cognition/in-process-cache.census.spec.ts) NAMES the T-03B3
+  // establishment service's class-level Maps by their path, as strings, so that a new cache fails the census until reviewed.
+  // It imports nothing of the directory, constructs nothing of it and calls no 0070 RPC, which is asserted below.
+  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
+    'only the FINAL-chain wiring in ConversationModule (and the 0249 cache census that names a path) references the directory');
+  assert.doesNotMatch(stripComments(read('apps/api/src/cognition/in-process-cache.census.spec.ts')), /from\s+'[^']*thread-lifecycle[^']*'|require\([^)]*thread-lifecycle|ConversationThreadLifecycle|ThreadContinuity|thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier/u,
+    'the 0249 cache census names a path only: it imports nothing of the directory and calls no 0070 RPC');
   assert.doesNotMatch(stripComments(conversationModule), /thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier|thread_lifecycle_runtime_context|thread_lifecycle_integrated_batch_snapshot|thread_lifecycle_cutover_ready/u,
     'ConversationModule registers the continuity binding factory, never a 0070 RPC');
   // Database: nothing granted, nothing revoked, no semantic write.

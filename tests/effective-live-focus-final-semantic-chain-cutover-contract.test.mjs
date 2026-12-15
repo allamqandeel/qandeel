@@ -180,6 +180,12 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
     // byte stays frozen.
     .replace("import { HttpSecurityModule } from './http-security/http-security.module';\n", '')
     .replace('imports: [HttpSecurityModule,', 'imports: [')
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
+    // re-anchor): the application root also composes CognitionModule (the consent routes and the fail-closed cognition gate,
+    // a Personal cognition boundary, not a Conversation capability). It is stripped the same way, so every other byte stays
+    // frozen.
+    .replace("import { CognitionModule } from './cognition/cognition.module';\n", '')
+    .replace(', AccountModule, UnderstandingModule, CognitionModule],', ', AccountModule, UnderstandingModule],')
     // W3-MEGA-U re-anchor: the application root also composes UnderstandingModule (a Personal depth, not a Conversation
     // capability). It is stripped the same way, so every other byte stays frozen.
     .replace("import { UnderstandingModule } from './understanding/understanding.module';\n", '')
@@ -343,7 +349,12 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // twelve): the thirteenth call site READS the state of a written exchange already queued by 0221 (COMPLETE replays the
   // stored analysis, ABANDONED_INTEGRITY answers ABANDONED, otherwise PENDING). A read only: it commits nothing.
   assert.ok(repository.includes("'server_read_text_exchange_analysis_state_v1'"), 'the repository calls the 0226 queued-exchange state read');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 13, 'exactly thirteen RPC call sites');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, migration 0236, 2026-12-15; a declared re-anchor; was: exactly
+  // thirteen): the fourteenth call site asks server_cognition_evidence_v1 whether analysis resting on these turns may begin
+  // (the immediate-exclusion precheck before any provider request; the commit's own 0236 write fence still decides). A read
+  // only: it commits nothing, and the two coordinators above stay the only writers of a semantic chain.
+  assert.ok(repository.includes("'server_cognition_evidence_v1'"), 'the repository calls the 0236 cognition evidence precheck');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 14, 'exactly fourteen RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.
