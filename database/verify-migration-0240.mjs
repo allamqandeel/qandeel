@@ -47,7 +47,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { REACH_CALL_0249, REACH_OFF_0249, replayErasure0249Applied, voiceDeletionEnd0249 } from './isr-01-0249-anchor.mjs';
+import { REACH_CALL_0249, REACH_OFF_0249, replayErasure0249Applied, voiceDeletionEnd0249 } from './isr-01-0246-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -550,16 +550,16 @@ async function coexistence(report) {
     const kept = await voiceConversation(u);
     assert.equal(await suppress(u, [gone]), 'SUPPRESSED');
     const end = await toEnd(await runOf(u, gone));
-    // DECLARED RE-ANCHOR (ISR-01 s1f, 0249, isr-01-0249-anchor.mjs): with 0249 the conversation's reach erases a voice
+    // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 the conversation's reach erases a voice
     // conversation with no live call (ERASED, §4.4 row 2 / §4.6 s.8); the step this scenario proves still erases its own rows
     // (N4 keeps the voice-held path and proves it). Every other assertion is unchanged.
     const want = voiceDeletionEnd0249(await replayErasure0249Applied(rows));
     assert.equal(end.outcome, want.outcome);
     assert.deepEqual(end.residue_classes, want.residue);
-    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_turns WHERE session_id = $1', [gone])).n), 6 * want.stays, 'the turns stay (held by the voice module) - or, with 0249, are erased with the conversation');
+    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_turns WHERE session_id = $1', [gone])).n), 6 * want.stays, 'the turns stay (held by the voice module) - or, with 0246, are erased with the conversation');
     assert.equal(await count('session_id = $1', [gone]), 0, 'every episode of the deleted conversation is erased inside the gate');
     assert.equal(await count('session_id = $1', [kept]), 3, 'the other conversation keeps its own');
-    // (0249 re-anchor: an ERASED conversation no longer exists - a late derivation finds nothing.)
+    // (0246 re-anchor: an ERASED conversation no longer exists - a late derivation finds nothing.)
     assert.deepEqual((await derive(u, gone)).outcome, want.stays ? 'DISCARDED_SUPPRESSED' : 'NOT_FOUND', 'a late derivation records nothing');
     assert.equal(await count('session_id = $1', [gone]), 0);
   });
@@ -641,7 +641,7 @@ async function controls(report) {
         "    n := n + cognition_private.erase_where_v1('cognition_private.conversation_episodes',\n               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_episode_sessions_v1(r)));\n", '');
       await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
         '\n      OR EXISTS (SELECT 1 FROM cognition_private.conversation_episodes x\n                  WHERE x.session_id = ANY (cognition_private.erasure_episode_sessions_v1(p_run.id)))', '');
-      // DECLARED RE-ANCHOR (0249): the control stays on the voice-held path it was written for - 0249's reach removed too.
+      // DECLARED RE-ANCHOR (0246): the control stays on the voice-held path it was written for - 0246's reach removed too.
       if (await replayErasure0249Applied(rows)) await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', REACH_CALL_0249, REACH_OFF_0249);
       const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
       assert.equal(r.outcome, 'BLOCKED', 'without the edits the run finishes');

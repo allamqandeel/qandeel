@@ -1729,12 +1729,12 @@ jobs:
       # in the catalogue or the application), and two negative controls (an episode-ends-topic trigger; the silence at 30).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 episode silence 5 minutes (0245) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:episode-silence-5min
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f (0249): the Replay and recording reach of a person's deletion
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f (0246): the Replay and recording reach of a person's deletion
       # (§4.6 step 8, §4.4 row 2) - the versions showing deleted content withdrawn at the command and by the erasure, rebuilt on
       # the next opening; a deleted conversation's recordings, voice rows, Replays and exports erased through the existing
       # media lifecycles (ERASED, no longer BLOCKED); every Replay / recording reader behind the read filter; the late-Replay
       # fence; untouched Replays digest-equal; account erasure; eight negative controls.
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0249) against real PostgreSQL
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0246) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:replay-recording-erasure
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

@@ -1,4 +1,4 @@
-// INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 completion, work package s1f - migration 0249: the Replay and
+// INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 completion, work package s1f - migration 0246: the Replay and
 // recording reach of a person's deletion (§4.6 step 8, §4.4 row 2) and every Replay reader behind the read filter.
 // Real PostgreSQL; every scenario runs in its own transaction and is ROLLED BACK (nothing is committed).
 //
@@ -255,11 +255,11 @@ async function catalogue(report) {
       'BEFORE INSERT FOR EACH ROW, enabled');
     for (const fn of EDITED) {
       const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
-      assert.ok(src.includes('ISR-01 (0249)'), `${fn} carries 0249's counted edit`);
+      assert.ok(src.includes('ISR-01 (0246)'), `${fn} carries 0246's counted edit`);
     }
     const step = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [STEP])).s;
     for (const mark of ['erasure_evidence_items_v1(', 'erasure_understanding_revisions_v1(', 'erasure_hearing_sessions_v1(', 'erasure_episode_sessions_v1(',
-      'erase_knowledge_embeddings_v1(p_run);\n    -- ISR-01 (0249)']) assert.ok(step.includes(mark), `the step function keeps ${mark}`);
+      'erase_knowledge_embeddings_v1(p_run);\n    -- ISR-01 (0246)']) assert.ok(step.includes(mark), `the step function keeps ${mark}`);
     assert.ok(step.indexOf('erasure_withdraw_replays_v1') < step.indexOf('WHEN 1 THEN'), 'the withdrawal is in step 0, before anything is erased');
     assert.ok(step.indexOf('erase_session_replays_and_voice_v1') < step.indexOf("erase_where_v1('public.conversation_sessions'"), 'the reach precedes the evidence');
     assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'cognition_private'::regnamespace
@@ -379,7 +379,7 @@ async function behaviour(report) {
     const other = await rt.provisionConversation(A);
     await rt.setGate();
     await owner();
-    await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1('REPLAY_AUDIO_DISTRIBUTION', 'ENABLED', 'SATISFIED', 'verify-0249', 'real-PostgreSQL proof')`);
+    await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1('REPLAY_AUDIO_DISTRIBUTION', 'ENABLED', 'SATISFIED', 'verify-0246', 'real-PostgreSQL proof')`);
     const r = await open(A, v.s, { call: v.call });
     assert.equal(r.outcome, 'OPENED', `fixture: the spoken conversation opens (${r.outcome})`);
     const ro = await open(A, other.session);
@@ -588,12 +588,12 @@ async function behaviour(report) {
   });
 }
 
-runVerifier('0249', async (setStage) => {
+runVerifier('0246', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '180s'");
   await owner();
-  const report = createScenarioReport('0249', { query: q, restore: () => owner() });
+  const report = createScenarioReport('0246', { query: q, restore: () => owner() });
   setStage('catalogue');
   await catalogue(report);
   setStage('behaviour');

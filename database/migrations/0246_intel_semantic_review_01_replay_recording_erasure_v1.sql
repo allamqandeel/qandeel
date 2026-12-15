@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0249 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1, Stage 1 completion (work package s1f): THE REPLAY AND RECORDING REACH
+-- 0246 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1, Stage 1 completion (work package s1f): THE REPLAY AND RECORDING REACH
 --        OF A PERSON'S DELETION (§4.6 step 8), AND EVERY REPLAY READER BEHIND THE READ FILTER.
 --
 -- Authority: the ISR-01 Phase C implementation contract v1 - §4.4 row 2 (a conversation's deletion deletes its turns,
@@ -12,8 +12,8 @@
 -- DEC-11 (no gap); the Product Owner: "keep the historical Replay, applying the approved deletion exceptions on the
 -- person's request".
 --
--- Before 0249, 0237's erasure of a deleted conversation ended BLOCKED (residue VOICE / REPLAY): its recordings, its
--- Replays and its exports stayed, and only Replay's moment analysis (v4) was behind 0236's read filter. 0249:
+-- Before 0246, 0237's erasure of a deleted conversation ended BLOCKED (residue VOICE / REPLAY): its recordings, its
+-- Replays and its exports stayed, and only Replay's moment analysis (v4) was behind 0236's read filter. 0246:
 --
 -- 1. WITHDRAWAL (§4.6 step 8). cognition_private.replay_version_withdrawals: one content-free row per Replay version the
 --    person's deletion withdrew (the version id, its Replay, the person, the cause; no subject, no text). A version is
@@ -431,7 +431,7 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0249: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0246: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
@@ -443,12 +443,12 @@ END$$;
 SELECT pg_temp.isr01_0249_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$    n := n + cognition_private.erase_knowledge_embeddings_v1(p_run);
 $e$, 'to', $e$    n := n + cognition_private.erase_knowledge_embeddings_v1(p_run);
-    -- ISR-01 (0249): §4.6 step 8 - the Replay versions showing the closure are withdrawn, before anything is erased.
+    -- ISR-01 (0246): §4.6 step 8 - the Replay versions showing the closure are withdrawn, before anything is erased.
     n := n + cognition_private.erasure_withdraw_replays_v1(p_run);
 $e$),
   jsonb_build_object('count', 1, 'from', $e$    IF coalesce(cardinality(p_run.residue_classes), 0) = 0 THEN
       n := cognition_private.erase_where_v1('public.post_response_intelligence_executions',$e$,
-    'to', $e$    -- ISR-01 (0249): §4.4 row 2 - the conversation's recordings and Replays first (the reach), then its evidence.
+    'to', $e$    -- ISR-01 (0246): §4.4 row 2 - the conversation's recordings and Replays first (the reach), then its evidence.
     n := cognition_private.erase_session_replays_and_voice_v1(p_run);
     IF coalesce(cardinality(p_run.residue_classes), 0) = 0 THEN
       n := n + cognition_private.erase_where_v1('public.post_response_intelligence_executions',$e$)));
@@ -460,13 +460,13 @@ SELECT pg_temp.isr01_0249_edit('cognition_private.session_evidence_residue_v1(uu
              OR EXISTS (SELECT 1 FROM public.conversation_turn_voice_sources v WHERE v.user_id = p_user AND v.session_id = p_session)
              OR EXISTS (SELECT 1 FROM voice_private.note_transcriptions n WHERE n.session_id = p_session)
            THEN 'VOICE' END,$e$,
-    'to', $e$      -- ISR-01 (0249): the conversation's reach deletes its recordings; only a live call holds its evidence.
+    'to', $e$      -- ISR-01 (0246): the conversation's reach deletes its recordings; only a live call holds its evidence.
       CASE WHEN cognition_private.session_voice_in_flight_v1(p_user, p_session)
            THEN 'VOICE' END,$e$),
   jsonb_build_object('count', 1, 'from', $e$      CASE WHEN EXISTS (SELECT 1 FROM public.replay_source_manifest_versions m WHERE m.personal_session_id = p_session)
              OR EXISTS (SELECT 1 FROM public.replay_source_manifest_items i WHERE i.personal_session_id = p_session)
            THEN 'REPLAY' END,$e$,
-    'to', $e$      -- ISR-01 (0249): the conversation's reach deletes its Replays; a reconciled or cross-world one stays.
+    'to', $e$      -- ISR-01 (0246): the conversation's reach deletes its Replays; a reconciled or cross-world one stays.
       CASE WHEN EXISTS (SELECT 1 FROM cognition_private.session_replays_v1(p_user, p_session) x WHERE x.hold = 'REPLAY')
            THEN 'REPLAY' END,$e$),
   jsonb_build_object('count', 1, 'from', $e$                          ON u.id = p.personal_conversation_unit_id WHERE u.session_id = p_session)
@@ -481,7 +481,7 @@ SELECT pg_temp.isr01_0249_edit('public.derive_replay_version_current_availabilit
   END IF;
 $e$, 'to', $e$    RAISE EXCEPTION 'REPLAY_NOT_AVAILABLE' USING ERRCODE='P0002';
   END IF;
-  -- ISR-01 (0249): a version the person's deletion withdrew, or of a conversation the person deleted, is not current
+  -- ISR-01 (0246): a version the person's deletion withdrew, or of a conversation the person deleted, is not current
   -- (§4.6 step 8; the marks and withdrawals at read time).
   IF cognition_private.replay_version_withheld_v1(version.id) THEN
     RETURN QUERY SELECT 'NOT_CURRENT'::text, 'SOURCE_UNAVAILABLE'::text;
@@ -497,7 +497,7 @@ SELECT pg_temp.isr01_0249_edit('replay_private.read_my_replay_v1(uuid)', jsonb_b
   SELECT r.created_at INTO v_created$e$, 'to', $e$  IF NOT FOUND THEN
     RETURN;
   END IF;
-  -- ISR-01 (0249): a Replay of a conversation the person deleted is not read (the marks at read time).
+  -- ISR-01 (0246): a Replay of a conversation the person deleted is not read (the marks at read time).
   IF cognition_private.replay_of_barred_conversation_v1(p_replay_id) THEN
     RETURN;
   END IF;
@@ -507,7 +507,7 @@ SELECT pg_temp.isr01_0249_edit('replay_private.read_my_replay_v1(uuid)', jsonb_b
 SELECT pg_temp.isr01_0249_edit('replay_private.list_my_conversation_replays_v1(uuid)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$     WHERE r.created_by_user_id = v_user AND m.source_class = 'MY_WORLD' AND m.personal_session_id = p_session_id
 $e$, 'to', $e$     WHERE r.created_by_user_id = v_user AND m.source_class = 'MY_WORLD' AND m.personal_session_id = p_session_id
-       -- ISR-01 (0249): a conversation the person deleted lists no Replay (the marks at read time).
+       -- ISR-01 (0246): a conversation the person deleted lists no Replay (the marks at read time).
        AND NOT cognition_private.subject_barred_v1(v_user, 'SESSION', p_session_id)
 $e$)));
 
@@ -515,7 +515,7 @@ $e$)));
 SELECT pg_temp.isr01_0249_edit('voice_private.recording_readable_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$       AND clock_timestamp() < r.retention_expires_at
 $e$, 'to', $e$       AND clock_timestamp() < r.retention_expires_at
-       -- ISR-01 (0249): not of a conversation the person deleted (the marks at read time).
+       -- ISR-01 (0246): not of a conversation the person deleted (the marks at read time).
        AND NOT cognition_private.subject_barred_v1(r.user_id, 'SESSION', r.session_id)
 $e$)));
 
@@ -523,14 +523,14 @@ $e$)));
 SELECT pg_temp.isr01_0249_edit('voice_private.public_media_publication_stands_v1(uuid)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$                      WHERE s.effective_state <> 'EFFECTIVE')$e$,
     'to', $e$                      WHERE s.effective_state <> 'EFFECTIVE')
-     -- ISR-01 (0249): not of a version the person's deletion withdrew, nor of a deleted conversation.
+     -- ISR-01 (0246): not of a version the person's deletion withdrew, nor of a deleted conversation.
      AND NOT cognition_private.replay_package_withheld_v1(p_package_id)$e$)));
 
 -- 6h. The four Replay guards admit the conversation's reach (before their account-erasure exemption, left as it was).
 SELECT pg_temp.isr01_0249_edit('public.reject_replay_component_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0246): the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
@@ -538,7 +538,7 @@ SELECT pg_temp.isr01_0249_edit('public.reject_replay_component_mutation_v1()', j
 SELECT pg_temp.isr01_0249_edit('public.reject_replay_version_component_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0246): the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
@@ -546,7 +546,7 @@ SELECT pg_temp.isr01_0249_edit('public.reject_replay_version_component_mutation_
 SELECT pg_temp.isr01_0249_edit('public.reject_replay_distribution_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0246): the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
@@ -554,7 +554,7 @@ SELECT pg_temp.isr01_0249_edit('public.reject_replay_distribution_mutation_v1()'
 SELECT pg_temp.isr01_0249_edit('replay_private.reject_personal_replay_launch_evidence_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
     IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
-    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    -- ISR-01 (0246): the conversation's reach of a person's deletion (the reach's own setting checked first).
     IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
       IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
     END IF;
@@ -564,7 +564,7 @@ SELECT pg_temp.isr01_0249_edit('replay_private.reject_personal_replay_launch_evi
 SELECT pg_temp.isr01_0249_edit('voice_private.account_erasure_delete_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$BEGIN
   RETURN pg_catalog.current_setting($e$, 'to', $e$BEGIN
-  -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+  -- ISR-01 (0246): the conversation's reach of a person's deletion (the reach's own setting checked first).
   IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
     IF cognition_private.replay_reach_authorized_v1() THEN RETURN true; END IF;
   END IF;
@@ -596,23 +596,23 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_class c WHERE c.relnamespace = 'cognition_private'::regnamespace AND c.relkind = 'r'
               AND (NOT c.relrowsecurity OR pg_get_userbyid(c.relowner) <> 'postgres')) THEN
-    RAISE EXCEPTION 'ISR-01 0249: a cognition table is not default-deny';
+    RAISE EXCEPTION 'ISR-01 0246: a cognition table is not default-deny';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_class c
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND c.relnamespace = 'cognition_private'::regnamespace
                 AND c.relkind = 'r' AND has_table_privilege(r.rolname, c.oid, 'SELECT,INSERT,UPDATE,DELETE')) THEN
-    RAISE EXCEPTION 'ISR-01 0249: an application role holds a direct privilege on a cognition table';
+    RAISE EXCEPTION 'ISR-01 0246: an application role holds a direct privilege on a cognition table';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0249: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0246: an application role executes a cognition_private internal';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
                AND c.conrelid::regclass::text NOT IN (SELECT g.relation FROM account_erasure_private.coverage_registry g)) THEN
-    RAISE EXCEPTION 'ISR-01 0249: a relation referencing the account is unregistered';
+    RAISE EXCEPTION 'ISR-01 0246: a relation referencing the account is unregistered';
   END IF;
-  -- Every earlier counted edit of the erasure is still in place, and 0249's are.
+  -- Every earlier counted edit of the erasure is still in place, and 0246's are.
   IF NOT (SELECT bool_and(p.prosrc LIKE '%cognition_private.erasure_understanding_revisions_v1(%'
                       AND p.prosrc LIKE '%cognition_private.erasure_episode_sessions_v1(%'
                       AND p.prosrc LIKE '%cognition_private.erasure_hearing_sessions_v1(%'
@@ -621,9 +621,9 @@ BEGIN
                            OR p.prosrc LIKE '%cognition_private.erasure_embedding_targeted_v1(%')) FROM pg_proc p
            WHERE p.oid IN ('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
                            'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)'::regprocedure)) THEN
-    RAISE EXCEPTION 'ISR-01 0249: an earlier counted edit of the 0237 erasure (0238 / 0239 / 0240 / 0242 / 0243) is missing';
+    RAISE EXCEPTION 'ISR-01 0246: an earlier counted edit of the 0237 erasure (0238 / 0239 / 0240 / 0242 / 0243) is missing';
   END IF;
-  IF (SELECT count(*) FROM pg_proc p WHERE p.prosrc LIKE '%ISR-01 (0249)%' AND p.oid IN (
+  IF (SELECT count(*) FROM pg_proc p WHERE p.prosrc LIKE '%ISR-01 (0246)%' AND p.oid IN (
         'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
         'cognition_private.session_evidence_residue_v1(uuid,uuid)'::regprocedure,
         'public.derive_replay_version_current_availability_v1(uuid,uuid)'::regprocedure,
@@ -636,15 +636,15 @@ BEGIN
         'public.reject_replay_distribution_mutation_v1()'::regprocedure,
         'replay_private.reject_personal_replay_launch_evidence_mutation_v1()'::regprocedure,
         'voice_private.account_erasure_delete_v1()'::regprocedure)) <> 12 THEN
-    RAISE EXCEPTION 'ISR-01 0249: a counted edit is not in place';
+    RAISE EXCEPTION 'ISR-01 0246: a counted edit is not in place';
   END IF;
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure)
        NOT LIKE '%erasure_withdraw_replays_v1(p_run)%erase_session_replays_and_voice_v1(p_run)%' THEN
-    RAISE EXCEPTION 'ISR-01 0249: the erasure does not withdraw (step 0) and reach (step 10) in order';
+    RAISE EXCEPTION 'ISR-01 0246: the erasure does not withdraw (step 0) and reach (step 10) in order';
   END IF;
   IF (SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND (
         (t.tgrelid = 'cognition_private.suppression_marks'::regclass AND t.tgfoid = 'cognition_private.withdraw_replays_on_mark_v1()'::regprocedure)
      OR (t.tgrelid = 'public.replay_source_manifest_versions'::regclass AND t.tgfoid = 'cognition_private.refuse_barred_replay_source_v1()'::regprocedure))) <> 2 THEN
-    RAISE EXCEPTION 'ISR-01 0249: the withdrawal at the command or the late-Replay fence is not installed';
+    RAISE EXCEPTION 'ISR-01 0246: the withdrawal at the command or the late-Replay fence is not installed';
   END IF;
 END$$;
