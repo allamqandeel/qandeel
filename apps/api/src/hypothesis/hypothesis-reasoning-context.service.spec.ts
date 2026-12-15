@@ -662,7 +662,7 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
       { hypothesisId: 'u1', selectedBy: 'MEANING', included: true, retrievedBy: ['MEANING'], fusedRank: 2, meaning: { rank: 2, margin: 3, offered: true }, outcome: 'INCLUDED' },
     ]);
     expect(result.meaningDoor).toBe('QUERIED');
-    // DEC-16 (0257): the read is RETRIEVAL's decision, recorded with the supplied ids in the engine's order.
+    // DEC-16 (0258): the read is RETRIEVAL's decision, recorded with the supplied ids in the engine's order.
     expect(unified.recordReplyActive).toHaveBeenCalledWith('user', 'session-1', ['u2', 'u1']);
     expect(unified.recordReplyFailure).not.toHaveBeenCalled();
     // NEGATIVE CONTROL: the identity proven under LEGACY is not vacuous - ACTIVE supplies a different context.
@@ -677,7 +677,7 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
     expect(hypotheses.listActiveForUser).not.toHaveBeenCalled();
   });
 
-  it('DEC-16 (0257): ACTIVE whose unified read fails records the RETRIEVAL failure and keeps the error; LEGACY records nothing', async () => {
+  it('DEC-16 (0258): ACTIVE whose unified read fails records the RETRIEVAL failure and keeps the error; LEGACY records nothing', async () => {
     const { hypotheses, unified, service } = make('ACTIVE');
     hypotheses.listUnifiedReadingContext.mockRejectedValue(new Error('down'));
     await expect(service.build('user', 'token', turn)).rejects.toThrow('down');

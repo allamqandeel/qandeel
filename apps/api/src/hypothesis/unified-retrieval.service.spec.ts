@@ -207,7 +207,7 @@ describe('ISR-01 WP1.7 (0251) the reply consumer: the mode read, the shared quer
     await expect(new UnifiedRetrievalService(rpc('SHADOW', true), null).recordReplyShadow(U, V, 'text', null, [])).resolves.toBeUndefined();
   });
 
-  it('DEC-16 (0257): ACTIVE records the RETRIEVAL decision (ids only) and a failure with no subject; never throws', async () => {
+  it('DEC-16 (0258): ACTIVE records the RETRIEVAL decision (ids only) and a failure with no subject; never throws', async () => {
     const calls: [string, Record<string, unknown>][] = [];
     const service = (fail = false) => new UnifiedRetrievalService(api((name, body) => {
       calls.push([name, body]);

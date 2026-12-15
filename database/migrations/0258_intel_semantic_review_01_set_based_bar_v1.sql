@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0257 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round: B-1 THE SET-BASED READ BAR (retrieval
+-- 0258 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round: B-1 THE SET-BASED READ BAR (retrieval
 --        performance) and DEC-16 THE RETRIEVAL RESPONSIBILITY. Provisional number (integration may renumber it).
 --
 -- Authority: the Product Owner's Final Corrective Round decisions (2026-12-15), binding over everything earlier -
@@ -15,7 +15,7 @@
 -- queries only).
 --
 -- NOTHING IS ACTIVATED. Every person stays LEGACY; the consent catalogue stays empty. For every person today the readers
--- answer exactly what they answered before (proven by verify-migration-0257 against the pre-0257 bodies, re-derived by
+-- answer exactly what they answered before (proven by verify-migration-0258 against the pre-0258 bodies, re-derived by
 -- reversing this file's counted edits).
 --
 -- B-1. WHAT WAS SLOW. The read side barred items ONE AT A TIME: the unified search and the index work reader called
@@ -47,7 +47,7 @@
 -- The PER-ITEM functions stay for single-item callers (the write fences, the deletion command, the revision fence, the
 -- writers), each now DEFINED IN TERMS OF THE SAME RELATION (EXISTS over it, the id pushed into every branch): there is one
 -- definition of "barred", not two competing ones. Each is a counted whole-body edit (the earlier body is the edit's `from`,
--- so verify-migration-0257 re-derives it exactly and compares old and new on fixture worlds):
+-- so verify-migration-0258 re-derives it exactly and compares old and new on fixture worlds):
 --   in_deletion_closure_v1, subject_barred_v1, reading_barred_v1, barred_ids_v1, knowledge_item_barred_v1,
 --   knowledge_item_lineage_v1, knowledge_item_paused_lineage_v1.
 -- The earlier counted edits these bodies carried (0247's closure branch, 0249's derived Readings) are not lost: their
@@ -155,7 +155,7 @@ LANGUAGE sql STABLE AS $$
      AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b
                       WHERE b.kind = cognition_private.knowledge_item_bar_kind_v1(i.item_kind)
                         AND b.id = cognition_private.knowledge_item_bar_id_v1(i.item_kind, i.item_id, i.session_id))
-     -- ISR-01 (0257, B-1 with 0255 B-4): a topic-name item's text is QANDEEL's name (0243's text format 1); a name excluded
+     -- ISR-01 (0258, B-1 with 0255 B-4): a topic-name item's text is QANDEEL's name (0243's text format 1); a name excluded
      -- as an unstated sensitive inference is never retrieved nor indexed (the topic itself stays).
      AND NOT EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x
                       WHERE i.item_kind = 'TOPIC_NAME_GIST' AND x.user_id = p_user_id AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = i.item_id)
@@ -200,7 +200,7 @@ CREATE INDEX isr01_reading_retrieval_keys_user_idx ON public.reading_retrieval_k
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. THE PER-ITEM FUNCTIONS, DEFINED IN TERMS OF THE RELATION (counted whole-body edits)
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.isr01_0257_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0258_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -210,14 +210,14 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0257: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0258: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
   EXECUTE v_def;
 END$$;
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.in_deletion_closure_v1(uuid,text,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.in_deletion_closure_v1(uuid,text,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
      AND EXISTS (SELECT 1 FROM cognition_private.erasure_run_subjects s
@@ -227,23 +227,23 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.in_deletion_closure_v1(uuid,te
                          -- ISR-01 (0256) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
                          OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED'))))
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - the person's owner-deletion closure relation (with 0256's open-run kept
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition - the person's owner-deletion closure relation (with 0256's open-run kept
   -- topics / Memories), this id pushed into it.
   SELECT EXISTS (SELECT 1 FROM cognition_private.owner_deletion_closure_v1(p_user_id) c WHERE c.kind = p_kind AND c.id = p_id)
 $e$)));
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.subject_barred_v1(uuid,text,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.subject_barred_v1(uuid,text,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT EXISTS (SELECT 1 FROM cognition_private.suppression_marks m
                   WHERE m.user_id = p_user_id AND m.subject_kind = p_kind AND m.subject_id = p_subject_id)
       -- ISR-01 (0247): an item in an owner deletion's lineage closure is barred from the command's commit (DEC-11).
       OR cognition_private.in_deletion_closure_v1(p_user_id, p_kind, p_subject_id)
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - marked or in an owner deletion's closure (barred_subjects_v1).
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition - marked or in an owner deletion's closure (barred_subjects_v1).
   SELECT EXISTS (SELECT 1 FROM cognition_private.barred_subjects_v1(p_user_id) b WHERE b.kind = p_kind AND b.id = p_subject_id)
 $e$)));
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.reading_barred_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.reading_barred_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT cognition_private.subject_barred_v1(p_user_id, 'READING', p_hypothesis_id)
       OR EXISTS (SELECT 1 FROM public.hypotheses h JOIN cognition_private.suppression_marks m
@@ -252,12 +252,12 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.reading_barred_v1(uuid,uuid)',
       OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0249 DEC-11: derived Readings
       OR cognition_private.sensitive_inference_excluded_v1(p_user_id, 'READING', p_hypothesis_id) -- ISR-01 0255 B-4: a sensitive inference not stated
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - a Reading in the person's barred set (its own mark or closure, its
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition - a Reading in the person's barred set (its own mark or closure, its
   -- conversation's mark, resting only on forgotten Memories, excluded as an unstated sensitive inference - 0255).
   SELECT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'READING' AND b.id = p_hypothesis_id)
 $e$)));
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT coalesce(array_agg(DISTINCT x.id), '{}'::uuid[]) FROM (
     SELECT x.subject_id AS id FROM cognition_private.sensitive_inference_exclusions x WHERE p_kind = 'READING' AND x.user_id = p_user_id AND x.subject_kind = 'READING' UNION ALL -- ISR-01 0255 B-4: a sensitive inference not stated
@@ -276,11 +276,11 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.barred_ids_v1(uuid,text)', jso
             -- ISR-01 (0256) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
             OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED')))) x
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - the person's barred set of this kind.
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition - the person's barred set of this kind.
   SELECT coalesce(array_agg(DISTINCT b.id), '{}'::uuid[]) FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = p_kind
 $e$)));
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT CASE p_kind
     WHEN 'READING' THEN cognition_private.reading_barred_v1(p_user_id, p_item_id)
@@ -289,17 +289,17 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.knowledge_item_barred_v1(uuid,
     WHEN 'EPISODE_DIGEST' THEN p_session_id IS NULL OR cognition_private.subject_barred_v1(p_user_id, 'SESSION', p_session_id)
     ELSE true END
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - the item's subject (an unknown kind or a digest without its
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition - the item's subject (an unknown kind or a digest without its
   -- conversation is barred) in the person's barred set.
   SELECT cognition_private.knowledge_item_bar_id_v1(p_kind, p_item_id, p_session_id) IS NULL
       OR EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b
                   WHERE b.kind = cognition_private.knowledge_item_bar_kind_v1(p_kind)
                     AND b.id = cognition_private.knowledge_item_bar_id_v1(p_kind, p_item_id, p_session_id))
-      -- ISR-01 (0257, B-1 with 0255 B-4): a topic-name item of a QANDEEL name excluded as an unstated sensitive inference.
+      -- ISR-01 (0258, B-1 with 0255 B-4): a topic-name item of a QANDEEL name excluded as an unstated sensitive inference.
       OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))
 $e$)));
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.knowledge_item_lineage_v1(uuid,text,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.knowledge_item_lineage_v1(uuid,text,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT coalesce(array_agg(DISTINCT x.turn_id) FILTER (WHERE x.turn_id IS NOT NULL), '{}'::uuid[]) FROM (
     SELECT c.source_turn_id AS turn_id FROM public.memory_control_commands c
@@ -321,19 +321,19 @@ SELECT pg_temp.isr01_0257_edit('cognition_private.knowledge_item_lineage_v1(uuid
      WHERE p_kind = 'READING' AND k.user_id = p_user_id AND k.hypothesis_id = p_item_id
   ) x
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition of an item's lineage - the person's lineage relation, this item pushed into it.
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition of an item's lineage - the person's lineage relation, this item pushed into it.
   SELECT coalesce(array_agg(DISTINCT l.turn_id) FILTER (WHERE l.turn_id IS NOT NULL), '{}'::uuid[])
     FROM cognition_private.knowledge_lineage_v1(p_user_id) l WHERE l.item_kind = p_kind AND l.item_id = p_item_id
 $e$)));
 
-SELECT pg_temp.isr01_0257_edit('cognition_private.knowledge_item_paused_lineage_v1(uuid,text,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.knowledge_item_paused_lineage_v1(uuid,text,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  SELECT EXISTS (SELECT 1 FROM cognition_private.evidence_epochs e WHERE e.user_id = p_user_id AND NOT e.analysis_permitted)
      AND EXISTS (SELECT 1 FROM cognition_private.evidence_epochs e
                   WHERE e.evidence_id = ANY (cognition_private.knowledge_item_lineage_v1(p_user_id, p_kind, p_item_id))
                     AND NOT e.analysis_permitted)
 $e$,
-    'to', $e$  -- ISR-01 (0257, B-1): the one definition - the item in the person's paused-lineage relation.
+    'to', $e$  -- ISR-01 (0258, B-1): the one definition - the item in the person's paused-lineage relation.
   SELECT EXISTS (SELECT 1 FROM cognition_private.paused_lineage_items_v1(p_user_id) p WHERE p.item_kind = p_kind AND p.item_id = p_item_id)
 $e$)));
 
@@ -341,72 +341,72 @@ $e$)));
 -- 4. THE READERS THAT BARRED PER ITEM, SET-BASED (counted edits; every other line, earlier edits included, byte-identical)
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4-1. The hybrid search (0243): the person's barred set once, anti-joined.
-SELECT pg_temp.isr01_0257_edit('public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$      FROM cognition_private.knowledge_items_v1(p_user_id, NULL, NULL) i
      WHERE i.item_kind = ANY (v_kinds)
        AND NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)
 $e$,
-    'to', $e$      -- ISR-01 (0257, B-1): the set-based bar - the person's barred set computed once and anti-joined.
+    'to', $e$      -- ISR-01 (0258, B-1): the set-based bar - the person's barred set computed once and anti-joined.
       FROM cognition_private.unbarred_knowledge_items_v1(p_user_id) i
      WHERE i.item_kind = ANY (v_kinds)
 $e$)));
 
 -- 4-2. The index work reader (0243 / 0251): unbarred items; the paused-lineage refusal as one anti-join. 0251's stage-kinds
 --      line and its comment stay byte-identical.
-SELECT pg_temp.isr01_0257_edit('public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$    FROM cognition_private.knowledge_items_v1(p_user_id, NULL, NULL) i
    WHERE NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)
 $e$,
-    'to', $e$    -- ISR-01 (0257, B-1): the set-based bar - the person's barred set computed once and anti-joined.
+    'to', $e$    -- ISR-01 (0258, B-1): the set-based bar - the person's barred set computed once and anti-joined.
     FROM cognition_private.unbarred_knowledge_items_v1(p_user_id) i
    WHERE true
 $e$),
   jsonb_build_object('count', 1,
     'from', $e$     AND NOT cognition_private.knowledge_item_paused_lineage_v1(p_user_id, i.item_kind, i.item_id)
 $e$,
-    'to', $e$     AND NOT EXISTS (SELECT 1 FROM cognition_private.paused_lineage_items_v1(p_user_id) pl   -- ISR-01 (0257, B-1): set-based
+    'to', $e$     AND NOT EXISTS (SELECT 1 FROM cognition_private.paused_lineage_items_v1(p_user_id) pl   -- ISR-01 (0258, B-1): set-based
                       WHERE pl.item_kind = i.item_kind AND pl.item_id = i.item_id)
 $e$)));
 
 -- 4-3. The API's filters (0236): one anti-join of the person's barred set of the asked kind (READING: the full set, as
 --      reading_barred_v1; every other kind: the marks and the closure, as subject_barred_v1 - the set holds exactly that).
-SELECT pg_temp.isr01_0257_edit('public.server_cognition_read_filter_v1(uuid,text,uuid[])', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_cognition_read_filter_v1(uuid,text,uuid[])', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$    WHERE s IS NOT NULL AND NOT CASE WHEN p_subject_kind = 'READING' THEN cognition_private.reading_barred_v1(p_user_id, s)
                                      ELSE cognition_private.subject_barred_v1(p_user_id, p_subject_kind, s) END;$e$,
-    'to', $e$    WHERE s IS NOT NULL   -- ISR-01 (0257, B-1): the set-based bar
+    'to', $e$    WHERE s IS NOT NULL   -- ISR-01 (0258, B-1): the set-based bar
       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = p_subject_kind AND b.id = s);$e$)));
-SELECT pg_temp.isr01_0257_edit('public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$    WHERE s IS NOT NULL AND NOT CASE WHEN p_subject_kind = 'READING' THEN cognition_private.reading_barred_v1(p_user_id, s)
                                      ELSE cognition_private.subject_barred_v1(p_user_id, p_subject_kind, s) END;$e$,
-    'to', $e$    WHERE s IS NOT NULL   -- ISR-01 (0257, B-1): the set-based bar
+    'to', $e$    WHERE s IS NOT NULL   -- ISR-01 (0258, B-1): the set-based bar
       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = p_subject_kind AND b.id = s);$e$)));
 
 -- 4-4. The reply's topic names (qandeel_reply_intent_private.topic_names_v1, 0253): every topic in force was named, a barred
 -- one too (a pre-existing gap reported by package c2). One anti-join of the set-based bar on the topics read
 -- (0253's edited lines kept byte-identical and contiguous).
-SELECT pg_temp.isr01_0257_edit('qandeel_reply_intent_private.topic_names_v1(uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('qandeel_reply_intent_private.topic_names_v1(uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$    FROM public.conversation_threads th
 $e$,
-    'to', $e$    FROM (SELECT t.* FROM public.conversation_threads t   -- ISR-01 (0257, B-1): never a barred topic (set-based)
+    'to', $e$    FROM (SELECT t.* FROM public.conversation_threads t   -- ISR-01 (0258, B-1): never a barred topic (set-based)
            WHERE NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'THREAD' AND b.id = t.id)) th
 $e$)));
 
 -- 4-5. The topic page (0236 / 0253): its conversations and its Readings anti-joined.
-SELECT pg_temp.isr01_0257_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$       AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', b.session_id)
 $e$,
-    'to', $e$       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(caller) x WHERE x.kind = 'SESSION' AND x.id = b.session_id)   -- ISR-01 (0257, B-1)
+    'to', $e$       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(caller) x WHERE x.kind = 'SESSION' AND x.id = b.session_id)   -- ISR-01 (0258, B-1)
 $e$),
   jsonb_build_object('count', 1,
     'from', $e$       AND NOT cognition_private.reading_barred_v1(caller, h.id)
 $e$,
-    'to', $e$       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(caller) x WHERE x.kind = 'READING' AND x.id = h.id)   -- ISR-01 (0257, B-1)
+    'to', $e$       AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(caller) x WHERE x.kind = 'READING' AND x.id = h.id)   -- ISR-01 (0258, B-1)
 $e$)));
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -433,32 +433,32 @@ CREATE TRIGGER cognition_decision_records_hold_on_repeated_failure AFTER INSERT 
     EXECUTE FUNCTION cognition_private.decision_hold_on_failure_v1();
 
 -- 5-1. The one consumer's responsibility (0251's one place): RETRIEVAL. The consumer, the claim and the API read it from here.
-SELECT pg_temp.isr01_0257_edit('cognition_private.reply_retrieval_responsibility_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.reply_retrieval_responsibility_v1()', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$ SELECT 'INTERPRETATION'::text $e$,
-    'to', $e$ SELECT 'RETRIEVAL'::text /* ISR-01 (0257, DEC-16): retrieval is its own responsibility */ $e$)));
+    'to', $e$ SELECT 'RETRIEVAL'::text /* ISR-01 (0258, DEC-16): retrieval is its own responsibility */ $e$)));
 
 -- 5-2. The failure recorder and the owed-work reader (0241) accept RETRIEVAL.
-SELECT pg_temp.isr01_0257_edit('public.server_record_cognitive_failure_v1(uuid,jsonb)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_record_cognitive_failure_v1(uuid,jsonb)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$v_resp NOT IN ('INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE')$e$,
     'to', $e$v_resp NOT IN ('INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE',
-                                    'RETRIEVAL')   -- ISR-01 (0257, DEC-16)$e$)));
-SELECT pg_temp.isr01_0257_edit('public.server_owed_cognitive_work_v1(uuid,text,integer)', jsonb_build_array(
+                                    'RETRIEVAL')   -- ISR-01 (0258, DEC-16)$e$)));
+SELECT pg_temp.isr01_0258_edit('public.server_owed_cognitive_work_v1(uuid,text,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$       'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE') THEN$e$,
-    'to', $e$       'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE', 'RETRIEVAL') THEN   -- ISR-01 (0257, DEC-16)$e$)));
+    'to', $e$       'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE', 'RETRIEVAL') THEN   -- ISR-01 (0258, DEC-16)$e$)));
 
 -- 5-3. HELD retrieval writes nothing (DEC-10 as DEC-16 applies it): no EVIDENCE_OWED record for RETRIEVAL - a read is never
 --      re-done later and the index work is derivable, so nothing is owed (and a record nobody settles would be kept forever
 --      by 0252's retention rule).
-SELECT pg_temp.isr01_0257_edit('cognition_private.record_held_evidence_owed_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.record_held_evidence_owed_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$   WHERE m.user_id = NEW.user_id AND m.mode = 'HELD'
    ORDER BY m.responsibility;$e$,
     'to', $e$   WHERE m.user_id = NEW.user_id AND m.mode = 'HELD'
-     AND m.responsibility <> 'RETRIEVAL'   -- ISR-01 (0257, DEC-16): a held retrieval owes nothing
+     AND m.responsibility <> 'RETRIEVAL'   -- ISR-01 (0258, DEC-16): a held retrieval owes nothing
    ORDER BY m.responsibility;$e$)));
-DROP FUNCTION pg_temp.isr01_0257_edit(regprocedure, jsonb);
+DROP FUNCTION pg_temp.isr01_0258_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 6. PRIVILEGES: the relations belong to no application role
@@ -493,7 +493,7 @@ BEGIN
                  'cognition_private.paused_lineage_items_v1(uuid)'::regprocedure)
                AND (p.prosecdef OR p.proconfig IS NOT NULL OR p.provolatile = 'v' OR p.proisstrict
                     OR p.prolang <> (SELECT l.oid FROM pg_language l WHERE l.lanname = 'sql'))) THEN
-    RAISE EXCEPTION 'ISR-01 0257: a bar relation is not inlinable';
+    RAISE EXCEPTION 'ISR-01 0258: a bar relation is not inlinable';
   END IF;
   -- Every earlier bar reason is a branch of the one relation: the marks (0235), the owner-deletion closure (0247), a
   -- conversation's Readings (0236), the derived Readings (0249, its marked line kept verbatim), an excluded sensitive
@@ -520,9 +520,9 @@ BEGIN
                'barred_set_v1(p_user_id) b WHERE b.kind = ''THREAD'' AND b.id = t.id)) th') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'qandeel_reply_intent_private.topic_names_v1(uuid)'::regprocedure),
                'cognition_private.thread_in_force_v1(p_user_id, th.id, NULL, NULL);   -- ISR-01 (0253): topics in force only') = 0 THEN
-    RAISE EXCEPTION 'ISR-01 0257: the one relation lost a bar reason';
+    RAISE EXCEPTION 'ISR-01 0258: the one relation lost a bar reason';
   END IF;
-  -- Every per-item function is defined in terms of the relation; no reader of 0257's list still bars per item.
+  -- Every per-item function is defined in terms of the relation; no reader of 0258's list still bars per item.
   FOR v_fn IN SELECT unnest(ARRAY['cognition_private.in_deletion_closure_v1(uuid,text,uuid)', 'cognition_private.subject_barred_v1(uuid,text,uuid)',
       'cognition_private.reading_barred_v1(uuid,uuid)', 'cognition_private.barred_ids_v1(uuid,text)', 'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)',
       'cognition_private.knowledge_item_lineage_v1(uuid,text,uuid)', 'cognition_private.knowledge_item_paused_lineage_v1(uuid,text,uuid)',
@@ -532,30 +532,30 @@ BEGIN
     -- (the topic page's one single-item check of its own topic stays per item: one id, one probe)
     v_src := replace((SELECT p.prosrc FROM pg_proc p WHERE p.oid = v_fn::regprocedure),
                      'IF cognition_private.subject_barred_v1(caller, ''THREAD'', v_thread.id) THEN', '');
-    IF strpos(v_src, 'ISR-01 (0257, B-1)') = 0 OR v_src ~ 'knowledge_item_barred_v1\(|reading_barred_v1\(|subject_barred_v1\(|knowledge_item_paused_lineage_v1\(' THEN
-      RAISE EXCEPTION 'ISR-01 0257: % is not set-based', v_fn;
+    IF strpos(v_src, 'ISR-01 (0258, B-1)') = 0 OR v_src ~ 'knowledge_item_barred_v1\(|reading_barred_v1\(|subject_barred_v1\(|knowledge_item_paused_lineage_v1\(' THEN
+      RAISE EXCEPTION 'ISR-01 0258: % is not set-based', v_fn;
     END IF;
   END LOOP;
-  -- The earlier edits of the readers 0257 edits are still in place (0251's stage kinds; 0253's current names; 0236's fences).
+  -- The earlier edits of the readers 0258 edits are still in place (0251's stage kinds; 0253's current names; 0236's fences).
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)'::regprocedure);
   IF strpos(v_src, 'AND i.item_kind = ANY (cognition_private.knowledge_index_stage_kinds_v1())') = 0
      OR strpos(v_src, 'NOT IN (''SHADOW'', ''ACTIVE'') THEN RETURN; END IF;') = 0
      OR strpos(v_src, 'IF cognition_private.evidence_fence_v1(p_user_id, ''{}''::uuid[], ''{}''::uuid[], ''[]''::jsonb, false) <> ''PROCEED'' THEN RETURN; END IF;') = 0 THEN
-    RAISE EXCEPTION 'ISR-01 0257: the work reader lost an earlier line';
+    RAISE EXCEPTION 'ISR-01 0258: the work reader lost an earlier line';
   END IF;
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)'::regprocedure);
   IF strpos(v_src, 'IF NOT cognition_private.knowledge_usable_for_v1(p_user_id) THEN RETURN; END IF;') = 0
      OR strpos(v_src, 'IF v_mode NOT IN (''SHADOW'', ''ACTIVE'') THEN RETURN; END IF;') = 0 THEN
-    RAISE EXCEPTION 'ISR-01 0257: the search lost its mode check or its consent read fence';
+    RAISE EXCEPTION 'ISR-01 0258: the search lost its mode check or its consent read fence';
   END IF;
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)'::regprocedure);
   IF strpos(v_src, 'current_thread_names_v1()') = 0 OR strpos(v_src, 'ISR-01 (0236)') = 0
      OR strpos(v_src, 'IF cognition_private.subject_barred_v1(caller, ''THREAD'', v_thread.id) THEN') = 0 THEN
-    RAISE EXCEPTION 'ISR-01 0257: the topic page lost an earlier edit';
+    RAISE EXCEPTION 'ISR-01 0258: the topic page lost an earlier edit';
   END IF;
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_cognition_read_filter_v1(uuid,text,uuid[])'::regprocedure)
        NOT LIKE '%NOT cognition_private.knowledge_usable_v1(cognition_private.state_of_v1(v_head)) THEN RETURN; END IF;%' THEN
-    RAISE EXCEPTION 'ISR-01 0257: the read filter lost its consent check';
+    RAISE EXCEPTION 'ISR-01 0258: the read filter lost its consent check';
   END IF;
   -- DEC-16: RETRIEVAL declared everywhere the seven are, and the consumer acts for it.
   IF (SELECT cognition_private.reply_retrieval_responsibility_v1()) <> 'RETRIEVAL'
@@ -564,16 +564,16 @@ BEGIN
            AND t.tgrelid = 'cognition_private.decision_records'::regclass
            AND t.tgfoid = 'cognition_private.decision_hold_on_failure_v1()'::regprocedure
            AND pg_get_triggerdef(t.oid) LIKE '%''RETRIEVAL''%') <> 1
-     OR (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.record_held_evidence_owed_v1()'::regprocedure) NOT LIKE '%ISR-01 (0257, DEC-16)%' THEN
-    RAISE EXCEPTION 'ISR-01 0257: RETRIEVAL is not declared as a responsibility';
+     OR (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.record_held_evidence_owed_v1()'::regprocedure) NOT LIKE '%ISR-01 (0258, DEC-16)%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: RETRIEVAL is not declared as a responsibility';
   END IF;
   -- 0252's legacy-stop map is untouched: RETRIEVAL replaces no present writer.
   IF cognition_private.legacy_writer_responsibility_v1('cognition_private.knowledge_embeddings') IS NOT NULL THEN
-    RAISE EXCEPTION 'ISR-01 0257: the legacy-stop map names the index';
+    RAISE EXCEPTION 'ISR-01 0258: the legacy-stop map names the index';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0257: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0258: an application role executes a cognition_private internal';
   END IF;
 END$$;

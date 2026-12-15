@@ -226,7 +226,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
   }
 
   /**
-   * ISR-01 DEC-16 (0257) ACTIVE: the reply read the unified retrieval - ONE content-free decision record of what it supplied
+   * ISR-01 DEC-16 (0258) ACTIVE: the reply read the unified retrieval - ONE content-free decision record of what it supplied
    * (the ids, in order; codes only). Never throws; never awaited on the reply path.
    */
   async recordReplyActive(userId: string, sessionId: string, suppliedIds: readonly string[]): Promise<void> {
@@ -241,7 +241,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
   }
 
   /**
-   * ISR-01 DEC-16 (0257) ACTIVE: the unified read failed - recorded as RETRIEVAL's failure with NO subject (a read is never
+   * ISR-01 DEC-16 (0258) ACTIVE: the unified read failed - recorded as RETRIEVAL's failure with NO subject (a read is never
    * re-done later: nothing is owed), so repeated failures put RETRIEVAL in HELD by the automatic hold (0241) and the reply
    * reads the present path. Never throws; never awaited on the reply path.
    */
@@ -260,7 +260,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
 /**
  * ISR-01 (0251): the responsibility the reply's retrieval and the knowledge index act for - the database's
  * cognition_private.reply_retrieval_responsibility_v1(), mirrored for the shadow search's own mode check (the database
- * re-checks it; a mismatch would answer nothing, never something else). DEC-16 (0257): RETRIEVAL, its own responsibility.
+ * re-checks it; a mismatch would answer nothing, never something else). DEC-16 (0258): RETRIEVAL, its own responsibility.
  */
 export const REPLY_RETRIEVAL_RESPONSIBILITY = 'RETRIEVAL';
 

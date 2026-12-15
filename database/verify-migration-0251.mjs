@@ -41,7 +41,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { SEARCH_BAR_WEAKENING_0257, WORK_PAUSED_WEAKENING_0257, setBasedBar0257Applied } from './isr-01-0257-anchor.mjs';
+import { SEARCH_BAR_WEAKENING_0258, WORK_PAUSED_WEAKENING_0258, setBasedBar0258Applied } from './isr-01-0258-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -55,7 +55,7 @@ const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9250';
 let textInstalled = false;
 const MODEL = 'text-embedding-3-small';
 const DIMS = 768;
-// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-16, 2026-12-15; a declared re-anchor): once 0257
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-16, 2026-12-15; a declared re-anchor): once 0258
 // is applied the consumer's one responsibility (and the index's, whose leases and writes it governs) is RETRIEVAL, its own
 // responsibility; before, INTERPRETATION. Every scenario below runs unchanged under the responsibility the database names.
 let RESP = 'INTERPRETATION';
@@ -248,9 +248,9 @@ async function catalogue(report) {
     const work_ = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [WORK])).s;
     const writer = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [WRITER])).s;
     assert.equal(work_.split('cognition_private.knowledge_index_stage_kinds_v1()').length - 1, 1);
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0257 is applied the
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0258 is applied the
     // work reader bars and refuses paused lineage through the set-based relations (one anti-join each).
-    const setBased = await setBasedBar0257Applied(rows);
+    const setBased = await setBasedBar0258Applied(rows);
     assert.equal(work_.split(setBased ? 'cognition_private.paused_lineage_items_v1(' : 'cognition_private.knowledge_item_paused_lineage_v1(').length - 1, 1);
     assert.equal(writer.split('cognition_private.knowledge_item_lineage_v1(p_user_id, p_item_kind, p_item_id)').length - 1, 1);
     for (const line of ["NOT IN ('SHADOW', 'ACTIVE')", setBased ? 'unbarred_knowledge_items_v1(' : 'knowledge_item_barred_v1(', 'e.content_sha256 = i.content_sha256']) assert.ok(work_.includes(line), `the work reader keeps ${line}`);
@@ -544,9 +544,9 @@ async function controls(report) {
     assert.deepEqual(await work(u), []);
     await q('BEGIN');
     try {
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0257 is applied the
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0258 is applied the
       // paused-lineage refusal is an anti-join of the set-based relation; the same weakening removes it.
-      await rewrite(WORK, ...((await setBasedBar0257Applied(rows)) ? WORK_PAUSED_WEAKENING_0257
+      await rewrite(WORK, ...((await setBasedBar0258Applied(rows)) ? WORK_PAUSED_WEAKENING_0258
         : ['     AND NOT cognition_private.knowledge_item_paused_lineage_v1(p_user_id, i.item_kind, i.item_id)\n', '']));
       assert.deepEqual((await work(u)).map((w) => w.item_id), [m], 'weakened: offered');
       await rewrite(WRITER, 'cognition_private.knowledge_item_lineage_v1(p_user_id, p_item_kind, p_item_id)', "'{}'::uuid[]");
@@ -606,9 +606,9 @@ async function controls(report) {
     assert.equal(await suppress(f.u, 'READING', [f.near1]), 'SUPPRESSED');
     await q('BEGIN');
     try {
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0257 is applied the
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0258 is applied the
       // search's bar is the set-based relation in its FROM clause; the same weakening reads the person's items without it.
-      await rewrite(SEARCH, ...((await setBasedBar0257Applied(rows)) ? SEARCH_BAR_WEAKENING_0257
+      await rewrite(SEARCH, ...((await setBasedBar0258Applied(rows)) ? SEARCH_BAR_WEAKENING_0258
         : ['       AND NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)\n', '\n']));
       assert.ok((await context(f.u, f.s)).some((h) => h.id === f.near1), 'weakened: the deleted Reading is returned');
     } finally { await q('ROLLBACK'); }
@@ -650,7 +650,7 @@ runVerifier('0251', async (setStage) => {
     await client.query("SET lock_timeout = '20s'");
     await client.query("SET statement_timeout = '120s'");
   }
-  if (await setBasedBar0257Applied(rows)) RESP = 'RETRIEVAL';
+  if (await setBasedBar0258Applied(rows)) RESP = 'RETRIEVAL';
   await installText();
   const report = createScenarioReport('0251', {
     query: q,
