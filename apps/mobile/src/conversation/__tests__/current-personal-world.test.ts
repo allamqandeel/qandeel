@@ -100,6 +100,17 @@ describe('CurrentPersonalWorldApiClient', () => {
     expect(JSON.stringify(answer)).toContain('QANDEEL_NAME');
   });
 
+  // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0256): a topic kept after its founding conversation was deleted.
+  it('accepts a kept topic whose origin was erased (null) as served; an origin that is neither null nor whole is still refused', async () => {
+    const kept = good({ id: 'thread-k', name: { text: null, source: 'NONE' }, origin: null });
+    const answer = await read(200, world([good({ id: 'thread-0' }), kept]));
+    expect(answer).toMatchObject({ kind: 'READ' });
+    if (answer.kind !== 'READ') throw new Error('not read');
+    expect(answer.world.threads.find((t) => t.id === 'thread-k')?.origin).toBeNull();
+    expect(await read(200, world([good({ origin: {} })]))).toEqual({ kind: 'UNAVAILABLE', detail: 'a current-world row is malformed' });
+    expect(await read(200, world([good({ origin: 'x' })]))).toEqual({ kind: 'UNAVAILABLE', detail: 'a current-world row is malformed' });
+  });
+
   it('refuses a duplicated Thread id', async () => {
     expect(await read(200, world([good(), good()]))).toEqual({ kind: 'UNAVAILABLE', detail: 'a current-world row is malformed' });
   });

@@ -1,6 +1,7 @@
 /**
- * ISR-01 S1-D — deleting a conversation from the Personal conversation catalog: one act on a row (never the open one), a
- * confirmation in place, and only the confirmed act sends. Confirmed → the request → the row is gone; cancelled → nothing
+ * ISR-01 S1-D — deleting a conversation from the Personal conversation catalog: one act on a row, a confirmation in place,
+ * and only the confirmed act sends. ISR-01 Final Corrective Round (DEC-15): the open conversation too, behind its own
+ * confirmation; once deleted, the surface opens a new conversation through the existing switch. Confirmed → the request → the row is gone; cancelled → nothing
  * is sent; failed → the neutral refusal, the row stays, and «Try again» sends the SAME command. Synthetic data only.
  */
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
@@ -16,7 +17,7 @@ const INSETS = { top: 44, right: 0, bottom: 34, left: 0 };
 const entry = (sessionId: string, title: string): ConversationCatalogEntry => ({ sessionId, status: 'IDLE', createdAt: '2026-12-01T00:00:00.000Z', title, opening: null, lastTurnAt: null, turnCount: 1 });
 const flush = () => act(async () => { for (let n = 0; n < 6; n += 1) await Promise.resolve(); });
 
-async function mount(language: 'ar' | 'en', answers: UnderstandingDeletionOutcome[] = []) {
+async function mount(language: 'ar' | 'en', answers: UnderstandingDeletionOutcome[] = [], switched: 'SWITCHED' | 'BUSY' = 'SWITCHED') {
   const sent: { id: string; commandId: string }[] = [];
   let n = 0;
   const controller = createConversationCatalogController({
@@ -30,19 +31,20 @@ async function mount(language: 'ar' | 'en', answers: UnderstandingDeletionOutcom
     isCurrent: () => true,
     newCommandId: () => `command-${(n += 1)}`,
   });
+  const onSwitch = jest.fn(async () => switched);
   const view = await render(
-    <ConversationCatalogSurface controller={controller} language={language} insets={INSETS} onBack={jest.fn()} onSwitch={jest.fn(async () => 'SWITCHED' as const)} mintRequestId={() => 'request'} />,
+    <ConversationCatalogSurface controller={controller} language={language} insets={INSETS} onBack={jest.fn()} onSwitch={onSwitch} mintRequestId={() => 'request'} />,
   );
   await flush();
-  return { view, sent };
+  return { view, sent, onSwitch };
 }
 const press = async (view: RenderResult, testID: string) => { await act(async () => { fireEvent.press(view.getByTestId(testID)); }); await flush(); };
 
 describe('ISR-01 S1-D — delete a conversation from the catalog', () => {
-  it.each(['ar', 'en'] as const)('%s: the open conversation offers no deletion; another one asks, confirms, sends, and leaves the list', async (language) => {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-15, 2026-12-15; a declared re-anchor): the open conversation may now be deleted after its own confirmation, so it offers the act (asserted below).
+  it.each(['ar', 'en'] as const)('%s: another conversation asks, confirms, sends, and leaves the list; nothing switches', async (language) => {
     const copy = understandingDeletionCopy(language);
-    const { view, sent } = await mount(language);
-    expect(view.queryByTestId(`qandeel-conversation-delete-${OPEN}`)).toBeNull();
+    const { view, sent, onSwitch } = await mount(language);
     const ask = view.getByTestId(`qandeel-conversation-delete-${OTHER}`);
     expect(ask.props.accessibilityLabel).toBe(copy.deleteConversation);
     await press(view, `qandeel-conversation-delete-${OTHER}`);
@@ -54,6 +56,43 @@ describe('ISR-01 S1-D — delete a conversation from the catalog', () => {
     expect(sent).toEqual([{ id: OTHER, commandId: 'command-1' }]);
     expect(view.queryByTestId(`qandeel-conversation-row-${OTHER}`)).toBeNull();
     expect(view.getByTestId(`qandeel-conversation-row-${OPEN}`)).toBeTruthy();
+    expect(onSwitch).not.toHaveBeenCalled();
+  });
+
+  it.each(['ar', 'en'] as const)('%s: (DEC-15) the open conversation asks with its own confirmation, sends only when confirmed, leaves the list and opens a new one', async (language) => {
+    const copy = understandingDeletionCopy(language);
+    const { view, sent, onSwitch } = await mount(language);
+    expect(view.getByTestId(`qandeel-conversation-delete-${OPEN}`).props.accessibilityLabel).toBe(copy.deleteConversation);
+    await press(view, `qandeel-conversation-delete-${OPEN}`);
+    expect(sent).toEqual([]);
+    expect(view.getByTestId('qandeel-conversation-delete-explanation').props.children).toBe(copy.deleteOpenConversationConfirm);
+    expect(copy.deleteOpenConversationConfirm).not.toBe(copy.deleteConversationConfirm);
+    await press(view, 'qandeel-conversation-delete-cancel');
+    expect(sent).toEqual([]);
+    expect(onSwitch).not.toHaveBeenCalled();
+    await press(view, `qandeel-conversation-delete-${OPEN}`);
+    await press(view, 'qandeel-conversation-delete-confirm');
+    expect(sent).toEqual([{ id: OPEN, commandId: 'command-1' }]);
+    expect(view.queryByTestId(`qandeel-conversation-row-${OPEN}`)).toBeNull();
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    expect(onSwitch).toHaveBeenCalledWith({ kind: 'NEW', clientRequestId: 'request' });
+  });
+
+  it('(DEC-15) a failed deletion of the open conversation switches nothing and keeps the row', async () => {
+    const { view, onSwitch } = await mount('en', [{ kind: 'UNAVAILABLE', detail: 'server responded 503 UNAVAILABLE' }]);
+    await press(view, `qandeel-conversation-delete-${OPEN}`);
+    await press(view, 'qandeel-conversation-delete-confirm');
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(view.getByTestId('qandeel-conversation-delete-failed')).toBeTruthy();
+    expect(view.getByTestId(`qandeel-conversation-row-${OPEN}`)).toBeTruthy();
+  });
+
+  it('(DEC-15) a BUSY switch after the deletion (a call still closing) says the existing busy notice', async () => {
+    const { view, onSwitch } = await mount('en', [], 'BUSY');
+    await press(view, `qandeel-conversation-delete-${OPEN}`);
+    await press(view, 'qandeel-conversation-delete-confirm');
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('qandeel-conversation-busy')).toBeTruthy();
   });
 
   it('cancel sends nothing and keeps the row', async () => {

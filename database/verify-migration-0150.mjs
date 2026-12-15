@@ -525,9 +525,21 @@ function proveReplayGuardedStructure(analysis) {
   // deletes only the commands of the experiences the bridge itself drafted for that person, and nothing else does.
   const ERASURE = 'account_erasure_private.erase_replay_distribution_v1(uuid,uuid)';
   const erasureApplied = analysis.fns.some((x) => x.signature === ERASURE);
-  assert.deepEqual(deleters.map((x) => x.signature), erasureApplied ? [ERASURE] : [], 'no function removes a committed command');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-5, 0254, 2026-12-15; a declared re-anchor): the
+  // second governed erasure of the SAME bridge rows is a conversation's deletion (REPLAY-DIST-01 §10): it erases the commands
+  // of exactly the experiences the bridge drafted for that Replay, passed in by the erasure (`experience_id = ANY`), and
+  // nothing else. Any other remover still fails.
+  const BRIDGE = 'cognition_private.erase_replay_public_bridge_v1(uuid,uuid[],uuid)';
+  const bridgeApplied = analysis.fns.some((x) => x.signature === BRIDGE);
+  if (bridgeApplied) {
+    assert.match(codeOf(analysis.fns.find((x) => x.signature === BRIDGE).tokens),
+      /DELETE FROM public \. public_experience_review_ready_commands x WHERE x \. experience_id = ANY \( p_experiences \) ;/u,
+      'the bridge erasure removes only the commands of the experiences it was given');
+  }
+  assert.deepEqual(deleters.map((x) => x.signature).sort(),
+    [...(erasureApplied ? [ERASURE] : []), ...(bridgeApplied ? [BRIDGE] : [])].sort(), 'no function removes a committed command');
   if (erasureApplied) {
-    const erasure = codeOf(deleters[0].tokens);
+    const erasure = codeOf(deleters.find((x) => x.signature === ERASURE).tokens);
     assert.match(erasure, /v_experiences := account_erasure_private \. replay_bridge_experiences_v1 \( p_user \) ;/u,
       'the erasure removes only the experiences the Replay bridge drafted for the erased person');
     assert.match(erasure, /DELETE FROM public \. public_experience_review_ready_commands x WHERE x \. experience_id = ANY \( v_experiences \) ;/u,
