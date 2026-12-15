@@ -309,7 +309,7 @@ async function catalogue(report) {
 
 // ------------------------------------------------------------------------------------------------------------ behaviour
 async function behaviour(report) {
-  const only = process.env.ISR_0249_ONLY ? new RegExp(process.env.ISR_0249_ONLY, 'u') : null;
+  const only = process.env.ISR_0246_ONLY ? new RegExp(process.env.ISR_0246_ONLY, 'u') : null;
   const scenario = async (name, body) => {
     if (only && !only.test(name)) return;
     await owner();
