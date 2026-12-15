@@ -45,6 +45,8 @@ export interface LiveAttentionParts {
   readonly config?: Partial<ProvisionalAttentionConfig>;
   readonly observe?: (callId: string, observation: AttentionObservation) => void;
   readonly signal?: (op: string, outcome: string) => void;
+  /** ISR-01 B-6.1 (0259): is the person's present attention writer (RECONCILIATION) stopped now? Throws when unanswerable. */
+  readonly legacyWriterStopped?: (userId: string) => Promise<boolean>;
 }
 
 /**
@@ -60,6 +62,7 @@ export function liveCallAttentionOf(parts: LiveAttentionParts): LiveCallAttentio
         permits: parts.permits, captureClock: () => channel.latestCaptureMs(), config: parts.config,
         observe: parts.observe ? (o) => parts.observe!(channel.callId, o) : undefined, signal: parts.signal,
         disclose: channel.discloseAttention ? (d) => channel.discloseAttention!(d) : undefined,
+        legacyWriterStopped: parts.legacyWriterStopped ? () => parts.legacyWriterStopped!(channel.userId) : undefined,
       });
       const here = byCall.get(channel.callId) ?? new Set<CallAttentionTracker>();
       here.add(tracker);
@@ -128,6 +131,18 @@ export function signallingAttentionSettlement(
   };
 }
 
+/**
+ * ISR-01 B-6.1 / B-6.3 (migration 0259): the person's present attention writer is stopped while RECONCILIATION is ACTIVE or
+ * HELD (0252's map; DEC-10). One content-free read (codes only). Throws when the database cannot answer.
+ */
+export function legacyAttentionWriterStopped(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>): (userId: string) => Promise<boolean> {
+  return async (userId) => {
+    const rows = await serviceApi.rpc<{ responsibility: string }[]>('server_legacy_writer_stops_v1', { p_user_id: userId });
+    if (!Array.isArray(rows)) throw new Error('LEGACY_WRITER_STOPS_UNREADABLE');
+    return rows.some((r) => r?.responsibility === 'RECONCILIATION');
+  };
+}
+
 /** The production lane, or null when it is OFF. */
 export function productionLiveCallAttention(
   environment: NodeJS.ProcessEnv,
@@ -140,6 +155,7 @@ export function productionLiveCallAttention(
   return liveCallAttentionOf({
     evaluator, store: new CallAttentionRepository(serviceApi), permits,
     config: { emergencyCallSpendUsd: readEmergencyCallSpendUsd(environment) },
+    legacyWriterStopped: legacyAttentionWriterStopped(serviceApi),
   });
 }
 

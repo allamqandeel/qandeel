@@ -293,3 +293,16 @@ describe('INTEL-RECOVERY-01 completion round: the three 0210 commands', () => {
     }
   });
 });
+
+// ISR-01 B-6.1 (migration 0259): the precheck before any provider request is mode-aware - 0236's evidence fence, then the
+// stop of the present interpretation writer (INTERPRETATION ACTIVE / HELD answers DISCARD_LEGACY_WRITER_STOPPED).
+describe('ISR-01 B-6.1: the interpretation precheck asks the mode-aware fence', () => {
+  it('names INTERPRETATION and the de-duplicated evidence; answers the database outcome; anything else is UNAVAILABLE', async () => {
+    const rpc = jest.fn().mockResolvedValue('DISCARD_LEGACY_WRITER_STOPPED');
+    await expect(new ConversationSemanticRuntimeRepository(api(rpc)).readCognitionEvidence({ userId: USER, evidenceIds: [TURN, TURN] }))
+      .resolves.toBe('DISCARD_LEGACY_WRITER_STOPPED');
+    expect(rpc).toHaveBeenCalledWith('server_cognition_legacy_evidence_v1', { p_user_id: USER, p_responsibility: 'INTERPRETATION', p_evidence_ids: [TURN] });
+    await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue(null))).readCognitionEvidence({ userId: USER, evidenceIds: [TURN] }))
+      .resolves.toBe('UNAVAILABLE');
+  });
+});
