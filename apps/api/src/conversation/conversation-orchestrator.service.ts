@@ -283,6 +283,9 @@ export class ConversationOrchestratorService {
           if (memoryControl.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
           this.telemetry.recordTurnOutcome('completed',selection.path);
           this.speakWhole(options.liveReply, finalized.assistantTurn);
+          // ISR-01 WP1.0 (0244): a committed FORGET becomes the person's suppression command, in its own transaction after
+          // the turn's commit and before the turn is answered. Never throws; a failure stays pending for the erasure sweep.
+          await this.memoryControl.recordCommittedDeletion(userId, userTurn.id, finalized.outcome);
           return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
         }
       }
