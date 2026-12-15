@@ -358,7 +358,7 @@ BEGIN
     RAISE EXCEPTION 'ISR-01 0259: an application role executes a cognition_private internal';
   END IF;
   -- B-6.2: the map, with 0252's own entries kept; every mapped relation carries 0236's fence (or is the inline writer's).
-  IF cognition_private.legacy_writer_responsibility_v1('public.conversation_threads') <> 'INTERPRETATION'
+  IF cognition_private.legacy_writer_responsibility_v1('public.conversation_unit_focus_semantics') <> 'INTERPRETATION'
      OR cognition_private.legacy_writer_responsibility_v1('voice_private.call_attention_events') <> 'RECONCILIATION'
      OR cognition_private.legacy_writer_responsibility_v1('public.hypotheses') <> 'READING_FORMATION'
      OR cognition_private.legacy_writer_responsibility_v1('public.memories') <> 'CONSOLIDATION'

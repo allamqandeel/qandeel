@@ -136,7 +136,7 @@ export const DRILLS = {
       '0241': ['A1-R1', 'H1', 'H2', 'H5', 'H6', 'O1', 'N1', 'N2', 'N3'],
       // B-6.1 - B-6.4 and the PO rule (0259): the stopped writers ask no provider, the completed map, the attention
       // settlement, PERSON revisions, every person command under HELD, owed work offered after the return to ACTIVE.
-      '0259': ['P1', 'P2', 'M1', 'A1', 'R1', 'K1', 'O1', 'N1', 'N2', 'N3', 'N4', 'N5'],
+      '0259': ['P1', 'P2', 'M1', 'A1', 'R1', 'K1', 'K2', 'O1', 'N1', 'N2', 'N3', 'N4', 'N5'],
       api: ['CONSOLIDATION stopped: no Memory write and no capture', 'READING_FORMATION stopped: the execution ends SKIPPED',
         'an unanswerable gate stops every present writer (fail-closed)', 'NEGATIVE CONTROL: nothing stopped (LEGACY)',
         'names INTERPRETATION and the de-duplicated evidence', 'legacyWriterStops (0259)',
