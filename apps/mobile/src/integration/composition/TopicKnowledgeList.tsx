@@ -21,6 +21,9 @@
  * driver delivers a knowledge revision ahead of the one current when the walk began (`knowledgeAhead`, the one predicate).
  * Never on a timer. A reply that only RECEIVED a Reading advances no revision (D-CTKL-11), so it leaves no trace here; a
  * Reading formed or revised does, and is shown with its present words.
+ *
+ * ISR-01 S1-D. An opened Reading offers the person's own deletion of it, confirmed in place (`PeekDeleteAct`, PROPOSED
+ * words). Once the server says it is gone it is never drawn again in this generation and the walk is read again.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -28,7 +31,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { analysisCopy } from '../../analysis-language';
 import {
   continueTopicKnowledgeWalk, conversationCatalogCopy, FIRST_TOPIC_KNOWLEDGE_PAGE, relatedReadingsOf, topicKnowledgeRereadTarget,
-  type CurrentPersonalWorldController, type TopicKnowledgeWalk,
+  understandingDeletionCopy, type CurrentPersonalWorldController, type TopicKnowledgeWalk, type UnderstandingDeletionResult,
 } from '../../conversation';
 import { readingWordsOf } from '../../cosmos/core/reading-words';
 import { cosmosPeekChipStyles } from '../../cosmos/product';
@@ -36,6 +39,7 @@ import type { TopicKnowledgePageRequest, TopicKnowledgeReading } from '../../run
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
 import { understandingCopy } from '../../understanding';
 import type { ProductLocale } from '../locale/product-locale';
+import { PeekDeleteAct } from './PeekDeleteAct';
 
 type Language = ProductLocale['language'];
 
@@ -60,9 +64,14 @@ export function topicKnowledgeRowWords(reading: TopicKnowledgeReading, language:
 
 const labelOf = (words: TopicKnowledgeRowWords) => [words.family, words.text, words.qualifier].filter((part): part is string => part !== null).join(' · ');
 
-export function TopicKnowledgeList({ world, threadId, language, knowledge, testID }: {
+export function TopicKnowledgeList({ world, threadId, language, knowledge, testID, onDeleteReading }: {
   readonly world: CurrentPersonalWorldController; readonly threadId: string; readonly language: Language;
   readonly knowledge: KnowledgeRevisionSource; readonly testID: string;
+  /**
+   * ISR-01 S1-D: the person's confirmed deletion of an opened Reading (offered only when given). Once it is gone it is not
+   * drawn again (`world.readingDeleted`), its row and every related row naming it leave the list, and the walk is read again.
+   */
+  readonly onDeleteReading?: (readingId: string) => Promise<UnderstandingDeletionResult>;
 }) {
   const [walk, setWalk] = useState<TopicKnowledgeWalk | null>(null);
   const [status, setStatus] = useState<'LOADING' | 'READY' | 'UNAVAILABLE'>('LOADING');
@@ -115,11 +124,25 @@ export function TopicKnowledgeList({ world, threadId, language, knowledge, testI
     rewalk(topicKnowledgeRereadTarget(walkNow.current));
   }, [revision, rewalk, status]);
 
+  /** ISR-01 S1-D: a confirmed deletion of an opened Reading; once it is gone the Reading closes and the walk is read again. */
+  const deleteReading = useCallback(async (readingId: string): Promise<UnderstandingDeletionResult> => {
+    if (onDeleteReading === undefined) return 'FAILED';
+    const result = await onDeleteReading(readingId);
+    if (result === 'DELETED') {
+      setOpen((now) => (now === readingId ? null : now));
+      rewalk(topicKnowledgeRereadTarget(walkNow.current));
+    }
+    return result;
+  }, [onDeleteReading, rewalk]);
+
   const rtl = language === 'ar';
   const direction = { writingDirection: rtl ? 'rtl' : 'ltr', textAlign: rtl ? 'right' : 'left' } as const;
   const copy = analysisCopy(language);
   const unclear = copy.readingWords.notYetClear;
-  const readings = walk?.readings ?? [];
+  // ISR-01 S1-D: a Reading the person deleted is never drawn again, whatever page still carries it.
+  const shownWalk = walk === null ? null : { ...walk, readings: walk.readings.filter((reading) => !world.readingDeleted(reading.id)) };
+  const readings = shownWalk?.readings ?? [];
+  const removal = understandingDeletionCopy(language);
   if (status !== 'UNAVAILABLE' && readings.length === 0) {
     // Nothing known yet, or the first page still on its way: nothing is said (no approved words name this state).
     return <View testID={testID} />;
@@ -145,8 +168,8 @@ export function TopicKnowledgeList({ world, threadId, language, knowledge, testI
       {readings.map((reading) => {
         const expanded = open === reading.id;
         const item = row(reading, `${testID}:reading:${reading.id}`, () => setOpen(expanded ? null : reading.id), expanded);
-        if (!expanded || walk === null) return item;
-        const related = relatedReadingsOf(reading, walk);
+        if (!expanded || shownWalk === null) return item;
+        const related = relatedReadingsOf(reading, shownWalk);
         const shown = topicKnowledgeRowWords(reading, language).shown;
         return (
           <View key={reading.id} style={styles.opened} pointerEvents="box-none">
@@ -156,6 +179,10 @@ export function TopicKnowledgeList({ world, threadId, language, knowledge, testI
               <View testID={`${testID}:related:${reading.id}`} style={[peekStyles.acts, styles.related]} pointerEvents="box-none">
                 {related.held.map((other) => row(other, `${testID}:related:${reading.id}:${other.id}`, () => setOpen(other.id), null))}
               </View>
+            )}
+            {onDeleteReading === undefined ? null : (
+              <PeekDeleteAct key={`delete:${reading.id}`} language={language} act={removal.deleteReading} confirmation={removal.deleteReadingConfirm}
+                onDelete={() => deleteReading(reading.id)} testID={`${testID}:delete:${reading.id}`} />
             )}
           </View>
         );

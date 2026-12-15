@@ -13,6 +13,7 @@ import type {
 } from '@qandeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 import { decodeTopicKnowledgePage, TOPIC_KNOWLEDGE_PAGE_SIZE, topicKnowledgeQuery, type TopicKnowledgePage, type TopicKnowledgePageRequest } from './topic-knowledge-wire';
+import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
 export type CurrentPersonalWorldOutcome =
   | { readonly kind: 'READ'; readonly world: CurrentPersonalWorld }
@@ -228,5 +229,15 @@ export class CurrentPersonalWorldApiClient {
     }
     const page = decodeTopicKnowledgePage(body, threadId, TOPIC_KNOWLEDGE_PAGE_SIZE);
     return page === null ? { kind: 'UNAVAILABLE', detail: 'a topic-knowledge page is malformed' } : { kind: 'READ', page };
+  }
+
+  /** ISR-01 S1-D: delete one of the caller's own topics (`POST /understanding/deletions/topics/:topicId`), by command. */
+  async deleteTopic(threadId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {
+    return requestUnderstandingDeletion(this.config, 'topics', threadId, commandId);
+  }
+
+  /** ISR-01 S1-D: delete one of the caller's own Readings (`POST /understanding/deletions/readings/:readingId`), by command. */
+  async deleteReading(readingId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {
+    return requestUnderstandingDeletion(this.config, 'readings', readingId, commandId);
   }
 }
