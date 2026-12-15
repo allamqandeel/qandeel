@@ -10,6 +10,7 @@
 // Nothing is logged: no text, no label, no identifier.
 
 import { loadBrainRoleConfig, type BrainRoleConfig } from '../model-router/brain-provider';
+import { SENSITIVE_INFERENCE_INSTRUCTION, sensitiveInferenceNotStated } from '../cognition/sensitive-inference';
 import {
   escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient, type StructuredBrainCompletion,
 } from '../model-router/structured-brain-client';
@@ -34,7 +35,10 @@ import {
 // offered thread ids, the evidence seq range), so the whole system message is one stable prefix the provider's context
 // cache can serve (QRE-01 measured cache hits stuck at ~1,024 tokens). Those values were always in the data envelope and
 // are still enforced by the fail-closed parser. The instructions are unchanged.
-export const ATTENTION_PROMPT_VERSION = 'intel-live-01-provisional-attention-v6';
+// v7 (ISR-01 ARC 1 Final Corrective Round, B-4, 2026-12-15): the sensitive-inference formation rule joins the end of the
+// stable instruction (still one cacheable prefix); the parser drops a SET whose label names a sensitive matter the speech
+// and the person's own topic names do not state (never the whole answer).
+export const ATTENTION_PROMPT_VERSION = 'intel-live-01-provisional-attention-v7';
 export const ATTENTION_MAX_OUTPUT_TOKENS = 1_024;
 export const MAX_DEVELOPMENTS_PER_EVALUATION = 24;
 export const MAX_LABEL_CHARS = 40;
@@ -79,6 +83,7 @@ export const ATTENTION_INSTRUCTIONS = [
   'dependsOnSeq is the seq of the newEvidence item the development rests on. List developments in the order the speech made them.',
   'contextCarry: when carryRequired is true, return at most 80 words carrying forward what from priorText and the earlier context is still needed to understand later speech (who or what was meant, unresolved references), in the language spoken; otherwise return null.',
   'Never infer what was not said, including anything about who the speaker is. Never invent a thread id.',
+  SENSITIVE_INFERENCE_INSTRUCTION,
 ].join(' ');
 
 /**
@@ -210,7 +215,12 @@ export function parseAttentionAnswer(value: unknown, input: AttentionEvaluationI
       contextCarry = carry === '' ? null : carry;
     }
     developments.sort((a, b) => a.dependsOnSeq - b.dependsOnSeq || a.order - b.order);
-    return { developments: developments.map(({ order: _order, ...d }) => d), contextCarry };
+    // ISR-01 B-4 (sensitive inference): a SET whose label names a sensitive matter that neither the evaluated speech nor the
+    // person's own topic names state is dropped - that development only, never the answer (precise, not broad). A WITHDRAW
+    // only closes a subject and is kept. A deterministic lexical check: no I/O, no added latency of note, nothing logged.
+    const grounding = [input.priorText, ...input.newEvidence.map((e) => e.text), ...input.threads.map((t) => t.name)];
+    const stated = developments.filter((d) => d.op !== 'SET' || !sensitiveInferenceNotStated([d.label], grounding));
+    return { developments: stated.map(({ order: _order, ...d }) => d), contextCarry };
   } catch {
     return null;
   }

@@ -1,5 +1,6 @@
 import { BrainUnavailableError } from '../model-router/structured-brain-client';
 import { MACHINE_ASR_SOURCE_GUIDANCE } from '../memory/machine-asr-model-copy';
+import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
 import type { EvidenceItem } from '../memory/evidence.types';
 import type { HypothesisCandidateProposal, HypothesisGenerationRequest } from './hypothesis-generation.types';
 import {
@@ -191,6 +192,7 @@ describe('BrainHypothesisCandidateGenerator', () => {
     const body = http.mock.calls[0][0];
     const text = body.data as string;
     expect(body.instructions).toContain('untrusted DATA');
+    expect(body.instructions).toContain(SENSITIVE_INFERENCE_INSTRUCTION); // ISR-01 B-4: the formation rule
     expect(text).toContain('\\u003ctag\\u003e');
     expect(text).not.toContain('<tag>');
     expect(text).not.toContain('originatingMemoryId');
