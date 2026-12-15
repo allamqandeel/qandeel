@@ -14,7 +14,7 @@ import type { StructuredBrainClient } from './structured-brain-client';
 // not selected. One raw client per composition; the raw client itself is never handed to an adapter.
 //
 // ISR-01 (B-3 / DEC-18, 2026-12-15): a COGNITIVE_ANALYSIS role (brain-provider.ts) is bound here to the provider the
-// person's consent in force names: every attempt asks 0256 first and a provider it does not name is refused BEFORE the
+// person's consent in force names: every attempt asks 0258 first and a provider it does not name is refused BEFORE the
 // accounted transport is reached (no ledger row, no request). `coverage` is for tests; production asks the database.
 
 export function createStructuredBrain(

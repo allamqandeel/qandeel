@@ -142,8 +142,8 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     text_ar: AR, text_en: EN, text_ar_sha256: digest(AR), text_en_sha256: digest(EN), ask_now: true };
 
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): the state
-  // is read from 0256's view v2 (0250's view unchanged + the DEC-17 erasure state + understanding held).
-  it('state (0256 view v2): the transition - no text, nobody asked; no epoch or internal ids; whether understanding is held', async () => {
+  // is read from 0258's view v2 (0250's view unchanged + the DEC-17 erasure state + understanding held).
+  it('state (0258 view v2): the transition - no text, nobody asked; no epoch or internal ids; whether understanding is held', async () => {
     const rpc = api(() => [EMPTY]);
     const s = await new CognitiveConsentService(rpc as never).state(U);
     expect(rpc.rpc).toHaveBeenCalledWith('server_cognitive_consent_view_v2', { p_user_id: U });
@@ -190,8 +190,8 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
   });
 
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): NOT_GRANTED
-  // is no longer an answer (0256 erases a never-granted person's knowledge); the command purges the person's caches.
-  it('eraseNow (0250 / 0256): one command to the database; its outcome; caches purged; a conflict is a bad request; anything unknown unavailable', async () => {
+  // is no longer an answer (0258 erases a never-granted person's knowledge); the command purges the person's caches.
+  it('eraseNow (0250 / 0258): one command to the database; its outcome; caches purged; a conflict is a bad request; anything unknown unavailable', async () => {
     const rpc = api(() => [{ outcome: 'ERASED', run_state: 'ERASED', withdrawn_at: '2026-12-15T10:00:00Z' }]);
     const purge = jest.spyOn(personCachePurge, 'purgePerson');
     await expect(new CognitiveConsentService(rpc as never).eraseNow(U, { commandId: C })).resolves.toEqual({ outcome: 'ERASED' });
@@ -226,7 +226,7 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     await expect(svc.act(U, 'resume', { commandId: C })).resolves.toEqual({ outcome: 'RESUMED' });
     await expect(svc.act(U, 'withdraw', { commandId: C })).resolves.toEqual({ outcome: 'WITHDRAWN' });
     expect(calls).toEqual(Object.keys(outcomes));
-    // ISR-01 (0256, DEC-19): a resume refused because a newer version is current is a typed answer, not a failure.
+    // ISR-01 (0258, DEC-19): a resume refused because a newer version is current is a typed answer, not a failure.
     await expect(new CognitiveConsentService(api(() => [{ outcome: 'VERSION_NOT_CURRENT' }]) as never).act(U, 'resume', { commandId: C })).resolves.toEqual({ outcome: 'VERSION_NOT_CURRENT' });
     await expect(new CognitiveConsentService(api(() => [{ outcome: 'GRANTED' }]) as never).act(U, 'pause', { commandId: C })).rejects.toBeInstanceOf(ServiceUnavailableException);
     await expect(new CognitiveConsentService(api(() => { throw new Error('down'); }) as never).act(U, 'withdraw', { commandId: C })).rejects.toBeInstanceOf(ServiceUnavailableException);

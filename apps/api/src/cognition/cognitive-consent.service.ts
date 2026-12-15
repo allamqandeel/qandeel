@@ -13,15 +13,15 @@ const unavailable = () => new ServiceUnavailableException({ outcome: 'UNAVAILABL
 type Act = 'pause' | 'resume' | 'withdraw';
 const ACTS: Record<Act, { rpc: string; outcomes: readonly string[] }> = {
   pause: { rpc: 'server_pause_cognitive_analysis_v1', outcomes: ['PAUSED', 'NOT_GRANTED'] },
-  // ISR-01 (0256, DEC-19): a resume while a newer version is current is refused with VERSION_NOT_CURRENT (nothing recorded):
+  // ISR-01 (0258, DEC-19): a resume while a newer version is current is refused with VERSION_NOT_CURRENT (nothing recorded):
   // the person grants the current version, which resumes analysis under it.
   resume: { rpc: 'server_resume_cognitive_analysis_v1', outcomes: ['RESUMED', 'NOT_PAUSED', 'VERSION_NOT_CURRENT'] },
   withdraw: { rpc: 'server_withdraw_cognitive_consent_v1', outcomes: ['WITHDRAWN', 'NOT_GRANTED'] },
 };
 
 /**
- * The erasure of the person's CURRENT withdrawal, or (0256, DEC-17) of their latest "delete everything" request when they never
- * granted, as the person may be told it (0237's run states, 0256's view).
+ * The erasure of the person's CURRENT withdrawal, or (0258, DEC-17) of their latest "delete everything" request when they never
+ * granted, as the person may be told it (0237's run states, 0258's view).
  */
 export type CognitiveErasureView = 'ERASING' | 'ERASED' | 'BLOCKED';
 const ERASURE_OF_RUN: Readonly<Record<string, CognitiveErasureView>> = { PENDING: 'ERASING', EXPANDED: 'ERASING', ERASED: 'ERASED', BLOCKED: 'BLOCKED' };
@@ -56,7 +56,7 @@ export class CognitiveConsentService {
   constructor(private readonly serverApi: SupabaseServiceRoleApiService) {}
 
   async state(userId: string) {
-    // ISR-01 (0256): v2 is 0250's view unchanged plus the DEC-17 erasure state and whether any understanding is held.
+    // ISR-01 (0258): v2 is 0250's view unchanged plus the DEC-17 erasure state and whether any understanding is held.
     const row = await this.first<ViewRow>('server_cognitive_consent_view_v2', { p_user_id: userId });
     if (!row || !COGNITIVE_CONSENT_STATES.includes(row.consent_state as CognitiveConsentState)) throw unavailable();
     return {
@@ -68,7 +68,7 @@ export class CognitiveConsentService {
       erasureDueAt: row.erase_due_at,
       erasure: row.erasure_state === null ? null : (ERASURE_OF_RUN[row.erasure_state] ?? null),
       askNow: row.ask_now === true,
-      /** ISR-01 (0256, DEC-17): QANDEEL holds some understanding of the person (the "delete everything" entry is offered). */
+      /** ISR-01 (0258, DEC-17): QANDEEL holds some understanding of the person (the "delete everything" entry is offered). */
       hasUnderstanding: row.understanding_held === true,
       text: textOf(row),
     };
@@ -109,7 +109,7 @@ export class CognitiveConsentService {
 
   /**
    * "Delete everything QANDEEL understood about me", now (OD-1; 0250): the withdrawal (use stops at its commit) and 0237's
-   * consent erasure of it, begun in the same transaction. A person who never granted (0256, DEC-17): their existing
+   * consent erasure of it, begun in the same transaction. A person who never granted (0258, DEC-17): their existing
    * knowledge is barred at once and erased through 0237, with no withdrawal. ERASED | ERASING (the worker completes it) |
    * BLOCKED.
    */

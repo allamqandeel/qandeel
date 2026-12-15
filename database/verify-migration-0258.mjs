@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0256 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round: B-3 / DEC-18
+// Real-PostgreSQL verifier for migration 0258 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round: B-3 / DEC-18
 // provider binding, DEC-17 erase-now without prior consent, DEC-19 resume needs the current version) and for the operator
 // installer's providers (database/install-cognitive-consent-text.mjs). Synthetic data only: no provider is called and no text
 // of any real conversation exists in this file. The APPROVED consent text is installed here, on this throw-away database
@@ -507,7 +507,7 @@ async function controls(report) {
     const u = await person();
     const k = await knowledgeOf(u);
     await rolledBack(async () => {
-      await disable('cognition_private.erase_run_v1(uuid,integer)', 'AND v_run.withdrawn_at IS NOT NULL   -- ISR-01 (0256, DEC-17)', '--');
+      await disable('cognition_private.erase_run_v1(uuid,integer)', 'AND v_run.withdrawn_at IS NOT NULL   -- ISR-01 (0258, DEC-17)', '--');
       const [{ id }] = await rows("INSERT INTO cognition_private.erasure_runs (user_id, origin, command_id) VALUES ($1, 'CONSENT_ERASURE', gen_random_uuid()) RETURNING id", [u]);
       const pass = (await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [id]))[0];
       assert.equal(pass.run_state, 'CANCELLED', 'disabled: the person\'s request is cancelled');
@@ -516,10 +516,10 @@ async function controls(report) {
   });
 }
 
-runVerifier('0256', async (setStage) => {
+runVerifier('0258', async (setStage) => {
   await a.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '180s'");
-  const report = createScenarioReport('0256', {
+  const report = createScenarioReport('0258', {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
   });

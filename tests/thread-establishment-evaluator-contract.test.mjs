@@ -768,7 +768,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // tables whose present writer a HELD responsibility stops. Each is exempt on exactly those terms: none creates, alters or
   // drops a Thread / Home table, none writes a Thread / Home row by statement, none establishes a Thread and none computes a
   // placement. Every other ISR-01 migration (0235, 0239, 0240, 0241, 0244, 0248, 0250) stays under the generic ban below.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): 0256's
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): 0258's
   // understanding_held_v1 READS whether the person has a Thread (the Settings entry "delete everything QANDEEL understood"
   // is offered to a person who never granted only when something is held); exempt on exactly the terms above.
   const ISR01_THREAD_NAMING_MIGRATIONS = [
@@ -784,7 +784,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
     '0252_intel_semantic_review_01_held_semantics_v1.sql',
     '0253_intel_semantic_review_01_revision_readers_v1.sql',
-    '0256_intel_semantic_review_01_provider_binding_v1.sql',
+    '0258_intel_semantic_review_01_provider_binding_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

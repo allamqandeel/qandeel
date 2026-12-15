@@ -20,7 +20,7 @@ import type { RuntimeHttpFetch } from './conversation/conversation-session-api';
 
 export type CognitiveConsentState = 'GATE_NOT_INSTALLED' | 'NOT_GRANTED' | 'GRANTED_CURRENT' | 'VERSION_NOT_CURRENT' | 'PAUSED' | 'WITHDRAWN';
 /**
- * The erasure of the person's current withdrawal - or (ISR-01 0256, DEC-17) of their latest "delete everything" request when
+ * The erasure of the person's current withdrawal - or (ISR-01 0258, DEC-17) of their latest "delete everything" request when
  * they never granted: being done, done, or held by another part of the product.
  */
 export type CognitiveErasure = 'ERASING' | 'ERASED' | 'BLOCKED';
@@ -45,7 +45,7 @@ export interface CognitiveConsentView {
   readonly erasure: CognitiveErasure | null;
   /** A text is installed and the person has no decision on it and has not said "Not now" to it. */
   readonly askNow: boolean;
-  /** ISR-01 (0256, DEC-17): QANDEEL holds some understanding of the person now (the "delete everything" entry is offered). */
+  /** ISR-01 (0258, DEC-17): QANDEEL holds some understanding of the person now (the "delete everything" entry is offered). */
   readonly hasUnderstanding: boolean;
   readonly text: CognitiveConsentText | null;
 }
@@ -80,10 +80,10 @@ const VIEW_KEYS = ['consentState', 'grantedVersion', 'currentVersion', 'understa
 const TEXT_KEYS = ['version', 'ar', 'en', 'arSha256', 'enSha256'];
 const ACT_OUTCOMES: Readonly<Record<CognitiveConsentAct, readonly string[]>> = {
   pause: ['PAUSED', 'NOT_GRANTED'],
-  // ISR-01 (0256, DEC-19): a resume while a newer version is current is refused; the person agrees to the current text.
+  // ISR-01 (0258, DEC-19): a resume while a newer version is current is refused; the person agrees to the current text.
   resume: ['RESUMED', 'NOT_PAUSED', 'VERSION_NOT_CURRENT'],
   withdraw: ['WITHDRAWN', 'NOT_GRANTED'],
-  // ISR-01 (0256, DEC-17): a person who never granted is erased too; NOT_GRANTED is no longer an answer.
+  // ISR-01 (0258, DEC-17): a person who never granted is erased too; NOT_GRANTED is no longer an answer.
   erase: ['ERASED', 'ERASING', 'BLOCKED'],
 };
 

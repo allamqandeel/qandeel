@@ -9,7 +9,7 @@ import type { StructuredBrainCallOptions, StructuredBrainClient, StructuredBrain
 //
 // The approved COGNITIVE_ANALYSIS_V1 text tells the person that their texts and the knowledge drawn from them are processed
 // by OpenAI. `MODEL_PROVIDER` can select DeepSeek for every brain role; nothing stopped a person's conversation from being
-// analysed by a provider their consent never named. Migration 0256 records, with each consent version, the providers it
+// analysed by a provider their consent never named. Migration 0258 records, with each consent version, the providers it
 // discloses, and answers per person whether the consent IN FORCE names a provider (`server_cognitive_provider_covered_v1`:
 // the person's own version while granted / paused / on an older version; the contract's OpenAI during the transition; none
 // when not granted or withdrawn).
@@ -23,7 +23,7 @@ import type { StructuredBrainCallOptions, StructuredBrainClient, StructuredBrain
 // write fences). A future provider change is therefore mechanical: a provider the current consent version does not name is
 // refused for every person until a new version naming it is installed (Copy Gate) and granted.
 
-/** The answer of the database (0256), per person and provider. */
+/** The answer of the database (0258), per person and provider. */
 export interface CognitiveProviderCoverage {
   covered(userId: string, provider: BrainProvider): Promise<boolean>;
 }
@@ -41,7 +41,7 @@ export class CognitiveProviderNotCoveredError extends Error {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** The service-role read of 0256's `server_cognitive_provider_covered_v1`; anything but a boolean is no answer. */
+/** The service-role read of 0258's `server_cognitive_provider_covered_v1`; anything but a boolean is no answer. */
 export function supabaseCognitiveProviderCoverage(api: Pick<SupabaseServiceRoleApiService, 'rpc'>): CognitiveProviderCoverage {
   return {
     async covered(userId, provider) {

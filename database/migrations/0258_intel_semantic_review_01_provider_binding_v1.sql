@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0256 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round: the PROVIDER BINDING of the cognitive-
+-- 0258 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round: the PROVIDER BINDING of the cognitive-
 --        analysis consent (B-3 / DEC-18), ERASE-NOW WITHOUT PRIOR CONSENT (DEC-17) and the RESUME rule of the consent
 --        presentation (DEC-19). Provisional number (the integrator may renumber it).
 --
@@ -89,7 +89,7 @@
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM cognition_private.consent_texts) THEN
-    RAISE EXCEPTION 'ISR-01 0256: the cognitive consent catalogue must be EMPTY (its providers are added before any text exists)';
+    RAISE EXCEPTION 'ISR-01 0258: the cognitive consent catalogue must be EMPTY (its providers are added before any text exists)';
   END IF;
   IF to_regprocedure('public.server_erase_cognitive_understanding_now_v1(uuid,uuid)') IS NULL
      OR to_regprocedure('public.server_cognitive_consent_view_v1(uuid)') IS NULL
@@ -101,11 +101,11 @@ BEGIN
      OR to_regprocedure('cognition_private.advance_v1(uuid,uuid,text,text,text)') IS NULL
      OR to_regprocedure('cognition_private.analysis_memory_chain_v1(uuid,uuid[])') IS NULL
      OR to_regprocedure('cognition_private.memory_chains_v1(uuid,uuid[])') IS NULL THEN
-    RAISE EXCEPTION 'ISR-01 0256: a 0235 / 0237 / 0250 piece this migration composes is missing';
+    RAISE EXCEPTION 'ISR-01 0258: a 0235 / 0237 / 0250 piece this migration composes is missing';
   END IF;
 END$$;
 
-CREATE FUNCTION pg_temp.isr01_0256_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0258_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -115,7 +115,7 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0256: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0258: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
@@ -131,11 +131,11 @@ ALTER TABLE cognition_private.consent_texts ADD CONSTRAINT cognition_consent_tex
     AND analysis_providers <@ ARRAY['OPENAI', 'DEEPSEEK']::text[]);
 
 -- 1a. 0235's immutability guard: a version's providers are as immutable as its words.
-SELECT pg_temp.isr01_0256_edit('cognition_private.guard_consent_text_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.guard_consent_text_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$     AND NEW.text_en = OLD.text_en AND NEW.installed_at = OLD.installed_at AND OLD.is_current AND NOT NEW.is_current THEN$e$,
     'to', $e$     AND NEW.text_en = OLD.text_en AND NEW.installed_at = OLD.installed_at AND OLD.is_current AND NOT NEW.is_current
-     -- ISR-01 (0256, DEC-18): the providers a version discloses are part of it.
+     -- ISR-01 (0258, DEC-18): the providers a version discloses are part of it.
      AND NEW.analysis_providers = OLD.analysis_providers THEN$e$)));
 
 -- 1b. The operator act with the providers named.
@@ -153,14 +153,14 @@ BEGIN
 END$$;
 
 -- 1c. 0235's act installs through v2 with the contract's providers (T-6: the brain and the embeddings are OpenAI's).
-SELECT pg_temp.isr01_0256_edit('cognition_private.install_consent_text_v1(text,text,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.install_consent_text_v1(text,text,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  UPDATE cognition_private.consent_texts t SET is_current = false WHERE t.purpose = 'COGNITIVE_ANALYSIS' AND t.is_current;
   INSERT INTO cognition_private.consent_texts (purpose, version, text_ar, text_en, text_ar_sha256, text_en_sha256, is_current)
   VALUES ('COGNITIVE_ANALYSIS', p_version, p_text_ar, p_text_en, encode(sha256(convert_to(p_text_ar, 'UTF8')), 'hex'),
           encode(sha256(convert_to(p_text_en, 'UTF8')), 'hex'), true);
   RETURN QUERY SELECT 'INSTALLED'::text;$e$,
-    'to', $e$  -- ISR-01 (0256, DEC-18): through v2, with the contract's providers (T-6). Another provider is named only through v2.
+    'to', $e$  -- ISR-01 (0258, DEC-18): through v2, with the contract's providers (T-6). Another provider is named only through v2.
   RETURN QUERY SELECT * FROM cognition_private.install_consent_text_v2(p_version, p_text_ar, p_text_en,
     cognition_private.contract_analysis_providers_v1());$e$)));
 
@@ -205,11 +205,11 @@ END$$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. DEC-19: RESUME NEEDS THE CURRENT VERSION
 -- ---------------------------------------------------------------------------------------------------------------------
-SELECT pg_temp.isr01_0256_edit('public.server_resume_cognitive_analysis_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_resume_cognitive_analysis_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  IF v_head.consent_state <> 'PAUSED' THEN RETURN QUERY SELECT 'NOT_PAUSED'::text, v_head.epoch; RETURN; END IF;$e$,
     'to', $e$  IF v_head.consent_state <> 'PAUSED' THEN RETURN QUERY SELECT 'NOT_PAUSED'::text, v_head.epoch; RETURN; END IF;
-  -- ISR-01 (0256, DEC-19): a newer version is current - its consent is obtained BEFORE analysis resumes (the person grants it);
+  -- ISR-01 (0258, DEC-19): a newer version is current - its consent is obtained BEFORE analysis resumes (the person grants it);
   -- nothing is recorded here.
   IF EXISTS (SELECT 1 FROM cognition_private.consent_texts t
               WHERE t.purpose = 'COGNITIVE_ANALYSIS' AND t.is_current AND t.version IS DISTINCT FROM v_head.consent_version) THEN
@@ -237,12 +237,12 @@ CREATE UNIQUE INDEX cognition_erasure_runs_request_command_idx ON cognition_priv
 
 -- 0237's re-judgement of a PENDING consent erasure (is the withdrawal still in force and due?) concerns a withdrawal's run
 -- only: a request run has no withdrawal to re-judge and is never cancelled (it is expanded in its own command anyway).
-SELECT pg_temp.isr01_0256_edit('cognition_private.erase_run_v1(uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('cognition_private.erase_run_v1(uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$      IF v_run.state = 'PENDING' AND v_run.origin = 'CONSENT_ERASURE'
          AND NOT (v_head.consent_state = 'WITHDRAWN'$e$,
     'to', $e$      IF v_run.state = 'PENDING' AND v_run.origin = 'CONSENT_ERASURE'
-         AND v_run.withdrawn_at IS NOT NULL   -- ISR-01 (0256, DEC-17): a request run (no withdrawal) is never re-judged
+         AND v_run.withdrawn_at IS NOT NULL   -- ISR-01 (0258, DEC-17): a request run (no withdrawal) is never re-judged
          AND NOT (v_head.consent_state = 'WITHDRAWN'$e$)));
 
 -- The person's request, never granted (called by 0250's command, which holds the person's lock EXCLUSIVE and has already
@@ -283,13 +283,13 @@ BEGIN
   RETURN QUERY SELECT CASE v_state WHEN 'ERASED' THEN 'ERASED' WHEN 'BLOCKED' THEN 'BLOCKED' ELSE 'ERASING' END, v_state, NULL::timestamptz;
 END$$;
 
-SELECT pg_temp.isr01_0256_edit('public.server_erase_cognitive_understanding_now_v1(uuid,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0258_edit('public.server_erase_cognitive_understanding_now_v1(uuid,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  ELSIF v_head.consent_state <> 'WITHDRAWN' THEN
     RETURN QUERY SELECT 'NOT_GRANTED'::text, NULL::text, NULL::timestamptz; RETURN;
   END IF;$e$,
     'to', $e$  ELSIF v_head.consent_state <> 'WITHDRAWN' THEN
-    -- ISR-01 (0256, DEC-17): never granted - the existing knowledge is erased now, without inventing a withdrawal.
+    -- ISR-01 (0258, DEC-17): never granted - the existing knowledge is erased now, without inventing a withdrawal.
     RETURN QUERY SELECT * FROM cognition_private.erase_understanding_never_granted_v1(p_user_id, p_command_id); RETURN;
   END IF;$e$)));
 
@@ -360,44 +360,44 @@ DECLARE
   v_src text;
 BEGIN
   IF EXISTS (SELECT 1 FROM cognition_private.consent_texts) THEN
-    RAISE EXCEPTION 'ISR-01 0256: the cognitive consent catalogue must stay empty (installing the text is a separate, forbidden-until-proven act)';
+    RAISE EXCEPTION 'ISR-01 0258: the cognitive consent catalogue must stay empty (installing the text is a separate, forbidden-until-proven act)';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0256: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0258: an application role executes a cognition_private internal';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated')
               AND (has_function_privilege(r.rolname, 'public.server_cognitive_provider_covered_v1(uuid,text)', 'EXECUTE')
                 OR has_function_privilege(r.rolname, 'public.server_cognitive_consent_view_v2(uuid)', 'EXECUTE'))) THEN
-    RAISE EXCEPTION 'ISR-01 0256: a server function is reachable by a person''s role';
+    RAISE EXCEPTION 'ISR-01 0258: a server function is reachable by a person''s role';
   END IF;
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.guard_consent_text_v1()'::regprocedure)
-       NOT LIKE '%ISR-01 (0256, DEC-18)%AND NEW.analysis_providers = OLD.analysis_providers THEN%' THEN
-    RAISE EXCEPTION 'ISR-01 0256: the consent text guard does not keep the providers immutable';
+       NOT LIKE '%ISR-01 (0258, DEC-18)%AND NEW.analysis_providers = OLD.analysis_providers THEN%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the consent text guard does not keep the providers immutable';
   END IF;
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.install_consent_text_v1(text,text,text)'::regprocedure);
-  IF v_src NOT LIKE '%ISR-01 (0256, DEC-18)%cognition_private.install_consent_text_v2(%' OR v_src LIKE '%INSERT INTO%' THEN
-    RAISE EXCEPTION 'ISR-01 0256: 0235''s install act does not install through v2';
+  IF v_src NOT LIKE '%ISR-01 (0258, DEC-18)%cognition_private.install_consent_text_v2(%' OR v_src LIKE '%INSERT INTO%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: 0235''s install act does not install through v2';
   END IF;
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_resume_cognitive_analysis_v1(uuid,uuid)'::regprocedure)
-       NOT LIKE '%ISR-01 (0256, DEC-19)%''VERSION_NOT_CURRENT''%' THEN
-    RAISE EXCEPTION 'ISR-01 0256: the resume does not require the current version';
+       NOT LIKE '%ISR-01 (0258, DEC-19)%''VERSION_NOT_CURRENT''%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: the resume does not require the current version';
   END IF;
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_erase_cognitive_understanding_now_v1(uuid,uuid)'::regprocedure);
-  IF v_src NOT LIKE '%ISR-01 (0256, DEC-17)%cognition_private.erase_understanding_never_granted_v1(p_user_id, p_command_id)%'
+  IF v_src NOT LIKE '%ISR-01 (0258, DEC-17)%cognition_private.erase_understanding_never_granted_v1(p_user_id, p_command_id)%'
      OR v_src NOT LIKE '%v_head := cognition_private.advance_v1(p_user_id, p_command_id, ''WITHDRAW'', ''WITHDRAWN'', NULL);%'
      OR v_src NOT LIKE '%cognition_private.erase_run_v1(v_run.id, 64)%' THEN
-    RAISE EXCEPTION 'ISR-01 0256: the erase-now command lost 0250''s withdrawal path or lacks the DEC-17 route';
+    RAISE EXCEPTION 'ISR-01 0258: the erase-now command lost 0250''s withdrawal path or lacks the DEC-17 route';
   END IF;
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.erase_run_v1(uuid,integer)'::regprocedure)
-       NOT LIKE '%v_run.withdrawn_at IS NOT NULL   -- ISR-01 (0256, DEC-17)%' THEN
-    RAISE EXCEPTION 'ISR-01 0256: a request run could be re-judged and cancelled';
+       NOT LIKE '%v_run.withdrawn_at IS NOT NULL   -- ISR-01 (0258, DEC-17)%' THEN
+    RAISE EXCEPTION 'ISR-01 0258: a request run could be re-judged and cancelled';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conname = 'cognition_consent_texts_providers_check'
                   AND c.conrelid = 'cognition_private.consent_texts'::regclass)
      OR (SELECT a.attnotnull FROM pg_attribute a WHERE a.attrelid = 'cognition_private.consent_texts'::regclass
            AND a.attname = 'analysis_providers') IS NOT TRUE THEN
-    RAISE EXCEPTION 'ISR-01 0256: a consent version does not carry its providers';
+    RAISE EXCEPTION 'ISR-01 0258: a consent version does not carry its providers';
   END IF;
 END$$;

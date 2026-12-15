@@ -1,8 +1,8 @@
 // ISR-01 ARC 1 Final Corrective Round, B-3 / DEC-18 (2026-12-15): cognitive analysis is bound to the provider the person's
 // consent in force names, refused BEFORE any data is sent. The real structured-brain factory, the real accounted transports
 // and the real OpenAI SDK clients; the network is a recording fake transport (globalThis.fetch): no request leaves the
-// process and no provider is ever called. The coverage fake answers as 0256's server_cognitive_provider_covered_v1 does for
-// the people below (verify-migration-0256.mjs proves the database's answers on real PostgreSQL).
+// process and no provider is ever called. The coverage fake answers as 0258's server_cognitive_provider_covered_v1 does for
+// the people below (verify-migration-0258.mjs proves the database's answers on real PostgreSQL).
 import { AiProviderCallAccounting, type AiProviderCallBeginRecord } from '../ai-usage/ai-provider-call-accounting';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { BRAIN_ROLES, type BrainProvider, type BrainRole, type BrainRoleConfig } from './brain-provider';
@@ -18,7 +18,7 @@ const GRANTED = '11111111-1111-4111-8111-111111111111';      // GRANTED under CO
 const NEVER = '22222222-2222-4222-8222-222222222222';        // NOT_GRANTED after installation: no consent in force
 const FUTURE = '33333333-3333-4333-8333-333333333333';       // GRANTED under a hypothetical version naming DEEPSEEK
 
-/** 0256's answer for the three people above: the providers of the consent in force. */
+/** 0258's answer for the three people above: the providers of the consent in force. */
 const IN_FORCE: Record<string, readonly BrainProvider[]> = { [GRANTED]: ['OPENAI'], [NEVER]: [], [FUTURE]: ['DEEPSEEK'] };
 function coverageOf(asked: Array<[string, BrainProvider]> = []): CognitiveProviderCoverage {
   return { covered: async (userId, provider) => { asked.push([userId, provider]); return (IN_FORCE[userId] ?? []).includes(provider); } };

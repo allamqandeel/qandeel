@@ -38,7 +38,7 @@ function consentBody(state: { installed: boolean; granted: boolean; deferred: bo
     understandingActive: consentState !== 'NOT_GRANTED', knowledgeInUse: state.granted, erasureDueAt: null, erasure: null,
     askNow: installed && !state.granted && !state.deferred,
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): the
-    // view carries whether understanding is held (0256); the strict decode refuses a view without it.
+    // view carries whether understanding is held (0258); the strict decode refuses a view without it.
     hasUnderstanding: false,
     text: installed ? { version: V1, ar: AR, en: EN, arSha256: digest(AR), enSha256: digest(EN) } : null,
   };

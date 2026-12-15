@@ -7,8 +7,8 @@
 //   * reads the approved text as BYTES from docs/e2e/intel-semantic-review-01/consent/ (COGNITIVE_ANALYSIS_V1.ar.txt /
 //     .en.txt) and checks each file's SHA-256 against that folder's SHA256SUMS BEFORE anything else; any departure (a
 //     changed character, a BOM, a CRLF, a missing line) is refused before connecting;
-//   * installs it through the operator function cognition_private.install_consent_text_v2 (0256; 0235's act with the
-//     providers named) - the only way a text enters the catalogue - WITH THE PROVIDERS IT DISCLOSES (ISR-01 0256, DEC-18 /
+//   * installs it through the operator function cognition_private.install_consent_text_v2 (0258; 0235's act with the
+//     providers named) - the only way a text enters the catalogue - WITH THE PROVIDERS IT DISCLOSES (ISR-01 0258, DEC-18 /
 //     B-3: COGNITIVE_ANALYSIS_V1 names OpenAI, so its version records {OPENAI}; the API refuses, before any data is sent,
 //     every cognitive-analysis call to a provider the consent in force does not name). It refuses unless the approved text
 //     itself names each provider in both languages, and proves, before it commits, that the catalogue now holds exactly
@@ -32,7 +32,7 @@ import pg from 'pg';
 export const CONFIRMATION = 'COGNITIVE_ANALYSIS_V1';
 export const VERSION = 'COGNITIVE_ANALYSIS_V1';
 /**
- * ISR-01 (0256, DEC-18): the providers COGNITIVE_ANALYSIS_V1 discloses («تُعالج النصوص والمعرفة المستخلصة منها بواسطة OpenAI»),
+ * ISR-01 (0258, DEC-18): the providers COGNITIVE_ANALYSIS_V1 discloses («تُعالج النصوص والمعرفة المستخلصة منها بواسطة OpenAI»),
  * each with the name the approved text must carry in both languages. A version naming another provider is a new text,
  * through the Copy Gate.
  */
