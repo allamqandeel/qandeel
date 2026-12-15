@@ -80,7 +80,10 @@ function systemBack() {
   };
 }
 
-const understandingRequests = (h: IntegrationHarness) => h.http.calls.filter((request) => request.url.includes('/understanding'));
+// ISR-01 (DEC-01): the cognitive-analysis consent (/understanding/consent) is a separate read, made when the generation is
+// shown, so the consent screen can ask before the first analysis; it is asserted on its own below and never counts as reading the Understanding.
+const consentRequests = (h: IntegrationHarness) => h.http.calls.filter((request) => request.url.includes('/understanding/consent'));
+const understandingRequests = (h: IntegrationHarness) => h.http.calls.filter((request) => request.url.includes('/understanding') && !request.url.includes('/understanding/consent'));
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -103,6 +106,8 @@ describe('E2E-D-14 — QANDEEL Understanding, a depth of Personal QANDEEL (P4-C1
     expect(style(row).flexDirection).toBe(LANGUAGE === 'ar' ? 'row-reverse' : 'row');
     // Nothing is read until the reader opens it.
     expect(understandingRequests(h)).toEqual([]);
+    // The consent: one read, the owner's own credential, no user id, no write.
+    expect(consentRequests(h).map((request) => [request.method, request.authorization, request.url])).toEqual([['GET', 'Bearer token-a', 'https://api.example.test/v1/understanding/consent']]);
     h.dispose();
   });
 

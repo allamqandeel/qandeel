@@ -27,3 +27,17 @@ export type { UnderstandingDiscussionStripProps } from './UnderstandingDiscussio
 export { UnderstandingDiscussionStrip } from './UnderstandingDiscussionStrip';
 export type { UnderstandingShareResult, UnderstandingSurfaceProps } from './UnderstandingSurface';
 export { UNDERSTANDING_SURFACE_TEST_ID, UnderstandingSurface } from './UnderstandingSurface';
+// ISR-01 (DEC-01): the cognitive-analysis consent screen and its management on this surface.
+export type {
+  CognitiveConsentCommand,
+  CognitiveConsentController,
+  CognitiveConsentControllerOptions,
+  CognitiveConsentControllerState,
+} from './cognitive-consent-controller';
+export { consentScreenShown, createCognitiveConsentController } from './cognitive-consent-controller';
+export type { CognitiveConsentCopy } from './consent-copy';
+export { COGNITIVE_CONSENT_BUTTONS, cognitiveConsentCopy, consentTextParts } from './consent-copy';
+export type { CognitiveConsentScreenProps } from './CognitiveConsentScreen';
+export { CONSENT_SCREEN_TEST_ID, CognitiveConsentScreen } from './CognitiveConsentScreen';
+export type { CognitiveConsentSectionProps } from './CognitiveConsentSection';
+export { CONSENT_SETTINGS_TEST_ID, CognitiveConsentSection } from './CognitiveConsentSection';
