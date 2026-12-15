@@ -370,8 +370,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-23` | ISR-01 Live Attention: an Evaluation Already in Flight at a Mode Change May Still Be Paid Once Before the Next Committed Turn Stops the Lane (Its Result Is Refused by the Commit Fence) — Cost Only | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-PROD-15` | ISR-01 ARC 1 Deploy Order: the API Requires Migrations `0258` and Later Applied First; Without Them Its Checks Fail Closed | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-24` | ISR-01 Provider Refusal Classification Residue (`0260`): the LEGACY Semantic Chain Records a Consent Refusal as `PROVIDER_REJECTED`, and Live Attention Backs Off on It as `PROVIDER_FAILED` | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-25` | ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-25` | ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
 
 ---
 
@@ -8172,12 +8172,26 @@ its pull request). Nothing here authorizes implementation (BG-07).
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before the cognitive-analysis consent is activated (an activation blocker).
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** A Reading resting only on topics or Memories kept by an open run is barred in every reader until the
   run ends, proven against a reference written out from the tables, with a negative control.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure integration (2026-12-15; local, effective from the merge of
 its pull request). Nothing here authorizes implementation (BG-07).
+
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 Closure, package d6 (2026-12-15; local, effective from the merge of its pull request):*
+the exit criterion is met by migration `0263` ([record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row for `0263`).
+1. The one definition of the derived Readings (`0249` / `0262`) also starts from every barred topic (`0259`'s
+   `barred_subjects_v1`: the topic marks, the owner-deletion closures, an open run's kept topics). A Reading resting only
+   on barred topics or Memories is barred in every reader of the one relation until the run ends; a Reading with a live
+   Memory or an unbarred topic is not. `verify-migration-0263` E1 proves it equal, on 16 seeded random worlds, to a
+   reference written out from the tables; its negative control N1 removes the edit and the reference catches it.
+2. The readers that did not read the topic bar now do: the live attention context, the reply's topic resolver, the
+   session map (the topic unnamed, its Reading withheld) and a topic's conversations page. The verifier's reader audit
+   lists every reader of topic-derived knowledge and checks its bar call. Scenario K1 shows each one hiding the kept topic
+   while the run is open and showing it again after the run (DEC-14). N2–N5 are each reader's negative control.
+3. An erased topic's Reading is erased with it and stays barred (K2); a forgotten topic's Reading is barred at once (K3).
+Tombstoned under BG-08.
 
 ---
 
@@ -8193,12 +8207,24 @@ its pull request). Nothing here authorizes implementation (BG-07).
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `LOW`.
 - **Due point.** Before `0261` is applied to a hosted database.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** Resuming an `ACTIVE` call re-checks the current voice consent, or the hosted install ends open
   calls first, proven with a negative control.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure integration (2026-12-15; local, effective from the merge of
 its pull request). Nothing here authorizes implementation (BG-07).
+
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 Closure, package d6 (2026-12-15; local, effective from the merge of its pull request):*
+the exit criterion is met by migration `0264` ([record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row for `0264`).
+The resume authority (`server_resume_call_v1`) now checks consent to the current voice text for a call that has been
+`ACTIVE`, as begin (`0189`) and activation (`0191`) do. Without it the call ends through the one end path
+(`SERVER_ENDED`, its recording sealed), and the resume answers `CONSENT_REQUIRED`. The API refuses `CONSENT_REQUIRED`
+before it opens media or the recognizer, so no audio reaches the speech provider. The phone shows the existing notice
+(LC-16) and its existing V5 consent sheet before the next call; no copy was added. The call's queue order, permits and
+latency rules are unchanged. `verify-migration-0264` proves it with a V4-only person's `ACTIVE` call when V5 becomes
+current, then a new call after the person agrees to V5. Its negative control removes the check. The API's
+`live-call.connection.spec` covers the same case with its own negative control.
+Tombstoned under BG-08.
 
 ---
 
@@ -8206,10 +8232,10 @@ its pull request). Nothing here authorizes implementation (BG-07).
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 73 |
+| `DEFERRED — OWNED` | 71 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 34 |
-| `CLOSED — TOMBSTONE` | 56 |
+| `CLOSED — TOMBSTONE` | 58 |
 | **Total** | **173** |
 
 | Severity | Count |
@@ -8220,6 +8246,11 @@ its pull request). Nothing here authorizes implementation (BG-07).
 | `LOW` | 12 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure package d6, 2026-12-15; local, effective from the merge of its
+pull request):* 173 items (173 before). Tombstoned under BG-08 (2, each was `DEFERRED — OWNED`): `QAN-BL-INTEL-25`
+(`HIGH`, migration `0263`) and `QAN-BL-VOICE-22` (`LOW`, migration `0264`). None admitted or re-owned; no severity
+changed. Counted mechanically from the §4 index, one row per ID: 71 / 10 / 34 / 58 by status, 2 / 81 / 78 / 12 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure integration, 2026-12-15; local, effective from the merge of its
 pull request):* 173 items (170 before). Admitted under BG-06 (3, each `DEFERRED — OWNED`): `QAN-BL-INTEL-25` (`HIGH`),
@@ -10863,6 +10894,12 @@ At the closure preparation:
   - `QAN-BL-VOICE-22` (`LOW`; `INTEL-SEMANTIC-REVIEW-01`; before `0261` is hosted): resuming an `ACTIVE` call does not
     re-check the voice consent.
 - **Index after this change: 173 items; 73 / 10 / 34 / 56 by status, 2 / 81 / 78 / 12 by severity.**
+- **Tombstoned by the G2 Closure package d6 (BG-08; local, effective from the merge of its pull request):**
+  - `QAN-BL-INTEL-25` (`HIGH`): migration `0263` bars a Reading resting only on barred topics or Memories in every reader
+    until the run ends, and the four readers that did not read the topic bar now do.
+  - `QAN-BL-VOICE-22` (`LOW`): migration `0264`'s resume authority checks consent to the current voice text, and
+    refuses `CONSENT_REQUIRED` without it, before any audio reaches the speech provider.
+- **Index after package d6: 173 items; 71 / 10 / 34 / 58 by status, 2 / 81 / 78 / 12 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

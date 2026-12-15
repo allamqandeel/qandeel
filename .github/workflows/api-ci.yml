@@ -1860,6 +1860,19 @@ jobs:
       # distinct reviewer, evidence integrity through the fence, no restart of the stopped writer). Seven negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 exact derived bar and reviewed operator repair (0262) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:derived-bar-repair
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure d6 (0263, QAN-BL-INTEL-25): the derived-Reading bar also starts from every
+      # barred topic (an open run's kept topics included) - a Reading resting only on barred topics or Memories is barred in
+      # every reader until the run ends; the live attention context, the reply's topic resolver, the session map and a topic's
+      # conversations page read the topic bar; the reader audit; after the run a kept topic's knowledge returns, an erased one's
+      # never does; live = the table reference on 16 random worlds. Five negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 topic-derived bar (0263) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:topic-derived-bar
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure d6 (0264, QAN-BL-VOICE-22): resuming a call that has been ACTIVE re-checks
+      # consent to the current voice text, as begin and activation do; without it the call ends and the resume answers
+      # CONSENT_REQUIRED (no epoch move, nothing for the recognizer); after agreeing to the current text a call resumes. One
+      # negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 resume consent re-check (0264) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:resume-consent
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
