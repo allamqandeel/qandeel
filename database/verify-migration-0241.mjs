@@ -8,7 +8,7 @@
 //       records, enabled, for FAILED_OWED under SHADOW / ACTIVE only
 //   C1  the present path reads no mode: every function that reads a person's activation mode is one of the new path's
 //       (0235's mode functions, 0238's writer and SHADOW comparison, 0239's reader, 0240's episode reader, 0241, 0242's
-//       revision writer, 0243's mode gate of unified retrieval); with 0251 (DEC-10) also the STOP of the present writer
+//       revision writer, 0243's mode gate of unified retrieval); with 0252 (DEC-10) also the STOP of the present writer
 //       under ACTIVE / HELD (read by 0236's fences) and the trigger that records owed evidence while HELD
 //   H1  ACTIVE: the third failure within the window puts the responsibility in HELD - one event (AUTOMATIC_HOLD,
 //       REPEATED_FAILURE), one content-free AUTOMATIC_HOLD record naming the three failure records; a later failure adds nothing
@@ -66,9 +66,9 @@ const RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', '
 const SERVER = ['public.server_record_cognitive_failure_v1(uuid,jsonb)', 'public.server_owed_cognitive_work_v1(uuid,text,integer)'];
 const HOLD_FN = 'cognition_private.hold_on_repeated_failure_v1(uuid,text,boolean)';
 const OWED_FN = SERVER[1];
-// ISR-01 0251 (DEC-10) adds the two mode readers of the HELD semantics: the present writer's stop (read by 0236's fences)
-// and the owed-evidence trigger. They are listed only once 0251 is installed (see owedEvidenceInstalled).
-const MODE_READERS_0251 = ['cognition_private.legacy_writer_stopped_v1', 'cognition_private.record_held_evidence_owed_v1'];
+// ISR-01 0252 (DEC-10) adds the two mode readers of the HELD semantics: the present writer's stop (read by 0236's fences)
+// and the owed-evidence trigger. They are listed only once 0252 is installed (see owedEvidenceInstalled).
+const MODE_READERS_0252 = ['cognition_private.legacy_writer_stopped_v1', 'cognition_private.record_held_evidence_owed_v1'];
 const MODE_READERS = ['cognition_private.change_mode_v1', 'cognition_private.hold_on_repeated_failure_v1', 'cognition_private.knowledge_mode_active_v1',
   'cognition_private.shadow_legacy_identity_ownership_v1',
   'public.server_activation_mode_v1', 'public.server_hold_cognitive_responsibility_v1', 'public.server_read_conversation_episodes_v1', 'public.server_read_unit_hearing_v1',
@@ -241,7 +241,7 @@ const generic = async (u, record) => (await server('SELECT public.server_record_
 const owed = async (u, responsibility = 'INTERPRETATION') =>
   server(`SELECT decision_id, decision_kind, outcome, subject_ids FROM ${OWED_FN.replace('(uuid,text,integer)', '')}($1, $2, 100)`, [u, responsibility]);
 const owedItems = async (u, responsibility) => (await owed(u, responsibility)).map((r) => r.subject_ids[0]);
-/** ISR-01 0251 (DEC-10): whether a person's turn committed during HELD is recorded as owed work (and the legacy writer stops). */
+/** ISR-01 0252 (DEC-10): whether a person's turn committed during HELD is recorded as owed work (and the legacy writer stops). */
 const owedEvidenceInstalled = async () => (await one("SELECT to_regprocedure('cognition_private.record_held_evidence_owed_v1()') IS NOT NULL AS x")).x;
 
 // ---------------------------------------------------------------------------------------------- evidence items (0238)
@@ -323,7 +323,7 @@ async function catalogue(report) {
   await report.section('C1 the present path reads no mode: every function reading a person\'s mode is the new path\'s', async () => {
     const readers = (await rows(`SELECT DISTINCT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                   WHERE p.prosrc ~ 'activation_modes|server_activation_mode_v1' ORDER BY 1`)).map((r) => r.f);
-    assert.deepEqual(readers, [...MODE_READERS, ...(await owedEvidenceInstalled() ? MODE_READERS_0251 : [])].sort(), 'a mode change can change only what these functions do');
+    assert.deepEqual(readers, [...MODE_READERS, ...(await owedEvidenceInstalled() ? MODE_READERS_0252 : [])].sort(), 'a mode change can change only what these functions do');
   });
 }
 
@@ -546,7 +546,7 @@ async function automaticHold(report) {
     assert.equal((await record(u, item([ref(o1)], { responsibility: 'CONSOLIDATION', itemKind: 'MEMORY_FACT' }))).outcome, 'HELD_OWED');
     const reads = await count('SELECT count(*) FROM cognition_private.decision_record_reads WHERE user_id = $1', [u]);
     const list = await owed(u);
-    // ISR-01 0251 (DEC-10): the person's turn committed while INTERPRETATION was HELD is owed too (EVIDENCE_OWED).
+    // ISR-01 0252 (DEC-10): the person's turn committed while INTERPRETATION was HELD is owed too (EVIDENCE_OWED).
     const evidenceOwed = await owedEvidenceInstalled();
     assert.deepEqual(list.map((r) => [r.subject_ids[0], r.outcome]), [[e2.itemId, 'HELD_OWED'], [e3.itemId, 'HELD_OWED'], ...(evidenceOwed ? [[o1.turn, 'HELD_OWED']] : [])],
       'oldest first; one entry per item (the redelivered e2 once); a record without an item is not offered; another responsibility\'s apart');
@@ -591,7 +591,7 @@ async function drills(report) {
     // HELD -> ACTIVE by the documented act; the owed work oldest first.
     await setMode(u, 'INTERPRETATION', 'ACTIVE', 'OPERATOR_REACTIVATION');
     const list = await owed(u);
-    // ISR-01 0251 (DEC-10): the person's turns committed while HELD are owed as evidence (EVIDENCE_OWED), before the items
+    // ISR-01 0252 (DEC-10): the person's turns committed while HELD are owed as evidence (EVIDENCE_OWED), before the items
     // the new writer was asked for afterwards; processing one is recording its outcome under its kind.
     const evidenceOwed = await owedEvidenceInstalled();
     assert.deepEqual(list.map((r) => r.subject_ids[0]), [e3.itemId, ...(evidenceOwed ? [u4.turn, u5.turn] : []), e4.itemId, e5.itemId], 'the owed work, oldest first');
@@ -610,7 +610,7 @@ async function drills(report) {
     const outcomes = await rows(`SELECT outcome, count(*)::int n FROM cognition_private.decision_records WHERE user_id = $1 AND responsibility = 'INTERPRETATION'
                                   GROUP BY outcome ORDER BY outcome`, [u]);
     assert.deepEqual(outcomes, [{ outcome: 'APPLIED', n: evidenceOwed ? 7 : 5 }, { outcome: 'FAILED_OWED', n: 3 }, { outcome: 'HELD_OWED', n: evidenceOwed ? 4 : 2 }],
-      'the decision records show what was owed and what was done (4 items + the hold, and with 0251 the two owed turns)');
+      'the decision records show what was owed and what was done (4 items + the hold, and with 0252 the two owed turns)');
   });
 
   await report.section('A1-R2 corrections made, then rollback: the rollback writes only the mode; knowledge and corrections stay; nothing rebuilt [foundation scope]', async () => {

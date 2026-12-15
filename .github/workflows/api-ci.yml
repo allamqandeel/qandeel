@@ -1764,7 +1764,7 @@ jobs:
       # corrections, deletions and consents continue; the person's turns committed while HELD are owed and offered after the
       # operator's recovery; owed work survives the retention prune; hearing of paused evidence never becomes analysis; five
       # negative controls (each mechanism disabled in place inside a rolled-back transaction).
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 HELD semantics (0251) against real PostgreSQL
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 HELD semantics (0252) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:held-semantics
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

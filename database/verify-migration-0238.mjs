@@ -25,7 +25,7 @@
 //   L1  THE LEGACY PATH UNCHANGED: under LEGACY the present exchange chain and the present identity decisions write
 //       exactly the rows they wrote before and nothing of 0238; under SHADOW the same rows, plus one content-free comparison
 //       per identity decision (A1-G3 on real use: REJECTED when it rests on QANDEEL's units only); none under ACTIVE, where
-//       (with 0251, DEC-10 / §9.3) the present writer of INTERPRETATION is stopped: the units commit uncertain, nothing more
+//       (with 0252, DEC-10 / §9.3) the present writer of INTERPRETATION is stopped: the units commit uncertain, nothing more
 //   R1  a TOPIC erasure (0237) erases the topic's identity decision and the item about it, whole, with their references;
 //       an item citing only the units the erasure suppresses, and an unrelated item, are kept; the units are kept
 //   R2  a CONVERSATION erasure (0237) erases every item begun in it or citing only its units, whole; one ALSO citing another
@@ -466,16 +466,16 @@ async function behaviour(report) {
 // ------------------------------------------------------------------------------------------------------- the legacy path
 async function legacy(report) {
   await report.section('L1 LEGACY unchanged; SHADOW: the same rows plus one comparison per identity decision (A1-G3 on real use); ACTIVE: none', async () => {
-    // ISR-01 0251 (DEC-10; §9.3 "ACTIVE: ... present judges for that responsibility stop"): once 0251 is installed the present
+    // ISR-01 0252 (DEC-10; §9.3 "ACTIVE: ... present judges for that responsibility stop"): once 0252 is installed the present
     // writer of INTERPRETATION writes nothing under ACTIVE - the exchange chain commits its units with the provider-free
-    // uncertain outcome and a present identity decision is refused (verify-migration-0251.mjs proves the rule in full).
+    // uncertain outcome and a present identity decision is refused (verify-migration-0252.mjs proves the rule in full).
     const legacyStopped = async (mode) => mode === 'ACTIVE'
       && (await one("SELECT to_regprocedure('cognition_private.legacy_writer_stopped_v1(uuid,text)') IS NOT NULL AS x")).x;
     const stoppedNow = async (work) => {
       let error = null;
       try { await work(); } catch (e) { error = e; }
       assert.deepEqual([error?.code, error?.message, error?.detail], ['55000', 'COGNITION_KNOWLEDGE_DISCARDED', 'DISCARD_LEGACY_WRITER_STOPPED'],
-        'ACTIVE: the present writer is stopped (0251)');
+        'ACTIVE: the present writer is stopped (0252)');
     };
     const run = async (mode) => {
       const u = await person();
@@ -508,8 +508,8 @@ async function legacy(report) {
     for (const other of [shadowRun, activeRun]) {
       if (other.stopped) {
         const shape = (chain, functions) => chain.map((r) => [r.source_role, r.committed_text, r.session_position, functions ?? r.functions, r.thread_rows]);
-        assert.deepEqual(shape(other.chain), shape(legacyRun.chain, ['FUNCTION_UNRESOLVED']), 'ACTIVE (0251): the units commit; the present interpretation does not');
-        assert.deepEqual(other.identities, [[], []], 'ACTIVE (0251): the present identity decisions are not written');
+        assert.deepEqual(shape(other.chain), shape(legacyRun.chain, ['FUNCTION_UNRESOLVED']), 'ACTIVE (0252): the units commit; the present interpretation does not');
+        assert.deepEqual(other.identities, [[], []], 'ACTIVE (0252): the present identity decisions are not written');
       } else {
         assert.deepEqual(other.chain, legacyRun.chain, 'the present exchange chain writes the same rows in every mode');
         assert.deepEqual(other.identities, legacyRun.identities, 'the present identity decisions are written exactly as under LEGACY');

@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0251 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.6): the HELD SEMANTICS of the
+// Real-PostgreSQL verifier for migration 0252 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.6): the HELD SEMANTICS of the
 // Product Owner's DEC-10 and DEC-03, and DEC-08 (technical data recorded during a pause never becomes analysis).
 // Synthetic data only: no provider is called and no text of any real conversation exists in this file.
 //
@@ -83,7 +83,7 @@ async function replica(work) {
   await q("SET LOCAL session_replication_role = 'replica'");
   try { await work(); await q('COMMIT'); } catch (e) { await q('ROLLBACK'); throw e; }
 }
-/** The refusal of a stopped present writer (0251), or of the 0236 fence with `detail`; nothing it began is kept. */
+/** The refusal of a stopped present writer (0252), or of the 0236 fence with `detail`; nothing it began is kept. */
 async function refused(work, detail = 'DISCARD_LEGACY_WRITER_STOPPED') {
   let error = null;
   try { await work(); } catch (e) { error = e; }
@@ -259,7 +259,7 @@ const leftBy = (e) => one(`SELECT (SELECT count(*)::int FROM public.conversation
       WHERE u.source_turn_id IN ($1, $2) AND f.functions = ARRAY['FUNCTION_UNRESOLVED']::text[]) AS uncertain`, [e.userTurn, e.assistantTurn]);
 
 // ------------------------------------------------------------------------------------------ modes, failures, owed work
-const setMode = (u, responsibility, mode, reason = 'VERIFY_0251') =>
+const setMode = (u, responsibility, mode, reason = 'VERIFY_0252') =>
   q('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [u, responsibility, mode, reason]);
 const modeOf = async (u, responsibility = 'INTERPRETATION') => (await server('SELECT mode FROM public.server_activation_mode_v1($1, $2)', [u, responsibility]))[0].mode;
 async function fail(u, responsibility = 'INTERPRETATION', mode = 'ACTIVE', item = randomUUID()) {
@@ -274,7 +274,7 @@ const owedOf = async (u, responsibility = 'INTERPRETATION') => (await owed(u, re
 const settle = (u, responsibility, kind, subject) => generic(u, { responsibility, mode: 'ACTIVE', decisionKind: kind, outcome: 'APPLIED', subjectIds: [subject] });
 const ref = (unit, owner = 'STATED') => ({ cuId: unit.id, owner });
 const item = (references, extra = {}) => ({ itemId: randomUUID(), responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_FACT',
-  promptVersion: 'verify-0251-v1', references, ...extra });
+  promptVersion: 'verify-0252-v1', references, ...extra });
 const record = async (u, it) => (await server('SELECT outcome, reason_code, item_id FROM public.server_record_evidence_item_v1($1, $2::jsonb)', [u, JSON.stringify(it)]))[0];
 const itemsOf = async (u) => (await rows('SELECT id FROM cognition_private.evidence_items WHERE user_id = $1 ORDER BY id', [u])).map((r) => r.id);
 const recordsOf = (u, kind) => rows(`SELECT responsibility, mode, outcome, reason_code AS reason, subject_ids, consent_epoch IS NOT NULL AS epoch
@@ -320,14 +320,14 @@ async function catalogue(report) {
     assert.match(trig[0].def, /AFTER INSERT ON public\.conversation_turns FOR EACH ROW WHEN \(\(new\.role = 'USER'::text\)\)/u, 'after the turn commits; the person\'s turns only');
     const src = async (fn) => (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
     const fence = await src(FENCE);
-    assert.ok(fence.indexOf('THEN RETURN NEW; END IF;') < fence.indexOf('ISR-01 (0251, DEC-10)'), 'the person\'s own act is exempt before the stop');
+    assert.ok(fence.indexOf('THEN RETURN NEW; END IF;') < fence.indexOf('ISR-01 (0252, DEC-10)'), 'the person\'s own act is exempt before the stop');
     assert.ok(fence.indexOf('DETAIL = v_outcome') < fence.indexOf('DISCARD_LEGACY_WRITER_STOPPED'), 'the stop follows the 0236 fence');
-    assert.ok((await src(INLINE)).includes('ISR-01 (0251, DEC-10)'));
+    assert.ok((await src(INLINE)).includes('ISR-01 (0252, DEC-10)'));
     assert.match(await src('public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)'), /ISR-01 \(0236\)[\s\S]*thread_understanding_fence_v1/u, '0236\'s inline fence kept');
     const hearingSrc = await src(HEARING);
     for (const kept of ["IF v_mode NOT IN ('SHADOW', 'ACTIVE') THEN RETURN; END IF;", 'cognition_private.heard_recording_gone_v1(vs.recording_id)',
-      "NOT cognition_private.subject_barred_v1(p_user_id, 'UNIT', h.unit_id)", 'ISR-01 (0251, DEC-08)']) assert.ok(hearingSrc.includes(kept), `hearing reader: ${kept}`);
-    assert.ok((await src(PRUNE)).includes('ISR-01 (0251, DEC-10)'));
+      "NOT cognition_private.subject_barred_v1(p_user_id, 'UNIT', h.unit_id)", 'ISR-01 (0252, DEC-08)']) assert.ok(hearingSrc.includes(kept), `hearing reader: ${kept}`);
+    assert.ok((await src(PRUNE)).includes('ISR-01 (0252, DEC-10)'));
     // The map names only fenced tables of the present path, by the contract's "Replaced" column; the new path's tables none.
     const mapped = await rows(`SELECT DISTINCT t.tgrelid::regclass::text r, cognition_private.legacy_writer_responsibility_v1(n.nspname || '.' || c.relname) resp
       FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -534,7 +534,7 @@ async function dec03(report) {
     for (let i = 0; i < 5; i += 1) await fail(u, 'READING_FORMATION');
     assert.equal(await modeOf(u), 'ACTIVE', 'failures of READING_FORMATION do not count for INTERPRETATION');
     assert.equal((await fail(u)).held, true, 'the third INTERPRETATION failure holds');
-    await q("SELECT * FROM cognition_private.operator_set_hold_policy_v1('INTERPRETATION', 5, 3600, 'VERIFY_0251')");
+    await q("SELECT * FROM cognition_private.operator_set_hold_policy_v1('INTERPRETATION', 5, 3600, 'VERIFY_0252')");
     try {
       const v = await person();
       await setMode(v, 'INTERPRETATION', 'ACTIVE');
@@ -612,7 +612,7 @@ async function dec08(report) {
     await resume(u);
     const [after] = await units(u, s, ['USER']);
     assert.deepEqual((await recordsOf(u, 'EVIDENCE_OWED')).map((r) => r.subject_ids[0]), [after.turn], 'only the permitted turn is owed');
-    await setMode(u, 'INTERPRETATION', 'LEGACY', 'VERIFY_0251');
+    await setMode(u, 'INTERPRETATION', 'LEGACY', 'VERIFY_0252');
     await refused(() => q(`INSERT INTO public.conversation_unit_focus_semantics (cu_id, focus_commit_batch_id, user_id, session_id, session_position, same_sp_event_sequence,
         functions, sequence_position) VALUES ($1, gen_random_uuid(), $2, $3, $4, 1, ARRAY['INFORM_REPORT'], 'UNMARKED')`, [during.id, u, s, during.sp]), 'DISCARD_NOT_PERMITTED');
   });
@@ -713,11 +713,11 @@ async function erase(label = 'E1') {
   }
 }
 
-runVerifier('0251', async (setStage) => {
+runVerifier('0252', async (setStage) => {
   await a.connect(); await b.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '120s'");
   await b.query("SET lock_timeout = '20s'");
-  const report = createScenarioReport('0251', {
+  const report = createScenarioReport('0252', {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); await q("SET statement_timeout = '120s'").catch(() => undefined); },
   });
