@@ -3,7 +3,7 @@
 import * as sensitive from './sensitive-inference';
 import {
   checkSensitiveInference, SENSITIVE_CATEGORIES, SENSITIVE_INFERENCE_INSTRUCTION, SENSITIVE_INFERENCE_REASON,
-  SENSITIVE_INFERENCE_RULE_VERSION, SENSITIVE_MATTERS, TOPIC_NAME_SENSITIVE_REPAIR,
+  SENSITIVE_INFERENCE_RULE_VERSION, SENSITIVE_MATTERS,
 } from './sensitive-inference';
 import { recordSensitiveInferenceRejections, sensitiveFreeRetrievalKeys, SENSITIVE_INFERENCE_DECISION_KIND } from './sensitive-inference-decisions';
 import { HypothesisGenerationService } from '../hypothesis/hypothesis-generation.service';
@@ -11,9 +11,6 @@ import { validateHypothesisCandidate } from '../hypothesis/hypothesis-generation
 import type { HypothesisCandidateProposal, HypothesisGenerationRequest } from '../hypothesis/hypothesis-generation.types';
 import type { HypothesisRecord } from '../hypothesis/hypothesis.types';
 import type { EvidenceItem } from '../memory/evidence.types';
-import { readThreadUnderstanding } from '../thread-establishment/thread-understanding';
-import { parseAttentionAnswer, ATTENTION_INSTRUCTIONS } from '../live-attention/brain-attention-evaluator';
-import type { AttentionEvaluationInput } from '../live-attention/provisional-attention.types';
 
 const E1 = 'memory:22222222-2222-4222-8222-222222222222';
 const E2 = 'memory:33333333-3333-4333-8333-333333333333';
@@ -45,8 +42,7 @@ describe('ISR-01 B-4: the category source and the formation rule', () => {
     expect(SENSITIVE_INFERENCE_REASON).toBe('SENSITIVE_INFERENCE_NOT_STATED');
   });
 
-  it('every knowledge-forming role carries the rule in its instruction', () => {
-    expect(ATTENTION_INSTRUCTIONS).toContain(SENSITIVE_INFERENCE_INSTRUCTION);
+  it('the formation rule names the promise; each knowledge-forming role spec asserts it carries the rule', () => {
     expect(SENSITIVE_INFERENCE_INSTRUCTION).toContain('that they did not state themselves');
   });
 });
@@ -139,28 +135,5 @@ describe('ISR-01 B-4: hypothesis formation (server validation before storage)', 
   it('drops only the Retrieval Keys that name an unstated sensitive matter', () => {
     expect(sensitiveFreeRetrievalKeys(['late nights', 'depression', 'سهر', 'اكتئاب'], ['I sleep at 3 am.'])).toEqual(['late nights', 'سهر']);
     expect(sensitiveFreeRetrievalKeys(['diabetes', 'lunch'], ['I have diabetes.'])).toEqual(['diabetes', 'lunch']);
-  });
-});
-
-describe('ISR-01 B-4: topic names and live labels', () => {
-  it('a topic name naming an unstated sensitive matter is dropped (the person\'s words name the topic); a stated one stays', () => {
-    const inferred = readThreadUnderstanding('اكتئاب ما بعد الشغل', [], [], ['بقيت تعبان قوي بعد الشغل']);
-    expect(inferred).toEqual({ topicName: null, relatedTopics: [], repairs: [TOPIC_NAME_SENSITIVE_REPAIR] });
-    expect(readThreadUnderstanding('رحلة علاج السكري', [], [], ['عندي سكري ومتابع مع دكتور']).topicName).toBe('رحلة علاج السكري');
-    expect(readThreadUnderstanding('Job search', [], [], ['I am looking for a job']).topicName).toBe('Job search');
-  });
-
-  it('a live SET whose label names an unstated sensitive matter is dropped, the rest of the answer kept', () => {
-    const input: AttentionEvaluationInput = {
-      track: 'USER', priorText: '', carryRequired: false, contextCarry: null, openSubjects: [], foldedSubjects: [], threads: [],
-      newEvidence: [{ seq: 1, text: 'I am exhausted every morning and work is piling up' }],
-    } as unknown as AttentionEvaluationInput;
-    const answer = JSON.stringify({ contextCarry: null, developments: [
-      { op: 'SET', subjectKey: 'mood', label: 'Possible depression', kind: 'CONCERN', confidence: 'LOW', threadRef: null, dependsOnSeq: 1 },
-      { op: 'SET', subjectKey: 'work-load', label: 'Work piling up', kind: 'TOPIC', confidence: 'HIGH', threadRef: null, dependsOnSeq: 1 },
-    ] });
-    expect(parseAttentionAnswer(answer, input)?.developments.map((d) => d.subjectKey)).toEqual(['work-load']);
-    const stated = { ...input, newEvidence: [{ seq: 1, text: 'my depression is back and work is piling up' }] } as AttentionEvaluationInput;
-    expect(parseAttentionAnswer(answer, stated)?.developments.map((d) => d.subjectKey)).toEqual(['mood', 'work-load']);
   });
 });
