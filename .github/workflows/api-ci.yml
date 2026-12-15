@@ -1812,7 +1812,13 @@ jobs:
       # the server end path and refuses every late result; eight negative controls; account erasure.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 knowledge identity (0256) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:knowledge-identity
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0258, provisional number): B-1 the SET-BASED read bar - one inlinable
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0257): B-3 / DEC-18 the providers of a consent version and the
+      # per-person coverage the API asks before every cognitive-analysis provider call; DEC-17 erase-now without prior consent
+      # through 0237 (barred at the commit, no withdrawal invented); DEC-19 a resume under an older version is refused. The
+      # catalogue stays EMPTY; N1-N6 disable one live clause each inside a rolled-back transaction.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider binding, erase-now and resume rule (0257) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:provider-binding
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0258): B-1 the SET-BASED read bar - one inlinable
       # relation of the person's barred ids (with 0255's excluded sensitive inferences and 0256's open-run kept topics /
       # Memories), anti-joined once per query by every reader that barred per item, and by the reply's topic names; the per-item
       # functions defined over it. Old and new bar (the old re-derived from the declared edits) identical on an exhaustive

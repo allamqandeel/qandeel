@@ -6,13 +6,19 @@
  *     controls that state allows:
  *       GRANTED_CURRENT       pause · withdraw · delete all the knowledge now
  *       PAUSED                resume · withdraw · delete all the knowledge now   ("paused" is stated, contract §4.3)
- *       NOT_GRANTED           «أوافق» / «لا أوافق الآن» — the person is asked again here (presentation rule)
+ *       PAUSED, newer text    «أوافق» to the CURRENT text (it resumes the analysis under it) · withdraw · delete   (DEC-19:
+ *                             the consent is obtained BEFORE resuming; the server refuses a resume under the old version)
+ *       NOT_GRANTED           «أوافق» / «لا أوافق الآن» — the person is asked again here (presentation rule) · delete all
+ *                             the knowledge now, while QANDEEL holds some (DEC-17: no consent is needed to erase)
  *       VERSION_NOT_CURRENT   «أوافق» / «لا أوافق الآن» · withdraw · delete all the knowledge now
  *       WITHDRAWN             «أوافق» (renewal) · delete all the knowledge now, until it is erased; the erasure date
+ *   - ISR-01 (DEC-17): while no text is installed (the transition) the text and the consent controls are absent, and only
+ *     "delete all the knowledge now" is offered, while QANDEEL holds some understanding of the person (or its request is
+ *     being carried out); a never-granted person's confirmation does not speak of a withdrawal.
  *   - withdraw and delete are consequential: each first shows its consequence in place, then its confirm and «إلغاء»;
  *   - every answer is read back from the server; a lost answer says T-14's network sentence and the same act may be asked
  *     again (the same command).
- * Nothing is shown while no text is installed (the transition) or while the state cannot be read.
+ * Nothing is shown while the state cannot be read, nor in the transition when QANDEEL holds nothing of the person.
  */
 import { useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
@@ -40,13 +46,28 @@ export function consentDay(instant: string, language: ChromeLanguage): string {
   }
 }
 
+/** ISR-01 (DEC-19): paused under an older version while a newer text is current - resuming needs the new text's consent. */
+export function pausedUnderOlderVersion(view: CognitiveConsentView): boolean {
+  return view.state === 'PAUSED' && view.text !== null && view.grantedVersion !== view.text.version;
+}
+
+/** ISR-01 (DEC-17): the person never granted (the transition, or no decision on the installed text). */
+const neverGranted = (view: CognitiveConsentView) => view.state === 'GATE_NOT_INSTALLED' || view.state === 'NOT_GRANTED';
+
 /** The person's state, in one line. */
 export function consentStateLine(view: CognitiveConsentView, copy: CognitiveConsentCopy, language: ChromeLanguage): string {
+  if (neverGranted(view)) {
+    // DEC-17: a request being carried out (or done, while nothing is held again) is stated without any withdrawal.
+    if (view.erasure === 'ERASING') return copy.stateRequestErasing;
+    if (view.erasure === 'BLOCKED') return copy.stateRequestBlocked;
+    if (view.erasure === 'ERASED' && !view.hasUnderstanding) return copy.stateRequestErased;
+    return view.state === 'GATE_NOT_INSTALLED' ? copy.stateUnderstandingHeld : copy.stateNotGranted;
+  }
   switch (view.state) {
     case 'GRANTED_CURRENT':
       return copy.stateOn;
     case 'PAUSED':
-      return copy.statePaused;
+      return pausedUnderOlderVersion(view) ? copy.statePausedNewVersion : copy.statePaused;
     case 'VERSION_NOT_CURRENT':
       return copy.stateNewVersion;
     case 'WITHDRAWN':
@@ -75,14 +96,20 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
   const copy = cognitiveConsentCopy(language);
   const writing: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
   const view = state.view;
-  if (state.read !== 'READY' || view === null || view.text === null) return null;
+  if (state.read !== 'READY' || view === null) return null;
+  // DEC-17: the transition shows the erase entry alone, and only while something is held or the request is under way.
+  if (view.text === null && !(view.state === 'GATE_NOT_INSTALLED' && (view.hasUnderstanding || view.erasure !== null))) return null;
   const busy = state.pending !== null;
-  const asking = view.state === 'NOT_GRANTED' || view.state === 'VERSION_NOT_CURRENT';
+  const asking = view.text !== null && (view.state === 'NOT_GRANTED' || view.state === 'VERSION_NOT_CURRENT');
+  // DEC-19: paused under an older text - the choice is to agree to the current text (which resumes); never a plain resume.
+  const renewing = pausedUnderOlderVersion(view);
   const erased = view.state === 'WITHDRAWN' && view.erasure === 'ERASED';
   const canPause = view.state === 'GRANTED_CURRENT';
-  const canResume = view.state === 'PAUSED';
+  const canResume = view.state === 'PAUSED' && !renewing;
   const canWithdraw = view.state === 'GRANTED_CURRENT' || view.state === 'PAUSED' || view.state === 'VERSION_NOT_CURRENT';
-  const canErase = canWithdraw || (view.state === 'WITHDRAWN' && view.erasure !== 'ERASED' && view.erasure !== 'ERASING');
+  // DEC-17: a person who never granted may delete what QANDEEL holds, at any time (not while a request is under way).
+  const canEraseNeverGranted = neverGranted(view) && view.hasUnderstanding && view.erasure !== 'ERASING';
+  const canErase = canWithdraw || canEraseNeverGranted || (view.state === 'WITHDRAWN' && view.erasure !== 'ERASED' && view.erasure !== 'ERASING');
   const failed = state.failed !== null && state.failed !== 'DEFER';
 
   const action = (label: string, testID: string, onPress: () => void) => (
@@ -95,7 +122,7 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
   const confirm = (kind: Exclude<Confirming, null>) => {
     const [body, label, run] = kind === 'WITHDRAW'
       ? [copy.withdrawConfirmBody, copy.withdrawConfirm, controller.withdraw]
-      : [copy.eraseConfirmBody, copy.eraseConfirm, controller.eraseNow];
+      : [neverGranted(view) ? copy.eraseNeverGrantedConfirmBody : copy.eraseConfirmBody, copy.eraseConfirm, controller.eraseNow];
     return (
       <View testID={`${CONSENT_SETTINGS_TEST_ID}-confirm-${kind.toLowerCase()}`} style={{ paddingTop: 8 }}>
         <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingBottom: 4, writingDirection: writing }}>
@@ -111,7 +138,9 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
 
   return (
     <View testID={CONSENT_SETTINGS_TEST_ID} style={{ paddingTop: 16, paddingBottom: 8 }}>
-      <ConsentText text={language === 'ar' ? view.text.ar : view.text.en} language={language} palette={palette} testID={`${CONSENT_SETTINGS_TEST_ID}-text`} />
+      {view.text !== null ? (
+        <ConsentText text={language === 'ar' ? view.text.ar : view.text.en} language={language} palette={palette} testID={`${CONSENT_SETTINGS_TEST_ID}-text`} />
+      ) : null}
       <Text testID={`${CONSENT_SETTINGS_TEST_ID}-state`} accessibilityLiveRegion="polite"
         style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 16, paddingBottom: 8, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
         {consentStateLine(view, copy, language)}
@@ -122,7 +151,7 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
           {copy.failed}
         </Text>
       ) : null}
-      {asking || view.state === 'WITHDRAWN' ? (
+      {asking || renewing || (view.text !== null && view.state === 'WITHDRAWN') ? (
         <ConsentChoice copy={copy} language={language} palette={palette} busy={busy} testID={`${CONSENT_SETTINGS_TEST_ID}-choice`}
           showDecline={asking && !declinedHere}
           onAccept={() => { if (!busy) void controller.agree(); }}

@@ -59,7 +59,7 @@ const EN = 'Title\n\nFirst paragraph';
 const digest = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
 const VIEW = {
   consentState: 'NOT_GRANTED', grantedVersion: null, currentVersion: 'COGNITIVE_ANALYSIS_V1', understandingActive: false, knowledgeInUse: false,
-  erasureDueAt: null, erasure: null, askNow: true,
+  erasureDueAt: null, erasure: null, askNow: true, hasUnderstanding: false,
   text: { version: 'COGNITIVE_ANALYSIS_V1', ar: AR, en: EN, arSha256: digest(AR), enSha256: digest(EN) },
 };
 const C = '22222222-2222-4222-8222-222222222222';
@@ -79,14 +79,14 @@ describe('ISR-01 consent — the transport', () => {
     const { api, requests } = client({ status: 200, body: VIEW });
     await expect(api.readConsent()).resolves.toEqual({ kind: 'READ', view: {
       state: 'NOT_GRANTED', grantedVersion: null, currentVersion: 'COGNITIVE_ANALYSIS_V1', understandingActive: false, knowledgeInUse: false,
-      erasureDueAt: null, erasure: null, askNow: true, text: { version: 'COGNITIVE_ANALYSIS_V1', ar: AR, en: EN },
+      erasureDueAt: null, erasure: null, askNow: true, hasUnderstanding: false, text: { version: 'COGNITIVE_ANALYSIS_V1', ar: AR, en: EN },
     } });
     expect(requests).toEqual([{ url: 'https://api.example.test/v1/understanding/consent', method: 'GET', body: undefined }]);
   });
 
-  it('the transition: no text, nobody asked', async () => {
-    const read = await client({ status: 200, body: { ...VIEW, consentState: 'GATE_NOT_INSTALLED', currentVersion: null, askNow: false, text: null } }).api.readConsent();
-    expect(read.kind === 'READ' && read.view.text === null && !read.view.askNow).toBe(true);
+  it('the transition: no text, nobody asked; whether understanding is held (DEC-17)', async () => {
+    const read = await client({ status: 200, body: { ...VIEW, consentState: 'GATE_NOT_INSTALLED', currentVersion: null, askNow: false, text: null, hasUnderstanding: true } }).api.readConsent();
+    expect(read.kind === 'READ' && read.view.text === null && !read.view.askNow && read.view.hasUnderstanding).toBe(true);
   });
 
   it.each([
@@ -100,6 +100,9 @@ describe('ISR-01 consent — the transport', () => {
     ['a malformed digest', { ...VIEW, text: { ...VIEW.text, arSha256: 'x' } }],
     ['an unknown erasure', { ...VIEW, erasure: 'GONE' }],
     ['a malformed due date', { ...VIEW, erasureDueAt: 'tomorrow' }],
+    // ISR-01 (0257, DEC-17): whether understanding is held is a boolean, always present.
+    ['a missing hasUnderstanding', (({ hasUnderstanding, ...rest }) => rest)(VIEW)],
+    ['a mistyped hasUnderstanding', { ...VIEW, hasUnderstanding: 'yes' }],
   ])('refuses %s', async (_, body) => {
     await expect(client({ status: 200, body }).api.readConsent()).resolves.toEqual({ kind: 'UNAVAILABLE' });
   });
@@ -125,6 +128,9 @@ describe('ISR-01 consent — the transport', () => {
     await expect(client({ status: 503, body: {} }).api.consentAct('withdraw', C)).resolves.toBe('FAILED');
     await expect(client({ status: 200, body: { outcome: 'RESUMED' } }).api.consentAct('pause', C)).resolves.toBe('FAILED');
     await expect(client({ status: 200, body: { outcome: 'ERASED', extra: 1 } }).api.consentAct('erase', C)).resolves.toBe('FAILED');
+    // ISR-01 (0257): NOT_GRANTED is no longer an erase answer (DEC-17); VERSION_NOT_CURRENT is a typed resume answer (DEC-19).
+    await expect(client({ status: 200, body: { outcome: 'NOT_GRANTED' } }).api.consentAct('erase', C)).resolves.toBe('FAILED');
+    await expect(client({ status: 200, body: { outcome: 'VERSION_NOT_CURRENT' } }).api.consentAct('resume', C)).resolves.toBe('VERSION_NOT_CURRENT');
     await expect(client({ status: 200, body: { outcome: 'GRANTED' } }).api.grantConsent('not-a-command', 'COGNITIVE_ANALYSIS_V1')).resolves.toBe('FAILED');
   });
 });

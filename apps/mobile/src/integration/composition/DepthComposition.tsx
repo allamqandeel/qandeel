@@ -95,7 +95,7 @@ import { saveExportVoices } from '../../settings/export-file';
 import { ConversationOpening, FirstUseGate } from '../../account';
 import { AnalysisAppearanceScope, AppearanceStatusBar } from '../../appearance';
 import { SettingsSurface } from '../../settings';
-import { CognitiveConsentScreen, UnderstandingDiscussionStrip, UnderstandingEntry, UnderstandingSurface, type UnderstandingShareResult } from '../../understanding';
+import { CognitiveConsentScreen, consentScreenPlaceAllows, UnderstandingDiscussionStrip, UnderstandingEntry, UnderstandingSurface, type UnderstandingShareResult } from '../../understanding';
 import { IntroductionsEntry, IntroductionsSurface, ProposalsSurface } from '../../introductions';
 import { ActivityEntry, ActivitySurface, AttentionStrip, CallSafeStrip, type ProductSurface } from '../../activity';
 import { CallLine, useCallSurface, type CallRecordCompanion } from '../../call';
@@ -1107,7 +1107,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
           <PermissionEducationSheet language={locale.language} insets={edges} onAllow={() => void push.allow()} onNotNow={() => push.notNow()} />
         ) : null}
         {/* ISR-01 (DEC-01) — the consent screen, before the first analysis: never at the Analysis depth, over a call or Replay. */}
-        {!education && depth === 'CONVERSATION' && onSignOut !== undefined && !playerOpen && !callLive && !understandingShown ? (
+        {consentScreenPlaceAllows({ depth, signedIn: onSignOut !== undefined, educationShown: education, replayOpen: playerOpen, callLive, understandingShown }) ? (
           <CognitiveConsentScreen controller={runtime.cognitiveConsent} language={locale.language} insets={edges} />
         ) : null}
       </View>

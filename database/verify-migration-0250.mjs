@@ -20,7 +20,10 @@
 //       stops at the commit (read filter empty, an earlier epoch's write discarded), 0237's consent-erasure scope erased in
 //       the same transaction, the account / evidence / explicit Memory kept, the view says ERASED; a repeat is the same run
 //   X2  from WITHDRAWN (30 days pending): the due time is brought forward, the withdrawal's one run is reused, ERASED
-//   X3  NOT_GRANTED (never granted): NOT_GRANTED, nothing erased, no act recorded (the reported gap)
+//   X3  NOT_GRANTED (never granted): the existing knowledge is erased now through 0237 (DEC-17, migration 0257; proven in
+//       full by verify-migration-0257.mjs) - no withdrawal is invented: the state stays NOT_GRANTED
+//       RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): the
+//       reported gap (NOT_GRANTED, nothing erased) is closed by 0257; the scenario now pins the closed behaviour.
 //   X4  a command id spent on another act or another person: COMMAND_CONFLICT, nothing happens
 //   X5  RACE: a renewal sent while the erase command holds the lock waits; the erasure stands, consent is granted after
 //   N1  NEGATIVE CONTROL: without the deferral clause the person who said "Not now" would be asked again at once
@@ -232,7 +235,10 @@ async function catalogue(report) {
     assert.deepEqual({ state: v.consent_state, current: v.current_version, ar: v.text_ar, en: v.text_en, ask: v.ask_now, erasure: v.erasure_state },
       { state: 'GATE_NOT_INSTALLED', current: null, ar: null, en: null, ask: false, erasure: null });
     assert.equal(await defer(u), 'VERSION_NOT_CURRENT', 'nothing to defer while nothing is installed');
-    assert.equal((await eraseNow(u)).outcome, 'NOT_GRANTED', 'nothing to withdraw while nothing was granted');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): a
+    // person who never granted may erase now (0257); with nothing held the run is ERASED at once and no withdrawal exists.
+    assert.equal((await eraseNow(u)).outcome, 'ERASED', 'never granted: erased now, nothing withdrawn (DEC-17)');
+    assert.equal((await view(u)).consent_state, 'GATE_NOT_INSTALLED', 'still in the transition: no consent was withdrawn');
   });
 }
 
@@ -375,14 +381,18 @@ async function eraseNowScenarios(report) {
     assert.equal(await count("SELECT count(*) FROM cognition_private.erasure_runs WHERE user_id = $1 AND origin = 'CONSENT_ERASURE'", [u]), 1);
   });
 
-  await report.section('X3 NOT_GRANTED (never granted): NOT_GRANTED, nothing erased, no act (the reported gap)', async () => {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): the
+  // reported gap is closed by 0257 - a person who never granted erases their existing knowledge now; no withdrawal.
+  await report.section('X3 NOT_GRANTED (never granted): erased now through 0237, no withdrawal invented (DEC-17, 0257)', async () => {
     const u = await person();
     const k = await knowledgeOf(u);
     const r = await eraseNow(u);
-    assert.deepEqual([r.outcome, r.run_state], ['NOT_GRANTED', null]);
-    assert.deepEqual(await derived(k), ALL_DERIVED);
-    assert.equal(await events(u), 0);
-    assert.equal(await count('SELECT count(*) FROM cognition_private.erasure_runs WHERE user_id = $1', [u]), 0);
+    assert.deepEqual([r.outcome, r.run_state, r.withdrawn_at], ['ERASED', 'ERASED', null]);
+    assert.deepEqual(await derived(k), NONE_DERIVED);
+    assert.deepEqual(await keptOf(k), KEPT);
+    assert.equal(await count("SELECT count(*) FROM cognition_private.consent_events WHERE user_id = $1 AND act = 'ERASE'", [u]), 1, "the person's act");
+    assert.equal(await count("SELECT count(*) FROM cognition_private.consent_events WHERE user_id = $1 AND act = 'WITHDRAW'", [u]), 0, 'no withdrawal');
+    assert.equal((await view(u)).consent_state, 'NOT_GRANTED');
   });
 
   await report.section('X4 a command id spent on another act or another person: COMMAND_CONFLICT, nothing happens', async () => {

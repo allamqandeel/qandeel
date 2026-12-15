@@ -34,7 +34,7 @@ export type {
   CognitiveConsentControllerOptions,
   CognitiveConsentControllerState,
 } from './cognitive-consent-controller';
-export { consentScreenShown, createCognitiveConsentController } from './cognitive-consent-controller';
+export { consentScreenPlaceAllows, consentScreenShown, createCognitiveConsentController } from './cognitive-consent-controller';
 export type { CognitiveConsentCopy } from './consent-copy';
 export { COGNITIVE_CONSENT_BUTTONS, cognitiveConsentCopy, consentTextParts } from './consent-copy';
 export type { CognitiveConsentScreenProps } from './CognitiveConsentScreen';

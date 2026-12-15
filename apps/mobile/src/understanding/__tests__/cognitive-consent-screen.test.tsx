@@ -15,7 +15,7 @@ import { AppearanceProvider, createAppearanceAuthority, createEphemeralAppearanc
 import type { ChromeLanguage } from '../../orientation-chrome';
 import type { CognitiveConsentActOutcome, CognitiveConsentTransport, CognitiveConsentView, UnderstandingListOutcome } from '../../runtime-entry';
 import {
-  CONSENT_SCREEN_TEST_ID, CONSENT_SETTINGS_TEST_ID, CognitiveConsentScreen, UnderstandingSurface, cognitiveConsentCopy, consentScreenShown,
+  CONSENT_SCREEN_TEST_ID, CONSENT_SETTINGS_TEST_ID, CognitiveConsentScreen, UnderstandingSurface, cognitiveConsentCopy, consentScreenPlaceAllows, consentScreenShown,
   createCognitiveConsentController, createUnderstandingController,
 } from '..';
 import { consentDay } from '../CognitiveConsentSection';
@@ -36,8 +36,12 @@ const INSETS = { top: 44, right: 0, bottom: 34, left: 0 };
 const flush = () => new Promise((r) => setImmediate(r));
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
-/** The server (0250), scripted: the catalogue, the person's head, the deferral, the erasure. */
-function server(initial: { installed?: boolean } = {}) {
+/**
+ * The server (0250 + 0257), scripted: the catalogue, the person's head, the deferral, the erasure, whether understanding is
+ * held (DEC-17: a never-granted person's erase keeps NOT_GRANTED; DEC-19: a resume under an older version is refused).
+ */
+function server(initial: { installed?: boolean; held?: boolean } = {}) {
+  let held = initial.held === true;
   let text: { version: string; ar: string; en: string } | null = initial.installed === false ? null : { version: V1, ...APPROVED };
   let head: { state: 'NOT_GRANTED' | 'GRANTED' | 'PAUSED' | 'WITHDRAWN'; version: string | null; due: string | null; erasure: CognitiveConsentView['erasure'] } =
     { state: 'NOT_GRANTED', version: null, due: null, erasure: null };
@@ -56,7 +60,7 @@ function server(initial: { installed?: boolean } = {}) {
       state, grantedVersion: head.version, currentVersion: text?.version ?? null,
       understandingActive: state === 'GRANTED_CURRENT' || state === 'GATE_NOT_INSTALLED', knowledgeInUse: state !== 'WITHDRAWN' && state !== 'NOT_GRANTED',
       erasureDueAt: head.due, erasure: head.erasure,
-      askNow: text !== null && (state === 'NOT_GRANTED' || state === 'VERSION_NOT_CURRENT') && deferred !== text.version, text,
+      askNow: text !== null && (state === 'NOT_GRANTED' || state === 'VERSION_NOT_CURRENT') && deferred !== text.version, hasUnderstanding: held, text,
     };
   };
   const answer = (act: string, outcome: () => CognitiveConsentActOutcome): CognitiveConsentActOutcome => (failNext[0] === act ? (failNext.shift(), 'FAILED') : outcome());
@@ -79,8 +83,15 @@ function server(initial: { installed?: boolean } = {}) {
       calls.push({ act, commandId });
       return answer(act, () => {
         if (act === 'pause') { head = { ...head, state: 'PAUSED' }; return 'PAUSED'; }
-        if (act === 'resume') { head = { ...head, state: 'GRANTED' }; return 'RESUMED'; }
+        if (act === 'resume') {
+          if (head.state !== 'PAUSED') return 'NOT_PAUSED';
+          if (text !== null && text.version !== head.version) return 'VERSION_NOT_CURRENT';
+          head = { ...head, state: 'GRANTED' };
+          return 'RESUMED';
+        }
         if (act === 'withdraw') { head = { state: 'WITHDRAWN', version: null, due: '2027-01-14T10:00:00Z', erasure: null }; return 'WITHDRAWN'; }
+        held = false;
+        if (head.state === 'NOT_GRANTED') { head = { ...head, erasure: 'ERASED' }; return 'ERASED'; }
         head = { state: 'WITHDRAWN', version: null, due: '2026-12-15T10:00:00.000001Z', erasure: 'ERASED' };
         return 'ERASED';
       });
@@ -90,6 +101,7 @@ function server(initial: { installed?: boolean } = {}) {
     transport, calls,
     failNext: (act: string) => failNext.push(act),
     grantNow: () => { head = { state: 'GRANTED', version: text?.version ?? null, due: null, erasure: null }; },
+    pauseNow: () => { head = { ...head, state: 'PAUSED' }; },
     installV2: () => { text = { version: V2, ...V2_TEXT }; },
   };
 }
@@ -251,6 +263,21 @@ describe.each(['ar', 'en'] as const)('%s — the consent screen', (language) => 
     expect(view.queryByTestId(CONSENT_SCREEN_TEST_ID)).toBeNull();
   });
 
+  // ISR-01 DEC-19: no automatic re-ask after a withdrawal; a pause is respected even when a newer text is installed (the
+  // person is asked only where they manage the consent).
+  it('DEC-19 withdrawn, or paused under an older text: never asked by the screen', async () => {
+    const withdrawn = server();
+    withdrawn.grantNow();
+    await withdrawn.transport.consentAct('withdraw', '11111111-1111-4111-8111-111111111111');
+    withdrawn.installV2();
+    expect((await screen(language, withdrawn)).view.queryByTestId(CONSENT_SCREEN_TEST_ID)).toBeNull();
+    const paused = server();
+    paused.grantNow();
+    paused.pauseNow();
+    paused.installV2();
+    expect((await screen(language, paused)).view.queryByTestId(CONSENT_SCREEN_TEST_ID)).toBeNull();
+  });
+
   it('a NEW version: the person who granted is asked again, with the new text', async () => {
     const granted = server();
     granted.grantNow();
@@ -268,6 +295,19 @@ describe.each(['ar', 'en'] as const)('%s — the consent screen', (language) => 
     declined.installV2();
     await act(async () => { b.consent.refresh(); await flush(); });
     expect(renderedText(b.view, `${CONSENT_SCREEN_TEST_ID}-text`)).toBe(V2_TEXT[language]);
+  });
+});
+
+describe('ISR-01 DEC-19 — where the consent screen may appear', () => {
+  const HOME = { depth: 'CONVERSATION', signedIn: true, educationShown: false, replayOpen: false, callLive: false, understandingShown: false } as const;
+  it('only over the Conversation of a signed-in person; never over the Analysis, a live call, Replay, Understanding or the education', () => {
+    expect(consentScreenPlaceAllows(HOME)).toBe(true);
+    expect(consentScreenPlaceAllows({ ...HOME, depth: 'ANALYSIS' })).toBe(false);
+    expect(consentScreenPlaceAllows({ ...HOME, callLive: true })).toBe(false);
+    expect(consentScreenPlaceAllows({ ...HOME, replayOpen: true })).toBe(false);
+    expect(consentScreenPlaceAllows({ ...HOME, understandingShown: true })).toBe(false);
+    expect(consentScreenPlaceAllows({ ...HOME, educationShown: true })).toBe(false);
+    expect(consentScreenPlaceAllows({ ...HOME, signedIn: false })).toBe(false);
   });
 });
 
@@ -345,6 +385,64 @@ describe.each(['ar', 'en'] as const)('%s — the management on the Understanding
     expect(fake.calls).toEqual([{ act: 'erase', commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u) }]);
     expect(state(view)).toBe(copy.stateErased);
     expect(view.queryByTestId(`${S}-erase`)).toBeNull();
+  });
+
+  // ISR-01 ARC 1 Final Corrective Round — DEC-17: erase without prior consent.
+  it('DEC-17 the transition, understanding held: only "delete all the knowledge now"; its consequence speaks of no withdrawal; then deleted', async () => {
+    const fake = server({ installed: false, held: true });
+    const { view } = await surface(language, fake);
+    expect(state(view)).toBe(copy.stateUnderstandingHeld);
+    expect(view.queryByTestId(`${S}-text-title`)).toBeNull();
+    for (const absent of ['choice-accept', 'choice-decline', 'pause', 'resume', 'withdraw']) expect(view.queryByTestId(`${S}-${absent}`)).toBeNull();
+    await press(view, `${S}-erase`);
+    expect(view.getByText(copy.eraseNeverGrantedConfirmBody)).toBeTruthy();
+    expect(view.queryByText(copy.eraseConfirmBody)).toBeNull();
+    expect(fake.calls).toEqual([]);
+    await press(view, `${S}-confirm-erase-yes`);
+    expect(fake.calls).toEqual([{ act: 'erase', commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u) }]);
+    expect(state(view)).toBe(copy.stateRequestErased);
+    expect(view.queryByTestId(`${S}-erase`)).toBeNull();
+  });
+
+  it('DEC-17 a text installed and never granted, understanding held: asked here AND "delete all the knowledge now" beside it', async () => {
+    const fake = server({ held: true });
+    const { view } = await surface(language, fake);
+    expect(state(view)).toBe(copy.stateNotGranted);
+    expect(view.getByTestId(`${S}-choice-accept`)).toBeTruthy();
+    expect(view.queryByTestId(`${S}-withdraw`)).toBeNull();
+    await press(view, `${S}-erase`);
+    expect(view.getByText(copy.eraseNeverGrantedConfirmBody)).toBeTruthy();
+    await press(view, `${S}-confirm-erase-yes`);
+    expect(state(view)).toBe(copy.stateRequestErased);
+    expect(view.queryByTestId(`${S}-erase`)).toBeNull();
+    expect(view.getByTestId(`${S}-choice-accept`)).toBeTruthy();
+  });
+
+  it('DEC-17 never granted and nothing held: no delete control', async () => {
+    const { view } = await surface(language, server({ held: false }));
+    expect(view.queryByTestId(`${S}-erase`)).toBeNull();
+  });
+
+  // DEC-19: a resume while a newer version is current needs that version's consent first.
+  it('DEC-19 paused, then a new text: no plain resume; «I agree» to the NEW text (no "Not now"), which resumes the analysis', async () => {
+    const fake = server();
+    fake.grantNow();
+    fake.pauseNow();
+    fake.installV2();
+    const { view, consent } = await surface(language, fake);
+    expect(state(view)).toBe(copy.statePausedNewVersion);
+    expect(renderedText(view, `${S}-text`)).toBe(V2_TEXT[language]);
+    expect(view.queryByTestId(`${S}-resume`)).toBeNull();
+    expect(view.queryByTestId(`${S}-choice-decline`)).toBeNull();
+    expect(view.getByTestId(`${S}-withdraw`)).toBeTruthy();
+    // The server refuses a resume under the old version (typed), and nothing changes.
+    let outcome: CognitiveConsentActOutcome | null = null;
+    await act(async () => { outcome = await consent.resume(); await flush(); });
+    expect(outcome).toBe('VERSION_NOT_CURRENT');
+    expect(state(view)).toBe(copy.statePausedNewVersion);
+    await press(view, `${S}-choice-accept`);
+    expect(fake.calls.filter((c) => c.act === 'grant')).toEqual([{ act: 'grant', commandId: expect.any(String), version: V2 }]);
+    expect(state(view)).toBe(copy.stateOn);
   });
 
   it('a new version: the granted person is told the text changed and asked here, beside withdraw and delete', async () => {
