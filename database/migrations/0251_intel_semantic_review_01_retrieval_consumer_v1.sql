@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0250 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1, WP1.7: UNIFIED RETRIEVAL completed - the KNOWLEDGE EMBEDDING INDEX
+-- 0251 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1, WP1.7: UNIFIED RETRIEVAL completed - the KNOWLEDGE EMBEDDING INDEX
 --        WORKER's claim, the stage's kinds and paused-lineage refusal, and the ONE CONSUMER (the reply's Reading context)
 --        switched to the unified search under ACTIVE only.
 --
@@ -103,7 +103,7 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. TWO COUNTED EDITS OF 0243's WORK READER AND WRITER
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.isr01_0250_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0251_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -113,7 +113,7 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0250: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0251: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
@@ -121,23 +121,23 @@ BEGIN
 END$$;
 
 -- 4-1. The work reader: the stage's kinds only; never an item resting on a paused-period turn.
-SELECT pg_temp.isr01_0250_edit('public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0251_edit('public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$   WHERE NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)
 $e$,
     'to', $e$   WHERE NOT cognition_private.knowledge_item_barred_v1(p_user_id, i.item_kind, i.item_id, i.session_id)
-     -- ISR-01 (0250): the stage's kinds only (no episode digest before WP2.2); never an item resting on a paused-period turn.
+     -- ISR-01 (0251): the stage's kinds only (no episode digest before WP2.2); never an item resting on a paused-period turn.
      AND i.item_kind = ANY (cognition_private.knowledge_index_stage_kinds_v1())
      AND NOT cognition_private.knowledge_item_paused_lineage_v1(p_user_id, i.item_kind, i.item_id)
 $e$)));
 
 -- 4-2. The writer: the fence receives the item's lineage (a paused-period turn is DISCARDED_NOT_PERMITTED).
-SELECT pg_temp.isr01_0250_edit('public.server_record_knowledge_embedding_v1(uuid,text,bigint,text,uuid,text,integer,text,real[])', jsonb_build_array(
+SELECT pg_temp.isr01_0251_edit('public.server_record_knowledge_embedding_v1(uuid,text,bigint,text,uuid,text,integer,text,real[])', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  v_fence := cognition_private.evidence_fence_v1(p_user_id, '{}'::uuid[], '{}'::uuid[],$e$,
-    'to', $e$  -- ISR-01 (0250): the item's lineage reaches the fence (never a paused-period turn).
+    'to', $e$  -- ISR-01 (0251): the item's lineage reaches the fence (never a paused-period turn).
   v_fence := cognition_private.evidence_fence_v1(p_user_id, '{}'::uuid[], cognition_private.knowledge_item_lineage_v1(p_user_id, p_item_kind, p_item_id),$e$)));
-DROP FUNCTION pg_temp.isr01_0250_edit(regprocedure, jsonb);
+DROP FUNCTION pg_temp.isr01_0251_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. THE CLAIM
@@ -313,11 +313,11 @@ DECLARE
   v_work text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)'::regprocedure);
   v_writer text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_record_knowledge_embedding_v1(uuid,text,bigint,text,uuid,text,integer,text,real[])'::regprocedure);
 BEGIN
-  -- 0250's own edits.
+  -- 0251's own edits.
   IF v_work NOT LIKE '%AND i.item_kind = ANY (cognition_private.knowledge_index_stage_kinds_v1())%'
      OR v_work NOT LIKE '%AND NOT cognition_private.knowledge_item_paused_lineage_v1(p_user_id, i.item_kind, i.item_id)%'
      OR v_writer NOT LIKE '%cognition_private.evidence_fence_v1(p_user_id, ''{}''::uuid[], cognition_private.knowledge_item_lineage_v1(p_user_id, p_item_kind, p_item_id),%' THEN
-    RAISE EXCEPTION 'ISR-01 0250: the work reader or the writer lacks its 0250 edit';
+    RAISE EXCEPTION 'ISR-01 0251: the work reader or the writer lacks its 0251 edit';
   END IF;
   -- 0243's lines, unchanged: the mode check, the analysis gate, the bars, the current-digest test, the epoch, the
   -- per-item serialisation, the digest dedupe.
@@ -330,7 +330,7 @@ BEGIN
      OR v_writer NOT LIKE '%IF v_item.content_sha256 <> p_content_sha256 THEN RETURN QUERY SELECT ''STALE''::text; RETURN; END IF;%'
      OR v_writer NOT LIKE '%pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(''knowledge-embedding:''%'
      OR v_writer NOT LIKE '%RETURN QUERY SELECT ''DUPLICATE''::text; RETURN;%' THEN
-    RAISE EXCEPTION 'ISR-01 0250: an 0243 line of the work reader or the writer is missing';
+    RAISE EXCEPTION 'ISR-01 0251: an 0243 line of the work reader or the writer is missing';
   END IF;
   -- 0237's live erasure still carries every earlier counted edit (0238 / 0239 / 0240 / 0242 / 0243).
   IF NOT (SELECT bool_and(p.prosrc LIKE '%cognition_private.erase_knowledge_embeddings_v1(%' OR p.prosrc LIKE '%cognition_private.erasure_embedding_targeted_v1(%')
@@ -340,26 +340,26 @@ BEGIN
                      AND p.prosrc LIKE '%cognition_private.erasure_evidence_items_v1(%') FROM pg_proc p
            WHERE p.oid IN ('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
                            'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)'::regprocedure)) THEN
-    RAISE EXCEPTION 'ISR-01 0250: the 0237 erasure lost an earlier edit (0238 / 0239 / 0240 / 0242 / 0243)';
+    RAISE EXCEPTION 'ISR-01 0251: the 0237 erasure lost an earlier edit (0238 / 0239 / 0240 / 0242 / 0243)';
   END IF;
   -- 0236's write fence on the knowledge vectors, and the search STABLE (candidates only).
   IF (SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O'
         AND t.tgrelid = 'cognition_private.knowledge_embeddings'::regclass
         AND t.tgfoid = 'cognition_private.knowledge_write_fence_v1()'::regprocedure) <> 1
      OR (SELECT p.provolatile FROM pg_proc p WHERE p.oid = 'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)'::regprocedure) <> 's' THEN
-    RAISE EXCEPTION 'ISR-01 0250: the knowledge vectors lost their write fence, or the consumer is not STABLE';
+    RAISE EXCEPTION 'ISR-01 0251: the knowledge vectors lost their write fence, or the consumer is not STABLE';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_class c WHERE c.relnamespace = 'cognition_private'::regnamespace AND c.relkind = 'r'
               AND (NOT c.relrowsecurity OR pg_get_userbyid(c.relowner) <> 'postgres')) THEN
-    RAISE EXCEPTION 'ISR-01 0250: a cognition table is not default-deny';
+    RAISE EXCEPTION 'ISR-01 0251: a cognition table is not default-deny';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0250: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0251: an application role executes a cognition_private internal';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
                AND c.conrelid::regclass::text NOT IN (SELECT g.relation FROM account_erasure_private.coverage_registry g)) THEN
-    RAISE EXCEPTION 'ISR-01 0250: a relation referencing the account is unregistered';
+    RAISE EXCEPTION 'ISR-01 0251: a relation referencing the account is unregistered';
   END IF;
 END$$;

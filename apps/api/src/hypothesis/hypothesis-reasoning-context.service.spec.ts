@@ -585,10 +585,10 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
   });
 });
 
-// ISR-01 WP1.7 (migration 0250) - ONE ENGINE per person: the reply's Reading context reads the unified search
+// ISR-01 WP1.7 (migration 0251) - ONE ENGINE per person: the reply's Reading context reads the unified search
 // (get_my_unified_reading_context_v1) under ACTIVE only and then never v5; under LEGACY, HELD and an unreadable mode the
 // present read is byte-identical; under SHADOW the present read is supplied and the unified search is only recorded.
-describe('HypothesisReasoningContextService — ISR-01 unified retrieval consumer (0250)', () => {
+describe('HypothesisReasoningContextService — ISR-01 unified retrieval consumer (0251)', () => {
   const evidence = { listEligibleForUser: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<EvidenceService>;
   const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
   const v5 = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({

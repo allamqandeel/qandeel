@@ -149,7 +149,7 @@ describe('ISR-01 WP1.7 runKnowledgeEmbeddingIndexCycle', () => {
   });
 });
 
-describe('ISR-01 WP1.7 (0250) the reply consumer: the mode read, the shared query, the shadow comparison', () => {
+describe('ISR-01 WP1.7 (0251) the reply consumer: the mode read, the shared query, the shadow comparison', () => {
   it('reads the reply retrieval mode; anything unreadable is UNAVAILABLE (never ACTIVE); a malformed person asks nothing', async () => {
     for (const mode of ['LEGACY', 'SHADOW', 'ACTIVE', 'HELD'] as const) {
       expect(await new UnifiedRetrievalService(api(() => [{ responsibility: 'INTERPRETATION', mode }]), null).replyRetrievalMode(U)).toBe(mode);

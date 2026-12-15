@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0250 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 completed: the knowledge
+// Real-PostgreSQL verifier for migration 0251 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 completed: the knowledge
 // embedding index worker's claim, the stage's kinds, the paused-lineage refusal and the ONE retrieval consumer - the reply's
 // unified Reading context under ACTIVE only). It REFUSES to run without pgvector: every meaning scenario uses pgvector's own
 // vector(768), its cosine operator and the real HNSW index. Synthetic data only: no provider is called; the vectors are
@@ -6,7 +6,7 @@
 //
 //   C0  catalogue: the consumer's responsibility (INTERPRETATION, one place) and the stage's kinds; the lease table
 //       default-deny, postgres-owned, registered ACCOUNT_CASCADE; the claim / release / mode read service_role's only; the
-//       consumer authenticated's only and STABLE; 0250's two counted edits present and 0243's lines intact
+//       consumer authenticated's only and STABLE; 0251's two counted edits present and 0243's lines intact
 //   W1  the claim: LEGACY, HELD and a paused person are never claimed; SHADOW and ACTIVE with due work are; nothing due is
 //       not claimed; a held lease is never claimed twice (two concurrent claimers); a released lease is claimable again
 //   W2  the stage's kinds: an episode digest (WP2.2's, simulated inside a rolled-back transaction) is never offered
@@ -94,7 +94,7 @@ async function asPerson(u, sql, v = [], client = a) {
 const command = (fn, u, extra = [], client = b) => client.query(`SELECT * FROM public.${fn}($1, $2${extra.map((_, i) => `, $${i + 3}`).join('')})`, [u, randomUUID(), ...extra]);
 const suppress = async (u, kind, ids, client = b) => (await command('server_suppress_cognitive_subjects_v1', u, [kind, ids], client)).rows[0].outcome;
 const setMode = async (u, mode, responsibility = RESP) => (await one(
-  "SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'VERIFY_0250')", [u, responsibility, mode])).outcome;
+  "SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'VERIFY_0251')", [u, responsibility, mode])).outcome;
 const epochOf = async (u) => Number((await server('SELECT epoch FROM public.server_cognition_begin_v1($1)', [u]))[0].epoch);
 const digestOf = async (u, kind, id) => (await one(`SELECT content_sha256 FROM ${name(ITEMS)}($1, $2, $3)`, [u, kind, id]))?.content_sha256;
 async function record(u, kind, id, vector, { digest = null, epoch = null, client = a } = {}) {
@@ -222,7 +222,7 @@ async function simulateDigestSource(s) {
 async function catalogue(report) {
   await report.section('C0 catalogue: one consumer responsibility, the stage\'s kinds, the lease table default-deny, grants, the counted edits', async () => {
     const ext = await one("SELECT x.extversion v FROM pg_extension x WHERE x.extname = 'vector'");
-    console.log(`[0250] pgvector ${ext.v}`);
+    console.log(`[0251] pgvector ${ext.v}`);
     assert.equal((await one('SELECT cognition_private.reply_retrieval_responsibility_v1() r')).r, RESP);
     assert.deepEqual((await one('SELECT cognition_private.knowledge_index_stage_kinds_v1() k')).k, ['TOPIC_NAME_GIST', 'MEMORY_ITEM', 'READING']);
     const t = await one('SELECT c.relrowsecurity rls, pg_get_userbyid(c.relowner) owner FROM pg_class c WHERE c.oid = $1::regclass', [LEASES]);
@@ -628,17 +628,17 @@ async function removeText() {
   textInstalled = false;
 }
 
-runVerifier('0250', async (setStage) => {
+runVerifier('0251', async (setStage) => {
   await a.connect(); await b.connect(); await c.connect();
   const vector = await a.query("SELECT extversion FROM pg_extension WHERE extname = 'vector'");
-  if (vector.rowCount !== 1) throw new Error('verify-migration-0250 requires the pgvector extension (migration 0216): refusing to run without the real operator');
+  if (vector.rowCount !== 1) throw new Error('verify-migration-0251 requires the pgvector extension (migration 0216): refusing to run without the real operator');
   for (const client of [a, b, c]) {
     pids.set(client, (await client.query('SELECT pg_backend_pid() p')).rows[0].p);
     await client.query("SET lock_timeout = '20s'");
     await client.query("SET statement_timeout = '120s'");
   }
   await installText();
-  const report = createScenarioReport('0250', {
+  const report = createScenarioReport('0251', {
     query: q,
     restore: async () => {
       await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined);

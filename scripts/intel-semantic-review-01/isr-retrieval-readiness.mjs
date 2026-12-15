@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 (migrations 0243 / 0250) - RETRIEVAL READINESS EVIDENCE on real pgvector.
+// INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 (migrations 0243 / 0251) - RETRIEVAL READINESS EVIDENCE on real pgvector.
 //
 // DETERMINISTIC FAKE VECTORS ONLY. No embedding provider is called, no key is read, nothing costs anything: every vector is
 // computed inside PostgreSQL from a fixed sine hash (a clustered synthetic corpus: CLUSTERS centroids, each item its
@@ -86,7 +86,7 @@ async function corpus(size) {
     await q(`INSERT INTO public.reading_retrieval_terms (hypothesis_id, user_id, term)
              SELECT h.id, h.user_id, 'term' || (substr(h.statement, 19)::int % 500) FROM public.hypotheses h WHERE h.user_id = $1`, [p.u]);
     // The vectors, keyed to each item's CURRENT digest (the search joins on it), written with the fence trigger off: this is
-    // a synthetic load, not the writer under test (the writer is verify-migration-0243 / 0250's).
+    // a synthetic load, not the writer under test (the writer is verify-migration-0243 / 0251's).
     await q(`INSERT INTO cognition_private.knowledge_embeddings (user_id, item_kind, item_id, hypothesis_id, embedding_model, dimensions, text_format, content_sha256, embedding)
              SELECT $1, 'READING', i.item_id, i.item_id, $2, $3, 1, i.content_sha256,
                     ${VECTOR_SQL('x.n', '(x.n % ' + CLUSTERS + ')')}::extensions.vector

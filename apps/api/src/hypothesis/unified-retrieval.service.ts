@@ -12,7 +12,7 @@ import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryO
 // never create, bind, merge or split anything (PO-2, CA-02). The database decides (server_unified_retrieval_v1): the
 // person's mode for the consumer's responsibility (LEGACY / HELD answer nothing), the read fence, the relevance cut.
 //
-// ISR-01 WP1.7 completed (migration 0250): the ONE consumer is the reply's Reading context (HypothesisReasoningContextService):
+// ISR-01 WP1.7 completed (migration 0251): the ONE consumer is the reply's Reading context (HypothesisReasoningContextService):
 // under ACTIVE for the person's retrieval responsibility it reads get_my_unified_reading_context_v1 - this engine - INSTEAD of
 // v5; under SHADOW it reads v5 and this service runs the same search beside it for a content-free comparison record only;
 // under LEGACY and HELD nothing here is called but the mode read. The Memory retriever is unchanged. The query vector comes
@@ -23,10 +23,10 @@ import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryO
 export type KnowledgeItemKind = 'TOPIC_NAME_GIST' | 'MEMORY_ITEM' | 'EPISODE_DIGEST' | 'READING';
 export type RetrievalStage = 'WORDS' | 'MEANING' | 'STRUCTURE' | 'TIME';
 const KINDS: ReadonlySet<string> = new Set(['TOPIC_NAME_GIST', 'MEMORY_ITEM', 'EPISODE_DIGEST', 'READING']);
-/** ISR-01 (0250): the kinds stage 1 indexes - topic name, Memory item, Reading; the episode digest is stage 2's (WP2.2). */
+/** ISR-01 (0251): the kinds stage 1 indexes - topic name, Memory item, Reading; the episode digest is stage 2's (WP2.2). */
 export const STAGE_INDEX_KINDS: ReadonlySet<string> = new Set(['TOPIC_NAME_GIST', 'MEMORY_ITEM', 'READING']);
 export const ACTIVATION_MODE_NAMES: ReadonlySet<string> = new Set(['LEGACY', 'SHADOW', 'ACTIVE', 'HELD']);
-/** The reply's retrieval mode (0250 server_reply_retrieval_mode_v1); UNAVAILABLE when unreadable - never ACTIVE then. */
+/** The reply's retrieval mode (0251 server_reply_retrieval_mode_v1); UNAVAILABLE when unreadable - never ACTIVE then. */
 export type ReplyRetrievalMode = 'LEGACY' | 'SHADOW' | 'ACTIVE' | 'HELD' | 'UNAVAILABLE';
 const STAGES: ReadonlySet<string> = new Set(['WORDS', 'MEANING', 'STRUCTURE', 'TIME']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -53,7 +53,7 @@ export interface UnifiedRetrievalRequest {
   readonly anchorThreadId?: string | null;
   readonly anchorSessionId?: string | null;
   readonly since?: Date | null;
-  /** ISR-01 (0250): the turn's ONE query outcome, already computed by the consumer: used as given, nothing is embedded. */
+  /** ISR-01 (0251): the turn's ONE query outcome, already computed by the consumer: used as given, nothing is embedded. */
   readonly query?: ReadingQueryOutcome | null;
 }
 
@@ -175,7 +175,7 @@ export class UnifiedRetrievalService {
   }
 
   /**
-   * ISR-01 (0250): the person's mode for the reply's retrieval (the database names the responsibility, one place). Only
+   * ISR-01 (0251): the person's mode for the reply's retrieval (the database names the responsibility, one place). Only
    * ACTIVE switches the reply to the unified read; an unreadable mode is UNAVAILABLE, and the present read is kept.
    */
   async replyRetrievalMode(userId: string): Promise<ReplyRetrievalMode> {
@@ -190,7 +190,7 @@ export class UnifiedRetrievalService {
   }
 
   /**
-   * ISR-01 (0250) SHADOW (§9.3: "the new path records decision records only; readers as LEGACY"): the unified search the
+   * ISR-01 (0251) SHADOW (§9.3: "the new path records decision records only; readers as LEGACY"): the unified search the
    * reply WOULD read under ACTIVE (the same engine and arguments as get_my_unified_reading_context_v1: Readings, the
    * conversation as the anchor, the turn's one query) is run beside the present read and recorded as ONE content-free
    * decision record (ids and codes: the unified candidates, how many the present read shared). Nothing is supplied from it.
@@ -217,7 +217,7 @@ export class UnifiedRetrievalService {
 }
 
 /**
- * ISR-01 (0250): the responsibility the reply's retrieval and the knowledge index act for - the database's
+ * ISR-01 (0251): the responsibility the reply's retrieval and the knowledge index act for - the database's
  * cognition_private.reply_retrieval_responsibility_v1(), mirrored for the shadow search's own mode check (the database
  * re-checks it; a mismatch would answer nothing, never something else).
  */
@@ -240,7 +240,7 @@ export interface KnowledgeEmbeddingIndexCycle {
 }
 
 /**
- * One person's index cycle for one responsibility (KnowledgeEmbeddingIndexWorker runs it for each claimed person, 0250). EMBED ONCE PER DIGEST: the work
+ * One person's index cycle for one responsibility (KnowledgeEmbeddingIndexWorker runs it for each claimed person, 0251). EMBED ONCE PER DIGEST: the work
  * already marks digests the person has a vector of (recorded with no vector: the database reuses it); every other digest
  * is embedded once, however many items share it, in one call under the person's attribution. The database re-checks the
  * mode, the fences and the epoch the work began with (p_epoch) at each record.
@@ -252,7 +252,7 @@ export async function runKnowledgeEmbeddingIndexCycle(api: UnifiedRetrievalRpc, 
   const work = await api.rpc<KnowledgeEmbeddingWorkItem[]>('server_read_knowledge_embedding_work_v1', {
     p_user_id: options.userId, p_responsibility: options.responsibility, p_embedding_model: model, p_dimensions: dimensions, p_limit: MAX_KNOWLEDGE_EMBEDDING_BATCH,
   });
-  // ISR-01 (0250): a kind outside the stage's (an episode digest before WP2.2) is an integrity failure: nothing is embedded.
+  // ISR-01 (0251): a kind outside the stage's (an episode digest before WP2.2) is an integrity failure: nothing is embedded.
   if (!Array.isArray(work) || work.length > MAX_KNOWLEDGE_EMBEDDING_BATCH || work.some((item) => !STAGE_INDEX_KINDS.has(String(item?.item_kind)) || !UUID.test(String(item?.item_id))
     || typeof item?.embedding_text !== 'string' || item.embedding_text.trim().length === 0 || !SHA.test(String(item?.content_sha256)) || sha256(item.embedding_text) !== item.content_sha256)) {
     throw new Error('KNOWLEDGE_EMBEDDING_WORK_INTEGRITY');

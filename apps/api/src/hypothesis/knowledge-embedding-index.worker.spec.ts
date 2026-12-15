@@ -4,9 +4,9 @@ import { KNOWLEDGE_INDEX_CLAIM_LIMIT, KNOWLEDGE_INDEX_LEASE_SECONDS, KnowledgeEm
 import type { UnifiedRetrievalRpc } from './unified-retrieval.service';
 
 /**
- * ISR-01 WP1.7 (0250) - the knowledge embedding index worker: claim, the consent gate, one cycle per person, release. The
+ * ISR-01 WP1.7 (0251) - the knowledge embedding index worker: claim, the consent gate, one cycle per person, release. The
  * FAKE embedder only (no provider, no key, no cost). The claim, the stage kinds, the paused lineage and the late-write
- * refusal on real PostgreSQL + pgvector are proven by verify-migration-0250.mjs.
+ * refusal on real PostgreSQL + pgvector are proven by verify-migration-0251.mjs.
  */
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';

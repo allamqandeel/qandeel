@@ -8,7 +8,7 @@
 //       records, enabled, for FAILED_OWED under SHADOW / ACTIVE only
 //   C1  the present path reads no mode: every function that reads a person's activation mode is one of the new path's
 //       (0235's mode functions, 0238's writer and SHADOW comparison, 0239's reader, 0240's episode reader, 0241, 0242's
-//       revision writer, 0243's mode gate of unified retrieval, 0250's index claim)
+//       revision writer, 0243's mode gate of unified retrieval, 0251's index claim)
 //   H1  ACTIVE: the third failure within the window puts the responsibility in HELD - one event (AUTOMATIC_HOLD,
 //       REPEATED_FAILURE), one content-free AUTOMATIC_HOLD record naming the three failure records; a later failure adds nothing
 //   H2  SHADOW: the same; HELD stops the new path (the 0238 writer records the work as owed and writes nothing)

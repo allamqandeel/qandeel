@@ -28,7 +28,7 @@ import { HypothesisEvidenceAssociationProviderModule } from './hypothesis-eviden
   // CTKL-01 (0214): the meaning-door query (null when READING_EMBEDDINGS is off) and the Reading embedding index.
   { provide: READING_QUERY_EMBEDDING, useFactory: () => productionReadingQueryEmbedding() },
   { provide: READING_CONTEXT_BUDGETS, useFactory: () => readReadingContextBudgets() }, ReadingEmbeddingIndexWorker,
-  // ISR-01 WP1.7 (0243 / 0250): the unified retrieval (the reply's Reading context under ACTIVE only) and the knowledge
+  // ISR-01 WP1.7 (0243 / 0251): the unified retrieval (the reply's Reading context under ACTIVE only) and the knowledge
   // embedding index worker (claims SHADOW / ACTIVE people only; with every person LEGACY it does nothing).
   UnifiedRetrievalService, KnowledgeEmbeddingIndexWorker], exports: [HypothesisService, UnifiedRetrievalService, HypothesisGenerationService, ConfidenceService, ConfidenceRepository, HypothesisUpdateService, HypothesisReasoningContextService, HypothesisUserSignalRepository, HypothesisGenerationEligibilityService, HypothesisGenerationIntentAuthorityService, HypothesisGenerationIntentExtractionService, HypothesisGenerationRequestAssemblerService, HypothesisEvidenceAssociationAuthorityService, HypothesisCandidateGeneratorProviderModule, HypothesisEvidenceAssociationProviderModule] })
 export class HypothesisModule {}

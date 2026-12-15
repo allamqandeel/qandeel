@@ -1759,13 +1759,13 @@ jobs:
       # tombstones' dry run and operator act; six negative controls; the account erasure.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 FORGET atomicity (0249) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:forget-atomicity
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.7 completed (0250) on REAL pgvector: the knowledge-index worker's claim (only
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.7 completed (0251) on REAL pgvector: the knowledge-index worker's claim (only
       # SHADOW / ACTIVE with due work, one lease per person, two concurrent claimers), the stage's kinds (no episode digest),
       # never a paused-period turn (lineage), late index writes refused (a FORGET, a pause + resume, a withdrawal, a deletion
       # in flight, and the race), the reply's unified Reading context under ACTIVE only (exact and neighbour hits explained,
       # LEGACY / SHADOW / HELD answer nothing while v5 answers, deleted items never returned while their vectors still stand,
       # isolation, dimension 768), seven negative controls, the account erasure. FAKE vectors only.
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 retrieval consumer and index worker (0250) against real PostgreSQL with pgvector
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 retrieval consumer and index worker (0251) against real PostgreSQL with pgvector
         run: npm run verify:intel-semantic-review-01:retrieval-consumer
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

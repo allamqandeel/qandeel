@@ -29,7 +29,7 @@ export class HypothesisReasoningContextService {
     @Optional() @Inject(READING_QUERY_EMBEDDING) private readonly queryEmbedding?: ReadingQueryEmbedding | null,
     // CTKL-01 (0215): the roles' token budgets; the provisional defaults when a caller composes without the module.
     @Optional() @Inject(READING_CONTEXT_BUDGETS) private readonly budgets?: ReadingContextBudgets,
-    // ISR-01 WP1.7 (0250): the unified retrieval - the reply's Reading context under ACTIVE only. Absent where a caller
+    // ISR-01 WP1.7 (0251): the unified retrieval - the reply's Reading context under ACTIVE only. Absent where a caller
     // composes the service without the module (the present read, exactly as before).
     @Optional() private readonly unified?: UnifiedRetrievalService,
   ) {}
@@ -44,7 +44,7 @@ export class HypothesisReasoningContextService {
     // Session), the unchanged current list.
     // CTKL-01 (0214): the turn's words are also embedded once, when an embedder is configured, to open the meaning door; a
     // failure of any kind keeps the lexical doors exactly as they were (DEGRADED), never another model.
-    // ISR-01 WP1.7 (0250) - ONE ENGINE per person: the person's retrieval mode (read beside the turn's embedding, never after
+    // ISR-01 WP1.7 (0251) - ONE ENGINE per person: the person's retrieval mode (read beside the turn's embedding, never after
     // it) chooses the read. ACTIVE: the unified search (get_my_unified_reading_context_v1) INSTEAD of v5, in its own rank
     // order. LEGACY, HELD (DEC-10: reading correct, permitted knowledge continues), SHADOW and an unreadable mode: v5 exactly
     // as before; SHADOW also records, off the reply path, what the unified search would have supplied (never supplied).
@@ -74,7 +74,7 @@ export class HypothesisReasoningContextService {
     // door brings it, and it then carries no meaning rank into the fusion (reading-rank-fusion: the door takes part with what it
     // offers, the TASK 6 product-outcome correction; its rank stays in the diagnostics). So relevance evidence decides
     // candidacy (the doors), and the token budget below decides how much of it is sent - no k, no fixed share, no floor.
-    // ISR-01 (0250): the unified rows keep the engine's own order (no fusion: one engine, one ranking).
+    // ISR-01 (0251): the unified rows keep the engine's own order (no fusion: one engine, one ranking).
     const candidates: HypothesisRecord[] = unified ? [...unified] : grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
     if (!Array.isArray(candidates) || candidates.length > (unified ? MAX_UNIFIED_RETRIEVAL_LIMIT : grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
     if (candidates.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
@@ -185,7 +185,7 @@ export class HypothesisReasoningContextService {
       selection: diagnostics(grounded, candidates, outcomes), meaningDoor: meaning === null ? 'OFF' as const : meaning.state,
       budget: { role, tokens, limitTokens, usedTokens: tokensFromUnits(usedUnits), limitBytes, usedBytes, saturatedDoors: saturatedDoors(grounded) },
     } : unified ? {
-      // ISR-01 (0250): why each unified candidate is here (its stages as doors, its place in the engine's order), beside the
+      // ISR-01 (0251): why each unified candidate is here (its stages as doors, its place in the engine's order), beside the
       // context; the engine is consumer-sized, so no door is reported saturated.
       selection: unifiedDiagnostics(unified, outcomes), meaningDoor: meaning === null ? 'OFF' as const : meaning.state,
       budget: { role, tokens, limitTokens, usedTokens: tokensFromUnits(usedUnits), limitBytes, usedBytes, saturatedDoors: [] },
@@ -218,7 +218,7 @@ export class HypothesisReasoningContextService {
       (value.meaning_scored !== null && (!Number.isSafeInteger(value.meaning_scored) || value.meaning_scored < (value.meaning_rank as number)))) this.reject();
   }
 
-  /** ISR-01 (0250): a unified row - its place, its stages (never TIME alone), its grounding columns - refused whole when malformed. */
+  /** ISR-01 (0251): a unified row - its place, its stages (never TIME alone), its grounding columns - refused whole when malformed. */
   private validateUnified(value: UnifiedReadingContextRow, at: number): void {
     const stages = value.retrieval_stages;
     if (value.retrieval_rank !== at + 1 || !Array.isArray(stages) || stages.length === 0 || stages.some((stage) => !UNIFIED_STAGES.has(stage))
@@ -273,10 +273,10 @@ export class HypothesisReasoningContextService {
 
 /** CTKL-01: the words of the turn, as the Memory index tokenizes them (0171) - the one tokenizer of retrieval terms. */
 const termsOf = (content: string): string[] => memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
-/** ISR-01 (0250): the unified engine's query terms (its one tokenizer, as UnifiedRetrievalService.search uses it). */
+/** ISR-01 (0251): the unified engine's query terms (its one tokenizer, as UnifiedRetrievalService.search uses it). */
 const unifiedTermsOf = (content: string): string[] => memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
 const UNIFIED_STAGES: ReadonlySet<string> = new Set(['WORDS', 'MEANING', 'STRUCTURE', 'TIME']);
-/** ISR-01 (0250): a unified stage read as the present read's door, for the one diagnostics shape. */
+/** ISR-01 (0251): a unified stage read as the present read's door, for the one diagnostics shape. */
 const STAGE_DOOR: Readonly<Record<string, HypothesisReadingDoor>> = { STRUCTURE: 'TOPIC_CONTINUITY', WORDS: 'READING_TERMS', MEANING: 'MEANING', TIME: 'RECENT' };
 function unifiedSelection(stages: readonly string[]): HypothesisReadingSelection {
   return stages.includes('STRUCTURE') ? 'TOPIC_CONTINUITY' : stages.includes('WORDS') ? 'READING_TERMS' : stages.includes('MEANING') ? 'MEANING' : 'RECENT';

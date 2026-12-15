@@ -33,7 +33,7 @@ export class HypothesisService {
   listReadingContext(token: string, sessionId: string, terms: readonly string[], query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
     return this.repository.readReadingContext(token, sessionId, terms, MAX_READING_CONTEXT_DOOR, query);
   }
-  /** ISR-01 WP1.7 (0250): the reply's unified Reading context, consumer-sized (1..32); nothing unless the caller is ACTIVE. */
+  /** ISR-01 WP1.7 (0251): the reply's unified Reading context, consumer-sized (1..32); nothing unless the caller is ACTIVE. */
   listUnifiedReadingContext(token: string, sessionId: string, terms: readonly string[], limit: number, query: ReadingContextQuery | null = null): Promise<UnifiedReadingContextRow[]> {
     return this.repository.readUnifiedReadingContext(token, sessionId, terms, limit, query);
   }

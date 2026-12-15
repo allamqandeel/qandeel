@@ -53,7 +53,7 @@ export class HypothesisRepository {
       }),
     });
   }
-  // ISR-01 WP1.7 (migration 0250): the reply's UNIFIED Reading context - the one engine of words, meaning and structure
+  // ISR-01 WP1.7 (migration 0251): the reply's UNIFIED Reading context - the one engine of words, meaning and structure
   // (server_unified_retrieval_v1) - on the authenticated owner-scoped path. It answers only while the caller's retrieval
   // responsibility is ACTIVE (otherwise nothing); the database derives the caller and refuses another person's Session.
   readUnifiedReadingContext(token: string, sessionId: string, terms: readonly string[], limit: number, query: ReadingContextQuery | null = null): Promise<UnifiedReadingContextRow[]> {

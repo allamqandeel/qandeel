@@ -5,7 +5,7 @@ import { createReadingEmbedder, readReadingEmbeddingsSettings, type ReadingEmbed
 import { HypothesisServiceRoleApiService } from './hypothesis-service-role-api.service';
 import { runKnowledgeEmbeddingIndexCycle, type KnowledgeEmbeddingIndexCycle, type UnifiedRetrievalRpc } from './unified-retrieval.service';
 
-// INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 (migrations 0243 / 0250) - the KNOWLEDGE EMBEDDING INDEX WORKER, next to
+// INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, WP1.7 (migrations 0243 / 0251) - the KNOWLEDGE EMBEDDING INDEX WORKER, next to
 // the Reading index worker of 0214 and built on the same embedder seam (behind the Model Router's embeddings adapter; the
 // same model and configuration; no new provider, no direct SDK). Each cycle:
 //   1. CLAIMS due work (server_claim_knowledge_index_work_v1): people whose retrieval responsibility is SHADOW or ACTIVE and
@@ -26,7 +26,7 @@ import { runKnowledgeEmbeddingIndexCycle, type KnowledgeEmbeddingIndexCycle, typ
 
 export const KNOWLEDGE_EMBEDDING_INDEX_EMBEDDER = Symbol('KNOWLEDGE_EMBEDDING_INDEX_EMBEDDER');
 
-/** People claimed per cycle (0250: 1..64) and the lease each holds while its cycle runs (0250: 30..3600 s). */
+/** People claimed per cycle (0251: 1..64) and the lease each holds while its cycle runs (0251: 30..3600 s). */
 export const KNOWLEDGE_INDEX_CLAIM_LIMIT = 16;
 export const KNOWLEDGE_INDEX_LEASE_SECONDS = 300;
 

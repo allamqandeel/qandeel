@@ -64,7 +64,7 @@ export interface HypothesisReadingContextRow extends HypothesisRecord {
   meaning_scored: number | null;
 }
 /**
- * ISR-01 WP1.7 (0250): one row of the reply's UNIFIED Reading context (get_my_unified_reading_context_v1) - the Reading, the
+ * ISR-01 WP1.7 (0251): one row of the reply's UNIFIED Reading context (get_my_unified_reading_context_v1) - the Reading, the
  * grounding columns v5 gives (its topic's present name, its conversation's start) and the unified search's explanation: its
  * place in the engine's own order (no fusion), the stages that matched (WORDS / MEANING / STRUCTURE / TIME), the word hits,
  * pgvector's cosine similarity and, when the meaning stage considered it, its rank, margin and whether it was offered.
