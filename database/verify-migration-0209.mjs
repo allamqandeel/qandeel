@@ -41,6 +41,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { ABSENT_POINT_DIGEST_PREIMAGE, SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './replay-recovery-0209-substitutions.mjs';
+import { reanchored0249, replayErasure0249Applied } from './isr-01-0249-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -207,7 +208,11 @@ async function verifyCatalogue(report) {
       const live = await rows(`SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                 WHERE n.nspname = $1 AND p.proname = $2`, [schema, name]);
       assert.equal(live.length, 1, `${s.key}: one function ${schema}.${name}, no overload`);
-      assert.equal(live[0].prosrc, substitutedBody(s), `${s.key}: the live body is the derived body`);
+      // DECLARED (ISR-01 Stage 1 completion s1f, 0249): with 0249 applied a body it edits is the derived body plus exactly
+      // 0249's counted edits (isr-01-0249-anchor.mjs; verify-migration-0249.mjs proves them): the conversation list reads the
+      // person's deletion of the conversation. Every other body is unchanged.
+      const derived = await replayErasure0249Applied(rows) ? reanchored0249(substitutedBody(s), `${schema}.${name}`) : substitutedBody(s);
+      assert.equal(live[0].prosrc, derived, `${s.key}: the live body is the derived body`);
     }
   });
 
