@@ -12,6 +12,7 @@ import {
 import type { ReadingEmbedder } from './embeddings/reading-embedder';
 import { DEEPSEEK_FLASH_MODEL } from './providers/deepseek/deepseek-client';
 import { OPENAI_LUNA_MODEL } from './providers/openai/openai-client';
+import type { ProviderDisclosureCoverage } from './provider-disclosure-binding';
 import { createStructuredBrain } from './structured-brain.factory';
 
 const GRANTED = '11111111-1111-4111-8111-111111111111';      // GRANTED under COGNITIVE_ANALYSIS_V1 (providers {OPENAI})
@@ -62,9 +63,9 @@ const config = (provider: BrainProvider): BrainRoleConfig => ({
   reasoningEffort: provider === 'OPENAI' ? 'low' : 'none', timeoutMs: 5_000, maxOutputTokens: 64, maxRetries: 0,
 });
 const REQUEST = { instructions: 'synthetic', schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false }, data: '<x>synthetic</x>', maxTokens: 64 };
-function call(role: BrainRole, provider: BrainProvider, userId: string | null, coverage: CognitiveProviderCoverage) {
+function call(role: BrainRole, provider: BrainProvider, userId: string | null, coverage: CognitiveProviderCoverage, disclosure?: ProviderDisclosureCoverage) {
   const { begun, accounting } = ledger();
-  const client = createStructuredBrain(role, config(provider), 'CU_SEGMENTATION', accounting, coverage);
+  const client = createStructuredBrain(role, config(provider), 'CU_SEGMENTATION', accounting, coverage, disclosure);
   const work = () => client.complete(REQUEST, { timeout: 5_000, maxRetries: 0, signal: new AbortController().signal });
   return { begun, result: userId === null ? work() : runWithAiUsageAttribution({ userId }, work) };
 }
@@ -121,9 +122,10 @@ describe('ISR-01 B-3 / DEC-18: cognitive analysis bound to the provider of the c
     expect(outbound).toEqual([]);
   });
 
-  it('the Shared and Public Worlds\' roles are not under the Personal analysis consent: not asked, not bound', async () => {
+  it('the Shared and Public Worlds\' roles are not under the Personal analysis consent: not asked (ISR-01 AI-01: their own disclosure is)', async () => {
     const asked: Array<[string, BrainProvider]> = [];
-    await expect(call('SHARED_SEMANTIC_READING', 'DEEPSEEK', NEVER, coverageOf(asked)).result).resolves.toEqual(expect.objectContaining({ content: '{"ok":true}' }));
+    const disclosure: ProviderDisclosureCoverage = { covered: async () => true };
+    await expect(call('SHARED_SEMANTIC_READING', 'DEEPSEEK', NEVER, coverageOf(asked), disclosure).result).resolves.toEqual(expect.objectContaining({ content: '{"ok":true}' }));
     expect(asked).toEqual([]);
     expect(outbound).toHaveLength(1);
   });

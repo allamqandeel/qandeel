@@ -22,6 +22,8 @@ import { wavToPcm } from '../listen/wav';
  *                                it, inside the segment's budget (RECOVERY-01 Task 11): temporary, not the connection
  *   SPEECH, UNAVAILABLE          the reply's voice, or the call's own services, could not be reached            -> CALL-R-01
  *   PERMANENT, REFUSAL, UNKNOWN  no claim about the cause and no promise that trying again will work           -> CALL-R-02
+ *   PROVIDER_NOT_COVERED         ISR-01 AI-01 (0265): the reply's disclosure does not cover the provider - the   -> CALL-R-02
+ *                                same line (no claim about the cause), no new words
  *   INTERRUPTED                  the person spoke, or the call is going: no line
  */
 export const LIVE_CALL_FAILURE_LINE = Symbol('LIVE_CALL_FAILURE_LINE');
@@ -40,7 +42,8 @@ const LINE_IDS = Object.keys(CALL_RECOVERY_LINES) as CallRecoveryLineId[];
  * retry), UNAVAILABLE (the reply could not be prepared: no brain bound, the context or the Safety could not be read or
  * stored), or SPEECH (the text was generated but none of its voice could be produced).
  */
-export type CallRecoveryCause = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE' | 'SPEECH' | 'SPEECH_BUSY';
+export type CallRecoveryCause = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE' | 'SPEECH' | 'SPEECH_BUSY'
+  | 'PROVIDER_NOT_COVERED';
 
 export function callRecoveryLineId(cause: CallRecoveryCause, language: FailureLineLanguage): CallRecoveryLineId | null {
   if (cause === 'INTERRUPTED') return null;

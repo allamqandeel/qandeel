@@ -45,7 +45,9 @@ export interface LiveCallReplyRequest {
  * (TRANSIENT, PERMANENT, TIMEOUT, INTERRUPTED, REFUSAL, UNKNOWN), or UNAVAILABLE when the reply could not be prepared (no
  * brain bound, the context or the Safety could not be read or stored). A class only; never words.
  */
-export type LiveCallReplyFailure = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE';
+export type LiveCallReplyFailure = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE'
+  // ISR-01 AI-01 (0265): the REPLY disclosure in force does not name the provider - refused before any request (not a fault).
+  | 'PROVIDER_NOT_COVERED';
 
 /** How the generation ended. `stages` are monotonic milliseconds from the request (latency evidence; no words). */
 export interface LiveCallReplyOutcome {

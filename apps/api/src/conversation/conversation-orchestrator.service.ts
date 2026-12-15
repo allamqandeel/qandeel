@@ -41,6 +41,7 @@ import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-
 import { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
+import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
 import { MemoryControlService } from '../memory/memory-control.service';
@@ -173,6 +174,8 @@ export class ConversationOrchestratorService {
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (tests), every gated capability is
     // UNKNOWN and nothing a reply prepares is recorded (its markers are still removed).
     @Optional() private readonly replyIntents?: ReplyIntentsService,
+    // ISR-01 AI-01 (0265): the Personal reply's disclosure gate; absent (tests), nothing is asked.
+    @Optional() private readonly providerDisclosure?: ProviderDisclosureGateService,
   ) {}
 
   async orchestrate(accessToken: string, userId: string, userTurn: ConversationTurn, options: OrchestrateOptions = {}): Promise<OrchestratedTurnResult> {
@@ -475,6 +478,9 @@ export class ConversationOrchestratorService {
       // ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer (one coverage read, launched here with the gather): it
       // gates the gather's two sources and, below, this conversation's topic names in the capability guidance.
       const replyKnowledge = this.foregroundIntelligenceGatherer.replyKnowledgeGate?.(userId);
+      // ISR-01 AI-01 (0265): the turn's ONE reply-disclosure read, launched here with the gather (it never rejects); it is
+      // awaited right before the reply request is sent.
+      const replyDisclosure = this.providerDisclosure?.replyGate(userId);
       const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({
         // CTKL-01 (D-CTKL-04): the turn's own conversation grounds the Hypothesis read (0213).
         userId, accessToken, content: userTurn.content, path: selection.path, sessionId: userTurn.session_id,
@@ -662,6 +668,11 @@ export class ConversationOrchestratorService {
         latencyBudgetMs: selection.path === 'DEEP' ? 25000 : 10000,
         costBudget: 'LOW', safetyLevel: 'STANDARD',
       });
+      // ISR-01 AI-01 (0265): no reply request is sent unless the REPLY disclosure in force - the current text, which this
+      // person agreed to - names the selected provider. Not covered: PROVIDER_NOT_COVERED, the turn fails through the
+      // existing failure path below (existing copy, no new words) and nothing is recorded as a cognitive failure (no HELD).
+      // Independent of the cognitive-analysis consent. Until a text is installed: covered, unchanged.
+      await replyDisclosure?.require();
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
         assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined, hypothesisResult, capabilities);

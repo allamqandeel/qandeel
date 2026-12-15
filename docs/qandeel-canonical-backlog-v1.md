@@ -3413,6 +3413,7 @@ at the Product Owner's CP0 decision 5. Nothing here authorizes implementation (B
   the privacy contract.
 - **Reopen condition:** a task contract claims it. It closes only on the seven items above, with the router's
   synthetic-only gate replaced by the reviewed real-user path in the same change.
+- **Progress note (INTEL-SEMANTIC-REVIEW-01 ARC 1 d7, G2 Final Acceptance Directions item AI-01, 2026-12-15; no field changed):** items 2 and 3 are prepared, not delivered. Short in-app disclosures for the three remaining provider paths - the reply (text, voice note and live call), the Shared World and the Public World - are PROPOSED for the Product Owner's verbatim approval, each naming OpenAI and DeepSeek and what is sent (record row "AI-01 provider disclosures"; report `QANDEEL_INTEL_SEMANTIC_REVIEW_01_AI01_DISCLOSURES_FOR_APPROVAL_v1.md`). Migration `0265` adds the versioned catalogue, the person's recorded and revocable agreement and one server check per service, which the API asks before every send of each path (not covered: no request, `PROVIDER_NOT_COVERED`). Nothing is approved or installed, so nothing is enforced yet; an install migration after approval starts it. Items 1, 4, 5, 6 and 7 are untouched, DeepSeek stays `SYNTHETIC_ONLY`, and this item stays open.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-AI-02` — The Background and Semantic Model Calls Are Still Bound to OpenAI and Gemini

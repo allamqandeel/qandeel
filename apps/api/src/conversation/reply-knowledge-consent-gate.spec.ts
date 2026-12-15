@@ -5,6 +5,7 @@
 // is recorded as a failure. Counting fakes only: the database answers are scripted, the reply provider is a recording fake.
 import * as cognitionGate from '../cognition/cognition-gate.service';
 import { CognitionGateService, replyKnowledgeTopics, type ReplyKnowledgeGate } from '../cognition/cognition-gate.service';
+import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
@@ -56,10 +57,17 @@ function hypothesisService(assembly: () => Promise<unknown>) {
 }
 
 /** The database, scripted: the cognitive consent in force names OPENAI only (the transition's answer, 0257). */
-function database(options: { coverage?: 'ANSWERS' | 'DOWN' } = {}) {
+type Disclosure = 'AGREED' | 'NOT_AGREED' | 'PENDING' | 'DOWN';
+function database(options: { coverage?: 'ANSWERS' | 'DOWN'; disclosure?: Disclosure } = {}) {
   const calls: string[] = [];
   const rpc = jest.fn(async (name: string, body: Record<string, unknown>) => {
     calls.push(name);
+    // ISR-01 AI-01 (0265): the REPLY disclosure's answer, scripted.
+    if (name === 'server_provider_disclosure_covered_v1') {
+      if (options.disclosure === 'PENDING') return new Promise(() => undefined);
+      if (options.disclosure === 'DOWN') throw new Error('database unavailable');
+      return options.disclosure === 'AGREED';
+    }
     if (name === 'server_cognitive_provider_covered_v1') {
       if (options.coverage === 'DOWN') throw new Error('database unavailable');
       return body.p_provider === 'OPENAI';
@@ -72,7 +80,7 @@ function database(options: { coverage?: 'ANSWERS' | 'DOWN' } = {}) {
   return { rpc, calls, count: (name: string) => calls.filter((call) => call === name).length };
 }
 
-function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; coverage?: 'ANSWERS' | 'DOWN' }) {
+function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; coverage?: 'ANSWERS' | 'DOWN'; disclosure?: Disclosure }) {
   const db = database(options);
   const cognition = new CognitionGateService({ rpc: db.rpc } as never);
   jest.spyOn((cognition as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
@@ -105,7 +113,8 @@ function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; cov
   const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities: { states, topics: ['TOPIC-MARK'] } }), record: jest.fn() };
   const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
   const service = new LiveCallReplyService(new LiveCallConversationBinding(), dataApi, safety, new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router, undefined, replyIntents as never);
+    new IntegratedContextBudgetAssemblerService(telemetry), router, undefined, replyIntents as never,
+    options.disclosure === undefined ? null : new ProviderDisclosureGateService({ rpc: db.rpc } as never));
   const reply = async () => {
     const previous = process.env.MODEL_PROVIDER;
     process.env.MODEL_PROVIDER = options.provider;
@@ -232,5 +241,42 @@ describe('ISR-01 G2 §3: the gatherer\'s outcome when not covered', () => {
     const failing = () => async () => { throw new Error('integrity'); };
     await expect(withProvider('deepseek', () => sources(failing()).gatherer.gather(input))).resolves.toMatchObject({ hypothesis: { state: 'LEGITIMATE_EMPTY' } });
     await expect(withProvider('openai', () => sources(failing()).gatherer.gather(input))).rejects.toThrow('integrity');
+  });
+});
+
+// ISR-01 AI-01 (G2 Final Acceptance Directions, 2026-12-15; 0265): the live call's reply asks the REPLY disclosure - ONE read
+// launched with the gather and read WITHOUT a new await before the request (d2's pattern). Not covered: PROVIDER_NOT_COVERED,
+// no request; pending or no answer: a technical UNAVAILABLE (fail-closed). Independent of the cognitive-analysis consent.
+describe('ISR-01 AI-01: the live call sends no reply request unless the REPLY disclosure in force names the provider', () => {
+  it('not agreed: PROVIDER_NOT_COVERED (its own class, not a technical fault); no request is sent', async () => {
+    const h = harness({ provider: 'deepseek', disclosure: 'NOT_AGREED' });
+    expect(await h.reply()).toMatchObject({ kind: 'FAILED', failure: 'PROVIDER_NOT_COVERED' });
+    expect(h.requests).toEqual([]);
+    expect(h.db.rpc).toHaveBeenCalledWith('server_provider_disclosure_covered_v1', { p_user_id: USER, p_service: 'REPLY', p_provider: 'DEEPSEEK', p_world_id: null });
+    expect(h.db.count('server_provider_disclosure_covered_v1')).toBe(1);
+    expect(h.db.calls.filter((name) => /record|decision|failure/u.test(name))).toEqual([]);
+  });
+
+  it('INDEPENDENCE: agreed to the reply disclosure while the analysis consent does not name DeepSeek - the reply is sent (without analysed knowledge)', async () => {
+    const h = harness({ provider: 'deepseek', disclosure: 'AGREED' });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(h.requests).toHaveLength(1);
+    expect(h.prompt()).not.toContain('READING-MARK');
+    expect(h.db.count('server_provider_disclosure_covered_v1')).toBe(1);
+  });
+
+  it('fail-closed without a new await: a pending read or no answer refuses as a technical UNAVAILABLE; no request is sent', async () => {
+    for (const disclosure of ['PENDING', 'DOWN'] as const) {
+      const h = harness({ provider: 'openai', disclosure });
+      expect(await h.reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
+      expect(h.requests).toEqual([]);
+    }
+  });
+
+  it('NEGATIVE CONTROL: with the gate not composed, the reply of the same not-agreed person is sent', async () => {
+    const h = harness({ provider: 'deepseek' });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(h.requests).toHaveLength(1);
+    expect(h.db.count('server_provider_disclosure_covered_v1')).toBe(0);
   });
 });

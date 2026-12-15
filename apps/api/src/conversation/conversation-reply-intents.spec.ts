@@ -37,6 +37,8 @@ import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/intera
 import { capabilityStates, CAPABILITY_CONTAINER } from '../capabilities/qandeel-capability-catalogue';
 import { QANDEEL_IDENTITY_GUIDANCE } from '../capabilities/qandeel-self-knowledge';
 import type { ReplyIntentsService } from '../reply-intents/reply-intents.service';
+import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
+import { PROVIDER_NOT_COVERED } from '../model-router/cognitive-provider-binding';
 
 const SESSION = '00000000-0000-4000-8000-000000000201';
 const TURN = '00000000-0000-4000-8000-000000000202';
@@ -54,6 +56,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   let safety: { evaluate: jest.Mock };
   let memoryControl: { plan: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
+  let build: (disclosure?: ProviderDisclosureGateService) => ConversationOrchestratorService;
   let memoryRetrieve: jest.Mock;
   let replyIntents: { capabilities: jest.Mock; record: jest.Mock };
 
@@ -91,7 +94,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     );
     const preferences = new InteractionPreferencesService({ read: preferenceRead } as unknown as InteractionPreferencesRepository);
     const assembler = new IntegratedContextBudgetAssemblerService(telemetry);
-    orchestrator = new ConversationOrchestratorService(
+    build = (disclosure) => new ConversationOrchestratorService(
       repository, contextBuilder, safety as unknown as SafetyResponseGate, new BehavioralResponsePolicyService(),
       new HimTurnContextSelectionService(),
       // The Snapshot is legitimately unavailable here (QHIA-014A omission); Human Intelligence is not under test.
@@ -106,7 +109,9 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
       assembler,
       { ground: jest.fn().mockReturnValue({ coverageState: 'EMPTY', reason: 'NO_ACTIVE_HYPOTHESES' }) } as unknown as RecommendationGroundingService,
       router, correlation, telemetry, memoryControl as never, preferences, undefined, undefined, replyIntents as unknown as ReplyIntentsService,
+      disclosure,
     );
+    orchestrator = build();
   });
 
   const reply = (content: string) => router.generate.mockResolvedValue({ content, routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } });
@@ -185,5 +190,64 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     // Content-free: no argument of any count carries the reply's words.
     expect(JSON.stringify(counted.mock.calls)).not.toMatch(/مسودة|سطر|عنوان/u);
     counted.mockRestore();
+  });
+
+  // ISR-01 AI-01 (0265): the Personal reply's disclosure gate - one read per turn, launched with the gather, awaited right
+  // before the reply request. The database is scripted (verify-migration-0265.mjs proves its answers on PostgreSQL).
+  describe('ISR-01 AI-01: no reply request unless the REPLY disclosure in force names the selected provider', () => {
+    const PERSON = '00000000-0000-4000-8000-000000000203';
+    const withProvider = async <T>(provider: string, work: () => Promise<T>): Promise<T> => {
+      const previous = process.env.MODEL_PROVIDER;
+      process.env.MODEL_PROVIDER = provider;
+      try { return await work(); } finally { if (previous === undefined) delete process.env.MODEL_PROVIDER; else process.env.MODEL_PROVIDER = previous; }
+    };
+    const gate = (answer: boolean | 'DOWN') => {
+      const rpc = jest.fn(async (name: string, _body: Record<string, unknown>) => {
+        if (name !== 'server_provider_disclosure_covered_v1') throw new Error(`unexpected rpc ${name}`);
+        if (answer === 'DOWN') throw new Error('database unavailable');
+        return answer;
+      });
+      return { rpc, service: new ProviderDisclosureGateService({ rpc } as never) };
+    };
+
+    it('not agreed (not covered): the turn fails through the existing failure path and NO request is sent', async () => {
+      const { rpc, service } = gate(false);
+      const subject = build(service);
+      await withProvider('deepseek', async () => {
+        await expect(subject.orchestrate('token', PERSON, turnOf('hello'))).rejects.toThrow('Conversation generation failed.');
+      });
+      expect(router.generate).not.toHaveBeenCalled();
+      expect(repository.finalizeTurn).not.toHaveBeenCalled();
+      expect(repository.failTurn).toHaveBeenCalledTimes(1);
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(rpc).toHaveBeenCalledWith('server_provider_disclosure_covered_v1', { p_user_id: PERSON, p_service: 'REPLY', p_provider: 'DEEPSEEK', p_world_id: null });
+    });
+
+    it('agreed (covered): the reply is sent and stored exactly as before; one read for the turn', async () => {
+      const { rpc, service } = gate(true);
+      reply('أهلًا.');
+      await withProvider('openai', () => build(service).orchestrate('token', PERSON, turnOf('hello')));
+      expect(router.generate).toHaveBeenCalledTimes(1);
+      expect(finalizedContent()).toBe('أهلًا.');
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(rpc.mock.calls[0][1]).toMatchObject({ p_service: 'REPLY', p_provider: 'OPENAI' });
+    });
+
+    it('fail-closed: no answer from the database refuses before sending (a technical failure, not a consent refusal)', async () => {
+      const { service } = gate('DOWN');
+      await withProvider('openai', async () => {
+        await expect(build(service).orchestrate('token', PERSON, turnOf('hello'))).rejects.toThrow('Conversation generation failed.');
+      });
+      expect(router.generate).not.toHaveBeenCalled();
+      const refused = service.replyGate('00000000-0000-4000-8000-000000000999', { MODEL_PROVIDER: 'openai' });
+      await expect(refused.require()).rejects.toMatchObject({ code: 'PROVIDER_DISCLOSURE_UNAVAILABLE' });
+      const declined = gate(false).service.replyGate('00000000-0000-4000-8000-000000000999', { MODEL_PROVIDER: 'openai' });
+      await expect(declined.require()).rejects.toMatchObject({ code: PROVIDER_NOT_COVERED });
+    });
+
+    it('NEGATIVE CONTROL: with the gate not composed, the same turn is sent (the gate is what refuses)', async () => {
+      await withProvider('deepseek', () => orchestrator.orchestrate('token', PERSON, turnOf('hello')));
+      expect(router.generate).toHaveBeenCalledTimes(1);
+    });
   });
 });
