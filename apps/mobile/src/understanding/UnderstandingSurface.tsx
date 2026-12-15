@@ -30,6 +30,8 @@ import { publicComposeCopy } from '../public-compose/copy';
 import { publicSourceCopy } from '../public-compose/source-copy';
 import { understandingCopy, type UnderstandingCopy } from './copy';
 import type { UnderstandingController } from './understanding-controller';
+import type { CognitiveConsentController, CognitiveConsentControllerState } from './cognitive-consent-controller';
+import { CognitiveConsentSection } from './CognitiveConsentSection';
 
 export const UNDERSTANDING_SURFACE_TEST_ID = 'qandeel-understanding';
 
@@ -46,6 +48,11 @@ export interface UnderstandingSurfaceProps {
    * the composition opens it; CHANGED: the item is no longer the one shown; FAILED: nothing was made. Absent: no action.
    */
   readonly onShare?: (ref: string, revision: string) => Promise<UnderstandingShareResult>;
+  /**
+   * ISR-01 (DEC-01) — the cognitive-analysis consent and its management (the same text, the state, pause / resume /
+   * withdraw / delete). On the first view: first while the person is asked, last otherwise. Absent: not shown.
+   */
+  readonly consent?: CognitiveConsentController;
 }
 
 export type UnderstandingShareResult = 'OPENED' | 'CHANGED' | 'FAILED';
@@ -218,11 +225,12 @@ function ShareAction({ state, onShare, language, palette, writing }: {
   );
 }
 
-export function UnderstandingSurface({ controller, language, insets, onBack, onTalk, onShare }: UnderstandingSurfaceProps) {
+export function UnderstandingSurface({ controller, language, insets, onBack, onTalk, onShare, consent }: UnderstandingSurfaceProps) {
   const ready = useConversationTypeface();
   const palette = usePalette();
   const copy = understandingCopy(language);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const consentState = useSyncExternalStore(consent?.subscribe ?? noConsentSubscribe, consent?.getState ?? noConsentState);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const detail = state.detail;
 
@@ -232,6 +240,10 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
     controller.closeItem();
     controller.refresh();
   }, [controller]);
+  // ISR-01: the consent is read afresh each time the surface is shown (the person is asked again here).
+  useEffect(() => {
+    consent?.refresh();
+  }, [consent]);
 
   const closeItem = useCallback(() => {
     controller.closeItem();
@@ -303,6 +315,10 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
     ));
   }
 
+  // ISR-01: the consent belongs to the first view (never over an item's explanation).
+  const consentSection = consent === undefined || detail !== null ? null : <CognitiveConsentSection controller={consent} language={language} palette={palette} />;
+  const consentFirst = consentState?.view?.state === 'NOT_GRANTED' || consentState?.view?.state === 'VERSION_NOT_CURRENT';
+
   return (
     <View testID={UNDERSTANDING_SURFACE_TEST_ID} accessibilityLanguage={language} style={{ flex: 1, backgroundColor: palette.world, direction: writing }}>
       <AppearanceStatusBar />
@@ -342,11 +358,16 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: insets.bottom + 16, paddingLeft: insets.left, paddingRight: insets.right }}
       >
+        {consentSection !== null && consentFirst ? consentSection : null}
         {body}
+        {consentSection !== null && !consentFirst ? consentSection : null}
       </ScrollView>
     </View>
   );
 }
+
+const noConsentSubscribe = () => () => undefined;
+const noConsentState = (): CognitiveConsentControllerState | null => null;
 
 function Unavailable({ copy, language, palette, writing, onRetry }: {
   readonly copy: UnderstandingCopy; readonly language: ChromeLanguage; readonly palette: ConversationPalette;

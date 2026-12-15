@@ -99,6 +99,9 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /understanding/deletions/topics/:topicId': 'AUTHENTICATED',
   'POST /understanding/deletions/readings/:readingId': 'AUTHENTICATED',
   'POST /understanding/deletions/conversations/:conversationId': 'AUTHENTICATED',
+  // ISR-01 DEC-01 (0250): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
+  'POST /understanding/consent/defer': 'AUTHENTICATED',
+  'POST /understanding/consent/erase': 'SECURITY_SENSITIVE',
 
   // Activity & Notifications (A3-01). The attention read is polled while the app is in the foreground (30 s cadence).
   'GET /activity/items': 'AUTHENTICATED',

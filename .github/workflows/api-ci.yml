@@ -1759,6 +1759,21 @@ jobs:
       # tombstones' dry run and operator act; six negative controls; the account erasure.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 FORGET atomicity (0249) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:forget-atomicity
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, DEC-01 (0250): what the consent screen and its settings management read and
+      # command - the installed text served byte for byte with its SHA-256 (installed here by the operator installer, which
+      # checks SHA256SUMS first, then removed: the catalogue stays empty everywhere real), "Not now" per version, the four
+      # acts and the person's state after each, a new version asking again, and "delete everything now" (withdraw, due now,
+      # 0237's consent erasure in the same transaction); races, command conflicts, and four negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 consent surface (0250) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:consent-surface
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.7 completed (0251) on REAL pgvector: the knowledge-index worker's claim (only
+      # SHADOW / ACTIVE with due work, one lease per person, two concurrent claimers), the stage's kinds (no episode digest),
+      # never a paused-period turn (lineage), late index writes refused (a FORGET, a pause + resume, a withdrawal, a deletion
+      # in flight, and the race), the reply's unified Reading context under ACTIVE only (exact and neighbour hits explained,
+      # LEGACY / SHADOW / HELD answer nothing while v5 answers, deleted items never returned while their vectors still stand,
+      # isolation, dimension 768), seven negative controls, the account erasure. FAKE vectors only.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 retrieval consumer and index worker (0251) against real PostgreSQL with pgvector
+        run: npm run verify:intel-semantic-review-01:retrieval-consumer
       # INTEL-SEMANTIC-REVIEW-01 (WP1.6, DEC-10 / DEC-03 / DEC-08): the HELD semantics. ACTIVE and HELD stop the present
       # writer of that responsibility (the legacy writer never resumes by itself); reading correct permitted knowledge,
       # corrections, deletions and consents continue; the person's turns committed while HELD are owed and offered after the

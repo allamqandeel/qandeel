@@ -73,6 +73,9 @@ const PIN_FINALIZE_V2 = '307a9a7f3b7d633aacb8f0788aa362ad';
 const PIN_CAPTURE_V6 = '0f3c48086968952cc8934118321970ab';
 const PIN_READING_BARRED = 'f90bf6dca26d16a4664d745a677593cf';
 const PIN_BARRED_IDS = 'a088708a16eac3e5805671c5200724cf';
+// RE-ANCHORED at ISR-01 integration (a declared re-anchor): 0247 adds its owner-deletion closure branch to barred_ids_v1 before
+// 0249's line; the live body without 0249's marked line is then 0236's body plus exactly 0247's counted edit.
+const PIN_BARRED_IDS_AFTER_0247 = '724381c7baa18b64367604c539fa31f8';
 const READING_BARRED = 'cognition_private.reading_barred_v1(uuid,uuid)';
 const BARRED_IDS = 'cognition_private.barred_ids_v1(uuid,text)';
 
@@ -331,7 +334,8 @@ async function catalogue(report) {
     assert.equal(await count('SELECT count(*) FROM cognition_private.pending_person_deletions_v1(NULL, NULL)'), 0, 'no committed FORGET is unbound');
     for (const [fn, pin] of [[READING_BARRED, PIN_READING_BARRED], [BARRED_IDS, PIN_BARRED_IDS]]) {
       const { prosrc } = await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
-      assert.equal((await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(prosrc)])).h, pin, `${fn}: 0236's body plus exactly one marked line`);
+      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(prosrc)])).h;
+      assert.ok(h === pin || (fn === BARRED_IDS && h === PIN_BARRED_IDS_AFTER_0247), `${fn}: 0236's body (with 0247's counted edit where present) plus exactly one marked line`);
       assert.match(prosrc, /readings_resting_on_barred_memories_v1\(p_user_id\)/u);
     }
     assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'cognition_private'::regnamespace

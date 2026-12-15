@@ -148,3 +148,74 @@ describe('ISR-01 WP1.7 runKnowledgeEmbeddingIndexCycle', () => {
     expect(embedder.calls).toBe(0);
   });
 });
+
+describe('ISR-01 WP1.7 (0251) the reply consumer: the mode read, the shared query, the shadow comparison', () => {
+  it('reads the reply retrieval mode; anything unreadable is UNAVAILABLE (never ACTIVE); a malformed person asks nothing', async () => {
+    for (const mode of ['LEGACY', 'SHADOW', 'ACTIVE', 'HELD'] as const) {
+      expect(await new UnifiedRetrievalService(api(() => [{ responsibility: 'INTERPRETATION', mode }]), null).replyRetrievalMode(U)).toBe(mode);
+    }
+    expect(await new UnifiedRetrievalService(api(() => [{ mode: 'ON' }]), null).replyRetrievalMode(U)).toBe('UNAVAILABLE');
+    expect(await new UnifiedRetrievalService(api(() => []), null).replyRetrievalMode(U)).toBe('UNAVAILABLE');
+    expect(await new UnifiedRetrievalService(api(() => { throw new Error('down'); }), null).replyRetrievalMode(U)).toBe('UNAVAILABLE');
+    const untouched = api(() => [{ mode: 'ACTIVE' }]);
+    expect(await new UnifiedRetrievalService(untouched, null).replyRetrievalMode('user')).toBe('UNAVAILABLE');
+    expect(untouched.rpc).not.toHaveBeenCalled();
+    const asked = api(() => [{ mode: 'LEGACY' }]);
+    await new UnifiedRetrievalService(asked, null).replyRetrievalMode(U);
+    expect(asked.rpc).toHaveBeenCalledWith('server_reply_retrieval_mode_v1', { p_user_id: U });
+  });
+
+  it('a precomputed query outcome is used as given: nothing is embedded (the turn\'s ONE vector); NEGATIVE CONTROL: without it, it embeds', async () => {
+    const embedder = fakeReadingEmbedder(768);
+    const rpc = api(() => []);
+    const service = new UnifiedRetrievalService(rpc, readingQueryEmbedding(embedder, 1_000, 'OPEN'));
+    const query = { model: 'text-embedding-3-small', dimensions: 768, embedding: new Array(768).fill(0).map((_, i) => (i === 0 ? 1 : 0)) };
+    const result = await service.search(request({ query: { state: 'QUERIED', query } }));
+    expect(result.query).toBe('QUERIED');
+    expect(embedder.calls).toBe(0);
+    expect(rpc.rpc.mock.calls[0][1].p_query_embedding).toBe(query.embedding);
+    await service.search(request({ turnId: TURN2 }));
+    expect(embedder.calls).toBe(1);
+  });
+
+  it('SHADOW: the unified search beside the present read, recorded content-free (ids and codes); nothing outside SHADOW; never throws', async () => {
+    const other = '66666666-6666-4666-8666-666666666666';
+    const calls: [string, Record<string, unknown>][] = [];
+    const rpc = (mode: string, fail = false) => api((name, body) => {
+      calls.push([name, body]);
+      if (name === 'server_reply_retrieval_mode_v1') return [{ responsibility: 'INTERPRETATION', mode }];
+      if (name === 'server_unified_retrieval_v1') return [row({ item_kind: 'READING', mode }), row({ item_kind: 'READING', item_id: other, rank: 2, mode })];
+      if (fail) throw new Error('down');
+      return 'decision-id';
+    });
+    const embedder = fakeReadingEmbedder(768);
+    const service = new UnifiedRetrievalService(rpc('SHADOW'), readingQueryEmbedding(embedder, 1_000, 'OPEN'));
+    await service.recordReplyShadow(U, V, 'my sister moved to Alexandria', { state: 'NO_QUERY' }, [ITEM, TURN]);
+    expect(embedder.calls).toBe(0);
+    expect(calls.map(([n]) => n)).toEqual(['server_reply_retrieval_mode_v1', 'server_unified_retrieval_v1', 'server_record_cognitive_decision_v1']);
+    expect(calls[1][1]).toMatchObject({ p_user_id: U, p_responsibility: 'INTERPRETATION', p_kinds: ['READING'], p_anchor_session_id: V, p_anchor_thread_id: null, p_limit: 32 });
+    expect(calls[2][1]).toEqual({ p_user_id: U, p_record: { responsibility: 'RETRIEVAL', mode: 'SHADOW', decisionKind: 'REPLY_READING_RETRIEVAL',
+      outcome: 'SHADOW_ONLY', reasonCode: 'SHARED_1_OF_2_PRESENT_2', subjectIds: [ITEM, other], sessionId: V } });
+    expect(JSON.stringify(calls[2][1])).not.toContain('sister');
+    for (const mode of ['LEGACY', 'ACTIVE', 'HELD']) {
+      calls.length = 0;
+      await new UnifiedRetrievalService(rpc(mode), null).recordReplyShadow(U, V, 'text', null, []);
+      expect(calls.map(([n]) => n)).toEqual(['server_reply_retrieval_mode_v1']);
+    }
+    await expect(new UnifiedRetrievalService(rpc('SHADOW', true), null).recordReplyShadow(U, V, 'text', null, [])).resolves.toBeUndefined();
+  });
+
+  it('the index cycle refuses a kind outside the stage\'s (an episode digest) and a malformed person or epoch, embedding nothing', async () => {
+    const embedder = fakeReadingEmbedder(768);
+    const text = 'an episode';
+    const digest = { item_kind: 'EPISODE_DIGEST', item_id: ITEM, embedding_text: text, content_sha256: createHash('sha256').update(text, 'utf8').digest('hex'), vector_known: false };
+    await expect(runKnowledgeEmbeddingIndexCycle(api(() => [digest]), embedder, { userId: U, responsibility: 'INTERPRETATION', epoch: 1, timeoutMs: 1_000 }))
+      .rejects.toThrow('KNOWLEDGE_EMBEDDING_WORK_INTEGRITY');
+    const untouched = api(() => []);
+    for (const bad of [{ userId: 'x', epoch: 1 }, { userId: U, epoch: 0 }, { userId: U, epoch: 1.5 }]) {
+      await expect(runKnowledgeEmbeddingIndexCycle(untouched, embedder, { responsibility: 'INTERPRETATION', timeoutMs: 1_000, ...bad })).rejects.toThrow('KNOWLEDGE_EMBEDDING_CYCLE_INVALID');
+    }
+    expect(untouched.rpc).not.toHaveBeenCalled();
+    expect(embedder.calls).toBe(0);
+  });
+});
