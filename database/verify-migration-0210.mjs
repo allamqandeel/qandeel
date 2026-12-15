@@ -32,6 +32,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import { readFileSync } from 'node:fs';
 import { SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './intel-recovery-0210-substitutions.mjs';
+import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -225,13 +226,18 @@ async function verifyCatalogue(report) {
   });
   await report.section('T0d the four name readers are their origin statements plus the declared edits, deployed verbatim', async () => {
     const readers = SUBSTITUTIONS.slice(1);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.0 (migration 0236, 2026-12-15; a declared re-anchor): once 0236 is applied a
+    // reader it fences (the personal world: no barred topic, no name from a barred conversation) is the derived body plus
+    // exactly 0236's counted edits, read from 0236's own text (isr-01-0236-anchor.mjs); a reader 0236 does not edit is unchanged.
+    const fenced = await fences0236Applied(rows);
     assert.deepEqual(readers.map((r) => r.key), ['name-current-personal-world', 'name-historical-projection', 'name-call-attention-threads', 'name-replay-resolver']);
     for (const substitution of readers) {
       assert.ok(MIGRATION.includes(substitutedStatement(substitution)), `0210 writes ${substitution.key} verbatim`);
       const name = substitution.header.replace(/^FUNCTION /u, '').replace(/\($/u, '');
       const deployed = await rows("SELECT p.prosrc AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1", [name]);
       assert.equal(deployed.length, 1, name);
-      assert.equal(deployed[0].src, substitutedBody(substitution), `the deployed ${name} is the derived body`);
+      const derived = fenced ? reanchored0236(substitutedBody(substitution), name) : substitutedBody(substitution);
+      assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);
     }

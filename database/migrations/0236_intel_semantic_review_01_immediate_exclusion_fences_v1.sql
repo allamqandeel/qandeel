@@ -31,6 +31,16 @@
 --    does not wait for an uncommitted INSERT). lock_person_v1 therefore first takes a transaction advisory lock on the
 --    person (exclusive for a command, shared for a writer); the writers' fence takes the same lock SHARED and the head
 --    FOR SHARE when it exists, and never creates a head. Commands and writers are thus serialised for every person.
+--    LOCK ORDER (deadlock freedom). Within the person's lock the order is fixed: the ADVISORY lock first, then the HEAD row
+--    (FOR UPDATE by a command, FOR SHARE by a writer's fence), then data rows. A COMMAND takes nothing else after the head:
+--    it writes only cognition_private rows of the same person, so it never waits for a data row while holding the advisory
+--    lock. A WRITER reaches the fence from inside its own transaction (a BEFORE INSERT trigger), so the data rows it locked
+--    earlier (the session clock, the call's attention lock, its execution) are already held; it then takes only SHARED
+--    locks, which never wait for another writer. The one hazard is the lock QUEUE: a command WAITING for the exclusive lock
+--    would make a second writer's shared request wait behind it, and if that second writer holds a data row the first
+--    writer needs, the three would form a cycle. A command therefore first TRIES the exclusive lock without queueing
+--    (pg_try_advisory_xact_lock, every 50 ms for up to 1 s) so later shared requests are granted at once; only after that
+--    does it queue (and PostgreSQL's deadlock detector remains the last resort, answering 40P01, a transient refusal).
 -- 3. THE WRITE FENCE: BEFORE INSERT TRIGGERS on every knowledge table (cognition_private.knowledge_write_fence_v1), so no
 --    writer body that earlier migrations pin (by digest or by body checks) is rewritten. A trigger resolves the row's
 --    lineage (its committing unit's source turn, the execution's source turn, the call, the post-response execution named
@@ -42,10 +52,26 @@
 --    the interpretation layers. The API asks server_cognition_evidence_v1 before any provider request and completes the
 --    analysis provider-free when the evidence is not permitted.
 --    The thread understanding writer (server_record_thread_semantic_knowledge_v1) fences inline and answers DISCARDED.
--- 4. THE READ FENCE: the server read functions that supply knowledge filter on knowledge_usable and the marks at read time
---    (get_my_reading_context_v5, get_my_thread_knowledge_v2, server_read_thread_relations_v1 - and with it every reader
---    of thread_relations_known_v1 - and the embedding work reader). Each is rewritten from its LIVE definition by declared,
---    counted text edits (section 7), so nothing else of it changes.
+-- 4. THE READ FENCE, at read time, by two rules (directive §3.D):
+--      * SUPPRESSION (a deleted item or conversation) bars the item EVERYWHERE - analysis, reply context, and the owner's
+--        own screens and Replay;
+--      * CONSENT (pause / withdrawal) bars USE - analysis inputs and reply context - but not the owner's own view of their
+--        own records.
+--    Analysis and reply context (consent and marks): get_my_reading_context_v5, read_him_brain_context_for_turn_v1 (the
+--    reply's Brain Context), background_read_him_brain_context_source_v1 (its materialization input), the embedding work
+--    reader, server_cognition_read_filter_v1 (the API's filter of the Memories and Readings it supplies; now with the
+--    Readings of a barred conversation) - and in the API the memory retriever's knowledge picture and recall.
+--    The owner's own view (marks only): get_my_thread_knowledge_v2 (the topic page), server_read_thread_relations_v1 (and
+--    with it thread_relations_known_v1: the topic page, Replay), get_user_current_personal_world_v1 (the personal world),
+--    replay_private.read_my_replay_moment_analysis_v4 (Replay's moment analysis), and in the API the Memory control list
+--    through server_cognition_suppression_filter_v1.
+--    Each SQL reader is rewritten from its LIVE definition by declared, counted text edits (section 7), so nothing else of
+--    it changes. The live call's attention SETTLEMENT confirms an attention subject only when the fence still proceeds
+--    (otherwise it expires it): a settlement is a sweep for every person and must never fail on one person's refusal.
+-- 5. A REFUSAL IS TERMINAL. The fence's 55000 COGNITION_KNOWLEDGE_DISCARDED is deterministic; the API never retries it: the
+--    unit chain completes provider-free at once, a post-response execution records SKIPPED / NOT_ELIGIBLE at stage
+--    COGNITION_KNOWLEDGE_DISCARDED, and the live call's attention stops (FENCED). The meaning-index worker's refused batch
+--    is not offered again: the work reader (section 7e) no longer lists a barred Reading or a person whose consent bars use.
 -- =====================================================================================================================
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -110,11 +136,22 @@ RETURNS cognition_private.consent_heads
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_head cognition_private.consent_heads;
+  v_try integer;
+  v_got boolean := false;
 BEGIN
   -- ISR-01 (0236): the person's advisory lock first, so a writer whose fence finds no head is still serialised with a
   -- command that creates it.
   IF p_exclusive THEN
-    PERFORM pg_catalog.pg_advisory_xact_lock(cognition_private.person_lock_key_v1(p_user_id));
+    -- Not queued at first (see the header's LOCK ORDER): a queued exclusive request would hold later writers' shared
+    -- requests behind it. Up to 1 s of attempts, then the ordinary wait.
+    FOR v_try IN 1..20 LOOP
+      v_got := pg_catalog.pg_try_advisory_xact_lock(cognition_private.person_lock_key_v1(p_user_id));
+      EXIT WHEN v_got;
+      PERFORM pg_catalog.pg_sleep(0.05);
+    END LOOP;
+    IF NOT v_got THEN
+      PERFORM pg_catalog.pg_advisory_xact_lock(cognition_private.person_lock_key_v1(p_user_id));
+    END IF;
   ELSE
     PERFORM pg_catalog.pg_advisory_xact_lock_shared(cognition_private.person_lock_key_v1(p_user_id));
   END IF;
@@ -385,6 +422,39 @@ BEGIN
   RETURN cognition_private.evidence_fence_v1(p_user_id, p_evidence_ids, '{}'::uuid[], v_sessions, false);
 END$$;
 
+-- 5b. The API's filters of the items it supplies (service_role), both with the Readings of a barred conversation (a Reading
+--     formed in it carries its CONVERSATION_SESSION scope):
+--   server_cognition_read_filter_v1 (0235's, replaced in place): USE - knowledge usable and not barred (analysis, replies);
+--   server_cognition_suppression_filter_v1 (new): the OWNER'S VIEW - not barred, whatever the consent state.
+CREATE OR REPLACE FUNCTION public.server_cognition_read_filter_v1(p_user_id uuid, p_subject_kind text, p_subject_ids uuid[])
+RETURNS TABLE (subject_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_head cognition_private.consent_heads;
+BEGIN
+  IF p_user_id IS NULL OR p_subject_kind IS NULL OR p_subject_ids IS NULL OR cardinality(p_subject_ids) > 2000 THEN
+    RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO v_head FROM cognition_private.consent_heads h WHERE h.user_id = p_user_id;
+  IF FOUND AND NOT cognition_private.knowledge_usable_v1(cognition_private.state_of_v1(v_head)) THEN RETURN; END IF;
+  -- ISR-01 (0236): a Reading is barred by its own mark or by its conversation's.
+  RETURN QUERY SELECT DISTINCT s FROM unnest(p_subject_ids) AS s
+    WHERE s IS NOT NULL AND NOT CASE WHEN p_subject_kind = 'READING' THEN cognition_private.reading_barred_v1(p_user_id, s)
+                                     ELSE cognition_private.subject_barred_v1(p_user_id, p_subject_kind, s) END;
+END$$;
+
+CREATE FUNCTION public.server_cognition_suppression_filter_v1(p_user_id uuid, p_subject_kind text, p_subject_ids uuid[])
+RETURNS TABLE (subject_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF p_user_id IS NULL OR p_subject_kind IS NULL OR p_subject_ids IS NULL OR cardinality(p_subject_ids) > 2000 THEN
+    RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY SELECT DISTINCT s FROM unnest(p_subject_ids) AS s
+    WHERE s IS NOT NULL AND NOT CASE WHEN p_subject_kind = 'READING' THEN cognition_private.reading_barred_v1(p_user_id, s)
+                                     ELSE cognition_private.subject_barred_v1(p_user_id, p_subject_kind, s) END;
+END$$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 6. THE THREAD UNDERSTANDING WRITER: fenced inline (its name has no session of its own), answering DISCARDED
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -467,12 +537,12 @@ $e$),
   jsonb_build_object('count', 1, 'from', $e$JOIN public.conversation_threads t ON t.id = b.thread_id AND t.user_id = caller$e$,
     'to', $e$JOIN public.conversation_threads t ON t.id = b.thread_id AND t.user_id = caller AND NOT (t.id = ANY (isr_barred_threads))$e$)));
 
--- 7c. get_my_thread_knowledge_v2: a barred topic (or unusable knowledge) answers as an unknown topic; no barred Reading
+-- 7c. get_my_thread_knowledge_v2 (the owner's topic page): a barred topic answers as an unknown topic; no barred Reading
 --     and no barred conversation is supplied.
 SELECT pg_temp.isr01_0236_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$  RETURN QUERY
-  WITH current_bindings AS MATERIALIZED ($e$, 'to', $e$  -- ISR-01 (0236): the read fence (the bars at read time).
-  IF NOT cognition_private.knowledge_usable_for_v1(caller) OR cognition_private.subject_barred_v1(caller, 'THREAD', v_thread.id) THEN
+  WITH current_bindings AS MATERIALIZED ($e$, 'to', $e$  -- ISR-01 (0236): the read fence of the owner's own view (the marks at read time; consent bars use, not the view).
+  IF cognition_private.subject_barred_v1(caller, 'THREAD', v_thread.id) THEN
     RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE = '42501';
   END IF;
   RETURN QUERY
@@ -485,12 +555,11 @@ SELECT pg_temp.isr01_0236_edit('public.get_my_thread_knowledge_v2(uuid,integer,i
        AND NOT cognition_private.reading_barred_v1(caller, h.id)$e$)));
 
 -- 7d. server_read_thread_relations_v1 (and through it thread_relations_known_v1: the topic page, the relations read, the
---     Replay moment analysis): no relation of a barred topic or of a barred conversation; nothing when not usable.
+--     Replay moment analysis): no relation of a barred topic or of a barred conversation.
 SELECT pg_temp.isr01_0236_edit('public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1, 'from', $e$   WHERE latest.relation <> 'NOT_RELATED'
 $e$, 'to', $e$   WHERE latest.relation <> 'NOT_RELATED'
-     -- ISR-01 (0236): the read fence (the bars at read time).
-     AND cognition_private.knowledge_usable_for_v1(p_user_id)
+     -- ISR-01 (0236): the read fence (the marks at read time; the owner's view and Replay read it, analysis is fenced at its start).
      AND NOT cognition_private.subject_barred_v1(p_user_id, 'THREAD', latest.thread_id)
      AND NOT cognition_private.subject_barred_v1(p_user_id, 'THREAD', latest.related_thread_id)
      AND NOT cognition_private.subject_barred_v1(p_user_id, 'SESSION', latest.understood_session_id)
@@ -504,6 +573,89 @@ $e$, 'to', $e$           WHERE h.status IN ('CANDIDATE', 'ACTIVE', 'SUPPORTED', 
              AND cognition_private.analysis_permitted_v1(cognition_private.state_of_v1(cognition_private.head_or_default_v1(h.user_id,
                    (SELECT hd FROM cognition_private.consent_heads hd WHERE hd.user_id = h.user_id))))
              AND NOT cognition_private.reading_barred_v1(h.user_id, h.id)
+$e$)));
+
+-- 7f. read_him_brain_context_for_turn_v1 (the reply's Brain Context): nothing when knowledge is not usable or the
+--     conversation is barred.
+SELECT pg_temp.isr01_0236_edit('public.read_him_brain_context_for_turn_v1(uuid,uuid,uuid)', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$ IF p_user_id IS NULL OR p_user_id<>u THEN RAISE EXCEPTION 'Brain Context reads are owner-exact' USING ERRCODE='42501';END IF;
+$e$, 'to', $e$ IF p_user_id IS NULL OR p_user_id<>u THEN RAISE EXCEPTION 'Brain Context reads are owner-exact' USING ERRCODE='42501';END IF;
+ -- ISR-01 (0236): the read fence (consent and the marks at read time).
+ IF NOT cognition_private.knowledge_usable_for_v1(u) OR cognition_private.subject_barred_v1(u,'SESSION',p_session_id) THEN RETURN;END IF;
+$e$)));
+
+-- 7g. background_read_him_brain_context_source_v1 (the materialization's input): nothing when the execution's evidence would
+--     be refused by the write fence (not permitted, an epoch changed since, a barred conversation).
+SELECT pg_temp.isr01_0236_edit('public.background_read_him_brain_context_source_v1(uuid)', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$ ) THEN RAISE EXCEPTION 'Unknown or non-canonical Brain Context source turn' USING ERRCODE='42501';END IF;
+$e$, 'to', $e$ ) THEN RAISE EXCEPTION 'Unknown or non-canonical Brain Context source turn' USING ERRCODE='42501';END IF;
+ -- ISR-01 (0236): the read fence of an analysis input (the precheck's answer, without a lock).
+ IF cognition_private.evidence_fence_v1(execution_row.user_id,ARRAY[execution_row.source_turn_id],'{}'::uuid[],
+      jsonb_build_array(jsonb_build_object('kind','SESSION','id',execution_row.session_id)),false)<>'PROCEED' THEN RETURN;END IF;
+$e$)));
+
+-- 7h. get_user_current_personal_world_v1 (the owner's personal world): no barred topic; QANDEEL's name and the grounding
+--     wording of a topic established in a barred conversation are not shown (the person's own alias still is).
+SELECT pg_temp.isr01_0236_edit('public.get_user_current_personal_world_v1()', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$           WHERE t.user_id = caller
+$e$, 'to', $e$           WHERE t.user_id = caller
+             -- ISR-01 (0236): the read fence of the owner's own view (the marks at read time).
+             AND NOT (t.id = ANY (cognition_private.barred_ids_v1(caller, 'THREAD')))
+$e$),
+  jsonb_build_object('count', 1, 'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = caller$e$,
+    'to', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = caller
+                  AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', t.established_session_id)$e$),
+  jsonb_build_object('count', 1, 'from', $e$               WHERE f.id = t.grounding_emerging_focus_id
+$e$, 'to', $e$               WHERE f.id = t.grounding_emerging_focus_id
+                 AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', t.established_session_id)
+$e$)));
+
+-- 7i. replay_private.read_my_replay_moment_analysis_v4 (Replay's moment analysis, the owner's view): a barred Memory is
+--     withdrawn as a deleted one is; a barred Reading (its own mark or its conversation's) and its confidences leave the
+--     analysis; a barred topic leaves the topics and their names.
+SELECT pg_temp.isr01_0236_edit('replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$  v_analysis jsonb;
+$e$, 'to', $e$  v_analysis jsonb;
+  -- ISR-01 (0236): the read fence of the owner's own view (the marks at read time).
+  isr_barred_readings uuid[] := cognition_private.barred_ids_v1((SELECT auth.uid()), 'READING');
+  isr_barred_memories uuid[] := cognition_private.barred_ids_v1((SELECT auth.uid()), 'MEMORY');
+  isr_barred_threads uuid[] := cognition_private.barred_ids_v1((SELECT auth.uid()), 'THREAD');
+$e$),
+  jsonb_build_object('count', 1, 'from', $e$WHERE mm.user_id = v_user AND mm.status IN ('DELETED','DISABLED')$e$,
+    'to', $e$WHERE mm.user_id = v_user AND (mm.status IN ('DELETED','DISABLED') OR mm.id = ANY (isr_barred_memories))$e$),
+  jsonb_build_object('count', 1, 'from', $e$v_analysis -> 'evidence_participations') j
+$e$, 'to', $e$v_analysis -> 'evidence_participations') j
+         WHERE NOT ((e.value ->> 'id')::uuid = ANY (isr_barred_readings))
+$e$),
+  jsonb_build_object('count', 1, 'from', $e$WITH ORDINALITY AS c(value, ordinality)),$e$,
+    'to', $e$WITH ORDINALITY AS c(value, ordinality)
+                         WHERE NOT coalesce((c.value ->> 'targetReadingId')::uuid = ANY (isr_barred_readings), false)),$e$),
+  jsonb_build_object('count', 1, 'from', $e$        INTO v_analysis;
+$e$, 'to', $e$        INTO v_analysis;
+      IF v_analysis ? 'threads' THEN
+        v_analysis := jsonb_set(v_analysis, '{threads}', (SELECT coalesce(jsonb_agg(t.value ORDER BY t.ordinality), '[]'::jsonb)
+          FROM jsonb_array_elements(v_analysis -> 'threads') WITH ORDINALITY AS t(value, ordinality)
+         WHERE NOT ((t.value ->> 'id')::uuid = ANY (isr_barred_threads))));
+      END IF;
+$e$),
+  jsonb_build_object('count', 1, 'from', $e$RETURN QUERY SELECT v_row.outcome, v_row.selected_ordinal, v_row.tc, v_analysis, v_row.thread_names, v_row.thread_relations;$e$,
+    'to', $e$RETURN QUERY SELECT v_row.outcome, v_row.selected_ordinal, v_row.tc, v_analysis,
+      CASE WHEN v_row.thread_names IS NULL OR jsonb_typeof(v_row.thread_names) <> 'array' THEN v_row.thread_names
+           ELSE (SELECT coalesce(jsonb_agg(n.value ORDER BY n.ordinality), '[]'::jsonb)
+                   FROM jsonb_array_elements(v_row.thread_names) WITH ORDINALITY AS n(value, ordinality)
+                  WHERE NOT ((n.value ->> 'threadId')::uuid = ANY (isr_barred_threads))) END,
+      v_row.thread_relations;$e$)));
+
+-- 7j. voice_private.settle_call_attention_half_v1 (the live call's settlement, also the sweep's): an open attention subject
+--     is CONFIRMED to its topic only when the write fence still proceeds for the call (under the person's lock); otherwise
+--     it EXPIRES, recording no topic knowledge - the sweep never fails on one person's refusal.
+SELECT pg_temp.isr01_0236_edit('voice_private.settle_call_attention_half_v1(uuid,integer,text)', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$                   AND v_open.thread_ref IN (SELECT voice_private.call_attention_turn_threads_v1(v_q.turn_id));
+$e$, 'to', $e$                   AND v_open.thread_ref IN (SELECT voice_private.call_attention_turn_threads_v1(v_q.turn_id))
+                   -- ISR-01 (0236): the write fence, in this committing transaction under the person's lock.
+                   AND cognition_private.evidence_fence_v1(v_q.user_id, ARRAY[p_call_id], '{}'::uuid[],
+                         jsonb_build_array(jsonb_build_object('kind', 'SESSION', 'id', v_open.session_id),
+                                           jsonb_build_object('kind', 'THREAD', 'id', v_open.thread_ref)), true) = 'PROCEED';
 $e$)));
 
 DROP FUNCTION pg_temp.isr01_0236_edit(regprocedure, jsonb);
@@ -521,8 +673,10 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
   END LOOP;
   REVOKE ALL ON FUNCTION public.server_cognition_evidence_v1(uuid, uuid[]) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.server_cognition_suppression_filter_v1(uuid, text, uuid[]) FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
     GRANT EXECUTE ON FUNCTION public.server_cognition_evidence_v1(uuid, uuid[]) TO service_role;
+    GRANT EXECUTE ON FUNCTION public.server_cognition_suppression_filter_v1(uuid, text, uuid[]) TO service_role;
   END IF;
 END$$;
 
@@ -555,7 +709,13 @@ BEGIN
                  'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)'::regprocedure,
                  'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)'::regprocedure,
                  'public.server_read_reading_embedding_work_v1(text,integer,integer)'::regprocedure,
-                 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)'::regprocedure)
+                 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)'::regprocedure,
+                 'public.read_him_brain_context_for_turn_v1(uuid,uuid,uuid)'::regprocedure,
+                 'public.background_read_him_brain_context_source_v1(uuid)'::regprocedure,
+                 'public.get_user_current_personal_world_v1()'::regprocedure,
+                 'replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)'::regprocedure,
+                 'voice_private.settle_call_attention_half_v1(uuid,integer,text)'::regprocedure,
+                 'public.server_cognition_read_filter_v1(uuid,text,uuid[])'::regprocedure)
                 AND (pg_get_userbyid(p.proowner) <> 'postgres' OR NOT p.prosecdef OR p.prosrc NOT LIKE '%ISR-01 (0236)%')) THEN
     RAISE EXCEPTION 'ISR-01 0236: a fenced definition is not in place';
   END IF;
