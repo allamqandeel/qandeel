@@ -1,0 +1,1369 @@
+{
+  "rule": "UNIT_HEARING_V1",
+  "note": "Synthetic conformance cases for the word -> unit rule (no real speech). Asserted by heard-word-map.spec.ts (TypeScript twin) and verify-migration-0239.mjs (the database).",
+  "cases": [
+    {
+      "name": "note-arabic-negation-two-units",
+      "note": "Voice note (batch words, no punctuation): two units cut at a space; a doubtful negation and a doubtful day are high-impact, a doubtful ordinary word is not.",
+      "thresholdHigh": 0.85,
+      "text": "أنا مش هسافر يوم الخميس عشان الشغل",
+      "pieces": [
+        {
+          "text": "أنا مش هسافر يوم الخميس عشان الشغل",
+          "words": [
+            {
+              "text": "أنا",
+              "confidence": 0.98,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "مش",
+              "confidence": 0.62,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "هسافر",
+              "confidence": 0.91,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "يوم",
+              "confidence": 0.95,
+              "startMs": 900,
+              "endMs": 1150
+            },
+            {
+              "text": "الخميس",
+              "confidence": 0.71,
+              "startMs": 1200,
+              "endMs": 1450
+            },
+            {
+              "text": "عشان",
+              "confidence": 0.88,
+              "startMs": 1500,
+              "endMs": 1750
+            },
+            {
+              "text": "الشغل",
+              "confidence": 0.4,
+              "startMs": 1800,
+              "endMs": 2050
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 34,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          4,
+          7,
+          13,
+          17,
+          24,
+          29
+        ],
+        "ends": [
+          3,
+          6,
+          12,
+          16,
+          23,
+          28,
+          34
+        ],
+        "confidences": [
+          0.98,
+          0.62,
+          0.91,
+          0.95,
+          0.71,
+          0.88,
+          0.4
+        ],
+        "highImpact": [
+          false,
+          true,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "textSha256": "5737f905fec009abf726f91fffc387ada2c0b84029600cd8efff41507821705d"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 24,
+          "committedText": "أنا مش هسافر يوم الخميس ",
+          "summary": {
+            "wordCount": 5,
+            "scoredWordCount": 5,
+            "minConfidence": 0.62,
+            "doubtfulCount": 2,
+            "highImpactDoubtfulCount": 2,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              4,
+              17
+            ],
+            "doubtfulEnds": [
+              6,
+              23
+            ],
+            "doubtfulConfidences": [
+              0.62,
+              0.71
+            ],
+            "doubtfulHighImpact": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "start": 24,
+          "end": 34,
+          "committedText": "عشان الشغل",
+          "summary": {
+            "wordCount": 2,
+            "scoredWordCount": 2,
+            "minConfidence": 0.4,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              5
+            ],
+            "doubtfulEnds": [
+              10
+            ],
+            "doubtfulConfidences": [
+              0.4
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-single-unit-all-clear",
+      "note": "Every word at or above T_HIGH: no doubtful position; min is the lowest heard confidence; a confidence EQUAL to T_HIGH is not doubtful.",
+      "thresholdHigh": 0.85,
+      "text": "كان يوم حلو النهارده",
+      "pieces": [
+        {
+          "text": "كان يوم حلو النهارده",
+          "words": [
+            {
+              "text": "كان",
+              "confidence": 0.99,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "يوم",
+              "confidence": 0.85,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "حلو",
+              "confidence": 0.93,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "النهارده",
+              "confidence": 0.97,
+              "startMs": 900,
+              "endMs": 1150
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 20,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          4,
+          8,
+          12
+        ],
+        "ends": [
+          3,
+          7,
+          11,
+          20
+        ],
+        "confidences": [
+          0.99,
+          0.85,
+          0.93,
+          0.97
+        ],
+        "highImpact": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "textSha256": "041275fd4ab19555a7ca7de634adc747a414a0dccaff80dee22271ba4d973a2b"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 20,
+          "committedText": "كان يوم حلو النهارده",
+          "summary": {
+            "wordCount": 4,
+            "scoredWordCount": 4,
+            "minConfidence": 0.85,
+            "doubtfulCount": 0,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [],
+            "doubtfulEnds": [],
+            "doubtfulConfidences": [],
+            "doubtfulHighImpact": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-missing-confidence",
+      "note": "A word the provider gave no confidence for is doubtful and not scored; min is over scored words only.",
+      "thresholdHigh": 0.85,
+      "text": "قابلت سارة في النادي",
+      "pieces": [
+        {
+          "text": "قابلت سارة في النادي",
+          "words": [
+            {
+              "text": "قابلت",
+              "confidence": 0.96,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "سارة",
+              "confidence": null,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "في",
+              "confidence": 0.99,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "النادي",
+              "confidence": 0.9,
+              "startMs": 900,
+              "endMs": 1150
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 20,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          6,
+          11,
+          14
+        ],
+        "ends": [
+          5,
+          10,
+          13,
+          20
+        ],
+        "confidences": [
+          0.96,
+          null,
+          0.99,
+          0.9
+        ],
+        "highImpact": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "textSha256": "cedda8a9f0c7bdb81bc68b37b6db4fb1ad226570d72613a1101b3c2121c03510"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 20,
+          "committedText": "قابلت سارة في النادي",
+          "summary": {
+            "wordCount": 4,
+            "scoredWordCount": 3,
+            "minConfidence": 0.9,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              6
+            ],
+            "doubtfulEnds": [
+              10
+            ],
+            "doubtfulConfidences": [
+              null
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-boundary-cuts-a-word",
+      "note": "A unit boundary inside a word (a segmenter anchor that splits it): the word counts in both units as a boundary word, clipped to each.",
+      "thresholdHigh": 0.85,
+      "text": "المشروع اتأجل لبعدين",
+      "pieces": [
+        {
+          "text": "المشروع اتأجل لبعدين",
+          "words": [
+            {
+              "text": "المشروع",
+              "confidence": 0.97,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "اتأجل",
+              "confidence": 0.55,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "لبعدين",
+              "confidence": 0.92,
+              "startMs": 600,
+              "endMs": 850
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 20,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          8,
+          14
+        ],
+        "ends": [
+          7,
+          13,
+          20
+        ],
+        "confidences": [
+          0.97,
+          0.55,
+          0.92
+        ],
+        "highImpact": [
+          false,
+          false,
+          false
+        ],
+        "textSha256": "7ead61d60eeeef03781b59dd02304263d83aed9bf410ff1d8ed8c95c30649213"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 10,
+          "committedText": "المشروع ات",
+          "summary": {
+            "wordCount": 2,
+            "scoredWordCount": 2,
+            "minConfidence": 0.55,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 1,
+            "doubtfulStarts": [
+              8
+            ],
+            "doubtfulEnds": [
+              10
+            ],
+            "doubtfulConfidences": [
+              0.55
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        },
+        {
+          "start": 10,
+          "end": 20,
+          "committedText": "أجل لبعدين",
+          "summary": {
+            "wordCount": 2,
+            "scoredWordCount": 2,
+            "minConfidence": 0.55,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 1,
+            "doubtfulStarts": [
+              0
+            ],
+            "doubtfulEnds": [
+              3
+            ],
+            "doubtfulConfidences": [
+              0.55
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "call-two-finals-one-unit",
+      "note": "A call turn of two FINAL segments (provider transcript with punctuation) joined by one space; ONE unit spans both ASR results.",
+      "thresholdHigh": 0.85,
+      "text": "مرحبا يا قنديل. عندي 3 مواعيد بكرة",
+      "pieces": [
+        {
+          "text": "مرحبا يا قنديل.",
+          "words": [
+            {
+              "text": "مرحبا",
+              "confidence": 0.99,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "يا",
+              "confidence": 0.97,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "قنديل",
+              "confidence": 0.8,
+              "startMs": 600,
+              "endMs": 850
+            }
+          ]
+        },
+        {
+          "text": " عندي 3 مواعيد بكرة ",
+          "words": [
+            {
+              "text": "عندي",
+              "confidence": 0.95,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "3",
+              "confidence": 0.6,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "مواعيد",
+              "confidence": 0.9,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "بكرة",
+              "confidence": 0.5,
+              "startMs": 900,
+              "endMs": 1150
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 34,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          6,
+          9,
+          16,
+          21,
+          23,
+          30
+        ],
+        "ends": [
+          5,
+          8,
+          14,
+          20,
+          22,
+          29,
+          34
+        ],
+        "confidences": [
+          0.99,
+          0.97,
+          0.8,
+          0.95,
+          0.6,
+          0.9,
+          0.5
+        ],
+        "highImpact": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "textSha256": "fda88463e5296e38235f62a9606c2c407048c5faac2dc9ca979f6aa18cb0c328"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 34,
+          "committedText": "مرحبا يا قنديل. عندي 3 مواعيد بكرة",
+          "summary": {
+            "wordCount": 7,
+            "scoredWordCount": 7,
+            "minConfidence": 0.5,
+            "doubtfulCount": 3,
+            "highImpactDoubtfulCount": 1,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              9,
+              21,
+              30
+            ],
+            "doubtfulEnds": [
+              14,
+              22,
+              34
+            ],
+            "doubtfulConfidences": [
+              0.8,
+              0.6,
+              0.5
+            ],
+            "doubtfulHighImpact": [
+              false,
+              true,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "call-two-finals-two-units-across",
+      "note": "The same turn cut into two units whose boundary is NOT the boundary between the two ASR results.",
+      "thresholdHigh": 0.85,
+      "text": "مرحبا يا قنديل. عندي 3 مواعيد بكرة",
+      "pieces": [
+        {
+          "text": "مرحبا يا قنديل.",
+          "words": [
+            {
+              "text": "مرحبا",
+              "confidence": 0.99,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "يا",
+              "confidence": 0.97,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "قنديل",
+              "confidence": 0.8,
+              "startMs": 600,
+              "endMs": 850
+            }
+          ]
+        },
+        {
+          "text": " عندي 3 مواعيد بكرة ",
+          "words": [
+            {
+              "text": "عندي",
+              "confidence": 0.95,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "3",
+              "confidence": 0.6,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "مواعيد",
+              "confidence": 0.9,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "بكرة",
+              "confidence": 0.5,
+              "startMs": 900,
+              "endMs": 1150
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 34,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          6,
+          9,
+          16,
+          21,
+          23,
+          30
+        ],
+        "ends": [
+          5,
+          8,
+          14,
+          20,
+          22,
+          29,
+          34
+        ],
+        "confidences": [
+          0.99,
+          0.97,
+          0.8,
+          0.95,
+          0.6,
+          0.9,
+          0.5
+        ],
+        "highImpact": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "textSha256": "fda88463e5296e38235f62a9606c2c407048c5faac2dc9ca979f6aa18cb0c328"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 21,
+          "committedText": "مرحبا يا قنديل. عندي ",
+          "summary": {
+            "wordCount": 4,
+            "scoredWordCount": 4,
+            "minConfidence": 0.8,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              9
+            ],
+            "doubtfulEnds": [
+              14
+            ],
+            "doubtfulConfidences": [
+              0.8
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        },
+        {
+          "start": 21,
+          "end": 34,
+          "committedText": "3 مواعيد بكرة",
+          "summary": {
+            "wordCount": 3,
+            "scoredWordCount": 3,
+            "minConfidence": 0.5,
+            "doubtfulCount": 2,
+            "highImpactDoubtfulCount": 1,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              0,
+              9
+            ],
+            "doubtfulEnds": [
+              1,
+              13
+            ],
+            "doubtfulConfidences": [
+              0.6,
+              0.5
+            ],
+            "doubtfulHighImpact": [
+              true,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-repeated-word-in-order",
+      "note": "A repeated word is matched in order (first occurrence after the previous word), never twice at the same place.",
+      "thresholdHigh": 0.85,
+      "text": "لا لا مش كده خالص",
+      "pieces": [
+        {
+          "text": "لا لا مش كده خالص",
+          "words": [
+            {
+              "text": "لا",
+              "confidence": 0.93,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "لا",
+              "confidence": 0.45,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "مش",
+              "confidence": 0.9,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "كده",
+              "confidence": 0.81,
+              "startMs": 900,
+              "endMs": 1150
+            },
+            {
+              "text": "خالص",
+              "confidence": 0.99,
+              "startMs": 1200,
+              "endMs": 1450
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 17,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          3,
+          6,
+          9,
+          13
+        ],
+        "ends": [
+          2,
+          5,
+          8,
+          12,
+          17
+        ],
+        "confidences": [
+          0.93,
+          0.45,
+          0.9,
+          0.81,
+          0.99
+        ],
+        "highImpact": [
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "textSha256": "f1f8ebc1a9dd4f63641b2839f0405f8e476ff2a97a2cf964b549048621b7bec9"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 6,
+          "committedText": "لا لا ",
+          "summary": {
+            "wordCount": 2,
+            "scoredWordCount": 2,
+            "minConfidence": 0.45,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 1,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              3
+            ],
+            "doubtfulEnds": [
+              5
+            ],
+            "doubtfulConfidences": [
+              0.45
+            ],
+            "doubtfulHighImpact": [
+              true
+            ]
+          }
+        },
+        {
+          "start": 6,
+          "end": 17,
+          "committedText": "مش كده خالص",
+          "summary": {
+            "wordCount": 3,
+            "scoredWordCount": 3,
+            "minConfidence": 0.81,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              3
+            ],
+            "doubtfulEnds": [
+              6
+            ],
+            "doubtfulConfidences": [
+              0.81
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-other-language-word",
+      "note": "An English word inside an Arabic-majority note is high-impact (K5) when doubtful.",
+      "thresholdHigh": 0.85,
+      "text": "عندي meeting مهم الساعة خمسة",
+      "pieces": [
+        {
+          "text": "عندي meeting مهم الساعة خمسة",
+          "words": [
+            {
+              "text": "عندي",
+              "confidence": 0.97,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "meeting",
+              "confidence": 0.7,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "مهم",
+              "confidence": 0.95,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "الساعة",
+              "confidence": 0.9,
+              "startMs": 900,
+              "endMs": 1150
+            },
+            {
+              "text": "خمسة",
+              "confidence": 0.66,
+              "startMs": 1200,
+              "endMs": 1450
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 28,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          5,
+          13,
+          17,
+          24
+        ],
+        "ends": [
+          4,
+          12,
+          16,
+          23,
+          28
+        ],
+        "confidences": [
+          0.97,
+          0.7,
+          0.95,
+          0.9,
+          0.66
+        ],
+        "highImpact": [
+          false,
+          true,
+          false,
+          false,
+          true
+        ],
+        "textSha256": "d38df258588d7f5e6251d01b4f67a81724212b2bff3409f84137209f37103144"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 28,
+          "committedText": "عندي meeting مهم الساعة خمسة",
+          "summary": {
+            "wordCount": 5,
+            "scoredWordCount": 5,
+            "minConfidence": 0.66,
+            "doubtfulCount": 2,
+            "highImpactDoubtfulCount": 2,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              5,
+              24
+            ],
+            "doubtfulEnds": [
+              12,
+              28
+            ],
+            "doubtfulConfidences": [
+              0.7,
+              0.66
+            ],
+            "doubtfulHighImpact": [
+              true,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-english-majority",
+      "note": "An English-majority note: a doubtful negation is high-impact, a doubtful ordinary word is not.",
+      "thresholdHigh": 0.85,
+      "text": "I did not call him yesterday",
+      "pieces": [
+        {
+          "text": "I did not call him yesterday",
+          "words": [
+            {
+              "text": "I",
+              "confidence": 0.99,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "did",
+              "confidence": 0.95,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "not",
+              "confidence": 0.7,
+              "startMs": 600,
+              "endMs": 850
+            },
+            {
+              "text": "call",
+              "confidence": 0.6,
+              "startMs": 900,
+              "endMs": 1150
+            },
+            {
+              "text": "him",
+              "confidence": 0.97,
+              "startMs": 1200,
+              "endMs": 1450
+            },
+            {
+              "text": "yesterday",
+              "confidence": 0.9,
+              "startMs": 1500,
+              "endMs": 1750
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 28,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          2,
+          6,
+          10,
+          15,
+          19
+        ],
+        "ends": [
+          1,
+          5,
+          9,
+          14,
+          18,
+          28
+        ],
+        "confidences": [
+          0.99,
+          0.95,
+          0.7,
+          0.6,
+          0.97,
+          0.9
+        ],
+        "highImpact": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        "textSha256": "116c9288db92898a9beb2125c40c038c5d8d0a26163994c7508a711b828a67f4"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 15,
+          "committedText": "I did not call ",
+          "summary": {
+            "wordCount": 4,
+            "scoredWordCount": 4,
+            "minConfidence": 0.6,
+            "doubtfulCount": 2,
+            "highImpactDoubtfulCount": 1,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              6,
+              10
+            ],
+            "doubtfulEnds": [
+              9,
+              14
+            ],
+            "doubtfulConfidences": [
+              0.7,
+              0.6
+            ],
+            "doubtfulHighImpact": [
+              true,
+              false
+            ]
+          }
+        },
+        {
+          "start": 15,
+          "end": 28,
+          "committedText": "him yesterday",
+          "summary": {
+            "wordCount": 2,
+            "scoredWordCount": 2,
+            "minConfidence": 0.9,
+            "doubtfulCount": 0,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [],
+            "doubtfulEnds": [],
+            "doubtfulConfidences": [],
+            "doubtfulHighImpact": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "call-punctuation-only-unit",
+      "note": "A unit that holds only punctuation has no word: word_count 0, min null, nothing doubtful.",
+      "thresholdHigh": 0.85,
+      "text": "تمام كده.",
+      "pieces": [
+        {
+          "text": "تمام كده.",
+          "words": [
+            {
+              "text": "تمام",
+              "confidence": 0.7,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "كده",
+              "confidence": 0.99,
+              "startMs": 300,
+              "endMs": 550
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 9,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          5
+        ],
+        "ends": [
+          4,
+          8
+        ],
+        "confidences": [
+          0.7,
+          0.99
+        ],
+        "highImpact": [
+          false,
+          false
+        ],
+        "textSha256": "828e3799b1be1f18a6f19d6c7fc557155440626c8fb87302045f73a3d2d18dfe"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 8,
+          "committedText": "تمام كده",
+          "summary": {
+            "wordCount": 2,
+            "scoredWordCount": 2,
+            "minConfidence": 0.7,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              0
+            ],
+            "doubtfulEnds": [
+              4
+            ],
+            "doubtfulConfidences": [
+              0.7
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        },
+        {
+          "start": 8,
+          "end": 9,
+          "committedText": ".",
+          "summary": {
+            "wordCount": 0,
+            "scoredWordCount": 0,
+            "minConfidence": null,
+            "doubtfulCount": 0,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [],
+            "doubtfulEnds": [],
+            "doubtfulConfidences": [],
+            "doubtfulHighImpact": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "call-astral-character",
+      "note": "Offsets are code points: a character outside the BMP in the provider transcript counts as ONE position.",
+      "thresholdHigh": 0.85,
+      "text": "حلو 😀 جدا",
+      "pieces": [
+        {
+          "text": "حلو 😀 جدا",
+          "words": [
+            {
+              "text": "حلو",
+              "confidence": 0.99,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "جدا",
+              "confidence": 0.5,
+              "startMs": 300,
+              "endMs": 550
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 9,
+        "thresholdHigh": 0.85,
+        "starts": [
+          0,
+          6
+        ],
+        "ends": [
+          3,
+          9
+        ],
+        "confidences": [
+          0.99,
+          0.5
+        ],
+        "highImpact": [
+          false,
+          false
+        ],
+        "textSha256": "46c9d8381e51bf67cad62e45dac937264b974f10ae1ba7bb64a3845d5b9d831d"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 6,
+          "committedText": "حلو 😀 ",
+          "summary": {
+            "wordCount": 1,
+            "scoredWordCount": 1,
+            "minConfidence": 0.99,
+            "doubtfulCount": 0,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [],
+            "doubtfulEnds": [],
+            "doubtfulConfidences": [],
+            "doubtfulHighImpact": []
+          }
+        },
+        {
+          "start": 6,
+          "end": 9,
+          "committedText": "جدا",
+          "summary": {
+            "wordCount": 1,
+            "scoredWordCount": 1,
+            "minConfidence": 0.5,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              0
+            ],
+            "doubtfulEnds": [
+              3
+            ],
+            "doubtfulConfidences": [
+              0.5
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "note-raised-threshold",
+      "note": "T_HIGH is the governed value in force (here 0.90): 0.88 is doubtful under it.",
+      "thresholdHigh": 0.9,
+      "text": "رحت الدكتور امبارح",
+      "pieces": [
+        {
+          "text": "رحت الدكتور امبارح",
+          "words": [
+            {
+              "text": "رحت",
+              "confidence": 0.95,
+              "startMs": 0,
+              "endMs": 250
+            },
+            {
+              "text": "الدكتور",
+              "confidence": 0.88,
+              "startMs": 300,
+              "endMs": 550
+            },
+            {
+              "text": "امبارح",
+              "confidence": 0.97,
+              "startMs": 600,
+              "endMs": 850
+            }
+          ]
+        }
+      ],
+      "map": {
+        "textLength": 18,
+        "thresholdHigh": 0.9,
+        "starts": [
+          0,
+          4,
+          12
+        ],
+        "ends": [
+          3,
+          11,
+          18
+        ],
+        "confidences": [
+          0.95,
+          0.88,
+          0.97
+        ],
+        "highImpact": [
+          false,
+          false,
+          false
+        ],
+        "textSha256": "5029713a5345254f084e7495aeefca8ff88e5d8bb2c0b8b1b8fc4d5a6e707458"
+      },
+      "units": [
+        {
+          "start": 0,
+          "end": 18,
+          "committedText": "رحت الدكتور امبارح",
+          "summary": {
+            "wordCount": 3,
+            "scoredWordCount": 3,
+            "minConfidence": 0.88,
+            "doubtfulCount": 1,
+            "highImpactDoubtfulCount": 0,
+            "boundaryWordCount": 0,
+            "doubtfulStarts": [
+              4
+            ],
+            "doubtfulEnds": [
+              11
+            ],
+            "doubtfulConfidences": [
+              0.88
+            ],
+            "doubtfulHighImpact": [
+              false
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
