@@ -193,6 +193,25 @@ describe('S8B-06 CP1 — the live-call client over the frozen protocol', () => {
     expect(refused.events.at(-1)).toEqual({ type: 'ended', reason: 'CAPACITY_FULL' });
   });
 
+  // ISR-01 (0264, QAN-BL-VOICE-22): a newer voice text became current during the call; the server refuses the RESUME with
+  // CONSENT_REQUIRED (no ENDED STATE). The call ends on the phone with that reason (call-owner: notice CONSENT and the
+  // existing consent sheet before the next call); it does not reconnect and sends no audio on the refused socket.
+  it('QAN-BL-VOICE-22: a resume refused CONSENT_REQUIRED ends the call with that reason, without reconnecting or sending audio', () => {
+    const { client, sockets, timers, events } = begun();
+    sockets[0]!.server(state({ state: 'ACTIVE', epoch: 1, resumeFromCaptureMs: 0 }));
+    client.sendAudio(0, packet(0));
+    sockets[0]!.drop(1006);
+    timers.advance(250);
+    const second = sockets[1]!;
+    second.open();
+    expect(second.texts()[0]).toMatchObject({ type: 'HELLO', resume: true });
+    refuseConnection(second, 'CONSENT_REQUIRED');
+    timers.advance(60_000);
+    expect(sockets).toHaveLength(2);
+    expect(second.audio()).toHaveLength(0);
+    expect(events.at(-1)).toEqual({ type: 'ended', reason: 'CONSENT_REQUIRED' });
+  });
+
   it('gives up after the reconnect grace and reports the call lost', () => {
     const { client, sockets, timers, events } = begun();
     sockets[0]!.drop(1006);

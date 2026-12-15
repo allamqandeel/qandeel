@@ -12,7 +12,8 @@ export type BeginOutcome = 'BEGUN' | 'COMMAND_CONFLICT' | 'NOT_FOUND' | 'SESSION
 export type ActivateOutcome = 'ACTIVE' | 'NOT_FOUND' | 'ENDED' | 'FENCED' | 'NOT_CONNECTING' | 'NOT_AVAILABLE_NOW' | 'CONSENT_REQUIRED';
 export type HeartbeatOutcome = 'ALIVE' | 'NOT_FOUND' | 'ENDED' | 'FENCED' | 'RECONNECTING';
 export type SuspendOutcome = 'SUSPENDED' | 'NOT_FOUND' | 'ENDED' | 'FENCED';
-export type ResumeOutcome = 'RESUMED' | 'NOT_FOUND' | 'ENDED' | 'OTHER_DEVICE';
+/** ISR-01 (0264, QAN-BL-VOICE-22): CONSENT_REQUIRED - a call that has been ACTIVE resumes only under the current voice text; the authority ended it. */
+export type ResumeOutcome = 'RESUMED' | 'NOT_FOUND' | 'ENDED' | 'OTHER_DEVICE' | 'CONSENT_REQUIRED';
 export type EndOutcome = 'ENDED' | 'ALREADY_ENDED' | 'NOT_FOUND' | 'FENCED';
 export type GapKind = 'RECONNECTION' | 'MUTED' | 'NOT_SPEAKING';
 

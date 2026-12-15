@@ -135,6 +135,11 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
     if (!call) return { outcome: 'NOT_FOUND' as const, ...none };
     if (call.state === 'ENDED') return { outcome: 'ENDED' as const, ...none, callState: call.endReason };
     if (call.instance !== input.clientInstanceId) return { outcome: 'OTHER_DEVICE' as const, ...none };
+    // 0264 (QAN-BL-VOICE-22): a call that has been ACTIVE resumes only under the current voice text; otherwise it ends.
+    if (call.state !== 'CONNECTING' && !this.consent) {
+      this.finish(call, 'SERVER_ENDED');
+      return { outcome: 'CONSENT_REQUIRED' as const, ...none };
+    }
     call.epoch += 1;
     if (call.state === 'RECONNECTING') call.state = 'ACTIVE';
     return { outcome: 'RESUMED' as const, callState: call.state, epoch: call.epoch, startedAt: call.startedAt, recordingId: call.recordingId };

@@ -453,6 +453,9 @@ export class LiveCallConnection {
       this.send(this.state_('ENDED', reason));
       return this.shut(LIVE_CALL_CLOSE.NORMAL, 'ENDED');
     }
+    // ISR-01 (0264, QAN-BL-VOICE-22 / DEC-18): without consent to the current voice text the authority has ENDED the call;
+    // the connection refuses CONSENT_REQUIRED (the phone's existing consent flow) before any media or recognizer is opened.
+    if (resumed.outcome === 'CONSENT_REQUIRED') this.ended = true;
     if (resumed.outcome !== 'RESUMED' || resumed.epoch === null) return this.refuseAndClose(REFUSAL_OF[resumed.outcome] ?? 'UNAVAILABLE', 'resume');
     // The older connection on this instance (if any) is fenced and hands over what it received before the tracks are read.
     await this.takeOver();
