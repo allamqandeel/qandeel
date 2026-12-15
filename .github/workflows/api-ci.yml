@@ -1666,6 +1666,13 @@ jobs:
       # (pause, resume without backfill, withdrawal, suppression, both orders) and three negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 immediate-exclusion fences (0236) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:immediate-exclusion-fences
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.0 (0237): the governed erasure of barred knowledge - a deleted Memory,
+      # Reading, topic or conversation is physically erased with everything derived from it under the existing Personal erasure
+      # gate (the multi-source rule keeps a still-supported Reading), and the 30-day automatic erasure of a withdrawn person;
+      # the person's lock and the head re-judged (a renewal that commits first wins), bounded resumable passes, the resurrection
+      # guard, the account erasure of the new records, and four negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 erasure (0237) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:erasure
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
