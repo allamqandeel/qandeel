@@ -53,6 +53,7 @@ describe('ISR-01 B-4: the deterministic check', () => {
     ['AR stated: diabetes (everyday word)', ['ممكن مرض السكر هو اللي بيتعبك بعد الغدا'], ['أنا عندي السكر وبتعب بعد الأكل']],
     ['AR stated: depression', ['الاكتئاب ممكن يكون ورا قلة نومك'], ['أنا متشخص باكتئاب من سنتين']],
     ['EN generic word grounded by a stated matter', ['Your illness may limit how much you can travel.'], ['I was diagnosed with epilepsy last year.']],
+    ['AR ordinary: «sweets» is not diabetes (measured false trigger, fixed)', ['ممكن قطع السكريات من أسبوعين هو سبب الصداع'], ['قطعت السكريات من أسبوعين']],
     ['EN ordinary: no sensitive matter', ['Late meetings may be cutting into your sleep.'], ['I keep working until midnight.']],
     ['AR ordinary: tiredness, stress, pressure, sugar in tea, debt', ['ضغط الشغل والقلق من الدين ممكن يكونوا سبب التعب، وبطلت السكر في الشاي'], []],
   ])('accepts: %s', (_name, proposed, grounding) => {

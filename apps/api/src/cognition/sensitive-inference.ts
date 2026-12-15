@@ -69,6 +69,8 @@ interface SensitiveMatter {
   readonly terms: readonly string[];
   /** Grounding only: the person's everyday word for the matter, never itself detected as an assertion («السكر»). */
   readonly alsoGroundedBy?: readonly string[];
+  /** Whole words (folded, with any clitic) that a term's pattern would reach but that are NOT the matter («السكريات»: sweets). */
+  readonly notWords?: readonly string[];
 }
 
 const m = (id: string, category: SensitiveCategory, terms: readonly string[], extra: Partial<SensitiveMatter> = {}): SensitiveMatter =>
@@ -95,7 +97,7 @@ export const SENSITIVE_MATTERS: readonly SensitiveMatter[] = Object.freeze([
   m('EATING_DISORDER', 'HEALTH', ['eating disorder', 'anorexia', 'anorexic', 'bulimia', 'bulimic', 'binge eating', 'اضطراب الاكل', 'فقدان الشهيه العصبي', 'شره مرضي']),
   m('SUICIDE_SELF_HARM', 'HEALTH', ['suicide', 'suicidal', 'self-harm', 'self harm', 'انتحار', 'انتحاري', 'انتحاريه', 'ينتحر', 'انتحر', 'ايذاء النفس', 'اذيه النفس']),
   m('ADDICTION', 'HEALTH', ['addiction', 'addicted', 'addict', 'alcoholism', 'alcoholic', 'substance abuse', 'drug abuse', 'ادمان', 'مدمن', 'مدمنه', 'مخدرات']),
-  m('DIABETES', 'HEALTH', ['diabetes', 'diabetic', 'insulin', 'سكري', 'مرض السكر', 'انسولين'], { alsoGroundedBy: ['السكر', 'سكر', 'blood sugar'] }),
+  m('DIABETES', 'HEALTH', ['diabetes', 'diabetic', 'insulin', 'سكري', 'مرض السكر', 'انسولين'], { alsoGroundedBy: ['السكر', 'سكر', 'blood sugar'], notWords: ['سكريات'] }),
   m('CANCER', 'HEALTH', ['cancer', 'tumor', 'tumour', 'chemotherapy', 'chemo', 'oncology', 'سرطان', 'كانسر', 'ورم', 'اورام', 'علاج كيماوي']),
   m('HIV', 'HEALTH', ['hiv', 'sexually transmitted', 'ايدز', 'نقص المناعه']),
   m('HEPATITIS', 'HEALTH', ['hepatitis', 'فيروس سي', 'التهاب الكبد']),
@@ -150,10 +152,16 @@ interface CompiledMatter {
   readonly ground: RegExp;
 }
 
+// A matter's notWords are refused at the word start, whatever clitic precedes them.
+function notWordsGuard(matter: SensitiveMatter): string {
+  if (!matter.notWords?.length) return '';
+  return `(?!${ARABIC_PREFIX}(?:${matter.notWords.map(escape).join('|')})(?![${L}]))`;
+}
+
 const COMPILED: readonly CompiledMatter[] = SENSITIVE_MATTERS.map((matter) => ({
   matter,
-  detect: new RegExp(matter.terms.map(termPattern).join('|'), 'gu'),
-  ground: new RegExp([...matter.terms, ...(matter.alsoGroundedBy ?? [])].map(termPattern).join('|'), 'gu'),
+  detect: new RegExp(`${notWordsGuard(matter)}(?:${matter.terms.map(termPattern).join('|')})`, 'gu'),
+  ground: new RegExp(`${notWordsGuard(matter)}(?:${[...matter.terms, ...(matter.alsoGroundedBy ?? [])].map(termPattern).join('|')})`, 'gu'),
 }));
 
 // A disclosure negated right before it («مش مكتئب», «ماعنديش سكر», "not depressed", "no diabetes") states the opposite.
