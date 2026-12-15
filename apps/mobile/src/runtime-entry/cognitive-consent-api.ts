@@ -19,7 +19,10 @@
 import type { RuntimeHttpFetch } from './conversation/conversation-session-api';
 
 export type CognitiveConsentState = 'GATE_NOT_INSTALLED' | 'NOT_GRANTED' | 'GRANTED_CURRENT' | 'VERSION_NOT_CURRENT' | 'PAUSED' | 'WITHDRAWN';
-/** The erasure of the person's current withdrawal: being done, done, or held by another part of the product. */
+/**
+ * The erasure of the person's current withdrawal - or (ISR-01 0256, DEC-17) of their latest "delete everything" request when
+ * they never granted: being done, done, or held by another part of the product.
+ */
 export type CognitiveErasure = 'ERASING' | 'ERASED' | 'BLOCKED';
 
 export interface CognitiveConsentText {
@@ -42,6 +45,8 @@ export interface CognitiveConsentView {
   readonly erasure: CognitiveErasure | null;
   /** A text is installed and the person has no decision on it and has not said "Not now" to it. */
   readonly askNow: boolean;
+  /** ISR-01 (0256, DEC-17): QANDEEL holds some understanding of the person now (the "delete everything" entry is offered). */
+  readonly hasUnderstanding: boolean;
   readonly text: CognitiveConsentText | null;
 }
 
@@ -71,13 +76,15 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const COMMAND = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/u;
 const MAX_TEXT = 8000;
-const VIEW_KEYS = ['consentState', 'grantedVersion', 'currentVersion', 'understandingActive', 'knowledgeInUse', 'erasureDueAt', 'erasure', 'askNow', 'text'];
+const VIEW_KEYS = ['consentState', 'grantedVersion', 'currentVersion', 'understandingActive', 'knowledgeInUse', 'erasureDueAt', 'erasure', 'askNow', 'hasUnderstanding', 'text'];
 const TEXT_KEYS = ['version', 'ar', 'en', 'arSha256', 'enSha256'];
 const ACT_OUTCOMES: Readonly<Record<CognitiveConsentAct, readonly string[]>> = {
   pause: ['PAUSED', 'NOT_GRANTED'],
-  resume: ['RESUMED', 'NOT_PAUSED'],
+  // ISR-01 (0256, DEC-19): a resume while a newer version is current is refused; the person agrees to the current text.
+  resume: ['RESUMED', 'NOT_PAUSED', 'VERSION_NOT_CURRENT'],
   withdraw: ['WITHDRAWN', 'NOT_GRANTED'],
-  erase: ['ERASED', 'ERASING', 'BLOCKED', 'NOT_GRANTED'],
+  // ISR-01 (0256, DEC-17): a person who never granted is erased too; NOT_GRANTED is no longer an answer.
+  erase: ['ERASED', 'ERASING', 'BLOCKED'],
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -99,10 +106,10 @@ function decodeText(value: unknown, currentVersion: unknown): CognitiveConsentTe
 
 export function decodeCognitiveConsent(body: unknown): CognitiveConsentView | null {
   if (!isRecord(body) || !hasExactly(body, VIEW_KEYS)) return null;
-  const { consentState, grantedVersion, currentVersion, understandingActive, knowledgeInUse, erasureDueAt, erasure, askNow } = body;
+  const { consentState, grantedVersion, currentVersion, understandingActive, knowledgeInUse, erasureDueAt, erasure, askNow, hasUnderstanding } = body;
   if (typeof consentState !== 'string' || !STATES.includes(consentState)) return null;
   if (!isVersionOrNull(grantedVersion) || !isVersionOrNull(currentVersion)) return null;
-  if (typeof understandingActive !== 'boolean' || typeof knowledgeInUse !== 'boolean' || typeof askNow !== 'boolean') return null;
+  if (typeof understandingActive !== 'boolean' || typeof knowledgeInUse !== 'boolean' || typeof askNow !== 'boolean' || typeof hasUnderstanding !== 'boolean') return null;
   if (erasureDueAt !== null && (typeof erasureDueAt !== 'string' || !INSTANT.test(erasureDueAt))) return null;
   if (erasure !== null && (typeof erasure !== 'string' || !ERASURES.includes(erasure))) return null;
   const text = decodeText(body.text, currentVersion);
@@ -111,7 +118,7 @@ export function decodeCognitiveConsent(body: unknown): CognitiveConsentView | nu
   if (askNow && text === null) return null;
   return {
     state: consentState as CognitiveConsentState, grantedVersion: grantedVersion as string | null, currentVersion: currentVersion as string | null,
-    understandingActive, knowledgeInUse, erasureDueAt: erasureDueAt as string | null, erasure: erasure as CognitiveErasure | null, askNow, text,
+    understandingActive, knowledgeInUse, erasureDueAt: erasureDueAt as string | null, erasure: erasure as CognitiveErasure | null, askNow, hasUnderstanding, text,
   };
 }
 
