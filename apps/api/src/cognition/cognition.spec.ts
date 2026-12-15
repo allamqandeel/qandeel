@@ -1,6 +1,11 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { CognitionGateService, assertContentFree } from './cognition-gate.service';
 import { CognitiveConsentService } from './cognitive-consent.service';
+import {
+  CognitionKnowledgeDiscardedError, cognitionDiscardNoted, isCognitionDiscardIdentity, noteCognitionDiscardIdentity, noteCognitionDiscardOfResponse,
+  runInCognitionDiscardScope,
+} from './cognition-discard';
+import { postResponseDatabaseFailureOf } from '../post-response-intelligence/post-response-database-error';
 
 const U = '11111111-1111-4111-8111-111111111111';
 const C = '22222222-2222-4222-8222-222222222222';
@@ -26,6 +31,17 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
     await expect(gate.usable(U, 'MEMORY', [b, a, b, 'not-a-uuid'])).resolves.toEqual([b]);
     expect(rpc.rpc).toHaveBeenCalledWith('server_cognition_read_filter_v1', { p_user_id: U, p_subject_kind: 'MEMORY', p_subject_ids: [b, a] });
     await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).usable(U, 'MEMORY', [b])).resolves.toEqual([]);
+  });
+
+  it('unsuppressed (0236): the owner\'s own view - only the marks hide, consent does not; same order, de-duplication and fail-closed', async () => {
+    const a = '33333333-3333-4333-8333-333333333333'; const b = '44444444-4444-4444-8444-444444444444';
+    const rpc = api((_n, body) => (body.p_subject_ids as string[]).filter((id) => id !== a).map((subject_id) => ({ subject_id })));
+    await expect(new CognitionGateService(rpc as never).unsuppressed(U, 'THREAD', [b, a, b, 'x'])).resolves.toEqual([b]);
+    expect(rpc.rpc).toHaveBeenCalledWith('server_cognition_suppression_filter_v1', { p_user_id: U, p_subject_kind: 'THREAD', p_subject_ids: [b, a] });
+    await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).unsuppressed(U, 'THREAD', [b])).resolves.toEqual([]);
+    const untouched = api(() => []);
+    await expect(new CognitionGateService(untouched as never).unsuppressed(U, 'THREAD', [])).resolves.toEqual([]);
+    expect(untouched.rpc).not.toHaveBeenCalled();
   });
 
   it('evidence (0236): the database outcome for the de-duplicated ids; anything unknown, malformed or failing is UNAVAILABLE', async () => {
@@ -102,5 +118,44 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition module wiring', () => {
     const imports = Reflect.getMetadata('imports', PostResponseIntelligenceModule) as unknown[];
     expect(imports).toContain(CognitionModule);
     expect(imports.every((m) => m !== undefined)).toBe(true);
+  });
+});
+
+// ISR-01 WP1.0 (0236): the write fence's refusal (55000 COGNITION_KNOWLEDGE_DISCARDED), recognised wherever it surfaces.
+describe('ISR-01 cognition discard', () => {
+  it('the identity is exactly the code and the fixed message', () => {
+    expect(isCognitionDiscardIdentity('55000', 'COGNITION_KNOWLEDGE_DISCARDED')).toBe(true);
+    for (const [code, message] of [['55000', 'CALL_ANALYSIS_NOT_HOLDER'], ['40001', 'COGNITION_KNOWLEDGE_DISCARDED'], ['55000', undefined], [undefined, 'COGNITION_KNOWLEDGE_DISCARDED']]) {
+      expect(isCognitionDiscardIdentity(code, message)).toBe(false);
+    }
+    expect(new CognitionKnowledgeDiscardedError()).toMatchObject({ name: 'CognitionKnowledgeDiscardedError', message: 'COGNITION_KNOWLEDGE_DISCARDED' });
+  });
+
+  it('a note marks only its own scope; outside a scope it is a no-op; another refusal marks nothing', async () => {
+    noteCognitionDiscardIdentity('55000', 'COGNITION_KNOWLEDGE_DISCARDED');
+    expect(cognitionDiscardNoted()).toBe(false);
+    const [one, two] = [{ discarded: false }, { discarded: false }];
+    await Promise.all([
+      runInCognitionDiscardScope(one, async () => { await Promise.resolve(); noteCognitionDiscardIdentity('55000', 'COGNITION_KNOWLEDGE_DISCARDED'); expect(cognitionDiscardNoted()).toBe(true); }),
+      runInCognitionDiscardScope(two, async () => { await Promise.resolve(); noteCognitionDiscardIdentity('55000', 'CALL_ANALYSIS_NOT_HOLDER'); expect(cognitionDiscardNoted()).toBe(false); }),
+    ]);
+    expect([one.discarded, two.discarded]).toEqual([true, false]);
+  });
+
+  it('the post-response classifier still answers REFUSED for any 55000, and notes the fence\'s refusal under the scope', async () => {
+    const response = (body: unknown) => new Response(JSON.stringify(body), { status: 500, headers: { 'content-type': 'application/json' } });
+    const scope = { discarded: false };
+    await runInCognitionDiscardScope(scope, async () => {
+      await expect(postResponseDatabaseFailureOf(response({ code: '55000', message: 'SOMETHING_ELSE' }))).resolves.toBe('REFUSED');
+      expect(scope.discarded).toBe(false);
+      await expect(postResponseDatabaseFailureOf(response({ code: '55000', message: 'COGNITION_KNOWLEDGE_DISCARDED' }))).resolves.toBe('REFUSED');
+    });
+    expect(scope.discarded).toBe(true);
+    const other = { discarded: false };
+    await runInCognitionDiscardScope(other, async () => {
+      await noteCognitionDiscardOfResponse(response({ code: '55000', message: 'COGNITION_KNOWLEDGE_DISCARDED' }));
+      await noteCognitionDiscardOfResponse(new Response('not json', { status: 500 }));
+    });
+    expect(other.discarded).toBe(true);
   });
 });

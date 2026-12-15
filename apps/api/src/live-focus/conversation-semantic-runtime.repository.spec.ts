@@ -4,6 +4,7 @@ import { StaleConversationalFocusContextError } from '../conversational-focus/co
 import { ConversationThreadIntegrityError } from '../thread-establishment/conversation-thread-runtime.types';
 import { ConversationThreadLifecycleIntegrityError, StaleThreadIdentityContextError } from '../thread-lifecycle/conversation-thread-lifecycle-runtime.types';
 import { ConversationSemanticRuntimeRepository } from './conversation-semantic-runtime.repository';
+import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import { CallHalfOrderError, ConversationSemanticIntegrityError, type CommitCallHalfWithFullSemanticChainRequest, type CommitFinalizedExchangeWithFullSemanticChainRequest } from './conversation-semantic-runtime.types';
 
 const TOKEN = '12121212-1212-4121-8121-121212121212';
@@ -182,6 +183,18 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     await expect(half).rejects.toMatchObject({ name: 'CallHalfOrderError', reason: 'NOT_HOLDER' });
     // Anything else keeps its own meaning: another code, or the same text under another code.
     for (const other of [new DataApiError(500, { databaseCode: '22023', databaseMessage: 'CALL_ANALYSIS_NOT_HOLDER' }), new DataApiError(500, { databaseCode: '55000', databaseMessage: 'FULL_SEMANTIC_BATCH_INTEGRITY' })]) {
+      await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(other))).commitFinalizedExchangeWithFullSemanticChain(REQUEST)).rejects.toBe(other);
+    }
+  });
+
+  it('47d. ISR-01 WP1.0 (0236): the write fence\'s refusal (55000 COGNITION_KNOWLEDGE_DISCARDED) is typed on both commits; any other text under 55000 is not', async () => {
+    const discard = new DataApiError(500, { databaseCode: '55000', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' });
+    await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(discard))).commitFinalizedExchangeWithFullSemanticChain(REQUEST))
+      .rejects.toBeInstanceOf(CognitionKnowledgeDiscardedError);
+    const half = { ...REQUEST, units: [], callId: 'c', callTurnIndex: 1, half: 'USER', sourceTurnId: 't', batchId: 'b' } as unknown as CommitCallHalfWithFullSemanticChainRequest;
+    await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(discard))).commitCallHalfWithFullSemanticChain(half))
+      .rejects.toBeInstanceOf(CognitionKnowledgeDiscardedError);
+    for (const other of [new DataApiError(500, { databaseCode: '55000', databaseMessage: 'wrapped: COGNITION_KNOWLEDGE_DISCARDED' }), new DataApiError(500, { databaseCode: '22023', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' })]) {
       await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(other))).commitFinalizedExchangeWithFullSemanticChain(REQUEST)).rejects.toBe(other);
     }
   });
