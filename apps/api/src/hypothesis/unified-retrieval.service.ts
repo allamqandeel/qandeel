@@ -1,0 +1,220 @@
+import { createHash } from 'node:crypto';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms } from '../memory/memory-retrieval-terms';
+import type { ReadingEmbedder } from '../model-router/embeddings/reading-embedder';
+import { HypothesisServiceRoleApiService } from './hypothesis-service-role-api.service';
+import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
+
+// INTEL-SEMANTIC-REVIEW-01, ARC 1, WP1.7 (migration 0243) - UNIFIED RETRIEVAL, the first INERT slice. One service: words,
+// meaning, structure, time; staged; relevance-cut; consumer-sized; explained; one query vector shared within a turn. It
+// returns CANDIDATES ONLY (ids, kinds and the explanation of each hit - never content): embeddings find candidates, they
+// never create, bind, merge or split anything (PO-2, CA-02). The database decides (server_unified_retrieval_v1): the
+// person's mode for the consumer's responsibility (LEGACY / HELD answer nothing), the read fence, the relevance cut.
+//
+// REGISTERED, NOT CALLED: nothing in the present architecture calls this service (no consumer is switched; the reply's
+// Reading retrieval and the Memory retriever are unchanged). The query vector comes from the SAME seam and configuration as
+// the Reading meaning door (READING_QUERY_EMBEDDING: text-embedding-3-small at 768, off unless READING_EMBEDDINGS=openai),
+// so a turn's one vector can serve both indexes.
+
+export type KnowledgeItemKind = 'TOPIC_NAME_GIST' | 'MEMORY_ITEM' | 'EPISODE_DIGEST' | 'READING';
+export type RetrievalStage = 'WORDS' | 'MEANING' | 'STRUCTURE' | 'TIME';
+const KINDS: ReadonlySet<string> = new Set(['TOPIC_NAME_GIST', 'MEMORY_ITEM', 'EPISODE_DIGEST', 'READING']);
+const STAGES: ReadonlySet<string> = new Set(['WORDS', 'MEANING', 'STRUCTURE', 'TIME']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const SHA = /^[0-9a-f]{64}$/u;
+
+/** The consumer's limit (0243: 1..32, no default - every consumer states its own size). */
+export const MAX_UNIFIED_RETRIEVAL_LIMIT = 32;
+/** The per-turn memo: the contract's in-process cache bound (§4.6 step 6: keyed by person, purged on deletion, ≤ 10 min). */
+export const UNIFIED_RETRIEVAL_MEMO_TTL_MS = 10 * 60_000;
+const MEMO_MAX_ENTRIES = 256;
+/** One index batch, equal to the work reader's bound (0243 server_read_knowledge_embedding_work_v1). */
+export const MAX_KNOWLEDGE_EMBEDDING_BATCH = 64;
+
+export interface UnifiedRetrievalRequest {
+  readonly userId: string;
+  /** The turn the search serves: within it, its query vector is computed once and shared. */
+  readonly turnId: string;
+  /** The consumer's responsibility (contract §9.3): the database answers only under SHADOW / ACTIVE for it. */
+  readonly responsibility: string;
+  /** The turn's own words (the query). */
+  readonly text: string;
+  readonly limit: number;
+  readonly kinds?: readonly KnowledgeItemKind[];
+  readonly anchorThreadId?: string | null;
+  readonly anchorSessionId?: string | null;
+  readonly since?: Date | null;
+}
+
+export interface UnifiedRetrievalCandidate {
+  readonly kind: KnowledgeItemKind;
+  readonly itemId: string;
+  readonly rank: number;
+  /** The explanation: which stages matched, and their evidence. */
+  readonly stages: readonly RetrievalStage[];
+  readonly wordHits: number;
+  readonly similarity: number | null;
+  readonly meaningRank: number | null;
+  readonly meaningMargin: number | null;
+  readonly meaningBar: number | null;
+  readonly meaningOffered: boolean;
+  readonly structureMatch: boolean;
+  readonly timeMatch: boolean;
+  readonly itemAt: string;
+}
+
+export interface UnifiedRetrievalResult {
+  /** ANSWERED: the database answered (possibly nothing: LEGACY / HELD, a barred or withdrawn person). UNAVAILABLE: fail-closed. */
+  readonly state: 'ANSWERED' | 'UNAVAILABLE' | 'INVALID';
+  /** How the meaning stage was fed (the query vector's outcome, shared within the turn). */
+  readonly query: ReadingQueryOutcome['state'] | 'NO_EMBEDDER';
+  readonly candidates: readonly UnifiedRetrievalCandidate[];
+}
+
+interface Row {
+  item_kind: string; item_id: string; rank: number; stages: string[]; word_hits: number; similarity: number | string | null;
+  meaning_rank: number | null; meaning_margin: number | string | null; meaning_bar: number | string | null; meaning_offered: boolean;
+  structure_match: boolean; time_match: boolean; item_at: string; mode: string;
+}
+const num = (value: number | string | null): number | null => (value === null || value === undefined ? null : Number(value));
+const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
+
+export interface UnifiedRetrievalRpc {
+  rpc<T>(name: string, body: Record<string, unknown>): Promise<T>;
+}
+
+@Injectable()
+export class UnifiedRetrievalService {
+  private readonly logger = new Logger('UnifiedRetrieval');
+  private readonly memo = new Map<string, { readonly expiresAt: number; readonly textSha: string; readonly outcome: Promise<ReadingQueryOutcome> }>();
+
+  constructor(
+    @Inject(HypothesisServiceRoleApiService) private readonly serverApi: UnifiedRetrievalRpc,
+    @Optional() @Inject(READING_QUERY_EMBEDDING) private readonly queryEmbedding: ReadingQueryEmbedding | null = null,
+  ) {}
+
+  /** The clock of the memo's bound (replaced only by the specs). */
+  now: () => number = Date.now;
+
+  /**
+   * The turn's query vector, computed ONCE per (person, turn, text) and shared by every search of that turn. Keyed by the
+   * person, bounded in size and in time (10 minutes), purged by purgePerson on a deletion or consent event.
+   */
+  queryFor(userId: string, turnId: string, text: string): Promise<ReadingQueryOutcome> | null {
+    if (this.queryEmbedding === null) return null;
+    const key = `${userId}:${turnId}`;
+    const textSha = sha256(text);
+    const at = this.now();
+    const held = this.memo.get(key);
+    if (held !== undefined && held.expiresAt > at && held.textSha === textSha) return held.outcome;
+    for (const [k, v] of this.memo) if (v.expiresAt <= at) this.memo.delete(k);
+    while (this.memo.size >= MEMO_MAX_ENTRIES) this.memo.delete(this.memo.keys().next().value as string);
+    const outcome = this.queryEmbedding.embedQuery(text);
+    this.memo.set(key, { expiresAt: at + UNIFIED_RETRIEVAL_MEMO_TTL_MS, textSha, outcome });
+    return outcome;
+  }
+
+  /** §4.6 step 6: every memoised query vector of the person is dropped at once. */
+  purgePerson(userId: string): void {
+    for (const key of [...this.memo.keys()]) if (key.startsWith(`${userId}:`)) this.memo.delete(key);
+  }
+
+  async search(request: UnifiedRetrievalRequest): Promise<UnifiedRetrievalResult> {
+    const kinds = request.kinds ?? null;
+    if (!UUID.test(request.userId) || !UUID.test(request.turnId) || typeof request.responsibility !== 'string' || request.responsibility.length === 0
+      || !Number.isSafeInteger(request.limit) || request.limit < 1 || request.limit > MAX_UNIFIED_RETRIEVAL_LIMIT
+      || (kinds !== null && (kinds.length === 0 || kinds.some((k) => !KINDS.has(k))))
+      || (request.anchorThreadId != null && !UUID.test(request.anchorThreadId))
+      || (request.anchorSessionId != null && !UUID.test(request.anchorSessionId))) {
+      return { state: 'INVALID', query: 'NO_QUERY', candidates: [] };
+    }
+    const terms = memoryQueryTerms(request.text).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
+    const pending = this.queryFor(request.userId, request.turnId, request.text);
+    const outcome: ReadingQueryOutcome | null = pending === null ? null : await pending;
+    const query = outcome?.state === 'QUERIED' ? outcome.query : null;
+    try {
+      const rows = await this.serverApi.rpc<Row[]>('server_unified_retrieval_v1', {
+        p_user_id: request.userId,
+        p_responsibility: request.responsibility,
+        p_terms: terms,
+        p_query_embedding: query?.embedding ?? null,
+        p_embedding_model: query?.model ?? null,
+        p_dimensions: query?.dimensions ?? null,
+        p_kinds: kinds,
+        p_anchor_thread_id: request.anchorThreadId ?? null,
+        p_anchor_session_id: request.anchorSessionId ?? null,
+        p_since: request.since ? request.since.toISOString() : null,
+        p_limit: request.limit,
+      });
+      const candidates = (Array.isArray(rows) ? rows : [])
+        .filter((r) => (r.mode === 'SHADOW' || r.mode === 'ACTIVE') && KINDS.has(r.item_kind) && UUID.test(r.item_id)
+          && (kinds === null || kinds.includes(r.item_kind as KnowledgeItemKind)) && Array.isArray(r.stages) && r.stages.every((s) => STAGES.has(s)))
+        .slice(0, request.limit)
+        .map((r) => ({
+          kind: r.item_kind as KnowledgeItemKind, itemId: r.item_id, rank: Number(r.rank), stages: r.stages as RetrievalStage[],
+          wordHits: Number(r.word_hits), similarity: num(r.similarity), meaningRank: r.meaning_rank === null ? null : Number(r.meaning_rank),
+          meaningMargin: num(r.meaning_margin), meaningBar: num(r.meaning_bar), meaningOffered: r.meaning_offered === true,
+          structureMatch: r.structure_match === true, timeMatch: r.time_match === true, itemAt: r.item_at,
+        }));
+      return { state: 'ANSWERED', query: outcome?.state ?? 'NO_EMBEDDER', candidates };
+    } catch {
+      this.logger.warn('unified retrieval unavailable: no candidates are supplied');
+      return { state: 'UNAVAILABLE', query: outcome?.state ?? 'NO_EMBEDDER', candidates: [] };
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- the item index (no caller)
+export interface KnowledgeEmbeddingWorkItem {
+  readonly item_kind: string;
+  readonly item_id: string;
+  readonly embedding_text: string;
+  readonly content_sha256: string;
+  readonly vector_known: boolean;
+}
+
+export interface KnowledgeEmbeddingIndexCycle {
+  readonly read: number;
+  /** Distinct texts sent to the embedder (one per content digest; none for a digest already embedded). */
+  readonly embeddedTexts: number;
+  readonly outcomes: Readonly<Record<string, number>>;
+}
+
+/**
+ * One person's index cycle for one responsibility (no worker schedules it in this slice). EMBED ONCE PER DIGEST: the work
+ * already marks digests the person has a vector of (recorded with no vector: the database reuses it); every other digest
+ * is embedded once, however many items share it, in one call under the person's attribution. The database re-checks the
+ * mode, the fences and the epoch the work began with (p_epoch) at each record.
+ */
+export async function runKnowledgeEmbeddingIndexCycle(api: UnifiedRetrievalRpc, embedder: ReadingEmbedder,
+  options: { readonly userId: string; readonly responsibility: string; readonly epoch: number; readonly timeoutMs: number }): Promise<KnowledgeEmbeddingIndexCycle> {
+  const { model, dimensions } = embedder.configuration;
+  const work = await api.rpc<KnowledgeEmbeddingWorkItem[]>('server_read_knowledge_embedding_work_v1', {
+    p_user_id: options.userId, p_responsibility: options.responsibility, p_embedding_model: model, p_dimensions: dimensions, p_limit: MAX_KNOWLEDGE_EMBEDDING_BATCH,
+  });
+  if (!Array.isArray(work) || work.length > MAX_KNOWLEDGE_EMBEDDING_BATCH || work.some((item) => !KINDS.has(String(item?.item_kind)) || !UUID.test(String(item?.item_id))
+    || typeof item?.embedding_text !== 'string' || item.embedding_text.trim().length === 0 || !SHA.test(String(item?.content_sha256)) || sha256(item.embedding_text) !== item.content_sha256)) {
+    throw new Error('KNOWLEDGE_EMBEDDING_WORK_INTEGRITY');
+  }
+  const toEmbed = new Map<string, string>();
+  for (const item of work) if (!item.vector_known && !toEmbed.has(item.content_sha256)) toEmbed.set(item.content_sha256, item.embedding_text);
+  const digests = [...toEmbed.keys()];
+  const vectors = new Map<string, number[]>();
+  if (digests.length > 0) {
+    const made = await runWithAiUsageAttribution({ userId: options.userId },
+      () => embedder.embed(digests.map((d) => toEmbed.get(d) as string), { timeoutMs: options.timeoutMs }));
+    if (!Array.isArray(made) || made.length !== digests.length) throw new Error('KNOWLEDGE_EMBEDDING_PROVIDER_SHAPE');
+    digests.forEach((d, i) => vectors.set(d, made[i]));
+  }
+  const outcomes: Record<string, number> = {};
+  for (const item of work) {
+    const [row] = await api.rpc<{ outcome: string }[]>('server_record_knowledge_embedding_v1', {
+      p_user_id: options.userId, p_responsibility: options.responsibility, p_epoch: options.epoch, p_item_kind: item.item_kind, p_item_id: item.item_id,
+      p_embedding_model: model, p_dimensions: dimensions, p_content_sha256: item.content_sha256, p_embedding: vectors.get(item.content_sha256) ?? null,
+    });
+    const outcome = row?.outcome ?? 'UNKNOWN';
+    outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+  }
+  return { read: work.length, embeddedTexts: digests.length, outcomes };
+}
