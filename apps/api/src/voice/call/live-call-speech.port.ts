@@ -58,7 +58,25 @@ export interface LiveCallTurnChannel {
   canResumeReply?(): boolean;
   /** INTEL-LIVE-01 CP2: the call's attention towards the phone, on a v3 connection only (else NOT_LISTENING). Never awaited. */
   discloseAttention?(disclosure: LiveCallAttentionDisclosure): LiveCallAttentionDelivery;
+  /**
+   * ISR-01 DEC-02: the recognizer gave words (an INTERIM or a FINAL with text): the person is speaking, so the call's
+   * conversational-silence clock starts again from zero. Synchronous, never awaited; nothing is carried (no word, no instant).
+   */
+  conversationActivity?(): void;
 }
+
+/**
+ * ISR-01 DEC-02 (docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_DEC02_CALL_SILENCE_COMPATIBILITY_v1.md):
+ * what the speech stream says about the conversation now, for the connection's conversational-silence clock. A reading
+ * only: it changes nothing in the turn, the queue, the permits or the latency.
+ *   ACTIVE   somebody is active: recognised speech not yet in a turn, a turn waiting (a held retry included), a reply being
+ *            generated, awaited, sent or played, or a technical delay or fault (the recognizer opening, or failed). The
+ *            clock is held at zero and starts from zero once this ends.
+ *   HEARING  sound is arriving that the recognizer may still give words for (an utterance younger than its first-words
+ *            window), with no word yet. Not activity: the clock is not reset; only no end is decided over it.
+ *   QUIET    nobody is active.
+ */
+export type LiveCallConversationState = 'ACTIVE' | 'HEARING' | 'QUIET';
 
 /** A PLAYOUT the engine judged: APPLIED, IGNORED (older, duplicate or after the close: P1 / P3), or a VIOLATION. */
 export type PlayoutVerdict = 'APPLIED' | 'IGNORED' | 'VIOLATION';
@@ -81,6 +99,8 @@ export interface LiveCallSpeechStream {
    */
   drain(): Promise<void>;
   close(): void;
+  /** ISR-01 DEC-02: the conversation's state now (absent: QUIET, a stream that reports no one active). A reading only. */
+  conversationState?(): LiveCallConversationState;
 }
 
 export interface LiveCallSpeechSink {

@@ -331,6 +331,17 @@ describe('S8B-06 CP3 — the end: chosen or not (J3), and the record (J7)', () =
     kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED', endsAt }));
     expect(kit.owner.getState()).toMatchObject({ notice: 'STOPPED', unchosenEnds: 1, record: { stopped: true } });
   });
+
+  // ISR-01 DEC-02: the server ends a call after 5 minutes of two-sided silence with the existing SERVER_ENDED, its STATEs
+  // carrying the 60-minute `endsAt` as always. The phone needs no change: its approved STOPPED notice is what it says.
+  it('ISR-01 DEC-02: the server\'s end after 5 minutes of silence (SERVER_ENDED, endsAt 55 minutes away) is STOPPED, never MAX_LENGTH', async () => {
+    const kit = await active();
+    const endsAt = new Date(kit.timers.now() + 60 * 60_000).toISOString();
+    kit.socket.server(state({ state: 'ACTIVE', epoch: 1, startedAt: new Date(0).toISOString(), endsAt }));
+    kit.timers.advance(5 * 60_000);
+    kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED', endsAt }));
+    expect(kit.owner.getState()).toMatchObject({ stage: 'IDLE', notice: 'STOPPED', unchosenEnds: 1, record: { stopped: true } });
+  });
 });
 
 describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {
