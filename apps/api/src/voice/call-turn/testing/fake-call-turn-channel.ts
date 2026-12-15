@@ -85,6 +85,13 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
     this.activity += 1;
   }
 
+  /** ISR-01 G2 Closure §5: how many times the engine said its recognizer could not be recovered (the call is to end). */
+  lost = 0;
+
+  recognitionLost(): void {
+    this.lost += 1;
+  }
+
   of<T extends ServerMessage['type']>(type: T): Array<Extract<ServerMessage, { type: T }>> {
     return this.sent.filter((m): m is Extract<ServerMessage, { type: T }> => m.type === type);
   }

@@ -379,6 +379,7 @@
     "verify:intel-semantic-review-01:provider-binding": "node --env-file-if-exists=.env database/verify-migration-0257.mjs",
     "verify:intel-semantic-review-01:held-complete": "node --env-file-if-exists=.env database/verify-migration-0258.mjs",
     "verify:intel-semantic-review-01:set-based-bar": "node --env-file-if-exists=.env database/verify-migration-0259.mjs",
+    "verify:intel-semantic-review-01:provider-refusal": "node --env-file-if-exists=.env database/verify-migration-0260.mjs",
     "verify:intel-semantic-review-01:derived-bar-repair": "node --env-file-if-exists=.env database/verify-migration-0262.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",

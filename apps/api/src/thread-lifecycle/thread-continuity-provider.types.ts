@@ -70,7 +70,9 @@ export interface ThreadContinuityProvider {
   resolve(request: ThreadContinuityResolutionRequest): Promise<ThreadContinuityResolutionProposal>;
 }
 
-export type ThreadContinuityProviderErrorCode = 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT' | 'PROVIDER_ERROR';
+export type ThreadContinuityProviderErrorCode = 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT' | 'PROVIDER_ERROR'
+  // ISR-01 G2 Closure (decisions §3): refused BEFORE any request - the consent in force does not name the provider.
+  | 'PROVIDER_NOT_COVERED';
 
 export class ThreadContinuityProviderError extends Error {
   constructor(readonly code: ThreadContinuityProviderErrorCode) {

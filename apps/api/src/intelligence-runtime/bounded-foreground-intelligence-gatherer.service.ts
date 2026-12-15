@@ -1,6 +1,7 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/model-router.types';
 import { MemoryRetrieverService } from '../memory/memory-retriever.service';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
 import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReasoningContext, type HypothesisReasoningContextResult, type HypothesisReasoningTurn } from '../hypothesis/hypothesis-reasoning-context.types';
@@ -191,16 +192,28 @@ export class BoundedForegroundIntelligenceGathererService {
     private readonly hypothesisReasoningContext: HypothesisReasoningContextService,
     private readonly correlation: CorrelationService,
     private readonly telemetry: TelemetryService,
+    // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): the reply's analysed-knowledge gate (below). Composed by the cognition
+    // module wherever the gatherer runs (the text reply and the live call); absent only in a test that composes none.
+    @Optional() private readonly cognition?: CognitionGateService,
   ) {}
 
   gather(input: BoundedForegroundIntelligenceGatherInput): Promise<BoundedForegroundIntelligenceGatherResult> {
+    // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): THE ONE GATE of the reply's analysed knowledge. The person's Readings,
+    // the Memories analysis formed and every retrieval result reach the reply provider ONLY when the cognitive-analysis
+    // consent in force names that provider (0257's coverage read, CognitionGateService.replyKnowledgeCovered). One read per
+    // turn, LAUNCHED HERE beside the two source reads (no serial stage, no await) and settled by each source inside the same
+    // shared deadline, before the reply request is built. Not covered (or no answer: fail-closed): the reply proceeds
+    // without analysed knowledge - the Hypothesis source answers the NOT_COVERED door (an empty context, built by the
+    // Hypothesis service itself), the Memory source keeps only Memories that are not analysis-produced (the person's
+    // explicit ones, governed as today) - and nothing is recorded as a failure.
+    const gate = this.cognition ? [this.cognition.replyKnowledgeCovered(input.userId)] as const : [] as const;
     // Both source reads are LAUNCHED HERE, synchronously and exactly once per
     // gather - Memory and Hypothesis are independent of each other and of
     // Human Intelligence, so neither is ever a serial stage after the other.
     const memoryRead = this.engine('memory_retrieval', input.path, () =>
-      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content));
+      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate));
     const hypothesisRead = this.engine('hypothesis_context', input.path, () =>
-      this.hypothesisReasoningContext.build(input.userId, input.accessToken, turnOf(input)));
+      this.hypothesisReasoningContext.build(input.userId, input.accessToken, turnOf(input), ...gate));
     // The ONE shared absolute deadline, started at launch. Both sources race
     // against this same promise: one timer, one window, no per-source
     // deadline, and no fresh window after either source settles.

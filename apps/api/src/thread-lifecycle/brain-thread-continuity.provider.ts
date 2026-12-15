@@ -18,7 +18,7 @@
 import { codePointLength } from '../conversation-unit/cu-anchor-mapper';
 import { MAX_FOCUS_SOURCE_CHARS } from '../conversational-focus/conversational-focus.types';
 import type { ThreadContinuityBrainConfig } from './thread-continuity-provider.config';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 import {
   THREAD_CONTINUITY_SCHEMA_VERSION,
   ThreadContinuityProviderError,
@@ -73,6 +73,8 @@ export class BrainThreadContinuityProvider implements ThreadContinuityProvider {
       return response.content;
     } catch (error) {
       if (error instanceof ThreadContinuityProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new ThreadContinuityProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new ThreadContinuityProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new ThreadContinuityProviderError('UNAVAILABLE');
       throw new ThreadContinuityProviderError('PROVIDER_ERROR');
