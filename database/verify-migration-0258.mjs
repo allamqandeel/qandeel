@@ -53,6 +53,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createPersonalReplayRuntime } from './replay-personal-verifier-support.mjs';
 import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ }); // the owner: fixtures, operator acts, the present writers
@@ -65,7 +66,9 @@ const count = async (sql, v = []) => Number((await one(`SELECT (${sql}) AS n`, v
 const committedUsers = [];
 const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9259';
 let textInstalled = false;
-const RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE'];
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-16, 2026-12-15; a declared re-anchor): once 0259
+// is applied RETRIEVAL is a responsibility of its own, so "every responsibility HELD" holds it too (a stronger check).
+let RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE'];
 
 const MAP = 'cognition_private.legacy_writer_responsibility_v1(text)';
 const PRECHECK = 'public.server_cognition_legacy_evidence_v1(uuid,text,uuid[])';
@@ -864,6 +867,7 @@ runVerifier('0258', async (setStage) => {
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '180s'");
   await b.query("SET lock_timeout = '20s'");
   await rt.q("SET lock_timeout = '20s'"); await rt.q("SET statement_timeout = '180s'");
+  if (await setBasedBar0259Applied(rows)) RESPONSIBILITIES = [...RESPONSIBILITIES, 'RETRIEVAL'];
   const full = createScenarioReport('0258', {
     query: q,
     // Best-effort restore of the owner connection (outside a transaction ROLLBACK only warns; RESET ROLE cannot fail).
