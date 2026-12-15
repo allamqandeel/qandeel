@@ -76,15 +76,15 @@ const PIN_BARRED_IDS = 'a088708a16eac3e5805671c5200724cf';
 // RE-ANCHORED at ISR-01 integration (a declared re-anchor): 0247 adds its owner-deletion closure branch to barred_ids_v1 before
 // 0249's line; the live body without 0249's marked line is then 0236's body plus exactly 0247's counted edit.
 const PIN_BARRED_IDS_AFTER_0247 = '724381c7baa18b64367604c539fa31f8';
-// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): 0255's
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): 0257's
 // one counted edit of barred_ids_v1 (a kept topic / Memory barred until its run has detached its deleted origin) is reversed
 // here, so the pin still proves 0236's body plus exactly 0247's counted edit plus 0249's one marked line.
-const EDIT_0255_FROM = "     WHERE s.user_id = p_user_id AND s.kind = p_kind AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')) x";
-const EDIT_0255_TO = `     WHERE s.user_id = p_user_id AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
+const EDIT_0257_FROM = "     WHERE s.user_id = p_user_id AND s.kind = p_kind AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')) x";
+const EDIT_0257_TO = `     WHERE s.user_id = p_user_id AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
        AND (s.kind = p_kind
-            -- ISR-01 (0255) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
+            -- ISR-01 (0257) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
             OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED')))) x`;
-const without0255 = (src) => (src.split(EDIT_0255_TO).length === 2 ? src.replace(EDIT_0255_TO, () => EDIT_0255_FROM) : src);
+const without0257 = (src) => (src.split(EDIT_0257_TO).length === 2 ? src.replace(EDIT_0257_TO, () => EDIT_0257_FROM) : src);
 const READING_BARRED = 'cognition_private.reading_barred_v1(uuid,uuid)';
 const BARRED_IDS = 'cognition_private.barred_ids_v1(uuid,text)';
 
@@ -343,7 +343,7 @@ async function catalogue(report) {
     assert.equal(await count('SELECT count(*) FROM cognition_private.pending_person_deletions_v1(NULL, NULL)'), 0, 'no committed FORGET is unbound');
     for (const [fn, pin] of [[READING_BARRED, PIN_READING_BARRED], [BARRED_IDS, PIN_BARRED_IDS]]) {
       const { prosrc } = await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
-      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(without0255(prosrc))])).h;
+      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(without0257(prosrc))])).h;
       assert.ok(h === pin || (fn === BARRED_IDS && h === PIN_BARRED_IDS_AFTER_0247), `${fn}: 0236's body (with 0247's counted edit where present) plus exactly one marked line`);
       assert.match(prosrc, /readings_resting_on_barred_memories_v1\(p_user_id\)/u);
     }

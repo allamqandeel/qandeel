@@ -94,7 +94,7 @@ export interface DisclosedThread {
   readonly name: DisclosedThreadName;
   /**
    * Null on a frozen wire that predates D-4 (the Replay render contracts), and for a topic kept after its founding
-   * conversation was deleted (ISR-01 B-2 / DEC-14, migration 0255: its origin is erased provenance).
+   * conversation was deleted (ISR-01 B-2 / DEC-14, migration 0257: its origin is erased provenance).
    */
   readonly origin: DisclosedThreadOrigin | null;
 }

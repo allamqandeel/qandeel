@@ -62,7 +62,7 @@ function decodeThread(value: unknown): CurrentPersonalThread | null {
   if (row === null) return null;
   const home = exact(row.home, ['x', 'y']);
   const name = exact(row.name, ['text', 'source']);
-  // ISR-01 B-2 / DEC-14 (migration 0255): a topic kept after its founding conversation was deleted has no origin (null).
+  // ISR-01 B-2 / DEC-14 (migration 0257): a topic kept after its founding conversation was deleted has no origin (null).
   const origin = row.origin === null ? null : exact(row.origin, ['sessionId', 'sp']);
   if (home === null || name === null || (row.origin !== null && origin === null)) return null;
   if (typeof row.id !== 'string' || row.id === '') return null;

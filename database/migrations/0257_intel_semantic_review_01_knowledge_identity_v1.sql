@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0255 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1, FINAL CORRECTIVE ROUND, package c2: INDEPENDENT KNOWLEDGE
+-- 0257 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1, FINAL CORRECTIVE ROUND, package c2: INDEPENDENT KNOWLEDGE
 --        IDENTITY (B-2 / DEC-14) and DELETING THE OPEN CONVERSATION (DEC-15). Provisional number (integration may renumber).
 --
 -- Authority: the Product Owner's Stage 1 Final Corrective decisions (2026-12-15,
@@ -54,7 +54,7 @@
 -- transaction; so the expansion finds no voice in flight and the run erases the evidence fully. Nothing in the call's queue,
 -- permits or latency changes; the connection learns the end on its next heartbeat (the existing ENDED path). The Stage 1
 -- refusal of the open conversation lived only on mobile; it is lifted there. Late results are refused by 0236's fence and
--- epoch (proven by verify-migration-0255 under the 0236 owner token).
+-- epoch (proven by verify-migration-0257 under the 0236 owner token).
 --
 -- OVERLAPS (reported): in_deletion_closure_v1 / barred_ids_v1 (0247; the set-based read bar is package c1's), the readers
 -- edited for the null origin and the barred conversation (0253's re-pointed readers), erasure_step_v1 (0246's Replay reach,
@@ -227,7 +227,7 @@ END$$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. COUNTED EDITS (each earlier edit kept byte-identical; the deploy guard below re-checks them)
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE FUNCTION pg_temp.isr01_0255_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+CREATE FUNCTION pg_temp.isr01_0257_edit(p_function regprocedure, p_edits jsonb) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_catalog.pg_get_functiondef(p_function);
@@ -237,7 +237,7 @@ BEGIN
   FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
     v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
     IF v_found <> (v_edit ->> 'count')::integer THEN
-      RAISE EXCEPTION 'ISR-01 0255: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+      RAISE EXCEPTION 'ISR-01 0257: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
     END IF;
     v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
   END LOOP;
@@ -245,10 +245,10 @@ BEGIN
 END$$;
 
 -- 4.1 The immutability guards admit exactly the detach (K4), inside the governed boundary and the detach's own flag.
-SELECT pg_temp.isr01_0255_edit('public.reject_conversation_thread_mutation_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.reject_conversation_thread_mutation_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  RAISE EXCEPTION 'CANONICAL_THREAD_ROW_IS_IMMUTABLE'$e$,
-    'to', $e$  -- ISR-01 (0255) DEC-14: the origin anchors of a kept topic and its Home become NULL, nothing else changes, only in
+    'to', $e$  -- ISR-01 (0257) DEC-14: the origin anchors of a kept topic and its Home become NULL, nothing else changes, only in
   -- the governed Personal erasure and only by its detach (erasure_detach_kept_origins_v1).
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME IN ('conversation_threads', 'conversation_thread_homes') THEN
     IF pg_catalog.current_setting('qandeel.personal_erasure', true) = pg_catalog.txid_current()::text
@@ -266,10 +266,10 @@ SELECT pg_temp.isr01_0255_edit('public.reject_conversation_thread_mutation_v1()'
   END IF;
   RAISE EXCEPTION 'CANONICAL_THREAD_ROW_IS_IMMUTABLE'$e$)));
 
-SELECT pg_temp.isr01_0255_edit('public.guard_memory_provenance_record_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.guard_memory_provenance_record_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  RAISE EXCEPTION 'MEMORY_PROVENANCE_RECORD_IS_IMMUTABLE'$e$,
-    'to', $e$  -- ISR-01 (0255) DEC-14: a kept Memory's subject attribution loses the ids of its deleted origin (its subject stays),
+    'to', $e$  -- ISR-01 (0257) DEC-14: a kept Memory's subject attribution loses the ids of its deleted origin (its subject stays),
   -- only in the governed Personal erasure and only by its detach (erasure_detach_kept_origins_v1).
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'memory_subject_attributions' THEN
     IF pg_catalog.current_setting('qandeel.personal_erasure', true) = pg_catalog.txid_current()::text
@@ -287,14 +287,14 @@ SELECT pg_temp.isr01_0255_edit('public.guard_memory_provenance_record_v1()', jso
   RAISE EXCEPTION 'MEMORY_PROVENANCE_RECORD_IS_IMMUTABLE'$e$)));
 
 -- 4.2 The expansion judges (K1, K2) and records the kept items.
-SELECT pg_temp.isr01_0255_edit('cognition_private.expand_erasure_v1(cognition_private.erasure_runs)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('cognition_private.expand_erasure_v1(cognition_private.erasure_runs)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  v_prev integer;
 $e$,
     'to', $e$  v_prev integer;
-  v_th_cand uuid[] := '{}';  -- ISR-01 (0255) DEC-14: the topics judged (founded in an erased conversation / originated from an erased topic)
-  v_thk uuid[] := '{}';      -- ISR-01 (0255) DEC-14: the topics kept on independent valid evidence
-  v_memk uuid[] := '{}';     -- ISR-01 (0255) DEC-14: the Memories kept on the person's own act elsewhere
+  v_th_cand uuid[] := '{}';  -- ISR-01 (0257) DEC-14: the topics judged (founded in an erased conversation / originated from an erased topic)
+  v_thk uuid[] := '{}';      -- ISR-01 (0257) DEC-14: the topics kept on independent valid evidence
+  v_memk uuid[] := '{}';     -- ISR-01 (0257) DEC-14: the Memories kept on the person's own act elsewhere
 $e$),
   jsonb_build_object('count', 1,
     'from', $e$  v_th := ARRAY(SELECT DISTINCT x FROM unnest(v_th || ARRAY(
@@ -305,7 +305,7 @@ $e$),
                   SELECT m.thread_id FROM o JOIN public.conversation_thread_origin_members m ON m.origin_thread_id = o.id)
                 SELECT DISTINCT o.id FROM o);
 $e$,
-    'to', $e$  -- ISR-01 (0255) DEC-14 (K1): a topic is an independent entity. One founded in an erased conversation, or originated
+    'to', $e$  -- ISR-01 (0257) DEC-14 (K1): a topic is an independent entity. One founded in an erased conversation, or originated
   -- from an erased topic, is kept when independent valid evidence remains outside the closure, erased otherwise (to a
   -- fixpoint: an erased topic's originated topics are judged in turn). Delete-on-origin is not approved.
   v_th_cand := ARRAY(SELECT t.id FROM public.conversation_threads t
@@ -327,7 +327,7 @@ $e$),
   jsonb_build_object('count', 1,
     'from', $e$  -- Memories (a deletion): whole chains, the equivalents, the covered compounds, to a fixpoint.
 $e$,
-    'to', $e$  -- ISR-01 (0255) DEC-14 (K2): a Memory of the deleted conversation is kept when the person's own act elsewhere supports it.
+    'to', $e$  -- ISR-01 (0257) DEC-14 (K2): a Memory of the deleted conversation is kept when the person's own act elsewhere supports it.
   IF p_run.origin = 'OWNER_DELETION' AND p_run.subject_kind = 'SESSION' THEN
     v_memk := ARRAY(SELECT m FROM unnest(v_mem) m WHERE cognition_private.erasure_memory_supported_v1(u, m, v_sl));
     v_mem := ARRAY(SELECT m FROM unnest(v_mem) m WHERE NOT (m = ANY (v_memk)));
@@ -337,76 +337,76 @@ $e$),
   jsonb_build_object('count', 1,
     'from', $e$  -- THE MULTI-SOURCE RULE: a Reading citing an erased subject is kept when support remains outside the closure.
 $e$,
-    'to', $e$  -- ISR-01 (0255) DEC-14 (K2): a kept Memory the fixpoint reached is erased with its chain (conservative).
+    'to', $e$  -- ISR-01 (0257) DEC-14 (K2): a kept Memory the fixpoint reached is erased with its chain (conservative).
   v_memk := ARRAY(SELECT m FROM unnest(v_memk) m WHERE NOT (m = ANY (v_mem)));
   -- THE MULTI-SOURCE RULE: a Reading citing an erased subject is kept when support remains outside the closure.
 $e$),
   jsonb_build_object('count', 1,
     'from', $e$UNION ALL SELECT 'MEMORY', unnest(v_mem)$e$,
-    'to', $e$UNION ALL SELECT 'MEMORY', unnest(v_mem) /* ISR-01 (0255) DEC-14: */ UNION ALL SELECT 'THREAD_KEPT', unnest(v_thk) UNION ALL SELECT 'MEMORY_KEPT', unnest(v_memk)$e$)));
+    'to', $e$UNION ALL SELECT 'MEMORY', unnest(v_mem) /* ISR-01 (0257) DEC-14: */ UNION ALL SELECT 'THREAD_KEPT', unnest(v_thk) UNION ALL SELECT 'MEMORY_KEPT', unnest(v_memk)$e$)));
 
 -- 4.3 The worker detaches before the topics are erased (step 6), so no conversation row the topic names is left to erase.
-SELECT pg_temp.isr01_0255_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$    n := cognition_private.erase_where_v1('public.conversation_threads', 'id IN ' || v_th);$e$,
-    'to', $e$    -- ISR-01 (0255) DEC-14 (K4): the kept topics / Memories lose their deleted origin first.
+    'to', $e$    -- ISR-01 (0257) DEC-14 (K4): the kept topics / Memories lose their deleted origin first.
     n := cognition_private.erasure_detach_kept_origins_v1(p_run);
     n := n + cognition_private.erase_where_v1('public.conversation_threads', 'id IN ' || v_th);$e$)));
 
 -- 4.4 No gap (K5): a kept item is barred like the closure until the run has passed its detach.
-SELECT pg_temp.isr01_0255_edit('cognition_private.in_deletion_closure_v1(uuid,text,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('cognition_private.in_deletion_closure_v1(uuid,text,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$WHERE s.id = p_id AND s.kind = p_kind AND s.user_id = p_user_id)$e$,
     'to', $e$WHERE s.id = p_id AND s.user_id = p_user_id
                     AND (s.kind = p_kind
-                         -- ISR-01 (0255) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
+                         -- ISR-01 (0257) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
                          OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED'))))$e$)));
 
-SELECT pg_temp.isr01_0255_edit('cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$     WHERE s.user_id = p_user_id AND s.kind = p_kind AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')) x$e$,
     'to', $e$     WHERE s.user_id = p_user_id AND p_kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
        AND (s.kind = p_kind
-            -- ISR-01 (0255) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
+            -- ISR-01 (0257) DEC-14 (K5): a kept topic / Memory, until the run has detached its deleted origin.
             OR (p_kind IN ('THREAD', 'MEMORY') AND s.kind = p_kind || '_KEPT' AND r.state IN ('PENDING', 'EXPANDED')))) x$e$)));
 
 -- 4.5 The readers (K6): a detached origin is JSON null; the Session-bound flag stays a boolean; no barred conversation listed.
-SELECT pg_temp.isr01_0255_edit('public.get_session_historical_projection_v1(uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.get_session_historical_projection_v1(uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$'establishedInSession', t.established_session_id = p_session_id,$e$,
-    'to', $e$'establishedInSession', coalesce(t.established_session_id = p_session_id, false) /* ISR-01 (0255) DEC-14 */,$e$)));
+    'to', $e$'establishedInSession', coalesce(t.established_session_id = p_session_id, false) /* ISR-01 (0257) DEC-14 */,$e$)));
 
-SELECT pg_temp.isr01_0255_edit('public.get_session_historical_projection_v2(uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.get_session_historical_projection_v2(uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$'origin', jsonb_build_object('sessionId', t.established_session_id, 'sp', t.established_sp)$e$,
-    'to', $e$'origin', CASE WHEN t.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0255) DEC-14 */
+    'to', $e$'origin', CASE WHEN t.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0257) DEC-14 */
                                   ELSE jsonb_build_object('sessionId', t.established_session_id, 'sp', t.established_sp) END$e$)));
 
-SELECT pg_temp.isr01_0255_edit('public.get_user_current_personal_world_v1()', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.get_user_current_personal_world_v1()', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$'origin', jsonb_build_object('sessionId', t.established_session_id, 'sp', t.established_sp)$e$,
-    'to', $e$'origin', CASE WHEN t.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0255) DEC-14 */
+    'to', $e$'origin', CASE WHEN t.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0257) DEC-14 */
                                 ELSE jsonb_build_object('sessionId', t.established_session_id, 'sp', t.established_sp) END$e$)));
 
-SELECT pg_temp.isr01_0255_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$'origin', jsonb_build_object('sessionId', v_thread.established_session_id, 'sp', v_thread.established_sp)$e$,
-    'to', $e$'origin', CASE WHEN v_thread.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0255) DEC-14 */
+    'to', $e$'origin', CASE WHEN v_thread.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0257) DEC-14 */
                     ELSE jsonb_build_object('sessionId', v_thread.established_session_id, 'sp', v_thread.established_sp) END$e$)));
 
-SELECT pg_temp.isr01_0255_edit('public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$      JOIN public.conversation_sessions s ON s.id = l.sid AND s.user_id = caller
 $e$,
     'to', $e$      JOIN public.conversation_sessions s ON s.id = l.sid AND s.user_id = caller
-       AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', l.sid) -- ISR-01 (0255) DEC-14: never a deleted conversation
+       AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', l.sid) -- ISR-01 (0257) DEC-14: never a deleted conversation
 $e$)));
 
 -- 4.6 DEC-15: deleting a conversation ends its live call first, through the existing server end path.
-SELECT pg_temp.isr01_0255_edit('public.server_delete_my_cognitive_subject_v1(uuid,uuid,text,uuid)', jsonb_build_array(
+SELECT pg_temp.isr01_0257_edit('public.server_delete_my_cognitive_subject_v1(uuid,uuid,text,uuid)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$  -- d. The 0235 command:$e$,
-    'to', $e$  -- ISR-01 (0255) DEC-15: the open conversation may be deleted. Its live call, if one is up, is ended first by the
+    'to', $e$  -- ISR-01 (0257) DEC-15: the open conversation may be deleted. Its live call, if one is up, is ended first by the
   -- existing server end path (the sweep's own: the open exchange closes, the recording is sealed), in this transaction, so
   -- the expansion below finds no voice in flight. The call's queue, permits and latency are untouched.
   IF p_subject_kind = 'SESSION' THEN
@@ -457,7 +457,7 @@ BEGIN
     v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = v_fn::regprocedure);
     FOR v_mark IN SELECT jsonb_array_elements_text(v_marks -> v_fn) LOOP
       IF strpos(v_src, v_mark) = 0 THEN
-        RAISE EXCEPTION 'ISR-01 0255: % lost an edit (%)', v_fn, v_mark;
+        RAISE EXCEPTION 'ISR-01 0257: % lost an edit (%)', v_fn, v_mark;
       END IF;
     END LOOP;
   END LOOP;
@@ -466,22 +466,22 @@ BEGIN
       'INFORMATION_GAP', 'EXECUTION', 'EXECUTION_ROW', 'CALL', 'UNIT_MARK', 'FOCUS_MARK', 'THREAD_KEPT', 'MEMORY_KEPT']) LOOP
     IF strpos(regexp_replace((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'::regprocedure),
                              '--[^\n]*', '', 'g'), format('SELECT %L, unnest(', v_mark)) = 0 THEN
-      RAISE EXCEPTION 'ISR-01 0255: the expansion no longer records the closure kind %', v_mark;
+      RAISE EXCEPTION 'ISR-01 0257: the expansion no longer records the closure kind %', v_mark;
     END IF;
   END LOOP;
   -- The originated-topic recursion of 0237 is superseded (one engine): no expansion recursion over origin members is left.
   IF strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'::regprocedure),
             'WITH RECURSIVE o(id)') > 0 THEN
-    RAISE EXCEPTION 'ISR-01 0255: the superseded originated-topic recursion is still present';
+    RAISE EXCEPTION 'ISR-01 0257: the superseded originated-topic recursion is still present';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0255: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0257: an application role executes a cognition_private internal';
   END IF;
   -- The boundary is opened by 0237's erase_run_v1 alone; the detach runs only inside it.
   IF strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.erasure_detach_kept_origins_v1(cognition_private.erasure_runs)'::regprocedure),
             'qandeel.personal_erasure') > 0 THEN
-    RAISE EXCEPTION 'ISR-01 0255: the detach must not open the Personal erasure boundary';
+    RAISE EXCEPTION 'ISR-01 0257: the detach must not open the Personal erasure boundary';
   END IF;
 END$$;

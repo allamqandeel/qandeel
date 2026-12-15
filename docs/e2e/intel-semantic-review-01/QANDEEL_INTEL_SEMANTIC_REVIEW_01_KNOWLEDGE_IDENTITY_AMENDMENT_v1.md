@@ -1,6 +1,6 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 1 — Knowledge Identity Amendment (v1)
 
-**Status:** governing amendment, written with migration `0255` (provisional number) in the Stage 1 Final Corrective
+**Status:** governing amendment, written with migration `0257` (provisional number) in the Stage 1 Final Corrective
 Round, package c2. It implements decisions the Product Owner already took and decides nothing new.
 
 **Authority:** DEC-14 and DEC-15 of
@@ -80,7 +80,7 @@ Deleting the founding conversation (0247) therefore erased every topic and every
 
 ## 4. Proof
 
-- `database/verify-migration-0255.mjs` (`npm run verify:intel-semantic-review-01:knowledge-identity`, CI step after the
+- `database/verify-migration-0257.mjs` (`npm run verify:intel-semantic-review-01:knowledge-identity`, CI step after the
   revision readers).
 - Re-anchored verifiers: `verify-migration-0247` K2 and `verify-migration-0249` C0.
-- The execution record's row for 0255.
+- The execution record's row for 0257.

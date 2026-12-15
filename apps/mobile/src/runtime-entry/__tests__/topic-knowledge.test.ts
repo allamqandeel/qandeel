@@ -45,7 +45,7 @@ describe('E-C at the trust boundary', () => {
     expect(decodeTopicKnowledgePage(pageBody([readingRow(1)], { v1: true }), THREAD, 32)!.nextAfter).toBeUndefined();
   });
 
-  // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0255): a topic kept after its founding conversation was deleted.
+  // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0257): a topic kept after its founding conversation was deleted.
   it('decodes the page of a kept topic whose origin was erased (null); an origin that is neither null nor whole is refused', () => {
     const body = pageBody([readingRow(1)]);
     const thread = body.thread as Record<string, unknown>;

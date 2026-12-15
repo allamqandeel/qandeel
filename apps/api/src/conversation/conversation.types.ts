@@ -50,7 +50,7 @@ export interface ConversationThreadAlias {
  * relations, and its Readings with their appearances, lineage, evidence, contests, confidence and open gaps. The
  * database's own shape; the API neither adds to nor reorders it.
  */
-// ISR-01 B-2 / DEC-14 (migration 0255): origin is null for a topic kept after its founding conversation was deleted.
+// ISR-01 B-2 / DEC-14 (migration 0257): origin is null for a topic kept after its founding conversation was deleted.
 export interface ConversationThreadKnowledgeThread { id: string; name: { text: string; source: 'ALIAS' | 'DISPLAY' }; origin: { sessionId: string; sp: number } | null }
 export interface ConversationThreadKnowledgeSession { sessionId: string; firstSp: number; lastSp: number; firstAt: string; startedAt: string }
 export interface ConversationThreadKnowledgeRelation { a: string; b: string; kind: string }

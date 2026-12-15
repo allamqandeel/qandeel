@@ -17,7 +17,7 @@ export interface CurrentPersonalThread {
   readonly name: DisclosedThreadName;
   /**
    * Where the Thread was established: the person's own Session and the Session Position. Null for a topic kept after its
-   * founding conversation was deleted (ISR-01 B-2 / DEC-14, migration 0255): its origin is erased, never re-invented.
+   * founding conversation was deleted (ISR-01 B-2 / DEC-14, migration 0257): its origin is erased, never re-invented.
    */
   readonly origin: DisclosedThreadOrigin | null;
 }
