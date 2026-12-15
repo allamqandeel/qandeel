@@ -82,8 +82,22 @@ test('each of the sixteen guards is narrowed by the SAME prefix — DELETE only,
 
 test('only the governed erasure opens the boundary, in every migration', () => {
   const opens = (texts) => texts.filter((text) => /set_config\('qandeel\.personal_erasure'|INSERT INTO personal_data_private\.erasure_authorizations/u.test(text));
-  const all = migrations.map((name) => sql(read(`database/migrations/${name}`)));
-  assert.equal(opens(all).length, 1, 'one migration');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0237, the governed cognition erasure, contract §4.5, 2026-12-15; a
+  // declared re-anchor): the ISR-01 erasure of a person's deleted conversation, topic, Reading or Memory (and of a withdrawn
+  // consent's knowledge) passes through THIS governed boundary - it does not open a second one. It is the only other
+  // migration that opens it, and it does so exactly once, inside cognition_private.erase_run_v1 alone: one authorization row
+  // for its own transaction (keyed by the erasure run), the transaction-local setting, and both cleared before the run ends.
+  const ISR01_ERASURE = '0237_intel_semantic_review_01_erasure_v1.sql';
+  const all = migrations.filter((name) => name !== ISR01_ERASURE).map((name) => sql(read(`database/migrations/${name}`)));
+  assert.equal(opens(all).length, 1, 'one migration besides the ISR-01 governed cognition erasure');
+  const isrErasure = sql(read(`database/migrations/${ISR01_ERASURE}`));
+  const eraseRun = body(isrErasure, 'CREATE FUNCTION cognition_private.erase_run_v1(p_run_id uuid, p_step_budget integer)');
+  assert.equal(opens([isrErasure.replace(eraseRun, '')]).length, 0, `${ISR01_ERASURE} opens the boundary only inside erase_run_v1`);
+  assert.equal((eraseRun.match(/INSERT INTO personal_data_private\.erasure_authorizations \(transaction_id, deletion_id\)\n\s+VALUES \(pg_catalog\.txid_current\(\), v_run\.id\);/gu) ?? []).length, 1,
+    `${ISR01_ERASURE} authorizes exactly its own transaction, once`);
+  assert.equal((eraseRun.match(/set_config\('qandeel\.personal_erasure', pg_catalog\.txid_current\(\)::text, true\)/gu) ?? []).length, 1, `${ISR01_ERASURE} sets the transaction-local boundary once`);
+  assert.match(eraseRun, /DELETE FROM personal_data_private\.erasure_authorizations a WHERE a\.transaction_id = pg_catalog\.txid_current\(\);\n\s+PERFORM pg_catalog\.set_config\('qandeel\.personal_erasure', '', true\);/u,
+    `${ISR01_ERASURE} clears its authorization and the setting before the run ends`);
   const erase = body(migrationSql, 'CREATE FUNCTION personal_data_private.erase_personal_account_v1(p_deletion_id uuid)');
   const elsewhere = migrationSql.replace(erase, '');
   guards('boundary-opened-by-the-erasure-alone', elsewhere, (text) => !/set_config\('qandeel\.personal_erasure', pg_catalog\.txid_current|INSERT INTO personal_data_private\.erasure_authorizations/u.test(text),
