@@ -43,3 +43,27 @@ export interface CognitiveDecision {
   readonly costMicroUsd?: number;
   readonly durationMs?: number;
 }
+
+/**
+ * ISR-01 WP1.6 (0241): a failure of one responsibility's work for a person (§5.4 rule 6, "failed, owed"). `mode` is the
+ * mode the work ran under; the first subject id is the owed item (what re-activation re-does, §9.4).
+ */
+export type CognitiveFailure = Omit<CognitiveDecision, 'outcome' | 'responsibility'> & { readonly responsibility: CognitiveResponsibility };
+
+export interface CognitiveFailureOutcome {
+  readonly decisionId: string;
+  /** The mode now. */
+  readonly mode: ActivationMode;
+  /** Whether THIS failure put the responsibility in HELD (the policy's threshold reached under SHADOW / ACTIVE). */
+  readonly held: boolean;
+}
+
+/** One item of owed work (§9.4): ids and codes only. */
+export interface OwedCognitiveWork {
+  readonly decisionId: string;
+  readonly decisionKind: string;
+  readonly outcome: 'HELD_OWED' | 'FAILED_OWED';
+  readonly subjectIds: readonly string[];
+  readonly sessionId: string | null;
+  readonly recordedAt: string;
+}

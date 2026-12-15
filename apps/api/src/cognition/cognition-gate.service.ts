@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import {
-  ACTIVATION_MODES, COGNITIVE_CONSENT_STATES, type ActivationMode, type CognitionWorkPermit, type CognitiveConsentState, type CognitiveDecision,
-  type CognitiveResponsibility, type SuppressionKind,
+  ACTIVATION_MODES, COGNITIVE_CONSENT_STATES, COGNITIVE_RESPONSIBILITIES, type ActivationMode, type CognitionWorkPermit, type CognitiveConsentState,
+  type CognitiveDecision, type CognitiveFailure, type CognitiveFailureOutcome, type CognitiveResponsibility, type OwedCognitiveWork, type SuppressionKind,
 } from './cognition.types';
 
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -103,6 +103,50 @@ export class CognitionGateService {
     if (!CODE.test(reasonCode)) throw new Error('COGNITION_REASON_CODE_INVALID');
     const rows = await this.serverApi.rpc<{ outcome: string }[]>('server_hold_cognitive_responsibility_v1', { p_user_id: userId, p_responsibility: responsibility, p_reason: reasonCode });
     return Array.isArray(rows) && rows[0]?.outcome === 'CHANGED';
+  }
+
+  /**
+   * ISR-01 WP1.6 (migration 0241): records that this responsibility's work for this person FAILED and is OWED (§5.4 rule 6)
+   * and lets the database apply the automatic-hold rule in the same transaction: under SHADOW or ACTIVE, the policy's number
+   * of failures (default three within an hour) since the last mode change puts the responsibility in HELD. LEGACY and HELD
+   * never auto-hold. Content-free (codes and ids only; a malformed field throws, a programming error). Otherwise never
+   * throws: a failure that cannot be recorded answers null with a warning, so it never blocks the reply or other work.
+   */
+  async recordFailure(userId: string, failure: CognitiveFailure): Promise<CognitiveFailureOutcome | null> {
+    const decision: CognitiveDecision = { ...failure, outcome: 'FAILED_OWED' };
+    assertContentFree(decision);
+    if (!(COGNITIVE_RESPONSIBILITIES as readonly string[]).includes(decision.responsibility)) throw new Error('COGNITION_DECISION_FIELD_INVALID:responsibility');
+    try {
+      const rows = await this.serverApi.rpc<{ decision_id: string; mode: string; held: boolean }[]>('server_record_cognitive_failure_v1', { p_user_id: userId, p_record: decision });
+      const row = Array.isArray(rows) ? rows[0] : undefined;
+      if (!row || !ACTIVATION_MODES.includes(row.mode as ActivationMode)) return null;
+      const held = row.held === true;
+      // Reported (§5.4 rule 6): the responsibility's code only - never the person, an id or content.
+      if (held) this.logger.warn(`a cognition responsibility was put in HELD after repeated failure: ${decision.responsibility}`);
+      return { decisionId: row.decision_id, mode: row.mode as ActivationMode, held };
+    } catch {
+      this.logger.warn('cognition failure record unavailable');
+      return null;
+    }
+  }
+
+  /**
+   * ISR-01 WP1.6 (0241): the work recorded as owed for this responsibility (HELD_OWED / FAILED_OWED, not settled since),
+   * oldest first, one entry per item (§9.4 safe re-activation). Ids and codes only; the database logs the read.
+   * FAIL-CLOSED: nothing when it cannot answer (the owed work stays recorded and is offered again).
+   */
+  async owedWork(userId: string, responsibility: CognitiveResponsibility, limit = 100): Promise<OwedCognitiveWork[]> {
+    try {
+      const rows = await this.serverApi.rpc<{ decision_id: string; decision_kind: string; outcome: string; subject_ids: string[]; session_id: string | null; recorded_at: string }[]>(
+        'server_owed_cognitive_work_v1', { p_user_id: userId, p_responsibility: responsibility, p_limit: limit });
+      return (Array.isArray(rows) ? rows : [])
+        .filter((r) => (r.outcome === 'HELD_OWED' || r.outcome === 'FAILED_OWED') && Array.isArray(r.subject_ids) && r.subject_ids.length > 0)
+        .map((r) => ({ decisionId: r.decision_id, decisionKind: r.decision_kind, outcome: r.outcome as OwedCognitiveWork['outcome'],
+          subjectIds: r.subject_ids, sessionId: r.session_id ?? null, recordedAt: r.recorded_at }));
+    } catch {
+      this.logger.warn('owed cognition work unavailable: nothing is offered');
+      return [];
+    }
   }
 
   /** Records one content-free decision. Refuses anything that is not a code, an id, a version or a number. */

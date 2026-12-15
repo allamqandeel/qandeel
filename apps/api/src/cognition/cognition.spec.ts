@@ -76,6 +76,57 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
     expect(() => assertContentFree({ ...ok, costMicroUsd: -1 })).toThrow(/costMicroUsd/u);
     expect(() => assertContentFree({ ...ok, subjectIds: Array.from({ length: 65 }, () => U) })).toThrow(/subjectIds/u);
   });
+
+  it('recordFailure (0241): one FAILED_OWED through the database\'s recorder; HELD is reported by the responsibility code only', async () => {
+    const item = '66666666-6666-4666-8666-666666666666';
+    const rpc = api(() => [{ decision_id: C, mode: 'HELD', held: true }]);
+    const gate = new CognitionGateService(rpc as never);
+    const warn = jest.spyOn((gate as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await expect(gate.recordFailure(U, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM', reasonCode: 'PROVIDER_TIMEOUT', subjectIds: [item] }))
+      .resolves.toEqual({ decisionId: C, mode: 'HELD', held: true });
+    expect(rpc.rpc).toHaveBeenCalledWith('server_record_cognitive_failure_v1', { p_user_id: U, p_record: {
+      responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM', reasonCode: 'PROVIDER_TIMEOUT', subjectIds: [item], outcome: 'FAILED_OWED' } });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toBe('a cognition responsibility was put in HELD after repeated failure: INTERPRETATION');
+    expect(warn.mock.calls[0][0]).not.toContain(U);
+    // NEGATIVE CONTROL of the report: a failure that did not hold reports nothing.
+    const quiet = new CognitionGateService(api(() => [{ decision_id: C, mode: 'ACTIVE', held: false }]) as never);
+    const quietWarn = jest.spyOn((quiet as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await expect(quiet.recordFailure(U, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM', subjectIds: [item] }))
+      .resolves.toEqual({ decisionId: C, mode: 'ACTIVE', held: false });
+    expect(quietWarn).not.toHaveBeenCalled();
+  });
+
+  it('recordFailure (0241): content-free before the database; never throws on a database failure or an unknown answer', async () => {
+    const untouched = api(() => []);
+    const gate = new CognitionGateService(untouched as never);
+    await expect(gate.recordFailure(U, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM', reasonCode: 'the provider said no' }))
+      .rejects.toThrow(/reasonCode/u);
+    await expect(gate.recordFailure(U, { responsibility: 'LEGACY_SEMANTIC' as never, mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM' }))
+      .rejects.toThrow(/responsibility/u);
+    expect(untouched.rpc).not.toHaveBeenCalled();
+    for (const impl of [() => { throw new Error('down'); }, () => [], () => [{ decision_id: C, mode: 'X', held: true }]]) {
+      const g = new CognitionGateService(api(impl) as never);
+      jest.spyOn((g as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+      await expect(g.recordFailure(U, { responsibility: 'INTERPRETATION', mode: 'SHADOW', decisionKind: 'EVIDENCE_ITEM' })).resolves.toBeNull();
+    }
+  });
+
+  it('owedWork (0241): the database\'s owed list, oldest first as answered; malformed rows dropped; nothing when it cannot answer', async () => {
+    const item = '66666666-6666-4666-8666-666666666666';
+    const rows = [
+      { decision_id: C, decision_kind: 'EVIDENCE_ITEM', outcome: 'FAILED_OWED', subject_ids: [item], session_id: null, recorded_at: '2026-12-15T00:00:00Z' },
+      { decision_id: U, decision_kind: 'EVIDENCE_ITEM', outcome: 'APPLIED', subject_ids: [item], session_id: null, recorded_at: '2026-12-15T00:00:01Z' },
+      { decision_id: U, decision_kind: 'EVIDENCE_ITEM', outcome: 'HELD_OWED', subject_ids: [], session_id: null, recorded_at: '2026-12-15T00:00:02Z' },
+    ];
+    const rpc = api(() => rows);
+    await expect(new CognitionGateService(rpc as never).owedWork(U, 'INTERPRETATION', 10)).resolves.toEqual([
+      { decisionId: C, decisionKind: 'EVIDENCE_ITEM', outcome: 'FAILED_OWED', subjectIds: [item], sessionId: null, recordedAt: '2026-12-15T00:00:00Z' }]);
+    expect(rpc.rpc).toHaveBeenCalledWith('server_owed_cognitive_work_v1', { p_user_id: U, p_responsibility: 'INTERPRETATION', p_limit: 10 });
+    const down = new CognitionGateService(api(() => { throw new Error('down'); }) as never);
+    jest.spyOn((down as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await expect(down.owedWork(U, 'INTERPRETATION')).resolves.toEqual([]);
+  });
 });
 
 describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
