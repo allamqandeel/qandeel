@@ -215,7 +215,9 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   const lines = said.map(({ text }) => ({ text, words: text.split(' ').map((w, i, all) => ({ text: w, confidence: i === all.length - 1 ? 0.55 : 0.97, startMs: i * 200, endMs: i * 200 + 180 })) }));
   // One script across the call's recognition sessions (a resumed connection opens a new session; it goes on, as a person does).
   let nextLine = 0;
-  const recognizer = new kit.FakeCallRecognizer(() => lines[Math.min(nextLine++, lines.length - 1)], { finalDelayMs: 5 });
+  const recorder = opt('recorder');
+  // A real recorder (long calls, ad-013 / ad-065) replaces only the recognizer: `createRecognizer(lines)` of the given module.
+  const recognizer = recorder ? (await import(resolve(recorder))).createRecognizer(lines) : new kit.FakeCallRecognizer(() => lines[Math.min(nextLine++, lines.length - 1)], { finalDelayMs: 5 });
   const engine = new kit.LiveCallTurnEngine(new kit.CallTurnRepository(serverApi), binding, recognizer, kit.fakeCallSynthesisRoute(new kit.FakeCallSynthesis()));
   const committed: number[] = [];
   const observations: string[] = [];
