@@ -40,6 +40,7 @@ import {
 } from './qandeel-voice-0187-anchor.mjs';
 import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256 } from './qandeel-voice-0188-anchor.mjs';
 import { liveCallApplied } from './live-call-0189-anchor.mjs';
+import { bodyHolderOf, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied } from './live-call-0192-substitutions.mjs';
@@ -483,7 +484,12 @@ async function verifyCatalogue(report) {
         `S0 ${substitution.key}: an edit names its task where a reader of the live body finds it`);
       assert.ok(text.includes(`(substitution "${substitution.key}" in database/voice-notes-0186-substitutions.mjs)`), `S0 ${substitution.key} is announced`);
       const name = /FUNCTION ([a-z_]+\.[a-z_0-9]+)\(/u.exec(writtenHeader(substitution))[1];
-      const live = await rows(`SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1`, [name]);
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0249 (DEC-11; a declared re-anchor, database/isr-01-0249-anchors.mjs): once 0249
+      // is applied, the Memory-control finalize's body lives in its owner-only core with exactly ONE added line marked
+      // '-- ISR-01 0249 DEC-11:' and v2 is the retrying entry point; the body is read from the core, that line removed.
+      const holder = bodyHolderOf(name, await forgetAtomicityApplied((t) => rows(t)));
+      const live = (await rows(`SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1`, [holder]))
+        .map((r) => (holder === name ? r : { prosrc: withoutForgetAtomicityLine(r.prosrc) }));
       // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0213 §7c, D-CTKL-13; re-anchored with 0222 Addendum D, 2026-12-05; a
       // declared re-anchor this pin had not received): once 0213 is applied, the reliance leaf personal_evidence_standing_v1 is
       // 0213's CREATE OR REPLACE statement - 0186 E2's CASE verbatim, the evidence link parsed once - a Controlled Change on the

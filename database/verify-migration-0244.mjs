@@ -21,6 +21,14 @@
 //   N2  NEGATIVE CONTROL: a FORGET committed before the install instant is not swept (the cut-over: past tombstones are
 //       left to a Product Owner decision)
 //   E1  the account erasure still removes everything; nothing remains
+//
+// SUPERSEDED by 0249 (ISR-01 DEC-11, the Product Owner's Stage 1 Completion Decisions, 2026-12-15: "No gap is accepted
+// between confirming a deletion and preventing use on every path"). Once 0249 is applied the after-commit path this file
+// proves no longer exists: the suppression is bound INSIDE the deleting transaction (a deferred constraint trigger on the
+// deletion records), 0244's two entry points are dropped, and the sweep is removed from the worker. On such a database
+// this verifier proves the retirement (S0: the entry points are gone, the internal reader stays and is empty, the install
+// instant is unchanged) and the account erasure; verify-migration-0249.mjs proves the successor (every scenario above, at
+// the FORGET's own commit, plus the races and the historical tombstones of DEC-12).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -316,6 +324,26 @@ async function erase(label = 'E1') {
   }
 }
 
+async function superseded(report) {
+  await report.section('S0 SUPERSEDED by 0249: the after-commit entry points are gone; the integrity reader stays and is empty; the install instant is fixed', async () => {
+    assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+      AND p.proname IN ('server_record_person_deletions_v1', 'server_pending_person_deletions_v1')`), [], 'both entry points are dropped');
+    assert.equal(await count('SELECT count(*) FROM cognition_private.pending_person_deletions_v1(NULL, NULL)'), 0, 'no committed FORGET is unbound');
+    const [x, y] = [await one('SELECT cognition_private.person_commands_installed_at_v1() t'), await one('SELECT cognition_private.person_commands_installed_at_v1() t')];
+    assert.ok(x.t instanceof Date && x.t.getTime() === y.t.getTime() && x.t.getTime() <= Date.now(), 'a fixed past instant');
+    assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'cognition_private'::regnamespace
+      AND (has_function_privilege('service_role', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
+           OR has_function_privilege('anon', p.oid, 'EXECUTE'))`), [], 'no application role executes a cognition_private internal');
+    // The successor binds at the FORGET's own commit: a typed FORGET leaves nothing pending, with its mark under its id.
+    const u = await person();
+    const s = await newSession(u);
+    const m = await memory(u);
+    const turn = await forget(u, s, m);
+    const deletion = await one('SELECT id FROM public.memory_control_commands WHERE source_turn_id = $1', [turn]);
+    assert.deepEqual(await marksOf(u), [{ subject_kind: 'MEMORY', subject_id: m, command_id: deletion.id, reason: 'OWNER_DELETION' }], 'bound at the commit');
+  });
+}
+
 runVerifier('0244', async (setStage) => {
   await a.connect(); await b.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '180s'");
@@ -324,8 +352,13 @@ runVerifier('0244', async (setStage) => {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); await b.query('ROLLBACK').catch(() => undefined); },
   });
-  setStage('catalogue'); await catalogue(report);
-  setStage('scenarios'); await scenarios(report);
+  const supersededBy0249 = (await one("SELECT to_regprocedure('public.server_record_person_deletions_v1(uuid,uuid)') IS NULL AND to_regprocedure('cognition_private.bind_person_deletion_v1()') IS NOT NULL AS s")).s;
+  if (supersededBy0249) {
+    setStage('superseded'); await superseded(report);
+  } else {
+    setStage('catalogue'); await catalogue(report);
+    setStage('scenarios'); await scenarios(report);
+  }
   setStage('erasure');
   await report.section('E1 the account erasure still removes everything; nothing remains', async () => { await erase(); });
   report.print();

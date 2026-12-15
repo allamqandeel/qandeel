@@ -89,6 +89,12 @@ const FOCUS_PROVENANCE = ['conversational-focus-evaluator-v1', 'stage-1.2-1.3-re
 const THREAD_PROVENANCE = ['thread-establishment-evaluator-v1', 'stage-1.3-thread-establishment-v1', 'OPENAI', 'gpt-5-mini', 'thread-establishment-evidence-path-v1', 1];
 const CONTINUITY_PROVENANCE = ['thread-continuity-evaluator-v1', 'stage-1.3-thread-lifecycle-v1', 'OPENAI', 'gpt-5-mini', 'thread-continuity-identity-v1', 1, 'thread-lifecycle-reducer-v1'];
 const LF_REDUCER_VERSION = 'live-focus-reducer-v1';
+/**
+ * ISR-01 0249 (DEC-11): a Memory FORGET binds its 0235 suppression in its own transaction, which advances the person's
+ * epoch; the analysis of every turn stamped before it - the FORGET exchange's own included - is then refused by the
+ * 0236 fence, and the API completes it provider-free (the explicit "uncertain" outcome). Detected at the start.
+ */
+let FORGET_BINDS = false;
 const KNOWLEDGE_HISTORY = ['historical_material_events', 'historical_reading_events', 'historical_confidence_events', 'historical_gap_events',
   'historical_evidence_participation_events', 'historical_reading_relation_events'];
 
@@ -216,12 +222,13 @@ async function writtenTurn(ctx, user, session, content, reply, { generating = fa
   return { user, session, userTurn, assistantTurn, content, reply, eventId };
 }
 const points = (value) => Array.from(value);
-function payload(content) {
+/** uncertain: the provider-free completion (0236): the explicit "uncertain" outcome, which carries no interpretation. */
+function payload(content, { uncertain = false } = {}) {
   const id = randomUUID();
   return {
     units: [{ unit_id: id, span_start: 0, span_end: points(content).length }],
-    bundles: [{ unit_id: id, functions: ['INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, references: [], claim_attributions: [],
-      attention: { kind: 'NO_INDEPENDENT_FOCUS', reason: 'INCIDENTAL_OR_SUBORDINATE', emerging_focus_id: null, creates_focus: false, grounding_reference_index: null } }],
+    bundles: [{ unit_id: id, functions: [uncertain ? 'FUNCTION_UNRESOLVED' : 'INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, references: [], claim_attributions: [],
+      attention: { kind: 'NO_INDEPENDENT_FOCUS', reason: uncertain ? 'UNRESOLVED_ATTENTION' : 'INCIDENTAL_OR_SUBORDINATE', emerging_focus_id: null, creates_focus: false, grounding_reference_index: null } }],
     threads: [{ unit_id: id, decision: 'NO_ESTABLISHMENT', no_establishment_reason: 'NO_INDEPENDENT_FOCUS', emerging_focus_id: null, path: null,
       thread_id: null, home_anchor_id: null, thread_established_event_id: null, evidence: [], explicit_selection_grounding: null, origin_state: 'NONE', origin_thread_ids: [] }],
     lifecycles: [{ unit_id: id, outcome: 'NO_THREAD_ACTION', emerging_focus_id: null, thread_id: null, binding_kind: null, focus_binding_id: null,
@@ -240,9 +247,9 @@ const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_s
   $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
   $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`;
 /** The establishment of a written exchange through the 0222 v2 commit, with a token read earlier (or now). */
-async function establish(ctx, e, { inst = 'LIVE', token = null, batches = null } = {}) {
-  const u = payload(e.content);
-  const a = payload(e.reply);
+async function establish(ctx, e, { inst = 'LIVE', token = null, batches = null, uncertain = false } = {}) {
+  const u = payload(e.content, { uncertain });
+  const a = payload(e.reply, { uncertain });
   const t = token ?? await tokenOf(ctx, e);
   const b = batches ?? [randomUUID(), randomUUID()];
   const out = await ctx.rpc(inst, EXCHANGE_SQL, [e.session, e.user, e.userTurn, b[0], JSON.stringify(u.units), JSON.stringify(u.bundles), JSON.stringify(u.threads),
@@ -921,7 +928,7 @@ async function scenarioS8(ctx) {
   await beginGeneration(ctx, 'A', x1.id, e1, [`memory:${first.m}`, `memory:${m1}`]);
   const t2 = await memoryCommand(ctx, P, s, { kind: 'FORGET', outcome: 'FORGOTTEN', target: first.m });
   t2.reply = 'reply:FORGOTTEN';
-  await establish(ctx, t2);
+  await establish(ctx, t2, { uncertain: FORGET_BINDS });
   assert.equal(await standing(ctx, P, first.m), 'WITHDRAWN', 'S8 the withdrawal is reflected at once');
   assert.notEqual((await reliance(ctx, 'A', P, [first.R]))[first.R], 'NONE', 'S8 reliance on R0 is withheld');
   const R1 = randomUUID();
@@ -1031,7 +1038,7 @@ async function scenarioS9b(ctx, { kind, outcome, standingIs, disposition }) {
   const t2 = await memoryCommand(ctx, P, s, kind === 'CORRECT'
     ? { kind, outcome, target: m0, content: 'أنا ساكن في القاهرة.', type: 'PERSONAL_FACT' } : { kind, outcome, target: m0 });
   t2.reply = `reply:${outcome}`;
-  await establish(ctx, t2);
+  await establish(ctx, t2, { uncertain: FORGET_BINDS && kind === 'FORGET' });
   assert.equal(await standing(ctx, P, m0), standingIs, `S9b the ${kind} is reflected at once`);
   assert.equal((await readiness(ctx, 'B', t2)).pending, e0.userTurn, 'S9b the command turn\'s post-response waits for the interrupted execution');
   assert.equal((await acquire(ctx, 'B', e0, true)).attempt_count, 2);
@@ -1235,7 +1242,7 @@ async function scenarioS10c(ctx) {
   assert.equal((await recordMemoryF(ctx, 'B', e0, m0, 'PERSONAL_FACT', 'أنا عندي قطة اسمها لولو', 2)).outcome, 'CREATED', 'S10c B commits and dies before its effect completes');
   const t2 = await memoryCommand(ctx, P, s, { kind: 'FORGET', outcome: 'FORGOTTEN', target: m0 });
   t2.reply = 'reply:FORGOTTEN';
-  await establish(ctx, t2);
+  await establish(ctx, t2, { uncertain: FORGET_BINDS });
   assert.equal((await acquire(ctx, 'A', e0, true)).attempt_count, 3);
   assert.equal(await autoF(ctx, 'A', x0.id, 'MEMORY_WRITE', 3), 'NOT_EXHAUSTED', 'S10c a committed write is never re-driven');
   const r = await recoverF(ctx, 'A', x0.id, 3);
@@ -1341,6 +1348,7 @@ runVerifier(LABEL, async (setStage) => {
   await owner.connect();
   await instanceA.connect();
   await instanceB.connect();
+  FORGET_BINDS = (await instanceA.query("SELECT to_regprocedure('cognition_private.bind_person_deletion_v1()') IS NOT NULL AS b")).rows[0].b;
   for (const c of [owner, instanceA, instanceB]) {
     await c.query("SET lock_timeout = '20s'");
     await c.query("SET statement_timeout = '600s'");

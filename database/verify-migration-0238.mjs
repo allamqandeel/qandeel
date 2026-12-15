@@ -28,8 +28,8 @@
 //       (with 0251, DEC-10 / §9.3) the present writer of INTERPRETATION is stopped: the units commit uncertain, nothing more
 //   R1  a TOPIC erasure (0237) erases the topic's identity decision and the item about it, whole, with their references;
 //       an item citing only the units the erasure suppresses, and an unrelated item, are kept; the units are kept
-//   R2  a CONVERSATION erasure (0237) erases every item begun in it or citing one of its units (also together with another
-//       conversation), whole; the other conversation's item and units are kept
+//   R2  a CONVERSATION erasure (0237) erases every item begun in it or citing only its units, whole; one ALSO citing another
+//       conversation is kept on that evidence (DEC-05, 0247); the other conversation's item and units are kept
 //   R3  the 30-DAY erasure after a withdrawal (0237, OD-1) erases every evidence item of the person; units and the
 //       content-free decision records are kept
 //   N1  NEGATIVE CONTROL: the item refusal without its A1-G2 rule records an item resting only on INFERRED
@@ -600,7 +600,7 @@ async function erasures(report) {
       'the unit the topic was established from is suppressed (0237 §4.6 step 4)');
   });
 
-  await report.section('R2 a CONVERSATION erasure (0237) erases every item begun in it or citing it, whole; an item of another conversation is kept', async () => {
+  await report.section('R2 a CONVERSATION erasure (0237) erases every item begun in it or citing only it, whole; one also citing another is kept (DEC-05); another conversation\'s kept', async () => {
     const u = await granted();
     const [s1, s2] = [await newSession(u), await newSession(u)];
     const [said1, replied1] = await units(u, s1, ['USER', 'ASSISTANT']);
@@ -612,8 +612,14 @@ async function erasures(report) {
     for (const it of [inIt, across, begunThere, other]) await expectApplied(u, it);
     const r = await deleteAndErase(u, 'SESSION', s1);
     assert.equal(r.outcome, 'ERASED', 'a written conversation is erased with its evidence');
-    assert.deepEqual(await present([inIt.itemId, across.itemId, begunThere.itemId]), [], 'begun in it, citing it (also with another conversation), whole');
-    assert.equal(await refsOf([inIt.itemId, across.itemId, begunThere.itemId]), 0);
+    assert.deepEqual(await present([inIt.itemId, begunThere.itemId]), [], 'begun in it, citing only it, whole');
+    assert.equal(await refsOf([inIt.itemId, begunThere.itemId]), 0);
+    // ISR-01 (0247), the PO's DEC-05: an item ALSO resting on another conversation's valid evidence is kept without the
+    // deleted conversation's references and re-evaluated by this migration's rule (verify-migration-0247 K1 / K2 / N2).
+    assert.deepEqual(await present([across.itemId]), [across.itemId], 'citing it and another conversation: kept on the other (DEC-05)');
+    assert.deepEqual((await rows('SELECT cu_id FROM cognition_private.evidence_references WHERE item_id = $1', [across.itemId])).map((x) => x.cu_id), [said2.id],
+      'only the other conversation\'s reference remains');
+    assert.equal((await one('SELECT cognition_private.evidence_item_refusal_v1($1) r', [across.itemId])).r, null, 'and it passes this migration\'s rule');
     assert.deepEqual(await present([other.itemId]), [other.itemId], 'the other conversation\'s item is kept');
     assert.equal(await refsOf([other.itemId]), 2);
     assert.deepEqual([await unitCount([said1.id, replied1.id]), await unitCount([said2.id, replied2.id])], [0, 2], 'its units are erased, the other\'s kept');

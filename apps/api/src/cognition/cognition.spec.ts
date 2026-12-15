@@ -210,37 +210,3 @@ describe('ISR-01 cognition discard', () => {
     expect(other.discarded).toBe(true);
   });
 });
-
-describe('INTEL-SEMANTIC-REVIEW-01 WP1.0 (0244) the person deletion command', () => {
-  const T = '55555555-5555-4555-8555-555555555555';
-  it('records the turn committed deletions through the 0244 command, with exactly the person and the turn', async () => {
-    const rpc = api(() => [{ command_id: C, subject_kind: 'MEMORY', subject_id: T, outcome: 'SUPPRESSED' }]);
-    await expect(new CognitionGateService(rpc as never).recordPersonDeletions(U, T)).resolves.toEqual({ suppressed: 1, pending: false });
-    expect(rpc.rpc).toHaveBeenCalledTimes(1);
-    expect(rpc.rpc).toHaveBeenCalledWith('server_record_person_deletions_v1', { p_user_id: U, p_source_turn_id: T });
-  });
-
-  it('a repeat (already marked) is not pending; nothing to record is not pending', async () => {
-    await expect(new CognitionGateService(api(() => [{ outcome: 'NOTHING_TO_SUPPRESS' }]) as never).recordPersonDeletions(U, T)).resolves.toEqual({ suppressed: 0, pending: false });
-    await expect(new CognitionGateService(api(() => []) as never).recordPersonDeletions(U, T)).resolves.toEqual({ suppressed: 0, pending: false });
-  });
-
-  it('retries a failed attempt (bounded, same command), then leaves it pending for the sweep - never throws', async () => {
-    let calls = 0;
-    const flaky = api(() => { calls += 1; if (calls < 3) throw new Error('55P03'); return [{ outcome: 'SUPPRESSED' }]; });
-    await expect(new CognitionGateService(flaky as never).recordPersonDeletions(U, T)).resolves.toEqual({ suppressed: 1, pending: false });
-    expect(flaky.rpc).toHaveBeenCalledTimes(3);
-    const down = api(() => { throw new Error('down'); });
-    await expect(new CognitionGateService(down as never).recordPersonDeletions(U, T)).resolves.toEqual({ suppressed: 0, pending: true });
-    expect(down.rpc).toHaveBeenCalledTimes(3);
-    for (const outcome of ['UNAVAILABLE', 'COMMAND_CONFLICT', 'SOMETHING']) {
-      await expect(new CognitionGateService(api(() => [{ outcome }]) as never).recordPersonDeletions(U, T)).resolves.toMatchObject({ pending: true });
-    }
-  });
-
-  it('refuses a malformed identity without calling the database', async () => {
-    const rpc = api(() => []);
-    await expect(new CognitionGateService(rpc as never).recordPersonDeletions('not-a-uuid', T)).resolves.toEqual({ suppressed: 0, pending: true });
-    expect(rpc.rpc).not.toHaveBeenCalled();
-  });
-});

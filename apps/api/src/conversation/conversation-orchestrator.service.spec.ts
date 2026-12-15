@@ -69,6 +69,7 @@ import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
 import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { personCachePurge } from '../cognition/person-cache-purge';
 
 // RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
 // self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
@@ -107,7 +108,7 @@ describe('ConversationOrchestratorService', () => {
   let correlation: CorrelationService;
   let telemetry: TelemetryService;
   // W3-MEGA-M: the Memory-control boundary answers "not a Memory request" unless a test says otherwise.
-  let memoryControl: { plan: jest.Mock; recordCommittedDeletion: jest.Mock };
+  let memoryControl: { plan: jest.Mock };
   let interactionPreferences: { readForTurn: jest.Mock; planCommand: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   const userTurn: ConversationTurn = {
@@ -290,7 +291,7 @@ describe('ConversationOrchestratorService', () => {
     himBrainContext = { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as jest.Mocked<HimBrainContextService>;
     hypothesisContext = { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as jest.Mocked<HypothesisReasoningContextService>;
     recommendationGrounding = { ground: jest.fn().mockReturnValue({ coverageState: 'EMPTY', reason: 'NO_ACTIVE_HYPOTHESES' }) } as unknown as jest.Mocked<RecommendationGroundingService>;
-    memoryControl = { plan: jest.fn().mockResolvedValue(null), recordCommittedDeletion: jest.fn().mockResolvedValue(undefined) };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null) };
     // IP-IMP-01: the canonical record answers "no durable declaration" unless a test says otherwise.
     interactionPreferences = { readForTurn: jest.fn().mockResolvedValue({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: jest.fn() };
     hypothesisEligibility = { evaluateWithContext: jest.fn().mockResolvedValue({ eligibility: { status: 'NOT_ELIGIBLE', reason: 'NO_TRIGGER' } }) } as unknown as jest.Mocked<HypothesisGenerationEligibilityService>;
@@ -636,6 +637,23 @@ describe('ConversationOrchestratorService', () => {
   describe('W3-MEGA-M conversational Memory control', () => {
     const plan = { kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: 'm-1', candidateMemoryIds: [], reply: 'done', replyIfChanged: 'changed' };
 
+    it("A1-P4-K7 (ISR-01 §4.6 step 6) a committed FORGET purges this process's caches of the person at once, after its commit; another outcome does not", async () => {
+      repository.claimTurn.mockResolvedValue(claimed);
+      memoryControl.plan.mockResolvedValue(plan);
+      const purge = jest.spyOn(personCachePurge, 'purgePerson');
+      try {
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'FORGOTTEN', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user']]);
+        expect(purge.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeMemoryControlTurn.mock.invocationCallOrder[0]);
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'TARGET_NOT_FOUND', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user']]);
+      } finally {
+        purge.mockRestore();
+      }
+    });
+
     it('an ALLOW Memory command is finalized by the ONE atomic command, with no other lane and no provider', async () => {
       repository.claimTurn.mockResolvedValue(claimed);
       memoryControl.plan.mockResolvedValue(plan);
@@ -644,9 +662,6 @@ describe('ConversationOrchestratorService', () => {
       await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
       expect(memoryControl.plan).toHaveBeenCalledWith({ accessToken: 'token', userId: 'user', sessionId: 'session', sourceTurnId: 'user-turn', content: 'hello' });
       expect(repository.finalizeMemoryControlTurn).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session', userId: 'user', sourceTurnId: 'user-turn', plan }));
-      // ISR-01 WP1.0 (0244): the committed outcome goes to the person's deletion command, after the finalization.
-      expect(memoryControl.recordCommittedDeletion).toHaveBeenCalledWith('user', 'user-turn', 'FORGOTTEN');
-      expect(memoryControl.recordCommittedDeletion.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeMemoryControlTurn.mock.invocationCallOrder[0]);
       expect(repository.finalizeTurn).not.toHaveBeenCalled();
       expect(router.generate).not.toHaveBeenCalled();
       expect(himSelector.select).not.toHaveBeenCalled();

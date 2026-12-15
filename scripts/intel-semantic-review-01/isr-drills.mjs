@@ -41,6 +41,8 @@ const API_SPECS = [
   'src/live-focus/conversation-semantic-establishment.service.spec.ts',
   'src/live-focus/conversation-semantic-runtime.repository.spec.ts',
   'src/live-attention/call-attention.repository.spec.ts',
+  'src/conversation/conversation-orchestrator.service.spec.ts',
+  'src/cognition/in-process-cache.census.spec.ts',
 ];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -75,7 +77,7 @@ export const DRILLS = {
     contract: ['§4.6 s.5', '§4.6 s.6', 'PO-2', 'CB-5'],
     scenarios: {
       '0236': ['W4', 'W5', 'F1'], '0237': ['D2'],
-      api: ['A1-P4-K0', 'A1-P4-K1', 'A1-P4-K2', 'A1-P4-K3', 'A1-P4-K4', 'A1-P4-K5', 'A1-P4-K6', 'A1-P4-K7', 'A1-P4-I1',
+      api: ['A1-P4-K0', 'every class-level Map / Set / WeakMap is in the reviewed census', 'A1-P4-K1', 'A1-P4-K2', 'A1-P4-K3', 'A1-P4-K4', 'A1-P4-K5', 'A1-P4-K6', 'A1-P4-K7', 'A1-P4-I1',
         'ISR-01 A1-P4: an ERASED account leaves the caches of this process at once',
         'a refusal that escapes the steps records SKIPPED / NOT_ELIGIBLE / COGNITION_KNOWLEDGE_DISCARDED and ACKs (no retry)',
         'control: the same failure without the fence',
@@ -87,9 +89,9 @@ export const DRILLS = {
     },
     covers: {
       '§4.6 s.5 indexes and embeddings': ['0236 W4', '0236 W5', '0237 D2', 'api A1-P4-I1'],
-      '§4.6 s.6 in-process caches: inventory (every process store classified)': ['api A1-P4-K0'],
+      '§4.6 s.6 in-process caches: inventory (every process store classified)': ['api A1-P4-K0', 'api DEC-11 census (0249)'],
       '§4.6 s.6 / DEC-11 purged on the person\'s command': ['api A1-P4-K1 (registry)', 'api A1-P4-K2 (retry replay)', 'api A1-P4-K3 (call capability topics)',
-        'api A1-P4-K4 (retrieval memo)', 'api A1-P4-K5 (pause, withdraw)', 'api A1-P4-K6 (FORGET / deletion)', 'api A1-P4-K7 (deletion sweep)', 'api account erasure'],
+        'api A1-P4-K4 (retrieval memo)', 'api A1-P4-K5 (pause, withdraw)', 'api A1-P4-K6 (topic, Reading, conversation deletion)', 'api A1-P4-K7 (Memory FORGET)', 'api account erasure'],
       'DEC-11 late results / PO §3 in-flight (analysis, capture)': ['api dispatcher: refusal terminal, no retry', 'api dispatcher control', 'api dispatcher swallowed refusal'],
       'DEC-11 late results / PO §3 in-flight (text exchange and call halves)': ['api establishment: half', 'api establishment: exchange', 'api runtime repository 47d'],
       'DEC-11 late results / PO §3 in-flight (live attention, embedding)': ['api call attention FENCED', 'api A1-P4-I1'],

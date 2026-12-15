@@ -10,9 +10,8 @@ import { fakeReadingEmbedder } from '../model-router/embeddings/fake-reading-emb
 import { semanticRetryReplay, withRetryReplay } from '../model-router/retry-replay-brain-client';
 import type { StructuredBrainClient, StructuredBrainRequest } from '../model-router/structured-brain-client';
 import type { CapabilityReadOutcome } from '../reply-intents/reply-intents.service';
-import { CognitionGateService } from './cognition-gate.service';
 import { CognitiveConsentService } from './cognitive-consent.service';
-import { CognitiveErasureWorker } from './cognitive-erasure.worker';
+import { PersonDeletionService } from './person-deletion.service';
 import { PersonCachePurge, personCachePurge } from './person-cache-purge';
 
 // INTEL-SEMANTIC-REVIEW-01 WP1.0, drill A1-P4 (contract §4.6 step 6 "In-process caches holding content derived from the
@@ -227,23 +226,18 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
     expect(purge).toHaveBeenLastCalledWith(B);
   });
 
-  it('A1-P4-K6 the person\'s deletion (FORGET, topic, conversation) purges at once, whatever the suppression command answers', async () => {
+  it("A1-P4-K6 the person's deletion of a topic, a Reading or a conversation purges at once, also when the answer is lost", async () => {
     const purge = jest.spyOn(personCachePurge, 'purgePerson');
-    const ok = new CognitionGateService({ rpc: async () => [{ outcome: 'SUPPRESSED' }] } as never);
-    await expect(ok.recordPersonDeletions(A, T(5))).resolves.toEqual({ suppressed: 1, pending: false });
-    const down = new CognitionGateService({ rpc: async () => { throw new Error('down'); } } as never);
-    await expect(down.recordPersonDeletions(B, T(6))).resolves.toEqual({ suppressed: 0, pending: true });
+    const body = { commandId: '00000000-0000-4000-8000-00000000e002' };
+    const ok = new PersonDeletionService({ rpc: async () => [{ outcome: 'DELETED' }] } as never);
+    await expect(ok.delete(A, 'topics', T(5), body)).resolves.toEqual({ outcome: 'DELETED' });
+    const down = new PersonDeletionService({ rpc: async () => { throw new Error('down'); } } as never);
+    await expect(down.delete(B, 'conversations', T(6), body)).rejects.toBeDefined();
     expect(purge.mock.calls).toEqual([[A], [B]]);
   });
 
-  it('A1-P4-K7 the erasure worker\'s sweep of a pending deletion purges that person too', async () => {
-    const purge = jest.spyOn(personCachePurge, 'purgePerson');
-    const rpc = jest.fn(async (name: string) => (name === 'server_pending_person_deletions_v1'
-      ? [{ user_id: A, source_turn_id: T(7) }, { user_id: B, source_turn_id: T(8) }] : [{ outcome: 'SUPPRESSED' }]));
-    const worker = new CognitiveErasureWorker({ rpc } as never);
-    await expect(worker.sweepPersonDeletions()).resolves.toEqual({ listed: 2, recorded: 2, failed: 0 });
-    expect(purge.mock.calls).toEqual([[A], [B]]);
-  });
+  // A1-P4-K7 (the Memory FORGET, 0249 DEC-11: the FORGET and its suppression are one transaction, so the API's purge follows
+  // the turn's FORGOTTEN commit) is proved in conversation-orchestrator.service.spec.ts, beside the FORGET turn it follows.
 
   it('A1-P4-I1 a Reading embedding finishing after the command is refused by the fence: terminal in the cycle, the other person recorded', async () => {
     const SHA = 'a'.repeat(64);

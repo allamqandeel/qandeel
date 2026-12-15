@@ -1736,6 +1736,29 @@ jobs:
       # fence; untouched Replays digest-equal; account erasure; eight negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0246) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:replay-recording-erasure
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.0 (0247): the person's own deletion of a topic, a Reading and a
+      # conversation - ONE command under the person's lock that marks, advances the epoch and computes the lineage closure,
+      # so every reader is barred from its commit (DEC-11); DEC-05 (independent evidence kept and re-evaluated by 0238's rule
+      # and the confidence core; knowledge resting only on the deleted conversation erased); DEC-06 (the bookkeeping never
+      # rebuilds); default-deny, idempotence, both race orders, the account erasure, and five negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 person deletion routes (0247) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:person-deletion
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f follow-up (0248): a conversation's deletion held by a live call
+      # or an active recording (BLOCKED, VOICE) is re-armed by the erasure worker's claim once the call has ended and the
+      # recording has left RECORDING, and completes ERASED through 0246's reach (recordings erased, keys queued); the
+      # conversation stays barred throughout; no cycling; two negative controls (no re-arm; the guard outside the re-arm).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 erasure re-arm after the call (0248) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:erasure-rearm-after-call
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, DEC-11 / DEC-04 / DEC-12 (0249;
+      # database/verify-migration-0249.mjs): a Memory FORGET and its suppression are
+      # ONE transaction on every path (typed, spoken, the capture's) - the person's lock first, every later wait bounded below
+      # deadlock_timeout with a whole retry, the deferred binding on the deletion records; invisible until the commit, then the
+      # mark, the epoch and the erasure run with no worker; immediate exclusion on every reader (derived Readings and the 0243
+      # index included) and every late write; committed races (a writer holding the World / Session clock, a writer fenced
+      # first, FORGET first, the consent withdrawal both orders, repeated) with no 40P01 and no lost FORGET; the historical
+      # tombstones' dry run and operator act; six negative controls; the account erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 FORGET atomicity (0249) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:forget-atomicity
       # INTEL-SEMANTIC-REVIEW-01 (WP1.6, DEC-10 / DEC-03 / DEC-08): the HELD semantics. ACTIVE and HELD stop the present
       # writer of that responsibility (the legacy writer never resumes by itself); reading correct permitted knowledge,
       # corrections, deletions and consents continue; the person's turns committed while HELD are owed and offered after the
