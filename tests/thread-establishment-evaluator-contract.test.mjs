@@ -800,7 +800,32 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|ThreadEstablished|home_anchor|canonical_spatial|osdap|home_placement/iu,
       `${name} creates, alters, drops or writes no Thread / Home table by statement, establishes no Thread and computes no placement`);
   }
-  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 0256, 2026-12-15; a declared
+  // re-anchor): the Product Owner's DEC-14 makes a topic independent of the conversation that founded it, so 0256 is the
+  // ONE migration after T-03B2b2 that touches the Thread / Home substrate, and only to make the founding anchors erasable
+  // provenance. It establishes no Thread, inserts no Thread or Home row, creates no Thread table and computes no placement.
+  // Its exact reach is pinned here: two ALTERs (DROP NOT NULL on the origin columns plus the all-or-none CHECK), the
+  // detach UPDATEs that set those same columns to NULL, and the DELETE of QANDEEL's first name of a kept topic.
+  const KNOWLEDGE_IDENTITY_MIGRATION = '0256_intel_semantic_review_01_knowledge_identity_v1.sql';
+  {
+    assert.ok(migrations.includes(KNOWLEDGE_IDENTITY_MIGRATION), `${KNOWLEDGE_IDENTITY_MIGRATION} exists`);
+    const text = read(`database/migrations/${KNOWLEDGE_IDENTITY_MIGRATION}`);
+    assert.doesNotMatch(text, /(?:CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|INSERT\s+INTO\s+public\.conversation_thread|ThreadEstablish|canonical_spatial|home_anchor/iu,
+      'DEC-14 (0256) creates, drops or inserts no Thread / Home row or table, establishes no Thread and computes no placement');
+    assert.deepEqual([...text.matchAll(/ALTER\s+TABLE\s+(public\.conversation_thread\w*)/giu)].map((m) => m[1]),
+      ['public.conversation_threads', 'public.conversation_thread_homes'], 'it alters exactly the Thread and its Home');
+    assert.match(text, /ALTER TABLE public\.conversation_threads\s+ALTER COLUMN grounding_emerging_focus_id DROP NOT NULL,\s+ALTER COLUMN established_session_id DROP NOT NULL,\s+ALTER COLUMN established_cu_id DROP NOT NULL,\s+ALTER COLUMN established_sp DROP NOT NULL,\s+ADD CONSTRAINT conversation_threads_origin_erasable_check CHECK \(/u,
+      'the Thread only makes its founding anchors erasable, all or none');
+    assert.match(text, /ALTER TABLE public\.conversation_thread_homes\s+ALTER COLUMN established_session_id DROP NOT NULL,\s+ALTER COLUMN established_cu_id DROP NOT NULL,\s+ALTER COLUMN established_sp DROP NOT NULL,\s+ADD CONSTRAINT thread_homes_origin_erasable_check CHECK \(/u,
+      'the Home only makes its founding anchors erasable, all or none');
+    const writes = [...text.matchAll(/(?:UPDATE|DELETE\s+FROM)\s+public\.conversation_thread\w*[^;]*;/giu)].map((m) => m[0].replace(/\s+/gu, ' '));
+    assert.deepEqual(writes, [
+      'DELETE FROM public.conversation_thread_semantic_names s WHERE s.user_id = u AND s.thread_id = ANY (v_topics);',
+      'UPDATE public.conversation_thread_homes h SET established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE h.user_id = u AND h.thread_id = ANY (v_topics) AND h.established_session_id IS NOT NULL;',
+      'UPDATE public.conversation_threads t SET grounding_emerging_focus_id = NULL, established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE t.user_id = u AND t.id = ANY (v_topics) AND t.established_session_id IS NOT NULL;',
+    ], 'its only Thread / Home writes detach the founding anchors of a kept topic and delete its first QANDEEL name');
+  }
+  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)
