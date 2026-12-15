@@ -250,7 +250,8 @@ async function catalogue(report) {
     assert.match(await src('public.list_conversation_sessions_v1(integer)'), /subject_barred_v1\(u, 'SESSION', s\.id\)/u);
     const step = await src('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)');
     for (const needle of ['erasure_reevaluate_evidence_items_v1(p_run)', 'erasure_reevaluate_kept_readings_v1(p_run)', 'erasure_evidence_items_v1(r)',
-      'erasure_understanding_revisions_v1(r)', 'erase_knowledge_embeddings_v1(p_run)', 'erasure_hearing_sessions_v1(r)', 'erasure_episode_sessions_v1(r)']) {
+      'erasure_understanding_revisions_v1(r)', 'erase_knowledge_embeddings_v1(p_run)', 'erasure_hearing_sessions_v1(r)', 'erasure_episode_sessions_v1(r)',
+      'erasure_withdraw_replays_v1(p_run)', 'erase_session_replays_and_voice_v1(p_run)']) {
       assert.ok(step.includes(needle), `the live erasure step carries ${needle} (this and every earlier counted edit)`);
     }
     assert.match(await src(CMD), /public\.server_suppress_cognitive_subjects_v1\(p_user_id, p_command_id, p_subject_kind, ARRAY\[p_subject_id\]\)/u,

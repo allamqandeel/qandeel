@@ -210,7 +210,7 @@ BEGIN
   RETURN v_n;
 END$$;
 
--- The two counted edits of the live erasure_step_v1 (0237 as edited by 0238 / 0239 / 0240 / 0242 / 0243): step 1 re-evaluates
+-- The counted edits of the live erasure_step_v1 (0237 as edited by 0238 / 0239 / 0240 / 0242 / 0243 / 0246): step 1 re-evaluates
 -- before 0238's whole-item erasure; step 7 re-evaluates the kept Readings after the Memories are erased.
 SELECT pg_temp.isr01_0247_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
@@ -345,7 +345,9 @@ BEGIN
       'cognition_private.erasure_understanding_revisions_v1(r)',            -- 0242
       'cognition_private.erase_knowledge_embeddings_v1(p_run)',             -- 0243
       'cognition_private.erasure_hearing_sessions_v1(r)',                   -- 0239
-      'cognition_private.erasure_episode_sessions_v1(r)'] LOOP              -- 0240
+      'cognition_private.erasure_episode_sessions_v1(r)',                   -- 0240
+      'cognition_private.erasure_withdraw_replays_v1(p_run)',               -- 0246
+      'cognition_private.erase_session_replays_and_voice_v1(p_run)'] LOOP   -- 0246
     IF position(v_needle IN v_step) = 0 THEN RAISE EXCEPTION 'ISR-01 0247: erasure_step_v1 lost the counted edit %', v_needle; END IF;
   END LOOP;
   FOREACH v_needle IN ARRAY ARRAY['cognition_private.erasure_evidence_items_v1(p_run.id)', 'cognition_private.erasure_understanding_revisions_v1(p_run.id)',
