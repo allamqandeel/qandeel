@@ -37,7 +37,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
 /**
- * The server (0250 + 0258), scripted: the catalogue, the person's head, the deferral, the erasure, whether understanding is
+ * The server (0250 + 0257), scripted: the catalogue, the person's head, the deferral, the erasure, whether understanding is
  * held (DEC-17: a never-granted person's erase keeps NOT_GRANTED; DEC-19: a resume under an older version is refused).
  */
 function server(initial: { installed?: boolean; held?: boolean } = {}) {

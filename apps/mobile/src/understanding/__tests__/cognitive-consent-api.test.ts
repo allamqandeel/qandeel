@@ -100,7 +100,7 @@ describe('ISR-01 consent — the transport', () => {
     ['a malformed digest', { ...VIEW, text: { ...VIEW.text, arSha256: 'x' } }],
     ['an unknown erasure', { ...VIEW, erasure: 'GONE' }],
     ['a malformed due date', { ...VIEW, erasureDueAt: 'tomorrow' }],
-    // ISR-01 (0258, DEC-17): whether understanding is held is a boolean, always present.
+    // ISR-01 (0257, DEC-17): whether understanding is held is a boolean, always present.
     ['a missing hasUnderstanding', (({ hasUnderstanding, ...rest }) => rest)(VIEW)],
     ['a mistyped hasUnderstanding', { ...VIEW, hasUnderstanding: 'yes' }],
   ])('refuses %s', async (_, body) => {
@@ -128,7 +128,7 @@ describe('ISR-01 consent — the transport', () => {
     await expect(client({ status: 503, body: {} }).api.consentAct('withdraw', C)).resolves.toBe('FAILED');
     await expect(client({ status: 200, body: { outcome: 'RESUMED' } }).api.consentAct('pause', C)).resolves.toBe('FAILED');
     await expect(client({ status: 200, body: { outcome: 'ERASED', extra: 1 } }).api.consentAct('erase', C)).resolves.toBe('FAILED');
-    // ISR-01 (0258): NOT_GRANTED is no longer an erase answer (DEC-17); VERSION_NOT_CURRENT is a typed resume answer (DEC-19).
+    // ISR-01 (0257): NOT_GRANTED is no longer an erase answer (DEC-17); VERSION_NOT_CURRENT is a typed resume answer (DEC-19).
     await expect(client({ status: 200, body: { outcome: 'NOT_GRANTED' } }).api.consentAct('erase', C)).resolves.toBe('FAILED');
     await expect(client({ status: 200, body: { outcome: 'VERSION_NOT_CURRENT' } }).api.consentAct('resume', C)).resolves.toBe('VERSION_NOT_CURRENT');
     await expect(client({ status: 200, body: { outcome: 'GRANTED' } }).api.grantConsent('not-a-command', 'COGNITIVE_ANALYSIS_V1')).resolves.toBe('FAILED');

@@ -776,7 +776,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // inference) names the Thread tables only to REFERENCE a topic from its content-free exclusion (a cascading key), to read the
   // person's own topic names and units for the re-evaluation, and in its counted edit of 0253's current-names relation (an
   // excluded QANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): 0258's
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): 0257's
   // understanding_held_v1 READS whether the person has a Thread (the Settings entry "delete everything QANDEEL understood"
   // is offered to a person who never granted only when something is held); exempt on exactly the terms above.
   const ISR01_THREAD_NAMING_MIGRATIONS = [
@@ -793,7 +793,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     '0252_intel_semantic_review_01_held_semantics_v1.sql',
     '0253_intel_semantic_review_01_revision_readers_v1.sql',
     '0255_intel_semantic_review_01_sensitive_inference_v1.sql',
-    '0258_intel_semantic_review_01_provider_binding_v1.sql',
+    '0257_intel_semantic_review_01_provider_binding_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

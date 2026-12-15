@@ -41,7 +41,7 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
  *                       segmentation, focus resolution, Thread establishment and continuity, the three hypothesis roles,
  *                       the Personal Understanding capture, and the live call's attention (its result settles into the
  *                       call's understanding, and a call cannot know in advance whether it will). Its provider must be
- *                       named by the person's consent in force (model-router/cognitive-provider-binding.ts; 0258): the
+ *                       named by the person's consent in force (model-router/cognitive-provider-binding.ts; 0257): the
  *                       structured-brain factory refuses any other BEFORE the data is sent.
  *   SHARED_WORLD / PUBLIC_WORLD   the Shared and Public Worlds' own readings, under their own disclosure and publication
  *                       consents (S8A-04 / S8A-05), not the Personal cognitive-analysis consent; not bound here.
