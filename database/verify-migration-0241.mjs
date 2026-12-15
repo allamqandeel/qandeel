@@ -573,6 +573,8 @@ async function drills(report) {
     const u = await granted();
     const s = await newSession(u);
     await setMode(u, 'INTERPRETATION', 'ACTIVE');
+    const unitsSql = 'SELECT count(*) FROM public.conversation_units WHERE session_id = $1';
+    const unitsBefore = await count(unitsSql, [s]);
     const [u1, , u3] = await units(u, s, ['USER', 'ASSISTANT', 'USER']);
     const payloads = new Map();
     const make = (unit) => { const it = item([ref(unit)], { sourceCuId: unit.id, sessionId: s }); payloads.set(it.itemId, it); return it; };
@@ -587,7 +589,7 @@ async function drills(report) {
     const [e4, e5] = [make(u4), make(u5)];
     for (const it of [e4, e5]) assert.equal((await record(u, it)).outcome, 'HELD_OWED');
     assert.deepEqual(await itemsOf(u), [e1.itemId], 'nothing written while HELD');
-    assert.equal(await count('SELECT count(*) FROM public.conversation_units WHERE session_id = $1', [s]), 6, 'every unit said is committed');
+    assert.equal(await count(unitsSql, [s]), unitsBefore + 6, 'every unit said is committed (the six of this section)');
     // HELD -> ACTIVE by the documented act; the owed work oldest first.
     await setMode(u, 'INTERPRETATION', 'ACTIVE', 'OPERATOR_REACTIVATION');
     const list = await owed(u);
@@ -605,7 +607,7 @@ async function drills(report) {
     for (const it of [e1, e3, e4, e5]) assert.equal((await record(u, it)).outcome, 'APPLIED');
     assert.deepEqual(await itemsOf(u), [e1, e3, e4, e5].map((x) => x.itemId).sort(), 'each item exactly once');
     assert.equal(await refCount(u), 4, 'each reference exactly once');
-    assert.equal(await count('SELECT count(*) FROM public.conversation_units WHERE session_id = $1', [s]), 6, 'no evidence lost');
+    assert.equal(await count(unitsSql, [s]), unitsBefore + 6, 'no evidence lost (the six of this section)');
     assert.deepEqual((await events(u)).map((e) => [e.f, e.t, e.actor]), [['LEGACY', 'ACTIVE', 'OPERATOR'], ['ACTIVE', 'HELD', 'AUTOMATIC_HOLD'], ['HELD', 'ACTIVE', 'OPERATOR']]);
     const outcomes = await rows(`SELECT outcome, count(*)::int n FROM cognition_private.decision_records WHERE user_id = $1 AND responsibility = 'INTERPRETATION'
                                   GROUP BY outcome ORDER BY outcome`, [u]);

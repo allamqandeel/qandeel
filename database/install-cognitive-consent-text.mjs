@@ -103,7 +103,20 @@ export async function installCognitiveConsentTextV1(client, { inTransaction = fa
       || sha256(Buffer.from(text.textEn, 'utf8')) !== approved.sha256En) {
     throw new ConsentInstallRefused('refused: the text to install is not the approved text (SHA256SUMS)');
   }
-  await client.query(inTransaction ? 'SAVEPOINT install_cognitive_consent_text' : 'BEGIN');
+  if (inTransaction) {
+    // `inTransaction` requires the caller's OPEN transaction block: a SAVEPOINT in autocommit is refused by PostgreSQL with
+    // 25P01. A caller in autocommit passes inTransaction: false (this call then opens and ends its own transaction).
+    try {
+      await client.query('SAVEPOINT install_cognitive_consent_text');
+    } catch (error) {
+      if (error?.code === '25P01') {
+        throw new Error('installCognitiveConsentTextV1 with inTransaction: true needs an open transaction block (BEGIN first); in autocommit, pass inTransaction: false');
+      }
+      throw error;
+    }
+  } else {
+    await client.query('BEGIN');
+  }
   try {
     const select = `SELECT version, text_ar, text_en, text_ar_sha256, text_en_sha256, is_current FROM cognition_private.consent_texts
                      WHERE purpose = 'COGNITIVE_ANALYSIS'`;
