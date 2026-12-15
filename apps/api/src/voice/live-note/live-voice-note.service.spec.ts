@@ -133,6 +133,19 @@ describe('LiveVoiceNoteService (S8B-04 CP2, D-S1)', () => {
     expect(await service.finish(USER, LIVE, 2, Promise.resolve(1000))).toEqual({ kind: 'UNUSABLE', reason: 'NOT_FOUND' });
   });
 
+  it('ISR-01 WP1.4: the adoptable transcript carries its hearing map (offsets and numbers only, the same T_HIGH)', async () => {
+    const { service } = setup({ onFinalize: [final(word('أنا', 0.97, 0), word('كويس', 0.8, 300)), final(word('بخير', 0.95, 600))] });
+    await service.open(USER, SESSION, LIVE);
+    await service.append(USER, LIVE, 0, chunk());
+    await service.append(USER, LIVE, 1, chunk());
+    const answer = await service.finish(USER, LIVE, 2, Promise.resolve(1000));
+    expect(answer).toMatchObject({ kind: 'TRANSCRIBED', text: 'أنا كويس بخير', band: 'HIGH' });
+    expect(answer.kind === 'TRANSCRIBED' ? answer.heardWords : null).toEqual({
+      textSha256: answer.kind === 'TRANSCRIBED' ? answer.transcriptSha256 : '', textLength: 13, thresholdHigh: DEFAULT_ASR_BAND_THRESHOLDS.high,
+      starts: [0, 4, 9], ends: [3, 8, 13], confidences: [0.97, 0.8, 0.95], highImpact: [false, false, false],
+    });
+  });
+
   it('is OFF unless the flag adopts it: nothing is admitted and no audio can reach the provider', async () => {
     const { store, adapter, service } = setup(clear, 'OFF');
     expect(service.available).toBe(false);

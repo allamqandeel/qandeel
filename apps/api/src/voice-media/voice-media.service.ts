@@ -6,6 +6,7 @@ import { Transform, type Readable } from 'node:stream';
 import { TelemetryService } from '../observability/telemetry.service';
 import { proveM4aAudioDuration } from '../voice/m4a/m4a-audio-duration';
 import type { LiveTranscript } from '../voice/live-note/live-voice-note.service';
+import type { HeardWordMap } from '../voice/asr-confidence/heard-word-map';
 import { FAST_VOICE_PATH, type FastVoicePath } from './fast-voice-path.port';
 import {
   PRIVATE_AUDIO_OBJECT_STORE, VOICE_OBJECT_MAX_BYTES, VoiceByteCountError, type PrivateAudioObjectStore, type VoiceAudioContentType,
@@ -189,6 +190,7 @@ export class VoiceMediaService {
       throw notFound();
     }
     this.signal('upload', 'success');
+    if (heard?.kind === 'TRANSCRIBED' && heard.heardWords && accepted.transcript_state === 'READY') this.recordHeardWords(userId, recordingId, heard.heardWords);
     return {
       outcome: 'ACCEPTED', recordingId, acceptedAt: instant(accepted.accepted_at), availableUntil: instant(accepted.retention_expires_at),
       ...(live ? { transcriptReady: accepted.transcript_state === 'READY' } : {}),
@@ -416,6 +418,18 @@ export class VoiceMediaService {
   private failed<E extends Error>(operation: VoiceMediaOperation, error: E, outcome: 'transport_failure' | 'integrity_failure' = 'transport_failure'): E {
     this.signal(operation, outcome);
     return error;
+  }
+
+  /**
+   * ISR-01 WP1.4 (0239): the adopted live transcript's hearing map, so each unit later cut from the note's turn gets its
+   * own hearing confidence. Fire-and-forget: the upload's answer never waits for it and its failure is nobody's.
+   */
+  private recordHeardWords(userId: string, recordingId: string, map: HeardWordMap): void {
+    try {
+      void this.repository.recordHeardWords(userId, recordingId, map).catch(() => undefined);
+    } catch {
+      // Bookkeeping only.
+    }
   }
 
   /** One content-free outcome; a telemetry failure never reaches a request. */

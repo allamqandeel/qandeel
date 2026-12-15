@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { TelemetryService } from '../../observability/telemetry.service';
 import { classifyVoiceNote, DEFAULT_ASR_BAND_THRESHOLDS, type AsrBandThresholds, type VoiceNoteBand } from '../asr-confidence/asr-confidence';
 import type { RecognizedWord } from '../batch-transcription-jobs.port';
+import { buildHeardWordMap, type HeardWordMap } from '../asr-confidence/heard-word-map';
 import type { FinalizableRecognitionSession, StreamingRecognitionEvent } from '../speech-recognition.adapter';
 
 /**
@@ -69,6 +70,8 @@ export type LiveTranscript =
     readonly uncertainTokens: readonly string[];
     readonly audioMs: number;
     readonly transcriptSha256: string;
+    /** ISR-01 WP1.4 (0239): the transcript's hearing map (numbers and offsets only); absent when none can be built. */
+    readonly heardWords?: HeardWordMap;
   }
   | { readonly kind: 'UNUSABLE'; readonly reason: LiveUnusableReason };
 
@@ -238,9 +241,11 @@ export class LiveVoiceNoteService {
     if (classified.kind === 'NO_SPEECH') return this.close(entry, { kind: 'UNUSABLE', reason: 'NO_SPEECH' });
     if (classified.kind === 'TOO_LONG') return this.close(entry, { kind: 'UNUSABLE', reason: 'TOO_LONG' });
     if (classified.band === 'LOW') return this.close(entry, { kind: 'UNUSABLE', reason: 'LOW_BAND' });
+    const heard = buildHeardWordMap(classified.text, [{ text: classified.text, words: entry.words }], this.thresholds.high);
     return this.close(entry, {
       kind: 'TRANSCRIBED', text: classified.text, band: classified.band, uncertainTokens: classified.uncertainTokens, audioMs,
       transcriptSha256: createHash('sha256').update(classified.text, 'utf8').digest('hex'),
+      ...(heard.kind === 'MAP' ? { heardWords: heard.map } : {}),
     });
   }
 
