@@ -71,6 +71,17 @@ export class CognitionGateService {
   }
 
   /**
+   * WP1.0 (migration 0247): has the person deleted this one item (a conversation they open, ...)? Unlike `unsuppressed`
+   * it does not answer "hidden" when the database cannot answer: it THROWS, so an outage is never shown as a deletion.
+   */
+  async isDeleted(userId: string, kind: SuppressionKind, id: string): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+    const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_cognition_suppression_filter_v1', { p_user_id: userId, p_subject_kind: kind, p_subject_ids: [id] });
+    if (!Array.isArray(rows)) throw new Error('COGNITION_SUPPRESSION_FILTER_UNREADABLE');
+    return !rows.some((r) => r.subject_id === id);
+  }
+
+  /**
    * WP1.0 (migration 0236): may work that rests on this evidence (turn or call ids) begin now? PROCEED, or the write
    * fence's refusal the commit would meet (the evidence stamped in a paused period, an epoch changed since, a barred
    * conversation). A precheck only: the committing transaction's fence decides. FAIL-CLOSED: unanswerable is UNAVAILABLE.
@@ -149,35 +160,6 @@ export class CognitionGateService {
     }
   }
 
-  /**
-   * ISR-01 WP1.0 (migration 0244): the person's own deletion committed by this turn (a Memory FORGET, conversational or
-   * recognised by the capture) becomes the 0235 suppression command for exactly the deleted subject: the fences bind from
-   * its commit and the 0237 erasure run opens in the same transaction. Called AFTER the delete's own commit, in its own
-   * transaction (0236's lock order); the command id is the deletion row's id, so a repeat is the same command.
-   * NEVER THROWS and never undoes the delete: a failed attempt is retried here (bounded); whatever still fails stays pending
-   * in the database (a deletion row without a mark), where the CognitiveErasureWorker's sweep retries it every cycle.
-   * Logs nothing but a content-free warning.
-   */
-  async recordPersonDeletions(userId: string, sourceTurnId: string): Promise<PersonDeletionRecord> {
-    if (!UUID.test(userId) || !UUID.test(sourceTurnId)) return { suppressed: 0, pending: true };
-    for (let attempt = 1; attempt <= PERSON_DELETION_ATTEMPTS; attempt += 1) {
-      try {
-        const rows = await this.serverApi.rpc<{ outcome: string }[]>('server_record_person_deletions_v1', { p_user_id: userId, p_source_turn_id: sourceTurnId });
-        const list = Array.isArray(rows) ? rows : [];
-        const suppressed = list.filter((r) => r?.outcome === 'SUPPRESSED').length;
-        if (list.some((r) => r?.outcome !== 'SUPPRESSED' && r?.outcome !== 'NOTHING_TO_SUPPRESS')) {
-          this.logger.warn('a person deletion command was not recorded; the erasure sweep retries it');
-          return { suppressed, pending: true };
-        }
-        return { suppressed, pending: false };
-      } catch {
-        // A contended person lock (55P03 after 2 s) or an outage: nothing of the attempt committed.
-      }
-    }
-    this.logger.warn('a person deletion command is pending after retries; the erasure sweep retries it');
-    return { suppressed: 0, pending: true };
-  }
-
   /** Records one content-free decision. Refuses anything that is not a code, an id, a version or a number. */
   async recordDecision(userId: string, decision: CognitiveDecision): Promise<string> {
     assertContentFree(decision);
@@ -186,16 +168,7 @@ export class CognitionGateService {
   }
 }
 
-/** Attempts of one person deletion command inside the request (each its own transaction); the sweep takes over after. */
-export const PERSON_DELETION_ATTEMPTS = 3;
-export interface PersonDeletionRecord {
-  /** Deletions of the turn whose suppression this call committed. */
-  readonly suppressed: number;
-  /** True when a deletion of the turn may still be unsuppressed: the erasure worker's sweep records it. */
-  readonly pending: boolean;
-}
-
-export const EVIDENCE_OUTCOMES =['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'] as const;
+export const EVIDENCE_OUTCOMES = ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'] as const;
 export type EvidenceOutcome = (typeof EVIDENCE_OUTCOMES)[number];
 
 function closed(): CognitionWorkPermit {

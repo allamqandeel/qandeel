@@ -57,6 +57,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
 import { substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
+import { FINALIZE_CORE_V2, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -400,7 +401,12 @@ async function verifyCatalog() {
     // test, pinned by verify-migration-0229); it is compared here with that one line removed.
     const residualsStanding = name === 'public.personal_evidence_standing_v1'
       && (await one("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present")).present;
-    const liveLines = (await liveBody(signature)).split('\n');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0249 (DEC-11; a declared re-anchor, database/isr-01-0249-anchors.mjs): once 0249
+    // is applied, the finalize's body lives in its owner-only core with exactly ONE added line marked '-- ISR-01 0249 DEC-11:'
+    // (the person's lock first) and v2 is the retrying entry point; the body is compared here from the core, that line removed.
+    const atomicity = name === 'public.server_finalize_memory_control_turn_v2' && await forgetAtomicityApplied((t) => rows(t));
+    const liveLines = atomicity ? normalizeBody(withoutForgetAtomicityLine(await liveBody(FINALIZE_CORE_V2))).split('\n')
+      : (await liveBody(signature)).split('\n');
     if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
     const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })
@@ -1499,12 +1505,14 @@ async function committed(work) {
 async function removeCommittedReader(userId) {
   await client.query('BEGIN');
   await client.query("SET LOCAL session_replication_role = 'replica'");
-  const tables = await rows(`SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t
+  // ISR-01 integration (0249, a declared re-anchor): a committed FORGET now binds its suppression at COMMIT, so the reader also
+  // leaves cognition_private rows (consent head, marks, epochs, erasure runs); with the cascades off (replica) they go too.
+  const tables = await rows(`SELECT c.table_schema || '.' || c.table_name AS table_name FROM information_schema.columns c JOIN information_schema.tables t
     ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-    WHERE c.table_schema = 'public' AND c.column_name = 'user_id' AND t.table_type = 'BASE TABLE' ORDER BY 1`);
+    WHERE c.table_schema IN ('public', 'cognition_private') AND c.column_name = 'user_id' AND t.table_type = 'BASE TABLE' ORDER BY 1`);
   await client.query(`DELETE FROM public.post_response_intelligence_effects WHERE execution_id IN (
     SELECT e.id FROM public.post_response_intelligence_executions e WHERE e.user_id = $1)`, [userId]);
-  for (const { table_name: table } of tables) await client.query(`DELETE FROM public.${table} WHERE user_id = $1`, [userId]);
+  for (const { table_name: table } of tables) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
   await client.query('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = $1', [userId]);
   await client.query('DELETE FROM public.users WHERE id = $1', [userId]);
   await client.query('DELETE FROM auth.users WHERE id = $1', [userId]);

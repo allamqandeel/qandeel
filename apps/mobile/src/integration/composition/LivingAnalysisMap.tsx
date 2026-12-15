@@ -104,11 +104,12 @@ import { sessionPosition, type CanonicalStore } from '../../state';
 import type { TopicConversation, TopicConversationsCursor } from '@qandeel/runtime';
 
 import {
-  conversationCatalogCopy, conversationDisplayName, conversationWhenOf, followCurrentWorldFreshness,
-  type ConversationSwitchOutcome, type ConversationSwitchTarget, type CurrentPersonalWorldController,
+  conversationCatalogCopy, conversationDisplayName, conversationWhenOf, followCurrentWorldFreshness, understandingDeletionCopy,
+  type ConversationSwitchOutcome, type ConversationSwitchTarget, type CurrentPersonalWorldController, type UnderstandingDeletionResult,
 } from '../../conversation';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
+import { PeekDeleteAct } from './PeekDeleteAct';
 import { TopicKnowledgeList } from './TopicKnowledgeList';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
@@ -181,6 +182,8 @@ export const PERSONAL_CURRENT_PEEK_TEST_ID = 'qandeel-personal-current-peek';
 export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:inset`;
 /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the CURRENT topic's knowledge across conversations (E-C) in its PEEK. */
 export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:knowledge`;
+/** ISR-01 S1-D: the person's own deletion of the CURRENT topic, in its PEEK. */
+export const PERSONAL_CURRENT_PEEK_DELETE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:delete`;
 export type PersonalWorldMode = 'SESSION' | 'CURRENT';
 /** The rail's holder: the rail stays mounted in it, and is inert and hidden beneath an open PEEK. */
 export const PERSONAL_RAIL_HOLDER_TEST_ID = 'qandeel-personal-rail-holder';
@@ -438,9 +441,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
    * reads), with every other position this conversation holds forgotten (a name is current, not positional), and the
    * current world. Through the ONE alias seam only; the name is the server's, never a local echo.
    */
-  const aliasThenPropagate = useMemo(() => (onAlias === undefined ? undefined : async (threadId: string, alias: string) => {
-    const kept = await onAlias(threadId, alias);
-    if (!kept) return kept;
+  const rereadEverywhere = useCallback(() => {
     const now = mapProjectionRequest(store.getState());
     if (now !== null) {
       projection.forgetOtherPositions(now.tc);
@@ -452,8 +453,27 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
       if (asked !== null) void projection.refresh({ ...now, inspection: asked });
     }
     currentWorld.refresh();
+  }, [currentWorld, projection, store]);
+  const aliasThenPropagate = useMemo(() => (onAlias === undefined ? undefined : async (threadId: string, alias: string) => {
+    const kept = await onAlias(threadId, alias);
+    if (kept) rereadEverywhere();
     return kept;
-  }), [currentWorld, onAlias, projection, store]);
+  }), [onAlias, rereadEverywhere]);
+  /**
+   * ISR-01 S1-D: the person's confirmed deletion of a topic or a Reading, in the «all my topics» mode. The current world
+   * drops it at once and never shows it again (the controller), and - exactly as a kept name - both worlds are then re-read
+   * through the same ONE propagation, so this conversation's map does not keep drawing it from what it held.
+   */
+  const deleteTopicThenPropagate = useCallback(async (threadId: string) => {
+    const result = await currentWorld.deleteTopic(threadId);
+    if (result === 'DELETED') rereadEverywhere();
+    return result;
+  }, [currentWorld, rereadEverywhere]);
+  const deleteReadingThenPropagate = useCallback(async (readingId: string) => {
+    const result = await currentWorld.deleteReading(readingId);
+    if (result === 'DELETED') rereadEverywhere();
+    return result;
+  }, [currentWorld, rereadEverywhere]);
 
   /**
    * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A (supersedes Slice A's `commitHere` and both `openSource` paths): a topic opens its
@@ -575,6 +595,8 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           knowledge={runtime.liveDriver}
           registerSheetBack={registerStageBack}
           onAlias={aliasThenPropagate}
+          onDeleteTopic={deleteTopicThenPropagate}
+          onDeleteReading={deleteReadingThenPropagate}
           onOpenTopic={openFromCurrent}
           onOpenPlain={openPlain}
           busy={openBusy}
@@ -923,7 +945,7 @@ function WorldModeChips({ mode, language, onMode }: { readonly mode: PersonalWor
  * The Back chip at the first rung returns to this conversation's world. The PEEK is about the focused Thread: its served
  * name and hint, Slice A's acts (name it; open where it began), and nothing about a Session Position it does not have.
  */
-function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, knowledge, registerSheetBack, onAlias, onOpenTopic, onOpenPlain, busy }: {
+function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, knowledge, registerSheetBack, onAlias, onDeleteTopic, onDeleteReading, onOpenTopic, onOpenPlain, busy }: {
   readonly owner: CosmosWorldOwner; readonly world: CurrentPersonalWorldController; readonly glass: ViewportEnvelope;
   readonly language: ProductLocale['language']; readonly driftPaused: boolean; readonly chips: ReactNode; readonly home: () => void;
   readonly focused: string | null; readonly currentSessionId: string;
@@ -931,11 +953,15 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   readonly knowledge: KnowledgeRevisionSource;
   readonly registerSheetBack?: (back: (() => boolean) | null) => void;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
+  /** ISR-01 S1-D: the person's confirmed deletion of the focused topic, and of an opened Reading of it. */
+  readonly onDeleteTopic?: (threadId: string) => Promise<UnderstandingDeletionResult>;
+  readonly onDeleteReading?: (readingId: string) => Promise<UnderstandingDeletionResult>;
   readonly onOpenTopic: (threadId: string, sessionId: string, sp: number) => void;
   readonly onOpenPlain: (sessionId: string) => void;
   readonly busy: string | null;
 }) {
   const copy = analysisCopy(language);
+  const removal = understandingDeletionCopy(language);
   const state = useSyncExternalStore(world.subscribe, world.getState);
   const thread = focused === null ? null : state.threads.find((candidate) => candidate.id === focused) ?? null;
   // One focused Thread is one group; a new served name is new content of the same subject.
@@ -980,11 +1006,18 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
                   onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
                   onOpenSource={openSource} declined={busy === thread.id} />
               )} />
+            {/* ISR-01 S1-D: the person's own deletion of this topic, confirmed in place; on success the topic leaves the world. */}
+            {onDeleteTopic === undefined ? null : (
+              <View style={peekStyles.inset} pointerEvents="box-none">
+                <PeekDeleteAct key={`delete:${thread.id}`} language={language} act={removal.deleteTopic} confirmation={removal.deleteTopicConfirm}
+                  onDelete={() => onDeleteTopic(thread.id)} testID={PERSONAL_CURRENT_PEEK_DELETE_TEST_ID} />
+              </View>
+            )}
             <TopicConversationsList key={thread.id} world={world} threadId={thread.id} language={language} currentSessionId={currentSessionId}
               onOpen={(conversation) => (conversation.covered ? onOpenTopic(thread.id, conversation.sessionId, conversation.latestSp) : onOpenPlain(conversation.sessionId))} />
             {/* CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: the topic's Readings across conversations, after Task 5's list. */}
             <TopicKnowledgeList key={`knowledge:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge}
-              testID={PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID} />
+              testID={PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID} onDeleteReading={onDeleteReading} />
           </ScrollView>
           <View testID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: glass.insetBottom }} />
           </>

@@ -1,5 +1,6 @@
 import { VoiceModule } from '../voice/voice.module';
 import { VOICE_NOTE_TURN_RUNNER, type VoiceNoteTurnRunner } from '../voice-media/voice-note-turn.port';
+import { CognitionModule } from '../cognition/cognition.module';
 import { Module } from '@nestjs/common';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { SupabaseAuthService } from '../auth/supabase-auth.service';
@@ -113,7 +114,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
 @Module({
   // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
   // RECOVERY-01 Task 9: ReplyIntentsModule for QANDEEL's capability truth and the reply intents ledger (Personal only).
-  imports: [ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
+  imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never
   // part of create-turn input and never reached from a normal turn.

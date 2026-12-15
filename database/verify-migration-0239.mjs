@@ -48,6 +48,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { REACH_CALL_0246, REACH_OFF_0246, replayErasure0246Applied, voiceDeletionEnd0246 } from './isr-01-0246-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -592,20 +593,31 @@ async function coexistence(report) {
     const end = await toEnd(run);
     // A voice conversation's evidence is the voice module's: 0237 keeps the units and turns (BLOCKED, VOICE), so nothing
     // would cascade - step 9 erases the hearing confidence explicitly.
-    assert.equal(end.outcome, 'BLOCKED');
-    assert.deepEqual(end.residue_classes, ['VOICE']);
-    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_units WHERE session_id = $1', [gone.s])).n), 3, 'the units stay (evidence held by the voice module)');
+    // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 the conversation's reach erases a voice
+    // conversation with no live call (ERASED, §4.4 row 2 / §4.6 s.8); step 9 still erases its hearing confidence first
+    // (N4 below keeps the voice-held path and proves it). Every other assertion is unchanged.
+    const want = voiceDeletionEnd0246(await replayErasure0246Applied(rows));
+    assert.equal(end.outcome, want.outcome);
+    assert.deepEqual(end.residue_classes, want.residue);
+    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_units WHERE session_id = $1', [gone.s])).n), 3 * want.stays, 'the units stay (evidence held by the voice module) - or, with 0246, are erased with the conversation');
     assert.equal(await hearingCount('session_id = $1', [gone.s]), 0, 'every map and summary of the deleted conversation is erased');
     assert.equal(await hearingCount('session_id = $1', [kept.s]), 5, 'the other conversation keeps its own');
     assert.equal((await readHearing(u, kept.units)).length, 3);
     assert.equal((await one(`SELECT reason_code FROM cognition_private.decision_records
         WHERE user_id = $1 AND responsibility = 'ERASURE' AND decision_kind = 'OWNER_DELETION' AND subject_ids = ARRAY[$2::uuid]`, [u, gone.s]))?.reason_code,
-      'EVIDENCE_HELD_BY_OTHER_MODULE', 'the content-free deletion record');
+      want.reason, 'the content-free deletion record');
     // Nothing returns: a late map is refused by the write fence (the conversation's mark stays), a late unit gets no summary.
-    assert.equal((await record(u, 'LIVE_CALL_TURN', gone.call.turn, T1_MAP())).outcome, 'DISCARDED_SUPPRESSED');
-    assert.equal((await record(u, 'VOICE_NOTE', gone.note.recording, T1_MAP())).outcome, 'DISCARDED_SUPPRESSED');
-    const [late] = await cut(u, gone.s, gone.call.turn, T1, [[0, cp(T1)]], { modality: 'LIVE_CALL_SPEECH' });
-    assert.equal(await summaryOf(late), undefined);
+    // (0246 re-anchor: an ERASED conversation's turn and recording no longer exist - a late map finds nothing, a late unit
+    // cannot be committed into it.)
+    const lateOutcome = want.stays ? 'DISCARDED_SUPPRESSED' : 'NOT_FOUND';
+    assert.equal((await record(u, 'LIVE_CALL_TURN', gone.call.turn, T1_MAP())).outcome, lateOutcome);
+    assert.equal((await record(u, 'VOICE_NOTE', gone.note.recording, T1_MAP())).outcome, lateOutcome);
+    if (want.stays) {
+      const [late] = await cut(u, gone.s, gone.call.turn, T1, [[0, cp(T1)]], { modality: 'LIVE_CALL_SPEECH' });
+      assert.equal(await summaryOf(late), undefined);
+    } else {
+      await assert.rejects(cut(u, gone.s, gone.call.turn, T1, [[0, cp(T1)]], { modality: 'LIVE_CALL_SPEECH' }), (e) => e.code === '23503', 'no unit of an erased conversation');
+    }
     assert.equal(await hearingCount('session_id = $1', [gone.s]), 0);
     assert.equal((await toEnd(run)).outcome, 'ALREADY_FINISHED');
   });
@@ -692,11 +704,13 @@ async function controls(report) {
         "    n := n + cognition_private.erase_where_v1('cognition_private.unit_hearing_confidences',\n               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_hearing_sessions_v1(r)))\n           + cognition_private.erase_where_v1('cognition_private.heard_word_maps',\n               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_hearing_sessions_v1(r)));\n", '');
       await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
         '\n      OR EXISTS (SELECT 1 FROM cognition_private.unit_hearing_confidences x\n                  WHERE x.session_id = ANY (cognition_private.erasure_hearing_sessions_v1(p_run.id)))\n      OR EXISTS (SELECT 1 FROM cognition_private.heard_word_maps x\n                  WHERE x.session_id = ANY (cognition_private.erasure_hearing_sessions_v1(p_run.id)))', '');
+      // DECLARED RE-ANCHOR (0246): the control stays on the voice-held path it was written for - 0246's reach removed too.
+      if (await replayErasure0246Applied(rows)) await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', REACH_CALL_0246, REACH_OFF_0246);
       const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
       assert.equal(r.outcome, 'BLOCKED', 'without the edits the run finishes');
       assert.equal(await hearingCount('session_id = $1', [v.s]), 5, 'and the deleted conversation\'s hearing confidence would remain');
     } finally { await q('ROLLBACK'); }
-    assert.equal((await toEnd(run)).outcome, 'BLOCKED');
+    assert.equal((await toEnd(run)).outcome, voiceDeletionEnd0246(await replayErasure0246Applied(rows)).outcome);
     assert.equal(await hearingCount('session_id = $1', [v.s]), 0, 'with the edits it is erased');
   });
   await report.section('N5 NEGATIVE CONTROL: the reader without its deleted-note fence supplies a deleted Voice Note\'s summaries', async () => {

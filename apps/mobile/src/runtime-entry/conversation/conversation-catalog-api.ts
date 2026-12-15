@@ -10,6 +10,7 @@
  * outcome, never papered over.
  */
 import type { RuntimeHttpFetch } from './conversation-session-api';
+import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -167,5 +168,13 @@ export class ConversationCatalogApiClient {
     const thread = row === null ? null : text(row.thread_id);
     if (aliased === null || thread !== threadId) return { kind: 'UNAVAILABLE', detail: 'the aliased row is malformed' };
     return { kind: 'ALIASED', threadId, alias: aliased };
+  }
+
+  /**
+   * ISR-01 S1-D: delete one of the caller's own conversations, with what QANDEEL understood only from it
+   * (`POST /understanding/deletions/conversations/:conversationId`), by command.
+   */
+  async deleteConversation(sessionId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {
+    return requestUnderstandingDeletion(this.config, 'conversations', sessionId, commandId);
   }
 }

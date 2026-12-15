@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 // ISR-01 WP1.1 (0252, provisional number): the revision readers' verifier runs the merge / retirement drills on synthetic rows.
-const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0252'];
+const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0246', '0252'];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
 const stop = (why) => { console.error(`[isr-drills] STOP: ${why}`); process.exit(2); };
@@ -49,10 +49,12 @@ export const DRILLS = {
     scenarios: {
       '0235': ['R1', 'R2'], '0236': ['W1', 'W2', 'W6', 'W7', 'W8', 'P3', 'P4'], '0237': ['D4', 'D5', 'J1', 'J2', 'J3', 'J4', 'J5', 'R1', 'N2'],
       '0238': ['R2', 'R3'], '0239': ['S1', 'S2', 'X1', 'X2'], '0240': ['X1', 'X2', 'X3', 'N4'],
+      // ISR-01 stage 1 (0246): §4.6 s.8 - withdrawal at the command and in the run, rebuild as a NEW version, the recording reach, public
+      // evidence, the late-Replay fence.
+      '0246': ['W1', 'W2', 'W3', 'R1', 'P1', 'F1'],
     },
     notApplicable: [],
-    uncovered: ['§4.6 s.8 Replay and Export: a conversation with a voice recording or a Replay manifest ends BLOCKED (residue VOICE / REPLAY, 0237 D5) - '
-      + 'its evidence stays (barred by its mark) and a finalised Replay version showing it is neither withdrawn nor rebuilt; owned by the voice and Replay modules'],
+    uncovered: [],
     pending: [],
   },
   'A1-P4': {

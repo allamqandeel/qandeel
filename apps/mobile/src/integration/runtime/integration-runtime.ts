@@ -108,7 +108,7 @@ import {
   type PrivacyDataController,
   type PublicIdController,
 } from '../../settings';
-import { createUnderstandingController, type UnderstandingController } from '../../understanding';
+import { createCognitiveConsentController, createUnderstandingController, type CognitiveConsentController, type UnderstandingController } from '../../understanding';
 import { createReplayEntryController, type ReplayEntryController } from '../../replay-entry';
 import { createReplayPlayerController, type ReplayPlayerController } from '../../replay-player';
 import { createInteractionPreferencesController, type InteractionPreferencesController } from '../../settings';
@@ -305,6 +305,11 @@ export interface IntegrationSessionRuntime {
    * The Understanding depth reads it when shown; it is retired with the generation.
    */
   readonly understanding: UnderstandingController;
+  /**
+   * ISR-01 (DEC-01): the reader's cognitive-analysis consent, for THIS identity, on the same Understanding transport. The
+   * consent screen asks only when the server says so; the Understanding surface manages it. Retired with the generation.
+   */
+  readonly cognitiveConsent: CognitiveConsentController;
   /**
    * IP-IMP-01: the reader's Interaction Preferences, for THIS identity, on the transport bound to it. General Settings
    * reads it when its page is shown; it is retired with the generation.
@@ -609,6 +614,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     session.identity.retire();
     session.privacy.retire();
     session.understanding.retire();
+    session.cognitiveConsent.retire();
     session.interactionPreferences.retire();
     session.introductions.retire();
     session.introductionProposals.retire();
@@ -812,6 +818,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       identity: createAccountIdentityController({ transport: identityTransport, isCurrent }),
       privacy: createPrivacyDataController({ transport: entry.accountFor(bundle), isCurrent }),
       understanding: createUnderstandingController({ transport: entry.understandingFor(bundle), isCurrent }),
+      cognitiveConsent: createCognitiveConsentController({ transport: entry.understandingFor(bundle), isCurrent }),
       interactionPreferences: createInteractionPreferencesController({ transport: entry.interactionPreferencesFor(bundle), isCurrent }),
       replyActions: entry.replyActionsFor?.(bundle) ?? null,
       introductions: createIntroductionsController({ transport: entry.introductionsFor(bundle), isCurrent }),

@@ -1729,6 +1729,51 @@ jobs:
       # in the catalogue or the application), and two negative controls (an episode-ends-topic trigger; the silence at 30).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 episode silence 5 minutes (0245) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:episode-silence-5min
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f (0246): the Replay and recording reach of a person's deletion
+      # (§4.6 step 8, §4.4 row 2) - the versions showing deleted content withdrawn at the command and by the erasure, rebuilt on
+      # the next opening; a deleted conversation's recordings, voice rows, Replays and exports erased through the existing
+      # media lifecycles (ERASED, no longer BLOCKED); every Replay / recording reader behind the read filter; the late-Replay
+      # fence; untouched Replays digest-equal; account erasure; eight negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0246) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:replay-recording-erasure
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.0 (0247): the person's own deletion of a topic, a Reading and a
+      # conversation - ONE command under the person's lock that marks, advances the epoch and computes the lineage closure,
+      # so every reader is barred from its commit (DEC-11); DEC-05 (independent evidence kept and re-evaluated by 0238's rule
+      # and the confidence core; knowledge resting only on the deleted conversation erased); DEC-06 (the bookkeeping never
+      # rebuilds); default-deny, idempotence, both race orders, the account erasure, and five negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 person deletion routes (0247) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:person-deletion
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f follow-up (0248): a conversation's deletion held by a live call
+      # or an active recording (BLOCKED, VOICE) is re-armed by the erasure worker's claim once the call has ended and the
+      # recording has left RECORDING, and completes ERASED through 0246's reach (recordings erased, keys queued); the
+      # conversation stays barred throughout; no cycling; two negative controls (no re-arm; the guard outside the re-arm).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 erasure re-arm after the call (0248) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:erasure-rearm-after-call
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, DEC-11 / DEC-04 / DEC-12 (0249;
+      # database/verify-migration-0249.mjs): a Memory FORGET and its suppression are
+      # ONE transaction on every path (typed, spoken, the capture's) - the person's lock first, every later wait bounded below
+      # deadlock_timeout with a whole retry, the deferred binding on the deletion records; invisible until the commit, then the
+      # mark, the epoch and the erasure run with no worker; immediate exclusion on every reader (derived Readings and the 0243
+      # index included) and every late write; committed races (a writer holding the World / Session clock, a writer fenced
+      # first, FORGET first, the consent withdrawal both orders, repeated) with no 40P01 and no lost FORGET; the historical
+      # tombstones' dry run and operator act; six negative controls; the account erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 FORGET atomicity (0249) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:forget-atomicity
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, DEC-01 (0250): what the consent screen and its settings management read and
+      # command - the installed text served byte for byte with its SHA-256 (installed here by the operator installer, which
+      # checks SHA256SUMS first, then removed: the catalogue stays empty everywhere real), "Not now" per version, the four
+      # acts and the person's state after each, a new version asking again, and "delete everything now" (withdraw, due now,
+      # 0237's consent erasure in the same transaction); races, command conflicts, and four negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 consent surface (0250) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:consent-surface
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.7 completed (0251) on REAL pgvector: the knowledge-index worker's claim (only
+      # SHADOW / ACTIVE with due work, one lease per person, two concurrent claimers), the stage's kinds (no episode digest),
+      # never a paused-period turn (lineage), late index writes refused (a FORGET, a pause + resume, a withdrawal, a deletion
+      # in flight, and the race), the reply's unified Reading context under ACTIVE only (exact and neighbour hits explained,
+      # LEGACY / SHADOW / HELD answer nothing while v5 answers, deleted items never returned while their vectors still stand,
+      # isolation, dimension 768), seven negative controls, the account erasure. FAKE vectors only.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 retrieval consumer and index worker (0251) against real PostgreSQL with pgvector
+        run: npm run verify:intel-semantic-review-01:retrieval-consumer
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.1 completion (0252, provisional number): every required reader re-pointed to
       # the current / as-of projections of the revision ledger - with an empty ledger every reader byte-identical to its
       # pre-0252 body (on a complete T-03D semantic history and fixture Sessions); NAME, REATTRIBUTION, MERGE / RETIREMENT /
