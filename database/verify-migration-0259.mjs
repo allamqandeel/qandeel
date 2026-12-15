@@ -595,8 +595,14 @@ async function verifyCatalogue(report) {
     const trig = (await one(`SELECT pg_get_triggerdef(t.oid) d FROM pg_trigger t WHERE t.tgrelid = 'cognition_private.decision_records'::regclass
         AND t.tgname = 'cognition_decision_records_hold_on_repeated_failure'`)).d;
     for (const r of RESPONSIBILITIES_0259) assert.ok(trig.includes(`'${r}'`), `the automatic hold evaluates ${r}`);
-    assert.ok(!(await one("SELECT prosrc s FROM pg_proc WHERE oid = 'cognition_private.legacy_writer_responsibility_v1(text)'::regprocedure")).s.includes('RETRIEVAL'),
-      "0252's legacy-stop map names no RETRIEVAL writer");
+    // The legacy-stop map (0252, completed by 0258 / B-6.2) names no RETRIEVAL writer literally: its one retrieval writer, the
+    // Reading meaning index, follows reply_retrieval_responsibility_v1() - RETRIEVAL once 0259 re-points that function.
+    const mapSrc = (await one("SELECT prosrc s FROM pg_proc WHERE oid = 'cognition_private.legacy_writer_responsibility_v1(text)'::regprocedure")).s;
+    assert.ok(!mapSrc.includes("'RETRIEVAL'"), "0252's legacy-stop map names no RETRIEVAL writer literally");
+    if (mapSrc.includes("WHEN p_relation = 'public.reading_embeddings' THEN cognition_private.reply_retrieval_responsibility_v1()")) {
+      assert.equal((await one("SELECT cognition_private.legacy_writer_responsibility_v1('public.reading_embeddings') r")).r, 'RETRIEVAL',
+        "0258's Reading meaning index is stopped by RETRIEVAL's mode");
+    }
     assert.equal(Number((await one("SELECT count(*) n FROM cognition_private.activation_modes WHERE mode <> 'LEGACY'")).n), 0, 'every person stays LEGACY');
     assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the consent catalogue is empty');
   });
@@ -785,6 +791,11 @@ async function verifyBehaviour(report) {
     await setMode(f.u, 'INTERPRETATION', 'ACTIVE');
     await setMode(f.u, 'INTERPRETATION', 'HELD');
     assert.deepEqual(await one('SELECT * FROM public.server_reply_retrieval_mode_v1($1)', [f.u]), { responsibility: 'RETRIEVAL', mode: 'HELD' });
+    if (await one("SELECT to_regprocedure('public.server_legacy_writer_stops_v1(uuid)') IS NOT NULL AS x").then((r) => r.x)) {
+      // 0258 (B-6.1): the Reading meaning index's present writer is stopped for a person whose RETRIEVAL is HELD.
+      assert.ok((await rows('SELECT responsibility FROM public.server_legacy_writer_stops_v1($1)', [f.u])).some((r) => r.responsibility === 'RETRIEVAL'),
+        'HELD: the legacy Reading index writer is stopped under RETRIEVAL');
+    }
     assert.equal((await search(f.u, f.w)).length, 0, 'HELD: the unified search answers nothing (the consumer reads v5)');
     assert.equal((await claimFor(f.u)).length, 0, 'HELD: never claimed');
     const [item] = await rows("SELECT item_id, content_sha256 FROM cognition_private.knowledge_items_v1($1, 'READING', $2)", [f.u, f.w.R1]);
