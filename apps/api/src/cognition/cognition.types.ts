@@ -6,7 +6,7 @@
 export const COGNITIVE_CONSENT_STATES = ['GATE_NOT_INSTALLED', 'NOT_GRANTED', 'GRANTED_CURRENT', 'VERSION_NOT_CURRENT', 'PAUSED', 'WITHDRAWN'] as const;
 export type CognitiveConsentState = (typeof COGNITIVE_CONSENT_STATES)[number];
 
-// ISR-01 ARC 1 Final Corrective Round, DEC-16 (migration 0254): RETRIEVAL is its own responsibility - gated, held and recorded
+// ISR-01 ARC 1 Final Corrective Round, DEC-16 (migration 0256): RETRIEVAL is its own responsibility - gated, held and recorded
 // like the seven (not an agent, a brain or a model call; the reply's one unified retrieval and the knowledge index act for it).
 export const COGNITIVE_RESPONSIBILITIES = ['INTERPRETATION', 'RECONCILIATION', 'CONSOLIDATION', 'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE',
   'RETRIEVAL'] as const;

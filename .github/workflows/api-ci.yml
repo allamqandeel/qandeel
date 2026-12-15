@@ -1789,14 +1789,29 @@ jobs:
       # way and the pre-0253 way); six negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 revision readers (0253) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:revision-readers
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0254, provisional number): B-1 the SET-BASED read bar - one inlinable
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-5 (0254, provisional number): the public and shared Replay
+      # reach of a conversation's deletion. Three censuses fail on a new location (every relation naming a Replay, every
+      # stored-object key, every reference to a Public experience); a Replay saved, shared and prepared for Public World is
+      # erased whole (the bridge's draft and identity, the delivery evidence, the uploaded video and the working copies, every
+      # key in its existing ledger); the copies saved / shared outside QANDEEL are reported, never claimed erased; an
+      # independent Public experience stays an honest PUBLIC hold; the re-arm after a call covers VOICE / REPLAY / PUBLIC;
+      # saving, sharing and publishing a Replay not deleted still work; eight negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 public and shared Replay erasure (0254) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:replay-public-erasure
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-4 (0255, provisional number): sensitive inference in storage
+      # and use - an exclusion the re-evaluation job records bars the Reading on reading_barred_v1 / barred_ids_v1 / the read
+      # filter and removes QANDEEL's topic name from the current-names relation and the reply's topic names; stated and
+      # ordinary items stay; default-deny; three negative controls; account erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 sensitive inference (0255) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:sensitive-inference
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (0256, provisional number): B-1 the SET-BASED read bar - one inlinable
       # relation of the person's barred ids, anti-joined once per query by every reader that barred per item; the per-item
       # functions defined over it. Old and new bar (the old re-derived from the declared edits) identical on an exhaustive
       # fixture world carrying every bar reason and on 24 seeded random worlds; the readers byte-identical under every consent
       # state; deletion / FORGET / consent races over two connections (no read started after the commit sees the item).
       # DEC-16: RETRIEVAL its own responsibility (LEGACY / SHADOW / ACTIVE / HELD, the automatic hold, decision records, owes
       # nothing). Twelve negative controls.
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0254) against real PostgreSQL
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0256) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:set-based-bar
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

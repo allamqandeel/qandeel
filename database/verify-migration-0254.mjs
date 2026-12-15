@@ -1,880 +1,809 @@
-// Real-PostgreSQL verifier for migration 0254 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 1 Final Corrective Round): B-1 THE
-// SET-BASED READ BAR and DEC-16 THE RETRIEVAL RESPONSIBILITY. Synthetic data only: no provider is called, every text is
-// placeholder text. Every scenario but the races runs inside one transaction that is ROLLED BACK; the races commit a
-// synthetic person over three connections and remove it through the governed account erasure.
+// INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, work package c5 (blocker B-5) - migration 0254:
+// the public and shared Replay reach of a conversation's deletion, the copies outside QANDEEL reported, and the re-arm of
+// every held deletion (VOICE, REPLAY, PUBLIC) once what held it has gone. Real PostgreSQL; every scenario runs in its own
+// transaction and is ROLLED BACK (nothing is committed).
 //
-// The OLD bar is not remembered, it is RE-DERIVED: every function 0254 edits is reversed through its declared counted edits
-// (isr-01-0254-anchor.mjs) and installed beside the live one in a scratch schema (isr0254_old, inside the rolled-back
-// transaction), its calls to the other bar functions re-pointed there, so the old per-item chain is compared, whole, with the
-// new set-based one on the same rows.
-//
-//   C0  catalogue: the relations postgres-owned, private, INLINABLE and inlined (no Function Scan of them; one anti-join);
-//       the declared edits exactly the migration's, each carried by the live body and reversing to a body that names no
-//       relation; the supporting indexes; DEC-16 declared everywhere the seven are; nobody activated
-//   E1  EXHAUSTIVE EQUIVALENCE on a fixture world carrying EVERY bar reason - Reading / Memory (FORGET) / topic / conversation
-//       / unit / focus / knowledge-item marks of both reasons (owner deletion, consent erasure), owner-deletion lineage
-//       closures (and a consent-erasure run that must NOT bar), Readings of a deleted conversation, Readings resting only
-//       on forgotten or closure Memories (derived: through contradicting evidence too; a Reading bound to a live topic or
-//       keeping a live support stays), statuses that are not knowledge, lineage through all six paths with permitted and
-//       not-permitted evidence epochs, a second person's marks on the first person's ids: old and new agree on every
-//       (person, kind, id) - subject_barred, in_deletion_closure, reading_barred, barred_ids, knowledge_item_barred (every
-//       item kind, every session), the lineage, the paused lineage, the unbarred item set, the paused item set, both filters
-//   E2  RANDOMIZED EQUIVALENCE: 24 seeded random worlds (every reason drawn at random, two people), the same comparisons
-//   R1  READERS, old body vs new body on the world, under every consent state (gate not installed, GRANTED, PAUSED,
-//       WITHDRAWN) and mode: the hybrid search, the index work reader, both filters, the topic page - byte for byte; the
-//       barred items are absent and the unbarred present
-//   M1  MERGE / RETIREMENT through the 0253 projections: a synthetic ledger revision merging a topic and retiring another,
-//       and one resting on a deleted conversation (0253's read fence through subject_barred_v1): the projections answer the
-//       same through the old and the new bar
-//   P1  NULL inputs: knowledge_item_barred_v1 fails CLOSED on a missing id; subject_barred_v1 / reading_barred_v1 on NULL
-//       never bar a real item (the readers never pass NULL)
-//   D1..D5  DEC-16: LEGACY (the legacy read path, nothing of the unified path); HELD (reads continue on the current
-//       projection, nothing written: no vector claimed or written, no owed record for RETRIEVAL while another HELD
-//       responsibility still owes); the automatic hold after three retrieval failures (nothing listed as owed); holding
-//       INTERPRETATION does not stop retrieval and holding RETRIEVAL does; RETRIEVAL decision records accepted
-//   RACE1..RACE4  two connections (and a third, the owner): an owner deletion of a Reading, of a conversation, a Memory
-//       FORGET (a derived Reading) and a consent WITHDRAWAL each COMMIT while a retrieval loop runs: every read STARTED after
-//       the commit was acknowledged excludes the item (search, filter, relation); a transaction whose snapshot predates the
-//       commit is the only reader that may still see it (the snapshot model; a new transaction never does)
-//   X1..X12 NEGATIVE CONTROLS (each an in-place weakening, rolled back): each bar reason dropped from the relation (marks,
-//       closure, the closure's origin, a conversation's Readings, derived Readings), the kind map weakened, the missing-id
-//       fail-closed removed, a lineage path dropped - each caught by the equivalence; a STALE CACHED bar caught by the race
-//       check; the RETRIEVAL owed exclusion removed, the responsibility mapped back to INTERPRETATION, the automatic hold
-//       without RETRIEVAL - each caught by its DEC-16 scenario
+//   C1  catalogue: the eight counted edits (and every earlier one) in place; the four Public guards keep their one
+//       account-erasure exemption, the reach admitted before it; the publication state and the reconciliation evidence
+//       stay un-narrowed; no application role reaches a new internal
+//   C2  CENSUS of every place a Personal Replay can live: the Replay family (each relation reachable from public.replays
+//       by the reach's recursive delete, REPLAY class), every outside relation carrying a Replay / version / package id or
+//       a foreign key into the family (each named by the reach, with its disposition), the operator gates, the REPLAY hold
+//   C3  CENSUS of every stored-object key column (each reached by the reach and its delete trigger, a content-free erasure
+//       ledger, or not a Replay's)
+//   C4  CENSUS of the Public bridge: every relation that can reference a Public experience, manifest, item, version or
+//       identity is deleted by the bridge erasure or excludes the bridge in 0208's provenance predicate
+//   C5  CENSUS of Shared World and notification payloads: a distribution package is MY_WORLD only, a Shared material has no
+//       Replay kind, a REPLAY notification entry exists only from a Shared World and is not executable
+//   S1  [B-5] a conversation whose Replay was SAVED, SHARED and PREPARED FOR PUBLIC WORLD (bridge draft, video uploaded and
+//       attached): every reader refuses it at the command; the erasure ends ERASED; every QANDEEL-held copy is gone
+//       (Replay, versions, packages, approvals, authorizations, artifacts, the bridge's Experience and Public rows, the
+//       bridge-only identity, the delivery evidence, the public media and the working copies) and every key is in its
+//       existing erasure lifecycle; no other person saw anything before or after; a later account erasure is ERASED
+//   S2  [B-5] the person's other conversation and another person are untouched; publishing and exporting a Replay that is
+//       not deleted still works (prepare, export, delivery evidence, PUBLISH prepared, video uploaded, the closed gate)
+//   S3  [B-5] the export case: the copies saved to the phone / handed to the share sheet are REPORTED as outside QANDEEL
+//       (one content-free record naming exactly the delivered packages), never claimed erased; no delivery, no record
+//   S4  [B-5] an honest PUBLIC hold: a Replay whose Public artifact names an independent Experience stays (BLOCKED PUBLIC),
+//       barred for every reader, its video not standing; the independent Experience untouched; the recordings erased
+//   R1  [B-5] re-arm after a call: deleted during a live call with a Public draft -> BLOCKED (VOICE), the Replay and the
+//       bridge already erased; the call ends -> the claim re-arms -> ERASED
+//   R2  [B-5] re-arm after a call while a PUBLIC hold stays: BLOCKED (PUBLIC, VOICE) -> the call ends -> re-armed -> BLOCKED
+//       (PUBLIC) with the recordings erased (the owed work done); not re-armed again (no cycle)
+//   R3  [B-5] re-arm when a Public hold clears: a run BLOCKED (PUBLIC) under 0246's hold is re-armed and ends ERASED
+//   N1  NEGATIVE CONTROL: without the hold narrowing the deletion ends BLOCKED (PUBLIC); the Replay and the bridge stay
+//   N2  NEGATIVE CONTROL: without the bridge erasure the bridge's Experience is left behind
+//   N3  NEGATIVE CONTROL: without a Public guard's admission the reach is refused
+//   N4  NEGATIVE CONTROL: without the report no record says the copies left QANDEEL
+//   N5  NEGATIVE CONTROL: without the delivery-evidence erasure it is left behind
+//   N6  NEGATIVE CONTROL: without the re-arm generalisation a run held by PUBLIC and VOICE stays held after the call ends
+//   N7  NEGATIVE CONTROL: outside the reach the four Public guards refuse the same DELETE
+//   N8  NEGATIVE CONTROL: a new location (a Replay-id column, a storage key, a Public reference) fails the censuses
+//   Z   nothing was committed
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import process from 'node:process';
-import pg from 'pg';
-import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { readFileSync } from 'node:fs';
+import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { EDITED_0254, RELATIONS_0254, RESPONSIBILITIES_0254, declaredEdits0254, reverse0254 } from './isr-01-0254-anchor.mjs';
+import { fixtureCall } from './live-call-0189-anchor.mjs';
 
-const LABEL = '0254';
-const URL_ = process.env.DATABASE_URL;
-if (!URL_) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
-const owner = new pg.Client({ connectionString: URL_ });
-const readerB = new pg.Client({ connectionString: URL_ });
-const writerA = new pg.Client({ connectionString: URL_ });
-const q = (s, v = []) => owner.query(s, v);
-const rows = async (s, v = []) => (await q(s, v)).rows;
-const one = async (s, v = []) => (await rows(s, v))[0];
-const asOwner = async () => { await q('RESET ROLE'); await q("SELECT set_config('request.jwt.claims', '', false)"); };
-const SCRATCH = 'isr0254_old';
-const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9254';
-const SUBJECT_KINDS = ['MEMORY', 'READING', 'THREAD', 'SESSION', 'UNIT', 'EMERGING_FOCUS', 'KNOWLEDGE_ITEM'];
-const ITEM_KINDS = ['READING', 'MEMORY_ITEM', 'TOPIC_NAME_GIST', 'EPISODE_DIGEST', 'OTHER_KIND'];
-const SEARCH = 'server_unified_retrieval_v1';
-const EXPECTED_EDITED = [
-  'cognition_private.in_deletion_closure_v1(uuid,text,uuid)', 'cognition_private.subject_barred_v1(uuid,text,uuid)',
-  'cognition_private.reading_barred_v1(uuid,uuid)', 'cognition_private.barred_ids_v1(uuid,text)',
-  'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)', 'cognition_private.knowledge_item_lineage_v1(uuid,text,uuid)',
-  'cognition_private.knowledge_item_paused_lineage_v1(uuid,text,uuid)',
-  'public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)',
-  'public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', 'public.server_cognition_read_filter_v1(uuid,text,uuid[])',
-  'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
-  'cognition_private.reply_retrieval_responsibility_v1()', 'public.server_record_cognitive_failure_v1(uuid,jsonb)',
-  'public.server_owed_cognitive_work_v1(uuid,text,integer)', 'cognition_private.record_held_evidence_owed_v1()',
-];
-// The old chain re-derived beside the live one: the B-1 functions 0254 edits, and the one unchanged function of the chain
-// that calls them (0249's derived Readings call subject_barred_v1), so the OLD chain is old end to end.
-const OLD_CHAIN = [...EXPECTED_EDITED.slice(0, 12), 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'];
-const nameOf = (sig) => sig.replace(/\(.*$/u, '').replace(/^[a-z_]+\./u, '');
+const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
+const { q, rows, asRole } = rt;
+const owner = () => asRole('postgres');
+const one = async (sql, v = []) => (await rows(sql, v))[0];
+const count = async (sql, v = []) => Number((await one(`SELECT (${sql}) AS n`, v)).n);
+const POOL = 'qandeel_replay_media';
+const GATE = 'REPLAY_AUDIO_DISTRIBUTION';
+const DIGEST = (c) => `sha256:${c.repeat(64)}`;
+const G = Object.freeze({
+  PREPARE: 'public.prepare_my_replay_video_package_v1(uuid,uuid,uuid,text)',
+  PUBLISH: 'public.publish_my_replay_video_v1(uuid,uuid)',
+  LIST: 'public.list_my_conversation_replays_v1(uuid)',
+  READ: 'public.read_my_replay_v1(uuid)',
+});
+const REACH = 'cognition_private.erase_session_replays_and_voice_v1(cognition_private.erasure_runs)';
+const HOLD = 'cognition_private.session_replays_v1(uuid,uuid)';
+const BRIDGE = 'cognition_private.erase_replay_public_bridge_v1(uuid,uuid[],uuid)';
+const REARMABLE = 'cognition_private.erasure_rearmable_v1(cognition_private.erasure_runs)';
+const REARM = 'cognition_private.rearm_voice_held_erasures_v1(integer)';
+const PUBLIC_GUARDS = Object.freeze(['public.reject_public_experience_history_mutation_v1()', 'public.reject_publication_package_mutation_v1()',
+  'public.reject_publication_approval_state_mutation_v1()', 'public.reject_public_command_history_mutation_v1()']);
+const EDITED = Object.freeze([HOLD, REACH, ...PUBLIC_GUARDS, REARMABLE, REARM]);
+const MIGRATION = readFileSync(new URL('./migrations/0254_intel_semantic_review_01_replay_public_erasure_v1.sql', import.meta.url), 'utf8')
+  .replace(/\r\n/gu, '\n');
 
-// ------------------------------------------------------------------------------------------------------------ the old bar
-async function installOld() {
-  await asOwner();
-  await q(`CREATE SCHEMA ${SCRATCH}`);
-  await q('SET LOCAL check_function_bodies = off');   // the chain refers to itself; it is complete before any call
-  const names = OLD_CHAIN.map(nameOf);
-  for (const fn of OLD_CHAIN) {
-    const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-    let body = EXPECTED_EDITED.includes(fn) ? reverse0254(live, fn) : live;
-    assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0254/u.test(body),
-      `${fn}: the re-derived body is the pre-0254 body`);
-    for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
-    await q(body);
-  }
+// ------------------------------------------------------------------------------------------------------------ the census
+/** Every Replay family relation other than the operator's gate is reached from public.replays by the recursive delete. */
+const REPLAY_FAMILY_GLOBAL = Object.freeze({
+  'replay_private.replay_launch_capability_events': 'GLOBAL: the operator\'s gate history (no person\'s data)',
+  'replay_private.replay_launch_capability_states': 'GLOBAL: the operator\'s gate (no person\'s data)',
+});
+/** Kept by the REPLAY hold (0107 append-only reconciliation evidence; QAN-BL-ACCT-03): honest residue, never deleted here. */
+const REPLAY_HOLD = Object.freeze(['public.replay_reconciliation_commands', 'public.replay_source_availability_reconciliation_events',
+  'public.replay_distribution_reconciliation_events']);
+/** Outside the family, every relation that names a Replay, a version or a package: each named by the reach. */
+const OUTSIDE_FAMILY = Object.freeze({
+  'cognition_private.replay_version_withdrawals': 'REACH 0246: deleted with the versions',
+  'voice_private.distribution_delivery_evidence': 'REACH 0254: reported (COPIES_OUTSIDE_QANDEEL), then deleted',
+  'voice_private.export_audio_fingerprints': 'REACH 0246: working copy fingerprints',
+  'voice_private.export_audio_layouts': 'REACH 0246: export layouts',
+  'voice_private.export_delivery_windows': 'REACH 0246: delivery windows',
+  'voice_private.public_media_objects': 'REACH 0246: the uploaded video; the delete trigger releases its key',
+  'voice_private.public_media_uploads': 'REACH 0246: the upload; the delete trigger releases its key',
+  'voice_private.transient_media_artifacts': 'REACH 0246: playback / export working copies; the delete trigger brings the key due',
+  'voice_private.transient_media_requests': 'REACH 0246: the requests (subject_id = version / package / recording)',
+  // Found by a CHECK naming REPLAY: none holds a Personal Replay's content.
+  'public.activity_items': 'NOTIFICATION: a REPLAY entry exists only from a Shared World and is not executable (C5)',
+  'public.publication_package_item_provenance': 'PUBLIC: deleted by the bridge erasure (C4)',
+  'public.qandeel_reply_intents': 'OFFER: names the conversation and its turns, no Replay; cascades with the conversation',
+  'cognition_private.erasure_runs': 'BOOKKEEPING: residue class codes only',
+  'account_erasure_private.coverage_registry': 'BOOKKEEPING: the account erasure\'s class codes only',
+  'account_erasure_private.deletion_progress': 'BOOKKEEPING: the account erasure\'s class codes only',
+  'account_erasure_private.residue_class_coverage': 'BOOKKEEPING: the account erasure\'s class codes only',
+  'voice_private.replay_pool_heartbeats': 'GLOBAL: the media worker\'s heartbeats (no person\'s data)',
+  'voice_private.voice_launch_capability_states': 'GLOBAL: the operator\'s gates (no person\'s data)',
+});
+const ID_COLUMN = '^(replay_id|replay_version_id|package_id|distribution_package_version_id|source_manifest_version_id|replay_ids|replay_version_ids|package_ids)$';
+/** Every stored-object key column. */
+const STORAGE = Object.freeze({
+  'voice_private.recording_objects': 'REACH 0246: queued to the media erasure queue',
+  'voice_private.live_reply_archives': 'REACH 0246: a voice row of the conversation; its delete trigger queues the key',
+  'voice_private.transient_media_artifacts': 'REACH 0246: its delete trigger brings the key due in the transient ledger',
+  'voice_private.public_media_uploads': 'REACH 0246: its delete trigger releases the key to the public-media ledger',
+  'voice_private.public_media_objects': 'REACH 0246: its delete trigger releases the key to the public-media ledger',
+  'voice_private.transient_media_erasures': 'LEDGER: content-free key; the media worker erases the object',
+  'voice_private.public_media_erasures': 'LEDGER: content-free key; the media worker erases the object',
+  'introduction_sharing_private.media_erasure_queue': 'LEDGER: content-free key; the media worker erases the object',
+  'account_erasure_private.media_pending': 'LEDGER: the account erasure\'s',
+  'introduction_sharing_private.image_renditions': 'NOT A REPLAY: Introductions photos',
+});
+const STORAGE_COLUMN = '^(storage_key|object_key|storage_path|object_path|bucket_key)$';
+const PUBLIC_TARGETS = Object.freeze(['public.public_experiences', 'public.public_experience_versions', 'public.publication_package_manifest_versions',
+  'public.publication_package_manifest_items', 'public.publication_package_item_provenance', 'public.public_identities']);
+
+async function catalogueRelations(where, values = []) {
+  await owner();
+  return (await rows(`SELECT DISTINCT n.nspname || '.' || c.relname AS rel FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                       WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast') AND (${where}) ORDER BY 1`, values))
+    .map((x) => x.rel);
 }
-/** Replaces exactly one occurrence of `from` in the live definition of `fn` and installs it (inside the scenario). */
-async function rewrite(fn, from, to) {
-  await asOwner();
-  const body = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-  assert.equal(body.split(from).length - 1, 1, `${fn}: the control's weakening matches once`);
-  await q(body.replace(from, () => to));
+const FAMILY = "((n.nspname = 'public' AND (c.relname = 'replays' OR c.relname LIKE 'replay\\_%')) OR n.nspname = 'replay_private')";
+/** The Replay census: [unclassified relations], [family relations the recursive delete does not reach]. */
+async function replayCensus() {
+  const family = await catalogueRelations(FAMILY);
+  const outside = await catalogueRelations(`NOT ${FAMILY} AND (
+      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attname ~ $1)
+      OR EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_class p ON p.oid = k.confrelid JOIN pg_namespace pn ON pn.oid = p.relnamespace
+                  WHERE k.contype = 'f' AND k.conrelid = c.oid
+                    AND ((pn.nspname = 'public' AND (p.relname = 'replays' OR p.relname LIKE 'replay\\_%')) OR pn.nspname = 'replay_private'))
+      OR EXISTS (SELECT 1 FROM pg_constraint k WHERE k.contype = 'c' AND k.conrelid = c.oid AND pg_get_constraintdef(k.oid) ~ 'REPLAY'))`,
+  [ID_COLUMN]);
+  const fks = await rows(`SELECT k.conrelid::regclass::text child, k.confrelid::regclass::text parent FROM pg_constraint k
+                           WHERE k.contype = 'f' AND k.conrelid <> k.confrelid AND k.confdeltype NOT IN ('n', 'd')`);
+  const norm = (r) => (r.includes('.') ? r : `public.${r}`);
+  const reached = new Set(['public.replays']);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const f of fks) if (reached.has(norm(f.parent)) && !reached.has(norm(f.child))) { reached.add(norm(f.child)); grew = true; }
+  }
+  const known = new Set([...Object.keys(REPLAY_FAMILY_GLOBAL), ...Object.keys(OUTSIDE_FAMILY)]);
+  return {
+    family,
+    unclassified: [...outside.filter((r) => !known.has(r)), ...family.filter((r) => !reached.has(r) && !(r in REPLAY_FAMILY_GLOBAL))],
+    stale: Object.keys(OUTSIDE_FAMILY).filter((r) => !outside.includes(r)),
+  };
+}
+async function storageCensus() {
+  const found = await catalogueRelations(`EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                                                   AND a.attname ~ $1)`, [STORAGE_COLUMN]);
+  return { unclassified: found.filter((r) => !(r in STORAGE)), stale: Object.keys(STORAGE).filter((r) => !found.includes(r)) };
+}
+async function bridgeCensus() {
+  await owner();
+  const refs = (await rows(`SELECT DISTINCT k.conrelid::regclass::text rel FROM pg_constraint k
+                             WHERE k.contype = 'f' AND k.confrelid = ANY ($1::regclass[]) AND k.conrelid <> k.confrelid ORDER BY 1`, [PUBLIC_TARGETS]))
+    .map((x) => x.rel.replace(/^public\./u, ''));
+  const src = async (fn) => (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
+  const erased = await src(BRIDGE);
+  const excluded = `${await src('account_erasure_private.replay_bridge_experiences_v1(uuid)')}\n${await src('account_erasure_private.replay_bridge_identity_v1(uuid)')}`;
+  const named = (s, rel) => new RegExp(`\\b${rel.replace('.', '\\.')}\\b`, 'u').test(s);
+  return {
+    refs,
+    unclassified: refs.filter((rel) => !rel.startsWith('replay_') && !named(erased, rel) && !named(excluded, rel)),
+  };
 }
 
 // ------------------------------------------------------------------------------------------------------------ fixtures
-const sha = (s) => `sha256(convert_to(${s}, 'UTF8'))`;
-async function replica(work) {
-  await asOwner();
-  await q("SET LOCAL session_replication_role = 'replica'");
-  const out = await work();
-  await q("SET LOCAL session_replication_role = 'origin'");
-  return out;
-}
+let clock = Date.now() - 3_600_000;
+const at = () => { clock += 1000; return new Date(clock).toISOString(); };
 async function human() {
   const id = randomUUID();
-  await asOwner();
-  await q('INSERT INTO auth.users(id) VALUES ($1)', [id]);
+  await rt.provisionHumans([id]);
   return id;
 }
-
-/**
- * Builds a world for person `u` from a plan (entities by name; every row synthetic, written with the triggers standing aside:
- * the bar reasons are the rows themselves, not the commands that write them, which the races exercise). Returns name -> id.
- */
-async function buildWorld(u, plan) {
-  const id = {};
-  const ref = (n) => (n in id ? id[n] : (id[n] = randomUUID()));
-  for (const n of [...plan.sessions, ...plan.memories.map((m) => m.name), ...plan.threads.map((t) => t.name), ...plan.readings.map((r) => r.name)]) ref(n);
-  await replica(async () => {
-    for (const s of plan.sessions) {
-      await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [id[s], u]);
-    }
-    for (const m of plan.memories) {
-      await q(`INSERT INTO public.memories (id, user_id, type, content, source, confidence, importance, status)
-               VALUES ($1, $2, 'PERSONAL_FACT', 'ذكرى اصطناعية w', 'USER_STATED', 0.9, 0.5, $3)`, [id[m.name], u, m.active === false ? 'SUPERSEDED' : 'ACTIVE']);
-      await q("INSERT INTO public.memory_retrieval_terms (memory_id, user_id, term) VALUES ($1, $2, 'ww')", [id[m.name], u]);
-    }
-    let x = 0;
-    for (const t of plan.threads) {
-      x += 1;
-      const [unit, turn, focus] = [ref(`${t.name}:unit`), ref(`${t.name}:turn`), ref(`${t.name}:focus`)];
-      const s = id[plan.sessions[0]];
-      await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality,
-                 ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
-               VALUES ($1, $2, $3, $4, gen_random_uuid(), 'USER', 'RESOLVED', 'TEXT', 0, 0, 1, 'x', ${sha("'x'")}, $5)`, [unit, u, s, turn, x]);
-      await q(`INSERT INTO public.conversation_threads (id, user_id, grounding_emerging_focus_id, established_session_id, established_cu_id, established_sp,
-                 established_event_sequence, establishment_path) VALUES ($1, $2, $3, $4, $5, $6, 2, 'TE-01')`, [id[t.name], u, focus, s, unit, x]);
-      if (t.named !== false) {
-        await q("INSERT INTO public.conversation_thread_semantic_names (thread_id, user_id, name_text, prompt_version) VALUES ($1, $2, $3, 'v1')",
-          [id[t.name], u, `موضوع ww ${x}`]);
-      }
-      await q(`INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt,
-                 placement_base_x, placement_base_y, world_fingerprint, origin_fingerprint, placement_engine_version, established_session_id,
-                 established_cu_id, established_sp, established_event_sequence)
-               VALUES ($1, gen_random_uuid(), $2, 'QANDEEL_OSDAP_V1', $3::integer, 0, 0, 0, 0, ${sha('$4::text')}, ${sha('$4::text')}, 'canonical-home-placement-engine-v1',
-                       $5, $6, $3::integer, 2)`, [id[t.name], u, x, `${id[t.name]}`, s, unit]);
-    }
-    for (const r of plan.readings) {
-      const mem = (xs) => (xs ?? []).map((n) => `memory:${ref(n)}`);
-      await q(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status, supporting_evidence_ids, contradicting_evidence_ids)
-               VALUES ($1, $2, 'قراءة اصطناعية', 'BEHAVIORAL', 'GENERAL', $3, 'SYSTEM_GENERATED', $4, $5, $6)`,
-      [id[r.name], u, r.scope ? `CONVERSATION_SESSION:${id[r.scope]}` : 'PERSONAL', r.status ?? 'CANDIDATE', mem(r.support), mem(r.contra)]);
-      await q("INSERT INTO public.reading_retrieval_terms (hypothesis_id, user_id, term) VALUES ($1, $2, 'ww')", [id[r.name], u]);
-      for (const b of r.bind ?? []) {
-        await q(`INSERT INTO public.thread_reading_bindings (binding_id, user_id, session_id, thread_id, hypothesis_id, bound_sp, bound_event_sequence, world_version)
-                 VALUES (gen_random_uuid(), $1, $2, $3, $4, 1, 1, 1)`, [u, id[b.session ?? plan.sessions[0]], id[b.thread], id[r.name]]);
-      }
-    }
-    for (const m of plan.marks) {
-      await q('INSERT INTO cognition_private.suppression_marks (user_id, subject_kind, subject_id, reason, command_id) VALUES ($1, $2, $3, $4, gen_random_uuid())',
-        [u, m.kind, ref(m.ref), m.reason ?? 'OWNER_DELETION']);
-    }
-    if (plan.closure.length > 0) {
-      const run = randomUUID();
-      await q(`INSERT INTO cognition_private.erasure_runs (id, user_id, origin, subject_kind, subject_id, command_id, state, expanded_at)
-               VALUES ($1, $2, 'OWNER_DELETION', 'READING', gen_random_uuid(), gen_random_uuid(), 'EXPANDED', clock_timestamp())`, [run, u]);
-      for (const c of plan.closure) {
-        await q('INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id) VALUES ($1, $2, $3, $4)', [run, u, c.kind, ref(c.ref)]);
-      }
-    }
-    if (plan.consentRun.length > 0) {
-      const run = randomUUID();
-      await q(`INSERT INTO cognition_private.erasure_runs (id, user_id, origin, withdrawn_at, state, expanded_at)
-               VALUES ($1, $2, 'CONSENT_ERASURE', clock_timestamp(), 'EXPANDED', clock_timestamp())`, [run, u]);
-      for (const c of plan.consentRun) {
-        await q('INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id) VALUES ($1, $2, $3, $4)', [run, u, c.kind, ref(c.ref)]);
-      }
-    }
-    const execs = {};   // one execution per turn (its source turn is unique)
-    for (const l of plan.lineage) {
-      const [turn, s] = [ref(l.turn), id[plan.sessions[0]]];
-      const needs = ['background', 'attribution', 'keys'].includes(l.via);
-      const fresh = needs && !(l.turn in execs);
-      const exec = needs ? (execs[l.turn] ?? (execs[l.turn] = randomUUID())) : null;
-      if (fresh) {
-        await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, state, current_stage, terminal_at)
-                 VALUES ($1, gen_random_uuid(), $2, $3, $4, '1.0', 'COMPLETED', 'DONE', clock_timestamp())`, [exec, u, s, turn]);
-      }
-      if (l.via === 'control') {
-        await q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, result_memory_id)
-                 VALUES (gen_random_uuid(), $1, $2, $3, 'REMEMBER', 'REMEMBERED', $4)`, [u, s, turn, ref(l.item)]);
-      } else if (l.via === 'background') {
-        await q(`INSERT INTO public.background_memory_commands (id, user_id, source_turn_id, execution_id, kind, target_memory_id, new_memory_id)
-                 VALUES (gen_random_uuid(), $1, $2, $3, 'CORRECT', gen_random_uuid(), $4)`, [u, turn, exec, ref(l.item)]);
-      } else if (l.via === 'typed') {
-        await q(`INSERT INTO public.memory_typed_confirmations (memory_id, user_id, source_turn_id, basis, command_id)
-                 VALUES ($1, $2, $3, 'EXPLICIT_MEMORY_COMMAND', gen_random_uuid())`, [ref(l.item), u, turn]);
-      } else if (l.via === 'attribution') {
-        await q(`INSERT INTO public.memory_subject_attributions (memory_id, user_id, subject, basis, execution_id)
-                 VALUES ($1, $2, 'SELF', 'FIRST_PERSON_CAPTURE', $3)`, [ref(l.item), u, exec]);
-      } else if (l.via === 'keys') {
-        await q('INSERT INTO public.reading_retrieval_keys (hypothesis_id, user_id, retrieval_keys, execution_id) VALUES ($1, $2, ARRAY[$4], $3)',
-          [ref(l.item), u, exec, `مفتاح ${l.item}`]);
-      }
-    }
-    for (const e of plan.epochs) {
-      await q('INSERT INTO cognition_private.evidence_epochs (evidence_id, user_id, epoch, analysis_permitted) VALUES ($1, $2, 1, $3) ON CONFLICT DO NOTHING',
-        [ref(e.turn), u, e.permitted]);
-    }
-  });
+async function newSession(user) {
+  const id = randomUUID();
+  await owner();
+  await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [id, user]);
   return id;
 }
-
-/** The deterministic world: every bar reason, every lineage path, statuses that are not knowledge. */
-function fixedPlan() {
-  return {
-    sessions: ['S1', 'S2', 'S3'],
-    memories: [{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }, { name: 'M5' }, { name: 'M6', active: false }],
-    threads: [{ name: 'T1' }, { name: 'T2' }, { name: 'T3' }, { name: 'T4', named: false }],
-    readings: [
-      { name: 'R1', bind: [{ thread: 'T1' }] },                         // plain
-      { name: 'R2', bind: [{ thread: 'T1' }] },                         // its own mark
-      { name: 'R3', scope: 'S2', bind: [{ thread: 'T1', session: 'S2' }] }, // formed in a deleted conversation
-      { name: 'R4', support: ['M1'] },                                  // resting only on a forgotten Memory (derived)
-      { name: 'R5', support: ['M1', 'M4'] },                            // keeps a live support
-      { name: 'R6' },                                                   // in an owner deletion's closure
-      { name: 'R7', support: ['M1'], bind: [{ thread: 'T2' }] },        // derived, bound only to a barred topic
-      { name: 'R8', support: ['M1'], bind: [{ thread: 'T1' }] },        // bound to a live topic: kept
-      { name: 'R9', scope: 'S1', bind: [{ thread: 'T1' }] },            // a live conversation's
-      { name: 'R10', support: ['M1', 'M2'] },                           // its other support in a closure
-      { name: 'R11', support: ['M3'] },                                 // resting on a consent-erased Memory
-      { name: 'R12', contra: ['M1'] },                                  // only contradicting evidence on a forgotten Memory
-      { name: 'R13', status: 'REJECTED' },                              // not knowledge, marked
-      { name: 'R14', scope: 'S3' },                                     // a consent-erased conversation's
-      { name: 'R15', status: 'RETIRED', support: ['M1'] },              // not knowledge
-      { name: 'R16', support: ['M5'] },                                 // a Memory in the consent run only: kept
-    ],
-    marks: [
-      { kind: 'READING', ref: 'R2' }, { kind: 'READING', ref: 'R13' }, { kind: 'SESSION', ref: 'S2' },
-      { kind: 'SESSION', ref: 'S3', reason: 'CONSENT_ERASURE' }, { kind: 'MEMORY', ref: 'M1' }, { kind: 'MEMORY', ref: 'M3', reason: 'CONSENT_ERASURE' },
-      { kind: 'THREAD', ref: 'T2' }, { kind: 'UNIT', ref: 'T1:unit' }, { kind: 'EMERGING_FOCUS', ref: 'F-marked' }, { kind: 'KNOWLEDGE_ITEM', ref: 'K-marked' },
-    ],
-    closure: [{ kind: 'READING', ref: 'R6' }, { kind: 'MEMORY', ref: 'M2' }, { kind: 'THREAD', ref: 'T3' }, { kind: 'EMERGING_FOCUS', ref: 'F-closure' },
-      { kind: 'SESSION_LAYERS', ref: 'S1' }, { kind: 'READING_KEPT', ref: 'R9' } /* closure classes that never bar (0247's four kinds) */],
-    consentRun: [{ kind: 'MEMORY', ref: 'M5' }, { kind: 'READING', ref: 'R1' }],
-    lineage: [
-      { item: 'M4', via: 'control', turn: 'tA' }, { item: 'M5', via: 'background', turn: 'tB' }, { item: 'M4', via: 'typed', turn: 'tC' },
-      { item: 'M2', via: 'attribution', turn: 'tA' }, { item: 'R1', via: 'keys', turn: 'tD' }, { item: 'R8', via: 'keys', turn: 'tB' },
-      { item: 'R9', via: 'keys', turn: 'tE' },
-    ],
-    epochs: [{ turn: 'tA', permitted: false }, { turn: 'tB', permitted: true }, { turn: 'tD', permitted: false }, { turn: 'T4:turn', permitted: false },
-      { turn: 'tE', permitted: true }],
-  };
-}
-
-/** A seeded random world (mulberry32): every reason drawn at random. */
-function randomPlan(seed) {
-  let a = seed >>> 0;
-  const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
-  const some = (xs, p) => xs.filter(() => rnd() < p);
-  const sessions = Array.from({ length: 2 + Math.floor(rnd() * 3) }, (_, i) => `S${i}`);
-  const memories = Array.from({ length: 3 + Math.floor(rnd() * 7) }, (_, i) => ({ name: `M${i}`, active: rnd() > 0.15 }));
-  const threads = Array.from({ length: 1 + Math.floor(rnd() * 3) }, (_, i) => ({ name: `T${i}`, named: rnd() > 0.2 }));
-  const mnames = memories.map((m) => m.name);
-  const readings = Array.from({ length: 6 + Math.floor(rnd() * 14) }, (_, i) => {
-    const support = some(mnames, 0.25);
-    return {
-      name: `R${i}`, scope: rnd() < 0.35 ? pick(sessions) : null, status: rnd() < 0.15 ? pick(['REJECTED', 'RETIRED']) : pick(['CANDIDATE', 'ACTIVE', 'SUPPORTED', 'WEAK']),
-      support, contra: some(mnames.filter((m) => !support.includes(m)), 0.1),
-      bind: some(threads.map((t) => t.name), 0.3).map((t) => ({ thread: t, session: pick(sessions) })),
-    };
-  });
-  const entity = { MEMORY: mnames, READING: readings.map((r) => r.name), THREAD: threads.map((t) => t.name), SESSION: sessions,
-    UNIT: threads.map((t) => `${t.name}:unit`), EMERGING_FOCUS: ['F0', 'F1'], KNOWLEDGE_ITEM: ['K0'] };
-  const marks = [];
-  const closure = [];
-  const consentRun = [];
-  // An erasure run's subject classes (0237): the four that bar, and others that never do.
-  const runKind = { MEMORY: 'MEMORY', READING: 'READING', THREAD: 'THREAD', EMERGING_FOCUS: 'EMERGING_FOCUS', SESSION: 'SESSION_EVIDENCE', UNIT: 'UNIT_MARK',
-    KNOWLEDGE_ITEM: 'READING_KEPT' };
-  for (const [kind, xs] of Object.entries(entity)) {
-    for (const x of xs) {
-      if (rnd() < 0.2) marks.push({ kind, ref: x, reason: rnd() < 0.3 ? 'CONSENT_ERASURE' : 'OWNER_DELETION' });
-      if (rnd() < 0.15) closure.push({ kind: rnd() < 0.1 ? 'READING_KEPT' : runKind[kind], ref: x });
-      if (rnd() < 0.1) consentRun.push({ kind: runKind[kind], ref: x });
-    }
-  }
-  const lineage = [];
-  let n = 0;
-  for (const m of mnames) for (const via of ['control', 'background', 'typed', 'attribution']) if (rnd() < 0.2) lineage.push({ item: m, via, turn: `l${n += 1}` });
-  for (const r of readings) if (rnd() < 0.4) lineage.push({ item: r.name, via: 'keys', turn: `l${n += 1}` });
-  const turns = [...lineage.map((l) => l.turn), ...threads.map((t) => `${t.name}:turn`)];
-  const epochs = some(turns, 0.6).map((t) => ({ turn: t, permitted: rnd() < 0.5 }));
-  return { sessions, memories, threads, readings, marks, closure, consentRun, lineage, epochs };
-}
-
-// ------------------------------------------------------------------------------------------------------------ equivalence
-/** Every comparison of the old and the new bar over (person, kind, id); each `*_diff` must be 0. */
-async function equivalence(users, ids, sessions) {
-  await asOwner();
-  const r = await one(`
-    WITH u AS (SELECT unnest($1::uuid[]) u), i AS (SELECT unnest($2::uuid[]) i), k AS (SELECT unnest($4::text[]) k),
-         ik AS (SELECT unnest($5::text[]) ik), s AS (SELECT unnest($3::uuid[]) s UNION ALL SELECT NULL::uuid)
-    SELECT
-      (SELECT count(*) FROM u, k, i WHERE cognition_private.subject_barred_v1(u, k, i) IS DISTINCT FROM ${SCRATCH}.subject_barred_v1(u, k, i)) subject_barred_diff,
-      (SELECT count(*) FROM u, k, i WHERE cognition_private.subject_barred_v1(u, k, i)) subject_barred_true,
-      (SELECT count(*) FROM u, k, i WHERE cognition_private.in_deletion_closure_v1(u, k, i) IS DISTINCT FROM ${SCRATCH}.in_deletion_closure_v1(u, k, i)) closure_diff,
-      (SELECT count(*) FROM u, i WHERE cognition_private.reading_barred_v1(u, i) IS DISTINCT FROM ${SCRATCH}.reading_barred_v1(u, i)) reading_barred_diff,
-      (SELECT count(*) FROM u, i WHERE cognition_private.reading_barred_v1(u, i)) reading_barred_true,
-      (SELECT count(*) FROM u, k WHERE (SELECT array_agg(x ORDER BY x) FROM unnest(cognition_private.barred_ids_v1(u, k)) x)
-                                    IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(${SCRATCH}.barred_ids_v1(u, k)) x)) barred_ids_diff,
-      (SELECT count(*) FROM u, ik, i, s WHERE cognition_private.knowledge_item_barred_v1(u, ik, i, s) IS DISTINCT FROM ${SCRATCH}.knowledge_item_barred_v1(u, ik, i, s)) item_barred_diff,
-      (SELECT count(*) FROM u, ik, i WHERE (SELECT array_agg(x ORDER BY x) FROM unnest(cognition_private.knowledge_item_lineage_v1(u, ik, i)) x)
-                                       IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(${SCRATCH}.knowledge_item_lineage_v1(u, ik, i)) x)) lineage_diff,
-      (SELECT count(*) FROM u, ik, i WHERE cardinality(cognition_private.knowledge_item_lineage_v1(u, ik, i)) > 0) lineage_nonempty,
-      (SELECT count(*) FROM u, ik, i WHERE cognition_private.knowledge_item_paused_lineage_v1(u, ik, i) IS DISTINCT FROM ${SCRATCH}.knowledge_item_paused_lineage_v1(u, ik, i)) paused_diff,
-      (SELECT count(*) FROM u, ik, i WHERE cognition_private.knowledge_item_paused_lineage_v1(u, ik, i)) paused_true,
-      (SELECT count(*) FROM u, LATERAL (
-         (SELECT x.item_kind, x.item_id FROM cognition_private.unbarred_knowledge_items_v1(u) x
-          EXCEPT ALL SELECT i.item_kind, i.item_id FROM cognition_private.knowledge_items_v1(u, NULL, NULL) i
-                      WHERE NOT ${SCRATCH}.knowledge_item_barred_v1(u, i.item_kind, i.item_id, i.session_id))
-         UNION ALL
-         (SELECT i.item_kind, i.item_id FROM cognition_private.knowledge_items_v1(u, NULL, NULL) i
-           WHERE NOT ${SCRATCH}.knowledge_item_barred_v1(u, i.item_kind, i.item_id, i.session_id)
-          EXCEPT ALL SELECT x.item_kind, x.item_id FROM cognition_private.unbarred_knowledge_items_v1(u) x)) d) unbarred_set_diff,
-      (SELECT count(*) FROM u, cognition_private.unbarred_knowledge_items_v1(u)) unbarred_items,
-      (SELECT count(*) FROM u, cognition_private.knowledge_items_v1(u, NULL, NULL) i) all_items,
-      (SELECT count(*) FROM u, cognition_private.knowledge_items_v1(u, NULL, NULL) i
-        WHERE EXISTS (SELECT 1 FROM cognition_private.paused_lineage_items_v1(u) p WHERE p.item_kind = i.item_kind AND p.item_id = i.item_id)
-              IS DISTINCT FROM ${SCRATCH}.knowledge_item_paused_lineage_v1(u, i.item_kind, i.item_id)) paused_set_diff,
-      (SELECT count(*) FROM u, k WHERE ARRAY(SELECT f.subject_id FROM public.server_cognition_read_filter_v1(u, k, $2) f ORDER BY 1)
-                                    IS DISTINCT FROM ARRAY(SELECT f.subject_id FROM ${SCRATCH}.server_cognition_read_filter_v1(u, k, $2) f ORDER BY 1)) read_filter_diff,
-      (SELECT count(*) FROM u, k WHERE ARRAY(SELECT f.subject_id FROM public.server_cognition_suppression_filter_v1(u, k, $2) f ORDER BY 1)
-                                    IS DISTINCT FROM ARRAY(SELECT f.subject_id FROM ${SCRATCH}.server_cognition_suppression_filter_v1(u, k, $2) f ORDER BY 1)) suppression_filter_diff`,
-  [users, ids, sessions, SUBJECT_KINDS, ITEM_KINDS]);
-  return Object.fromEntries(Object.entries(r).map(([key, v]) => [key, Number(v)]));
-}
-const DIFFS = ['subject_barred_diff', 'closure_diff', 'reading_barred_diff', 'barred_ids_diff', 'item_barred_diff', 'lineage_diff', 'paused_diff',
-  'unbarred_set_diff', 'paused_set_diff', 'read_filter_diff', 'suppression_filter_diff'];
-const assertEquivalent = (e, label) => {
-  for (const d of DIFFS) assert.equal(e[d], 0, `${label}: ${d} = ${e[d]} (old and new bar disagree)`);
-};
-const anyDiff = (e) => DIFFS.reduce((n, d) => n + e[d], 0);
-
-/** The fixed world for U, a second person V whose own small world marks U's ids too; the universe of ids. */
-async function fixedWorld() {
-  const [u, v] = [await human(), await human()];
-  const w = await buildWorld(u, fixedPlan());
-  const other = await buildWorld(v, randomPlan(7));
-  // V's own marks on U's ids (a mark belongs to its person only).
-  await replica(() => q(`INSERT INTO cognition_private.suppression_marks (user_id, subject_kind, subject_id, reason, command_id)
-      VALUES ($1, 'READING', $2, 'OWNER_DELETION', gen_random_uuid()), ($1, 'MEMORY', $3, 'OWNER_DELETION', gen_random_uuid()),
-             ($1, 'SESSION', $4, 'OWNER_DELETION', gen_random_uuid()), ($1, 'THREAD', $5, 'OWNER_DELETION', gen_random_uuid())`, [v, w.R1, w.M4, w.S1, w.T1]));
-  const ids = [...new Set([...Object.values(w), ...Object.values(other), randomUUID(), randomUUID()])];
-  const sessions = [w.S1, w.S2, w.S3, other.S0];
-  return { u, v, w, other, ids, sessions };
-}
-
-// ------------------------------------------------------------------------------------------------------------ readers
-async function setMode(u, resp, mode) {
-  await asOwner();
-  const [r] = await rows("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, 'ISR_0254_VERIFIER')", [u, resp, mode]);
-  assert.ok(r, `mode ${resp} -> ${mode}`);
-}
-async function installText() {
-  await asOwner();
-  if ((await rows('SELECT 1 FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION])).length === 0) {
-    await q("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي للتحقق', 'synthetic verifier consent text')", [TEXT_VERSION]);
-  }
-}
-const searchArgs = (u, w) => [u, 'RETRIEVAL', ['ww'], null, null, null, null, w.T1, w.S1, null, 32];
-const searchSql = (schema) => `SELECT item_kind, item_id, rank, stages, word_hits, structure_match FROM ${schema}.${SEARCH}($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
-const workSql = (schema) => `SELECT * FROM ${schema}.server_read_knowledge_embedding_work_v1($1, 'RETRIEVAL', 'text-embedding-3-small', 768, 64) ORDER BY item_kind, item_id`;
-async function asPersonRows(u, sql, v) {
-  await q("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: u, role: 'authenticated' })]);
-  try { return await rows(sql, v); } finally { await q("SELECT set_config('request.jwt.claims', '', true)"); }
-}
-async function readersAgree(u, w, label) {
-  const neu = await rows(searchSql('public'), searchArgs(u, w));
-  const old = await rows(searchSql(SCRATCH), searchArgs(u, w));
-  assert.deepEqual(neu, old, `${label}: the hybrid search answers as the old body`);
-  assert.deepEqual(await rows(workSql('public'), [u]), await rows(workSql(SCRATCH), [u]), `${label}: the index work reader answers as the old body`);
-  for (const t of ['T1', 'T4']) {
-    const sql = (schema) => `SELECT thread, sessions, reading_count, readings, next_after FROM ${schema}.get_my_thread_knowledge_v2($1, 32, NULL, NULL)`;
-    assert.deepEqual(await asPersonRows(u, sql('public'), [w[t]]), await asPersonRows(u, sql(SCRATCH), [w[t]]), `${label}: the topic page ${t} answers as the old body`);
-  }
-  return neu;
-}
-
-// ------------------------------------------------------------------------------------------------------------ races
-const persons = [];
-const now = () => process.hrtime.bigint();
-/** A committed synthetic person: Readings (two resting only on one Memory), a second conversation, RETRIEVAL ACTIVE. */
-async function racePerson(n) {
-  const u = randomUUID();
-  await q('INSERT INTO auth.users(id) VALUES ($1)', [u]);
-  persons.push(u);
-  const [s1, s2, m] = [randomUUID(), randomUUID(), randomUUID()];
-  await q('BEGIN');
-  try {
-    await q("SET LOCAL session_replication_role = 'replica'");
-    await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $3, 'ACTIVE', 'TEXT'), ($2, $3, 'ACTIVE', 'TEXT')", [s1, s2, u]);
-    await q(`INSERT INTO public.memories (id, user_id, type, content, source, confidence, importance, status)
-             VALUES ($1, $2, 'PERSONAL_FACT', 'ذكرى اصطناعية', 'USER_STATED', 0.9, 0.5, 'ACTIVE')`, [m, u]);
-    const readings = Array.from({ length: n }, () => randomUUID());
-    await q(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status, supporting_evidence_ids)
-             SELECT r, $2, 'قراءة اصطناعية', 'BEHAVIORAL', 'GENERAL',
-                    CASE WHEN o % 5 = 1 THEN 'CONVERSATION_SESSION:' || $3::text ELSE 'PERSONAL' END, 'SYSTEM_GENERATED', 'CANDIDATE',
-                    CASE WHEN o % 5 = 2 THEN ARRAY['memory:' || $4::text] ELSE '{}'::text[] END
-               FROM unnest($1::uuid[]) WITH ORDINALITY x(r, o)`, [readings, u, s2, m]);
-    await q("INSERT INTO public.reading_retrieval_terms (hypothesis_id, user_id, term) SELECT r, $2, 'ww' FROM unnest($1::uuid[]) r", [readings, u]);
-    await q('COMMIT');
-    const byOrd = (k) => readings.filter((_, i) => (i + 1) % 5 === k);
-    await q("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'RETRIEVAL', 'ACTIVE', 'ISR_0254_VERIFIER')", [u]);
-    return { u, s1, s2, m, readings, inS2: byOrd(1), onM: byOrd(2), plain: byOrd(0) };
-  } catch (e) { await q('ROLLBACK'); throw e; }
-}
-const RACE_READS = {
-  search: async (c, p) => (await c.query(`SELECT item_id FROM public.${SEARCH}($1, 'RETRIEVAL', ARRAY['ww'], NULL, NULL, NULL, ARRAY['READING'], NULL, NULL, NULL, 32)`, [p.u])).rows.map((r) => r.item_id),
-  filter: async (c, p) => (await c.query("SELECT subject_id FROM public.server_cognition_read_filter_v1($1, 'READING', $2)", [p.u, p.readings])).rows.map((r) => r.subject_id),
-  relation: async (c, p) => (await c.query('SELECT item_id FROM cognition_private.unbarred_knowledge_items_v1($1)', [p.u])).rows.map((r) => r.item_id),
-};
-/**
- * Runs `commit` on the writer while the reader loops `read`; returns every read sample (start / end against the moment the
- * commit was acknowledged) and the items it contained.
- */
-async function race(p, commit, read, { warmup = 3, after = 4 } = {}) {
-  const samples = [];
-  let ack = null;
-  let stop = false;
-  const loop = (async () => {
-    let afterAck = 0;
-    while (!stop) {
-      const start = now();
-      const got = await read(readerB, p);
-      samples.push({ start, end: now(), got: new Set(got) });
-      if (ack !== null && start > ack && (afterAck += 1) >= after) stop = true;
-    }
-  })();
-  while (samples.length < warmup) await new Promise((r) => setTimeout(r, 1));
-  await commit(writerA);
-  ack = now();
-  await loop;
-  return { samples, ack };
-}
-/** The race property: every read started after the acknowledgement contains none of `barred`. */
-function stale(result, barred) {
-  const post = result.samples.filter((s) => s.start > result.ack);
-  assert.ok(post.length > 0, 'reads ran after the commit');
-  return post.filter((s) => barred.some((x) => s.got.has(x))).length;
-}
-const sawBefore = (result, barred) => result.samples.some((s) => s.end < result.ack && barred.some((x) => s.got.has(x)));
-
-async function erasePersons() {
-  for (const user of persons.splice(0)) {
-    await q('BEGIN');
-    try {
-      const [del] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
-          VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [user]);
-      await q('SET LOCAL ROLE service_role');
-      const [r] = await rows('SELECT public.server_erase_account_v1($1) AS outcome', [del.id]);
-      assert.equal(r.outcome, 'ERASED');
-      await q('COMMIT');
-    } catch (error) {
-      await q('ROLLBACK');
-      throw error;
-    }
-  }
-  // The synthetic consent text of RACE4 leaves the catalogue (the catalogue stays EMPTY: no real text is ever installed).
-  await q('BEGIN');
+async function replica(work) {
+  await owner();
   await q("SET LOCAL session_replication_role = 'replica'");
-  await q('DELETE FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION]);
-  await q('COMMIT');
+  try { await work(); } finally { await q("SET LOCAL session_replication_role = 'origin'"); }
 }
+async function tm(sql, values = []) {
+  await asRole(POOL);
+  try { return await rows(sql, values); } finally { await owner().catch(() => undefined); }
+}
+async function srv(sql, v = []) {
+  await asRole('service_role');
+  try { return await rows(sql, v); } finally { await owner().catch(() => undefined); }
+}
+/** A call of the conversation with its recording (two objects): ENDED and STORED, or live (CONNECTING, RECORDING). */
+async function callRecording(user, session, { live = false } = {}) {
+  const id = randomUUID();
+  await owner();
+  const startedAt = at();
+  const call = await fixtureCall(q, rows, { id: randomUUID(), user, session, startedAt });
+  if (!live) {
+    await q(`UPDATE voice_private.calls SET state = 'ENDED', end_reason = 'USER_ENDED', ended_at = clock_timestamp(), grace_until = NULL,
+               seat_lease_until = NULL WHERE id = $1`, [call]);
+  }
+  await q(`INSERT INTO voice_private.recordings (id, user_id, session_id, recording_kind, call_id, started_at, retention_expires_at,
+                                                 recording_state, sealed_by, writer_lease_until)
+           VALUES ($1, $2, $3, 'LIVE_CALL', $4, $5::timestamptz, $5::timestamptz + interval '30 days',
+                   CASE WHEN $6 THEN 'RECORDING' ELSE 'STORED' END, CASE WHEN $6 THEN NULL ELSE 'WRITER' END,
+                   CASE WHEN $6 THEN clock_timestamp() + interval '1 minute' END)`, [id, user, session, call, startedAt, live]);
+  const keys = [];
+  for (const [index, [track, start, end]] of [['USER', 0, 3000], ['QANDEEL', 3000, 6000]].entries()) {
+    const key = `voice-call/${randomUUID()}`;
+    keys.push(key);
+    await q(`INSERT INTO voice_private.recording_objects (recording_id, track, segment_index, storage_key, object_state, content_type,
+               byte_size, clock_start_ms, clock_end_ms, upload_deadline, stored_at)
+             VALUES ($1, $2, $3, $4, 'STORED', 'audio/ogg', 1000, $5, $6, clock_timestamp(), clock_timestamp())`,
+    [id, track, index, key, start, end]);
+  }
+  return { recording: id, call, keys };
+}
+const endCall = (call) => q(`UPDATE voice_private.calls SET state = 'ENDED', end_reason = 'USER_ENDED', ended_at = clock_timestamp(),
+                               grace_until = NULL, seat_lease_until = NULL WHERE id = $1`, [call]);
+const finaliseRecording = (recording) => q(`UPDATE voice_private.recordings SET recording_state = 'STORED', sealed_by = 'WRITER',
+                                              writer_lease_until = NULL WHERE id = $1`, [recording]);
+/** Committed units of the turns given (verify-0208's fixture); a spoken turn carries its voice source. */
+async function conversation(user, session, turns) {
+  await owner();
+  let sp = 0;
+  for (const [t, turn] of turns.entries()) {
+    const id = randomUUID();
+    const batch = randomUUID();
+    const content = `message ${t + 1}`;
+    await q(`INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, $4, 'COMPLETED', $5)`,
+      [id, session, user, turn.role, content]);
+    await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
+               source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model,
+               segmentation_prompt_version)
+             VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
+    [batch, user, session, id, Buffer.from(`${session}:${id}`)]);
+    const v = turn.voice;
+    if (v) {
+      const assistant = turn.role === 'ASSISTANT';
+      await q(`INSERT INTO public.conversation_turn_voice_sources
+                 (turn_id, user_id, session_id, source_role, source_modality, transcript_origin, asr_confidence_band, recording_id,
+                  anchor_start_ms, anchor_end_ms, spoken, delivery_state)
+               VALUES ($1, $2, $3, $4, 'LIVE_CALL_SPEECH', $5, $6, $7, $8, $9, $10, $11)`,
+      [id, user, session, turn.role, assistant ? null : 'MACHINE_ASR', assistant ? null : 'HIGH', v.recording, v.a, v.b,
+        assistant ? true : null, assistant ? 'COMPLETE' : null]);
+    }
+    sp += 1;
+    const body = `${content}, sentence 1`;
+    await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state,
+               source_modality, ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             VALUES ($1, $2, $3, $4, $5, $6, 'RESOLVED', $7, 0, 0, $8, $9, sha256(convert_to($9, 'UTF8')), $10)`,
+    [randomUUID(), user, session, id, batch, turn.role, v ? 'LIVE_CALL_SPEECH' : 'TEXT', [...body].length, body, sp]);
+  }
+  await q('UPDATE public.session_semantic_clocks SET current_sp = $2 WHERE session_id = $1', [session, sp]);
+}
+/** A FINALIZED Replay of a spoken call of the person's own conversation (verify-0208's callReplay). */
+async function callReplay(user) {
+  const session = await newSession(user);
+  const c = await callRecording(user, session);
+  await conversation(user, session, [
+    { role: 'USER', voice: { recording: c.recording, a: 0, b: 3000 } },
+    { role: 'ASSISTANT', voice: { recording: c.recording, a: 3000, b: 6000 } },
+    { role: 'USER' }]);
+  await rt.setGate();
+  const created = await rt.create(user, randomUUID(), session, 1, 2);
+  assert.equal(created.outcome, 'CREATED', `fixture: the draft is created (${created.outcome})`);
+  const previewed = await rt.preview(user, randomUUID(), created.replay_id, created.draft_revision);
+  assert.equal(previewed.outcome, 'PREVIEW_READY', `fixture: the draft previews (${previewed.outcome})`);
+  const finalized = await rt.finalize(user, randomUUID(), created.replay_id, previewed.replay_version_id);
+  assert.equal(finalized.outcome, 'FINALIZED', `fixture: the version is finalized (${finalized.outcome})`);
+  return { user, session, ...c, replay: created.replay_id, version: previewed.replay_version_id };
+}
+async function gate(open) {
+  await owner();
+  await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1($1, $2, $3, 'verify-0254', 'real-PostgreSQL proof')`,
+    [GATE, open ? 'ENABLED' : 'DISABLED', open ? 'SATISFIED' : 'UNSATISFIED']);
+}
+const prepare = async (r, destination) => (await rt.call(r.user, G.PREPARE, [randomUUID(), r.replay, r.version, destination]))[0];
+async function finishedExport(r, pkg) {
+  const [part] = await tm('SELECT * FROM public.server_request_transient_export_audio_v1($1, $2, $3, $4::integer[])', [r.user, pkg, randomUUID(), []]);
+  const claimed = await tm('SELECT * FROM public.server_claim_transient_media_jobs_v1(25)');
+  await owner();
+  const [job] = await rows(`SELECT a.id, a.lease_id, a.run_ordinal, a.expected_duration_ms,
+                                    (l.part_ends_ms[a.run_ordinal] - CASE WHEN a.run_ordinal = 1 THEN 0 ELSE l.part_ends_ms[a.run_ordinal - 1] END) part_ms
+                               FROM voice_private.transient_media_artifacts a
+                               JOIN voice_private.export_audio_layouts l ON l.user_id = a.user_id AND l.package_id = a.subject_id
+                              WHERE a.set_id = $1 AND a.job_state = 'RUNNING' AND a.id = ANY($2::uuid[]) ORDER BY a.run_ordinal`,
+  [part.set_id, claimed.map((c) => c.job_id)]);
+  assert.ok(job, 'fixture: the export job is claimed');
+  const kept = Math.ceil((Number(job.part_ms) * 48) / 1024);           // 0207: the kept AAC frames cover the part exactly
+  assert.equal((await tm('SELECT public.server_record_export_audio_fingerprint_v1($1, $2, $3, $4, $5, $6, $7) AS ok',
+    [job.id, job.lease_id, kept, DIGEST('b'), DIGEST('c'), job.run_ordinal === 1 ? 1 : 0, job.run_ordinal === 1 ? DIGEST('d') : null]))[0].ok, true);
+  assert.equal((await tm('SELECT public.server_complete_transient_media_job_v1($1, $2, 1000, $3, $4, 10, 5, 100, 3) AS o',
+    [job.id, job.lease_id, Number(job.expected_duration_ms ?? job.part_ms), DIGEST('a')]))[0].o, 'READY');
+  await tm('SELECT * FROM public.server_release_transient_media_v1($1, $2)', [r.user, part.artifact_id]);
+  return part.set_id;
+}
+const delivered = async (r, pkg, outcome) =>
+  (await tm('SELECT public.server_record_export_delivery_v1($1, $2, $3, $4) AS o', [r.user, randomUUID(), pkg, outcome]))[0].o;
+/** The whole distribution the person can reach today: saved (DOWNLOAD), shared (SHARE_EXTERNALLY), prepared for Public World
+ * (PUBLISH: the bridge's draft and READY), the video uploaded and attached (refused only at the closed Public gate). */
+async function distributed(r, { deliver = true, upload = true } = {}) {
+  await gate(true);
+  const download = await prepare(r, 'DOWNLOAD');
+  assert.equal(download.outcome, 'PREPARED', `fixture: DOWNLOAD (${download.outcome})`);
+  const set = await finishedExport(r, download.package_id);
+  const share = await prepare(r, 'SHARE_EXTERNALLY');
+  assert.equal(share.outcome, 'PREPARED', `fixture: SHARE_EXTERNALLY (${share.outcome})`);
+  const publish = await prepare(r, 'PUBLISH_TO_PUBLIC_WORLD');
+  assert.equal(publish.outcome, 'PREPARED', `fixture: PUBLISH (${publish.outcome})`);
+  if (deliver) {
+    assert.ok(await delivered(r, download.package_id, 'SAVED_TO_DEVICE'), 'fixture: saved to the phone');
+    assert.ok(await delivered(r, share.package_id, 'HANDED_TO_SHARE_SHEET'), 'fixture: handed to the share sheet');
+  }
+  let media = null;
+  if (upload) {
+    const [b] = await tm('SELECT * FROM public.server_begin_public_media_upload_v1($1, $2, $3, $4, $5, $6)',
+      [r.user, randomUUID(), publish.package_id, set, 1000, DIGEST('e')]);
+    const [a] = await tm('SELECT * FROM public.server_start_public_media_attempt_v1($1, $2)', [r.user, b.upload_id]);
+    assert.equal((await tm('SELECT public.server_finish_public_media_attempt_v1($1, $2) AS o', [a.attempt_id, 'VERIFIED']))[0].o, 'VERIFIED');
+    assert.equal((await tm('SELECT * FROM public.server_commit_public_media_v1($1, $2)', [r.user, b.upload_id]))[0].outcome, 'COMMITTED');
+    media = (await one('SELECT id, storage_key, media_state FROM voice_private.public_media_objects WHERE package_id = $1', [publish.package_id]));
+    assert.equal(media?.media_state, 'ATTACHED', 'fixture: the video is uploaded and attached');
+  }
+  await owner();
+  const experience = (await one('SELECT public_experience_id e FROM public.replay_public_distribution_artifacts WHERE distribution_package_version_id = $1',
+    [publish.package_id])).e;
+  return { download: download.package_id, share: share.package_id, publish: publish.package_id, set, media, experience };
+}
+/** The person's world: a spoken conversation's Replay, saved, shared and prepared for Public World. */
+async function world({ user = null, ...options } = {}) {
+  const u = user ?? await human();
+  const r = await callReplay(u);
+  const d = await distributed(r, options);
+  return { ...r, ...d };
+}
+const suppress = async (u, ids) => (await srv('SELECT * FROM public.server_suppress_cognitive_subjects_v1($1, gen_random_uuid(), \'SESSION\', $2::uuid[])',
+  [u, ids]))[0].outcome;
+const runOf = async (u, s) => (await one("SELECT id FROM cognition_private.erasure_runs WHERE user_id = $1 AND subject_kind = 'SESSION' AND subject_id = $2",
+  [u, s]))?.id;
+const runState = async (run) => one('SELECT state, residue_classes FROM cognition_private.erasure_runs WHERE id = $1', [run]);
+async function erase(run) {
+  for (let i = 1; i <= 40; i += 1) {
+    const [r] = await srv('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
+    if (r.outcome !== 'IN_PROGRESS') return r;
+  }
+  throw new Error('the erasure did not finish in 40 passes');
+}
+async function deleteConversation(u, s) {
+  assert.equal(await suppress(u, [s]), 'SUPPRESSED', 'the conversation\'s deletion is accepted');
+  const run = await runOf(u, s);
+  assert.ok(run, 'the deletion recorded its erasure run');
+  return { run, end: await erase(run) };
+}
+async function workerCycle() {
+  const listed = await srv('SELECT * FROM public.server_claim_cognitive_erasures_v1(500)');
+  for (const r of listed) await erase(r.run_id);
+  return listed.map((r) => r.run_id);
+}
+/** Every QANDEEL-held copy of one world, as counts (all 0 once erased). */
+async function held(x) {
+  await owner();
+  const pk = [x.download, x.share, x.publish];
+  const manifests = 'SELECT id FROM public.publication_package_manifest_versions WHERE experience_id = $1';
+  return {
+    replay: await count('SELECT count(*) FROM public.replays WHERE id = $1', [x.replay]),
+    versions: await count('SELECT count(*) FROM public.replay_versions WHERE replay_id = $1', [x.replay]),
+    packages: await count('SELECT count(*) FROM public.replay_distribution_package_versions WHERE id = ANY ($1::uuid[])', [pk]),
+    approvals: await count('SELECT count(*) FROM public.replay_distribution_approvals WHERE distribution_package_version_id = ANY ($1::uuid[])', [pk]),
+    authorizations: await count('SELECT count(*) FROM public.replay_distribution_authorizations WHERE distribution_package_version_id = ANY ($1::uuid[])', [pk]),
+    artifacts: await count('SELECT count(*) FROM public.replay_public_distribution_artifacts WHERE distribution_package_version_id = ANY ($1::uuid[])', [pk]),
+    experience: await count('SELECT count(*) FROM public.public_experiences WHERE id = $1', [x.experience]),
+    experienceVersions: await count('SELECT count(*) FROM public.public_experience_versions WHERE experience_id = $1', [x.experience]),
+    manifests: await count('SELECT count(*) FROM public.publication_package_manifest_versions WHERE experience_id = $1', [x.experience]),
+    items: await count(`SELECT count(*) FROM public.publication_package_manifest_items WHERE manifest_version_id IN (${manifests})`, [x.experience]),
+    provenance: await count(`SELECT count(*) FROM public.publication_package_item_provenance WHERE manifest_version_id IN (${manifests})`, [x.experience]),
+    lifecycle: await count('SELECT count(*) FROM public.public_experience_lifecycle_events WHERE experience_id = $1', [x.experience]),
+    draftCommands: await count('SELECT count(*) FROM public.public_experience_draft_commands WHERE experience_id = $1', [x.experience]),
+    readyCommands: await count('SELECT count(*) FROM public.public_experience_review_ready_commands WHERE experience_id = $1', [x.experience]),
+    controllers: await count('SELECT count(*) FROM public.public_experience_controllers WHERE experience_id = $1', [x.experience]),
+    deliveryEvidence: await count('SELECT count(*) FROM voice_private.distribution_delivery_evidence WHERE package_id = ANY ($1::uuid[])', [pk]),
+    publicMedia: await count('SELECT count(*) FROM voice_private.public_media_objects WHERE package_id = ANY ($1::uuid[])', [pk]),
+    uploads: await count('SELECT count(*) FROM voice_private.public_media_uploads WHERE package_id = ANY ($1::uuid[])', [pk]),
+    workingCopies: await count('SELECT count(*) FROM voice_private.transient_media_artifacts WHERE replay_version_id = $1', [x.version]),
+    windows: await count('SELECT count(*) FROM voice_private.export_delivery_windows WHERE package_id = ANY ($1::uuid[])', [pk]),
+    layouts: await count('SELECT count(*) FROM voice_private.export_audio_layouts WHERE replay_version_id = $1', [x.version]),
+    fingerprints: await count('SELECT count(*) FROM voice_private.export_audio_fingerprints WHERE replay_version_id = $1', [x.version]),
+    recordings: await count('SELECT count(*) FROM voice_private.recordings WHERE session_id = $1', [x.session]),
+    session: await count('SELECT count(*) FROM public.conversation_sessions WHERE id = $1', [x.session]),
+  };
+}
+const nonZero = (f) => Object.entries(f).filter(([, n]) => n !== 0);
+const outsideRecords = async (u) => rows(`SELECT outcome, reason_code, subject_ids, session_id FROM cognition_private.decision_records
+                                           WHERE user_id = $1 AND responsibility = 'ERASURE' AND reason_code = 'COPIES_OUTSIDE_QANDEEL'`, [u]);
+/** A function's live definition rewritten in place (inside the scenario's transaction; rolled back with it). */
+async function rewrite(fn, from, to) {
+  await owner();
+  const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) def', [fn]);
+  assert.equal(def.split(from).length - 1, 1, `${fn}: the in-place disablement matches exactly once`);
+  await q(def.split(from).join(to));
+}
+/** 0254's declared edit of `fn` (read from the migration text): [{from, to}], for an in-place reversal. */
+function declared(name) {
+  const head = `SELECT pg_temp.isr01_0254_edit('${name}(`;
+  const start = MIGRATION.indexOf(head);
+  assert.ok(start >= 0, `0254 edits ${name}`);
+  const block = MIGRATION.slice(start, MIGRATION.indexOf('$e$)));', start) + '$e$)'.length);
+  return [...block.matchAll(/jsonb_build_object\('count', (\d+), 'from', \$e\$([\s\S]*?)\$e\$,\s*'to', \$e\$([\s\S]*?)\$e\$\)/gu)]
+    .map((m) => ({ from: m[2], to: m[3] }));
+}
+async function revert(fn) {
+  for (const e of declared(fn.slice(0, fn.indexOf('(')))) await rewrite(fn, e.to, e.from);
+}
+async function rejected(operation, codes) {
+  await q('SAVEPOINT rj');
+  let error;
+  try { await operation(); } catch (caught) { error = caught; } finally { await q('ROLLBACK TO SAVEPOINT rj'); await q('RELEASE SAVEPOINT rj'); }
+  await owner();
+  assert.ok(error, 'operation unexpectedly succeeded');
+  assert.ok(codes.includes(error.code), `unexpected rejection ${error.code}: ${error.message}`);
+  return error;
+}
+/** A PUBLISH artifact of the Replay naming the person's own independent Public draft (fixture surgery, as verify-0208 T-DB-10d). */
+async function independentArtifact(r) {
+  await rt.actAs(r.user);
+  await rt.ensureIdentity(randomUUID(), randomUUID(), 'PSEUDONYM', 'writer');
+  const [own] = await rows('SELECT * FROM public.start_own_public_experience_draft_v1($1)', [randomUUID()]);
+  assert.ok(own?.experience_id, `fixture: the person's own independent Public draft (${own?.outcome})`);
+  await owner();
+  const id = randomUUID();
+  await replica(async () => {
+    await q(`INSERT INTO public.replay_distribution_package_versions (id, replay_id, replay_version_id, source_manifest_version_id,
+               source_class, destination_action, package_revision, authority_requirement_state, source_authority_resolution,
+               analytical_authority_resolution, required_approver_count, authority_request_fingerprint, sanitization_contract_id,
+               audience_safe_reference, created_at)
+             SELECT $1, v.replay_id, v.id, v.source_manifest_version_id, 'MY_WORLD', 'PUBLISH_TO_PUBLIC_WORLD', 99,
+                    'RESOLVED_NO_HUMAN_REQUIREMENT', 'RESOLVED_NO_HUMAN_REQUIREMENT', 'RESOLVED_NO_HUMAN_REQUIREMENT', 0, $3,
+                    'QANDEEL_REPLAY_EXPORT_SANITIZATION_V1', $4, clock_timestamp()
+               FROM public.replay_versions v WHERE v.id = $2`, [id, r.version, DIGEST('f'), `rdx1_${randomUUID().replace(/-/gu, '')}`]);
+    await q(`INSERT INTO public.replay_public_distribution_artifacts (package_item_id, public_manifest_version_id, public_experience_id,
+               public_body_form, public_source_class, distribution_package_version_id, destination_action, replay_version_id,
+               audience_safe_reference, created_at)
+             SELECT gen_random_uuid(), gen_random_uuid(), $2, 'RESERVED', 'REPLAY_ARTIFACT', p.id, p.destination_action,
+                    p.replay_version_id, p.audience_safe_reference, clock_timestamp()
+               FROM public.replay_distribution_package_versions p WHERE p.id = $1`, [id, own.experience_id]);
+  });
+  return { pkg: id, experience: own.experience_id };
+}
+const hold = async (u, s) => rows('SELECT replay_id, hold FROM cognition_private.session_replays_v1($1, $2) ORDER BY 1', [u, s]);
 
-// ------------------------------------------------------------------------------------------------------------ scenarios
-async function verifyCatalogue(report) {
-  await report.section('C0 catalogue: private inlinable relations inlined; the declared edits exactly; indexes; DEC-16 declared; nobody activated', async () => {
-    await asOwner();
-    assert.deepEqual([...EDITED_0254].sort(), [...EXPECTED_EDITED].sort(), 'the migration edits exactly the declared functions');
-    for (const fn of RELATIONS_0254) {
-      const p = await one(`SELECT pg_get_userbyid(p.proowner) o, p.prosecdef, p.proconfig, p.provolatile, p.proisstrict, l.lanname
-          FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = $1::regprocedure`, [fn]);
-      assert.deepEqual([p.o, p.prosecdef, p.proconfig, p.proisstrict, p.lanname], ['postgres', false, null, false, 'sql'], `${fn}: postgres-owned, inlinable`);
-      assert.notEqual(p.provolatile, 'v', `${fn}: not volatile`);
-      for (const role of ['anon', 'authenticated', 'service_role']) {
-        assert.equal((await one("SELECT has_function_privilege($1, $2::regprocedure, 'EXECUTE') x", [role, fn])).x, false, `${fn}: ${role} cannot execute it`);
+// ------------------------------------------------------------------------------------------------------------ catalogue
+async function catalogue(report) {
+  await report.section('C1 catalogue: eight counted edits and every earlier one; four Public guards admit the reach before their one exemption', async () => {
+    await owner();
+    for (const fn of EDITED) {
+      assert.equal(await count('SELECT count(*) FROM pg_proc WHERE oid = $1::regprocedure AND prosrc LIKE \'%ISR-01 (0254)%\'', [fn]), 1, `${fn} carries 0254's edit`);
+    }
+    assert.equal(await count("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (0254)%'"), EDITED.length, 'exactly the declared bodies');
+    // Every earlier declared edit stays in its live body (the edited functions read from the earlier migrations' own text).
+    for (const [tag, file] of [['0246', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql'], ['0248', '0248_intel_semantic_review_01_erasure_rearm_after_call_v1.sql']]) {
+      const text = readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
+      const names = [...text.matchAll(new RegExp(`isr01_${tag}_edit\\('([^']+)'`, 'gu'))].map((m) => m[1]);
+      assert.ok(names.length > 0, `${tag} declares its edits`);
+      const missing = [];
+      for (const fn of names) {
+        if (!(await one(`SELECT prosrc LIKE '%ISR-01 (${tag})%' x FROM pg_proc WHERE oid = $1::regprocedure`, [fn])).x) missing.push(fn);
+      }
+      assert.deepEqual(missing, [], `${tag}'s ${names.length} declared edits stay`);
+      assert.equal(await count(`SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%ISR-01 (${tag})%'`), names.length, `${tag}: no other body carries its tag`);
+    }
+    for (const fn of PUBLIC_GUARDS) {
+      const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
+      assert.equal(src.split('qandeel.account_erasure').length - 1, 1, `${fn}: one account-erasure exemption (verify-0208 T-DB-01d)`);
+      assert.ok(src.indexOf('cognition.replay_reach') < src.indexOf('qandeel.account_erasure') && src.indexOf('qandeel.account_erasure') < src.indexOf('RAISE'),
+        `${fn}: the reach, then the account erasure, then the refusal`);
+      assert.ok(src.includes('cognition_private.replay_reach_authorized_v1()'), `${fn}: only the authorized reach`);
+    }
+    for (const fn of ['public.reject_public_publication_state_mutation_v1()', 'public.reject_replay_post_finalization_mutation_v1()']) {
+      assert.equal((await one('SELECT prosrc LIKE \'%cognition.replay_reach%\' x FROM pg_proc WHERE oid = $1::regprocedure', [fn])).x, false,
+        `${fn} is not narrowed: a published or reconciled Replay stays outside`);
+    }
+    const reach = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [REACH])).s;
+    assert.ok(reach.indexOf('distribution_delivery_evidence') < reach.indexOf("erase_module_rows_v1('public.replays'")
+      && reach.indexOf("erase_module_rows_v1('public.replays'") < reach.indexOf('erase_replay_public_bridge_v1(u, v_bridge, v_identity)')
+      && reach.indexOf('erase_replay_public_bridge_v1(') < reach.indexOf("set_config('cognition.replay_reach', '', true)"),
+    'the report and the evidence, then the Replays, then the bridge - inside the reach');
+    for (const fn of ['cognition_private.replay_artifact_held_v1(uuid,uuid,uuid)', BRIDGE]) {
+      for (const role of ['anon', 'authenticated', 'service_role', POOL]) {
+        assert.equal((await one('SELECT has_function_privilege($1, $2::regprocedure, \'EXECUTE\') x', [role, fn])).x, false, `${role} cannot execute ${fn}`);
       }
     }
-    const plan = (await rows('EXPLAIN SELECT * FROM cognition_private.unbarred_knowledge_items_v1($1::uuid)', [randomUUID()])).map((r) => r['QUERY PLAN']).join('\n');
-    assert.ok(!/Function Scan on (unbarred_knowledge_items_v1|barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1)/u.test(plan), `the relations are inlined:\n${plan}`);
-    assert.match(plan, /Anti Join/u, 'the bar is one anti-join');
-    const paused = (await rows('EXPLAIN SELECT * FROM cognition_private.paused_lineage_items_v1($1::uuid)', [randomUUID()])).map((r) => r['QUERY PLAN']).join('\n');
-    assert.ok(!/Function Scan on (paused_lineage_items_v1|knowledge_lineage_v1)/u.test(paused), 'the lineage relations are inlined');
-    // A single id asked of the relation is pushed into every branch (index probes, no scan of the person's set).
-    const probe = (await rows("EXPLAIN SELECT EXISTS (SELECT 1 FROM cognition_private.barred_subjects_v1($1::uuid) b WHERE b.kind = 'MEMORY' AND b.id = $2::uuid)",
-      [randomUUID(), randomUUID()])).map((r) => r['QUERY PLAN']).join('\n');
-    assert.ok(!/Function Scan on barred_subjects_v1/u.test(probe) && /subject_id = /u.test(probe) && /\(id = /u.test(probe),
-      `a single id is pushed into every branch:\n${probe}`);
-    for (const fn of EXPECTED_EDITED) {
-      const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-      const edits = declaredEdits0254(fn);
-      assert.ok(edits.length > 0, `${fn}: declared edits`);
-      for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0254's edit ${e.count} time(s)`);
-      assert.ok(!reverse0254(live, fn).includes('0254'), `${fn}: reverses to the pre-0254 body`);
+  });
+
+  await report.section('C2 CENSUS: every place a Personal Replay can live is reached by the reach, or is an operator gate / the REPLAY hold', async () => {
+    const c = await replayCensus();
+    assert.deepEqual(c.unclassified, [], 'no unclassified Replay location');
+    assert.deepEqual(c.stale, [], 'no stale census row');
+    for (const rel of REPLAY_HOLD) assert.ok(c.family.includes(rel), `${rel} is a Replay relation (the REPLAY hold keeps it)`);
+    const reach = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [REACH])).s;
+    for (const [rel, why] of Object.entries(OUTSIDE_FAMILY)) if (why.startsWith('REACH')) assert.ok(reach.includes(rel), `the reach names ${rel}`);
+    // Every relation the recursive delete reaches is of the Replay class (erase_module_rows_v1 refuses any other).
+    const off = [];
+    for (const rel of c.family.filter((r) => !(r in REPLAY_FAMILY_GLOBAL) && r !== 'public.replays')) {   // the root, deleted by the reach itself
+      if ((await one('SELECT cognition_private.erasure_residue_class_v1($1::regclass) k', [rel])).k !== 'REPLAY') off.push(rel);
     }
-    for (const idx of ['isr01_hypotheses_user_scope_idx', 'isr01_reading_retrieval_keys_user_idx']) {
-      assert.equal(Number((await one('SELECT count(*) n FROM pg_indexes WHERE indexname = $1', [idx])).n), 1, idx);
-    }
-    // DEC-16.
-    assert.equal((await one('SELECT cognition_private.reply_retrieval_responsibility_v1() r')).r, 'RETRIEVAL', 'the one consumer acts for RETRIEVAL');
-    for (const [table, con] of [['cognition_private.activation_modes', 'cognition_activation_modes_responsibility_check'],
-      ['cognition_private.activation_hold_policy', 'cognition_activation_hold_policy_responsibility_check'],
-      ['cognition_private.knowledge_index_leases', 'cognition_knowledge_index_leases_responsibility_check']]) {
-      const def = (await one('SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid = $1::regclass AND conname = $2', [table, con])).d;
-      for (const r of RESPONSIBILITIES_0254) assert.ok(def.includes(`'${r}'`), `${table} accepts ${r}`);
-    }
-    assert.deepEqual((await rows('SELECT responsibility, failure_threshold, window_seconds FROM cognition_private.activation_hold_policy ORDER BY 1')).map((r) => r.responsibility),
-      [...RESPONSIBILITIES_0254].sort(), 'a hold policy for each responsibility');
-    assert.deepEqual(await one("SELECT failure_threshold, window_seconds, reason FROM cognition_private.activation_hold_policy WHERE responsibility = 'RETRIEVAL'"),
-      { failure_threshold: 3, window_seconds: 3600, reason: 'CONSERVATIVE_DEFAULT' }, 'the conservative default');
-    const trig = (await one(`SELECT pg_get_triggerdef(t.oid) d FROM pg_trigger t WHERE t.tgrelid = 'cognition_private.decision_records'::regclass
-        AND t.tgname = 'cognition_decision_records_hold_on_repeated_failure'`)).d;
-    for (const r of RESPONSIBILITIES_0254) assert.ok(trig.includes(`'${r}'`), `the automatic hold evaluates ${r}`);
-    assert.ok(!(await one("SELECT prosrc s FROM pg_proc WHERE oid = 'cognition_private.legacy_writer_responsibility_v1(text)'::regprocedure")).s.includes('RETRIEVAL'),
-      "0252's legacy-stop map names no RETRIEVAL writer");
-    assert.equal(Number((await one("SELECT count(*) n FROM cognition_private.activation_modes WHERE mode <> 'LEGACY'")).n), 0, 'every person stays LEGACY');
-    assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the consent catalogue is empty');
+    assert.deepEqual(off, [], 'every reached relation is of the REPLAY class');
+  });
+
+  await report.section('C3 CENSUS: every stored-object key is reached by the reach and its delete trigger, a content-free ledger, or not a Replay\'s', async () => {
+    const c = await storageCensus();
+    assert.deepEqual([c.unclassified, c.stale], [[], []]);
+    const triggers = await rows(`SELECT DISTINCT t.tgrelid::regclass::text rel FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O'
+                                   AND (t.tgtype & 8) = 8 AND (t.tgtype & 1) = 1 AND t.tgrelid = ANY ($1::regclass[]) ORDER BY 1`,
+    [['voice_private.transient_media_artifacts', 'voice_private.public_media_uploads', 'voice_private.public_media_objects', 'voice_private.live_reply_archives']]);
+    assert.equal(triggers.length, 4, `each reached key column releases its key on delete (${JSON.stringify(triggers)})`);
+    assert.equal(await count(`SELECT count(*) FROM information_schema.columns WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+                               AND column_name ~ '(thumb|poster|subtitle|caption_(key|object|file|path))'`), 0, 'no thumbnail or caption object is stored');
+  });
+
+  await report.section('C4 CENSUS: every relation that can reference a Public experience is erased by the bridge or excludes it (0208)', async () => {
+    const c = await bridgeCensus();
+    assert.ok(c.refs.length > 10, 'the catalogue was read');
+    assert.deepEqual(c.unclassified, [], 'no Public relation escapes the bridge erasure and its provenance predicate');
+  });
+
+  await report.section('C5 CENSUS: no Personal Replay in a Shared World or a notification payload', async () => {
+    await owner();
+    const defs = async (rel) => (await rows("SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid = $1::regclass AND contype = 'c'", [rel])).map((x) => x.d);
+    assert.ok((await defs('public.replay_distribution_package_versions')).includes("CHECK ((source_class = 'MY_WORLD'::text))"),
+      'a distribution package is of a MY_WORLD Replay only (REPLAY-DIST-01 §1)');
+    assert.ok((await defs('public.shared_world_materials')).every((d) => !/REPLAY/u.test(d)), 'no Shared World material is a Replay');
+    const activity = (await defs('public.activity_items')).filter((d) => d.includes("'REPLAY'"));
+    assert.ok(activity.some((d) => d.includes("((context_kind = 'SHARED_WORLD'::text) AND (entry_destination = ANY (ARRAY['SHARED_WORLD'::text, 'REPLAY'::text])))")
+      && d.includes("((context_kind = 'PERSONAL'::text) AND (entry_destination = ANY (ARRAY['PERSONAL_CONVERSATION'::text, 'QANDEEL_UNDERSTANDING'::text])))")),
+    'a REPLAY notification entry exists only from a Shared World context');
+    const types = readFileSync(new URL('../apps/api/src/activity/activity.types.ts', import.meta.url), 'utf8');
+    const executable = /EXECUTABLE_DESTINATIONS[^=]*=\s*new Set\(\[([^\]]*)\]/u.exec(types)?.[1] ?? '';
+    assert.ok(executable.length > 0 && !executable.includes("'REPLAY'"), 'the REPLAY entry is not executable');
   });
 }
 
-async function verifyBehaviour(report) {
+// ------------------------------------------------------------------------------------------------------------ behaviour
+async function behaviour(report) {
   const scenario = async (name, body) => {
-    await asOwner();
+    await owner();
     await q('BEGIN');
-    try {
-      await report.isolated(name, async () => { await installOld(); await body(); });
-    } finally {
-      await q('ROLLBACK').catch(() => undefined);
-    }
+    try { await report.isolated(name, body); } finally { await q('ROLLBACK').catch(() => undefined); }
   };
 
-  await scenario('E1 EXHAUSTIVE EQUIVALENCE: every bar reason, every (person, kind, id): old and new bar identical', async () => {
-    const f = await fixedWorld();
-    const e = await equivalence([f.u, f.v], f.ids, f.sessions);
-    assertEquivalent(e, 'fixed world');
-    // The world is not trivial: things are barred, things are not, lineage and paused lineage exist.
-    assert.ok(e.subject_barred_true >= 12 && e.reading_barred_true >= 9 && e.unbarred_items > 0 && e.unbarred_items < e.all_items
-      && e.lineage_nonempty > 0 && e.paused_true > 0, `a world with every reason: ${JSON.stringify(e)}`);
-    // The expected verdicts, by name (the new bar).
-    const barred = async (n) => (await one('SELECT cognition_private.reading_barred_v1($1, $2) b', [f.u, f.w[n]])).b;
-    for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R13', 'R14']) assert.equal(await barred(n), true, `${n} is barred`);
-    for (const n of ['R1', 'R5', 'R8', 'R9', 'R16']) assert.equal(await barred(n), false, `${n} is not barred`);
-    assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'SESSION', $2) b", [f.u, f.w.S1])).b, false, 'a closure SESSION subject never bars');
-    assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'READING', $2) b", [f.v, f.w.R1])).b, true, "V's own mark bars for V");
+  await scenario('S1 [B-5] saved, shared and prepared for Public World: every QANDEEL-held copy is erased; every key in its lifecycle', async () => {
+    const x = await world();
+    await owner();
+    assert.deepEqual(await hold(x.user, x.session), [{ replay_id: x.replay, hold: null }], 'the bridge draft does not hold the Replay (0246 held it PUBLIC)');
+    const [{ ref }] = await rows('SELECT public_identity_ref ref FROM public.public_identities WHERE user_id = $1', [x.user]);
+    assert.equal((await one('SELECT account_erasure_private.replay_bridge_identity_v1($1) i', [x.user])).i, ref, 'fixture: the bridge provisioned the identity');
+    const visible = async () => (await rows('SELECT visibility_state v FROM public.resolve_public_visibility_state_v1($1)', [x.experience]))[0]?.v ?? 'ABSENT';
+    assert.notEqual(await visible(), 'PUBLICLY_VISIBLE', 'a draft is visible to no one else');
+    assert.equal(nonZero(await held(x)).length > 15, true, 'fixture: every copy exists');
+    const copies = (await rows('SELECT storage_key k FROM voice_private.transient_media_artifacts WHERE replay_version_id = $1 AND storage_key IS NOT NULL',
+      [x.version])).map((c) => c.k);
+    assert.ok(copies.length > 0, 'fixture: the export working copy is stored');
+    const { end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual([end.outcome, end.residue_classes], ['ERASED', null], `ERASED, no longer BLOCKED (PUBLIC) (${JSON.stringify(end)})`);
+    assert.deepEqual(nonZero(await held(x)), [], 'every QANDEEL-held copy is gone');
+    await owner();
+    assert.equal(await count('SELECT count(*) FROM public.public_identities WHERE public_identity_ref = $1', [ref]), 0, 'the bridge-only identity goes with its last draft');
+    assert.equal(await count('SELECT count(*) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY ($1::text[])', [x.keys]), 2,
+      'every recording key is in the existing media erasure queue');
+    assert.equal(await count('SELECT count(*) FROM voice_private.public_media_erasures WHERE storage_key = $1 AND erased_at IS NULL AND due_at <= clock_timestamp()',
+      [x.media.storage_key]), 1, 'the uploaded video\'s key is due now in the existing public-media ledger');
+    assert.equal(await count(`SELECT count(DISTINCT storage_key) FROM voice_private.transient_media_erasures
+                               WHERE storage_key = ANY ($1::text[]) AND erased_at IS NULL AND due_at <= clock_timestamp()`, [copies]), copies.length,
+      'every working-copy key is due now in the existing transient-media ledger');
+    assert.notEqual(await visible(), 'PUBLICLY_VISIBLE', 'nobody sees anything after either');
+    // A later account erasure is not left BLOCKED by an orphaned bridge identity.
+    const [{ id }] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
+       VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [x.user]);
+    assert.equal((await srv('SELECT public.server_erase_account_v1($1) AS o', [id]))[0].o, 'ERASED', 'the account erasure completes');
   });
 
-  await scenario('E2 RANDOMIZED EQUIVALENCE: 24 seeded random worlds of two people, old and new bar identical', async () => {
-    let barred = 0;
-    for (let seed = 1; seed <= 24; seed += 1) {
-      await q('SAVEPOINT world');
-      const [u, v] = [await human(), await human()];
-      const a = await buildWorld(u, randomPlan(seed * 7919));
-      const b = await buildWorld(v, randomPlan(seed * 104729));
-      const e = await equivalence([u, v], [...new Set([...Object.values(a), ...Object.values(b), randomUUID()])], [a.S0, a.S1, b.S0]);
-      assertEquivalent(e, `seed ${seed}`);
-      barred += e.subject_barred_true + e.reading_barred_true;
-      await q('ROLLBACK TO SAVEPOINT world');
+  await scenario('S2 [B-5] the other conversation and another person untouched; publishing and exporting them still works', async () => {
+    const x = await world();
+    const y = await world({ user: x.user });                 // the person's other conversation
+    const z = await world();                                 // another person
+    const before = { y: await held(y), z: await held(z) };
+    const bridgeBefore = (await one('SELECT account_erasure_private.replay_bridge_experiences_v1($1) e', [x.user])).e;
+    assert.deepEqual(new Set(bridgeBefore), new Set([x.experience, y.experience]));
+    const { end } = await deleteConversation(x.user, x.session);
+    assert.equal(end.outcome, 'ERASED');
+    assert.deepEqual(nonZero(await held(x)), []);
+    assert.deepEqual([await held(y), await held(z)], [before.y, before.z], 'the other conversation and the other person: every row as it was');
+    assert.deepEqual((await one('SELECT account_erasure_private.replay_bridge_experiences_v1($1) e', [x.user])).e, [y.experience], 'the other bridge draft stays the bridge\'s');
+    assert.equal(await count('SELECT count(*) FROM public.public_identities WHERE user_id = $1', [x.user]), 1, 'the identity serves the other draft: kept');
+    // The person's rights to export and publish their own Replay stand.
+    for (const r of [y, z]) {
+      assert.equal((await prepare(r, 'DOWNLOAD')).outcome, 'ALREADY_PREPARED', 'saving stands');
+      const again = await finishedExport(r, r.download);
+      assert.ok(again, 'a new export of the same Replay runs');
+      assert.ok(await delivered(r, r.download, 'SAVED_TO_DEVICE'), 'and is delivered');
+      assert.equal((await prepare(r, 'PUBLISH_TO_PUBLIC_WORLD')).outcome, 'ALREADY_PREPARED', 'the Public World preparation stands');
+      const published = (await rt.call(r.user, G.PUBLISH, [randomUUID(), r.publish]))[0];
+      assert.equal(published.outcome, 'NOT_AVAILABLE_NOW', 'publishing reaches the closed Public gate exactly as before (N-1-B)');
     }
-    assert.ok(barred > 100, 'the random worlds bar things');
+    const fresh = await callReplay(x.user);
+    const d = await distributed(fresh, { deliver: false });
+    assert.ok(d.publish && d.media, 'a new Replay of a new conversation is saved, shared, prepared and uploaded');
   });
 
-  await scenario('R1 READERS: search, index work reader, filters, topic page answer as their old bodies under every consent state and mode', async () => {
-    const f = await fixedWorld();
-    for (const mode of ['ACTIVE', 'SHADOW']) {
-      await setMode(f.u, 'RETRIEVAL', mode);
-      const found = await readersAgree(f.u, f.w, `${mode} / gate not installed`);
-      const ids = new Set(found.map((r) => r.item_id));
-      for (const n of ['R1', 'R5', 'R8', 'R9', 'M4', 'T1']) assert.ok(ids.has(f.w[n]), `${mode}: ${n} is found`);
-      for (const n of ['R2', 'R3', 'R4', 'R6', 'R7', 'R10', 'R11', 'R12', 'R14', 'M1', 'M2', 'M3', 'T2', 'T3']) assert.ok(!ids.has(f.w[n]), `${mode}: ${n} is not found`);
-    }
-    await installText();
-    assert.equal((await one('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [f.u, TEXT_VERSION])).outcome, 'GRANTED');
-    assert.ok((await readersAgree(f.u, f.w, 'GRANTED')).length > 0, 'GRANTED reads');
-    assert.equal((await one('SELECT outcome FROM public.server_pause_cognitive_analysis_v1($1, gen_random_uuid())', [f.u])).outcome, 'PAUSED');
-    assert.ok((await readersAgree(f.u, f.w, 'PAUSED')).length > 0, 'PAUSED: existing knowledge stays in use');
-    assert.equal((await one('SELECT outcome FROM public.server_withdraw_cognitive_consent_v1($1, gen_random_uuid())', [f.u])).outcome, 'WITHDRAWN');
-    assert.equal((await readersAgree(f.u, f.w, 'WITHDRAWN')).length, 0, 'WITHDRAWN: nothing is read');
-    assertEquivalent(await equivalence([f.u, f.v], f.ids, f.sessions), 'after the consent acts');
+  await scenario('S3 [B-5] the export case: copies saved to the phone / handed to the share sheet are reported outside QANDEEL, never claimed erased', async () => {
+    const x = await world();
+    const quiet = await world({ deliver: false });
+    await deleteConversation(x.user, x.session);
+    await deleteConversation(quiet.user, quiet.session);
+    await owner();
+    const recs = await outsideRecords(x.user);
+    assert.equal(recs.length, 1, 'one record');
+    assert.deepEqual([recs[0].outcome, recs[0].session_id, [...recs[0].subject_ids].sort()], ['NO_CHANGE', x.session, [x.download, x.share].sort()],
+      'NO_CHANGE: exactly the delivered packages (not PUBLISH, never claimed erased)');
+    const cols = (await rows(`SELECT a.attname c FROM pg_attribute a WHERE a.attrelid = 'cognition_private.decision_records'::regclass AND a.attnum > 0
+                                AND NOT a.attisdropped AND a.atttypid IN ('text'::regtype, 'jsonb'::regtype, 'json'::regtype)`)).map((r) => r.c).sort();
+    assert.deepEqual(cols, ['decision_kind', 'mode', 'model', 'outcome', 'prompt_version', 'reason_code', 'reasoning_effort', 'responsibility'],
+      'the record holds no free text: codes and ids only');
+    assert.deepEqual(await outsideRecords(quiet.user), [], 'nothing delivered: no record');
+    assert.equal(await count('SELECT count(*) FROM voice_private.distribution_delivery_evidence WHERE user_id = ANY ($1::uuid[])', [[x.user, quiet.user]]), 0,
+      'the evidence itself is erased');
   });
 
-  await scenario('M1 MERGE / RETIREMENT / NAME / READING_VERSION revisions through the 0253 projections: every revision readable alike through the old and the new bar', async () => {
-    const f = await fixedWorld();
-    const revise = async (r) => {
-      const head = (await one('SELECT cognition_private.revision_head_v1($1) h', [r.thread])).h;
-      await replica(() => q(`INSERT INTO cognition_private.understanding_revisions (id, user_id, revision_kind, author, reason_code, thread_id, related_thread_id,
-          subject_cu_id, reading_id, name_text, supersedes_revision_id, evidence_item_id, anchor_session_id, anchor_sp)
-        VALUES (gen_random_uuid(), $1, $2, $3, 'VERIFY_0254', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [f.u, r.kind, r.author ?? 'OPERATOR', r.thread, r.related ?? null, r.cu ?? null, r.reading ?? null, r.name ?? null, head, r.evidence ?? null,
-        r.session ?? null, r.session ? 1 : null]));
+  await scenario('S4 [B-5] an honest PUBLIC hold: a Replay naming an independent Public Experience stays, barred; the recordings are erased', async () => {
+    const x = await world();
+    const ind = await independentArtifact(x);
+    assert.deepEqual(await hold(x.user, x.session), [{ replay_id: x.replay, hold: 'PUBLIC' }], 'independent Public data holds it (REPLAY-DIST-01 §10)');
+    const { end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['PUBLIC']], JSON.stringify(end));
+    await owner();
+    assert.equal(await count('SELECT count(*) FROM public.replays WHERE id = $1', [x.replay]), 1, 'the held Replay stays (residue, reported)');
+    assert.equal(await count('SELECT count(*) FROM public.public_experiences WHERE id = $1', [ind.experience]), 1, 'the independent Experience is untouched');
+    assert.deepEqual(await rt.call(x.user, G.LIST, [x.session]), [], 'not listed');
+    assert.deepEqual(await rt.call(x.user, G.READ, [x.replay]), [], 'not read');
+    assert.equal((await one('SELECT voice_private.public_media_publication_stands_v1($1) s', [x.publish])).s, false, 'its video does not stand');
+    assert.equal(await count('SELECT count(*) FROM voice_private.recordings WHERE session_id = $1', [x.session]), 0, 'the recordings are erased all the same');
+  });
+
+  await scenario('R1 [B-5] re-arm after a call: a Public draft and a live call -> BLOCKED (VOICE), the bridge erased; the call ends -> ERASED', async () => {
+    const x = await world();
+    const live = await callRecording(x.user, x.session, { live: true });
+    const { run, end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['VOICE']], 'only the live call holds it');
+    const mid = await held(x);
+    assert.deepEqual([mid.replay, mid.experience, mid.packages, mid.publicMedia], [0, 0, 0, 0], 'the Replay and the bridge are already erased');
+    assert.equal((await workerCycle()).includes(run), false, 'not re-armed while the call is live');
+    await endCall(live.call);
+    await finaliseRecording(live.recording);
+    assert.equal((await workerCycle()).includes(run), true, 'the claim re-arms it once the call ended');
+    assert.deepEqual(Object.values(await runState(run)), ['ERASED', null]);
+    assert.deepEqual(nonZero(await held(x)), []);
+  });
+
+  await scenario('R2 [B-5] re-arm after a call while PUBLIC still holds: the owed voice work runs; the run stays BLOCKED (PUBLIC); no cycle', async () => {
+    const x = await world();
+    await independentArtifact(x);
+    const live = await callRecording(x.user, x.session, { live: true });
+    const { run, end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['PUBLIC', 'VOICE']], JSON.stringify(end));
+    await owner();
+    assert.equal(await count('SELECT count(*) FROM voice_private.recordings WHERE session_id = $1', [x.session]), 2, 'the live call holds its recordings');
+    await endCall(live.call);
+    await finaliseRecording(live.recording);
+    assert.equal((await workerCycle()).includes(run), true, 're-armed: the voice hold ended');
+    assert.deepEqual(Object.values(await runState(run)), ['BLOCKED', ['PUBLIC']], 'held by PUBLIC alone now');
+    await owner();
+    assert.equal(await count('SELECT count(*) FROM voice_private.recordings WHERE session_id = $1', [x.session]), 0, 'the owed work ran: the recordings are erased');
+    const keys = [...x.keys, ...live.keys];
+    assert.equal(await count('SELECT count(DISTINCT storage_key) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY ($1::text[])', [keys]),
+      keys.length, 'every recording key of both calls is queued');
+    assert.equal((await workerCycle()).includes(run), false, 'not re-armed again while PUBLIC holds (no cycle)');
+  });
+
+  await scenario('R3 [B-5] re-arm when a Public hold clears: a run BLOCKED (PUBLIC) under 0246\'s hold is re-armed and ends ERASED', async () => {
+    const x = await world();
+    await revert(HOLD);                                         // the 0246 hold: the bridge draft held the Replay
+    const { run, end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['PUBLIC']], 'held as before 0254');
+    for (const e of declared('cognition_private.session_replays_v1')) await rewrite(HOLD, e.from, e.to);   // 0254's hold again
+    assert.equal((await workerCycle()).includes(run), true, 'the hold cleared: re-armed');
+    assert.deepEqual(Object.values(await runState(run)), ['ERASED', null]);
+    assert.deepEqual(nonZero(await held(x)), []);
+  });
+
+  // ---------------------------------------------------------------------------------------------- negative controls
+  await scenario('N1 NEGATIVE CONTROL: without the hold narrowing the deletion ends BLOCKED (PUBLIC); the Replay and the bridge stay', async () => {
+    const x = await world();
+    await revert(HOLD);
+    const { end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual([end.outcome, end.residue_classes], ['BLOCKED', ['PUBLIC']], 'disabled: held');
+    const h = await held(x);
+    assert.deepEqual([h.replay, h.experience, h.publicMedia], [1, 1, 1], 'disabled: the Replay, the bridge and the video stay');
+  });
+
+  await scenario('N2 NEGATIVE CONTROL: without the bridge erasure the bridge\'s Experience is left behind', async () => {
+    const x = await world();
+    await rewrite(REACH, '  v_n := v_n + cognition_private.erase_replay_public_bridge_v1(u, v_bridge, v_identity);\n', '');
+    const { end } = await deleteConversation(x.user, x.session);
+    assert.equal(end.outcome, 'ERASED');
+    const h = await held(x);
+    assert.deepEqual([h.replay, h.experience, h.manifests], [0, 1, 1], 'disabled: the Replay goes, its Public draft is orphaned');
+  });
+
+  await scenario('N3 NEGATIVE CONTROL: without a Public guard\'s admission the reach is refused', async () => {
+    const x = await world();
+    await revert('public.reject_public_experience_history_mutation_v1()');
+    assert.equal(await suppress(x.user, [x.session]), 'SUPPRESSED');
+    const run = await runOf(x.user, x.session);
+    const e = await rejected(() => erase(run), ['55000']);
+    assert.match(e.message, /PUBLIC_EXPERIENCE_HISTORY_IS_IMMUTABLE/u, 'disabled: the guard refuses the reach');
+  });
+
+  await scenario('N4 NEGATIVE CONTROL: without the report no record says the copies left QANDEEL', async () => {
+    const x = await world();
+    const src = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [REACH])).d;
+    const from = src.slice(src.indexOf('  INSERT INTO cognition_private.decision_records'), src.indexOf('  DELETE FROM voice_private.distribution_delivery_evidence'));
+    assert.ok(from.length > 100, 'fixture: the report statement');
+    await rewrite(REACH, from, '');
+    await deleteConversation(x.user, x.session);
+    assert.deepEqual(await outsideRecords(x.user), [], 'disabled: no record');
+  });
+
+  await scenario('N5 NEGATIVE CONTROL: without the delivery-evidence erasure it is left behind', async () => {
+    const x = await world();
+    await rewrite(REACH, '  DELETE FROM voice_private.distribution_delivery_evidence d WHERE d.user_id = u AND d.package_id = ANY (v_packages);\n', '');
+    await deleteConversation(x.user, x.session);
+    assert.equal((await held(x)).deliveryEvidence, 2, 'disabled: the evidence of deleted packages stays');
+  });
+
+  await scenario('N6 NEGATIVE CONTROL: without the re-arm generalisation a run held by PUBLIC and VOICE stays held after the call ends', async () => {
+    const x = await world();
+    await independentArtifact(x);
+    const live = await callRecording(x.user, x.session, { live: true });
+    await revert(REARMABLE);
+    await revert(REARM);
+    const { run, end } = await deleteConversation(x.user, x.session);
+    assert.deepEqual(end.residue_classes, ['PUBLIC', 'VOICE']);
+    await endCall(live.call);
+    await finaliseRecording(live.recording);
+    assert.equal((await workerCycle()).includes(run), false, 'disabled: never re-armed');
+    await owner();
+    assert.equal(await count('SELECT count(*) FROM voice_private.recordings WHERE session_id = $1', [x.session]), 2, 'disabled: the recordings stay');
+  });
+
+  await scenario('N7 NEGATIVE CONTROL: outside the reach the four Public guards refuse the same DELETE', async () => {
+    const x = await world();
+    await owner();
+    const [{ mv }] = await rows('SELECT id mv FROM public.publication_package_manifest_versions WHERE experience_id = $1', [x.experience]);
+    const attempts = async () => {
+      await rejected(() => q('DELETE FROM public.public_experience_lifecycle_events WHERE experience_id = $1', [x.experience]), ['55000']);
+      await rejected(() => q('DELETE FROM public.publication_package_item_provenance WHERE manifest_version_id = $1', [mv]), ['55000']);
+      await rejected(() => q('DELETE FROM public.public_identity_commands WHERE actor_user_id = $1', [x.user]), ['55000']);
     };
-    await revise({ kind: 'MERGE', author: 'RECONCILIATION', thread: f.w.T4, related: f.w.T1, evidence: randomUUID() });
-    await revise({ kind: 'RETIREMENT', thread: f.w.T3 });                          // a topic in an owner deletion's closure
-    await revise({ kind: 'RETIREMENT', thread: f.w.T1 });
-    await revise({ kind: 'NAME', thread: f.w.T1, name: 'اسم مصحح', session: f.w.S2 }); // resting on a deleted conversation
-    await revise({ kind: 'NAME', thread: f.w.T4, name: 'اسم آخر', session: f.w.S1 });
-    await revise({ kind: 'READING_VERSION', thread: f.w.T1, reading: f.w.R4 });   // a derived-barred Reading
-    await revise({ kind: 'READING_VERSION', thread: f.w.T1, reading: f.w.R1 });
-    await revise({ kind: 'REATTRIBUTION', thread: f.w.T1, cu: f.w['T1:unit'] });  // a marked unit
-    const readable = (await one("SELECT pg_get_functiondef('cognition_private.revision_readable_v1(uuid)'::regprocedure) d")).d;
-    assert.match(readable, /subject_barred_v1/u, 'the 0253 read fence reads the one bar');
-    await q(readable.replace(/cognition_private\.(subject_barred_v1|reading_barred_v1)\(/gu, `${SCRATCH}.$1(`)
-      .replace('FUNCTION cognition_private.revision_readable_v1', `FUNCTION ${SCRATCH}.revision_readable_v1`));
-    const verdicts = await rows(`SELECT r.revision_kind k, cognition_private.revision_readable_v1(r.id) n, ${SCRATCH}.revision_readable_v1(r.id) o
-        FROM cognition_private.understanding_revisions r WHERE r.user_id = $1`, [f.u]);
-    assert.equal(verdicts.length, 8);
-    for (const v of verdicts) assert.equal(v.n, v.o, `${v.k}: readable alike through both bars`);
-    assert.ok(verdicts.some((v) => v.n === false) && verdicts.some((v) => v.n === true), 'some revisions are barred, some are not');
-    // The projections read through the one fence: the readable correction is current, the barred one is not.
-    const names = Object.fromEntries((await rows('SELECT thread_id, name_text FROM cognition_private.current_thread_names_v1() WHERE user_id = $1', [f.u]))
-      .map((r) => [r.thread_id, r.name_text]));
-    assert.equal(names[f.w.T4], 'اسم آخر', 'the readable NAME is current');
-    assert.notEqual(names[f.w.T1], 'اسم مصحح', 'the NAME resting on a deleted conversation is not read');
-    assertEquivalent(await equivalence([f.u, f.v], f.ids, f.sessions), 'with revisions in the ledger');
+    await q("SELECT set_config('cognition.replay_reach', txid_current()::text, true)");
+    await attempts();                                   // the reach's setting alone
+    await q("SELECT set_config('cognition.erasure', txid_current()::text, true)");
+    await attempts();                                   // and an erasure's setting, without the Personal erasure gate
+    await q("SELECT set_config('cognition.replay_reach', '', true)");
+    await q("SELECT set_config('cognition.erasure', '', true)");
+    assert.ok((await held(x)).lifecycle > 0, 'nothing was deleted');
   });
 
-  await scenario('P1 NULL inputs: knowledge_item_barred_v1 fails CLOSED on a missing id; NULL never bars a real item', async () => {
-    const f = await fixedWorld();
-    for (const k of ITEM_KINDS) {
-      assert.equal((await one('SELECT cognition_private.knowledge_item_barred_v1($1, $2, NULL, NULL) b', [f.u, k])).b, true, `${k}: a missing id is barred`);
-      // The old bar answered false (admitted) for a missing Memory / topic id and NULL for a missing Reading id: where the two
-      // differ on NULL the new bar is the stricter one - it never admits what the old one barred.
-      const old = (await one(`SELECT ${SCRATCH}.knowledge_item_barred_v1($1, $2, NULL, NULL) b`, [f.u, k])).b;
-      assert.ok(old === null || typeof old === 'boolean', `${k}: the old answer is read`);
-    }
-    assert.equal((await one("SELECT cognition_private.knowledge_item_barred_v1($1, 'EPISODE_DIGEST', $2, NULL) b", [f.u, randomUUID()])).b, true, 'a digest without its conversation');
-    for (const k of SUBJECT_KINDS) assert.equal((await one('SELECT cognition_private.subject_barred_v1($1, $2, NULL) b', [f.u, k])).b, false);
-    assert.equal((await one('SELECT cognition_private.reading_barred_v1($1, NULL) b', [f.u])).b, false);
-    assert.deepEqual((await rows("SELECT subject_id FROM public.server_cognition_read_filter_v1($1, 'READING', ARRAY[NULL, $2]::uuid[])", [f.u, f.w.R1])).map((r) => r.subject_id), [f.w.R1]);
-  });
-
-  // ------------------------------------------------------------------------------------------------------------ DEC-16
-  const turn = async (u, s) => {
-    await asOwner();
-    await q("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES (gen_random_uuid(), $1, $2, 'USER', 'COMPLETED', 'نص اصطناعي')", [s, u]);
-  };
-  const owed = async (u, resp) => Number((await one("SELECT count(*) n FROM cognition_private.decision_records WHERE user_id = $1 AND responsibility = $2 AND outcome = 'HELD_OWED'", [u, resp])).n);
-  const claimFor = async (u) => (await rows("SELECT * FROM public.server_claim_knowledge_index_work_v1('text-embedding-3-small', 768, 60, 64)")).filter((r) => r.user_id === u);
-  const search = async (u, w) => rows(searchSql('public'), searchArgs(u, w));
-  const fail = (u, mode) => one('SELECT * FROM public.server_record_cognitive_failure_v1($1, $2::jsonb)', [u, JSON.stringify({ responsibility: 'RETRIEVAL', mode, decisionKind: 'REPLY_READING_RETRIEVAL', reasonCode: 'RETRIEVAL_FAILED', subjectIds: [] })]);
-
-  await scenario('D1 LEGACY: no mode row = LEGACY; the unified path answers nothing; the legacy read path (v5) reads', async () => {
-    const f = await fixedWorld();
-    assert.deepEqual(await one('SELECT * FROM public.server_reply_retrieval_mode_v1($1)', [f.u]), { responsibility: 'RETRIEVAL', mode: 'LEGACY' });
-    assert.equal((await search(f.u, f.w)).length, 0, 'LEGACY: the unified search answers nothing');
-    assert.equal((await rows(workSql('public'), [f.u])).length, 0, 'LEGACY: no index work');
-    assert.equal((await claimFor(f.u)).length, 0, 'LEGACY: never claimed');
-    const v5 = await asPersonRows(f.u, 'SELECT id FROM public.get_my_reading_context_v5($1, ARRAY[\'ww\'], NULL, NULL, NULL, 8)', [f.w.S1]);
-    for (const r of v5) assert.equal((await one('SELECT cognition_private.reading_barred_v1($1, $2) b', [f.u, r.id])).b, false, 'v5 offers no barred Reading');
-  });
-
-  await scenario('D2 HELD: reads continue on the current projection, nothing is written (no claim, no vector, no owed record for RETRIEVAL)', async () => {
-    const f = await fixedWorld();
-    await setMode(f.u, 'RETRIEVAL', 'ACTIVE');
-    assert.ok((await search(f.u, f.w)).length > 0, 'ACTIVE reads');
-    assert.equal((await claimFor(f.u)).length > 0, true, 'ACTIVE: the index work is claimed for RETRIEVAL');
-    await setMode(f.u, 'RETRIEVAL', 'HELD');
-    await setMode(f.u, 'INTERPRETATION', 'ACTIVE');
-    await setMode(f.u, 'INTERPRETATION', 'HELD');
-    assert.deepEqual(await one('SELECT * FROM public.server_reply_retrieval_mode_v1($1)', [f.u]), { responsibility: 'RETRIEVAL', mode: 'HELD' });
-    assert.equal((await search(f.u, f.w)).length, 0, 'HELD: the unified search answers nothing (the consumer reads v5)');
-    assert.equal((await claimFor(f.u)).length, 0, 'HELD: never claimed');
-    const [item] = await rows("SELECT item_id, content_sha256 FROM cognition_private.knowledge_items_v1($1, 'READING', $2)", [f.u, f.w.R1]);
-    const vec = `{${Array.from({ length: 768 }, (_, i) => ((i % 7) + 1) / 10).join(',')}}`;
-    assert.equal((await one(`SELECT outcome FROM public.server_record_knowledge_embedding_v1($1, 'RETRIEVAL', 1, 'READING', $2, 'text-embedding-3-small', 768, $3, $4::real[])`,
-      [f.u, item.item_id, item.content_sha256, vec])).outcome, 'NOT_ACTIVE', 'HELD: no vector is written');
-    const v5 = await asPersonRows(f.u, 'SELECT id FROM public.get_my_reading_context_v5($1, ARRAY[\'ww\'], NULL, NULL, NULL, 8)', [f.w.S1]);
-    assert.ok(Array.isArray(v5), 'HELD: the current projection is still read');
-    await turn(f.u, f.w.S1);
-    assert.equal(await owed(f.u, 'RETRIEVAL'), 0, 'HELD retrieval owes nothing');
-    assert.equal(await owed(f.u, 'INTERPRETATION'), 1, 'a HELD judging responsibility still owes the turn');
-  });
-
-  await scenario('D3 the automatic hold: three retrieval failures within the hour put RETRIEVAL in HELD; nothing is listed as owed', async () => {
-    const f = await fixedWorld();
-    await setMode(f.u, 'RETRIEVAL', 'SHADOW');
-    assert.equal((await fail(f.u, 'SHADOW')).held, false);
-    assert.equal((await fail(f.u, 'SHADOW')).held, false);
-    const third = await fail(f.u, 'SHADOW');
-    assert.deepEqual([third.mode, third.held], ['HELD', true], 'held on the third failure');
-    assert.equal((await rows("SELECT * FROM public.server_owed_cognitive_work_v1($1, 'RETRIEVAL', 50)", [f.u])).length, 0, 'retrieval failures owe nothing');
-  });
-
-  await scenario('D4 separation: holding INTERPRETATION does not stop retrieval; holding RETRIEVAL does', async () => {
-    const f = await fixedWorld();
-    await setMode(f.u, 'RETRIEVAL', 'ACTIVE');
-    await setMode(f.u, 'INTERPRETATION', 'ACTIVE');
-    await setMode(f.u, 'INTERPRETATION', 'HELD');
-    assert.ok((await search(f.u, f.w)).length > 0, 'INTERPRETATION HELD: retrieval reads');
-    const claimed = await claimFor(f.u);
-    assert.ok(claimed.length > 0 && claimed.every((r) => r.responsibility === 'RETRIEVAL'), 'the index is claimed for RETRIEVAL');
-    await setMode(f.u, 'INTERPRETATION', 'ACTIVE');
-    await setMode(f.u, 'RETRIEVAL', 'HELD');
-    assert.equal((await search(f.u, f.w)).length, 0, 'RETRIEVAL HELD: retrieval stops');
-  });
-
-  await scenario('D5 decision records: a RETRIEVAL decision is recorded content-free', async () => {
-    const f = await fixedWorld();
-    await setMode(f.u, 'RETRIEVAL', 'ACTIVE');
-    const id = (await one('SELECT public.server_record_cognitive_decision_v1($1, $2::jsonb) id', [f.u, JSON.stringify({
-      responsibility: 'RETRIEVAL', mode: 'ACTIVE', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'APPLIED', subjectIds: [f.w.R1] })])).id;
-    assert.ok(id);
-    assert.equal(Number((await one("SELECT count(*) n FROM cognition_private.decision_records WHERE id = $1 AND responsibility = 'RETRIEVAL'", [id])).n), 1);
-  });
-
-  // ------------------------------------------------------------------------------------------------ negative controls
-  const control = (name, fn, from, to) => scenario(name, async () => {
-    const f = await fixedWorld();
-    assertEquivalent(await equivalence([f.u, f.v], f.ids, f.sessions), 'before the weakening');
-    await rewrite(fn, from, to);
-    assert.ok(anyDiff(await equivalence([f.u, f.v], f.ids, f.sessions)) > 0, 'weakened: the equivalence fails');
-  });
-  await control('X1 NEGATIVE CONTROL: the marks dropped from the relation', 'cognition_private.barred_subjects_v1(uuid)',
-    'FROM cognition_private.suppression_marks m WHERE m.user_id = p_user_id', 'FROM cognition_private.suppression_marks m WHERE false');
-  await control('X2 NEGATIVE CONTROL: the owner-deletion closure dropped', 'cognition_private.owner_deletion_closure_v1(uuid)',
-    "WHERE s.user_id = p_user_id AND s.kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')", 'WHERE false');
-  await control("X3 NEGATIVE CONTROL: the closure's origin ignored (a consent-erasure run would bar)", 'cognition_private.owner_deletion_closure_v1(uuid)',
-    "AND r.origin = 'OWNER_DELETION'", '');
-  await control("X4 NEGATIVE CONTROL: a deleted conversation's Readings dropped", 'cognition_private.barred_set_v1(uuid)',
-    "WHERE m.user_id = p_user_id AND m.subject_kind = 'SESSION'", 'WHERE false');
-  await control('X5 NEGATIVE CONTROL: the derived Readings (0249) dropped', 'cognition_private.barred_set_v1(uuid)',
-    'unnest(cognition_private.readings_resting_on_barred_memories_v1(p_user_id))', "unnest('{}'::uuid[])");
-  await control('X6 NEGATIVE CONTROL: the kind map weakened (a Memory item barred through the Reading kind)', 'cognition_private.knowledge_item_bar_kind_v1(text)',
-    "WHEN 'MEMORY_ITEM' THEN 'MEMORY'", "WHEN 'MEMORY_ITEM' THEN 'READING'");
-  await control('X7 NEGATIVE CONTROL: the missing-id fail-closed removed', 'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)',
-    'SELECT cognition_private.knowledge_item_bar_id_v1(p_kind, p_item_id, p_session_id) IS NULL\n      OR EXISTS', 'SELECT EXISTS');
-  await control('X8 NEGATIVE CONTROL: a lineage path dropped (the Reading keys)', 'cognition_private.knowledge_lineage_v1(uuid)',
-    'WHERE k.user_id = p_user_id', 'WHERE false');
-
-  await scenario('X9 NEGATIVE CONTROL: the RETRIEVAL owed exclusion removed - a held retrieval owes the turn', async () => {
-    const f = await fixedWorld();
-    await setMode(f.u, 'RETRIEVAL', 'ACTIVE');
-    await setMode(f.u, 'RETRIEVAL', 'HELD');
-    await turn(f.u, f.w.S1);
-    assert.equal(await owed(f.u, 'RETRIEVAL'), 0);
-    await rewrite('cognition_private.record_held_evidence_owed_v1()', "     AND m.responsibility <> 'RETRIEVAL'", '     AND true');
-    await turn(f.u, f.w.S1);
-    assert.equal(await owed(f.u, 'RETRIEVAL'), 1, 'weakened: an owed record nobody settles is written');
-  });
-
-  await scenario('X10 NEGATIVE CONTROL: retrieval mapped back to INTERPRETATION - holding INTERPRETATION stops retrieval', async () => {
-    const f = await fixedWorld();
-    await rewrite('cognition_private.reply_retrieval_responsibility_v1()', "'RETRIEVAL'::text", "'INTERPRETATION'::text");
-    await setMode(f.u, 'RETRIEVAL', 'ACTIVE');
-    await setMode(f.u, 'INTERPRETATION', 'ACTIVE');
-    await setMode(f.u, 'INTERPRETATION', 'HELD');
-    assert.equal((await claimFor(f.u)).length, 0, 'weakened: the index stops with INTERPRETATION');
-  });
-
-  await scenario('X11 NEGATIVE CONTROL: the automatic hold without RETRIEVAL - three failures leave it running', async () => {
-    const f = await fixedWorld();
-    await setMode(f.u, 'RETRIEVAL', 'SHADOW');
-    await q('DROP TRIGGER cognition_decision_records_hold_on_repeated_failure ON cognition_private.decision_records');
-    await q(`CREATE TRIGGER cognition_decision_records_hold_on_repeated_failure AFTER INSERT ON cognition_private.decision_records FOR EACH ROW
-             WHEN (NEW.outcome = 'FAILED_OWED' AND NEW.mode IN ('SHADOW', 'ACTIVE') AND NEW.responsibility IN ('INTERPRETATION', 'RECONCILIATION',
-                   'CONSOLIDATION', 'STEWARDSHIP', 'READING_FORMATION', 'PICTURE', 'INITIATIVE'))
-             EXECUTE FUNCTION cognition_private.decision_hold_on_failure_v1()`);
-    for (let i = 0; i < 3; i += 1) await fail(f.u, 'SHADOW');
-    assert.equal((await one("SELECT mode FROM public.server_activation_mode_v1($1, 'RETRIEVAL')", [f.u])).mode, 'SHADOW', 'weakened: never held');
+  await scenario('N8 NEGATIVE CONTROL: a new location (Replay id, stored key, Public reference) fails the censuses', async () => {
+    await owner();
+    await q('CREATE TABLE voice_private.isr_c5_probe (replay_version_id uuid, storage_key text)');
+    await q('CREATE TABLE public.isr_c5_probe_ref (experience_id uuid REFERENCES public.public_experiences (id))');
+    assert.deepEqual((await replayCensus()).unclassified, ['voice_private.isr_c5_probe'], 'the Replay census names it');
+    assert.deepEqual((await storageCensus()).unclassified, ['voice_private.isr_c5_probe'], 'the storage census names it');
+    assert.deepEqual((await bridgeCensus()).unclassified, ['isr_c5_probe_ref'], 'the Public census names it');
   });
 }
 
-async function verifyRaces(report) {
-  const section = (name, body) => report.section(name, async () => { await asOwner(); await body(); });
-
-  await section('RACE1 an owner deletion of a Reading commits during retrieval: every read started after the commit excludes it', async () => {
-    for (let k = 0; k < 6; k += 1) {
-      const p = await racePerson(30);
-      const target = p.plain[k];
-      for (const [label, read] of Object.entries(RACE_READS)) {
-        const before = await read(readerB, p);
-        assert.ok(before.includes(target), `${label}: found before`);
-      }
-      const [name, read] = Object.entries(RACE_READS)[k % 3];
-      const r = await race(p, (c) => c.query("SELECT outcome FROM public.server_delete_my_cognitive_subject_v1($1, gen_random_uuid(), 'READING', $2)", [p.u, target])
-        .then((x) => assert.equal(x.rows[0].outcome, 'DELETED')), read);
-      assert.equal(stale(r, [target]), 0, `${name}: no read after the commit contains it`);
-      assert.ok(sawBefore(r, [target]), `${name}: reads before the commit did contain it (the race is real)`);
-      for (const [label, again] of Object.entries(RACE_READS)) assert.ok(!(await again(readerB, p)).includes(target), `${label}: gone`);
-    }
-  });
-
-  await section('RACE2 an owner deletion of a conversation commits during retrieval: its Readings are excluded from every later read', async () => {
-    const p = await racePerson(30);
-    const r = await race(p, (c) => c.query("SELECT outcome FROM public.server_delete_my_cognitive_subject_v1($1, gen_random_uuid(), 'SESSION', $2)", [p.u, p.s2])
-      .then((x) => assert.equal(x.rows[0].outcome, 'DELETED')), RACE_READS.search);
-    assert.equal(stale(r, p.inS2), 0);
-    assert.ok(sawBefore(r, p.inS2));
-  });
-
-  await section('RACE3 a Memory FORGET commits during retrieval: the Readings resting only on it are excluded from every later read', async () => {
-    const p = await racePerson(30);
-    const r = await race(p, (c) => c.query("SELECT outcome FROM public.server_suppress_cognitive_subjects_v1($1, gen_random_uuid(), 'MEMORY', ARRAY[$2]::uuid[])", [p.u, p.m])
-      .then((x) => assert.equal(x.rows[0].outcome, 'SUPPRESSED')), RACE_READS.relation);
-    assert.equal(stale(r, p.onM), 0);
-    assert.ok(sawBefore(r, p.onM));
-  });
-
-  await section('RACE4 a consent WITHDRAWAL commits during retrieval: no later read returns anything; an older snapshot is the only one that may', async () => {
-    await installText();
-    const p = await racePerson(30);
-    assert.equal((await one('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [p.u, TEXT_VERSION])).outcome, 'GRANTED');
-    // A transaction whose snapshot predates the commit (the snapshot model: it began before the commit).
-    await readerB.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-    assert.ok((await RACE_READS.search(readerB, p)).length > 0, 'the old snapshot reads');
-    await writerA.query('SELECT * FROM public.server_withdraw_cognitive_consent_v1($1, gen_random_uuid())', [p.u]);
-    assert.ok((await RACE_READS.search(readerB, p)).length > 0, 'a snapshot taken before the commit still sees its own past');
-    await readerB.query('COMMIT');
-    assert.equal((await RACE_READS.search(readerB, p)).length, 0, 'a new transaction never does');
-    const p2 = await racePerson(30);
-    assert.equal((await one('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [p2.u, TEXT_VERSION])).outcome, 'GRANTED');
-    const r = await race(p2, (c) => c.query('SELECT * FROM public.server_withdraw_cognitive_consent_v1($1, gen_random_uuid())', [p2.u]), RACE_READS.search);
-    assert.equal(stale(r, p2.readings), 0, 'nothing after the withdrawal');
-    assert.ok(sawBefore(r, p2.readings));
-  });
-
-  await section('X12 NEGATIVE CONTROL: a STALE CACHED bar (computed once before the commit and reused) is caught by the race check', async () => {
-    const p = await racePerson(30);
-    const target = p.plain[0];
-    await readerB.query('CREATE TEMP TABLE bar_cache AS SELECT * FROM cognition_private.barred_set_v1($1)', [p.u]);
-    const cached = async (c) => (await c.query(`SELECT i.item_id FROM cognition_private.knowledge_items_v1($1, NULL, NULL) i
-        WHERE NOT EXISTS (SELECT 1 FROM pg_temp.bar_cache b WHERE b.kind = cognition_private.knowledge_item_bar_kind_v1(i.item_kind)
-                            AND b.id = cognition_private.knowledge_item_bar_id_v1(i.item_kind, i.item_id, i.session_id))`, [p.u])).rows.map((x) => x.item_id);
-    const r = await race(p, (c) => c.query("SELECT outcome FROM public.server_delete_my_cognitive_subject_v1($1, gen_random_uuid(), 'READING', $2)", [p.u, target]), cached);
-    await readerB.query('DROP TABLE pg_temp.bar_cache');
-    assert.ok(stale(r, [target]) > 0, 'weakened: the stale bar returns the deleted Reading after the commit');
-  });
-}
-
-runVerifier(LABEL, async (setStage) => {
-  for (const c of [owner, readerB, writerA]) {
-    await c.connect();
-    await c.query("SET lock_timeout = '20s'");
-    await c.query("SET statement_timeout = '300s'");
-  }
-  const report = createScenarioReport(LABEL, { query: q, restore: () => asOwner() });
+runVerifier('0254', async (setStage) => {
+  await rt.client.connect();
+  await q("SET lock_timeout = '10s'");
+  await q("SET statement_timeout = '180s'");
+  await owner();
+  const report = createScenarioReport('0254', { query: q, restore: () => owner() });
+  const gates = async () => JSON.stringify(await rows('SELECT * FROM voice_private.voice_launch_capability_states ORDER BY 1'));
+  const gatesBefore = await gates();
   setStage('catalogue');
-  await verifyCatalogue(report);
+  await catalogue(report);
   setStage('behaviour');
-  await verifyBehaviour(report);
-  setStage('races');
-  try {
-    await verifyRaces(report);
-  } finally {
-    setStage('erasure');
-    await report.section('Z1 erasure: the race persons leave through the governed account erasure; nobody activated; the catalogue empty', async () => {
-      await asOwner();
-      const ids = [...persons];
-      await erasePersons();
-      assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.activation_modes WHERE user_id = ANY ($1::uuid[])', [ids])).n), 0);
-      assert.equal(Number((await one('SELECT count(*) n FROM public.hypotheses WHERE user_id = ANY ($1::uuid[])', [ids])).n), 0);
-      assert.equal(Number((await one("SELECT count(*) n FROM cognition_private.activation_modes WHERE mode <> 'LEGACY'")).n), 0, 'every person LEGACY');
-      assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the catalogue is empty');
-    });
-  }
+  await behaviour(report);
+  setStage('after');
+  await report.section('Z after every scenario: nothing was committed', async () => {
+    await owner();
+    assert.equal(await count("SELECT count(*) FROM cognition_private.erasure_runs WHERE origin = 'OWNER_DELETION' AND subject_kind = 'SESSION'"), 0);
+    assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE reason_code = 'COPIES_OUTSIDE_QANDEEL'"), 0);
+    assert.equal(await gates(), gatesBefore, 'the operator gates as they were');
+  });
   report.print();
   report.assertAllPassed();
-}, async () => { for (const c of [owner, readerB, writerA]) await c.end().catch(() => undefined); });
+}, () => rt.client.end().catch(() => undefined));

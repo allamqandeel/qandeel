@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
+import { recordSensitiveInferenceRejections } from '../cognition/sensitive-inference-decisions';
 import { EvidenceService } from '../memory/evidence.service';
 import { HypothesisService } from './hypothesis.service';
 import type { HypothesisRecord } from './hypothesis.types';
@@ -14,6 +16,8 @@ export class HypothesisGenerationService {
   constructor(
     private readonly evidence: EvidenceService,
     private readonly hypotheses: HypothesisService,
+    // ISR-01 B-4: where the sensitive-inference refusals are counted (content-free decision records); absent in unit tests.
+    @Optional() private readonly cognition?: CognitionGateService,
   ) {}
 
   async generate(
@@ -68,6 +72,9 @@ export class HypothesisGenerationService {
       active.add(hypothesisCollisionKey(proposal.statement, proposal.scope));
     }
 
+    // ISR-01 B-4: each refused sensitive inference is counted in the decision records (codes only; never the text).
+    const sensitive = rejected.filter((item) => item.reason === 'SENSITIVE_INFERENCE_NOT_STATED').length;
+    if (sensitive > 0) await recordSensitiveInferenceRejections(this.cognition, userId, 'READING_FORMATION', sensitive);
     return { accepted, rejected };
   }
 

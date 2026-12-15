@@ -9,6 +9,10 @@
 //     and a topic the person already has; it never merges, splits or re-identifies a topic, and nothing requires one.
 // The proposal is NORMALISED, never refused (amendment R-1): a name that cannot be shown is dropped to null, and a
 // relation that names no known topic or no known kind is dropped, each with a content-free repair code.
+// ISR-01 B-4 (sensitive inference, 2026-12-15): a name that names a sensitive matter the person's own words in the
+// conversation do not state is dropped the same way (TOPIC_NAME_SENSITIVE_NOT_STATED): the person's own words name the
+// topic instead (MAP-VISUAL-REFRESH-01 §6.4's SENSITIVE_CATEGORY_NOT_STATED, for the establishment's name).
+import { checkSensitiveInference, TOPIC_NAME_SENSITIVE_REPAIR } from '../cognition/sensitive-inference';
 
 
 /** One of the person's existing topics, as the establishment judgement sees it: an opaque ref and the person's words. */
@@ -70,10 +74,16 @@ export function readThreadUnderstanding(
   topicName: unknown,
   relatedTopics: unknown,
   knownTopics: readonly KnownTopic[],
+  /** ISR-01 B-4: the person's own committed words of the conversation the name was formed from (USER units only). */
+  personWords: readonly string[] = [],
 ): ThreadUnderstandingProposal {
   const repairs: string[] = [];
-  const name = topicNameOf(topicName);
+  let name = topicNameOf(topicName);
   if (name === null && topicName !== null && topicName !== undefined) repairs.push('TOPIC_NAME_DROPPED');
+  if (name !== null && checkSensitiveInference([name], personWords).outcome === 'REJECTED') {
+    name = null;
+    repairs.push(TOPIC_NAME_SENSITIVE_REPAIR);
+  }
   const known = new Set(knownTopics.map((topic) => topic.topicRef));
   const seen = new Set<string>();
   const relations: RelatedTopicProposal[] = [];

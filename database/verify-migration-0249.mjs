@@ -51,7 +51,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { CAPTURE_CORE_V6, CAPTURE_V6, FINALIZE_CORE_V2, FINALIZE_V2, FORGET_ATOMICITY_MARK, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { dryRunForgetTombstones } from './isr-01-dec12-forget-tombstones.mjs';
-import { reverse0254, setBasedBar0254Applied } from './isr-01-0254-anchor.mjs';
+import { reverse0256, setBasedBar0256Applied } from './isr-01-0256-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -333,18 +333,25 @@ async function catalogue(report) {
     assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
       AND p.proname IN ('server_record_person_deletions_v1', 'server_pending_person_deletions_v1')`), [], '0244\'s after-commit entry points are dropped');
     assert.equal(await count('SELECT count(*) FROM cognition_private.pending_person_deletions_v1(NULL, NULL)'), 0, 'no committed FORGET is unbound');
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0254 is
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0256 is
     // applied both primitives are defined over the set-based relation barred_set_v1, which carries 0249's marked line once; the
-    // pin then holds for the live body with exactly 0254's counted edit undone.
-    const setBased = await setBasedBar0254Applied(rows);
+    // pin then holds for the live body with exactly 0256's counted edit undone.
+    const setBased = await setBasedBar0256Applied(rows);
     if (setBased) {
       const { prosrc } = await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', ['cognition_private.barred_set_v1(uuid)']);
       assert.match(withoutForgetAtomicityLine(prosrc), /barred_subjects_v1\(p_user_id\)/u, 'barred_set_v1: exactly one marked line (the derived Readings)');
     }
     for (const [fn, pin] of [[READING_BARRED, PIN_READING_BARRED], [BARRED_IDS, PIN_BARRED_IDS]]) {
       const live = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
-      const prosrc = setBased ? reverse0254(live.replace(/\r\n/gu, '\n'), fn) : live;
-      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(prosrc)])).h;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0256
+      // is applied the body before 0256 is the live body with exactly 0256's counted edit undone; the rest is checked as before.
+      const prosrc = setBased ? reverse0256(live.replace(/\r\n/gu, '\n'), fn) : live;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255
+      // appends one marked line to each primitive (a Reading excluded as an unstated sensitive inference is barred); that line
+      // is removed before the pin, so the pin still proves 0236's body + 0247's edit + 0249's one marked line exactly.
+      const lines0255 = prosrc.replace(/\r\n/gu, '\n').split('\n');
+      assert.ok(lines0255.filter((l) => l.includes('ISR-01 0255 B-4')).length <= 1, `${fn}: at most one 0255 line`);
+      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(lines0255.filter((l) => !l.includes('ISR-01 0255 B-4')).join('\n'))])).h;
       assert.ok(h === pin || (fn === BARRED_IDS && h === PIN_BARRED_IDS_AFTER_0247), `${fn}: 0236's body (with 0247's counted edit where present) plus exactly one marked line`);
       assert.match(prosrc, /readings_resting_on_barred_memories_v1\(p_user_id\)/u);
     }
@@ -739,9 +746,9 @@ async function controls(report) {
     assert.deepEqual(await read(), [], 'with 0249: barred at once');
     await q('BEGIN');
     try {
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0254 is applied the
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0256 is applied the
       // marked line lives once, in barred_set_v1, which both primitives and the read filter read; the same weakening removes it there.
-      const fence = (await setBasedBar0254Applied(rows)) ? ['cognition_private.barred_set_v1(uuid)'] : [READING_BARRED, BARRED_IDS];
+      const fence = (await setBasedBar0256Applied(rows)) ? ['cognition_private.barred_set_v1(uuid)'] : [READING_BARRED, BARRED_IDS];
       for (const fn of fence) await rewrite(fn, (d) => d.split('\n').filter((line) => !line.includes(FORGET_ATOMICITY_MARK)).join('\n'));
       assert.deepEqual(await read(), [onlyOnM], 'without the marked lines the derived Reading is supplied until the worker\'s cycle');
     } finally { await q('ROLLBACK'); }

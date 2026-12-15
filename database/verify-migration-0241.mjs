@@ -51,7 +51,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { RESPONSIBILITIES_0254, setBasedBar0254Applied } from './isr-01-0254-anchor.mjs';
+import { RESPONSIBILITIES_0256, setBasedBar0256Applied } from './isr-01-0256-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ }); // the owner: fixtures, operator acts
@@ -300,8 +300,8 @@ async function catalogue(report) {
       assert.equal(p, false, `${role} on the policy`);
     }
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-16, 2026-12-15; a declared re-anchor): once
-    // 0254 is applied RETRIEVAL is its own responsibility with its own policy row at the same conservative default.
-    const declared = (await setBasedBar0254Applied(rows)) ? RESPONSIBILITIES_0254 : RESPONSIBILITIES;
+    // 0256 is applied RETRIEVAL is its own responsibility with its own policy row at the same conservative default.
+    const declared = (await setBasedBar0256Applied(rows)) ? RESPONSIBILITIES_0256 : RESPONSIBILITIES;
     assert.deepEqual(await rows('SELECT responsibility, failure_threshold, window_seconds, reason FROM cognition_private.activation_hold_policy ORDER BY responsibility'),
       [...declared].sort().map((r) => ({ responsibility: r, failure_threshold: 3, window_seconds: 3600, reason: 'CONSERVATIVE_DEFAULT' })),
       'one row per responsibility at the conservative default: three failures within one hour');

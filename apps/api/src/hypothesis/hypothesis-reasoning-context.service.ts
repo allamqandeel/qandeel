@@ -51,7 +51,7 @@ export class HypothesisReasoningContextService {
     const retrieval: Promise<ReplyRetrievalMode> | null = turn === undefined || !this.unified ? null : this.unified.replyRetrievalMode(userId);
     const meaning: ReadingQueryOutcome | null = turn === undefined || !this.queryEmbedding ? null : await this.queryEmbedding.embedQuery(turn.content);
     const mode: ReplyRetrievalMode = retrieval === null ? 'LEGACY' : await retrieval;
-    // ISR-01 DEC-16 (0254): under ACTIVE the read is RETRIEVAL's decision - recorded (content-free) when it answers, recorded
+    // ISR-01 DEC-16 (0256): under ACTIVE the read is RETRIEVAL's decision - recorded (content-free) when it answers, recorded
     // as RETRIEVAL's failure when it throws (the error itself is unchanged).
     const unified = turn === undefined || mode !== 'ACTIVE' ? null
       : await this.hypotheses.listUnifiedReadingContext(token, turn.sessionId, unifiedTermsOf(turn.content), MAX_UNIFIED_RETRIEVAL_LIMIT,
