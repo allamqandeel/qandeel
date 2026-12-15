@@ -47,6 +47,8 @@
 //       commit is the only reader that may still see it (the snapshot model; a new transaction never does)
 //   X15 / X16 NEGATIVE CONTROLS (0256): the open-run kept items dropped from the closure relation; the open-run condition
 //       dropped (a detached kept item stays barred); X17: the reply's topic names without the bar
+//   X18 NEGATIVE CONTROL: 0249's derived Readings with the Memory probe broken (no Memory found by id: a Reading with a
+//       live support would be derived-barred) - the probe 0259 adds must find exactly the Memories the text join found
 //   X13 / X14 NEGATIVE CONTROLS (0255): the excluded-Reading branch dropped from the relation; the excluded-name rule dropped
 //       from the unbarred items - each caught by the equivalence
 //   X1..X12 NEGATIVE CONTROLS (each an in-place weakening, rolled back): each bar reason dropped from the relation (marks,
@@ -87,9 +89,10 @@ const EXPECTED_EDITED = [
   'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', 'qandeel_reply_intent_private.topic_names_v1(uuid)',
   'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', 'cognition_private.reply_retrieval_responsibility_v1()', 'public.server_record_cognitive_failure_v1(uuid,jsonb)',
   'public.server_owed_cognitive_work_v1(uuid,text,integer)', 'cognition_private.record_held_evidence_owed_v1()',
+  'cognition_private.readings_resting_on_barred_memories_v1(uuid)',
 ];
-// The old chain re-derived beside the live one: the B-1 functions 0259 edits, and the one unchanged function of the chain
-// that calls them (0249's derived Readings call subject_barred_v1), so the OLD chain is old end to end.
+// The old chain re-derived beside the live one: the B-1 functions 0259 edits, and 0249's derived Readings (which call
+// subject_barred_v1, and whose Memory probe 0259 adds - reversed too), so the OLD chain is old end to end.
 const OLD_CHAIN = [...EXPECTED_EDITED.slice(0, 13), 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'];
 const TOPIC_NAMES = 'qandeel_reply_intent_private.topic_names_v1(uuid)';
 const nameOf = (sig) => sig.replace(/\(.*$/u, '').replace(/^[a-z_]+\./u, '');
@@ -872,6 +875,8 @@ async function verifyBehaviour(report) {
     "AND r.state IN ('PENDING', 'EXPANDED')", '');
   await control("X17 NEGATIVE CONTROL: the reply's topic names without the bar", 'qandeel_reply_intent_private.topic_names_v1(uuid)',
     "WHERE NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'THREAD' AND b.id = t.id)", 'WHERE true');
+  await control("X18 NEGATIVE CONTROL: the derived Readings' Memory probe (0259) broken", 'cognition_private.readings_resting_on_barred_memories_v1(uuid)',
+    'THEN substr(e, 8)::uuid END', 'THEN NULL::uuid END');
   await control('X14 NEGATIVE CONTROL: the excluded-name rule (0255) dropped from the unbarred items', 'cognition_private.unbarred_knowledge_items_v1(uuid)',
     "WHERE i.item_kind = 'TOPIC_NAME_GIST' AND x.user_id = p_user_id", "WHERE false AND x.user_id = p_user_id");
 

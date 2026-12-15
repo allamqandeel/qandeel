@@ -62,6 +62,10 @@
 -- and one reader that did not bar at all (a pre-existing gap package c2 reported): the reply's topic names
 --   qandeel_reply_intent_private.topic_names_v1 (0253) a barred topic is no longer named to the reply (one anti-join)
 -- 0256 (c2, DEC-14 K5): a kept topic / Memory is barred while its deletion run is open - a branch of the closure relation.
+-- And the one per-row join left INSIDE the relation (measured: 63 s of the 50k bar): 0249's derived Readings matched each
+-- evidence id against the person's Memories by text (`e = 'memory:' || m.id::text`, a scan of the Memories per evidence id).
+--   cognition_private.readings_resting_on_barred_memories_v1 (0249) the same join, plus the Memory's id read from the
+--                                               evidence id - an index probe; the text equality is kept, so the rows are identical
 -- Left per row (reported): 0256's conversations page (subject_barred_v1 per listed conversation, a paginated page; its
 -- marked line is kept byte-identical, so it is not edited here) and the topic page's one check of its own topic.
 -- Everything else is unchanged and already reads the relation through the per-item functions or barred_ids_v1 (v5, the
@@ -337,6 +341,18 @@ $e$,
   SELECT EXISTS (SELECT 1 FROM cognition_private.paused_lineage_items_v1(p_user_id) p WHERE p.item_kind = p_kind AND p.item_id = p_item_id)
 $e$)));
 
+-- 3-x. 0249's derived Readings: the live-support check probes the Memory by its id (the evidence id carries it) instead of
+-- scanning the person's Memories per evidence id. The text equality stays, so a match is exactly the old match: a canonical
+-- id is lower-case, and an evidence id that is not 'memory:' + a lower-case canonical id matched no Memory before either.
+SELECT pg_temp.isr01_0259_edit('cognition_private.readings_resting_on_barred_memories_v1(uuid)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$JOIN public.memories m ON m.user_id = p_user_id AND e = 'memory:' || m.id::text
+$e$,
+    'to', $e$JOIN public.memories m ON m.user_id = p_user_id AND e = 'memory:' || m.id::text
+                         -- ISR-01 (0259, B-1): the Memory probed by the id its evidence id carries (an index probe, same rows).
+                         AND m.id = CASE WHEN e ~ '^memory:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN substr(e, 8)::uuid END
+$e$)));
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. THE READERS THAT BARRED PER ITEM, SET-BASED (counted edits; every other line, earlier edits included, byte-identical)
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -500,6 +516,7 @@ BEGIN
   -- inference (0255, its marked comment kept verbatim).
   v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_set_v1(uuid)'::regprocedure);
   IF strpos(v_src, 'cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) r(id) UNION ALL -- ISR-01 0249 DEC-11: derived Readings') = 0
+     OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'::regprocedure), 'THEN substr(e, 8)::uuid END') = 0
      OR strpos(v_src, '''CONVERSATION_SESSION:'' || m.subject_id::text') = 0 OR strpos(v_src, 'cognition_private.barred_subjects_v1(p_user_id)') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_subjects_v1(uuid)'::regprocedure), 'cognition_private.suppression_marks m') = 0
      OR strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.barred_subjects_v1(uuid)'::regprocedure), 'cognition_private.owner_deletion_closure_v1(p_user_id)') = 0

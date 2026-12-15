@@ -1833,7 +1833,7 @@ jobs:
       # fixture world carrying every bar reason and on 24 seeded random worlds; the readers byte-identical under every consent
       # state; deletion / FORGET / consent races over two connections (no read started after the commit sees the item).
       # DEC-16: RETRIEVAL its own responsibility (LEGACY / SHADOW / ACTIVE / HELD, the automatic hold, decision records, owes
-      # nothing). Seventeen negative controls.
+      # nothing). Eighteen negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0259) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:set-based-bar
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
