@@ -6,7 +6,9 @@
  * them word for word before this can close.
  *
  * Plain and honest, and nothing more than what is true: the item is deleted, and the deletion cannot be undone. A
- * conversation's confirmation also says that what QANDEEL understood only from it goes with it. No legal text is restated
+ * conversation's confirmation also says that what QANDEEL understood only from it goes with it. The open conversation's
+ * own confirmation (ISR-01 Final Corrective Round, DEC-15) also says that it ends: the conversation, and a call on it, close
+ * through the server's own end path before the deletion. No legal text is restated
  * here (what a deletion cannot recall from an external provider belongs to the consent text), no success sentence is
  * drawn (the item simply leaves the screen), and nothing promises more.
  *
@@ -22,8 +24,8 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const UNDERSTANDING_DELETION_COPY_GATE = {
-  status: 'PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D): 6 new rows PROPOSED; 4 rows REUSE approved wording',
-  proposed: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm'],
+  status: 'PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D): 7 new rows PROPOSED (deleteOpenConversationConfirm: DEC-15); 4 rows REUSE approved wording',
+  proposed: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm'],
   approved: [],
   reused: ['confirm', 'cancel', 'failed', 'tryAgain'],
 } as const;
@@ -38,6 +40,8 @@ export interface UnderstandingDeletionCopy {
   /** The act on a conversation's catalog row (its accessible name; the visible word is `confirm`). */
   readonly deleteConversation: string;
   readonly deleteConversationConfirm: string;
+  /** ISR-01 Final Corrective Round (DEC-15): the confirmation for the conversation open now, which ends before it is deleted. */
+  readonly deleteOpenConversationConfirm: string;
   /** The confirming act. REUSED. */
   readonly confirm: string;
   readonly cancel: string;
@@ -56,6 +60,7 @@ const AR: Proposed = Object.freeze({
   deleteReadingConfirm: 'حذف هذه القراءة؟ لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate
   deleteConversation: 'حذف المحادثة', // PROPOSED — not approved — Product Copy Gate
   deleteConversationConfirm: 'حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate
+  deleteOpenConversationConfirm: 'هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // PROPOSED — not approved — Product Copy Gate (DEC-15)
 });
 
 const EN: Proposed = Object.freeze({
@@ -65,6 +70,7 @@ const EN: Proposed = Object.freeze({
   deleteReadingConfirm: "Delete this Reading? This can't be undone.", // PROPOSED — not approved — Product Copy Gate
   deleteConversation: 'Delete conversation', // PROPOSED — not approved — Product Copy Gate
   deleteConversationConfirm: "Delete this conversation? What QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate
+  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what QANDEEL understood only from it is deleted with it. This can't be undone.", // PROPOSED — not approved — Product Copy Gate (DEC-15)
 });
 
 /** The copy for one Product language. There is no default language. */

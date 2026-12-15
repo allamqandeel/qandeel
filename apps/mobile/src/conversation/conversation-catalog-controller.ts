@@ -123,7 +123,9 @@ export function createConversationCatalogController(options: ConversationCatalog
     },
     async deleteConversation(sessionId) {
       const send = options.transport.deleteConversation;
-      if (!live() || send === undefined || sessionId === state.currentSessionId) return 'FAILED';
+      // ISR-01 Final Corrective Round (DEC-15): the open conversation too, once the person confirmed it; the server ends it
+      // (and a call on it) through its own end path before the deletion, and the surface then leaves it for a new one.
+      if (!live() || send === undefined) return 'FAILED';
       const result = await deletions.delete('conversations', sessionId, (_target, id, commandId) => send.call(options.transport, id, commandId));
       if (result !== 'DELETED' || !live()) return result;
       deleted.add(sessionId);
