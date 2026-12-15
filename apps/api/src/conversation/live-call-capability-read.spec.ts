@@ -7,6 +7,8 @@ const A = '00000000-0000-4000-8000-0000000000a1';
 const B = '00000000-0000-4000-8000-0000000000a2';
 const S1 = '00000000-0000-4000-8000-0000000000b1';
 const S2 = '00000000-0000-4000-8000-0000000000b2';
+// ISR-01 integration (DEC-11, A1-P4): a LAST_KNOWN_GOOD reading keeps the capability states and names no topic.
+const stale = (capabilities: { readonly states: unknown; readonly topics: readonly string[] }) => ({ states: capabilities.states, topics: [] });
 const read = (introductions: boolean) => ({
   outcome: 'READ' as const,
   capabilities: { states: capabilityStates({ sharedInvitation: true, sharedBirth: true, replayCreation: true, voiceNotes: true, liveCall: true, introductions, publicEntry: false }), topics: ['T'] },
@@ -56,7 +58,7 @@ describe('RECOVERY-01 Task 9.1 v1.4 §4: the live call capability read', () => {
     reader.calls[0]!.answer(read(true));
     await first;
     // Slow: not answered within the bound.
-    expect(await subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 })).toEqual({ capabilities: read(true).capabilities, source: 'LAST_KNOWN_GOOD' });
+    expect(await subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 })).toEqual({ capabilities: stale(read(true).capabilities), source: 'LAST_KNOWN_GOOD' });
     // Failing: a transport failure (FAILED) and a thrown error alike.
     const failed = subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 });
     await flush();
@@ -136,7 +138,7 @@ describe('RECOVERY-01 Task 9.1 v1.4 §4: the live call capability read', () => {
     const next = subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 });
     await flush();
     reader.calls[2]!.answer({ outcome: 'FAILED' });
-    expect(await next).toEqual({ capabilities: read(false).capabilities, source: 'LAST_KNOWN_GOOD' });
+    expect(await next).toEqual({ capabilities: stale(read(false).capabilities), source: 'LAST_KNOWN_GOOD' });
     // And a healthy read is READ again.
     const healthy = subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 });
     await flush();
@@ -178,5 +180,23 @@ describe('RECOVERY-01 Task 9.1 v1.4 §4: the live call capability read', () => {
     await flush();
     reader.calls.at(-1)!.answer({ outcome: 'FAILED' });
     expect((await newer).source).toBe('LAST_KNOWN_GOOD');
+  });
+});
+
+describe('ISR-01 DEC-11 / A1-P4: a stale reading never names a topic', () => {
+  it('the fallback after a failed read keeps the states and drops the topics the fresh read had named', async () => {
+    const reader = new Reader();
+    const subject = new CallCapabilityRead(reader.fn, CALL_CAPABILITY_READ, () => 0, null);
+    const first = subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 });
+    await flush();
+    reader.calls[0]!.answer(read(true));
+    expect((await first).capabilities.topics).toEqual(['T']);
+    const next = subject.forTurn({ userId: A, accessToken: 'tok-a', sessionId: S1 });
+    await flush();
+    reader.calls[1]!.answer({ outcome: 'FAILED' });
+    const fallback = await next;
+    expect(fallback.source).toBe('LAST_KNOWN_GOOD');
+    expect(fallback.capabilities.states).toEqual(read(true).capabilities.states);
+    expect(fallback.capabilities.topics).toEqual([]);
   });
 });
