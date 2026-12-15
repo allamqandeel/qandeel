@@ -372,6 +372,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-24` | ISR-01 Provider Refusal Classification Residue (`0260`): the LEGACY Semantic Chain Records a Consent Refusal as `PROVIDER_REJECTED`, and Live Attention Backs Off on It as `PROVIDER_FAILED` | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-25` | ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8229,24 +8230,62 @@ Tombstoned under BG-08.
 
 ---
 
+### `QAN-BL-INTEL-26` — ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 Closure, the G2 Final Acceptance Directions item INTEL-25 (migration
+  `0266`): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row for `0266`. Reported by its implementing
+  package (d8) and admitted under BG-06, after the identifier was checked free.
+- **Finding.** `0266` closes the last bar-free **function** path (the raw as-of projection, now executed by no
+  application role) and refuses a deleted conversation's own session map. The person's own **tables** are a second kind
+  of path. Their row-level security lets the owner read every own row (`user_id = auth.uid()`, for example
+  `conversation_turns_select_own`, `conversation_call_turns_owner_select`, `hypotheses_select_own`,
+  `memories_select_own`), and the policies do not read the bar. A signed-in person who calls the Data API directly can
+  therefore read a deleted conversation's turns, Memories and Readings until its erasure run erases them. A barred item
+  that no run erases (for example a forgotten topic's Reading) stays readable this way for good. The app's API never
+  serves them: its readers apply the bar, and it refuses a deleted conversation.
+- **Why deferred.** This is a change to the policies of the person's own tables, and the API's own owner-scoped reads
+  use those tables. It is not a reader edit. The bar's one definition is a `cognition_private` relation that no
+  application role may execute, so a policy needs a governed definer path and a per-query (not per-row) evaluation. That
+  is a design decision for the Product Owner, not a G2 reader fix. Nothing is activated: every person stays `LEGACY`.
+  The table rows are the person's own.
+- **Anti-duplication.** `QAN-BL-INTEL-21` (per-item read-bar performance), `QAN-BL-INTEL-25` (tombstoned; the readers)
+  and `QAN-BL-PUB-ERASE-01` (public publications) were checked. None holds it.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before the cognitive-analysis consent is activated (an activation blocker).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** One of two outcomes. (a) No barred item, and nothing of a conversation under deletion, is readable
+  by its owner through any table the Data API exposes, proven on real PostgreSQL as `authenticated` with a negative
+  control. (b) The Product Owner records that owner-only table reads are outside the bar, and states the window.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` in the ARC 1 G2 Closure package d8 (2026-12-16; local, effective from the merge of
+its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 71 |
+| `DEFERRED — OWNED` | 72 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 34 |
 | `CLOSED — TOMBSTONE` | 58 |
-| **Total** | **173** |
+| **Total** | **174** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 81 |
+| `HIGH` | 82 |
 | `MEDIUM` | 78 |
 | `LOW` | 12 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure package d8, 2026-12-16; local, effective from the merge of its
+pull request):* 174 items (173 before). Admitted under BG-06 (1, `DEFERRED — OWNED`): `QAN-BL-INTEL-26` (`HIGH`, the
+person's own tables readable without the bar; reported by migration `0266`). None tombstoned or re-owned; no severity
+changed. Counted mechanically from the §4 index, one row per ID: 72 / 10 / 34 / 58 by status, 2 / 82 / 78 / 12 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure package d6, 2026-12-15; local, effective from the merge of its
 pull request):* 173 items (173 before). Tombstoned under BG-08 (2, each was `DEFERRED — OWNED`): `QAN-BL-INTEL-25`
@@ -10901,6 +10940,12 @@ At the closure preparation:
   - `QAN-BL-VOICE-22` (`LOW`): migration `0264`'s resume authority checks consent to the current voice text, and
     refuses `CONSENT_REQUIRED` without it, before any audio reaches the speech provider.
 - **Index after package d6: 173 items; 71 / 10 / 34 / 58 by status, 2 / 81 / 78 / 12 by severity.**
+- **Admitted by the G2 Closure package d8 (BG-06; local, effective from the merge of its pull request), `DEFERRED — OWNED`:**
+  - `QAN-BL-INTEL-26` (`HIGH`; `INTEL-SEMANTIC-REVIEW-01`; before the cognitive-analysis consent is activated): the
+    person's own tables are readable by row-level security through the Data API without the bar. Migration `0266` closed
+    the last bar-free function path and refused a deleted conversation's own map; the table policies are a separate
+    design decision. **Privacy**, not deferred as performance.
+- **Index after package d8: 174 items; 72 / 10 / 34 / 58 by status, 2 / 82 / 78 / 12 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
