@@ -207,8 +207,16 @@ function mapThreadName(raw: unknown, path: string): DisclosedThreadName {
   return { text, source };
 }
 
-/** The origin names the caller's own Session; for a Thread established here it is THIS Session at the establishing SP. */
-function mapThreadOrigin(raw: unknown, path: string, establishedInSession: boolean, establishedSp: number | null): DisclosedThreadOrigin {
+/**
+ * The origin names the caller's own Session; for a Thread established here it is THIS Session at the establishing SP.
+ * ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0256): a topic kept after its founding conversation was deleted has
+ * no origin - JSON null, never a fabricated one - and so can never be "established here".
+ */
+function mapThreadOrigin(raw: unknown, path: string, establishedInSession: boolean, establishedSp: number | null): DisclosedThreadOrigin | null {
+  if (raw === null) {
+    if (establishedInSession) return incoherent(`${path}: a Thread established here has its origin here`);
+    return null;
+  }
   const row = record(raw, path, THREAD_ORIGIN_KEYS);
   const sp = integer(row.sp, `${path}.sp`);
   if (sp < 1) return incoherent(`${path}.sp: a Session Position is at least 1`);

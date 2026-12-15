@@ -45,6 +45,15 @@ describe('E-C at the trust boundary', () => {
     expect(decodeTopicKnowledgePage(pageBody([readingRow(1)], { v1: true }), THREAD, 32)!.nextAfter).toBeUndefined();
   });
 
+  // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0256): a topic kept after its founding conversation was deleted.
+  it('decodes the page of a kept topic whose origin was erased (null); an origin that is neither null nor whole is refused', () => {
+    const body = pageBody([readingRow(1)]);
+    const thread = body.thread as Record<string, unknown>;
+    expect(decodeTopicKnowledgePage({ ...body, thread: { ...thread, origin: null } }, THREAD, 32)).toMatchObject({ thread: { id: THREAD } });
+    expect(decodeTopicKnowledgePage({ ...body, thread: { ...thread, origin: { sessionId: SESSION } } }, THREAD, 32)).toBeNull();
+    expect(decodeTopicKnowledgePage({ ...body, thread: { ...thread, origin: 'x' } }, THREAD, 32)).toBeNull();
+  });
+
   it('keeps a withheld Reading without words, counts its gaps, and keeps its relations', () => {
     const page = decodeTopicKnowledgePage(pageBody([
       readingRow(1, { evidenceChange: 'REVIEW_PENDING', statement: null, openGaps: [{ id: id(90), informationNeeded: null, whyItMatters: null }], relatedReadingIds: [id(2), id(3)] }),

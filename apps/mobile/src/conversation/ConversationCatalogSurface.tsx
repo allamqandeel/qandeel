@@ -7,9 +7,12 @@
  * What a row says is the person's own title, else the person's own first words (the server's excerpt), else the
  * honest «بلا عنوان». No AI name, no invented theme, no count for a name. The row open now is marked, in words.
  *
- * ISR-01 S1-D: every row but the open one offers the person's own deletion of that conversation, confirmed in place
- * (PROPOSED words, `deletion-copy.ts`); once the server says it is gone the row leaves the list. A failure keeps the row
- * and says the neutral refusal; «إعادة المحاولة» sends the SAME deletion.
+ * ISR-01 S1-D: every row offers the person's own deletion of that conversation, confirmed in place (PROPOSED words,
+ * `deletion-copy.ts`); once the server says it is gone the row leaves the list. A failure keeps the row and says the
+ * neutral refusal; «إعادة المحاولة» sends the SAME deletion.
+ * ISR-01 Final Corrective Round (DEC-15): the open conversation too, behind its own confirmation that says it ends. The
+ * server ends it (a live call through its own end path) and deletes it; the surface then opens a new conversation through
+ * the existing switch. If the switch is BUSY (the call stage is still closing) the existing busy notice says so.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
@@ -80,19 +83,23 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
     setConfirming(null);
     setDeleteFailed(false);
   };
-  const confirmDelete = async (sessionId: string) => {
-    if (deleting) return;
-    setDeleting(true);
-    const result = await controller.deleteConversation(sessionId);
-    setDeleting(false);
-    setDeleteFailed(result !== 'DELETED');
-    if (result === 'DELETED') setConfirming(null);
-  };
-
   const switchTo = useCallback(async (target: ConversationSwitchTarget) => {
     const outcome = await onSwitch(target);
     setBusy(outcome === 'BUSY');
   }, [onSwitch]);
+
+  const confirmDelete = async (sessionId: string) => {
+    if (deleting) return;
+    const wasOpen = sessionId === state.currentSessionId;
+    setDeleting(true);
+    const result = await controller.deleteConversation(sessionId);
+    setDeleting(false);
+    setDeleteFailed(result !== 'DELETED');
+    if (result !== 'DELETED') return;
+    setConfirming(null);
+    // DEC-15: the deleted conversation was the open one; leave it for a new one (the existing switch).
+    if (wasOpen) await switchTo({ kind: 'NEW', clientRequestId: mintRequestId() });
+  };
 
   const startRename = (entry: ConversationCatalogEntry) => {
     cancelDelete();
@@ -111,9 +118,8 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
     const name = conversationDisplayName(entry) ?? copy.untitled;
     const isCurrent = entry.sessionId === state.currentSessionId;
     const renaming = state.renaming === entry.sessionId;
-    // ISR-01 S1-D: never the conversation open now (its session runtime is bound to it).
-    const deletable = !isCurrent;
-    const confirmingThis = deletable && confirming === entry.sessionId;
+    // ISR-01 S1-D; DEC-15: every row, the open one behind its own confirmation.
+    const confirmingThis = confirming === entry.sessionId;
     return (
       <View
         testID={`qandeel-conversation-row-${entry.sessionId}`}
@@ -123,7 +129,7 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
           <View testID={`qandeel-conversation-delete-confirmation-${entry.sessionId}`} style={{ flex: 1 }}>
             <Text numberOfLines={2} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{name}</Text>
             <Text testID="qandeel-conversation-delete-explanation" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
-              {removal.deleteConversationConfirm}
+              {isCurrent ? removal.deleteOpenConversationConfirm : removal.deleteConversationConfirm}
             </Text>
             {deleteFailed ? <Text testID="qandeel-conversation-delete-failed" style={{ ...typeStyle('metadata'), color: palette.error, writingDirection: writing }}>{removal.failed}</Text> : null}
             <View style={{ flexDirection: 'row', columnGap: 8, marginTop: 4 }}>
@@ -177,11 +183,9 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
             <Control palette={palette} language={language} accessibilityLabel={copy.rename} onPress={() => startRename(entry)} testID={`qandeel-conversation-rename-${entry.sessionId}`} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk }}>✎</Text>
             </Control>
-            {deletable ? (
-              <Control palette={palette} language={language} accessibilityLabel={removal.deleteConversation} onPress={() => askDelete(entry.sessionId)} testID={`qandeel-conversation-delete-${entry.sessionId}`} style={{ minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-                <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{removal.confirm}</Text>
-              </Control>
-            ) : null}
+            <Control palette={palette} language={language} accessibilityLabel={removal.deleteConversation} onPress={() => askDelete(entry.sessionId)} testID={`qandeel-conversation-delete-${entry.sessionId}`} style={{ minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+              <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{removal.confirm}</Text>
+            </Control>
           </>
         )}
       </View>
