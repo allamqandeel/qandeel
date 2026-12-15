@@ -1743,6 +1743,12 @@ jobs:
       # rebuilds); default-deny, idempotence, both race orders, the account erasure, and five negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 person deletion routes (0247) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:person-deletion
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f follow-up (0248): a conversation's deletion held by a live call
+      # or an active recording (BLOCKED, VOICE) is re-armed by the erasure worker's claim once the call has ended and the
+      # recording has left RECORDING, and completes ERASED through 0246's reach (recordings erased, keys queued); the
+      # conversation stays barred throughout; no cycling; two negative controls (no re-arm; the guard outside the re-arm).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 erasure re-arm after the call (0248) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:erasure-rearm-after-call
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
