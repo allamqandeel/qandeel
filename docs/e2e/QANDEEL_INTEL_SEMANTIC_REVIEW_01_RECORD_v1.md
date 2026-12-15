@@ -30,6 +30,7 @@ The Phase A and Phase B reports and every case built from the Product Owner's co
 | WP1.6 Activation modes | `LEGACY / SHADOW / ACTIVE / HELD` per person and responsibility; operator change; automatic `HELD` | same verifier, B5 |
 | WP1.0 Consent (API) | `CognitionModule`: `GET /understanding/consent`, `POST …/grant|pause|resume|withdraw`; the fail-closed `CognitionGateService` | unit tests 15/15; route census |
 | WP1.0 Gate wiring | Post-response analysis asks the gate before enrichment and every provider | dispatcher spec 269/269; negative control by in-place disablement |
+| WP1.4 Hearing confidence | Migration `0239`: per committed USER voice unit, a summary of the provider's per-word confidences over the unit's span (word / scored / doubtful / high-impact doubtful / boundary counts, the minimum, the doubtful positions as code-point offsets into the unit's own text; no word stored), rule `UNIT_HEARING_V1` (a word belongs to every unit it overlaps; doubtful = absent or below T_HIGH). The transcription paths record a words-free **hearing map** bound to the text by its digest (Voice Note worker, adopted live note, the live call's committed turn - off the hot path, never awaited); the summary is written by whichever of map and unit commits second. Evidence: not refused by a pause; a deleted conversation or unit is never recorded nor read. The one reader (`UnitHearingConfidenceReader`) answers only under `SHADOW` / `ACTIVE` interpretation; `LEGACY` and `HELD` read nothing. Band and uncertain tokens unchanged | `verify-migration-0239` 26/26 (conformance fixtures shared with the TypeScript twin, a real producer, both race orders, both fence orders, modes, three negative controls); Jest: mapping, worker, call engine (no await on the hot path, negative control by in-place await), live note, reader |
 | OD-5 | RB-2 v1.1 + v1.1.1, S8B-03 v1.2, S8B-05/06 v1.2 and DEC-R1-1 preserved verbatim in [`docs/canonical-authority/preserved-execution-contracts/`](../canonical-authority/preserved-execution-contracts/README.md) | `sha256sum -c SHA256SUMS` |
 | Backlog | `QAN-BL-INTEL-07` re-owned to this task (status and blocker flag unchanged) | task-closure governance test 25/25 |
 
@@ -39,8 +40,8 @@ Installing the text (an operator act shipped with stage 1) makes consent binding
 
 **Not yet done in stage 1:** the gate at the semantic establishment and embedding entries (after WP1.3 separates evidence
 from interpretation, so that a pause never loses committed evidence); item erasure and conversation deletion with
-propagation; the revision ledger and projections (WP1.1); episodes (WP1.2); evidence ownership (WP1.3); hearing
-confidence (WP1.4); unified retrieval (WP1.7); the mobile consent screen (after the Copy Gate); the reference set and
+propagation; the revision ledger and projections (WP1.1); episodes (WP1.2); evidence ownership (WP1.3); a consumer of
+hearing confidence (WP2.1 attribution; WP4.4 decides per item whether a doubtful word bears on meaning); unified retrieval (WP1.7); the mobile consent screen (after the Copy Gate); the reference set and
 the baseline (after the next budget).
 
 ## 3. Calibration
