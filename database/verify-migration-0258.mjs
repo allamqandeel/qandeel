@@ -842,7 +842,7 @@ async function verifyBehaviour(report) {
   await control('X2 NEGATIVE CONTROL: the owner-deletion closure dropped', 'cognition_private.owner_deletion_closure_v1(uuid)',
     "WHERE s.user_id = p_user_id AND s.kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')", 'WHERE false');
   await control("X3 NEGATIVE CONTROL: the closure's origin ignored (a consent-erasure run would bar)", 'cognition_private.owner_deletion_closure_v1(uuid)',
-    "AND r.origin = 'OWNER_DELETION'", '');
+    "AND r.origin = 'OWNER_DELETION'\n   WHERE", '\n   WHERE');
   await control("X4 NEGATIVE CONTROL: a deleted conversation's Readings dropped", 'cognition_private.barred_set_v1(uuid)',
     "WHERE m.user_id = p_user_id AND m.subject_kind = 'SESSION'", 'WHERE false');
   await control('X5 NEGATIVE CONTROL: the derived Readings (0249) dropped', 'cognition_private.barred_set_v1(uuid)',
