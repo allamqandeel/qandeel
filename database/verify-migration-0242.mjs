@@ -647,7 +647,7 @@ async function controls(report) {
     await q('BEGIN');
     try {
       await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)',
-        `    n := cognition_private.erase_where_v1('cognition_private.understanding_revisions',`, `    n := 0 * cognition_private.erase_where_v1('cognition_private.understanding_revisions', 'false') + 0 * length(`);
+        `    n := n + cognition_private.erase_where_v1('cognition_private.understanding_revisions',`, `    n := n + 0 * cognition_private.erase_where_v1('cognition_private.understanding_revisions', 'false') + 0 * length(`);
       await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
         '      OR EXISTS (SELECT 1 FROM cognition_private.erasure_understanding_revisions_v1(p_run.id))', '');
       await q('SET ROLE service_role');

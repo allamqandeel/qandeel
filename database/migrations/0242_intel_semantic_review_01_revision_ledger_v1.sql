@@ -634,16 +634,18 @@ BEGIN
   EXECUTE v_def;
 END$$;
 
--- 9-1. erasure_step_v1, step 1: the revisions first (before the evidence items they rest on; the set is taken once).
+-- 9-1. erasure_step_v1, step 1 (the link rows, before anything they name is erased): after 0238's statement, the
+--      revisions (a revision resting on an evidence item 0238 just erased has already left with it by its foreign key; the
+--      set below is the rest). 0238's own statement is left exactly as it is.
 SELECT pg_temp.isr01_0242_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
-    'from', $e$    -- ISR-01 (0238): the evidence items derived from the erased subjects, whole, with their references.
-    n := cognition_private.erase_where_v1('cognition_private.evidence_items',$e$,
-    'to', $e$    -- ISR-01 (0242): the understanding revisions resting on the erased subjects (with their Session bounds).
-    n := cognition_private.erase_where_v1('cognition_private.understanding_revisions',
+    'from', $e$       + cognition_private.erase_where_v1('public.historical_evidence_participation_events', 'evidence_id IN ' || v_mem_ids);
+  WHEN 2 THEN$e$,
+    'to', $e$       + cognition_private.erase_where_v1('public.historical_evidence_participation_events', 'evidence_id IN ' || v_mem_ids);
+    -- ISR-01 (0242): the understanding revisions resting on the erased subjects (with their Session bounds).
+    n := n + cognition_private.erase_where_v1('cognition_private.understanding_revisions',
            format('id = ANY (%L::uuid[])', ARRAY(SELECT cognition_private.erasure_understanding_revisions_v1(r))));
-    -- ISR-01 (0238): the evidence items derived from the erased subjects, whole, with their references.
-    n := n + cognition_private.erase_where_v1('cognition_private.evidence_items',$e$)));
+  WHEN 2 THEN$e$)));
 
 -- 9-2. erasure_remaining_v1: a revision of the closure still standing is residue.
 SELECT pg_temp.isr01_0242_edit('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)', jsonb_build_array(
