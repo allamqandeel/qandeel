@@ -523,7 +523,7 @@ async function controls(report) {
     const run = await consentErasureRun(u);
     await q('BEGIN');
     try {
-      await rewrite(STEP, '    n := cognition_private.erase_knowledge_embeddings_v1(p_run)\n       + ', '    n := ');
+      await rewrite(STEP, '\n    n := n + cognition_private.erase_knowledge_embeddings_v1(p_run);', '');
       await rewrite(REMAINING, `\n      OR EXISTS (SELECT 1 FROM cognition_private.knowledge_embeddings x WHERE x.user_id = p_run.user_id
                     AND cognition_private.erasure_embedding_targeted_v1(p_run, x.item_kind, x.item_id, x.session_id))`, '');
       const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);

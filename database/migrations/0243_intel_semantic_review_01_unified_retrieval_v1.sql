@@ -67,7 +67,7 @@
 -- 6. DELETION BY ITEM (§4.6 step 5) AND ACCOUNT ERASURE. Every vector cascades from its item (Reading, Memory, topic,
 --    episode) and from the account (registered ACCOUNT_CASCADE). With 0237 (section 8: two declared, counted edits of the
 --    live erasure_step_v1 / erasure_remaining_v1, as 0238 / 0239 / 0240 made theirs; their files are not touched): an
---    erasure run deletes, in its step 1, the vectors of every item of its closure (Readings, topics, Memories, the deleted
+--    erasure run deletes, in its step 0, the vectors of every item of its closure (Readings, topics, Memories, the deleted
 --    conversation's episodes) - and, for the 30-day CONSENT erasure (OD-1), every knowledge vector of the person (an index
 --    built for cognitive analysis; re-derivable on renewal) - and its residue check counts one still standing.
 -- 7. ACTIVATION MODES (§9.3). The caller names the responsibility it works for (the consumer's); the writer, the work
@@ -437,13 +437,14 @@ BEGIN
   EXECUTE v_def;
 END$$;
 
--- 7-1. erasure_step_v1, step 1 (the first knowledge step): the closure's vectors, before the items themselves.
+-- 7-1. erasure_step_v1, step 0 (the first step, with the suppression of the supporting units): the closure's vectors,
+--      before any item they describe. The 0238 / 0239 / 0240 edits are left byte-identical.
 SELECT pg_temp.isr01_0243_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
-    'from', $e$    n := cognition_private.erase_where_v1('cognition_private.evidence_items',$e$,
-    'to', $e$    -- ISR-01 (0243): the knowledge vectors of the closure's items (deletion by item); every one under a consent erasure.
-    n := cognition_private.erase_knowledge_embeddings_v1(p_run)
-       + cognition_private.erase_where_v1('cognition_private.evidence_items',$e$)));
+    'from', $e$    GET DIAGNOSTICS k = ROW_COUNT; n := k;$e$,
+    'to', $e$    GET DIAGNOSTICS k = ROW_COUNT; n := k;
+    -- ISR-01 (0243): the knowledge vectors of the closure's items (deletion by item); every one under a consent erasure.
+    n := n + cognition_private.erase_knowledge_embeddings_v1(p_run);$e$)));
 
 -- 7-2. erasure_remaining_v1: a vector of the closure still standing is residue.
 SELECT pg_temp.isr01_0243_edit('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)', jsonb_build_array(
