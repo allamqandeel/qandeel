@@ -807,6 +807,11 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // operator repair re-applies a revision through 0242's ledger write, whose columns name thread_id / related_thread_id
     // exactly as 0242 and 0253 do; it writes no Thread / Home table and establishes nothing.
     '0262_intel_semantic_review_01_derived_bar_held_repair_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (QAN-BL-INTEL-25 / DEC-11, 0263, 2026-12-15; a declared
+    // re-anchor): the topic-derived bar reads the person's barred topics (thread_reading_bindings.thread_id) and its counted
+    // reader edits carry those readers' existing conversation_threads joins verbatim; it writes no Thread / Home table and
+    // establishes nothing.
+    '0263_intel_semantic_review_01_topic_derived_bar_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

@@ -492,7 +492,9 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     // version once, each a literal value. It computes, mirrors or calls no engine and defines no function.
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 0256, 2026-12-15; a declared
     // re-anchor): the 0256 verifier's topic fixture is 0253's, byte for byte on these terms, and is held to the same checks.
-    if (file === 'database/verify-migration-0253.mjs' || file === 'database/verify-migration-0256.mjs') {
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (QAN-BL-INTEL-25 / DEC-11, 0263, 2026-12-15; a declared
+    // re-anchor): the 0263 verifier's topic fixture is 0256's (so 0253's), byte for byte on these terms, and is held to the same checks.
+    if (file === 'database/verify-migration-0253.mjs' || file === 'database/verify-migration-0256.mjs' || file === 'database/verify-migration-0263.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);

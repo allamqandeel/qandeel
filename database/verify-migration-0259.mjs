@@ -64,9 +64,11 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { EDITED_0259, RELATIONS_0259, RESPONSIBILITIES_0259, declaredEdits0259, reverse0259 } from './isr-01-0259-anchor.mjs';
 import { RESTING_0262, derivedBar0262Applied, referenceHeld0262, reverse0262 } from './isr-01-0262-anchor.mjs';
+import { referenceTopics0263, reverse0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
 
 const LABEL = '0259';
 let derived0262 = false;   // 0262 (§6A) applied: read once at the start
+let topics0263 = false;    // 0263 (QAN-BL-INTEL-25) applied: read once at the start
 const URL_ = process.env.DATABASE_URL;
 if (!URL_) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
 const owner = new pg.Client({ connectionString: URL_ });
@@ -111,9 +113,15 @@ async function installOld() {
     // derived Readings start from every barred Memory (not only the FORGET marks). The old chain undoes 0262's counted edits and
     // then 0259's, and its derived Readings are the REFERENCE: the old body plus exactly 0262's rule written out from the
     // tables (referenceHeld0262: the marked Memories, owner-deletion closure Memories, and an open run's kept Memories).
-    const pre0262 = fn === RESTING_0262 && derived0262 ? reverse0262(live, fn) : live;
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (QAN-BL-INTEL-25 / DEC-11, 2026-12-15; a declared re-anchor): once
+    // 0263 is applied the derived Readings also start from every barred TOPIC. Its counted edits are undone first, and the
+    // reference then carries exactly 0263's rule written out from the tables (referenceTopics0263: the topic marks, owner-
+    // deletion closure topics, and an open run's kept topics) - the old chain stays old, the reference stays the tables.
+    const pre0263 = fn === RESTING_0262 && topics0263 ? reverse0263(live, fn) : live;
+    const pre0262 = fn === RESTING_0262 && derived0262 ? reverse0262(pre0263, fn) : pre0263;
     let body = EXPECTED_EDITED.includes(fn) ? reverse0259(pre0262, fn) : pre0262;
     if (fn === RESTING_0262 && derived0262) body = referenceHeld0262(body);
+    if (fn === RESTING_0262 && topics0263) body = referenceTopics0263(body);
     assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0259/u.test(body),
       `${fn}: the re-derived body is the pre-0259 body`);
     for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|qandeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
@@ -996,6 +1004,7 @@ runVerifier(LABEL, async (setStage) => {
     await c.query("SET statement_timeout = '300s'");
   }
   derived0262 = await derivedBar0262Applied(rows);
+  topics0263 = await topicBar0263Applied(rows);
   const report = createScenarioReport(LABEL, { query: q, restore: () => asOwner() });
   setStage('catalogue');
   await verifyCatalogue(report);
