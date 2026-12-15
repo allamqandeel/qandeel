@@ -406,8 +406,12 @@ async function scenarios(report) {
       assert.equal(await count(`SELECT count(*) FROM cognition_private.decision_records WHERE decision_kind = 'EVIDENCE_ITEM_REEVALUATION' AND outcome = 'REJECTED'
         AND reason_code = $2 AND subject_ids[1] = $1`, [id, code]), 1, `K2 recorded: ${code}`);
     }
-    assert.deepEqual([await has('cognition_private.evidence_items', onlyA), await has('cognition_private.evidence_items', aboutTopicA)], [false, false],
-      'K2 the item citing only A and the item about A\'s topic are erased whole (0238)');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): A's
+    // topic rests on the person's own STATED word in B (the item about it), independent valid evidence, so DEC-14 keeps the topic
+    // (delete-on-origin is not approved) and with it that item; only the item citing A alone is erased whole (0238).
+    assert.deepEqual([await has('cognition_private.evidence_items', onlyA), await has('cognition_private.evidence_items', aboutTopicA),
+      await has('public.conversation_threads', x.tA.id)], [false, true, true],
+      'K2 the item citing only A is erased whole (0238); A\'s topic and the item about it, resting on B, are kept (DEC-14)');
     assert.deepEqual([await has('public.hypotheses', onlyReading), await has('public.memories', x.mA), await has('public.memories', x.mB)], [false, false, true],
       'K2 the Reading resting only on A and A\'s Memory are erased; B\'s Memory is kept');
   });

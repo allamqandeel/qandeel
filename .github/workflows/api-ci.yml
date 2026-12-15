@@ -1789,6 +1789,14 @@ jobs:
       # way and the pre-0253 way); six negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 revision readers (0253) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:revision-readers
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, DEC-15; migration 0255): a topic or Memory of a
+      # deleted conversation kept on independent valid evidence (unit results, focus bindings, 0238 items, the person's own
+      # Memory acts elsewhere) with its id, Home and surviving relations, its deleted origin erased provenance (no name, no
+      # wording, no origin, no vector of the deletion), barred until detached; unsupported knowledge erased; the erased focus
+      # never re-derived; A1-H1 on the Replay digest and the as-of names; deleting the open conversation ends its live call by
+      # the server end path and refuses every late result; eight negative controls; account erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 knowledge identity (0255) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:knowledge-identity
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
