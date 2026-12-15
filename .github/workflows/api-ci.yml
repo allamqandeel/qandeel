@@ -1836,6 +1836,13 @@ jobs:
       # nothing). Eighteen negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0259) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:set-based-bar
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (0262, §6A / §4): the derived-Reading bar starts from every barred Memory
+      # (an open run's kept Memories included); a kept Reading is re-evaluated when its run ends (DEC-14), never revived
+      # un-evaluated; deleted content never returns; live = a per-item reference on 16 random worlds, pre-0262 a subset. The
+      # person's FORGET / CORRECT with every responsibility HELD. The reviewed operator repair of HELD reverts (review with a
+      # distinct reviewer, evidence integrity through the fence, no restart of the stopped writer). Seven negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 exact derived bar and reviewed operator repair (0262) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:derived-bar-repair
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

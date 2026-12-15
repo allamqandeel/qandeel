@@ -63,8 +63,10 @@ import pg from 'pg';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { EDITED_0259, RELATIONS_0259, RESPONSIBILITIES_0259, declaredEdits0259, reverse0259 } from './isr-01-0259-anchor.mjs';
+import { RESTING_0262, derivedBar0262Applied, referenceHeld0262, reverse0262 } from './isr-01-0262-anchor.mjs';
 
 const LABEL = '0259';
+let derived0262 = false;   // 0262 (§6A) applied: read once at the start
 const URL_ = process.env.DATABASE_URL;
 if (!URL_) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
 const owner = new pg.Client({ connectionString: URL_ });
@@ -105,7 +107,13 @@ async function installOld() {
   const names = OLD_CHAIN.map(nameOf);
   for (const fn of OLD_CHAIN) {
     const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-    let body = EXPECTED_EDITED.includes(fn) ? reverse0259(live, fn) : live;
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (§6A, 2026-12-15; a declared re-anchor): once 0262 is applied the
+    // derived Readings start from every barred Memory (not only the FORGET marks). The old chain undoes 0262's counted edits and
+    // then 0259's, and its derived Readings are the REFERENCE: the old body plus exactly 0262's rule written per item
+    // (referenceHeld0262: the Memory ids the marks and owner-deletion runs name, barred by the old per-item chain).
+    const pre0262 = fn === RESTING_0262 && derived0262 ? reverse0262(live, fn) : live;
+    let body = EXPECTED_EDITED.includes(fn) ? reverse0259(pre0262, fn) : pre0262;
+    if (fn === RESTING_0262 && derived0262) body = referenceHeld0262(body);
     assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0259/u.test(body),
       `${fn}: the re-derived body is the pre-0259 body`);
     for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|qandeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
@@ -641,12 +649,13 @@ async function verifyBehaviour(report) {
     const gist = async (n) => (await one("SELECT cognition_private.knowledge_item_barred_v1($1, 'TOPIC_NAME_GIST', $2, NULL) b", [f.u, f.w[n]])).b;
     assert.deepEqual([await gist('T1'), await gist('T5'), await gist('T6')], [false, true, false], 'only the excluded name\'s topic-name item');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'THREAD', $2) b", [f.u, f.w.T5])).b, false, 'the topic itself stays');
-    // 0256 (DEC-14 K5): a kept topic / Memory of an open run is barred (a Reading resting only on it is NOT - 0249's derived
-    // Readings start from the FORGET marks; old and new agree); after the detach
-    // (an ERASED run) it is read again.
+    // 0256 (DEC-14 K5): a kept topic / Memory of an open run is barred; after the detach (an ERASED run) it is read again.
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (§6A, 2026-12-15; a declared re-anchor): before 0262 a Reading
+    // resting only on such a Memory was NOT barred (0249 derived from the FORGET marks); once 0262 is applied it IS (the
+    // derived Readings start from every barred Memory) - old reference and new agree either way.
     const sb = async (k, n) => (await one('SELECT cognition_private.subject_barred_v1($1, $2, $3) b', [f.u, k, f.w[n]])).b;
     assert.deepEqual([await sb('THREAD', 'T7'), await sb('MEMORY', 'M7'), await barred('R19'), await sb('THREAD', 'T6'), await sb('MEMORY', 'M4')],
-      [true, true, false, false, false], 'open-run kept items barred (a Reading resting on such a Memory is not: 0249 derives from FORGET marks), closed-run kept items read');
+      [true, true, derived0262, false, false], 'open-run kept items barred (a Reading resting only on such a Memory too once 0262 is applied), closed-run kept items read');
     assert.ok(e.kept_barred >= 1 && e.topic_names_barred >= 3, `kept items and barred topic names exist: ${JSON.stringify(e)}`);
     const named = new Set((await rows('SELECT thread_id FROM qandeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id));
     assert.deepEqual(['T1', 'T2', 'T3', 'T5', 'T6', 'T7'].map((n) => named.has(f.w[n])), [true, false, false, true, true, false],
@@ -986,6 +995,7 @@ runVerifier(LABEL, async (setStage) => {
     await c.query("SET lock_timeout = '20s'");
     await c.query("SET statement_timeout = '300s'");
   }
+  derived0262 = await derivedBar0262Applied(rows);
   const report = createScenarioReport(LABEL, { query: q, restore: () => asOwner() });
   setStage('catalogue');
   await verifyCatalogue(report);
