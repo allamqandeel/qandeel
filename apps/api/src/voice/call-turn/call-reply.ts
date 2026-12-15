@@ -237,6 +237,17 @@ export class CallReply {
     return this.closedState !== null;
   }
 
+  /**
+   * ISR-01 DEC-02 (a reading only; it changes nothing here): QANDEEL is busy with this reply - its generation awaited, its
+   * audio produced, sent or playing, or it is held for a speech onset - until it closes. A reply the person stopped
+   * (interrupted) is no longer QANDEEL's activity: what follows is the person's.
+   */
+  get active(): boolean {
+    if (this.closedState !== null) return false;
+    if (this.held) return true;
+    return !this.interrupted && !this.signal.aborted;
+  }
+
   get producedMs(): number {
     return this.emitted.length * AUDIO_PACKET_MS;
   }
