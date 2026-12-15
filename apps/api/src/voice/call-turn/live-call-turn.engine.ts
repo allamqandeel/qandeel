@@ -4,7 +4,7 @@ import { TelemetryService } from '../../observability/telemetry.service';
 import { AUDIO_PACKET_MS } from '../call/live-call.protocol';
 import type { RefusalReason } from '../call/live-call.protocol';
 import {
-  NULL_LIVE_CALL_SPEECH_SINK, type LiveCallConversationState, type LiveCallSpeechSink, type LiveCallSpeechStream, type LiveCallTurnChannel,
+  NULL_LIVE_CALL_SPEECH_SINK, type LiveCallConversationReading, type LiveCallConversationState, type LiveCallSpeechSink, type LiveCallSpeechStream, type LiveCallTurnChannel,
   type PlayoutVerdict, type TextTurnVerdict,
 } from '../call/live-call-speech.port';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
@@ -350,6 +350,9 @@ class CallTurnSession implements LiveCallSpeechStream {
     this.uplinkMs = captureMs + AUDIO_PACKET_MS;
     for (const event of this.endpointer.push(pcm16k, captureMs)) {
       this.deps.observe({ kind: 'ENDPOINT', event: event.kind, atCaptureMs: event.atMs, at: Date.now() });
+      // ISR-01 DEC-20: with the recognizer failed, the VAD's sound onset stands for the words it can no longer give: the
+      // person may be speaking unheard, so the call's silence clock starts again from zero (a reading; nothing else moves).
+      if (this.recognitionFailed && (event.kind === 'SPEECH_START' || event.kind === 'RESUMED')) this.channel.conversationActivity?.();
       if (event.kind === 'FINALIZE') this.forceEnd();
       if (event.kind === 'COMMIT_SILENCE') this.chain(() => this.commitTurn());
     }
@@ -1050,8 +1053,8 @@ class CallTurnSession implements LiveCallSpeechStream {
    * ISR-01 DEC-02 (the compatibility note's definition of silence): whether anybody is active in the conversation now, for
    * the connection's conversational-silence clock. A reading only: no state, queue, permit or timing of the turn changes.
    * ACTIVE when there is
-   *   - a technical delay or fault: the recognizer still opening (its uplink waits), or failed (the person may be speaking
-   *     unheard: a call is never ended for silence over the server's own fault);
+   *   - a technical delay: the recognizer still opening (its uplink waits); a failed recognizer is read through the VAD
+   *     (DEC-20, below), so a call is never ended for silence over the server's own fault while sound arrives;
    *   - the person: recognised words not yet in a turn, a turn waiting for its commit (a held S3 retry included), held words
    *     being decided, or an utterance that carries recognised words (FINALIZING / PENDING_COMMIT wait for its final and
    *     its commit);
@@ -1059,14 +1062,34 @@ class CallTurnSession implements LiveCallSpeechStream {
    * Sound with no word yet, younger than the recognizer's first-words window (WITHHOLD_EVIDENCE.unconfirmedMs, its measured
    * p95), is HEARING: not activity, only no end is decided over it. Anything else is QUIET: audio that carries no
    * recognised speech (silence, or noise the recognizer gives no words for) is not activity.
+   *
+   * ISR-01 DEC-20 (the PO's Final Corrective Round, binding over DEC-02 where they differ):
+   *   - a failed recognizer is not real silence, and it no longer holds the clock for ever (it held the call to its 60-minute
+   *     maximum: nothing in the call reopens a recognizer inside a connection; only a reconnect opens a new one). The
+   *     server's own VAD (the endpointer, which runs on the decoded uplink whatever the recognizer does) stands in for it:
+   *     any sound it hears is ACTIVE (it may be speech nobody can hear; its onset restarts the clock, see `push`), and only
+   *     the VAD's silence, with nobody else active, is QUIET. The recognizer still opening stays a technical delay (ACTIVE),
+   *     bounded by its own start timeout and MAX_PENDING_RECOGNITION_MS, after which it is failed;
+   *   - MUTE (`reading.muted`): no uplink arrives, so what waits only on it - an open utterance, words awaiting its commit
+   *     silence, a reply held for a speech onset - cannot move on and is not activity. QANDEEL's own activity, a turn waiting
+   *     for its commit and the technical delays still are;
+   *   - a reply's playing is bounded in time (CallReply.active, CALL_PLAYOUT_BOUND): a lost playout-end confirmation never
+   *     holds the clock.
    */
-  conversationState(): LiveCallConversationState {
+  conversationState(reading: LiveCallConversationReading = {}): LiveCallConversationState {
     if (this.closed || this.draining) return 'ACTIVE';
-    if (this.recognition === null || this.recognitionFailed) return 'ACTIVE';
-    if (this.finals.length > 0 || this.backlog.length > 0 || this.heldRetry !== null || this.resolvingHeld || this.provisional !== null) return 'ACTIVE';
-    for (const reply of this.replies.values()) if (reply.active) return 'ACTIVE';
+    if (this.recognition === null && !this.recognitionFailed) return 'ACTIVE';
+    const muted = reading.muted === true;
+    if (this.backlog.length > 0 || this.heldRetry !== null || this.resolvingHeld) return 'ACTIVE';
+    if (!muted && (this.finals.length > 0 || this.provisional !== null)) return 'ACTIVE';
+    for (const reply of this.replies.values()) {
+      if (muted && reply instanceof CallReply && reply.provisional) continue;
+      if (reply.active) return 'ACTIVE';
+    }
+    if (muted) return 'QUIET';
     const start = this.endpointer.turnStart;
     if (this.endpointer.state !== 'IDLE' && start !== null) {
+      if (this.recognitionFailed) return 'ACTIVE';
       if (this.wordsAtMs !== null && this.wordsAtMs >= start) return 'ACTIVE';
       if (this.uplinkMs - start <= WITHHOLD_EVIDENCE.unconfirmedMs) return 'HEARING';
     }
