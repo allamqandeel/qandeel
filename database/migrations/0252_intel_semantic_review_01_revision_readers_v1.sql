@@ -84,6 +84,7 @@
 --     public.get_session_historical_projection_v2          N (its names are the present names: the newest alias, as before)
 --     public.server_read_call_attention_threads_v1         A, N, S
 --     public.get_my_reading_context_v5                     N
+--     public.get_my_unified_reading_context_v1             N (0251's retrieval consumer: "WP1.1 re-points it with v5's")
 --     public.get_my_thread_knowledge_v2                    N
 --     qandeel_reply_intent_private.topic_names_v1          N, S
 --     qandeel_reply_intent_private.resolve_topic_v1        N, S
@@ -397,6 +398,11 @@ SELECT pg_temp.isr01_0252_edit('public.server_read_call_attention_threads_v1(uui
     'to', $e$    JOIN public.conversation_threads t ON t.id = l.id AND t.user_id = p_user_id
      AND cognition_private.thread_in_force_v1(p_user_id, t.id, NULL, NULL)   -- ISR-01 (0252): topics in force only$e$)));
 
+SELECT pg_temp.isr01_0252_edit('public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON$e$,
+    'to', $e$LEFT JOIN cognition_private.current_thread_names_v1() qn ON$e$)));
+
 SELECT pg_temp.isr01_0252_edit('public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', jsonb_build_array(
   jsonb_build_object('count', 1,
     'from', $e$LEFT JOIN public.conversation_thread_semantic_names qn ON$e$,
@@ -619,6 +625,7 @@ DECLARE
     'public.get_user_current_personal_world_v1()', jsonb_build_array('current_thread_names_v1()', 'thread_in_force_v1(caller, t.id, NULL, NULL)', 'ISR-01 (0236)', 'INTEL-RECOVERY-01 (0210)'),
     'public.server_read_call_attention_threads_v1(uuid,uuid,integer)', jsonb_build_array('current_thread_names_v1()', 'projected_focus_bindings_v1(NULL, NULL)', 'projected_unit_results_v1(NULL, NULL)', 'thread_in_force_v1(', 'INTEL-RECOVERY-01 (0210)'),
     'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', jsonb_build_array('current_thread_names_v1()', 'ISR-01 (0236)'),
+    'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)', jsonb_build_array('current_thread_names_v1()', 'knowledge_mode_active_v1('),
     'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array('current_thread_names_v1()', 'ISR-01 (0236)'),
     'qandeel_reply_intent_private.topic_names_v1(uuid)', jsonb_build_array('current_thread_names_v1()', 'thread_in_force_v1('),
     'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)', jsonb_build_array('current_thread_names_v1()', 'thread_in_force_v1(', 'topic_names_v1(', 'session_thread_ids_v1('),
@@ -654,6 +661,7 @@ BEGIN
         'public.get_user_current_personal_world_v1()'::regprocedure, 'public.get_session_historical_projection_v2(uuid,integer)'::regprocedure,
         'public.server_read_call_attention_threads_v1(uuid,uuid,integer)'::regprocedure,
         'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)'::regprocedure,
+        'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)'::regprocedure,
         'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)'::regprocedure, 'qandeel_reply_intent_private.topic_names_v1(uuid)'::regprocedure,
         'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)'::regprocedure)
       AND p.prosrc LIKE '%public.conversation_thread_semantic_names%')

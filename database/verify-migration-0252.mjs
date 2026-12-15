@@ -60,7 +60,8 @@ const EXPECTED_EDITED = [
   'cognition_private.understanding_attribution_at_v1(uuid,text,uuid,uuid,integer)', 'replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)',
   'public.get_session_historical_projection_v1(uuid,integer)', 'public.get_user_current_personal_world_v1()',
   'public.get_session_historical_projection_v2(uuid,integer)', 'public.server_read_call_attention_threads_v1(uuid,uuid,integer)',
-  'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
+  'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', 'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)',
+  'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
   'qandeel_reply_intent_private.topic_names_v1(uuid)', 'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
   'qandeel_reply_intent_private.topic_positions_v1(uuid,uuid)', 'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)',
   'public.session_thread_ids_v1(uuid,uuid)', 'public.conversation_thread_cu_relation_v1(uuid,uuid)', 'voice_private.call_attention_turn_threads_v1(uuid)',
@@ -290,6 +291,7 @@ async function snapshot(w, call) {
     out[`lifecycle-context:${s}`] = await capture(() => rows('SELECT * FROM public.get_conversation_thread_lifecycle_runtime_context_v1($1, $2)', [s, w.u]));
     out[`reading-context:${s}`] = await capture(() => as(w.u, 'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)',
       [s, ['أ', 'ب'], null, null, null, 8]));
+    out[`unified-reading-context:${s}`] = await capture(() => as(w.u, 'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)', [s, ['أ', 'ب'], null, null, null, 8]));
   }
   for (const t of threads) {
     out[`positions:${t}`] = await capture(() => rows('SELECT * FROM qandeel_reply_intent_private.topic_positions_v1($1, $2)', [w.u, t]));
