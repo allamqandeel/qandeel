@@ -312,7 +312,7 @@ async function verifyCatalog(report) {
       // INTEL-SEMANTIC-REVIEW-01 WP1.1 re-anchor (migration 0253): the dossier page's counted edit re-points its one
       // status read to the ledger projection; every other byte is this approved substitution.
       const repointed = await readers0253Applied(rows);
-      if (repointed) expected = reanchored0253(expected, t.live);
+      if (repointed) expected = reanchored0253(expected, `public.${t.live}`);
       assert.equal(live.prosrc.replace(/\r\n/gu, '\n'), expected,
         `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}${repointed ? ' (with its declared 0253 re-point)' : ''}`);
       if (t.sites !== 'CATCHER') assert.equal(live.prosrc.includes("ERRCODE='40001'"), false, `${t.live}: no 40001 refusal remains`);
