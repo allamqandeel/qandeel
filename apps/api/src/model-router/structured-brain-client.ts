@@ -84,7 +84,7 @@ export function isBrainUnavailable(error: unknown): boolean {
  * consent in force does not name the provider (model-router/cognitive-provider-binding.ts; 0257). It is not a provider
  * failure: nothing was sent, nothing was paid, and asking again cannot succeed until the consent or the provider changes.
  * Every analysis adapter reports it as its own `PROVIDER_NOT_COVERED` - never PROVIDER_ERROR, TIMEOUT or UNAVAILABLE - and
- * it never counts toward the automatic HELD (0261). Only the consent's own answer (NOT_COVERED) is a refusal: an
+ * it never counts toward the automatic HELD (0260). Only the consent's own answer (NOT_COVERED) is a refusal: an
  * unattributed call (a composition defect) and an unanswerable coverage read (the database) stay technical failures, as
  * before. Checked by name, like isBrainUnavailable, so no adapter imports the binding module.
  */

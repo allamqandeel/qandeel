@@ -54,7 +54,9 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
  * provider (the cognitive consent names OpenAI for analysis only; the voice consent names Speechmatics and Google; the
  * Shared permissions and Public publication copy name none; no terms or privacy surface exists - QAN-BL-AI-01), so they
  * stay as they are - a reported blocking gap, not an invented consent - behind the providers' SYNTHETIC_ONLY gates, which a
- * production process refuses.
+ * production process refuses. What the reply may CARRY is bound, though: the person's analysed knowledge reaches the reply
+ * provider only when the cognitive-analysis consent in force names it (the foreground gatherer's one gate,
+ * CognitionGateService.replyKnowledgeCovered; 0260 for the Memories).
  */
 export type BrainRoleConsent = 'COGNITIVE_ANALYSIS' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
 

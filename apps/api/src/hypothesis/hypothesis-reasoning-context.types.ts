@@ -128,7 +128,9 @@ export interface HypothesisReasoningContext {
 }
 
 export type HypothesisReasoningContextResult =
-  | { coverageState: 'EMPTY'; candidateHypothesisCount: 0 }
+  | { coverageState: 'EMPTY'; candidateHypothesisCount: 0;
+      /** ISR-01 G2 Closure §3: the reply's provider is not covered - no analysed knowledge is supplied (the foreground gate). */
+      meaningDoor?: 'NOT_COVERED' }
   /** `selection` (CTKL-01, D-CTKL-09): present only on a grounded context; the orchestrators hand the model `context` alone. */
   | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[]; meaningDoor?: HypothesisMeaningDoorState; budget?: HypothesisReasoningBudget };
 

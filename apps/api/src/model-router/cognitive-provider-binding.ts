@@ -32,8 +32,12 @@ import { isBrainProviderNotCovered, type StructuredBrainCallOptions, type Struct
 //     consent catalogue, the voice consent's rows K-01 ... K-15, the Shared / Public permission copy, and no terms or privacy
 //     surface exists: QAN-BL-AI-01), so nothing can be bound for them without inventing a consent: a reported blocking gap,
 //     the paths unchanged (both providers stay SYNTHETIC_ONLY and are refused by a production process).
+//   - What the reply CARRIES is bound: the person's ANALYSED knowledge (Readings, Memories formed by analysis, retrieval
+//     results) reaches the reply provider only when the cognitive-analysis consent in force names it - one coverage read per
+//     turn at the foreground gatherer (CognitionGateService.replyKnowledgeCovered, over 0257's answer); not covered, the
+//     reply goes on without it (the NOT_COVERED door; only Memories that are not analysis-produced, 0260 over 0237's rule).
 //   - A refusal is its OWN outcome, PROVIDER_NOT_COVERED, never a technical failure: the adapters report it so
-//     (structured-brain-client.ts isBrainProviderNotCovered), the cognition gate records it so, and 0261 keeps it out of
+//     (structured-brain-client.ts isBrainProviderNotCovered), the cognition gate records it so, and 0260 keeps it out of
 //     the automatic HELD count (0241 / 0259).
 
 /** The answer of the database (0257), per person and provider. */
@@ -43,7 +47,7 @@ export interface CognitiveProviderCoverage {
 
 export type CognitiveProviderRefusal = 'NOT_COVERED' | 'UNATTRIBUTED' | 'COVERAGE_UNAVAILABLE';
 
-/** The reason code of a consent refusal wherever it is recorded (decision records, 0261; the adapters' own code). */
+/** The reason code of a consent refusal wherever it is recorded (decision records, 0260; the adapters' own code). */
 export const PROVIDER_NOT_COVERED = 'PROVIDER_NOT_COVERED';
 
 /** Raised BEFORE the provider is called. It carries no request content. */

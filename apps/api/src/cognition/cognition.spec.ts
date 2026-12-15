@@ -133,8 +133,8 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
   });
 
   // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): a provider refusal for missing consent is classified apart from technical
-  // failures - recorded with the reserved reason PROVIDER_NOT_COVERED (still owed), which 0261 keeps out of the automatic-
-  // hold count (verify-migration-0261.mjs proves the count on real PostgreSQL).
+  // failures - recorded with the reserved reason PROVIDER_NOT_COVERED (still owed), which 0260 keeps out of the automatic-
+  // hold count (verify-migration-0260.mjs proves the count on real PostgreSQL).
   it('recordFailure (G2 §3): a consent refusal is recorded as PROVIDER_NOT_COVERED, however wrapped; a technical cause keeps its reason', async () => {
     const item = '66666666-6666-4666-8666-666666666666';
     const rpc = api(() => [{ decision_id: C, mode: 'ACTIVE', held: false }]);

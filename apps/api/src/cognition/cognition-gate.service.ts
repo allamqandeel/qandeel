@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
-import { isCognitiveProviderNotCovered, PROVIDER_NOT_COVERED } from '../model-router/cognitive-provider-binding';
+import { selectBrainProvider } from '../model-router/brain-provider';
+import { isCognitiveProviderNotCovered, PROVIDER_NOT_COVERED, supabaseCognitiveProviderCoverage } from '../model-router/cognitive-provider-binding';
 import {
   ACTIVATION_MODES, COGNITIVE_CONSENT_STATES, COGNITIVE_RESPONSIBILITIES, type ActivationMode, type CognitionWorkPermit, type CognitiveConsentState,
   type CognitiveDecision, type CognitiveFailure, type CognitiveFailureOutcome, type CognitiveResponsibility, type OwedCognitiveWork, type SuppressionKind,
@@ -67,6 +68,43 @@ export class CognitionGateService {
       return ids.filter((id, i) => allowed.has(id) && ids.indexOf(id) === i);
     } catch {
       this.logger.warn('cognition suppression filter unavailable: nothing is shown');
+      return [];
+    }
+  }
+
+  /**
+   * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): may the person's ANALYSED knowledge (Readings, Memories formed by
+   * analysis, retrieval results) be supplied to the REPLY provider in use (`MODEL_PROVIDER`, the one reply selection)? Only
+   * when the cognitive-analysis consent in force names it - 0257's answer (`server_cognitive_provider_covered_v1`), asked
+   * once per turn by the foreground gatherer before the reply request is built. The reply itself is never refused here
+   * (each consent is independent); only what it may carry. FAIL-CLOSED: no answer, no analysed knowledge. Not cached.
+   */
+  async replyKnowledgeCovered(userId: string, environment: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+    if (!UUID.test(userId)) return false;
+    try {
+      return await supabaseCognitiveProviderCoverage(this.serverApi).covered(userId, selectBrainProvider(environment));
+    } catch {
+      this.logger.warn('reply knowledge coverage unavailable: no analysed knowledge is supplied');
+      return false;
+    }
+  }
+
+  /**
+   * ISR-01 G2 Closure §3 (migration 0260): the read filter of the NOT-COVERED reply - of these Memories, those that may be
+   * used now (exactly `usable`'s answer: consent and marks, so the person's explicit Memories stay governed as today) AND are
+   * not analysis-produced (0237's cognition_private.analysis_memory_chain_v1, the one definition: an explicit "remember" /
+   * "correct" command's chain is never analysis). Used in place of `usable`, never beside it. FAIL-CLOSED: nothing.
+   */
+  async usableNotAnalysed(userId: string, ids: readonly string[]): Promise<string[]> {
+    const unique = [...new Set(ids)].filter((id) => UUID.test(id));
+    if (unique.length === 0) return [];
+    if (unique.length > 2000) throw new Error('COGNITION_READ_FILTER_TOO_MANY');
+    try {
+      const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_cognition_read_filter_not_analysis_v1', { p_user_id: userId, p_memory_ids: unique });
+      const allowed = new Set((Array.isArray(rows) ? rows : []).map((r) => r.subject_id));
+      return ids.filter((id, i) => allowed.has(id) && ids.indexOf(id) === i);
+    } catch {
+      this.logger.warn('cognition read filter unavailable: nothing is supplied');
       return [];
     }
   }
@@ -144,7 +182,7 @@ export class CognitionGateService {
    * ISR-01 G2 Closure (Final PO Decisions §3): `cause` is what stopped the work. A CONSENT REFUSAL (the provider is not
    * named by the consent in force, refused before sending: isCognitiveProviderNotCovered) is its own outcome: recorded with
    * the reason PROVIDER_NOT_COVERED - still owed (§9.4: never dropped; the work is re-done once a covered provider serves
-   * it) - and 0261 keeps it out of the automatic-hold count, so refusals never put a responsibility in HELD. The reason is
+   * it) - and 0260 keeps it out of the automatic-hold count, so refusals never put a responsibility in HELD. The reason is
    * the cause's alone: a caller cannot label a technical failure PROVIDER_NOT_COVERED (a programming error, thrown).
    */
   async recordFailure(userId: string, failure: CognitiveFailure, cause?: unknown): Promise<CognitiveFailureOutcome | null> {

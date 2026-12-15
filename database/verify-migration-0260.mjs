@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0261 (INTEL-SEMANTIC-REVIEW-01, ARC 1 G2 Closure, package d2: the Final PO
+// Real-PostgreSQL verifier for migration 0260 (INTEL-SEMANTIC-REVIEW-01, ARC 1 G2 Closure, package d2: the Final PO
 // Decisions §3 - a provider refusal for missing consent is classified separately from technical failures and never leads to
 // an automatic HELD). Synthetic persons only: no provider is called and no conversation content exists in this file.
 //
@@ -10,7 +10,13 @@
 //   R3  interleaved: refusals between technical failures neither count nor reset the count; the third technical one holds
 //   R4  SHADOW and RETRIEVAL (0259, DEC-16) alike: N refusals hold nothing; N RETRIEVAL_UNAVAILABLE failures hold
 //   R5  whoever records it: a refusal written through the generic recorder (the trigger's path) holds nothing either
-//   N1  NEGATIVE CONTROL: without 0261's clause (rolled back), the same N refusals put the responsibility in HELD
+//   N1  NEGATIVE CONTROL: without 0260's clause (rolled back), the same N refusals put the responsibility in HELD
+//   K1  section 3, the not-covered reply's Memory filter: of the person's Memories, the usable ones that are NOT
+//       analysis-produced (0237's rule) - the explicit "remember" Memory, a plain one and an explicit chain's later version
+//       kept; a captured, a SYSTEM_DERIVED and a MACHINE_ASR Memory not (and not erased); the read filter unchanged
+//   K2  explicit Memories stay governed as today: a suppressed explicit Memory is barred by both filters alike
+//   K3  catalogue: SECURITY DEFINER, service_role only, composing the read filter and 0237's rule
+//   N2  NEGATIVE CONTROL: without the analysis condition (rolled back), the analysed Memories would be supplied
 //   E1  the account erasure removes every row of the persons; nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -27,7 +33,7 @@ const count = async (sql, v = []) => Number((await one(`SELECT (${sql}) AS n`, v
 const committedUsers = [];
 const HOLD_FN = 'cognition_private.hold_on_repeated_failure_v1(uuid,text,boolean)';
 const RECORDER = 'public.server_record_cognitive_failure_v1(uuid,jsonb)';
-const CLAUSE = "       -- ISR-01 (0261, G2 Closure §3): a provider refusal for missing consent is not a failure of the writer\n       AND d.reason_code IS DISTINCT FROM 'PROVIDER_NOT_COVERED'\n";
+const CLAUSE = "       -- ISR-01 (0260, G2 Closure §3): a provider refusal for missing consent is not a failure of the writer\n       AND d.reason_code IS DISTINCT FROM 'PROVIDER_NOT_COVERED'\n";
 /** The policy's default (0241): three failures within one hour. */
 const N = 3;
 
@@ -47,7 +53,7 @@ async function person() {
   return id;
 }
 const setMode = (u, responsibility, mode) =>
-  q('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [u, responsibility, mode, 'VERIFY_0261']);
+  q('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [u, responsibility, mode, 'VERIFY_0260']);
 const modeOf = async (u, responsibility) => (await server('SELECT mode FROM public.server_activation_mode_v1($1, $2)', [u, responsibility]))[0].mode;
 const events = (u, responsibility) => rows(`SELECT from_mode AS f, to_mode AS t, actor FROM cognition_private.activation_mode_events
                                              WHERE user_id = $1 AND responsibility = $2 ORDER BY mode_version`, [u, responsibility]);
@@ -157,7 +163,7 @@ async function refusals(report) {
 }
 
 async function controls(report) {
-  await report.section('N1 NEGATIVE CONTROL: without 0261\'s clause the same refusals put the responsibility in HELD', async () => {
+  await report.section('N1 NEGATIVE CONTROL: without 0260\'s clause the same refusals put the responsibility in HELD', async () => {
     await q('BEGIN');
     try {
       const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [HOLD_FN])).d;
@@ -169,11 +175,87 @@ async function controls(report) {
       await setMode(u, 'INTERPRETATION', 'ACTIVE');
       let last;
       for (let i = 0; i < N; i += 1) last = await refuse(u);
-      assert.deepEqual([last.held, last.mode], [true, 'HELD'], 'without the clause, refusals would hold the writer (the gap 0261 closes)');
+      assert.deepEqual([last.held, last.mode], [true, 'HELD'], 'without the clause, refusals would hold the writer (the gap 0260 closes)');
     } finally {
       await q('ROLLBACK');
     }
     assert.equal((await one('SELECT p.prosrc s FROM pg_proc p WHERE p.oid = $1::regprocedure', [HOLD_FN])).s.split(CLAUSE).length - 1, 1, 'restored');
+  });
+}
+
+// ------------------------------------------------------------------ the not-covered reply's Memory filter (section 3)
+const FILTER = 'public.server_cognition_read_filter_not_analysis_v1(uuid,uuid[])';
+const READ_FILTER = (u, ids) => server("SELECT subject_id FROM public.server_cognition_read_filter_v1($1, 'MEMORY', $2::uuid[])", [u, ids]);
+const notAnalysed = (u, ids) => server('SELECT subject_id FROM public.server_cognition_read_filter_not_analysis_v1($1, $2::uuid[])', [u, ids]);
+const idsOf = (list) => list.map((r) => r.subject_id).sort();
+async function memoryRow(u, source = 'USER_STATED', supersedes = null) {
+  const id = randomUUID();
+  await replica(() => q(`INSERT INTO public.memories (id, user_id, scope, type, content, source, confidence, importance, status, supersedes_memory_id)
+           VALUES ($1, $2, 'USER', 'PERSONAL_FACT', 'synthetic fixture memory', $3, 0.9, 0.5, $4, $5)`,
+    [id, u, source, source === 'SYSTEM_DERIVED' ? 'PENDING_CONFIRMATION' : 'ACTIVE', supersedes])); // 0004: a SYSTEM_DERIVED Memory is never ACTIVE
+  return id;
+}
+/** The person's explicit "remember" command produced it (0237: never analysis). FKs are not this file's subject (replica). */
+const remembered = (u, m) => replica(() => q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, result_memory_id)
+           VALUES (gen_random_uuid(), $1, gen_random_uuid(), gen_random_uuid(), 'REMEMBER', 'REMEMBERED', $2)`, [u, m]));
+/** A model capture formed it (0237: an execution's attribution is analysis). */
+const captured = (u, m) => replica(async () => {
+  const exec = randomUUID();
+  await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, state, current_stage)
+           VALUES ($1, gen_random_uuid(), $2, gen_random_uuid(), gen_random_uuid(), '1.0', 'RUNNING', 'RECEIVED')`, [exec, u]);
+  await q(`INSERT INTO public.memory_subject_attributions (memory_id, user_id, subject, basis, execution_id)
+           VALUES ($1, $2, 'SELF', 'MODEL_ASSISTED_CAPTURE', $3)`, [m, u, exec]);
+});
+async function replyKnowledgeWorld() {
+  const u = await person();
+  const explicit = await memoryRow(u); await remembered(u, explicit);
+  const capturedMemory = await memoryRow(u); await captured(u, capturedMemory);
+  const derived = await memoryRow(u, 'SYSTEM_DERIVED');
+  const asr = await memoryRow(u, 'MACHINE_ASR');
+  const plain = await memoryRow(u); // neither an explicit command nor analysis (0237 keeps it on consent erasure)
+  const restated = await memoryRow(u, 'MACHINE_ASR', explicit); // an analysis version of an explicit chain: the chain is explicit
+  return { u, explicit, capturedMemory, derived, asr, plain, restated, all: [explicit, capturedMemory, derived, asr, plain, restated] };
+}
+
+async function replyKnowledge(report) {
+  await report.section('K1 the not-covered reply\'s Memory filter: usable AND not analysis-produced - explicit, plain and explicit-chain Memories kept; captured, SYSTEM_DERIVED, MACHINE_ASR not', async () => {
+    const w = await replyKnowledgeWorld();
+    assert.deepEqual(idsOf(await READ_FILTER(w.u, w.all)), [...w.all].sort(), 'the read filter (unchanged) supplies all six to a covered reply');
+    assert.deepEqual(idsOf(await notAnalysed(w.u, w.all)), [w.explicit, w.plain, w.restated].sort(), 'the not-covered reply: no analysis-produced Memory');
+    for (const m of [w.capturedMemory, w.derived, w.asr]) {
+      assert.equal(await count('SELECT count(*) FROM public.memories WHERE id = $1', [m]), 1, 'the analysed Memory is not erased - only not supplied');
+    }
+  });
+
+  await report.section('K2 explicit Memories stay governed as today: a deleted (suppressed) explicit Memory is barred by both filters alike', async () => {
+    const w = await replyKnowledgeWorld();
+    const [mark] = await server('SELECT * FROM public.server_suppress_cognitive_subjects_v1($1, gen_random_uuid(), $2, $3::uuid[])', [w.u, 'MEMORY', [w.explicit]]);
+    assert.equal(mark.marked, 1);
+    assert.deepEqual(idsOf(await READ_FILTER(w.u, [w.explicit, w.plain])), [w.plain], 'the read filter bars it');
+    assert.deepEqual(idsOf(await notAnalysed(w.u, [w.explicit, w.plain])), [w.plain], 'and the not-covered filter exactly as the read filter');
+  });
+
+  await report.section('K3 catalogue: the filter is a service_role-only SECURITY DEFINER read composing the read filter and 0237\'s rule', async () => {
+    const fn = await one(`SELECT p.prosecdef d, p.provolatile v, has_function_privilege('service_role', p.oid, 'EXECUTE') s,
+      has_function_privilege('authenticated', p.oid, 'EXECUTE') au, has_function_privilege('anon', p.oid, 'EXECUTE') an FROM pg_proc p WHERE p.oid = $1::regprocedure`, [FILTER]);
+    assert.deepEqual(fn, { d: true, v: 's', s: true, au: false, an: false });
+    const src = (await one('SELECT p.prosrc s FROM pg_proc p WHERE p.oid = $1::regprocedure', [FILTER])).s;
+    assert.ok(src.includes("public.server_cognition_read_filter_v1(p_user_id, 'MEMORY', p_memory_ids)") && src.includes('cognition_private.analysis_memory_chain_v1('));
+  });
+
+  await report.section('N2 NEGATIVE CONTROL: without the analysis condition (rolled back) the analysed Memories reach the not-covered reply', async () => {
+    const w = await replyKnowledgeWorld();
+    await q('BEGIN');
+    try {
+      const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [FILTER])).d;
+      const next = def.replace(/\n\s*WHERE NOT cognition_private\.analysis_memory_chain_v1\([^\n]*/u, '\n');
+      assert.notEqual(next, def, 'the disablement must change the filter');
+      await q(next);
+      assert.deepEqual(idsOf(await notAnalysed(w.u, w.all)), [...w.all].sort(), 'without the condition every analysed Memory would be supplied');
+    } finally {
+      await q('ROLLBACK');
+    }
+    assert.deepEqual(idsOf(await notAnalysed(w.u, w.all)), [w.explicit, w.plain, w.restated].sort(), 'restored');
   });
 }
 
@@ -195,16 +277,17 @@ async function eraseAccounts(label) {
   }
 }
 
-runVerifier('0261', async (setStage) => {
+runVerifier('0260', async (setStage) => {
   await a.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '120s'");
-  const report = createScenarioReport('0261', {
+  const report = createScenarioReport('0260', {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
   });
   setStage('catalogue'); await catalogue(report);
   setStage('refusals'); await refusals(report);
   setStage('controls'); await controls(report);
+  setStage('reply-knowledge'); await replyKnowledge(report);
   setStage('erasure');
   await report.section('E1 the account erasure removes every row of the persons; nothing remains', async () => {
     assert.ok(committedUsers.length >= 4, 'the run left committed persons to erase');

@@ -1837,11 +1837,14 @@ jobs:
       - name: Verify INTEL-SEMANTIC-REVIEW-01 set-based bar and RETRIEVAL responsibility (0259) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:set-based-bar
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (Final PO Decisions §3): a provider refusal for missing consent
-      # (FAILED_OWED, reason PROVIDER_NOT_COVERED; still owed) is classified apart from technical failures - 0261's counted
+      # (FAILED_OWED, reason PROVIDER_NOT_COVERED; still owed) is classified apart from technical failures - 0260's counted
       # edit keeps it out of the automatic-hold count. R1-R5 (N refusals hold nothing; N technical failures hold; interleaved;
       # SHADOW RECONCILIATION and RETRIEVAL; the recorder / trigger path), E1 erasure; N1 removes the clause in a rolled-back
-      # transaction and the refusals hold again (negative control).
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider-refusal classification (0261) against real PostgreSQL
+      # transaction and the refusals hold again (negative control). Section 3, the not-covered reply's Memory filter (the
+      # read filter composed with 0237's analysis rule): K1 explicit / plain / explicit-chain Memories kept, analysis-produced
+      # ones not; K2 a suppressed explicit Memory barred by both filters alike; K3 catalogue; N2 without the analysis
+      # condition (rolled back) the analysed Memories would be supplied (negative control).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider-refusal classification (0260) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-refusal
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
