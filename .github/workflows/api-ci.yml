@@ -1722,6 +1722,13 @@ jobs:
       # and two negative controls (the tombstone alone binds nothing; the cut-over).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 person deletion commands (0244) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:person-commands
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, PO DEC-02 (0245): the episode silence is 5 minutes, set through
+      # 0240's own operator act - 4:59 continues, 5:00 and 5:01 open (written and Voice Notes), a call stays one episode (a
+      # 5-minute SERVER_ENDED call is not at its maximum length), the end of an episode is never the end of a topic (the topic,
+      # its Reading, Memory and knowledge items untouched; nothing outside 0240's family and 0237's erasure reads an episode,
+      # in the catalogue or the application), and two negative controls (an episode-ends-topic trigger; the silence at 30).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 episode silence 5 minutes (0245) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:episode-silence-5min
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, DEC-01 (0252): what the consent screen and its settings management read and
       # command - the installed text served byte for byte with its SHA-256 (installed here by the operator installer, which
       # checks SHA256SUMS first, then removed: the catalogue stays empty everywhere real), "Not now" per version, the four
