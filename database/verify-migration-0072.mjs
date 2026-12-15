@@ -84,7 +84,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import process from 'node:process';
 import pg from 'pg';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
-import { readers0252Applied } from './isr-01-0252-anchor.mjs';
+import { readers0253Applied } from './isr-01-0253-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -701,9 +701,9 @@ async function verifyStaticAuthority() {
   ok(groundedCompletion.includes('public.complete_post_response_candidate_provider_effect_v1(p_execution_id, p_result_code, p_result_payload)'), 'the grounded completion delegates to the frozen 0033 completion in the same transaction');
   ok(/SUBJECT_GROUNDING_HANDLE_OUTSIDE_UNIVERSE/u.test(groundedCompletion) && /SUBJECT_GROUNDING_TARGET_NOT_CANDIDATE/u.test(groundedCompletion), 'and judges the proposal against the exact stored universe and candidate plan');
   const universeBuilder = await bodyOf(BUILD_UNIVERSE);
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0252; a declared re-anchor): once 0252 is applied the bindings
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0253; a declared re-anchor): once 0253 is applied the bindings
   // are read through the current projection of the revision ledger (the stored bindings when no revision is in force).
-  const bindingSource = (await readers0252Applied(rows)) ? 'FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b' : 'FROM public.conversation_thread_focus_bindings b';
+  const bindingSource = (await readers0253Applied(rows)) ? 'FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) b' : 'FROM public.conversation_thread_focus_bindings b';
   ok(!/similar|ILIKE|~\*|embedding|score|rank/u.test(universeBuilder) && universeBuilder.includes('FROM public.conversation_emerging_focuses f') && universeBuilder.includes(bindingSource),
     'the universe is built from the frozen B1 focus rows and the B2 / B3 focus -> Thread bindings, never from text similarity');
   for (const core of [PERSIST_CORE, UPDATE_BATCH_CORE, CONFIDENCE_BATCH_CORE]) ok(!/historical_/u.test(await bodyOf(core)), `${core} is the frozen body: it knows nothing of history`);

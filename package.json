@@ -371,7 +371,7 @@
     "verify:intel-semantic-review-01:forget-atomicity": "node --env-file-if-exists=.env database/verify-migration-0249.mjs",
     "verify:intel-semantic-review-01:consent-surface": "node --env-file-if-exists=.env database/verify-migration-0250.mjs",
     "verify:intel-semantic-review-01:retrieval-consumer": "node --env-file-if-exists=.env database/verify-migration-0251.mjs",
-    "verify:intel-semantic-review-01:revision-readers": "node --env-file-if-exists=.env database/verify-migration-0252.mjs",
+    "verify:intel-semantic-review-01:revision-readers": "node --env-file-if-exists=.env database/verify-migration-0253.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",
