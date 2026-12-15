@@ -25,9 +25,16 @@
 //   L1  THE LEGACY PATH UNCHANGED: under LEGACY the present exchange chain and the present identity decisions write
 //       exactly the rows they wrote before and nothing of 0238; under SHADOW the same rows, plus one content-free comparison
 //       per identity decision (A1-G3 on real use: REJECTED when it rests on QANDEEL's units only); none under ACTIVE
+//   R1  a TOPIC erasure (0237) erases the topic's identity decision and the item about it, whole, with their references;
+//       an item citing only the units the erasure suppresses, and an unrelated item, are kept; the units are kept
+//   R2  a CONVERSATION erasure (0237) erases every item begun in it or citing one of its units (also together with another
+//       conversation), whole; the other conversation's item and units are kept
+//   R3  the 30-DAY erasure after a withdrawal (0237, OD-1) erases every evidence item of the person; units and the
+//       content-free decision records are kept
 //   N1  NEGATIVE CONTROL: the item refusal without its A1-G2 rule records an item resting only on INFERRED
 //   N2  NEGATIVE CONTROL: without the owner/speaker rule QANDEEL's words could be stored as the person's (A2-M3) - and the
 //       identity decision on QANDEEL's units only is STILL refused by A1-G3's own check
+//   N3  NEGATIVE CONTROL: 0237's erasure without 0238's two edits reports a topic ERASED and leaves the topic's items
 //   E1  the account erasure removes every evidence item, reference and decision record of the account; nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -504,6 +511,110 @@ async function legacy(report) {
   });
 }
 
+// ------------------------------------------------------------------------------------------- the 0237 erasure of the items
+const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9238';
+let textInstalled = false;
+const command = (fn, u, extra = []) => b.query(`SELECT * FROM public.${fn}($1, $2${extra.map((_, i) => `, $${i + 3}`).join('')})`, [u, randomUUID(), ...extra]);
+async function granted() {
+  if (!textInstalled) {
+    await q("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي للاختبار', 'synthetic test consent text')", [TEXT_VERSION]);
+    textInstalled = true;
+  }
+  const u = await person();
+  assert.equal((await command('server_grant_cognitive_consent_v1', u, [TEXT_VERSION])).rows[0].outcome, 'GRANTED');
+  await setMode(u, 'INTERPRETATION', 'ACTIVE');
+  return u;
+}
+async function removeText() {
+  if (!textInstalled) return;
+  // Test-only cleanup: a consent text is immutable for every role; the synthetic one is removed around its guard.
+  await q('BEGIN');
+  await q("SET LOCAL session_replication_role = 'replica'");
+  await q('DELETE FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION]);
+  await q('COMMIT');
+  textInstalled = false;
+}
+const runOf = async (u, kind, id) => (await one('SELECT id FROM cognition_private.erasure_runs WHERE user_id = $1 AND subject_kind = $2 AND subject_id = $3', [u, kind, id]))?.id;
+async function toEnd(run) {
+  for (let i = 1; i <= 60; i += 1) {
+    const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
+    if (r.outcome !== 'IN_PROGRESS') return r;
+  }
+  throw new Error('the erasure did not finish in 60 passes');
+}
+async function deleteAndErase(u, kind, id) {
+  assert.equal((await command('server_suppress_cognitive_subjects_v1', u, [kind, [id]])).rows[0].outcome, 'SUPPRESSED');
+  const run = await runOf(u, kind, id);
+  assert.ok(run, `the deletion of a ${kind} recorded its erasure`);
+  return { run, ...(await toEnd(run)) };
+}
+const present = async (ids) => (await rows('SELECT id FROM cognition_private.evidence_items WHERE id = ANY ($1::uuid[]) ORDER BY id', [ids])).map((r) => r.id);
+const refsOf = async (ids) => Number((await one('SELECT count(*) n FROM cognition_private.evidence_references WHERE item_id = ANY ($1::uuid[])', [ids])).n);
+const unitCount = async (ids) => Number((await one('SELECT count(*) n FROM public.conversation_units WHERE id = ANY ($1::uuid[])', [ids])).n);
+
+async function erasures(report) {
+  await report.section('R1 a TOPIC erasure (0237) erases the items derived from the topic, whole; an item only citing its suppressed units is kept', async () => {
+    const u = await granted();
+    const s = await newSession(u);
+    const [said, replied, other] = await units(u, s, ['USER', 'ASSISTANT', 'USER']);
+    const thread = await legacyTopic(u, s, [said]);
+    const identity = item([ref(replied, 'PROPOSED'), ref(said, 'STATED')], { itemClass: 'IDENTITY', itemKind: 'TOPIC_IDENTITY', subjectId: thread });
+    const about = item([ref(other, 'STATED')], { itemKind: 'TOPIC_FACT', subjectId: thread });
+    const onItsUnit = item([ref(said, 'STATED')], { itemKind: 'MEMORY_FACT' });
+    const elsewhere = item([ref(other, 'REPORTED')], { itemKind: 'MEMORY_FACT', sessionId: s });
+    for (const it of [identity, about, onItsUnit, elsewhere]) await expectApplied(u, it);
+    const r = await deleteAndErase(u, 'THREAD', thread);
+    assert.equal(r.outcome, 'ERASED', 'the topic erasure completes (its residue check counts the items)');
+    assert.deepEqual(await present([identity.itemId, about.itemId]), [], 'the identity decision of the topic and the item about it are erased');
+    assert.equal(await refsOf([identity.itemId, about.itemId]), 0, 'with every reference');
+    assert.deepEqual(await present([onItsUnit.itemId, elsewhere.itemId]), [onItsUnit.itemId, elsewhere.itemId].sort(), 'the other items are kept (0237 keeps what cites only the suppressed units)');
+    assert.equal(await unitCount([said.id, replied.id, other.id]), 3, 'the units - the evidence - are kept');
+    assert.equal(Number((await one("SELECT count(*) n FROM cognition_private.suppression_marks WHERE user_id = $1 AND subject_kind = 'UNIT' AND subject_id = $2", [u, said.id])).n), 1,
+      'the unit the topic was established from is suppressed (0237 §4.6 step 4)');
+  });
+
+  await report.section('R2 a CONVERSATION erasure (0237) erases every item begun in it or citing it, whole; an item of another conversation is kept', async () => {
+    const u = await granted();
+    const [s1, s2] = [await newSession(u), await newSession(u)];
+    const [said1, replied1] = await units(u, s1, ['USER', 'ASSISTANT']);
+    const [said2, replied2] = await units(u, s2, ['USER', 'ASSISTANT']);
+    const inIt = item([ref(replied1, 'PROPOSED'), ref(said1, 'STATED')], { sessionId: s1, sourceCuId: said1.id });
+    const across = item([ref(said1, 'STATED'), ref(said2, 'STATED')]);
+    const begunThere = item([ref(said2, 'IMPLIED')], { sessionId: s1 });
+    const other = item([ref(replied2, 'PROPOSED'), ref(said2, 'STATED')], { sessionId: s2, sourceCuId: said2.id });
+    for (const it of [inIt, across, begunThere, other]) await expectApplied(u, it);
+    const r = await deleteAndErase(u, 'SESSION', s1);
+    assert.equal(r.outcome, 'ERASED', 'a written conversation is erased with its evidence');
+    assert.deepEqual(await present([inIt.itemId, across.itemId, begunThere.itemId]), [], 'begun in it, citing it (also with another conversation), whole');
+    assert.equal(await refsOf([inIt.itemId, across.itemId, begunThere.itemId]), 0);
+    assert.deepEqual(await present([other.itemId]), [other.itemId], 'the other conversation\'s item is kept');
+    assert.equal(await refsOf([other.itemId]), 2);
+    assert.deepEqual([await unitCount([said1.id, replied1.id]), await unitCount([said2.id, replied2.id])], [0, 2], 'its units are erased, the other\'s kept');
+  });
+
+  await report.section('R3 the 30-DAY erasure (0237, OD-1) erases every evidence item of the withdrawn person; units and decision records kept', async () => {
+    const u = await granted();
+    const s = await newSession(u);
+    const [said, replied, restated] = await units(u, s, ['USER', 'ASSISTANT', 'USER']);
+    const items = [item([ref(said, 'STATED')]), item([ref(replied, 'PROPOSED'), ref(restated, 'CONFIRMED', { confirmationRoute: 'RESTATEMENT', confirms: 0 })]),
+      item([ref(said, 'STATED')], { responsibility: 'CONSOLIDATION', itemKind: 'MEMORY_FACT' })];
+    await setMode(u, 'CONSOLIDATION', 'ACTIVE');
+    for (const it of items) await expectApplied(u, it);
+    const recordsBefore = (await decisions(u)).length;
+    assert.equal((await command('server_withdraw_cognitive_consent_v1', u)).rows[0].outcome, 'WITHDRAWN');
+    await q('BEGIN');
+    await q("SET LOCAL session_replication_role = 'replica'");
+    await q("UPDATE cognition_private.consent_heads SET withdrawn_at = withdrawn_at - interval '31 days', erase_due_at = withdrawn_at - interval '1 day' WHERE user_id = $1", [u]);
+    await q('COMMIT');
+    await server('SELECT * FROM public.server_claim_cognitive_erasures_v1(500)');
+    const run = (await one("SELECT id FROM cognition_private.erasure_runs WHERE user_id = $1 AND origin = 'CONSENT_ERASURE'", [u]))?.id;
+    assert.ok(run, 'the due withdrawal is scheduled');
+    assert.equal((await toEnd(run)).outcome, 'ERASED');
+    assert.deepEqual([await itemCount(u), await refCount(u)], [0, 0], 'every evidence item and reference of the person is erased');
+    assert.equal(await unitCount([said.id, replied.id, restated.id]), 3, 'the conversation\'s evidence (the units) is kept');
+    assert.ok((await decisions(u)).length > recordsBefore, 'the content-free decision records are kept (and the erasure\'s own added)');
+  });
+}
 // --------------------------------------------------------------------------------------------------- negative controls
 async function rewrite(fn, from, to) {
   const body = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
@@ -519,7 +630,7 @@ async function controls(report) {
         'WHEN false');
       const it = item([ref(us[0], 'INFERRED')]);
       const [r] = (await q('SELECT outcome, reason_code FROM public.server_record_evidence_item_v1($1, $2::jsonb)', [u, JSON.stringify(it)])).rows;
-      assert.deepEqual([r.outcome, r.reason_code], ['APPLIED', null], 'without the rule the item resting only on INFERRED would be recorded');
+      assert.deepEqual([r.outcome, r.reason_code], ['APPLIED', null], `without the rule the item resting only on INFERRED would be recorded (${JSON.stringify(r)})`);
     } finally { await q('ROLLBACK'); }
     await expectRefused(u, item([ref(us[0], 'INFERRED')]), ONLY_PHI);
   });
@@ -537,6 +648,29 @@ async function controls(report) {
         ['REJECTED', IDENTITY_ON_QANDEEL], 'and so is one whose only person-owned support is on QANDEEL\'s units');
     } finally { await q('ROLLBACK'); }
     await expectRefused(u, item([ref(us[1], 'STATED')]), 'EVIDENCE_OWNER_NOT_THE_SPEAKERS');
+  });
+  await report.section('N3 NEGATIVE CONTROL: 0237\'s erasure without 0238\'s two edits completes a topic erasure and leaves the topic\'s items', async () => {
+    const u = await granted();
+    const s = await newSession(u);
+    const [said] = await units(u, s, ['USER']);
+    const thread = await legacyTopic(u, s, [said]);
+    const it = item([ref(said, 'STATED')], { itemClass: 'IDENTITY', itemKind: 'TOPIC_IDENTITY', subjectId: thread });
+    await expectApplied(u, it);
+    assert.equal((await command('server_suppress_cognitive_subjects_v1', u, ['THREAD', [thread]])).rows[0].outcome, 'SUPPRESSED');
+    const run = await runOf(u, 'THREAD', thread);
+    await q('BEGIN');
+    try {
+      await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)',
+        "n := cognition_private.erase_where_v1('cognition_private.evidence_items',\n           format('id = ANY (%L::uuid[])', ARRAY(SELECT cognition_private.erasure_evidence_items_v1(r))))\n       + cognition_private.erase_where_v1('public.hypothesis_updates'",
+        "n := cognition_private.erase_where_v1('public.hypothesis_updates'");
+      await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
+        '\n      OR EXISTS (SELECT 1 FROM cognition_private.erasure_evidence_items_v1(p_run.id))', '');
+      const [r] = await q('SELECT * FROM cognition_private.erase_run_v1($1, 64)', [run]).then((x) => x.rows);
+      assert.equal(r.outcome, 'ERASED', 'without the edits the run reports the topic erased');
+      assert.deepEqual(await present([it.itemId]), [it.itemId], 'and the identity decision of the erased topic would remain');
+    } finally { await q('ROLLBACK'); }
+    assert.equal((await toEnd(run)).outcome, 'ERASED');
+    assert.deepEqual(await present([it.itemId]), [], 'with the edits it is erased');
   });
 }
 
@@ -572,6 +706,8 @@ runVerifier('0238', async (setStage) => {
   setStage('behaviour'); await behaviour(report);
   setStage('legacy'); await legacy(report);
   setStage('controls'); await controls(report);
+  // After the controls: the erasure scenarios install a consent text, and from then on a person without consent is not permitted.
+  setStage('erasures'); await erasures(report);
   setStage('erasure');
   await report.section('E1 the account erasure removes every evidence item, reference and decision record of the account; nothing remains', async () => {
     const withItems = await rows('SELECT DISTINCT user_id FROM cognition_private.evidence_items');
@@ -584,7 +720,7 @@ runVerifier('0238', async (setStage) => {
   report.print();
   report.assertAllPassed();
 }, async () => {
-  try { await q('ROLLBACK').catch(() => undefined); await erase('cleanup'); } finally {
+  try { await q('ROLLBACK').catch(() => undefined); await erase('cleanup'); await removeText(); } finally {
     await a.end().catch(() => undefined); await b.end().catch(() => undefined);
   }
 });

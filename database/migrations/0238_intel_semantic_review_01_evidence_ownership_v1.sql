@@ -65,6 +65,10 @@
 --      at least one of the person's units, REJECTED IDENTITY_ON_QANDEEL_UNITS_ONLY when only QANDEEL's. The present row is
 --      written exactly as before (an AFTER trigger that returns nothing and never raises). Under LEGACY, ACTIVE and HELD it
 --      reads one key and writes nothing.
+--   7. THE 0237 ERASURE COVERS THE NEW TABLES (section 6b): a topic, Reading, Memory or conversation erasure and the
+--      30-day consent erasure erase every evidence item derived from what they erase, whole, inside 0237's gate (where
+--      guard_append_only_v1 yields as for the account and the Personal erasure) - two declared, counted edits of 0237's
+--      erasure_step_v1 (step 1) and erasure_remaining_v1 (the residue check).
 --
 -- EVIDENCE vs INTERPRETATION. Units are committed by the present chain (0064 / 0066, and 0236's provider-free completion
 -- when interpretation is fenced) and NOTHING here is on that path: a reference cites a committed unit whatever its
@@ -420,6 +424,73 @@ CREATE CONSTRAINT TRIGGER conversation_thread_identity_evidence_shadow_ownership
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION cognition_private.shadow_legacy_identity_ownership_v1();
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 6b. THE 0237 ERASURE COVERS THE EVIDENCE ITEMS (contract §4.4 / §4.6; annex OD-1). An evidence item is part of what
+--     QANDEEL understood, derived from the subjects it names and the units it cites. 0237's rule, applied to it:
+--       an item is ERASED by a run when its subject is in the run's closure (a topic, Reading, Memory, information gap,
+--       emerging focus or conversation), or it was begun in - or cites a unit of - a conversation whose interpretation
+--       the run erases (a conversation deletion; the 30-day consent erasure, whose closure is every conversation of the
+--       person: every item goes), or nothing of it is left to cite (its units already erased).
+--     The item goes WHOLE: its references are append-only and judged together (A1-G2 / A1-G3), so dropping only the
+--     references to an erased subject could leave an item resting on PROPOSED / INFERRED alone - where the contract is
+--     silent the rule is 0237's conservative one, ERASE. Kept, as 0237 keeps them: the units (the evidence), the decision
+--     records, and an item whose only tie to the run is a cited unit the run SUPPRESSES (§4.6 step 4 keeps the units and
+--     bars them; the 0236 read fence then keeps such an item out of use).
+--     The deletion runs inside 0237's gate (erase_run_v1 opens 0130's governed Personal erasure boundary for its own
+--     transaction): cognition_private.account_erasure_v1() is true there, so guard_append_only_v1 yields exactly as it does
+--     for the account and the Personal erasure; nothing is disabled. Two declared, counted edits of 0237's live
+--     definitions: step 1 (the link rows, before anything they name is erased) erases the items, and the residue check
+--     counts an item still standing as residue (another pass over the same closure).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE FUNCTION cognition_private.erasure_evidence_items_v1(p_run uuid) RETURNS SETOF uuid
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  WITH s AS (SELECT x.kind, x.id FROM cognition_private.erasure_run_subjects x WHERE x.run_id = p_run),
+       sl AS (SELECT s.id FROM s WHERE s.kind = 'SESSION_LAYERS')
+  SELECT i.id FROM cognition_private.evidence_items i
+    JOIN cognition_private.erasure_runs r ON r.id = p_run AND r.user_id = i.user_id
+   WHERE i.subject_id IN (SELECT s.id FROM s WHERE s.kind IN ('THREAD', 'READING', 'MEMORY', 'INFORMATION_GAP', 'EMERGING_FOCUS', 'SESSION_LAYERS'))
+      OR i.session_id IN (SELECT sl.id FROM sl)
+      OR EXISTS (SELECT 1 FROM public.conversation_units cu WHERE cu.id = i.source_cu_id AND cu.session_id IN (SELECT sl.id FROM sl))
+      OR EXISTS (SELECT 1 FROM cognition_private.evidence_references e JOIN public.conversation_units cu ON cu.id = e.cu_id
+                  WHERE e.item_id = i.id AND cu.session_id IN (SELECT sl.id FROM sl))
+      OR NOT EXISTS (SELECT 1 FROM cognition_private.evidence_references e WHERE e.item_id = i.id)
+$$;
+REVOKE ALL ON FUNCTION cognition_private.erasure_evidence_items_v1(uuid) FROM PUBLIC;
+
+CREATE FUNCTION pg_temp.isr01_0238_edit(p_function regprocedure, p_edits jsonb) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_def text := pg_catalog.pg_get_functiondef(p_function);
+  v_edit jsonb;
+  v_found integer;
+BEGIN
+  FOR v_edit IN SELECT e FROM jsonb_array_elements(p_edits) e LOOP
+    v_found := (length(v_def) - length(replace(v_def, v_edit ->> 'from', ''))) / length(v_edit ->> 'from');
+    IF v_found <> (v_edit ->> 'count')::integer THEN
+      RAISE EXCEPTION 'ISR-01 0238: % carries % occurrence(s) of a declared edit, expected %', p_function, v_found, v_edit ->> 'count';
+    END IF;
+    v_def := replace(v_def, v_edit ->> 'from', v_edit ->> 'to');
+  END LOOP;
+  EXECUTE v_def;
+END$$;
+
+-- 6b-1. erasure_step_v1, step 1: the evidence items first (the set is taken once, before their references go).
+SELECT pg_temp.isr01_0238_edit('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$    n := cognition_private.erase_where_v1('public.hypothesis_updates', 'evidence_id IN ' || v_mem_ids)$e$,
+    'to', $e$    -- ISR-01 (0238): the evidence items derived from the erased subjects, whole, with their references.
+    n := cognition_private.erase_where_v1('cognition_private.evidence_items',
+           format('id = ANY (%L::uuid[])', ARRAY(SELECT cognition_private.erasure_evidence_items_v1(r))))
+       + cognition_private.erase_where_v1('public.hypothesis_updates', 'evidence_id IN ' || v_mem_ids)$e$)));
+
+-- 6b-2. erasure_remaining_v1: an evidence item of the closure still standing is residue.
+SELECT pg_temp.isr01_0238_edit('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$AND EXISTS (SELECT 1 FROM public.conversation_sessions x JOIN s ON s.kind = 'SESSION_EVIDENCE' AND s.id = x.id))$e$,
+    'to', $e$AND EXISTS (SELECT 1 FROM public.conversation_sessions x JOIN s ON s.kind = 'SESSION_EVIDENCE' AND s.id = x.id))
+      OR EXISTS (SELECT 1 FROM cognition_private.erasure_evidence_items_v1(p_run.id))$e$)));
+DROP FUNCTION pg_temp.isr01_0238_edit(regprocedure, jsonb);
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 7. PRIVILEGES AND ERASURE COVERAGE (contract §5.4 rule 1: a foreign key to the account, registered)
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
@@ -471,5 +542,10 @@ BEGIN
          AND t.tgfoid IN ('cognition_private.assert_evidence_item_supported_v1()'::regprocedure,
                           'cognition_private.shadow_legacy_identity_ownership_v1()'::regprocedure)) <> 2 THEN
     RAISE EXCEPTION 'ISR-01 0238: the item refusal or the shadow comparison is not a deferred constraint trigger';
+  END IF;
+  IF NOT (SELECT bool_and(p.prosrc LIKE '%cognition_private.erasure_evidence_items_v1(%') FROM pg_proc p
+           WHERE p.oid IN ('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
+                           'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)'::regprocedure)) THEN
+    RAISE EXCEPTION 'ISR-01 0238: the 0237 erasure does not cover the evidence items';
   END IF;
 END$$;
