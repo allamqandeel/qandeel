@@ -1881,6 +1881,13 @@ jobs:
       # (Placed after the 0264 step, at integration.)
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider disclosures (0265) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-disclosures
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure d8 (0266, G2 Final Acceptance Directions INTEL-25): the raw as-of projection
+      # V1 (it reads no bar) is executed by no application role - the caller census proves every internal caller runs as its
+      # owner (the Replay engine, the moment read, the audits and the erasure's Replay withdrawal keep working); a deleted
+      # conversation's own session map and relations are refused during its erasure run and after, like another person's.
+      # Three negative controls (the grant restored, each reader edit reversed).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 as-of projection direct path (0266) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:projection-direct-path
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
