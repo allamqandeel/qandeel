@@ -1781,6 +1781,14 @@ jobs:
       # negative controls (each mechanism disabled in place inside a rolled-back transaction).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 HELD semantics (0252) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:held-semantics
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.1 completion (0253, provisional number): every required reader re-pointed to
+      # the current / as-of projections of the revision ledger - with an empty ledger every reader byte-identical to its
+      # pre-0253 body (on a complete T-03D semantic history and fixture Sessions); NAME, REATTRIBUTION, MERGE / RETIREMENT /
+      # REINSTATEMENT and the other kinds on SYNTHETIC ledger rows (drills A1-R2 / A1-R4); the read fences through the
+      # projections; 0237 and account erasure; A1-H1 on the Replay DIGEST (every bound point and version re-derived, the new
+      # way and the pre-0253 way); six negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 revision readers (0253) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:revision-readers
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

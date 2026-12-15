@@ -3,7 +3,7 @@
 //
 //   node scripts/intel-semantic-review-01/isr-drills.mjs [--out=<file.json>]
 //       with DATABASE_URL naming a DISPOSABLE loopback database (127.0.0.1 / localhost, name ^isr_[a-z0-9_]+$) migrated
-//       through 0241 (scripts/intel-semantic-review-01/isr-db.mjs template / clone).
+//       through 0241 and 0253 (scripts/intel-semantic-review-01/isr-db.mjs template / clone).
 //
 // The contract makes two sets of drills a precondition of stage 2 (§5.2: "Stage 2 must not start before erasure drills
 // A1-P2…P5 and rollback drills A1-R1…R4 pass on the foundation"; CB-5, CB-7). A drill here is not new logic: it is the
@@ -32,7 +32,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0246'];
+// ISR-01 WP1.1 (0253, provisional number): the revision readers' verifier runs the merge / retirement drills on synthetic rows.
+const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241', '0246', '0253'];
 /** The Jest specs of apps/api that hold the drills' API scenarios (run once, in band). */
 const API_SPECS = [
   'src/cognition/person-cache-purge.spec.ts',
@@ -126,11 +127,11 @@ export const DRILLS = {
   'A1-R2': {
     title: 'A merge and a retirement made, then rollback: both stay in force; the retired topic is not rebuilt',
     contract: ['§9.4 drill A1-R2', 'CB-7'],
-    scenarios: { '0241': ['A1-R2', 'N5'] },
-    notApplicable: [],
+    scenarios: { '0241': ['A1-R2', 'N5'], '0253': ['D1', 'X4'] },
+    notApplicable: ['merge and retirement WRITERS (WP3.1 stewardship) do not exist in stage 1: the drill runs on SYNTHETIC ledger rows through the '
+      + 'ledger triggers (verify-0253 D1); re-run against the writers when WP3.1 lands'],
     uncovered: [],
-    pending: ['merge and retirement do not exist on the foundation (revision kinds of the WP1.1 ledger, written by WP3.1 stewardship): the drill exercises the '
-      + 'corrections that exist (a topic renamed, a Memory corrected) and that a rollback writes nothing but the mode; re-run with a merge and a retirement once WP1.1 lands'],
+    pending: [],
   },
   'A1-R3': {
     title: 'An item deleted by the person after activation, then rollback: the item stays deleted in every surface',
@@ -143,11 +144,10 @@ export const DRILLS = {
   'A1-R4': {
     title: 'ACTIVE -> LEGACY for one responsibility: legacy writers read the current projection and create no conflicting assertion on revised data',
     contract: ['§9.4 drill A1-R4', '§9.3 precondition', 'CB-7'],
-    scenarios: { '0241': ['A1-R4', 'C1', 'N5'], '0238': ['L1'] },
-    notApplicable: [],
+    scenarios: { '0241': ['A1-R4', 'C1', 'N5'], '0238': ['L1'], '0253': ['D2', 'I1', 'A1', 'X6'] },
+    notApplicable: ['revised data is formed by stage-2 writers that do not exist in stage 1: the drill runs on SYNTHETIC ledger rows (verify-0253 D2)'],
     uncovered: [],
-    pending: ['the current projection (WP1.1) does not exist yet, so the §9.3 precondition (every legacy reader of first bindings / first names re-pointed to it) '
-      + 'cannot be exercised: the drill exercises the revised data that exists (the person\'s rename keeps precedence over a later legacy name) and re-runs once WP1.1 lands'],
+    pending: [],
   },
 };
 

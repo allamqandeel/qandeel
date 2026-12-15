@@ -33,6 +33,7 @@ import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-an
 import { readFileSync } from 'node:fs';
 import { SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './intel-recovery-0210-substitutions.mjs';
 import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
+import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -230,13 +231,17 @@ async function verifyCatalogue(report) {
     // reader it fences (the personal world: no barred topic, no name from a barred conversation) is the derived body plus
     // exactly 0236's counted edits, read from 0236's own text (isr-01-0236-anchor.mjs); a reader 0236 does not edit is unchanged.
     const fenced = await fences0236Applied(rows);
+    const repointed = await readers0253Applied(rows);
     assert.deepEqual(readers.map((r) => r.key), ['name-current-personal-world', 'name-historical-projection', 'name-call-attention-threads', 'name-replay-resolver']);
     for (const substitution of readers) {
       assert.ok(MIGRATION.includes(substitutedStatement(substitution)), `0210 writes ${substitution.key} verbatim`);
       const name = substitution.header.replace(/^FUNCTION /u, '').replace(/\($/u, '');
       const deployed = await rows("SELECT p.prosrc AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1", [name]);
       assert.equal(deployed.length, 1, name);
-      const derived = fenced ? reanchored0236(substitutedBody(substitution), name) : substitutedBody(substitution);
+      const fencedBody = fenced ? reanchored0236(substitutedBody(substitution), name) : substitutedBody(substitution);
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0253; a declared re-anchor): once 0253 is applied the four
+      // readers read the current / as-of projections - the body above plus exactly 0253's counted edits (isr-01-0253-anchor.mjs).
+      const derived = repointed ? reanchored0253(fencedBody, name) : fencedBody;
       assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);

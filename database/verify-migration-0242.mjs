@@ -46,6 +46,7 @@ import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { REACH_CALL_0246, REACH_OFF_0246, replayErasure0246Applied, voiceDeletionEnd0246 } from './isr-01-0246-anchor.mjs';
+import { LEDGER_READERS_ADDED_0253, readers0253Applied } from './isr-01-0253-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -255,14 +256,16 @@ async function catalogue(report) {
     const readers = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p
         WHERE p.prosrc ~ 'understanding_revisions|understanding_revision_session_bounds|understanding_name_at_v1|understanding_status_at_v1|understanding_attribution_at_v1'
         ORDER BY 1`)).map((r) => r.f);
-    assert.deepEqual(readers, ['cognition_private.as_of_name_equality_v1(uuid)', 'cognition_private.bound_understanding_revision_v1()',
+    assert.deepEqual([...readers].sort(), ['cognition_private.as_of_name_equality_v1(uuid)', 'cognition_private.bound_understanding_revision_v1()',
       'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)', 'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)',
       'cognition_private.erasure_understanding_revisions_v1(uuid)', 'cognition_private.guard_understanding_revision_v1()', 'cognition_private.revision_head_v1(uuid)',
       'cognition_private.revision_known_at_v1(uuid,uuid,integer)', 'cognition_private.understanding_attribution_at_v1(uuid,text,uuid,uuid,integer)',
       'cognition_private.understanding_name_at_v1(uuid,uuid,uuid,integer)', 'cognition_private.understanding_status_at_v1(uuid,uuid,uuid,integer)',
       'cognition_private.validate_understanding_revision_v1()', 'server_read_understanding_as_of_v1(uuid,uuid[],uuid,integer)',
-      'server_read_understanding_current_v1(uuid,uuid[])', 'server_record_understanding_revision_v1(uuid,jsonb)'],
-    'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice');
+      'server_read_understanding_current_v1(uuid,uuid[])', 'server_record_understanding_revision_v1(uuid,jsonb)',
+      // RE-ANCHORED by ISR-01 WP1.1 (0253): the readers are re-pointed there, by its declared list (isr-01-0253-anchor.mjs).
+      ...(await readers0253Applied(rows) ? LEDGER_READERS_ADDED_0253 : [])].sort(),
+    'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
     assert.deepEqual(modeReaders, ['server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writer reads a mode; the projections never do (§9.3)');
