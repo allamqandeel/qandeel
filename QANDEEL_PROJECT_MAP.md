@@ -1,9 +1,10 @@
 # QANDEEL — Project Map
 
 > **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
+> - **2026-12-15 — Baseline checkpoint** (the Product Owner's "Continued Implementation & Baseline Authorization": **USD 30.00 total hard cap**; USD 65 / 131 / 200 not approved). Baseline B-0 (development: AD, LD, W, H) measured on the old architecture and fixed; USD 18.50 of 30 spent, the rest unspent; the holdout B-0 pinned, not run. Stage 1 substantially built on `intel/intel-semantic-review-01-arc1` (local, **not pushed, no PR**): migrations `0235`–`0244` (consent, immediate exclusion, erasure, evidence ownership, hearing confidence, episodes, automatic HELD, first slices of the revision ledger and unified retrieval on real pgvector, the Memory FORGET reaching the erasure). **Nothing activated** (every person `LEGACY`; the consent catalogue empty until the Copy Gate). Stage 1 not complete (4 of 8 drills INCOMPLETE); stage 2 not ready. The next migration number is `0245`.
 > - Phase C contract accepted with final corrections; the binding approval annex decides OD-1 … OD-8 and adds immediate knowledge exclusion ([record](docs/e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md)).
 > - Paid API: **USD 3.00 TOTAL hard cap** for initial calibration; the USD 80 / 200 budgets are not approved. ARC 2 and ARC 3 are not authorized. PRODUCTION RELEASE NOT AUTHORIZED; no merge without the Product Owner.
-> - Stage 1 in progress on `intel/intel-semantic-review-01-arc1` (no pull request yet): replay harness and spend guard; migration `0235` (cognitive-analysis consent, immediate-exclusion fences, activation modes, decision records); the consent API and gate; OD-5 preservation of the RB-2, S8B-03 and S8B-05/06 execution contracts. The next migration number is `0236`.
+> - Stage 1 in progress on `intel/intel-semantic-review-01-arc1` (no pull request yet): replay harness and spend guard; migration `0235` (cognitive-analysis consent, immediate-exclusion fences, activation modes, decision records); the consent API and gate; OD-5 preservation of the RB-2, S8B-03 and S8B-05/06 execution contracts.
 > - `QAN-BL-INTEL-07` re-owned to `INTEL-SEMANTIC-REVIEW-01` (status `VALIDATION — OPEN`, CRITICAL, production-release blocker — unchanged).
 >
 

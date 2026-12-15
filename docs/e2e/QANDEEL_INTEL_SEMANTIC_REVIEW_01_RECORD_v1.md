@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 IN PROGRESS — stage 1 (Foundation)`. ARC 2 and ARC 3 are not authorized. No production release.
+**Status:** `ARC 1 IN PROGRESS — stage 1 (Foundation) substantially built, not complete; Baseline B-0 (development) fixed`. ARC 2 and ARC 3 are not authorized. No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (from `153d906f`, which carries the four local RECOVERY-01 closure
 documentation commits; `main` = `87219b70`). No pull request yet.
 
@@ -20,12 +20,15 @@ initial **USD 3.00 total hard cap** for paid calibration (the USD 80 and 200 bud
 The Phase A and Phase B reports and every case built from the Product Owner's conversations stay outside the repository
 (OD-4): nothing of his private content is in this record, the repository, GitHub or CI.
 
-## 2. Stage 1 — what is implemented (2026-12-14)
+## 2. Stage 1 — what is implemented (2026-12-14 / 15)
 
 | WP | Change | Proof (local) |
 |---|---|---|
-| WP1.8 Harness | `scripts/intel-semantic-review-01/`: disposable template and clones on a loopback cluster; the ISR-01 spend guard (USD 3.00 cumulative, prospective reservation, refusal of every other host / model / endpoint); offline replay of a case through the production `AppModule`; per-role usage, the product's own ledger and what was understood, written outside the repository | Guard test: open / tiny cap / concurrent reservation PASS; simulated replays; paid calibration (§3) |
+| WP1.8 Harness | `scripts/intel-semantic-review-01/`: disposable template and clones on a loopback cluster (and on a real-pgvector twin, `127.0.0.1:55640`, pgvector 0.8.7); the ISR-01 spend guard (USD 3.00, then **USD 30.00** cumulative from 2026-12-15, in parallel **lanes** each reserved at its own cap; prospective reservation, refusal of every other host / model / endpoint); offline replay of a case through the production `AppModule`; per-role usage, the product's own ledger and what was understood, written outside the repository | Guard test: open / tiny cap / concurrent reservation PASS; simulated replays; paid calibration (§3) |
 | WP1.0 Consent (database) | Migration `0235`: the `COGNITIVE_ANALYSIS` catalogue (empty — Copy Gate), the person's grant / pause / resume / withdraw, the 30-day erasure due time (OD-1), the consent **epoch**, suppression marks, the **write fence** under the person's lock and the **read filter** (annex §4) | `verify-migration-0235` 11/11, incl. two committed race tests (A1-P8), the read filter (A1-P7), account erasure, a negative control |
+| WP1.0 Immediate exclusion (annex §4) | Migration `0236`: evidence **epoch stamps**; a generic BEFORE INSERT **write fence** (`knowledge_write_fence_v1`) on every knowledge table of the present path (32 tables) refusing a result computed on evidence barred after it began (`55000 COGNITION_KNOWLEDGE_DISCARDED`, terminal, never retried); **read filters** in SQL and TypeScript on the brain context, the personal world, Replay moment analysis v4, the topic page, the Memory retriever and the Memory control list, and `server_cognition_read_filter_v1` for session bars. Lock order: the person's advisory lock, then the head row, then the data rows; a command waits at most 1 s for the exclusive lock | `verify-migration-0236` 21/21 (both race orders, every fenced writer, the read filters, negative controls) |
+| WP1.0 Erasure (§4.6) | Migration `0237`: governed erasure runs (`erasure_runs`, `erasure_run_subjects`), `server_claim_cognitive_erasures_v1` / `server_erase_cognitive_run_v1` / `erase_run_v1` inside the existing Personal erasure gate (`0130`); item, topic, conversation and 30-day consent erasure (OD-1) with lineage propagation; a **resurrection guard** (an erased subject is never re-created); `CognitiveErasureWorker` in the API, **on by default** (`COGNITIVE_ERASURE_DISABLED=true` turns it off; polls every 5 minutes). A conversation whose evidence a voice, Replay or public module holds ends `BLOCKED` with that residue named, its interpretation barred by its mark (§4.6 step 8 not yet automated). A conversation erasure also removes explicit "remember" Memories resting on it (conservative reading) | `verify-migration-0237` 18/18; account-erasure contract `acct-del-01` 15/15 (0235 re-anchored as a declared reader) |
+| WP1.3 Evidence & ownership | Migration `0238`: `evidence_items` / `evidence_references` (content-free citation records; the owner on every reference, one of CA-06's eight; the speaker derived by the database); DB-level refusals - QANDEEL's words carry only PROPOSED / INFERRED, CONFIRMED needs a CA-04 route and a later turn of the person, no item rests only on PROPOSED / HYPOTHETICAL / INFERRED (A1-G2), no identity decision on QANDEEL's units alone (A1-G3); the mode-driven writer `server_record_evidence_item_v1` (LEGACY nothing, HELD owed, SHADOW verdict rolled back, ACTIVE applied); the 0236 fence on both tables; with 0237, items of an erased subject or conversation go whole with their references (two counted edits of the live erasure functions) | `verify-migration-0238` 18/18 (0237 coexistence R1-R3, three negative controls) |
 | WP1.5 Decision records | Content-free records, 90-day retention prune, logged reads (OD-7) | same verifier, B6 |
 | WP1.6 Activation modes | `0235`: `LEGACY / SHADOW / ACTIVE / HELD` per person and responsibility; operator change; an explicit hold. Migration `0241`: the **automatic `HELD` on repeated failure** decided by the database - a `FAILED_OWED` decision record (§5.4 rule 6) under `SHADOW` / `ACTIVE`, counted per person and responsibility, under the current mode, since its last change and within a window; threshold and window are **configuration** (§5.4 gives no number: default three within one hour, operator-set, flagged) - one `AUTOMATIC_HOLD` event and one content-free record; `LEGACY` never holds; leaving `HELD` only by the operator act. The API's recorder (`CognitionGateService.recordFailure`) and the **owed work** reader (§9.4: oldest first, once per item, settled by the item's later decision, the read logged). No API path runs under `SHADOW` / `ACTIVE` yet, so nothing calls the recorder today; the trigger covers every future writer | `verify-migration-0235` B5; `verify-migration-0241` 23/23 (the rule, configuration, a race, the never-waiting trigger, owed work, the rollback drills A1-R1…R4 on the foundation, a later-conversation suppression drill, five negative controls); Jest cognition 17/17. **Drills** (`scripts/intel-semantic-review-01/isr-drills.mjs`, content-free JSON over verify-0235…0241, re-run after the 0240 merge: 11, 21, 18, 18, 20, 19, 23 all pass): A1-P2, A1-P5, A1-R1, A1-R3 PASS; A1-P3 INCOMPLETE (§4.6 s.8: a conversation with a recording or a Replay ends `BLOCKED`), A1-P4 INCOMPLETE (§4.6 s.6 in-process caches: no executable scenario), A1-R2 and A1-R4 INCOMPLETE (merge / retirement and the current projection wait for WP1.1 / WP3.1) |
 | WP1.0 Consent (API) | `CognitionModule`: `GET /understanding/consent`, `POST …/grant|pause|resume|withdraw`; the fail-closed `CognitionGateService` | unit tests 15/15; route census |
@@ -44,9 +47,20 @@ Installing the text (an operator act shipped with stage 1) makes consent binding
 
 **Not yet done in stage 1:** the gate at the semantic establishment and embedding entries (after WP1.3 separates evidence
 from interpretation, so that a pause never loses committed evidence); item erasure and conversation deletion with
-propagation (the Memory FORGET is wired by 0244; topic, Reading and conversation deletion have no person-facing path yet); WP1.1's re-pointing of the readers (below) and the Replay digest comparison of A1-H1; a consumer of episodes (WP2.2); evidence ownership (WP1.3); a consumer of
-hearing confidence (WP2.1 attribution; WP4.4 decides per item whether a doubtful word bears on meaning); unified retrieval beyond its first inert slice (WP1.7: a consumer, real embeddings, gists and digests); the mobile consent screen (after the Copy Gate); the reference set and
-the baseline (after the next budget).
+propagation (the Memory FORGET is wired by 0244; topic, Reading and conversation deletion have no person-facing path yet); WP1.1's re-pointing of the readers (below) and the Replay digest comparison of A1-H1; a consumer of episodes (WP2.2); a consumer of
+hearing confidence (WP2.1 attribution; WP4.4 decides per item whether a doubtful word bears on meaning); unified retrieval beyond its first inert slice (WP1.7: a consumer, real embeddings, gists and digests); the mobile consent screen (after the Copy Gate); §4.6 step 8 (a
+Replay / recording / public reach of a deletion is BLOCKED, not withdrawn or rebuilt) and an executable scenario for
+in-process caches (drills A1-P3 / A1-P4 INCOMPLETE; A1-R2 / A1-R4 wait for WP1.1 / WP3.1); the call path of the spoken
+harness (live / durable reconciliation); the holdout B-0 run (pinned).
+
+**Harness and baseline (WP1.8).** A deterministic scorer of the ARC 1 label measures (a Thread is mapped to its reference
+by the person's evidence: placements and establishment evidence); a blind rubric judge (A1-N1, A1-K1) in a lane; H scored
+as excerpts of the W run; an OD-3 re-transcription of 17 stored voice messages (limit 20) for natural per-word
+confidences; the stage-1 drill runner (`isr-drills.mjs`). **Baseline B-0** is measured from `intel/isr01-baseline-b0`,
+whose product tree is byte-identical to `153d906f` (git tree hashes of `apps/api/src`, `database/migrations`, the
+lockfile), on templates holding `0001`–`0234` only; development sets AD, LD, W and H measured once and fixed. The
+figures and the pin are in the Baseline Checkpoint Report outside the repository (numbers only in §3 below). The holdout
+B-0 is sealed by hash and pinned, run later from the pin.
 
 **WP1.1 - what remains after the first slice (0242).** Nothing reads the ledger yet. The rest of WP1.1 (contract §6.2,
 §9.3 "precondition built in stage 1") re-points every present reader of first names / first bindings to the projections;
@@ -97,6 +111,34 @@ Numbers only (no content):
 - Re-forecast: baseline B-0 ≈ USD 22; ARC 1 ≈ 131 expected (≈ 65 minimum). The next tranche asked for is USD 30
   (baseline once + spoken fixtures).
 
+## 3a. Baseline B-0 (development) — fixed 2026-12-15
+
+The Product Owner's "Continued Implementation & Baseline Authorization" (2026-12-15) set a **USD 30.00 total hard cap**
+(cumulative; USD 65 / 131 / 200 not approved). Numbers only (no content); details in the Baseline Checkpoint Report
+outside the repository.
+
+| Measure (target) | AD (70 of 72 cases ¹) | LD (6) | W (250 turns) | H (12, scored on W) |
+|---|---:|---:|---:|---:|
+| A1-T1 discovery (≥ 85 %) | 95.5 % | 100 % | 81.8 % | 95.5 % |
+| A1-T2 false topics (≤ 10 %) | 14.8 % | 10.3 % | 44.1 % | 38.3 % |
+| A1-T3 duplicates (≤ 5 %) | 27.1 % | 55.2 % | 23.5 % | 20.0 % |
+| A1-T4 C-13 cases producing a topic (≤ 1) | 9 of 9 | — | — | 1 of 1 |
+| A1-T5 absorption (0) | 0 | 1 | 0 | 1 |
+| A1-T6 return in other words (≥ 80 %) | 33.3 % | 41.7 % | 27.3 % | 0 of 4 |
+| A1-A1 attribution (≥ 85 %) | 63.9 % | 63.1 % | 47.2 % | 63.3 % |
+| A1-N1 names, rubric judge (≥ 85 %) | 61.7 % | 56.9 % | — | — |
+| A1-K1 same-conversation knowledge, judge (≥ 90 %) | 86.2 % | 100 % | — | — |
+| A1-K3 reply p50 / p95 | 2.14 / 4.95 s | 1.98 / 3.60 s | 1.89 / 3.90 s | — |
+
+¹ The two 59- and 68-turn calls (C-20) stopped at their per-case ceiling after 19 turns (a long-call cost finding: about
+USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are left out of the aggregates.
+
+- **Spend:** USD 18.50 of 30.00 cumulative, guard-settled (calibration 0.79; AD 8.31; LD 2.16 + a replaced LD run without
+  pgvector 0.89; W 6.14; judge 0.19; OD-3 re-transcription 0.02). USD 11.50 left, unspent; no lane open.
+- **Conditions:** 38 % of personal-understanding capture requests aborted at the product's 8 s timeout under 2-3 parallel
+  lanes (charged at reservation); focus timeouts 1.3 %. ARC 1 is compared under the same concurrency profile.
+- **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
+
 ## 4. Change log
 
 - 2026-12-14 — record opened at the first checkpoint (Calibration & Initial Implementation Progress).
@@ -106,3 +148,4 @@ Numbers only (no content):
 - 2026-12-15 — WP1.1 first, inert slice (migration `0242`): the understanding-revision ledger, its per-Session bounds, the current / as-of projections and the A1-H1 precondition (as-of name = the Replay name resolver on fixtures); no reader re-pointed; the readers WP1.1 must re-point are listed in §2.
 - 2026-12-15 — WP1.7 first inert slice (0243): the knowledge-embedding index on real pgvector (768, HNSW), embed once per digest, the staged hybrid search (candidates only, explained), fences, deletion by item; `UnifiedRetrievalService` registered with no caller; no paid call.
 - 2026-12-15 — WP1.0 person deletion commands (0244): the Memory FORGET (conversational and the capture's) reaches the 0235 suppression command after its commit and the 0237 erasure replaces the tombstone; worker sweep for failures; topic / Reading / conversation deletion still have no person-facing path.
+- 2026-12-15 — "Continued Implementation & Baseline Authorization": USD 30.00 cap; 0236 (immediate exclusion), 0237 (erasure), 0238 (evidence & ownership), 0239, 0240, 0241, 0242 / 0243 (first inert slices), 0244 (Memory FORGET reaches the erasure) merged on the ARC 1 branch and re-verified on fresh clones; baseline B-0 (development) fixed (§3a); stage-1 drills 4 PASS / 4 INCOMPLETE; nothing activated; no push.
