@@ -4,8 +4,8 @@ import { TelemetryService } from '../../observability/telemetry.service';
 import { AUDIO_PACKET_MS } from '../call/live-call.protocol';
 import type { RefusalReason } from '../call/live-call.protocol';
 import {
-  NULL_LIVE_CALL_SPEECH_SINK, type LiveCallSpeechSink, type LiveCallSpeechStream, type LiveCallTurnChannel, type PlayoutVerdict,
-  type TextTurnVerdict,
+  NULL_LIVE_CALL_SPEECH_SINK, type LiveCallConversationState, type LiveCallSpeechSink, type LiveCallSpeechStream, type LiveCallTurnChannel,
+  type PlayoutVerdict, type TextTurnVerdict,
 } from '../call/live-call-speech.port';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import { DEFAULT_ASR_BAND_THRESHOLDS } from '../asr-confidence/asr-confidence';
@@ -501,6 +501,9 @@ class CallTurnSession implements LiveCallSpeechStream {
         if (event.speech.text.trim() !== '') {
           this.wordsAtMs = this.uplinkMs;
           if (event.kind === 'INTERIM') this.interimsSeen = true;
+          // ISR-01 DEC-02: recognised speech (partial or final) is activity: the call's silence clock starts again from zero.
+          // Background noise the recognizer turns into words is activity too; sound it gives no words for is not.
+          this.channel.conversationActivity?.();
         }
         if (event.kind !== 'FINAL' || event.speech.text.trim() === '') continue;
         this.finals.push(event.speech);
@@ -1043,6 +1046,33 @@ class CallTurnSession implements LiveCallSpeechStream {
     );
   }
 
+  /**
+   * ISR-01 DEC-02 (the compatibility note's definition of silence): whether anybody is active in the conversation now, for
+   * the connection's conversational-silence clock. A reading only: no state, queue, permit or timing of the turn changes.
+   * ACTIVE when there is
+   *   - a technical delay or fault: the recognizer still opening (its uplink waits), or failed (the person may be speaking
+   *     unheard: a call is never ended for silence over the server's own fault);
+   *   - the person: recognised words not yet in a turn, a turn waiting for its commit (a held S3 retry included), held words
+   *     being decided, or an utterance that carries recognised words (FINALIZING / PENDING_COMMIT wait for its final and
+   *     its commit);
+   *   - QANDEEL: a reply held for an onset, or any reply being generated, awaited, sent or played (CallReply / CallTextReply).
+   * Sound with no word yet, younger than the recognizer's first-words window (WITHHOLD_EVIDENCE.unconfirmedMs, its measured
+   * p95), is HEARING: not activity, only no end is decided over it. Anything else is QUIET: audio that carries no
+   * recognised speech (silence, or noise the recognizer gives no words for) is not activity.
+   */
+  conversationState(): LiveCallConversationState {
+    if (this.closed || this.draining) return 'ACTIVE';
+    if (this.recognition === null || this.recognitionFailed) return 'ACTIVE';
+    if (this.finals.length > 0 || this.backlog.length > 0 || this.heldRetry !== null || this.resolvingHeld || this.provisional !== null) return 'ACTIVE';
+    for (const reply of this.replies.values()) if (reply.active) return 'ACTIVE';
+    const start = this.endpointer.turnStart;
+    if (this.endpointer.state !== 'IDLE' && start !== null) {
+      if (this.wordsAtMs !== null && this.wordsAtMs >= start) return 'ACTIVE';
+      if (this.uplinkMs - start <= WITHHOLD_EVIDENCE.unconfirmedMs) return 'HEARING';
+    }
+    return 'QUIET';
+  }
+
   // ------------------------------------------------------------------ the phone's commands
   async playout(input: { readonly callTurnIndex: number; readonly chunkSeq: number; readonly playedMs: number }): Promise<PlayoutVerdict> {
     const reply = this.replies.get(input.callTurnIndex);
@@ -1235,6 +1265,11 @@ class CallTextReply implements OpenReply {
 
   get closed(): boolean {
     return this.closedState !== null;
+  }
+
+  /** ISR-01 DEC-02 (a reading only): the text reply is still being generated or awaited (it has no audio). */
+  get active(): boolean {
+    return !this.ended && this.closedState === null && !this.signal.aborted;
   }
 
   safetyStored(): void {
