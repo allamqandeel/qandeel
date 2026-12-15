@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import { UnderstandingApiClient, type RuntimeHttpFetch } from '../../runtime-entry';
 import { COGNITIVE_CONSENT_BUTTONS, cognitiveConsentCopy, consentTextParts } from '..';
 
-const CONSENT_DIR = resolve(__dirname, '..', '..', '..', '..', '..', 'docs', 'e2e', 'intel-semantic-review-01', 'consent');
+const CONSENT_DIR = resolve(__dirname, '../../../../../docs/e2e/intel-semantic-review-01/consent');
 const SUMS = new Map(readFileSync(join(CONSENT_DIR, 'SHA256SUMS'), 'utf8').split('\n').filter(Boolean)
   .map((line) => { const [digest, name] = line.trim().split(/ [ *]/u); return [name, digest] as const; }));
 /** An approved file as bytes, refused unless it matches SHA256SUMS. */

@@ -29,7 +29,7 @@ import pg from 'pg';
 export const CONFIRMATION = 'COGNITIVE_ANALYSIS_V1';
 export const VERSION = 'COGNITIVE_ANALYSIS_V1';
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const CONSENT_DIR = resolve(HERE, '..', 'docs', 'e2e', 'intel-semantic-review-01', 'consent');
+export const CONSENT_DIR = resolve(HERE, '../docs/e2e/intel-semantic-review-01/consent');
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const PROOF_DATABASE = /^isr_[a-z0-9_]+$/u;
 

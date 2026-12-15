@@ -27,7 +27,7 @@ jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({
 let mockWindowSize = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindowSize }));
 
-const CONSENT_DIR = resolve(__dirname, '..', '..', '..', '..', '..', 'docs', 'e2e', 'intel-semantic-review-01', 'consent');
+const CONSENT_DIR = resolve(__dirname, '../../../../../docs/e2e/intel-semantic-review-01/consent');
 const APPROVED = { ar: readFileSync(join(CONSENT_DIR, 'COGNITIVE_ANALYSIS_V1.ar.txt'), 'utf8'), en: readFileSync(join(CONSENT_DIR, 'COGNITIVE_ANALYSIS_V1.en.txt'), 'utf8') };
 const V1 = 'COGNITIVE_ANALYSIS_V1';
 const V2 = 'COGNITIVE_ANALYSIS_V2';
