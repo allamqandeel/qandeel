@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 IN PROGRESS — stage 1 (Foundation) substantially built, not complete; Baseline B-0 (development) fixed`. ARC 2 and ARC 3 are not authorized. No production release.
+**Status:** `ARC 1 IN PROGRESS — stage 1 (Foundation) IMPLEMENTED LOCALLY / READY FOR PO G2 REVIEW (2026-12-15); Baseline B-0 (development) fixed`. Consent text approved and saved, NOT installed. ARC 2 and ARC 3 are not authorized. No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (from `153d906f`, which carries the four local RECOVERY-01 closure
 documentation commits; `main` = `87219b70`). No pull request yet.
 
@@ -151,6 +151,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-15 — **Stage 1 Foundation Completion** (the Product Owner's "Stage 1 Completion Authorization"). Integrated s1a … s1i: migrations `0245`–`0253`; DEC-11 / A1-P4 closed (a stale call capability reading names no topic); every contract test and every database verifier green on one fresh clone except the three environmental ones that fail identically at the base (0133, 0134 `npm.cmd`, 0135). **All eight drills PASS** (`runs/STAGE1_DRILLS_v1.json`, outside the repository). DEC-12 dry run: 0 tombstones, nothing executed. Consent promises verified: provider binding (OpenAI) and the sensitive-inference rule for hypothesis generation are NOT yet enforced, so the consent stays NOT installed. G2 blockers and PO decisions are in the Stage 1 report. Device / Maestro NOT TESTED; no CI run. The next free migration is `0254`.
 
 - 2026-12-14 — record opened at the first checkpoint (Calibration & Initial Implementation Progress).
 - 2026-12-15 — paid calibration done (USD 0.7888); paid requests stopped pending the next budget.
