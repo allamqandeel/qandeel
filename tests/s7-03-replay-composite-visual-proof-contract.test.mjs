@@ -163,13 +163,13 @@ const FROZEN = [
   // in place, PeekDeleteAct) and the topic's Reading list offers Delete Reading; after a DELETED answer both Personal worlds are
   // re-read through the ONE propagation a kept name already uses (rereadEverywhere, extracted from aliasThenPropagate unchanged).
   // The copy is PROPOSED (one file, the Product Copy Gate). No Replay surface mounts or reads this composition. Previous pin 95c6da28.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): the Personal PEEK offers no «where it began» source for a topic kept after its founding conversation was deleted (its origin is null, migration 0257); nothing else changes, and no Replay surface mounts or reads this composition. Previous pin 6c666008.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): the Personal PEEK offers no «where it began» source for a topic kept after its founding conversation was deleted (its origin is null, migration 0256); nothing else changes, and no Replay surface mounts or reads this composition. Previous pin 6c666008.
   ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'd2d89080363edf38f5030badcf1c750e18f1a53977de908d5abdff0fd1c0524e'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0257), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0256), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
   ['apps/mobile/src/projection/historical-projection-wire.ts', 'b01e33ca39a7afd65f5d49645d7f4e22a686eeab2625f29798a59b76e7e9306a'],
   ['apps/mobile/src/state/store.ts', '3177b9b6a322dc506a5095018b4dd9b14dddacc21bcfd77297decd5dbe62fff3'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
@@ -178,7 +178,7 @@ const FROZEN = [
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - DisclosedWorldRung.relations (ThreadRelationKind, DisclosedThreadRelation). Previous pin 9dc19efa.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (packages/runtime/src/historical-projection.d.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the wire grows ADDITIVELY by `DisclosedHistoricalEvidence` (a Replay Reading's reliance AT TC, amendment H-2); every frozen field keeps its meaning. Previous pin: 3c5224d5.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): DisclosedThread.origin's comment names the second reason it may be null (a topic kept after its founding conversation was deleted, migration 0257); the type is unchanged. Previous pin 1ab5fa03.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): DisclosedThread.origin's comment names the second reason it may be null (a topic kept after its founding conversation was deleted, migration 0256); the type is unchanged. Previous pin 1ab5fa03.
   ['packages/runtime/src/historical-projection.d.ts', '6a29796d7a38d046ed54dc6c440bb3b1709da65a5c0879c421a5a383641b8c6a'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.

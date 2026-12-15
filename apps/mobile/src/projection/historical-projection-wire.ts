@@ -188,7 +188,7 @@ function threadName(raw: unknown, path: string): DisclosedThreadName {
 }
 /**
  * The origin is the person's own Session and a Session Position; a Thread established here originates at its establishing SP.
- * ISR-01 B-2 / DEC-14 (migration 0257): a topic kept after its founding conversation was deleted has no origin (null), and
+ * ISR-01 B-2 / DEC-14 (migration 0256): a topic kept after its founding conversation was deleted has no origin (null), and
  * so is never "established here".
  */
 function threadOrigin(raw: unknown, path: string, establishedInSession: boolean, establishedSp: number | null): DisclosedThreadOrigin | null {

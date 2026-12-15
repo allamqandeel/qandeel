@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0257 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, Final Corrective Round, package c2:
+// Real-PostgreSQL verifier for migration 0256 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, Final Corrective Round, package c2:
 // independent knowledge identity, B-2 / DEC-14; deleting the open conversation, DEC-15). Synthetic data only: no provider is
 // called and no text of any real conversation exists in this file. Every scenario runs in one transaction, rolled back.
 //
@@ -45,8 +45,8 @@ const PLACEHOLDER = 'نص اصطناعي';
 const OPEN = 'public.open_my_replay_selection_v1(uuid,uuid,uuid,uuid,uuid)';
 const CMD = 'public.server_delete_my_cognitive_subject_v1(uuid,uuid,text,uuid)';
 const EDITED = {
-  'public.reject_conversation_thread_mutation_v1()': ['ISR-01 (0257) DEC-14', 'personal_erasure_authorized_v1() THEN RETURN OLD;'],
-  'public.guard_memory_provenance_record_v1()': ['ISR-01 (0257) DEC-14', 'personal_erasure_authorized_v1() THEN RETURN OLD;'],
+  'public.reject_conversation_thread_mutation_v1()': ['ISR-01 (0256) DEC-14', 'personal_erasure_authorized_v1() THEN RETURN OLD;'],
+  'public.guard_memory_provenance_record_v1()': ['ISR-01 (0256) DEC-14', 'personal_erasure_authorized_v1() THEN RETURN OLD;'],
   'cognition_private.expand_erasure_v1(cognition_private.erasure_runs)': ['erasure_topic_supported_v1(u, c, v_sl)', 'erasure_memory_supported_v1(u, m, v_sl)',
     'session_evidence_residue_v1(u, p_run.subject_id)', 'THE MULTI-SOURCE RULE'],
   'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)': ['erasure_detach_kept_origins_v1(p_run)', 'erasure_withdraw_replays_v1(p_run)',
@@ -217,7 +217,7 @@ async function item(u, refs, subject, itemClass = 'KNOWLEDGE') {
 async function revision(u, fields) {
   await owner();
   const id = randomUUID();
-  const r = { kind: 'NAME', author: 'OPERATOR', reason: 'VERIFY_0257', ...fields };
+  const r = { kind: 'NAME', author: 'OPERATOR', reason: 'VERIFY_0256', ...fields };
   const head = (await one('SELECT cognition_private.revision_head_v1($1) h', [r.thread])).h;
   await q(`INSERT INTO cognition_private.understanding_revisions (id, user_id, revision_kind, author, reason_code, thread_id, name_text,
              supersedes_revision_id, anchor_session_id, source_cu_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
@@ -729,7 +729,7 @@ async function verifyControls(report) {
   });
   await scenario('N7 NEGATIVE CONTROL: without the conversations-page bar a surviving topic lists the deleted conversation before the worker', async () => {
     await rewrite('public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)',
-      "       AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', l.sid) -- ISR-01 (0257) DEC-14: never a deleted conversation\n", '');
+      "       AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', l.sid) -- ISR-01 (0256) DEC-14: never a deleted conversation\n", '');
     const w = await world();
     const [x] = await units(w.u, w.s1, 1);
     await result(w.u, x, 'ATTEND_EXISTING', (await focus(w.u, x)).id, w.X.id);
@@ -750,12 +750,12 @@ async function verifyControls(report) {
   });
 }
 
-runVerifier('0257', async (setStage) => {
+runVerifier('0256', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '180s'");
   await owner();
-  const report = createScenarioReport('0257', { query: q, restore: () => owner() });
+  const report = createScenarioReport('0256', { query: q, restore: () => owner() });
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');

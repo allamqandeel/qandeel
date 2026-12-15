@@ -100,7 +100,7 @@ describe('CurrentPersonalWorldApiClient', () => {
     expect(JSON.stringify(answer)).toContain('QANDEEL_NAME');
   });
 
-  // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0257): a topic kept after its founding conversation was deleted.
+  // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0256): a topic kept after its founding conversation was deleted.
   it('accepts a kept topic whose origin was erased (null) as served; an origin that is neither null nor whole is still refused', async () => {
     const kept = good({ id: 'thread-k', name: { text: null, source: 'NONE' }, origin: null });
     const answer = await read(200, world([good({ id: 'thread-0' }), kept]));

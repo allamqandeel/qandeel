@@ -152,7 +152,7 @@ export function decodeTopicKnowledgePage(value: unknown, threadId: string, limit
   if (thread === null || thread.id !== threadId) return null;
   const name = decodeName(thread.name);
   if (name === null) return null;
-  // ISR-01 B-2 / DEC-14 (migration 0257): a topic kept after its founding conversation was deleted has no origin (null).
+  // ISR-01 B-2 / DEC-14 (migration 0256): a topic kept after its founding conversation was deleted has no origin (null).
   if (thread.origin !== null) {
     const origin = exact(thread.origin, ['sessionId', 'sp']);
     if (origin === null || !uuid(origin.sessionId) || typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1) return null;
