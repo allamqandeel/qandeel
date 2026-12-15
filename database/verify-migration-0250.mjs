@@ -23,6 +23,9 @@
 //   R4  isolation: another person's identical Reading (same vector, same words) is never returned; another person's
 //       conversation is refused (42501); anon cannot call; service_role cannot call
 //   R5  dimension 768 enforced: a 767- or 1536-length query is refused; a 767-length vector cannot be stored
+//   R6  SHADOW as the API runs it: the service-role search with the consumer's arguments (Readings, the conversation as the
+//       anchor) answers under SHADOW exactly what the consumer answers once ACTIVE; the content-free comparison record the
+//       API writes (responsibility RETRIEVAL, SHADOW_ONLY, ids and a code) is accepted by 0235's decision record
 //   N1  NEGATIVE CONTROL: the work reader without the stage-kind filter offers the episode digest
 //   N2  NEGATIVE CONTROL: the work reader without the paused-lineage filter offers the paused Memory; the writer without
 //       the lineage records its vector
@@ -493,6 +496,22 @@ async function consumer(report) {
       await assert.rejects(q(`INSERT INTO ${TABLE} (user_id, item_kind, item_id, hypothesis_id, embedding_model, dimensions, text_format, content_sha256, embedding)
           VALUES ($1, 'READING', $2, $2, $3, 767, 1, $4, $5::real[]::extensions.vector)`, [f.u, f.exact, MODEL, sha('x'), vec(1, 1, 767)]), () => true, 'vector(768) refuses 767');
     } finally { await q('ROLLBACK'); }
+  });
+
+  await report.section('R6 SHADOW as the API runs it: the same search answers what ACTIVE would supply; the content-free comparison record is accepted', async () => {
+    const f = await corpus('SHADOW');
+    const shadow = await server(`SELECT item_id, rank FROM ${name(SEARCH)}($1, $2, $3, $4, $5, $6, ARRAY['READING'], NULL, $7, NULL, 32) ORDER BY rank`,
+      [f.u, RESP, ['alpha'], QUERY, MODEL, DIMS, f.s]);
+    assert.ok(shadow.length > 0, 'the search answers under SHADOW');
+    assert.deepEqual(await context(f.u, f.s, { terms: ['alpha'] }), [], 'the consumer supplies nothing under SHADOW');
+    const ids = shadow.map((r) => r.item_id);
+    const id = (await server('SELECT public.server_record_cognitive_decision_v1($1, $2::jsonb) AS id', [f.u, JSON.stringify({
+      responsibility: 'RETRIEVAL', mode: 'SHADOW', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'SHADOW_ONLY',
+      reasonCode: `SHARED_0_OF_${ids.length}_PRESENT_0`, subjectIds: ids, sessionId: f.s })]))[0].id;
+    const stored = await one('SELECT responsibility, mode, outcome, cardinality(subject_ids) n FROM cognition_private.decision_records WHERE id = $1', [id]);
+    assert.deepEqual(stored, { responsibility: 'RETRIEVAL', mode: 'SHADOW', outcome: 'SHADOW_ONLY', n: ids.length });
+    assert.equal(await setMode(f.u, 'ACTIVE'), 'CHANGED');
+    assert.deepEqual((await context(f.u, f.s, { terms: ['alpha'] })).map((r) => r.id), ids, 'ACTIVE supplies exactly what SHADOW compared');
   });
 }
 
