@@ -47,7 +47,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { REACH_CALL_0249, REACH_OFF_0249, replayErasure0249Applied, voiceDeletionEnd0249 } from './isr-01-0246-anchor.mjs';
+import { REACH_CALL_0246, REACH_OFF_0246, replayErasure0246Applied, voiceDeletionEnd0246 } from './isr-01-0246-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -553,7 +553,7 @@ async function coexistence(report) {
     // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 the conversation's reach erases a voice
     // conversation with no live call (ERASED, §4.4 row 2 / §4.6 s.8); the step this scenario proves still erases its own rows
     // (N4 keeps the voice-held path and proves it). Every other assertion is unchanged.
-    const want = voiceDeletionEnd0249(await replayErasure0249Applied(rows));
+    const want = voiceDeletionEnd0246(await replayErasure0246Applied(rows));
     assert.equal(end.outcome, want.outcome);
     assert.deepEqual(end.residue_classes, want.residue);
     assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_turns WHERE session_id = $1', [gone])).n), 6 * want.stays, 'the turns stay (held by the voice module) - or, with 0246, are erased with the conversation');
@@ -642,12 +642,12 @@ async function controls(report) {
       await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
         '\n      OR EXISTS (SELECT 1 FROM cognition_private.conversation_episodes x\n                  WHERE x.session_id = ANY (cognition_private.erasure_episode_sessions_v1(p_run.id)))', '');
       // DECLARED RE-ANCHOR (0246): the control stays on the voice-held path it was written for - 0246's reach removed too.
-      if (await replayErasure0249Applied(rows)) await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', REACH_CALL_0249, REACH_OFF_0249);
+      if (await replayErasure0246Applied(rows)) await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', REACH_CALL_0246, REACH_OFF_0246);
       const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
       assert.equal(r.outcome, 'BLOCKED', 'without the edits the run finishes');
       assert.equal(await count('session_id = $1', [s]), 3, 'and the deleted conversation\'s episodes would remain');
     } finally { await q('ROLLBACK'); }
-    assert.equal((await toEnd(run)).outcome, voiceDeletionEnd0249(await replayErasure0249Applied(rows)).outcome);
+    assert.equal((await toEnd(run)).outcome, voiceDeletionEnd0246(await replayErasure0246Applied(rows)).outcome);
     assert.equal(await count('session_id = $1', [s]), 0, 'with the edits they are erased');
   });
   await report.section('N5 NEGATIVE CONTROL: the rule without the call boundary puts the call\'s turns into the written run', async () => {
