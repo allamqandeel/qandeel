@@ -229,7 +229,10 @@ test('§6 — the account routes: two guarded on the caller’s token, one pre-a
   assert.match(repository, /this\.serviceApi\.rpc<boolean>\('login_id_is_available_v1'/u);
   assert.match(repository, /this\.dataApi\.request<AccountFirstUseRow\[\]>\(accessToken, 'rpc\/read_account_first_use_v1'/u);
   assert.match(repository, /this\.dataApi\.request<void>\(accessToken, 'rpc\/complete_first_use_welcome_v1'/u);
-  assert.match(read('apps/api/src/app.module.ts'), /imports: \[[^\]]*, AccountModule(?:, UnderstandingModule)?\]/u, 'composed by the application root');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
+  // re-anchor): the application root composes CognitionModule (the consent routes and the fail-closed cognition gate) right
+  // after UnderstandingModule; AccountModule still precedes them, exactly.
+  assert.match(read('apps/api/src/app.module.ts'), /imports: \[[^\]]*, AccountModule(?:, UnderstandingModule(?:, CognitionModule)?)?\]/u, 'composed by the application root');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the module names the AI provider-call ACCOUNTING (productionAiProviderCallAccounting); account IDENTITY
   // is still absent, which is what this rule protects.
   assert.doesNotMatch(read('apps/api/src/conversation/conversation.module.ts'), /Account(?!ing)/u, 'account identity is not a Conversation capability');
