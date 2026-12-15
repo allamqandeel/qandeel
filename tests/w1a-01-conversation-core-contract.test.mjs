@@ -74,8 +74,32 @@ test('§2 — the copy module contains no string the Product Owner did not appro
 
 test('§2 — no other production module of the layer, and no W1A composition, writes a Product word', () => {
   const arabicLetter = /[؀-ۿ]/u;
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, the person's own deletion of a topic, a Reading and a conversation,
+  // 2026-12-15; a declared re-anchor): new user-facing copy that is not yet approved must be a clearly marked PROPOSED string
+  // kept in ONE place for the Product Copy Gate, so it cannot join the approved copy module above. deletion-copy.ts is that
+  // one place: its six PROPOSED rows live in exactly one Arabic table and one English table, each frozen and keyed by exactly
+  // the gate's `proposed` list, and its four other rows REUSE approved wording by reference. Those two tables alone are
+  // removed before the scan; everything else in the file is held to this rule like any other module of the layer.
+  const ISR01_DELETION_COPY = `${LAYER}/deletion-copy.ts`;
+  const ISR01_PROPOSED_KEYS = ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm'];
+  const withoutIsr01ProposedTables = (text) => {
+    assert.match(text, /status: 'PROPOSED — not approved — Product Copy Gate \(ISR-01 S1-D\)/u, `${ISR01_DELETION_COPY} is marked PROPOSED for the Product Copy Gate`);
+    assert.match(text, /proposed: \['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm'\],\n\s+approved: \[\],/u,
+      `${ISR01_DELETION_COPY} proposes exactly its six rows and claims none approved`);
+    let rest = text;
+    for (const table of ['AR', 'EN']) {
+      const head = `const ${table}: Proposed = Object.freeze({`;
+      const start = rest.indexOf(head);
+      assert.ok(start >= 0 && rest.indexOf(head, start + 1) < 0, `${ISR01_DELETION_COPY} has exactly one ${table} table`);
+      const end = rest.indexOf('});', start);
+      const keys = [...rest.slice(start + head.length, end).matchAll(/^\s*(\w+): /gmu)].map((m) => m[1]);
+      assert.deepEqual(keys, ISR01_PROPOSED_KEYS, `${ISR01_DELETION_COPY} ${table} holds exactly the proposed rows`);
+      rest = rest.slice(0, start) + rest.slice(end + '});'.length);
+    }
+    return rest;
+  };
   for (const file of [...LAYER_PRODUCTION.filter((f) => !f.endsWith('/copy.ts')), 'apps/mobile/src/integration/composition/DepthComposition.tsx']) {
-    const text = code(read(file));
+    const text = file === ISR01_DELETION_COPY ? withoutIsr01ProposedTables(code(read(file))) : code(read(file));
     assert.doesNotMatch(text, arabicLetter, `${file} writes Arabic outside the copy module`);
     // A quoted English sentence (two or more words) is Product copy by shape.
     assert.doesNotMatch(text, /(['"])[A-Z][a-z]+ [a-z]+[^'"]*\1/u, `${file} writes an English sentence outside the copy module`);
@@ -309,7 +333,14 @@ test('§7 — no Voice, Replay, Activity, Settings, Understanding, Global Shell,
   // generated constants (the Replay media glyph its own layer draws in the chrome's END-edge seam); only that glyph's
   // key is removed before the scan, so any Replay code in this layer is still caught.
   const S7_02_GLYPH = /"replay": \{/gu;
-  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '')).join('\n').toLowerCase();
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, 2026-12-15; a declared re-anchor). The permanent claim stands: this
+  // layer implements no Understanding depth and no Shared world. ISR-01 S1-D put the person's own confirmed deletion of a
+  // conversation (its catalogue) and of a topic / Reading (the current-world controller) on this layer: one retried command
+  // per deletion (understanding-deletion.ts) and its PROPOSED copy, whose generic failure row REUSES the approved Shared-world
+  // wording by reference. Only those named S1-D identifiers and that one reuse are removed before the scan, so any other
+  // Understanding or Shared code in this layer is still caught.
+  const ISR01_S1D_DELETION = /UNDERSTANDING_DELETION_COPY_GATE|\b(?:create)?UnderstandingDeletion(?:Commands|Result|Send|Outcome|Target|Copy)?\b|\bunderstandingDeletionCopy\b|'\.\/understanding-deletion'|import \{ sharedCopy \} from '\.\.\/shared-world\/copy';|\bsharedCopy\(language\)\.actionUnavailable/gu;
+  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '')).join('\n').toLowerCase();
   for (const outside of ['replay', 'voice', 'microphone', 'activity', 'settings', 'understanding', 'switcher', 'shared', 'public', 'cancelturn', '/cancel']) {
     assert.equal(layer.includes(outside), false, `W1A-01 does not implement ${outside}`);
   }
