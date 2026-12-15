@@ -14,6 +14,10 @@
  * status, a score — is not an answer, so nothing the Product view model does not name can reach a surface.
  */
 import type { RuntimeHttpFetch } from './conversation/conversation-session-api';
+import {
+  cognitiveConsentAct, deferCognitiveConsent, grantCognitiveConsent, readCognitiveConsent, type CognitiveConsentAct, type CognitiveConsentActOutcome,
+  type CognitiveConsentDeferOutcome, type CognitiveConsentReadOutcome, type CognitiveConsentTransport,
+} from './cognitive-consent-api';
 
 /** The four P1 §11.3 concepts, as the server projects them. The words are the surface's approved copy. */
 export type UnderstandingConfidence = 'CLEAR' | 'TAKING_SHAPE' | 'MIXED' | 'NEEDS_MORE';
@@ -175,9 +179,28 @@ export function decodeUnderstandingDetail(body: unknown): UnderstandingDetailVie
   return { ...summary, evidence, contradictions, alternatives, unresolved, evolution: entries };
 }
 
-/** The signed-in Understanding client. Built on the AC-01 seam bound to one identity. */
-export class UnderstandingApiClient {
+/**
+ * The signed-in Understanding client. Built on the AC-01 seam bound to one identity. ISR-01 (DEC-01): it is also the
+ * cognitive-analysis consent's transport (`cognitive-consent-api.ts`), on the same seam and base.
+ */
+export class UnderstandingApiClient implements CognitiveConsentTransport {
   constructor(private readonly config: UnderstandingApiConfig) {}
+
+  readConsent(): Promise<CognitiveConsentReadOutcome> {
+    return readCognitiveConsent(this.config);
+  }
+
+  grantConsent(commandId: string, version: string): Promise<CognitiveConsentActOutcome> {
+    return grantCognitiveConsent(this.config, commandId, version);
+  }
+
+  deferConsent(version: string): Promise<CognitiveConsentDeferOutcome> {
+    return deferCognitiveConsent(this.config, version);
+  }
+
+  consentAct(act: CognitiveConsentAct, commandId: string): Promise<CognitiveConsentActOutcome> {
+    return cognitiveConsentAct(this.config, act, commandId);
+  }
 
   async readItems(): Promise<UnderstandingListOutcome> {
     const body = await this.readJson('/understanding/items');

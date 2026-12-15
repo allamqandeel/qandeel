@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { CognitionGateService, assertContentFree } from './cognition-gate.service';
 import { CognitiveConsentService } from './cognitive-consent.service';
@@ -130,12 +131,69 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
 });
 
 describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
-  it('state: the person\'s state without epoch or internal ids', async () => {
-    const svc = new CognitiveConsentService(api(() => [{ consent_state: 'GATE_NOT_INSTALLED', consent_version: null, current_version: null, epoch: 3,
-      analysis_permitted: true, knowledge_usable: true, withdrawn_at: null, erase_due_at: null }]) as never);
-    const s = await svc.state(U);
-    expect(s).toEqual({ consentState: 'GATE_NOT_INSTALLED', grantedVersion: null, currentVersion: null, understandingActive: true, knowledgeInUse: true, erasureDueAt: null });
-    expect(JSON.stringify(s)).not.toMatch(/epoch/u);
+  const EMPTY = { consent_state: 'GATE_NOT_INSTALLED', consent_version: null, current_version: null, epoch: 3, analysis_permitted: true, knowledge_usable: true,
+    withdrawn_at: null, erase_due_at: null, text_ar: null, text_en: null, text_ar_sha256: null, text_en_sha256: null, deferred_version: null, ask_now: false,
+    erasure_state: null };
+  const AR = 'عنوان\n\nفقرة';
+  const EN = 'Title\n\nParagraph';
+  const digest = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
+  const INSTALLED = { ...EMPTY, consent_state: 'NOT_GRANTED', current_version: 'COGNITIVE_ANALYSIS_V1', analysis_permitted: false, knowledge_usable: false,
+    text_ar: AR, text_en: EN, text_ar_sha256: digest(AR), text_en_sha256: digest(EN), ask_now: true };
+
+  it('state (0250 view): the transition - no text, nobody asked; no epoch or internal ids', async () => {
+    const rpc = api(() => [EMPTY]);
+    const s = await new CognitiveConsentService(rpc as never).state(U);
+    expect(rpc.rpc).toHaveBeenCalledWith('server_cognitive_consent_view_v1', { p_user_id: U });
+    expect(s).toEqual({ consentState: 'GATE_NOT_INSTALLED', grantedVersion: null, currentVersion: null, understandingActive: true, knowledgeInUse: true,
+      erasureDueAt: null, erasure: null, askNow: false, text: null });
+    expect(JSON.stringify(s)).not.toMatch(/epoch|deferred/u);
+  });
+
+  it('state (0250 view): the installed text exactly as stored, with its digests; askNow as the database says', async () => {
+    const s = await new CognitiveConsentService(api(() => [INSTALLED]) as never).state(U);
+    expect(s.text).toEqual({ version: 'COGNITIVE_ANALYSIS_V1', ar: AR, en: EN, arSha256: digest(AR), enSha256: digest(EN) });
+    expect(s.askNow).toBe(true);
+    expect(s.consentState).toBe('NOT_GRANTED');
+  });
+
+  it('state (0250 view): a text that is not exactly what its digest names is never served', async () => {
+    for (const bad of [{ text_ar: `${AR} ` }, { text_en_sha256: digest('other') }, { text_ar: null }, { current_version: 'VOICE_RECORDING_V4' }]) {
+      await expect(new CognitiveConsentService(api(() => [{ ...INSTALLED, ...bad }]) as never).state(U)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    }
+  });
+
+  it('state (0250 view): the erasure of the current withdrawal in the person\'s terms', async () => {
+    const at = (run: string | null) => new CognitiveConsentService(api(() => [{ ...INSTALLED, consent_state: 'WITHDRAWN', ask_now: false, erasure_state: run,
+      withdrawn_at: '2026-12-15T10:00:00Z', erase_due_at: '2027-01-14T10:00:00Z' }]) as never).state(U);
+    expect((await at(null)).erasure).toBeNull();
+    expect((await at('PENDING')).erasure).toBe('ERASING');
+    expect((await at('EXPANDED')).erasure).toBe('ERASING');
+    expect((await at('ERASED')).erasure).toBe('ERASED');
+    expect((await at('BLOCKED')).erasure).toBe('BLOCKED');
+    expect((await at(null)).erasureDueAt).toBe('2027-01-14T10:00:00Z');
+  });
+
+  it('defer (0250): the version only; DEFERRED / VERSION_NOT_CURRENT / NOT_ASKED; anything else refused or unavailable', async () => {
+    const rpc = api(() => [{ outcome: 'DEFERRED' }]);
+    await expect(new CognitiveConsentService(rpc as never).defer(U, { version: 'COGNITIVE_ANALYSIS_V1' })).resolves.toEqual({ outcome: 'DEFERRED' });
+    expect(rpc.rpc).toHaveBeenCalledWith('server_defer_cognitive_consent_v1', { p_user_id: U, p_consent_version: 'COGNITIVE_ANALYSIS_V1' });
+    for (const body of [null, {}, { version: 'X' }, { version: 'COGNITIVE_ANALYSIS_V1', commandId: C }]) {
+      await expect(new CognitiveConsentService(rpc as never).defer(U, body)).rejects.toBeInstanceOf(BadRequestException);
+    }
+    await expect(new CognitiveConsentService(api(() => [{ outcome: 'NOT_ASKED' }]) as never).defer(U, { version: 'COGNITIVE_ANALYSIS_V1' })).resolves.toEqual({ outcome: 'NOT_ASKED' });
+    await expect(new CognitiveConsentService(api(() => [{ outcome: 'GRANTED' }]) as never).defer(U, { version: 'COGNITIVE_ANALYSIS_V1' })).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('eraseNow (0250): one command to the database; its outcome; a conflict is a bad request; anything unknown unavailable', async () => {
+    const rpc = api(() => [{ outcome: 'ERASED', run_state: 'ERASED', withdrawn_at: '2026-12-15T10:00:00Z' }]);
+    await expect(new CognitiveConsentService(rpc as never).eraseNow(U, { commandId: C })).resolves.toEqual({ outcome: 'ERASED' });
+    expect(rpc.rpc).toHaveBeenCalledWith('server_erase_cognitive_understanding_now_v1', { p_user_id: U, p_command_id: C });
+    for (const outcome of ['ERASING', 'BLOCKED', 'NOT_GRANTED']) {
+      await expect(new CognitiveConsentService(api(() => [{ outcome }]) as never).eraseNow(U, { commandId: C })).resolves.toEqual({ outcome });
+    }
+    await expect(new CognitiveConsentService(api(() => [{ outcome: 'COMMAND_CONFLICT' }]) as never).eraseNow(U, { commandId: C })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(new CognitiveConsentService(api(() => [{ outcome: 'UNAVAILABLE' }]) as never).eraseNow(U, { commandId: C })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(new CognitiveConsentService(rpc as never).eraseNow(U, { commandId: C, userId: U })).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('grant: a well-formed command reaches the database; anything else is refused; a conflict is a bad request', async () => {

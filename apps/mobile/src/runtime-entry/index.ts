@@ -164,6 +164,17 @@ export type {
 } from './understanding-api';
 export { UnderstandingApiClient } from './understanding-api';
 export type {
+  CognitiveConsentAct,
+  CognitiveConsentActOutcome,
+  CognitiveConsentDeferOutcome,
+  CognitiveConsentReadOutcome,
+  CognitiveConsentState,
+  CognitiveConsentText,
+  CognitiveConsentTransport,
+  CognitiveConsentView,
+  CognitiveErasure,
+} from './cognitive-consent-api';
+export type {
   ActivityAttention,
   ActivityAttentionOutcome,
   ActivityAttentionSnapshot,

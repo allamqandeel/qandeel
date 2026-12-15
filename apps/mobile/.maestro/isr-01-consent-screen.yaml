@@ -1,0 +1,48 @@
+# ISR-01 (DEC-01) — the cognitive-analysis consent screen, iOS and Android. VALIDATION ONLY, and ONLY against an API whose
+# database is an isr_s1c_* proof clone with COGNITIVE_ANALYSIS_V1 installed by database/install-cognitive-consent-text.mjs
+# (installing the text anywhere real is forbidden until every promise is proven), signed in as a synthetic reader with no
+# decision. NOT RUN in ISR-01 Stage 1 (no device was touched).
+#
+#   1. launch → the consent screen, before any analysis: the title is the installed title, both buttons are visible and
+#      neither is selected;
+#   2. «لا أوافق الآن» / "Not now" → the screen is gone at once and the Conversation is usable;
+#   3. relaunch → not asked again for the same version (the server holds the deferral).
+# Input: PREFIX (screenshot prefix), TITLE (the installed title in the interface language, from the approved file).
+appId: com.qandeel.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-consent-screen"
+    timeout: 120000
+- assertVisible:
+    id: "qandeel-consent-screen-text-title"
+    text: ${TITLE}
+- assertVisible:
+    id: "qandeel-consent-screen-choice-accept"
+- assertVisible:
+    id: "qandeel-consent-screen-choice-decline"
+- takeScreenshot: ${PREFIX}-01-consent-screen
+- scrollUntilVisible:
+    element:
+      id: "qandeel-consent-screen-text-paragraph-3"
+    direction: DOWN
+- takeScreenshot: ${PREFIX}-02-consent-screen-last-paragraph
+- tapOn:
+    id: "qandeel-consent-screen-choice-decline"
+- assertNotVisible:
+    id: "qandeel-consent-screen"
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-conversation-thread"
+    timeout: 30000
+- takeScreenshot: ${PREFIX}-03-not-now-conversation-usable
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "qandeel-conversation-thread"
+    timeout: 120000
+- assertNotVisible:
+    id: "qandeel-consent-screen"
+- takeScreenshot: ${PREFIX}-04-relaunch-not-asked-again
