@@ -364,6 +364,11 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-LAUNCH-07` | A Distributed iOS Build Must Carry the Third-Party Notices of the Call's Echo Canceller (BSD-3-Clause webrtc-audio-processing, Apache-2.0 abseil-cpp) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-PROD-14` | Permanent Voice Messages: the Reply Archive Is Uncompressed WAV (48 KB/s) Kept Without a Time Limit — Storage Cost Not Audited | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-13` | iOS Targeted Gate `ITG-07` Requires the Person's Correction Before the Turn Settles, an Order the Live Attention Contract Does Not Promise; a Correction That Arrives After the Settlement Is Not Shown Live | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-INTEL-21` | ISR-01 Retrieval: Secondary Performance and the Remaining Per-Item Read-Bar Paths (the Conversations Page, the Topic Page's Own Topic, `evidence_fence_v1`, `revision_readable_v1`, the Topic-Name Item's First-Name Read; the 50k Hybrid Query About 1.2 s; `verify-migration-0259` About 40 Minutes in CI) — Performance Only | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-PUB-ERASE-01` | A Real Public World Publication Resting on a Deleted Conversation (a Published Replay's Public Experience) Is Held, Not Erased: the Product Behaviour Is Undecided (ISR-01 B-5) — Mandatory Before the Public World Launches | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-22` | ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-23` | ISR-01 Live Attention: an Evaluation Already in Flight at a Mode Change May Still Be Paid Once Before the Next Committed Turn Stops the Lane (Its Result Is Refused by the Commit Fence) — Cost Only | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-PROD-15` | ISR-01 ARC 1 Deploy Order: the API Requires Migrations `0258` and Later Applied First; Without Them Its Checks Fail Closed | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `LOW` | `DEFERRED — OWNED` |
 
 ---
 
@@ -7922,24 +7927,235 @@ Nothing here authorizes implementation (BG-07).
 
 ---
 
+### `QAN-BL-INTEL-21` — ISR-01 Retrieval: Secondary Performance and the Remaining Per-Item Read-Bar Paths (the Conversations Page, the Topic Page's Own Topic, `evidence_fence_v1`, `revision_readable_v1`, the Topic-Name Item's First-Name Read; the 50k Hybrid Query About 1.2 s; `verify-migration-0259` About 40 Minutes in CI) — Performance Only
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1, Stage 1 Final Corrective Round, B-1 (migration `0259`, the set-based read
+  bar): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row "B-1 Set-based read bar" and its §4
+  change-log line; the header of `0259` ("Left per row (reported)"); the header of `0253` (the topic-name item reported
+  to the retrieval work package). Admitted under BG-06 at the Product Owner's direction
+  ([Final PO Decisions & G2 Closure Directions](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_FINAL_PO_DECISIONS_G2_CLOSURE_v1.md)
+  §7: "Secondary performance improvements and the remaining per-item paths go to the backlog, each with an owner and a
+  due point"), after the identifier was checked free.
+- **Finding.** After `0259` the person's barred set is computed once per query and anti-joined by the hybrid search, the
+  index work reader, both API filters, the topic page's conversations and Readings, and the reply's topic names. These
+  paths remain:
+  - the conversations page (`0256`) still calls `subject_barred_v1` per listed conversation. Its marked line is kept
+    byte-identical, so `0259` does not edit it;
+  - the topic page checks its own topic per item;
+  - `cognition_private.knowledge_items_v1` (`0243`) builds the `TOPIC_NAME_GIST` item from QANDEEL's first name
+    (`conversation_thread_semantic_names`), not from `current_thread_names_v1()` (`0253`);
+  - `evidence_fence_v1` (the write fence, `0236`) and `revision_readable_v1` (the read fence through the projections,
+    `0253`) decide per item or per revision;
+  - the hybrid query at 50,000 items takes about 1.2 s (record: 1.21 s with every bar reason present, 1.19 s with marks
+    only; from 26.6 s / 18.3 s before `0259`). In the G2 closure round's measurement (aggregates only, outside the
+    repository), the bar takes about 0.27 s of it, and listing about 55,000 items with no bar about 0.28 s;
+  - `verify-migration-0259` takes about 40 minutes in CI.
+- **Privacy: correct today; this item is performance only.** Every path above still applies the bar to each item. Since
+  `0259`, the per-item functions (`subject_barred_v1`, `reading_barred_v1`, `barred_ids_v1`, `knowledge_item_barred_v1`
+  and the rest) are defined over the same relation as the set-based readers. There is one definition of "barred", and
+  verify-0259 proves old and new identical (exhaustive and 24 random worlds, races over two connections).
+  - **The first-name read was checked for a privacy effect before admission, and none was found.** A barred topic's item is
+    removed by the set-based bar (`TOPIC_NAME_GIST` is barred through its topic). A name excluded as an unstated sensitive
+    inference (`0255`) is removed by `0259`'s explicit clause on `unbarred_knowledge_items_v1`. A kept topic whose origin
+    conversation is deleted (`0256`) is barred while the run is open. At detach its first name row and its name vector are
+    deleted, so the item no longer exists. The consent read fence holds in every mode.
+  - What remains is accuracy, not privacy: a topic the person renamed (an alias) or that has a `NAME` revision is still
+    matched by QANDEEL's first name.
+- **Why deferred.** The Product Owner classifies these as secondary, non-blocking improvements (directive §7). The bar's
+  per-item cost, recorded at `0251` as blocking before any `ACTIVE`, was replaced by `0259`'s set-based bar (at 50,000
+  items: 554 ms with every bar reason present, record §2). Nothing is activated: every person stays `LEGACY`, so no
+  reader under `ACTIVE` serves a person today.
+- **Anti-duplication.** Checked against `QAN-BL-INTEL-15` (analysis execution optimizations), `QAN-BL-INTEL-20` (the
+  meaning door's supply, `0227`), `QAN-BL-PROD-05` (list / fan-out corrections) and `QAN-BL-PROD-13` (analysis capacity).
+  None holds the ISR-01 read bar's remaining paths or `verify-migration-0259`'s CI time.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** Before the evaluation of Stage 2's activation (Topic intelligence) at scale.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.**
+  1. Each per-item path above is set-based, or measured acceptable at the Stage 2 evaluation's scale and accepted by the
+     Product Owner, with what is barred unchanged (old / new equivalence proven as for `0259`, negative controls kept).
+  2. The topic-name item reads the current name projection, or the Product Owner accepts the first name.
+  3. `verify-migration-0259`'s CI time is reduced with no scenario or negative control removed, or accepted as it is.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure (2026-12-15; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-PUB-ERASE-01` — A Real Public World Publication Resting on a Deleted Conversation (a Published Replay's Public Experience) Is Held, Not Erased: the Product Behaviour Is Undecided (ISR-01 B-5) — Mandatory Before the Public World Launches
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1, Stage 1 Final Corrective Round, B-5 (migration `0254`, the public and
+  shared Replay reach of a conversation's deletion): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2
+  row "B-5 Public and shared Replay erasure" ("Open (Product Owner)") and its §4 change-log line. The Product Owner's
+  [Final PO Decisions & G2 Closure Directions](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_FINAL_PO_DECISIONS_G2_CLOSURE_v1.md)
+  §7: "Erasure of real Public publications stays a mandatory condition before Public World launches in Stage 9. Stage 9
+  is not opened now." Admitted under BG-06 at that direction, after the identifier was checked free.
+- **Finding.** When a person deletes a conversation, `0254` erases these with its Replay:
+  - the never-published Public World draft that the Replay bridge created;
+  - a Public identity used only by that bridge;
+  - the delivery evidence. Copies outside QANDEEL are reported, never claimed erased.
+
+  A **real** Public publication resting on that conversation (a published Replay video's Public experience) is different.
+  The contract does not decide whether its Public experience goes `ABSENT` when the conversation is deleted (`0107` /
+  CW2-05 decline it; Stage 9). So `0254` keeps it as an honest `PUBLIC` hold: barred for every reader, its video not
+  standing (`0246`). The conversation's erasure run stays `BLOCKED (PUBLIC)` for that residue and is re-armed when the
+  hold clears.
+- **Current truth.** Every Public publication is closed in production and `PUB-GATE` is not built, so no Replay video
+  can reach `PUBLISHED` (`QAN-BL-REPLAY-S9-01` A-1; `QAN-BL-REPLAY-PUB-01`). A held publication is already barred for
+  every reader. What is missing is its erasure, and that becomes reachable when Public publishing opens.
+- **Why deferred.** The behaviour needs the Product Owner's decision, and its runtime belongs to Stage 9's Public
+  publishing, which is not opened (directive §7).
+- **Anti-duplication.**
+  - `QAN-BL-REPLAY-S9-01` A-5 is project-wide **account** erasure, not a conversation's deletion.
+  - `QAN-BL-ACCT-01` / `QAN-BL-ACCT-03` are account erasure across Connected Worlds and outside the Personal Replay.
+  - `QAN-BL-CW-01` (tombstoned) was owner deletion of Shared material reaching a Public DRAFT derivative.
+  - `QAN-BL-REPLAY-PUB-01` is the Replay PUBLISH caller.
+  - `QAN-BL-PUB-REV-01` is published revisions.
+
+  None holds a real Public publication's fate when its source conversation is deleted. This item is linked to
+  `QAN-BL-REPLAY-S9-01`'s obligations and changes none of them.
+- **Owner.** `Stage 9 — Economy + Launch Closure (release-readiness gate)` (the owner of `QAN-BL-REPLAY-S9-01`).
+- **Severity.** `HIGH`. It is a deletion and privacy property of the Public World, and the Product Owner makes it a
+  mandatory condition before launch.
+- **Due point.** Before the Public World launches (Stage 9). A blocker of Stage 9's closure and of the Public World's
+  launch.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.**
+  1. The Product Owner decides what happens to a real Public publication when its source conversation is deleted.
+  2. That behaviour is implemented through the one erasure engine (`0237` / `0246` / `0254`), with no `PUBLIC` hold left
+     for it.
+  3. It is proven on a real database with a real publication before the Public World launches.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure (2026-12-15; local, effective from the merge of its pull
+request). Stage 9 is not opened by this item. Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-22` — ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1, Stage 1 Final Corrective Round, B-4 (migration `0255`, sensitive
+  inference): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row "B-4 Sensitive inference" ("Not
+  covered (reported)") and its §4 change-log line. The Product Owner's
+  [Final PO Decisions & G2 Closure Directions](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_FINAL_PO_DECISIONS_G2_CLOSURE_v1.md)
+  §2 ("No sensitive personal knowledge may be formed unless it rests on the user's explicit disclosure") and §7 ("No
+  real privacy gap may be deferred as a performance improvement"). Admitted under BG-06 after the identifier was checked
+  free.
+- **Finding.** This is a **privacy** item, not performance. The consent promises «ولا يستنتج معلومات حساسة لم تذكرها
+  بنفسك». `0255` enforces it with one deterministic, lexical check at formation and at storage. It leaves:
+  1. **Self versus another person.** The check cannot tell the person's disclosure about themself from a statement about
+     another person. A matter the person states about someone else can ground an inference about the person.
+  2. **Re-evaluation not scheduled.** `SensitiveInferenceReevaluationService` re-checks already-formed Readings and
+     QANDEEL names only on demand (no timer). Knowledge formed before the check, or not yet re-checked, is excluded only
+     when someone runs it.
+  3. **Historical Replay names.** The as-of Replay name resolver is untouched (A1-H1). `0255` stops
+     `current_thread_names_v1` from reading an excluded QANDEEL name. Names shown in historical Replay positions are not
+     re-checked.
+  4. Also reported at `0255`: live attention's refusals are not written to the decision records, and its `contextCarry`
+     is not checked.
+- **Why not a G2 blocker.** The Product Owner's list of fixes required before G2 (directive §6) names only 6A (derived
+  knowledge erasure) and 6B (natural user commands during HELD). Nothing is activated, and the consent catalogue is
+  empty, so the promise is not yet binding on any person. This item is therefore owned and due before activation. It is
+  not deferred as performance.
+- **Anti-duplication.** Checked against `QAN-BL-INTEL-07` (the review's own release blocker, not this residue),
+  `QAN-BL-INTEL-02` (ledger retention), `QAN-BL-INTEL-17` / `18` (superseded memory values) and `QAN-BL-AI-01` (provider
+  enablement). None holds the sensitive-inference check's limits.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`. The consent's promise is a privacy commitment to the person.
+- **Due point.** Before the cognitive-analysis consent is activated (the Copy-Gated `COGNITIVE_ANALYSIS_V1` installed
+  and made binding). This is an activation blocker.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Each point holds, proven with negative controls:
+  1. a statement about another person never licenses an inference about the person;
+  2. already-formed knowledge is re-evaluated by a scheduled or activation-bound run, never only on demand;
+  3. historical Replay names are re-checked or barred by the same rule;
+  4. live attention's refusals are recorded and its carried context is checked;
+
+  or the Product Owner decides otherwise for a named point.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure (2026-12-15; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-23` — ISR-01 Live Attention: an Evaluation Already in Flight at a Mode Change May Still Be Paid Once Before the Next Committed Turn Stops the Lane (Its Result Is Refused by the Commit Fence) — Cost Only
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1, Stage 1 Final Corrective Round, B-6 (migration `0258`, the complete HELD
+  semantics): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row "B-6 complete HELD semantics" (the
+  attention lane asks the person's modes at its start and on each committed turn, under RECONCILIATION). Admitted under
+  BG-06 at the Product Owner's direction (directive §7), after the identifier was checked free.
+- **Finding.** The person's RECONCILIATION mode can change to `ACTIVE` or `HELD` while a live attention evaluation is
+  already in flight. That evaluation may still be paid once, until the next committed turn stops the lane. Its result is
+  refused by the commit fence (`0236`'s write fence; `0258`'s stopped-writer refusal), so nothing is stored. The request
+  was sent before the change. This costs money only; privacy is not affected.
+- **Why deferred.** A bounded, one-request cost with no effect on what is stored. Nothing is activated: every person
+  stays `LEGACY`, so no mode change occurs today.
+- **Anti-duplication.** Checked against `QAN-BL-CI-13` (ITG-07's ordering), `QAN-BL-INTEL-06` (in-speech understanding)
+  and `QAN-BL-INTEL-15`. None holds it.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `LOW`.
+- **Due point.** Before activation.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The lane stops an in-flight evaluation at the mode change, with no request paid after it (proven
+  with a counted provider fake and a negative control), or the Product Owner accepts the one-request cost.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure (2026-12-15; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-PROD-15` — ISR-01 ARC 1 Deploy Order: the API Requires Migrations `0258` and Later Applied First; Without Them Its Checks Fail Closed
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1, Stage 1 Final Corrective Round: the
+  [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 rows "B-6 complete HELD semantics" (`0258`'s
+  mode-aware prechecks, fail-closed: "unanswerable = all stopped") and "B-1 Set-based read bar; DEC-16 RETRIEVAL
+  responsibility" (`0259`). Admitted under BG-06 at the Product Owner's direction (directive §7), after the identifier was
+  checked free.
+- **Finding.** ARC 1's API asks the database functions of `0258` and later before any provider call. These include
+  `server_legacy_writer_stops_v1` and `server_cognition_legacy_evidence_v1`, and the `RETRIEVAL` responsibility of
+  `0259`. If the API is deployed before those migrations are applied, its checks fail closed: the present writers read
+  as stopped. This is safe, but it degrades the service until the migrations land. The deploy order is therefore:
+  migrations first, then the API.
+- **Why deferred.** ARC 1's migrations (`0235` – `0259`) are local, not on `main` and not hosted. The order applies only
+  at a hosted deployment.
+- **Anti-duplication.** `QAN-BL-INTEL-16` records `0224` / `0226`'s migrate-then-drain; `QAN-BL-PROD-06` … `PROD-12`
+  record other hosted-deployment obligations. None holds ARC 1's order.
+- **Owner.** `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate`.
+- **Severity.** `LOW`. It fails closed, so a wrong order loses no privacy.
+- **Due point.** At the hosted deployment of ARC 1.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The hosted deployment applies `0258` and later before the API that reads them, recorded in its
+  deployment record.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure (2026-12-15; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 65 |
+| `DEFERRED — OWNED` | 70 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 34 |
 | `CLOSED — TOMBSTONE` | 56 |
-| **Total** | **165** |
+| **Total** | **170** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 78 |
-| `MEDIUM` | 76 |
-| `LOW` | 9 |
+| `HIGH` | 80 |
+| `MEDIUM` | 77 |
+| `LOW` | 11 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure residue, 2026-12-15; local, effective from the merge of its pull
+request):* 170 items (165 before). Admitted under BG-06 (5, each `DEFERRED — OWNED`): `QAN-BL-PUB-ERASE-01` and
+`QAN-BL-INTEL-22` (`HIGH`), `QAN-BL-INTEL-21` (`MEDIUM`), `QAN-BL-INTEL-23` and `QAN-BL-PROD-15` (`LOW`). None
+tombstoned or re-owned; no severity changed. Counted mechanically from the §4 index, one row per ID: 70 / 10 / 34 / 56 by
+status, 2 / 80 / 77 / 11 by severity.
 
 *Recount (`RECOVERY-01` Task 11, QANDEEL iOS REAL EXPERIENCE, after its merge, 2026-12-14; pull request #434 as
 `87219b70`):* 165 items (164 before). Admitted under BG-06 (1, `OPEN — UNASSIGNED`, `MEDIUM`): `QAN-BL-CI-13`. None
@@ -10535,6 +10751,36 @@ At the closure preparation:
     when that task is formally approved (not approved yet).
 - **Index unchanged by this closure: 165 items; 65 / 10 / 34 / 56 by status, 2 / 78 / 76 / 9 by severity.**
 - Local, by the Product Owner's direction: lands with the next task's first suitable change; no separate pull request, no CI.
+
+### INTEL-SEMANTIC-REVIEW-01 — ARC 1 G2 Closure residue (2026-12-15; local, effective from the merge of its pull request)
+
+- **Lifecycle.** ARC 1 Stage 1 has the Product Owner's conditional engineering acceptance. G2 is pending final acceptance,
+  and Stage 2 is pending authorization. Nothing is activated, nothing is pushed and nothing is merged. This is not
+  `INTEL-SEMANTIC-REVIEW-01`'s closing change
+  ([record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md);
+  [Final PO Decisions & G2 Closure Directions](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_FINAL_PO_DECISIONS_G2_CLOSURE_v1.md)).
+- **Inherited as owner (BG-05):** `QAN-BL-INTEL-07` is **unchanged** (`VALIDATION — OPEN`, CRITICAL, production-release
+  blocker).
+- **Admitted (BG-06), at the Product Owner's direction (directive §7), each `DEFERRED — OWNED` with an owner and a due
+  point:**
+  - `QAN-BL-INTEL-21` (`MEDIUM`; `INTEL-SEMANTIC-REVIEW-01`; before Stage 2's activation evaluation at scale): retrieval's
+    secondary performance and its remaining per-item paths. This is performance only: every path still bars each item.
+    The topic-name item's first-name read was checked for a privacy effect and none was found.
+  - `QAN-BL-PUB-ERASE-01` (`HIGH`; Stage 9's release-readiness gate; before the Public World launches): a real Public
+    publication resting on a deleted conversation is held, not erased (B-5, undecided). Stage 9 is not opened.
+  - `QAN-BL-INTEL-22` (`HIGH`; `INTEL-SEMANTIC-REVIEW-01`; before the cognitive-analysis consent is activated): the
+    sensitive-inference residue of B-4 / `0255`. It is a **privacy** item, not deferred as performance. It is not a G2
+    blocker, because the directive's G2 fixes are only §6A and §6B.
+  - `QAN-BL-INTEL-23` (`LOW`; `INTEL-SEMANTIC-REVIEW-01`; before activation): an in-flight live attention evaluation at a
+    mode change may still be paid once. This is cost only.
+  - `QAN-BL-PROD-15` (`LOW`; `HOSTED-DEPLOY-01`; at the hosted deployment of ARC 1): migrations `0258` and later are
+    applied before the API.
+- **Not admitted, with the reason:** these are the active task's current work, not cross-task residue (BG-01):
+  - §6A (derived knowledge erasure) and §6B (natural user commands during HELD): G2-critical fixes;
+  - §5 (recognizer recovery inside the same connection);
+  - §1 (the English copy for verbatim approval, `VOICE_RECORDING_V5`);
+  - §8 (the combined Android and iOS device round).
+- **Index after this change: 170 items; 70 / 10 / 34 / 56 by status, 2 / 80 / 77 / 11 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
