@@ -221,7 +221,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // 0239 follows 0238; the window grows by that one name (50 -> 51).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (episodes, 2026-12-15; a declared re-anchor): exactly
   // 0240 follows 0239; the window grows by that one name (51 -> 52).
-  assert.deepEqual(migrations.slice(-52), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (activation hold, 2026-12-15; a declared re-anchor): exactly
+  // 0241 follows 0240; the window grows by that one name (52 -> 53).
+  assert.deepEqual(migrations.slice(-53), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -261,7 +263,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0228, Task 6 D, CANDIDATE): memory compound coverage and the corrected label.
     '0228_cross_topic_knowledge_links_01_memory_compound_and_correction_label_v1.sql', '0229_cross_topic_knowledge_links_01_memory_integrity_residuals_v1.sql', '0230_cross_topic_knowledge_links_01_automatic_recovery_redrive_v1.sql', '0231_cross_topic_knowledge_links_01_unpaid_probe_attempt_refund_v1.sql',
     '0232_voice_recovery_01_task_08_dynamic_vocal_performance_v1.sql',
-    '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql', '0234_recovery_01_task_11_permanent_voice_messages_v1.sql', '0235_intel_semantic_review_01_cognitive_consent_foundation_v1.sql', '0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql', '0237_intel_semantic_review_01_erasure_v1.sql', '0238_intel_semantic_review_01_evidence_ownership_v1.sql', '0239_intel_semantic_review_01_unit_hearing_confidence_v1.sql', '0240_intel_semantic_review_01_episodes_v1.sql'],
+    '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql', '0234_recovery_01_task_11_permanent_voice_messages_v1.sql', '0235_intel_semantic_review_01_cognitive_consent_foundation_v1.sql', '0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql', '0237_intel_semantic_review_01_erasure_v1.sql', '0238_intel_semantic_review_01_evidence_ownership_v1.sql', '0239_intel_semantic_review_01_unit_hearing_confidence_v1.sql', '0240_intel_semantic_review_01_episodes_v1.sql', '0241_intel_semantic_review_01_activation_hold_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
