@@ -79,10 +79,15 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // RE-ANCHORED by REPLAY-RECOVERY-01 (the Product Owner's approval of the RECOVERY-01 roadmap and of REPLAY-RECOVERY-01,
 // 2026-12-01; 0209 verified free): the approved 0209 source-first Replay is the seventh, named by its whole file name.
 // Still not a pattern.
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0246, 2026-12-15; a declared re-anchor): the approved ISR-01 Replay
+// and recording reach of a person's deletion (contract §4.4 row 2, §4.6 step 8: a version showing deleted content is withdrawn
+// and rebuilt; the recordings and exports erased) is the eighth, named
+// by its whole file name. Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
-  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql']);
+  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql']);
 
 const PLAYER = 'apps/mobile/src/replay-player';
 /** REPLAY-RECOVERY-01: the S7-04 lifecycle client, RETIRED. It must not exist; it is read only to prove that. */
@@ -306,7 +311,12 @@ const FROZEN = [
   // Task 7 directive (unify COSMOS camera motion across Live, Replay and Export; a declared re-anchor): the Session-bound Personal stage passes `guided` and `reading={open}`
   // to its CosmosWorldView, so committed knowledge may guide the live camera while the person keeps it (an open PEEK is reading); the CURRENT stage is unchanged and
   // unguided. No Replay surface mounts or reads this composition. Previous pin bc726837.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '95c6da289c07f1c71dd62b626b6848329de92d048c81f1e2814ff0e260a33e90'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, the person's own deletion of a topic and a Reading behind migrations
+  // 0237 / 0247, 2026-12-15; a declared re-anchor): in «all my topics now» (CURRENT) only, the PEEK offers Delete topic (confirmed
+  // in place, PeekDeleteAct) and the topic's Reading list offers Delete Reading; after a DELETED answer both Personal worlds are
+  // re-read through the ONE propagation a kept name already uses (rereadEverywhere, extracted from aliasThenPropagate unchanged).
+  // The copy is PROPOSED (one file, the Product Copy Gate). No Replay surface mounts or reads this composition. Previous pin 95c6da28.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '6c66600897c111dc33f3809b500311660663bf988b92cb7d1f9f9cd4332dd92e'],
 ];
 
 const shipped = () => {
@@ -659,7 +669,8 @@ test('S8B-07 CP1-A: the S-1 re-anchor admits exactly the approved 0195, and the 
   assert.deepEqual([...APPROVED_LATER_REPLAY_MIGRATIONS], ['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
     '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
-  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql']);
+  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql']);
   for (const name of APPROVED_LATER_REPLAY_MIGRATIONS) assert.ok(w.migrations.includes(name), name + ' is in the repository');
   assert.deepEqual(DETECTORS.apiViolations(w), [], 'the approved 0195 is admitted');
   const later = w.migrations.filter((name) => name.slice(0, 4) > '0169' && /replay/iu.test(name));
