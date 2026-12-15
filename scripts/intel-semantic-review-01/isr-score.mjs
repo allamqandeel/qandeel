@@ -60,12 +60,23 @@ function scoreCase(c, dir) {
     }
     units.push({ cu: unit.id, turn: turnId, expected: seg ? seg.topic ?? null : null, labelled: !!seg, thread: placement.has(unit.id) ? placement.get(unit.id) : undefined, sp: unit.session_position, session: unit.session_id });
   }
-  // Each created Thread maps to the reference topic most of its person-units belong to (none: a false topic).
+  // Each created Thread maps to the reference topic most of its PERSON EVIDENCE belongs to (none: a false topic). Its person
+  // evidence = the person-units placed in it (unit results) + the person-units its establishment evidence cites: a Thread
+  // the present architecture established from the person's words and then left holding only QANDEEL's replies (the
+  // person's units placed elsewhere) is a discovered topic with misattributed units, not a false topic. Misplacement still
+  // counts against attribution (A1-A1) and absorption (A1-T5), which read the placements only.
   const threads = (u.threads ?? []).map((t) => t.id);
+  const unitById = new Map(units.map((x) => [x.cu, x]));
+  const evidenceOf = new Map();
+  for (const ev of Array.isArray(u.establishmentEvidence) ? u.establishmentEvidence : []) {
+    if (ev.thread_id && ev.source_role === 'USER' && unitById.has(ev.cu_id)) evidenceOf.set(ev.thread_id, new Set([...(evidenceOf.get(ev.thread_id) ?? []), ev.cu_id]));
+  }
   const mapOf = new Map();
   for (const t of threads) {
-    const counts = {}; for (const x of units) if (x.thread === t && x.expected) counts[x.expected] = (counts[x.expected] ?? 0) + 1;
-    const nullCount = units.filter((x) => x.thread === t && x.expected === null).length;
+    const voters = new Map(); for (const x of units) if (x.thread === t) voters.set(x.cu, x);
+    for (const cu of evidenceOf.get(t) ?? []) voters.set(cu, unitById.get(cu));
+    const counts = {}; for (const x of voters.values()) if (x.expected) counts[x.expected] = (counts[x.expected] ?? 0) + 1;
+    const nullCount = [...voters.values()].filter((x) => x.expected === null).length;
     const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     mapOf.set(t, best && best[1] >= nullCount ? best[0] : null);
   }
