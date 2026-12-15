@@ -1789,6 +1789,12 @@ jobs:
       # way and the pre-0253 way); six negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 revision readers (0253) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:revision-readers
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-4 (0257, provisional number): sensitive inference in storage
+      # and use - an exclusion the re-evaluation job records bars the Reading on reading_barred_v1 / barred_ids_v1 / the read
+      # filter and removes QANDEEL's topic name from the current-names relation and the reply's topic names; stated and
+      # ordinary items stay; default-deny; three negative controls; account erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 sensitive inference (0257) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:sensitive-inference
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
