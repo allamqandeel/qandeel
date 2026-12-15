@@ -7,6 +7,21 @@ import {
   type CognitiveDecision, type CognitiveFailure, type CognitiveFailureOutcome, type CognitiveResponsibility, type OwedCognitiveWork, type SuppressionKind,
 } from './cognition.types';
 
+/** ISR-01 G2 Closure §3: one turn's reply-knowledge answer (CognitionGateService.replyKnowledgeGate). */
+export interface ReplyKnowledgeGate {
+  readonly answer: Promise<boolean>;
+  covered(): boolean;
+}
+
+/**
+ * ISR-01 G2 Closure §3: this conversation's topic names (0253, reply-intents) are analysed knowledge - topics are formed by
+ * cognitive analysis (0237's CONSENT_ERASURE erases every topic). They reach the reply's guidance only when the turn's one
+ * reply-knowledge answer has settled to covered; otherwise none (the reply proceeds). No gate composed: unchanged.
+ */
+export function replyKnowledgeTopics(topics: readonly string[], gate: ReplyKnowledgeGate | undefined): readonly string[] {
+  return gate === undefined || gate.covered() ? topics : [];
+}
+
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const VERSION = /^[A-Za-z0-9_.:-]{1,64}$/u;
@@ -87,6 +102,19 @@ export class CognitionGateService {
       this.logger.warn('reply knowledge coverage unavailable: no analysed knowledge is supplied');
       return false;
     }
+  }
+
+  /**
+   * ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer, shared by every input of that turn's reply that carries
+   * analysed knowledge (the gatherer's two sources; the conversation's topic names in the capability guidance). `answer`
+   * is the single coverage read; `covered()` reads it WITHOUT waiting - true only once it has settled to yes, so a reader
+   * that builds after the gather never waits on it and an answer still pending is not covered (fail-closed).
+   */
+  replyKnowledgeGate(userId: string): ReplyKnowledgeGate {
+    let settledCovered = false;
+    const answer = this.replyKnowledgeCovered(userId);
+    void answer.then((value) => { settledCovered = value === true; });
+    return { answer, covered: () => settledCovered };
   }
 
   /**

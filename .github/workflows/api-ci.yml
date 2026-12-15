@@ -1846,6 +1846,13 @@ jobs:
       # condition (rolled back) the analysed Memories would be supplied (negative control).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider-refusal classification (0260) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-refusal
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (0261): VOICE_RECORDING_V5 - V4 word for word with K-16 (the approved
+      # Speechmatics disclosure of calls) after K-07 - current under its guarded digests; V1 - V4 history, byte-unchanged; the
+      # API and the phone carry the same rows; COGNITIVE_ANALYSIS_V1 byte-exact and not installed. A person who accepted only
+      # V4 is refused the next voice message and the next call (at admission, and again at activation, before any audio)
+      # until V5 is accepted. Three negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 VOICE_RECORDING_V5 and its re-ask (0261) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:voice-consent-v5
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (0262, §6A / §4): the derived-Reading bar starts from every barred Memory
       # (an open run's kept Memories included); a kept Reading is re-evaluated when its run ends (DEC-14), never revived
       # un-evaluated; deleted content never returns; live = a per-item reference on 16 random worlds, pre-0262 a subset. The

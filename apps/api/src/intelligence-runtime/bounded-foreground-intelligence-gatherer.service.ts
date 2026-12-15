@@ -1,7 +1,7 @@
 import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/model-router.types';
 import { MemoryRetrieverService } from '../memory/memory-retriever.service';
-import { CognitionGateService } from '../cognition/cognition-gate.service';
+import { CognitionGateService, type ReplyKnowledgeGate } from '../cognition/cognition-gate.service';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
 import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReasoningContext, type HypothesisReasoningContextResult, type HypothesisReasoningTurn } from '../hypothesis/hypothesis-reasoning-context.types';
@@ -197,6 +197,15 @@ export class BoundedForegroundIntelligenceGathererService {
     @Optional() private readonly cognition?: CognitionGateService,
   ) {}
 
+  /**
+   * ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer, for a caller that also carries analysed knowledge outside
+   * the two sources (the conversation's topic names): start it here, hand it to `gather` - one coverage read per turn.
+   * Undefined when no cognition gate is composed (a test that composes none).
+   */
+  replyKnowledgeGate(userId: string): ReplyKnowledgeGate | undefined {
+    return this.cognition?.replyKnowledgeGate(userId);
+  }
+
   gather(input: BoundedForegroundIntelligenceGatherInput): Promise<BoundedForegroundIntelligenceGatherResult> {
     // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): THE ONE GATE of the reply's analysed knowledge. The person's Readings,
     // the Memories analysis formed and every retrieval result reach the reply provider ONLY when the cognitive-analysis
@@ -206,7 +215,10 @@ export class BoundedForegroundIntelligenceGathererService {
     // without analysed knowledge - the Hypothesis source answers the NOT_COVERED door (an empty context, built by the
     // Hypothesis service itself), the Memory source keeps only Memories that are not analysis-produced (the person's
     // explicit ones, governed as today) - and nothing is recorded as a failure.
-    const gate = this.cognition ? [this.cognition.replyKnowledgeCovered(input.userId)] as const : [] as const;
+    // The caller may hold the turn's answer already (replyKnowledgeGate below), to gate the turn's other analysed inputs
+    // with the SAME one read; otherwise it is started here.
+    const answer = (input.replyKnowledge ?? this.cognition?.replyKnowledgeGate(input.userId))?.answer;
+    const gate = answer ? [answer] as const : [] as const;
     // Both source reads are LAUNCHED HERE, synchronously and exactly once per
     // gather - Memory and Hypothesis are independent of each other and of
     // Human Intelligence, so neither is ever a serial stage after the other.

@@ -1,6 +1,6 @@
 -- =====================================================================================================================
 -- 0262 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 G2 CLOSURE ROUND, package d4: THE EXACT DERIVED-KNOWLEDGE BAR (§6A) and
---        THE REVIEWED OPERATOR REPAIR PATH UNDER HELD (§4). Provisional number (integration may renumber it).
+--        THE REVIEWED OPERATOR REPAIR PATH UNDER HELD (§4). Final number 0262 (confirmed at integration).
 --
 -- Authority (binding order): the Product Owner's Final Decisions & G2 Closure Directions (2026-12-15,
 -- docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_FINAL_PO_DECISIONS_G2_CLOSURE_v1.md) §4 and §6A; the

@@ -131,6 +131,10 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
             <Text testID="qandeel-conversation-delete-explanation" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
               {isCurrent ? removal.deleteOpenConversationConfirm : removal.deleteConversationConfirm}
             </Text>
+            {/* DEC-22 row 30 (B-5): the copies of its video kept on the phone or sent out are beyond the deletion. */}
+            <Text testID="qandeel-conversation-delete-copies-outside" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
+              {removal.videoCopiesOutside}
+            </Text>
             {deleteFailed ? <Text testID="qandeel-conversation-delete-failed" style={{ ...typeStyle('metadata'), color: palette.error, writingDirection: writing }}>{removal.failed}</Text> : null}
             <View style={{ flexDirection: 'row', columnGap: 8, marginTop: 4 }}>
               <Control palette={palette} language={language} accessibilityLabel={deleteFailed ? removal.tryAgain : removal.confirm} accessibilityState={{ busy: deleting }}

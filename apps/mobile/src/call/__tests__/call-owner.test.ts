@@ -271,7 +271,7 @@ describe('S8B-06 CP3 — the end: chosen or not (J3), and the record (J7)', () =
     [{ origin: 'SERVER', platformSource: null, reason: 'LOST', serverConfirmed: false }, 5000, 'STOPPED', false],
     [{ origin: 'SERVER', platformSource: null, reason: 'FENCED', serverConfirmed: true }, 5000, 'STOPPED', false],
     // ISR-01 G2 Closure §5: the server ends the call FAILED when its speech recognizer could not be recovered: the approved
-    // STOPPED notice (LCE-20), never a reconnect and never the person's own end.
+    // STOPPED notice, never a reconnect and never the person's own end.
     [{ origin: 'SERVER', platformSource: null, reason: 'FAILED', serverConfirmed: true }, 5000, 'STOPPED', false],
   ] as const)('noticeOf(%o) after %s ms → %s', (outcome, activeFor, notice, chosen) => {
     expect(noticeOf(outcome, activeFor)).toEqual({ notice, chosen });

@@ -30,7 +30,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, voiceConsentV5Applied } from './qandeel-voice-0188-anchor.mjs';
 import { MIGRATION_0234, SUBSTITUTIONS, substitutedBody, substitutedStatement } from './recovery-01-task-11-0234-substitutions.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
 
@@ -196,7 +196,11 @@ async function verifyCatalogue(report) {
 
   await report.section('C2 VOICE_RECORDING_V4 current (the API\'s rows), V3 history; V4 = V3 with exactly K-03 and K-08 replaced', async () => {
     const texts = await rows(`SELECT version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version`);
-    assert.deepEqual(texts.map((t) => [t.version, t.is_current]), [['VOICE_RECORDING_V1', false], ['VOICE_RECORDING_V2', false], [VOICE_CONSENT_V3, false], [VOICE_CONSENT_V4, true]]);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0261 installs VOICE_RECORDING_V5 (V4 + K-16 after K-07) as current; V4 is history, word for word, and
+    // the API still carries every V4 line (V5 keeps them all; verify-migration-0261 pins V5 itself).
+    const v5Applied = await voiceConsentV5Applied(rows);
+    assert.deepEqual(texts.map((t) => [t.version, t.is_current]), [['VOICE_RECORDING_V1', false], ['VOICE_RECORDING_V2', false], [VOICE_CONSENT_V3, false], [VOICE_CONSENT_V4, !v5Applied],
+      ...(v5Applied ? [[VOICE_CONSENT_V5, true]] : [])]);
     const v4 = texts.find((t) => t.version === VOICE_CONSENT_V4);
     const v3 = texts.find((t) => t.version === VOICE_CONSENT_V3);
     assert.deepEqual([sha256(v4.text_ar), sha256(v4.text_en)], [VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256], 'C2 the guarded digests');
@@ -212,7 +216,7 @@ async function verifyCatalogue(report) {
     }
     assert.doesNotMatch(v4.text_ar.split('\n')[2], /30 يومًا من وصولها/u, 'C2 a voice message has no 30 days any more');
     const [served] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.equal(served.consent_version, VOICE_CONSENT_V4, 'C2 the served text is V4');
+    assert.equal(served.consent_version, v5Applied ? VOICE_CONSENT_V5 : VOICE_CONSENT_V4, v5Applied ? 'C2 the served text is V5' : 'C2 the served text is V4');
   });
 }
 
@@ -225,7 +229,8 @@ async function verifyBehaviour(report) {
       const user = await human();
       const session = await newSession(user);
       assert.notEqual(await grant(user, VOICE_CONSENT_V3), 'GRANTED', 'B1 V3 can no longer be granted');
-      assert.equal(await grant(user, VOICE_CONSENT_V4), 'GRANTED');
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the grantable text is V5 once 0261 is applied (V4 is then refused, as V3 is here).
+      assert.equal(await grant(user, await voiceConsentV5Applied(rows) ? VOICE_CONSENT_V5 : VOICE_CONSENT_V4), 'GRANTED');
       const recording = randomUUID();
       await owner();
       await q(`INSERT INTO voice_private.recordings (id, user_id, session_id, recording_kind, begin_command_id, recording_state, upload_deadline)

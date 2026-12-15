@@ -1,4 +1,5 @@
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
+import { replyKnowledgeTopics } from '../cognition/cognition-gate.service';
 import { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
 import {
   assertNoSpeechMarkup, plainPerformance, slicePerformance, SPEECH_HINT_POLICY, SpeechMarkupLeakError, stripSpeechMarkup,
@@ -471,11 +472,15 @@ export class ConversationOrchestratorService {
       // already authorized this turn: the BLOCK short-circuit returns above
       // before any of these launches, so a blocked turn performs zero Memory,
       // Hypothesis, Recommendation and provider work.
+      // ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer (one coverage read, launched here with the gather): it
+      // gates the gather's two sources and, below, this conversation's topic names in the capability guidance.
+      const replyKnowledge = this.foregroundIntelligenceGatherer.replyKnowledgeGate?.(userId);
       const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({
         // CTKL-01 (D-CTKL-04): the turn's own conversation grounds the Hypothesis read (0213).
         userId, accessToken, content: userTurn.content, path: selection.path, sessionId: userTurn.session_id,
         // CTKL-01 (D-CTKL-05): the clock of that read - the person's zone, when their phone sent one.
         ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
+        ...(replyKnowledge ? { replyKnowledge } : {}),
       });
       // The swallow handler is attached IMMEDIATELY so a hard gather failure
       // that settles while the Human Intelligence lane is still being awaited
@@ -592,7 +597,7 @@ export class ConversationOrchestratorService {
       const capabilities: ReplyIntentTurn = { states: turnCapabilities.states, preferenceVersion: interactionPreferences.version };
       const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
-      }), { capabilities: turnCapabilities.states, topics: turnCapabilities.topics, surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
+      }), { capabilities: turnCapabilities.states, topics: replyKnowledgeTopics(turnCapabilities.topics, replyKnowledge), surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
       // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
       // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';

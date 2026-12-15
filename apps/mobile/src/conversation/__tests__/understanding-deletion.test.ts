@@ -175,21 +175,38 @@ describe('ISR-01 S1-D — the conversation catalog drops a deleted conversation 
 });
 
 describe('ISR-01 S1-D — the copy gate', () => {
-  it.each(['ar', 'en'] as const)('%s: every PROPOSED row is written; every reused row is the approved row of its own module', (language) => {
+  // ISR-01 ARC 1 G2 Closure (DEC-22, PO Final Decisions & G2 Closure Directions, 2026-12-15): the Arabic of every new row is
+  // APPROVED verbatim (rows 1-7 and 30); the English stays PROPOSED until the Product Owner approves it.
+  it.each(['ar', 'en'] as const)('%s: every new row is written; every reused row is the approved row of its own module', (language) => {
     const copy = understandingDeletionCopy(language);
-    for (const key of UNDERSTANDING_DELETION_COPY_GATE.proposed) expect(copy[key].trim()).not.toBe('');
-    expect(UNDERSTANDING_DELETION_COPY_GATE.approved).toEqual([]);
+    for (const key of UNDERSTANDING_DELETION_COPY_GATE.arabicApproved) expect(copy[key].trim()).not.toBe('');
     expect(copy.confirm).toBe(introductionSharingCopy(language).deleteShare);
     expect(copy.cancel).toBe(conversationCatalogCopy(language).cancel);
     expect(copy.failed).toBe(sharedCopy(language).actionUnavailable);
     expect(copy.tryAgain).toBe(conversationCatalogCopy(language).tryAgain);
-    expect(Object.keys(copy).sort()).toEqual([...UNDERSTANDING_DELETION_COPY_GATE.proposed, ...UNDERSTANDING_DELETION_COPY_GATE.reused].sort());
+    expect(Object.keys(copy).sort()).toEqual([...UNDERSTANDING_DELETION_COPY_GATE.arabicApproved, ...UNDERSTANDING_DELETION_COPY_GATE.reused].sort());
   });
 
-  it('the proposed rows as written (Arabic first)', () => {
-    expect(understandingDeletionCopy('ar').deleteConversationConfirm).toBe('حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.');
-    expect(understandingDeletionCopy('ar').deleteOpenConversationConfirm).toBe('هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.');
-    expect(UNDERSTANDING_DELETION_COPY_GATE.proposed).toContain('deleteOpenConversationConfirm');
+  it('the gate: Arabic APPROVED (its source named), English PROPOSED - never English approved', () => {
+    expect(UNDERSTANDING_DELETION_COPY_GATE.approvedSource).toBe('PO Final Decisions & G2 Closure Directions, 2026-12-15');
+    expect(UNDERSTANDING_DELETION_COPY_GATE.status).toMatch(/^ARABIC APPROVED .* ENGLISH PROPOSED — not approved — Product Copy Gate/u);
+    expect(UNDERSTANDING_DELETION_COPY_GATE.englishProposed).toEqual(UNDERSTANDING_DELETION_COPY_GATE.arabicApproved);
+    expect(UNDERSTANDING_DELETION_COPY_GATE.englishApproved).toEqual([]);
+    expect(Object.keys(UNDERSTANDING_DELETION_COPY_GATE.dec22Rows)).toEqual([...UNDERSTANDING_DELETION_COPY_GATE.arabicApproved]);
+  });
+
+  it('the APPROVED Arabic, verbatim (DEC-22 rows 1-7, 30)', () => {
+    const ar = understandingDeletionCopy('ar');
+    expect([ar.deleteTopic, ar.deleteTopicConfirm, ar.deleteReading, ar.deleteReadingConfirm, ar.deleteConversation, ar.deleteConversationConfirm, ar.deleteOpenConversationConfirm, ar.videoCopiesOutside]).toEqual([
+      'حذف الموضوع',
+      'حذف هذا الموضوع؟ لا يمكن التراجع عن الحذف.',
+      'حذف القراءة',
+      'حذف هذه القراءة؟ لا يمكن التراجع عن الحذف.',
+      'حذف المحادثة',
+      'حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.',
+      'هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.',
+      'الفيديوهات التي حفظتها على هاتفك أو شاركتها خارج قنديل لا يمكن لقنديل حذفها.',
+    ]);
     expect(understandingDeletionCopy('ar').confirm).toBe('حذف');
     expect(understandingDeletionCopy('en').confirm).toBe('Delete');
   });

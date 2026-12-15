@@ -3,7 +3,9 @@
 // provider - one gate at the foreground gatherer, one coverage read per turn, checked before the reply request is built.
 // Not covered: the reply still happens, without analysed knowledge; the person's explicit Memories are unaffected; nothing
 // is recorded as a failure. Counting fakes only: the database answers are scripted, the reply provider is a recording fake.
-import { CognitionGateService } from '../cognition/cognition-gate.service';
+import * as cognitionGate from '../cognition/cognition-gate.service';
+import { CognitionGateService, replyKnowledgeTopics, type ReplyKnowledgeGate } from '../cognition/cognition-gate.service';
+import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
@@ -98,9 +100,12 @@ function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; cov
   };
   const dataApi = { request: jest.fn().mockResolvedValue([]) } as unknown as SupabaseDataApiService;
   const safety = { evaluate: jest.fn().mockReturnValue({ category: 'NONE', disposition: 'ALLOW' }) } as unknown as SafetyResponseGate;
+  // This conversation's topic names (0253, through the capability read): topics are formed by analysis.
+  const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
+  const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities: { states, topics: ['TOPIC-MARK'] } }), record: jest.fn() };
   const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
   const service = new LiveCallReplyService(new LiveCallConversationBinding(), dataApi, safety, new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router);
+    new IntegratedContextBudgetAssemblerService(telemetry), router, undefined, replyIntents as never);
   const reply = async () => {
     const previous = process.env.MODEL_PROVIDER;
     process.env.MODEL_PROVIDER = options.provider;
@@ -126,7 +131,8 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).not.toContain('READING-MARK');
     expect(h.prompt()).not.toContain('ANALYSED-MEMORY-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
-    // One coverage read, asked for the reply provider in use; the Memory read filter REPLACED (not joined) by 0260's; nothing
+    expect(h.prompt()).not.toContain('TOPIC-MARK'); // the conversation's topic names are analysed knowledge too
+    // One coverage read for the whole turn (the topic names reuse the gather's answer), asked for the reply provider in use; the Memory read filter REPLACED (not joined) by 0260's; nothing
     // recorded as a failure (no automatic HELD can follow).
     expect(h.db.rpc).toHaveBeenCalledWith('server_cognitive_provider_covered_v1', { p_user_id: USER, p_provider: 'DEEPSEEK' });
     expect([h.db.count('server_cognitive_provider_covered_v1'), h.db.count('server_cognition_read_filter_not_analysis_v1'), h.db.count('server_cognition_read_filter_v1')])
@@ -140,6 +146,7 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).toContain('READING-MARK');
     expect(h.prompt()).toContain('ANALYSED-MEMORY-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
+    expect(h.prompt()).toContain('«TOPIC-MARK»');
     expect(h.db.rpc).toHaveBeenCalledWith('server_cognitive_provider_covered_v1', { p_user_id: USER, p_provider: 'OPENAI' });
     expect([h.db.count('server_cognitive_provider_covered_v1'), h.db.count('server_cognition_read_filter_not_analysis_v1')]).toEqual([1, 0]);
   });
@@ -149,7 +156,21 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect((await h.reply()).kind).toBe('COMPLETE');
     expect(h.prompt()).toContain('READING-MARK');
     expect(h.prompt()).toContain('ANALYSED-MEMORY-MARK');
+    expect(h.prompt()).toContain('«TOPIC-MARK»');
     expect(h.db.count('server_cognitive_provider_covered_v1')).toBe(0);
+  });
+
+  it('NEGATIVE CONTROL (topic names alone): without the topic gate the DeepSeek reply guidance names the topic; the other sources stay gated', async () => {
+    const bypass = jest.spyOn(cognitionGate, 'replyKnowledgeTopics').mockImplementation((topics) => topics);
+    try {
+      const h = harness({ provider: 'deepseek' });
+      expect((await h.reply()).kind).toBe('COMPLETE');
+      expect(h.prompt()).toContain('«TOPIC-MARK»');
+      expect(h.prompt()).not.toContain('READING-MARK');
+      expect(bypass).toHaveBeenCalled();
+    } finally {
+      bypass.mockRestore();
+    }
   });
 
   it('fail-closed: an unanswerable coverage read supplies no analysed knowledge - the reply still happens with the explicit Memory', async () => {
@@ -157,7 +178,26 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect((await h.reply()).kind).toBe('COMPLETE');
     expect(h.prompt()).not.toContain('READING-MARK');
     expect(h.prompt()).not.toContain('ANALYSED-MEMORY-MARK');
+    expect(h.prompt()).not.toContain('TOPIC-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
+  });
+
+  it('the topic gate reads the one answer of the turn without waiting: pending or no answer is not covered; yes is', async () => {
+    const gate = (covered: boolean | 'PENDING'): ReplyKnowledgeGate => {
+      const rpc = jest.fn(() => (covered === 'PENDING' ? new Promise(() => undefined) : Promise.resolve(covered)));
+      return new CognitionGateService({ rpc } as never).replyKnowledgeGate(USER);
+    };
+    const previous = process.env.MODEL_PROVIDER;
+    process.env.MODEL_PROVIDER = 'openai';
+    let yes: ReplyKnowledgeGate; let no: ReplyKnowledgeGate; let pending: ReplyKnowledgeGate;
+    try {
+      yes = gate(true); no = gate(false); pending = gate('PENDING');
+    } finally {
+      if (previous === undefined) delete process.env.MODEL_PROVIDER; else process.env.MODEL_PROVIDER = previous;
+    }
+    await Promise.all([yes.answer, no.answer]);
+    expect([replyKnowledgeTopics(['t'], yes), replyKnowledgeTopics(['t'], no), replyKnowledgeTopics(['t'], pending)]).toEqual([['t'], [], []]);
+    expect(replyKnowledgeTopics(['t'], undefined)).toEqual(['t']); // no gate composed: unchanged
   });
 });
 

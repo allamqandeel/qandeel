@@ -338,8 +338,14 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
   // declared re-anchor): the API in-process cache census spec (cognition/in-process-cache.census.spec.ts) NAMES the home
   // placement engine's one class-level Map by its path, as a string, so that a new cache fails the census until reviewed.
   // It imports nothing of the directory and constructs nothing of it, which is asserted below.
-  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/conversation/conversation-temporal.controller.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
-    'only the FINAL-chain wiring in ConversationModule (and the bootstrap spec that proves its factory symbols, and the 0249 cache census that names a path) references the directory');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (the PO's Final Decisions & G2 Closure Directions §2, 2026-12-15;
+  // a declared re-anchor): the sensitive-inference spec's importer census (cognition/sensitive-inference.spec.ts) NAMES the
+  // two knowledge writers of this directory that import the check, by path, as strings, so that a new importer (a reply
+  // writer above all) fails the census. It imports nothing of the directory and constructs nothing of it (asserted below).
+  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/cognition/sensitive-inference.spec.ts', 'apps/api/src/conversation/conversation-temporal.controller.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
+    'only the FINAL-chain wiring in ConversationModule (and the bootstrap spec that proves its factory symbols, the 0249 cache census and the G2 sensitive-inference importer census, which name paths) references the directory');
+  assert.doesNotMatch(stripComments(read('apps/api/src/cognition/sensitive-inference.spec.ts')), /from\s+'[^']*thread-establishment[^']*'|require\([^)]*thread-establishment|ThreadEstablishment|validateThreadEstablishmentProposal/u,
+    'the G2 importer census names paths only: it imports nothing of the directory and names no evaluator, provider or validator');
   assert.doesNotMatch(stripComments(read('apps/api/src/cognition/in-process-cache.census.spec.ts')), /from\s+'[^']*thread-establishment[^']*'|require\([^)]*thread-establishment|ThreadEstablishment|validateThreadEstablishmentProposal/u,
     'the 0249 cache census names a path only: it imports nothing of the directory and names no evaluator, provider or validator');
   assert.doesNotMatch(stripComments(read('apps/api/src/conversation/conversation-temporal.controller.spec.ts')), /thread-establishment|ThreadEstablishmentEvaluatorService|validateThreadEstablishmentProposal/u,
