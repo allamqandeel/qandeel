@@ -66,7 +66,7 @@
 --    decision). The HNSW index is valid, real and ready for that measurement; the operator is pgvector's own.
 -- 6. DELETION BY ITEM (§4.6 step 5) AND ACCOUNT ERASURE. Every vector cascades from its item (Reading, Memory, topic,
 --    episode) and from the account (registered ACCOUNT_CASCADE). With 0237 (section 8: two declared, counted edits of the
---    live erasure_step_v1 / erasure_remaining_v1, as 0238 / 0239 / 0240 made theirs; their files are not touched): an
+--    live erasure_step_v1 / erasure_remaining_v1, as 0238 / 0239 / 0240 / 0242 made theirs; their files are not touched): an
 --    erasure run deletes, in its step 0, the vectors of every item of its closure (Readings, topics, Memories, the deleted
 --    conversation's episodes) - and, for the 30-day CONSENT erasure (OD-1), every knowledge vector of the person (an index
 --    built for cognitive analysis; re-derivable on renewal) - and its residue check counts one still standing.
@@ -446,11 +446,11 @@ SELECT pg_temp.isr01_0243_edit('cognition_private.erasure_step_v1(cognition_priv
     -- ISR-01 (0243): the knowledge vectors of the closure's items (deletion by item); every one under a consent erasure.
     n := n + cognition_private.erase_knowledge_embeddings_v1(p_run);$e$)));
 
--- 7-2. erasure_remaining_v1: a vector of the closure still standing is residue.
+-- 7-2. erasure_remaining_v1: a vector of the closure still standing is residue (placed after 0242's revisions line).
 SELECT pg_temp.isr01_0243_edit('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)', jsonb_build_array(
   jsonb_build_object('count', 1,
-    'from', $e$      OR EXISTS (SELECT 1 FROM cognition_private.erasure_evidence_items_v1(p_run.id))$e$,
-    'to', $e$      OR EXISTS (SELECT 1 FROM cognition_private.erasure_evidence_items_v1(p_run.id))
+    'from', $e$      OR EXISTS (SELECT 1 FROM cognition_private.erasure_understanding_revisions_v1(p_run.id))$e$,
+    'to', $e$      OR EXISTS (SELECT 1 FROM cognition_private.erasure_understanding_revisions_v1(p_run.id))
       OR EXISTS (SELECT 1 FROM cognition_private.knowledge_embeddings x WHERE x.user_id = p_run.user_id
                     AND cognition_private.erasure_embedding_targeted_v1(p_run, x.item_kind, x.item_id, x.session_id))$e$)));
 DROP FUNCTION pg_temp.isr01_0243_edit(regprocedure, jsonb);
@@ -521,11 +521,12 @@ BEGIN
     RAISE EXCEPTION 'ISR-01 0243: the search must be STABLE (candidates only: it cannot write)';
   END IF;
   IF NOT (SELECT bool_and(p.prosrc LIKE '%cognition_private.erase_knowledge_embeddings_v1(%' OR p.prosrc LIKE '%cognition_private.erasure_embedding_targeted_v1(%')
-            AND bool_and(p.prosrc LIKE '%cognition_private.erasure_episode_sessions_v1(%'
+            AND bool_and(p.prosrc LIKE '%cognition_private.erasure_understanding_revisions_v1(%'
+                     AND p.prosrc LIKE '%cognition_private.erasure_episode_sessions_v1(%'
                      AND p.prosrc LIKE '%cognition_private.erasure_hearing_sessions_v1(%'
                      AND p.prosrc LIKE '%cognition_private.erasure_evidence_items_v1(%') FROM pg_proc p
            WHERE p.oid IN ('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure,
                            'cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)'::regprocedure)) THEN
-    RAISE EXCEPTION 'ISR-01 0243: the 0237 erasure does not cover the knowledge vectors (or lost 0238''s / 0239''s / 0240''s edits)';
+    RAISE EXCEPTION 'ISR-01 0243: the 0237 erasure does not cover the knowledge vectors (or lost 0238''s / 0239''s / 0240''s / 0242''s edits)';
   END IF;
 END$$;

@@ -6,7 +6,7 @@
 //   C0  catalogue: pgvector present (its version printed); the vectors are extensions.vector(768); a valid HNSW index with
 //       vector_cosine_ops; default-deny, postgres-owned, registered ACCOUNT_CASCADE, cascading from every item kind; 0236's
 //       write fence installed; the search STABLE; the three server functions service_role's only; 0237's live erasure
-//       carries the 0238 / 0239 / 0240 / 0243 edits
+//       carries the 0238 / 0239 / 0240 / 0242 / 0243 edits
 //   D1  embed once per content digest: RECORDED, then DUPLICATE (no-op); another item of the same text REUSED with no
 //       vector sent; NEEDS_VECTOR when none exists; a stale digest refused; a changed text REPLACES (one current vector)
 //   M1  REAL cosine ordering: the database's similarities (pgvector <=>) equal the cosines computed here (1e-5) and its
@@ -252,7 +252,7 @@ async function catalogue(report) {
     }
     for (const fn of [STEP, REMAINING]) {
       const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s;
-      for (const marker of ['erasure_evidence_items_v1(', 'erasure_hearing_sessions_v1(', 'erasure_episode_sessions_v1(']) assert.ok(src.includes(marker), `${fn} keeps ${marker}`);
+      for (const marker of ['erasure_evidence_items_v1(', 'erasure_hearing_sessions_v1(', 'erasure_episode_sessions_v1(', 'erasure_understanding_revisions_v1(']) assert.ok(src.includes(marker), `${fn} keeps ${marker}`);
       assert.ok(src.includes('erase_knowledge_embeddings_v1(') || src.includes('erasure_embedding_targeted_v1('), `${fn} carries 0243's edit`);
     }
   });
