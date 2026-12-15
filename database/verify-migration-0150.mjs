@@ -20,6 +20,9 @@
 //   GUARD g1..g5          the guard refuses five weakenings: a deterministic body restored to 40001, the batch catcher
 //                         restored to 40001-only (CATCH_TRAP), a new client wrapper around a 40001 raiser, a handler that
 //                         re-raises, and a raised isolation level
+//                         (RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1, 0237, declared: the ISR-01 erasure's three
+//                         dynamic-SQL helpers are discharged by proof - see proveIsr01ErasureDynamicSql - and g6 / g7 refuse
+//                         a further dynamic statement in a helper and a trigger that lets a 40001 escape)
 //   RACE_CONVERGING       ensure_public_identity_v1's first-creation race: structurally the only 40001 is the
 //                         unique_violation answer behind a locked lookup; live, the loser's re-run (what PostgREST < v16
 //                         does) answers ALREADY_PRESENT after exactly one re-run
@@ -532,11 +535,57 @@ function proveReplayGuardedStructure(analysis) {
   }
 }
 
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0237, the governed cognition erasure, contract §4.5, and the
+// counted CREATE OR REPLACE edits of 0238 / 0239 / 0240 / 0242 / 0243 / 0246 / 0247 / 0248 / 0249 / 0252 / 0253, 2026-12-15;
+// a declared re-anchor). The erasure walks the foreign keys of the relations it erases, so three of its helpers delete by
+// EXECUTE, which hides their statements from the guard (DYNAMIC_SQL). They are discharged by NAME and by PROOF, never by name
+// alone (proveIsr01ErasureDynamicSql): every EXECUTE of each is `EXECUTE format(<literal template>, ...)` whose template is
+// exactly one of the declared read-or-delete shapes below (each counted), and a statement of those shapes can reach only the
+// relations' triggers and the predicates' table reads - so, live: no trigger function of the database lets a 40001 / 40P01 /
+// PT409 escape, no cognition_private function names (even inside a string) a function that lets one escape, no view does,
+// and the three helpers let none escape themselves. The relation (%s) is a regclass or a literal list; every value is %L.
+const ISR01_ERASURE_DYNAMIC_SQL = Object.freeze({
+  'cognition_private.erase_where_v1(regclass,text,integer)': ['SELECT EXISTS (SELECT 1 FROM %s WHERE %s)', 'DELETE FROM %s WHERE %s'],
+  'cognition_private.erase_module_rows_v1(regclass,text,integer)': ['SELECT EXISTS (SELECT 1 FROM %s WHERE %s)', 'DELETE FROM %s WHERE %s'],
+  'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)': ['DELETE FROM voice_private.call_attention_events WHERE thread_ref IN %s',
+    'DELETE FROM shared_knowledge_private.uses WHERE memory_id IN %s', 'DELETE FROM %s WHERE call_id IN %s'],
+});
+const isr01ErasureDynamic = (x) => x.kind === 'DYNAMIC_SQL' && Object.hasOwn(ISR01_ERASURE_DYNAMIC_SQL, x.signature);
+async function proveIsr01ErasureDynamicSql(analysis) {
+  const present = Object.keys(ISR01_ERASURE_DYNAMIC_SQL).filter((signature) => analysis.fns.some((f) => f.signature === signature));
+  if (present.length === 0) return;
+  assert.deepEqual(present, Object.keys(ISR01_ERASURE_DYNAMIC_SQL), 'the ISR-01 erasure helpers are applied together');
+  for (const signature of present) {
+    const f = fnOf(analysis, signature);
+    const at = f.tokens.flatMap((t, i) => (isWord(t, 'EXECUTE') && !['ON', 'GRANT', 'REVOKE', 'FUNCTION', 'PROCEDURE'].some((w) => isWord(f.tokens[i - 1], w)) ? [i] : []));
+    const templates = at.map((i) => {
+      const [format, open, template] = f.tokens.slice(i + 1, i + 4);
+      assert.ok(isWord(format, 'FORMAT') && open.v === '(' && template.t === 'str', `${signature}: EXECUTE format(<literal template>, ...)`);
+      assert.match(template.v, /^(?:SELECT EXISTS \(SELECT 1 FROM %s WHERE %s\)|DELETE FROM [\w.%]+ WHERE [\w ]*%s)$/u, `${signature}: a read or a delete, naming no function`);
+      return template.v;
+    });
+    assert.deepEqual(templates, ISR01_ERASURE_DYNAMIC_SQL[signature], `${signature}: exactly its declared dynamic statements`);
+    assert.deepEqual([...analysis.escapes.get(f.oid).values()], [], `${signature} lets no tracked SQLSTATE escape`);
+  }
+  const escaping = analysis.fns.filter((f) => analysis.escapes.get(f.oid).size > 0);
+  const names = (text) => escaping.filter((r) => new RegExp(`\\b${r.name}\\b`, 'iu').test(text)).map((r) => r.signature);
+  const triggers = await rows("SELECT DISTINCT t.tgfoid::int AS fn FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled <> 'D'");
+  assert.deepEqual(triggers.filter(({ fn }) => analysis.escapes.get(fn)?.size > 0).map(({ fn }) => analysis.byOid.get(fn)?.signature ?? fn), [],
+    'no trigger function a dynamic DELETE can reach lets a 40001 / 40P01 / PT409 escape');
+  assert.deepEqual(analysis.fns.filter((f) => f.schema === 'cognition_private').flatMap((f) => names(f.prosrc).map((r) => `${f.signature} -> ${r}`)), [],
+    'no cognition_private function names (even in a predicate string) a function that lets a tracked SQLSTATE escape');
+  const views = await rows(`SELECT c.oid::regclass::text AS v, pg_get_viewdef(c.oid) AS d FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                             WHERE c.relkind IN ('v', 'm') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`);
+  assert.deepEqual(views.flatMap(({ v, d }) => names(d).map((r) => `${v} -> ${r}`)), [], 'no view a predicate could read calls such a function');
+}
+
 /** The canonical guard check: every claim of the C1 classification, from the live catalog. */
 async function verifyGuard(analysis = null) {
   const a = analysis ?? await analyse();
   const entries = new Map(entryPoints(a).map((e) => [e.name, e]));
-  const findings = a.findings.filter((x) => !(x.kind === 'DYNAMIC_SQL' && x.signature === 'public.historical_event_identity_conflict_v1(text,uuid,jsonb)'));
+  await proveIsr01ErasureDynamicSql(a);
+  const findings = a.findings.filter((x) => !(x.kind === 'DYNAMIC_SQL' && x.signature === 'public.historical_event_identity_conflict_v1(text,uuid,jsonb)'))
+    .filter((x) => !isr01ErasureDynamic(x));
   assert.deepEqual(findings, [], `every finding of the analysis is discharged: ${JSON.stringify(findings)}`);
   // RE-ANCHORED by CTKL-01 Addendum D (0222): the FINAL coordinator's Data API entry point is v2 once 0222 is applied (v1 is
   // executable by no role, so it is no entry point); v2 answers exactly v1's two stale refusals with PT409.
@@ -617,6 +666,26 @@ GRANT EXECUTE ON FUNCTION public.${name}() TO authenticated;`;
       await q("ALTER FUNCTION public.ensure_public_identity_v1(uuid,uuid,text,text) SET default_transaction_isolation = 'serializable'");
     }, /every finding of the analysis is discharged[\s\S]*ISOLATION/u],
   ];
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0237, 2026-12-15; declared): the ISR-01 erasure's dynamic SQL is discharged
+  // by proof, so the proof has its own negative controls - a further dynamic statement in a helper, and a trigger that lets a
+  // 40001 escape (which a dynamic DELETE could reach unseen), are each refused.
+  const [{ applied: isrErasureApplied }] = await rows("SELECT to_regprocedure('cognition_private.erase_where_v1(regclass,text,integer)') IS NOT NULL AS applied");
+  if (isrErasureApplied) {
+    probes.push(['GUARD g6 a further dynamic statement in an ISR-01 erasure helper is refused', async () => {
+      const [{ def }] = await rows("SELECT pg_get_functiondef('cognition_private.erase_where_v1(regclass,text,integer)'::regprocedure) AS def");
+      const anchor = '  GET DIAGNOSTICS v_k = ROW_COUNT;';
+      assert.equal(def.split(anchor).length - 1, 1, 'the probe anchor is present once');
+      await q(def.replace(anchor, `  EXECUTE format('UPDATE %s SET user_id = user_id WHERE %s', p_rel, p_pred);\n${anchor}`));
+    }, /exactly its declared dynamic statements|a read or a delete, naming no function/u]);
+    probes.push(['GUARD g7 a trigger that lets a 40001 escape is refused beneath the ISR-01 erasure\'s dynamic DELETE', async () => {
+      await q(`CREATE TABLE cognition_private.isr01_g7_probe (x integer);
+CREATE FUNCTION cognition_private.isr01_g7_probe_raise_v1() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  RAISE EXCEPTION 'ISR01_G7_PROBE' USING ERRCODE = '40001';
+END$$;
+CREATE TRIGGER isr01_g7_probe BEFORE DELETE ON cognition_private.isr01_g7_probe FOR EACH ROW EXECUTE FUNCTION cognition_private.isr01_g7_probe_raise_v1();`);
+    }, /no trigger function a dynamic DELETE can reach lets a 40001/u]);
+  }
   await q('BEGIN');
   try {
     for (const [name, setup, pattern] of probes) {
