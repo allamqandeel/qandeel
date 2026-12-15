@@ -48,6 +48,7 @@ import { createRuntime, runVerifier } from './public-runtime-verifier-support.mj
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody } from './live-call-0191-substitutions.mjs';
 import { RETIRED_V1_NAMES, V2_NAMES, exactInputRevalidationApplied } from './ctkl-01-0222-anchor.mjs';
+import { readers0252Applied, reanchored0252 } from './isr-01-0252-anchor.mjs';
 
 const rt = createRuntime(process.env.DATABASE_URL);
 const { q, rows, actAs } = rt;
@@ -308,8 +309,12 @@ async function verifyCatalog(report) {
         assert.equal(expected, mutated(transform(t, origin.body), CTKL_SCOPE_PREDICATE, CTKL_CONTEXT_PREDICATE),
           `${t.live}: 0213 re-states the 0150 body with exactly the one context widening`);
       }
+      // INTEL-SEMANTIC-REVIEW-01 WP1.1 re-anchor (migration 0252): the dossier page's counted edit re-points its one
+      // status read to the ledger projection; every other byte is this approved substitution.
+      const repointed = await readers0252Applied(rows);
+      if (repointed) expected = reanchored0252(expected, t.live);
       assert.equal(live.prosrc.replace(/\r\n/gu, '\n'), expected,
-        `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}`);
+        `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}${repointed ? ' (with its declared 0252 re-point)' : ''}`);
       if (t.sites !== 'CATCHER') assert.equal(live.prosrc.includes("ERRCODE='40001'"), false, `${t.live}: no 40001 refusal remains`);
       assert.equal(statementOf(M0150, t.live).statement, transform(t, originalStatement(t)), `${t.live}: 0150 is the defining statement, substituted`);
     }
