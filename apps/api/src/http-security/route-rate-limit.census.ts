@@ -102,6 +102,10 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // ISR-01 DEC-01 (0250): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
   'POST /understanding/consent/defer': 'AUTHENTICATED',
   'POST /understanding/consent/erase': 'SECURITY_SENSITIVE',
+  // ISR-01 AI-01 (0265): the provider disclosures; an agreement is consent, as the cognitive grant; declining is an own act.
+  'GET /understanding/provider-disclosures': 'AUTHENTICATED',
+  'POST /understanding/provider-disclosures/agree': 'SECURITY_SENSITIVE',
+  'POST /understanding/provider-disclosures/decline': 'AUTHENTICATED',
 
   // Activity & Notifications (A3-01). The attention read is polled while the app is in the foreground (30 s cadence).
   'GET /activity/items': 'AUTHENTICATED',

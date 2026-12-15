@@ -1873,6 +1873,14 @@ jobs:
       # negative control.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 resume consent re-check (0264) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:resume-consent
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Final Acceptance Directions, item AI-01 (0265): the provider disclosures of the
+      # reply, the Shared World and the Public World - one versioned catalogue naming the providers, the person's agreement,
+      # one server check per service the API asks before every send. Nothing installed (the texts are PROPOSED): installing
+      # without the approved digests and providers is refused. Not agreed / declined / provider not named / a newer version:
+      # refused; agreed: covered; independence from the analysis consent; the Shared members' rule. Three negative controls.
+      # (Placed after the 0264 step, at integration.)
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider disclosures (0265) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:provider-disclosures
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
