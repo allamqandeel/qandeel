@@ -16,7 +16,7 @@ const ACTS: Record<Act, { rpc: string; outcomes: readonly string[] }> = {
   withdraw: { rpc: 'server_withdraw_cognitive_consent_v1', outcomes: ['WITHDRAWN', 'NOT_GRANTED'] },
 };
 
-/** The erasure of the person's CURRENT withdrawal, as the person may be told it (0237's run states, 0252's view). */
+/** The erasure of the person's CURRENT withdrawal, as the person may be told it (0237's run states, 0250's view). */
 export type CognitiveErasureView = 'ERASING' | 'ERASED' | 'BLOCKED';
 const ERASURE_OF_RUN: Readonly<Record<string, CognitiveErasureView>> = { PENDING: 'ERASING', EXPANDED: 'ERASING', ERASED: 'ERASED', BLOCKED: 'BLOCKED' };
 
@@ -39,8 +39,8 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 
 /**
  * INTEL-SEMANTIC-REVIEW-01 — the person's cognitive-analysis consent (contract §4.2–4.3; OD-1, OD-8; DEC-01). The state
- * (0235) with the CURRENT installed text and the person's "Not now" (0252), and the person's acts: the four of 0235, "Not
- * now" for the current version, and "delete everything QANDEEL understood about me, now" (0252 over 0237's consent
+ * (0235) with the CURRENT installed text and the person's "Not now" (0250), and the person's acts: the four of 0235, "Not
+ * now" for the current version, and "delete everything QANDEEL understood about me, now" (0250 over 0237's consent
  * erasure). Each act is idempotent per command, recorded in the database in the same transaction as the epoch that stops
  * in-flight work (approval annex §4). The response carries no epoch and no internal id. With an empty catalogue `text` is
  * null and `askNow` false: the transition state, in which no screen asks anything.
@@ -81,7 +81,7 @@ export class CognitiveConsentService {
     throw unavailable();
   }
 
-  /** «لا أوافق الآن» / "Not now" for the current version (0252): not a consent act; the person is not asked again for it. */
+  /** «لا أوافق الآن» / "Not now" for the current version (0250): not a consent act; the person is not asked again for it. */
   async defer(userId: string, body: unknown) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid();
     const value = body as Record<string, unknown>;
@@ -92,7 +92,7 @@ export class CognitiveConsentService {
   }
 
   /**
-   * "Delete everything QANDEEL understood about me", now (OD-1; 0252): the withdrawal (use stops at its commit) and 0237's
+   * "Delete everything QANDEEL understood about me", now (OD-1; 0250): the withdrawal (use stops at its commit) and 0237's
    * consent erasure of it, begun in the same transaction. ERASED | ERASING (the worker completes it) | BLOCKED | NOT_GRANTED.
    */
   async eraseNow(userId: string, body: unknown) {

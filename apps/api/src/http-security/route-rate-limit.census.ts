@@ -95,7 +95,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /understanding/consent/pause': 'AUTHENTICATED',
   'POST /understanding/consent/resume': 'AUTHENTICATED',
   'POST /understanding/consent/withdraw': 'AUTHENTICATED',
-  // ISR-01 DEC-01 (0252): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
+  // ISR-01 DEC-01 (0250): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
   'POST /understanding/consent/defer': 'AUTHENTICATED',
   'POST /understanding/consent/erase': 'SECURITY_SENSITIVE',
 

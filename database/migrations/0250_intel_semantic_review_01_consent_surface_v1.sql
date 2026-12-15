@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0252 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1: what the CONSENT SCREEN and its SETTINGS MANAGEMENT read and
+-- 0250 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 stage 1: what the CONSENT SCREEN and its SETTINGS MANAGEMENT read and
 --        command (the Product Owner's DEC-01, "ARC 1 — Stage 1 Completion Authorization" §3: "the consent screen and its
 --        settings management").
 --
@@ -221,27 +221,27 @@ INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUE
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM cognition_private.consent_texts) THEN
-    RAISE EXCEPTION 'ISR-01 0252: the cognitive consent catalogue must stay empty (installing the text is a separate, forbidden-until-proven act)';
+    RAISE EXCEPTION 'ISR-01 0250: the cognitive consent catalogue must stay empty (installing the text is a separate, forbidden-until-proven act)';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_class c WHERE c.relnamespace = 'cognition_private'::regnamespace AND c.relkind = 'r'
               AND (NOT c.relrowsecurity OR pg_get_userbyid(c.relowner) <> 'postgres')) THEN
-    RAISE EXCEPTION 'ISR-01 0252: a cognition table is not default-deny';
+    RAISE EXCEPTION 'ISR-01 0250: a cognition table is not default-deny';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_class c
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND c.relnamespace = 'cognition_private'::regnamespace
                 AND c.relkind = 'r' AND has_table_privilege(r.rolname, c.oid, 'SELECT,INSERT,UPDATE,DELETE')) THEN
-    RAISE EXCEPTION 'ISR-01 0252: an application role holds a direct privilege on a cognition table';
+    RAISE EXCEPTION 'ISR-01 0250: an application role holds a direct privilege on a cognition table';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0252: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0250: an application role executes a cognition_private internal';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated')
               AND (has_function_privilege(r.rolname, 'public.server_cognitive_consent_view_v1(uuid)', 'EXECUTE')
                 OR has_function_privilege(r.rolname, 'public.server_defer_cognitive_consent_v1(uuid,text)', 'EXECUTE')
                 OR has_function_privilege(r.rolname, 'public.server_erase_cognitive_understanding_now_v1(uuid,uuid)', 'EXECUTE'))) THEN
-    RAISE EXCEPTION 'ISR-01 0252: a consent-surface function is reachable by a person''s role';
+    RAISE EXCEPTION 'ISR-01 0250: a consent-surface function is reachable by a person''s role';
   END IF;
   -- What this migration composes, as the earlier migrations left it.
   IF to_regprocedure('public.server_cognitive_consent_state_v1(uuid)') IS NULL
@@ -251,9 +251,9 @@ BEGIN
      OR to_regprocedure('cognition_private.install_consent_text_v1(text,text,text)') IS NULL
      OR NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'cognition_private' AND indexname = 'cognition_erasure_runs_withdrawal_idx')
      OR NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgname = 'cognition_consent_heads_guarded') THEN
-    RAISE EXCEPTION 'ISR-01 0252: a 0235 / 0237 piece this migration composes is missing';
+    RAISE EXCEPTION 'ISR-01 0250: a 0235 / 0237 piece this migration composes is missing';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM account_erasure_private.coverage_registry WHERE relation = 'cognition_private.consent_deferrals') THEN
-    RAISE EXCEPTION 'ISR-01 0252: the deferral table is not registered for the account erasure';
+    RAISE EXCEPTION 'ISR-01 0250: the deferral table is not registered for the account erasure';
   END IF;
 END$$;

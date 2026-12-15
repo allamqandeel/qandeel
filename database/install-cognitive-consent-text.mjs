@@ -18,7 +18,7 @@
 // The Product Owner's DEC-01 forbids it until every capability and right the text promises is complete and proven. This
 // tool therefore refuses any database but a loopback ISR proof clone (^isr_[a-z0-9_]+$ on localhost / 127.0.0.1 / ::1).
 // Lifting that bound is a reviewed code change made only on the Product Owner's activation order. The verifier
-// (verify-migration-0252.mjs) calls installCognitiveConsentTextV1 directly on its own throw-away database and removes the
+// (verify-migration-0250.mjs) calls installCognitiveConsentTextV1 directly on its own throw-away database and removes the
 // text again before it ends.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

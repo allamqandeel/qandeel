@@ -1,7 +1,7 @@
 /**
  * ISR-01 (DEC-01) — the cognitive-analysis consent screen and its management on the «فهم قنديل» surface, in Arabic and
  * English, at a small and a large width, over the REAL controller and a scripted transport that answers what the server
- * (0252) would. The consent text is the APPROVED text, read from docs/e2e/intel-semantic-review-01/consent/.
+ * (0250) would. The consent text is the APPROVED text, read from docs/e2e/intel-semantic-review-01/consent/.
  *
  * States: no text installed (the transition), a text and no decision, granted, paused, withdrawn with the erasure date,
  * deleted, and a new version.
@@ -36,7 +36,7 @@ const INSETS = { top: 44, right: 0, bottom: 34, left: 0 };
 const flush = () => new Promise((r) => setImmediate(r));
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
-/** The server (0252), scripted: the catalogue, the person's head, the deferral, the erasure. */
+/** The server (0250), scripted: the catalogue, the person's head, the deferral, the erasure. */
 function server(initial: { installed?: boolean } = {}) {
   let text: { version: string; ar: string; en: string } | null = initial.installed === false ? null : { version: V1, ...APPROVED };
   let head: { state: 'NOT_GRANTED' | 'GRANTED' | 'PAUSED' | 'WITHDRAWN'; version: string | null; due: string | null; erasure: CognitiveConsentView['erasure'] } =

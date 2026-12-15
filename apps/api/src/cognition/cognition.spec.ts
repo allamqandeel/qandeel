@@ -140,7 +140,7 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
   const INSTALLED = { ...EMPTY, consent_state: 'NOT_GRANTED', current_version: 'COGNITIVE_ANALYSIS_V1', analysis_permitted: false, knowledge_usable: false,
     text_ar: AR, text_en: EN, text_ar_sha256: digest(AR), text_en_sha256: digest(EN), ask_now: true };
 
-  it('state (0252 view): the transition - no text, nobody asked; no epoch or internal ids', async () => {
+  it('state (0250 view): the transition - no text, nobody asked; no epoch or internal ids', async () => {
     const rpc = api(() => [EMPTY]);
     const s = await new CognitiveConsentService(rpc as never).state(U);
     expect(rpc.rpc).toHaveBeenCalledWith('server_cognitive_consent_view_v1', { p_user_id: U });
@@ -149,20 +149,20 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     expect(JSON.stringify(s)).not.toMatch(/epoch|deferred/u);
   });
 
-  it('state (0252 view): the installed text exactly as stored, with its digests; askNow as the database says', async () => {
+  it('state (0250 view): the installed text exactly as stored, with its digests; askNow as the database says', async () => {
     const s = await new CognitiveConsentService(api(() => [INSTALLED]) as never).state(U);
     expect(s.text).toEqual({ version: 'COGNITIVE_ANALYSIS_V1', ar: AR, en: EN, arSha256: digest(AR), enSha256: digest(EN) });
     expect(s.askNow).toBe(true);
     expect(s.consentState).toBe('NOT_GRANTED');
   });
 
-  it('state (0252 view): a text that is not exactly what its digest names is never served', async () => {
+  it('state (0250 view): a text that is not exactly what its digest names is never served', async () => {
     for (const bad of [{ text_ar: `${AR} ` }, { text_en_sha256: digest('other') }, { text_ar: null }, { current_version: 'VOICE_RECORDING_V4' }]) {
       await expect(new CognitiveConsentService(api(() => [{ ...INSTALLED, ...bad }]) as never).state(U)).rejects.toBeInstanceOf(ServiceUnavailableException);
     }
   });
 
-  it('state (0252 view): the erasure of the current withdrawal in the person\'s terms', async () => {
+  it('state (0250 view): the erasure of the current withdrawal in the person\'s terms', async () => {
     const at = (run: string | null) => new CognitiveConsentService(api(() => [{ ...INSTALLED, consent_state: 'WITHDRAWN', ask_now: false, erasure_state: run,
       withdrawn_at: '2026-12-15T10:00:00Z', erase_due_at: '2027-01-14T10:00:00Z' }]) as never).state(U);
     expect((await at(null)).erasure).toBeNull();
@@ -173,7 +173,7 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     expect((await at(null)).erasureDueAt).toBe('2027-01-14T10:00:00Z');
   });
 
-  it('defer (0252): the version only; DEFERRED / VERSION_NOT_CURRENT / NOT_ASKED; anything else refused or unavailable', async () => {
+  it('defer (0250): the version only; DEFERRED / VERSION_NOT_CURRENT / NOT_ASKED; anything else refused or unavailable', async () => {
     const rpc = api(() => [{ outcome: 'DEFERRED' }]);
     await expect(new CognitiveConsentService(rpc as never).defer(U, { version: 'COGNITIVE_ANALYSIS_V1' })).resolves.toEqual({ outcome: 'DEFERRED' });
     expect(rpc.rpc).toHaveBeenCalledWith('server_defer_cognitive_consent_v1', { p_user_id: U, p_consent_version: 'COGNITIVE_ANALYSIS_V1' });
@@ -184,7 +184,7 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     await expect(new CognitiveConsentService(api(() => [{ outcome: 'GRANTED' }]) as never).defer(U, { version: 'COGNITIVE_ANALYSIS_V1' })).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
-  it('eraseNow (0252): one command to the database; its outcome; a conflict is a bad request; anything unknown unavailable', async () => {
+  it('eraseNow (0250): one command to the database; its outcome; a conflict is a bad request; anything unknown unavailable', async () => {
     const rpc = api(() => [{ outcome: 'ERASED', run_state: 'ERASED', withdrawn_at: '2026-12-15T10:00:00Z' }]);
     await expect(new CognitiveConsentService(rpc as never).eraseNow(U, { commandId: C })).resolves.toEqual({ outcome: 'ERASED' });
     expect(rpc.rpc).toHaveBeenCalledWith('server_erase_cognitive_understanding_now_v1', { p_user_id: U, p_command_id: C });

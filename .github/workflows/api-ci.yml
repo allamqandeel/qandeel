@@ -1736,12 +1736,12 @@ jobs:
       # fence; untouched Replays digest-equal; account erasure; eight negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0246) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:replay-recording-erasure
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, DEC-01 (0252): what the consent screen and its settings management read and
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, DEC-01 (0250): what the consent screen and its settings management read and
       # command - the installed text served byte for byte with its SHA-256 (installed here by the operator installer, which
       # checks SHA256SUMS first, then removed: the catalogue stays empty everywhere real), "Not now" per version, the four
       # acts and the person's state after each, a new version asking again, and "delete everything now" (withdraw, due now,
       # 0237's consent erasure in the same transaction); races, command conflicts, and four negative controls.
-      - name: Verify INTEL-SEMANTIC-REVIEW-01 consent surface (0252) against real PostgreSQL
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 consent surface (0250) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:consent-surface
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then

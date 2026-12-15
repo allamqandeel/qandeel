@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0252 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, DEC-01: what the consent screen and
+// Real-PostgreSQL verifier for migration 0250 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 1, DEC-01: what the consent screen and
 // its settings management read and command) and for the operator installer database/install-cognitive-consent-text.mjs.
 // Synthetic data only: no provider is called and no text of any real conversation exists in this file. The APPROVED
 // consent text is installed here, on this throw-away database only, and removed again before the verifier ends.
@@ -492,10 +492,10 @@ async function controls(report) {
   });
 }
 
-runVerifier('0252', async (setStage) => {
+runVerifier('0250', async (setStage) => {
   await a.connect(); await b.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '180s'");
-  const report = createScenarioReport('0252', {
+  const report = createScenarioReport('0250', {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); await b.query('ROLLBACK').catch(() => undefined); },
   });
