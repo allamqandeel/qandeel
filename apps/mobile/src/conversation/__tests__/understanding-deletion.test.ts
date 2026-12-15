@@ -142,20 +142,22 @@ describe('ISR-01 S1-D — the conversation catalog drops a deleted conversation 
     deleteConversation: server.send,
   });
 
-  it('on success the row leaves at once and a stale list does not bring it back; the open conversation is never deleted', async () => {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-15, 2026-12-15; a declared re-anchor): the open conversation is no longer refused by the controller; the person confirms it on the surface and the server ends it before the deletion.
+  it('on success the row leaves at once and a stale list does not bring it back; the open conversation is deleted too (DEC-15)', async () => {
     const server = endpoint();
     const counted = { reads: 0 };
     const catalog = createConversationCatalogController({ transport: transport(server, counted), currentSessionId: SESSION_1, isCurrent: () => true, newCommandId: counter() });
     catalog.refresh();
     await settle();
-    expect(await catalog.deleteConversation(SESSION_1)).toBe('FAILED');
-    expect(server.sent).toEqual([]);
     expect(await catalog.deleteConversation(SESSION_2)).toBe('DELETED');
     expect(server.sent).toEqual([{ id: SESSION_2, commandId: 'command-1' }]);
     expect(catalog.getState().entries.map((e) => e.sessionId)).toEqual([SESSION_1]);
     await settle();
     expect(counted.reads).toBe(2);
     expect(catalog.getState().entries.map((e) => e.sessionId)).toEqual([SESSION_1]);
+    expect(await catalog.deleteConversation(SESSION_1)).toBe('DELETED');
+    expect(server.sent).toEqual([{ id: SESSION_2, commandId: 'command-1' }, { id: SESSION_1, commandId: 'command-2' }]);
+    expect(catalog.getState().entries.map((e) => e.sessionId)).toEqual([]);
   });
 
   it('on failure the row stays, and the retry is the SAME command', async () => {
@@ -186,6 +188,8 @@ describe('ISR-01 S1-D — the copy gate', () => {
 
   it('the proposed rows as written (Arabic first)', () => {
     expect(understandingDeletionCopy('ar').deleteConversationConfirm).toBe('حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.');
+    expect(understandingDeletionCopy('ar').deleteOpenConversationConfirm).toBe('هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.');
+    expect(UNDERSTANDING_DELETION_COPY_GATE.proposed).toContain('deleteOpenConversationConfirm');
     expect(understandingDeletionCopy('ar').confirm).toBe('حذف');
     expect(understandingDeletionCopy('en').confirm).toBe('Delete');
   });
