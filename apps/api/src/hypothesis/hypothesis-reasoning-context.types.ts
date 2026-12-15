@@ -92,7 +92,9 @@ export interface HypothesisReasoningBudget {
  * READING_MEANING_DOOR is closed: nothing embedded, the lexical path only), QUERIED or DEGRADED. Since 0227 the door has no k:
  * open, its breadth is the door bound and what it offers is its evidence head.
  */
-export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'UNCALIBRATED' | 'QUERIED' | 'DEGRADED';
+export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'UNCALIBRATED' | 'QUERIED' | 'DEGRADED'
+  // ISR-01 G2 Closure §3: the query embedding was refused before sending (the cognitive-analysis consent does not cover it).
+  | 'NOT_COVERED';
 
 /** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
 export interface HypothesisReasoningTurn {

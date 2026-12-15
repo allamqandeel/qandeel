@@ -12,6 +12,8 @@ import { MAX_ACTIVE_HYPOTHESES, MAX_READING_CONTEXT_CANDIDATES, MAX_READING_CONT
 import { READING_FUSION_K, fusedOrder } from './reading-rank-fusion';
 import { readingQueryEmbedding } from './reading-query-embedding';
 import { fakeReadingEmbedder } from '../model-router/embeddings/fake-reading-embedder';
+import { bindReadingEmbedderToConsent } from '../model-router/cognitive-provider-binding';
+import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 
 const hypothesis = (id: string, statement = `statement ${id}`, version = 2): HypothesisRecord => ({
   id, user_id: 'user', statement, type: 'CAUSAL', domain: 'GENERAL', scope: 'current conversation',
@@ -705,5 +707,38 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
     await service.build('user', 'token');
     expect(unified.replyRetrievalMode).not.toHaveBeenCalled();
     expect(hypotheses.listUnifiedReadingContext).not.toHaveBeenCalled();
+  });
+
+  // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): the turn's query embedding is bound to the cognitive-analysis consent.
+  // Not covered: no request, the meaning door is NOT_COVERED, and the reply's read goes on without it - never refused, and
+  // never recorded as RETRIEVAL's failure (a refusal is not a technical failure: no automatic HELD).
+  const PERSON = '55555555-5555-4555-8555-555555555555';
+  const refusing = () => {
+    const inner = fakeReadingEmbedder(768);
+    return { inner, bound: bindReadingEmbedderToConsent(inner, () => ({ covered: async () => false })) };
+  };
+
+  it.each(['LEGACY', 'SHADOW'])('G2 §3 %s: not covered - no request, the present read without the meaning door; the reply goes on', async (mode) => {
+    const { inner, bound } = refusing();
+    const { hypotheses, service } = make(mode, {}, bound as never);
+    const result = await runWithAiUsageAttribution({ userId: PERSON }, () => service.build('user', 'token', turn));
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    expect(inner.calls).toBe(0);
+    expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
+    expect(result.meaningDoor).toBe('NOT_COVERED');
+    expect(result.context.hypotheses.length).toBeGreaterThan(0);
+  });
+
+  it('G2 §3 ACTIVE: three refused turns in a row read the unified retrieval without a query and record NO RETRIEVAL failure', async () => {
+    const { inner, bound } = refusing();
+    const { hypotheses, unified, service } = make('ACTIVE', {}, bound as never);
+    for (let i = 0; i < 3; i += 1) {
+      const result = await runWithAiUsageAttribution({ userId: PERSON }, () => service.build('user', 'token', turn));
+      expect(result.coverageState).toBe('AVAILABLE');
+    }
+    expect(inner.calls).toBe(0);
+    expect(hypotheses.listUnifiedReadingContext.mock.calls.map((call) => call[4])).toEqual([null, null, null]);
+    expect(unified.recordReplyFailure).not.toHaveBeenCalled();
+    expect(unified.recordReplyActive).toHaveBeenCalledTimes(3);
   });
 });
