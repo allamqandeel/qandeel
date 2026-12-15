@@ -52,6 +52,7 @@ class Network {
   readonly begins: Begin[] = [];
   readonly refusedBegins: Begin[] = [];
   readonly settles: Settle[] = [];
+  readonly coverageAsked: { readonly userId: string; readonly provider: string }[] = [];
   readonly deepseek: { readonly system: string; readonly data: string }[] = [];
   /** When set, DeepSeek answers wait for it (the concurrency case releases them in reverse order). */
   hold: Promise<void> | null = null;
@@ -93,6 +94,15 @@ class Network {
         completeness: String(body.p_usage_completeness), usage: body.p_usage as Record<string, number>,
       });
       return this.json(200, [{ settle_outcome: 'SETTLED' }]);
+    }
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-3 / DEC-18, 2026-12-15; a declared re-anchor):
+    // every cognitive-analysis provider call (here the live attention and the call's CU segmentation, both DeepSeek) first
+    // asks 0256 whether the person's consent in force names the provider. These two people are modelled as holding a
+    // consent version that names DeepSeek, so the attribution proof is unchanged; the binding itself is proven by
+    // model-router/cognitive-provider-binding.spec.ts and verify-migration-0256.mjs.
+    if (url === `${LEDGER}/rest/v1/rpc/server_cognitive_provider_covered_v1`) {
+      this.coverageAsked.push({ userId: String(body.p_user_id), provider: String(body.p_provider) });
+      return this.json(200, body.p_provider === 'DEEPSEEK' && (body.p_user_id === U1 || body.p_user_id === U2));
     }
     throw new Error(`CALL-ATTR-01 T-1: unexpected request to ${url}`);
   }
