@@ -357,6 +357,7 @@
     "verify:intel-semantic-review-01:cognitive-consent-foundation": "node --env-file-if-exists=.env database/verify-migration-0235.mjs",
     "verify:intel-semantic-review-01:immediate-exclusion-fences": "node --env-file-if-exists=.env database/verify-migration-0236.mjs",
     "verify:intel-semantic-review-01:erasure": "node --env-file-if-exists=.env database/verify-migration-0237.mjs",
+    "verify:intel-semantic-review-01:evidence-ownership": "node --env-file-if-exists=.env database/verify-migration-0238.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",
