@@ -423,7 +423,7 @@ SELECT pg_temp.isr01_0257_edit('public.server_delete_my_cognitive_subject_v1(uui
 DO $$
 DECLARE
   v_marks jsonb := jsonb_build_object(
-    -- earlier ISR-01 edits of the functions edited here (0236 / 0237 / 0243 / 0246 / 0247 / 0249 / 0253)
+    -- earlier ISR-01 edits of the functions edited here (0236 / 0237 / 0243 / 0246 / 0247 / 0249 / 0253 / 0255)
     'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', jsonb_build_array(
       'erasure_reevaluate_evidence_items_v1(p_run)', 'erasure_reevaluate_kept_readings_v1(p_run)', 'erasure_evidence_items_v1(r)',
       'erasure_understanding_revisions_v1(r)', 'erase_knowledge_embeddings_v1(p_run)', 'erasure_hearing_sessions_v1(r)',
@@ -434,7 +434,7 @@ DECLARE
       'erasure_memory_supported_v1(u, m, v_sl)', '''THREAD_KEPT'', unnest(v_thk)', '''MEMORY_KEPT'', unnest(v_memk)'),
     'cognition_private.in_deletion_closure_v1(uuid,text,uuid)', jsonb_build_array('r.origin = ''OWNER_DELETION''', 'p_kind || ''_KEPT'''),
     'cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array('readings_resting_on_barred_memories_v1(p_user_id)',
-      'r.origin = ''OWNER_DELETION''', 'p_kind || ''_KEPT'''),
+      'r.origin = ''OWNER_DELETION''', 'p_kind || ''_KEPT''', 'ISR-01 0255 B-4'),
     'public.reject_conversation_thread_mutation_v1()', jsonb_build_array('personal_erasure_authorized_v1() THEN RETURN OLD;',
       'cognition.origin_detach'),
     'public.guard_memory_provenance_record_v1()', jsonb_build_array('personal_erasure_authorized_v1() THEN RETURN OLD;',

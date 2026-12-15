@@ -52,7 +52,7 @@ const EDITED = {
   'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)': ['erasure_detach_kept_origins_v1(p_run)', 'erasure_withdraw_replays_v1(p_run)',
     'erase_session_replays_and_voice_v1(p_run)', 'erasure_reevaluate_evidence_items_v1(p_run)', 'erase_knowledge_embeddings_v1(p_run)'],
   'cognition_private.in_deletion_closure_v1(uuid,text,uuid)': ["p_kind || '_KEPT'", "r.origin = 'OWNER_DELETION'"],
-  'cognition_private.barred_ids_v1(uuid,text)': ["p_kind || '_KEPT'", 'readings_resting_on_barred_memories_v1(p_user_id)'],
+  'cognition_private.barred_ids_v1(uuid,text)': ["p_kind || '_KEPT'", 'readings_resting_on_barred_memories_v1(p_user_id)', 'ISR-01 0255 B-4'],
   'public.get_session_historical_projection_v1(uuid,integer)': ['coalesce(t.established_session_id = p_session_id, false)', 'projected_focus_bindings_v1(p_session_id, p_tc)'],
   'public.get_session_historical_projection_v2(uuid,integer)': ["'null'::jsonb", 'current_thread_names_v1()'],
   'public.get_user_current_personal_world_v1()': ["'null'::jsonb", 'current_thread_names_v1()', 'thread_in_force_v1(caller, t.id, NULL, NULL)', 'ISR-01 (0236)'],

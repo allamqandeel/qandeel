@@ -80,12 +80,14 @@ test('§2 — no other production module of the layer, and no W1A composition, w
   // one place: its six PROPOSED rows live in exactly one Arabic table and one English table, each frozen and keyed by exactly
   // the gate's `proposed` list, and its four other rows REUSE approved wording by reference. Those two tables alone are
   // removed before the scan; everything else in the file is held to this rule like any other module of the layer.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-15, 2026-12-15; a declared re-anchor): the open
+  // conversation's own deletion confirmation is a seventh PROPOSED row (deleteOpenConversationConfirm), in the same two tables.
   const ISR01_DELETION_COPY = `${LAYER}/deletion-copy.ts`;
-  const ISR01_PROPOSED_KEYS = ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm'];
+  const ISR01_PROPOSED_KEYS = ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm'];
   const withoutIsr01ProposedTables = (text) => {
     assert.match(text, /status: 'PROPOSED — not approved — Product Copy Gate \(ISR-01 S1-D\)/u, `${ISR01_DELETION_COPY} is marked PROPOSED for the Product Copy Gate`);
-    assert.match(text, /proposed: \['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm'\],\n\s+approved: \[\],/u,
-      `${ISR01_DELETION_COPY} proposes exactly its six rows and claims none approved`);
+    assert.match(text, /proposed: \['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm'\],\n\s+approved: \[\],/u,
+      `${ISR01_DELETION_COPY} proposes exactly its seven rows and claims none approved`);
     let rest = text;
     for (const table of ['AR', 'EN']) {
       const head = `const ${table}: Proposed = Object.freeze({`;

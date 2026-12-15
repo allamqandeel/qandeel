@@ -298,7 +298,11 @@ test('no database, Supabase, Nest, runtime, mobile or B1 runtime import; only th
           specifier === '../model-router/brain-provider' ||
           specifier === '../conversation-unit/cu-anchor-mapper' ||
           specifier === '../conversational-focus/conversational-focus.types' ||
-          specifier === '../conversational-focus/durable-focus-payload.types',
+          specifier === '../conversational-focus/durable-focus-payload.types' ||
+          // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the
+          // pure, CPU-only sensitive-inference check (no I/O, no provider, no database) that the adapter's instruction and the
+          // name normaliser (thread-understanding.ts) share; nothing else of the boundary changes.
+          specifier === '../cognition/sensitive-inference',
         `${name} imports ${specifier}; only ./*, the structured-brain seam (adapter) and role loader (config), the pure T-03A1 anchor helper and the two B1 type modules are allowed`,
       );
       if (specifier === '../model-router/structured-brain-client') assert.equal(name, 'brain-thread-establishment.provider.ts', `only the adapter reaches the structured-brain seam (${name})`);
@@ -768,6 +772,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // tables whose present writer a HELD responsibility stops. Each is exempt on exactly those terms: none creates, alters or
   // drops a Thread / Home table, none writes a Thread / Home row by statement, none establishes a Thread and none computes a
   // placement. Every other ISR-01 migration (0235, 0239, 0240, 0241, 0244, 0248, 0250) stays under the generic ban below.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255 (sensitive
+  // inference) names the Thread tables only to REFERENCE a topic from its content-free exclusion (a cascading key), to read the
+  // person's own topic names and units for the re-evaluation, and in its counted edit of 0253's current-names relation (an
+  // excluded QANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
   const ISR01_THREAD_NAMING_MIGRATIONS = [
     '0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql',
     '0237_intel_semantic_review_01_erasure_v1.sql',
@@ -781,6 +789,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
     '0252_intel_semantic_review_01_held_semantics_v1.sql',
     '0253_intel_semantic_review_01_revision_readers_v1.sql',
+    '0255_intel_semantic_review_01_sensitive_inference_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
@@ -886,7 +895,10 @@ test('the provider schema is strict, closed and structurally incapable of an off
   assert.doesNotMatch(config, /OPENAI_API_KEY|gpt-/u);
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9; was -v1): the prompt also asks for
   // the topic's name and relations, so its version moved; the decision, paths, evidence and anchor rules are unchanged.
-  assert.match(config, /export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v2';/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the
+  // sensitive-inference formation rule joins the instruction (the PO's B-4 order), so its version moved v2 -> v3; the
+  // decision, paths, evidence, anchor and naming rules are unchanged.
+  assert.match(config, /export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v3';/u);
   assert.match(types, /export const THREAD_ESTABLISHMENT_EVALUATOR_VERSION = 'thread-establishment-evaluator-v1';/u);
   assert.match(types, /export const THREAD_ESTABLISHMENT_POLICY_VERSION = 'stage-1.3-thread-establishment-v1';/u);
   assert.match(providerTypes, /export const THREAD_ESTABLISHMENT_SCHEMA_VERSION = 1 as const;/u);

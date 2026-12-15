@@ -28,6 +28,7 @@ import {
 } from './thread-establishment-provider.types';
 import { THREAD_ESTABLISHMENT_DECISIONS, THREAD_ESTABLISHMENT_PATHS } from './thread-establishment.types';
 import { MAX_TOPIC_NAME_CHARS, TOPIC_RELATIONS } from './thread-understanding';
+import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
 import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
 /** AI-COST-01: composed only with an accounted client (`thread-establishment-binding.ts`); there is no unaccounted factory. */
@@ -86,6 +87,9 @@ const INSTRUCTIONS = [
   'Only when you answer ESTABLISH_THREAD, also say what you understood about the topic; with NO_ESTABLISHMENT, topicName is null and relatedTopics is [].',
   'topicName: a short natural title that says what the subject IS, as understood from the whole committed conversation, in the language and dialect the person uses (Egyptian Arabic stays Egyptian Arabic; code-switching is fine). Name the subject, not the words: never a cut of the person\'s sentence, never a generic word such as «موضوع», «حاجة» or "topic", never a vocative, greeting or filler, never a claim the conversation does not support. Prefer the specific subject over a broad category. When the conversation does not yet make clear what the subject is, answer null: the person\'s own words name it until then.',
   'relatedTopics: knownTopics are the person\'s other topics, each an opaque topicRef with the person\'s own words that identify it. List a known topic only when its relation to the new topic is real and evident from the conversation: PART_OF when the new topic is a part, aspect or sub-topic of that known topic; CONTAINS when that known topic is a part of the new one; RELATED when they are meaningfully connected and neither contains the other. Most new topics relate to none: an empty list is the normal answer. Never relate topics because their words are similar, never use a relation to merge or re-identify topics, and only use a topicRef from knownTopics.',
+  // ISR-01 B-4 (sensitive inference; PO order 2026-12-15; prompt v3): the formation rule, for topicName above all. The
+  // evaluator drops a name that names a sensitive matter the person's own units do not state (thread-understanding.ts).
+  SENSITIVE_INFERENCE_INSTRUCTION,
 ].join(' ');
 
 const ANCHOR_SCHEMA = (request: ThreadEstablishmentRequest): object => ({

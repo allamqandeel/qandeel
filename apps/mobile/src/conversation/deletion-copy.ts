@@ -24,7 +24,7 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const UNDERSTANDING_DELETION_COPY_GATE = {
-  status: 'PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D; DEC-15): 7 new rows PROPOSED; 4 rows REUSE approved wording',
+  status: 'PROPOSED — not approved — Product Copy Gate (ISR-01 S1-D): 7 new rows PROPOSED (deleteOpenConversationConfirm: DEC-15); 4 rows REUSE approved wording',
   proposed: ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm'],
   approved: [],
   reused: ['confirm', 'cancel', 'failed', 'tryAgain'],
