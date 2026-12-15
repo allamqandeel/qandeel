@@ -43,7 +43,8 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/QANDEEL_REPORTS/INTEL-LIVE-01/CP1';
 const RUN_ID = process.env.INTEL_LIVE_01_RUN_ID ?? `cp1-a4-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
 const WORKLOAD = Object.freeze({
   rounds: Number(process.env.INTEL_LIVE_01_A4_ROUNDS ?? 4),
   calls: Number(process.env.INTEL_LIVE_01_A4_CALLS ?? 4),

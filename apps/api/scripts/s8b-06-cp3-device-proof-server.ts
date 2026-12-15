@@ -146,7 +146,8 @@ export const PROOF_USER = 'a8060000-0000-4000-8000-0000000000a1';
 export const PROOF_SESSION = 'a8060000-0000-4000-8000-000000000003';
 export const PROOF_BEARER = 's806cp3-proof-bearer';
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
 const DEEPSEEK_ENV = { NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'synthetic-proof-not-a-key' } as NodeJS.ProcessEnv;
 const EVENTS = process.env.PROOF_EVENTS_FILE ?? null;
 

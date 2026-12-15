@@ -64,7 +64,8 @@ interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Ar
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V4';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0260, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const now = () => performance.now();
 
