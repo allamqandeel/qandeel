@@ -369,6 +369,9 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-22` | ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-23` | ISR-01 Live Attention: an Evaluation Already in Flight at a Mode Change May Still Be Paid Once Before the Next Committed Turn Stops the Lane (Its Result Is Refused by the Commit Fence) — Cost Only | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-PROD-15` | ISR-01 ARC 1 Deploy Order: the API Requires Migrations `0258` and Later Applied First; Without Them Its Checks Fail Closed | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-24` | ISR-01 Provider Refusal Classification Residue (`0260`): the LEGACY Semantic Chain Records a Consent Refusal as `PROVIDER_REJECTED`, and Live Attention Backs Off on It as `PROVIDER_FAILED` | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-25` | ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8132,24 +8135,96 @@ request). Nothing here authorizes implementation (BG-07).
 
 ---
 
+### `QAN-BL-INTEL-24` — ISR-01 Provider Refusal Classification Residue (`0260`): the LEGACY Semantic Chain Records a Consent Refusal as `PROVIDER_REJECTED`, and Live Attention Backs Off on It as `PROVIDER_FAILED`
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 Closure, decisions §3 (migration `0260`): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row for
+  `0260`. Reported by its implementing package and admitted under BG-06, after the identifier was checked free.
+- **Finding.** `0260` classifies a refusal for missing consent as `PROVIDER_NOT_COVERED`, separate from technical faults,
+  and `0241`'s HELD count excludes it. Two older paths still name it otherwise: the LEGACY semantic chain records it as
+  `PROVIDER_REJECTED` (bounded by its paid-attempt limit), and the live attention lane treats it as `PROVIDER_FAILED` in
+  its backoff. Neither path reaches HELD, and no provider is called for a refused request.
+- **Why deferred.** Classification only: no HELD is triggered, nothing is sent and nothing is stored. Every person stays
+  `LEGACY`.
+- **Anti-duplication.** `QAN-BL-INTEL-23` (in-flight cost) and `QAN-BL-AI-01` (provider disclosure) were checked. Neither
+  holds it.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** Before activation.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Both paths record and back off on `PROVIDER_NOT_COVERED` as its own class, proven with a refusing
+  binding fake and a negative control.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure integration (2026-12-15; local, effective from the merge of
+its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-25` — ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 Closure, decisions §6A (migration `0262`): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row for
+  `0262`. Reported by its implementing package and admitted under BG-06, after the identifier was checked free.
+- **Finding.** `0262` bars every Reading whose only support is barred Memories, including a Memory kept by an open erasure
+  run, in every reader until the run ends. A Reading bound only to a topic kept by an open run follows `0249`'s binding
+  rule instead and is not derived-barred while the run is open.
+- **Why deferred.** It is a **privacy** item, not deferred as performance. Nothing is activated: every person stays
+  `LEGACY`, so no Reading of this kind is formed today. The directive's §6A names the Memory case, which is done.
+- **Anti-duplication.** `QAN-BL-INTEL-22` (sensitive inference) was checked. It does not hold it.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before the cognitive-analysis consent is activated (an activation blocker).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** A Reading resting only on topics or Memories kept by an open run is barred in every reader until the
+  run ends, proven against a reference written out from the tables, with a negative control.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure integration (2026-12-15; local, effective from the merge of
+its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-VOICE-22` — ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do)
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 Closure, decisions §1 (migration `0261`): the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2 row for
+  `0261`. Reported by its implementing package and admitted under BG-06, after the identifier was checked free.
+- **Finding.** Beginning (`0189`) and activating (`0191`) a call refuse unless the person agreed to the current voice
+  text, so every new call after V5 is asked again. A call that is already `ACTIVE` when V5 becomes current is resumed
+  without that check. Its segment writes do check it. This is existing behaviour, left unchanged.
+- **Why deferred.** One call spanning the moment of the version change. V5 is not hosted.
+- **Anti-duplication.** The voice items `QAN-BL-VOICE-14` … `QAN-BL-VOICE-21` were checked. None holds it.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `LOW`.
+- **Due point.** Before `0261` is applied to a hosted database.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Resuming an `ACTIVE` call re-checks the current voice consent, or the hosted install ends open
+  calls first, proven with a negative control.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure integration (2026-12-15; local, effective from the merge of
+its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 70 |
+| `DEFERRED — OWNED` | 73 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 34 |
 | `CLOSED — TOMBSTONE` | 56 |
-| **Total** | **170** |
+| **Total** | **173** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 80 |
-| `MEDIUM` | 77 |
-| `LOW` | 11 |
+| `HIGH` | 81 |
+| `MEDIUM` | 78 |
+| `LOW` | 12 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure integration, 2026-12-15; local, effective from the merge of its
+pull request):* 173 items (170 before). Admitted under BG-06 (3, each `DEFERRED — OWNED`): `QAN-BL-INTEL-25` (`HIGH`),
+`QAN-BL-INTEL-24` (`MEDIUM`), `QAN-BL-VOICE-22` (`LOW`). None tombstoned or re-owned; no severity changed. Counted
+mechanically from the §4 index, one row per ID: 73 / 10 / 34 / 56 by status, 2 / 81 / 78 / 12 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure residue, 2026-12-15; local, effective from the merge of its pull
 request):* 170 items (165 before). Admitted under BG-06 (5, each `DEFERRED — OWNED`): `QAN-BL-PUB-ERASE-01` and
@@ -10780,7 +10855,14 @@ At the closure preparation:
   - §5 (recognizer recovery inside the same connection);
   - §1 (the English copy for verbatim approval, `VOICE_RECORDING_V5`);
   - §8 (the combined Android and iOS device round).
-- **Index after this change: 170 items; 70 / 10 / 34 / 56 by status, 2 / 80 / 77 / 11 by severity.**
+- **Admitted at the integration of the G2 Closure packages (BG-06), each `DEFERRED — OWNED`:**
+  - `QAN-BL-INTEL-24` (`MEDIUM`; `INTEL-SEMANTIC-REVIEW-01`; before activation): two older paths still name a consent
+    refusal as a provider fault. Neither reaches HELD.
+  - `QAN-BL-INTEL-25` (`HIGH`; `INTEL-SEMANTIC-REVIEW-01`; before the cognitive-analysis consent is activated): a Reading
+    bound only to a topic kept by an open erasure run is not derived-barred. **Privacy**, not deferred as performance.
+  - `QAN-BL-VOICE-22` (`LOW`; `INTEL-SEMANTIC-REVIEW-01`; before `0261` is hosted): resuming an `ACTIVE` call does not
+    re-check the voice consent.
+- **Index after this change: 173 items; 73 / 10 / 34 / 56 by status, 2 / 81 / 78 / 12 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
