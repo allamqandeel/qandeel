@@ -86,10 +86,9 @@ const EXPECTED_TRIGGERS = {
   'public.reading_embeddings': ['READING:hypothesis_id'],
   'voice_private.call_attention_events': ['CALL:call_id', 'SESSION:session_id', 'THREAD:thread_ref'],
 };
-/** Knowledge tables a later migration fences with the same trigger, declared there and proven by its own verifier. */
-// DECLARED (ISR-01 WP1.7, 0243): 0243 fences its knowledge vectors with the same trigger, declared and proven by
-// verify-migration-0243.mjs.
-const LATER_FENCED = new Set(['cognition_private.evidence_items', 'cognition_private.evidence_references', 'cognition_private.knowledge_embeddings']);
+/** Knowledge tables a later migration fences with the same trigger, declared there and proven by its own verifier
+ * (0238's two evidence tables; 0242's understanding-revision ledger, ISR-01 WP1.1; 0243's knowledge vectors, ISR-01 WP1.7). */
+const LATER_FENCED = new Set(['cognition_private.evidence_items', 'cognition_private.evidence_references', 'cognition_private.understanding_revisions', 'cognition_private.knowledge_embeddings']);
 const REWRITTEN = ['public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
   'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)', 'public.server_read_reading_embedding_work_v1(text,integer,integer)',
   'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)',

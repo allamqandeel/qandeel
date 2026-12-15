@@ -1702,6 +1702,12 @@ jobs:
       # later-conversation suppression drill (A1-P5), and five negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 activation hold and rollback drills (0241) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:activation-hold
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.1 first slice (0242): the append-only understanding-revision ledger (CA-01),
+      # supersession against the head only, the per-Session temporal bounds (no hindsight, A1-H2), the current and as-of
+      # projections, the A1-H1 precondition (the as-of name equals the Replay name resolver on fixtures), the activation modes,
+      # the write fence in both race orders and the read filter, the 0237 erasure and the account erasure, six negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 understanding-revision ledger (0242) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:revision-ledger
       # INTEL-SEMANTIC-REVIEW-01 ARC 1, WP1.7 (0243, first inert slice): the general knowledge-embedding index on REAL pgvector
       # (vector(768), HNSW cosine; the verifier refuses to run without the extension, which this job installs for 0216) -
       # embed once per digest, pgvector's cosine order against computed cosines, the staged hybrid search and its

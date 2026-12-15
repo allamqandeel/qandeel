@@ -7,8 +7,8 @@
 //       role executes a cognition_private internal (the operator acts included); the trigger AFTER INSERT on the decision
 //       records, enabled, for FAILED_OWED under SHADOW / ACTIVE only
 //   C1  the present path reads no mode: every function that reads a person's activation mode is one of the new path's
-//       (0235's mode functions, 0238's writer and SHADOW comparison, 0239's reader, 0240's episode reader, 0241, 0243's mode gate of
-//       unified retrieval)
+//       (0235's mode functions, 0238's writer and SHADOW comparison, 0239's reader, 0240's episode reader, 0241, 0242's
+//       revision writer, 0243's mode gate of unified retrieval)
 //   H1  ACTIVE: the third failure within the window puts the responsibility in HELD - one event (AUTOMATIC_HOLD,
 //       REPEATED_FAILURE), one content-free AUTOMATIC_HOLD record naming the three failure records; a later failure adds nothing
 //   H2  SHADOW: the same; HELD stops the new path (the 0238 writer records the work as owed and writes nothing)
@@ -68,7 +68,7 @@ const OWED_FN = SERVER[1];
 const MODE_READERS = ['cognition_private.change_mode_v1', 'cognition_private.hold_on_repeated_failure_v1', 'cognition_private.knowledge_mode_active_v1',
   'cognition_private.shadow_legacy_identity_ownership_v1',
   'public.server_activation_mode_v1', 'public.server_hold_cognitive_responsibility_v1', 'public.server_read_conversation_episodes_v1', 'public.server_read_unit_hearing_v1',
-  'public.server_record_cognitive_failure_v1', 'public.server_record_evidence_item_v1'];
+  'public.server_record_cognitive_failure_v1', 'public.server_record_evidence_item_v1', 'public.server_record_understanding_revision_v1'];
 
 // ------------------------------------------------------------------------------------------------------------ helpers
 async function server(sql, v = [], on = a) {
