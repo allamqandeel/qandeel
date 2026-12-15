@@ -2,6 +2,7 @@ import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@ne
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { createReadingEmbedder, MAX_READING_EMBEDDING_BATCH, readReadingEmbeddingsSettings, type ReadingEmbedder, type ReadingEmbeddingsSettings } from '../model-router/embeddings/reading-embedder';
+import { bindReadingEmbedderToConsent } from '../model-router/cognitive-provider-binding';
 import { HypothesisServiceRoleApiService } from './hypothesis-service-role-api.service';
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214) - the Reading embedding index. Each cycle reads at most one batch of
@@ -90,7 +91,8 @@ export class ReadingEmbeddingIndexWorker implements OnModuleInit, OnModuleDestro
 
   onModuleInit(): void {
     if (!this.enabled || this.stopped || this.settings === null) return;
-    this.embedder ??= createReadingEmbedder(this.settings, process.env, productionAiProviderCallAccounting());
+    // ISR-01 (B-3 / DEC-18): the index embeds a person's knowledge - bound to the provider their consent in force names.
+    this.embedder ??= bindReadingEmbedderToConsent(createReadingEmbedder(this.settings, process.env, productionAiProviderCallAccounting()));
     this.timer = setInterval(() => void this.runOnce(), this.settings.indexIntervalMs);
     this.timer.unref();
   }
