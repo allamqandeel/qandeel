@@ -7,7 +7,7 @@
 // correct). `parseOutput` enforces the shape only; whether anything is kept is decided by the server's semantic verifier
 // (`personal-understanding-semantic.verifier.ts`) and the 0173 command, never by this answer. The instructions are
 // model-facing provider text, never shown to the user, recorded verbatim in the amendment (§10). No address form is read.
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 import { MACHINE_ASR_SOURCE_GUIDANCE, TYPED_CONFIRMATION_GUIDANCE, voiceMessageGuidance } from '../memory/machine-asr-model-copy';
 import type { PersonalUnderstandingCaptureBrainConfig } from './personal-understanding-capture-provider.config';
 import {
@@ -229,6 +229,8 @@ export class BrainPersonalUnderstandingCaptureProvider implements PersonalUnders
       return parseOutput(response.content, request);
     } catch (error) {
       if (error instanceof PersonalUnderstandingCaptureProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new PersonalUnderstandingCaptureProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new PersonalUnderstandingCaptureProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new PersonalUnderstandingCaptureProviderError('UNAVAILABLE');
       throw new PersonalUnderstandingCaptureProviderError('PROVIDER_ERROR');

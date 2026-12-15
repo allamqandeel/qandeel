@@ -10,7 +10,7 @@ import { MAX_ASSOCIATION_HYPOTHESIS_CANDIDATES, MAX_ASSOCIATION_HYPOTHESIS_STRIN
 import type { HypothesisEvidenceAssociationBrainConfig } from './hypothesis-evidence-association-provider.config';
 import { HYPOTHESIS_EVIDENCE_ASSOCIATION_CONTRACT_VERSION } from './hypothesis-evidence-association.types';
 import { HypothesisEvidenceAssociationProviderError, HYPOTHESIS_EVIDENCE_ASSOCIATION_PROVIDER_SCHEMA_VERSION, type HypothesisEvidenceAssociationProvider } from './hypothesis-evidence-association-provider.types';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
 const MAX_RESPONSE_CHARACTERS = 16_384;
 
@@ -30,6 +30,8 @@ export class BrainHypothesisEvidenceAssociationProvider implements HypothesisEvi
       return parseResponse(response.content, snapshot);
     } catch (error) {
       if (error instanceof HypothesisEvidenceAssociationProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new HypothesisEvidenceAssociationProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new HypothesisEvidenceAssociationProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new HypothesisEvidenceAssociationProviderError('UNAVAILABLE');
       throw new HypothesisEvidenceAssociationProviderError('PROVIDER_ERROR');

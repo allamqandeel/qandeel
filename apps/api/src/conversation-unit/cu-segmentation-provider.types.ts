@@ -42,7 +42,9 @@ export type CuSegmentationProviderErrorCode =
   | 'UNAVAILABLE'
   | 'TIMEOUT'
   | 'INVALID_STRUCTURED_OUTPUT'
-  | 'PROVIDER_ERROR';
+  | 'PROVIDER_ERROR'
+  // ISR-01 G2 Closure (decisions §3): refused BEFORE any request - the consent in force does not name the provider.
+  | 'PROVIDER_NOT_COVERED';
 
 export class CuSegmentationProviderError extends Error {
   constructor(readonly code: CuSegmentationProviderErrorCode) {

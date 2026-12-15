@@ -22,7 +22,7 @@ import {
   MAX_SUBJECT_GROUNDING_CANDIDATES, MAX_SUBJECT_GROUNDINGS_PER_CANDIDATE, MAX_SUBJECT_TEXT_LENGTH, SUBJECT_GROUNDING_HANDLE,
 } from './hypothesis-subject-grounding.types';
 import { MAX_READING_RELATIONSHIPS_PER_CANDIDATE } from './hypothesis-reading-relationship.types';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 import { MAX_PROPOSED_READING_RETRIEVAL_KEYS, MAX_READING_RETRIEVAL_KEYS } from './reading-retrieval-keys.authority';
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000;
@@ -51,6 +51,8 @@ export class BrainHypothesisCandidateGenerator implements HypothesisCandidateGen
       return parseResponse(response.content, request);
     } catch (error) {
       if (error instanceof HypothesisCandidateGeneratorError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new HypothesisCandidateGeneratorError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new HypothesisCandidateGeneratorError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new HypothesisCandidateGeneratorError('UNAVAILABLE');
       throw new HypothesisCandidateGeneratorError('PROVIDER_ERROR');

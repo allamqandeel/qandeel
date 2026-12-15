@@ -23,7 +23,7 @@ import {
   type HypothesisIntentExtractionProviderOutput,
   type HypothesisIntentExtractionProviderRequest,
 } from './hypothesis-intent-extraction-provider.types';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
 const MEMORY_EVIDENCE_ID = /^memory:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_RAW_USER_TEXT_CODE_UNITS = MAX_HYPOTHESIS_TRIGGER_INPUT_CHARS * 2;
@@ -51,6 +51,8 @@ export class BrainHypothesisIntentExtractionProvider implements HypothesisIntent
       return parseOutput(response.content, request);
     } catch (error) {
       if (error instanceof HypothesisIntentExtractionProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new HypothesisIntentExtractionProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new HypothesisIntentExtractionProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new HypothesisIntentExtractionProviderError('UNAVAILABLE');
       throw new HypothesisIntentExtractionProviderError('PROVIDER_ERROR');

@@ -1,3 +1,6 @@
+import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { bindStructuredBrainToConsent } from '../model-router/cognitive-provider-binding';
+import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import { BrainUnavailableError } from '../model-router/structured-brain-client';
 import { MACHINE_ASR_SOURCE_GUIDANCE } from '../memory/machine-asr-model-copy';
 import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
@@ -106,5 +109,17 @@ describe('BrainHypothesisEvidenceAssociationProvider', () => {
     const voiceBody = voiceCreate.mock.calls[0][0]; const system = { content: voiceBody.instructions }; const user = { content: voiceBody.data };
     expect(system.content).toContain(MACHINE_ASR_SOURCE_GUIDANCE);
     expect(user.content).toContain('MACHINE_ASR');
+  });
+
+  // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): a provider refusal for missing consent is its own outcome,
+  // refused BEFORE any request (the real binding over a counting client); an unanswerable coverage read stays technical.
+  it('ISR-01 G2 §3: a consent refusal is PROVIDER_NOT_COVERED with no request; an unanswerable coverage read stays PROVIDER_ERROR', async () => {
+    const create = jest.fn();
+    const run = (client: StructuredBrainClient) => new BrainHypothesisEvidenceAssociationProvider(config, client).propose(snapshot());
+    const bound = (covered: () => Promise<boolean>): StructuredBrainClient => bindStructuredBrainToConsent({ complete: create }, 'DEEPSEEK', () => ({ covered }));
+    const asPerson = (work: () => Promise<unknown>) => runWithAiUsageAttribution({ userId: '44444444-4444-4444-8444-444444444444' }, work);
+    await expect(asPerson(() => run(bound(async () => false)))).rejects.toEqual(new HypothesisEvidenceAssociationProviderError('PROVIDER_NOT_COVERED'));
+    await expect(asPerson(() => run(bound(async () => { throw new Error('coverage read failed'); })))).rejects.toEqual(new HypothesisEvidenceAssociationProviderError('PROVIDER_ERROR'));
+    expect(create).not.toHaveBeenCalled();
   });
 });

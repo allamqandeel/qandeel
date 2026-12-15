@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { CognitionGateService, assertContentFree } from './cognition-gate.service';
+import { CognitiveProviderNotCoveredError } from '../model-router/cognitive-provider-binding';
 import { CognitiveConsentService } from './cognitive-consent.service';
 import { personCachePurge } from './person-cache-purge';
 import {
@@ -129,6 +130,35 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
       jest.spyOn((g as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
       await expect(g.recordFailure(U, { responsibility: 'INTERPRETATION', mode: 'SHADOW', decisionKind: 'EVIDENCE_ITEM' })).resolves.toBeNull();
     }
+  });
+
+  // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): a provider refusal for missing consent is classified apart from technical
+  // failures - recorded with the reserved reason PROVIDER_NOT_COVERED (still owed), which 0260 keeps out of the automatic-
+  // hold count (verify-migration-0260.mjs proves the count on real PostgreSQL).
+  it('recordFailure (G2 §3): a consent refusal is recorded as PROVIDER_NOT_COVERED, however wrapped; a technical cause keeps its reason', async () => {
+    const item = '66666666-6666-4666-8666-666666666666';
+    const rpc = api(() => [{ decision_id: C, mode: 'ACTIVE', held: false }]);
+    const gate = new CognitionGateService(rpc as never);
+    const failure = { responsibility: 'INTERPRETATION' as const, mode: 'ACTIVE' as const, decisionKind: 'EVIDENCE_ITEM', reasonCode: 'PROVIDER_ERROR', subjectIds: [item] };
+    const refusal = new CognitiveProviderNotCoveredError('DEEPSEEK', 'NOT_COVERED');
+    const adapterError = Object.assign(new Error('adapter'), { name: 'HypothesisIntentExtractionProviderError', code: 'PROVIDER_NOT_COVERED' });
+    const wrapped = Object.assign(new Error('semantic unavailable'), { cause: Object.assign(new Error('adapter'), { cause: refusal }) });
+    for (const cause of [refusal, adapterError, wrapped]) {
+      await expect(gate.recordFailure(U, failure, cause)).resolves.toEqual({ decisionId: C, mode: 'ACTIVE', held: false });
+      expect(rpc.rpc).toHaveBeenLastCalledWith('server_record_cognitive_failure_v1', { p_user_id: U, p_record: { ...failure, reasonCode: 'PROVIDER_NOT_COVERED', outcome: 'FAILED_OWED' } });
+    }
+    // Technical causes - an unanswerable coverage read and an unattributed call included - keep the caller's reason (counted).
+    for (const cause of [new Error('timeout'), new CognitiveProviderNotCoveredError('OPENAI', 'COVERAGE_UNAVAILABLE'), new CognitiveProviderNotCoveredError('OPENAI', 'UNATTRIBUTED'), undefined]) {
+      await gate.recordFailure(U, failure, cause);
+      expect(rpc.rpc).toHaveBeenLastCalledWith('server_record_cognitive_failure_v1', { p_user_id: U, p_record: { ...failure, outcome: 'FAILED_OWED' } });
+    }
+  });
+
+  it('recordFailure (G2 §3): the reason PROVIDER_NOT_COVERED is the cause\'s alone - a caller cannot label a technical failure so', async () => {
+    const untouched = api(() => []);
+    await expect(new CognitionGateService(untouched as never).recordFailure(U, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM',
+      reasonCode: 'PROVIDER_NOT_COVERED' }, new Error('timeout'))).rejects.toThrow(/reasonCode/u);
+    expect(untouched.rpc).not.toHaveBeenCalled();
   });
 
   it('owedWork (0241): the database\'s owed list, oldest first as answered; malformed rows dropped; nothing when it cannot answer', async () => {

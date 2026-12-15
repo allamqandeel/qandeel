@@ -96,7 +96,9 @@ export interface FocusResolutionProvider {
   propose(request: FocusResolutionRequest): Promise<FocusResolutionProposal>;
 }
 
-export type FocusResolutionProviderErrorCode = 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT' | 'PROVIDER_ERROR';
+export type FocusResolutionProviderErrorCode = 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT' | 'PROVIDER_ERROR'
+  // ISR-01 G2 Closure (decisions §3): refused BEFORE any request - the consent in force does not name the provider.
+  | 'PROVIDER_NOT_COVERED';
 
 export class FocusResolutionProviderError extends Error {
   constructor(readonly code: FocusResolutionProviderErrorCode) {

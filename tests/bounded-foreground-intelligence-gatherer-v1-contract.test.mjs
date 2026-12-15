@@ -490,10 +490,13 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
         'const hypothesisRead = await this.engine(',
       ),
     }],
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the one Memory
+    // read also carries the turn's reply-knowledge gate (`, ...gate`); the planted retry is the same second read (was: the
+    // read without `, ...gate`).
     ['a Memory retry appeared', {
       gathererService: shipped.gathererService.replace(
-        'const memoryRead = this.engine(\'memory_retrieval\', input.path, () =>\n      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content));',
-        'const memoryRead = this.engine(\'memory_retrieval\', input.path, () =>\n      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content).catch(() => this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content)));',
+        'const memoryRead = this.engine(\'memory_retrieval\', input.path, () =>\n      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate));',
+        'const memoryRead = this.engine(\'memory_retrieval\', input.path, () =>\n      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate).catch(() => this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate)));',
       ),
     }],
     ['a fail-closed status was moved onto the approved availability set', {

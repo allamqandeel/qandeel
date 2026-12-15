@@ -46,12 +46,29 @@ export const FAKE_CALL_INTERIM = 'INTERIM-NEVER-COMMITTED';
  */
 export class FakeCallRecognizer implements RealtimeRecognition {
   readonly sessions: FakeCallRecognitionSession[] = [];
+  /** ISR-01 G2 Closure §5: every openStream asked, in order (a refused or hung one included). */
+  opens = 0;
+  /** ISR-01 G2 Closure §5: the next this-many openStream calls are refused (the provider cannot be reached). */
+  refuseOpens = 0;
+  /** ISR-01 G2 Closure §5: the next this-many openStream calls never answer (a socket that hangs). */
+  hangOpens = 0;
+  /** ISR-01 G2 Closure §5: a session aborted by the engine keeps its stream open (late results and failures still arrive). */
+  lingering = false;
 
   constructor(private readonly script: FakeCallScript, private readonly options: { finalDelayMs?: number; openDelayMs?: number; neverAnswer?: boolean; interims?: 'ALWAYS' | 'NEVER' } = {}) {}
 
   async openStream(request: { readonly language: 'ar_en'; readonly signal: AbortSignal }): Promise<FinalizableRecognitionSession> {
+    this.opens += 1;
+    if (this.refuseOpens > 0) {
+      this.refuseOpens -= 1;
+      throw new Error('FAKE_RECOGNIZER_REFUSED');
+    }
+    if (this.hangOpens > 0) {
+      this.hangOpens -= 1;
+      return new Promise<FinalizableRecognitionSession>(() => undefined);
+    }
     if (this.options.openDelayMs) await new Promise((resolve) => setTimeout(resolve, this.options.openDelayMs));
-    const session = new FakeCallRecognitionSession(this.script, this.options, request.signal);
+    const session = new FakeCallRecognitionSession(this.script, this.options, request.signal, this.lingering);
     this.sessions.push(session);
     return session;
   }
@@ -65,18 +82,41 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
   hearsWords: boolean;
   finalizes = 0;
   ended = false;
+  /** ISR-01 G2 Closure §5: the engine aborted this session (it closed and disposed it). */
+  aborted = false;
   private readonly queue: StreamingRecognitionEvent[] = [];
   private wake: (() => void) | null = null;
   private done = false;
   private next = 0;
+  /** ISR-01 G2 Closure §5: the session failed: its result stream throws, every send and finalize is refused. */
+  private failure: Error | null = null;
+  /** ISR-01 G2 Closure §5: only sends are refused (the socket's write side broke first). */
+  private sendsRefused = false;
 
   constructor(
     private readonly script: FakeCallScript,
     private readonly options: { finalDelayMs?: number; neverAnswer?: boolean; interims?: 'ALWAYS' | 'NEVER' },
     signal: AbortSignal,
+    /** ISR-01 G2 Closure §5: an abort does not end the result stream (a provider whose late messages still arrive). */
+    public lingering = false,
   ) {
     this.hearsWords = options.interims !== 'NEVER';
     signal.addEventListener('abort', () => this.abort(), { once: true });
+  }
+
+  /**
+   * ISR-01 G2 Closure §5: the session fails NOW, mid-stream, as a provider session does (a reset, a provider error): its
+   * result stream throws, and every later send and finalize is refused. Concurrent with a send in flight, the engine sees
+   * two failure events of the same session at once.
+   */
+  fail(): void {
+    this.failure ??= new Error('FAKE_RECOGNIZER_FAILED');
+    this.wake?.();
+  }
+
+  /** ISR-01 G2 Closure §5: only the next sends are refused; the result stream stays open. */
+  refuseSends(): void {
+    this.sendsRefused = true;
   }
 
   /**
@@ -93,6 +133,7 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
   }
 
   async send(chunk: Buffer): Promise<void> {
+    if (this.failure || this.sendsRefused) throw this.failure ?? new Error('FAKE_RECOGNIZER_SEND_REFUSED');
     if (this.done) throw new Error('SESSION_ENDED');
     this.bytes += chunk.length;
     // Task 11 (final call reliability): words come only from sound, as with a real recognizer: digital silence gives none
@@ -109,6 +150,7 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
         for (;;) {
           const event = this.queue.shift();
           if (event) return { value: event, done: false };
+          if (this.failure) throw this.failure;
           if (this.done) return { value: undefined, done: true };
           await new Promise<void>((resolve) => { this.wake = resolve; });
           this.wake = null;
@@ -118,6 +160,7 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
   };
 
   async finalize(): Promise<'ANSWERED' | 'TIMED_OUT'> {
+    if (this.failure) throw this.failure;
     this.finalizes += 1;
     if (this.options.neverAnswer) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -139,6 +182,8 @@ export class FakeCallRecognitionSession implements FinalizableRecognitionSession
   }
 
   abort(): void {
+    this.aborted = true;
+    if (this.lingering) return;
     this.done = true;
     this.wake?.();
   }

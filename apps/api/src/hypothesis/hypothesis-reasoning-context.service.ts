@@ -34,7 +34,24 @@ export class HypothesisReasoningContextService {
     @Optional() private readonly unified?: UnifiedRetrievalService,
   ) {}
 
-  async build(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
+  /**
+   * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): `analysedKnowledge` is the foreground gatherer's one gate - whether the
+   * cognitive-analysis consent in force names the REPLY provider in use (0257). The context is assembled exactly as before,
+   * beside that answer (no serial stage); when the answer is not a yes (not covered, or no answer: fail-closed), nothing of
+   * it is supplied - the result is the NOT_COVERED door, an empty context - and a failure of the assembly cannot fail the
+   * turn (nothing of it would be supplied). The reply itself goes on. Absent (no gate composed): unchanged.
+   */
+  async build(userId: string, token: string, turn?: HypothesisReasoningTurn, analysedKnowledge?: Promise<boolean>): Promise<HypothesisReasoningContextResult> {
+    if (analysedKnowledge === undefined) return this.assemble(userId, token, turn);
+    const [assembled, covered] = await Promise.allSettled([this.assemble(userId, token, turn), analysedKnowledge]);
+    if (covered.status === 'fulfilled' && covered.value === true) {
+      if (assembled.status === 'rejected') throw assembled.reason;
+      return assembled.value;
+    }
+    return { coverageState: 'EMPTY', candidateHypothesisCount: 0, meaningDoor: 'NOT_COVERED' };
+  }
+
+  private async assemble(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
     // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213): given the turn, the candidates are the caller's Readings
     // for THIS turn of THIS conversation - the most recently revised ones and the ones in the turn's context (bound to one
     // of the Session's topics, or whose evidence carries the words just said), the latter first - each with the day it
