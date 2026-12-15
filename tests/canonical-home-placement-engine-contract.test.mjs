@@ -856,7 +856,7 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // Threads; 0252's list of the knowledge tables whose present writer a HELD responsibility stops. Each is exempt on exactly
   // those terms: none creates, alters, drops or writes a Thread / Home table by statement, and none computes, places or
   // moves a Home. Every other ISR-01 migration stays under the generic ban below.
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0257 (sensitive
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255 (sensitive
   // inference) names the Thread tables only to REFERENCE a topic from its content-free exclusion (a cascading key), to read the
   // person's own topic names and units for the re-evaluation, and in its counted edit of 0253's current-names relation (an
   // excluded QANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
@@ -865,7 +865,7 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     '0245_intel_semantic_review_01_episode_silence_5min_v1.sql', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql',
     '0247_intel_semantic_review_01_person_deletion_routes_v1.sql', '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
     '0252_intel_semantic_review_01_held_semantics_v1.sql', '0253_intel_semantic_review_01_revision_readers_v1.sql',
-    '0257_intel_semantic_review_01_sensitive_inference_v1.sql'];
+    '0255_intel_semantic_review_01_sensitive_inference_v1.sql'];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,

@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0257 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, B-4: SENSITIVE INFERENCE in STORAGE and
+-- 0255 — INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, B-4: SENSITIVE INFERENCE in STORAGE and
 --        USE. Provisional number (integration may renumber it).
 --
 -- Authority: the Product Owner's Final Corrective Round (2026-12-15, docs/e2e/intel-semantic-review-01/
@@ -87,20 +87,20 @@ BEGIN
       ('cognition_private.reading_barred_v1(uuid,uuid)'::text,
        E'      OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0249 DEC-11: derived Readings\n',
        E'      OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0249 DEC-11: derived Readings\n'
-       || E'      OR cognition_private.sensitive_inference_excluded_v1(p_user_id, ''READING'', p_hypothesis_id) -- ISR-01 0257 B-4: a sensitive inference not stated\n'),
+       || E'      OR cognition_private.sensitive_inference_excluded_v1(p_user_id, ''READING'', p_hypothesis_id) -- ISR-01 0255 B-4: a sensitive inference not stated\n'),
       ('cognition_private.barred_ids_v1(uuid,text)'::text,
        E'    SELECT r.r AS id FROM unnest(CASE WHEN p_kind = ''READING'' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE ''{}''::uuid[] END) r(r) UNION ALL -- ISR-01 0249 DEC-11: derived Readings\n',
-       E'    SELECT x.subject_id AS id FROM cognition_private.sensitive_inference_exclusions x WHERE p_kind = ''READING'' AND x.user_id = p_user_id AND x.subject_kind = ''READING'' UNION ALL -- ISR-01 0257 B-4: a sensitive inference not stated\n'
+       E'    SELECT x.subject_id AS id FROM cognition_private.sensitive_inference_exclusions x WHERE p_kind = ''READING'' AND x.user_id = p_user_id AND x.subject_kind = ''READING'' UNION ALL -- ISR-01 0255 B-4: a sensitive inference not stated\n'
        || E'    SELECT r.r AS id FROM unnest(CASE WHEN p_kind = ''READING'' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE ''{}''::uuid[] END) r(r) UNION ALL -- ISR-01 0249 DEC-11: derived Readings\n'),
       ('cognition_private.current_thread_names_v1()'::text,
        E'    LEFT JOIN public.conversation_thread_semantic_names n ON n.thread_id = t.id\n',
        E'    LEFT JOIN public.conversation_thread_semantic_names n ON n.thread_id = t.id\n'
-       || E'     AND NOT EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x -- ISR-01 0257 B-4: a sensitive inference not stated\n'
+       || E'     AND NOT EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x -- ISR-01 0255 B-4: a sensitive inference not stated\n'
        || E'                      WHERE x.user_id = t.user_id AND x.subject_kind = ''THREAD_NAME'' AND x.subject_id = t.id)\n')
     ) AS e(fn, anchor, replacement) LOOP
     v_def := replace(pg_catalog.pg_get_functiondef(edit.fn::regprocedure), E'\r', '');
     v_n := (length(v_def) - length(replace(v_def, edit.anchor, ''))) / length(edit.anchor);
-    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0257: % anchor found % times', edit.fn, v_n; END IF;
+    IF v_n <> 1 THEN RAISE EXCEPTION 'ISR-01 0255: % anchor found % times', edit.fn, v_n; END IF;
     EXECUTE replace(v_def, edit.anchor, edit.replacement);
   END LOOP;
 END$$;
@@ -202,14 +202,14 @@ INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUE
     ('cognition_private.sensitive_inference_exclusions', 'ACCOUNT_CASCADE');
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 5. DEPLOY GUARD: 0257's edits AND every earlier edit of the three live definitions are present; nothing is reachable
+-- 5. DEPLOY GUARD: 0255's edits AND every earlier edit of the three live definitions are present; nothing is reachable
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE
   v_marks jsonb := jsonb_build_object(
-    'cognition_private.reading_barred_v1(uuid,uuid)', jsonb_build_array('ISR-01 0257 B-4', 'readings_resting_on_barred_memories_v1', 'suppression_marks'),
-    'cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array('ISR-01 0257 B-4', 'readings_resting_on_barred_memories_v1', 'erasure_run_subjects', 'suppression_marks'),
-    'cognition_private.current_thread_names_v1()', jsonb_build_array('ISR-01 0257 B-4', 'name_revision_at_v1(t.user_id, t.id, NULL, NULL)'));
+    'cognition_private.reading_barred_v1(uuid,uuid)', jsonb_build_array('ISR-01 0255 B-4', 'readings_resting_on_barred_memories_v1', 'suppression_marks'),
+    'cognition_private.barred_ids_v1(uuid,text)', jsonb_build_array('ISR-01 0255 B-4', 'readings_resting_on_barred_memories_v1', 'erasure_run_subjects', 'suppression_marks'),
+    'cognition_private.current_thread_names_v1()', jsonb_build_array('ISR-01 0255 B-4', 'name_revision_at_v1(t.user_id, t.id, NULL, NULL)'));
   v_fn text;
   v_mark text;
   v_src text;
@@ -218,28 +218,28 @@ BEGIN
     v_src := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = v_fn::regprocedure);
     FOR v_mark IN SELECT jsonb_array_elements_text(v_marks -> v_fn) LOOP
       IF strpos(v_src, v_mark) = 0 THEN
-        RAISE EXCEPTION 'ISR-01 0257: % lost an edit (%)', v_fn, v_mark;
+        RAISE EXCEPTION 'ISR-01 0255: % lost an edit (%)', v_fn, v_mark;
       END IF;
     END LOOP;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = 'cognition_private.current_thread_names_v1()'::regprocedure
                AND (p.prosecdef OR p.proconfig IS NOT NULL OR p.provolatile <> 's'
                     OR p.prolang <> (SELECT l.oid FROM pg_language l WHERE l.lanname = 'sql'))) THEN
-    RAISE EXCEPTION 'ISR-01 0257: the current-names relation is no longer inlinable';
+    RAISE EXCEPTION 'ISR-01 0255: the current-names relation is no longer inlinable';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'cognition_private'::regnamespace
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'ISR-01 0257: an application role executes a cognition_private internal';
+    RAISE EXCEPTION 'ISR-01 0255: an application role executes a cognition_private internal';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles r
               WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
                 AND has_table_privilege(r.rolname, 'cognition_private.sensitive_inference_exclusions', 'SELECT,INSERT,UPDATE,DELETE')) THEN
-    RAISE EXCEPTION 'ISR-01 0257: an application role holds a direct privilege on the exclusions';
+    RAISE EXCEPTION 'ISR-01 0255: an application role holds a direct privilege on the exclusions';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid IN ('public.server_read_sensitive_inference_review_v1(uuid,text,uuid,integer)'::regprocedure,
                  'public.server_record_sensitive_inference_exclusions_v1(uuid,jsonb,text)'::regprocedure)
                AND p.prosrc ~ 'activation_modes|server_activation_mode_v1') THEN
-    RAISE EXCEPTION 'ISR-01 0257: a re-evaluation function reads an activation mode';
+    RAISE EXCEPTION 'ISR-01 0255: a re-evaluation function reads an activation mode';
   END IF;
 END$$;

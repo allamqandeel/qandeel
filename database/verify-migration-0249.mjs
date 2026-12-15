@@ -334,12 +334,12 @@ async function catalogue(report) {
     assert.equal(await count('SELECT count(*) FROM cognition_private.pending_person_deletions_v1(NULL, NULL)'), 0, 'no committed FORGET is unbound');
     for (const [fn, pin] of [[READING_BARRED, PIN_READING_BARRED], [BARRED_IDS, PIN_BARRED_IDS]]) {
       const { prosrc } = await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0257
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255
       // appends one marked line to each primitive (a Reading excluded as an unstated sensitive inference is barred); that line
       // is removed before the pin, so the pin still proves 0236's body + 0247's edit + 0249's one marked line exactly.
-      const lines0257 = prosrc.replace(/\r\n/gu, '\n').split('\n');
-      assert.ok(lines0257.filter((l) => l.includes('ISR-01 0257 B-4')).length <= 1, `${fn}: at most one 0257 line`);
-      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(lines0257.filter((l) => !l.includes('ISR-01 0257 B-4')).join('\n'))])).h;
+      const lines0255 = prosrc.replace(/\r\n/gu, '\n').split('\n');
+      assert.ok(lines0255.filter((l) => l.includes('ISR-01 0255 B-4')).length <= 1, `${fn}: at most one 0255 line`);
+      const h = (await one('SELECT md5($1) AS h', [withoutForgetAtomicityLine(lines0255.filter((l) => !l.includes('ISR-01 0255 B-4')).join('\n'))])).h;
       assert.ok(h === pin || (fn === BARRED_IDS && h === PIN_BARRED_IDS_AFTER_0247), `${fn}: 0236's body (with 0247's counted edit where present) plus exactly one marked line`);
       assert.match(prosrc, /readings_resting_on_barred_memories_v1\(p_user_id\)/u);
     }

@@ -1,11 +1,11 @@
-// Real-PostgreSQL verifier for migration 0257 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Final Corrective Round, B-4: sensitive
+// Real-PostgreSQL verifier for migration 0255 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Final Corrective Round, B-4: sensitive
 // inference in STORAGE and USE). Synthetic data only: no provider is called, and the only "sensitive" words here are
 // synthetic fixture sentences. The detector itself is the API's (cognition/sensitive-inference.ts, Jest); this verifier
 // proves that an exclusion the re-evaluation job records binds every reader through the one read fence, and nothing else.
 //
 //   C0  catalogue: the exclusions table default-deny (RLS, owner postgres, no application-role privilege), its foreign keys
 //       cascade with the account, the Reading and the topic, it is registered for the account erasure; the two server
-//       functions SECURITY DEFINER, search_path '', service_role only; the three live definitions carry 0257's ONE marked
+//       functions SECURITY DEFINER, search_path '', service_role only; the three live definitions carry 0255's ONE marked
 //       edit and every earlier edit; current_thread_names_v1 still inlinable; neither server function reads a mode
 //   R1  READING: the review reader returns each stored Reading's texts and ONLY its supporting Memories' contents; recording
 //       an exclusion bars exactly that Reading - reading_barred_v1, barred_ids_v1, the READING read filter (every reply door,
@@ -16,10 +16,10 @@
 //       names (the topic itself stays in force and unnamed by QANDEEL); another topic keeps its name
 //   D1  DEFAULT-DENY: another person's ids and unknown ids are skipped (nothing recorded, nothing revealed); invalid input
 //       refused; an unknown category refused by the table; no application role other than service_role executes them
-//   N1  NEGATIVE CONTROL (the Reading bar): reading_barred_v1 without 0257's marked line -> the excluded Reading is no longer
+//   N1  NEGATIVE CONTROL (the Reading bar): reading_barred_v1 without 0255's marked line -> the excluded Reading is no longer
 //       barred and the read filter supplies it again
-//   N2  NEGATIVE CONTROL (the barred ids): barred_ids_v1 without 0257's marked line -> the excluded Reading leaves the set
-//   N3  NEGATIVE CONTROL (the name): current_thread_names_v1 without 0257's exclusion -> the excluded name is read again
+//   N2  NEGATIVE CONTROL (the barred ids): barred_ids_v1 without 0255's marked line -> the excluded Reading leaves the set
+//   N3  NEGATIVE CONTROL (the name): current_thread_names_v1 without 0255's exclusion -> the excluded name is read again
 //   E1  the account erasure removes every exclusion with the person (the Reading and topic keys cascade too: C0); nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -33,7 +33,7 @@ const q = (sql, v = []) => a.query(sql, v);
 const rows = async (sql, v = []) => (await q(sql, v)).rows;
 const one = async (sql, v = []) => (await rows(sql, v))[0];
 const committedUsers = [];
-const MARK = 'ISR-01 0257 B-4';
+const MARK = 'ISR-01 0255 B-4';
 const RULE = 'isr01-sensitive-inference-v1';
 const READER = 'public.server_read_sensitive_inference_review_v1(uuid,text,uuid,integer)';
 const RECORDER = 'public.server_record_sensitive_inference_exclusions_v1(uuid,jsonb,text)';
@@ -143,7 +143,7 @@ async function catalogue(report) {
       [BARRED_IDS]: ['ISR-01 0249 DEC-11', 'erasure_run_subjects', 'suppression_marks'], [NAMES]: ['name_revision_at_v1(t.user_id, t.id, NULL, NULL)', 'coalesce(v.name_text, n.name_text)'] };
     for (const [fn, marks] of Object.entries(earlier)) {
       const src = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
-      assert.equal(src.split(MARK).length - 1, 1, `${fn}: exactly one 0257 edit`);
+      assert.equal(src.split(MARK).length - 1, 1, `${fn}: exactly one 0255 edit`);
       for (const m of marks) assert.ok(src.includes(m), `${fn}: keeps ${m}`);
     }
     const inl = await one(`SELECT p.prosecdef d, p.proconfig IS NULL c, p.provolatile v, l.lanname l FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
@@ -217,11 +217,11 @@ async function denial(report, w) {
 
 async function controls(report, w) {
   for (const [name, fn, mutate, check] of [
-    ['N1 NEGATIVE CONTROL (the Reading bar): reading_barred_v1 without 0257\'s line - the excluded Reading is readable again', READING_BARRED, withoutMarkedLine,
+    ['N1 NEGATIVE CONTROL (the Reading bar): reading_barred_v1 without 0255\'s line - the excluded Reading is readable again', READING_BARRED, withoutMarkedLine,
       async () => { assert.equal(await barred(w.u, w.inferred), false); assert.ok((await readFilter(w.u, [w.inferred])).includes(w.inferred)); }],
-    ['N2 NEGATIVE CONTROL (the barred ids): barred_ids_v1 without 0257\'s line - the excluded Reading leaves the set', BARRED_IDS, withoutMarkedLine,
+    ['N2 NEGATIVE CONTROL (the barred ids): barred_ids_v1 without 0255\'s line - the excluded Reading leaves the set', BARRED_IDS, withoutMarkedLine,
       async () => assert.ok(!(await barredIds(w.u)).includes(w.inferred))],
-    ['N3 NEGATIVE CONTROL (the name): current_thread_names_v1 without 0257\'s exclusion - the excluded name is read again', NAMES,
+    ['N3 NEGATIVE CONTROL (the name): current_thread_names_v1 without 0255\'s exclusion - the excluded name is read again', NAMES,
       (def) => def.replace(/\n {5}AND NOT EXISTS \(SELECT 1 FROM cognition_private\.sensitive_inference_exclusions x[^\n]*\n[^\n]*\n/u, '\n'),
       async () => assert.equal(await currentName(w.u, w.sensitiveTopic), 'synthetic name: depression at work')],
   ]) {
@@ -260,12 +260,12 @@ async function erase(label = 'E1') {
   }
 }
 
-runVerifier('0257', async (setStage) => {
+runVerifier('0255', async (setStage) => {
   await a.connect();
   await q("SET lock_timeout = '20s'");
   await q("SET statement_timeout = '120s'");
   assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the verifier runs on a database whose catalogue is empty');
-  const report = createScenarioReport('0257', { query: q, restore: async () => { await q('RESET ROLE').catch(() => undefined); } });
+  const report = createScenarioReport('0255', { query: q, restore: async () => { await q('RESET ROLE').catch(() => undefined); } });
   setStage('catalogue'); await catalogue(report);
   setStage('fixture');
   const u = await person();
