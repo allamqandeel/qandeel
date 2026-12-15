@@ -42,6 +42,14 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive erasure worker (0237)', () => {
     spy.mockRestore();
   });
 
+  it('DEC-04 (ISR-01 0249): a cycle calls the two erasure functions and nothing else - no deletion is bound or prevented here', async () => {
+    const rpc = api((name) => (name === 'server_claim_cognitive_erasures_v1' ? [{ run_id: R1 }] : [{ outcome: 'ERASED' }]));
+    await new CognitiveErasureWorker(rpc as never).runOnce();
+    expect([...new Set(rpc.rpc.mock.calls.map(([name]) => name))].sort()).toEqual(['server_claim_cognitive_erasures_v1', 'server_erase_cognitive_run_v1']);
+    const worker = new CognitiveErasureWorker(api(() => []) as never) as unknown as Record<string, unknown>;
+    expect(worker.sweepPersonDeletions).toBeUndefined();
+  });
+
   it('claims the work list and advances each run by bounded passes until the database says it is done', async () => {
     const passes: Record<string, string[]> = { [R1]: ['IN_PROGRESS', 'IN_PROGRESS', 'ERASED'], [R2]: ['CANCELLED'], [R3]: ['BLOCKED'] };
     const rpc = api((name, body) => {
@@ -83,34 +91,5 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive erasure worker (0237)', () => {
     release();
     await expect(first).resolves.toMatchObject({ claimed: 0 });
     expect(rpc.rpc).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('INTEL-SEMANTIC-REVIEW-01 WP1.0 (0244) person deletion sweep', () => {
-  const U = '44444444-4444-4444-8444-444444444444';
-  it('records every pending (person, turn) through the same command; a failure stays pending for the next cycle', async () => {
-    const rpc = api((name, body) => {
-      if (name === 'server_pending_person_deletions_v1') return [{ user_id: U, source_turn_id: R1 }, { user_id: U, source_turn_id: R2 }, { user_id: 'x', source_turn_id: R3 }];
-      if (body.p_source_turn_id === R2) throw new Error('55P03');
-      return [{ outcome: 'SUPPRESSED' }];
-    });
-    const worker = new CognitiveErasureWorker(rpc as never);
-    await expect(worker.sweepPersonDeletions()).resolves.toEqual({ listed: 2, recorded: 1, failed: 1 });
-    expect(rpc.rpc).toHaveBeenCalledWith('server_pending_person_deletions_v1', { p_limit: 20 });
-    expect(rpc.rpc).toHaveBeenCalledWith('server_record_person_deletions_v1', { p_user_id: U, p_source_turn_id: R1 });
-    expect(rpc.rpc).toHaveBeenCalledTimes(3);
-  });
-
-  it('survives an unavailable work list and is single-flight', async () => {
-    await expect(new CognitiveErasureWorker(api(() => { throw new Error('down'); }) as never).sweepPersonDeletions())
-      .resolves.toEqual({ listed: 0, recorded: 0, failed: 1 });
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((r) => { release = r; });
-    const rpc = api(async () => { await gate; return []; });
-    const worker = new CognitiveErasureWorker(rpc as never);
-    const first = worker.sweepPersonDeletions();
-    await expect(worker.sweepPersonDeletions()).resolves.toBeNull();
-    release();
-    await expect(first).resolves.toEqual({ listed: 0, recorded: 0, failed: 0 });
   });
 });

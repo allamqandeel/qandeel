@@ -40,13 +40,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
  * ON BY DEFAULT where the server credentials exist (never under tests): the erasure is an obligation (OD-1, §4.6), and the
  * person's withdrawal and deletions it completes are already live. COGNITIVE_ERASURE_DISABLED=true switches it off, the
  * same operator switch the Privacy & Data pass has; COGNITIVE_ERASURE_POLL_MS tunes the cadence (at least 1 s).
+ *
+ * IT PREVENTS NOTHING (DEC-04, ISR-01 0249): every deletion is excluded from use at the deletion's own commit - the 0235
+ * suppression is bound inside the deleting transaction (0249, every FORGET path) and the 0236 fences read it - so stopping
+ * this worker delays only the physical erasure, never the prevention. It calls the two erasure functions and nothing else
+ * (0244's after-commit sweep is retired with its database functions).
  */
 @Injectable()
 export class CognitiveErasureWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('CognitiveErasure');
   private timer: NodeJS.Timeout | undefined;
   private running = false;
-  private sweeping = false;
   private stopped = false;
 
   constructor(private readonly serverApi: SupabaseServiceRoleApiService) {}
@@ -59,7 +63,7 @@ export class CognitiveErasureWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (!this.enabled || this.stopped) return;
     const poll = Number(process.env.COGNITIVE_ERASURE_POLL_MS ?? COGNITIVE_ERASURE_DEFAULT_POLL_MS);
-    this.timer = setInterval(() => void this.sweepPersonDeletions().then(() => this.runOnce()), Number.isFinite(poll) && poll >= 1000 ? poll : COGNITIVE_ERASURE_DEFAULT_POLL_MS);
+    this.timer = setInterval(() => void this.runOnce(), Number.isFinite(poll) && poll >= 1000 ? poll : COGNITIVE_ERASURE_DEFAULT_POLL_MS);
     this.timer.unref();
   }
 
@@ -67,44 +71,6 @@ export class CognitiveErasureWorker implements OnModuleInit, OnModuleDestroy {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-  }
-
-  /**
-   * ISR-01 WP1.0 (migration 0244): the durable retry of the person's own deletion commands. Every committed deletion (a Memory
-   * FORGET, conversational or recognised by the capture) whose suppression is not recorded yet - the API's call after the
-   * delete failed, timed out or never ran - is recorded now, one (person, turn) at a time, each in its own transaction under
-   * that person's lock; the command id is the deletion row's id, so it is the same command, never a second act. Runs before
-   * each cycle so the runs it opens are erased by that cycle. Single-flight; never throws; logs counts only.
-   */
-  async sweepPersonDeletions(): Promise<{ listed: number; recorded: number; failed: number } | null> {
-    if (this.sweeping || this.stopped) return null;
-    this.sweeping = true;
-    const tally = { listed: 0, recorded: 0, failed: 0 };
-    try {
-      let pending: { user_id: string; source_turn_id: string }[];
-      try {
-        const rows = await this.serverApi.rpc<{ user_id: string; source_turn_id: string }[]>('server_pending_person_deletions_v1', { p_limit: BATCH });
-        pending = (Array.isArray(rows) ? rows : []).filter((r) => UUID.test(r?.user_id ?? '') && UUID.test(r?.source_turn_id ?? ''));
-      } catch {
-        this.logger.warn('person deletion sweep: the work list is unavailable; the next cycle retries');
-        return { ...tally, failed: 1 };
-      }
-      tally.listed = pending.length;
-      for (const item of pending) {
-        if (this.stopped) break;
-        try {
-          const rows = await this.serverApi.rpc<{ outcome: string }[]>('server_record_person_deletions_v1', { p_user_id: item.user_id, p_source_turn_id: item.source_turn_id });
-          const list = Array.isArray(rows) ? rows : [];
-          if (list.every((r) => r?.outcome === 'SUPPRESSED' || r?.outcome === 'NOTHING_TO_SUPPRESS')) tally.recorded += 1; else tally.failed += 1;
-        } catch {
-          tally.failed += 1;
-        }
-      }
-      if (tally.failed > 0) this.logger.warn(`person deletion sweep: ${tally.failed} of ${tally.listed} deletions are still pending; the next cycle retries`);
-      return tally;
-    } finally {
-      this.sweeping = false;
-    }
   }
 
   /** One cycle. A cycle already in flight is not doubled; a failure is retried by the next cycle. */

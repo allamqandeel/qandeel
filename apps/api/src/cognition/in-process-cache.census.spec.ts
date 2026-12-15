@@ -1,0 +1,95 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+/**
+ * INTEL-SEMANTIC-REVIEW-01 DEC-11 (migration 0249) - "prevented at once" includes caches: no API in-process cache may keep
+ * serving a Memory, or knowledge derived from it, after the person's FORGET commits.
+ *
+ * THE CENSUS. Every class-level Map / Set / WeakMap of the API (outside tests) is listed here with what it holds. None
+ * holds a Memory item or a Reading: Memories and Readings are read from the database on every use, through the read fences
+ * that 0249 makes exact at the FORGET's commit. The two that hold text derived from private conversation are bypassed at
+ * the write: SemanticRetryReplay replays a provider answer for the same analysis input only, and that analysis still
+ * commits through the 0236 write fence, which refuses it once the FORGET advanced the person's epoch; the unified
+ * retrieval memo holds a turn's query vector only (its candidates are asked of the database every time - the
+ * unified-retrieval spec proves it). A NEW cache fails this census until it is reviewed and classified here.
+ */
+const HOLDS = {
+  'conversation/live-call-capability-read.ts:kept': 'a call\'s capability flags',
+  'human-model/him-calculation.registry.ts:models': 'registered calculation models (code)',
+  'human-model/him-definition.registry.ts:definitions': 'registered metric definitions (code)',
+  'hypothesis/unified-retrieval.service.ts:memo': 'a turn\'s query vector (no candidate, no item)',
+  'live-analysis/call-analysis.worker.ts:draining': 'call ids being drained',
+  'live-analysis/call-analysis.worker.ts:again': 'call ids to drain again',
+  'live-analysis/call-analysis.worker.ts:timers': 'timers per call',
+  'live-analysis/call-analysis.worker.ts:inFlight': 'promises in flight',
+  'live-analysis/call-analysis.worker.ts:wakers': 'wake-up promises per call',
+  'live-attention/call-attention.tracker.ts:phoneOpen': 'call ids whose phone surface is open',
+  'model-router/providers/openai/testing/loopback-openai-responses.server.ts:open': 'test server sockets',
+  'model-router/retry-replay-brain-client.ts:answers': 'analysis answers for a retried call half (refused at the write fence after a FORGET)',
+  'model-router/retry-replay-brain-client.ts:failures': 'failure order per source turn',
+  'post-response-intelligence/post-response-intelligence-consumer.service.ts:held': 'delivery events held per lane',
+  'post-response-intelligence/post-response-intelligence-consumer.service.ts:busyLanes': 'busy lane keys',
+  'post-response-intelligence/post-response-intelligence-consumer.service.ts:attempts': 'promises in flight',
+  'post-response-intelligence/post-response-provider-budget.ts:recoverySlots': 'provider effect names (per execution)',
+  'post-response-intelligence/post-response-provider-budget.ts:spentSlots': 'provider effect names (per execution)',
+  'post-response-intelligence/redis-post-response-consumer.ts:observedLive': 'consumer names seen live',
+  'replay-media/media-worker.service.ts:inFlight': 'promises in flight',
+  'speech-rendering/spoken-language-continuity.ts:entries': 'the spoken language of a conversation',
+  'thread-establishment/home-placement/home-placement-engine.ts:cells': 'one placement computation\'s grid',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:semanticsByCuId': 'one establishment computation\'s inputs',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:positionByCuId': 'one establishment computation\'s inputs',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:committedTextByCuId': 'one establishment computation\'s inputs',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:focusGroundingHandleIds': 'one establishment computation\'s inputs',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:startedCuByFocusId': 'one establishment computation\'s inputs',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:handleGrounding': 'one establishment computation\'s inputs',
+  'thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts:bindings': 'one establishment computation\'s inputs',
+  'voice/call/gateway/live-call.gateway.ts:upgrades': 'connection-rate counters',
+  'voice/call/live-call.clock-marks.ts:calls': 'clock marks per call',
+  'voice/call/live-call.connection.ts:byCall': 'live connections',
+  'voice/call/live-call.connection.ts:timers': 'timers',
+  'voice/call/live-call.connection.ts:endingNotices': 'ending notice numbers',
+  'voice/call/live-call.service.ts:live': 'live connections',
+  'voice/call/testing/in-memory-call-authority.ts:held': 'test locks',
+  'voice/call/testing/in-memory-call-authority.ts:timers': 'test timers',
+  'voice/call-turn/call-reply.ts:waiters': 'waiters',
+  'voice/call-turn/live-call-turn.engine.ts:replies': 'the call\'s replies in progress (each gathers its context per turn)',
+  'voice/call-turn/live-call-turn.engine.ts:texts': 'text verdicts in progress',
+  'voice/call-turn/live-call-turn.engine.ts:bargeInFollow': 'timers',
+  'voice/live-note/live-voice-note.service.ts:entries': 'voice notes in progress',
+  'voice/live-note/live-voice-note.service.ts:byUser': 'the person\'s note in progress',
+  'voice/live-reply/live-reply.service.ts:replies': 'replies in progress (each gathers its context per turn)',
+  'voice/live-reply/live-reply.service.ts:finalWaiters': 'waiters',
+  'voice/live-reply/live-reply.service.ts:progressWaiters': 'waiters',
+  'voice/speechmatics/speechmatics-realtime.adapter.ts:timers': 'timers',
+  'voice/speechmatics/speechmatics-realtime.adapter.ts:namedTimers': 'timers',
+  'voice/testing/fake-batch-transcription-jobs.ts:crashes': 'test crash plan',
+  'voice/vertex-speech/testing/fake-vertex-speech.server.ts:open': 'test server sockets',
+} as const;
+
+const ROOT = join(__dirname, '..');
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return e.name === 'node_modules' ? [] : sources(path);
+    return e.name.endsWith('.ts') && !e.name.endsWith('.spec.ts') && !e.name.endsWith('.d.ts') ? [path] : [];
+  });
+}
+
+describe('ISR-01 DEC-11 (0249): no API in-process cache keeps serving a forgotten Memory', () => {
+  it('every class-level Map / Set / WeakMap is in the reviewed census, and none holds a Memory item or a Reading', () => {
+    const found: string[] = [];
+    for (const file of sources(ROOT)) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/(?:private (?:readonly )?|this\.)([A-Za-z_]+)\s*(?::[^=;\n]+)?=\s*new (?:Map|Set|WeakMap|WeakSet)\b/gu)) {
+        found.push(`${relative(ROOT, file).replace(/\\/gu, '/')}:${m[1]}`);
+      }
+    }
+    expect([...new Set(found)].sort()).toEqual(Object.keys(HOLDS).sort());
+    for (const holds of Object.values(HOLDS)) expect(holds).not.toMatch(/\b(memory|memories|reading|readings)\b/iu);
+  });
+
+  it('no cache module of the API names Memory items (no LRU or cache library in the API)', () => {
+    const offenders = sources(ROOT).filter((file) => /from ['"](lru-cache|node-cache|cache-manager|@nestjs\/cache-manager)['"]/u.test(readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+});
