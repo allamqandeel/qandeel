@@ -10,9 +10,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
  * The rule EPISODE_V1 (cognition_private.derive_episodes_v1, a pure function of the conversation's evidence and the
  * silence): a call is one episode; the other turns (written messages, Voice Notes, replies) form runs, a new run beginning
  * after a call or after a gap of at least the silence (a reply never opens one). The silence is ONE database setting,
- * cognition_private.episode_policy (initially a conservative 30 minutes - CA-12 gives no number; to be set from the
- * reference set), tuned by the operator act cognition_private.operator_set_episode_silence_v1; every episode records the
- * silence it was derived with.
+ * cognition_private.episode_policy (5 minutes since 0246, the Product Owner's DEC-02; 0240 began at a conservative 30),
+ * tuned by the operator act cognition_private.operator_set_episode_silence_v1; every episode records the silence it was
+ * derived with. The end of an episode is never the end of a topic (DEC-02; verify-migration-0246 T1 / S1).
  *
  * THE END OF AN EPISODE IS NEVER A CONDITION FOR FORMING OR SHOWING KNOWLEDGE: an open episode (isOpen) is answered like
  * a closed one, and nothing in the present architecture reads episodes. They bound the episode consolidation, the digest
