@@ -2,7 +2,7 @@
 // recording reach of a person's deletion (§4.6 step 8, §4.4 row 2) and every Replay reader behind the read filter.
 // Real PostgreSQL; every scenario runs in its own transaction and is ROLLED BACK (nothing is committed).
 //
-//   C1  catalogue: the withdrawal table is default-deny, ACCOUNT_CASCADE; the two triggers; the seven counted edits, and
+//   C1  catalogue: the withdrawal table is default-deny, ACCOUNT_CASCADE; the two triggers; the twelve counted edits, and
 //       every earlier counted edit of the erasure, are in place; no application role reaches a new internal
 //   C2  EVERY Replay / recording reader (SQL entry points of the app, the service and the media pool) reaches the read
 //       filter (the call graph, by definition text)
@@ -26,6 +26,10 @@
 //   N5  NEGATIVE CONTROL: without the recording edit a deleted conversation's recording stays readable
 //   N6  NEGATIVE CONTROL: without the list / read edits a deleted conversation's Replay is still listed and read
 //   N7  NEGATIVE CONTROL: without the fence a Replay of a deleted conversation is opened
+//   N8  NEGATIVE CONTROL: outside the reach (its own setting alone, or with an erasure setting but no Personal erasure
+//       gate) the Replay and voice guards refuse the same DELETE
+//   P1  [A1-P3] public evidence: a package of a withheld version is withheld, so its publication cannot stand
+//   Z   nothing was committed
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
@@ -48,7 +52,9 @@ const LIST = 'replay_private.list_my_conversation_replays_v1(uuid)';
 const READ = 'replay_private.read_my_replay_v1(uuid)';
 const POOL = 'qandeel_replay_media';
 const EDITED = [STEP, 'cognition_private.session_evidence_residue_v1(uuid,uuid)', AVAILABILITY, READ, LIST, READABLE,
-  'voice_private.public_media_publication_stands_v1(uuid)'];
+  'voice_private.public_media_publication_stands_v1(uuid)', 'public.reject_replay_component_mutation_v1()',
+  'public.reject_replay_version_component_mutation_v1()', 'public.reject_replay_distribution_mutation_v1()',
+  'replay_private.reject_personal_replay_launch_evidence_mutation_v1()', 'voice_private.account_erasure_delete_v1()'];
 
 // ------------------------------------------------------------------------------------------------------------ fixtures
 let clock = Date.now() - 3_600_000;
@@ -230,7 +236,7 @@ async function analysisText(user, r) {
 
 // ------------------------------------------------------------------------------------------------------------ catalogue
 async function catalogue(report) {
-  await report.section('C1 catalogue: the withdrawals are default-deny and ACCOUNT_CASCADE; two triggers; seven counted edits; earlier edits intact', async () => {
+  await report.section('C1 catalogue: the withdrawals are default-deny and ACCOUNT_CASCADE; two triggers; twelve counted edits; earlier edits intact', async () => {
     await owner();
     const t = await one(`SELECT c.relrowsecurity rls, pg_get_userbyid(c.relowner) o FROM pg_class c WHERE c.oid = 'cognition_private.replay_version_withdrawals'::regclass`);
     assert.deepEqual(t, { rls: true, o: 'postgres' });
@@ -552,6 +558,23 @@ async function behaviour(report) {
     assert.equal(await suppress(x.A, 'SESSION', [x.v.s]), 'SUPPRESSED');
     assert.equal((await rt.list(x.A, x.v.s)).length, 1, 'disabled: listed');
     assert.equal((await rt.read(x.A, x.r.replay_id)).length, 1, 'disabled: read');
+  });
+
+  await scenario('N8 NEGATIVE CONTROL: outside the reach the guards refuse the same DELETE (its setting alone, or without the gate)', async () => {
+    const x = await spokenWorld();
+    await owner();
+    const attempts = async () => {
+      await rejected(() => q('DELETE FROM public.replay_version_finalizations WHERE replay_version_id = $1', [x.r.replay_version_id]), ['55000']);
+      await rejected(() => q('DELETE FROM voice_private.recording_objects WHERE recording_id = $1', [x.v.recording]), ['55000', '42501', 'P0001']);
+    };
+    await q("SELECT set_config('cognition.replay_reach', txid_current()::text, true)");
+    await attempts();                                   // the reach's setting alone
+    await q("SELECT set_config('cognition.erasure', txid_current()::text, true)");
+    await attempts();                                   // and an erasure's setting, without the Personal erasure gate
+    await q("SELECT set_config('cognition.replay_reach', '', true)");
+    await q("SELECT set_config('cognition.erasure', '', true)");
+    assert.deepEqual([await count('SELECT count(*) FROM public.replay_version_finalizations WHERE replay_version_id = $1', [x.r.replay_version_id]),
+      await count('SELECT count(*) FROM voice_private.recording_objects WHERE recording_id = $1', [x.v.recording])], [1, 2], 'nothing was deleted');
   });
 
   await scenario('N7 NEGATIVE CONTROL: without the fence a Replay of a deleted conversation is opened', async () => {

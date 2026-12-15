@@ -40,8 +40,11 @@
 --        descriptors; the transient playback / export media of its recordings and versions (the existing delete
 --        triggers bring each key's erasure due now) and the export layouts; the unpublished public-media uploads and
 --        objects of its packages (the existing delete trigger releases each key to its erasure).
---    The deletion runs under the existing governed exemption of every Replay and voice guard (0169 / 0183's account
---    erasure gate), opened for exactly these statements of this erasure transaction and closed again; no guard is edited.
+--    The account erasure's gate is NOT borrowed (ACCT-DEL-01: only its one coordinator opens it). The four Replay guards
+--    and the voice module's deletion predicate instead admit, by a counted edit placed before their account-erasure
+--    exemption (left byte-identical), a DELETE inside THE CONVERSATION'S REACH: the reach's own transaction-local setting
+--    (cognition.replay_reach), set for exactly its statements, inside an erasure run (cognition.erasure) under the
+--    governed Personal erasure gate (0130's authorization, written by erase_run_v1). Nothing else is admitted.
 --    What the conversation's reach may NOT delete stays as reported residue, honestly (the run ends BLOCKED, the
 --    conversation stays barred, the readers below refuse it):
 --      VOICE   a call of the conversation not yet ENDED, or a call recording still being written (the live call holds its
@@ -316,10 +319,12 @@ BEGIN
                        ELSE '{}'::uuid[] END;
   IF cardinality(v_replays) = 0 AND NOT v_voice THEN RETURN 0; END IF;
 
-  -- The existing governed exemption of the Replay and voice guards, for these statements of this transaction only.
-  INSERT INTO account_erasure_private.erasure_authorizations (transaction_id, deletion_id)
-  VALUES (pg_catalog.txid_current(), p_run.id);
-  PERFORM pg_catalog.set_config('qandeel.account_erasure', pg_catalog.txid_current()::text, true);
+  -- THE REACH (header 2): the Replay and voice guards admit these statements of this erasure transaction only.
+  IF NOT (pg_catalog.current_setting('cognition.erasure', true) = pg_catalog.txid_current()::text
+          AND personal_data_private.personal_erasure_authorized_v1()) THEN
+    RAISE EXCEPTION 'COGNITION_ERASURE_NOT_AUTHORIZED' USING ERRCODE = '42501';
+  END IF;
+  PERFORM pg_catalog.set_config('cognition.replay_reach', pg_catalog.txid_current()::text, true);
 
   -- The recordings' stored objects: queued to the existing media erasure queue (erase_voice_v1's rule).
   INSERT INTO introduction_sharing_private.media_erasure_queue (storage_key, not_before)
@@ -377,10 +382,17 @@ BEGIN
     END LOOP;
   END IF;
 
-  DELETE FROM account_erasure_private.erasure_authorizations a WHERE a.transaction_id = pg_catalog.txid_current();
-  PERFORM pg_catalog.set_config('qandeel.account_erasure', '', true);
+  PERFORM pg_catalog.set_config('cognition.replay_reach', '', true);
   RETURN v_n;
 END$$;
+
+-- Whether a DELETE is the conversation's reach: its own setting, inside an erasure run, under the Personal erasure gate.
+CREATE FUNCTION cognition_private.replay_reach_authorized_v1() RETURNS boolean
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text
+     AND pg_catalog.current_setting('cognition.erasure', true) = pg_catalog.txid_current()::text
+     AND personal_data_private.personal_erasure_authorized_v1()
+$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. THE WRITE FENCE FOR A LATE REPLAY (header 4)
@@ -514,6 +526,50 @@ SELECT pg_temp.isr01_0249_edit('voice_private.public_media_publication_stands_v1
      -- ISR-01 (0249): not of a version the person's deletion withdrew, nor of a deleted conversation.
      AND NOT cognition_private.replay_package_withheld_v1(p_package_id)$e$)));
 
+-- 6h. The four Replay guards admit the conversation's reach (before their account-erasure exemption, left as it was).
+SELECT pg_temp.isr01_0249_edit('public.reject_replay_component_mutation_v1()', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
+    IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
+    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
+      IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
+    END IF;
+    IF pg_catalog.current_setting($e$)));
+SELECT pg_temp.isr01_0249_edit('public.reject_replay_version_component_mutation_v1()', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
+    IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
+    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
+      IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
+    END IF;
+    IF pg_catalog.current_setting($e$)));
+SELECT pg_temp.isr01_0249_edit('public.reject_replay_distribution_mutation_v1()', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
+    IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
+    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
+      IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
+    END IF;
+    IF pg_catalog.current_setting($e$)));
+SELECT pg_temp.isr01_0249_edit('replay_private.reject_personal_replay_launch_evidence_mutation_v1()', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$  IF TG_OP = 'DELETE' THEN
+    IF pg_catalog.current_setting($e$, 'to', $e$  IF TG_OP = 'DELETE' THEN
+    -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+    IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
+      IF cognition_private.replay_reach_authorized_v1() THEN RETURN OLD; END IF;
+    END IF;
+    IF pg_catalog.current_setting($e$)));
+
+-- 6i. The voice module's deletion predicate (every voice guard) admits the conversation's reach likewise.
+SELECT pg_temp.isr01_0249_edit('voice_private.account_erasure_delete_v1()', jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', $e$BEGIN
+  RETURN pg_catalog.current_setting($e$, 'to', $e$BEGIN
+  -- ISR-01 (0249): the conversation's reach of a person's deletion (the reach's own setting checked first).
+  IF pg_catalog.current_setting('cognition.replay_reach', true) = pg_catalog.txid_current()::text THEN
+    IF cognition_private.replay_reach_authorized_v1() THEN RETURN true; END IF;
+  END IF;
+  RETURN pg_catalog.current_setting($e$)));
+
 DROP FUNCTION pg_temp.isr01_0249_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -574,7 +630,12 @@ BEGIN
         'replay_private.read_my_replay_v1(uuid)'::regprocedure,
         'replay_private.list_my_conversation_replays_v1(uuid)'::regprocedure,
         'voice_private.recording_readable_v1(uuid,uuid)'::regprocedure,
-        'voice_private.public_media_publication_stands_v1(uuid)'::regprocedure)) <> 7 THEN
+        'voice_private.public_media_publication_stands_v1(uuid)'::regprocedure,
+        'public.reject_replay_component_mutation_v1()'::regprocedure,
+        'public.reject_replay_version_component_mutation_v1()'::regprocedure,
+        'public.reject_replay_distribution_mutation_v1()'::regprocedure,
+        'replay_private.reject_personal_replay_launch_evidence_mutation_v1()'::regprocedure,
+        'voice_private.account_erasure_delete_v1()'::regprocedure)) <> 12 THEN
     RAISE EXCEPTION 'ISR-01 0249: a counted edit is not in place';
   END IF;
   IF (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure)

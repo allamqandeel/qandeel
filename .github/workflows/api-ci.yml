@@ -1733,7 +1733,7 @@ jobs:
       # (§4.6 step 8, §4.4 row 2) - the versions showing deleted content withdrawn at the command and by the erasure, rebuilt on
       # the next opening; a deleted conversation's recordings, voice rows, Replays and exports erased through the existing
       # media lifecycles (ERASED, no longer BLOCKED); every Replay / recording reader behind the read filter; the late-Replay
-      # fence; untouched Replays digest-equal; account erasure; seven negative controls.
+      # fence; untouched Replays digest-equal; account erasure; eight negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0249) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:replay-recording-erasure
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
