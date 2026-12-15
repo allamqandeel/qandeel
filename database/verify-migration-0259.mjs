@@ -109,8 +109,8 @@ async function installOld() {
     const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (§6A, 2026-12-15; a declared re-anchor): once 0262 is applied the
     // derived Readings start from every barred Memory (not only the FORGET marks). The old chain undoes 0262's counted edits and
-    // then 0259's, and its derived Readings are the REFERENCE: the old body plus exactly 0262's rule written per item
-    // (referenceHeld0262: the Memory ids the marks and owner-deletion runs name, barred by the old per-item chain).
+    // then 0259's, and its derived Readings are the REFERENCE: the old body plus exactly 0262's rule written out from the
+    // tables (referenceHeld0262: the marked Memories, owner-deletion closure Memories, and an open run's kept Memories).
     const pre0262 = fn === RESTING_0262 && derived0262 ? reverse0262(live, fn) : live;
     let body = EXPECTED_EDITED.includes(fn) ? reverse0259(pre0262, fn) : pre0262;
     if (fn === RESTING_0262 && derived0262) body = referenceHeld0262(body);

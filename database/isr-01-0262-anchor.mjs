@@ -52,20 +52,22 @@ export function reverse0262(body, signature) {
 }
 
 /**
- * The REFERENCE of 0262's derived-Reading rule written PER ITEM, for verify-migration-0259's re-derived old chain (which may
- * not name the set-based relations): a pre-0262 body of the derived Readings whose starting set is every Memory id the
- * person's marks or owner-deletion runs name (MEMORY, MEMORY_KEPT) that the per-item subject_barred_v1 bars - the same set
- * barred_subjects_v1 holds for MEMORY, computed by the old per-item chain. `body` is the pre-0262 (and pre-0259) body.
+ * The REFERENCE of 0262's derived-Reading rule written out from the tables, for verify-migration-0259's re-derived old
+ * chain (which may not name the set-based relations): a pre-0262 body of the derived Readings whose starting set is written
+ * from the rule's text, not from 0259's relation - the Memory ids the person's marks name, every Memory of an owner
+ * deletion's closure, and the Memories an OPEN (PENDING / EXPANDED) owner deletion keeps (0247 / 0256 K5). Plain table
+ * reads, no per-item call: the reference costs what the old body cost. `body` is the pre-0262 body.
  */
 export function referenceHeld0262(body) {
   const [held, early, links] = declaredEdits0262(RESTING_0262);
   const perItem = `  v_links text[];
-  v_held uuid[] := ARRAY(SELECT DISTINCT c.x FROM (SELECT m.subject_id FROM cognition_private.suppression_marks m
-                                                    WHERE m.user_id = p_user_id AND m.subject_kind = 'MEMORY'
-                                                   UNION ALL
-                                                   SELECT s.id FROM cognition_private.erasure_run_subjects s
-                                                    WHERE s.user_id = p_user_id AND s.kind IN ('MEMORY', 'MEMORY_KEPT')) c(x)
-                          WHERE cognition_private.subject_barred_v1(p_user_id, 'MEMORY', c.x));
+  v_held uuid[] := ARRAY(SELECT m.subject_id FROM cognition_private.suppression_marks m
+                          WHERE m.user_id = p_user_id AND m.subject_kind = 'MEMORY'
+                         UNION
+                         SELECT s.id FROM cognition_private.erasure_run_subjects s
+                           JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION'
+                          WHERE s.user_id = p_user_id
+                            AND (s.kind = 'MEMORY' OR (s.kind = 'MEMORY_KEPT' AND r.state IN ('PENDING', 'EXPANDED'))));
 `;
   let out = replaceCounted(body.replace(/\r\n/gu, '\n'), held.from, perItem, 1, 'reference 0262 held');
   out = replaceCounted(out, early.from, early.to, 1, 'reference 0262 early return');
