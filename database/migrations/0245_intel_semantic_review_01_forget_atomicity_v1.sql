@@ -316,9 +316,9 @@ BEGIN
        E'                  WHERE h.id = p_hypothesis_id AND h.user_id = p_user_id)\n'
        || E'      OR p_hypothesis_id = ANY (cognition_private.readings_resting_on_barred_memories_v1(p_user_id)) -- ISR-01 0245 DEC-11: derived Readings\n'),
       ('cognition_private.barred_ids_v1(uuid,text)'::text,
-       E'     WHERE p_kind = ''READING'' AND m.user_id = p_user_id AND m.subject_kind = ''SESSION'') x\n',
-       E'     WHERE p_kind = ''READING'' AND m.user_id = p_user_id AND m.subject_kind = ''SESSION''\n'
-       || E'    UNION ALL SELECT r.r FROM unnest(CASE WHEN p_kind = ''READING'' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE ''{}''::uuid[] END) r(r)) x -- ISR-01 0245 DEC-11: derived Readings\n')
+       E'    SELECT m.subject_id AS id FROM cognition_private.suppression_marks m WHERE m.user_id = p_user_id AND m.subject_kind = p_kind\n',
+       E'    SELECT r.r AS id FROM unnest(CASE WHEN p_kind = ''READING'' THEN cognition_private.readings_resting_on_barred_memories_v1(p_user_id) ELSE ''{}''::uuid[] END) r(r) UNION ALL -- ISR-01 0245 DEC-11: derived Readings\n'
+       || E'    SELECT m.subject_id AS id FROM cognition_private.suppression_marks m WHERE m.user_id = p_user_id AND m.subject_kind = p_kind\n')
     ) AS e(fn, anchor, replacement) LOOP
     v_def := replace(pg_catalog.pg_get_functiondef(edit.fn::regprocedure), E'\r', '');
     v_n := (length(v_def) - length(replace(v_def, edit.anchor, ''))) / length(edit.anchor);
