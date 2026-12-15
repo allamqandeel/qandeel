@@ -71,6 +71,17 @@ export class CognitionGateService {
   }
 
   /**
+   * WP1.0 (migration 0247): has the person deleted this one item (a conversation they open, ...)? Unlike `unsuppressed`
+   * it does not answer "hidden" when the database cannot answer: it THROWS, so an outage is never shown as a deletion.
+   */
+  async isDeleted(userId: string, kind: SuppressionKind, id: string): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+    const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_cognition_suppression_filter_v1', { p_user_id: userId, p_subject_kind: kind, p_subject_ids: [id] });
+    if (!Array.isArray(rows)) throw new Error('COGNITION_SUPPRESSION_FILTER_UNREADABLE');
+    return !rows.some((r) => r.subject_id === id);
+  }
+
+  /**
    * WP1.0 (migration 0236): may work that rests on this evidence (turn or call ids) begin now? PROCEED, or the write
    * fence's refusal the commit would meet (the evidence stamped in a paused period, an epoch changed since, a barred
    * conversation). A precheck only: the committing transaction's fence decides. FAIL-CLOSED: unanswerable is UNAVAILABLE.
