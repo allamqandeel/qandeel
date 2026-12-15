@@ -1,3 +1,4 @@
+import { personCachePurge } from '../cognition/person-cache-purge';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS, SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { CorrelationService } from '../observability/correlation.service';
@@ -122,6 +123,18 @@ describe('ACCT-DEL-01 — the Privacy & Data pass on the governed account erasur
     await h.worker.runOnce();
     expect(h.provider.remove).toHaveBeenCalledWith(U1);
     expect(h.repository.complete).toHaveBeenCalledWith(D1);
+  });
+
+  it('ISR-01 A1-P4: an ERASED account leaves the caches of this process at once; a RETRY purges nothing', async () => {
+    const purge = jest.spyOn(personCachePurge, 'purgePerson');
+    try {
+      await maintenanceHarness('RETRY').worker.runOnce();
+      expect(purge).not.toHaveBeenCalled();
+      await maintenanceHarness('ERASED').worker.runOnce();
+      expect(purge.mock.calls).toEqual([[U1]]);
+    } finally {
+      purge.mockRestore();
+    }
   });
 });
 

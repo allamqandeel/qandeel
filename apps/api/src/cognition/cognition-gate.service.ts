@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { personCachePurge } from './person-cache-purge';
 import {
   ACTIVATION_MODES, COGNITIVE_CONSENT_STATES, COGNITIVE_RESPONSIBILITIES, type ActivationMode, type CognitionWorkPermit, type CognitiveConsentState,
   type CognitiveDecision, type CognitiveFailure, type CognitiveFailureOutcome, type CognitiveResponsibility, type OwedCognitiveWork, type SuppressionKind,
@@ -160,6 +161,16 @@ export class CognitionGateService {
    */
   async recordPersonDeletions(userId: string, sourceTurnId: string): Promise<PersonDeletionRecord> {
     if (!UUID.test(userId) || !UUID.test(sourceTurnId)) return { suppressed: 0, pending: true };
+    try {
+      return await this.recordPersonDeletionsOnce(userId, sourceTurnId);
+    } finally {
+      // ISR-01 §4.6 step 6 (DEC-11): the delete itself has committed (this runs after it): this process's caches of the
+      // person are purged at once, whatever the suppression command's own outcome.
+      personCachePurge.purgePerson(userId);
+    }
+  }
+
+  private async recordPersonDeletionsOnce(userId: string, sourceTurnId: string): Promise<PersonDeletionRecord> {
     for (let attempt = 1; attempt <= PERSON_DELETION_ATTEMPTS; attempt += 1) {
       try {
         const rows = await this.serverApi.rpc<{ outcome: string }[]>('server_record_person_deletions_v1', { p_user_id: userId, p_source_turn_id: sourceTurnId });

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { COGNITIVE_CONSENT_STATES, type CognitiveConsentState } from './cognition.types';
+import { personCachePurge } from './person-cache-purge';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const VERSION = /^COGNITIVE_ANALYSIS_V[1-9][0-9]{0,3}$/u;
@@ -48,7 +49,14 @@ export class CognitiveConsentService {
 
   async act(userId: string, act: Act, body: unknown) {
     const { commandId } = parse(body, false);
-    const row = await this.first<{ outcome: string }>(ACTS[act].rpc, { p_user_id: userId, p_command_id: commandId });
+    let row: { outcome: string } | undefined;
+    try {
+      row = await this.first<{ outcome: string }>(ACTS[act].rpc, { p_user_id: userId, p_command_id: commandId });
+    } finally {
+      // ISR-01 §4.6 step 6 (DEC-11): a pause or a withdrawal purges this process's caches of the person at once, after its
+      // commit (and also when its answer was lost: a purge is never wrong, only a re-read).
+      if (act !== 'resume') personCachePurge.purgePerson(userId);
+    }
     if (row && ACTS[act].outcomes.includes(row.outcome)) return { outcome: row.outcome };
     if (row?.outcome === 'COMMAND_CONFLICT') throw invalid();
     throw unavailable();

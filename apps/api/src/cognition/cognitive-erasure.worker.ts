@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { personCachePurge } from './person-cache-purge';
 
 /**
  * Default cadence of the pass. An implementation detail, not Product authority: it keeps the erasure well inside the
@@ -98,6 +99,9 @@ export class CognitiveErasureWorker implements OnModuleInit, OnModuleDestroy {
           if (list.every((r) => r?.outcome === 'SUPPRESSED' || r?.outcome === 'NOTHING_TO_SUPPRESS')) tally.recorded += 1; else tally.failed += 1;
         } catch {
           tally.failed += 1;
+        } finally {
+          // ISR-01 §4.6 step 6: the swept deletion purges this process's caches of the person too.
+          personCachePurge.purgePerson(item.user_id);
         }
       }
       if (tally.failed > 0) this.logger.warn(`person deletion sweep: ${tally.failed} of ${tally.listed} deletions are still pending; the next cycle retries`);
