@@ -1688,6 +1688,13 @@ jobs:
       # gate; an owner-deleted Voice Note no longer readable; the account erasure complete), and five negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 unit hearing confidence (0239) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:unit-hearing-confidence
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.2 (0240): conversation episodes (derived records, no content) - a call is
+      # one episode, written / voice runs split by the tunable silence (the boundary exactly at the threshold on both
+      # sides), deterministic re-derivation, interleaved written and voice, LEGACY unchanged (no trigger, nothing derived
+      # or read), the evidence-form fences with both race orders, the coexistence with 0237 (a deleted conversation's
+      # episodes erased inside its gate; the 30-day erasure keeps them), the account erasure, and five negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 conversation episodes (0240) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:episodes
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
