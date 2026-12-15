@@ -89,6 +89,9 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
       responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'EVIDENCE_ITEM', reasonCode: 'PROVIDER_TIMEOUT', subjectIds: [item], outcome: 'FAILED_OWED' } });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toBe('a cognition responsibility was put in HELD after repeated failure: INTERPRETATION');
+    // DEC-16 (0254): RETRIEVAL is a responsibility whose failures are recorded (no subject: a read owes nothing).
+    await expect(gate.recordFailure(U, { responsibility: 'RETRIEVAL', mode: 'ACTIVE', decisionKind: 'REPLY_READING_RETRIEVAL', reasonCode: 'RETRIEVAL_UNAVAILABLE', subjectIds: [] }))
+      .resolves.not.toBeNull();
     expect(warn.mock.calls[0][0]).not.toContain(U);
     // NEGATIVE CONTROL of the report: a failure that did not hold reports nothing.
     const quiet = new CognitionGateService(api(() => [{ decision_id: C, mode: 'ACTIVE', held: false }]) as never);

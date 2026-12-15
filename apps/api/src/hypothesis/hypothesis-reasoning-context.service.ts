@@ -51,10 +51,16 @@ export class HypothesisReasoningContextService {
     const retrieval: Promise<ReplyRetrievalMode> | null = turn === undefined || !this.unified ? null : this.unified.replyRetrievalMode(userId);
     const meaning: ReadingQueryOutcome | null = turn === undefined || !this.queryEmbedding ? null : await this.queryEmbedding.embedQuery(turn.content);
     const mode: ReplyRetrievalMode = retrieval === null ? 'LEGACY' : await retrieval;
+    // ISR-01 DEC-16 (0254): under ACTIVE the read is RETRIEVAL's decision - recorded (content-free) when it answers, recorded
+    // as RETRIEVAL's failure when it throws (the error itself is unchanged).
     const unified = turn === undefined || mode !== 'ACTIVE' ? null
       : await this.hypotheses.listUnifiedReadingContext(token, turn.sessionId, unifiedTermsOf(turn.content), MAX_UNIFIED_RETRIEVAL_LIMIT,
-        meaning?.state === 'QUERIED' ? meaning.query : null);
+        meaning?.state === 'QUERIED' ? meaning.query : null).catch((error: unknown) => {
+        if (this.unified) void this.unified.recordReplyFailure(userId, turn.sessionId);
+        throw error;
+      });
     if (unified !== null && (!Array.isArray(unified) || unified.length > MAX_UNIFIED_RETRIEVAL_LIMIT)) this.reject();
+    if (unified !== null && turn !== undefined && this.unified) void this.unified.recordReplyActive(userId, turn.sessionId, unified.map(({ id }) => id));
     const grounded = turn === undefined || unified !== null ? null
       : await this.hypotheses.listReadingContext(token, turn.sessionId, termsOf(turn.content), meaning?.state === 'QUERIED' ? meaning.query : null);
     if (grounded !== null && (!Array.isArray(grounded) || grounded.length > MAX_READING_CONTEXT_CANDIDATES)) this.reject();

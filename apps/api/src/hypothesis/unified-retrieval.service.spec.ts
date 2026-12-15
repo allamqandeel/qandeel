@@ -183,7 +183,7 @@ describe('ISR-01 WP1.7 (0251) the reply consumer: the mode read, the shared quer
     const calls: [string, Record<string, unknown>][] = [];
     const rpc = (mode: string, fail = false) => api((name, body) => {
       calls.push([name, body]);
-      if (name === 'server_reply_retrieval_mode_v1') return [{ responsibility: 'INTERPRETATION', mode }];
+      if (name === 'server_reply_retrieval_mode_v1') return [{ responsibility: 'RETRIEVAL', mode }];
       if (name === 'server_unified_retrieval_v1') return [row({ item_kind: 'READING', mode }), row({ item_kind: 'READING', item_id: other, rank: 2, mode })];
       if (fail) throw new Error('down');
       return 'decision-id';
@@ -193,7 +193,9 @@ describe('ISR-01 WP1.7 (0251) the reply consumer: the mode read, the shared quer
     await service.recordReplyShadow(U, V, 'my sister moved to Alexandria', { state: 'NO_QUERY' }, [ITEM, TURN]);
     expect(embedder.calls).toBe(0);
     expect(calls.map(([n]) => n)).toEqual(['server_reply_retrieval_mode_v1', 'server_unified_retrieval_v1', 'server_record_cognitive_decision_v1']);
-    expect(calls[1][1]).toMatchObject({ p_user_id: U, p_responsibility: 'INTERPRETATION', p_kinds: ['READING'], p_anchor_session_id: V, p_anchor_thread_id: null, p_limit: 32 });
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-16, 2026-12-15; a declared re-anchor): the reply's
+    // retrieval acts for RETRIEVAL, its own responsibility (was INTERPRETATION, 0251's open point).
+    expect(calls[1][1]).toMatchObject({ p_user_id: U, p_responsibility: 'RETRIEVAL', p_kinds: ['READING'], p_anchor_session_id: V, p_anchor_thread_id: null, p_limit: 32 });
     expect(calls[2][1]).toEqual({ p_user_id: U, p_record: { responsibility: 'RETRIEVAL', mode: 'SHADOW', decisionKind: 'REPLY_READING_RETRIEVAL',
       outcome: 'SHADOW_ONLY', reasonCode: 'SHARED_1_OF_2_PRESENT_2', subjectIds: [ITEM, other], sessionId: V } });
     expect(JSON.stringify(calls[2][1])).not.toContain('sister');
@@ -203,6 +205,23 @@ describe('ISR-01 WP1.7 (0251) the reply consumer: the mode read, the shared quer
       expect(calls.map(([n]) => n)).toEqual(['server_reply_retrieval_mode_v1']);
     }
     await expect(new UnifiedRetrievalService(rpc('SHADOW', true), null).recordReplyShadow(U, V, 'text', null, [])).resolves.toBeUndefined();
+  });
+
+  it('DEC-16 (0254): ACTIVE records the RETRIEVAL decision (ids only) and a failure with no subject; never throws', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const service = (fail = false) => new UnifiedRetrievalService(api((name, body) => {
+      calls.push([name, body]);
+      if (fail) throw new Error('down');
+      return name === 'server_record_cognitive_failure_v1' ? [{ decision_id: 'd', mode: 'ACTIVE', held: false }] : 'decision-id';
+    }), null);
+    await service().recordReplyActive(U, V, [ITEM, TURN]);
+    expect(calls[0]).toEqual(['server_record_cognitive_decision_v1', { p_user_id: U, p_record: { responsibility: 'RETRIEVAL', mode: 'ACTIVE',
+      decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'APPLIED', subjectIds: [ITEM, TURN], sessionId: V } }]);
+    await service().recordReplyFailure(U, V);
+    expect(calls[1]).toEqual(['server_record_cognitive_failure_v1', { p_user_id: U, p_record: { responsibility: 'RETRIEVAL', mode: 'ACTIVE',
+      decisionKind: 'REPLY_READING_RETRIEVAL', reasonCode: 'RETRIEVAL_UNAVAILABLE', subjectIds: [], sessionId: V } }]);
+    await expect(service(true).recordReplyActive(U, V, [ITEM])).resolves.toBeUndefined();
+    await expect(service(true).recordReplyFailure(U, V)).resolves.toBeUndefined();
   });
 
   it('the index cycle refuses a kind outside the stage\'s (an episode digest) and a malformed person or epoch, embedding nothing', async () => {

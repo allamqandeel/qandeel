@@ -609,7 +609,8 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
       listActiveForUser: jest.fn().mockResolvedValue([]),
       readEvidenceReliance: jest.fn(async (_token: string, items: readonly HypothesisRecord[]) => new Map(items.map(({ id }) => [id, 'NONE']))),
     } as unknown as jest.Mocked<HypothesisService> & { listUnifiedReadingContext: jest.Mock };
-    const unified = { replyRetrievalMode: jest.fn().mockResolvedValue(mode), recordReplyShadow: jest.fn().mockResolvedValue(undefined) };
+    const unified = { replyRetrievalMode: jest.fn().mockResolvedValue(mode), recordReplyShadow: jest.fn().mockResolvedValue(undefined),
+      recordReplyActive: jest.fn().mockResolvedValue(undefined), recordReplyFailure: jest.fn().mockResolvedValue(undefined) };
     const query = readingQueryEmbedding(embedder, 1_000, 'OPEN');
     return { hypotheses, unified, embedder,
       service: new HypothesisReasoningContextService(hypotheses, evidence, confidence, undefined, query, undefined, unified as never),
@@ -661,6 +662,9 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
       { hypothesisId: 'u1', selectedBy: 'MEANING', included: true, retrievedBy: ['MEANING'], fusedRank: 2, meaning: { rank: 2, margin: 3, offered: true }, outcome: 'INCLUDED' },
     ]);
     expect(result.meaningDoor).toBe('QUERIED');
+    // DEC-16 (0254): the read is RETRIEVAL's decision, recorded with the supplied ids in the engine's order.
+    expect(unified.recordReplyActive).toHaveBeenCalledWith('user', 'session-1', ['u2', 'u1']);
+    expect(unified.recordReplyFailure).not.toHaveBeenCalled();
     // NEGATIVE CONTROL: the identity proven under LEGACY is not vacuous - ACTIVE supplies a different context.
     const legacyResult = await make('LEGACY').service.build('user', 'token', turn);
     expect(stable(legacyResult)).not.toBe(stable(result));
@@ -671,6 +675,18 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
     await expect(service.build('user', 'token', turn)).resolves.toEqual({ coverageState: 'EMPTY', candidateHypothesisCount: 0 });
     expect(hypotheses.listReadingContext).not.toHaveBeenCalled();
     expect(hypotheses.listActiveForUser).not.toHaveBeenCalled();
+  });
+
+  it('DEC-16 (0254): ACTIVE whose unified read fails records the RETRIEVAL failure and keeps the error; LEGACY records nothing', async () => {
+    const { hypotheses, unified, service } = make('ACTIVE');
+    hypotheses.listUnifiedReadingContext.mockRejectedValue(new Error('down'));
+    await expect(service.build('user', 'token', turn)).rejects.toThrow('down');
+    expect(unified.recordReplyFailure).toHaveBeenCalledWith('user', 'session-1');
+    expect(unified.recordReplyActive).not.toHaveBeenCalled();
+    const legacy = make('LEGACY');
+    await legacy.service.build('user', 'token', turn);
+    expect(legacy.unified.recordReplyActive).not.toHaveBeenCalled();
+    expect(legacy.unified.recordReplyFailure).not.toHaveBeenCalled();
   });
 
   it('ACTIVE refuses a malformed unified page whole', async () => {

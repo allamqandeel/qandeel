@@ -217,11 +217,42 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
       const ids = result.candidates.map((c) => c.itemId);
       const shared = ids.filter((id) => present.has(id)).length;
       await this.serverApi.rpc<string>('server_record_cognitive_decision_v1', { p_user_id: userId, p_record: {
-        responsibility: 'RETRIEVAL', mode: 'SHADOW', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'SHADOW_ONLY',
+        responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, mode: 'SHADOW', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'SHADOW_ONLY',
         reasonCode: `SHARED_${shared}_OF_${ids.length}_PRESENT_${Math.min(present.size, 999)}`, subjectIds: ids, sessionId,
       } });
     } catch {
       this.logger.warn('unified retrieval shadow comparison not recorded');
+    }
+  }
+
+  /**
+   * ISR-01 DEC-16 (0254) ACTIVE: the reply read the unified retrieval - ONE content-free decision record of what it supplied
+   * (the ids, in order; codes only). Never throws; never awaited on the reply path.
+   */
+  async recordReplyActive(userId: string, sessionId: string, suppliedIds: readonly string[]): Promise<void> {
+    try {
+      await this.serverApi.rpc<string>('server_record_cognitive_decision_v1', { p_user_id: userId, p_record: {
+        responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, mode: 'ACTIVE', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'APPLIED',
+        subjectIds: suppliedIds.slice(0, MAX_UNIFIED_RETRIEVAL_LIMIT), sessionId,
+      } });
+    } catch {
+      this.logger.warn('unified retrieval decision not recorded');
+    }
+  }
+
+  /**
+   * ISR-01 DEC-16 (0254) ACTIVE: the unified read failed - recorded as RETRIEVAL's failure with NO subject (a read is never
+   * re-done later: nothing is owed), so repeated failures put RETRIEVAL in HELD by the automatic hold (0241) and the reply
+   * reads the present path. Never throws; never awaited on the reply path.
+   */
+  async recordReplyFailure(userId: string, sessionId: string): Promise<void> {
+    try {
+      await this.serverApi.rpc('server_record_cognitive_failure_v1', { p_user_id: userId, p_record: {
+        responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, mode: 'ACTIVE', decisionKind: 'REPLY_READING_RETRIEVAL', reasonCode: 'RETRIEVAL_UNAVAILABLE',
+        subjectIds: [], sessionId,
+      } });
+    } catch {
+      this.logger.warn('unified retrieval failure not recorded');
     }
   }
 }
@@ -229,9 +260,9 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
 /**
  * ISR-01 (0251): the responsibility the reply's retrieval and the knowledge index act for - the database's
  * cognition_private.reply_retrieval_responsibility_v1(), mirrored for the shadow search's own mode check (the database
- * re-checks it; a mismatch would answer nothing, never something else).
+ * re-checks it; a mismatch would answer nothing, never something else). DEC-16 (0254): RETRIEVAL, its own responsibility.
  */
-export const REPLY_RETRIEVAL_RESPONSIBILITY = 'INTERPRETATION';
+export const REPLY_RETRIEVAL_RESPONSIBILITY = 'RETRIEVAL';
 
 // ------------------------------------------------------------------------------------------------- the item index
 export interface KnowledgeEmbeddingWorkItem {
