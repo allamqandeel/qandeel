@@ -169,6 +169,13 @@ function attentionStore() {
       return (['USER', 'QANDEEL'] as const).map((track) => ({ track, accounted_to_clock_ms: 0, settled_through_clock_ms: -1, last_event_seq: 0, call_ended: false, open_subjects: [] })) as T;
     }
     if (name === 'server_read_call_attention_threads_v1') return [] as T;
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6.1, 0258, 2026-12-15; a declared re-anchor):
+    // the lane now asks, through the cognition gate's one reader, whether the person's present attention writer is stopped
+    // (RECONCILIATION ACTIVE or HELD). A LEGACY person has no stopped writer: the answer is empty.
+    if (name === 'server_legacy_writer_stops_v1') {
+      expect(body).toEqual({ p_user_id: expect.any(String) });
+      return [] as T;
+    }
     if (name === 'server_record_call_attention_evaluation_v1') {
       records.push({ user: String(body.p_user_id), call: String(body.p_call_id), epoch: Number(body.p_connection_epoch), outcome: String(body.p_outcome), promptTokens: (body.p_prompt_tokens as number | null) ?? null });
       return [{ outcome: 'RECORDED', accounted_to_clock_ms: body.p_covers_to_clock_ms, first_event_seq: null, last_event_seq: null }] as T;
