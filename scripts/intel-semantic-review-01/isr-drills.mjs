@@ -8,7 +8,7 @@
 // The contract makes two sets of drills a precondition of stage 2 (§5.2: "Stage 2 must not start before erasure drills
 // A1-P2…P5 and rollback drills A1-R1…R4 pass on the foundation"; CB-5, CB-7). A drill here is not new logic: it is the
 // set of real-PostgreSQL verifier scenarios that exercise the measure, executed as they are (verify-migration-0235 …
-// 0239 and 0241, one after another, never in parallel), and judged together:
+// 0241, one after another, never in parallel), and judged together:
 //   PASS        every scenario of the drill ran and passed, and every row of the contract it covers is exercised;
 //   INCOMPLETE  every scenario ran and passed, but a contract row the drill covers has no executable scenario yet (named
 //               in `uncovered` / `pending`): the drill cannot be declared passed for the contract until it has;
@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0241'];
+const VERIFIERS = ['0235', '0236', '0237', '0238', '0239', '0240', '0241'];
 const args = process.argv.slice(2);
 const opt = (n) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
 const stop = (why) => { console.error(`[isr-drills] STOP: ${why}`); process.exit(2); };
@@ -47,7 +47,7 @@ export const DRILLS = {
     contract: ['§4.4 row 2', 'OD-1', '§4.6 s.1', '§4.6 s.2', '§4.6 s.8', 'CB-5'],
     scenarios: {
       '0235': ['R1', 'R2'], '0236': ['W1', 'W2', 'W6', 'W7', 'W8', 'P3', 'P4'], '0237': ['D4', 'D5', 'J1', 'J2', 'J3', 'J4', 'J5', 'R1', 'N2'],
-      '0238': ['R2', 'R3'], '0239': ['S1', 'S2', 'X1', 'X2'],
+      '0238': ['R2', 'R3'], '0239': ['S1', 'S2', 'X1', 'X2'], '0240': ['X1', 'X2', 'X3', 'N4'],
     },
     notApplicable: [],
     uncovered: ['§4.6 s.8 Replay and Export: a conversation with a voice recording or a Replay manifest ends BLOCKED (residue VOICE / REPLAY, 0237 D5) - '
@@ -67,7 +67,7 @@ export const DRILLS = {
     contract: ['§4.6 s.4', '§4.5 s.3', 'annex §4', 'CB-5'],
     scenarios: {
       '0235': ['R1', 'R2', 'N1'], '0236': ['W1', 'P2', 'N1', 'N2'], '0237': ['D1', 'D3', 'L1', 'N1', 'N4'], '0238': ['F1'], '0239': ['N1'],
-      '0241': ['P5L', 'A1-R3'],
+      '0240': ['R1', 'R2', 'N2'], '0241': ['P5L', 'A1-R3'],
     },
     notApplicable: [],
     uncovered: [],
