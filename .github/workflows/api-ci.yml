@@ -1888,6 +1888,10 @@ jobs:
       # Three negative controls (the grant restored, each reader edit reversed).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 as-of projection direct path (0266) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:projection-direct-path
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 closure integration (0267): 0265's disclosure decisions registered in the account
+      # erasure coverage census (ACCOUNT_CASCADE); 0169's A08 holds again.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 disclosure erasure coverage (0267) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:disclosure-erasure-coverage
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
