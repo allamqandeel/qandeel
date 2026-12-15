@@ -24,6 +24,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import pg from 'pg';
+import { readers0253Applied, reverse0253 } from './isr-01-0253-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -549,7 +550,13 @@ async function verifyStatic() {
     }
   }
   const bodyOf = async (signature) => (await rows('SELECT pg_get_functiondef(to_regprocedure($1)) d', [signature]))[0].d;
-  const relation = await bodyOf(RELATION);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0253, WP1.1 the revision readers, 2026-12-15; a declared
+  // re-anchor, as verify-0169 / 0209 subtract 0246's edit through isr-01-0246-anchor.mjs): with 0253 applied the deployed
+  // relation also carries exactly 0253's counted edit (its two reads of public.conversation_thread_focus_bindings become
+  // reads of cognition_private.projected_focus_bindings_v1(NULL, NULL)). That edit, and nothing else, is subtracted through
+  // isr-01-0253-anchor.mjs (each 'to' must match its declared count) before the comparison; the ONE changed predicate stays.
+  const deployed = await bodyOf(RELATION);
+  const relation = await readers0253Applied(rows) ? reverse0253(deployed, RELATION) : deployed;
   const relation70 = relation0070();
   const core = (text) => text.slice(text.indexOf('DECLARE'), text.lastIndexOf('END;')).replace(/^\s*-- INTEL-04.*\n/mu, '').replace(/\s+/gu, ' ').trim();
   strict(core(relation), core(relation70).replace('AND b.emerging_focus_id = att.emerging_focus_id AND b.bound_sp < cu.session_position',
