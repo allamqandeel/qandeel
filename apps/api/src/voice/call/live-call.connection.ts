@@ -776,6 +776,12 @@ export class LiveCallConnection {
    * Audio frames that carry no recognised speech are not activity; HEARING (sound the recognizer may still give words for)
    * resets nothing, but no end is decided over it. HEARTBEAT, TOKEN_REFRESH, MARK_ECHO, MUTE and UNMUTE are not activity.
    * The clock reads; it changes no turn, queue order, permit, endpointing or latency rule.
+   *
+   * ISR-01 DEC-20 (the PO's Final Corrective Round): MUTE is not activity, and the stream is told when the phone is muted
+   * (no uplink arrives, so what waits only on the person's uplink is not held over the silence); QANDEEL's reply is ACTIVE
+   * only up to the time-bound of the audio sent (CALL_PLAYOUT_BOUND), never for a lost playout-end confirmation; a failed
+   * recognizer is read through the server's VAD (sound is activity, silence is silence). A transition out of ACTIVE is read
+   * at the next probe (at most conversationProbeMs = 1 s late): the end lands at most 1 s after 5 minutes of real silence.
    */
   private conversationActivity(): void {
     if (this.phase !== 'ACTIVE') return;
@@ -791,7 +797,7 @@ export class LiveCallConnection {
 
   /** Whether the silence has lasted its full length now, with nobody active and no sound still to be heard. */
   private conversationSilent(): boolean {
-    const state = this.speech?.conversationState?.() ?? 'QUIET';
+    const state = this.speech?.conversationState?.({ muted: this.muted }) ?? 'QUIET';
     const now = this.deps.clock.now();
     if (state === 'ACTIVE') {
       this.streamWasActive = true;
