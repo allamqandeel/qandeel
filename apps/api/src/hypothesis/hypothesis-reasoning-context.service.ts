@@ -12,9 +12,11 @@ import { INPUT_TOKEN_ESTIMATE_SCALE, tokensFromUnits } from '../model-router/inp
 import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { reliableOnly } from './hypothesis-evidence-reliance';
 import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReadingOutcome, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
-import { MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
+import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
 import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
 import { validTimeZone } from '../activity/activity.service';
+import { MAX_UNIFIED_RETRIEVAL_LIMIT, UnifiedRetrievalService, type ReplyRetrievalMode } from './unified-retrieval.service';
+import type { HypothesisReadingDoor, HypothesisReadingSelection, UnifiedReadingContextRow } from './hypothesis.types';
 
 @Injectable()
 export class HypothesisReasoningContextService {
@@ -27,6 +29,9 @@ export class HypothesisReasoningContextService {
     @Optional() @Inject(READING_QUERY_EMBEDDING) private readonly queryEmbedding?: ReadingQueryEmbedding | null,
     // CTKL-01 (0215): the roles' token budgets; the provisional defaults when a caller composes without the module.
     @Optional() @Inject(READING_CONTEXT_BUDGETS) private readonly budgets?: ReadingContextBudgets,
+    // ISR-01 WP1.7 (0250): the unified retrieval - the reply's Reading context under ACTIVE only. Absent where a caller
+    // composes the service without the module (the present read, exactly as before).
+    @Optional() private readonly unified?: UnifiedRetrievalService,
   ) {}
 
   async build(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
@@ -39,10 +44,23 @@ export class HypothesisReasoningContextService {
     // Session), the unchanged current list.
     // CTKL-01 (0214): the turn's words are also embedded once, when an embedder is configured, to open the meaning door; a
     // failure of any kind keeps the lexical doors exactly as they were (DEGRADED), never another model.
+    // ISR-01 WP1.7 (0250) - ONE ENGINE per person: the person's retrieval mode (read beside the turn's embedding, never after
+    // it) chooses the read. ACTIVE: the unified search (get_my_unified_reading_context_v1) INSTEAD of v5, in its own rank
+    // order. LEGACY, HELD (DEC-10: reading correct, permitted knowledge continues), SHADOW and an unreadable mode: v5 exactly
+    // as before; SHADOW also records, off the reply path, what the unified search would have supplied (never supplied).
+    const retrieval: Promise<ReplyRetrievalMode> | null = turn === undefined || !this.unified ? null : this.unified.replyRetrievalMode(userId);
     const meaning: ReadingQueryOutcome | null = turn === undefined || !this.queryEmbedding ? null : await this.queryEmbedding.embedQuery(turn.content);
-    const grounded = turn === undefined ? null
+    const mode: ReplyRetrievalMode = retrieval === null ? 'LEGACY' : await retrieval;
+    const unified = turn === undefined || mode !== 'ACTIVE' ? null
+      : await this.hypotheses.listUnifiedReadingContext(token, turn.sessionId, unifiedTermsOf(turn.content), MAX_UNIFIED_RETRIEVAL_LIMIT,
+        meaning?.state === 'QUERIED' ? meaning.query : null);
+    if (unified !== null && (!Array.isArray(unified) || unified.length > MAX_UNIFIED_RETRIEVAL_LIMIT)) this.reject();
+    const grounded = turn === undefined || unified !== null ? null
       : await this.hypotheses.listReadingContext(token, turn.sessionId, termsOf(turn.content), meaning?.state === 'QUERIED' ? meaning.query : null);
     if (grounded !== null && (!Array.isArray(grounded) || grounded.length > MAX_READING_CONTEXT_CANDIDATES)) this.reject();
+    if (mode === 'SHADOW' && turn !== undefined && grounded !== null && this.unified) {
+      void this.unified.recordReplyShadow(userId, turn.sessionId, turn.content, meaning, grounded.map(({ id }) => id));
+    }
     // CTKL-01 (0214): a grounded context's candidates are the database's rows in the FUSED order of their doors
     // (reading-rank-fusion: reciprocal rank fusion of the database's own ranks) - no door holds reserved slots and no fixed
     // share is kept for any; a Reading found by several doors rises. Every priority below is unchanged.
@@ -56,11 +74,13 @@ export class HypothesisReasoningContextService {
     // door brings it, and it then carries no meaning rank into the fusion (reading-rank-fusion: the door takes part with what it
     // offers, the TASK 6 product-outcome correction; its rank stays in the diagnostics). So relevance evidence decides
     // candidacy (the doors), and the token budget below decides how much of it is sent - no k, no fixed share, no floor.
-    const candidates: HypothesisRecord[] = grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
-    if (!Array.isArray(candidates) || candidates.length > (grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
+    // ISR-01 (0250): the unified rows keep the engine's own order (no fusion: one engine, one ranking).
+    const candidates: HypothesisRecord[] = unified ? [...unified] : grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
+    if (!Array.isArray(candidates) || candidates.length > (unified ? MAX_UNIFIED_RETRIEVAL_LIMIT : grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
     if (candidates.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     candidates.forEach((value) => this.validateHypothesis(value, userId));
     if (grounded) grounded.forEach((value) => this.validateGrounding(value));
+    if (unified) unified.forEach((value, i) => this.validateUnified(value, i));
     // 0227's contract, held here too: a Reading that ONLY the meaning door brought is one it offered. A merely considered
     // Reading arriving alone would be the breadth leaking into the reply (sixty-four unrelated Readings for an unrelated
     // turn), so the read is refused whole, like any other malformed answer.
@@ -120,7 +140,7 @@ export class HypothesisReasoningContextService {
     // is server time read in that zone; `formedOn` / `lastRevisedOn` are the stored UTC instants read in the same zone.
     const timeZone = validTimeZone(turn?.timeZone) ?? 'UTC';
     const dayOf = dayIn(timeZone);
-    const today = grounded ? { today: dayOf(new Date()), timeZone } : {};
+    const today = grounded || unified ? { today: dayOf(new Date()), timeZone } : {};
     // The envelope at its longest (every count at its largest, 'false' over 'true'): an upper bound of the one returned.
     const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
       coverageState: 'AVAILABLE' as const, candidateHypothesisCount: reliable.length, includedHypothesisCount: reliable.length, truncated: false, hypotheses: [], ...today };
@@ -142,7 +162,7 @@ export class HypothesisReasoningContextService {
         } : { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: candidate.version },
         ...(candidate.id === discussedId ? { userDiscussion: 'OPENED_FROM_UNDERSTANDING' as const } : {}),
         ...(underReview.has(candidate.id) ? { userContest: 'UNDER_REVIEW' as const } : {}),
-        ...(grounded ? groundingFacets(candidate as HypothesisReadingContextRow, dayOf) : {}),
+        ...(grounded || unified ? groundingFacets(candidate as HypothesisReadingContextRow | UnifiedReadingContextRow, dayOf) : {}),
       };
       const statement = sameStatement(candidate.statement);
       if (statements.has(statement)) { outcomes.set(candidate.id, 'REDUNDANT'); continue; }
@@ -164,6 +184,11 @@ export class HypothesisReasoningContextService {
     ...(grounded ? {
       selection: diagnostics(grounded, candidates, outcomes), meaningDoor: meaning === null ? 'OFF' as const : meaning.state,
       budget: { role, tokens, limitTokens, usedTokens: tokensFromUnits(usedUnits), limitBytes, usedBytes, saturatedDoors: saturatedDoors(grounded) },
+    } : unified ? {
+      // ISR-01 (0250): why each unified candidate is here (its stages as doors, its place in the engine's order), beside the
+      // context; the engine is consumer-sized, so no door is reported saturated.
+      selection: unifiedDiagnostics(unified, outcomes), meaningDoor: meaning === null ? 'OFF' as const : meaning.state,
+      budget: { role, tokens, limitTokens, usedTokens: tokensFromUnits(usedUnits), limitBytes, usedBytes, saturatedDoors: [] },
     } : {}) };
   }
 
@@ -191,6 +216,22 @@ export class HypothesisReasoningContextService {
       // ... and n with it: a whole number of scored Readings, at least the row's own rank.
       (value.meaning_rank === null) !== (value.meaning_scored === null) ||
       (value.meaning_scored !== null && (!Number.isSafeInteger(value.meaning_scored) || value.meaning_scored < (value.meaning_rank as number)))) this.reject();
+  }
+
+  /** ISR-01 (0250): a unified row - its place, its stages (never TIME alone), its grounding columns - refused whole when malformed. */
+  private validateUnified(value: UnifiedReadingContextRow, at: number): void {
+    const stages = value.retrieval_stages;
+    if (value.retrieval_rank !== at + 1 || !Array.isArray(stages) || stages.length === 0 || stages.some((stage) => !UNIFIED_STAGES.has(stage))
+      || !stages.some((stage) => stage !== 'TIME') || new Set(stages).size !== stages.length
+      || !Number.isFinite(Date.parse(value.created_at)) || !Number.isFinite(Date.parse(value.updated_at))
+      || (value.topic_thread_id !== null && typeof value.topic_thread_id !== 'string') || (value.topic_name !== null && !validText(value.topic_name, MAX_STATEMENT_LENGTH))
+      || (value.conversation_started_at !== null && !Number.isFinite(Date.parse(String(value.conversation_started_at))))
+      || !Number.isSafeInteger(value.word_hits) || value.word_hits < 0 || (value.word_hits > 0) !== stages.includes('WORDS')
+      || (value.similarity !== null && (typeof value.similarity !== 'number' || !Number.isFinite(value.similarity)))
+      || (value.meaning_rank === null) !== (value.meaning_offered === null)
+      || (value.meaning_rank !== null && (!Number.isSafeInteger(value.meaning_rank) || value.meaning_rank < 1))
+      || (value.meaning_offered === true) !== stages.includes('MEANING')
+      || value.structure_match !== stages.includes('STRUCTURE')) this.reject();
   }
 
   private validateHypothesis(value: HypothesisRecord, userId: string): void {
@@ -232,6 +273,22 @@ export class HypothesisReasoningContextService {
 
 /** CTKL-01: the words of the turn, as the Memory index tokenizes them (0171) - the one tokenizer of retrieval terms. */
 const termsOf = (content: string): string[] => memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
+/** ISR-01 (0250): the unified engine's query terms (its one tokenizer, as UnifiedRetrievalService.search uses it). */
+const unifiedTermsOf = (content: string): string[] => memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
+const UNIFIED_STAGES: ReadonlySet<string> = new Set(['WORDS', 'MEANING', 'STRUCTURE', 'TIME']);
+/** ISR-01 (0250): a unified stage read as the present read's door, for the one diagnostics shape. */
+const STAGE_DOOR: Readonly<Record<string, HypothesisReadingDoor>> = { STRUCTURE: 'TOPIC_CONTINUITY', WORDS: 'READING_TERMS', MEANING: 'MEANING', TIME: 'RECENT' };
+function unifiedSelection(stages: readonly string[]): HypothesisReadingSelection {
+  return stages.includes('STRUCTURE') ? 'TOPIC_CONTINUITY' : stages.includes('WORDS') ? 'READING_TERMS' : stages.includes('MEANING') ? 'MEANING' : 'RECENT';
+}
+function unifiedDiagnostics(rows: readonly UnifiedReadingContextRow[], outcomes: ReadonlyMap<string, HypothesisReadingOutcome>) {
+  return rows.map((row) => {
+    const outcome = outcomes.get(row.id) as HypothesisReadingOutcome;
+    return { hypothesisId: row.id, selectedBy: unifiedSelection(row.retrieval_stages), included: outcome === 'INCLUDED',
+      retrievedBy: row.retrieval_stages.map((stage) => STAGE_DOOR[stage]), fusedRank: row.retrieval_rank,
+      ...(row.meaning_rank === null ? {} : { meaning: { rank: row.meaning_rank, margin: row.meaning_margin, offered: row.meaning_offered as boolean } }), outcome };
+  });
+}
 const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', 'READING_TERMS', 'MEANING', 'RELATED']);
 /** D-CTKL-09: why each candidate is here (its kind, its doors, its place in the fused order) stays beside the context. */
 function diagnostics(rows: readonly HypothesisReadingContextRow[], fused: readonly HypothesisRecord[], outcomes: ReadonlyMap<string, HypothesisReadingOutcome>) {
@@ -269,7 +326,7 @@ function dayIn(timeZone: string): (instant: string | Date) => string {
  * D-CTKL-05: every day the context carries is read on ONE clock, the person's zone (UTC, stated, when none): `formedOn` and
  * `lastRevisedOn` from the Reading's instants, `fromConversationOn` from its conversation's start instant (0218 v4).
  */
-function groundingFacets(row: HypothesisReadingContextRow, dayOf: (instant: string) => string): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn'> {
+function groundingFacets(row: Pick<HypothesisReadingContextRow, 'created_at' | 'updated_at' | 'topic_name' | 'conversation_started_at'>, dayOf: (instant: string) => string): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn'> {
   return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name,
     fromConversationOn: row.conversation_started_at === null ? null : dayOf(row.conversation_started_at) };
 }

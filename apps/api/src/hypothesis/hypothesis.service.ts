@@ -4,7 +4,7 @@ import { EvidenceService } from '../memory/evidence.service';
 import { canTransitionHypothesis } from './hypothesis-lifecycle';
 import { MAX_RELIANCE_READ_IDS, projectEvidenceReliance, reliableOnly, type HypothesisEvidenceChange } from './hypothesis-evidence-reliance';
 import { HypothesisRepository } from './hypothesis.repository';
-import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_READING_CONTEXT_DOOR, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisReadingContextRow, ReadingContextQuery, type HypothesisRecord, type HypothesisStatus, type HypothesisView } from './hypothesis.types';
+import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_READING_CONTEXT_DOOR, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisReadingContextRow, ReadingContextQuery, type HypothesisRecord, type HypothesisStatus, type HypothesisView, type UnifiedReadingContextRow } from './hypothesis.types';
 
 @Injectable()
 export class HypothesisService {
@@ -32,6 +32,10 @@ export class HypothesisService {
    */
   listReadingContext(token: string, sessionId: string, terms: readonly string[], query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
     return this.repository.readReadingContext(token, sessionId, terms, MAX_READING_CONTEXT_DOOR, query);
+  }
+  /** ISR-01 WP1.7 (0250): the reply's unified Reading context, consumer-sized (1..32); nothing unless the caller is ACTIVE. */
+  listUnifiedReadingContext(token: string, sessionId: string, terms: readonly string[], limit: number, query: ReadingContextQuery | null = null): Promise<UnifiedReadingContextRow[]> {
+    return this.repository.readUnifiedReadingContext(token, sessionId, terms, limit, query);
   }
   /**
    * INTEL-TM-01 (PG-02): the version-pinned reliance of these owned Hypotheses, read after them. Only NONE may be relied

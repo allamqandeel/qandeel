@@ -8,7 +8,7 @@ import { composeServerGuidance, hypothesisContextItemBytes } from '../model-rout
 import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS } from '../intelligence-runtime/integrated-context-budget-contract';
 import { inputTokenUnits, tokensFromUnits } from '../model-router/input-token-estimate';
 import { HypothesisService } from './hypothesis.service';
-import { MAX_ACTIVE_HYPOTHESES, MAX_READING_CONTEXT_CANDIDATES, MAX_READING_CONTEXT_DOOR, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
+import { MAX_ACTIVE_HYPOTHESES, MAX_READING_CONTEXT_CANDIDATES, MAX_READING_CONTEXT_DOOR, type HypothesisReadingContextRow, type HypothesisRecord, type UnifiedReadingContextRow } from './hypothesis.types';
 import { READING_FUSION_K, fusedOrder } from './reading-rank-fusion';
 import { readingQueryEmbedding } from './reading-query-embedding';
 import { fakeReadingEmbedder } from '../model-router/embeddings/fake-reading-embedder';
@@ -582,5 +582,112 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     // The package's fixed part (both preambles) alone exceeds 400 bytes.
     const { service } = make([row('a', { topic_rank: 1 })], { budgets: { REPLY: 100, LIVE_CALL: 100 } });
     await expect(service.build('user', 'token', { sessionId: 's', content: 'x' })).resolves.toEqual({ coverageState: 'EMPTY', candidateHypothesisCount: 0 });
+  });
+});
+
+// ISR-01 WP1.7 (migration 0250) - ONE ENGINE per person: the reply's Reading context reads the unified search
+// (get_my_unified_reading_context_v1) under ACTIVE only and then never v5; under LEGACY, HELD and an unreadable mode the
+// present read is byte-identical; under SHADOW the present read is supplied and the unified search is only recorded.
+describe('HypothesisReasoningContextService — ISR-01 unified retrieval consumer (0250)', () => {
+  const evidence = { listEligibleForUser: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<EvidenceService>;
+  const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
+  const v5 = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
+    ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
+    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, meaning_scored: null, ...offeredWhenConsidered(extra),
+  });
+  const unifiedRow = (id: string, rank: number, extra: Partial<UnifiedReadingContextRow> = {}): UnifiedReadingContextRow => ({
+    ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
+    topic_thread_id: null, topic_name: null, conversation_started_at: null, retrieval_rank: rank, retrieval_stages: ['MEANING'], word_hits: 0,
+    similarity: 0.9, meaning_rank: rank, meaning_margin: 3, meaning_offered: true, structure_match: false, ...extra,
+  });
+  const turn = { sessionId: 'session-1', content: 'كلمني عن الشغل والمدير' };
+  const make = (mode: string, rows: { v5?: HypothesisReadingContextRow[]; unified?: unknown } = {}, embedder = fakeReadingEmbedder(768)) => {
+    const hypotheses = {
+      listReadingContext: jest.fn().mockResolvedValue(rows.v5 ?? [v5('a', { recent_rank: 1 }), v5('b', { selection: 'TOPIC_CONTINUITY', topic_rank: 1, topic_name: 'الشغل', topic_thread_id: 't' })]),
+      listUnifiedReadingContext: jest.fn().mockResolvedValue(rows.unified ?? [unifiedRow('u2', 1, { retrieval_stages: ['WORDS', 'MEANING'], word_hits: 2, topic_name: 'الشغل', topic_thread_id: 't' }), unifiedRow('u1', 2)]),
+      listActiveForUser: jest.fn().mockResolvedValue([]),
+      readEvidenceReliance: jest.fn(async (_token: string, items: readonly HypothesisRecord[]) => new Map(items.map(({ id }) => [id, 'NONE']))),
+    } as unknown as jest.Mocked<HypothesisService> & { listUnifiedReadingContext: jest.Mock };
+    const unified = { replyRetrievalMode: jest.fn().mockResolvedValue(mode), recordReplyShadow: jest.fn().mockResolvedValue(undefined) };
+    const query = readingQueryEmbedding(embedder, 1_000, 'OPEN');
+    return { hypotheses, unified, embedder,
+      service: new HypothesisReasoningContextService(hypotheses, evidence, confidence, undefined, query, undefined, unified as never),
+      legacy: new HypothesisReasoningContextService(hypotheses, evidence, confidence, undefined, query) };
+  };
+  const stable = (value: unknown) => JSON.stringify(value, (key, v) => (key === 'today' ? 'DAY' : v));
+
+  it.each(['LEGACY', 'HELD', 'UNAVAILABLE'])('%s: the present read, byte-identical to the service without the consumer; no unified read, no shadow', async (mode) => {
+    const { hypotheses, unified, service, legacy } = make(mode);
+    const withConsumer = await service.build('user', 'token', turn);
+    const present = hypotheses.listReadingContext.mock.calls[0];
+    const without = await legacy.build('user', 'token', turn);
+    expect(stable(withConsumer)).toBe(stable(without));
+    expect(hypotheses.listReadingContext.mock.calls[1]).toEqual(present);
+    expect(hypotheses.listUnifiedReadingContext).not.toHaveBeenCalled();
+    expect(unified.recordReplyShadow).not.toHaveBeenCalled();
+    expect(unified.replyRetrievalMode).toHaveBeenCalledWith('user');
+  });
+
+  it('SHADOW: the present read is supplied (identical to LEGACY); the unified search is only recorded, with the turn\'s ONE query', async () => {
+    const { hypotheses, unified, service, legacy, embedder } = make('SHADOW');
+    const result = await service.build('user', 'token', turn);
+    expect(embedder.calls).toBe(1);
+    expect(stable(result)).toBe(stable(await legacy.build('user', 'token', turn)));
+    expect(hypotheses.listUnifiedReadingContext).not.toHaveBeenCalled();
+    expect(unified.recordReplyShadow).toHaveBeenCalledTimes(1);
+    const [userId, sessionId, content, outcome, presentIds] = unified.recordReplyShadow.mock.calls[0];
+    expect([userId, sessionId, content, presentIds]).toEqual(['user', 'session-1', turn.content, ['a', 'b']]);
+    expect(outcome).toMatchObject({ state: 'QUERIED' });
+    expect(hypotheses.listReadingContext.mock.calls[0][3]).toBe(outcome.query);
+  });
+
+  it('ACTIVE: the unified read INSTEAD of v5, in the engine\'s own order (no fusion), grounded, explained; NEGATIVE CONTROL: the same rows differ from LEGACY', async () => {
+    const { hypotheses, unified, service, embedder } = make('ACTIVE');
+    const result = await service.build('user', 'token', turn);
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    expect(hypotheses.listReadingContext).not.toHaveBeenCalled();
+    expect(unified.recordReplyShadow).not.toHaveBeenCalled();
+    expect(embedder.calls).toBe(1);
+    const [token, sessionId, terms, limit, query] = hypotheses.listUnifiedReadingContext.mock.calls[0];
+    expect([token, sessionId, limit]).toEqual(['token', 'session-1', 32]);
+    expect(terms).toEqual(expect.arrayContaining(['شغل', 'مدير']));
+    expect(query).toMatchObject({ model: 'text-embedding-3-small', dimensions: 768 });
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['statement u2', 'statement u1']);
+    expect(result.context.hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-20', topic: 'الشغل' });
+    expect(JSON.stringify(result.context)).not.toMatch(/retrieval_rank|retrieval_stages|similarity|selectedBy/u);
+    expect(result.selection).toEqual([
+      { hypothesisId: 'u2', selectedBy: 'READING_TERMS', included: true, retrievedBy: ['READING_TERMS', 'MEANING'], fusedRank: 1, meaning: { rank: 1, margin: 3, offered: true }, outcome: 'INCLUDED' },
+      { hypothesisId: 'u1', selectedBy: 'MEANING', included: true, retrievedBy: ['MEANING'], fusedRank: 2, meaning: { rank: 2, margin: 3, offered: true }, outcome: 'INCLUDED' },
+    ]);
+    expect(result.meaningDoor).toBe('QUERIED');
+    // NEGATIVE CONTROL: the identity proven under LEGACY is not vacuous - ACTIVE supplies a different context.
+    const legacyResult = await make('LEGACY').service.build('user', 'token', turn);
+    expect(stable(legacyResult)).not.toBe(stable(result));
+  });
+
+  it('ACTIVE with nothing found is EMPTY - never a fallback to v5 (one engine)', async () => {
+    const { hypotheses, service } = make('ACTIVE', { unified: [] });
+    await expect(service.build('user', 'token', turn)).resolves.toEqual({ coverageState: 'EMPTY', candidateHypothesisCount: 0 });
+    expect(hypotheses.listReadingContext).not.toHaveBeenCalled();
+    expect(hypotheses.listActiveForUser).not.toHaveBeenCalled();
+  });
+
+  it('ACTIVE refuses a malformed unified page whole', async () => {
+    for (const bad of [{ retrieval_rank: 2 }, { retrieval_stages: [] }, { retrieval_stages: ['TIME'] }, { retrieval_stages: ['GUESS'] }, { retrieval_stages: ['MEANING', 'MEANING'] },
+      { word_hits: 1 }, { meaning_offered: false }, { meaning_rank: null }, { structure_match: true }, { similarity: Number.NaN }, { conversation_started_at: 'yesterday' }, { topic_name: '' }]) {
+      const { service } = make('ACTIVE', { unified: [unifiedRow('u', 1, bad as Partial<UnifiedReadingContextRow>)] });
+      await expect(service.build('user', 'token', turn)).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+    }
+    const { service } = make('ACTIVE', { unified: Array.from({ length: 33 }, (_, i) => unifiedRow(`u${i}`, i + 1)) });
+    await expect(service.build('user', 'token', turn)).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+  });
+
+  it('without the turn: no mode read, the unchanged current list', async () => {
+    const { hypotheses, unified, service } = make('ACTIVE');
+    hypotheses.listActiveForUser.mockResolvedValue([hypothesis('a')]);
+    await service.build('user', 'token');
+    expect(unified.replyRetrievalMode).not.toHaveBeenCalled();
+    expect(hypotheses.listUnifiedReadingContext).not.toHaveBeenCalled();
   });
 });

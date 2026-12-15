@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { MemoryDataApiService } from '../memory/memory-data-api.service';
 import { HypothesisServiceRoleApiService } from './hypothesis-service-role-api.service';
 import type { HypothesisEvidenceRelianceRow } from './hypothesis-evidence-reliance';
-import type { CreateHypothesisInput, EvidenceRole, HypothesisReadingContextRow, ReadingContextQuery, HypothesisRecord, HypothesisStatus } from './hypothesis.types';
+import type { CreateHypothesisInput, EvidenceRole, HypothesisReadingContextRow, ReadingContextQuery, HypothesisRecord, HypothesisStatus, UnifiedReadingContextRow } from './hypothesis.types';
 const FIELDS = 'id,user_id,statement,type,domain,scope,origin,status,version,supporting_evidence_ids,contradicting_evidence_ids,competing_hypothesis_ids,assumptions,disconfirming_conditions,created_at,updated_at';
 // Reads stay on the authenticated owner-scoped path. Creation goes through the
 // narrow server-only database command added by migration 0027: `authenticated`
@@ -50,6 +50,18 @@ export class HypothesisRepository {
         p_session_id: sessionId, p_terms: terms,
         p_query_embedding: query ? query.embedding : null, p_embedding_model: query ? query.model : null, p_embedding_dimensions: query ? query.dimensions : null,
         p_door_limit: doorLimit,
+      }),
+    });
+  }
+  // ISR-01 WP1.7 (migration 0250): the reply's UNIFIED Reading context - the one engine of words, meaning and structure
+  // (server_unified_retrieval_v1) - on the authenticated owner-scoped path. It answers only while the caller's retrieval
+  // responsibility is ACTIVE (otherwise nothing); the database derives the caller and refuses another person's Session.
+  readUnifiedReadingContext(token: string, sessionId: string, terms: readonly string[], limit: number, query: ReadingContextQuery | null = null): Promise<UnifiedReadingContextRow[]> {
+    return this.dataApi.request<UnifiedReadingContextRow[]>(token, 'rpc/get_my_unified_reading_context_v1', {
+      method: 'POST', body: JSON.stringify({
+        p_session_id: sessionId, p_terms: terms,
+        p_query_embedding: query ? query.embedding : null, p_embedding_model: query ? query.model : null, p_embedding_dimensions: query ? query.dimensions : null,
+        p_limit: limit,
       }),
     });
   }
