@@ -463,6 +463,10 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     'database/verify-migration-0238.mjs',
     'database/verify-migration-0239.mjs',
     'database/verify-migration-0252.mjs',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0253, WP1.1, 2026-12-15; declared): the 0253 semantic world copies the
+    // frozen T-03D Session 1 history verbatim as a factory and commits it through the FINAL 0071 coordinator with the frozen
+    // TE-01 provenance, exactly as replay-composite-proof-world.mjs does, and never imports this evaluator.
+    'database/isr-01-0253-semantic-world.mjs',
   ];
   for (const file of [...listFiles(join(rootPath, 'apps/api/scripts')), ...listFiles(join(rootPath, 'apps/mobile/src')), ...listFiles(join(rootPath, 'database'))].map((f) => relative(f))) {
     if (B2B2_DATABASE_FILES.includes(file)) {
@@ -753,13 +757,14 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((keysetRead.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KEYSET_READ_MIGRATION} names the Home table exactly once: E-C's Home JOIN`);
   assert.match(keysetRead, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
     `${KEYSET_READ_MIGRATION} reads the caller's own topic that has a committed Home`);
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migrations 0236-0252, 2026-12-15; a declared re-anchor): the ISR-01
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migrations 0236-0253, 2026-12-15; a declared re-anchor): the ISR-01
   // knowledge-exclusion, erasure, revision, retrieval and held-semantics migrations NAME the Thread / Home tables without
   // being a Thread / Home substrate: 0236 puts its BEFORE INSERT write fence (a refusal, never a write) on the Thread / Home /
   // establishment tables and re-states 0227's topic join with the barred-Thread filter; 0237 (the governed erasure, as 0130)
   // removes the erased rows through its erase helper and guards them against resurrection; 0238 / 0249 key evidence ownership
   // by thread_id; 0242 / 0243 keep their own ledgers keyed by thread_id that REFERENCE the Thread table (cascading) and read
-  // ownership; 0245 / 0246 / 0247 / 0251 read the person's own Threads; 0252 lists the Thread tables among the knowledge
+  // ownership; 0245 / 0246 / 0247 / 0251 read the person's own Threads; 0253 re-points the topic readers to the revision
+  // projections, reading the person's own Threads; 0252 lists the Thread tables among the knowledge
   // tables whose present writer a HELD responsibility stops. Each is exempt on exactly those terms: none creates, alters or
   // drops a Thread / Home table, none writes a Thread / Home row by statement, none establishes a Thread and none computes a
   // placement. Every other ISR-01 migration (0235, 0239, 0240, 0241, 0244, 0248, 0250) stays under the generic ban below.
@@ -775,6 +780,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     '0249_intel_semantic_review_01_forget_atomicity_v1.sql',
     '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
     '0252_intel_semantic_review_01_held_semantics_v1.sql',
+    '0253_intel_semantic_review_01_revision_readers_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
