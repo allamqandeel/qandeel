@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { COGNITIVE_CONSENT_STATES, type CognitiveConsentState } from './cognition.types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const VERSION = /^COGNITIVE_ANALYSIS_V[1-9][0-9]{0,3}$/u;
+const SHA256 = /^[0-9a-f]{64}$/u;
 const invalid = () => new BadRequestException({ outcome: 'INVALID_REQUEST' });
 const unavailable = () => new ServiceUnavailableException({ outcome: 'UNAVAILABLE' });
 
@@ -14,19 +16,41 @@ const ACTS: Record<Act, { rpc: string; outcomes: readonly string[] }> = {
   withdraw: { rpc: 'server_withdraw_cognitive_consent_v1', outcomes: ['WITHDRAWN', 'NOT_GRANTED'] },
 };
 
+/** The erasure of the person's CURRENT withdrawal, as the person may be told it (0237's run states, 0252's view). */
+export type CognitiveErasureView = 'ERASING' | 'ERASED' | 'BLOCKED';
+const ERASURE_OF_RUN: Readonly<Record<string, CognitiveErasureView>> = { PENDING: 'ERASING', EXPANDED: 'ERASING', ERASED: 'ERASED', BLOCKED: 'BLOCKED' };
+
+/** The installed consent text, exactly as the catalogue holds it (DEC-01: the screen shows exactly this). */
+export interface CognitiveConsentTextView {
+  readonly version: string;
+  readonly ar: string;
+  readonly en: string;
+  readonly arSha256: string;
+  readonly enSha256: string;
+}
+
+interface ViewRow {
+  consent_state: string; consent_version: string | null; current_version: string | null; analysis_permitted: boolean; knowledge_usable: boolean;
+  erase_due_at: string | null; text_ar: string | null; text_en: string | null; text_ar_sha256: string | null; text_en_sha256: string | null;
+  deferred_version: string | null; ask_now: boolean; erasure_state: string | null;
+}
+
+const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+
 /**
- * INTEL-SEMANTIC-REVIEW-01 (WP1.0) — the person's cognitive-analysis consent (contract §4.2–4.3; OD-1, OD-8). The consent
- * TEXT is Product copy installed after the Copy Gate (none is installed yet: `currentVersion` is null); this service reads
- * the state and records the person's four acts. Each act is idempotent per command, recorded in the database in the same
- * transaction as the epoch that stops in-flight work (approval annex §4). The response carries no epoch and no internal id.
+ * INTEL-SEMANTIC-REVIEW-01 — the person's cognitive-analysis consent (contract §4.2–4.3; OD-1, OD-8; DEC-01). The state
+ * (0235) with the CURRENT installed text and the person's "Not now" (0252), and the person's acts: the four of 0235, "Not
+ * now" for the current version, and "delete everything QANDEEL understood about me, now" (0252 over 0237's consent
+ * erasure). Each act is idempotent per command, recorded in the database in the same transaction as the epoch that stops
+ * in-flight work (approval annex §4). The response carries no epoch and no internal id. With an empty catalogue `text` is
+ * null and `askNow` false: the transition state, in which no screen asks anything.
  */
 @Injectable()
 export class CognitiveConsentService {
   constructor(private readonly serverApi: SupabaseServiceRoleApiService) {}
 
   async state(userId: string) {
-    const row = await this.first<{ consent_state: string; consent_version: string | null; current_version: string | null; analysis_permitted: boolean;
-      knowledge_usable: boolean; erase_due_at: string | null }>('server_cognitive_consent_state_v1', { p_user_id: userId });
+    const row = await this.first<ViewRow>('server_cognitive_consent_view_v1', { p_user_id: userId });
     if (!row || !COGNITIVE_CONSENT_STATES.includes(row.consent_state as CognitiveConsentState)) throw unavailable();
     return {
       consentState: row.consent_state as CognitiveConsentState,
@@ -35,6 +59,9 @@ export class CognitiveConsentService {
       understandingActive: row.analysis_permitted === true,
       knowledgeInUse: row.knowledge_usable === true,
       erasureDueAt: row.erase_due_at,
+      erasure: row.erasure_state === null ? null : (ERASURE_OF_RUN[row.erasure_state] ?? null),
+      askNow: row.ask_now === true,
+      text: textOf(row),
     };
   }
 
@@ -54,6 +81,28 @@ export class CognitiveConsentService {
     throw unavailable();
   }
 
+  /** «لا أوافق الآن» / "Not now" for the current version (0252): not a consent act; the person is not asked again for it. */
+  async defer(userId: string, body: unknown) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid();
+    const value = body as Record<string, unknown>;
+    if (Object.keys(value).some((key) => key !== 'version') || typeof value.version !== 'string' || !VERSION.test(value.version)) throw invalid();
+    const row = await this.first<{ outcome: string }>('server_defer_cognitive_consent_v1', { p_user_id: userId, p_consent_version: value.version });
+    if (row?.outcome === 'DEFERRED' || row?.outcome === 'VERSION_NOT_CURRENT' || row?.outcome === 'NOT_ASKED') return { outcome: row.outcome };
+    throw unavailable();
+  }
+
+  /**
+   * "Delete everything QANDEEL understood about me", now (OD-1; 0252): the withdrawal (use stops at its commit) and 0237's
+   * consent erasure of it, begun in the same transaction. ERASED | ERASING (the worker completes it) | BLOCKED | NOT_GRANTED.
+   */
+  async eraseNow(userId: string, body: unknown) {
+    const { commandId } = parse(body, false);
+    const row = await this.first<{ outcome: string }>('server_erase_cognitive_understanding_now_v1', { p_user_id: userId, p_command_id: commandId });
+    if (row && ['ERASED', 'ERASING', 'BLOCKED', 'NOT_GRANTED'].includes(row.outcome)) return { outcome: row.outcome };
+    if (row?.outcome === 'COMMAND_CONFLICT') throw invalid();
+    throw unavailable();
+  }
+
   private async first<T>(name: string, body: Record<string, unknown>): Promise<T | undefined> {
     try {
       const rows = await this.serverApi.rpc<T[]>(name, body);
@@ -62,6 +111,18 @@ export class CognitiveConsentService {
       throw unavailable();
     }
   }
+}
+
+/**
+ * The installed text, only when the catalogue answered it whole and each language is exactly the text its stored
+ * SHA-256 names (the database computes and checks those digests itself; a text that does not match them is never shown).
+ */
+function textOf(row: ViewRow): CognitiveConsentTextView | null {
+  if (row.current_version === null) return null;
+  const { current_version: version, text_ar: ar, text_en: en, text_ar_sha256: arSha256, text_en_sha256: enSha256 } = row;
+  if (!VERSION.test(version) || typeof ar !== 'string' || typeof en !== 'string' || typeof arSha256 !== 'string' || typeof enSha256 !== 'string'
+    || !SHA256.test(arSha256) || !SHA256.test(enSha256) || sha256(ar) !== arSha256 || sha256(en) !== enSha256) throw unavailable();
+  return { version, ar, en, arSha256, enSha256 };
 }
 
 function parse(body: unknown, withVersion: boolean): { commandId: string; version: string } {
