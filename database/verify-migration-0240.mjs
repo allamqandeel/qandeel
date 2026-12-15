@@ -3,7 +3,7 @@
 //
 //   C0  catalogue: both tables default-deny, postgres-owned, no role privilege; the episodes registered ACCOUNT_CASCADE and
 //       cascading from the account, the conversation, the call and the turns; the derived-only guard, the evidence-form
-//       write fence (BEFORE INSERT), the one-row policy and its initial silence (30 min, EPISODE_V1); the derive and read
+//       write fence (BEFORE INSERT), the one-row policy and its silence in force (5 min, EPISODE_V1: 0240's initial 30 min, set to 5 by 0245, PO DEC-02); the derive and read
 //       functions service_role's only; no application role executes a cognition_private internal; OFF THE HOT PATH and
 //       NEVER A GATE: no trigger outside the episode tables and no function outside 0240's own family and 0237's two
 //       erasure functions reads the episodes; 0236's knowledge write fence still guards exactly its 32 relations; 0237's
@@ -47,6 +47,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { REACH_CALL_0249, REACH_OFF_0249, replayErasure0249Applied, voiceDeletionEnd0249 } from './isr-01-0246-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -59,8 +60,10 @@ const committedUsers = [];
 const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9240';
 let textInstalled = false;
 const MIN = 60_000;
-const SILENCE = 30 * MIN;
-const DEFAULT_REASON = 'INITIAL_CONSERVATIVE_DEFAULT';
+// ISR-01 DEC-02 (migration 0245): the silence in force is 5 minutes (0240 began at a conservative 30, flagged for the PO).
+// RE-ANCHORED by 0245 (was: 30 * MIN, 'INITIAL_CONSERVATIVE_DEFAULT'); every assertion below keeps its strength.
+const SILENCE = 5 * MIN;
+const DEFAULT_REASON = 'PO_DEC_02_FIVE_MINUTES';
 const T0 = Date.parse('2026-03-02T09:00:00.000Z');
 const at = (ms) => new Date(T0 + ms).toISOString();
 const iso = (d) => (d === null || d === undefined ? null : new Date(d).toISOString());
@@ -207,7 +210,7 @@ async function catalogue(report) {
     assert.deepEqual(await trig('cognition_private.guard_episode_record_v1()', 2 | 8 | 16), [TABLES[0]], 'derived-only: BEFORE UPDATE OR DELETE');
     assert.deepEqual(await trig('cognition_private.guard_episode_policy_v1()', 2 | 4 | 8), [TABLES[1]], 'the policy is one row');
     assert.deepEqual(await one('SELECT rule_version, silence_ms, reason FROM cognition_private.episode_policy'),
-      { rule_version: 'EPISODE_V1', silence_ms: SILENCE, reason: DEFAULT_REASON }, 'the initial silence: 30 minutes');
+      { rule_version: 'EPISODE_V1', silence_ms: SILENCE, reason: DEFAULT_REASON }, 'the silence in force: 5 minutes (DEC-02, 0245)');
     for (const fn of SERVER_FNS) {
       const p = await one(`SELECT has_function_privilege('service_role', $1, 'EXECUTE') s, has_function_privilege('authenticated', $1, 'EXECUTE') au,
                                   has_function_privilege('anon', $1, 'EXECUTE') an, p.prosecdef d, p.proconfig = ARRAY['search_path=""']::text[] cfg FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]);
@@ -291,6 +294,17 @@ async function rules(report) {
       [at(3000 + SILENCE - 1 + 3000 + SILENCE), 'SILENCE'], [at(lateAt + SILENCE), 'SILENCE'], [at(lateAt + SILENCE + 1 + SILENCE), 'SILENCE'],
     ], 'each boundary is the last activity + the silence');
     assert.ok(a1r && a2);
+    // DEC-02's boundary in whole seconds as well: a gap of 4:59 continues the run, 5:00 and 5:01 open a new one.
+    assert.equal(SILENCE, 5 * MIN, 'DEC-02: the silence is five minutes');
+    const t = await newSession(u);
+    const t1 = await turn(u, t, 0);
+    const t2 = await turn(u, t, 4 * MIN + 59_000);                           // gap 4:59: CONTINUES
+    const t3 = await turn(u, t, 4 * MIN + 59_000 + 5 * MIN);                 // gap 5:00: OPENS
+    const t4 = await turn(u, t, 4 * MIN + 59_000 + 5 * MIN + 5 * MIN + 1000); // gap 5:01: OPENS
+    assert.deepEqual((await pure(u, t)).map((e) => [e.ordinal, e.first_turn_id, e.last_turn_id, e.turn_count, iso(e.boundary_at), e.boundary_kind]), [
+      [1, t1, t2, 2, at(4 * MIN + 59_000 + 5 * MIN), 'SILENCE'], [2, t3, t3, 1, at(4 * MIN + 59_000 + 10 * MIN), 'SILENCE'],
+      [3, t4, t4, 1, at(4 * MIN + 59_000 + 15 * MIN + 1000), 'SILENCE'],
+    ], '4:59 continues, 5:00 opens, 5:01 opens');
     e2Session = { u, s, shapes: got };
   });
 
@@ -304,14 +318,15 @@ async function rules(report) {
       (e) => e.code === '55000', 'the policy is one row');
     await assert.rejects(q('DELETE FROM cognition_private.episode_policy'), (e) => e.code === '55000');
     try {
-      assert.deepEqual(await setSilence(10 * MIN), { outcome: 'CHANGED', silence_ms: 10 * MIN });
+      // RE-ANCHORED by 0245 (was: 10 min against 30): a shorter silence than the one in force, 2 min against 5.
+      assert.deepEqual(await setSilence(2 * MIN), { outcome: 'CHANGED', silence_ms: 2 * MIN });
       const out = await derive(u, s);
-      assert.equal(out.silence_ms, 10 * MIN);
+      assert.equal(out.silence_ms, 2 * MIN);
       const shorter = await stored(s);
-      assert.ok(shorter.every((e) => e.silence_ms === 10 * MIN), 'every row records the silence it was derived with');
-      assert.equal(shorter.length, 4, 'a gap of 30 min - 1 ms now splits the first run');
+      assert.ok(shorter.every((e) => e.silence_ms === 2 * MIN), 'every row records the silence it was derived with');
+      assert.equal(shorter.length, 4, 'a gap of 5 min - 1 ms now splits the first run');
       assert.deepEqual(shorter.map((e) => e.turn_count), [2, 2, 2, 1]);
-      assert.equal(iso(shorter[0].boundary_at), at(3000 + 10 * MIN));
+      assert.equal(iso(shorter[0].boundary_at), at(3000 + 2 * MIN));
       assert.equal(out.removed, 3, 'every row of the other silence is replaced');
     } finally { await restoreSilence(); }
     assert.equal((await derive(u, s)).silence_ms, SILENCE);
@@ -320,11 +335,15 @@ async function rules(report) {
 
   await report.section('E4 deterministic re-derivation: same evidence, same episodes - twice, after a loss, in another write order', async () => {
     const u = await person();
-    const timeline = [[0, 'x'], [4 * MIN, 'x'], [4 * MIN + 2 * SILENCE, 'v'], [4 * MIN + 2 * SILENCE + 10 * MIN, 'x']];
+    // RE-ANCHORED by 0245 (was: + 10 / 20 / 21 / 25 * MIN and 4 * MIN, fractions of the 30-minute silence): the same timeline
+    // in fractions of the silence in force (S/3, 2S/3), so every relation of the original holds (a gap under the silence, a
+    // call that starts before the run's silence ends: CALL_STARTED).
+    const third = SILENCE / 3;
+    const timeline = [[0, 'x'], [SILENCE / 2, 'x'], [SILENCE / 2 + 2 * SILENCE, 'v'], [SILENCE / 2 + 2 * SILENCE + third, 'x']];
     const build = async (order) => {
       const s = await newSession(u);
       for (const i of order) await exchange(u, s, timeline[i][0], { voice: timeline[i][1] === 'v' });
-      await call(u, s, { startMs: 4 * MIN + 2 * SILENCE + 20 * MIN, endMs: 4 * MIN + 2 * SILENCE + 25 * MIN, turnsAt: [4 * MIN + 2 * SILENCE + 21 * MIN] });
+      await call(u, s, { startMs: SILENCE / 2 + 2 * SILENCE + 2 * third, endMs: SILENCE / 2 + 2 * SILENCE + 2 * third + 5 * MIN, turnsAt: [SILENCE / 2 + 2 * SILENCE + 2 * third + MIN] });
       return s;
     };
     const s = await build([0, 1, 2, 3]);
@@ -351,16 +370,16 @@ async function rules(report) {
     // An open run that grows (a message within the silence of the last): replaced under the same id; the rest kept.
     const growing = await newSession(u);
     await exchange(u, growing, -3 * SILENCE);
-    const [open] = await exchange(u, growing, -10 * MIN);
+    const [open] = await exchange(u, growing, -third);
     await derive(u, growing);
     const before = await stored(growing);
     assert.equal(before.length, 2);
-    await exchange(u, growing, -2 * MIN);
+    await exchange(u, growing, -SILENCE / 15);
     const grown = await derive(u, growing);
     assert.deepEqual([grown.kept, grown.inserted, grown.removed], [1, 1, 1], 'only the open run is replaced');
     const after = await stored(growing);
     assert.deepEqual(after[0], before[0], 'the closed episode is untouched');
-    assert.deepEqual([after[1].id, after[1].turn_count, iso(after[1].boundary_at)], [open, 4, at(-2 * MIN + 3000 + SILENCE)]);
+    assert.deepEqual([after[1].id, after[1].turn_count, iso(after[1].boundary_at)], [open, 4, at(-SILENCE / 15 + 3000 + SILENCE)]);
   });
 
   await report.section('E5 interleaved written and voice messages are one run (counted apart); a Voice Note after the silence opens a new run', async () => {
@@ -531,12 +550,17 @@ async function coexistence(report) {
     const kept = await voiceConversation(u);
     assert.equal(await suppress(u, [gone]), 'SUPPRESSED');
     const end = await toEnd(await runOf(u, gone));
-    assert.equal(end.outcome, 'BLOCKED');
-    assert.deepEqual(end.residue_classes, ['VOICE']);
-    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_turns WHERE session_id = $1', [gone])).n), 6, 'the turns stay (held by the voice module)');
+    // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 the conversation's reach erases a voice
+    // conversation with no live call (ERASED, §4.4 row 2 / §4.6 s.8); the step this scenario proves still erases its own rows
+    // (N4 keeps the voice-held path and proves it). Every other assertion is unchanged.
+    const want = voiceDeletionEnd0249(await replayErasure0249Applied(rows));
+    assert.equal(end.outcome, want.outcome);
+    assert.deepEqual(end.residue_classes, want.residue);
+    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_turns WHERE session_id = $1', [gone])).n), 6 * want.stays, 'the turns stay (held by the voice module) - or, with 0246, are erased with the conversation');
     assert.equal(await count('session_id = $1', [gone]), 0, 'every episode of the deleted conversation is erased inside the gate');
     assert.equal(await count('session_id = $1', [kept]), 3, 'the other conversation keeps its own');
-    assert.deepEqual((await derive(u, gone)).outcome, 'DISCARDED_SUPPRESSED', 'a late derivation records nothing');
+    // (0246 re-anchor: an ERASED conversation no longer exists - a late derivation finds nothing.)
+    assert.deepEqual((await derive(u, gone)).outcome, want.stays ? 'DISCARDED_SUPPRESSED' : 'NOT_FOUND', 'a late derivation records nothing');
     assert.equal(await count('session_id = $1', [gone]), 0);
   });
   await report.section('X3 the 30-day consent erasure keeps the episodes (evidence, as it keeps the conversations)', async () => {
@@ -617,11 +641,13 @@ async function controls(report) {
         "    n := n + cognition_private.erase_where_v1('cognition_private.conversation_episodes',\n               format('session_id = ANY (%L::uuid[])', cognition_private.erasure_episode_sessions_v1(r)));\n", '');
       await rewrite('cognition_private.erasure_remaining_v1(cognition_private.erasure_runs)',
         '\n      OR EXISTS (SELECT 1 FROM cognition_private.conversation_episodes x\n                  WHERE x.session_id = ANY (cognition_private.erasure_episode_sessions_v1(p_run.id)))', '');
+      // DECLARED RE-ANCHOR (0246): the control stays on the voice-held path it was written for - 0246's reach removed too.
+      if (await replayErasure0249Applied(rows)) await rewrite('cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)', REACH_CALL_0249, REACH_OFF_0249);
       const [r] = await server('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run]);
       assert.equal(r.outcome, 'BLOCKED', 'without the edits the run finishes');
       assert.equal(await count('session_id = $1', [s]), 3, 'and the deleted conversation\'s episodes would remain');
     } finally { await q('ROLLBACK'); }
-    assert.equal((await toEnd(run)).outcome, 'BLOCKED');
+    assert.equal((await toEnd(run)).outcome, voiceDeletionEnd0249(await replayErasure0249Applied(rows)).outcome);
     assert.equal(await count('session_id = $1', [s]), 0, 'with the edits they are erased');
   });
   await report.section('N5 NEGATIVE CONTROL: the rule without the call boundary puts the call\'s turns into the written run', async () => {

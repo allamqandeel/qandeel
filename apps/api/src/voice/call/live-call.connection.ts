@@ -38,6 +38,25 @@ export const LIVE_CALL_ADMISSION = Object.freeze({
   maxQueuedAudioBytes: 512 * 1024,
 });
 
+/**
+ * ISR-01 DEC-02 (the Product Owner's Stage 1 completion decisions; the compatibility note
+ * docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_DEC02_CALL_SILENCE_COMPATIBILITY_v1.md): the live call
+ * ends after this much REAL two-sided silence, through the same server end as the 60-minute maximum (`SERVER_ENDED`, not at
+ * the maximum length): no new end reason, no new message, no notice. A governed server value, not a protocol limit:
+ * LIVE_CALL_LIMITS is frozen with the phone's twin and its document (a change there is a new protocol version), and the
+ * phone needs nothing of it (its approved STOPPED notice already answers a SERVER_ENDED before the maximum). It has
+ * nothing to do with LIVE_CALL_LIMITS.silenceTimeoutMs (no frame for 3 s: the connection is lost), which is unchanged.
+ */
+export const LIVE_CALL_CONVERSATION_SILENCE = Object.freeze({
+  /** Five minutes in which nobody is active (DEC-02). */
+  conversationSilenceEndMs: 300_000,
+  /**
+   * How often the clock reads the speech stream's state while it runs (a reading only). The end itself falls exactly at
+   * the silence's end: the last reading is armed for what is left.
+   */
+  conversationProbeMs: 1_000,
+});
+
 /** What a connection needs from its socket (the RFC 6455 gateway, or a test double). */
 export interface CallTransport {
   sendText(text: string): void;
@@ -220,6 +239,10 @@ export class LiveCallConnection {
   /** RECOVERY-01 Task 10: v4 was negotiated: all of v3, plus REPLY_RESUME (the reversible interruption). */
   private readonly v4: boolean;
   private marks: ClockMarkRegistration | null = null;
+  /** ISR-01 DEC-02: when the conversational-silence clock last started from zero (read while the call is ACTIVE here). */
+  private quietSince = 0;
+  /** ISR-01 DEC-02: the speech stream said ACTIVE at the clock's last reading (its end starts the clock from zero). */
+  private streamWasActive = false;
 
   constructor(
     private readonly transport: CallTransport,
@@ -340,6 +363,7 @@ export class LiveCallConnection {
       case 'PLAYOUT': {
         if (this.phase !== 'ACTIVE') return this.violation();
         if (this.repeated(message.msgId)) return;
+        this.conversationActivity(); // ISR-01 DEC-02: QANDEEL's reply is playing on the phone
         const verdict = this.speech
           ? await this.speech.playout({ callTurnIndex: message.callTurnIndex, chunkSeq: message.chunkSeq, playedMs: message.playedMs }).catch(() => 'IGNORED')
           : 'IGNORED';
@@ -350,6 +374,7 @@ export class LiveCallConnection {
         // S8B-05 CP4 (P4): QANDEEL's voice stops at once; the onset is recorded (or the command is late, P3) and ACKed.
         if (this.phase !== 'ACTIVE') return this.violation();
         if (this.repeated(message.msgId)) return;
+        this.conversationActivity(); // ISR-01 DEC-02: the person speaks over QANDEEL
         if (this.speech) await this.speech.bargeIn({ callTurnIndex: message.callTurnIndex, captureMs: message.captureMs }).catch(() => 'IGNORED');
         return this.ack(message.msgId);
       }
@@ -358,6 +383,7 @@ export class LiveCallConnection {
         // the previous exchange's Safety, so it is ACKed (or refused) when it settles, never blocking the uplink. One commit
         // per clientTurnId: a resend after a resume (its msgId already counted) is applied again and settles with the first.
         if (this.phase !== 'ACTIVE') return this.violation();
+        this.conversationActivity(); // ISR-01 DEC-02: a message typed during the call
         const msgId = message.msgId;
         if (!this.speech) {
           this.send({ type: 'REFUSED', reason: 'UNAVAILABLE', msgId });
@@ -446,6 +472,8 @@ export class LiveCallConnection {
     this.openMedia(tracks.recordingId, tracks);
     this.phase = 'ACTIVE';
     this.resumedGap = true;
+    // ISR-01 DEC-02: a reconnection is never silence; the clock starts from zero on the connection that holds the call.
+    this.conversationActivity();
     // QAN-BL-VOICE-09: the lease renewal reads the call's `endsAt` first, so the resumed STATE carries it: a connection that
     // resumes after T-1 gets no CALL_ENDING (each is sent only while ahead), and the phone's own trigger reads this one.
     this.armLease();
@@ -556,6 +584,8 @@ export class LiveCallConnection {
       this.openMedia(activated.recordingId, { userTrackEndMs: 0, userNextSegment: 0, qandeelTrackEndMs: 0, qandeelNextSegment: 0 });
       this.phase = 'ACTIVE';
       this.deps.signal('activate', 'success');
+      // ISR-01 DEC-02: the conversational-silence clock runs only while the call is ACTIVE (never while CONNECTING).
+      this.conversationActivity();
       // QAN-BL-VOICE-09: the lease renewal reads the call's `endsAt` first, so the ACTIVE STATE carries it.
       await this.renewLease();
       if (this.phase !== 'ACTIVE') return;
@@ -634,6 +664,7 @@ export class LiveCallConnection {
       canResumeReply: () => this.v4 && this.phase === 'ACTIVE',
       resumeReply: (callTurnIndex, fromChunkSeq) => this.sendReplyResume(callTurnIndex, fromChunkSeq),
       discloseAttention: (disclosure) => this.discloseAttention(disclosure),
+      conversationActivity: () => this.conversationActivity(),
     };
   }
 
@@ -732,6 +763,57 @@ export class LiveCallConnection {
       return;
     }
     this.arm('silence', LIVE_CALL_LIMITS.silenceTimeoutMs - idle, () => this.checkSilence());
+  }
+
+  /**
+   * ISR-01 DEC-02 — the conversational-silence clock (the compatibility note's definition, exactly). It runs only while the
+   * call is ACTIVE on this connection: never while CONNECTING, and never while RECONNECTING (the connection is gone; the
+   * next one that holds the call starts it from zero). Activity starts it again from zero:
+   *   - the person: recognised speech, partial or final (the speech stream's `conversationActivity`), a TEXT_TURN, a BARGE_IN;
+   *   - QANDEEL: reply audio sent (REPLY_AUDIO, REPLY_RESUME) or played (PLAYOUT);
+   *   - the speech stream saying ACTIVE (a reply generated or awaited, a turn waiting, a retry, a technical delay): the clock
+   *     is held at zero while it lasts, and starts from zero when it ends.
+   * Audio frames that carry no recognised speech are not activity; HEARING (sound the recognizer may still give words for)
+   * resets nothing, but no end is decided over it. HEARTBEAT, TOKEN_REFRESH, MARK_ECHO, MUTE and UNMUTE are not activity.
+   * The clock reads; it changes no turn, queue order, permit, endpointing or latency rule.
+   */
+  private conversationActivity(): void {
+    if (this.phase !== 'ACTIVE') return;
+    this.quietSince = this.deps.clock.now();
+    this.armConversationSilence();
+  }
+
+  private armConversationSilence(): void {
+    const { conversationSilenceEndMs, conversationProbeMs } = LIVE_CALL_CONVERSATION_SILENCE;
+    const left = this.quietSince + conversationSilenceEndMs - this.deps.clock.now();
+    this.arm('conversation-silence', left > 0 ? Math.min(conversationProbeMs, left) : conversationProbeMs, () => this.readConversationSilence());
+  }
+
+  /** Whether the silence has lasted its full length now, with nobody active and no sound still to be heard. */
+  private conversationSilent(): boolean {
+    const state = this.speech?.conversationState?.() ?? 'QUIET';
+    const now = this.deps.clock.now();
+    if (state === 'ACTIVE') {
+      this.streamWasActive = true;
+      this.quietSince = now;
+    } else if (this.streamWasActive) {
+      this.streamWasActive = false;
+      this.quietSince = now;
+    }
+    return state === 'QUIET' && now - this.quietSince >= LIVE_CALL_CONVERSATION_SILENCE.conversationSilenceEndMs;
+  }
+
+  private readConversationSilence(): void {
+    if (this.phase !== 'ACTIVE') return;
+    if (!this.conversationSilent()) return this.armConversationSilence();
+    this.enqueue(() => this.endForSilence());
+  }
+
+  /** In the connection's order: still silent once its turn comes, the call ends exactly as at its maximum length. */
+  private async endForSilence(): Promise<void> {
+    if (this.phase !== 'ACTIVE') return;
+    if (!this.conversationSilent()) return this.armConversationSilence();
+    return this.endByServer();
   }
 
   private armToken(deadline: number): void {
@@ -906,6 +988,7 @@ export class LiveCallConnection {
     if (!this.v4 || this.phase !== 'ACTIVE' || this.epoch === null) return false;
     if (this.transport.bufferedBytes > LIVE_CALL_LIMITS.maxOutboundBufferBytes) return false;
     this.transport.sendText(encodeServerMessageV4({ type: 'REPLY_RESUME', callTurnIndex, fromChunkSeq }));
+    this.conversationActivity(); // ISR-01 DEC-02: QANDEEL speaks again
     return true;
   }
 
@@ -914,6 +997,7 @@ export class LiveCallConnection {
     if (this.phase !== 'ACTIVE' || this.epoch === null) return;
     if (this.transport.bufferedBytes > LIVE_CALL_LIMITS.maxOutboundBufferBytes) return;
     this.transport.sendBinary(encodeReplyAudioFrame({ epoch: this.epoch, ...packet }));
+    this.conversationActivity(); // ISR-01 DEC-02: QANDEEL is sending its reply
   }
 
   private sendState(state: CallState): void {

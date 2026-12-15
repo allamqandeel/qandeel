@@ -1722,7 +1722,22 @@ jobs:
       # and two negative controls (the tombstone alone binds nothing; the cut-over).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 person deletion commands (0244) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:person-commands
-      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, DEC-11 / DEC-04 / DEC-12 (0245): a Memory FORGET and its suppression are
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, PO DEC-02 (0245): the episode silence is 5 minutes, set through
+      # 0240's own operator act - 4:59 continues, 5:00 and 5:01 open (written and Voice Notes), a call stays one episode (a
+      # 5-minute SERVER_ENDED call is not at its maximum length), the end of an episode is never the end of a topic (the topic,
+      # its Reading, Memory and knowledge items untouched; nothing outside 0240's family and 0237's erasure reads an episode,
+      # in the catalogue or the application), and two negative controls (an episode-ends-topic trigger; the silence at 30).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 episode silence 5 minutes (0245) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:episode-silence-5min
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, s1f (0246): the Replay and recording reach of a person's deletion
+      # (§4.6 step 8, §4.4 row 2) - the versions showing deleted content withdrawn at the command and by the erasure, rebuilt on
+      # the next opening; a deleted conversation's recordings, voice rows, Replays and exports erased through the existing
+      # media lifecycles (ERASED, no longer BLOCKED); every Replay / recording reader behind the read filter; the late-Replay
+      # fence; untouched Replays digest-equal; account erasure; eight negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Replay and recording erasure (0246) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:replay-recording-erasure
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1 completion, DEC-11 / DEC-04 / DEC-12 (provisional 0245, renumbered at integration;
+      # database/verify-migration-0245-forget-atomicity.mjs): a Memory FORGET and its suppression are
       # ONE transaction on every path (typed, spoken, the capture's) - the person's lock first, every later wait bounded below
       # deadlock_timeout with a whole retry, the deferred binding on the deletion records; invisible until the commit, then the
       # mark, the epoch and the erasure run with no worker; immediate exclusion on every reader (derived Readings and the 0243
