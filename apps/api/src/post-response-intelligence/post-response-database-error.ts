@@ -37,7 +37,7 @@ export async function postResponseDatabaseFailureOf(response: Response): Promise
     const body: unknown = await response.json();
     code = body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).code : undefined;
     // ISR-01 WP1.0 (0236): the write fence's refusal is a deterministic REFUSED; it also reaches the dispatcher's discard scope.
-    if (code === '55000') noteCognitionDiscardIdentity(code, (body as Record<string, unknown>).message);
+    noteCognitionDiscardIdentity(code, (body as Record<string, unknown>).message);
   } catch {
     code = undefined;
   }

@@ -290,39 +290,39 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition module wiring', () => {
   });
 });
 
-// ISR-01 WP1.0 (0236): the write fence's refusal (55000 COGNITION_KNOWLEDGE_DISCARDED), recognised wherever it surfaces.
+// ISR-01 WP1.0 (0236): the write fence's refusal (PT409 COGNITION_KNOWLEDGE_DISCARDED since 0268; 55000 before), recognised wherever it surfaces.
 describe('ISR-01 cognition discard', () => {
   it('the identity is exactly the code and the fixed message', () => {
-    expect(isCognitionDiscardIdentity('55000', 'COGNITION_KNOWLEDGE_DISCARDED')).toBe(true);
-    for (const [code, message] of [['55000', 'CALL_ANALYSIS_NOT_HOLDER'], ['40001', 'COGNITION_KNOWLEDGE_DISCARDED'], ['55000', undefined], [undefined, 'COGNITION_KNOWLEDGE_DISCARDED']]) {
+    expect(isCognitionDiscardIdentity('PT409', 'COGNITION_KNOWLEDGE_DISCARDED')).toBe(true);
+    for (const [code, message] of [['55000', 'COGNITION_KNOWLEDGE_DISCARDED'], ['PT409', 'CALL_ANALYSIS_NOT_HOLDER'], ['40001', 'COGNITION_KNOWLEDGE_DISCARDED'], ['55000', undefined], [undefined, 'COGNITION_KNOWLEDGE_DISCARDED']]) {
       expect(isCognitionDiscardIdentity(code, message)).toBe(false);
     }
     expect(new CognitionKnowledgeDiscardedError()).toMatchObject({ name: 'CognitionKnowledgeDiscardedError', message: 'COGNITION_KNOWLEDGE_DISCARDED' });
   });
 
   it('a note marks only its own scope; outside a scope it is a no-op; another refusal marks nothing', async () => {
-    noteCognitionDiscardIdentity('55000', 'COGNITION_KNOWLEDGE_DISCARDED');
+    noteCognitionDiscardIdentity('PT409', 'COGNITION_KNOWLEDGE_DISCARDED');
     expect(cognitionDiscardNoted()).toBe(false);
     const [one, two] = [{ discarded: false }, { discarded: false }];
     await Promise.all([
-      runInCognitionDiscardScope(one, async () => { await Promise.resolve(); noteCognitionDiscardIdentity('55000', 'COGNITION_KNOWLEDGE_DISCARDED'); expect(cognitionDiscardNoted()).toBe(true); }),
+      runInCognitionDiscardScope(one, async () => { await Promise.resolve(); noteCognitionDiscardIdentity('PT409', 'COGNITION_KNOWLEDGE_DISCARDED'); expect(cognitionDiscardNoted()).toBe(true); }),
       runInCognitionDiscardScope(two, async () => { await Promise.resolve(); noteCognitionDiscardIdentity('55000', 'CALL_ANALYSIS_NOT_HOLDER'); expect(cognitionDiscardNoted()).toBe(false); }),
     ]);
     expect([one.discarded, two.discarded]).toEqual([true, false]);
   });
 
-  it('the post-response classifier still answers REFUSED for any 55000, and notes the fence\'s refusal under the scope', async () => {
+  it('the post-response classifier still answers REFUSED for any 55000 or PT409, and notes the fence\'s refusal under the scope', async () => {
     const response = (body: unknown) => new Response(JSON.stringify(body), { status: 500, headers: { 'content-type': 'application/json' } });
     const scope = { discarded: false };
     await runInCognitionDiscardScope(scope, async () => {
       await expect(postResponseDatabaseFailureOf(response({ code: '55000', message: 'SOMETHING_ELSE' }))).resolves.toBe('REFUSED');
       expect(scope.discarded).toBe(false);
-      await expect(postResponseDatabaseFailureOf(response({ code: '55000', message: 'COGNITION_KNOWLEDGE_DISCARDED' }))).resolves.toBe('REFUSED');
+      await expect(postResponseDatabaseFailureOf(response({ code: 'PT409', message: 'COGNITION_KNOWLEDGE_DISCARDED' }))).resolves.toBe('REFUSED');
     });
     expect(scope.discarded).toBe(true);
     const other = { discarded: false };
     await runInCognitionDiscardScope(other, async () => {
-      await noteCognitionDiscardOfResponse(response({ code: '55000', message: 'COGNITION_KNOWLEDGE_DISCARDED' }));
+      await noteCognitionDiscardOfResponse(response({ code: 'PT409', message: 'COGNITION_KNOWLEDGE_DISCARDED' }));
       await noteCognitionDiscardOfResponse(new Response('not json', { status: 500 }));
     });
     expect(other.discarded).toBe(true);

@@ -664,7 +664,8 @@ async function verifyBehaviour(report) {
       [w.u, w.A.id, vector()]),
     };
     for (const [label, r] of Object.entries(late)) {
-      assert.ok(r && r.code === '55000' && /COGNITION_KNOWLEDGE_DISCARDED|COGNITION_ERASED_SUBJECT_CANNOT_RETURN/u.test(r.message), `${label}: the late result is refused (${r?.message})`);
+      // RE-ANCHORED by ISR-01 G2 (0268; a declared re-anchor): the fence refuses with PT409; the erased-subject guard keeps 55000.
+      assert.ok(r && ((r.code === 'PT409' && r.message === 'COGNITION_KNOWLEDGE_DISCARDED') || (r.code === '55000' && /COGNITION_ERASED_SUBJECT_CANNOT_RETURN/u.test(r.message))), `${label}: the late result is refused (${r?.message})`);
     }
     const opened = await tryOpen(w.u, w.s1);
     assert.notEqual(opened, 'OPENED', `a Replay of the deleted conversation is never opened (${opened})`);

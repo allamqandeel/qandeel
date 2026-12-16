@@ -127,7 +127,7 @@ async function discarded(work, outcome) {
   await q('ROLLBACK TO SAVEPOINT fence');
   await q('RELEASE SAVEPOINT fence');
   assert.ok(error, `the write fence refused (${outcome})`);
-  assert.equal(error.code, '55000', error.message);
+  assert.equal(error.code, 'PT409', error.message);
   assert.match(error.message, /COGNITION_KNOWLEDGE_DISCARDED/u);
   assert.equal(error.detail, outcome, 'the refusal states the fence outcome');
 }

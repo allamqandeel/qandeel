@@ -332,7 +332,11 @@ async function catalogue(report) {
   await report.section('C1 the present path reads no mode: every function reading a person\'s mode is the new path\'s', async () => {
     const readers = (await rows(`SELECT DISTINCT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                   WHERE p.prosrc ~ 'activation_modes|server_activation_mode_v1' ORDER BY 1`)).map((r) => r.f);
-    assert.deepEqual(readers, [...MODE_READERS, ...(await owedEvidenceInstalled() ? MODE_READERS_0252 : []), ...(await heldCompleteInstalled() ? MODE_READERS_0258 : [])].sort(),
+    assert.deepEqual(readers, [...MODE_READERS, ...(await owedEvidenceInstalled() ? MODE_READERS_0252 : []), ...(await heldCompleteInstalled() ? MODE_READERS_0258 : []),
+      // RE-ANCHORED by ISR-01 G2 (0262; a declared re-anchor): the reviewed operator repair writes through the person's revision
+      // path and reads the mode exactly as that writer does.
+      ...((await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['public.server_apply_reviewed_operator_repair_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

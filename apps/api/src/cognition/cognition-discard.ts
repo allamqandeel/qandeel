@@ -4,7 +4,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * INTEL-SEMANTIC-REVIEW-01 WP1.0 (migration 0236): the write fence's refusal, recognised wherever it surfaces.
  *
  * A late result that meets the fence (a deletion, a pause or a withdrawal since the work began) is refused in its own
- * committing transaction with SQLSTATE 55000 and the message COGNITION_KNOWLEDGE_DISCARDED; nothing was written. The
+ * committing transaction with SQLSTATE PT409 (migration 0268; 55000 before it) and the message COGNITION_KNOWLEDGE_DISCARDED;
+ * PostgREST answers PT409 with HTTP 409 Conflict, a controlled outcome, never a 500. Nothing was written. The
  * refusal is DETERMINISTIC - re-sending the work gives the same answer - so it is terminal: the caller records the
  * discarded outcome and never retries (a retry would only spend a provider call or a delivery on a known refusal).
  *
@@ -15,7 +16,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export const COGNITION_KNOWLEDGE_DISCARDED = 'COGNITION_KNOWLEDGE_DISCARDED';
 
 export function isCognitionDiscardIdentity(code: unknown, message: unknown): boolean {
-  return code === '55000' && message === COGNITION_KNOWLEDGE_DISCARDED;
+  return code === 'PT409' && message === COGNITION_KNOWLEDGE_DISCARDED;
 }
 
 export interface CognitionDiscardScope { discarded: boolean }

@@ -11,7 +11,8 @@
  *       NOT_GRANTED           «أوافق» / «لا أوافق الآن» — the person is asked again here (presentation rule) · delete all
  *                             the knowledge now, while QANDEEL holds some (DEC-17: no consent is needed to erase)
  *       VERSION_NOT_CURRENT   «أوافق» / «لا أوافق الآن» · withdraw · delete all the knowledge now
- *       WITHDRAWN             «أوافق» (renewal) · delete all the knowledge now, until it is erased; the erasure date
+ *       WITHDRAWN             delete all the knowledge now, until it is erased; the erasure date; then, one target height below,
+ *                             «أوافق» (renewal), which ignores a press within 1 s of the withdrawal or deletion (ISR-01 G2)
  *   - ISR-01 (DEC-17): while no text is installed (the transition) the text and the consent controls are absent, and only
  *     "delete all the knowledge now" is offered, while QANDEEL holds some understanding of the person (or its request is
  *     being carried out); a never-granted person's confirmation does not speak of a withdrawal.
@@ -20,7 +21,7 @@
  *     again (the same command).
  * Nothing is shown while the state cannot be read, nor in the transition when QANDEEL holds nothing of the person.
  */
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
 
 import { Control, MIN_TARGET, typeStyle, type ConversationPalette } from '../conversation';
@@ -35,6 +36,12 @@ export const CONSENT_SETTINGS_TEST_ID = 'qandeel-consent-settings';
 const ROW_START = 24;
 const ROW_END = 20;
 const BUSY_OPACITY = 0.6;
+/**
+ * ISR-01 G2 device round (PO 2026-12-17): «أوافق» is never under the finger that just withdrew or deleted. After a
+ * withdrawal or a deletion completes, a press on the renewal choice within this window is ignored (a tap-through or a
+ * double tap is never an agreement); the person agrees with a deliberate press afterwards.
+ */
+export const CONSENT_RENEWAL_SETTLE_MS = 1000;
 
 /** A day in the reader's language on the one locale authority's numeral policy (Gregorian); never throws. */
 export function consentDay(instant: string, language: ChromeLanguage): string {
@@ -93,6 +100,8 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
   const [confirming, setConfirming] = useState<Confirming>(null);
   // "Not now" here closes the question for this visit; opening the surface again asks again.
   const [declinedHere, setDeclinedHere] = useState(false);
+  // When the person's last withdrawal or deletion was answered (see CONSENT_RENEWAL_SETTLE_MS).
+  const lastConsequentialAt = useRef(0);
   const copy = cognitiveConsentCopy(language);
   const writing: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
   const view = state.view;
@@ -129,12 +138,22 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
           {body}
         </Text>
         {action(label, `${CONSENT_SETTINGS_TEST_ID}-confirm-${kind.toLowerCase()}-yes`, () => {
-          void run().then(() => setConfirming(null));
+          void run().then(() => { lastConsequentialAt.current = Date.now(); setConfirming(null); });
         })}
         {action(copy.cancel, `${CONSENT_SETTINGS_TEST_ID}-confirm-${kind.toLowerCase()}-cancel`, () => setConfirming(null))}
       </View>
     );
   };
+
+  // The person is asked (never granted, or a newer text): the choice leads. A renewal after a withdrawal: it follows.
+  const renewal = !asking && !renewing && view.text !== null && view.state === 'WITHDRAWN';
+  const settled = () => Date.now() - lastConsequentialAt.current >= CONSENT_RENEWAL_SETTLE_MS;
+  const choice = (
+    <ConsentChoice copy={copy} language={language} palette={palette} busy={busy} testID={`${CONSENT_SETTINGS_TEST_ID}-choice`}
+      showDecline={asking && !declinedHere}
+      onAccept={() => { if (!busy && settled()) void controller.agree(); }}
+      onDecline={() => { if (!busy) { setDeclinedHere(true); void controller.notNow(); } }} />
+  );
 
   return (
     <View testID={CONSENT_SETTINGS_TEST_ID} style={{ paddingTop: 16, paddingBottom: 8 }}>
@@ -151,12 +170,7 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
           {copy.failed}
         </Text>
       ) : null}
-      {asking || renewing || (view.text !== null && view.state === 'WITHDRAWN') ? (
-        <ConsentChoice copy={copy} language={language} palette={palette} busy={busy} testID={`${CONSENT_SETTINGS_TEST_ID}-choice`}
-          showDecline={asking && !declinedHere}
-          onAccept={() => { if (!busy) void controller.agree(); }}
-          onDecline={() => { if (!busy) { setDeclinedHere(true); void controller.notNow(); } }} />
-      ) : null}
+      {asking || renewing ? choice : null}
       {confirming !== null ? confirm(confirming) : (
         <View style={{ paddingTop: 8 }}>
           {canPause ? action(copy.pause, `${CONSENT_SETTINGS_TEST_ID}-pause`, () => void controller.pause()) : null}
@@ -165,6 +179,10 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
           {canErase && !erased ? action(copy.erase, `${CONSENT_SETTINGS_TEST_ID}-erase`, () => setConfirming('ERASE')) : null}
         </View>
       )}
+      {/* ISR-01 G2: the renewal after a withdrawal comes AFTER the remaining actions, one target height apart, so it never
+          takes the place of the control the person just used (the withdrawal's confirm, the deletion's entry). */}
+      {renewal ? <View testID={`${CONSENT_SETTINGS_TEST_ID}-renewal-gap`} style={{ height: MIN_TARGET }} /> : null}
+      {renewal ? choice : null}
     </View>
   );
 }

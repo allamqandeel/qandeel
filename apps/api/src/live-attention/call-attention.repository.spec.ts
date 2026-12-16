@@ -10,7 +10,7 @@ describe('CallAttentionRepository.record and the write fence (ISR-01 WP1.0)', ()
   const repo = (rpc: jest.Mock) => new CallAttentionRepository({ rpc } as never);
 
   it('a refused evaluation answers FENCED (the tracker stops the lane): nothing written, never re-evaluated', async () => {
-    const rpc = jest.fn().mockRejectedValue(new DataApiError(500, { databaseCode: '55000', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' }));
+    const rpc = jest.fn().mockRejectedValue(new DataApiError(409, { databaseCode: 'PT409', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' }));
     await expect(repo(rpc).record(input)).resolves.toEqual({ outcome: 'FENCED', accountedToClockMs: null, firstEventSeq: null, lastEventSeq: null });
     expect(rpc).toHaveBeenCalledTimes(1);
   });

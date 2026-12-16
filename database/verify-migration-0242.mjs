@@ -264,11 +264,18 @@ async function catalogue(report) {
       'cognition_private.validate_understanding_revision_v1()', 'server_read_understanding_as_of_v1(uuid,uuid[],uuid,integer)',
       'server_read_understanding_current_v1(uuid,uuid[])', 'server_record_understanding_revision_v1(uuid,jsonb)',
       // RE-ANCHORED by ISR-01 WP1.1 (0253): the readers are re-pointed there, by its declared list (isr-01-0253-anchor.mjs).
-      ...(await readers0253Applied(rows) ? LEDGER_READERS_ADDED_0253 : [])].sort(),
+      ...(await readers0253Applied(rows) ? LEDGER_READERS_ADDED_0253 : []),
+      // RE-ANCHORED by ISR-01 G2 (0262): the reviewed operator repair writes and reads the ledger through the person's own
+      // revision path (0262's server_apply_reviewed_operator_repair_v1); declared here once 0262 is applied.
+      ...((await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
-    assert.deepEqual(modeReaders, ['server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writer reads a mode; the projections never do (§9.3)');
+    // RE-ANCHORED by ISR-01 G2 (0262): the reviewed operator repair is a second WRITER of the ledger and reads the mode as
+    // the person's writer does; still no projection reads one.
+    const repair0262 = (await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok;
+    assert.deepEqual(modeReaders, [...(repair0262 ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : []), 'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }
 
@@ -467,7 +474,7 @@ async function fences(report) {
     assert.equal(await suppress(u, 'THREAD', [t.id]), 'SUPPRESSED');
     assert.equal((await revise(u, { threadId: t.id, nameText: 'اسم' })).outcome, 'DISCARDED_SUPPRESSED');
     await refusedDirect(`INSERT INTO cognition_private.understanding_revisions (id, user_id, revision_kind, author, reason_code, thread_id, name_text)
-        VALUES (gen_random_uuid(), $1, 'NAME', 'PERSON', 'VERIFY_0242', $2, 'x')`, [u, t.id], (e) => e.code === '55000', 'a direct insert is refused too');
+        VALUES (gen_random_uuid(), $1, 'NAME', 'PERSON', 'VERIFY_0242', $2, 'x')`, [u, t.id], (e) => e.code === 'PT409' && e.message === 'COGNITION_KNOWLEDGE_DISCARDED', 'a direct insert is refused too (0268: the fence controlled PT409)');
     const current = await server('SELECT * FROM public.server_read_understanding_current_v1($1, $2)', [u, [t.id, t2.id]]);
     assert.deepEqual(current.map((r) => r.thread_id), [t2.id], 'the deleted topic is never read');
     const asOf = await server('SELECT * FROM public.server_read_understanding_as_of_v1($1, $2, $3, 1)', [u, [t.id, t2.id], s]);

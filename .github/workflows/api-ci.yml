@@ -1892,6 +1892,10 @@ jobs:
       # erasure coverage census (ACCOUNT_CASCADE); 0169's A08 holds again.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 disclosure erasure coverage (0267) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:disclosure-erasure-coverage
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 device round (0268): the write fence's refusal is a controlled outcome - SQLSTATE PT409,
+      # HTTP 409 on the Data API, never a 55000 answered with HTTP 500; every absorber of the refusal catches PT409.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 discard controlled outcome (0268) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:discard-controlled-outcome
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

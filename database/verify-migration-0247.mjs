@@ -361,7 +361,7 @@ async function scenarios(report) {
     assert.equal((await lateWrite(exec, x.u, x.mB)).refused, false, 'control: before the command the write proceeds');
     assert.equal(await del(x.u, 'SESSION', x.A), 'DELETED');
     const late = await lateWrite(exec, x.u, x.mB);
-    assert.deepEqual([late.refused, late.code], [true, '55000']);
+    assert.deepEqual([late.refused, late.code], [true, 'PT409']);
     assert.match(late.message, /COGNITION_KNOWLEDGE_DISCARDED/u, 'the epoch the work began with is stale: the late result is discarded');
   });
 
@@ -443,7 +443,7 @@ async function scenarios(report) {
     const [fresh] = await units(x.u, x.B, ['USER']);
     const exec = await execution(x.u, x.B, fresh.turn);
     const w = await lateWrite(exec, x.u, x.mA);
-    assert.deepEqual([w.refused, w.code, w.detail], [true, '55000', 'DISCARD_SUPPRESSED'], 'a new write naming A\'s Memory is refused');
+    assert.deepEqual([w.refused, w.code, w.detail], [true, 'PT409', 'DISCARD_SUPPRESSED'], 'a new write naming A\'s Memory is refused');
     const run = await runOf(x.u, 'SESSION', x.A);
     assert.equal(await workerErases(run.id), 'ERASED');
     const retained = await rows(`SELECT kind, id FROM cognition_private.erasure_run_subjects WHERE run_id = $1 AND kind IN ('THREAD', 'READING', 'MEMORY', 'SESSION_EVIDENCE')`, [run.id]);

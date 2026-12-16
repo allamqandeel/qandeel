@@ -88,7 +88,7 @@ async function refused(work, detail = 'DISCARD_LEGACY_WRITER_STOPPED') {
   let error = null;
   try { await work(); } catch (e) { error = e; }
   await q('ROLLBACK').catch(() => undefined);
-  assert.deepEqual([error?.code, error?.message, error?.detail], ['55000', 'COGNITION_KNOWLEDGE_DISCARDED', detail], `refused with 0236's identity (${detail})`);
+  assert.deepEqual([error?.code, error?.message, error?.detail], ['PT409', 'COGNITION_KNOWLEDGE_DISCARDED', detail], `refused with 0236's identity (${detail})`);
 }
 /** In-place disablement for a negative control: the live definition rewritten inside the caller's transaction. */
 async function rewrite(fn, from, to) {
@@ -528,7 +528,7 @@ async function held(report) {
       [{ role: 'USER', status: 'COMPLETED' }, { role: 'ASSISTANT', status: 'COMPLETED' }], 'the turn and QANDEEL\'s reply are committed');
     let error = null;
     try { await commitExchange(e); } catch (x) { error = x; }
-    assert.deepEqual([error?.code, error?.message], ['55000', 'COGNITION_KNOWLEDGE_DISCARDED'], 'the identity the API recognises (isCognitionDiscardIdentity): terminal, never retried');
+    assert.deepEqual([error?.code, error?.message], ['PT409', 'COGNITION_KNOWLEDGE_DISCARDED'], 'the identity the API recognises (isCognitionDiscardIdentity): terminal, never retried');
     await commitExchange(e, { uncertain: true });
     assert.deepEqual(await leftBy(e), { turns: 2, units: 2, interpretations: 0, uncertain: 2 }, 'the provider-free completion: the units are evidence');
   });

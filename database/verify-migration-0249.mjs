@@ -499,7 +499,7 @@ async function immediate(report) {
     assert.deepEqual(await retrievable(u, items), [other, alsoOther].sort(), 'the unified retrieval (0243 knowledge_embeddings) drops the Memory and the Reading resting on it');
     // Late results: refused.
     const late = await probeWrite(inFlight, u, 'memory_retrieval_terms', 'memory_id', m);
-    assert.deepEqual([late.refused, late.code, late.detail], [true, '55000', 'DISCARD_CONSENT_CHANGED'], 'the in-flight analysis of an earlier turn is refused (its epoch)');
+    assert.deepEqual([late.refused, late.code, late.detail], [true, 'PT409', 'DISCARD_CONSENT_CHANGED'], 'the in-flight analysis of an earlier turn is refused (its epoch)');
     const lateOther = await probeWrite(inFlight, u, 'memory_retrieval_terms', 'memory_id', other);
     assert.equal(lateOther.refused, true, 'any late result of work begun before the FORGET is refused (0236, conservative)');
     const after = await userTurn(u, s);
@@ -593,7 +593,7 @@ async function races(report) {
       assert.equal((await clock).ok, true);
       await b.query('SAVEPOINT w');
       const write = await settle(fencedWrite(b, inFlight, u, other));
-      assert.deepEqual([write.ok, write.code, write.detail], [false, '55000', 'DISCARD_CONSENT_CHANGED'], 'the late result is refused');
+      assert.deepEqual([write.ok, write.code, write.detail], [false, 'PT409', 'DISCARD_CONSENT_CHANGED'], 'the late result is refused'); // 0268: the fence's controlled PT409
     } finally { await b.query('ROLLBACK'); }
     assert.equal((await marksOf(u)).length, 1, 'the FORGET bound');
   });

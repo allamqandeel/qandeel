@@ -356,7 +356,7 @@ test('the typed database error transport is additive, bounded, opaque, and sourc
   // lock_timeout (an attempt that gave way wrote nothing) - retried at most three times; every other refusal, and the
   // last attempt's, is rethrown unchanged and never surfaced, under the same rule.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, migration 0236, 2026-12-15; a declared re-anchor): the live call's
-  // attention repository reads it ONCE, for exactly one typed refusal - 55000 with the message COGNITION_KNOWLEDGE_DISCARDED,
+  // attention repository reads it ONCE, for exactly one typed refusal - PT409 (0268; 55000 before) with the message COGNITION_KNOWLEDGE_DISCARDED,
   // the 0236 write fence's terminal refusal, compared exactly through isCognitionDiscardIdentity - as the evaluation's FENCED
   // outcome (nothing was written); every other refusal is rethrown unchanged and never surfaced, under the same rule.
   // The list stays exact: any further production reader fails here.)
@@ -375,7 +375,7 @@ test('the typed database error transport is additive, bounded, opaque, and sourc
   assert.equal((callAttention.match(/readDataApiUpstreamIdentity\(/gu) ?? []).length, 1, 'the call attention repository reads the identity once');
   assert.match(callAttention, /const identity = error instanceof DataApiError \? readDataApiUpstreamIdentity\(error\) : null;\n\s+if \(identity && isCognitionDiscardIdentity\(identity\.databaseCode, identity\.databaseMessage\)\) \{\n\s+return \{ outcome: 'FENCED', accountedToClockMs: null, firstEventSeq: null, lastEventSeq: null \};\n\s+\}\n\s+throw error;/u,
     'it recognises exactly the one typed fence refusal and rethrows everything else');
-  assert.match(read('apps/api/src/cognition/cognition-discard.ts'), /return code === '55000' && message === COGNITION_KNOWLEDGE_DISCARDED;/u, 'the fence refusal is compared exactly, code and message');
+  assert.match(read('apps/api/src/cognition/cognition-discard.ts'), /return code === 'PT409' && message === COGNITION_KNOWLEDGE_DISCARDED;/u, 'the fence refusal is compared exactly, code and message');
   assert.equal((callAttention.match(/databaseMessage/gu) ?? []).length, 1, 'the message is compared once and never used otherwise');
   assert.doesNotMatch(callAttention, /console\.|Logger|\$\{/u, 'the raw identity is never logged or interpolated');
   const liveNote = stripComments(read('apps/api/src/voice/live-note/live-voice-note.repository.ts'));

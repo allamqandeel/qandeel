@@ -144,7 +144,7 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
           return [{ user_id: A, hypothesis_id: H(1), embedding_text: 'reading', content_sha256: SHA }, { user_id: B, hypothesis_id: H(2), embedding_text: 'reading', content_sha256: SHA }];
         }
         records.push(String(body.p_user_id));
-        if (body.p_user_id === A) throw Object.assign(new Error('COGNITION_KNOWLEDGE_DISCARDED'), { code: '55000' });
+        if (body.p_user_id === A) throw Object.assign(new Error('COGNITION_KNOWLEDGE_DISCARDED'), { code: 'PT409' });
         return 1;
       }) as ReadingEmbeddingIndexRpc['rpc'],
     };

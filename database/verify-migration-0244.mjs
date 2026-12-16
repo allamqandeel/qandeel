@@ -184,10 +184,10 @@ async function scenarios(report) {
     // Immediate exclusion from the command's commit: work that began before (and work that begins after) is refused.
     const lateOld = await lateWrite(early, u, m);
     assert.equal(lateOld.refused, true, 'a late write of work begun before the command is refused');
-    assert.equal(lateOld.code, '55000'); assert.match(lateOld.message, /COGNITION_KNOWLEDGE_DISCARDED/u);
+    assert.equal(lateOld.code, 'PT409'); assert.match(lateOld.message, /COGNITION_KNOWLEDGE_DISCARDED/u);
     const after = await userTurn(u, s);
     const fresh = await lateWrite(await execution(u, s, after), u, m);
-    assert.deepEqual([fresh.refused, fresh.code, fresh.detail], [true, '55000', 'DISCARD_SUPPRESSED'], 'work begun after the command meets the mark itself');
+    assert.deepEqual([fresh.refused, fresh.code, fresh.detail], [true, 'PT409', 'DISCARD_SUPPRESSED'], 'work begun after the command meets the mark itself');
     assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'MEMORY', [m, kept]), [kept], 'the read filter drops it (use)');
     assert.deepEqual(await filter('server_cognition_suppression_filter_v1', u, 'MEMORY', [m, kept]), [kept], 'and the owner\'s own view drops it');
     assert.deepEqual((await pending()).filter((p) => p.user_id === u), [], 'nothing pending');

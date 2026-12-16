@@ -112,7 +112,7 @@ async function refusedWith(work, code, message, detail = undefined) {
   assert.ok(error, `refused (${message})`);
   assert.deepEqual([error.code, error.message, ...(detail === undefined ? [] : [error.detail])], [code, message, ...(detail === undefined ? [] : [detail])], error.message);
 }
-const stopped = (work) => refusedWith(work, '55000', 'COGNITION_KNOWLEDGE_DISCARDED', 'DISCARD_LEGACY_WRITER_STOPPED');
+const stopped = (work) => refusedWith(work, 'PT409', 'COGNITION_KNOWLEDGE_DISCARDED', 'DISCARD_LEGACY_WRITER_STOPPED');
 /** In-place disablement for a negative control: the live definition rewritten inside the caller's transaction. */
 async function rewrite(fn, from, to) {
   const body = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;

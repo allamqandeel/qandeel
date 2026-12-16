@@ -419,7 +419,7 @@ async function modesAndFences(report) {
     assert.deepEqual(await work(f.u), [], 'no work is offered under a pause');
     await assert.rejects(replicaFree(() => q(`INSERT INTO ${TABLE} (user_id, item_kind, item_id, memory_id, embedding_model, dimensions, text_format, content_sha256, embedding)
         VALUES ($1, 'MEMORY_ITEM', $2, $2, $3, $4, 1, $5, $6::real[]::extensions.vector)`, [f.u, f.M3, MODEL, DIMS, sha('m3'), vec(0.1)])),
-    (e) => e.code === '55000' && /COGNITION_KNOWLEDGE_DISCARDED/u.test(e.message), 'a direct insert under a pause meets 0236\'s trigger');
+    (e) => e.code === 'PT409' && /COGNITION_KNOWLEDGE_DISCARDED/u.test(e.message), 'a direct insert under a pause meets 0236\'s trigger');
     assert.equal((await command('server_withdraw_cognitive_consent_v1', f.u)).rows[0].outcome, 'WITHDRAWN');
     assert.deepEqual(await search(f.u, { terms: ['alpha', 'beta'], thread: f.T }), [], 'a withdrawal: nothing is supplied');
   });
@@ -558,7 +558,7 @@ async function controls(report) {
     try {
       await rewrite(WRITER, "  IF v_fence <> 'PROCEED' THEN\n", '  IF false THEN\n');
       await q('SAVEPOINT trig');
-      await assert.rejects(record(u, 'READING', r, vec(0.9), { digest, epoch }), (e) => e.code === '55000', 'the trigger alone still refuses');
+      await assert.rejects(record(u, 'READING', r, vec(0.9), { digest, epoch }), (e) => e.code === 'PT409', 'the trigger alone still refuses');
       await q('ROLLBACK TO SAVEPOINT trig');
       await q(`ALTER TABLE ${TABLE} DISABLE TRIGGER cognition_knowledge_embeddings_cognition_fence`);
       assert.equal(await record(u, 'READING', r, vec(0.9), { digest, epoch }), 'RECORDED', 'weakened twice: the deleted Reading\'s vector is recorded');

@@ -188,13 +188,13 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
   });
 
   it('47d. ISR-01 WP1.0 (0236): the write fence\'s refusal (55000 COGNITION_KNOWLEDGE_DISCARDED) is typed on both commits; any other text under 55000 is not', async () => {
-    const discard = new DataApiError(500, { databaseCode: '55000', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' });
+    const discard = new DataApiError(409, { databaseCode: 'PT409', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' });
     await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(discard))).commitFinalizedExchangeWithFullSemanticChain(REQUEST))
       .rejects.toBeInstanceOf(CognitionKnowledgeDiscardedError);
     const half = { ...REQUEST, units: [], callId: 'c', callTurnIndex: 1, half: 'USER', sourceTurnId: 't', batchId: 'b' } as unknown as CommitCallHalfWithFullSemanticChainRequest;
     await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(discard))).commitCallHalfWithFullSemanticChain(half))
       .rejects.toBeInstanceOf(CognitionKnowledgeDiscardedError);
-    for (const other of [new DataApiError(500, { databaseCode: '55000', databaseMessage: 'wrapped: COGNITION_KNOWLEDGE_DISCARDED' }), new DataApiError(500, { databaseCode: '22023', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' })]) {
+    for (const other of [new DataApiError(409, { databaseCode: 'PT409', databaseMessage: 'wrapped: COGNITION_KNOWLEDGE_DISCARDED' }), new DataApiError(500, { databaseCode: '22023', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' })]) {
       await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(other))).commitFinalizedExchangeWithFullSemanticChain(REQUEST)).rejects.toBe(other);
     }
   });

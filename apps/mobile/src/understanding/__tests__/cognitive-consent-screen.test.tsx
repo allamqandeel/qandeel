@@ -18,7 +18,7 @@ import {
   CONSENT_SCREEN_TEST_ID, CONSENT_SETTINGS_TEST_ID, CognitiveConsentScreen, UnderstandingSurface, cognitiveConsentCopy, consentScreenPlaceAllows, consentScreenShown,
   createCognitiveConsentController, createUnderstandingController,
 } from '..';
-import { consentDay } from '../CognitiveConsentSection';
+import { CONSENT_RENEWAL_SETTLE_MS, consentDay } from '../CognitiveConsentSection';
 
 jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({
   ...jest.requireActual<object>('react-native/Libraries/ReactNative/RendererProxy'),
@@ -370,7 +370,21 @@ describe.each(['ar', 'en'] as const)('%s — the management on the Understanding
     expect(view.getByTestId(`${S}-erase`)).toBeTruthy();
     expect(view.queryByTestId(`${S}-withdraw`)).toBeNull();
     expect(view.queryByTestId(`${S}-choice-decline`)).toBeNull();
+    // ISR-01 G2 (PO 2026-12-17): the renewal never takes the place of the control just used - it follows the remaining
+    // actions, one target height below them - and a press within the settle window of the withdrawal is no agreement.
+    const order = JSON.stringify(view.toJSON() ?? null);
+    expect(order.indexOf(`"${S}-erase"`)).toBeLessThan(order.indexOf(`"${S}-renewal-gap"`));
+    expect(order.indexOf(`"${S}-renewal-gap"`)).toBeLessThan(order.indexOf(`"${S}-choice"`));
     await press(view, `${S}-choice-accept`);
+    expect(fake.calls.map((c) => c.act)).toEqual(['withdraw']);
+    expect(state(view)).toBe(copy.stateWithdrawn(consentDay('2027-01-14T10:00:00Z', language)));
+    const later = Date.now() + CONSENT_RENEWAL_SETTLE_MS;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await press(view, `${S}-choice-accept`);
+    } finally {
+      clock.mockRestore();
+    }
     expect(state(view)).toBe(copy.stateOn);
   });
 

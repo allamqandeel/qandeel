@@ -474,7 +474,7 @@ async function legacy(report) {
     const stoppedNow = async (work) => {
       let error = null;
       try { await work(); } catch (e) { error = e; }
-      assert.deepEqual([error?.code, error?.message, error?.detail], ['55000', 'COGNITION_KNOWLEDGE_DISCARDED', 'DISCARD_LEGACY_WRITER_STOPPED'],
+      assert.deepEqual([error?.code, error?.message, error?.detail], ['PT409', 'COGNITION_KNOWLEDGE_DISCARDED', 'DISCARD_LEGACY_WRITER_STOPPED'],
         'ACTIVE: the present writer is stopped (0252)');
     };
     const run = async (mode) => {
