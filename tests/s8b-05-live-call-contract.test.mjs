@@ -209,7 +209,76 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // reply intents ledger, follows 0232; the window grows by that one name (44 -> 45).
   // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12; a declared re-anchor): exactly 0234, the permanent voice messages,
   // follows 0233; the window grows by that one name (45 -> 46).
-  assert.deepEqual(migrations.slice(-46), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (cognitive consent foundation, 2026-12-14; a declared re-anchor): exactly
+  // 0235 follows 0234; the window grows by that one name (46 -> 47).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (immediate-exclusion fences, 2026-12-15; a declared re-anchor): exactly
+  // 0236 follows 0235; the window grows by that one name (47 -> 48).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (erasure, 2026-12-15; a declared re-anchor): exactly
+  // 0237 follows 0236; the window grows by that one name (48 -> 49).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (evidence & ownership, 2026-12-15; a declared re-anchor): exactly
+  // 0238 follows 0237; the window grows by that one name (49 -> 50).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (unit hearing confidence, 2026-12-15; a declared re-anchor): exactly
+  // 0239 follows 0238; the window grows by that one name (50 -> 51).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (episodes, 2026-12-15; a declared re-anchor): exactly
+  // 0240 follows 0239; the window grows by that one name (51 -> 52).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (activation hold, 2026-12-15; a declared re-anchor): exactly
+  // 0241 follows 0240; the window grows by that one name (52 -> 53).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (revision ledger, 2026-12-15; a declared re-anchor): exactly
+  // 0242 follows 0241; the window grows by that one name (53 -> 54).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (unified retrieval, 2026-12-15; a declared re-anchor): exactly
+  // 0243 follows 0242; the window grows by that one name (54 -> 55).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (person commands, 2026-12-15; a declared re-anchor): exactly
+  // 0244 follows 0243; the window grows by that one name (55 -> 56).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (episode silence 5 min, 2026-12-15; a declared re-anchor): exactly
+  // 0245 follows 0244; the window grows by that one name (56 -> 57).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (Replay and recording reach, 2026-12-15; a declared re-anchor): exactly
+  // 0246 follows 0245; the window grows by that one name (57 -> 58).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (person deletion routes, 2026-12-15; a declared re-anchor): exactly
+  // 0247 follows 0246; the window grows by that one name (58 -> 59).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (erasure re-arm after a call, 2026-12-15; a declared re-anchor): exactly
+  // 0248 follows 0247; the window grows by that one name (59 -> 60).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (FORGET atomicity, 2026-12-15; a declared re-anchor): exactly
+  // 0249 follows 0248; the window grows by that one name (60 -> 61).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (consent surface, 2026-12-15; a declared re-anchor): exactly
+  // 0250 follows 0249; the window grows by that one name (61 -> 62).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (unified retrieval consumer, 2026-12-15; a declared re-anchor): exactly
+  // 0251 follows 0250; the window grows by that one name (62 -> 63).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (HELD semantics, 2026-12-15; a declared re-anchor): exactly
+  // 0252 follows 0251; the window grows by that one name (63 -> 64).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (revision readers, 2026-12-15; a declared re-anchor): exactly
+  // 0253 follows 0252; the window grows by that one name (64 -> 65).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (public Replay erasure, 2026-12-15; a declared re-anchor): exactly
+  // 0254 follows 0253; the window grows by that one name (65 -> 66).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (sensitive inference, 2026-12-15; a declared re-anchor): exactly
+  // 0255 follows 0254; the window grows by that one name (66 -> 67).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (knowledge identity, 2026-12-15; a declared re-anchor): exactly
+  // 0256 follows 0255; the window grows by that one name (67 -> 68).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (provider binding, 2026-12-15; a declared re-anchor): exactly
+  // 0257 follows 0256; the window grows by that one name (68 -> 69).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (HELD complete, 2026-12-15; a declared re-anchor): exactly
+  // 0258 follows 0257; the window grows by that one name (69 -> 70).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (set-based bar, 2026-12-15; a declared re-anchor): exactly
+  // 0259 follows 0258; the window grows by that one name (70 -> 71).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (provider refusal, 2026-12-15; a declared re-anchor): exactly
+  // 0260 follows 0259; the window grows by that one name (71 -> 72).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (voice consent V5, 2026-12-15; a declared re-anchor): exactly
+  // 0261 follows 0260; the window grows by that one name (72 -> 73).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (derived bar and reviewed repair, 2026-12-15; a declared re-anchor): exactly
+  // 0262 follows 0261; the window grows by that one name (73 -> 74).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (topic derived bar, 2026-12-15; a declared re-anchor): exactly
+  // 0263 follows 0262; the window grows by that one name (74 -> 75).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (resume consent, 2026-12-15; a declared re-anchor): exactly
+  // 0264 follows 0263; the window grows by that one name (75 -> 76).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (provider disclosures, 2026-12-15; a declared re-anchor): exactly
+  // 0265 follows 0264; the window grows by that one name (76 -> 77).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (projection direct path, 2026-12-15; a declared re-anchor): exactly
+  // 0266 follows 0265; the window grows by that one name (77 -> 78).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (disclosure erasure coverage, 2026-12-15; a declared re-anchor): exactly
+  // 0267 follows 0266; the window grows by that one name (78 -> 79).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 device round (discard controlled outcome, 2026-12-17; a declared
+  // re-anchor): exactly 0268 follows 0267; the window grows by that one name (79 -> 80). RE-ANCHORED again by its Stage 1
+  // closure (provider disclosure install, 2026-12-17; declared): exactly 0269 follows 0268 (80 -> 81).
+  assert.deepEqual(migrations.slice(-81), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -249,7 +318,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0228, Task 6 D, CANDIDATE): memory compound coverage and the corrected label.
     '0228_cross_topic_knowledge_links_01_memory_compound_and_correction_label_v1.sql', '0229_cross_topic_knowledge_links_01_memory_integrity_residuals_v1.sql', '0230_cross_topic_knowledge_links_01_automatic_recovery_redrive_v1.sql', '0231_cross_topic_knowledge_links_01_unpaid_probe_attempt_refund_v1.sql',
     '0232_voice_recovery_01_task_08_dynamic_vocal_performance_v1.sql',
-    '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql', '0234_recovery_01_task_11_permanent_voice_messages_v1.sql'],
+    '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql', '0234_recovery_01_task_11_permanent_voice_messages_v1.sql', '0235_intel_semantic_review_01_cognitive_consent_foundation_v1.sql', '0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql', '0237_intel_semantic_review_01_erasure_v1.sql', '0238_intel_semantic_review_01_evidence_ownership_v1.sql', '0239_intel_semantic_review_01_unit_hearing_confidence_v1.sql', '0240_intel_semantic_review_01_episodes_v1.sql', '0241_intel_semantic_review_01_activation_hold_v1.sql', '0242_intel_semantic_review_01_revision_ledger_v1.sql', '0243_intel_semantic_review_01_unified_retrieval_v1.sql', '0244_intel_semantic_review_01_person_commands_v1.sql', '0245_intel_semantic_review_01_episode_silence_5min_v1.sql', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0247_intel_semantic_review_01_person_deletion_routes_v1.sql', '0248_intel_semantic_review_01_erasure_rearm_after_call_v1.sql', '0249_intel_semantic_review_01_forget_atomicity_v1.sql', '0250_intel_semantic_review_01_consent_surface_v1.sql', '0251_intel_semantic_review_01_retrieval_consumer_v1.sql', '0252_intel_semantic_review_01_held_semantics_v1.sql', '0253_intel_semantic_review_01_revision_readers_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql', '0255_intel_semantic_review_01_sensitive_inference_v1.sql', '0256_intel_semantic_review_01_knowledge_identity_v1.sql', '0257_intel_semantic_review_01_provider_binding_v1.sql', '0258_intel_semantic_review_01_held_semantics_complete_v1.sql', '0259_intel_semantic_review_01_set_based_bar_v1.sql', '0260_intel_semantic_review_01_provider_refusal_classification_v1.sql', '0261_intel_semantic_review_01_voice_consent_v5_v1.sql', '0262_intel_semantic_review_01_derived_bar_held_repair_v1.sql', '0263_intel_semantic_review_01_topic_derived_bar_v1.sql', '0264_intel_semantic_review_01_resume_consent_v1.sql', '0265_intel_semantic_review_01_provider_disclosures_v1.sql', '0266_intel_semantic_review_01_projection_direct_path_v1.sql', '0267_intel_semantic_review_01_disclosure_erasure_coverage_v1.sql', '0268_intel_semantic_review_01_discard_controlled_outcome_v1.sql', '0269_intel_semantic_review_01_provider_disclosure_install_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

@@ -1,4 +1,6 @@
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
+import { replyKnowledgeTopics } from '../cognition/cognition-gate.service';
+import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
@@ -183,6 +185,8 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
     // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
     @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
+    // ISR-01 AI-01 (0265): the Personal reply's disclosure gate; absent (unit tests), nothing is asked.
+    @Optional() private readonly providerDisclosure: ProviderDisclosureGateService | null = null,
   ) {
     // RECOVERY-01 Task 9.1 v1.4 §4: the call's capability read is bounded; a slow Data API never delays the first words.
     const intents = this.replyIntents;
@@ -264,7 +268,13 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const retrievalPromise = this.retrieve(request, window.oldestCallIndex);
     // CTKL-01 (D-CTKL-04): the call's own conversation grounds the Hypothesis read (0213); D-CTKL-05: read on the person's
     // clock when the call's upgrade carried their zone.
-    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST', sessionId: request.sessionId, knowledgeRole: 'LIVE_CALL', ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}) });
+    // ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer (one coverage read, launched with the gather, never awaited
+    // here): it gates the gather's two sources and, below, this conversation's topic names in the call's guidance.
+    const replyKnowledge = this.foregroundIntelligenceGatherer.replyKnowledgeGate?.(request.userId);
+    // ISR-01 AI-01 (0265): the turn's ONE reply-disclosure read, launched here with the gather and never awaited (it never
+    // rejects); read below, before the request is sent, WITHOUT waiting.
+    const replyDisclosure = this.providerDisclosure?.replyGate(request.userId);
+    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST', sessionId: request.sessionId, knowledgeRole: 'LIVE_CALL', ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}), ...(replyKnowledge ? { replyKnowledge } : {}) });
     gatherPromise.catch(() => undefined);
 
     let preferences;
@@ -285,7 +295,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const { capabilities, source: capabilitySource } = await capabilitiesRead;
     mark('capabilities_ready');
     const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
-      { capabilities: capabilities.states, topics: capabilities.topics, surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
+      { capabilities: capabilities.states, topics: replyKnowledgeTopics(capabilities.topics, replyKnowledge), surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
     const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
     const hypothesis = gathered.hypothesis.state === 'AVAILABLE' ? gathered.hypothesis.value : undefined;
     // Task 10 (Workstream A): what the voice speaks when this reply declares no language: the conversation's last declared
@@ -314,6 +324,12 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       estimatedTokens: assembled.request.context.reduce((sum, message) => sum + estimateCallTokens(message.content), 0),
     };
     if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages, context };
+    // ISR-01 AI-01 (0265): no reply request is sent unless the REPLY disclosure in force names the selected provider - read
+    // without a new await (d2's pattern): not covered, PROVIDER_NOT_COVERED (its own class, never a technical failure; the
+    // call's existing recovery line, no new words); no answer yet or none at all, a technical UNAVAILABLE (fail-closed).
+    const disclosure = replyDisclosure?.now() ?? 'COVERED';
+    if (disclosure === 'NOT_COVERED') return { kind: 'FAILED', failure: 'PROVIDER_NOT_COVERED', stages, context };
+    if (disclosure !== 'COVERED') return { kind: 'FAILED', failure: 'UNAVAILABLE', stages, context };
 
     let first = true;
     const release = (piece: string, speech: LiveCallReleasedSpeech): void => {

@@ -155,7 +155,17 @@ async function verifyCatalog() {
   // Memory's verified person label (it writes memory_person_labels only; the command row stays immutable). 0229 creates
   // get_my_memory_compound_coverage_v1; verify-migration-0229 proves the trigger.
   const residuals = (await rows("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present"))[0].present;
-  assert.deepEqual(triggers.map((t) => t.tgname), [...(residuals ? ['memory_control_commands_carry_correction_label'] : []), 'memory_control_commands_facts_immutable']);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 0249 (DEC-11): once 0249 is applied a DEFERRED constraint trigger on a FORGET /
+  // FORGOTTEN record binds the person's 0235 suppression at the commit of the deleting transaction (it writes cognition_private
+  // rows only; the command row stays immutable). 0249 creates cognition_private.bind_person_deletion_v1; verify-migration-0249
+  // proves the trigger.
+  const forgetBinds = (await rows("SELECT to_regprocedure('cognition_private.bind_person_deletion_v1()') IS NOT NULL AS present"))[0].present;
+  assert.deepEqual(triggers.map((t) => t.tgname), [...(residuals ? ['memory_control_commands_carry_correction_label'] : []),
+    ...(forgetBinds ? ['memory_control_commands_cognition_forget_binds'] : []), 'memory_control_commands_facts_immutable']);
+  if (forgetBinds) {
+    assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_cognition_forget_binds').def,
+      /^CREATE CONSTRAINT TRIGGER memory_control_commands_cognition_forget_binds AFTER INSERT ON public\.memory_control_commands DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN .*EXECUTE FUNCTION cognition_private\.bind_person_deletion_v1\(\)$/u);
+  }
   assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_facts_immutable').def, /BEFORE UPDATE ON public\.memory_control_commands FOR EACH ROW/u);
   if (residuals) {
     assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_carry_correction_label').def,

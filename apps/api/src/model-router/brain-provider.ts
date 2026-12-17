@@ -33,22 +33,49 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
   }
 }
 
+/**
+ * ISR-01 ARC 1 Final Corrective Round (B-3 / DEC-18, 2026-12-15): the consent regime each role's provider call falls under.
+ * Every role must name one (the registry's type requires it), so a new role cannot reach a provider unclassified.
+ *
+ *   COGNITIVE_ANALYSIS  the role reads a person's own conversation to form (or to settle into) knowledge about them: unit
+ *                       segmentation, focus resolution, Thread establishment and continuity, the three hypothesis roles,
+ *                       the Personal Understanding capture, and the live call's attention (its result settles into the
+ *                       call's understanding, and a call cannot know in advance whether it will). Its provider must be
+ *                       named by the person's consent in force (model-router/cognitive-provider-binding.ts; 0257): the
+ *                       structured-brain factory refuses any other BEFORE the data is sent.
+ *   SHARED_WORLD / PUBLIC_WORLD   the Shared and Public Worlds' own readings, under their own disclosure and publication
+ *                       consents (S8A-04 / S8A-05), not the Personal cognitive-analysis consent; not bound here.
+ *
+ * The REPLY is not a role of this registry and is not cognitive analysis: it answers the person's turn and must work fully
+ * when analysis is not granted (contract §4.3); its provider is the operator's MODEL_PROVIDER (reply-router.factory.ts).
+ *
+ * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): each service's consent is independent, so neither the reply
+ * nor the SHARED_WORLD / PUBLIC_WORLD roles are bound to the cognitive-analysis consent. No disclosure in force names their
+ * provider (the cognitive consent names OpenAI for analysis only; the voice consent names only the voice providers; the
+ * Shared permissions and Public publication copy name none; no terms or privacy surface exists - QAN-BL-AI-01), so they
+ * stay as they are - a reported blocking gap, not an invented consent - behind the providers' SYNTHETIC_ONLY gates, which a
+ * production process refuses. What the reply may CARRY is bound, though: the person's analysed knowledge reaches the reply
+ * provider only when the cognitive-analysis consent in force names it (the foreground gatherer's one gate,
+ * CognitionGateService.replyKnowledgeCovered; 0260 for the Memories).
+ */
+export type BrainRoleConsent = 'COGNITIVE_ANALYSIS' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
+
 export const BRAIN_ROLES = {
-  CU_SEGMENTATION: { purpose: 'conversational unit segmentation', reasoningEffort: 'low' },
-  FOCUS_RESOLUTION: { purpose: 'conversational focus resolution', reasoningEffort: 'medium' },
-  THREAD_ESTABLISHMENT: { purpose: 'Thread establishment evaluation', reasoningEffort: 'medium' },
-  THREAD_CONTINUITY: { purpose: 'Thread continuity evaluation', reasoningEffort: 'low' },
-  HYPOTHESIS_INTENT_EXTRACTION: { purpose: 'hypothesis intent extraction', reasoningEffort: 'low' },
-  HYPOTHESIS_EVIDENCE_ASSOCIATION: { purpose: 'hypothesis evidence association', reasoningEffort: 'low' },
-  HYPOTHESIS_CANDIDATE_GENERATION: { purpose: 'hypothesis candidate generation', reasoningEffort: 'medium' },
-  PERSONAL_UNDERSTANDING_CAPTURE: { purpose: 'personal understanding capture', reasoningEffort: 'medium' },
-  SHARED_SEMANTIC_READING: { purpose: 'the Shared semantic reading', reasoningEffort: 'medium' },
-  SHARED_KNOWLEDGE_RECALL: { purpose: 'the Shared knowledge recall', reasoningEffort: 'none' },
-  SHARED_SPATIAL_PLACEMENT: { purpose: 'the Shared spatial placement', reasoningEffort: 'low' },
-  SHARED_DISCLOSURE_JUDGE: { purpose: 'the Shared disclosure judge', reasoningEffort: 'low' },
-  PUBLIC_SEMANTIC_INTERPRETATION: { purpose: 'the Public semantic interpretation', reasoningEffort: 'medium' },
-  LIVE_ATTENTION: { purpose: 'live call provisional attention', reasoningEffort: 'none' },
-} as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort }>;
+  CU_SEGMENTATION: { purpose: 'conversational unit segmentation', reasoningEffort: 'low', consent: 'COGNITIVE_ANALYSIS' },
+  FOCUS_RESOLUTION: { purpose: 'conversational focus resolution', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  THREAD_ESTABLISHMENT: { purpose: 'Thread establishment evaluation', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  THREAD_CONTINUITY: { purpose: 'Thread continuity evaluation', reasoningEffort: 'low', consent: 'COGNITIVE_ANALYSIS' },
+  HYPOTHESIS_INTENT_EXTRACTION: { purpose: 'hypothesis intent extraction', reasoningEffort: 'low', consent: 'COGNITIVE_ANALYSIS' },
+  HYPOTHESIS_EVIDENCE_ASSOCIATION: { purpose: 'hypothesis evidence association', reasoningEffort: 'low', consent: 'COGNITIVE_ANALYSIS' },
+  HYPOTHESIS_CANDIDATE_GENERATION: { purpose: 'hypothesis candidate generation', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  PERSONAL_UNDERSTANDING_CAPTURE: { purpose: 'personal understanding capture', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  SHARED_SEMANTIC_READING: { purpose: 'the Shared semantic reading', reasoningEffort: 'medium', consent: 'SHARED_WORLD' },
+  SHARED_KNOWLEDGE_RECALL: { purpose: 'the Shared knowledge recall', reasoningEffort: 'none', consent: 'SHARED_WORLD' },
+  SHARED_SPATIAL_PLACEMENT: { purpose: 'the Shared spatial placement', reasoningEffort: 'low', consent: 'SHARED_WORLD' },
+  SHARED_DISCLOSURE_JUDGE: { purpose: 'the Shared disclosure judge', reasoningEffort: 'low', consent: 'SHARED_WORLD' },
+  PUBLIC_SEMANTIC_INTERPRETATION: { purpose: 'the Public semantic interpretation', reasoningEffort: 'medium', consent: 'PUBLIC_WORLD' },
+  LIVE_ATTENTION: { purpose: 'live call provisional attention', reasoningEffort: 'none', consent: 'COGNITIVE_ANALYSIS' },
+} as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort; consent: BrainRoleConsent }>;
 export type BrainRole = keyof typeof BRAIN_ROLES;
 
 /** What every structured role's configuration carries about its brain; each role adds its own bounds beside it. */

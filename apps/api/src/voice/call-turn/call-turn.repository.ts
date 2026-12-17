@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../../conversation/supabase-service-role-api.service';
+import type { HeardWordMap } from '../asr-confidence/heard-word-map';
 import type {
   BargeInResult, CallTurnStore, CloseResult, CommitInput, CommitOutcome, CommitResult, DeliveryState, GenerationEnd, OpenExchange, PlayoutResult,
   ProviderSettleOutcome, SafetyDisposition, TextReplyState,
@@ -41,6 +42,14 @@ export class CallTurnRepository implements CallTurnStore {
         heardMarkMs: Number(row.closed_heard_mark_ms ?? 0),
       },
     };
+  }
+
+  /** ISR-01 WP1.4 (0239): the outcome code only (RECORDED, ALREADY_RECORDED, TEXT_MISMATCH, ...). */
+  async recordHeardWords(input: { userId: string; turnId: string; map: HeardWordMap }): Promise<string> {
+    const row = await this.first<{ outcome: string }>('server_record_heard_word_map_v1', {
+      p_user_id: input.userId, p_source_kind: 'LIVE_CALL_TURN', p_source_id: input.turnId, p_map: input.map,
+    });
+    return row.outcome;
   }
 
   async storeSafety(input: { userId: string; callId: string; callTurnIndex: number; disposition: SafetyDisposition }) {

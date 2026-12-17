@@ -330,6 +330,13 @@ test('Layer A: the ONE owner-scoped projection is STABLE, coverage-gated, TC-val
 
 test('THE AUTHORITY POSTURE: authenticated executes exactly the projection; service_role exactly the wrappers, the synchronization entry, the Memory command, the universe builder and the grounded completion; every history table unreachable; no cutover of frozen writers', () => {
   assert.match(posture, /^GRANT EXECUTE ON FUNCTION public\.get_session_historical_projection_v1\(uuid,integer\) TO authenticated;$/mu);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+  // 2026-12-15; a declared re-anchor): this pins 0072's OWN text, which is frozen and still grants V1 to authenticated. The
+  // live posture changes later: 0266 revokes it (the raw as-of source reads no bar; the person reads V2), and
+  // verify-migration-0072 / verify-migration-0266 prove the final grants on real PostgreSQL.
+  assert.ok(read('../migrations/0266_intel_semantic_review_01_projection_direct_path_v1.sql')
+    .includes('REVOKE EXECUTE ON FUNCTION public.get_session_historical_projection_v1(uuid, integer) FROM PUBLIC, anon, authenticated;'),
+  'from 0266 no application role executes V1');
   assert.equal((posture.match(/GRANT EXECUTE ON FUNCTION [^;]* TO authenticated/gu) ?? []).length, 1, 'exactly ONE authenticated grant');
   assert.equal((posture.match(/GRANT EXECUTE ON FUNCTION [^;]* TO service_role/gu) ?? []).length, 7, 'exactly seven service_role grants: three wrappers, the synchronization entry, the Memory command, the universe builder, the grounded completion (R2)');
   assert.ok(posture.includes("GRANT EXECUTE ON FUNCTION public.build_hypothesis_subject_grounding_universe_v1(uuid) TO service_role"));

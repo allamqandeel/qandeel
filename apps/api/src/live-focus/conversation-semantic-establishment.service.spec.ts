@@ -25,6 +25,7 @@ import type { ThreadContinuityBinding } from '../thread-lifecycle/thread-continu
 import type { ThreadContinuityProvider, ThreadContinuityResolutionProposal } from '../thread-lifecycle/thread-continuity-provider.types';
 import type { ThreadIdentityDossier } from '../thread-lifecycle/thread-continuity.types';
 import { ConversationSemanticEstablishmentService } from './conversation-semantic-establishment.service';
+import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import type { ConversationSemanticRuntimeBoundary } from './conversation-semantic-runtime.repository';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs } from '../live-analysis/call-analysis.worker';
@@ -982,6 +983,21 @@ describe('S8B-05 CP3: call half establishment and the shared background permit',
     expect(await unavailable(twice.service.establishCallHalf(USER, userHalf, generatingUser))).toBe('STALE_CONTEXT_RETRY_EXHAUSTED');
   });
 
+  // ISR-01 WP1.0 (0236): the write fence's refusal is terminal for the interpretation - never a paid retry.
+  it('ISR-01: a half the write fence refuses commits its evidence provider-free at once: no second provider call, no error', async () => {
+    const plain = halfBuild();
+    await plain.service.establishCallHalf(USER, userHalf, generatingUser);
+    const b = halfBuild({ commit: async (r, call) => { if (call === 1) throw new CognitionKnowledgeDiscardedError(); return halfResult(r); } });
+    expect((await b.service.establishCallHalf(USER, userHalf, generatingUser)).outcome).toBe('COMMITTED');
+    expect(b.commitCallHalfWithFullSemanticChain).toHaveBeenCalledTimes(2);
+    expect([b.segmentation.requests.length, b.focus.requests.length]).toEqual([plain.segmentation.requests.length, plain.focus.requests.length]);
+    const second = b.commitCallHalfWithFullSemanticChain.mock.calls[1][0];
+    expect(second.focusUnits.map((u) => u.attention.kind).every((k) => k === 'NO_INDEPENDENT_FOCUS')).toBe(true);
+    const always = halfBuild({ commit: async () => { throw new CognitionKnowledgeDiscardedError(); } });
+    expect(await integrity(always.service.establishCallHalf(USER, userHalf, generatingUser))).toBe('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+    expect(always.commitCallHalfWithFullSemanticChain).toHaveBeenCalledTimes(2);
+  });
+
   it('a text exchange asks ONE permit before its context, releases it, and defers retryably when none is granted', async () => {
     const release = jest.fn(async () => undefined);
     const granted: BackgroundPermitGate = { acquire: jest.fn(async () => ({ waitedMs: 3, release })) };
@@ -1073,6 +1089,53 @@ describe('INTEL-RECOVERY-01: one analysis order, bounded recovery and content-fr
     expect([...request.userFocusUnits, ...request.assistantFocusUnits].map((u) => u.attention.kind)).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
     expect(recorded[0]).toMatchObject({ analysisPath: 'CALL_EXCHANGE', outcome: 'ESTABLISHED', attempt: 4 });
     expect(recorded[0].codes).toEqual(expect.arrayContaining(['WHOLE_TURN_PROVIDER_FREE', 'FOCUS_UNCERTAIN_PROVIDER_FREE', 'PROVIDER_FREE_COMPLETION']));
+  });
+
+  // ISR-01 WP1.0 (migration 0236): analysis the write fence would refuse asks no provider.
+  it.each(['DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'])(
+    'ISR-01: an exchange whose evidence answers %s is completed provider-free (units uncertain, no provider, noted)', async (outcome) => {
+      const h = harness();
+      const recorded = withRecovery(h);
+      const evidence = jest.fn(async () => outcome);
+      (h.boundary as ConversationSemanticRuntimeBoundary).readCognitionEvidence = evidence;
+      const b = build(h);
+      await b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+      expect(evidence).toHaveBeenCalledWith({ userId: USER, evidenceIds: [userTurn.id, assistantTurn.id] });
+      expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+      const [request] = h.commitRequests;
+      expect([...request.userFocusUnits, ...request.assistantFocusUnits].map((u) => u.attention.kind)).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
+      expect(recorded[0].codes).toEqual(expect.arrayContaining(['COGNITION_NOT_PERMITTED', 'WHOLE_TURN_PROVIDER_FREE']));
+    });
+
+  it('ISR-01: a permitted exchange (PROCEED) is analysed as before; a failing precheck refuses rather than analyses', async () => {
+    const h = harness();
+    withRecovery(h);
+    (h.boundary as ConversationSemanticRuntimeBoundary).readCognitionEvidence = jest.fn(async () => 'PROCEED');
+    const b = build(h);
+    await b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    expect(providerCounts(b)[0]).toBeGreaterThan(0);
+    const failing = harness();
+    withRecovery(failing);
+    (failing.boundary as ConversationSemanticRuntimeBoundary).readCognitionEvidence = jest.fn(async () => { throw new Error('down'); });
+    const c = build(failing);
+    await c.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    expect(providerCounts(c)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('ISR-01: an exchange the write fence refuses at commit is completed provider-free at once - no second provider call, nothing thrown, noted', async () => {
+    const plain = harness();
+    withRecovery(plain);
+    const p = build(plain);
+    await p.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    const h = harness({ commit: async (request, call) => { if (call === 1) throw new CognitionKnowledgeDiscardedError(); return defaultCommit(request); } });
+    const recorded = withRecovery(h);
+    const b = build(h);
+    await b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(2);
+    expect(providerCounts(b)).toEqual(providerCounts(p));
+    const late = h.commitRequests[1];
+    expect([...late.userFocusUnits, ...late.assistantFocusUnits].every((u) => u.attention.kind === 'NO_INDEPENDENT_FOCUS')).toBe(true);
+    expect(recorded[0].codes).toEqual(expect.arrayContaining(['COGNITION_KNOWLEDGE_DISCARDED']));
   });
 
   it('a written exchange whose context keeps moving is completed provider-free at once, never refused (no endless paid retry)', async () => {

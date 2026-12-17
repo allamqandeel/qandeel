@@ -52,7 +52,12 @@ function placementViolations(world) {
   if ((production.match(/testID="qandeel-understanding-entry"/gu) ?? []).length !== 1) out.push('not exactly one Understanding entry');
   if ((code(world.depth).match(/<UnderstandingEntry\b/gu) ?? []).length !== 1) out.push('the entry is not composed once, by the Personal world');
   if (!/personalEntry=\{onSignOut === undefined \? null : \(\n\s*<UnderstandingEntry /u.test(world.depth)) out.push('the entry is not the Personal row’s start entry');
-  if (/Understanding|فهم قنديل/u.test(code(world.analysis))) out.push('an Understanding entry in the Analysis');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, 2026-12-15; a declared re-anchor): the Analysis's «all my topics now»
+  // PEEK offers the person's own confirmed deletion of a topic and a Reading; it names the S1-D deletion copy and result type
+  // (understandingDeletionCopy, UnderstandingDeletionResult). Those two exact identifiers alone are set aside: no Understanding
+  // entry, surface or wording is in the Analysis, and any other `Understanding` is still caught.
+  const analysis = code(world.analysis).replace(/\bunderstandingDeletionCopy\b|\bUnderstandingDeletionResult\b/gu, '');
+  if (/Understanding|فهم قنديل/u.test(analysis)) out.push('an Understanding entry in the Analysis');
   if (/understanding|فهم قنديل/iu.test(code(world.settings))) out.push('Understanding inside General Settings');
   // The upper chrome (from its minHeight to the Personal row) holds only the depth control.
   const chrome = world.conversation.slice(world.conversation.indexOf('minHeight: insets.top + HEADER_MIN_HEIGHT'), world.conversation.indexOf('onOpenSettings === undefined ? null'));

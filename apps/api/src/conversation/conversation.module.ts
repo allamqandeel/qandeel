@@ -1,5 +1,6 @@
 import { VoiceModule } from '../voice/voice.module';
 import { VOICE_NOTE_TURN_RUNNER, type VoiceNoteTurnRunner } from '../voice-media/voice-note-turn.port';
+import { CognitionModule } from '../cognition/cognition.module';
 import { Module } from '@nestjs/common';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { SupabaseAuthService } from '../auth/supabase-auth.service';
@@ -8,6 +9,7 @@ import { ConversationContextActivationController } from './conversation-context-
 import { ConversationContextActivationService } from './conversation-context-activation.service';
 import { ConversationRepository } from './conversation.repository';
 import { ConversationTurnWorkRepository } from './conversation-turn-work.repository';
+import { ConversationEpisodeRepository } from './conversation-episode.repository';
 import { guardForegroundBinding } from './foreground-turn-work';
 import { ConversationService } from './conversation.service';
 import { SupabaseDataApiService } from './supabase-data-api.service';
@@ -112,7 +114,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
 @Module({
   // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
   // RECOVERY-01 Task 9: ReplyIntentsModule for QANDEEL's capability truth and the reply intents ledger (Personal only).
-  imports: [ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
+  imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never
   // part of create-turn input and never reached from a normal turn.
@@ -130,6 +132,9 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     SupabaseServiceRoleApiService,
     ConversationRepository,
     ConversationTurnWorkRepository,
+    // ISR-01 WP1.2 (0240): the episode repository - derived records, read only by the episode consolidation (WP2.2). Nothing
+    // in the present architecture calls it: no reply, turn commit or call path waits on an episode.
+    ConversationEpisodeRepository,
     ContextBuilderService,
     { provide: CONTEXT_BUILDER, useExisting: ContextBuilderService },
     SafetyResponseGateService,
@@ -259,5 +264,6 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     },
     LiveAttentionHost,
   ],
+  exports: [ConversationEpisodeRepository],
 })
 export class ConversationModule {}

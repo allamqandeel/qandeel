@@ -80,7 +80,9 @@ export interface PersonalUnderstandingCaptureOutput {
   readonly context: readonly UnderstandingContextProposal[];
 }
 
-export type PersonalUnderstandingCaptureErrorCode = 'TIMEOUT' | 'UNAVAILABLE' | 'PROVIDER_ERROR' | 'INVALID_STRUCTURED_OUTPUT';
+export type PersonalUnderstandingCaptureErrorCode = 'TIMEOUT' | 'UNAVAILABLE' | 'PROVIDER_ERROR' | 'INVALID_STRUCTURED_OUTPUT'
+  // ISR-01 G2 Closure (decisions §3): refused BEFORE any request - the consent in force does not name the provider.
+  | 'PROVIDER_NOT_COVERED';
 export class PersonalUnderstandingCaptureProviderError extends Error {
   constructor(readonly code: PersonalUnderstandingCaptureErrorCode) {
     super(code);

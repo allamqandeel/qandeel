@@ -2,6 +2,13 @@ import type { MemoryCommandVoiceBand, MemoryCommandVoiceSource } from '../memory
 import { Injectable } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ConversationHistoryFinishedCall } from '../conversation/conversation.types';
+import type { HeardWordMap } from '../voice/asr-confidence/heard-word-map';
+
+/** ISR-01 WP1.4 (0239): server_record_heard_word_map_v1's answer. */
+export interface HeardWordMapRecordRow {
+  readonly outcome: 'RECORDED' | 'ALREADY_RECORDED' | 'CONFLICT' | 'NOT_FOUND' | 'TEXT_MISMATCH' | 'DISCARDED_SUPPRESSED';
+  readonly units_summarised: number;
+}
 
 /**
  * S8B-03 (CP1, migration 0186) — the transcription, Voice Note turn and voice consent definers, on the server channel
@@ -126,6 +133,16 @@ export class VoiceNotesRepository {
     return this.first<{ outcome: string; state: string | null }>('server_record_voice_note_transcript_v1', {
       p_attempt_id: attemptId, p_outcome: outcome, p_transcript: transcript, p_band: band,
       p_uncertain_tokens: uncertainTokens, p_provider_duration_ms: providerDurationMs,
+    });
+  }
+
+  /**
+   * ISR-01 WP1.4 (0239): the hearing map of the transcript just recorded - numbers and offsets only, bound to the note's
+   * transcript by its digest. Bookkeeping: the caller never lets its failure touch the note.
+   */
+  recordHeardWords(userId: string, recordingId: string, map: HeardWordMap) {
+    return this.first<HeardWordMapRecordRow>('server_record_heard_word_map_v1', {
+      p_user_id: userId, p_source_kind: 'VOICE_NOTE', p_source_id: recordingId, p_map: map,
     });
   }
 

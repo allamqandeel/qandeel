@@ -830,7 +830,14 @@ test('S3 - the analysed production set is the complete application source set',(
  // production file of another kind is introduced, this reports it so the guard
  // can be extended - it does not silently ignore it, and it freezes no count.
  const onDisk=listSourceFiles(APP_SRC);
- const uncovered=onDisk.filter(path=>!path.endsWith('.spec.ts')&&!PRODUCTION.has(path));
+ // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.4, migration 0239 UNIT_HEARING_V1, 2026-12-15; a declared re-anchor):
+ // the shared conformance fixtures of the word -> unit rule live beside the rule as ONE JSON data file, asserted by the
+ // TypeScript twin's spec and by verify-migration-0239.mjs. It is test data, not application source: it is named here
+ // exactly, it must parse as the rule's fixture set, and no production source reads it.
+ const ISR01_UNIT_HEARING_FIXTURES=`${APP_SRC}/voice/asr-confidence/unit-hearing.fixtures.json`;
+ assert.equal(JSON.parse(read(ISR01_UNIT_HEARING_FIXTURES)).rule,'UNIT_HEARING_V1','the one declared data file is the UNIT_HEARING_V1 fixture set');
+ assert.deepEqual([...PRODUCTION].filter(([,code])=>code.includes('unit-hearing.fixtures')).map(([path])=>path),[],'no production source reads the fixture set');
+ const uncovered=onDisk.filter(path=>!path.endsWith('.spec.ts')&&!PRODUCTION.has(path)&&path!==ISR01_UNIT_HEARING_FIXTURES);
  assert.deepEqual(uncovered,[],`every non-spec application source file must be analysed; uncovered: ${JSON.stringify(uncovered)}`);
  assert.ok(PRODUCTION.size>50,`expected a real production source set, collected ${PRODUCTION.size}`);
  for(const path of [SERVICE,REPOSITORY,TYPES])assert.ok(PRODUCTION.has(path),`the production set includes ${path}`);

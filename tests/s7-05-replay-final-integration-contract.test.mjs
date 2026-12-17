@@ -71,12 +71,14 @@ const UNCHANGED = [
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - DisclosedWorldRung.relations (ThreadRelationKind, DisclosedThreadRelation). Previous pin 9dc19efa.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (packages/runtime/src/historical-projection.d.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the wire grows ADDITIVELY by `DisclosedHistoricalEvidence` (a Replay Reading's reliance AT TC, amendment H-2); every frozen field keeps its meaning. Previous pin: 3c5224d5.
-  ['packages/runtime/src/historical-projection.d.ts', '1ab5fa03b2dc5d3976553d01c971839250daf99b43ccdd58a4c6ebf3813f28bb'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): DisclosedThread.origin's comment names the second reason it may be null (a topic kept after its founding conversation was deleted, migration 0256); the type is unchanged. Previous pin 1ab5fa03.
+  ['packages/runtime/src/historical-projection.d.ts', 'f9c04a8acca16d1333b976bef1ac68147e7e3d055a8610b2a9e471f6369242c0'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f9cfa1fa34ed77a84cf549f3d282328b32db8623e8aec88f6b0265db96e7293b'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0256), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f50806ffc363027a1912bd613efea90b87e27d36129a8c53fede1a850096a8c0'],
 ];
 
 const CANONICAL = "const CANONICAL_READING_SCOPE = /^CONVERSATION_SESSION:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;";

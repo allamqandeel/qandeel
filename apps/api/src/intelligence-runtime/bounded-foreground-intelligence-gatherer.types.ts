@@ -1,6 +1,7 @@
 import type { ReadingContextRole } from '../hypothesis/reading-context-budget';
 import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/model-router.types';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import type { ReplyKnowledgeGate } from '../cognition/cognition-gate.service';
 
 // QIR-003: the ONE shared absolute foreground ceiling for the non-Human-
 // Intelligence foreground sources (Memory retrieval + Hypothesis reasoning).
@@ -62,6 +63,11 @@ export interface BoundedForegroundIntelligenceGatherInput {
   readonly knowledgeRole?: ReadingContextRole;
   /** CTKL-01 (D-CTKL-05): the person's IANA zone as their phone sent it; the grounded context is read in UTC without it. */
   readonly timeZone?: string;
+  /**
+   * ISR-01 G2 Closure §3: the turn's one reply-knowledge answer when the caller started it (to gate its other analysed
+   * inputs with the same read); absent, the gatherer starts it.
+   */
+  readonly replyKnowledge?: ReplyKnowledgeGate;
 }
 
 export interface BoundedForegroundIntelligenceGatherResult {

@@ -1,4 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { noteCognitionDiscardIdentity } from '../cognition/cognition-discard';
 
 // QHIA-011A Fix 02: the structured upstream failure identity is OPAQUE.
 //
@@ -82,6 +83,8 @@ async function parseUpstreamFailureIdentity(response: Response): Promise<MemoryD
     const record = body as Record<string, unknown>;
     const code = boundedIdentityValue(record.code);
     const message = boundedIdentityValue(record.message);
+    // ISR-01 WP1.0 (0236): the write fence's refusal reaches an owner's discard scope (code and fixed message only).
+    noteCognitionDiscardIdentity(code, message);
     return { ...(code !== undefined ? { code } : {}), ...(message !== undefined ? { message } : {}) };
   } catch {
     return {};

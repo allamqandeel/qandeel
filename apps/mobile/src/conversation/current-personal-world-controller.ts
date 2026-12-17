@@ -8,6 +8,7 @@
 import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor } from '@qandeel/runtime';
 
 import type { CurrentPersonalWorldApiClient, TopicConversationsOutcome, TopicKnowledgeOutcome, TopicKnowledgePageRequest } from '../runtime-entry';
+import { createUnderstandingDeletionCommands, type UnderstandingDeletionResult } from './understanding-deletion';
 
 export type CurrentPersonalWorldStatus = 'IDLE' | 'LOADING' | 'READY' | 'UNAVAILABLE';
 
@@ -43,12 +44,26 @@ export interface CurrentPersonalWorldController {
    * generation reads nothing.
    */
   topicKnowledge(threadId: string, request: TopicKnowledgePageRequest): Promise<TopicKnowledgeOutcome>;
+  /**
+   * ISR-01 S1-D: the person's confirmed deletion of one of their topics. Once the server says it is gone (deleted, already
+   * deleted, or not theirs / no longer there) the topic leaves the held world at once and is never shown again in this
+   * generation, even from a read that was already on its way; the world is then read again. A failure changes nothing,
+   * and a retry sends the SAME command.
+   */
+  deleteTopic(threadId: string): Promise<UnderstandingDeletionResult>;
+  /** ISR-01 S1-D: the same for one Reading; a deleted Reading is never shown again in this generation (`readingDeleted`). */
+  deleteReading(readingId: string): Promise<UnderstandingDeletionResult>;
+  /** ISR-01 S1-D: this Reading was deleted in this generation: whatever page still carries it, it is not drawn. */
+  readingDeleted(readingId: string): boolean;
   retire(): void;
 }
 
 export interface CurrentPersonalWorldControllerOptions {
-  readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'> & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge'>>;
+  readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'>
+    & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge' | 'deleteTopic' | 'deleteReading'>>;
   readonly isCurrent: () => boolean;
+  /** ISR-01 S1-D: the command id of a new confirmed deletion (tests pin it). */
+  readonly newCommandId?: () => string;
 }
 
 const EMPTY: CurrentPersonalWorldState = Object.freeze({ status: 'IDLE', threads: [], relations: [], asOf: null });
@@ -65,7 +80,15 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
     state = Object.freeze({ ...state, ...next });
     for (const listener of Array.from(listeners)) listener();
   };
-  const held = (world: CurrentPersonalWorld) => set({ status: 'READY', threads: world.threads, relations: world.relations, asOf: world.asOf });
+  // ISR-01 S1-D: what the person deleted in this generation is never held again, whatever a read still carries.
+  const deletedThreads = new Set<string>();
+  const deletedReadings = new Set<string>();
+  const deletions = createUnderstandingDeletionCommands(options.newCommandId);
+  const withoutDeleted = (threads: readonly CurrentPersonalThread[], relations: readonly DisclosedThreadRelation[]) => ({
+    threads: threads.filter((thread) => !deletedThreads.has(thread.id)),
+    relations: relations.filter((relation) => !deletedThreads.has(relation.a) && !deletedThreads.has(relation.b)),
+  });
+  const held = (world: CurrentPersonalWorld) => set({ status: 'READY', ...withoutDeleted(world.threads, world.relations), asOf: world.asOf });
 
   const controller: CurrentPersonalWorldController = {
     getState: () => state,
@@ -108,6 +131,24 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       const outcome = await read.call(options.transport, threadId, request);
       return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
     },
+    async deleteTopic(threadId) {
+      const send = options.transport.deleteTopic;
+      if (!live() || send === undefined) return 'FAILED';
+      const result = await deletions.delete('topics', threadId, (_target, id, commandId) => send.call(options.transport, id, commandId));
+      if (result !== 'DELETED' || !live()) return result;
+      deletedThreads.add(threadId);
+      set(withoutDeleted(state.threads, state.relations));
+      controller.refresh();
+      return result;
+    },
+    async deleteReading(readingId) {
+      const send = options.transport.deleteReading;
+      if (!live() || send === undefined) return 'FAILED';
+      const result = await deletions.delete('readings', readingId, (_target, id, commandId) => send.call(options.transport, id, commandId));
+      if (result === 'DELETED' && live()) deletedReadings.add(readingId);
+      return result;
+    },
+    readingDeleted: (readingId) => deletedReadings.has(readingId),
     retire() {
       retired = true;
       listeners.clear();

@@ -27,3 +27,14 @@ threshold in the first acceptance test.
   through the voice-message path, the same spectrum; the voice-chat path measured muffled. One false barge-in about
   280 ms into the first reply after the canceller starts was observed; Protocol v4 resumes a false barge-in. Interruption
   on other iPhone models is an open item to verify there (it is not claimed as a property of iOS).
+
+## Required for every iOS device build (Product Owner, 2026-12-17)
+
+Every iOS **device** build that a person will use (a device test, TestFlight, a release) runs `build-ios-device.sh` before
+`pod install`, checks that `build/libqandeelaec3.a` exists, and checks that the installed app's executable exports
+`_qandeel_aec3_create` (`nm <app>/QANDEEL | grep " T _qandeel_aec3_create$"`). The pod links the library silently when
+it is present and silently falls back when it is not, so a build without this step still compiles and runs, but its call
+uses Apple's voice-chat path: QANDEEL's voice is muffled and a person's voice over it is not detected. This happened once,
+in `INTEL-SEMANTIC-REVIEW-01`'s G2 device round (2026-12-17): a build-only workflow omitted the step, interruption failed
+on the iPhone, and the rebuilt app with AEC3 detected four interruptions out of four with a clearer voice. Simulator and
+CI gate builds keep the voice-chat path (the library is arm64-device only).

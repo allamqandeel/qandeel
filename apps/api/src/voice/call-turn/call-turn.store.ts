@@ -1,3 +1,5 @@
+import type { HeardWordMap } from '../asr-confidence/heard-word-map';
+
 /**
  * S8B-05 CP2 — the call turn authority's commands as the API sees them (migration 0190). The database decides every truth
  * of a spoken turn: its number, the exchange and its single open state, the stored Safety, the registered reply segments,
@@ -98,4 +100,10 @@ export interface CallTurnStore {
   /** AI-COST-01: the call's recognition, one ledger row per recognizer session. */
   beginTranscription(input: { userId: string; callId: string; epoch: number; providerCallId: string; model: string }): Promise<string>;
   settle(input: { userId: string; providerCallId: string; outcome: ProviderSettleOutcome; completeness: 'COMPLETE' | 'INCOMPLETE' | 'ABSENT'; usage: Record<string, number> }): Promise<string>;
+  /**
+   * ISR-01 WP1.4 (0239): the hearing map of a committed USER spoken turn (numbers and offsets only, bound to the turn's
+   * content by its digest), so each unit later cut from the turn gets its own hearing confidence. Bookkeeping, never on the
+   * way to QANDEEL's voice: the engine never awaits it and its failure is nobody's. Optional: a store without it records none.
+   */
+  recordHeardWords?(input: { userId: string; turnId: string; map: HeardWordMap }): Promise<string>;
 }

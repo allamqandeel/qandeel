@@ -86,6 +86,11 @@ describe('historical disclosure wire validation', () => {
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], name: { text: null, source: 'QANDEEL_NAME' } }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], origin: { sessionId: SESSION, sp: 2 } }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], origin: { sessionId: SESSION } }] } }))).toMatchObject({ ok: false, reason: 'MALFORMED_SHAPE' });
+    // ISR-01 Final Corrective Round (B-2 / DEC-14, migration 0256): a topic kept after its founding conversation was deleted has
+    // no origin (null), and so is never "established here".
+    const kept = { ...world.threads[0], establishedInSession: false, establishedSp: null, groundingEmergingFocusId: null, state: 'ESTABLISHED_UNBOUND_IN_SESSION', name: { text: null, source: 'NONE' }, origin: null };
+    expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [kept] } }))).toMatchObject({ ok: true });
+    expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], origin: null }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ revision: { liveHead: 3, worldVersion: 12, pendingExpiries: 1, sameSpEventSequence: 4 } }))).toMatchObject({ ok: false, reason: 'MALFORMED_SHAPE' });
   });
 

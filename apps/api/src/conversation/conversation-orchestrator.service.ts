@@ -1,4 +1,5 @@
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
+import { replyKnowledgeTopics } from '../cognition/cognition-gate.service';
 import { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
 import {
   assertNoSpeechMarkup, plainPerformance, slicePerformance, SPEECH_HINT_POLICY, SpeechMarkupLeakError, stripSpeechMarkup,
@@ -40,6 +41,7 @@ import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-
 import { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
+import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
 import { MemoryControlService } from '../memory/memory-control.service';
@@ -57,6 +59,7 @@ interface ReplyIntentTurn {
 }
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 import { actionAttempted } from '../reply-intents/reply-intents';
+import { personCachePurge } from '../cognition/person-cache-purge';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
 // maximum foreground orchestration time spent waiting for OPTIONAL Human
@@ -171,6 +174,8 @@ export class ConversationOrchestratorService {
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (tests), every gated capability is
     // UNKNOWN and nothing a reply prepares is recorded (its markers are still removed).
     @Optional() private readonly replyIntents?: ReplyIntentsService,
+    // ISR-01 AI-01 (0265): the Personal reply's disclosure gate; absent (tests), nothing is asked.
+    @Optional() private readonly providerDisclosure?: ProviderDisclosureGateService,
   ) {}
 
   async orchestrate(accessToken: string, userId: string, userTurn: ConversationTurn, options: OrchestrateOptions = {}): Promise<OrchestratedTurnResult> {
@@ -281,6 +286,9 @@ export class ConversationOrchestratorService {
           });
           if (!finalized) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
           if (memoryControl.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
+          // ISR-01 A1-P4 (§4.6 step 6): the FORGET and its suppression committed together (0249); this process's caches of the
+          // person are purged at once, before the turn is answered.
+          if (finalized.outcome === 'FORGOTTEN') personCachePurge.purgePerson(userId);
           this.telemetry.recordTurnOutcome('completed',selection.path);
           this.speakWhole(options.liveReply, finalized.assistantTurn);
           return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
@@ -467,11 +475,18 @@ export class ConversationOrchestratorService {
       // already authorized this turn: the BLOCK short-circuit returns above
       // before any of these launches, so a blocked turn performs zero Memory,
       // Hypothesis, Recommendation and provider work.
+      // ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer (one coverage read, launched here with the gather): it
+      // gates the gather's two sources and, below, this conversation's topic names in the capability guidance.
+      const replyKnowledge = this.foregroundIntelligenceGatherer.replyKnowledgeGate?.(userId);
+      // ISR-01 AI-01 (0265): the turn's ONE reply-disclosure read, launched here with the gather (it never rejects); it is
+      // awaited right before the reply request is sent.
+      const replyDisclosure = this.providerDisclosure?.replyGate(userId);
       const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({
         // CTKL-01 (D-CTKL-04): the turn's own conversation grounds the Hypothesis read (0213).
         userId, accessToken, content: userTurn.content, path: selection.path, sessionId: userTurn.session_id,
         // CTKL-01 (D-CTKL-05): the clock of that read - the person's zone, when their phone sent one.
         ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
+        ...(replyKnowledge ? { replyKnowledge } : {}),
       });
       // The swallow handler is attached IMMEDIATELY so a hard gather failure
       // that settles while the Human Intelligence lane is still being awaited
@@ -588,7 +603,7 @@ export class ConversationOrchestratorService {
       const capabilities: ReplyIntentTurn = { states: turnCapabilities.states, preferenceVersion: interactionPreferences.version };
       const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
-      }), { capabilities: turnCapabilities.states, topics: turnCapabilities.topics, surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
+      }), { capabilities: turnCapabilities.states, topics: replyKnowledgeTopics(turnCapabilities.topics, replyKnowledge), surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
       // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
       // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';
@@ -653,6 +668,11 @@ export class ConversationOrchestratorService {
         latencyBudgetMs: selection.path === 'DEEP' ? 25000 : 10000,
         costBudget: 'LOW', safetyLevel: 'STANDARD',
       });
+      // ISR-01 AI-01 (0265): no reply request is sent unless the REPLY disclosure in force - the current text, which this
+      // person agreed to - names the selected provider. Not covered: PROVIDER_NOT_COVERED, the turn fails through the
+      // existing failure path below (existing copy, no new words) and nothing is recorded as a cognitive failure (no HELD).
+      // Independent of the cognitive-analysis consent. Until a text is installed: covered, unchanged.
+      await replyDisclosure?.require();
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
         assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined, hypothesisResult, capabilities);

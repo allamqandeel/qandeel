@@ -37,7 +37,7 @@ import {
   type FocusResolutionProvider,
   type FocusResolutionRequest,
 } from './focus-resolution-provider.types';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
 /** AI-COST-01: composed only with an accounted client (`focus-resolution-binding.ts`); there is no unaccounted factory. */
 export class BrainFocusResolutionProvider implements FocusResolutionProvider {
@@ -63,6 +63,8 @@ export class BrainFocusResolutionProvider implements FocusResolutionProvider {
       return readFocusResolutionProposal(response.content);
     } catch (error) {
       if (error instanceof FocusResolutionProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new FocusResolutionProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new FocusResolutionProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new FocusResolutionProviderError('UNAVAILABLE');
       throw new FocusResolutionProviderError('PROVIDER_ERROR');

@@ -8,8 +8,10 @@ import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import { EvidenceService } from './evidence.service';
 import { MemoryControlRepository } from './memory-control.repository';
 import { MemoryControlService } from './memory-control.service';
+import { CognitionModule } from '../cognition/cognition.module';
 
 @Module({
+  imports: [CognitionModule],
   providers: [
     MemoryDataApiService, MemoryRepository, MemoryRetrievalIndexRepository, MemoryRuntimeService, MemoryRetrieverService,
     MemoryWriteEvaluatorService, EvidenceService, MemoryControlRepository, MemoryControlService,

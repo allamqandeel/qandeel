@@ -7,7 +7,7 @@ import { VoiceNotesService } from './voice-notes.service';
 import type { VoiceNotesRepository } from './voice-notes.repository';
 import {
   consentText, VOICE_CONSENT_ROWS, VOICE_CONSENT_V1_ROWS, VOICE_CONSENT_V1_VERSION, VOICE_CONSENT_V2_ROWS, VOICE_CONSENT_V2_VERSION,
-  VOICE_CONSENT_V3_ROWS, VOICE_CONSENT_V3_VERSION,
+  VOICE_CONSENT_V3_ROWS, VOICE_CONSENT_V3_VERSION, VOICE_CONSENT_V4_ROWS, VOICE_CONSENT_V4_VERSION, VOICE_CONSENT_V5_ADDED_ROW,
 } from './voice-consent-text';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 
@@ -19,7 +19,9 @@ const COMMAND = 'dddddddd-0000-4000-8000-000000000001';
 
 function setup(overrides: Partial<Record<keyof VoiceNotesRepository, jest.Mock>> = {}, rpc = jest.fn()) {
   const notes = {
-    consentText: jest.fn().mockResolvedValue({ consent_version: 'VOICE_RECORDING_V4', text_ar: consentText('ar'), text_en: consentText('en') }),
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2
+    // Closure Directions §1; a declared re-anchor): the current version is VOICE_RECORDING_V5.
+    consentText: jest.fn().mockResolvedValue({ consent_version: 'VOICE_RECORDING_V5', text_ar: consentText('ar'), text_en: consentText('en') }),
     commitTurn: jest.fn(), status: jest.fn(), retry: jest.fn(), pending: jest.fn(), capability: jest.fn(),
     ...overrides,
   } as unknown as jest.Mocked<VoiceNotesRepository>;
@@ -35,7 +37,7 @@ describe('VoiceNotesService (S8B-03 CP1)', () => {
   it('serves the approved consent rows when the installed text is exactly the approved one', async () => {
     const { service } = setup({}, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));
     await expect(service.consent(USER)).resolves.toEqual({
-      consentVersion: 'VOICE_RECORDING_V4', consentState: 'NONE', grantedVersion: null,
+      consentVersion: 'VOICE_RECORDING_V5', consentState: 'NONE', grantedVersion: null,
       rows: VOICE_CONSENT_ROWS.map(({ id, ar, en }) => ({ id, ar, en })),
     });
   });
@@ -56,20 +58,37 @@ describe('VoiceNotesService (S8B-03 CP1)', () => {
     const { service } = setup({ consentText: jest.fn().mockResolvedValue(v3Text) }, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));
     await expect(statusOf(service.consent(USER))).resolves.toBe(503);
     // V4 is V3 with exactly K-03 and K-08 replaced; neither speaks of an automatic deletion of a voice message or its reply.
-    expect(VOICE_CONSENT_ROWS.filter((row, i) => row !== VOICE_CONSENT_V3_ROWS[i]).map((r) => r.id)).toEqual(['K-03', 'K-08']);
+    // RE-ANCHORED by ISR-01 ARC 1 G2 Closure (0261): V4 is history under its own constant; V5 keeps every V4 row.
+    expect(VOICE_CONSENT_V4_ROWS.filter((row, i) => row !== VOICE_CONSENT_V3_ROWS[i]).map((r) => r.id)).toEqual(['K-03', 'K-08']);
     expect(consentText('ar')).not.toMatch(/15 دقيقة|تُحفظ الرسالة الصوتية 30/u);
     expect(consentText('en')).not.toMatch(/15 minutes|voice message is kept for 30/u);
   });
 
-  it('serves no consent text (503) when the installed current version is not V4, even V1 word for word', async () => {
+  // ISR-01 ARC 1 G2 Closure (migration 0261): the current version is VOICE_RECORDING_V5; V4 is history and not served, so a
+  // person who agreed to V4 is asked again (the database's consent state decides; verify-migration-0261 R1 / R2).
+  it('serves no consent text (503) when the installed current version is V4, even word for word', async () => {
+    const v4Text = { consent_version: VOICE_CONSENT_V4_VERSION, text_ar: VOICE_CONSENT_V4_ROWS.map((r) => r.ar).join('\n'), text_en: VOICE_CONSENT_V4_ROWS.map((r) => r.en).join('\n') };
+    const { service } = setup({ consentText: jest.fn().mockResolvedValue(v4Text) }, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));
+    await expect(statusOf(service.consent(USER))).resolves.toBe(503);
+  });
+
+  it('V5 is V4 word for word with exactly K-16 (the approved call disclosure) after K-07; the decisions stay last', () => {
+    expect(VOICE_CONSENT_ROWS.filter((row) => !VOICE_CONSENT_V4_ROWS.includes(row))).toEqual([VOICE_CONSENT_V5_ADDED_ROW]);
+    expect(VOICE_CONSENT_ROWS.filter((row) => row !== VOICE_CONSENT_V5_ADDED_ROW)).toEqual(VOICE_CONSENT_V4_ROWS);
+    expect(VOICE_CONSENT_ROWS.map((r) => r.id)).toEqual(['K-01', 'K-02', 'K-03', 'K-04', 'K-05', 'K-06', 'K-07', 'K-16', 'K-08', 'K-09', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15']);
+    expect(VOICE_CONSENT_V5_ADDED_ROW.ar).toBe('أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.');
+    expect(consentText('ar').split('\n')).toHaveLength(16);
+  });
+
+  it('serves no consent text (503) when the installed current version is not V5, even V1 word for word', async () => {
     const v1Text = { consent_version: VOICE_CONSENT_V1_VERSION, text_ar: VOICE_CONSENT_V1_ROWS.map((r) => r.ar).join('\n'), text_en: VOICE_CONSENT_V1_ROWS.map((r) => r.en).join('\n') };
     const { service } = setup({ consentText: jest.fn().mockResolvedValue(v1Text) }, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));
     await expect(statusOf(service.consent(USER))).resolves.toBe(503);
-    expect(VOICE_CONSENT_ROWS.map((r) => r.id)).toEqual(Array.from({ length: 15 }, (_, i) => `K-${String(i + 1).padStart(2, '0')}`));
+    expect(VOICE_CONSENT_V4_ROWS.map((r) => r.id)).toEqual(Array.from({ length: 15 }, (_, i) => `K-${String(i + 1).padStart(2, '0')}`));
   });
 
   it('serves no consent text at all (503) when the installed text drifted', async () => {
-    const drifted = jest.fn().mockResolvedValue({ consent_version: 'VOICE_RECORDING_V4', text_ar: `${consentText('ar')} `, text_en: consentText('en') });
+    const drifted = jest.fn().mockResolvedValue({ consent_version: 'VOICE_RECORDING_V5', text_ar: `${consentText('ar')} `, text_en: consentText('en') });
     const { service } = setup({ consentText: drifted }, jest.fn().mockResolvedValue([{ consent_state: 'NONE', consent_version: null }]));
     await expect(statusOf(service.consent(USER))).resolves.toBe(503);
   });
@@ -77,10 +96,10 @@ describe('VoiceNotesService (S8B-03 CP1)', () => {
   it('grant and withdraw pass the verified human and the command only', async () => {
     const rpc = jest.fn().mockResolvedValueOnce([{ outcome: 'GRANTED' }]).mockResolvedValueOnce([{ outcome: 'WITHDRAWN' }]);
     const { service } = setup({}, rpc);
-    await expect(service.grant(USER, { commandId: COMMAND, version: 'VOICE_RECORDING_V4' })).resolves.toEqual({ outcome: 'GRANTED' });
+    await expect(service.grant(USER, { commandId: COMMAND, version: 'VOICE_RECORDING_V5' })).resolves.toEqual({ outcome: 'GRANTED' });
     await expect(service.withdraw(USER, { commandId: COMMAND })).resolves.toEqual({ outcome: 'WITHDRAWN' });
     expect(rpc.mock.calls).toEqual([
-      ['server_grant_voice_recording_consent_v1', { p_user_id: USER, p_command_id: COMMAND, p_consent_version: 'VOICE_RECORDING_V4' }],
+      ['server_grant_voice_recording_consent_v1', { p_user_id: USER, p_command_id: COMMAND, p_consent_version: 'VOICE_RECORDING_V5' }],
       ['server_revoke_voice_recording_consent_v1', { p_user_id: USER, p_command_id: COMMAND }],
     ]);
   });

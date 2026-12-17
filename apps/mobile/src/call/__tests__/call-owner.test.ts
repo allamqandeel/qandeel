@@ -270,6 +270,9 @@ describe('S8B-06 CP3 — the end: chosen or not (J3), and the record (J7)', () =
     [{ origin: 'SERVER', platformSource: null, reason: 'NOT_AVAILABLE_NOW', serverConfirmed: true }, null, 'NOT_AVAILABLE', false],
     [{ origin: 'SERVER', platformSource: null, reason: 'LOST', serverConfirmed: false }, 5000, 'STOPPED', false],
     [{ origin: 'SERVER', platformSource: null, reason: 'FENCED', serverConfirmed: true }, 5000, 'STOPPED', false],
+    // ISR-01 G2 Closure §5: the server ends the call FAILED when its speech recognizer could not be recovered: the approved
+    // STOPPED notice, never a reconnect and never the person's own end.
+    [{ origin: 'SERVER', platformSource: null, reason: 'FAILED', serverConfirmed: true }, 5000, 'STOPPED', false],
   ] as const)('noticeOf(%o) after %s ms → %s', (outcome, activeFor, notice, chosen) => {
     expect(noticeOf(outcome, activeFor)).toEqual({ notice, chosen });
   });
@@ -330,6 +333,17 @@ describe('S8B-06 CP3 — the end: chosen or not (J3), and the record (J7)', () =
     const endsAt = new Date(kit.timers.now() + 20 * 60_000).toISOString();
     kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED', endsAt }));
     expect(kit.owner.getState()).toMatchObject({ notice: 'STOPPED', unchosenEnds: 1, record: { stopped: true } });
+  });
+
+  // ISR-01 DEC-02: the server ends a call after 5 minutes of two-sided silence with the existing SERVER_ENDED, its STATEs
+  // carrying the 60-minute `endsAt` as always. The phone needs no change: its approved STOPPED notice is what it says.
+  it('ISR-01 DEC-02: the server\'s end after 5 minutes of silence (SERVER_ENDED, endsAt 55 minutes away) is STOPPED, never MAX_LENGTH', async () => {
+    const kit = await active();
+    const endsAt = new Date(kit.timers.now() + 60 * 60_000).toISOString();
+    kit.socket.server(state({ state: 'ACTIVE', epoch: 1, startedAt: new Date(0).toISOString(), endsAt }));
+    kit.timers.advance(5 * 60_000);
+    kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED', endsAt }));
+    expect(kit.owner.getState()).toMatchObject({ stage: 'IDLE', notice: 'STOPPED', unchosenEnds: 1, record: { stopped: true } });
   });
 });
 

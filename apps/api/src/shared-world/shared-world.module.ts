@@ -8,6 +8,8 @@ import { SHARED_DISCLOSURE_JUDGE } from '../connected-worlds/member-knowledge/sh
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import { SupabaseDataApiService } from '../conversation/supabase-data-api.service';
 import { ModelRouterModule } from '../model-router/model-router.module';
+import { MODEL_ROUTER, type ModelRouter } from '../model-router/model-router.types';
+import { bindModelRouterToDisclosure } from '../model-router/provider-disclosure-binding';
 import { SharedActivityProducer } from './shared-activity.producer';
 import { SharedActivityRepository } from './shared-activity.repository';
 import { SharedConversationReplyGenerator } from './shared-conversation-reply.generator';
@@ -18,7 +20,7 @@ import { SHARED_SEMANTIC_INTERPRETER } from './shared-semantic-interpreter';
 import { createConfiguredSharedSemanticInterpreter } from './shared-semantic-interpreter-provider';
 import { SharedSemanticPlaceService } from '../connected-worlds/material-commit/shared-semantic-place.service';
 import { SHARED_SPATIAL_PLACER } from './shared-spatial-placer';
-import { SHARED_KNOWLEDGE_RECALLER } from './shared-knowledge-recall';
+import { SHARED_KNOWLEDGE_RECALLER, type SharedKnowledgeRecaller } from './shared-knowledge-recall';
 import { createConfiguredSharedKnowledgeRecaller, createConfiguredSharedSpatialPlacer } from './shared-social-memory-provider';
 import { SharedWorldAlertsRepository } from './shared-world-alerts.repository';
 import { SharedWorldAlertsService } from './shared-world-alerts.service';
@@ -58,6 +60,13 @@ import { SharedWorldService } from './shared-world.service';
  * S8A-04 CP2 — Shared social memory: the reply is given what the World already knows, chosen by the provider-neutral
  * knowledge recaller (`shared-social-memory-provider.ts`: DeepSeek Flash behind SYNTHETIC_ONLY). The placer is bound there
  * too (§7, 2026-10-25): DeepSeek Flash behind SYNTHETIC_ONLY, and the refusing placer wherever DeepSeek may not run.
+ *
+ * ISR-01 AI-01 (G2 Final Acceptance Directions, 2026-12-15; 0265): the Shared reply's router asks the SHARED_WORLD
+ * disclosure before every generation (provider-disclosure-binding.ts): the agreement of the requesting member and of every
+ * current member of the World to the current Shared World text naming the selected provider. Not covered: no request is
+ * sent (PROVIDER_NOT_COVERED) and the reply is UNAVAILABLE, as for any refused attempt - no new words. The Personal reply
+ * keeps the unbound application router (its own REPLY gate is the turn's, ProviderDisclosureGateService). Under NODE_ENV=test
+ * the router is the Model Router's own test seam, unbound.
  */
 @Module({
   imports: [ModelRouterModule, ActivityModule],
@@ -70,7 +79,12 @@ import { SharedWorldService } from './shared-world.service';
     // S8A-04 CP3-C: the owner's permissions for their own knowledge (migration 0177), on the caller's own token.
     SharedWorldPermissionsRepository, SharedWorldPermissionsService,
     ...SHARED_QANDEEL_REPLY_PROVIDERS,
-    { provide: SHARED_QANDEEL_REPLY_GENERATOR, useClass: SharedConversationReplyGenerator },
+    {
+      provide: SHARED_QANDEEL_REPLY_GENERATOR,
+      useFactory: (router: ModelRouter, safety: SafetyResponseGateService, recaller: SharedKnowledgeRecaller) => new SharedConversationReplyGenerator(
+        process.env.NODE_ENV === 'test' ? router : bindModelRouterToDisclosure(router, 'SHARED_WORLD'), safety, recaller),
+      inject: [MODEL_ROUTER, SafetyResponseGateService, SHARED_KNOWLEDGE_RECALLER],
+    },
     SharedSemanticFieldService, SharedSemanticPlaceService,
     { provide: SHARED_SEMANTIC_INTERPRETER, useFactory: () => createConfiguredSharedSemanticInterpreter() },
     { provide: SHARED_SPATIAL_PLACER, useFactory: () => createConfiguredSharedSpatialPlacer() },

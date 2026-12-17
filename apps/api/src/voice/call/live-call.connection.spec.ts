@@ -362,6 +362,58 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     expect(h.authority.calls.size).toBe(1);
   });
 
+  // ISR-01 (0264, QAN-BL-VOICE-22 / DEC-18): a new voice text became current while the call was ACTIVE; the person agreed
+  // only to the older one. The resume authority refuses and ends the call; nothing reaches the recognizer.
+  async function lostActiveCall(h: Harness) {
+    const first = await activeCall(h);
+    await audio(h, first.connection, 1, 1, 49, 1, 20);
+    first.connection.onTransportClosed();
+    await settle();
+    expect(h.authority.calls.get(CALL)!.state).toBe('RECONNECTING');
+    return { pushed: h.pushed.length, channels: h.channels.length };
+  }
+
+  it('QAN-BL-VOICE-22: a resume without consent to the current voice text is refused CONSENT_REQUIRED; no audio reaches the recognizer; the call ends', async () => {
+    const h = harness();
+    const before = await lostActiveCall(h);
+    h.authority.consent = false;
+    const warmed: number[] = [];
+    const second = h.connect({ warmProvider: () => void warmed.push(1) });
+    second.connection.onText(hello(true));
+    await settle();
+    await audio(h, second.connection, 2, 50, 10, 0, 1000);
+    expect(second.transport.last('REFUSED')).toMatchObject({ reason: 'CONSENT_REQUIRED', msgId: null });
+    expect(second.transport.last('STATE')).toBeUndefined(); // no ENDED STATE: the phone's notice is CONSENT (LC-16), not STOPPED
+    expect(second.transport.closed?.code).toBe(LIVE_CALL_CLOSE.REFUSED);
+    expect([h.channels.length, h.pushed.length, warmed.length]).toEqual([before.channels, before.pushed, 0]);
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED', epoch: 1 });
+    expect(h.signals).toContain('resume:refused_expected');
+    // Once the person agrees to the current text, a call begins and runs as before (the consent flow's next call).
+    h.authority.consent = true;
+    const next = h.connect();
+    next.connection.onText(hello(false, '00000000-0000-4000-8000-0000000000c2'));
+    await settle();
+    expect(next.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+  });
+
+  it('QAN-BL-VOICE-22 NEGATIVE CONTROL: an authority that ignores the consent at resume lets the recognizer open and audio flow', async () => {
+    const h = harness();
+    const before = await lostActiveCall(h);
+    h.authority.consent = false;
+    const resume = h.authority.resume.bind(h.authority);
+    h.authority.resume = async (input) => {
+      h.authority.consent = true;
+      try { return await resume(input); } finally { h.authority.consent = false; }
+    };
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    await audio(h, second.connection, 2, 50, 10, 0, 1000);
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(h.channels.length).toBeGreaterThan(before.channels);
+    expect(h.pushed.length).toBeGreaterThan(before.pushed); // the assertion of the test above would fail
+  });
+
   // RE-ANCHORED by S8B-05 CP4 (was: BARGE_IN and TEXT_TURN are REFUSED NOT_SUPPORTED_YET, never ACKed).
   it('S8B-05 CP4: BARGE_IN goes to the speech stream once per msgId and is ACKed; before ACTIVE it is a violation', async () => {
     const h = harness();

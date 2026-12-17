@@ -4,6 +4,7 @@ import { StaleConversationalFocusContextError } from '../conversational-focus/co
 import { ConversationThreadIntegrityError } from '../thread-establishment/conversation-thread-runtime.types';
 import { ConversationThreadLifecycleIntegrityError, StaleThreadIdentityContextError } from '../thread-lifecycle/conversation-thread-lifecycle-runtime.types';
 import { ConversationSemanticRuntimeRepository } from './conversation-semantic-runtime.repository';
+import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import { CallHalfOrderError, ConversationSemanticIntegrityError, type CommitCallHalfWithFullSemanticChainRequest, type CommitFinalizedExchangeWithFullSemanticChainRequest } from './conversation-semantic-runtime.types';
 
 const TOKEN = '12121212-1212-4121-8121-121212121212';
@@ -186,6 +187,18 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     }
   });
 
+  it('47d. ISR-01 WP1.0 (0236): the write fence\'s refusal (55000 COGNITION_KNOWLEDGE_DISCARDED) is typed on both commits; any other text under 55000 is not', async () => {
+    const discard = new DataApiError(409, { databaseCode: 'PT409', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' });
+    await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(discard))).commitFinalizedExchangeWithFullSemanticChain(REQUEST))
+      .rejects.toBeInstanceOf(CognitionKnowledgeDiscardedError);
+    const half = { ...REQUEST, units: [], callId: 'c', callTurnIndex: 1, half: 'USER', sourceTurnId: 't', batchId: 'b' } as unknown as CommitCallHalfWithFullSemanticChainRequest;
+    await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(discard))).commitCallHalfWithFullSemanticChain(half))
+      .rejects.toBeInstanceOf(CognitionKnowledgeDiscardedError);
+    for (const other of [new DataApiError(409, { databaseCode: 'PT409', databaseMessage: 'wrapped: COGNITION_KNOWLEDGE_DISCARDED' }), new DataApiError(500, { databaseCode: '22023', databaseMessage: 'COGNITION_KNOWLEDGE_DISCARDED' })]) {
+      await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(other))).commitFinalizedExchangeWithFullSemanticChain(REQUEST)).rejects.toBe(other);
+    }
+  });
+
   it('48. PostgREST JSON is never cast blindly: a malformed row fails closed as an integrity error', async () => {
     const badSnapshot = new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue([{ ...ABSENT, session_live_focus_kind: 'READING' }])));
     await expect(badSnapshot.readIntegratedBatchSnapshot({ sessionId: SESSION, userId: USER, sourceTurnId: TURN, batchId: BATCH })).rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
@@ -278,5 +291,18 @@ describe('INTEL-RECOVERY-01 completion round: the three 0210 commands', () => {
       await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue(bad))).readSemanticFailureHistory({ userId: USER, sourceTurnId: 'u1' }))
         .rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
     }
+  });
+});
+
+// ISR-01 B-6.1 (migration 0258): the precheck before any provider request is mode-aware - 0236's evidence fence, then the
+// stop of the present interpretation writer (INTERPRETATION ACTIVE / HELD answers DISCARD_LEGACY_WRITER_STOPPED).
+describe('ISR-01 B-6.1: the interpretation precheck asks the mode-aware fence', () => {
+  it('names INTERPRETATION and the de-duplicated evidence; answers the database outcome; anything else is UNAVAILABLE', async () => {
+    const rpc = jest.fn().mockResolvedValue('DISCARD_LEGACY_WRITER_STOPPED');
+    await expect(new ConversationSemanticRuntimeRepository(api(rpc)).readCognitionEvidence({ userId: USER, evidenceIds: [TURN, TURN] }))
+      .resolves.toBe('DISCARD_LEGACY_WRITER_STOPPED');
+    expect(rpc).toHaveBeenCalledWith('server_cognition_legacy_evidence_v1', { p_user_id: USER, p_responsibility: 'INTERPRETATION', p_evidence_ids: [TURN] });
+    await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue(null))).readCognitionEvidence({ userId: USER, evidenceIds: [TURN] }))
+      .resolves.toBe('UNAVAILABLE');
   });
 });

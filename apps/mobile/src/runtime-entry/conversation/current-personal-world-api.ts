@@ -13,6 +13,7 @@ import type {
 } from '@qandeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 import { decodeTopicKnowledgePage, TOPIC_KNOWLEDGE_PAGE_SIZE, topicKnowledgeQuery, type TopicKnowledgePage, type TopicKnowledgePageRequest } from './topic-knowledge-wire';
+import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
 export type CurrentPersonalWorldOutcome =
   | { readonly kind: 'READ'; readonly world: CurrentPersonalWorld }
@@ -61,8 +62,9 @@ function decodeThread(value: unknown): CurrentPersonalThread | null {
   if (row === null) return null;
   const home = exact(row.home, ['x', 'y']);
   const name = exact(row.name, ['text', 'source']);
-  const origin = exact(row.origin, ['sessionId', 'sp']);
-  if (home === null || name === null || origin === null) return null;
+  // ISR-01 B-2 / DEC-14 (migration 0256): a topic kept after its founding conversation was deleted has no origin (null).
+  const origin = row.origin === null ? null : exact(row.origin, ['sessionId', 'sp']);
+  if (home === null || name === null || (row.origin !== null && origin === null)) return null;
   if (typeof row.id !== 'string' || row.id === '') return null;
   if (typeof home.x !== 'string' || typeof home.y !== 'string' || !INTEGER_TEXT.test(home.x) || !INTEGER_TEXT.test(home.y)) return null;
   const source = name.source;
@@ -71,13 +73,13 @@ function decodeThread(value: unknown): CurrentPersonalThread | null {
   if (text !== null && typeof text !== 'string') return null;
   // The name is a closed pair: text exactly when it has a source.
   if ((source === 'NONE') !== (text === null) || text === '') return null;
-  if (typeof origin.sessionId !== 'string' || origin.sessionId === '') return null;
-  if (typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1) return null;
+  if (origin !== null && (typeof origin.sessionId !== 'string' || origin.sessionId === '')) return null;
+  if (origin !== null && (typeof origin.sp !== 'number' || !Number.isSafeInteger(origin.sp) || origin.sp < 1)) return null;
   return {
     id: row.id,
     home: { x: home.x, y: home.y },
     name: { text: text as string | null, source: source as ThreadNameSource },
-    origin: { sessionId: origin.sessionId, sp: origin.sp },
+    origin: origin === null ? null : { sessionId: origin.sessionId as string, sp: origin.sp as number },
   };
 }
 
@@ -228,5 +230,15 @@ export class CurrentPersonalWorldApiClient {
     }
     const page = decodeTopicKnowledgePage(body, threadId, TOPIC_KNOWLEDGE_PAGE_SIZE);
     return page === null ? { kind: 'UNAVAILABLE', detail: 'a topic-knowledge page is malformed' } : { kind: 'READ', page };
+  }
+
+  /** ISR-01 S1-D: delete one of the caller's own topics (`POST /understanding/deletions/topics/:topicId`), by command. */
+  async deleteTopic(threadId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {
+    return requestUnderstandingDeletion(this.config, 'topics', threadId, commandId);
+  }
+
+  /** ISR-01 S1-D: delete one of the caller's own Readings (`POST /understanding/deletions/readings/:readingId`), by command. */
+  async deleteReading(readingId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {
+    return requestUnderstandingDeletion(this.config, 'readings', readingId, commandId);
   }
 }

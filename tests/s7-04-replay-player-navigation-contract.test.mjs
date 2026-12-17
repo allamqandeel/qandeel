@@ -79,10 +79,18 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // RE-ANCHORED by REPLAY-RECOVERY-01 (the Product Owner's approval of the RECOVERY-01 roadmap and of REPLAY-RECOVERY-01,
 // 2026-12-01; 0209 verified free): the approved 0209 source-first Replay is the seventh, named by its whole file name.
 // Still not a pattern.
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0246, 2026-12-15; a declared re-anchor): the approved ISR-01 Replay
+// and recording reach of a person's deletion (contract §4.4 row 2, §4.6 step 8: a version showing deleted content is withdrawn
+// and rebuilt; the recordings and exports erased) is the eighth, named
+// by its whole file name. Still not a pattern.
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-5, 2026-12-15; a declared re-anchor): the PO's binding
+// B-5 requirement (the erasure reaches the public and shared Replay copies QANDEEL holds; the re-arm covers REPLAY / PUBLIC
+// holds) is migration 0254, the ninth, named by its whole file name. Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
-  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql']);
+  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql']);
 
 const PLAYER = 'apps/mobile/src/replay-player';
 /** REPLAY-RECOVERY-01: the S7-04 lifecycle client, RETIRED. It must not exist; it is read only to prove that. */
@@ -234,7 +242,8 @@ const FROZEN = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f9cfa1fa34ed77a84cf549f3d282328b32db8623e8aec88f6b0265db96e7293b'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0256), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f50806ffc363027a1912bd613efea90b87e27d36129a8c53fede1a850096a8c0'],
   // COSMOS-INT-01 D-1 CONTROLLED RE-ANCHOR (Product Owner, 2026-11-15: controlled authority port of MAP-CLOSE-01 CA-Z1 / CA-O1 /
   // CA-O2, approved 2026-11-14): a pinch's step carries where the fingers were (CA-Z1: MapSurface passes them with its envelope to
   // the same ZOOM_SEMANTIC; the world view's step type gains the optional point); once the reader has acted, MapSurface holds its
@@ -306,7 +315,13 @@ const FROZEN = [
   // Task 7 directive (unify COSMOS camera motion across Live, Replay and Export; a declared re-anchor): the Session-bound Personal stage passes `guided` and `reading={open}`
   // to its CosmosWorldView, so committed knowledge may guide the live camera while the person keeps it (an open PEEK is reading); the CURRENT stage is unchanged and
   // unguided. No Replay surface mounts or reads this composition. Previous pin bc726837.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '95c6da289c07f1c71dd62b626b6848329de92d048c81f1e2814ff0e260a33e90'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, the person's own deletion of a topic and a Reading behind migrations
+  // 0237 / 0247, 2026-12-15; a declared re-anchor): in «all my topics now» (CURRENT) only, the PEEK offers Delete topic (confirmed
+  // in place, PeekDeleteAct) and the topic's Reading list offers Delete Reading; after a DELETED answer both Personal worlds are
+  // re-read through the ONE propagation a kept name already uses (rereadEverywhere, extracted from aliasThenPropagate unchanged).
+  // The copy is PROPOSED (one file, the Product Copy Gate). No Replay surface mounts or reads this composition. Previous pin 95c6da28.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): the Personal PEEK offers no «where it began» source for a topic kept after its founding conversation was deleted (its origin is null, migration 0256); nothing else changes, and no Replay surface mounts or reads this composition. Previous pin 6c666008.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'd2d89080363edf38f5030badcf1c750e18f1a53977de908d5abdff0fd1c0524e'],
 ];
 
 const shipped = () => {
@@ -659,7 +674,8 @@ test('S8B-07 CP1-A: the S-1 re-anchor admits exactly the approved 0195, and the 
   assert.deepEqual([...APPROVED_LATER_REPLAY_MIGRATIONS], ['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
     '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
-  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql']);
+  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql']);
   for (const name of APPROVED_LATER_REPLAY_MIGRATIONS) assert.ok(w.migrations.includes(name), name + ' is in the repository');
   assert.deepEqual(DETECTORS.apiViolations(w), [], 'the approved 0195 is admitted');
   const later = w.migrations.filter((name) => name.slice(0, 4) > '0169' && /replay/iu.test(name));

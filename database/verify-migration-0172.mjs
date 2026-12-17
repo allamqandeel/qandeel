@@ -213,7 +213,19 @@ async function verifyCatalog() {
   const basis = await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_basis_check');
   assert.equal(basis.match(/'[A-Z_]+'::text/gu).length, 7);
   assert.match(basis, /'MODEL_ASSISTED_RELATION_CAPTURE'::text/u);
-  assert.match(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_relation_capture_check'), /subject = 'OTHER'::text\) AND \(execution_id IS NOT NULL/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15; a
+  // declared re-anchor): once 0256 is applied a KEPT Memory's attribution may lose the ids of its deleted origin, so the
+  // relation-capture check reads "an execution, or an erased origin" - exactly that one alternative, together with 0256's
+  // own check that an erased origin carries no command or execution id. Still OTHER only. Previously: the execution only.
+  const relationCapture = await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_relation_capture_check');
+  const originErased = (await one("SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'memory_subject_attributions_origin_erased_check') AS present")).present;
+  if (originErased) {
+    assert.equal(relationCapture, "CHECK (((basis IS DISTINCT FROM 'MODEL_ASSISTED_RELATION_CAPTURE'::text) OR ((subject = 'OTHER'::text) AND ((execution_id IS NOT NULL) OR (origin_erased_at IS NOT NULL)))))");
+    assert.equal(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_origin_erased_check'),
+      'CHECK (((origin_erased_at IS NULL) OR ((command_id IS NULL) AND (execution_id IS NULL))))');
+  } else {
+    assert.match(relationCapture, /subject = 'OTHER'::text\) AND \(execution_id IS NOT NULL/u);
+  }
   assert.match(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_capture_self_check'), /MODEL_ASSISTED_CAPTURE.*OR \(subject = 'SELF'::text\)/u);
   assert.doesNotMatch(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_capture_self_check'), /RELATION/u);
   assert.match(await constraintDef('public.post_response_intelligence_effects', 'post_response_intelligence_effects_understanding_result_check'), /post_response_personal_capture_result_valid_v2/u);

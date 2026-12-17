@@ -23,7 +23,7 @@ import {
   type CuSegmentationProvider,
   type CuSegmentationRequest,
 } from './cu-segmentation-provider.types';
-import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
 /** AI-COST-01: composed only with an accounted client (`conversation.module.ts`); there is no unaccounted factory. */
 export class BrainCuSegmentationProvider implements CuSegmentationProvider {
@@ -55,6 +55,8 @@ export class BrainCuSegmentationProvider implements CuSegmentationProvider {
       return parseProposal(response.content, request);
     } catch (error) {
       if (error instanceof CuSegmentationProviderError) throw error;
+      // ISR-01 G2 Closure (decisions §3): a consent refusal sent nothing - its own outcome, never a provider failure.
+      if (isBrainProviderNotCovered(error)) throw new CuSegmentationProviderError('PROVIDER_NOT_COVERED');
       if (controller.signal.aborted || isBrainTimeout(error)) throw new CuSegmentationProviderError('TIMEOUT');
       if (isBrainUnavailable(error)) throw new CuSegmentationProviderError('UNAVAILABLE');
       throw new CuSegmentationProviderError('PROVIDER_ERROR');

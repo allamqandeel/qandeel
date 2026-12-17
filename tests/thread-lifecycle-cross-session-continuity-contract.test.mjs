@@ -141,7 +141,7 @@ test('migration 0070 is the FINAL Thread-layer migration, 0071 (T-03D) orders di
   const delivered = [migration, productionCode, read('database/verify-migration-0070.mjs'), read('docs/thread-lifecycle-cross-session-continuity-v1.md')].join('\n');
   assert.doesNotMatch(delivered, /T-03B3[a-z]\b|T-03B3-[0-9]|B3a\b|B3b\b|split task|sub-task|subtask/iu, 'T-03B3 is one task');
   // The frozen T-03B2a / T-03B2b2 / T-03B2b3 / T-03B1b2 semantic authorities are untouched.
-  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */);
+  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), '3a7874f5c20114f4c5a31c7af771857d58fd5e67' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the person's own USER units (already in its input) are passed to the topic-name reading, which drops a name naming a sensitive matter they do not state (repair code TOPIC_NAME_SENSITIVE_NOT_STATED); the prepared result unchanged (was bb24af11) */ /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */);
   assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-validator.ts`)), '9b515e4eb15491e6899a87a887683ebf1a33a92a');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversation-thread-establishment.service.ts`)), '105f5097dc10bcb8e717b2ac1db6aed6618c4015');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversational-origin-mapper.ts`)), 'f5fca4432796c0dde4c59849881cdf80f1a70773');
@@ -206,6 +206,12 @@ test('AC-B3-01 resolved by T-03D: the B3-ONLY runtime is still never registered 
     // byte stays frozen.
     .replace("import { HttpSecurityModule } from './http-security/http-security.module';\n", '')
     .replace('imports: [HttpSecurityModule,', 'imports: [')
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
+    // re-anchor): the application root also composes CognitionModule (the consent routes and the fail-closed cognition gate,
+    // a Personal cognition boundary, not a Conversation capability). It is stripped the same way, so every other byte stays
+    // frozen.
+    .replace("import { CognitionModule } from './cognition/cognition.module';\n", '')
+    .replace(', AccountModule, UnderstandingModule, CognitionModule],', ', AccountModule, UnderstandingModule],')
     // W3-MEGA-U re-anchor: the application root also composes UnderstandingModule (a Personal depth, not a Conversation
     // capability). It is stripped the same way, so every other byte stays frozen.
     .replace("import { UnderstandingModule } from './understanding/understanding.module';\n", '')
@@ -221,7 +227,14 @@ test('AC-B3-01 resolved by T-03D: the B3-ONLY runtime is still never registered 
     .filter((file) => !file.startsWith(`${LIFECYCLE_DIR}/`))
     .filter((file) => !file.startsWith('apps/api/src/live-focus/'))
     .filter((file) => /thread-lifecycle|ConversationThreadLifecycle|ThreadContinuity|thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier|thread_lifecycle_runtime_context|thread_lifecycle_integrated_batch_snapshot|thread_lifecycle_cutover_ready/u.test(stripComments(read(file))));
-  assert.deepEqual(referencing, ['apps/api/src/conversation/conversation.module.ts'], 'only the FINAL-chain wiring in ConversationModule references the directory');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0249, DEC-11 "prevented at once" includes caches, 2026-12-15; a
+  // declared re-anchor): the API in-process cache census spec (cognition/in-process-cache.census.spec.ts) NAMES the T-03B3
+  // establishment service's class-level Maps by their path, as strings, so that a new cache fails the census until reviewed.
+  // It imports nothing of the directory, constructs nothing of it and calls no 0070 RPC, which is asserted below.
+  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
+    'only the FINAL-chain wiring in ConversationModule (and the 0249 cache census that names a path) references the directory');
+  assert.doesNotMatch(stripComments(read('apps/api/src/cognition/in-process-cache.census.spec.ts')), /from\s+'[^']*thread-lifecycle[^']*'|require\([^)]*thread-lifecycle|ConversationThreadLifecycle|ThreadContinuity|thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier/u,
+    'the 0249 cache census names a path only: it imports nothing of the directory and calls no 0070 RPC');
   assert.doesNotMatch(stripComments(conversationModule), /thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier|thread_lifecycle_runtime_context|thread_lifecycle_integrated_batch_snapshot|thread_lifecycle_cutover_ready/u,
     'ConversationModule registers the continuity binding factory, never a 0070 RPC');
   // Database: nothing granted, nothing revoked, no semantic write.

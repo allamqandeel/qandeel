@@ -78,6 +78,20 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
     this.replyAudio.push(packet);
   }
 
+  /** ISR-01 DEC-02: how many times the engine said the person is speaking (recognised words, partial or final). */
+  activity = 0;
+
+  conversationActivity(): void {
+    this.activity += 1;
+  }
+
+  /** ISR-01 G2 Closure §5: how many times the engine said its recognizer could not be recovered (the call is to end). */
+  lost = 0;
+
+  recognitionLost(): void {
+    this.lost += 1;
+  }
+
   of<T extends ServerMessage['type']>(type: T): Array<Extract<ServerMessage, { type: T }>> {
     return this.sent.filter((m): m is Extract<ServerMessage, { type: T }> => m.type === type);
   }

@@ -89,6 +89,23 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // S8A-05 CP2 — this item, at the revision seen, as a Public topic draft's source (0180): it resolves the source, as
   // setting a conversation source does, so it takes the same strict class. No new class.
   'POST /understanding/items/:ref/public-topic': 'SECURITY_SENSITIVE',
+  // INTEL-SEMANTIC-REVIEW-01 (WP1.0): the cognitive-analysis consent; a grant is consent, as the voice grant.
+  'GET /understanding/consent': 'AUTHENTICATED',
+  'POST /understanding/consent/grant': 'SECURITY_SENSITIVE',
+  'POST /understanding/consent/pause': 'AUTHENTICATED',
+  'POST /understanding/consent/resume': 'AUTHENTICATED',
+  'POST /understanding/consent/withdraw': 'AUTHENTICATED',
+  // ISR-01 (0247): the person's own deletion of a topic, a Reading, a conversation - ordinary own acts, as every other deletion.
+  'POST /understanding/deletions/topics/:topicId': 'AUTHENTICATED',
+  'POST /understanding/deletions/readings/:readingId': 'AUTHENTICATED',
+  'POST /understanding/deletions/conversations/:conversationId': 'AUTHENTICATED',
+  // ISR-01 DEC-01 (0250): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
+  'POST /understanding/consent/defer': 'AUTHENTICATED',
+  'POST /understanding/consent/erase': 'SECURITY_SENSITIVE',
+  // ISR-01 AI-01 (0265): the provider disclosures; an agreement is consent, as the cognitive grant; declining is an own act.
+  'GET /understanding/provider-disclosures': 'AUTHENTICATED',
+  'POST /understanding/provider-disclosures/agree': 'SECURITY_SENSITIVE',
+  'POST /understanding/provider-disclosures/decline': 'AUTHENTICATED',
 
   // Activity & Notifications (A3-01). The attention read is polled while the app is in the foreground (30 s cadence).
   'GET /activity/items': 'AUTHENTICATED',

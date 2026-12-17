@@ -23,6 +23,7 @@ import { CorrelationService } from '../observability/correlation.service';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 import { ReplyIntentsService } from '../reply-intents/reply-intents.service';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 
 // T-03A2 / T-03D: turn handling is TWO distinct technical phases.
@@ -98,7 +99,9 @@ function isTurnAdmissionLimited(error: unknown): boolean {
 export class ConversationService {
   constructor(private readonly repository: ConversationRepository, private readonly orchestrator: ConversationOrchestratorService,private readonly correlation:CorrelationService,private readonly semantic: ConversationSemanticEstablishmentService, private readonly turnWork: ConversationTurnWorkRepository, @Optional() private readonly voiceNotes?: VoiceNotesRepository,
     // RECOVERY-01 Task 9: what each shown reply prepared; absent (tests), history carries none.
-    @Optional() private readonly replyIntents?: ReplyIntentsService) {}
+    @Optional() private readonly replyIntents?: ReplyIntentsService,
+    // ISR-01 (0247): a conversation the person deleted is gone at once from resume, history and new turns.
+    @Optional() private readonly cognition?: CognitionGateService) {}
 
   // userId stays in the signature for the authenticated controller contract,
   // but it is never serialized as mutation authority: the database derives the
@@ -224,6 +227,8 @@ export class ConversationService {
   async resumeSession(userId: string, accessToken: string, sessionId: string): Promise<ConversationSession> {
     const session = await this.repository.findSession(accessToken, sessionId, userId);
     if (!session) throw new NotFoundException('Conversation session was not found.');
+    // ISR-01 (0247): a deleted conversation is not found from the command's commit (the erasure follows); the same 404.
+    if (this.cognition && (await this.cognition.isDeleted(userId, 'SESSION', session.id))) throw new NotFoundException('Conversation session was not found.');
     this.correlation.bindCanonical(session.id);
     return session;
   }

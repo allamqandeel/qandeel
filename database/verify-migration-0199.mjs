@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import pg from 'pg';
+import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
 
 const { Client } = pg;
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
@@ -107,7 +108,12 @@ try {
 
   stage = 'T3 the Session-bound projection is untouched';
   const [session] = await rows('SELECT * FROM public.create_conversation_session_v1($1)', [randomUUID()]);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+  // 2026-12-15; a declared re-anchor): from 0266 no application role executes V1; its answer is read through the SAME
+  // definer with the SAME person's claims, only the role being V1's owner. V2 is still read as the person.
+  await identity(await asOfProjectionRole0266(rows), a);
   const v1 = await outcomeOf(() => rows('SELECT * FROM public.get_session_historical_projection_v1($1, $2)', [session.id, 1]));
+  await identity('authenticated', a);
   const v2 = await outcomeOf(() => rows('SELECT * FROM public.get_session_historical_projection_v2($1, $2)', [session.id, 1]));
   assert.deepEqual(v2, v1, 'V2 still answers exactly as V1 answers');
   assert.ok('code' in v1, 'a Session with no Live Head is still refused by the frozen law (LIVE_HEAD_NOT_ESTABLISHED)');

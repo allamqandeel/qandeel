@@ -141,7 +141,7 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
   assert.doesNotMatch(delivered, /T-03D[a-z]\b|T-03D-[0-9]|\bD[ab]\b task|split task|sub-task|subtask/iu, 'T-03D is one task');
   // The frozen semantic authorities this chain RUNS are untouched.
   for (const [file, blob] of [
-    ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */],
+    ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', '3a7874f5c20114f4c5a31c7af771857d58fd5e67' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the person's own USER units (already in its input) are passed to the topic-name reading, which drops a name naming a sensitive matter they do not state (repair code TOPIC_NAME_SENSITIVE_NOT_STATED); the prepared result unchanged (was bb24af11) */ /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */],
     ['apps/api/src/thread-establishment/conversation-thread-establishment.service.ts', '105f5097dc10bcb8e717b2ac1db6aed6618c4015'],
     ['apps/api/src/conversational-focus/conversation-focus-establishment.service.ts', '88455500c66585b8d40dd4077e185e669a398a89'],
     ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', 'c48cef4ffef2c85c4a635f96feac50177e8449a5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 2a304432): one structural re-ask, an UNCERTAIN result and the PROVIDER_FREE mode (amendment R-1, R-2); then by its final decisions (D1, amendment R-12): the known relations among the focus candidates reach the same judgement and what one unit states is known to every later unit (was 01c2ecc0) */],
@@ -180,6 +180,12 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
     // byte stays frozen.
     .replace("import { HttpSecurityModule } from './http-security/http-security.module';\n", '')
     .replace('imports: [HttpSecurityModule,', 'imports: [')
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
+    // re-anchor): the application root also composes CognitionModule (the consent routes and the fail-closed cognition gate,
+    // a Personal cognition boundary, not a Conversation capability). It is stripped the same way, so every other byte stays
+    // frozen.
+    .replace("import { CognitionModule } from './cognition/cognition.module';\n", '')
+    .replace(', AccountModule, UnderstandingModule, CognitionModule],', ', AccountModule, UnderstandingModule],')
     // W3-MEGA-U re-anchor: the application root also composes UnderstandingModule (a Personal depth, not a Conversation
     // capability). It is stripped the same way, so every other byte stays frozen.
     .replace("import { UnderstandingModule } from './understanding/understanding.module';\n", '')
@@ -343,7 +349,17 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // twelve): the thirteenth call site READS the state of a written exchange already queued by 0221 (COMPLETE replays the
   // stored analysis, ABANDONED_INTEGRITY answers ABANDONED, otherwise PENDING). A read only: it commits nothing.
   assert.ok(repository.includes("'server_read_text_exchange_analysis_state_v1'"), 'the repository calls the 0226 queued-exchange state read');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 13, 'exactly thirteen RPC call sites');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, migration 0236, 2026-12-15; a declared re-anchor; was: exactly
+  // thirteen): the fourteenth call site asks server_cognition_evidence_v1 whether analysis resting on these turns may begin
+  // (the immediate-exclusion precheck before any provider request; the commit's own 0236 write fence still decides). A read
+  // only: it commits nothing, and the two coordinators above stay the only writers of a semantic chain.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6.1, migration 0258, 2026-12-15; a declared
+  // re-anchor; was: server_cognition_evidence_v1): the same fourteenth call site asks the MODE-AWARE precheck,
+  // server_cognition_legacy_evidence_v1 - 0236's precheck unchanged, then 0252's stop of the INTERPRETATION writer - so a
+  // stopped person's analysis asks no provider. Still a read only; still fourteen call sites.
+  assert.ok(repository.includes("'server_cognition_legacy_evidence_v1'"), 'the repository calls the mode-aware 0236 / 0258 cognition evidence precheck');
+  assert.doesNotMatch(repository, /'server_cognition_evidence_v1'/u, 'the repository no longer asks the precheck that ignores the modes');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 14, 'exactly fourteen RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.

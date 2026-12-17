@@ -69,6 +69,7 @@ import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
 import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { personCachePurge } from '../cognition/person-cache-purge';
 
 // RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
 // self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
@@ -635,6 +636,23 @@ describe('ConversationOrchestratorService', () => {
 
   describe('W3-MEGA-M conversational Memory control', () => {
     const plan = { kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: 'm-1', candidateMemoryIds: [], reply: 'done', replyIfChanged: 'changed' };
+
+    it("A1-P4-K7 (ISR-01 §4.6 step 6) a committed FORGET purges this process's caches of the person at once, after its commit; another outcome does not", async () => {
+      repository.claimTurn.mockResolvedValue(claimed);
+      memoryControl.plan.mockResolvedValue(plan);
+      const purge = jest.spyOn(personCachePurge, 'purgePerson');
+      try {
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'FORGOTTEN', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user']]);
+        expect(purge.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeMemoryControlTurn.mock.invocationCallOrder[0]);
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'TARGET_NOT_FOUND', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user']]);
+      } finally {
+        purge.mockRestore();
+      }
+    });
 
     it('an ALLOW Memory command is finalized by the ONE atomic command, with no other lane and no provider', async () => {
       repository.claimTurn.mockResolvedValue(claimed);
@@ -3457,34 +3475,43 @@ describe('ConversationOrchestratorService', () => {
       create.mockImplementation(async () => { expect(begun).toHaveLength(1); return completion('  أهلاً، أنا هنا.  '); });
       repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: { ...assistant, content: 'أهلاً، أنا هنا.' } });
       const withProvider = jest.spyOn(telemetry, 'withProvider');
+      // PR #435 cycle 5: the router reads the clock twice (deadline = now + budget, then timeout = deadline - now), so a
+      // millisecond tick between them made the timeout 9,999 ms. The clock is held still for this scenario: no time passes
+      // before dispatch, so the remaining budget is exactly the 10 s FAST budget, and the request timeout and the provider
+      // span both carry it. The router, the budget and the remaining-time calculation are unchanged.
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+      try {
 
-      await expect(orchestrateAsSyntheticAccount()).resolves.toMatchObject({ assistantTurn: { content: 'أهلاً، أنا هنا.' } });
+        await expect(orchestrateAsSyntheticAccount()).resolves.toMatchObject({ assistantTurn: { content: 'أهلاً، أنا هنا.' } });
 
-      expect(create).toHaveBeenCalledTimes(1);
-      const [body, options] = create.mock.calls[0];
-      expect(body).toMatchObject({ model: 'deepseek-flash', thinking: { type: 'disabled' }, max_tokens: 1024, stream: false });
-      expect(body).not.toHaveProperty('user');
-      expect(body).not.toHaveProperty('user_id');
-      expect(body.messages[0].role).toBe('system');
-      expect(body.messages[0].content).toContain('server-owned policy');
-      expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'hello' });
-      // S8A-02 CP3 correction (Product Owner, 2026-10-22): the Personal FAST budget is 10 s, so the timeout is min(10 s, the 10 s adapter ceiling).
-      expect(options).toMatchObject({ timeout: 10_000, maxRetries: 0 });
-      expect(repository.finalizeTurn).toHaveBeenCalledTimes(1);
-      expect(repository.finalizeTurn).toHaveBeenCalledWith(expect.objectContaining({ content: 'أهلاً، أنا هنا.', safetyDisposition: 'ALLOW' }));
-      expect(JSON.stringify(repository.finalizeTurn.mock.calls)).not.toContain('PRIVATE REASONING TRACE');
+        expect(create).toHaveBeenCalledTimes(1);
+        const [body, options] = create.mock.calls[0];
+        expect(body).toMatchObject({ model: 'deepseek-flash', thinking: { type: 'disabled' }, max_tokens: 1024, stream: false });
+        expect(body).not.toHaveProperty('user');
+        expect(body).not.toHaveProperty('user_id');
+        expect(body.messages[0].role).toBe('system');
+        expect(body.messages[0].content).toContain('server-owned policy');
+        expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'hello' });
+        // S8A-02 CP3 correction (Product Owner, 2026-10-22): the Personal FAST budget is 10 s, so the timeout is min(10 s, the 10 s adapter ceiling).
+        expect(options).toMatchObject({ timeout: 10_000, maxRetries: 0 });
+        expect(repository.finalizeTurn).toHaveBeenCalledTimes(1);
+        expect(repository.finalizeTurn).toHaveBeenCalledWith(expect.objectContaining({ content: 'أهلاً، أنا هنا.', safetyDisposition: 'ALLOW' }));
+        expect(JSON.stringify(repository.finalizeTurn.mock.calls)).not.toContain('PRIVATE REASONING TRACE');
 
-      expect(begun).toEqual([expect.objectContaining({
-        userId: SYNTHETIC_ACCOUNT, provider: 'DEEPSEEK', operation: 'DEEPSEEK_CHAT_COMPLETIONS_CREATE',
-        requestedModel: 'deepseek-flash', featureFamily: 'CONVERSATION_REPLY', processingPath: 'FAST',
-      })]);
-      expect(settled).toEqual([expect.objectContaining({
-        outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 56, CACHE_READ_INPUT_TOKEN: 64, OUTPUT_TOKEN: 14 } },
-      })]);
-      // Identities and numbers only: no prompt, guidance, reply or reasoning crosses the ledger or the provider span.
-      const ledger = JSON.stringify([begun, settled]);
-      for (const privateText of ['hello', 'server-owned policy', 'أهلاً', 'PRIVATE REASONING TRACE']) expect(ledger).not.toContain(privateText);
-      expect(withProvider).toHaveBeenCalledWith('deepseek', 'deepseek-flash', 'FAST', 10_000, expect.any(Function), expect.any(Function));
+        expect(begun).toEqual([expect.objectContaining({
+          userId: SYNTHETIC_ACCOUNT, provider: 'DEEPSEEK', operation: 'DEEPSEEK_CHAT_COMPLETIONS_CREATE',
+          requestedModel: 'deepseek-flash', featureFamily: 'CONVERSATION_REPLY', processingPath: 'FAST',
+        })]);
+        expect(settled).toEqual([expect.objectContaining({
+          outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 56, CACHE_READ_INPUT_TOKEN: 64, OUTPUT_TOKEN: 14 } },
+        })]);
+        // Identities and numbers only: no prompt, guidance, reply or reasoning crosses the ledger or the provider span.
+        const ledger = JSON.stringify([begun, settled]);
+        for (const privateText of ['hello', 'server-owned policy', 'أهلاً', 'PRIVATE REASONING TRACE']) expect(ledger).not.toContain(privateText);
+        expect(withProvider).toHaveBeenCalledWith('deepseek', 'deepseek-flash', 'FAST', 10_000, expect.any(Function), expect.any(Function));
+      } finally {
+        clock.mockRestore();
+      }
     });
 
     it('a filtered completion is never saved or shown: the turn fails closed after one accounted attempt', async () => {

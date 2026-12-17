@@ -54,6 +54,16 @@ describe('the Layer-A row becomes typed knowledge (cases 1-9)', () => {
     rejects(projectionRow({ threads: [{ ...base, origin: { sessionId: SESSION, sp: 0, extra: 1 } }] }), 'HISTORICAL_PROJECTION_ROW_MALFORMED', /unknown key extra/u);
   });
 
+  it('2c. (ISR-01 B-2 / DEC-14, migration 0256) a topic kept after its founding conversation was deleted has no origin: null, never "established here"', () => {
+    const kept = { id: THREAD, establishmentPath: 'TE-01', establishedInSession: false, establishedSp: null, groundingEmergingFocusId: null, home: { x: '4', y: '4' },
+      sessionLifecycle: 'ACTIVE', name: { text: null, source: 'NONE' }, origin: null };
+    const knowledge = mapHistoricalProjectionRow(projectionRow({ threads: [kept], emerging_focuses: [{ id: FOCUS, startedSp: 1, lastAttentionSp: null, promotedThreadId: null }] }));
+    expect(knowledge.threads[0]).toMatchObject({ origin: null, establishedInSession: false, name: { text: null, source: 'NONE' } });
+    const base = (projectionRow().threads as Record<string, unknown>[])[0];
+    rejects(projectionRow({ threads: [{ ...base, origin: null }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /has its origin here/u);
+    rejects(projectionRow({ threads: [{ ...kept, establishedInSession: null }] }), 'HISTORICAL_PROJECTION_ROW_MALFORMED', /establishedInSession/u);
+  });
+
   it('3. an unknown key, a missing family and a non-object are malformed transport, never knowledge', () => {
     rejects({ ...projectionRow(), extra: 1 }, 'HISTORICAL_PROJECTION_ROW_MALFORMED', /unknown key extra/u);
     const { confidences: _dropped, ...withoutConfidences } = projectionRow();

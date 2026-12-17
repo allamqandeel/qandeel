@@ -144,8 +144,31 @@ async function verifyCatalog() {
     'understanding_private.record_understanding_disagreement_v1(p_command_id uuid, p_hypothesis_id uuid, p_expected_version integer) DEFINER',
   ], 'no caller identity parameter; the DEFINER is private');
   for (const fn of fns) assert.deepEqual(fn.proconfig, ['search_path=""']);
-  const [{ exposedDefiners }] = await rows(`SELECT count(*)::int AS "exposedDefiners" FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname IN ('public', 'graphql_public') AND p.prosecdef AND p.proname ~ 'understanding'`);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migrations 0242 the understanding-revision ledger and 0247 the person
+  // deletion routes, 2026-12-15; a declared re-anchor): four server-channel functions of the ISR-01 cognition layer carry
+  // "understanding" in their names - QANDEEL's understanding (the revision ledger's writer and its current / as-of reads,
+  // and the deletion of an understood item now), not the person's Understanding surface. Like every server_* command they
+  // are SECURITY DEFINER in public, take the person's id and are executable by service_role ONLY (the API's server channel).
+  // They are named here exactly and held to that: no anon, authenticated or PUBLIC EXECUTE, search_path '' and a server_
+  // name. Every other Understanding SECURITY DEFINER function in an exposed schema is still refused.
+  const ISR01_SERVER_UNDERSTANDING = [
+    'server_erase_cognitive_understanding_now_v1(uuid,uuid)',
+    'server_read_understanding_as_of_v1(uuid,uuid[],uuid,integer)',
+    'server_read_understanding_current_v1(uuid,uuid[])',
+    'server_record_understanding_revision_v1(uuid,jsonb)',
+  ];
+  const exposed = await rows(`SELECT p.oid::regprocedure::text AS signature, p.proconfig,
+      has_function_privilege('anon', p.oid, 'EXECUTE') AS anon, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated,
+      has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_role,
+      EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.grantee = 0 AND x.privilege_type = 'EXECUTE') AS public
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname IN ('public', 'graphql_public') AND p.prosecdef AND p.proname ~ 'understanding' ORDER BY 1`);
+  const isrServer = exposed.filter((f) => ISR01_SERVER_UNDERSTANDING.includes(f.signature));
+  for (const f of isrServer) {
+    assert.deepEqual([f.anon, f.authenticated, f.public, f.service_role], [false, false, false, true], `${f.signature} is the server channel's alone`);
+    assert.equal(f.proconfig?.[0], 'search_path=""', `${f.signature} pins an empty search_path`);
+  }
+  const exposedDefiners = exposed.length - isrServer.length;
   assert.equal(exposedDefiners, 0, 'no Understanding SECURITY DEFINER function in an exposed schema');
   const can = async (role, fn) => (await rows("SELECT has_function_privilege($1, $2, 'EXECUTE') AS allowed", [role, fn]))[0].allowed;
   for (const fn of ['public.record_understanding_disagreement_v1(uuid, uuid, integer)', 'understanding_private.record_understanding_disagreement_v1(uuid, uuid, integer)']) {

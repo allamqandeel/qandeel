@@ -24,6 +24,8 @@ const LEGAL: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     attention: ['integrity_failure'],
     commit: ['success', 'no_speech', 'held_words', 'held_safety_unsettled', 'held_at_close', 'refused_expected', ...F],
     recognition: ['refused_expected', 'provider_failure', 'transport_failure'],
+    // ISR-01 G2 Closure §5: the recognizer's in-connection recovery.
+    recognition_recovery: ['started', 'attempt', 'recovered', 'exhausted', 'late_event_ignored'],
     echo: ['excluded'],
     resume: ['inherited_safety_settled'],
     drain: ['success', 'incomplete', 'safety_unsettled'],

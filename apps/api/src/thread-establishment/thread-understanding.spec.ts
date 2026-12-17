@@ -7,6 +7,7 @@ import {
   readThreadUnderstanding,
   topicNameOf,
 } from './thread-understanding';
+import { TOPIC_NAME_SENSITIVE_REPAIR } from '../cognition/sensitive-inference';
 
 const KNOWN = [
   { topicRef: 'T1', surfaces: ['الكافيه'] },
@@ -77,4 +78,14 @@ describe('INTEL-RECOVERY-01 thread understanding', () => {
     expect([...threadIdByRef]).toEqual([['T1', 'thread-a'], ['T2', 'thread-c']]);
     expect(JSON.stringify(knownTopics)).not.toContain('thread-');
   });
+});
+
+describe('ISR-01 B-4: a topic name never states an unstated sensitive matter', () => {
+  it('a topic name naming an unstated sensitive matter is dropped (the person\'s words name the topic); a stated one stays', () => {
+    const inferred = readThreadUnderstanding('اكتئاب ما بعد الشغل', [], [], ['بقيت تعبان قوي بعد الشغل']);
+    expect(inferred).toEqual({ topicName: null, relatedTopics: [], repairs: [TOPIC_NAME_SENSITIVE_REPAIR] });
+    expect(readThreadUnderstanding('رحلة علاج السكري', [], [], ['عندي سكري ومتابع مع دكتور']).topicName).toBe('رحلة علاج السكري');
+    expect(readThreadUnderstanding('Job search', [], [], ['I am looking for a job']).topicName).toBe('Job search');
+  });
+
 });

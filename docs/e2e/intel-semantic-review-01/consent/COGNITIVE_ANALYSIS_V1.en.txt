@@ -1,0 +1,9 @@
+QANDEEL understands and remembers you
+
+With your consent, QANDEEL analyses your written and voice conversations, once turned into text, remembers what matters to you, organises your topics and keeps summaries of them, so that it understands you better over time.
+
+The texts and the knowledge drawn from them are processed by OpenAI, and QANDEEL cannot directly delete what has already been sent there. It does not infer sensitive information you have not stated yourself, nor contact you first without your permission.
+
+You can review, correct and delete your knowledge, and pause the analysis. When you withdraw your consent, the analysis and the use of the knowledge stop immediately, and the knowledge is deleted within 30 days unless you renew your consent, or at once if you ask.
+
+Consent is optional: you can keep talking with QANDEEL without it, and it will remember only what you explicitly ask it to remember.

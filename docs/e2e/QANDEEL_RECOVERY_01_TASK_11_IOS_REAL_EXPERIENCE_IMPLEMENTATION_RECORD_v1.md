@@ -1,6 +1,14 @@
 # QANDEEL RECOVERY-01 Task 11 — QANDEEL iOS REAL EXPERIENCE: Implementation Record v1
 
-**Status (2026-12-14):** `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` — the Product Owner ACCEPTED the call
+**Status (2026-12-14):** `CLOSED / MERGED` via pull request #434 as `87219b70` (squash, 2026-12-14; the tree equals the
+reviewed head `4855c0ca`); not deployed. PRODUCTION RELEASE NOT AUTHORIZED. The Product Owner accepted the call experience,
+Cruz's voice, topics on the map, Replay and Export (acceptance test 3; interruption under `QAN-BL-VOICE-19`), approved the
+world's light correction (topic crowding stays `QAN-BL-VIS-06`) and the Copy Gate, and APPROVED the CI exceptions
+EX-T11-01 … EX-T11-05 (§7.5, §7.10; none is a PASS). After the merge: `QAN-BL-CI-13` admitted (§7.8), the test
+environment's security cleanup done (§8), and the iPhone 17 en World gate cell carried to the first ordinary future CI
+cycle. This closing record is local, to land with the next task's first suitable change (no separate pull request, no CI).
+
+*Before the merge:* `CLOSURE PREPARED / READY FOR PO REVIEW AND MERGE DECISION` — the Product Owner ACCEPTED the call
 experience, Cruz's voice, topics on the map, Replay and Export (acceptance test 3, 2026-12-14; interruption under its
 conditional deferral, `QAN-BL-VOICE-19`); the Personal world's light correction (§3 item 7) implemented on Android and iOS
 and verified, its correction accepted architecturally and its before / after comparison submitted for final visual
@@ -327,7 +335,7 @@ nebula, and the halo had lifted the pixels around each core over the analyser's 
 analyser's bounds nor the case changed. If the Product Owner prefers the case measured again rather than an exception, the
 product alternative is to keep a bead's own halo out of the calm (a visible change to the approved light, to be re-shown).
 
-### 7.5 Proposed exceptions (awaiting the Product Owner; none is a PASS)
+### 7.5 Exceptions (APPROVED by the Product Owner, 2026-12-14; none is a PASS)
 
 - **EX-T11-01** — iOS Targeted Gate `ITG-T9` and `UT-1` FAIL: the harness (`QAN-BL-CI-12`), the same signature on main
   and on Task 10; the call path is accepted on the physical iPhone (acceptance test 3).
@@ -340,3 +348,117 @@ product alternative is to keep a bead's own halo out of the calm (a visible chan
   macOS host (pass with the fix, stop at frame 79 without it) and Export accepted on the physical iPhone.
 
 The next head's checks are read once; any new failure is reported, not excepted in advance.
+
+### 7.6 The Product Owner's visual approval and the Threads check (2026-12-14)
+
+The Product Owner APPROVED the current visual correction (the six before / after images) for the over-brightness, keeping
+QANDEEL's visual identity. It does NOT close topic crowding and moving between topics (`QAN-BL-VIS-06` stays open).
+Asked to verify only that the lower light at the Threads level hides no existing knowledge mark (no new visual work):
+measured headlessly with the approved pixel test's own renderer, at the Threads rung (camera scale 8), on synthetic worlds
+of 4, 22, 100 and 500 topics (packed, even, clustered), each Thread with five Reading beads (one an open ring: a Reading no
+longer current) and relation strands; 450 marks, each as the contrast of its brightest point against the sky around it,
+with the calm and with its one call reverted in place (restored after; a temporary measurement, not committed):
+- Thread cores and current Readings stay white-hot (255) everywhere; no mark's contrast fell except the open rings', by
+  2 – 4 of 157 – 207 (their halo is calmed; the ring itself is a line and is not).
+- Marks with a contrast below 40 (lost in the light): 80 without the calm, 12 with it, all 12 in the most extreme crowd
+  (500 topics in three tight knots), where all were lost before. Packed 500: Thread contrast median 12 → 148.
+- Relation strands are not calmed (unchanged, and clearer where the crowd was washed out: 7.6 → 75.3 at 500 packed).
+- Labels, hits, lines and spans are unchanged by construction (`crowd-calm.test.ts`).
+The calm hides no knowledge mark at the Threads level; where the crowd had washed marks out, it restores them.
+
+### 7.7 Head `4855c0ca`
+
+- verify-api: **PASS** (the re-anchored proof and every PostgREST proof after it, on the four pinned PostgREST lines).
+- Android Release APK BUILD PRODUCER: **PASS**; Android emulator boot smoke: PASS.
+- iOS World gate iPhone 17 en, iOS Replay gate iPhone 17 ar, the export host tests and the iOS boot smoke: CANCELLED, no
+  macOS runner acquired (capacity). NOT EXECUTED, not PASS. A single-job re-run of these and of the Targeted Gate was
+  requested and then cancelled at the Product Owner's order, before any of them produced a result (§7.10).
+- iOS Targeted Gate: ITG-01 … 03 PASS; **ITG-07 FAIL** (new signature, §7.8); ITG-08, 04, 09, 05, 06 and T9 NOT TESTED
+  because the gate stops at its first failure.
+- iOS World gate iPhone 17 ar: S-EXPANDED and S-CONV-ENTRY FAIL: Maestro's expand tap timed out (`exit 124`), so the
+  expansion was never asked for, and the Conversation act below it was not reached; the same run's S-LAND expanded the
+  sheet in landscape. Both passed on `3339a475` with the same Shared code (`QAN-BL-CI-04`; within EX-T11-03 (a)).
+- iOS World gate SE / 16e en: X-PAN-ZOOMED NOT TESTED as on `3339a475` (EX-T11-03 (b)); every other case PASS.
+- iOS Replay gate iPhone 17 en: C-SEEK-PLAYING NOT TESTED as before (EX-T11-02); SE / 16e: PASS.
+- iOS export writer on the simulator: the same test, the same "no free slot" (EX-T11-04).
+
+### 7.8 ITG-07 on `4855c0ca`: compared with the passing run (existing evidence only)
+
+Evidence: run 49271506665 (artifact 16748157286, failing) and run 49234942695 on `3339a475` (passing), each
+`host/server-events.jsonl` and `host/07-written.json`. No file of the API, the call, the live attention lane, the mobile
+call or the gate scripts differs between the two heads (`git diff 3339a475 4855c0ca` over those paths is empty).
+
+ITG-07 asks that, within 60 s, the lane write the scenario's USER `SET` and then its correction (`WITHDRAW`). In both runs
+the `SET` is written at once (seq 3), and the person's turn 2 commits while the scenario is still speaking. From then on,
+each new piece of evidence is admitted with a `DEFERRED_PERMIT` (a reply is in its critical window), retried once a second,
+until the turn's own USER half is permitted, about 10 s after the commit:
+
+| | passing (`3339a475`) | failing (`4855c0ca`) |
+|---|---|---|
+| `DEFERRED_PERMIT` retries | 6 | 9 |
+| The USER half's permit (waited) | 10 330 ms | 10 701 ms |
+| The correction admitted | 0.37 s **before** the permit: `WITHDRAW` + `SET` written (seq 4, 5) | 0.6 s **after** the settlement: `STALE_AFTER_SETTLEMENT` |
+
+The failing outcome is the contract's, not a defect: migration 0204's one writer records a late result and refuses its
+events (`STALE_AFTER_SETTLEMENT`) so that "no late evaluation overwrites newer understanding", and the tracker covers the
+span without re-admitting it. The settled turn's own analysis (`ESTABLISHED`, one unit, one live focus transition) is the
+authoritative record of that speech; the open `SET` then expired with the call, as designed. What decides which side of
+the settlement the once-a-second retry falls is the scheduling of a simulator under load (both runners were heavily loaded:
+a 1-minute load average up to 350 on the passing run and 265 on the failing one, so load alone does not separate them).
+The gate's `07-written` condition assumes an order the contract does not promise. **Classification: harness timing
+(environment-dependent), not a product defect and not caused by this head.** ITG-07 passed on `3339a475`, on main's
+`b8eab425` and on `0151c72e` with the same code.
+
+A limit stated, not hidden: the same order can occur on a real phone. Then the person's correction is not shown live on
+the provisional mark, which expires; the settled record holds it. That is the live attention lane's existing behaviour
+since INTEL-LIVE-01, unchanged here. Whether the gate should accept either order, or the lane should show a correction that
+arrives after settlement, is a harness / product question to be owned, proposed below, not decided here.
+
+### 7.9 iPhone 17 en World gate: not executed a second time
+
+- History: PASS on pull request #432's `d5bd6c87` (2026-12-08, the last run of the cell); FAIL on main `b8eab425` (P-TAP: no
+  personal peek within 6 s after a tap; F1-RESOLVED NOT TESTED); CANCELLED on `3339a475` and `4855c0ca`, no macOS runner.
+- On `4855c0ca` the two changes this cell would exercise are exercised elsewhere: the calm and the Personal cases on
+  iPhone 17 ar (P-TAP and every Personal case PASS), and the English copy, the new capitalised chips included, on
+  SE / 16e en (every case PASS except X-PAN-ZOOMED, §7.4). No World code differs between the en and ar cells.
+- So an exception is supportable, as precedent allows (INTEL-RECOVERY's EX-2; CP2-A.1's 17 en CANCELLED), but the cell is
+  NOT EXECUTED, not PASS: an iPhone-17-English-only defect cannot be ruled out by this evidence, and main's P-TAP failure
+  on that cell has not been re-observed since.
+
+### 7.10 Additions (APPROVED by the Product Owner, 2026-12-14; none is a PASS)
+
+- **EX-T11-03 (c)** — iPhone 17 en World gate NOT EXECUTED on `3339a475` and `4855c0ca` (no runner); replaces the
+  "must RUN on the next head" condition, with the condition that the cell runs on the first main run after the merge and
+  its result is read then; (d) iPhone 17 ar S-EXPANDED and S-CONV-ENTRY FAIL after a Maestro timeout (`exit 124`), both
+  PASS on `3339a475`, S-LAND expanding the same sheet in the same run (`QAN-BL-CI-04`).
+- **EX-T11-05** — iOS Targeted Gate ITG-07 FAIL and the cases after it NOT TESTED: the ordering race of §7.8. ITG-07 …
+  ITG-06 passed on `3339a475` with identical call, server and gate code.
+- **Cancelled on `4855c0ca`, PASS on `3339a475`** with no file of theirs changed: the iOS Replay gate iPhone 17 ar, the
+  export host tests and the iOS boot smoke. NOT EXECUTED on this head.
+- **Owned:** the ITG-07 ordering assumption (§7.8) is admitted as `QAN-BL-CI-13` (`MEDIUM`, `OPEN — UNASSIGNED`).
+- The re-run of five single jobs requested on `4855c0ca` was cancelled at the Product Owner's order before any job
+  produced a result; nothing from it is used as evidence.
+
+## 8. Merge and closure (2026-12-14)
+
+- **Merge.** The Product Owner approved EX-T11-01 … EX-T11-05 and pull request #434 was squash-merged as `87219b70`. Its
+  tree is identical to the reviewed head `4855c0ca` (`git rev-parse` of both trees: `e473c13b…`). Not deployed.
+- **CI after the merge.** No re-run and no cycle (the Product Owner). The iPhone 17 en World gate cell, NOT EXECUTED on
+  every Task 11 head, is read in the first ordinary future CI cycle that runs the World gate (`QAN-BL-CI-04`).
+- **Backlog.** `QAN-BL-CI-13` admitted (165 items; 65 / 10 / 34 / 56 by status, 2 / 78 / 76 / 9 by severity); progress
+  notes on `QAN-BL-CI-04`, `CI-06` and `CI-12` record the approvals. Every item Task 11 inherited keeps the disposition of
+  its closure preparation (§5).
+- **Security cleanup of the test environment** (no user data deleted; the Product Owner's database `pg/data` and every
+  conversation, voice message and evidence file kept):
+  - the inbound firewall rule "QANDEEL Task 11 iOS experience (temporary)" removed (elevated, approved by the Product
+    Owner at the prompt); no listener remains on 8806, 8831, 8843 – 8845, 55610 or 55620;
+  - the local signing secret of the experience stack rotated: every token minted for the iPhone (the paired IPAs'
+    bearers) and every other locally minted token no longer verifies; the stack reads the new secret at its next start;
+  - the test CA's and the TLS front's private keys deleted; the public certificates kept as evidence. The Product Owner
+    removes the trusted root certificate "qandeel-task11-root" from the iPhone himself (Settings);
+  - the experience stack, the TLS front, the database sampler and both PostgreSQL clusters are stopped; the synthetic
+    verification cluster `pgv` is kept, stopped;
+  - not touched: the Apple ID's own entries that iloader keeps in Windows Credential Manager (the Product Owner's
+    account; iloader needs them to re-sign the app every 7 days); the Product Owner removes them if he wishes.
+- **Lifecycle.** `CLOSED / MERGED` (BG-09). Next: `RECOVERY-01` FINAL CLOSURE, then `INTEL-SEMANTIC-REVIEW-01`, each
+  only on the Product Owner's authorization. PRODUCTION RELEASE NOT AUTHORIZED.

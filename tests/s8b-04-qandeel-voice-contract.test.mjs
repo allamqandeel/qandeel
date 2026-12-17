@@ -192,10 +192,12 @@ test('V3 (CP2): VOICE_RECORDING_V3 is V2 with K-07, K-08 and K-13 replaced, verb
 // carry the same text, under one digest.
 test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 replaced; 0234 installs exactly it under the guarded digests; the phone carries the same rows', () => {
   const code = read(CONSENT);
-  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): V4 is history under its own constants (VOICE_CONSENT_V4_VERSION / _ROWS), unchanged; the current text is V5
+  // (the V5 test below), and the phone carries V5.
+  assert.match(code, /export const VOICE_CONSENT_V4_VERSION = 'VOICE_RECORDING_V4';/u);
   const changed = kRows(between(code, 'export const VOICE_CONSENT_V4_CHANGED_ROWS', 'const V4_CHANGES'));
   assert.deepEqual(changed.map((r) => r.id), ['K-03', 'K-08'], 'exactly two rows change');
-  assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V3_ROWS\.map\(\(row\) => V4_CHANGES\.get\(row\.id\) \?\? row\);/u);
+  assert.match(code, /export const VOICE_CONSENT_V4_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V3_ROWS\.map\(\(row\) => V4_CHANGES\.get\(row\.id\) \?\? row\);/u);
   const v2Rows = approvedRows();
   const cp2 = approvedRowsCp2();
   const v3ById = new Map(kRows(between(code, 'export const VOICE_CONSENT_V3_CHANGED_ROWS', 'const V3_CHANGES')).map((r) => [r.id, r]));
@@ -219,12 +221,51 @@ test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 repl
   const v3ar = v3.map((r) => r.ar).join('\n');
   assert.ok(migration.includes(`t.text_ar_sha256 = '${sha256(v3ar)}'`), 'V3 unchanged under 0234');
   assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(read(M0188))[1], v3ar, '0188 is not edited');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the phone carries V5, which is V4 with K-16 after K-07 (asserted in the V5 test below).
   const mobile = read(MOBILE_COPY);
-  assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
-  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')), v4, 'the phone\'s K-01 … K-15 are the server\'s');
+  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')).filter((r) => r.id !== 'K-16'), v4, 'the phone\'s K-01 … K-15 are V4\'s, word for word');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['verify:recovery-01:permanent-voice-messages'], 'node --env-file-if-exists=.env database/verify-migration-0234.mjs');
   assert.match(read('.github/workflows/api-ci.yml'), /run: npm run verify:recovery-01:permanent-voice-messages/u);
+});
+
+// INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (2026-12-15, migration 0261; the PO's Final Decisions & G2 Closure Directions §1,
+// DEC-22 row 31): VOICE_RECORDING_V5 is V4 word for word with ONE new row, K-16 - the APPROVED Arabic «أثناء المكالمات، يُرسل
+// صوتك إلى Speechmatics لتحويله إلى نص.» and its English (APPROVED verbatim, 2026-12-15) - right after K-07, the decisions still last. The API, 0261
+// and the phone carry the same text, under one digest; V4 stays history, unchanged.
+const M0261 = 'database/migrations/0261_intel_semantic_review_01_voice_consent_v5_v1.sql';
+test('V5 (ISR-01 G2 Closure): VOICE_RECORDING_V5 is V4 with K-16 after K-07; 0261 installs exactly it under the guarded digests; V4 history; the phone carries the same rows', () => {
+  const code = read(CONSENT);
+  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
+  assert.ok(code.includes("  id: 'K-16',\n  ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', // APPROVED (Arabic)"), 'K-16 Arabic is the approved sentence, verbatim');
+  assert.ok(code.includes("  en: 'During calls, your voice is sent to Speechmatics to be converted to text.', // APPROVED (English) — DEC-22 row 31, 2026-12-15"), 'K-16 English is marked APPROVED (the PO, 2026-12-15)');
+  assert.match(code, /export const VOICE_CONSENT_V5_ADDED_AFTER = 'K-07';/u);
+  assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V4_ROWS\.flatMap\(\(row\) => \(row\.id === VOICE_CONSENT_V5_ADDED_AFTER \? \[row, VOICE_CONSENT_V5_ADDED_ROW\] : \[row\]\)\);/u);
+  const v2Rows = approvedRows();
+  const v3ById = new Map(kRows(between(code, 'export const VOICE_CONSENT_V3_CHANGED_ROWS', 'const V3_CHANGES')).map((r) => [r.id, r]));
+  const v4ById = new Map(kRows(between(code, 'export const VOICE_CONSENT_V4_CHANGED_ROWS', 'const V4_CHANGES')).map((r) => [r.id, r]));
+  const v4 = ids('K', 15).map((id) => v4ById.get(id) ?? v3ById.get(id) ?? { id, ar: v2Rows.get(id).a, en: v2Rows.get(id).b });
+  const k16 = { id: 'K-16', ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', en: 'During calls, your voice is sent to Speechmatics to be converted to text.' };
+  const v5 = [...v4.slice(0, 7), k16, ...v4.slice(7)];
+  const ar = v5.map((r) => r.ar).join('\n');
+  const en = v5.map((r) => r.en).join('\n');
+  const migration = read(M0261);
+  assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(migration)[1], ar, 'the Arabic text 0261 installs is V5, one row per line');
+  assert.equal(/\$consent_en\$([\s\S]*?)\$consent_en\$/u.exec(migration)[1], en, 'the English text 0261 installs is V5, one row per line');
+  assert.match(migration, /install_consent_text_v1\(\n  'VOICE_RECORDING_V5',/u);
+  for (const digest of [sha256(ar), sha256(en)]) {
+    assert.ok(migration.includes(`t.text_ar_sha256 = '${digest}'`) || migration.includes(`t.text_en_sha256 = '${digest}'`), 'the deploy guard requires the V5 digest');
+    assert.ok(read('database/qandeel-voice-0188-anchor.mjs').includes(digest), 'the verifiers\' anchor pins the same digest');
+  }
+  const v4ar = v4.map((r) => r.ar).join('\n');
+  assert.ok(migration.includes(`t.text_ar_sha256 = '${sha256(v4ar)}'`), 'V4 unchanged under 0261');
+  assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(read(M0234))[1], v4ar, '0234 is not edited');
+  const mobile = read(MOBILE_COPY);
+  assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
+  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')), v5, 'the phone\'s sixteen rows are the server\'s');
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['verify:intel-semantic-review-01:voice-consent-v5'], 'node --env-file-if-exists=.env database/verify-migration-0261.mjs');
+  assert.match(read('.github/workflows/api-ci.yml'), /run: npm run verify:intel-semantic-review-01:voice-consent-v5/u);
 });
 
 test('T2-01 … T2-07 and R-01 (CP2) are verbatim on the phone; R-01 is in no consent text', () => {

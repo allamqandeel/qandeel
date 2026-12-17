@@ -1,3 +1,6 @@
+import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { bindStructuredBrainToConsent } from '../model-router/cognitive-provider-binding';
+import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import { BrainUnavailableError } from '../model-router/structured-brain-client';
 import { MAX_SOURCE_EXCERPT_CHARS, MAX_UNITS_PER_COMMIT_BATCH } from './conversation-unit.types';
 import { codePointLength } from './cu-anchor-mapper';
@@ -226,5 +229,17 @@ describe('transport failure classification', () => {
     const connection = Object.assign(new Error('connection'), { name: 'APIConnectionError' });
     expect(await code(new BrainCuSegmentationProvider(CONFIG, clientThrowing(connection).client).propose(REQUEST))).toBe('UNAVAILABLE');
     expect(await code(new BrainCuSegmentationProvider(CONFIG, clientThrowing(Object.assign(new Error('bad'), { status: 400 })).client).propose(REQUEST))).toBe('PROVIDER_ERROR');
+  });
+
+  // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): a provider refusal for missing consent is its own outcome,
+  // refused BEFORE any request (the real binding over a counting client); an unanswerable coverage read stays technical.
+  it('ISR-01 G2 §3: a consent refusal is PROVIDER_NOT_COVERED with no request; an unanswerable coverage read stays PROVIDER_ERROR', async () => {
+    const create = jest.fn();
+    const run = (client: StructuredBrainClient) => new BrainCuSegmentationProvider(CONFIG, client).propose(REQUEST);
+    const bound = (covered: () => Promise<boolean>): StructuredBrainClient => bindStructuredBrainToConsent({ complete: create }, 'DEEPSEEK', () => ({ covered }));
+    const asPerson = (work: () => Promise<unknown>) => runWithAiUsageAttribution({ userId: '44444444-4444-4444-8444-444444444444' }, work);
+    await expect(asPerson(() => run(bound(async () => false)))).rejects.toEqual(new CuSegmentationProviderError('PROVIDER_NOT_COVERED'));
+    await expect(asPerson(() => run(bound(async () => { throw new Error('coverage read failed'); })))).rejects.toEqual(new CuSegmentationProviderError('PROVIDER_ERROR'));
+    expect(create).not.toHaveBeenCalled();
   });
 });

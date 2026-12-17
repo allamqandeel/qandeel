@@ -83,7 +83,9 @@ test('C-01 … C-11: the consent text in code equals the record, and 0186 instal
   // RE-ANCHORED by S8B-04 CP2 (2026-11-02, migration 0188): the current version is VOICE_RECORDING_V3; V2 is history too.
   assert.match(code, /export const VOICE_CONSENT_V1_VERSION = 'VOICE_RECORDING_V1';/u);
   // RE-ANCHORED by RECOVERY-01 Task 11 (2026-12-12, migration 0234): the current version is VOICE_RECORDING_V4; V3 is history.
-  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V4';/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the current version is VOICE_RECORDING_V5 (V4 + K-16); V4 is history under its own constant.
+  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
+  assert.match(code, /export const VOICE_CONSENT_V4_VERSION = 'VOICE_RECORDING_V4';/u);
   const unescape = (s) => s.replace(/\\'/gu, "'");
   const inCode = [...code.matchAll(/id: '(C-\d{2})',\s*ar: '((?:[^'\\]|\\')*)',\s*en: '((?:[^'\\]|\\')*)'/gu)]
     .map((m) => ({ id: m[1], ar: unescape(m[2]), en: unescape(m[3]) }));

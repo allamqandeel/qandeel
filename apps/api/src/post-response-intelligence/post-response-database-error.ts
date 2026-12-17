@@ -1,3 +1,5 @@
+import { noteCognitionDiscardIdentity } from '../cognition/cognition-discard';
+
 /**
  * CTKL-01 C-16 (review F1): the typed failure of one post-response Data API round trip. The message is the existing
  * sanitized one (POST_RESPONSE_DATABASE_UNAVAILABLE / BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE), so nothing that
@@ -34,6 +36,8 @@ export async function postResponseDatabaseFailureOf(response: Response): Promise
   try {
     const body: unknown = await response.json();
     code = body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).code : undefined;
+    // ISR-01 WP1.0 (0236): the write fence's refusal is a deterministic REFUSED; it also reaches the dispatcher's discard scope.
+    noteCognitionDiscardIdentity(code, (body as Record<string, unknown>).message);
   } catch {
     code = undefined;
   }

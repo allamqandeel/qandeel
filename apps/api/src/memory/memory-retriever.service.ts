@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { MEMORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import {
   memoryContextFixedBytes,
@@ -49,7 +50,23 @@ interface RankedMemory extends Candidate { relevance: number; score: number }
 
 @Injectable()
 export class MemoryRetrieverService {
-  constructor(private readonly runtime: MemoryRuntimeService) {}
+  constructor(private readonly runtime: MemoryRuntimeService, @Optional() private readonly cognition?: CognitionGateService) {}
+
+  /** ISR-01 WP1.0 (0236): the reply context's read fence - only the Memories that may be USED now (consent and marks). */
+  private async usable<T>(userId: string, rows: readonly T[] | undefined, id: (row: T) => string): Promise<T[] | undefined> {
+    if (!this.cognition || rows === undefined || rows.length === 0) return rows === undefined ? undefined : [...rows];
+    const allowed = new Set(await this.cognition.usable(userId, 'MEMORY', rows.map(id)));
+    return rows.filter((row) => allowed.has(id(row)));
+  }
+
+  /** ISR-01 G2 Closure §3: the not-covered reply's Memories - usable AND not analysis-produced (0260); FAIL-CLOSED: none. */
+  private async notAnalysed(
+    userId: string, knowledge: readonly PersonalKnowledgeSource[] | undefined, recent: readonly MemoryRecord[], semantic: readonly SemanticMemoryCandidate[],
+  ): Promise<[PersonalKnowledgeSource[] | undefined, MemoryRecord[], SemanticMemoryCandidate[]]> {
+    const ids = [...(knowledge ?? []).map((row) => row.id), ...recent.map((memory) => memory.id), ...semantic.map((row) => row.memory.id)];
+    const allowed = new Set(this.cognition && ids.length > 0 ? await this.cognition.usableNotAnalysed(userId, ids) : []);
+    return [knowledge?.filter((row) => allowed.has(row.id)), recent.filter((memory) => allowed.has(memory.id)), semantic.filter((row) => allowed.has(row.memory.id))];
+  }
 
   shouldRetrieve(content: string): boolean {
     const normalized = normalize(content);
@@ -67,14 +84,30 @@ export class MemoryRetrieverService {
   //     indexed under the message's terms - their own words and the semantic keys the background proposed - wherever
   //     they sit in time, so neither «فاكر» nor the last-32 window decides whether a Memory can be found.
   // The semantic path is additive and fail-soft: an index failure serves the recall path alone, never an error.
-  async retrieve(userId: string, accessToken: string, content: string): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
+  //
+  // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): `analysedKnowledge` is the foreground gatherer's one gate - whether the
+  // cognitive-analysis consent in force names the REPLY provider in use. When it does not (or cannot answer), the Memories
+  // analysis produced are not supplied: the three paths' candidates pass ONE read, in place of the read filter, that keeps
+  // exactly the usable Memories that are not analysis-produced (0260 over 0237's analysis_memory_chain_v1; the person's
+  // explicit "remember" / "correct" Memories stay governed as today). Absent (no gate composed), unchanged.
+  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
     const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
-    const [knowledge, recent, semantic] = await Promise.all([
+    const [unfencedKnowledge, unfencedRecent, unfencedSemantic] = await Promise.all([
       this.knowledge(accessToken),
       recall ? this.runtime.listActiveForUser(userId, accessToken, MEMORY_CANDIDATE_LIMIT) : Promise.resolve([]),
       terms.length > 0 ? this.semantic(userId, accessToken, terms) : Promise.resolve([]),
     ]);
+    // ISR-01 WP1.0 (0236): the knowledge picture (personal_knowledge_sources_v2) and the recall path supply nothing deleted,
+    // and nothing at all while the person's consent bars use (the semantic path is fenced in its repository).
+    const analysedAllowed = analysedKnowledge === undefined ? true : await analysedKnowledge.catch(() => false);
+    const [knowledge, recent, semantic] = analysedAllowed
+      ? await Promise.all([
+        this.usable(userId, unfencedKnowledge, (row) => row.id),
+        this.usable(userId, unfencedRecent, (memory) => memory.id).then((rows) => rows ?? []),
+        unfencedSemantic,
+      ])
+      : await this.notAnalysed(userId, unfencedKnowledge, unfencedRecent, unfencedSemantic);
     if (knowledge === undefined) return recall || terms.length > 0 ? this.degraded(accessToken, content, recent, semantic) : [];
     // RECOVERY-01 Task 9 (WP-E, G2): the knowledge read is bounded (PERSONAL_KNOWLEDGE_SOURCE_LIMIT), so a recalled Memory
     // can lie outside it - and then its standing was unknown, and an ended fact could be served as if it still held. Its

@@ -88,7 +88,11 @@ test('keeps API CI aligned with the complete safe PostgreSQL 17 baseline', () =>
   assert.match(install.env.PG_PACKAGE_VERSION, /^17\.\d+-\d+\.pgdg24\.04\+\d+$/u);
   assert.match(install.env.REDIS_PACKAGE_VERSION, /^\d+:7\.4\.\d+-\d+rl\d+~noble\d+$/u);
   assert.equal(install.env.PG_KEY_FINGERPRINT, 'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8', 'the PostgreSQL Debian Repository key');
-  assert.equal(install.env.REDIS_KEY_FINGERPRINT, '54318FA4052D1E61A6B6F7BB5F4349D6BF53AA0C', 'the Redis package signing key');
+  // RE-ANCHORED (INTEL-SEMANTIC-REVIEW-01, PR #435, 2026-12-17): Redis rotated its repository signing key. Its index is
+  // signed by 7D18B311...1DAFBC586C45B649, the key Redis's apt installation page names and serves at /keys/deb (the
+  // old 54318FA4...BF53AA0C at /gpg answers 403). Same strictness: one exact fingerprint, one exact URL.
+  assert.equal(install.env.REDIS_KEY_FINGERPRINT, '7D18B3118601AE8E7164060C1DAFBC586C45B649', 'the Redis repository signing key');
+  assert.equal(install.env.REDIS_KEY_URL, 'https://packages.redis.io/keys/deb', 'where Redis serves that key');
   assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/qandeel-ci-pgdg\.asc/u);
   assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/qandeel-ci-redis\.asc/u);
   assert.match(install.run, /"postgresql-17=\$PG_PACKAGE_VERSION"/u);

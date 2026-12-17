@@ -32,6 +32,11 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
 import { readFileSync } from 'node:fs';
 import { SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './intel-recovery-0210-substitutions.mjs';
+import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
+import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
+import { knowledgeIdentity0256Applied, reanchored0256 } from './isr-01-0256-anchor.mjs';
+import { reanchored0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
+import { reanchored0266, sessionRefusal0266Applied } from './isr-01-0266-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -225,13 +230,39 @@ async function verifyCatalogue(report) {
   });
   await report.section('T0d the four name readers are their origin statements plus the declared edits, deployed verbatim', async () => {
     const readers = SUBSTITUTIONS.slice(1);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.0 (migration 0236, 2026-12-15; a declared re-anchor): once 0236 is applied a
+    // reader it fences (the personal world: no barred topic, no name from a barred conversation) is the derived body plus
+    // exactly 0236's counted edits, read from 0236's own text (isr-01-0236-anchor.mjs); a reader 0236 does not edit is unchanged.
+    const fenced = await fences0236Applied(rows);
+    const repointed = await readers0253Applied(rows);
+    const identityApplied = await knowledgeIdentity0256Applied(rows);
+    const topicBarApplied = await topicBar0263Applied(rows);
+    const sessionRefusalApplied = await sessionRefusal0266Applied(rows);
     assert.deepEqual(readers.map((r) => r.key), ['name-current-personal-world', 'name-historical-projection', 'name-call-attention-threads', 'name-replay-resolver']);
     for (const substitution of readers) {
       assert.ok(MIGRATION.includes(substitutedStatement(substitution)), `0210 writes ${substitution.key} verbatim`);
       const name = substitution.header.replace(/^FUNCTION /u, '').replace(/\($/u, '');
       const deployed = await rows("SELECT p.prosrc AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1", [name]);
       assert.equal(deployed.length, 1, name);
-      assert.equal(deployed[0].src, substitutedBody(substitution), `the deployed ${name} is the derived body`);
+      const fencedBody = fenced ? reanchored0236(substitutedBody(substitution), name) : substitutedBody(substitution);
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 WP1.1 (migration 0253; a declared re-anchor): once 0253 is applied the four
+      // readers read the current / as-of projections - the body above plus exactly 0253's counted edits (isr-01-0253-anchor.mjs).
+      const repointedBody = repointed ? reanchored0253(fencedBody, name) : fencedBody;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15; a
+      // declared re-anchor): once 0256 is applied a kept topic's origin may be erased, so a reader 0256 edits reports a
+      // NULL origin as JSON null - the body above plus exactly 0256's counted edits (isr-01-0256-anchor.mjs).
+      const identityBody = identityApplied ? reanchored0256(repointedBody, name) : repointedBody;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (QAN-BL-INTEL-25 / DEC-11, migration 0263, 2026-12-15; a declared
+      // re-anchor): once 0263 is applied a barred topic (an open erasure run's kept topic included) is in no attention context and
+      // is unnamed on the session map, whose barred Readings are withheld - the body above plus exactly 0263's counted edits
+      // (isr-01-0263-anchor.mjs); a reader 0263 does not edit (the personal world, the Replay resolver) is unchanged.
+      const topicBody = topicBarApplied ? reanchored0263(identityBody, name) : identityBody;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+      // 2026-12-15; a declared re-anchor): once 0266 is applied the session map refuses a deleted conversation (its SESSION
+      // mark) like another person's - the body above plus exactly 0266's counted edits (isr-01-0266-anchor.mjs); a reader
+      // 0266 does not edit is unchanged.
+      const derived = sessionRefusalApplied ? reanchored0266(topicBody, name) : topicBody;
+      assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);
     }

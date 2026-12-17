@@ -10,11 +10,13 @@ import {
   VoiceNotesRepository,
 } from '../voice-media/voice-notes.repository';
 import { classifyVoiceNote, DEFAULT_ASR_BAND_THRESHOLDS, type AsrBandThresholds } from './asr-confidence/asr-confidence';
+import { buildHeardWordMap } from './asr-confidence/heard-word-map';
 import {
   BATCH_TRANSCRIPTION_JOBS,
   type BatchFailure,
   type BatchTranscriptionJobs,
   type ProviderJobId,
+  type RecognizedWord,
   type RemovalOutcome,
 } from './batch-transcription-jobs.port';
 import { proveM4aAudioDuration } from './m4a/m4a-audio-duration';
@@ -351,7 +353,8 @@ export class VoiceNoteTranscriptionWorker implements OnModuleInit, OnModuleDestr
       await this.removeJob(attemptId, jobId);
       return;
     }
-    const classified = classifyVoiceNote(fetched.words, this.settings.thresholds ?? DEFAULT_ASR_BAND_THRESHOLDS);
+    const thresholds = this.settings.thresholds ?? DEFAULT_ASR_BAND_THRESHOLDS;
+    const classified = classifyVoiceNote(fetched.words, thresholds);
     const usage: LedgerSettlement = fetched.providerDurationMs !== null
       ? { outcome: 'SUCCEEDED', audioInputMs: fetched.providerDurationMs, source: 'PROVIDER_REPORTED' }
       : { outcome: 'SUCCEEDED', audioInputMs: Number(row.duration_ms ?? 0), source: 'GATEWAY_MEASURED' };
@@ -364,11 +367,30 @@ export class VoiceNoteTranscriptionWorker implements OnModuleInit, OnModuleDestr
     if (classified.kind === 'NO_SPEECH') {
       await this.notes.recordTranscript(attemptId, 'NO_SPEECH', null, null, null, fetched.providerDurationMs);
     } else {
-      await this.notes.recordTranscript(attemptId, 'TRANSCRIBED', classified.text, classified.band, classified.uncertainTokens, fetched.providerDurationMs);
+      const recorded = await this.notes.recordTranscript(attemptId, 'TRANSCRIBED', classified.text, classified.band, classified.uncertainTokens, fetched.providerDurationMs);
+      if (recorded?.outcome === 'RECORDED' || recorded?.outcome === 'ALREADY_RECORDED') {
+        await this.recordHeardWords(row, classified.text, fetched.words, thresholds.high);
+      }
     }
     await this.settle(attemptId, row.user_id, usage);
     await this.removeJob(attemptId, jobId);
     this.signal('attempt', 'success');
+  }
+
+  /**
+   * ISR-01 WP1.4 (0239): the transcript's hearing map, recorded once the transcript is durable, so each unit later cut from
+   * the note's turn gets its own hearing confidence. The band and the uncertain words above are untouched. Bookkeeping
+   * only: no map (a word the text does not hold) or any failure leaves the note exactly as it is - its units then carry
+   * the note's band alone, as before. Nothing about the words is logged.
+   */
+  private async recordHeardWords(row: ClaimedNoteRow, text: string, words: readonly RecognizedWord[], thresholdHigh: number): Promise<void> {
+    try {
+      const built = buildHeardWordMap(text, [{ text, words }], thresholdHigh);
+      if (built.kind !== 'MAP') return;
+      await this.notes.recordHeardWords(row.user_id, row.recording_id, built.map);
+    } catch {
+      // Never the note's failure.
+    }
   }
 
   // ------------------------------------------------------------------------------------------------ closing and deleting

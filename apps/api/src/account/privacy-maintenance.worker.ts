@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { personCachePurge } from '../cognition/person-cache-purge';
 import { classifyOperationalFailure } from '../observability/operational-failure';
 import { TelemetryService } from '../observability/telemetry.service';
 import { PrivacyMaintenanceRepository, type DueDeletion, type PrivacyOperationsSummary } from './privacy-maintenance.repository';
@@ -101,6 +102,8 @@ export class PrivacyMaintenanceWorker implements OnModuleInit, OnModuleDestroy {
         return;
       }
       this.signal('ACCOUNT_DELETION', 'erase', 'success');
+      // ISR-01 §4.6 step 6: the erased account leaves this process's caches at once.
+      personCachePurge.purgePerson(deletion.userId);
       step = 'provider_remove';
       const removal = await this.provider.remove(deletion.userId);
       // UNAVAILABLE keeps the request ERASED and retryable, exactly as before; it is now visible.

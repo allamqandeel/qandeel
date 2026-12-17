@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { MemoryDataApiService } from './memory-data-api.service';
 import { MEMORY_SUBJECT_EMBED, withMemorySubject } from './memory-subject';
 import type { MemoryRecord } from './memory.types';
@@ -16,7 +17,14 @@ export const MEMORY_CONTROL_CANDIDATE_LIMIT = 64;
 // repository, because it also finalizes the turn.
 @Injectable()
 export class MemoryControlRepository {
-  constructor(private readonly dataApi: MemoryDataApiService) {}
+  constructor(private readonly dataApi: MemoryDataApiService, @Optional() private readonly cognition?: CognitionGateService) {}
+
+  /** ISR-01 WP1.0 (0236): the owner's own view - a deleted (suppressed) Memory is never listed or acted on; consent does not hide it. */
+  private async unsuppressed(userId: string, rows: MemoryRecord[]): Promise<MemoryRecord[]> {
+    if (!this.cognition || rows.length === 0) return rows;
+    const shown = new Set(await this.cognition.unsuppressed(userId, 'MEMORY', rows.map((row) => row.id)));
+    return rows.filter((row) => shown.has(row.id));
+  }
 
   /** ACTIVE and DISABLED rows (the only ones a command may act on), newest change first. Expiry is applied by the caller. */
   async listControllable(accessToken: string, userId: string, limit = MEMORY_CONTROL_CANDIDATE_LIMIT): Promise<MemoryRecord[]> {
@@ -24,14 +32,14 @@ export class MemoryControlRepository {
       select: MEMORY_FIELDS, user_id: `eq.${userId}`, status: 'in.(ACTIVE,DISABLED)',
       order: 'updated_at.desc,id.desc', limit: String(limit),
     });
-    return (await this.dataApi.request<MemoryRecord[]>(accessToken, `memories?${query}`)).map(withMemorySubject);
+    return this.unsuppressed(userId, (await this.dataApi.request<MemoryRecord[]>(accessToken, `memories?${query}`)).map(withMemorySubject));
   }
 
   async findOwned(accessToken: string, userId: string, ids: readonly string[]): Promise<MemoryRecord[]> {
     if (ids.length === 0) return [];
     if (!ids.every((id) => UUID.test(id))) throw new Error('MEMORY_CONTROL_INVALID_IDENTITY');
     const query = new URLSearchParams({ select: MEMORY_FIELDS, user_id: `eq.${userId}`, id: `in.(${ids.join(',')})` });
-    return (await this.dataApi.request<MemoryRecord[]>(accessToken, `memories?${query}`)).map(withMemorySubject);
+    return this.unsuppressed(userId, (await this.dataApi.request<MemoryRecord[]>(accessToken, `memories?${query}`)).map(withMemorySubject));
   }
 
   /**

@@ -1392,4 +1392,22 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.commands).toHaveLength(0);
     });
   });
+  describe('ISR-01 DEC-11 (0249): a FORGET is bound by the database in its own transaction - the route makes no second call', () => {
+    it('a typed FORGET is ONE server call (the finalize); nothing runs after its commit to bind or prevent it', async () => {
+      const coffee = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
+      const { reply } = await say('انسى إني بحب القهوة');
+      expect(reply).toMatch(/^حسنًا، نسيت/u);
+      expect(memoryOf(coffee.id).status).toBe('DELETED');
+      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2']);
+    });
+
+    it('the two-step FORGET is one finalize per turn and no other server call', async () => {
+      store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
+      store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
+      await say('انسى إن عيد الميلاد يوم ٥ مارس');
+      await say('1');
+      expect(store.commands[1]).toEqual(expect.objectContaining({ outcome: 'FORGOTTEN' }));
+      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2', 'server_finalize_memory_control_turn_v2']);
+    });
+  });
 });

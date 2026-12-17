@@ -429,6 +429,29 @@ describe('S8B-04 CP2 — a Voice Note upload with a live transcript', () => {
     expect(path.discardLiveNote).not.toHaveBeenCalled();
   });
 
+  // ISR-01 WP1.4 (0239): the adopted transcript's hearing map is recorded after the acceptance, never awaited.
+  const heardWords = { textSha256: 'a'.repeat(64), textLength: 8, thresholdHigh: 0.85, starts: [0, 4], ends: [3, 8], confidences: [0.97, 0.6], highImpact: [false, false] };
+  it('ISR-01 WP1.4: records the adopted transcript hearing map after the acceptance; the answer is the same', async () => {
+    const { repository, service } = live({ ...transcribed, heardWords });
+    (repository as unknown as { recordHeardWords: jest.Mock }).recordHeardWords = jest.fn().mockResolvedValue({ outcome: 'RECORDED', units_summarised: 0 });
+    await expect(send(service)).resolves.toMatchObject({ outcome: 'ACCEPTED', recordingId: RECORDING, transcriptReady: true });
+    const record = (repository as unknown as { recordHeardWords: jest.Mock }).recordHeardWords;
+    expect(record).toHaveBeenCalledWith(USER, RECORDING, heardWords);
+    expect(record.mock.invocationCallOrder[0]).toBeGreaterThan(repository.acceptLiveNote.mock.invocationCallOrder[0]!);
+  });
+
+  it('ISR-01 WP1.4: a hearing map record that fails or never answers changes nothing in the upload', async () => {
+    for (const behaviour of [() => Promise.reject(new Error('DOWN')), () => new Promise(() => undefined), () => { throw new Error('SYNC'); }]) {
+      const { repository, service } = live({ ...transcribed, heardWords });
+      (repository as unknown as { recordHeardWords: jest.Mock }).recordHeardWords = jest.fn().mockImplementation(behaviour);
+      await expect(send(service)).resolves.toMatchObject({ outcome: 'ACCEPTED', recordingId: RECORDING, transcriptReady: true });
+    }
+    const without = live();
+    (without.repository as unknown as { recordHeardWords: jest.Mock }).recordHeardWords = jest.fn();
+    await send(without.service);
+    expect((without.repository as unknown as { recordHeardWords: jest.Mock }).recordHeardWords).not.toHaveBeenCalled();
+  });
+
   it('an unusable live transcript accepts exactly as before: the batch path transcribes the recording', async () => {
     const { repository, service } = live({ kind: 'UNUSABLE', reason: 'LOW_BAND' });
     await expect(send(service)).resolves.toMatchObject({ outcome: 'ACCEPTED', transcriptReady: false });

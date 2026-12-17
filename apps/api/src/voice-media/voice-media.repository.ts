@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import type { HeardWordMap } from '../voice/asr-confidence/heard-word-map';
 
 /**
  * Every outcome of begin v1. S8B-03 (0186, §5.2): ALREADY_ACCEPTED names the owner's accepted note again for the same
@@ -66,6 +67,13 @@ export class VoiceMediaRepository {
    * same acceptance as accept v1, then the transcription row exactly as the batch path would have left it, so no batch
    * job is ever created for it. Consent, the gate and the recording are re-read inside; a refusal adopts nothing.
    */
+  /** ISR-01 WP1.4 (0239): an adopted live transcript's hearing map (numbers and offsets only); bookkeeping. */
+  recordHeardWords(userId: string, recordingId: string, map: HeardWordMap) {
+    return this.first<{ outcome: string; units_summarised: number }>('server_record_heard_word_map_v1', {
+      p_user_id: userId, p_source_kind: 'VOICE_NOTE', p_source_id: recordingId, p_map: map,
+    });
+  }
+
   acceptLiveNote(userId: string, recordingId: string, byteSize: number, live: {
     liveId: string;
     durationMs: number; transcript: string; band: 'HIGH' | 'MEDIUM'; uncertainTokens: readonly string[]; transcriptSha256: string;

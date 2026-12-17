@@ -74,8 +74,44 @@ test('§2 — the copy module contains no string the Product Owner did not appro
 
 test('§2 — no other production module of the layer, and no W1A composition, writes a Product word', () => {
   const arabicLetter = /[؀-ۿ]/u;
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, the person's own deletion of a topic, a Reading and a conversation,
+  // 2026-12-15; a declared re-anchor): new user-facing copy that is not yet approved must be a clearly marked PROPOSED string
+  // kept in ONE place for the Product Copy Gate, so it cannot join the approved copy module above. deletion-copy.ts is that
+  // one place: its six PROPOSED rows live in exactly one Arabic table and one English table, each frozen and keyed by exactly
+  // the gate's `proposed` list, and its four other rows REUSE approved wording by reference. Those two tables alone are
+  // removed before the scan; everything else in the file is held to this rule like any other module of the layer.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-15, 2026-12-15; a declared re-anchor): the open
+  // conversation's own deletion confirmation is a seventh PROPOSED row (deleteOpenConversationConfirm), in the same two tables.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (DEC-22 and B-5, PO Final Decisions & G2 Closure Directions §1,
+  // 2026-12-15; a declared re-anchor): the Product Owner APPROVED the Arabic of these rows verbatim; their English stays
+  // PROPOSED. The gate records one status per language (Arabic APPROVED with its source, English PROPOSED, no English
+  // approved), and DEC-22 row 30 (B-5: the video copies outside QANDEEL are not deleted) is an eighth row (videoCopiesOutside)
+  // in the same two tables, now typed GateRows. The protection is the same: those two frozen tables alone leave the scan.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (the PO, 2026-12-15: "All 31 English DEC-22 strings are APPROVED
+  // verbatim"; a declared re-anchor): the gate now records English APPROVED too, and no row PROPOSED. The two frozen tables
+  // still alone leave the scan. Previously: English PROPOSED, no English approved.
+  const ISR01_DELETION_COPY = `${LAYER}/deletion-copy.ts`;
+  const ISR01_PROPOSED_KEYS = ['deleteTopic', 'deleteTopicConfirm', 'deleteReading', 'deleteReadingConfirm', 'deleteConversation', 'deleteConversationConfirm', 'deleteOpenConversationConfirm', 'videoCopiesOutside'];
+  const withoutIsr01ProposedTables = (text) => {
+    assert.match(text, /status: 'ARABIC APPROVED \(PO Final Decisions & G2 Closure Directions, 2026-12-15; DEC-22 rows 1-7, 30\) · ENGLISH APPROVED \(PO, 2026-12-15; DEC-22 English, verbatim\) — Product Copy Gate \(ISR-01 S1-D\)/u,
+      `${ISR01_DELETION_COPY} is marked Arabic APPROVED and English APPROVED`);
+    const listed = ISR01_PROPOSED_KEYS.map((key) => `'${key}'`).join(', ');
+    assert.ok(text.includes(`  arabicApproved: [${listed}],\n  englishProposed: [],\n  englishApproved: [${listed}],\n`),
+      `${ISR01_DELETION_COPY} approves exactly its eight rows in both languages and leaves none PROPOSED`);
+    let rest = text;
+    for (const table of ['AR', 'EN']) {
+      const head = `const ${table}: GateRows = Object.freeze({`;
+      const start = rest.indexOf(head);
+      assert.ok(start >= 0 && rest.indexOf(head, start + 1) < 0, `${ISR01_DELETION_COPY} has exactly one ${table} table`);
+      const end = rest.indexOf('});', start);
+      const keys = [...rest.slice(start + head.length, end).matchAll(/^\s*(\w+): /gmu)].map((m) => m[1]);
+      assert.deepEqual(keys, ISR01_PROPOSED_KEYS, `${ISR01_DELETION_COPY} ${table} holds exactly the proposed rows`);
+      rest = rest.slice(0, start) + rest.slice(end + '});'.length);
+    }
+    return rest;
+  };
   for (const file of [...LAYER_PRODUCTION.filter((f) => !f.endsWith('/copy.ts')), 'apps/mobile/src/integration/composition/DepthComposition.tsx']) {
-    const text = code(read(file));
+    const text = file === ISR01_DELETION_COPY ? withoutIsr01ProposedTables(code(read(file))) : code(read(file));
     assert.doesNotMatch(text, arabicLetter, `${file} writes Arabic outside the copy module`);
     // A quoted English sentence (two or more words) is Product copy by shape.
     assert.doesNotMatch(text, /(['"])[A-Z][a-z]+ [a-z]+[^'"]*\1/u, `${file} writes an English sentence outside the copy module`);
@@ -309,7 +345,17 @@ test('§7 — no Voice, Replay, Activity, Settings, Understanding, Global Shell,
   // generated constants (the Replay media glyph its own layer draws in the chrome's END-edge seam); only that glyph's
   // key is removed before the scan, so any Replay code in this layer is still caught.
   const S7_02_GLYPH = /"replay": \{/gu;
-  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '')).join('\n').toLowerCase();
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, 2026-12-15; a declared re-anchor). The permanent claim stands: this
+  // layer implements no Understanding depth and no Shared world. ISR-01 S1-D put the person's own confirmed deletion of a
+  // conversation (its catalogue) and of a topic / Reading (the current-world controller) on this layer: one retried command
+  // per deletion (understanding-deletion.ts) and its PROPOSED copy, whose generic failure row REUSES the approved Shared-world
+  // wording by reference. Only those named S1-D identifiers and that one reuse are removed before the scan, so any other
+  // Understanding or Shared code in this layer is still caught.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (DEC-22 row 30 / B-5, 2026-12-15; a declared re-anchor): the
+  // conversation's deletion confirmation also says that the video copies saved or shared outside QANDEEL are not deleted. That
+  // one PROPOSED English sentence (deletion-copy.ts) alone is removed before the scan as well.
+  const ISR01_S1D_DELETION = /"Videos you saved to your phone or shared outside QANDEEL can't be deleted by QANDEEL\."|UNDERSTANDING_DELETION_COPY_GATE|\b(?:create)?UnderstandingDeletion(?:Commands|Result|Send|Outcome|Target|Copy)?\b|\bunderstandingDeletionCopy\b|'\.\/understanding-deletion'|import \{ sharedCopy \} from '\.\.\/shared-world\/copy';|\bsharedCopy\(language\)\.actionUnavailable/gu;
+  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '')).join('\n').toLowerCase();
   for (const outside of ['replay', 'voice', 'microphone', 'activity', 'settings', 'understanding', 'switcher', 'shared', 'public', 'cancelturn', '/cancel']) {
     assert.equal(layer.includes(outside), false, `W1A-01 does not implement ${outside}`);
   }

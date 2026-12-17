@@ -18,6 +18,7 @@
 // LF label, SP or same-SP sequence crosses this boundary as authority.
 
 import { DataApiError, readDataApiUpstreamIdentity, type DataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
+import { CognitionKnowledgeDiscardedError, isCognitionDiscardIdentity } from '../cognition/cognition-discard';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import type { SemanticFailureClass } from './semantic-failure-class';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -87,6 +88,13 @@ export interface ConversationSemanticRuntimeBoundary {
   readUnanalysedWrittenExchanges?(request: { userId: string; sessionId: string; beforeUserTurnId: string }): Promise<readonly UnanalysedWrittenExchange[]>;
   /** INTEL-RECOVERY-01 (0210, C3): how many paid provider attempts a turn's analysis has failed, and the latest class. */
   readSemanticFailureHistory?(request: { userId: string; sourceTurnId: string }): Promise<SemanticFailureHistory>;
+  /**
+   * ISR-01 WP1.0 (0236): may analysis resting on these turns begin now (PROCEED), or would the write fence of the commit
+   * refuse it? A precheck before any provider request; the commit's own fence decides. Never content.
+   * ISR-01 B-6.1 (0258): mode-aware - while INTERPRETATION is ACTIVE or HELD for the person its present writer is stopped
+   * (DISCARD_LEGACY_WRITER_STOPPED), so the analysis completes provider-free and pays nothing.
+   */
+  readCognitionEvidence?(request: { userId: string; evidenceIds: readonly string[] }): Promise<string>;
 }
 
 export interface ThreadUnderstandingRecord {
@@ -182,6 +190,8 @@ function typedExchange(error: unknown): never {
   const identity = upstreamIdentity(error);
   if (identity) {
     const { databaseCode, databaseMessage } = identity;
+    // ISR-01 WP1.0 (0236): the write fence refused the interpretation; nothing was written (terminal, never retried).
+    if (isCognitionDiscardIdentity(databaseCode, databaseMessage)) throw new CognitionKnowledgeDiscardedError();
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(EXCHANGE_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(EXCHANGE_ORDER[databaseMessage]);
     }
@@ -192,6 +202,7 @@ function typedCallHalf(error: unknown): never {
   const identity = upstreamIdentity(error);
   if (identity) {
     const { databaseCode, databaseMessage } = identity;
+    if (isCognitionDiscardIdentity(databaseCode, databaseMessage)) throw new CognitionKnowledgeDiscardedError();
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(CALL_HALF_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(CALL_HALF_ORDER[databaseMessage]);
     }
@@ -296,6 +307,14 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
     const row = Array.isArray(rows) ? rows[0] : undefined;
     if (!row || !Number.isSafeInteger(row.paid_failures) || row.paid_failures < 0) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
     return { paidFailures: row.paid_failures, latestClass: row.latest_class ?? null };
+  }
+
+  async readCognitionEvidence(request: { userId: string; evidenceIds: readonly string[] }): Promise<string> {
+    // ISR-01 B-6.1 (0258): 0236's precheck, then the stop of the present interpretation writer (INTERPRETATION ACTIVE / HELD).
+    const outcome = await this.serviceApi.rpc<unknown>('server_cognition_legacy_evidence_v1', {
+      p_user_id: request.userId, p_responsibility: 'INTERPRETATION', p_evidence_ids: [...new Set(request.evidenceIds)],
+    });
+    return typeof outcome === 'string' ? outcome : 'UNAVAILABLE';
   }
 
   async recordSemanticAnalysisDiagnostics(request: SemanticAnalysisDiagnosticsRecord): Promise<void> {

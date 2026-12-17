@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { memoryRetrievalTerms } from '../../memory/memory-retrieval-terms';
 import { DOWNLINK_OPUS, OpusPacketEncoder } from '../call/codec/opus-codec';
-import { AUDIO_PACKET_MS } from '../call/live-call.protocol';
+import { AUDIO_PACKET_MS, LIVE_CALL_LIMITS } from '../call/live-call.protocol';
 import type { LiveCallTurnChannel, PlayoutVerdict } from '../call/live-call-speech.port';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import { releasedSegments, REPLY_SPEECH_MAX_AUDIO_BYTES } from '../listen/reply-listen.service';
@@ -64,6 +64,28 @@ const MAX_TERM_LENGTH = 48;
  * recovery line, which does not wait for the database.
  */
 const SETTLE_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000] as const;
+
+/**
+ * ISR-01 DEC-20 (the PO's Final Corrective Round: "keeping the call up to 60 minutes because a playout-end confirmation was
+ * lost" is NOT approved) — the independent, time-bounded reading of whether QANDEEL's audio can still be playing on the
+ * phone, for the call's conversational-silence clock only. It decides no close, no mark, no track and no turn (P1 – P3 are
+ * unchanged: only a confirmed PLAYOUT is ever "heard").
+ *
+ * What the protocol already carries is enough, and nothing is added to it:
+ *   - the audio's known duration: every REPLY_AUDIO packet is one whole 20 ms Opus frame (offsetMs = chunkSeq × 20; a
+ *     segment's last partial frame is padded), i.e. exactly bytes / (24 000 Hz × 2) of its PCM. The phone plays in real
+ *     time from what it receives, so the sent audio can play no later than its real-time end on the server's clock: each
+ *     packet sent at t extends the end to max(end, t) + 20 ms (a packet sent late, after the phone ran dry, plays from
+ *     when it arrives);
+ *   - the phone's own playout progress: every PLAYOUT it sends (each 200 ms of played audio, and at once when a reply
+ *     drains or is cut) re-reads that end as now + (audio sent − playedMs), so a phone that plays late moves it later;
+ *   - `marginMs` = LIVE_CALL_LIMITS.silenceTimeoutMs (3 s): on a live connection a frame from the phone reaches the server
+ *     within it (otherwise the connection is lost, the call is RECONNECTING and the clock does not run), and it covers the
+ *     phone's start of playback after the first packet. A playout-end confirmation not seen that long after the sent
+ *     audio's real-time end was lost, not late.
+ * A reply really still playing keeps the clock at zero anyway: each PLAYOUT the phone sends is activity at the connection.
+ */
+export const CALL_PLAYOUT_BOUND = Object.freeze({ marginMs: LIVE_CALL_LIMITS.silenceTimeoutMs });
 
 /** The call's retrieval terms of a text (0190 `call_terms_valid_v1`: lower-case, 2 – 48 characters, at most 64). */
 export function callRetrievalTerms(text: string): string[] {
@@ -221,6 +243,14 @@ export class CallReply {
   /** INTEL-LIVE-01 CP1: each produced piece's range in the reply, and how many were reported heard. */
   private readonly pieceRanges: Array<{ readonly piece: number; readonly startMs: number; readonly endMs: number }> = [];
   private heardPieces = 0;
+  /**
+   * ISR-01 DEC-20 (CALL_PLAYOUT_BOUND): where, on the server's clock, the audio sent to the phone ends playing at the latest
+   * known pace (null before any packet was sent), and how far into the reply's chunkSeq the phone was sent audio.
+   */
+  private playoutDueAt: number | null = null;
+  private sentChunks = 0;
+  /** ISR-01 DEC-20: an authority step of this reply (its finish, its close) is in progress: a bounded technical delay. */
+  private settling = 0;
   private resolveSafety!: () => void;
   private safetyKnown = false;
   private safetyRecovery: Promise<boolean> | null = null;
@@ -235,6 +265,39 @@ export class CallReply {
 
   get closed(): boolean {
     return this.closedState !== null;
+  }
+
+  /**
+   * ISR-01 DEC-02 (a reading only; it changes nothing here): QANDEEL is busy with this reply - its generation awaited, its
+   * audio produced, sent or playing, or it is held for a speech onset - until it closes. A reply the person stopped
+   * (interrupted) is no longer QANDEEL's activity: what follows is the person's.
+   *
+   * ISR-01 DEC-20: once all of its audio is produced, it is busy only while that audio can still be playing on the phone
+   * (CALL_PLAYOUT_BOUND: its real-time end, read from what was sent and from the phone's progress, plus the margin) or while
+   * its finish or close is being written (bounded by SETTLE_RETRY_DELAYS_MS). A lost playout-end confirmation leaves the
+   * exchange open as before (the next turn, the call's end or the sweep closes it), but no longer holds the call's clock.
+   */
+  get active(): boolean {
+    if (this.closedState !== null) return false;
+    if (this.held) return true;
+    if (this.interrupted || this.signal.aborted) return false;
+    if (this.withheld || this.generation === null || !this.emitEnded || this.running > 0) return true;
+    if (this.settling > 0) return true;
+    return this.playoutDueAt !== null && this.deps.now() < this.playoutDueAt + CALL_PLAYOUT_BOUND.marginMs;
+  }
+
+  /** ISR-01 DEC-20: `chunkSeq` was sent to the phone now; the sent audio's real-time end moves by its 20 ms. */
+  private sentForPlayout(chunkSeq: number): void {
+    const now = this.deps.now();
+    this.playoutDueAt = Math.max(this.playoutDueAt ?? now, now) + AUDIO_PACKET_MS;
+    this.sentChunks = Math.max(this.sentChunks, chunkSeq + 1);
+  }
+
+  /** ISR-01 DEC-20: the phone reports having played `playedMs` of this reply: the rest of what it was sent plays from now. */
+  private playoutProgress(playedMs: number): void {
+    const now = this.deps.now();
+    const rest = Math.max(0, this.sentChunks * AUDIO_PACKET_MS - playedMs);
+    this.playoutDueAt = Math.max(this.playoutDueAt ?? now, now + rest);
   }
 
   get producedMs(): number {
@@ -316,13 +379,17 @@ export class CallReply {
     if (this.firstSentAt === null && this.emitted.length > 0) this.firstSentAt = this.deps.now();
     // Task 11: the phone plays again from here: the pace is counted from this instant.
     if (fromChunk < this.emitted.length) this.paceBase = { at: this.deps.now(), chunk: fromChunk };
+    // ISR-01 DEC-20: the phone stopped playing at the onset and plays again from here: the bound is counted from now.
+    this.playoutDueAt = null;
     for (let chunkSeq = fromChunk; chunkSeq < this.emitted.length; chunkSeq += 1) {
+      this.sentForPlayout(chunkSeq);
       channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.emitted[chunkSeq]! });
     }
     // Task 11: the recovery line already sent goes again after the reply's packets, from where it was cut (before, only the
     // reply's own packets were sent again: a line cut by the onset was lost, and the person was left in silence).
     for (let line = Math.max(0, fromChunk - this.emitted.length); line < this.failurePackets.length; line += 1) {
       const chunkSeq = this.emitted.length + line;
+      this.sentForPlayout(chunkSeq);
       channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.failurePackets[line]! });
     }
     const resent = this.emitted.length + this.failurePackets.length - fromChunk;
@@ -465,6 +532,7 @@ export class CallReply {
     // The phone confirms only what it was sent, inside the chunk it names.
     if (chunkSeq >= this.emitted.length + this.failurePackets.length || playedMs < chunkSeq * AUDIO_PACKET_MS
       || playedMs > (chunkSeq + 1) * AUDIO_PACKET_MS) return 'VIOLATION';
+    this.playoutProgress(playedMs);
     if (this.emitted.length === 0 && this.failurePackets.length > 0) return this.failurePlayout(playedMs);
     // RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10): a mark inside the recovery line that followed the reply's speech. The reply was
     // heard to its end, so its mark is confirmed at the produced audio. The line's part goes to the QANDEEL track right after
@@ -910,6 +978,7 @@ export class CallReply {
       this.deps.observe({ kind: 'FIRST_AUDIO', callTurnIndex: this.callTurnIndex, at: this.firstSentAt });
     }
     this.pace(chunkSeq);
+    this.sentForPlayout(chunkSeq);
     this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet: this.emitted[chunkSeq]! });
   }
 
@@ -974,6 +1043,15 @@ export class CallReply {
     if (this.interrupted || this.held || this.withheld) return;
     if (this.finishing || !this.generation || !this.emitEnded || this.running > 0) return;
     this.finishing = true;
+    this.settling += 1;
+    try {
+      await this.finishNow();
+    } finally {
+      this.settling -= 1;
+    }
+  }
+
+  private async finishNow(): Promise<void> {
     await this.registrations;
     const producedMs = this.producedMs;
     const state: GenerationEnd = producedMs === 0 ? 'FAILED'
@@ -1027,6 +1105,15 @@ export class CallReply {
   private async closeWith(reason: CloseReason): Promise<void> {
     if (this.closing || this.closed) return;
     this.closing = true;
+    this.settling += 1;
+    try {
+      await this.closeNow(reason);
+    } finally {
+      this.settling -= 1;
+    }
+  }
+
+  private async closeNow(reason: CloseReason): Promise<void> {
     const channel = this.deps.channel;
     // CTKL-01 (QAN-BL-VOICE-10): an exchange whose close cannot be made now is retried on the bounded schedule, never left
     // open by one failed read.
@@ -1070,6 +1157,7 @@ export class CallReply {
     for (const packet of packets) {
       const chunkSeq = this.emitted.length + this.failurePackets.length;
       this.failurePackets.push(packet);
+      this.sentForPlayout(chunkSeq);
       this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet });
     }
     this.deps.observe({ kind: 'FAILURE_LINE', callTurnIndex: this.callTurnIndex, chunks: packets.length, at: this.deps.now(), line: line.id, cause });

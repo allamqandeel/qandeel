@@ -6,6 +6,13 @@
  *
  * What a row says is the person's own title, else the person's own first words (the server's excerpt), else the
  * honest «بلا عنوان». No AI name, no invented theme, no count for a name. The row open now is marked, in words.
+ *
+ * ISR-01 S1-D: every row offers the person's own deletion of that conversation, confirmed in place (PROPOSED words,
+ * `deletion-copy.ts`); once the server says it is gone the row leaves the list. A failure keeps the row and says the
+ * neutral refusal; «إعادة المحاولة» sends the SAME deletion.
+ * ISR-01 Final Corrective Round (DEC-15): the open conversation too, behind its own confirmation that says it ends. The
+ * server ends it (a live call through its own end path) and deletes it; the surface then opens a new conversation through
+ * the existing switch. If the switch is BUSY (the call stage is still closing) the existing busy notice says so.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
@@ -15,6 +22,7 @@ import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationCatalogEntry } from '../runtime-entry';
 import { conversationCatalogCopy } from './catalog/copy';
 import { conversationDisplayName, type ConversationCatalogController } from './conversation-catalog-controller';
+import { understandingDeletionCopy } from './deletion-copy';
 import { Control, MIN_TARGET } from './visual/Control';
 import { Glyph } from './visual/Glyph';
 import { typeStyle, usePalette } from './visual/theme';
@@ -57,16 +65,44 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
+  // ISR-01 S1-D: the ONE row whose deletion is being confirmed, whether it is on its way, and whether it failed.
+  const removal = understandingDeletionCopy(language);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   useEffect(() => {
     controller.refresh();
   }, [controller]);
 
+  const askDelete = (sessionId: string) => {
+    controller.cancelRename();
+    setDeleteFailed(false);
+    setConfirming(sessionId);
+  };
+  const cancelDelete = () => {
+    setConfirming(null);
+    setDeleteFailed(false);
+  };
   const switchTo = useCallback(async (target: ConversationSwitchTarget) => {
     const outcome = await onSwitch(target);
     setBusy(outcome === 'BUSY');
   }, [onSwitch]);
 
+  const confirmDelete = async (sessionId: string) => {
+    if (deleting) return;
+    const wasOpen = sessionId === state.currentSessionId;
+    setDeleting(true);
+    const result = await controller.deleteConversation(sessionId);
+    setDeleting(false);
+    setDeleteFailed(result !== 'DELETED');
+    if (result !== 'DELETED') return;
+    setConfirming(null);
+    // DEC-15: the deleted conversation was the open one; leave it for a new one (the existing switch).
+    if (wasOpen) await switchTo({ kind: 'NEW', clientRequestId: mintRequestId() });
+  };
+
   const startRename = (entry: ConversationCatalogEntry) => {
+    cancelDelete();
     setDraft(entry.title ?? '');
     controller.beginRename(entry.sessionId);
   };
@@ -82,12 +118,36 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
     const name = conversationDisplayName(entry) ?? copy.untitled;
     const isCurrent = entry.sessionId === state.currentSessionId;
     const renaming = state.renaming === entry.sessionId;
+    // ISR-01 S1-D; DEC-15: every row, the open one behind its own confirmation.
+    const confirmingThis = confirming === entry.sessionId;
     return (
       <View
         testID={`qandeel-conversation-row-${entry.sessionId}`}
         style={{ paddingStart: startEdge, paddingEnd: endEdge, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', columnGap: 8 }}
       >
-        {renaming ? (
+        {confirmingThis ? (
+          <View testID={`qandeel-conversation-delete-confirmation-${entry.sessionId}`} style={{ flex: 1 }}>
+            <Text numberOfLines={2} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{name}</Text>
+            <Text testID="qandeel-conversation-delete-explanation" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
+              {isCurrent ? removal.deleteOpenConversationConfirm : removal.deleteConversationConfirm}
+            </Text>
+            {/* DEC-22 row 30 (B-5): the copies of its video kept on the phone or sent out are beyond the deletion. */}
+            <Text testID="qandeel-conversation-delete-copies-outside" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
+              {removal.videoCopiesOutside}
+            </Text>
+            {deleteFailed ? <Text testID="qandeel-conversation-delete-failed" style={{ ...typeStyle('metadata'), color: palette.error, writingDirection: writing }}>{removal.failed}</Text> : null}
+            <View style={{ flexDirection: 'row', columnGap: 8, marginTop: 4 }}>
+              <Control palette={palette} language={language} accessibilityLabel={deleteFailed ? removal.tryAgain : removal.confirm} accessibilityState={{ busy: deleting }}
+                onPress={() => void confirmDelete(entry.sessionId)} testID="qandeel-conversation-delete-confirm" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
+                <Text style={{ ...typeStyle('action'), color: palette.primary }}>{deleteFailed ? removal.tryAgain : removal.confirm}</Text>
+              </Control>
+              <Control palette={palette} language={language} accessibilityLabel={removal.cancel} accessibilityState={{ disabled: deleting }} onPress={() => { if (!deleting) cancelDelete(); }}
+                testID="qandeel-conversation-delete-cancel" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
+                <Text style={{ ...typeStyle('action'), color: palette.tertiary }}>{removal.cancel}</Text>
+              </Control>
+            </View>
+          </View>
+        ) : renaming ? (
           <View style={{ flex: 1 }}>
             <TextInput
               testID="qandeel-conversation-rename-field"
@@ -126,6 +186,9 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
             </Control>
             <Control palette={palette} language={language} accessibilityLabel={copy.rename} onPress={() => startRename(entry)} testID={`qandeel-conversation-rename-${entry.sessionId}`} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk }}>✎</Text>
+            </Control>
+            <Control palette={palette} language={language} accessibilityLabel={removal.deleteConversation} onPress={() => askDelete(entry.sessionId)} testID={`qandeel-conversation-delete-${entry.sessionId}`} style={{ minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+              <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{removal.confirm}</Text>
             </Control>
           </>
         )}

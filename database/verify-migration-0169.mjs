@@ -29,6 +29,8 @@ import {
 } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement, substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
+import { reanchored0246, replayErasure0246Applied } from './isr-01-0246-anchor.mjs';
+import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole, rejected } = rt;
@@ -187,7 +189,10 @@ async function composition(replay) {
 const outcomeOf = (row) => row?.outcome;
 /** The canonical K(TC) analytical families of `session` at `tc`, as the owner sees them, minus the two exclusions. */
 async function canonicalFamilies(user, session, tc) {
-  await asRole('authenticated', user);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, migration 0266,
+  // 2026-12-15; a declared re-anchor): from 0266 no application role executes V1; the canonical families are read through
+  // the SAME definer with the owner's own claims, only the role being V1's owner (isr-01-0266-anchor.mjs).
+  await asRole(await asOfProjectionRole0266(rows), user);
   try {
     const [k] = await rows('SELECT * FROM public.get_session_historical_projection_v1($1, $2)', [session, tc]);
     const families = { ...k };
@@ -299,7 +304,11 @@ async function verifyPosture(report) {
       const prior = priorBody('public', name);
       assert.ok(prior, `A06 ${fn} was defined before 0169`);
       const at = prior.body.search(/\bBEGIN\b/u);
-      assert.equal(await live(fn), prior.body.slice(0, at + 5) + PREFIX + prior.body.slice(at + 5), `A06 ${fn} is the ${prior.file} body plus exactly the prefix`);
+      // DECLARED RE-ANCHOR (ISR-01 s1f, 0246, isr-01-0246-anchor.mjs): with 0246 applied each guard also carries exactly 0246's
+      // counted edit (the conversation's reach of a person's deletion, checked before this prefix's exemption, which is unchanged).
+      const prefixed = prior.body.slice(0, at + 5) + PREFIX + prior.body.slice(at + 5);
+      assert.equal(await live(fn), await replayErasure0246Applied(rows) ? reanchored0246(prefixed, fn.slice(0, fn.indexOf('('))) : prefixed,
+        `A06 ${fn} is the ${prior.file} body plus exactly the prefix`);
     }
     const disabled = await rows(`SELECT t.tgrelid::regclass::text rel FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
       WHERE NOT t.tgisinternal AND t.tgenabled <> 'O' AND p.oid = ANY($1::regprocedure[])`, [[...GUARDS, P.EVIDENCE_GUARD]]);

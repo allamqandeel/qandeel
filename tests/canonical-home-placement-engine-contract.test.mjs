@@ -57,12 +57,12 @@ const ENGINE_FILES = PRODUCTION_FILES.filter((name) => name !== 'home-placement-
 const T03B2A_BLOBS = {
   'fake-thread-establishment.provider.ts': 'cb6245af8b2dc2f9db773cf3e3078276a4e82694',
   'index.ts': 'b59b1edc17f6b29dc3b9e5983b4bbdc8a08bfa53' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): re-exports the renamed neutral adapter, was 8d0efe14 */,
-  'brain-thread-establishment.provider.spec.ts': '91ab1de36bc01ff16892d4e30f384fc3ca74f5f1' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 15c97b2a */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was ae63b0bd) */,
-  'brain-thread-establishment.provider.ts': '0bc13b0572dcdcf64cc5e4a7cd86a47c04719f72' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 2e4f94d4 */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: two schema fields (was e34c43cb) */,
-  'thread-establishment-evaluator.service.spec.ts': '0da3d073a35f3f7b1d44e5e4541081fd8faeab41' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was a3331c50) */,
-  'thread-establishment-evaluator.service.ts': 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round: the known topics passed to the judgement and its understanding returned beside the unchanged prepared result (R-8 / R-9) */,
-  'thread-establishment-provider.config.ts': '8f13ea6cf2e3eb3ab9e67f7d2a804008ae5ffd77' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the role (selection, gate, credential, effort) comes from the ONE role loader, was 57247a0f */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: prompt version v1 -> v2 (was 264e3e30) */,
-  'thread-establishment-provider.types.ts': '139c5369be21e2dba331a624511b4ae468a3226e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: the request's known topics, the proposal's optional name / relations (was e3d26e95) */,
+  'brain-thread-establishment.provider.spec.ts': '0d816a17f39169dce4afa73aad5666ecbac0e3f5' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): one appended case: a consent refusal is PROVIDER_NOT_COVERED with no request, an unanswerable coverage read stays PROVIDER_ERROR; the existing cases unchanged (was 91ab1de3) */ /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 15c97b2a */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was ae63b0bd) */,
+  'brain-thread-establishment.provider.ts': 'e5454b962215634eecc949982a6a1ea88029f5ec' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the adapter maps a consent refusal (the binding's NOT_COVERED, which sent nothing) to its own PROVIDER_NOT_COVERED code before the provider-failure mapping; prompt, schema, transport and cost unchanged (was 331e4422) */ /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the sensitive-inference formation rule appended to the ONE establishing judgement's instructions (prompt v3); schema, transport and cost unchanged (was 0bc13b05) */ /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 2e4f94d4 */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: two schema fields (was e34c43cb) */,
+  'thread-establishment-evaluator.service.spec.ts': '0f3b9e4a17d834aaa21a461bd587fd926b9230ac' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): pins the establishment prompt version v3 (was 0da3d073) */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was a3331c50) */,
+  'thread-establishment-evaluator.service.ts': '3a7874f5c20114f4c5a31c7af771857d58fd5e67' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the person's own USER units (already in its input) are passed to the topic-name reading, which drops a name naming a sensitive matter they do not state (repair code TOPIC_NAME_SENSITIVE_NOT_STATED); the prepared result unchanged (was bb24af11) */ /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round: the known topics passed to the judgement and its understanding returned beside the unchanged prepared result (R-8 / R-9) */,
+  'thread-establishment-provider.config.ts': 'dbe646df41d6031904f729d19732eafe27a3f8cc' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the establishment prompt version v2 -> v3 (the sensitive-inference formation rule) (was 8f13ea6c) */ /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the role (selection, gate, credential, effort) comes from the ONE role loader, was 57247a0f */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: prompt version v1 -> v2 (was 264e3e30) */,
+  'thread-establishment-provider.types.ts': '21daf6f4493b1bd9c8acee63cec8c50f97b4da8e' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the provider error code union gains PROVIDER_NOT_COVERED (a consent refusal, its own outcome); nothing else changed (was 139c5369) */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: the request's known topics, the proposal's optional name / relations (was e3d26e95) */,
   'thread-establishment-validator.spec.ts': 'b830569f4ff73c15139490738f305671527641d9',
   'thread-establishment-validator.ts': '9b515e4eb15491e6899a87a887683ebf1a33a92a',
   'thread-establishment.types.ts': 'b88b604b6f1845fbb2dbb5dd1da682062703ee05' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: the optional knownTopics input (was b76b1c59) */,
@@ -346,7 +346,14 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     .map((file) => relative(file))
     .filter((file) => !file.startsWith(`${HOME_DIR}/`))
     .filter((file) => /home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|QANDEEL_OSDAP|OSDAP|HomePlacementRequest/u.test(stripComments(read(file))));
-  assert.deepEqual(referencing, [], 'T-03B2b1 is production-inert: no runtime path reaches it');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0249, DEC-11 "prevented at once" includes caches, 2026-12-15; a
+  // declared re-anchor): the API in-process cache census SPEC (cognition/in-process-cache.census.spec.ts, a test, never
+  // runtime) NAMES the engine's one class-level Map by its path, as a string, so that a new cache fails the census until it is
+  // reviewed. It imports nothing of the slice and calls nothing of it, which is asserted below; no runtime path reaches it.
+  const ISR01_CACHE_CENSUS = 'apps/api/src/cognition/in-process-cache.census.spec.ts';
+  assert.deepEqual(referencing, [ISR01_CACHE_CENSUS], 'T-03B2b1 is production-inert: no runtime path reaches it');
+  assert.doesNotMatch(stripComments(read(ISR01_CACHE_CENSUS)), /from\s+'[^']*home-placement[^']*'|require\([^)]*home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|HomePlacementRequest/u,
+    'the 0249 cache census names a path only: it imports and calls nothing of the slice');
   for (const [name, text] of [['ConversationModule', conversationModule], ['ConversationService', conversationService], ['AppModule', appModule]]) {
     assert.doesNotMatch(stripComments(text), /home-placement|HomePlacement|OSDAP|Home Anchor|homeAnchor|home_anchor/u, `${name} is untouched by T-03B2b1`);
   }
@@ -437,6 +444,68 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
       assert.match(text, /'canonical-home-placement-engine-v1', \$3, \$4, \$5, 2\)/u, `${file} the engine version is a literal value of the one fixture Home`);
       assert.equal((text.match(/INSERT INTO public\.conversation_thread_homes/gu) ?? []).length, 1, `${file} inserts exactly one fixture Home`);
       assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_|thread-establishment|CREATE (?:OR REPLACE )?FUNCTION/u,
+        `${file} never defines, mirrors or calls an engine`);
+      continue;
+    }
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0236 / 0237 / 0241 / 0247 / 0250 / 0252, 2026-12-15; a declared
+    // re-anchor), on the 0210 / 0211 / 0219 verifiers' exact terms: each ISR-01 verifier's topic fixture inserts ONE Home row
+    // per fixture Thread (the fences, the erasure, the deletion routes and the held semantics act on a real topic), the scheme
+    // id and engine version each a literal value exactly once. It computes, mirrors or calls no engine. The 0247 verifier's
+    // only function-creating statements are its three negative controls (in-place redefinitions of cognition_private
+    // functions, rolled back), never an engine.
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-3 / DEC-17, 0257, 2026-12-15; a declared re-anchor):
+    // the 0257 verifier's topic fixture is the same one Home row on the same terms.
+    if (['0236', '0237', '0241', '0247', '0250', '0252', '0257'].some((n) => file === `database/verify-migration-${n}.mjs`)) {
+      const text = read(file);
+      assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
+      assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
+      assert.match(text, /'QANDEEL_OSDAP_V1', \$6, 9, 0, \$6, 9,/u, `${file} the scheme is a literal value of the one fixture Home`);
+      assert.match(text, /'canonical-home-placement-engine-v1', \$3, \$4, \$5, 2\)/u, `${file} the engine version is a literal value of the one fixture Home`);
+      assert.equal((text.match(/INSERT INTO public\.conversation_thread_homes/gu) ?? []).length, 1, `${file} inserts exactly one fixture Home`);
+      assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_/u,
+        `${file} never defines, mirrors or calls an engine`);
+      assert.deepEqual([...text.matchAll(/CREATE (?:OR REPLACE )?FUNCTION ([^\s(]+)/gu)].map((m) => m[1]),
+        // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0259 is applied the
+        // 0247 verifier's closure control empties the closure RELATION instead (owner_deletion_closure_v1), rolled back the same way.
+        file.endsWith('0247.mjs') ? ['cognition_private.owner_deletion_closure_v1', 'cognition_private.in_deletion_closure_v1', '${fn.replace', '${fn.replace'] : [],
+        `${file} creates no function beyond its rolled-back negative controls`);
+      continue;
+    }
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 0259, 2026-12-15; a declared re-anchor): the
+    // 0259 verifier's equivalence world inserts ONE Home row per fixture Thread (its topic-name items and the reply's topic
+    // names act on real topics), the scheme id and the engine version each a literal value exactly once, its coordinates
+    // fixture values. It computes, mirrors or calls no engine and defines no function.
+    if (file === 'database/verify-migration-0259.mjs') {
+      const text = read(file);
+      assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
+      assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
+      assert.match(text, /'QANDEEL_OSDAP_V1', \$3::integer, 0, 0, 0, 0,/u, `${file} the scheme is a literal value of the one fixture Home`);
+      assert.match(text, /'canonical-home-placement-engine-v1',\s+\$5, \$6, \$3::integer, 2\)/u, `${file} the engine version is a literal value of the one fixture Home`);
+      assert.equal((text.match(/INSERT INTO public\.conversation_thread_homes/gu) ?? []).length, 1, `${file} inserts exactly one fixture Home`);
+      assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_|CREATE (?:OR REPLACE )?FUNCTION/u,
+        `${file} never defines, mirrors or calls an engine`);
+      continue;
+    }
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0253, WP1.1, 2026-12-15; a declared re-anchor): the 0253 verifier's
+    // revision fixture builds a topic world by plain INSERTs - the person's spatial authority row and ONE Home row per
+    // fixture Thread, its coordinates fixture values - with the scheme id twice (the authority and the Home) and the engine
+    // version once, each a literal value. It computes, mirrors or calls no engine and defines no function.
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 0256, 2026-12-15; a declared
+    // re-anchor): the 0256 verifier's topic fixture is 0253's, byte for byte on these terms, and is held to the same checks.
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (QAN-BL-INTEL-25 / DEC-11, 0263, 2026-12-15; a declared
+    // re-anchor): the 0263 verifier's topic fixture is 0256's (so 0253's), byte for byte on these terms, and is held to the same checks.
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, 0266, 2026-12-15; a
+    // declared re-anchor): the 0266 verifier's topic fixture is 0263's, byte for byte on these terms, and is held to the same checks.
+    if (file === 'database/verify-migration-0253.mjs' || file === 'database/verify-migration-0256.mjs' || file === 'database/verify-migration-0263.mjs'
+      || file === 'database/verify-migration-0266.mjs') {
+      const text = read(file);
+      assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
+      assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
+      assert.match(text, /VALUES \(\$1, 'QANDEEL_OSDAP_V1', now\(\)\) ON CONFLICT DO NOTHING/u, `${file} the authority's scheme is a literal value`);
+      assert.match(text, /VALUES \(\$1, gen_random_uuid\(\), \$2, 'QANDEEL_OSDAP_V1', \$3, 0, 0, \$3, 0, sha256\('w'::bytea\), sha256\('o'::bytea\), 'canonical-home-placement-engine-v1',/u,
+        `${file} the one fixture Home carries literal scheme, fingerprints and engine version`);
+      assert.equal((text.match(/INSERT INTO public\.conversation_thread_homes/gu) ?? []).length, 1, `${file} inserts exactly one fixture Home`);
+      assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_|CREATE (?:OR REPLACE )?FUNCTION/u,
         `${file} never defines, mirrors or calls an engine`);
       continue;
     }
@@ -805,7 +874,54 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   const fenceContextTables = claimFence.slice(claimFence.indexOf('context_tables constant text[] := ARRAY['), claimFence.indexOf('declared_writers constant text[]'));
   assert.ok(fenceContextTables.length > 0 && fenceContextTables.includes("'conversation_threads'") && fenceContextTables.includes("'conversation_thread_homes'"),
     `${CLAIM_FENCE_MIGRATION} names both only in its writer-census post-guard's context_tables literal`);
-  for (const name of migrations.filter((candidate) => candidate !== TOPICS_MIGRATION && candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migrations 0236-0253, 2026-12-15; a declared re-anchor): the ISR-01
+  // knowledge-exclusion, erasure, revision, retrieval, deletion and held-semantics migrations NAME the Thread / Home tables
+  // without being a Home substrate: 0236's BEFORE INSERT write fence on them (a refusal, never a write) and its barred-Thread
+  // topic join; 0237's governed erasure (as 0130) through its erase helper, and its resurrection guard; 0242 / 0243's own
+  // ledgers that REFERENCE the Thread table and read ownership; 0245 / 0246 / 0247 / 0251 / 0253's reads of the person's own
+  // Threads; 0252's list of the knowledge tables whose present writer a HELD responsibility stops. Each is exempt on exactly
+  // those terms: none creates, alters, drops or writes a Thread / Home table by statement, and none computes, places or
+  // moves a Home. Every other ISR-01 migration stays under the generic ban below.
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255 (sensitive
+  // inference) names the Thread tables only to REFERENCE a topic from its content-free exclusion (a cascading key), to read the
+  // person's own topic names and units for the re-evaluation, and in its counted edit of 0253's current-names relation (an
+  // excluded QANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
+  const ISR01_THREAD_NAMING_MIGRATIONS = ['0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql', '0237_intel_semantic_review_01_erasure_v1.sql',
+    '0242_intel_semantic_review_01_revision_ledger_v1.sql', '0243_intel_semantic_review_01_unified_retrieval_v1.sql',
+    '0245_intel_semantic_review_01_episode_silence_5min_v1.sql', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql',
+    '0247_intel_semantic_review_01_person_deletion_routes_v1.sql', '0251_intel_semantic_review_01_retrieval_consumer_v1.sql',
+    '0252_intel_semantic_review_01_held_semantics_v1.sql', '0253_intel_semantic_review_01_revision_readers_v1.sql',
+    '0255_intel_semantic_review_01_sensitive_inference_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-3 / DEC-17, 0257, 2026-12-15; a declared re-anchor):
+    // 0257 names the Thread table once, to READ whether the person holds any topic (the erase-now entry for a person who
+    // never consented). It writes no Thread / Home table and places nothing.
+    '0257_intel_semantic_review_01_provider_binding_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): 0259's lineage
+    // relation reads the person's own Threads (a topic name's establishing turn), exactly 0251's lineage read, set-based.
+    '0259_intel_semantic_review_01_set_based_bar_v1.sql'];
+  for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
+    assert.ok(migrations.includes(name), `${name} exists`);
+    assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,
+      `${name} creates, alters, drops or writes no Thread / Home table by statement and computes, places or moves no Home`);
+  }
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 0256, 2026-12-15; a declared
+  // re-anchor): the Product Owner's DEC-14 makes a topic independent of the conversation that founded it. 0256 is the ONE
+  // migration that touches the Home after T-03B2b2, and only its founding provenance: it makes the Home's three
+  // established_* columns erasable (all or none) and, for a kept topic, sets exactly those to NULL. The Home's anchor,
+  // scheme, coordinates, attempt and fingerprints are never named, so it computes, places or moves no Home.
+  const KNOWLEDGE_IDENTITY_MIGRATION = '0256_intel_semantic_review_01_knowledge_identity_v1.sql';
+  {
+    assert.ok(migrations.includes(KNOWLEDGE_IDENTITY_MIGRATION), `${KNOWLEDGE_IDENTITY_MIGRATION} exists`);
+    const text = read(`database/migrations/${KNOWLEDGE_IDENTITY_MIGRATION}`);
+    assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y|placement_attempt|world_fingerprint|origin_fingerprint|INSERT\s+INTO\s+public\.conversation_thread|(?:CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread/iu,
+      `${KNOWLEDGE_IDENTITY_MIGRATION} names no Home placement field, inserts no Home and creates or drops no Thread / Home table`);
+    assert.match(text, /ALTER TABLE public\.conversation_thread_homes\s+ALTER COLUMN established_session_id DROP NOT NULL,\s+ALTER COLUMN established_cu_id DROP NOT NULL,\s+ALTER COLUMN established_sp DROP NOT NULL,\s+ADD CONSTRAINT thread_homes_origin_erasable_check CHECK \(/u,
+      `${KNOWLEDGE_IDENTITY_MIGRATION} only makes the Home's founding provenance erasable, all or none`);
+    assert.deepEqual([...text.matchAll(/UPDATE\s+public\.conversation_thread_homes[^;]*;/giu)].map((m) => m[0].replace(/\s+/gu, ' ')),
+      ['UPDATE public.conversation_thread_homes h SET established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE h.user_id = u AND h.thread_id = ANY (v_topics) AND h.established_session_id IS NOT NULL;'],
+      `${KNOWLEDGE_IDENTITY_MIGRATION}'s one Home write clears only that provenance of a kept topic`);
+  }
+  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== TOPICS_MIGRATION && candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

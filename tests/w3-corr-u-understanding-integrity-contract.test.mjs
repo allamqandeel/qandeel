@@ -181,9 +181,18 @@ function providerPriorityViolations(world) {
   // fusion in reading-rank-fusion (k = 60, no weights, no reserved share), and the turn may open the meaning door through
   // the READING_QUERY_EMBEDDING seam. The service itself still computes no similarity, no relevance, no sort and no score:
   // only the seam's names are set aside before the same detector runs, and the fusion module is held to exactly RRF.
-  const seamFree = code.replace(/READING_QUERY_EMBEDDING|ReadingQueryEmbedding|ReadingQueryOutcome|queryEmbedding|embedQuery|reading-query-embedding/gu, '');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.7, migration 0251 the unified retrieval consumer, 2026-12-15; a
+  // declared re-anchor): ONE ENGINE per person - under the ACTIVE retrieval mode the reply's Reading context is the database's
+  // unified search (get_my_unified_reading_context_v1), kept in the ENGINE's own rank order (no fusion here, no sort); every
+  // other mode keeps the fused order of the doors exactly as before. The service still computes no similarity, relevance,
+  // sort or score: the unified row's `similarity` column is only VALIDATED (null or a finite number, else the read is refused
+  // whole), and that one exact validation clause alone is set aside before the same detector runs.
+  const ISR01_SIMILARITY_VALIDATION = "|| (value.similarity !== null && (typeof value.similarity !== 'number' || !Number.isFinite(value.similarity)))";
+  if (code.split(ISR01_SIMILARITY_VALIDATION).length - 1 > 1) out.push('relevance ranking smuggled in (23)');
+  const seamFree = code.replace(ISR01_SIMILARITY_VALIDATION, '').replace(/READING_QUERY_EMBEDDING|ReadingQueryEmbedding|ReadingQueryOutcome|queryEmbedding|embedQuery|reading-query-embedding/gu, '');
   if (/embedding|similarity|cosine|relevance|\.sort\(|\brank\w*\(|\bscore\w*\(/iu.test(seamFree)) out.push('relevance ranking smuggled in (23)');
-  if (!/const candidates: HypothesisRecord\[\] = grounded \? fusedOrder\(grounded\) : await this\.hypotheses\.listActiveForUser\(userId, token\);/u.test(code)) out.push('the grounded order is not the fused order of the database\'s doors (23)');
+  if (!/const candidates: HypothesisRecord\[\] = unified \? \[\.\.\.unified\] : grounded \? fusedOrder\(grounded\) : await this\.hypotheses\.listActiveForUser\(userId, token\);/u.test(code)
+    || !/const unified = turn === undefined \|\| mode !== 'ACTIVE' \? null\n/u.test(code)) out.push('the grounded order is not the fused order of the database\'s doors (23)');
   const fusion = ts(world.fusion);
   if (!/export const READING_FUSION_K = 60;/u.test(fusion)
     || !/READING_RANK_COLUMNS\.reduce\(\(sum, column\) => \(row\[column\] === null \? sum : sum \+ 1 \/ \(READING_FUSION_K \+ \(row\[column\] as number\)\)\), 0\)/u.test(fusion)

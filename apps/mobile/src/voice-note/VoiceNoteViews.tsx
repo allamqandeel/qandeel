@@ -212,7 +212,7 @@ export function VoiceConsentPanel({ session, language, maxHeight }: { readonly s
       </View>
     );
   }
-  // The title first, the two decisions last, every row between them a body row (eleven rows in V1, fifteen in V2 / V3).
+  // The title first, the two decisions last, every row between them a body row (eleven rows in V1, fifteen in V2 - V4, sixteen in V5).
   const title = sheet.rows[0];
   const body = sheet.rows.slice(1, -2);
   const agree = sheet.rows[sheet.rows.length - 2];
