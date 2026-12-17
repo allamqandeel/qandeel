@@ -1,9 +1,11 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 1 CLOSED / READY FOR PO MERGE DECISION (2026-12-17) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 only after the merge and an explicit authorization). No production release.
-**Branch:** `intel/intel-semantic-review-01-arc1` (from `153d906f`, which carries the four local RECOVERY-01 closure
-documentation commits; `main` = `87219b70`). No pull request yet.
+**Status:** `ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
+by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
+`d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
+has no separate pull request and no CI run; it lands with the next suitable change.
 
 ## 1. Authority
 
@@ -218,3 +220,55 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
   iOS in this cycle, compared with history: the live call again ITG-01 - ITG-09 PASS with the known `FAIL ITG-T9` (exception above); World gate SE / 16e en: everything PASS but `X-PAN-ZOOMED` NOT TESTED (no rigid three-node shift matched) - the same case on `main` after PR #434 merged (run 49296051448) and on PR #434 (run 49234942734); `iOS engine + coordinator` was again never given a runner (passed in the second cycle). Documented exceptions, all pre-existing or environmental. One push.
 - 2026-12-17 — **PR #435, its fourth CI cycle (head `47c62e29`)** and the Product Owner's review of it. API Jest 437 / 439 suites, 9,488 tests passed, 3 failed, 1 skipped; the three failures are Jest's 5 s default timeout, nothing else: `live-call.call-silence-dec20.spec.ts` lines 129 and 197 and `live-call.call-recognizer-recovery.spec.ts` line 141. Each walks about 6,000 manual-clock probes of 50 ms, each awaiting 30 `setImmediate` turns (about 180,000 event-loop turns). Locally they take 392, 404 and 299 ms; in CI the silence file took 27.5 s (about 15 - 20 times slower on the loaded runner), and its one scenario that already had a 60 s timeout passed in the same run. Harness cost, not behaviour: each of the three now carries the same bounded 60 s per-test timeout, with its reason in a comment; the global Jest timeout, the manual clock, the five-minute silence rule, the one-second tolerance, the recovery guarantees and every assertion are unchanged; no product code. Local: the two suites 11 / 11; under `--detectOpenHandles` (about ten times slower) the three scenarios finish in 13 - 18 s with no open handle. The iOS exceptions above stand, and `QAN-BL-INTEL-27` stays open and unresolved: 0259's stall, and the lock a killed run leaves, are not established as harmless by a timeout. One push.
 - 2026-12-17 — **PR #435, its fifth CI cycle (head `0f81b83f`)** and the Product Owner's review of it. The three cycle-4 timeouts are resolved. API Jest 438 / 439 suites, 9,490 tests passed, 1 failed, 1 skipped: `conversation-orchestrator.service.spec.ts` (the S8A-01 DeepSeek reply scenario) expected the request timeout 10,000 ms and received 9,999. The DeepSeek router reads the clock twice (`deadline = now + budget`, then `timeout = deadline - now`), so a millisecond tick between the two reads lowers the remaining budget by one; the same value is the provider span's budget, asserted at the scenario's end. Corrected in the test only: the scenario holds `Date.now` still (restored in `finally`), so no time passes before dispatch and the remaining budget is exactly the 10 s FAST budget; both assertions keep exactly 10,000, and every accounting, privacy and functional assertion, `maxRetries: 0`, the budget and the router's calculation are unchanged; no product code. Local: the suite 193 / 193; in-place negative control - a clock ticking 1 ms per read reproduces CI's `timeout: 9999` exactly, then restored. The iOS exceptions and `QAN-BL-INTEL-27` (open) stand. One push.
+- 2026-12-17 — **PR #435, its sixth CI cycle (head `d7526988`)**:
+  - The cycle-5 failure is resolved.
+  - API Jest: 439 / 439 suites; 9,491 tests passed, 1 skipped.
+  - `test:database`: 1,357 / 1,358. The one failure is the static hazard H4 in `verify-migration-0266.mjs:402`, a literal
+    4. That 4 is the session's own 4 units, created by the scenario's `world()`. `verify-0266` passes 10 / 10 on a fresh
+    database, D1 and N1 – N4 included.
+  - `verify:him-measurement-preflight` therefore stopped before tsc and `build:api`. Steps 110 – 383 (fresh bootstrap,
+    all migrations, the real-PostgreSQL verifiers) and the VAL-01 contracts job were skipped. They were skipped in every
+    cycle of the PR.
+  - Mobile CI: PASS. Android JUnit and iOS xcodebuild: PASS. World gate iPhone 17 en and ar: PASS.
+  - iOS swift test, the live-call gate and World gate SE / 16e: cancelled with 0 steps, runner not acquired (macOS
+    arm64 capacity).
+  - The Product Owner refused a seventh cycle.
+- 2026-12-17 — **INTEL-27 diagnosis** (the Product Owner's option B: one run of `verify-migration-0259`, fresh clone of
+  all 269 migrations, `pg_stat_activity` / `pg_locks` / `pg_blocking_pids` every 5 s, 22 samples, stopped at 125 s):
+  - No ungranted lock and no blocked backend.
+  - The whole time: one CPU-bound statement of the verifier's own oracle `equivalence()`, with cross products of per-row
+    non-inlinable bar calls. About 114 s for one E1 statement.
+  - The "lock after a kill" is the server finishing the abandoned oracle statement.
+  - No product query appeared.
+  - Verdict: the verifier's design, not the product; not a privacy or data-safety defect.
+  - The clone was dropped and the cluster stopped.
+- 2026-12-17 — **MERGED: PR #435 squash-merged as `f312ceb6` on `87219b70`** (the Product Owner's «ادمج» on head
+  `d7526988`; tree identical). **ARC 1 Stage 1 CLOSED.**
+  - Documented exceptions approved by the Product Owner:
+    - (1) H4 → `QAN-BL-INTEL-28` (LOW, `DEFERRED — OWNED`).
+    - (2) iOS: live call ITG-T9 / UT-1 (as #432 run 48082076824, #433 run 48602566464); World gate 17 en Personal door
+      (as main 49296051448); SE / 16e and the cycle-6 jobs never acquired a runner.
+    - (3) `QAN-BL-INTEL-27` deferred on its diagnosis; its due point is re-dated to main's first API CI run.
+  - **Verification NOT COMPLETED in CI on the merged head, recorded as not passed:**
+    - tsc (API, scripts) and `build:api` inside step 109.
+    - `verify:foundation-integration-gate`.
+    - The fresh bootstrap and all-migrations step.
+    - Every real-PostgreSQL verifier step (110 – 383), `verify-0259` included.
+    - The VAL-01 contracts job.
+    - iOS swift test, the iOS live-call gate, World gate SE / 16e.
+  - Their local evidence is limited, and is not presented as a CI pass:
+    - 249 / 252 verifiers on 2026-12-15 (through `0259`).
+    - On all 269 migrations: `verify-0150` 30 / 30 and 28 / 29 edited verifiers; `0259` = INTEL-27.
+    - The unchanged verifiers were not re-run after `0260` – `0269`.
+  - Main's own CI will run them for the first time. While `QAN-BL-INTEL-28` stands, `test:database` stops `verify-api`
+    there too.
+  - Unchanged:
+    - PRODUCTION ACTIVATION NOT AUTHORIZED.
+    - `QAN-BL-INTEL-07` (CRITICAL) and every release and activation blocker (`QAN-BL-INTEL-26` HIGH privacy activation
+      blocker among them).
+    - The consent catalogue: `COGNITIVE_ANALYSIS_V1` not installed. The AI-01 enforcement register is empty, and
+      `start_enforcement_v1` has not been started.
+    - Every person is `LEGACY`.
+  - Not started: Stage 2, ARC 2 and ARC 3. Stage 2 waits for the Product Owner's explicit direction.
+  - Spend: USD 19.1224 of 30.00 (unchanged; no paid request since the device round).
+  - The next free migration is `0270`.

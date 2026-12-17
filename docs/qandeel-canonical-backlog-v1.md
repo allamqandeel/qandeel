@@ -375,6 +375,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-27` | ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
+| `QAN-BL-INTEL-28` | ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8287,8 +8288,30 @@ its pull request). Nothing here authorizes implementation (BG-07).
   `QAN-BL-CI-*` were checked; none holds a verifier's run time.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `MEDIUM`.
-- **Due point.** The first CI run of ARC 1's pull request: its API CI step runs this verifier, and a merge needs it green.
+- **Diagnosis (2026-12-17, PR #435, the Product Owner's option B: one diagnostic run).** On a fresh database built
+  from all 269 migrations, `pg_stat_activity`, `pg_blocking_pids` and `pg_locks` were sampled every 5 s (22 samples).
+  - Locks: no ungranted lock and no blocked backend.
+  - The verifier's other two connections: idle, outside any transaction.
+  - The whole time: one CPU-bound statement on the owner connection, with no wait event.
+  - That statement is the verifier's own oracle, `equivalence()` (`verify-migration-0259.mjs`). It compares the live bar
+    with the verifier's private old copy over 3- and 4-way cross products of people, kinds, ids and sessions. It calls
+    non-inlinable functions per row: `subject_barred_v1` carries `SET search_path`, and
+    `readings_resting_on_barred_memories_v1` is plpgsql, widened by `0263`.
+  - One E1 oracle statement took about 114 s. E2 repeats the oracle 24 times on larger worlds.
+  - "A killed run leaves a backend holding locks" is the server finishing the abandoned oracle statement: it was still
+    active 43 s after the client was killed.
+  - No product query appeared. The product readers use the set-based bar (`barred_set_v1` computed once per query,
+    `0259` B-1). `0263`'s per-row reader checks call `subject_barred_v1` → `barred_subjects_v1` (marks and closures),
+    which `0263` did not change.
+  - **Verdict: the verifier's design, not the product; not a privacy or data-safety defect.** The Product Owner
+    approved the deferral on this diagnosis and merged PR #435 (`f312ceb6`) without this verifier having run in CI.
+    `verify-api` sets no `timeout-minutes`, so GitHub's 360-minute default applies.
+- **Due point.** Main's first API CI run after PR #435's merge (`f312ceb6`): it is the first to run this verifier
+  (re-dated by the Product Owner on 2026-12-17; it was "the first CI run of ARC 1's pull request", which never reached
+  it).
 - **Status.** `DEFERRED — OWNED`.
+- **Correction (the verifier only).** Compute the oracle once per person, set-based, instead of per row over the cross
+  products. Every equivalence it proves stays proven, with its negative controls.
 - **Exit criterion.** `verify-migration-0259` passes in API CI within the job's time limit, the run kept; or the stalled
   scenario is found, fixed and proven on real PostgreSQL.
 
@@ -8316,26 +8339,65 @@ merge of its pull request). Nothing here authorizes implementation (BG-07).
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the close of the ARC 1 G2 device round (2026-12-17; local, effective from the
 merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-28` — ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4)
+
+- **Origin.** PR #435, sixth CI cycle (head `d7526988`, 2026-12-17). `npm run test:database` failed 1 of 1,358:
+  `database/tests/verifier-hazard-contract-v1.test.mjs` reported `H4-magic-fixture-count verify-migration-0266.mjs:402`.
+  The Product Owner approved a documented exception the same day and merged PR #435 as `f312ceb6`. Admitted under BG-06,
+  after the identifier was checked free.
+- **Finding.**
+  - Line 402 asserts that the deleted conversation still has 4 `conversation_units` during its open run:
+    `WHERE session_id = w.s1`.
+  - The scenario's own `world()` creates exactly those 4 units (`units(u, s1, 4, WORDS)`), so the literal is that
+    session's real cardinality, not a running fixture total.
+  - The hazard rule refuses every literal of 4 or more (`MAGIC_COUNT_THRESHOLD`).
+  - The function behind it is proven: `verify-migration-0266` passes 10 of 10 on a fresh database built from all
+    migrations, including D1 (line 402's scenario) and the negative controls N1 – N4. This is a style defect, not a
+    functional one.
+- **Consequence until fixed.** `test:database` fails in every API CI run on `main`. `verify:him-measurement-preflight`
+  then stops, and every later step of `verify-api` is skipped.
+- **Anti-duplication.** `QAN-BL-INTEL-27` (the `0259` verifier's run time) and the `QAN-BL-CI-*` items were checked; none
+  holds a verifier's literal count.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `LOW`.
+- **Due point.** The next change of `INTEL-SEMANTIC-REVIEW-01` that touches `database/`, or earlier if the Product Owner
+  directs it. It must be fixed before any task relies on `main`'s API CI being green.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Line 402 asserts the fixture's own cardinality (`w.a.length`) or a snapshot and its delta. The
+  hazard contract passes with no exemption added, and `verify-migration-0266` still passes 10 of 10.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the merge of PR #435 (2026-12-17; local post-merge record, to land with the
+next suitable change). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 73 |
+| `DEFERRED — OWNED` | 74 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 35 |
 | `CLOSED — TOMBSTONE` | 58 |
-| **Total** | **176** |
+| **Total** | **177** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 82 |
 | `MEDIUM` | 79 |
-| `LOW` | 13 |
+| `LOW` | 14 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the merge of PR #435 as `f312ceb6` and ARC 1 Stage 1's closure, 2026-12-17;
+local post-merge record):* 177 items (176 before).
+- Admitted under BG-06 (1): `QAN-BL-INTEL-28` (`LOW`, `DEFERRED — OWNED`, the H4 literal count in
+  `verify-migration-0266.mjs:402`, under the exception the Product Owner approved).
+- `QAN-BL-INTEL-27` keeps its owner, severity and status. Its diagnosis is added, and the Product Owner re-dated its due
+  point to main's first API CI run after the merge.
+- None tombstoned or re-owned; no severity changed.
+- Counted mechanically from the §4 index, one row per ID: 74 / 10 / 35 / 58 by status, 2 / 82 / 79 / 14 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the close of the ARC 1 G2 device round, 2026-12-17; local, effective from the merge
 of its pull request):* 176 items (174 before). Admitted under BG-06 (2): `QAN-BL-INTEL-27` (`MEDIUM`, `DEFERRED — OWNED`,
