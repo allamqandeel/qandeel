@@ -1,6 +1,6 @@
 /**
  * ISR-01 AI-01 (2026-12-15; migration 0265) — the provider-disclosure agreement screen (NOT WIRED): it shows only a served
- * text byte-equal to the PROPOSED text of its version, with the reused DEC-01 buttons, and nothing otherwise. The texts are
+ * text byte-equal to the APPROVED text of its version, with the reused DEC-01 buttons, and nothing otherwise. The texts are
  * the API's, byte for byte (read from apps/api/src/model-router/provider-disclosure-text.ts' rows and compared here).
  */
 import { act, fireEvent, render } from '@testing-library/react-native';
@@ -43,9 +43,12 @@ async function screen(service: ProviderDisclosureService, served: ReturnType<typ
   return { view, agree, decline };
 }
 
-describe('ISR-01 AI-01: the provider-disclosure agreement screen (PROPOSED texts, not wired)', () => {
-  it('the texts are PROPOSED and byte-equal to the API copy module', () => {
-    expect(PROVIDER_DISCLOSURE_COPY_GATE.approved).toEqual([]);
+describe('ISR-01 AI-01: the provider-disclosure agreement screen (APPROVED texts, not wired)', () => {
+  it('the texts are APPROVED (2026-12-17) and byte-equal to the API copy module', () => {
+    expect(PROVIDER_DISCLOSURE_COPY_GATE.approved).toEqual(['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08', 'A-09', 'A-10']);
+    expect(PROVIDER_DISCLOSURE_COPY_GATE.proposed).toEqual([]);
+    expect(PROVIDER_DISCLOSURE_COPY.REPLY.rows[1]!.ar).not.toContain('عند توفرها');
+    expect(PROVIDER_DISCLOSURE_COPY.REPLY.rows[1]!.en).not.toContain('once they are available');
     const api = readFileSync(resolve(__dirname, '../../../../api/src/model-router/provider-disclosure-text.ts'), 'utf8');
     for (const service of SERVICES) {
       for (const row of PROVIDER_DISCLOSURE_COPY[service].rows) {

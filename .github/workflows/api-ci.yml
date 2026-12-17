@@ -1896,6 +1896,11 @@ jobs:
       # HTTP 409 on the Data API, never a 55000 answered with HTTP 500; every absorber of the refusal catches PT409.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 discard controlled outcome (0268) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:discard-controlled-outcome
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 1 closure (0269): the APPROVED provider disclosures (A-01 … A-10) installed
+      # byte-exact; requiring agreement is a separate operator act that stays off, so installing changes no conversation;
+      # the Shared World rule (every current member agreed; a non-agreeing joiner or a withdrawal stops it).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 provider disclosure install (0269) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:provider-disclosure-install
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

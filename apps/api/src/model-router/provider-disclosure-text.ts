@@ -5,11 +5,12 @@ import type { BrainProvider } from './brain-provider';
  * INTEL-SEMANTIC-REVIEW-01 ARC 1, G2 Final Acceptance Directions (2026-12-15), item AI-01 (QAN-BL-AI-01) — the ONE place, on
  * the API, where the words of the three PROVIDER DISCLOSURES are written: the reply, the Shared World and the Public World.
  *
- * STATUS: PROPOSED — Arabic and English — for the Product Owner's verbatim approval (Product Copy Gate). Not approved, NOT
- * installed: migration 0265 creates the catalogue EMPTY and refuses any text without its approved digests, so nothing here is
- * shown or enforced. After approval, a small install migration records the approval (the two SHA-256 and the providers) and
- * installs the approved text as current, as 0261 did for VOICE_RECORDING_V5; this file then says APPROVED. Changing one
- * character is a new version, never an edit.
+ * STATUS: APPROVED — Arabic and English, verbatim — by the Product Owner ("QANDEEL — AI-01 Disclosure Approval & Stage 1
+ * Closure", 2026-12-17; A-02 without «عند توفرها» / "once they are available": calls are available). Migration 0269 records
+ * the approval (the two SHA-256 and the providers) and installs these texts as current, and enforcement stays OFF: until an
+ * operator starts a service's enforcement (disclosure_private.start_enforcement_v1, a separate later decision), every person
+ * is in the transition - covered, nothing shown, nothing asked - so installing the texts changes no conversation. Changing
+ * one character is a new version, never an edit.
  *
  * Each text is its title, a blank line, then its paragraphs separated by blank lines (the COGNITIVE_ANALYSIS_V1 form, so the
  * phone's consent-text presentation shows it unchanged). Each names exactly the providers its path sends data to, as the code
@@ -22,9 +23,9 @@ import type { BrainProvider } from './brain-provider';
 export type ProviderDisclosureService = 'REPLY' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
 
 export const PROVIDER_DISCLOSURE_COPY_GATE = {
-  status: 'PROPOSED (Arabic and English) — Product Copy Gate (ISR-01 AI-01, 2026-12-15); not approved, not installed',
-  proposed: ['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08', 'A-09', 'A-10'],
-  approved: [],
+  status: 'APPROVED (Arabic and English) — Product Copy Gate (ISR-01 AI-01, the Product Owner 2026-12-17); installed by 0269, NOT enforced',
+  proposed: [],
+  approved: ['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08', 'A-09', 'A-10'],
   /** DEC-01, reused unchanged. */
   reusedButtons: ['accept', 'decline'],
 } as const;
@@ -50,8 +51,8 @@ export const PROVIDER_DISCLOSURE_TEXTS: Readonly<Record<ProviderDisclosureServic
       { id: 'A-01', ar: 'ردود قنديل', en: 'QANDEEL\'s replies' },
       {
         id: 'A-02',
-        ar: 'لكي يكتب قنديل ردوده في المحادثات المكتوبة والصوتية، وفي المكالمات عند توفرها، تُرسل رسالتك، أو كلامك بعد تحويله إلى نص، مع جزء من المحادثة وما يعرفه قنديل عنك مما يساعده على الرد، إلى OpenAI أو DeepSeek بحسب النموذج المستخدم.',
-        en: 'So that QANDEEL can write its replies in written and voice conversations, and in calls once they are available, your message, or your speech once turned into text, is sent to OpenAI or DeepSeek, depending on the model in use, together with part of the conversation and what QANDEEL knows about you that helps it reply.',
+        ar: 'لكي يكتب قنديل ردوده في المحادثات المكتوبة والصوتية، وفي المكالمات، تُرسل رسالتك، أو كلامك بعد تحويله إلى نص، مع جزء من المحادثة وما يعرفه قنديل عنك مما يساعده على الرد، إلى OpenAI أو DeepSeek بحسب النموذج المستخدم.',
+        en: 'So that QANDEEL can write its replies in written and voice conversations, and in calls, your message, or your speech once turned into text, is sent to OpenAI or DeepSeek, depending on the model in use, together with part of the conversation and what QANDEEL knows about you that helps it reply.',
       },
       { id: 'A-03', ar: DELETION, en: DELETION_EN },
       { id: 'A-04', ar: 'دون موافقتك، لا يستطيع قنديل كتابة ردوده.', en: 'Without your consent, QANDEEL cannot write its replies.' },

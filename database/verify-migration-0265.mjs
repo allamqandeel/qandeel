@@ -74,10 +74,26 @@ async function server(sql, v = []) {
   await q('SET ROLE service_role');
   try { return (await q(sql, v)).rows; } finally { await q('RESET ROLE').catch(() => undefined); }
 }
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 1 closure (2026-12-17; a declared re-anchor): 0269 installs the
+// APPROVED texts and adds enforcement as a separate act (off). This file proves 0265 as written, so each rolled-back scenario
+// starts from 0265's own state: the installed texts and approvals are set aside inside the transaction (triggers held, the
+// table owner's act, rolled back), and every service is enforced, so that an installed text is in force exactly as under
+// 0265. Outside the transactions the base is 0269's (three approvals, three texts, no act). 0269's own verifier proves the rest.
+const WITH_0269 = async () => (await one("SELECT to_regclass('disclosure_private.enforcement') IS NOT NULL AS x")).x;
+const BASE = { approved_texts: 0, texts: 0, decisions: 0 };
+async function as0265() {
+  if (!(await WITH_0269())) return;
+  await q('ALTER TABLE disclosure_private.texts DISABLE TRIGGER disclosure_texts_immutable');
+  await q('ALTER TABLE disclosure_private.approved_texts DISABLE TRIGGER disclosure_approved_texts_immutable');
+  await q('DELETE FROM disclosure_private.texts'); await q('DELETE FROM disclosure_private.approved_texts');
+  await q('ALTER TABLE disclosure_private.texts ENABLE TRIGGER disclosure_texts_immutable');
+  await q('ALTER TABLE disclosure_private.approved_texts ENABLE TRIGGER disclosure_approved_texts_immutable');
+  await q("INSERT INTO disclosure_private.enforcement (service, reference) SELECT s, 'VERIFY_0265 as 0265 (rolled back)' FROM unnest(ARRAY['REPLY', 'SHARED_WORLD', 'PUBLIC_WORLD']) s");
+}
 /** One scenario, rolled back whatever happens: nothing it approves, installs or records survives. */
 async function rolled(work) {
   await q('BEGIN');
-  try { return await work(); } finally { await q('ROLLBACK').catch(() => undefined); }
+  try { await as0265(); return await work(); } finally { await q('ROLLBACK').catch(() => undefined); }
 }
 async function person() {
   const id = randomUUID();
@@ -123,7 +139,7 @@ async function world(members) {
 async function catalogue(report) {
   await report.section('C0 catalogue: empty; internals no application role\'s; server functions service_role only; the transition answers covered', async () => {
     for (const table of ['approved_texts', 'texts', 'decisions']) {
-      assert.equal(Number((await one(`SELECT count(*) n FROM disclosure_private.${table}`)).n), 0, `${table} is EMPTY`);
+      assert.equal(Number((await one(`SELECT count(*) n FROM disclosure_private.${table}`)).n), BASE[table], `${table}: the base`);
     }
     assert.deepEqual(await rows(`SELECT r.rolname, p.proname FROM pg_roles r CROSS JOIN pg_proc p
       WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND p.pronamespace = 'disclosure_private'::regnamespace
@@ -156,7 +172,8 @@ async function catalogue(report) {
 
   await report.section('C2 the API and the phone carry the same PROPOSED texts row for row; each names OpenAI and DeepSeek in both languages', async () => {
     const api = read('../apps/api/src/model-router/provider-disclosure-text.ts');
-    assert.match(api, /status: 'PROPOSED \(Arabic and English\)/u, 'the API copy is PROPOSED');
+    // RE-ANCHORED (0269, 2026-12-17; declared): the texts were APPROVED and installed by 0269.
+    assert.match(api, (await WITH_0269()) ? /status: 'APPROVED \(Arabic and English\)/u : /status: 'PROPOSED \(Arabic and English\)/u, 'the API copy status');
     const ids = [...api.matchAll(/id: '(A-\d\d)'/gu)].map((m) => m[1]);
     assert.deepEqual(ids, ['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08', 'A-09', 'A-10'], 'the API rows, in order');
     for (const service of SERVICES) {
@@ -378,6 +395,7 @@ runVerifier('0265', async (setStage) => {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
   });
+  if (await WITH_0269()) Object.assign(BASE, { approved_texts: 3, texts: 3, decisions: 0 });
   setStage('catalogue'); await catalogue(report);
   setStage('installation'); await installation(report);
   setStage('scenarios'); await scenarios(report);
@@ -386,7 +404,7 @@ runVerifier('0265', async (setStage) => {
   setStage('final');
   await report.section('Z the run left nothing: the registers and the acts stay EMPTY', async () => {
     for (const table of ['approved_texts', 'texts', 'decisions']) {
-      assert.equal(Number((await one(`SELECT count(*) n FROM disclosure_private.${table}`)).n), 0, `${table} is EMPTY`);
+      assert.equal(Number((await one(`SELECT count(*) n FROM disclosure_private.${table}`)).n), BASE[table], `${table}: the base`);
     }
   });
   report.print();

@@ -2,9 +2,9 @@
  * INTEL-SEMANTIC-REVIEW-01 ARC 1, G2 Final Acceptance Directions (2026-12-15), item AI-01 (QAN-BL-AI-01) — the ONE place, on
  * the phone, where the words of the three PROVIDER DISCLOSURES are written: the reply, the Shared World and the Public World.
  *
- * STATUS: PROPOSED — Arabic and English — for the Product Owner's verbatim approval (Product Copy Gate). Not approved, NOT
- * installed and NOT wired: no surface composes ProviderDisclosureScreen until a later install migration (after approval)
- * installs the texts. The texts are byte-equal to the API's (apps/api/src/model-router/provider-disclosure-text.ts);
+ * STATUS: APPROVED — Arabic and English, verbatim — by the Product Owner (2026-12-17). Installed by migration 0269 with
+ * enforcement OFF (the server serves no text and asks nothing until a service's enforcement is started), and NOT wired: no
+ * surface composes ProviderDisclosureScreen. The texts are byte-equal to the API's (apps/api/src/model-router/provider-disclosure-text.ts);
  * database/verify-migration-0265.mjs compares the two by SHA-256. Changing one character is a new version, never an edit.
  *
  * The screen shows a served text ONLY when it is byte-equal to the text known here for that version: the server serves what
@@ -17,9 +17,9 @@ import type { ChromeLanguage } from '../orientation-chrome';
 export type ProviderDisclosureService = 'REPLY' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
 
 export const PROVIDER_DISCLOSURE_COPY_GATE = {
-  status: 'PROPOSED (Arabic and English) — Product Copy Gate (ISR-01 AI-01, 2026-12-15); not approved, not installed, not wired',
-  proposed: ['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08', 'A-09', 'A-10'],
-  approved: [],
+  status: 'APPROVED (Arabic and English) — Product Copy Gate (ISR-01 AI-01, the Product Owner 2026-12-17); installed by 0269, NOT enforced, not wired',
+  proposed: [],
+  approved: ['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08', 'A-09', 'A-10'],
   /** DEC-01, reused unchanged. */
   reusedButtons: ['accept', 'decline'],
 } as const;
@@ -41,8 +41,8 @@ export const PROVIDER_DISCLOSURE_COPY: Readonly<Record<ProviderDisclosureService
       { id: 'A-01', ar: 'ردود قنديل', en: 'QANDEEL\'s replies' },
       {
         id: 'A-02',
-        ar: 'لكي يكتب قنديل ردوده في المحادثات المكتوبة والصوتية، وفي المكالمات عند توفرها، تُرسل رسالتك، أو كلامك بعد تحويله إلى نص، مع جزء من المحادثة وما يعرفه قنديل عنك مما يساعده على الرد، إلى OpenAI أو DeepSeek بحسب النموذج المستخدم.',
-        en: 'So that QANDEEL can write its replies in written and voice conversations, and in calls once they are available, your message, or your speech once turned into text, is sent to OpenAI or DeepSeek, depending on the model in use, together with part of the conversation and what QANDEEL knows about you that helps it reply.',
+        ar: 'لكي يكتب قنديل ردوده في المحادثات المكتوبة والصوتية، وفي المكالمات، تُرسل رسالتك، أو كلامك بعد تحويله إلى نص، مع جزء من المحادثة وما يعرفه قنديل عنك مما يساعده على الرد، إلى OpenAI أو DeepSeek بحسب النموذج المستخدم.',
+        en: 'So that QANDEEL can write its replies in written and voice conversations, and in calls, your message, or your speech once turned into text, is sent to OpenAI or DeepSeek, depending on the model in use, together with part of the conversation and what QANDEEL knows about you that helps it reply.',
       },
       { id: 'A-03', ...DELETION },
       { id: 'A-04', ar: 'دون موافقتك، لا يستطيع قنديل كتابة ردوده.', en: 'Without your consent, QANDEEL cannot write its replies.' },
