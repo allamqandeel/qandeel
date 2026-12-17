@@ -45,6 +45,10 @@ import {
   type StoredLiveFocusTransition,
 } from './conversation-semantic-runtime.types';
 import { durableLiveFocusTransitionId } from './durable-live-focus-canonicalizer';
+import { buildInterpretationRequest } from '../interpretation/interpretation-request-builder';
+import type { InterpretationContextInput, InterpretationRuntime, InterpretedItem } from '../interpretation/interpretation-runtime';
+import { validateInterpretation } from '../interpretation/interpretation-validator';
+import { InterpretationProviderError, type InterpretationProposal, type InterpretationRequest, type UnitReadingProposal } from '../interpretation/interpretation.types';
 import { LIVE_FOCUS_REDUCER_VERSION, type EffectiveLiveFocus } from './live-focus.types';
 
 const SESSION = '33333333-3333-4333-8333-333333333333';
@@ -2079,5 +2083,350 @@ describe('TASK 11: a written exchange is handed to the durable analysis order in
       expect(d.requests).toEqual([]);
       expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+// ISR-01 Stage 2 (WP2.1 / WP2.5): who judges an item - the three present judges (LEGACY), the present judges with the ONE
+// interpretation watching (SHADOW), or the ONE interpretation through the interpretation writer (ACTIVE). The fake runtime
+// answers a real, validated interpretation of the exact input the service hands it; every sentence is this file's own
+// synthetic fixture.
+describe('ISR-01 Stage 2: the unified interpretation under its activation mode', () => {
+  type Use = 'LEGACY' | 'SHADOW' | 'ACTIVE' | 'HELD';
+  type Diagnostics = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordSemanticAnalysisDiagnostics']>>[0];
+  type Understood = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordThreadUnderstanding']>>[0];
+  const CALL = '99999999-9999-4999-8999-999999999999';
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
+
+  /** U1 starts Ahmed (TE-01, named), U2 starts the manager (a strand), A1 returns to Ahmed, A2 is no subject. */
+  const proposalFor = (request: InterpretationRequest): InterpretationProposal => {
+    const reading = (ref: string, subjectRef: string | null, quote: string | null, owner: 'STATED' | 'PROPOSED'): UnitReadingProposal => ({
+      unit: ref, functions: ['INFORM_REPORT'], position: 'UNMARKED', replyTo: null,
+      subject: subjectRef === null ? { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner }
+        : { kind: 'NEW', ref: subjectRef, reason: 'DIRECT_SUBJECT', quote, owner },
+    });
+    const byText = new Map<string, [string | null, string | null]>([[U1, ['N1', 'أحمد']], [U2, ['N2', 'المدير']], [A1, ['N1', 'أحمد']], [A2, [null, null]]]);
+    const units = request.units.map((unit) => reading(unit.ref, ...(byText.get(unit.text) ?? [null, null]), unit.speaker === 'USER' ? 'STATED' : 'PROPOSED'));
+    const first = request.units.find((unit) => unit.text === U1);
+    const used = new Set(units.map((unit) => unit.subject.ref));
+    return {
+      units,
+      subjects: [
+        ...(used.has('N1') ? [{ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: first !== undefined, path: first === undefined ? null : 'TE-01' as const, evidence: first === undefined ? [] : [first.ref],
+          selectionQuote: first === undefined ? null : U1, name: first === undefined ? null : 'أحمد', gist: first === undefined ? null : 'أحمد بقى بيقلقه.', related: [] }] : []),
+        ...(used.has('N2') ? [{ ref: 'N2', sameAs: null, unsureBetween: [], isTopic: false, path: null, evidence: [], selectionQuote: null, name: null, gist: null, related: [] }] : []),
+      ],
+      topicUpdates: [],
+      signals: first === undefined ? [] : [{ kind: 'SUBJECT_CLEAR' as const, unit: first.ref, subject: 'N1' }],
+    };
+  };
+  function fakeInterpretation(use: Use | Error, answer: (input: InterpretationContextInput) => Promise<InterpretedItem> = async (input) => {
+    const request = buildInterpretationRequest({ sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
+      focusThreadBindings: input.focusThreadBindings, worldTopics: [] });
+    const validated = validateInterpretation(proposalFor(request), request);
+    if (validated.outcome !== 'VALID') throw new Error('fixture interpretation must be valid');
+    return { request, validated, durationMs: 1, reasked: false, headRevisionIds: new Map(),
+      binding: { provider: { interpret: async () => proposalFor(request) }, providerName: 'INTERPRETER', providerModel: 'interpreter-model', promptVersion: 'isr-01-interpretation-v1', reasoningEffort: 'medium' } };
+  }) {
+    return {
+      mode: jest.fn(async () => { if (use instanceof Error) throw use; return use; }),
+      interpret: jest.fn(answer),
+      recordKnowledge: jest.fn(async (_input: unknown) => ({ applied: 1, refused: [] as string[] })),
+      recordOutcome: jest.fn(async (_input: unknown) => undefined),
+      recordShadow: jest.fn(async (_input: unknown) => undefined),
+      recordFailure: jest.fn(async (_input: unknown, _cause?: unknown) => undefined),
+      enqueueConsolidation: jest.fn(async (_userId: string, _sessionId: string, _triggers: readonly unknown[]) => undefined),
+    };
+  }
+  function stage2(options: { evidence?: string; interpretation?: ReturnType<typeof fakeInterpretation>; writer?: boolean; permits?: BackgroundPermitGate; harness?: Partial<Harness> } = {}) {
+    const h = harness(options.harness);
+    const diagnostics: Diagnostics[] = [];
+    const understood: Understood[] = [];
+    const halfCommits: CommitCallHalfWithFullSemanticChainRequest[] = [];
+    const boundary: ConversationSemanticRuntimeBoundary = {
+      ...h.boundary,
+      ...(options.writer === false ? {} : { interpretationWriter: true }),
+      ...(options.evidence === undefined ? {} : { readCognitionEvidence: jest.fn(async () => options.evidence as string) as unknown as NonNullable<ConversationSemanticRuntimeBoundary['readCognitionEvidence']> }),
+      recordSemanticAnalysisDiagnostics: jest.fn(async (request: Diagnostics) => { diagnostics.push(request); }),
+      recordThreadUnderstanding: jest.fn(async (request: Understood) => { understood.push(request); return undefined as never; }),
+      commitCallHalfWithFullSemanticChain: jest.fn(async (request: CommitCallHalfWithFullSemanticChainRequest) => {
+        halfCommits.push(request);
+        const n = request.units.length;
+        return { outcome: 'COMMITTED', live_head: n === 0 ? null : n, live_focus: NONE, live_focus_sp: null, live_focus_transitions: [],
+          unit_event: n === 0 ? null : { commit_batch_id: request.batchId, user_id: USER, session_id: SESSION, source_turn_id: request.sourceTurnId, first_sp: 1, last_sp: n, unit_count: n, created_at: 'now' } } as CallHalfWithFullSemanticChainResult;
+      }),
+    };
+    const segmentation = new RoleScriptedSegmentation(SEGMENTS);
+    const focus = new RecordingFocusProvider(FOCUS_SCENARIO);
+    const threadProvider = new RecordingThreadProvider(THREAD_SCENARIO);
+    const continuity = FakeThreadContinuityProvider.nominatingAll(DISTINCT);
+    const factories = { focus: jest.fn(() => focusBinding(focus)), thread: jest.fn(() => threadBinding(threadProvider)), continuity: jest.fn(() => continuityBinding(continuity)) };
+    const service = new ConversationSemanticEstablishmentService(boundary, () => segmentationBinding(segmentation), factories.focus, factories.thread, factories.continuity,
+      options.permits, options.interpretation === undefined ? {} : { interpretation: options.interpretation as unknown as InterpretationRuntime });
+    const judges = () => [focus.requests.length, threadProvider.requests.length, continuity.screeningRequests.length, continuity.resolutionRequests.length];
+    return { service, h, diagnostics, understood, halfCommits, segmentation, focus, factories, judges, interpretation: options.interpretation };
+  }
+  const run = (b: ReturnType<typeof stage2>, options: Parameters<ConversationSemanticEstablishmentService['establishExchange']>[3] = {}) =>
+    b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1, ...options });
+
+  it('(a) no interpretation composed, or mode LEGACY: byte-identical legacy behaviour - three judges, the present writer', async () => {
+    const plain = build();
+    await plain.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    const [expected] = plain.h.commitRequests;
+    const expectedJudges = providerCounts(plain).slice(1);
+    expect(expectedJudges[0]).toBeGreaterThan(0);
+
+    for (const options of [{ evidence: 'PROCEED' }, { evidence: 'PROCEED', interpretation: fakeInterpretation('LEGACY') }, { interpretation: fakeInterpretation('LEGACY') },
+      { evidence: 'PROCEED', interpretation: fakeInterpretation('HELD') }, { evidence: 'PROCEED', interpretation: fakeInterpretation(new Error('mode unreadable')) }]) {
+      const b = stage2(options);
+      await run(b);
+      await settle();
+      expect(b.h.commitRequests).toEqual([expected]);
+      expect('interpretationWriter' in b.h.commitRequests[0]).toBe(false);
+      expect(b.judges()).toEqual(expectedJudges);
+      expect(b.understood.every((request) => !('interpretationWriter' in request))).toBe(true);
+      for (const call of ['interpret', 'recordKnowledge', 'recordOutcome', 'recordShadow', 'recordFailure', 'enqueueConsolidation'] as const) {
+        expect(b.interpretation?.[call] ?? jest.fn()).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it('(b) PROCEED + SHADOW: the legacy commit is unchanged and exactly ONE content-free comparison is recorded after it, detached', async () => {
+    const plain = build();
+    await plain.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    const interpretation = fakeInterpretation('SHADOW');
+    const b = stage2({ evidence: 'PROCEED', interpretation });
+    const delivery = await run(b);
+    expect(delivery).toBeDefined();
+    expect(b.h.commitRequests).toEqual(plain.h.commitRequests);
+    expect(b.judges()).toEqual(providerCounts(plain).slice(1));
+    await settle();
+    expect(interpretation.interpret).toHaveBeenCalledTimes(1);
+    expect(interpretation.interpret.mock.calls[0][0]).toMatchObject({ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN });
+    expect(interpretation.interpret.mock.calls[0][0].sequence.map((cu) => cu.cuId)).toEqual([U1_ID, U2_ID, A1_ID, A2_ID]);
+    expect(interpretation.recordShadow).toHaveBeenCalledTimes(1);
+    const [shadow] = interpretation.recordShadow.mock.calls[0] as unknown as [{ userId: string; sessionId: string; sourceTurnId: string; reasonCode: string; item?: unknown }];
+    expect(shadow).toMatchObject({ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN });
+    // Both readings: Ahmed established at U1 and attended at A1; the manager is a Thread only for the present judges.
+    expect(shadow.reasonCode).toBe('AGREE_3_OF_4_NEW_1_VS_2_REJ_0');
+    expect(shadow.item).toBeDefined();
+    // SHADOW writes no knowledge, no outcome, no work.
+    for (const call of ['recordKnowledge', 'recordOutcome', 'recordFailure', 'enqueueConsolidation'] as const) expect(interpretation[call]).not.toHaveBeenCalled();
+  });
+
+  it('(b) a shadow provider failure, or no background capacity, is a recorded code and never fails the establishment', async () => {
+    const failing = fakeInterpretation('SHADOW', async () => { throw new InterpretationProviderError('TIMEOUT'); });
+    const b = stage2({ evidence: 'PROCEED', interpretation: failing });
+    await expect(run(b)).resolves.toBeDefined();
+    await settle();
+    expect(failing.recordShadow.mock.calls).toEqual([[{ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, reasonCode: 'SHADOW_FAILED_TIMEOUT', outcome: 'NO_CHANGE' }]]);
+
+    const broken = fakeInterpretation('SHADOW', async () => { throw new Error('not a provider error'); });
+    await run(stage2({ evidence: 'PROCEED', interpretation: broken }));
+    await settle();
+    expect(broken.recordShadow.mock.calls).toEqual([[{ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, reasonCode: 'SHADOW_FAILED', outcome: 'NO_CHANGE' }]]);
+
+    // The establishment's own permit is granted; the detached comparison's is not.
+    let asked = 0;
+    const permits: BackgroundPermitGate = { acquire: async () => { asked += 1; return asked === 1 ? { waitedMs: 0, release: async () => undefined } : null; } };
+    const crowded = fakeInterpretation('SHADOW');
+    await run(stage2({ evidence: 'PROCEED', interpretation: crowded, permits }), { analysisPath: 'TEXT' });
+    await settle();
+    expect(crowded.interpret).not.toHaveBeenCalled();
+    expect(crowded.recordShadow.mock.calls).toEqual([[{ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, reasonCode: 'SHADOW_NO_CAPACITY', outcome: 'NO_CHANGE' }]]);
+  });
+
+  it('(c) writer stopped + ACTIVE: the ONE interpretation judges, the three judges are never built, the interpretation writer commits', async () => {
+    const interpretation = fakeInterpretation('ACTIVE');
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    await run(b);
+    expect(b.judges()).toEqual([0, 0, 0, 0]);
+    expect([b.factories.focus, b.factories.thread, b.factories.continuity].map((factory) => factory.mock.calls.length)).toEqual([0, 0, 0]);
+    expect(b.segmentation.requests.length).toBeGreaterThan(0);
+    expect(interpretation.interpret).toHaveBeenCalledTimes(1);
+    expect(interpretation.interpret.mock.calls[0][0].callHalf).toBeUndefined();
+
+    const [commit] = b.h.commitRequests;
+    expect(b.h.commitRequests).toHaveLength(1);
+    expect(commit.interpretationWriter).toBe(true);
+    expect([commit.focusProvider, commit.threadProvider, commit.continuityProvider]).toEqual(['INTERPRETER', 'INTERPRETER', 'INTERPRETER']);
+    expect([...commit.userFocusUnits, ...commit.assistantFocusUnits].map((unit) => unit.attention.kind)).toEqual(['START_NEW_FOCUS', 'START_NEW_FOCUS', 'ATTEND_EXISTING_FOCUS', 'NO_INDEPENDENT_FOCUS']);
+    expect([...commit.userLifecycleUnits, ...commit.assistantLifecycleUnits].map((unit) => unit.outcome)).toEqual(['ESTABLISH_NEW', 'NO_THREAD_ACTION', 'ATTEND_EXISTING', 'NO_THREAD_ACTION']);
+
+    // The frozen chain's own name record, through the interpretation writer.
+    expect(b.understood).toEqual([expect.objectContaining({ userId: USER, sessionId: SESSION, threadId: T_AHMED, topicName: 'أحمد', sp: 1, interpretationWriter: true })]);
+
+    expect(interpretation.recordKnowledge).toHaveBeenCalledTimes(1);
+    const [knowledge] = interpretation.recordKnowledge.mock.calls[0] as unknown as [{ knowledge: { kind: string; threadId: string }[]; established: Set<string>; sourceCuIdOf: (threadId: string) => string | null }];
+    expect(knowledge.knowledge.map((entry) => [entry.kind, entry.threadId])).toEqual([['NAME', T_AHMED], ['GIST', T_AHMED]]);
+    expect([...knowledge.established]).toEqual([T_AHMED]);
+    expect(knowledge.sourceCuIdOf(T_AHMED)).toBe(U1_ID);
+    expect(interpretation.recordOutcome).toHaveBeenCalledTimes(1);
+    expect(interpretation.recordOutcome.mock.calls[0]).toEqual([expect.objectContaining({ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, mode: 'ACTIVE', outcome: 'KNOWLEDGE_CHANGED' })]);
+    expect(interpretation.enqueueConsolidation.mock.calls).toEqual([[USER, SESSION, [{ scopeKind: 'TOPIC', scopeId: T_AHMED, signals: ['SUBJECT_CLEAR'], trigger: 'SIGNAL' }]]]);
+    expect(interpretation.recordShadow).not.toHaveBeenCalled();
+    expect(interpretation.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it('(c) ACTIVE: a knowledge write the database refused is a noted code and an owed item; the committed analysis stands', async () => {
+    const interpretation = fakeInterpretation('ACTIVE');
+    interpretation.recordKnowledge.mockResolvedValue({ applied: 0, refused: ['REVISION_BASIS_STALE'] });
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    await run(b);
+    expect(interpretation.recordOutcome.mock.calls[0]).toEqual([expect.objectContaining({ outcome: 'PARTLY_UNDERSTOOD' })]);
+    expect(interpretation.enqueueConsolidation.mock.calls[0][2]).toEqual([
+      { scopeKind: 'TOPIC', scopeId: T_AHMED, signals: ['SUBJECT_CLEAR'], trigger: 'SIGNAL' },
+      { scopeKind: 'ITEM', scopeId: USER_TURN, trigger: 'OWED', signals: [] },
+    ]);
+    expect(b.diagnostics.flatMap((entry) => entry.codes)).toContain('INTERPRETATION_REVISION_BASIS_STALE');
+
+    const throwing = fakeInterpretation('ACTIVE');
+    throwing.recordKnowledge.mockRejectedValue(new Error('down'));
+    const c = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation: throwing });
+    await expect(run(c)).resolves.toBeDefined();
+    expect(c.h.commitRequests).toHaveLength(1);
+    expect(c.diagnostics.flatMap((entry) => entry.codes)).toContain('INTERPRETATION_AFTER_COMMIT_NOT_RECORDED');
+  });
+
+  it.each([['HELD', fakeInterpretation('HELD')], ['an unreadable mode', fakeInterpretation(new Error('down'))], ['SHADOW', fakeInterpretation('SHADOW')], ['LEGACY', fakeInterpretation('LEGACY')]] as const)(
+    '(d) writer stopped + %s: completed provider-free exactly as before - nothing judges, nothing is interpreted', async (_label, interpretation) => {
+      const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+      await run(b);
+      await settle();
+      expect(b.segmentation.requests).toEqual([]);
+      expect(b.judges()).toEqual([0, 0, 0, 0]);
+      const [commit] = b.h.commitRequests;
+      expect('interpretationWriter' in commit).toBe(false);
+      expect([...commit.userFocusUnits, ...commit.assistantFocusUnits].map((unit) => unit.attention.kind)).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
+      expect(b.diagnostics[0].codes).toEqual(expect.arrayContaining(['COGNITION_NOT_PERMITTED', 'WHOLE_TURN_PROVIDER_FREE']));
+      for (const call of ['interpret', 'recordKnowledge', 'recordOutcome', 'recordShadow', 'recordFailure', 'enqueueConsolidation'] as const) expect(interpretation[call]).not.toHaveBeenCalled();
+    });
+
+  it('(d) ACTIVE without an interpretation writer in this process is not ACTIVE: provider-free, as before', async () => {
+    const interpretation = fakeInterpretation('ACTIVE');
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation, writer: false });
+    await run(b);
+    expect(b.judges()).toEqual([0, 0, 0, 0]);
+    expect(interpretation.interpret).not.toHaveBeenCalled();
+    expect('interpretationWriter' in b.h.commitRequests[0]).toBe(false);
+  });
+
+  it('(e) ACTIVE + a provider failure: the establishment fails as PROVIDER_UNAVAILABLE, nothing is committed, and the failure is recorded as owed', async () => {
+    const interpretation = fakeInterpretation('ACTIVE', async () => { throw new InterpretationProviderError('TIMEOUT'); });
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    expect(await unavailable(run(b))).toBe('PROVIDER_UNAVAILABLE');
+    expect(b.h.commitRequests).toEqual([]);
+    expect(b.judges()).toEqual([0, 0, 0, 0]);
+    expect(interpretation.recordFailure).toHaveBeenCalledTimes(1);
+    expect(interpretation.recordFailure.mock.calls[0][0]).toEqual({ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, reasonCode: 'INTERPRETATION_TIMEOUT' });
+    expect(interpretation.recordFailure.mock.calls[0][1]).toBeInstanceOf(FocusResolutionProviderError);
+    expect(b.diagnostics.map((entry) => entry.outcome)).toEqual(['FAILED']);
+    expect(interpretation.recordOutcome).not.toHaveBeenCalled();
+  });
+
+  it('(e) a consent refusal (PROVIDER_NOT_COVERED) is its own outcome: never recorded as a provider failure', async () => {
+    const interpretation = fakeInterpretation('ACTIVE', async () => { throw new InterpretationProviderError('PROVIDER_NOT_COVERED'); });
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    await rejection(run(b));
+    expect(b.h.commitRequests).toEqual([]);
+    expect(interpretation.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it('(f) an explicit provider-free completion for an ACTIVE person is FAILED_OWED and offers the item to consolidation', async () => {
+    const interpretation = fakeInterpretation('ACTIVE');
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    await run(b, { mode: 'PROVIDER_FREE' });
+    expect(b.judges()).toEqual([0, 0, 0, 0]);
+    expect(interpretation.interpret).not.toHaveBeenCalled();
+    expect('interpretationWriter' in b.h.commitRequests[0]).toBe(false);
+    expect(interpretation.recordOutcome.mock.calls).toEqual([[{ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, mode: 'ACTIVE', outcome: 'FAILED_OWED' }]]);
+    expect(interpretation.enqueueConsolidation.mock.calls).toEqual([[USER, SESSION, [{ scopeKind: 'ITEM', scopeId: USER_TURN, trigger: 'OWED', signals: [] }]]]);
+    expect(b.diagnostics[0].codes).toContain('PROVIDER_FREE_COMPLETION');
+  });
+
+  it.each(['LEGACY', 'SHADOW', 'HELD'] as const)('(f) a provider-free completion for a %s person records nothing of the interpretation', async (use) => {
+    const interpretation = fakeInterpretation(use);
+    await run(stage2({ evidence: 'PROCEED', interpretation }), { mode: 'PROVIDER_FREE' });
+    await settle();
+    expect(interpretation.recordOutcome).not.toHaveBeenCalled();
+    expect(interpretation.enqueueConsolidation).not.toHaveBeenCalled();
+    expect(interpretation.recordShadow).not.toHaveBeenCalled();
+  });
+
+  it('(f) an owed record that cannot be written never fails the completion it follows', async () => {
+    const interpretation = fakeInterpretation('ACTIVE');
+    interpretation.recordOutcome.mockRejectedValue(new Error('down'));
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    await expect(run(b, { mode: 'PROVIDER_FREE' })).resolves.toBeDefined();
+    expect(b.h.commitRequests).toHaveLength(1);
+  });
+
+  it('(g) a call half hands its numbered call turn to the interpretation and commits through the interpretation writer', async () => {
+    const interpretation = fakeInterpretation('ACTIVE');
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
+    const item = { callId: CALL, callTurnIndex: 3, half: 'USER' } as const;
+    const result = await b.service.establishCallHalf(USER, item, turn({ status: 'GENERATING', completed_at: null }));
+    expect(result.outcome).toBe('COMMITTED');
+    expect(b.judges()).toEqual([0, 0, 0, 0]);
+    expect(interpretation.interpret).toHaveBeenCalledTimes(1);
+    const [input] = interpretation.interpret.mock.calls[0];
+    expect(input.callHalf).toEqual(item);
+    expect(input.sourceTurnId).toBe(USER_TURN);
+    expect(input.sequence.map((cu) => cu.cuId)).toEqual([U1_ID, U2_ID]);
+    expect(b.halfCommits).toHaveLength(1);
+    expect(b.halfCommits[0].interpretationWriter).toBe(true);
+    expect(b.halfCommits[0].lifecycleUnits.map((unit) => unit.outcome)).toEqual(['ESTABLISH_NEW', 'NO_THREAD_ACTION']);
+    expect(interpretation.recordKnowledge).toHaveBeenCalledTimes(1);
+    expect(interpretation.recordOutcome).toHaveBeenCalledTimes(1);
+    expect(interpretation.enqueueConsolidation).toHaveBeenCalledTimes(1);
+  });
+
+  it('(g) a LEGACY call half is the present path: no interpretation, the present writer', async () => {
+    const interpretation = fakeInterpretation('LEGACY');
+    const b = stage2({ evidence: 'PROCEED', interpretation });
+    await b.service.establishCallHalf(USER, { callId: CALL, callTurnIndex: 1, half: 'USER' }, turn({ status: 'GENERATING', completed_at: null }));
+    expect(b.judges()[0]).toBeGreaterThan(0);
+    expect(interpretation.interpret).not.toHaveBeenCalled();
+    expect('interpretationWriter' in b.halfCommits[0]).toBe(false);
+  });
+
+  it('ACTIVE: a stale-context re-evaluation does not pay for a second interpretation when the interpretation\'s own input did not change', async () => {
+    // The stale token and the world identity version moved; nothing the interpretation reads did.
+    for (const [stale, contexts] of [
+      [focusStale, (call: number) => ({ ...EMPTY_CONTEXT, token: call === 1 ? { currentSp: null, sameSpEventSequence: 0 } : { currentSp: null, sameSpEventSequence: 1 } })],
+      [identityStale, (call: number) => ({ ...EMPTY_CONTEXT, worldThreadIdentityVersion: call === 1 ? 3 : 4 })],
+    ] as const) {
+      const interpretation = fakeInterpretation('ACTIVE');
+      const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation, harness: { contexts, commit: async (request, call) => { if (call === 1) throw stale(); return defaultCommit(request); } } });
+      await run(b);
+      expect(b.h.readRuntimeContext).toHaveBeenCalledTimes(2);
+      expect(b.h.commitRequests).toHaveLength(2);
+      expect(interpretation.interpret).toHaveBeenCalledTimes(1);
+      expect(b.judges()).toEqual([0, 0, 0, 0]);
+      // The re-evaluation is the same analysis over the re-read context: the same units, committed by the interpretation writer.
+      expect(b.h.commitRequests[1]).toMatchObject({ interpretationWriter: true });
+      expect(b.h.commitRequests[1].userUnits).toEqual(b.h.commitRequests[0].userUnits);
+      await settle();
+      expect(interpretation.recordOutcome).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('ACTIVE: a stale-context re-evaluation whose input changed asks the interpretation again', async () => {
+    const PRIOR_CU = '99999999-9999-4999-8999-999999999991';
+    const moved: ConversationSemanticRuntimeContext = {
+      ...EMPTY_CONTEXT, token: { currentSp: 1, sameSpEventSequence: 1 },
+      priorContext: { ...EMPTY_CONTEXT.priorContext,
+        priorCus: [{ cuId: PRIOR_CU, sourceTurnId: '99999999-9999-4999-8999-999999999993', sourceRole: 'USER', committedText: 'النهارده كان يوم طويل.', ordinalWithinTurn: 0, functions: ['INFORM_REPORT'], sequencePosition: 'UNMARKED', targetCuId: null }] },
+      priorFocusSemantics: [{ unit_id: PRIOR_CU, functions: ['INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, claim_attributions: [], references: [],
+        attention: { kind: 'NO_INDEPENDENT_FOCUS', reason: 'INCIDENTAL_OR_SUBORDINATE', emerging_focus_id: null, creates_focus: false, grounding_reference_index: null } }],
+      focusAttentionHistory: [{ cuId: PRIOR_CU, attentionKind: 'NO_INDEPENDENT_FOCUS', attentionReason: 'INCIDENTAL_OR_SUBORDINATE', emergingFocusId: null }],
+    };
+    const interpretation = fakeInterpretation('ACTIVE');
+    const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation,
+      harness: { contexts: (call) => (call === 1 ? EMPTY_CONTEXT : moved), commit: async (request, call) => { if (call === 1) throw focusStale(); return defaultCommit(request); } } });
+    await run(b);
+    expect(b.h.commitRequests).toHaveLength(2);
+    expect(interpretation.interpret).toHaveBeenCalledTimes(2);
+    expect(interpretation.interpret.mock.calls[1][0].priorContext.priorCus).toHaveLength(1);
+    expect(b.judges()).toEqual([0, 0, 0, 0]);
   });
 });

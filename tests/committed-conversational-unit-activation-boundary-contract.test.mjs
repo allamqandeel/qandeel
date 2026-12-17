@@ -121,11 +121,27 @@ test('the substrate is reachable ONLY through the named T-03A2 boundary', () => 
   // After the T-03D cutover, ConversationService calls the FINAL chain and no
   // longer names the temporal-only service; the temporal controller and the
   // module keep the T-03A2 delivery pieces (extended additively with LF).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was:
+  // ['conversation-temporal.controller.spec.ts', 'conversation-temporal.controller.ts', 'conversation.module.ts']): the
+  // unified interpretation's span locator and its two brain adapters (interpretation/arabic-span-locator.ts (+ spec),
+  // interpretation/brain-interpretation.provider.ts, interpretation/consolidation/brain-consolidation.provider.ts) reuse
+  // ONLY the pure code-point anchor helper and the excerpt bound of T-03A1, exactly as conversational-focus does. The
+  // files are named exactly, so a further referencer still fails here; what they may reach is asserted just below.
+  const ISR01_STAGE2_REFERENCERS = ['arabic-span-locator.spec.ts', 'arabic-span-locator.ts', 'brain-consolidation.provider.ts', 'brain-interpretation.provider.ts'];
   assert.deepEqual(referencing, [
+    ...ISR01_STAGE2_REFERENCERS,
     'conversation-temporal.controller.spec.ts',
     'conversation-temporal.controller.ts',
     'conversation.module.ts',
   ], 'only the authorized wiring may reach the committed-CU substrate');
+  const interpretationReferencers = walk(API_SRC).filter((file) => file.url.includes('/interpretation/') && ISR01_STAGE2_REFERENCERS.includes(file.name));
+  assert.equal(interpretationReferencers.length, ISR01_STAGE2_REFERENCERS.length, 'the four re-anchored files are the interpretation\'s own');
+  for (const file of interpretationReferencers) {
+    const imported = [...stripComments(read(file.path)).matchAll(/from\s+'(?:\.\.\/)+conversation-unit\/([^']+)'/gu)].map((match) => match[1]);
+    assert.ok(imported.length > 0 && imported.every((module) => ['cu-anchor-mapper', 'conversation-unit.types'].includes(module)), `${file.name} imports only the pure anchor helper and the type module`);
+    assert.doesNotMatch(stripComments(read(file.path)), /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|ConversationUnitRepository|ConversationUnitCommitmentService|ConversationTemporalEstablishmentService|CuSegmentation/u,
+      `${file.name} never reaches the committed-CU writer, the commitment service or the segmentation port`);
+  }
   const LIVE_FOCUS_RUNTIME_FILES = walk(new URL('../apps/api/src/live-focus/', import.meta.url))
     .filter((file) => /conversation-unit|commit_conversation_units_v1|ConversationUnitRepository|ConversationUnitCommitmentService|ConversationTemporalEstablishmentService|CuSegmentation/u.test(read(file.path)))
     .map((file) => file.name)

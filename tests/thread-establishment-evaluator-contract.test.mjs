@@ -342,8 +342,17 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
   // a declared re-anchor): the sensitive-inference spec's importer census (cognition/sensitive-inference.spec.ts) NAMES the
   // two knowledge writers of this directory that import the check, by path, as strings, so that a new importer (a reply
   // writer above all) fails the census. It imports nothing of the directory and constructs nothing of it (asserted below).
-  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/cognition/sensitive-inference.spec.ts', 'apps/api/src/conversation/conversation-temporal.controller.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1, 2026-12-17; a declared re-anchor; was: ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/cognition/sensitive-inference.spec.ts', 'apps/api/src/conversation/conversation-temporal.controller.spec.ts', 'apps/api/src/conversation/conversation.module.ts']):
+  // the unified interpretation consumes the frozen B2 TYPE authorities (the establishment paths, the provider INTERFACE types, the topic-relation vocabulary), read-only: its judges answer the frozen evaluator through the frozen provider seam and never run the validator or the canonicalizer. Its judges spec derives an expected id in memory (a test file).
+  // The files are named exactly, so a further referencer still fails here; what they may reach is asserted just below.
+  const ISR01_STAGE2_REFERENCERS = ['apps/api/src/interpretation/brain-interpretation.provider.ts', 'apps/api/src/interpretation/interpretation-judges.spec.ts', 'apps/api/src/interpretation/interpretation-judges.ts', 'apps/api/src/interpretation/interpretation-request-builder.ts', 'apps/api/src/interpretation/interpretation-runtime.ts', 'apps/api/src/interpretation/interpretation-validator.ts', 'apps/api/src/interpretation/interpretation.types.ts'];
+  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/cognition/sensitive-inference.spec.ts', 'apps/api/src/conversation/conversation-temporal.controller.spec.ts', 'apps/api/src/conversation/conversation.module.ts', ...ISR01_STAGE2_REFERENCERS].sort(),
     'only the FINAL-chain wiring in ConversationModule (and the bootstrap spec that proves its factory symbols, the 0249 cache census and the G2 sensitive-inference importer census, which name paths) references the directory');
+  for (const file of ISR01_STAGE2_REFERENCERS.filter((file) => !file.endsWith('.spec.ts'))) {
+    const imported = [...stripComments(read(file)).matchAll(/from\s+'(?:\.\.\/)+thread-establishment\/([^']+)'/gu)].map((match) => match[1]);
+    assert.ok(imported.every((module) => ['thread-establishment.types', 'thread-establishment-provider.types', 'thread-understanding'].includes(module)), `${file} imports only the pure type / interface / mapper modules of the directory`);
+    assert.doesNotMatch(stripComments(read(file)), /validateThreadEstablishmentProposal|durable-thread|canonicalizePreparedThreadSequence/u, `${file} never names the frozen runtime, evaluator, validator, canonicalizer or writer`);
+  }
   assert.doesNotMatch(stripComments(read('apps/api/src/cognition/sensitive-inference.spec.ts')), /from\s+'[^']*thread-establishment[^']*'|require\([^)]*thread-establishment|ThreadEstablishment|validateThreadEstablishmentProposal/u,
     'the G2 importer census names paths only: it imports nothing of the directory and names no evaluator, provider or validator');
   assert.doesNotMatch(stripComments(read('apps/api/src/cognition/in-process-cache.census.spec.ts')), /from\s+'[^']*thread-establishment[^']*'|require\([^)]*thread-establishment|ThreadEstablishment|validateThreadEstablishmentProposal/u,
@@ -473,6 +482,16 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     'database/verify-migration-0238.mjs',
     'database/verify-migration-0239.mjs',
     'database/verify-migration-0252.mjs',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, 2026-12-17; a declared re-anchor): the 0270 verifier commits
+    // real exchanges through 0226's fenced FINAL command and through 0270's wrapper of it, with the frozen TE-01 provenance
+    // exactly as the 0252 verifier does (to prove what the interpretation writer may and may not write), and never
+    // imports this evaluator.
+    'database/verify-migration-0270.mjs',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0271, 2026-12-17; a declared re-anchor): the 0271 verifier commits
+    // one real exchange through 0270's wrapper of 0226's fenced FINAL command, with the frozen TE-01 provenance exactly as
+    // the 0270 verifier does (to prove a mode change between the wrapper's test and the fence lets nothing land), and never
+    // imports this evaluator.
+    'database/verify-migration-0271.mjs',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0253, WP1.1, 2026-12-15; declared): the 0253 semantic world copies the
     // frozen T-03D Session 1 history verbatim as a factory and commits it through the FINAL 0071 coordinator with the frozen
     // TE-01 provenance, exactly as replay-composite-proof-world.mjs does, and never imports this evaluator.
@@ -812,6 +831,17 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // reader edits carry those readers' existing conversation_threads joins verbatim; it writes no Thread / Home table and
     // establishes nothing.
     '0263_intel_semantic_review_01_topic_derived_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, the interpretation writer, 2026-12-17; a declared re-anchor):
+    // 0270 READS the person's own Threads for the topics the interpretation is given and names the Thread name table once,
+    // as the string 0252's map keys on; its writer reaches the Thread tables only through the unchanged 0226 commits it
+    // wraps. It writes no Thread / Home table by statement and establishes nothing.
+    '0270_intel_semantic_review_01_interpretation_writer_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0271, consolidation and reconciliation, 2026-12-17; a declared
+    // re-anchor): 0271 READS the person's own Threads (the topics a consolidation judges on, the existence of an enqueued
+    // topic, the bindings the backstop counts) and names the Thread name table once, as the string 0252's map keys on (in
+    // its counted edit of 0270's inline fence). It writes no Thread / Home table by statement, creates, alters or drops
+    // none, names no Home, places nothing and establishes nothing.
+    '0271_intel_semantic_review_01_consolidation_reconciliation_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

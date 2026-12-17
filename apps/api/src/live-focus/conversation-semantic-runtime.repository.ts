@@ -51,6 +51,12 @@ import {
 
 /** The narrow boundary the FINAL establishment service depends on; tests inject a fake. */
 export interface ConversationSemanticRuntimeBoundary {
+  /**
+   * ISR-01 Stage 2 (WP2.1, migration 0270): this boundary can commit through the INTERPRETATION WRITER - the same frozen
+   * coordinators, entered through 0270's wrappers, which refuse unless the person's INTERPRETATION responsibility is
+   * ACTIVE. Absent (a fake in a unit test): no item is ever interpreted; every person is judged as before.
+   */
+  readonly interpretationWriter?: boolean;
   readIntegratedBatchSnapshot(request: { sessionId: string; userId: string; sourceTurnId: string; batchId: string }): Promise<IntegratedFullSemanticBatchSnapshot>;
   readRuntimeContext(request: { sessionId: string; userId: string }): Promise<ConversationSemanticRuntimeContext>;
   readIdentityDossierPage(request: ThreadIdentityDossierPageRequest): Promise<ThreadIdentityDossierPage>;
@@ -108,6 +114,8 @@ export interface ThreadUnderstandingRecord {
   readonly sp: number;
   /** The prompt identity of the judgement that understood it. */
   readonly promptVersion: string;
+  /** ISR-01 Stage 2 (0270): recorded by the interpretation writer (an ACTIVE person's interpretation). */
+  readonly interpretationWriter?: boolean;
 }
 
 /** One current relation: `threadId` is `relation` of `relatedThreadId` (NOT_RELATED never appears). */
@@ -221,6 +229,8 @@ function typedStale(error: unknown): never {
 }
 
 export class ConversationSemanticRuntimeRepository implements ConversationSemanticRuntimeBoundary {
+  readonly interpretationWriter = true;
+
   constructor(private readonly serviceApi: SupabaseServiceRoleApiService) {}
 
   async deferTextExchangeToAnalysisOrder(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral> {
@@ -257,7 +267,7 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
   }
 
   async recordThreadUnderstanding(request: ThreadUnderstandingRecord): Promise<void> {
-    await this.serviceApi.rpc<unknown>('server_record_thread_semantic_knowledge_v1', {
+    await this.serviceApi.rpc<unknown>(request.interpretationWriter === true ? 'server_record_interpreted_thread_knowledge_v1' : 'server_record_thread_semantic_knowledge_v1', {
       p_user_id: request.userId,
       p_thread_id: request.threadId,
       p_topic_name: request.topicName,
@@ -370,7 +380,7 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
   // analysis order), then run 0222's v2 coordinator unchanged in the same transaction. The API calls nothing else.
   async commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('server_commit_finalized_exchange_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>(request.interpretationWriter === true ? 'server_commit_interpreted_exchange_v1' : 'server_commit_finalized_exchange_v1', {
         p_claim_token: request.claimToken ?? null,
         p_session_id: request.sessionId,
         p_user_id: request.userId,
@@ -424,7 +434,7 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
 
   async commitCallHalfWithFullSemanticChain(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('server_commit_call_analysis_half_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>(request.interpretationWriter === true ? 'server_commit_interpreted_call_half_v1' : 'server_commit_call_analysis_half_v1', {
         p_claim_token: request.claimToken ?? null,
         p_session_id: request.sessionId,
         p_user_id: request.userId,

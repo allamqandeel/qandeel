@@ -145,6 +145,14 @@ const FILES = {
   // evaluator and its one composition, under its own 0204 family LIVE_ATTENTION_EVALUATION.
   attentionAdapter: 'apps/api/src/live-attention/brain-attention-evaluator.ts',
   attentionModule: 'apps/api/src/live-attention/live-attention.provider.ts',
+  // INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17): the unified interpretation and the scoped
+  // consolidation - each its adapter, its configuration and its ONE lazy composition (a binding handed its accounting).
+  interpretationAdapter: 'apps/api/src/interpretation/brain-interpretation.provider.ts',
+  interpretationConfig: 'apps/api/src/interpretation/interpretation-provider.config.ts',
+  interpretationBinding: 'apps/api/src/interpretation/interpretation-binding.ts',
+  consolidationAdapter: 'apps/api/src/interpretation/consolidation/brain-consolidation.provider.ts',
+  consolidationConfig: 'apps/api/src/interpretation/consolidation/consolidation-provider.config.ts',
+  consolidationBinding: 'apps/api/src/interpretation/consolidation/consolidation-binding.ts',
   // CALL-ATTR-01 (2026-11-27): the call analysis worker, whose claimed items reach the semantic bindings' providers.
   callAnalysisWorker: 'apps/api/src/live-analysis/call-analysis.worker.ts',
   migration0175: 'database/migrations/0175_s8a_04_shared_social_memory_v1.sql',
@@ -188,7 +196,9 @@ const CENSUS = [
 ];
 const PROVIDER_CALL = { DEEPSEEK: 'chat.completions.create(', OPENAI: 'responses.create(' };
 /**
- * The fourteen structured adapters: each one's brain role (the ONE role table), its ledger family, the ONE composition that
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: fourteen):
+ * sixteen - the unified interpretation and the scoped consolidation joined the census (the last two entries).
+ * The sixteen structured adapters: each one's brain role (the ONE role table), its ledger family, the ONE composition that
  * builds it through the structured-brain factory, and the accounting that composition passes (the production accounting,
  * or the accounting it is HANDED where a synthetic harness shares the composition).
  */
@@ -235,6 +245,12 @@ const ADAPTER_CENSUS = [
   // INTEL-LIVE-01 CP1 (2026-11-25): the call's provisional attention evaluator under its own 0204 family, through the same
   // shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate; zero retries, its own 4 000 ms timeout.
   { key: 'attentionAdapter', role: 'LIVE_ATTENTION', family: 'LIVE_ATTENTION_EVALUATION', composition: 'attentionModule' },
+  // INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (2026-12-17; a declared re-anchor of the census's count, was fourteen): the
+  // unified interpretation (WP2.1, role and family INTERPRETATION) and the scoped consolidation (WP2.2 / WP2.3, role and
+  // family CONSOLIDATION), each composed ONLY by its lazy binding through the same structured-brain factory, accounting
+  // boundary and SYNTHETIC_ONLY gate, zero SDK retries. Not frozen: Stage 2 is still under review.
+  { key: 'interpretationAdapter', role: 'INTERPRETATION', family: 'INTERPRETATION', composition: 'interpretationBinding', handed: true },
+  { key: 'consolidationAdapter', role: 'CONSOLIDATION', family: 'CONSOLIDATION', composition: 'consolidationBinding', handed: true },
 ];
 // Kept wide on purpose: a reintroduced Anthropic Messages or Gemini transport, or a third SDK client, is still a census
 // entry that does not exist, so the census test fails on it.
@@ -243,7 +259,9 @@ const PROVIDER_TRANSPORT = /\.responses\.create\(|\.messages\.create\(|\.chat\.c
 const ADAPTERS = ADAPTER_CENSUS.map((entry) => entry.key);
 /** The role configurations: each reads its brain through the ONE role loader and nothing else. */
 const ROLE_CONFIGS = ['cuConfig', 'focusConfig', 'threadConfig', 'continuityConfig', 'intentConfig', 'associationConfig', 'candidateConfig', 'understandingConfig', 'sharedReadingConfig',
-  'sharedMemoryConfig', 'publicSemanticConfig'];
+  'sharedMemoryConfig', 'publicSemanticConfig',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: eleven).
+  'interpretationConfig', 'consolidationConfig'];
 const CONFIGS = ['routerConfig', 'openaiRouterConfig', ...ROLE_CONFIGS];
 /** A provider other than the two selectable ones, its credential, its SDK or its endpoint. */
 const FOREIGN_PROVIDER = /ANTHROPIC_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|@anthropic-ai\/|@google\/(?:genai|generative-ai)|api\.anthropic\.com|generativelanguage\.googleapis\.com|\bnew Anthropic\(|ClaudeModelRouter|GeminiModelRouter|accountedAnthropicMessagesClient|accountedGeminiTransport/u;

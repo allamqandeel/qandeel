@@ -1,0 +1,110 @@
+import { ConsolidationRepository, type RevisionWrite } from './consolidation.repository';
+import type { ConsolidationWork } from './consolidation.types';
+
+// Every sentence here is synthetic. The database is a jest function.
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const SESSION = '22222222-2222-4222-8222-222222222222';
+const WORK_ID = '33333333-3333-4333-8333-333333333333';
+const TOKEN = '44444444-4444-4444-8444-444444444444';
+const T1 = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa1';
+const T2 = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa2';
+const ROW = { work_id: WORK_ID, user_id: USER, session_id: SESSION, scope_kind: 'TOPIC', scope_id: T1, trigger: 'SIGNAL', signals: ['STATED_FACT', 'NOT_A_SIGNAL'], attempts: 1, consent_epoch: '4', mode: 'ACTIVE' };
+const WORK: ConsolidationWork = { workId: WORK_ID, userId: USER, sessionId: SESSION, scopeKind: 'TOPIC', scopeId: T1, trigger: 'SIGNAL', signals: ['STATED_FACT'], attempts: 1, consentEpoch: 4, mode: 'ACTIVE' };
+const repositoryOf = (answer: unknown) => {
+  const rpc = jest.fn().mockResolvedValue(answer);
+  return { rpc, repository: new ConsolidationRepository({ rpc }) };
+};
+
+describe('ConsolidationRepository', () => {
+  it('claims ONE row by its token and reads it defensively', async () => {
+    const { rpc, repository } = repositoryOf([ROW]);
+    expect(await repository.claim(TOKEN)).toEqual(WORK);
+    expect(rpc.mock.calls).toEqual([['server_claim_consolidation_work_v1', { p_claim_token: TOKEN }]]);
+    for (const none of [[], null, [{ ...ROW, scope_kind: 'WORLD' }], [{ ...ROW, trigger: 'WHIM' }], [{ ...ROW, mode: 'LEGACY' }], [{ ...ROW, work_id: null }], [{ ...ROW, consent_epoch: 'x' }]]) {
+      expect(await repositoryOf(none).repository.claim(TOKEN)).toBeNull();
+    }
+    expect(await repositoryOf([{ ...ROW, session_id: null, signals: null }]).repository.claim(TOKEN)).toMatchObject({ sessionId: null, signals: [] });
+  });
+
+  it('reads a TOPIC scope: its units are the topic\'s own, the others keep their gist', async () => {
+    const { rpc, repository } = repositoryOf({
+      topic: { threadId: T1, name: 'الألماني', gist: 'بيتعلم ألماني.', currentGistRevisionId: 'g', currentNameRevisionId: 'n' },
+      units: [{ cuId: 'cu-1', speaker: 'USER', text: 'بذاكر كل يوم', sessionId: SESSION, sp: 3, committedAt: 'x' }, { cuId: 'cu-2', speaker: 'SYSTEM', text: 'x' }, { cuId: 'cu-3', speaker: 'USER', text: '' }, 'junk'],
+      related: [{ threadId: T2, name: 'السفر', relation: 'PART_OF' }, { threadId: T2 }],
+      others: [{ threadId: T2, name: 'السفر', gist: 'ناوي يسافر.' }, { name: 'no id' }],
+    });
+    expect(await repository.readScope(WORK, TOKEN)).toEqual({
+      scopeKind: 'TOPIC',
+      topic: { threadId: T1, name: 'الألماني', gist: 'بيتعلم ألماني.' },
+      units: [{ cuId: 'cu-1', speaker: 'USER', text: 'بذاكر كل يوم', sessionId: SESSION, threadId: T1 }],
+      related: [{ threadId: T2, name: 'السفر', relation: 'PART_OF' }],
+      others: [{ threadId: T2, name: 'السفر', gist: 'ناوي يسافر.' }],
+      live: null,
+    });
+    expect(rpc.mock.calls).toEqual([['server_read_consolidation_scope_v1', { p_user_id: USER, p_work_id: WORK_ID, p_claim_token: TOKEN }]]);
+  });
+
+  it('reads a RECONCILIATION scope with each unit\'s current attribution, the live reading and a stated head', async () => {
+    const { repository } = repositoryOf({
+      item: { id: 'x' }, live: { label: 'الشغل', kind: 'TOPIC', confidence: 0.7, threadRef: T2, anchorClockMs: 1, evidenceClockMs: 2 },
+      units: [{ cuId: 'cu-1', speaker: 'USER', text: 'my manager moved the deadline', threadId: T1 }, { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'again?' }],
+      others: [{ threadId: T1, name: 'الألماني', gist: null, headRevisionId: 'h-1' }, { threadId: T2, name: 'work', gist: null, headRevisionId: null }],
+    });
+    expect(await repository.readScope({ ...WORK, scopeKind: 'RECONCILIATION' }, TOKEN)).toEqual({
+      scopeKind: 'RECONCILIATION', topic: null,
+      units: [{ cuId: 'cu-1', speaker: 'USER', text: 'my manager moved the deadline', sessionId: SESSION, threadId: T1 }, { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'again?', sessionId: SESSION, threadId: null }],
+      related: [],
+      others: [{ threadId: T1, name: 'الألماني', gist: null, headRevisionId: 'h-1' }, { threadId: T2, name: 'work', gist: null, headRevisionId: null }],
+      live: { label: 'الشغل', kind: 'TOPIC', confidence: '0.7', threadId: T2 },
+    });
+  });
+
+  it('answers no scope when the worker no longer holds the row', async () => {
+    expect(await repositoryOf(null).repository.readScope(WORK, TOKEN)).toBeNull();
+    expect(await repositoryOf('NOT_HOLDER').repository.readScope(WORK, TOKEN)).toBeNull();
+  });
+
+  it('reads the ledger heads through the server\'s topic reader, and none when it does not land', async () => {
+    const { rpc, repository } = repositoryOf([{ thread_id: T1, head_revision_id: 'h-1' }, { thread_id: T2, head_revision_id: null }, { head_revision_id: 'orphan' }]);
+    expect([...(await repository.readHeads(USER, SESSION))]).toEqual([[T1, 'h-1'], [T2, null]]);
+    expect(rpc.mock.calls).toEqual([['server_read_interpretation_topics_v1', { p_user_id: USER, p_session_id: SESSION }]]);
+    const failing = new ConsolidationRepository({ rpc: jest.fn().mockRejectedValue(new Error('down')) });
+    expect((await failing.readHeads(USER, null)).size).toBe(0);
+  });
+
+  it('records an evidence item, its statement and a revision exactly as the writers take them', async () => {
+    const item = repositoryOf([{ outcome: 'APPLIED', reason_code: null, item_id: 'i-1' }]);
+    expect(await item.repository.recordEvidenceItem(USER, { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1',
+      promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] })).toEqual({ outcome: 'APPLIED', reasonCode: null });
+    expect(item.rpc.mock.calls).toEqual([['server_record_evidence_item_v1', { p_user_id: USER, p_item: { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_GIST',
+      subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] } }]]);
+
+    const statement = repositoryOf('RECORDED');
+    expect(await statement.repository.recordStatement(USER, 'i-1', 'بيذاكر كل يوم.')).toBe('RECORDED');
+    expect(statement.rpc.mock.calls).toEqual([['server_record_evidence_statement_v1', { p_user_id: USER, p_item_id: 'i-1', p_statement: 'بيذاكر كل يوم.' }]]);
+    expect(await repositoryOf({ weird: true }).repository.recordStatement(USER, 'i-1', 'x')).toBe('UNREADABLE');
+
+    const write: RevisionWrite = { revisionId: 'r-1', kind: 'GIST', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T1, basisRevisionId: null, evidenceItemId: 'i-1', sessionId: SESSION,
+      sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', model: 'm', reasoningEffort: 'medium' };
+    const revision = repositoryOf([{ outcome: 'REJECTED', reason_code: 'REVISION_BASIS_STALE', revision_id: null }]);
+    expect(await revision.repository.recordRevision(USER, write)).toEqual({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' });
+    expect(revision.rpc.mock.calls).toEqual([['server_record_understanding_revision_v1', { p_user_id: USER, p_revision: write }]]);
+    expect(revision.rpc.mock.calls[0][1].p_revision).toHaveProperty('basisRevisionId', null);
+    // An answer that cannot be read is never "applied".
+    expect(await repositoryOf([]).repository.recordRevision(USER, write)).toEqual({ outcome: 'UNREADABLE', reasonCode: null });
+    expect(await repositoryOf([{ outcome: 'applied; drop', reason_code: 'free text' }]).repository.recordRevision(USER, write)).toEqual({ outcome: 'UNREADABLE', reasonCode: null });
+  });
+
+  it('decides a reconciliation in one call and settles the row with its cognitive outcome', async () => {
+    const decision = repositoryOf([{ outcome: 'REJECTED', reason_code: 'STALE' }]);
+    expect(await decision.repository.decideReconciliation(USER, 'item-1', TOKEN, { verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] })).toEqual({ outcome: 'REJECTED', reasonCode: 'STALE' });
+    expect(decision.rpc.mock.calls).toEqual([['server_decide_reconciliation_v1', { p_user_id: USER, p_item_id: 'item-1', p_claim_token: TOKEN, p_decision: { verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] } }]]);
+
+    const settle = repositoryOf('DONE');
+    expect(await settle.repository.settle(WORK, TOKEN, 'DONE', 'KNOWLEDGE_CHANGED')).toBe('DONE');
+    expect(settle.rpc.mock.calls).toEqual([['server_settle_consolidation_work_v1', { p_user_id: USER, p_work_id: WORK_ID, p_claim_token: TOKEN, p_outcome: 'DONE', p_cognitive_outcome: 'KNOWLEDGE_CHANGED' }]]);
+    expect(await repositoryOf('NOT_HOLDER').repository.settle(WORK, TOKEN, 'RETRY', null)).toBe('NOT_HOLDER');
+    expect(await repositoryOf(null).repository.settle(WORK, TOKEN, 'RETRY', null)).toBe('UNREADABLE');
+  });
+});

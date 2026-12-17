@@ -389,6 +389,8 @@
     "verify:intel-semantic-review-01:disclosure-erasure-coverage": "node --env-file-if-exists=.env database/verify-migration-0267.mjs",
     "verify:intel-semantic-review-01:discard-controlled-outcome": "node --env-file-if-exists=.env database/verify-migration-0268.mjs",
     "verify:intel-semantic-review-01:provider-disclosure-install": "node --env-file-if-exists=.env database/verify-migration-0269.mjs",
+    "verify:intel-semantic-review-01:interpretation-writer": "node --env-file-if-exists=.env database/verify-migration-0270.mjs",
+    "verify:intel-semantic-review-01:consolidation-reconciliation": "node --env-file-if-exists=.env database/verify-migration-0271.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",

@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 IMPLEMENTED LOCALLY, INERT / READY FOR PO G3 REVIEW (2026-12-17; §2b; no paid evaluation, no activation, not pushed) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -124,6 +124,37 @@ evidence as 0208's baseline is - the re-pointing PR should add a revision high-w
 edit of `provision_session_semantic_clock_v1`); (4) a `SPLIT` revision records the relation only: creating the split
 Thread with its Home at the revision's instant (item 4) is WP3.x.
 
+## 2b. Stage 2 — Topic Intelligence: what is implemented (2026-12-17)
+
+**Stage:** `ARC 1 STAGE 2 — IMPLEMENTED LOCALLY, INERT / READY FOR PO G3 REVIEW` on `intel/isr-01-arc1-stage2` (local,
+**not pushed, no PR**). The Product Owner's "Stage 2: Topic Intelligence — Authorized Implementation Directive"
+(2026-12-17). **Implementation completion is not semantic acceptance and not production readiness:** no paid request was
+authorized, so the interpretation has never answered a real provider request and nothing is scored against B-0. Every
+person stays `LEGACY`; `ACTIVE` needs a separate authorization. `QAN-BL-INTEL-26` remains an activation blocker.
+
+| WP | Change | Proof (local) |
+|---|---|---|
+| WP2.1 Unified interpretation | `apps/api/src/interpretation/`: ONE `INTERPRETATION` request per analysed item replaces the three separate requests (focus resolution, thread continuity, thread establishment). It reads the current words, the conversation so far, open strands, the live call's provisional hints (bounded by the call turn, no hindsight), the person's historical topics with names and gists, and hybrid retrieval, which proposes candidates only. Its validated answer is handed to the frozen validators, reducers and the one atomic commit through the three existing provider interfaces. Modes: `LEGACY` unchanged; `SHADOW` = legacy writes, then a detached interpretation records one content-free comparison; `ACTIVE` = the interpretation writes through `0270`'s wrappers. Migration `0270`: the interpretation writer (admitted past `0252`'s legacy stop only for an `ACTIVE` person), evidence statements, the topics reader, unsettled-analysis reader. No model call is added in front of the reply. | `verify-migration-0270` 23/23; interpretation and service specs (see below) |
+| WP2.2 Consolidation | Value-triggered, affected scope only: a topic (signals from the interpretation, or a backstop policy `0271` holds as configuration), an item owed, or a closed episode (`0240`), each offered once. A worker (`ConsolidationWorker`, off unless `ISR_CONSOLIDATION_WORKER=on`) claims the work, reads only its scope, and writes NAME / GIST / RELATION / re-attribution revisions resting on evidence. Migration `0271`. | `verify-migration-0271` 25/25; worker, validator, repository specs |
+| WP2.3 Live and durable reconciliation | `0271`: when a call half settles and the live understanding differs from the durable one, an `ACTIVE` person gets a reconciliation item; the decision is one of durable stands / live adopted / both refined / still open, refused as stale when newer knowledge exists, never rewriting an earlier instant. `LEGACY` behaviour of the edited settlement is identical (proven against the pre-edit body in one transaction). | `verify-migration-0271` (R scenarios) |
+| WP2.4 Semantic grounding | Arabic normalization and whole-unit span location; every name, gist and relation is a self-contained statement resting on cited units with an owner; QANDEEL's words and silence never confirm; negation and uncertainty keep a proposal from becoming a stated fact; a proposal is refused alone, not the whole answer. | `arabic-span-locator`, `interpretation-validator` specs |
+| WP2.5 Outcomes and owed work | Every analysed item ends in one recorded outcome: knowledge changed / understood nothing new / partly understood / not yet clear / failed owed. Failed work is owed, retried a bounded number of times (three), then held for the operator; nothing retries without end. | `interpretation-outcome` spec; `0270` unsettled-analysis, `0271` settle scenarios |
+
+**Replaced responsibilities.** Under `ACTIVE`: Focus Resolution, Thread Continuity and Thread Establishment (three
+provider requests) become one interpretation; the legacy code stays as the `LEGACY` path until activation is complete.
+
+**Closed in the same round.** The `0270` wrappers checked `ACTIVE` before the person's lock; `0271` makes both fences
+refuse an interpretation-marked write when the mode is no longer `ACTIVE` (two-connection proof).
+
+**Known limits** are admitted as `QAN-BL-INTEL-29` (nine points, an activation blocker): no semantic evidence, stored
+provenance, hearing doubt at interpretation time, segmentation still a separate request, "moved to no topic" not
+expressible, an orphan statement, the partial staleness rule, Replay after a reconciliation, and what was not exercised.
+
+**Verification (one local pass, 2026-12-17).** API type-check clean. API jest: all 471 suites pass (the touched modules 118 suites, of which two failed on the first run - a broken test title and a source census owed a declared re-anchor - and pass after the fix, 80 of 80; the other 353 suites 7,655 passed, 1 skipped). Contract suite `tests/*.test.mjs` 1,979 of 1,979. `test:database` 1,358 of 1,358 (hazard contract 33 of 33, no exemption added). Closure governance contract 25 of 25. Real-PostgreSQL verifiers on fresh clones of a template built from all 271 migrations (pgvector): `0270` 23/23, `0271` 25/25, `0266` 10/10, and every verifier whose function or census `0270` / `0271` edits (`0150`, `0171`, `0174` – `0176`, `0181`, `0182`, `0194` – `0196`, `0204`, `0207`, `0222`, `0226`, `0231`, `0236` – `0238`, `0241`, `0242`, `0245`, `0247`, `0252`, `0253`, `0258`, `0268`). **Not run and not counted as passed:** `verify-migration-0259` (`QAN-BL-INTEL-27`), the other verifiers on the final text, mobile tests, any device, any CI run, any paid or end-to-end provider run.
+
+**Spend.** USD 0.00 in Stage 2. Cumulative USD 19.1224 of 30.00; USD 10.8776 unspent and not authorized for use. The
+holdout was not opened. No device was used. Nothing pushed; no CI run.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -169,6 +200,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-17 — **Stage 2: Topic Intelligence** (the Product Owner's authorized implementation directive). WP2.1 – WP2.5 implemented locally and inert on `intel/isr-01-arc1-stage2`: migrations `0270` (interpretation writer) and `0271` (consolidation, reconciliation, live hints); **the next free migration is `0272`**; `QAN-BL-INTEL-28` fixed (`9461f08f`) and tombstoned on local evidence; `QAN-BL-INTEL-27` unchanged and open; `QAN-BL-INTEL-29` / `-30` admitted; USD 0.00 spent; no paid request, no holdout, no device, no push (§2b).
 
 - 2026-12-15 — **Stage 1 Foundation Completion** (the Product Owner's "Stage 1 Completion Authorization"). Integrated s1a … s1i: migrations `0245`–`0253`; DEC-11 / A1-P4 closed (a stale call capability reading names no topic); every contract test and every database verifier green on one fresh clone except the three environmental ones that fail identically at the base (0133, 0134 `npm.cmd`, 0135). **All eight drills PASS** (`runs/STAGE1_DRILLS_v1.json`, outside the repository). DEC-12 dry run: 0 tombstones, nothing executed. Consent promises verified: provider binding (OpenAI) and the sensitive-inference rule for hypothesis generation are NOT yet enforced, so the consent stays NOT installed. G2 blockers and PO decisions are in the Stage 1 report. Device / Maestro NOT TESTED; no CI run. The next free migration is `0254`.
 

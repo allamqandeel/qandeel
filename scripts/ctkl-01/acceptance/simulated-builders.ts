@@ -52,6 +52,50 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
     return { decision: 'ESTABLISH_THREAD', path: 'TE-01', evidenceCuIds: [cu.cuId], explicitSelectionAnchor: { text: words.slice(0, 4).join(' '), occurrence: 1 },
       topicName: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), relatedTopics: ref ? [{ topicRef: String(ref), relation: 'RELATED' }] : [] };
   },
+  // ISR-01 Stage 2 (WP2.1): the ONE interpretation, the same stand-in reading as the three judges above gave together: a
+  // person's unit attends the conversation's latest strand when there is one, else it is a new subject established by
+  // explicit selection (TE-01, its own first words), named by them, with the unit as its gist; QANDEEL's unit has no subject.
+  interpretation: (_schema, _body, data) => {
+    const source = tagged(data, 'interpretation_source');
+    const strands = (source.strands ?? []) as Json[];
+    const latest = strands.length > 0 ? String(strands[strands.length - 1].ref) : null;
+    const units: Json[] = [];
+    const subjects: Json[] = [];
+    const signals: Json[] = [];
+    let opened: string | null = null;
+    let lastUser: string | null = null;
+    for (const unit of (source.units ?? []) as Json[]) {
+      const text = String(unit.text);
+      if (unit.speaker !== 'USER') {
+        units.push({ unit: unit.ref, functions: ['ACKNOWLEDGE'], position: 'RESPONSIVE', replyTo: lastUser,
+          subject: { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'PROPOSED' } });
+        continue;
+      }
+      lastUser = String(unit.ref);
+      const functions = [/[?؟]\s*$/u.test(text.trim()) ? 'ASK' : 'INFORM_REPORT'];
+      const words = text.split(/\s+/u);
+      const quote = words.slice(0, 4).join(' ');
+      if (latest !== null || opened !== null) {
+        const ref = opened ?? latest;
+        units.push({ unit: unit.ref, functions, position: 'FOLLOW_UP', replyTo: null,
+          subject: { kind: opened !== null ? 'NEW' : 'STRAND', ref, reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' } });
+        continue;
+      }
+      opened = 'N1';
+      units.push({ unit: unit.ref, functions, position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
+      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote,
+        name: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), gist: text.replace(/\s+/gu, ' ').trim().slice(0, 400), related: [] });
+      signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
+    }
+    return { units, subjects, topicUpdates: [], signals };
+  },
+  // ISR-01 Stage 2 (WP2.2 / WP2.3): the consolidation of one claimed scope. The simulated brain has nothing to add with
+  // hindsight: a schema-valid NO-CHANGE answer (no topic entry, no reattribution; a reconciliation is left STILL_OPEN, the
+  // one verdict that changes nothing and decides nothing).
+  consolidation: (_schema, _body, data) => {
+    const source = tagged(data, 'consolidation_source');
+    return { verdict: source.scope === 'RECONCILIATION' ? 'STILL_OPEN' : null, topics: [], reattributions: [] };
+  },
   // A "why ... ?" message is a reflective intent over every eligible evidence item; anything else is not.
   hypothesis_intent_extraction: (_schema, _body, data) => {
     const request = tagged(data, 'intent_extraction_data');

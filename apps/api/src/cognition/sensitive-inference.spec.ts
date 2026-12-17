@@ -187,11 +187,20 @@ describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal
     'hypothesis/brain-hypothesis-intent-extraction.provider.ts',
     'hypothesis/hypothesis-generation.policy.ts',
     'hypothesis/hypothesis-generation.service.ts',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.4, 2026-12-17; a declared re-anchor; was: eleven
+    // importers): the unified interpretation forms names and gists, so its provider carries the instruction and its
+    // validator runs the check. Both are knowledge-forming writers; no reply writer is added. The consolidation's
+    // provider and validator form the same statements one directory deeper, so the import pattern below also reads
+    // `../../cognition` (was: one level only, which would have left them out of the census).
+    'interpretation/brain-interpretation.provider.ts',
+    'interpretation/consolidation/brain-consolidation.provider.ts',
+    'interpretation/consolidation/consolidation-validator.ts',
+    'interpretation/interpretation-validator.ts',
     'live-attention/brain-attention-evaluator.ts',
     'thread-establishment/brain-thread-establishment.provider.ts',
     'thread-establishment/thread-understanding.ts',
   ];
-  const IMPORT = /from '(?:\.\.\/cognition|\.)\/sensitive-inference(?:-decisions)?'/u;
+  const IMPORT = /from '(?:(?:\.\.\/)+cognition|\.)\/sensitive-inference(?:-decisions)?'/u;
   function importers(files: ReadonlyArray<{ path: string; text: string }>): string[] {
     return files.filter((f) => !f.path.endsWith('.spec.ts') && IMPORT.test(f.text)).map((f) => f.path).sort();
   }

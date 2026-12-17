@@ -34,6 +34,7 @@ import pg from 'pg';
 import { VOICE_COST_PROBE, VOICE_FAMILIES } from './voice-cost-families-0184.mjs';
 import { ATTENTION_COST_PROBE, ATTENTION_FAMILIES } from './live-attention-cost-family-0204.mjs';
 import { EMBEDDING_COST_PROBE, EMBEDDING_FAMILIES } from './reading-embedding-cost-family-0214.mjs';
+import { INTERPRETATION_COST_PROBE, INTERPRETATION_FAMILIES } from './interpretation-cost-family-0270.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -239,7 +240,9 @@ async function verifyCatalog() {
   const { attention } = await one(ATTENTION_COST_PROBE);
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 adds exactly READING_RETRIEVAL_EMBEDDING (0214's own verifier proves it admitted), so twenty-one.
   const { embedding } = await one(EMBEDDING_COST_PROBE);
-  assert.equal((await constraintDef('public.ai_provider_calls', 'ai_provider_calls_feature_family_check')).match(/'[A-Z_]+'::text/gu).length, 15 + (voice ? VOICE_FAMILIES.length : 0) + (attention ? ATTENTION_FAMILIES.length : 0) + (embedding ? EMBEDDING_FAMILIES.length : 0));
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, 2026-12-17; a declared re-anchor): 0270 adds exactly INTERPRETATION and CONSOLIDATION (0270's own verifier proves them admitted and an unknown family refused), so twenty-three.
+  const { interpretation } = await one(INTERPRETATION_COST_PROBE);
+  assert.equal((await constraintDef('public.ai_provider_calls', 'ai_provider_calls_feature_family_check')).match(/'[A-Z_]+'::text/gu).length, 15 + (voice ? VOICE_FAMILIES.length : 0) + (attention ? ATTENTION_FAMILIES.length : 0) + (embedding ? EMBEDDING_FAMILIES.length : 0) + (interpretation ? INTERPRETATION_FAMILIES.length : 0));
   assert.match(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_basis_check'), /'MODEL_ASSISTED_CAPTURE'::text/u);
   assert.match(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_capture_self_check'), /MODEL_ASSISTED_CAPTURE.*OR \(subject = 'SELF'::text\)/u);
 }

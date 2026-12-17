@@ -1906,6 +1906,19 @@ jobs:
       # the Shared World rule (every current member agreed; a non-agreeing joiner or a withdrawal stops it).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider disclosure install (0269) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-disclosure-install
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, WP2.1 / WP2.2 / WP2.5): the interpretation writer (admitted on 0252's
+      # stop only, under ACTIVE only, never past a consent, epoch, suppression or HELD refusal), the statements of evidence
+      # items (fenced on write, barred on read, erased by lineage, by deletion and with the account), the topics the
+      # interpretation reads, unsettled analysis, and the two ledger families.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 interpretation writer (0270) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:interpretation-writer
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0271, WP2.2 / WP2.3): consolidation work (one open row per scope, bounded
+      # attempts, discarded when consent, epoch, suppression or the mode no longer admit it), reconciliation of the live
+      # reading with the durable one (detected in the settlement, decided all-or-none, never over a newer assertion), the
+      # live hints of a call turn, and the marked interpretation write of a person who is no longer ACTIVE refused at the
+      # fence (two connections). LEGACY settlement proven identical to the pre-edit definition.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 consolidation and reconciliation (0271) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:consolidation-reconciliation
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

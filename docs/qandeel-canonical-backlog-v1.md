@@ -375,7 +375,9 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-27` | ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
-| `QAN-BL-INTEL-28` | ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-28` | ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-INTEL-29` | ISR-01 Stage 2 Interpretation Residue: What Must Be Settled Before `INTERPRETATION` / `CONSOLIDATION` / `RECONCILIATION` Is Switched to `ACTIVE` for Anyone — Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8362,12 +8364,83 @@ merge of its pull request). Nothing here authorizes implementation (BG-07).
 - **Severity.** `LOW`.
 - **Due point.** The next change of `INTEL-SEMANTIC-REVIEW-01` that touches `database/`, or earlier if the Product Owner
   directs it. It must be fixed before any task relies on `main`'s API CI being green.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** Line 402 asserts the fixture's own cardinality (`w.a.length`) or a snapshot and its delta. The
   hazard contract passes with no exemption added, and `verify-migration-0266` still passes 10 of 10.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the merge of PR #435 (2026-12-17; local post-merge record, to land with the
 next suitable change). Nothing here authorizes implementation (BG-07).
+
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull request):* the exit
+criterion is met by commit `9461f08f`. Line 402 now asserts the fixture's own cardinality (`w.a.length`); the Hazard
+Detector is unchanged and no exemption was added. Local evidence: `database/tests/verifier-hazard-contract-v1.test.mjs`
+33 of 33, and `verify-migration-0266` 10 of 10 on a fresh database. **Not yet shown in CI:** no API CI run has executed
+since the fix; the first run of Stage 2's pull request is the first to show `test:database` green.
+
+### `QAN-BL-INTEL-29` — ISR-01 Stage 2 Interpretation Residue: What Must Be Settled Before `INTERPRETATION` / `CONSOLIDATION` / `RECONCILIATION` Is Switched to `ACTIVE` for Anyone — Activation Blocker
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 (migrations `0270`, `0271`; the
+  [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2b). Reported by the implementing packages and admitted
+  under BG-06, after the identifier was checked free.
+- **Finding.** Stage 2 is implemented and inert (every person `LEGACY`). These points are known and not settled:
+  1. **No semantic evidence.** The unified interpretation has never answered a real provider request. No paid request
+     was authorized, so there is no Stage 2 score against baseline B-0 and no latency or consumption measurement.
+  2. **Provenance.** Under `ACTIVE` the stored unit rows keep the frozen chain's prompt-version constants. The
+     interpretation's real prompt and model identity is on the decision record and the provider ledger only.
+  3. **Hearing doubt.** At interpretation time the current units are not committed, so their hearing confidence
+     (`0239`) is not available to the interpretation. Consolidation, which runs later, can read it.
+  4. **Segmentation.** Under `ACTIVE` the legacy segmentation provider still runs before the interpretation (two
+     provider requests per analysed item, not one).
+  5. **A unit moved to "no topic".** The revision ledger (`0242`) requires a topic on a re-attribution, so the
+     consolidation refuses that proposal (`REATTRIBUTION_TO_NONE_UNSUPPORTED`) and writes nothing. No form was invented.
+  6. **A refused revision can leave its statement.** When the evidence statement is recorded and its revision is then
+     refused, the gist text stays in `evidence_statements` with no revision pointing at it, until an erasure removes it.
+  7. **Reconciliation staleness.** A re-attribution is refused as stale when its unit has a newer revision, result or
+     binding. The "identity version moved and a named topic changed" half is recorded but not enforced; the ledger's own
+     basis check covers the other revision kinds.
+  8. **Replay after a reconciliation.** Proven only as "no digest mismatch" for a person with no Replay. No fixture
+     with a real Replay was built.
+  9. **Not exercised.** The automatic `HELD` (`0241`) on the failure records `0271` writes; an end-to-end run of an
+     `ACTIVE` person through the API (only unit and database tests ran).
+- **Why deferred.** Nothing is activated, and activation is not authorized. Points 1, 8 and 9 need a paid or
+  device-level run the Product Owner has not authorized; points 2 to 7 are design choices that need his decision or a
+  further migration.
+- **Anti-duplication.** `QAN-BL-INTEL-23` (in-flight cost at a mode change), `QAN-BL-INTEL-24` (provider refusal
+  classification) and `QAN-BL-INTEL-26` (row-level security; a separate activation blocker) were checked. None holds
+  these.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before any person's `INTERPRETATION`, `CONSOLIDATION` or `RECONCILIATION` mode is set to `ACTIVE`
+  outside a development database (gate G3).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Each of the nine points is either closed with its proof or accepted by the Product Owner in
+  writing as a known limitation of the activation.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
+
+- **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block
+  Stage 2. Admitted under BG-06, after the identifier was checked free.
+- **Finding.** Three costs grew with ARC 1 and are not product defects:
+  1. **Verification cost.** A new migration re-anchors many older verifiers and contract tests by hand (`0270` and
+     `0271` together touched about twenty verifiers and fifteen contract tests), and a full local cycle takes hours.
+  2. **Source-text censuses.** Many contract tests pin code by its text (call-site counts, referencer lists). They
+     protect frozen rules but make every honest change pay a declared re-anchor.
+  3. **Two chains in the code.** The three retired responsibilities (focus resolution, thread continuity, thread
+     establishment) stay in the code as the `LEGACY` path until activation is complete; only then can they be removed.
+- **Why deferred.** By the Product Owner's direction: non-blocking.
+- **Anti-duplication.** `QAN-BL-INTEL-27` (one verifier's run time), `QAN-BL-INTEL-15` (analysis execution
+  optimizations) and the `QAN-BL-CI-*` items were checked. None holds this review.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `LOW`.
+- **Due point.** After ARC 1's activation decision (G3), or earlier if the Product Owner directs it.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** A written review with the Product Owner's decision on each of the three points.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
 
 ---
 
@@ -8375,20 +8448,32 @@ next suitable change). Nothing here authorizes implementation (BG-07).
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 74 |
+| `DEFERRED — OWNED` | 75 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 35 |
-| `CLOSED — TOMBSTONE` | 58 |
-| **Total** | **177** |
+| `CLOSED — TOMBSTONE` | 59 |
+| **Total** | **179** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 82 |
+| `HIGH` | 83 |
 | `MEDIUM` | 79 |
-| `LOW` | 14 |
+| `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2, 2026-12-17; local, effective from the merge of its pull request):*
+179 items (177 before).
+- Tombstoned under BG-08 (1, was `DEFERRED — OWNED`): `QAN-BL-INTEL-28` (fixed by `9461f08f`; local evidence, CI
+  evidence owed by the pull request's first run).
+- Admitted under BG-06 (2, each `DEFERRED — OWNED`): `QAN-BL-INTEL-29` (`HIGH`, the Stage 2 activation residue) and
+  `QAN-BL-INTEL-30` (`LOW`, the future engineering review the Product Owner asked to be recorded).
+- `QAN-BL-INTEL-27` keeps its owner, severity and status. The verifier was not changed in Stage 2: materialising the
+  oracle's repeated evaluations would shorten it but not reach the 20-minute exit, and narrowing what the oracle
+  compares is the Product Owner's decision. It stays open until an API CI run shows the verifier's duration.
+- `QAN-BL-INTEL-26` is unchanged and remains an activation blocker.
+- Counted mechanically from the §4 index, one row per ID: 75 / 10 / 35 / 59 by status, 2 / 83 / 79 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the merge of PR #435 as `f312ceb6` and ARC 1 Stage 1's closure, 2026-12-17;
 local post-merge record):* 177 items (176 before).

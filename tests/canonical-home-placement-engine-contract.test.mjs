@@ -898,7 +898,19 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     '0257_intel_semantic_review_01_provider_binding_v1.sql',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): 0259's lineage
     // relation reads the person's own Threads (a topic name's establishing turn), exactly 0251's lineage read, set-based.
-    '0259_intel_semantic_review_01_set_based_bar_v1.sql'];
+    '0259_intel_semantic_review_01_set_based_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, the interpretation writer, 2026-12-17; a declared re-anchor):
+    // 0270 READS the person's own Threads for the topics the interpretation is given (their current name, when last alive,
+    // whether bound in a conversation) and names the Thread name table once, as the string 0252's map keys on. It writes
+    // the Thread tables only through the unchanged 0226 commits it wraps (never by a statement of its own), creates,
+    // alters or drops none, names no Home and places nothing.
+    '0270_intel_semantic_review_01_interpretation_writer_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0271, consolidation and reconciliation, 2026-12-17; a declared
+    // re-anchor): 0271 READS the person's own Threads (the topics a consolidation judges on, the existence of an enqueued
+    // topic, the bindings the backstop counts) and names the Thread name table once, as the string 0252's map keys on (in
+    // its counted edit of 0270's inline fence). It writes no Thread / Home table by statement, creates, alters or drops
+    // none, names no Home, places nothing and establishes nothing.
+    '0271_intel_semantic_review_01_consolidation_reconciliation_v1.sql'];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,

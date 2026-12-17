@@ -421,7 +421,14 @@ test('the whole slice is production-inert: no grant, no wiring, no runtime reade
     // writer or the placement engine; it is pinned by the T-03D contract.
     .filter((file) => !file.startsWith('apps/api/src/live-focus/'))
     .filter((file) => /with_focus_and_thread_v1|durable-thread|canonicalizePreparedThreadSequence|durableThreadId|conversation_threads|compute_canonical_home_placement/u.test(stripComments(read(file))));
-  assert.deepEqual(referencing, [], 'no runtime path reaches the T-03B2b2 writer, canonicalizer or placement mirror except the FINAL chain');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1, 2026-12-17; a declared re-anchor; was: []):
+  // the unified interpretation's judges SPEC derives the expected durable Thread id with the frozen pure derivation (durableThreadId), in memory, to prove the judges feed the frozen Thread layer unchanged. It is a test file: no production file of the interpretation names the writer, the canonicalizer or the placement mirror (asserted: the list is that one spec).
+  // The files are named exactly, so a further referencer still fails here; what they may reach is asserted just below.
+  const ISR01_STAGE2_REFERENCERS = ['apps/api/src/interpretation/interpretation-judges.spec.ts'];
+  assert.deepEqual(referencing, [...ISR01_STAGE2_REFERENCERS].sort(), 'no runtime path reaches the T-03B2b2 writer, canonicalizer or placement mirror except the FINAL chain');
+  for (const file of ISR01_STAGE2_REFERENCERS) {
+    assert.doesNotMatch(stripComments(read(file)), /with_focus_and_thread_v1|canonicalizePreparedThreadSequence|conversation_threads|compute_canonical_home_placement/u, `${file} (specs included) never names the writer or its RPCs`);
+  }
   // T-03B3's FINAL Thread-layer runtime (thread-lifecycle) canonicalizes B2
   // through this boundary and never carries a placement of its own: the
   // database is still the only placement authority, and a reused Thread

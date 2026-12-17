@@ -336,7 +336,21 @@ async function catalogue(report) {
       // RE-ANCHORED by ISR-01 G2 (0262; a declared re-anchor): the reviewed operator repair writes through the person's revision
       // path and reads the mode exactly as that writer does.
       ...((await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['public.server_apply_reviewed_operator_repair_v1'] : [])].sort(),
+        ? ['public.server_apply_reviewed_operator_repair_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0270, the interpretation writer; a declared re-anchor): the new path's own three -
+      // the ACTIVE test of the writer's admission and of its wrappers, the statement fence (its item's responsibility must
+      // be ACTIVE), and the topics the interpretation reads (SHADOW / ACTIVE only). The present path still reads no mode.
+      ...((await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.evidence_statement_fence_v1', 'cognition_private.interpretation_active_v1', 'public.server_read_interpretation_topics_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271, consolidation and reconciliation; a declared re-anchor): the new path's own
+      // seven - the consolidation work's enqueue / backstop / claim / settle (CONSOLIDATION, or RECONCILIATION for its rows),
+      // the reconciliation's detection in the settlement and its decision (RECONCILIATION), and the live hints supplied to
+      // the interpretation (INTERPRETATION SHADOW / ACTIVE only). Each does nothing for a LEGACY person; the present path
+      // still reads no mode.
+      ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconcile_settled_subject_v1', 'public.server_claim_consolidation_work_v1', 'public.server_consolidation_backstop_v1',
+          'public.server_decide_reconciliation_v1', 'public.server_enqueue_consolidation_v1', 'public.server_read_call_attention_hints_v1',
+          'public.server_settle_consolidation_work_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

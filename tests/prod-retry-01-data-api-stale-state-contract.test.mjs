@@ -140,7 +140,23 @@ test('40P01 is never converted, and PT409 is raised only by the eleven and the t
   // It is not a stale-state site: the fence's one message, COGNITION_KNOWLEDGE_DISCARDED, and no other PT409
   // (verify-migration-0268 proves both fence sites; verify-migration-0150 counts them apart).
   const m0268 = '0268_intel_semantic_review_01_discard_controlled_outcome_v1.sql';
-  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217, m0222, m0268]);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, the interpretation writer, 2026-12-17; a declared re-anchor):
+  // 0270 raises that SAME controlled refusal, and no other PT409, at four sites - the write fence of the statements of
+  // evidence items (0236's verdict; a responsibility that is not ACTIVE) and the two interpreted commit wrappers (the
+  // INTERPRETATION responsibility is not ACTIVE). Terminal, never retried; not stale-state sites
+  // (verify-migration-0270 proves the outcomes; verify-migration-0150 counts them apart).
+  const m0270 = '0270_intel_semantic_review_01_interpretation_writer_v1.sql';
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0271, consolidation and reconciliation, 2026-12-17; a declared
+  // re-anchor): 0271 adds ONE site of that SAME controlled refusal to the write fence (a marked interpretation write of a
+  // person who is not ACTIVE), and no other PT409. Terminal, never retried; not a stale-state site
+  // (verify-migration-0271 proves the outcome; verify-migration-0150 counts it apart).
+  const m0271 = '0271_intel_semantic_review_01_consolidation_reconciliation_v1.sql';
+  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217, m0222, m0268, m0270, m0271]);
+  assert.deepEqual(read(`${MIGRATIONS}/${m0271}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
+    ["RAISE EXCEPTION 'COGNITION_KNOWLEDGE_DISCARDED' USING ERRCODE = 'PT409'"], m0271);
+  assert.deepEqual(read(`${MIGRATIONS}/${m0270}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
+    // six in the text: the four sites, and 0268's stopped-writer raise quoted twice (from / to) by the fence's counted edit.
+    Array.from({ length: 6 }, () => "RAISE EXCEPTION 'COGNITION_KNOWLEDGE_DISCARDED' USING ERRCODE = 'PT409'"), m0270);
   assert.deepEqual(read(`${MIGRATIONS}/${m0268}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
     ["RAISE EXCEPTION 'COGNITION_KNOWLEDGE_DISCARDED' USING ERRCODE = 'PT409'"], m0268);
   assert.deepEqual(read(`${MIGRATIONS}/${m0222}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),

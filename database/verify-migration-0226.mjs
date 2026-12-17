@@ -72,6 +72,24 @@ async function withKeptOriginDetach(guard) {
     .replace(writersAt, "  declared_writers constant text[] := ARRAY[\n    'cognition_private.erasure_detach_kept_origins_v1',\n    'personal_data_private.erase_personal_account_v1',")
     .replace(reachAt, "WHERE w NOT IN ('personal_data_private.erase_personal_account_v1', 'cognition_private.erasure_detach_kept_origins_v1')");
 }
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, the interpretation writer, 2026-12-17; declared):
+ * when 0270 is applied, the functions reaching an analysis-context writer are the declared list plus exactly 0270's three
+ * wrappers. Each calls ONE declared function (0226's two fenced commits; 0210 / 0213's topic-knowledge writer) with its
+ * own arguments, inside its own transaction, and writes nothing itself: the writer census is unchanged. The edit must
+ * apply exactly once, and each wrapper must reach the server channel only. Without 0270 the guard runs unchanged.
+ */
+async function withInterpretationWrappers(guard) {
+  const wrappers = ['server_commit_interpreted_call_half_v1', 'server_commit_interpreted_exchange_v1', 'server_record_interpreted_thread_knowledge_v1'];
+  const [{ applied }] = await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS applied");
+  if (!applied) return guard;
+  const grants = await rows(`SELECT p.proname, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+      has_function_privilege('anon', p.oid, 'EXECUTE') AS anon FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY($1::text[]) ORDER BY 1`, [wrappers]);
+  assert.deepEqual(grants.map((g) => [g.proname, g.service, g.authed, g.anon]), wrappers.map((w) => [w, true, false, false]), '0270\'s wrappers reach the server channel only');
+  const callersEnd = "    'server_commit_finalized_exchange_v1'];";
+  assert.equal(guard.split(callersEnd).length, 2, 'the declared callers close exactly once');
+  return guard.replace(callersEnd, `    'server_commit_finalized_exchange_v1',\n${wrappers.map((w) => `    '${w}'`).join(',\n')}];`);
+}
 
 const ROUTE = ['FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT'];
 const HEAD = 'voice_private.call_analysis_head_v1(uuid)';
@@ -344,7 +362,7 @@ async function verifyCatalogue(report) {
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15;
     // declared): with 0256 applied, the post-guard's census admits exactly 0256's kept-origin detach as an erasure writer,
     // excluded from the caller reach like 0222's own erasure writer (see withKeptOriginDetach). Nothing else changes.
-    const GUARD = await withKeptOriginDetach(POST_GUARD);
+    const GUARD = await withInterpretationWrappers(await withKeptOriginDetach(POST_GUARD)); // 0270: see withInterpretationWrappers
     await q('BEGIN');
     try {
       await q(GUARD);

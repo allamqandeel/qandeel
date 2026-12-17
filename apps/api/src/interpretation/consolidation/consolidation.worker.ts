@@ -1,0 +1,260 @@
+// ISR-01 Stage 2 (WP2.2 / WP2.3, package D) - the scoped consolidation worker.
+//
+// ONE claimed work row at a time, each exactly this:
+//   1. claim (0271: one row, oldest first; the database counts the attempt and ends a row at its bound - never a loop here);
+//   2. consent: the read fence (`CognitionGateService.begin`, fail-closed). Not permitted, or the person's consent epoch
+//      moved since the row was enqueued -> DISCARDED: nothing is read, nothing is asked;
+//   3. ONE shared background permit, asked WITHOUT waiting and never inside the reply's critical window: consolidation
+//      yields to the live reply and to the live analysis. No permit -> the claim is released as RETRY;
+//   4. the scope's content, as the database releases it (bar, consent and suppression already applied there);
+//   5. ONE call of the CONSOLIDATION role, inside the claim's own AI-COST-01 attribution scope;
+//   6. proposal-level validation, then each surviving proposal is offered to the database's own writers. They decide
+//      (consent, mode, the bar, a stale basis): a refused proposal costs only itself;
+//   7. the row is settled with its cognitive outcome. A provider failure settles FAILED (the database asks again until
+//      its bound, then FAILED_OWED).
+//
+// A RECONCILIATION row differs only in step 6: the verdict and its revisions go through ONE all-or-nothing decision
+// (`server_decide_reconciliation_v1`), which refuses a decision made on a world that has moved since.
+//
+// Nothing here logs. Results carry identifiers, counts and content-free codes, never words.
+
+import { randomUUID } from 'node:crypto';
+import { runWithAiUsageAttribution } from '../../ai-usage/ai-usage-attribution';
+import type { CognitionWorkPermit } from '../../cognition/cognition.types';
+import type { BackgroundPermitGate } from '../../live-analysis/background-permits';
+import type { CognitiveOutcome, EvidenceOwner } from '../interpretation.types';
+import { buildConsolidationRequest } from './brain-consolidation.provider';
+import type { ConsolidationBinding, ConsolidationBindingFactory } from './consolidation-binding';
+import { validateConsolidation, type ConsolidationEvidenceRef, type ConsolidationRevision } from './consolidation-validator';
+import type { ConsolidationStore, RevisionWrite, WriteAnswer } from './consolidation.repository';
+import {
+  ConsolidationProviderError,
+  REVISING_VERDICTS,
+  type ConsolidationProposal,
+  type ConsolidationResult,
+  type ConsolidationScope,
+  type ConsolidationSettleOutcome,
+  type ConsolidationWork,
+} from './consolidation.types';
+
+export const CONSOLIDATION_WORKER_POLICY = Object.freeze({
+  /** The scan that finds work (there is no kick: a row waits at most this long while the worker is idle). */
+  scanIntervalMs: 5_000,
+  /** Rows one scan takes before it yields to the next (bounds one loop; the queue itself is the database's). */
+  drainLimit: 20,
+});
+
+export interface ConsolidationWorkerDeps {
+  readonly store: ConsolidationStore;
+  readonly gate: { begin(userId: string): Promise<CognitionWorkPermit> };
+  readonly permits: BackgroundPermitGate;
+  readonly createBinding: ConsolidationBindingFactory;
+  readonly observe?: (result: ConsolidationResult) => void;
+}
+
+const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
+const codeOf = (value: unknown, fallback: string): string => (typeof value === 'string' && CODE.test(value) ? value : fallback);
+const ITEM_KIND = Object.freeze({ NAME: 'TOPIC_NAME', GIST: 'TOPIC_GIST', RELATION: 'TOPIC_RELATION', REATTRIBUTION: 'UNIT_ATTRIBUTION' } as const);
+
+/**
+ * The references of an evidence item: the whole unit with its owner. CONFIRMED needs a route and the earlier reference it
+ * confirms (0238); a consolidation names neither, so the person's own words are recorded as what they are at that unit -
+ * STATED - and nothing is promoted (CA-06 "reuse does not promote"). The same rule as the interpretation's writer.
+ */
+function referencesOf(refs: readonly ConsolidationEvidenceRef[]): { cuId: string; owner: EvidenceOwner }[] {
+  return refs.map((ref) => ({ cuId: ref.cuId, owner: ref.owner === 'CONFIRMED' ? 'STATED' : ref.owner }));
+}
+
+export class ConsolidationWorker {
+  private binding: ConsolidationBinding | null = null;
+  private timer: NodeJS.Timeout | null = null;
+  private draining: Promise<void> | null = null;
+  private stopped = false;
+
+  constructor(private readonly deps: ConsolidationWorkerDeps) {}
+
+  start(): void {
+    if (this.timer !== null || this.stopped) return;
+    this.timer = setInterval(() => { void this.drain(); }, CONSOLIDATION_WORKER_POLICY.scanIntervalMs);
+    this.timer.unref?.();
+    void this.drain();
+  }
+
+  /** Stops scanning and waits for the row in flight (it is settled, or its lease lapses; nothing is lost). */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    await this.draining;
+  }
+
+  /** One scan: rows one at a time until none may run now, the bound of one loop, or a row that had to yield. Never throws. */
+  drain(): Promise<void> {
+    if (this.draining === null) {
+      this.draining = this.drainOnce().finally(() => { this.draining = null; });
+    }
+    return this.draining;
+  }
+
+  private async drainOnce(): Promise<void> {
+    for (let taken = 0; taken < CONSOLIDATION_WORKER_POLICY.drainLimit && !this.stopped; taken += 1) {
+      let result: ConsolidationResult | null;
+      try {
+        result = await this.processOne();
+      } catch {
+        // A claim or settlement that failed in transport: the row's lease lapses and a later scan claims it again.
+        return;
+      }
+      // No row, or no capacity now: the next scan asks again (a RETRY row would otherwise be claimed in a tight loop).
+      if (result === null || result.settled === 'RETRY') return;
+    }
+  }
+
+  /** Claims and processes ONE work row; null when none may run now. Exported for the proofs. */
+  async processOne(): Promise<ConsolidationResult | null> {
+    const token = randomUUID();
+    const work = await this.deps.store.claim(token);
+    if (work === null) return null;
+    const result = await this.process(work, token);
+    try {
+      this.deps.observe?.(result);
+    } catch {
+      // An observer never changes the work.
+    }
+    return result;
+  }
+
+  private async process(work: ConsolidationWork, token: string): Promise<ConsolidationResult> {
+    const settle = async (outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null, applied = 0, refused: readonly string[] = []): Promise<ConsolidationResult> => {
+      const settled = await this.deps.store.settle(work, token, outcome, cognitiveOutcome);
+      return { workId: work.workId, settled: settled === 'NOT_HOLDER' ? 'NOT_HOLDER' : outcome, cognitiveOutcome, applied, refused };
+    };
+
+    const consent = await this.deps.gate.begin(work.userId);
+    if (!consent.permitted || consent.epoch !== work.consentEpoch) return settle('DISCARDED', null);
+
+    const permit = await this.deps.permits.acquire(work.userId, 'TEXT_SEMANTIC_ANALYSIS', { respectCriticalWindow: true, maxWaitMs: 0 });
+    if (permit === null) return settle('RETRY', null);
+    try {
+      const scope = await this.deps.store.readScope(work, token);
+      if (scope === null) return { workId: work.workId, settled: 'NOT_HOLDER', cognitiveOutcome: null, applied: 0, refused: [] };
+      // Nothing the database may release for this scope: there is nothing to look back on, and nothing is asked.
+      if (scope.units.length === 0) return settle('DONE', 'UNDERSTOOD_NOTHING_NEW');
+
+      const request = buildConsolidationRequest(work, scope);
+      let binding: ConsolidationBinding;
+      let proposal: ConsolidationProposal;
+      try {
+        binding = this.binding ??= this.deps.createBinding();
+        proposal = await runWithAiUsageAttribution(
+          { userId: work.userId, ...(work.sessionId === null ? {} : { sessionId: work.sessionId }) },
+          () => binding.provider.consolidate(request),
+        );
+      } catch (error) {
+        // A consent refusal sent nothing and is no failure of the provider (ISR-01 G2 Closure, decisions §3).
+        if (error instanceof ConsolidationProviderError && error.code === 'PROVIDER_NOT_COVERED') return settle('DISCARDED', null);
+        return settle('FAILED', 'FAILED_OWED');
+      }
+      const validated = validateConsolidation(proposal, request);
+      if (validated.outcome === 'REJECTED') return settle('FAILED', 'FAILED_OWED');
+
+      const refused: string[] = validated.rejections.map((rejection) => rejection.code);
+      const provenance = { promptVersion: binding.promptVersion, model: binding.providerModel, reasoningEffort: binding.reasoningEffort };
+      const heads = await this.headsOf(work, scope, validated.revisions);
+      let applied = 0;
+
+      if (work.scopeKind === 'RECONCILIATION') {
+        const verdict = validated.verdict ?? 'STILL_OPEN';
+        const revisions: RevisionWrite[] = [];
+        for (const revision of validated.revisions) {
+          const prepared = await this.prepare(work, revision, 'RECONCILIATION', verdict, heads, provenance).catch(() => 'KNOWLEDGE_WRITE_UNAVAILABLE');
+          if (typeof prepared === 'string') { if (prepared !== 'SHADOW_ONLY') refused.push(prepared); continue; }
+          revisions.push(prepared);
+          // One decision is all-or-nothing in the database: a later revision of the same topic rests on this one.
+          heads.set(prepared.threadId, prepared.revisionId);
+        }
+        // A verdict that changes something, none of whose changes could be prepared, decides nothing.
+        const decided = REVISING_VERDICTS.includes(verdict) && revisions.length === 0 ? 'STILL_OPEN' : verdict;
+        let answer: WriteAnswer;
+        try {
+          answer = await this.deps.store.decideReconciliation(work.userId, work.scopeId, token, { verdict: decided, reasonCode: decided, revisions: decided === verdict ? revisions : [] });
+        } catch {
+          return settle('FAILED', 'FAILED_OWED', 0, refused);
+        }
+        if (answer.outcome === 'APPLIED') applied = decided === verdict ? revisions.length : 0;
+        else if (answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY') refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'RECONCILIATION_NOT_APPLIED'));
+        const open = decided === 'STILL_OPEN' || (answer.outcome !== 'APPLIED' && answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY');
+        return settle('DONE', open ? 'NOT_YET_CLEAR' : refused.length > 0 ? 'PARTLY_UNDERSTOOD' : applied > 0 ? 'KNOWLEDGE_CHANGED' : 'UNDERSTOOD_NOTHING_NEW', applied, refused);
+      }
+
+      for (const revision of validated.revisions) {
+        try {
+          const prepared = await this.prepare(work, revision, 'CONSOLIDATION', 'CONSOLIDATED', heads, provenance);
+          if (typeof prepared === 'string') { if (prepared !== 'SHADOW_ONLY') refused.push(prepared); continue; }
+          const answer = await this.deps.store.recordRevision(work.userId, prepared);
+          if (answer.outcome === 'SHADOW_ONLY') continue;
+          if (answer.outcome !== 'APPLIED') { refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'REVISION_NOT_APPLIED')); continue; }
+          heads.set(prepared.threadId, prepared.revisionId);
+          applied += 1;
+        } catch {
+          refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+        }
+      }
+      return settle('DONE', refused.length > 0 ? 'PARTLY_UNDERSTOOD' : applied > 0 ? 'KNOWLEDGE_CHANGED' : 'UNDERSTOOD_NOTHING_NEW', applied, refused);
+    } finally {
+      await permit.release().catch(() => undefined);
+    }
+  }
+
+  /**
+   * The ledger head of every topic a revision will rest on (0242: a revision's basis must BE the head). The scope read's
+   * own statement of a head wins; a topic it did not state a head for is read once through the server's topic reader.
+   */
+  private async headsOf(work: ConsolidationWork, scope: ConsolidationScope, revisions: readonly ConsolidationRevision[]): Promise<Map<string, string | null>> {
+    const heads = new Map<string, string | null>();
+    for (const topic of [...(scope.topic === null ? [] : [scope.topic]), ...scope.others]) {
+      if (topic.headRevisionId !== undefined) heads.set(topic.threadId, topic.headRevisionId);
+    }
+    if (revisions.some((revision) => revision.threadId !== null && !heads.has(revision.threadId))) {
+      for (const [threadId, head] of await this.deps.store.readHeads(work.userId, work.sessionId)) {
+        if (!heads.has(threadId)) heads.set(threadId, head);
+      }
+    }
+    return heads;
+  }
+
+  /**
+   * Records the evidence item one revision rests on (and, for a gist, its statement), and shapes the revision. Answers the
+   * content-free code of what refused it instead. Nothing is written for a proposal the ledger cannot express.
+   */
+  private async prepare(
+    work: ConsolidationWork, revision: ConsolidationRevision, author: 'CONSOLIDATION' | 'RECONCILIATION', reasonCode: string,
+    heads: ReadonlyMap<string, string | null>, provenance: { promptVersion: string; model: string; reasoningEffort: string },
+  ): Promise<RevisionWrite | string> {
+    // 0242: a REATTRIBUTION moves a unit TO a topic; "to no topic" has no ledger form yet, so it is never written as one.
+    if (revision.threadId === null) return 'REATTRIBUTION_TO_NONE_UNSUPPORTED';
+    const references = referencesOf(revision.evidenceRefs);
+    const source = revision.kind === 'REATTRIBUTION'
+      ? { cuId: revision.cuId, sessionId: revision.sessionId }
+      : revision.evidenceRefs.find((ref) => ref.speaker === 'USER') ?? null;
+    if (references.length === 0 || source === null) return 'KNOWLEDGE_WITHOUT_EVIDENCE';
+    const itemId = randomUUID();
+    const item = await this.deps.store.recordEvidenceItem(work.userId, {
+      itemId, responsibility: author, itemKind: ITEM_KIND[revision.kind], subjectId: revision.threadId,
+      sessionId: source.sessionId, sourceCuId: source.cuId, promptVersion: provenance.promptVersion, references,
+    });
+    if (item.outcome === 'SHADOW_ONLY') return 'SHADOW_ONLY';
+    if (item.outcome !== 'APPLIED') return codeOf(item.reasonCode ?? item.outcome, 'EVIDENCE_ITEM_NOT_APPLIED');
+    if (revision.kind === 'GIST') {
+      const stored = await this.deps.store.recordStatement(work.userId, itemId, revision.text);
+      if (stored !== 'RECORDED') return codeOf(stored, 'STATEMENT_NOT_RECORDED');
+    }
+    return {
+      revisionId: randomUUID(), kind: revision.kind, author, reasonCode, threadId: revision.threadId,
+      ...(revision.kind === 'NAME' ? { nameText: revision.text } : {}),
+      ...(revision.kind === 'RELATION' ? { relatedThreadId: revision.relatedThreadId, relation: revision.relation } : {}),
+      ...(revision.kind === 'REATTRIBUTION' ? { subjectCuId: revision.cuId } : {}),
+      basisRevisionId: heads.get(revision.threadId) ?? null, evidenceItemId: itemId, sessionId: source.sessionId, sourceCuId: source.cuId, ...provenance,
+    };
+  }
+}

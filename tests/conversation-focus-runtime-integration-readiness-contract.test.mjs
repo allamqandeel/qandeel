@@ -110,7 +110,19 @@ test('AC-B1B2-01 resolved by T-03D: the B1-ONLY runtime is still never registere
     .filter((file) => !file.startsWith('apps/api/src/thread-lifecycle/'))
     .filter((file) => !file.startsWith('apps/api/src/live-focus/'))
     .filter((file) => /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|conversational-focus|with_focus_v1|integrated_batch_snapshot|cutover_ready/u.test(stripComments(read(file))));
-  assert.deepEqual(referencing, ['apps/api/src/conversation/conversation.module.ts'], 'only ConversationModule (the lazy binding factory of the FINAL chain) references the directory');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: ['apps/api/src/conversation/conversation.module.ts']):
+  // the unified interpretation (apps/api/src/interpretation, and its consolidation/) consumes the frozen B1 TYPE authorities, the provider INTERFACE types and the PURE anchor mapper, read-only: its judges answer the frozen evaluator through the frozen provider seam, and every write still goes through the ONE final coordinator or its 0270 wrappers. Its specs alone run the frozen evaluator / canonicalizer in memory (test files; no production file does).
+  // The files are named exactly, so a further referencer still fails here; what they may reach is asserted just below.
+  const ISR01_STAGE2_REFERENCERS = ['apps/api/src/interpretation/arabic-span-locator.spec.ts', 'apps/api/src/interpretation/arabic-span-locator.ts', 'apps/api/src/interpretation/brain-interpretation.provider.ts', 'apps/api/src/interpretation/consolidation/brain-consolidation.provider.ts', 'apps/api/src/interpretation/consolidation/consolidation-validator.ts', 'apps/api/src/interpretation/consolidation/consolidation.types.ts', 'apps/api/src/interpretation/interpretation-judges.spec.ts', 'apps/api/src/interpretation/interpretation-judges.ts', 'apps/api/src/interpretation/interpretation-request-builder.spec.ts', 'apps/api/src/interpretation/interpretation-request-builder.ts', 'apps/api/src/interpretation/interpretation-runtime.ts', 'apps/api/src/interpretation/interpretation-shadow.ts', 'apps/api/src/interpretation/interpretation-validator.spec.ts', 'apps/api/src/interpretation/interpretation-validator.ts', 'apps/api/src/interpretation/interpretation.types.ts'];
+  assert.deepEqual(referencing, ['apps/api/src/conversation/conversation.module.ts', ...ISR01_STAGE2_REFERENCERS].sort(), 'only ConversationModule (the lazy binding factory of the FINAL chain) references the directory');
+  for (const file of ISR01_STAGE2_REFERENCERS.filter((file) => !file.endsWith('.spec.ts'))) {
+    const imported = [...stripComments(read(file)).matchAll(/from\s+'(?:\.\.\/)+conversational-focus\/([^']+)'/gu)].map((match) => match[1]);
+    assert.ok(imported.every((module) => ['conversational-focus.types', 'focus-anchor-mapper', 'focus-resolution-provider.types'].includes(module)), `${file} imports only the pure type / interface / mapper modules of the directory`);
+    assert.doesNotMatch(stripComments(read(file)), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|with_focus_v1|integrated_batch_snapshot|cutover_ready/u, `${file} never names the frozen runtime, evaluator, validator, canonicalizer or writer`);
+  }
+  for (const file of ISR01_STAGE2_REFERENCERS) {
+    assert.doesNotMatch(stripComments(read(file)), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|with_focus_v1|integrated_batch_snapshot|cutover_ready/u, `${file} (specs included) never names the writer or its RPCs`);
+  }
   assert.doesNotMatch(stripComments(conversationModule), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|with_focus_v1/u, 'and it registers the FINAL chain, never the B1-only runtime');
   // The T-03B2a / T-03B2b1 / T-03B2b2 SEMANTIC files never reach the B1 runtime
   // orchestration, its repository, the 0066/0067 RPCs or the lazy binding.
