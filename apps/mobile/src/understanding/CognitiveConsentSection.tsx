@@ -21,7 +21,7 @@
  *     again (the same command).
  * Nothing is shown while the state cannot be read, nor in the transition when QANDEEL holds nothing of the person.
  */
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
 
 import { Control, MIN_TARGET, typeStyle, type ConversationPalette } from '../conversation';
@@ -100,8 +100,9 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
   const [confirming, setConfirming] = useState<Confirming>(null);
   // "Not now" here closes the question for this visit; opening the surface again asks again.
   const [declinedHere, setDeclinedHere] = useState(false);
-  // When the person's last withdrawal or deletion was answered (see CONSENT_RENEWAL_SETTLE_MS).
-  const lastConsequentialAt = useRef(0);
+  // When the person's last withdrawal or deletion was answered (see CONSENT_RENEWAL_SETTLE_MS). State, not a ref: it is set
+  // in a callback and read only in the tap handler (react-hooks/refs).
+  const [lastConsequentialAt, setLastConsequentialAt] = useState(0);
   const copy = cognitiveConsentCopy(language);
   const writing: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
   const view = state.view;
@@ -138,7 +139,7 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
           {body}
         </Text>
         {action(label, `${CONSENT_SETTINGS_TEST_ID}-confirm-${kind.toLowerCase()}-yes`, () => {
-          void run().then(() => { lastConsequentialAt.current = Date.now(); setConfirming(null); });
+          void run().then(() => { setLastConsequentialAt(Date.now()); setConfirming(null); });
         })}
         {action(copy.cancel, `${CONSENT_SETTINGS_TEST_ID}-confirm-${kind.toLowerCase()}-cancel`, () => setConfirming(null))}
       </View>
@@ -147,7 +148,7 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
 
   // The person is asked (never granted, or a newer text): the choice leads. A renewal after a withdrawal: it follows.
   const renewal = !asking && !renewing && view.text !== null && view.state === 'WITHDRAWN';
-  const settled = () => Date.now() - lastConsequentialAt.current >= CONSENT_RENEWAL_SETTLE_MS;
+  const settled = () => Date.now() - lastConsequentialAt >= CONSENT_RENEWAL_SETTLE_MS;
   const choice = (
     <ConsentChoice copy={copy} language={language} palette={palette} busy={busy} testID={`${CONSENT_SETTINGS_TEST_ID}-choice`}
       showDecline={asking && !declinedHere}
