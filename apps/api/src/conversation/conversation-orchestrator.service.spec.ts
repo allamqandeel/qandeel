@@ -3475,34 +3475,43 @@ describe('ConversationOrchestratorService', () => {
       create.mockImplementation(async () => { expect(begun).toHaveLength(1); return completion('  أهلاً، أنا هنا.  '); });
       repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: { ...assistant, content: 'أهلاً، أنا هنا.' } });
       const withProvider = jest.spyOn(telemetry, 'withProvider');
+      // PR #435 cycle 5: the router reads the clock twice (deadline = now + budget, then timeout = deadline - now), so a
+      // millisecond tick between them made the timeout 9,999 ms. The clock is held still for this scenario: no time passes
+      // before dispatch, so the remaining budget is exactly the 10 s FAST budget, and the request timeout and the provider
+      // span both carry it. The router, the budget and the remaining-time calculation are unchanged.
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+      try {
 
-      await expect(orchestrateAsSyntheticAccount()).resolves.toMatchObject({ assistantTurn: { content: 'أهلاً، أنا هنا.' } });
+        await expect(orchestrateAsSyntheticAccount()).resolves.toMatchObject({ assistantTurn: { content: 'أهلاً، أنا هنا.' } });
 
-      expect(create).toHaveBeenCalledTimes(1);
-      const [body, options] = create.mock.calls[0];
-      expect(body).toMatchObject({ model: 'deepseek-flash', thinking: { type: 'disabled' }, max_tokens: 1024, stream: false });
-      expect(body).not.toHaveProperty('user');
-      expect(body).not.toHaveProperty('user_id');
-      expect(body.messages[0].role).toBe('system');
-      expect(body.messages[0].content).toContain('server-owned policy');
-      expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'hello' });
-      // S8A-02 CP3 correction (Product Owner, 2026-10-22): the Personal FAST budget is 10 s, so the timeout is min(10 s, the 10 s adapter ceiling).
-      expect(options).toMatchObject({ timeout: 10_000, maxRetries: 0 });
-      expect(repository.finalizeTurn).toHaveBeenCalledTimes(1);
-      expect(repository.finalizeTurn).toHaveBeenCalledWith(expect.objectContaining({ content: 'أهلاً، أنا هنا.', safetyDisposition: 'ALLOW' }));
-      expect(JSON.stringify(repository.finalizeTurn.mock.calls)).not.toContain('PRIVATE REASONING TRACE');
+        expect(create).toHaveBeenCalledTimes(1);
+        const [body, options] = create.mock.calls[0];
+        expect(body).toMatchObject({ model: 'deepseek-flash', thinking: { type: 'disabled' }, max_tokens: 1024, stream: false });
+        expect(body).not.toHaveProperty('user');
+        expect(body).not.toHaveProperty('user_id');
+        expect(body.messages[0].role).toBe('system');
+        expect(body.messages[0].content).toContain('server-owned policy');
+        expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'hello' });
+        // S8A-02 CP3 correction (Product Owner, 2026-10-22): the Personal FAST budget is 10 s, so the timeout is min(10 s, the 10 s adapter ceiling).
+        expect(options).toMatchObject({ timeout: 10_000, maxRetries: 0 });
+        expect(repository.finalizeTurn).toHaveBeenCalledTimes(1);
+        expect(repository.finalizeTurn).toHaveBeenCalledWith(expect.objectContaining({ content: 'أهلاً، أنا هنا.', safetyDisposition: 'ALLOW' }));
+        expect(JSON.stringify(repository.finalizeTurn.mock.calls)).not.toContain('PRIVATE REASONING TRACE');
 
-      expect(begun).toEqual([expect.objectContaining({
-        userId: SYNTHETIC_ACCOUNT, provider: 'DEEPSEEK', operation: 'DEEPSEEK_CHAT_COMPLETIONS_CREATE',
-        requestedModel: 'deepseek-flash', featureFamily: 'CONVERSATION_REPLY', processingPath: 'FAST',
-      })]);
-      expect(settled).toEqual([expect.objectContaining({
-        outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 56, CACHE_READ_INPUT_TOKEN: 64, OUTPUT_TOKEN: 14 } },
-      })]);
-      // Identities and numbers only: no prompt, guidance, reply or reasoning crosses the ledger or the provider span.
-      const ledger = JSON.stringify([begun, settled]);
-      for (const privateText of ['hello', 'server-owned policy', 'أهلاً', 'PRIVATE REASONING TRACE']) expect(ledger).not.toContain(privateText);
-      expect(withProvider).toHaveBeenCalledWith('deepseek', 'deepseek-flash', 'FAST', 10_000, expect.any(Function), expect.any(Function));
+        expect(begun).toEqual([expect.objectContaining({
+          userId: SYNTHETIC_ACCOUNT, provider: 'DEEPSEEK', operation: 'DEEPSEEK_CHAT_COMPLETIONS_CREATE',
+          requestedModel: 'deepseek-flash', featureFamily: 'CONVERSATION_REPLY', processingPath: 'FAST',
+        })]);
+        expect(settled).toEqual([expect.objectContaining({
+          outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 56, CACHE_READ_INPUT_TOKEN: 64, OUTPUT_TOKEN: 14 } },
+        })]);
+        // Identities and numbers only: no prompt, guidance, reply or reasoning crosses the ledger or the provider span.
+        const ledger = JSON.stringify([begun, settled]);
+        for (const privateText of ['hello', 'server-owned policy', 'أهلاً', 'PRIVATE REASONING TRACE']) expect(ledger).not.toContain(privateText);
+        expect(withProvider).toHaveBeenCalledWith('deepseek', 'deepseek-flash', 'FAST', 10_000, expect.any(Function), expect.any(Function));
+      } finally {
+        clock.mockRestore();
+      }
     });
 
     it('a filtered completion is never saved or shown: the turn fails closed after one accounted attempt', async () => {
