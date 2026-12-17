@@ -150,7 +150,10 @@ describe('ISR-01 G2 Closure §5 — a recognizer that cannot be recovered ends t
     expect(at! - recoveryEnd).toBeGreaterThanOrEqual(SILENCE);
     expect(at! - recoveryEnd).toBeLessThanOrEqual(SILENCE + SLACK);
     expect(transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED' });
-  });
+    // ~6,000 manual-clock probes of 50 ms after 4:30 of 1 s probes, 30 event-loop turns each: ~0.3 s alone, past Jest's
+    // 5 s default on a loaded CI runner (PR #435 cycle 4). The 60 s bound of the long DEC-20 silence scenario; the clock
+    // and every assertion are unchanged.
+  }, 60_000);
 });
 
 describe('ISR-01 G2 Closure §5 — with the call turn engine and the fake recognizer (no provider)', () => {

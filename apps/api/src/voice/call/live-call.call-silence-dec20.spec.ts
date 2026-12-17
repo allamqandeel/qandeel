@@ -139,7 +139,9 @@ describe('ISR-01 DEC-20 — MUTE is not conversational activity', () => {
     expect(at! - mutedAt).toBeGreaterThanOrEqual(SILENCE);
     expect(at! - mutedAt).toBeLessThanOrEqual(SILENCE + SLACK);
     expect(h.ends).toEqual(['SERVER_ENDED']);
-  });
+    // ~6,000 manual-clock probes of 50 ms, 30 event-loop turns each: ~0.4 s alone, past Jest's 5 s default on a loaded CI
+    // runner (PR #435 cycle 4). The same bound as the long scenario below; the clock and every assertion are unchanged.
+  }, 60_000);
 
   it('NEGATIVE CONTROL: with the mute withheld from the reading in place, the frozen utterance holds the call past 5 minutes', async () => {
     const h = harness();
@@ -207,7 +209,9 @@ describe('ISR-01 DEC-20 — a recognizer failure is not real silence', () => {
     expect(at! - quietFrom).toBeGreaterThanOrEqual(SILENCE);
     expect(at! - quietFrom).toBeLessThanOrEqual(SILENCE + SLACK);
     expect(h.ends).toEqual(['SERVER_ENDED']);
-  });
+    // 7 minutes of 1 s probes, then ~6,000 of 50 ms (30 event-loop turns each): the same bounded timeout as the long
+    // scenario above, for the same harness cost (PR #435 cycle 4); the clock and every assertion are unchanged.
+  }, 60_000);
 });
 
 describe('ISR-01 DEC-20 — a successful reconnect starts a fresh clock', () => {
