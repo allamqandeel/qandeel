@@ -165,6 +165,8 @@ test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it
   assert.match(script, /WAP_TAG=v1\.3\nWAP_COMMIT=8e258a1933d405073c9e6465628a69ac7d2a1f13/u);
   assert.match(script, /test "\$\(git -C subprojects\/webrtc-audio-processing rev-parse HEAD\)" = "\$WAP_COMMIT"/u);
   assert.match(read(`${IOS}/aec3/README.md`), /BSD-3-Clause[\s\S]*Apache-2\.0/u, 'the licences are recorded');
+  // ISR-01 G2 device round (Product Owner, 2026-12-17): the AEC3 step is a requirement of every iOS device build.
+  assert.match(read(`${IOS}/aec3/README.md`), /## Required for every iOS device build[\s\S]*build-ios-device\.sh[\s\S]*_qandeel_aec3_create/u, 'every device build carries AEC3');
   assert.match(read(`${IOS}/aec3/.gitignore`), /^build\/$/mu);
 });
 

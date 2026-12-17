@@ -373,6 +373,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-25` | ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-27` | ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -7812,6 +7814,13 @@ Nothing here authorizes implementation (BG-07).
   Product Owner decides otherwise.
 
 Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE at its closure preparation (2026-12-14; effective from the merge of its pull request).
+
+*Evidence added (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 device round, 2026-12-17; local, effective from the merge of its
+pull request; no status, owner or severity change):* on the same iPhone with AEC3 linked, a person's voice over QANDEEL
+was detected four times out of four in one call (each confirmed as an interruption). A short word spoken in the first
+second of a reply (with AEC3 missing from that build, the voice-chat path) was taken as an interruption: the reply paused,
+resumed, and was then closed by the word's own turn. The Product Owner deferred it on 2026-12-17 as non-critical under
+this item; the live call's interruption rules were not changed.
 Nothing here authorizes implementation (BG-07).
 
 ---
@@ -8261,26 +8270,78 @@ Tombstoned under BG-08.
 Admitted by `INTEL-SEMANTIC-REVIEW-01` in the ARC 1 G2 Closure package d8 (2026-12-16; local, effective from the merge of
 its pull request). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-27` — ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 device round (2026-12-17), the Product Owner's acceptance of the device results the same day, which deferred it as non-critical (the device round's later-review list, item 1; the
+  [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §4, 2026-12-17). Admitted under BG-06, after the identifier
+  was checked free.
+- **Finding.** On the development PC, `database/verify-migration-0259.mjs` passes C0, E1, K1 and E2 (24 random worlds) and
+  then stalls in the next scenario; it did not finish within 20 minutes. Two fresh databases, one without and one with
+  `0268`, run side by side, stalled at the same point, so the G2 correction does not cause it. A run killed while stalled
+  leaves a server backend holding locks, and later verifiers on the same cluster then fail with lock timeouts (seen on
+  `0241` and `0260`; both pass alone on a fresh database).
+- **Why deferred.** Not a privacy or data-safety defect: the migration's behaviour is proven by its passing scenarios and
+  by the device round; the stall is in the verifier's run time. The Product Owner deferred it on 2026-12-17.
+- **Anti-duplication.** `QAN-BL-INTEL-21` (the read bar's run-time performance in the product) and the CI items
+  `QAN-BL-CI-*` were checked; none holds a verifier's run time.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** The first CI run of ARC 1's pull request: its API CI step runs this verifier, and a merge needs it green.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** `verify-migration-0259` passes in API CI within the job's time limit, the run kept; or the stalled
+  scenario is found, fixed and proven on real PostgreSQL.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the close of the ARC 1 G2 device round (2026-12-17; local, effective from the
+merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
+
+- **Origin.** `INTEL-SEMANTIC-REVIEW-01` ARC 1 G2 device round (2026-12-17), the Product Owner's acceptance of the device results the same day, which deferred it as non-critical (the device round's later-review list, item 3; the
+  [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §4). Admitted under BG-06, after the identifier was checked
+  free.
+- **Finding.** On the iPhone 11 Pro Max, when every connection to the server was refused (the local root certificate was
+  installed but not fully trusted), the app opened and stayed on its first screen with nothing explaining that it could
+  not reach the server; it did not crash. Android was not tried in that state.
+- **Why not current work.** A product decision (whether, and in what words, startup states a connection failure), not a
+  G2 correction; the Product Owner deferred it on 2026-12-17 as non-critical. Any words it adds pass the Product Copy Gate.
+- **Anti-duplication.** `QAN-BL-CI-01` (the simulator driver's start-up in CI) and the `QAN-BL-MOB-*` items were checked;
+  none holds the app's start-up message when the server cannot be reached.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `LOW`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** Before a production release: a decision recorded by the Product Owner, and, if a message is chosen,
+  its approved words shown on both platforms when the server cannot be reached, proven on a real device.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the close of the ARC 1 G2 device round (2026-12-17; local, effective from the
+merge of its pull request). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 72 |
+| `DEFERRED — OWNED` | 73 |
 | `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 34 |
+| `OPEN — UNASSIGNED` | 35 |
 | `CLOSED — TOMBSTONE` | 58 |
-| **Total** | **174** |
+| **Total** | **176** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 82 |
-| `MEDIUM` | 78 |
-| `LOW` | 12 |
+| `MEDIUM` | 79 |
+| `LOW` | 13 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the close of the ARC 1 G2 device round, 2026-12-17; local, effective from the merge
+of its pull request):* 176 items (174 before). Admitted under BG-06 (2): `QAN-BL-INTEL-27` (`MEDIUM`, `DEFERRED — OWNED`,
+the `0259` verifier's run time) and `QAN-BL-MOB-07` (`LOW`, `OPEN — UNASSIGNED`, the iOS start-up message). The third
+deferred finding (a short word at a reply's start on the iPhone) is evidence added to `QAN-BL-VOICE-19`, not a new item.
+None tombstoned or re-owned; no severity changed. Counted mechanically from the §4 index, one row per ID: 73 / 10 / 35 /
+58 by status, 2 / 82 / 79 / 13 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the ARC 1 G2 Closure package d8, 2026-12-16; local, effective from the merge of its
 pull request):* 174 items (173 before). Admitted under BG-06 (1, `DEFERRED — OWNED`): `QAN-BL-INTEL-26` (`HIGH`, the
