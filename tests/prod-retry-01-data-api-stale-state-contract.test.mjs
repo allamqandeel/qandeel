@@ -134,7 +134,15 @@ test('40P01 is never converted, and PT409 is raised only by the eleven and the t
   // argument, so each re-carries exactly v1's two stale-state conflicts over the same two clocks. Four sites, two per
   // function, and no other PT409 (verify-migration-0150 counts them apart; verify-migration-0222 proves the text).
   const m0222 = '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql';
-  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217, m0222]);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0268, the G2 device round, 2026-12-17; a declared re-anchor): 0236's write fence
+  // refused a late write after a pause, a withdrawal or a deletion with 55000, which the Data API answered as HTTP 500;
+  // 0268 gives that one refusal the controlled PT409 (HTTP 409), same message and DETAIL, still terminal (never retried).
+  // It is not a stale-state site: the fence's one message, COGNITION_KNOWLEDGE_DISCARDED, and no other PT409
+  // (verify-migration-0268 proves both fence sites; verify-migration-0150 counts them apart).
+  const m0268 = '0268_intel_semantic_review_01_discard_controlled_outcome_v1.sql';
+  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217, m0222, m0268]);
+  assert.deepEqual(read(`${MIGRATIONS}/${m0268}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
+    ["RAISE EXCEPTION 'COGNITION_KNOWLEDGE_DISCARDED' USING ERRCODE = 'PT409'"], m0268);
   assert.deepEqual(read(`${MIGRATIONS}/${m0222}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
     Array(2).fill(["RAISE EXCEPTION 'STALE_CONVERSATIONAL_FOCUS_CONTEXT' USING ERRCODE='PT409'", "RAISE EXCEPTION 'STALE_THREAD_IDENTITY_CONTEXT' USING ERRCODE='PT409'"]).flat(), m0222);
   assert.deepEqual(read(`${MIGRATIONS}/${m0217}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE = 'PT409'/gu),

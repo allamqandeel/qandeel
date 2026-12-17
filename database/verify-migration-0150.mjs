@@ -246,6 +246,21 @@ const HALF_PT409 = { name: 'public.commit_conversation_units_call_half_v1', mess
  * half coordinator (the 23 stay 23). service_role executes v2; v1 is executable by no role. verify-migration-0222 proves it.
  */
 const V2_PT409 = { names: V2_NAMES.map((name) => `public.${name}`), messages: ['STALE_CONVERSATIONAL_FOCUS_CONTEXT', 'STALE_THREAD_IDENTITY_CONTEXT'] };
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (migration 0268, the G2 device round, 2026-12-17; a declared re-anchor): 0236's
+ * write fence refused a late write after a pause, a withdrawal or a deletion with 55000 (HTTP 500 on the Data API); 0268
+ * gives that one refusal the controlled PT409 (HTTP 409), same message and DETAIL, still terminal. Its TWO sites (the
+ * consent / epoch / marks refusal and 0252's stopped writer) carry exactly that message and are counted apart: not
+ * stale-state sites (the 23 stay 23). Where the refusal can reach the ISR-01 erasure step, it reached it before 0268 as
+ * 55000 (untracked here) and erase_run_v1 re-raised it, as it still does; the guard now sees it, and it is the one
+ * tracked SQLSTATE the step may let escape. 0268 is applied when an absorber of the refusal catches PT409 too.
+ * verify-migration-0268 proves the text and the outcome.
+ */
+const FENCE_PT409 = { name: 'cognition_private.knowledge_write_fence_v1', message: 'COGNITION_KNOWLEDGE_DISCARDED' };
+const FENCE_ESCAPE = { code: 'PT409', message: FENCE_PT409.message, origin: `${FENCE_PT409.name}()` };
+const discardControlledOutcomeApplied = async () => (await rows(`SELECT EXISTS (SELECT 1 FROM pg_proc p
+  WHERE p.oid = to_regprocedure('public.server_record_evidence_item_v1(uuid,jsonb)')
+    AND p.prosrc LIKE '%WHEN object_not_in_prerequisite_state OR SQLSTATE ''PT409'' THEN%') AS applied`))[0].applied;
 
 // ------------------------------------------------------------------ session helpers
 /** A Data-API-shaped session inside the caller's transaction: the role PostgREST switches to, with its claims. */
@@ -369,8 +384,9 @@ async function verifyCatalog(report) {
     const [{ liveCall }] = await rows("SELECT to_regclass('public.conversation_call_turns') IS NOT NULL AS \"liveCall\"");
     const halves = await liveCallHalvesApplied(rows);
     const revalidation = await exactInputRevalidationApplied(rows);
+    const fence = await discardControlledOutcomeApplied();
     const expected = [...prior, ...(voice ? [VOICE_PT409.name] : []), ...(fast ? FAST_VOICE_PT409 : []), ...(liveCall ? LIVE_CALL_PT409 : []),
-      ...(halves ? [HALF_PT409.name] : []), ...(revalidation ? V2_PT409.names : []),
+      ...(halves ? [HALF_PT409.name] : []), ...(revalidation ? V2_PT409.names : []), ...(fence ? [FENCE_PT409.name] : []),
       ...TARGETS.filter((t) => t.sites !== 'CATCHER').map((t) => `public.${t.live}`)].sort();
     assert.deepEqual(raisers, expected);
     const voiceSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${VOICE_PT409.name}(`));
@@ -389,7 +405,9 @@ async function verifyCatalog(report) {
       const sites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${name}(`));
       assert.deepEqual(sites.map((r) => r.message).sort(), revalidation ? V2_PT409.messages : [], `0222: exactly the two stale-token sites of ${name}`);
     }
-    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names];
+    const fenceSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${FENCE_PT409.name}(`));
+    assert.deepEqual(fenceSites.map((r) => r.message), fence ? [FENCE_PT409.message, FENCE_PT409.message] : [], '0268: exactly the two fence sites');
+    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names, FENCE_PT409.name];
     assert.equal(raiseCensus(analysis).filter((r) => r.code === 'PT409' && !ledgerOrVoice.some((p) => r.signature.startsWith(`${p}(`))).length, 23, '23 stale-state sites');
   });
 }
@@ -567,6 +585,12 @@ async function proveIsr01ErasureDynamicSql(analysis) {
   const present = Object.keys(ISR01_ERASURE_DYNAMIC_SQL).filter((signature) => analysis.fns.some((f) => f.signature === signature));
   if (present.length === 0) return;
   assert.deepEqual(present, Object.keys(ISR01_ERASURE_DYNAMIC_SQL), 'the ISR-01 erasure helpers are applied together');
+  // RE-ANCHORED by ISR-01 0268 (see FENCE_PT409; a declared re-anchor): the fence's own terminal refusal - exactly that code,
+  // message and origin - stays outside this proof of retry hazards, as it did before 0268 when it was untracked 55000.
+  // Every other tracked escape (40001, 40P01, any other PT409) is checked exactly as before.
+  const fence = await discardControlledOutcomeApplied();
+  const isFenceRefusal = (e) => fence && e.code === FENCE_ESCAPE.code && e.message === FENCE_ESCAPE.message && e.origin === FENCE_ESCAPE.origin;
+  const hazards = (oid) => [...(analysis.escapes.get(oid)?.values() ?? [])].filter((e) => !isFenceRefusal(e));
   for (const signature of present) {
     const f = fnOf(analysis, signature);
     const at = f.tokens.flatMap((t, i) => (isWord(t, 'EXECUTE') && !['ON', 'GRANT', 'REVOKE', 'FUNCTION', 'PROCEDURE'].some((w) => isWord(f.tokens[i - 1], w)) ? [i] : []));
@@ -577,12 +601,12 @@ async function proveIsr01ErasureDynamicSql(analysis) {
       return template.v;
     });
     assert.deepEqual(templates, ISR01_ERASURE_DYNAMIC_SQL[signature], `${signature}: exactly its declared dynamic statements`);
-    assert.deepEqual([...analysis.escapes.get(f.oid).values()], [], `${signature} lets no tracked SQLSTATE escape`);
+    assert.deepEqual(hazards(f.oid), [], `${signature} lets no tracked SQLSTATE escape`);
   }
-  const escaping = analysis.fns.filter((f) => analysis.escapes.get(f.oid).size > 0);
+  const escaping = analysis.fns.filter((f) => hazards(f.oid).length > 0);
   const names = (text) => escaping.filter((r) => new RegExp(`\\b${r.name}\\b`, 'iu').test(text)).map((r) => r.signature);
   const triggers = await rows("SELECT DISTINCT t.tgfoid::int AS fn FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled <> 'D'");
-  assert.deepEqual(triggers.filter(({ fn }) => analysis.escapes.get(fn)?.size > 0).map(({ fn }) => analysis.byOid.get(fn)?.signature ?? fn), [],
+  assert.deepEqual(triggers.filter(({ fn }) => hazards(fn).length > 0).map(({ fn }) => analysis.byOid.get(fn)?.signature ?? fn), [],
     'no trigger function a dynamic DELETE can reach lets a 40001 / 40P01 / PT409 escape');
   assert.deepEqual(analysis.fns.filter((f) => f.schema === 'cognition_private').flatMap((f) => names(f.prosrc).map((r) => `${f.signature} -> ${r}`)), [],
     'no cognition_private function names (even in a predicate string) a function that lets a tracked SQLSTATE escape');
@@ -598,7 +622,21 @@ async function verifyGuard(analysis = null) {
   await proveIsr01ErasureDynamicSql(a);
   const findings = a.findings.filter((x) => !(x.kind === 'DYNAMIC_SQL' && x.signature === 'public.historical_event_identity_conflict_v1(text,uuid,jsonb)'))
     .filter((x) => !isr01ErasureDynamic(x));
-  assert.deepEqual(findings, [], `every finding of the analysis is discharged: ${JSON.stringify(findings)}`);
+  // RE-ANCHORED by ISR-01 0268 (see FENCE_PT409; a declared re-anchor): account erasure's handler names
+  // serialization_failure and not PT409, over a call that can now meet the fence's PT409. Its WHEN OTHERS branch catches
+  // that refusal and records the INTEGRITY outcome, as it did when the refusal was 55000 (only the recorded SQLSTATE text
+  // changes): nothing is silently turned into a failed transaction. Discharged for exactly that message, with the
+  // handler proved from the live body.
+  const fence = await discardControlledOutcomeApplied();
+  const ACCOUNT_ERASURE = 'account_erasure_private.erase_account_v1(uuid)';
+  const isFenceTrap = (x) => fence && x.kind === 'CATCH_TRAP' && x.signature === ACCOUNT_ERASURE && x.message === FENCE_PT409.message;
+  if (a.findings.some(isFenceTrap)) {
+    const [{ def }] = await rows(`SELECT pg_get_functiondef('${ACCOUNT_ERASURE}'::regprocedure) AS def`);
+    assert.match(def.replace(/\s+/gu, ' '), / WHEN OTHERS THEN IF SQLERRM = 'ACCOUNT_ERASURE_PERSONAL_REFUSED' THEN v_outcome := 'RETRY'; v_reason := 'UNEXPLAINED_REFERENCE'; ELSE v_outcome := 'INTEGRITY'; v_failure := SQLSTATE; END IF; END;/u,
+      `${ACCOUNT_ERASURE}: WHEN OTHERS records the fence's refusal as INTEGRITY`);
+  }
+  const undischarged = findings.filter((x) => !isFenceTrap(x));
+  assert.deepEqual(undischarged, [], `every finding of the analysis is discharged: ${JSON.stringify(undischarged)}`);
   // RE-ANCHORED by CTKL-01 Addendum D (0222): the FINAL coordinator's Data API entry point is v2 once 0222 is applied (v1 is
   // executable by no role, so it is no entry point); v2 answers exactly v1's two stale refusals with PT409.
   const deterministic = entries.has(V2_NAMES[1])
@@ -608,7 +646,10 @@ async function verifyGuard(analysis = null) {
     const e = entries.get(name);
     assert.ok(e, `${name} is a Data API entry point`);
     assert.deepEqual(e.retryable, [], `${name} lets no 40001 / 40P01 escape`);
-    assert.deepEqual([...new Set(e.stale.map((s) => s.message))].sort(), [...messages].sort(), `${name} answers exactly its stale refusal with PT409`);
+    // RE-ANCHORED by ISR-01 0268: an entry point that writes knowledge may also answer the fence's own terminal refusal
+    // (the purpose of 0268: HTTP 409, not 500); it is not a stale refusal and is set apart by its exact message and origin.
+    const stale = e.stale.filter((s) => !(fence && s.message === FENCE_ESCAPE.message && s.origin === FENCE_ESCAPE.origin));
+    assert.deepEqual([...new Set(stale.map((s) => s.message))].sort(), [...messages].sort(), `${name} answers exactly its stale refusal with PT409`);
   }
   const retained = [...entries.values()].filter((e) => e.retryable.length > 0);
   assert.deepEqual(retained.map((e) => e.name).sort(), Object.keys(RETAINED).sort(), 'only the three classified entry points still let a 40001 escape');
