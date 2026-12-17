@@ -81,12 +81,13 @@ jobs:
           # Redis Ltd.'s own apt repository (packages.redis.io), which keeps every 7.4 build it published.
           REDIS_APT_URL: https://packages.redis.io/deb
           REDIS_APT_SUITE: noble
-          REDIS_KEY_URL: https://packages.redis.io/gpg
-          # ISR-01 Stage 1 (PR #435, 2026-12-17): packages.redis.io/gpg answered HTTP 403 (from the runner and elsewhere) while
-          # its signed index answered 200. The SAME pinned key is then fetched by its fingerprint from the Ubuntu keyserver and
-          # held to the same check (one primary key, this fingerprint); the index must still be signed by it (fail closed).
-          REDIS_KEY_FALLBACK_URL: https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x54318FA4052D1E61A6B6F7BB5F4349D6BF53AA0C
-          REDIS_KEY_FINGERPRINT: 54318FA4052D1E61A6B6F7BB5F4349D6BF53AA0C
+          # ISR-01 Stage 1 (PR #435, 2026-12-17): Redis rotated its repository signing key. The index is signed since
+          # 2026-12-16 by 7D18B311…1DAFBC586C45B649, which Redis's apt install documentation (redis.io) names as THE repository
+          # signing key, served at packages.redis.io/keys/deb ("replace https://packages.redis.io/gpg with
+          # https://packages.redis.io/keys/deb"); the old /gpg answers HTTP 403. Same check as before: one primary key, this
+          # fingerprint, and apt verifies the index with it.
+          REDIS_KEY_URL: https://packages.redis.io/keys/deb
+          REDIS_KEY_FINGERPRINT: 7D18B3118601AE8E7164060C1DAFBC586C45B649
           REDIS_PACKAGE_VERSION: '6:7.4.11-1rl1~noble1'
         run: |
           set -euo pipefail
@@ -94,12 +95,9 @@ jobs:
           . /etc/os-release
           [ "$VERSION_CODENAME" = noble ] || fail "the pinned packages are built for Ubuntu 24.04 (noble); this runner is $PRETTY_NAME"
           # A key file is accepted only if it holds exactly one primary key and that key is the pinned one.
-          trust_key() { # name url fingerprint [fallback url: the same pinned key, held to the same check]
+          trust_key() { # name url fingerprint
             local file="$RUNNER_TEMP/$1.asc" primaries fingerprint
-            curl -fsSL --retry 3 -o "$file" "$2" ||
-              { [ -n "${4:-}" ] && echo "::warning title=API CI database provisioning::$1 signing key not served at $2; fetching the pinned key from $4" &&
-                curl -fsSL --retry 3 -o "$file" "$4"; } ||
-              fail "could not download the $1 signing key from $2${4:+ or $4}"
+            curl -fsSL --retry 3 -o "$file" "$2" || fail "could not download the $1 signing key from $2"
             primaries="$(gpg --show-keys --with-colons "$file" | grep -c '^pub:' || true)"
             fingerprint="$(gpg --show-keys --with-colons "$file" | awk -F: '$1 == "pub" { primary = 1; next } primary && $1 == "fpr" { print $10; exit }')"
             [ "$primaries" = 1 ] && [ "$fingerprint" = "$3" ] ||
@@ -107,7 +105,7 @@ jobs:
             sudo install -D -m 0644 "$file" "/etc/apt/keyrings/qandeel-ci-$1.asc"
           }
           trust_key pgdg "$PG_KEY_URL" "$PG_KEY_FINGERPRINT"
-          trust_key redis "$REDIS_KEY_URL" "$REDIS_KEY_FINGERPRINT" "$REDIS_KEY_FALLBACK_URL"
+          trust_key redis "$REDIS_KEY_URL" "$REDIS_KEY_FINGERPRINT"
           echo "deb [signed-by=/etc/apt/keyrings/qandeel-ci-pgdg.asc] $PG_APT_URL $PG_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/qandeel-ci-pgdg.list
           echo "deb [signed-by=/etc/apt/keyrings/qandeel-ci-redis.asc] $REDIS_APT_URL $REDIS_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/qandeel-ci-redis.list
           # Install only. No packaged cluster is created and no packaged service is started; the next step starts both,
