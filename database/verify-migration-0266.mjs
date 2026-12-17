@@ -399,7 +399,7 @@ async function verifyBehaviour(scenario) {
     assert.equal(await del(w.u, 'SESSION', w.s1), 'DELETED');
     const run = await runOf(w.u, 'SESSION', w.s1);
     assert.equal(run.state, 'EXPANDED', 'the run is open');
-    assert.equal(await count('SELECT count(*) FROM public.conversation_units WHERE session_id = $1', [w.s1]), 4, 'its rows are still there (the run has not erased them)');
+    assert.equal(await count('SELECT count(*) FROM public.conversation_units WHERE session_id = $1', [w.s1]), w.a.length, 'its rows are still there (the run has not erased them)');
     const during = await sessionMap(w.u, w.s1);
     assert.deepEqual(during, { map: '42501', relations: '42501' }, 'V2 and the relations refuse it (FORBIDDEN: the API\'s 404)');
     const stranger = await human();
