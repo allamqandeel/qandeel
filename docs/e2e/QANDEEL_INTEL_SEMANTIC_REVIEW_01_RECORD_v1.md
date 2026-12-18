@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 2 TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 TARGETED RE-EVALUATION INTERRUPTED BY PROVIDER QUOTA (2026-12-18; §2e; topic-only step passed, integrated step incomplete; semantic acceptance pending) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -253,6 +253,37 @@ it again (no trigger exists); the evaluation harness stands in for it with a rea
 
 **Free verification (targeted, once).** `verify-migration-0274` 8/8, `0275` 13/13, `0276` 8/8; the 39 earlier ISR verifiers (`0235`–`0273`) pass on one template carrying all 276 migrations, after declared re-anchors of the `0241` / `0242` censuses (two new mode readers, one new ledger reader) and of the migration-window pins (`0194`, `0195`, `0196`, `0207`, four contract tests); API type-check clean; interpretation, consolidation and Memory-control jest 17 suites / 407 tests, the establishment service 128; the end-to-end `ACTIVE` path 43 of 43 at level 275 (a stale item is now re-based, offered once and decided); preflight tests 13/13. **Known, not caused by this round:** `verify-migration-0130` fails on its 7-day grace assertion, identically on the previous template. **Not tested:** the full contract suite, `verify-migration-0133` (needs `psql`), mobile, any device, any CI run, any paid request.
 
+## 2e. Stage 2 targeted re-evaluation (2026-12-18; the Product Owner's "Stage 2 Targeted Re-evaluation")
+
+**Decisions recorded (none implemented in this round; no broad corrective round before the evaluation).** The work at
+`ada62053` is accepted for engineering review; semantic acceptance stays pending. D-1 / D-2 (cross-strand evidence and
+strand division; establishment at consolidation) remain BINDING contractual requirements, their scope to be set by this
+evaluation, never deferred or waived silently. D-3 APPROVED: knowledge acquired after a conversation closed must not
+appear inside that conversation's historical Replay. D-4 APPROVED: episode consolidation happens automatically at the
+episode boundary, without another message. D-5 APPROVED: measurement evidence lineage and governed erasure, preserving
+independently supported knowledge. D-6 APPROVED for development iteration only, never integrated acceptance. D-7
+APPROVED under the existing governed-erasure protections. All of D-1 … D-5 are owed work held in `QAN-BL-INTEL-29` /
+`QAN-BL-INTEL-26`.
+
+**Ledger reconciliation.** The guard's lane states sum to USD 19.9049; the reported cumulative was 20.5235. Of the USD
+0.6186 difference, 0.5686 is the G2 device round, spent under that round's own guard (`device-g2logsspend-guard.log`)
+and never inside a lane state. USD 0.0500 has no source that could be found; it entered with the figure 19.1224. The
+higher figure is retained. The two empty baseline lanes (`b0-ld-L1`, `b0-ld-L3`) sent nothing.
+
+**Paid re-evaluation (cap USD 1.50; each command admitted by its own free preflight, 16 of 16).**
+
+| Step | Result |
+|---|---|
+| 1. `ad-014`, `ad-067`, topic-only, `ACTIVE` (NOT an acceptance) | Discovery 6 of 6 topics (Step A: 3 of 6); false topics 0; duplicates 0; return 1 of 1; attribution 19 of 21 units (Step A: 9 of 23); reply p50 2.7 s, p95 4.7 s; USD 0.0478 |
+| 2. Five Step A cases, integrated, `ACTIVE` | **NOT COMPLETED - provider refusal.** `ad-018` complete: 2 of 2 topics, 9 of 9 units, return 1 of 1, duplicates 0, USD 0.0650 (Step A: 0.0937). From the third turn of `ad-014` every request was refused by the provider with HTTP 429 `insufficient_quota` (70 refusals); `ad-060`, `ad-067`, `ad-043` replayed no turn. No integrated conclusion can be drawn |
+| 3 – 4. `ld-01`, rubric judge | NOT RUN |
+
+**Spend.** The guard counts a refused request at its full reservation: the integrated lane is counted at USD 0.8366, of
+which about 0.068 was answered and 0.7686 is 70 refused requests the provider most probably did not charge. Counted
+under the cap: USD 0.8844 of 1.50. Cumulative (counted, conservative) USD 21.4079 of 30.00. The provider account's quota
+must be restored by its owner before any further paid request; whether refused requests count against the cap is the
+Product Owner's call. Holdout not opened; nothing pushed; no CI; everyone stays `LEGACY`.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -298,6 +329,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-18 — **Stage 2 targeted re-evaluation** (§2e): the Product Owner's decisions D-1 … D-7 recorded; ledger difference reconciled to USD 0.0500 unexplained (higher figure kept); topic-only step: `ad-014` and `ad-067` find 6 of 6 topics (not an acceptance); integrated step interrupted by the provider's `insufficient_quota` after one complete case; counted spend USD 0.8844 of the 1.50 cap, cumulative 21.4079 of 30.00. No code changed.
 
 - 2026-12-18 — **Stage 2 targeted semantic correction** (§2d; the Product Owner's "Targeted Semantic Correction"; USD 0.00): root cause of the discovery failures confirmed at the reading; interpretation instructions revision 2, founding-unit attribution and loss diagnostics (`0274`); evidence-triggered, bounded reconsideration of reconciliation items and hearing doubt in consolidation (`0275`); conversation-deletion measurement erasure (`0276`) and the numeric Memory clarification; topic-only evaluation profile and a mandatory free preflight for every paid command; **the next free migration is `0277`**. `verify-migration-0274` 8/8, `0275` 13/13, `0276` 8/8; the 39 earlier ISR verifiers (`0235`–`0273`) pass on one template carrying all 276 migrations, after declared re-anchors of the `0241` / `0242` censuses (two new mode readers, one new ledger reader) and of the migration-window pins (`0194`, `0195`, `0196`, `0207`, four contract tests); API type-check clean; interpretation, consolidation and Memory-control jest 17 suites / 407 tests, the establishment service 128; the end-to-end `ACTIVE` path 43 of 43 at level 275 (a stale item is now re-based, offered once and decided); preflight tests 13/13. **Known, not caused by this round:** `verify-migration-0130` fails on its 7-day grace assertion, identically on the previous template. **Not tested:** the full contract suite, `verify-migration-0133` (needs `psql`), mobile, any device, any CI run, any paid request. Paid re-evaluation, Step B, push, CI, activation, merge and Stage 3 NOT AUTHORIZED.
 
