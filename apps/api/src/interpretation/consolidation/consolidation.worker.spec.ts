@@ -50,6 +50,7 @@ function harness(options: { work?: ConsolidationWork | null; scope?: Consolidati
     readHeads: jest.fn().mockResolvedValue(new Map([[T_WORK, 'head-work']])),
     recordGroundedRevision: jest.fn().mockResolvedValue(APPLIED),
     decideReconciliation: jest.fn().mockResolvedValue(APPLIED),
+    recordOpenMatter: jest.fn().mockResolvedValue(APPLIED),
     settle: jest.fn(async (_work: ConsolidationWork, _token: string, outcome: string) => outcome),
   };
   const gate = { begin: jest.fn().mockResolvedValue({ permitted: true, consentState: 'GRANTED', epoch: 4 }) };
@@ -60,7 +61,7 @@ function harness(options: { work?: ConsolidationWork | null; scope?: Consolidati
     if (answer instanceof Error) throw answer;
     return answer;
   });
-  const binding: ConsolidationBinding = { provider: { consolidate }, providerName: 'FAKE', providerModel: 'fake-model', promptVersion: 'isr-01-consolidation-v2', reasoningEffort: 'medium' };
+  const binding: ConsolidationBinding = { provider: { consolidate }, providerName: 'FAKE', providerModel: 'fake-model', promptVersion: 'isr-01-consolidation-v3', reasoningEffort: 'medium' };
   const createBinding = jest.fn(() => binding);
   const observed: ConsolidationResult[] = [];
   const worker = new ConsolidationWorker({ store, gate, permits: { acquire } as unknown as BackgroundPermitGate, createBinding, observe: (result) => observed.push(result) });
@@ -169,11 +170,11 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     expect(h.store.recordGroundedRevision).toHaveBeenCalledTimes(2);
     expect([name.item.itemKind, gist.item.itemKind]).toEqual(['TOPIC_NAME', 'TOPIC_GIST']);
     // CONFIRMED names no route and no earlier reference: the person's words are recorded as STATED, nothing is promoted.
-    for (const write of [name, gist]) expect(write.item).toMatchObject({ responsibility: 'CONSOLIDATION', subjectId: T_GERMAN, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v2', references: [{ cuId: 'cu-1', owner: 'STATED' }] });
+    for (const write of [name, gist]) expect(write.item).toMatchObject({ responsibility: 'CONSOLIDATION', subjectId: T_GERMAN, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v3', references: [{ cuId: 'cu-1', owner: 'STATED' }] });
     // Only a gist carries a statement, and it travels WITH its item and revision: never a separate write.
     expect([name.statement, gist.statement]).toEqual([null, 'بيذاكر ألماني كل يوم عشان امتحان مارس.']);
     expect(name.revision).toMatchObject({ kind: 'NAME', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T_GERMAN, nameText: 'امتحان الألماني', basisRevisionId: 'head-german',
-      evidenceItemId: name.item.itemId, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v2', model: 'fake-model', reasoningEffort: 'medium' });
+      evidenceItemId: name.item.itemId, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v3', model: 'fake-model', reasoningEffort: 'medium' });
     expect(gist.revision).toMatchObject({ kind: 'GIST', basisRevisionId: name.revision.revisionId, evidenceItemId: gist.item.itemId });
     expect(gist.revision).not.toHaveProperty('nameText');
     expect(gist.revision).not.toHaveProperty('detached');
@@ -222,7 +223,7 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     const h = harness({ answer: NAME_AND_GIST });
     h.store.recordGroundedRevision.mockResolvedValueOnce(APPLIED).mockResolvedValueOnce({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' });
     expect(await h.worker.processOne()).toMatchObject({ applied: 1, refused: ['REVISION_BASIS_STALE'] });
-    expect(Object.keys(h.store).sort()).toEqual(['claim', 'decideReconciliation', 'readHeads', 'readScope', 'recordGroundedRevision', 'settle']);
+    expect(Object.keys(h.store).sort()).toEqual(['claim', 'decideReconciliation', 'readHeads', 'readScope', 'recordGroundedRevision', 'recordOpenMatter', 'settle']);
     expect(writes(h)[1]).toMatchObject({ statement: 'بيذاكر ألماني كل يوم عشان امتحان مارس.', revision: { kind: 'GIST' } });
   });
 
@@ -463,5 +464,39 @@ describe('ConsolidationWorker: reconsideration and hearing (0275)', () => {
     expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'PARTLY_UNDERSTOOD', applied: 1, refused: ['RESTS_ON_UNCERTAIN_HEARING'] });
     expect(h.store.recordGroundedRevision).toHaveBeenCalledTimes(1);
     expect((h.store.recordGroundedRevision.mock.calls[0][1] as GroundedRevisionWrite).revision).toMatchObject({ kind: 'REATTRIBUTION', subjectCuId: 'cu-2' });
+  });
+});
+
+describe('ConsolidationWorker: open matters (Stage 2 semantic completion, P-5)', () => {
+  const OPEN_SCOPE: ConsolidationScope = { ...SCOPE, scopeKind: 'EPISODE', topic: null, units: [
+    { cuId: 'cu-1', speaker: 'USER', text: 'بفكر أفتح ورشة نجارة السنة الجاية', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-2', speaker: 'USER', text: 'والورشة محتاجة مكان واسع', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false },
+  ] };
+  const OPEN_WORK: ConsolidationWork = { ...WORK, scopeKind: 'EPISODE', scopeId: SESSION, trigger: 'EPISODE_BOUNDARY' };
+  const ANSWER = { verdict: null, topics: [], reattributions: [], openMatters: [{ gist: 'بيفكر يفتح ورشة نجارة.', evidence: [{ unit: 'U1', owner: 'STATED' }, { unit: 'U2', owner: 'STATED' }] }] } as ConsolidationProposal;
+
+  it('records a recognised matter through the existing evidence writers, once per matter, and establishes nothing', async () => {
+    const h = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: ANSWER });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 1, refused: [] });
+    expect(h.store.recordGroundedRevision).not.toHaveBeenCalled();
+    expect(h.store.recordOpenMatter).toHaveBeenCalledTimes(1);
+    const [userId, item, statement] = h.store.recordOpenMatter.mock.calls[0];
+    expect([userId, statement]).toEqual([USER, 'بيفكر يفتح ورشة نجارة.']);
+    expect(item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'OPEN_MATTER', subjectId: null, sessionId: SESSION, sourceCuId: 'cu-1',
+      promptVersion: 'isr-01-consolidation-v3', references: [{ cuId: 'cu-1', owner: 'STATED' }, { cuId: 'cu-2', owner: 'STATED' }] });
+    // the same matter, consolidated again, is the same item: nothing is recorded twice
+    const again = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: ANSWER });
+    await again.worker.processOne();
+    expect(again.store.recordOpenMatter.mock.calls[0][1].itemId).toBe(item.itemId);
+    expect(item.itemId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/u);
+  });
+
+  it('a held responsibility keeps the work owed; a matter already told changes nothing', async () => {
+    const held = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: ANSWER });
+    held.store.recordOpenMatter.mockResolvedValue({ outcome: 'HELD_OWED', reasonCode: null });
+    expect(await held.worker.processOne()).toMatchObject({ settled: 'RETRY' });
+    const told = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: ANSWER });
+    told.store.recordOpenMatter.mockResolvedValue({ outcome: 'NO_CHANGE', reasonCode: null });
+    expect(await told.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'UNDERSTOOD_NOTHING_NEW', applied: 0 });
   });
 });

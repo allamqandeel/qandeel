@@ -41,7 +41,7 @@ describe('validateConsolidation: the envelope', () => {
   });
 
   it('a no-change answer is VALID with nothing proposed', () => {
-    expect(validateConsolidation(proposal({}), REQUEST)).toEqual({ outcome: 'VALID', verdict: null, revisions: [], rejections: [], proposalsTotal: 0 });
+    expect(validateConsolidation(proposal({}), REQUEST)).toEqual({ outcome: 'VALID', verdict: null, revisions: [], openMatters: [], rejections: [], proposalsTotal: 0 });
   });
 });
 
@@ -236,5 +236,39 @@ describe('validateConsolidation: hearing (0275) - the interpretation\'s ownershi
     const result = valid(validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', reattributions: [{ unit: 'U3', to: 'T3', evidence: [{ unit: 'U3', owner: 'STATED' }] }] }), request));
     expect(result).toMatchObject({ verdict: 'STILL_OPEN', revisions: [] });
     expect(result.rejections.map((rejection) => rejection.code)).toEqual(['RESTS_ON_UNCERTAIN_HEARING', 'VERDICT_WITHOUT_REVISIONS']);
+  });
+});
+
+describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)', () => {
+  const OPEN_SCOPE: ConsolidationScope = { ...SCOPE, scopeKind: 'EPISODE', topic: null, related: [], units: [
+    { cuId: 'cu-1', speaker: 'USER', text: 'بفكر أفتح ورشة نجارة السنة الجاية', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'ممكن تبدأ بمعرض صغير', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: T_WORK, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-4', speaker: 'USER', text: 'أختي هتتجوز في الصيف', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: true },
+  ] };
+  const OPEN_REQUEST = buildConsolidationRequest({ scopeKind: 'EPISODE', trigger: 'EPISODE_BOUNDARY', signals: [] }, OPEN_SCOPE);
+  const matter = (gist: unknown, ...refs: string[]) => ({ gist, evidence: refs.map((unit) => ({ unit, owner: 'STATED' })) });
+
+  it('keeps ONE sufficient statement of the person as an open matter: meaning, not a count of units', () => {
+    const result = valid(validateConsolidation(proposal({ openMatters: [matter('بيفكر يفتح ورشة نجارة.', 'U1')] }), OPEN_REQUEST));
+    expect(result.openMatters).toEqual([{ gist: 'بيفكر يفتح ورشة نجارة.', evidenceRefs: [{ cuId: 'cu-1', speaker: 'USER', owner: 'STATED', sessionId: SESSION }] }]);
+    expect(result.revisions).toEqual([]);
+    expect(result.rejections).toEqual([]);
+  });
+
+  it('refuses a matter that rests on QANDEEL, on a unit of a known topic, on doubtful hearing alone, or on a unit another matter already tells', () => {
+    const result = validateConsolidation(proposal({ openMatters: [
+      matter('اقتراح معرض.', 'U2'), matter('الشغل.', 'U3'), matter('جواز أخته.', 'U4'), matter('ورشة.', 'U1'), matter('ورشة تاني.', 'U1'), matter('', 'U1'), 'x',
+    ] }), OPEN_REQUEST);
+    expect(valid(result).openMatters.map((kept) => kept.gist)).toEqual(['ورشة.']);
+    expect(codes(result)).toEqual(['RESTS_ON_QANDEEL_ONLY', 'OPEN_MATTER_OF_A_TOPIC', 'RESTS_ON_UNCERTAIN_HEARING', 'OPEN_MATTER_DUPLICATE', 'OPEN_MATTER_DUPLICATE', 'OPEN_MATTER_MALFORMED']);
+  });
+
+  it('a unit reattributed to a topic in the same answer is not an open matter; a reconciliation carries none', () => {
+    const moved = validateConsolidation(proposal({ reattributions: [{ unit: 'U1', to: 'T2', evidence: [{ unit: 'U1', owner: 'STATED' }] }], openMatters: [matter('ورشة.', 'U1')] }), OPEN_REQUEST);
+    expect(valid(moved).openMatters).toEqual([]);
+    expect(codes(moved)).toEqual(['OPEN_MATTER_OF_A_TOPIC']);
+    const reconciled = validateConsolidation(proposal({ verdict: 'DURABLE_STANDS', openMatters: [matter('ورشة.', 'U1')] }), { ...OPEN_REQUEST, scopeKind: 'RECONCILIATION' });
+    expect(valid(reconciled).openMatters).toEqual([]);
   });
 });

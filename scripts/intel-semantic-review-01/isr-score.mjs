@@ -132,6 +132,9 @@ function scoreCase(c, dir) {
   return {
     caseId: c.id, set: c.set, categories: c.categories, head: started.head, runDir: dir, profile, architecture: summary.architecture ?? 'LEGACY', turns: summary.turns, replayed: summary.replayed, usd: summary.usd,
     voiceNotes: summary.voiceNotes ?? 0, callTurnsAsWritten: summary.callTurnsAsWritten ?? 0,
+    // P-6: call turns delivered with the case's own recogniser confidences, and the units the PRODUCT marked hearing-doubtful
+    // (null: a run made before the replay recorded them - never read as zero).
+    callTurnsWithRecogniserConfidence: summary.callTurnsWithRecogniserConfidence ?? 0, hearingDoubtfulUnits: summary.hearing?.hearingDoubtfulUnits ?? null,
     topics: { mustExist: must.length, discovered, created: threads.length, falseTopics, duplicates, absorbed, absorbedRefs },
     noTopicCase: e.noTopic === true, noTopicViolated: e.noTopic === true && threads.length > 0,
     attribution: { units: scored.length, correct, unplacedAnalysis: units.filter((x) => x.thread === undefined).length },
@@ -173,6 +176,8 @@ const agg = (rs) => {
     'A1-K3_reply_ms_p50': quant(replyMs, 0.5), 'A1-K3_reply_ms_p95': quant(replyMs, 0.95),
     topicsCreated: s((r) => r.topics.created), referenceTopics: s((r) => r.topics.mustExist), units: s((r) => r.attribution.units),
     unitsWithoutAnalysis: s((r) => r.attribution.unplacedAnalysis), voiceNotes: s((r) => r.voiceNotes), callTurnsAsWritten: s((r) => r.callTurnsAsWritten),
+    callTurnsWithRecogniserConfidence: s((r) => r.callTurnsWithRecogniserConfidence),
+    hearingDoubtfulUnits: rs.some((r) => r.hearingDoubtfulUnits === null) ? 'NOT_RECORDED_BY_EVERY_RUN' : s((r) => r.hearingDoubtfulUnits),
     'A1-K1_same_conversation_knowledge': dependent(() => 'JUDGE (isr-judge.mjs)'),
     memoriesFormed: dependent(() => s((r) => r.memories ?? 0)), readings: dependent(() => s((r) => r.readings)),
   };

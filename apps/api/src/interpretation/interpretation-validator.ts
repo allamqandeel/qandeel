@@ -64,7 +64,7 @@ export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES
 
 /** What was repaired or decided without refusing anything. Content-free; never counted as a rejection. */
 export const INTERPRETATION_NOTE_CODES = Object.freeze([
-  'QUOTE_NOT_LOCATED', 'OWNER_FORCED_PROPOSED', 'REPLY_TO_DROPPED', 'SAME_AS_WINS', 'EVIDENCE_NOT_ABOUT_SUBJECT',
+  'QUOTE_NOT_LOCATED', 'OWNER_FORCED_PROPOSED', 'REPLY_TO_DROPPED', 'SAME_AS_WINS', 'CONTINUES_DROPPED', 'EVIDENCE_NOT_ABOUT_SUBJECT',
 ] as const);
 export type InterpretationNoteCode = (typeof INTERPRETATION_NOTE_CODES)[number];
 
@@ -99,6 +99,10 @@ export interface ValidatedSubject {
   readonly ref: string;
   readonly strandFocusCandidateId: string | null;
   readonly sameAsThreadId: string | null;
+  /** P-3: the open strand of this conversation the subject is the same matter as (its units are read on that strand). */
+  readonly continuesFocusCandidateId: string | null;
+  /** P-4: the open matter of an EARLIER conversation the subject is the same matter as. */
+  readonly continuesEarlier: { readonly itemId: string; readonly unitIds: readonly string[] } | null;
   readonly unsureBetweenThreadIds: readonly string[];
   /** The subject is a topic by CA-02, it is not a known topic, and its identity is not in doubt. */
   readonly establish: boolean;
@@ -371,6 +375,20 @@ export function validateInterpretation(proposal: InterpretationProposal, request
       if (topic === undefined) { reject('SUBJECT', ref, 'SUBJECT_SAME_AS_UNKNOWN'); continue; }
       sameAsThreadId = topic.threadId;
     }
+    // P-3 / P-4: the same matter as an open strand (its units then count together) or as an earlier open matter. A strand
+    // that already is a topic makes the subject that topic. Anything else named there is dropped, and said so.
+    let continuesFocusCandidateId: string | null = null;
+    let continuesEarlier: ValidatedSubject['continuesEarlier'] = null;
+    if (entry.continues !== null && entry.continues !== undefined) {
+      const earlier = isString(entry.continues) ? (request.earlier ?? []).find((item) => item.ref === entry.continues && item.kind === 'OPEN_MATTER') : undefined;
+      const other = isString(entry.continues) ? strandByRef.get(earlier?.strandRef ?? entry.continues) : undefined;
+      const otherTopic = other === undefined || other.topicRef === null ? undefined : topicByRef.get(other.topicRef);
+      if (other !== undefined && other.ref !== ref) {
+        if (otherTopic !== undefined) sameAsThreadId ??= otherTopic.threadId;
+        else continuesFocusCandidateId = other.focusCandidateId;
+      } else if (earlier !== undefined && earlier.strandRef === null) continuesEarlier = { itemId: earlier.itemId, unitIds: earlier.unitIds };
+      else if (other === undefined) note('SUBJECT', ref, 'CONTINUES_DROPPED');
+    }
     const unsure = listOf(entry.unsureBetween).map((item) => (isString(item) ? topicByRef.get(item) : undefined));
     if (unsure.some((topic) => topic === undefined)) { reject('SUBJECT', ref, 'SUBJECT_UNSURE_UNKNOWN'); continue; }
     // A stated identity is not also a doubt about it.
@@ -449,6 +467,8 @@ export function validateInterpretation(proposal: InterpretationProposal, request
       ref,
       strandFocusCandidateId: strand?.focusCandidateId ?? null,
       sameAsThreadId,
+      continuesFocusCandidateId,
+      continuesEarlier,
       unsureBetweenThreadIds,
       establish,
       path: establish ? path : null,

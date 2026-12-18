@@ -88,7 +88,7 @@ describe('validateInterpretation', () => {
     ]);
     expect(result.units[2].replyToCuId).toBe('cu-u1');
     expect(result.subjects).toEqual([{
-      ref: 'N1', strandFocusCandidateId: null, sameAsThreadId: null, unsureBetweenThreadIds: [], establish: true, path: 'TE-01',
+      ref: 'N1', strandFocusCandidateId: null, sameAsThreadId: null, continuesFocusCandidateId: null, continuesEarlier: null, unsureBetweenThreadIds: [], establish: true, path: 'TE-01',
       evidenceCuIds: ['cu-u1'],
       selectionAnchor: { cuId: 'cu-u1', anchor: { text: 'عايز أتكلم عن ورشة النجارة', occurrence: 1 } },
       name: 'ورشة النجارة', gist: 'ورشة نجارة بيفكر يفتحها.',
@@ -368,5 +368,36 @@ describe('validateInterpretation', () => {
     const result = valid({ ...GOOD, units: [unit('U1', { kind: 'STRAND', ref: 'S2', reason: 'DIRECT_SUBJECT' }), unit('U2', { kind: 'STRAND', ref: 'S1', reason: 'DIRECT_SUBJECT' }), unit('U3')], subjects: [], signals: [] });
     expect(result.units[0].subject).toEqual({ kind: 'STRAND', focusCandidateId: F_BOUND, topicThreadId: T_MOVE });
     expect(result.units[1].subject).toEqual({ kind: 'STRAND', focusCandidateId: F_OPEN, topicThreadId: null });
+  });
+});
+
+describe('validateInterpretation: the same matter as an open strand or an earlier open matter (Stage 2 semantic completion)', () => {
+  const EARLIER: InterpretationRequest = { ...REQUEST, earlier: [
+    { ref: 'E1', kind: 'OPEN_MATTER', itemId: 'item-1', text: 'بيفكر يفتح ورشة نجارة.', at: null, strandRef: null, unitIds: ['cu-old-1', 'cu-old-2'] },
+    { ref: 'E2', kind: 'OPEN_MATTER', itemId: 'item-2', text: 'تعبان من الشغل.', at: null, strandRef: 'S1', unitIds: ['cu-p1'] },
+    { ref: 'E3', kind: 'MEMORY', itemId: 'memory-1', text: 'بيحب النجارة.', at: null, strandRef: null, unitIds: [] },
+  ] };
+  const one = (continues: string | null, request: InterpretationRequest = EARLIER) =>
+    valid({ ...GOOD, subjects: [{ ...WORKSHOP_TOPIC, continues }] }, request);
+
+  it('an open strand of this conversation: by its S#, or by the open matter that names it', () => {
+    for (const ref of ['S1', 'E2']) {
+      const result = one(ref);
+      expect(result.subjects[0]).toMatchObject({ continuesFocusCandidateId: F_OPEN, continuesEarlier: null, sameAsThreadId: null });
+    }
+  });
+
+  it('an open matter of an earlier conversation carries its units', () => {
+    expect(one('E1').subjects[0]).toMatchObject({ continuesFocusCandidateId: null, continuesEarlier: { itemId: 'item-1', unitIds: ['cu-old-1', 'cu-old-2'] } });
+  });
+
+  it('a strand that already is a topic makes the subject that topic; a Memory, an unknown ref and nothing at all continue nothing', () => {
+    expect(one('S2').subjects[0]).toMatchObject({ sameAsThreadId: T_MOVE, continuesFocusCandidateId: null, establish: false });
+    for (const ref of ['E3', 'E9', 'T1', null]) {
+      const result = one(ref);
+      expect(result.subjects[0]).toMatchObject({ continuesFocusCandidateId: null, continuesEarlier: null });
+      expect(result.notes.filter((note) => note.code === 'CONTINUES_DROPPED')).toHaveLength(ref === null ? 0 : 1);
+    }
+    expect(one('S1', REQUEST).subjects[0].continuesFocusCandidateId).toBe(F_OPEN);
   });
 });

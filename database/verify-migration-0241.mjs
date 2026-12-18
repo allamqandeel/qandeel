@@ -363,6 +363,9 @@ async function catalogue(report) {
       // ACTIVE) and the reconsideration of a reconciliation item (acts only when RECONCILIATION is ACTIVE). The present path
       // still reads no mode.
       ...((await rows("SELECT to_regprocedure('public.server_read_unit_attribution_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok ? ['public.server_read_unit_attribution_v1'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 semantic completion (0277, 2026-12-18; declared): the read of what a
+      // person told before that is not a topic answers an ACTIVE interpretation only.
+      ...((await rows("SELECT to_regprocedure('public.server_read_interpretation_earlier_v1(uuid,uuid,uuid[])') IS NOT NULL AS ok"))[0].ok ? ['public.server_read_interpretation_earlier_v1'] : []),
       ...((await rows("SELECT to_regprocedure('cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)') IS NOT NULL AS ok"))[0].ok
         ? ['cognition_private.reconsider_reconciliation_v1'] : [])].sort(),
       'a mode change can change only what these functions do');

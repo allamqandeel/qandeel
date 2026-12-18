@@ -864,6 +864,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // or drops one, names a Home, places or establishes anything.
     '0274_intel_semantic_review_01_stage2_discovery_correction_v1.sql',
     '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 semantic completion (0277, 2026-12-18; a declared re-anchor): its ONE
+    // read function READS the focus-to-Thread bindings and the current unit attribution, to answer an open matter only while
+    // it is still no topic. It writes nothing, creates, alters or drops no table, names no Home, places or establishes nothing.
+    '0277_intel_semantic_review_01_stage2_semantic_completion_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

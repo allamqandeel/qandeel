@@ -25,7 +25,7 @@ export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
  * is about to be told has none yet; matters told together stay several), the frozen meaning of TE-02 (two or more units,
  * not "several"), and an open strand judged again on the whole conversation. The schema is unchanged.
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v2';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v3';
 
 /** CA-06 - who owns a piece of evidence. The eight owners of migration 0238, in its order. */
 export const EVIDENCE_OWNERS = Object.freeze(['STATED', 'IMPLIED', 'CONFIRMED', 'DENIED', 'PROPOSED', 'HYPOTHETICAL', 'REPORTED', 'INFERRED'] as const);
@@ -110,6 +110,23 @@ export interface InterpretationTopic {
 }
 
 /** The provisional live reading of a call: a hint, never a fact. */
+/**
+ * Stage 2 semantic completion (P-4 / P-5): what the person told QANDEEL BEFORE these units that is not a topic. An
+ * OPEN_MATTER is a matter consolidation recognised in an open strand (of this conversation: `strandRef`; of an earlier
+ * one: null); a MEMORY is something remembered about the person that the unified retrieval found for the item's words.
+ * Context only: never a unit, never evidence, never an identity the model sees.
+ */
+export interface InterpretationEarlier {
+  readonly ref: string;
+  readonly kind: 'OPEN_MATTER' | 'MEMORY';
+  readonly itemId: string;
+  readonly text: string;
+  readonly at: string | null;
+  readonly strandRef: string | null;
+  /** OPEN_MATTER: the units it rests on (server side only). */
+  readonly unitIds: readonly string[];
+}
+
 export interface InterpretationLiveSubject {
   /** `L1`, `L2`, ... */
   readonly ref: string;
@@ -124,6 +141,7 @@ export interface InterpretationRequest {
   readonly strands: readonly InterpretationStrand[];
   readonly topics: readonly InterpretationTopic[];
   readonly liveSubjects: readonly InterpretationLiveSubject[];
+  readonly earlier?: readonly InterpretationEarlier[];
   /** Set on the ONE bounded re-ask after an answer that was not a usable envelope. */
   readonly reask?: true;
 }
@@ -160,6 +178,8 @@ export interface SubjectReadingProposal {
   readonly ref: string;
   /** `T#`: this subject IS that known topic. */
   readonly sameAs: string | null;
+  /** The open strand (S#) or open matter (E#) this subject is the SAME matter as; null otherwise. */
+  readonly continues?: string | null;
   /** `T#`..: it is one of these, and the conversation does not say which. */
   readonly unsureBetween: readonly string[];
   readonly isTopic: boolean;

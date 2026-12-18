@@ -161,6 +161,13 @@ export function interpretationKnowledge(
       attributed.add(cuId);
       knowledge.push({ kind: 'ATTRIBUTION', threadId, cuId, evidenceRefs });
     }
+    // P-4: the units of an EARLIER conversation's open matter that this subject continues (the same rule: only a unit
+    // that belongs to no topic, from this instant on, never earlier).
+    for (const cuId of subject.continuesEarlier?.unitIds ?? []) {
+      if (itemUnits.has(cuId) || attributed.has(cuId)) continue;
+      attributed.add(cuId);
+      knowledge.push({ kind: 'ATTRIBUTION', threadId, cuId, evidenceRefs });
+    }
   }
   for (const update of validated.topicUpdates) {
     if (update.name !== null) knowledge.push({ kind: 'NAME', threadId: update.threadId, text: update.name, evidenceRefs: update.evidenceRefs });

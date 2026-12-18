@@ -1951,6 +1951,11 @@ jobs:
       # people are untouched; a deleted conversation accepts no new measurement; the one-time backfill is idempotent.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 conversation-deletion measurement erasure (0276) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:conversation-measurement-erasure
+      # INTEL-SEMANTIC-REVIEW-01 Stage 2 semantic completion (0277, P-4 / P-5): the one read of what a person told before that
+      # is not a topic - open matters written by the existing evidence writers (answered while still open, from any
+      # conversation) and the Memories whose ids retrieval found; modes, consent, bar and deletion respected; one negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 2 semantic completion (0277) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-semantic-completion
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

@@ -8,10 +8,11 @@
 // timeout is a bound on a hung call, not a criterion of understanding: it is the longest bound the three judges it replaces
 // had (20 s, the upper limit of the focus judge's own range), tunable in configuration. It never delays the reply: analysis
 // runs after the reply was produced (the durable analysis order, TASK 11).
+// ISR-01 Stage 2 (P-2, Product Owner 2026-12-18): raised to 30 s; the configurable range (1 000 - 60 000) is unchanged.
 import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 import { INTERPRETATION_PROMPT_VERSION, INTERPRETATION_SCHEMA_VERSION } from './interpretation.types';
 
-export const DEFAULT_INTERPRETATION_TIMEOUT_MS = 20_000;
+export const DEFAULT_INTERPRETATION_TIMEOUT_MS = 30_000;
 export const INTERPRETATION_MAX_OUTPUT_TOKENS = 8_192;
 export const INTERPRETATION_MAX_RETRIES = 0 as const;
 

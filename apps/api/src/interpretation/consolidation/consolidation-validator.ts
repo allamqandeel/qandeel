@@ -26,12 +26,12 @@ export const CONSOLIDATION_REJECTION_CODES = Object.freeze([
   'TOPIC_MALFORMED', 'TOPIC_UNKNOWN', 'TOPIC_DUPLICATE', 'NAME_UNUSABLE', 'GIST_UNUSABLE', 'NAME_SENSITIVE_NOT_STATED', 'GIST_SENSITIVE_NOT_STATED',
   'RELATION_DROPPED', 'REATTRIBUTION_MALFORMED', 'REATTRIBUTION_UNIT_UNKNOWN', 'REATTRIBUTION_TARGET_UNKNOWN', 'REATTRIBUTION_DUPLICATE',
   'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING', 'EVIDENCE_NOT_OF_TOPIC',
-  'VERDICT_INVALID', 'VERDICT_WITHOUT_REVISIONS',
+  'VERDICT_INVALID', 'VERDICT_WITHOUT_REVISIONS', 'OPEN_MATTER_MALFORMED', 'OPEN_MATTER_OF_A_TOPIC', 'OPEN_MATTER_DUPLICATE',
 ] as const);
 export type ConsolidationRejectionCode = (typeof CONSOLIDATION_REJECTION_CODES)[number];
 
 export interface ConsolidationRejection {
-  readonly proposal: 'TOPIC' | 'REATTRIBUTION' | 'VERDICT';
+  readonly proposal: 'TOPIC' | 'REATTRIBUTION' | 'VERDICT' | 'OPEN_MATTER';
   readonly ref: string;
   readonly code: ConsolidationRejectionCode;
 }
@@ -51,6 +51,9 @@ export type ConsolidationRevision =
       /** The topic the unit belongs to; null: to NO topic (9.3: written as a `detached` revision of `fromThreadId`). */
       readonly threadId: string | null; readonly evidenceRefs: readonly ConsolidationEvidenceRef[] };
 
+/** P-5: a matter consolidation recognised outside every topic; it rests on the person's own, clearly heard words. */
+export interface ValidatedOpenMatter { readonly gist: string; readonly evidenceRefs: readonly ConsolidationEvidenceRef[] }
+
 export type ValidatedConsolidation =
   | {
       readonly outcome: 'VALID';
@@ -58,6 +61,7 @@ export type ValidatedConsolidation =
       readonly verdict: ReconciliationVerdict | null;
       /** In write order: reattributions first, then each topic's name, gist and relations. */
       readonly revisions: readonly ConsolidationRevision[];
+      readonly openMatters: readonly ValidatedOpenMatter[];
       readonly rejections: readonly ConsolidationRejection[];
       /** How many proposals the answer carried (statements, relations, reattributions, and the verdict when one is due). */
       readonly proposalsTotal: number;
@@ -179,6 +183,29 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
   }
 
   // ---- 3. The verdict (RECONCILIATION only). ----
+  // P-5: open matters. Every unit it rests on belongs to no topic (after the reattributions above), is the person's own
+  // and is not only doubtfully heard; a unit tells ONE matter.
+  const openMatters: ValidatedOpenMatter[] = [];
+  const told = new Set<string>();
+  for (const entry of request.scopeKind === 'RECONCILIATION' || !Array.isArray(proposal.openMatters) ? [] : (proposal.openMatters as readonly unknown[])) {
+    proposalsTotal += 1;
+    if (!isRecord(entry)) { reject('OPEN_MATTER', '?', 'OPEN_MATTER_MALFORMED'); continue; }
+    const cited = evidenceOf(entry.evidence);
+    if (typeof cited === 'string') { reject('OPEN_MATTER', '?', cited); continue; }
+    const evidence = cited.filter((item) => item.unit.speaker === 'USER');
+    const ref = evidence[0]?.unit.ref ?? '?';
+    if (evidence.length === 0) { reject('OPEN_MATTER', ref, 'RESTS_ON_QANDEEL_ONLY'); continue; }
+    if (evidence.some((item) => (topicRefOfUnit.get(item.unit.ref) ?? null) !== null)) { reject('OPEN_MATTER', ref, 'OPEN_MATTER_OF_A_TOPIC'); continue; }
+    if (evidence.some((item) => told.has(item.unit.ref))) { reject('OPEN_MATTER', ref, 'OPEN_MATTER_DUPLICATE'); continue; }
+    const refused = owned(evidence);
+    if (refused !== null) { reject('OPEN_MATTER', ref, refused); continue; }
+    const gist = statementOf(entry.gist, MAX_INTERPRETATION_GIST_CHARS);
+    if (gist === null) { reject('OPEN_MATTER', ref, 'GIST_UNUSABLE'); continue; }
+    if (checkSensitiveInference([gist], personWords).outcome === 'REJECTED') { reject('OPEN_MATTER', ref, 'GIST_SENSITIVE_NOT_STATED'); continue; }
+    for (const item of evidence) told.add(item.unit.ref);
+    openMatters.push({ gist, evidenceRefs: publicRefs(evidence) });
+  }
+
   let revisions: ConsolidationRevision[] = [...reattributions, ...statements];
   let verdict: ReconciliationVerdict | null = null;
   if (request.scopeKind === 'RECONCILIATION') {
@@ -196,5 +223,5 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     }
     if (!REVISING_VERDICTS.includes(verdict)) revisions = [];
   }
-  return { outcome: 'VALID', verdict, revisions, rejections, proposalsTotal };
+  return { outcome: 'VALID', verdict, revisions, openMatters, rejections, proposalsTotal };
 }

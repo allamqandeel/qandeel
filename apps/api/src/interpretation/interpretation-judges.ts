@@ -129,6 +129,27 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
     if (subject.kind === 'STRAND') return subjects.find((entry) => entry.strandFocusCandidateId === subject.focusCandidateId);
     return undefined;
   };
+  // P-3: strands that are ONE matter are read together. The open strand a unit's subject continues: the one the
+  // interpretation names (`continues`), or - when the unit that opens a new subject is itself read as an elaboration or a
+  // correction of an earlier unit - the open strand that earlier unit attends (the reading's own words: an elaboration
+  // goes on with the matter it elaborates). Only strands that are not yet a topic: a known topic is joined through sameAs.
+  const openStrandIds = new Set(request.strands.filter((strand) => strand.topicRef === null).map((strand) => strand.focusCandidateId));
+  const strandIdByRef = new Map(request.strands.map((strand) => [strand.ref, strand.focusCandidateId]));
+  const strandOfEpisodeUnit = new Map<string, string>();
+  for (const prior of request.episode) {
+    const id = prior.strandRef === null ? undefined : strandIdByRef.get(prior.strandRef);
+    if (id !== undefined && openStrandIds.has(id)) strandOfEpisodeUnit.set(prior.cuId, id);
+  }
+  const CONTINUING_REASONS: readonly string[] = ['SUBSTANTIVE_ELABORATION', 'LOCAL_CLARIFICATION_OR_CORRECTION'];
+  const continuedStrandOf = (reading: ValidatedUnitReading): string | null => {
+    const named = subjectOf(reading)?.continuesFocusCandidateId ?? null;
+    if (named !== null) return openStrandIds.has(named) ? named : null;
+    const subject = reading.subject;
+    if (subject.kind !== 'NEW') return null;
+    const opening = units.find((candidate) => candidate.subject.kind === 'NEW' && candidate.subject.subjectRef === subject.subjectRef);
+    if (opening === undefined || opening.replyToCuId === null || !CONTINUING_REASONS.includes(opening.reason)) return null;
+    return strandOfEpisodeUnit.get(opening.replyToCuId) ?? null;
+  };
   /** The known topic the interpretation says the unit is about, if any. */
   const threadOf = (reading: ValidatedUnitReading): string | null => {
     const subject = reading.subject;
@@ -151,6 +172,8 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
     // The topic already has its focus in this conversation: attend that focus, whatever words pointed at it.
     const bound = threadId === null ? undefined : boundStrandByThreadId.get(threadId);
     if (bound !== undefined) return { kind: 'STRAND', focusCandidateId: bound, bind: false };
+    const continued = threadId === null ? continuedStrandOf(reading) : null;
+    if (continued !== null) return { kind: 'STRAND', focusCandidateId: continued, bind: false };
     if (subject.kind === 'STRAND') return { kind: 'STRAND', focusCandidateId: subject.focusCandidateId, bind: threadId !== null };
     const key = itemFocusKey(reading);
     const first = units.find((candidate) => itemFocusKey(candidate) === key) as ValidatedUnitReading;
@@ -307,6 +330,13 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
           (position.get(entry.cuId) ?? -1) > boundary && entry.emergingFocusId !== target && entry.attentionReason !== 'LOCAL_CLARIFICATION_OR_CORRECTION');
         if (!departed) return decline('EST_DECLINED_RETURN_NOT_PROVEN');
         priorEvidence.add(latest);
+      }
+      if (priorEvidence.size === 0 && subject.path === 'TE-02') {
+        // P-3: the units on this focus are this subject's by identity, cited or not (the reasoning of the return boundary
+        // above): what the person said earlier on the strand counts together with this unit.
+        const own = [...sameFocus].filter((cuId) => req.priorCus.find((cu) => cu.cuId === cuId)?.sourceRole === 'USER')
+          .sort((left, right) => (position.get(right) as number) - (position.get(left) as number))[0];
+        if (own !== undefined) priorEvidence.add(own);
       }
       if (priorEvidence.size === 0) return decline('EST_DECLINED_NO_SAME_STRAND_EVIDENCE');
       const evidenceCuIds = [...[...priorEvidence].sort((left, right) => (position.get(left) as number) - (position.get(right) as number)), currentCuId];

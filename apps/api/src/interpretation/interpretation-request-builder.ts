@@ -12,6 +12,7 @@ import type { CurrentCuInput, PriorContext } from '../conversational-focus/conve
 import type { FocusAttentionHistoryEntry } from '../thread-establishment/thread-establishment.types';
 import {
   INTERPRETATION_SCHEMA_VERSION,
+  type InterpretationEarlier,
   type InterpretationLiveSubject,
   type InterpretationPrior,
   type InterpretationRequest,
@@ -37,6 +38,17 @@ export interface InterpretationLiveHint {
   readonly threadId: string | null;
 }
 
+/** What the server read of the person's earlier conversations for one interpretation (0277). */
+export interface InterpretationEarlierItem {
+  readonly kind: 'OPEN_MATTER' | 'MEMORY';
+  readonly itemId: string;
+  /** OPEN_MATTER: the focus of the strand consolidation recognised it in. */
+  readonly focusId: string | null;
+  readonly text: string;
+  readonly at: string | null;
+  readonly unitIds: readonly string[];
+}
+
 export interface InterpretationRequestInput {
   readonly sequence: readonly CurrentCuInput[];
   readonly priorContext: PriorContext;
@@ -45,6 +57,7 @@ export interface InterpretationRequestInput {
   readonly focusThreadBindings: readonly { readonly emergingFocusId: string; readonly threadId: string }[];
   readonly worldTopics: readonly InterpretationWorldTopic[];
   readonly liveSubjects?: readonly InterpretationLiveHint[];
+  readonly earlier?: readonly InterpretationEarlierItem[];
   /** Units of the item whose hearing is known to be uncertain (CA-04). */
   readonly hearingDoubtfulCuIds?: ReadonlySet<string>;
 }
@@ -119,7 +132,16 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
     topicRef: subject.threadId === null ? null : topicRef.get(subject.threadId) ?? null,
   }));
 
-  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects };
+  // Earlier: open matters and found Memories. An open matter of THIS conversation names its strand; one whose strand has
+  // become a topic meanwhile is no longer open and is not shown.
+  const earlier: InterpretationEarlier[] = (input.earlier ?? [])
+    .filter((item) => item.text.trim() !== '' && !(item.focusId !== null && threadOfFocus.has(item.focusId)))
+    .map((item, index) => ({
+      ref: `E${index + 1}`, kind: item.kind, itemId: item.itemId, text: item.text, at: item.at,
+      strandRef: item.focusId === null ? null : strandRef.get(item.focusId) ?? null, unitIds: item.unitIds,
+    }));
+
+  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier };
 }
 
 function unique<T>(values: readonly T[]): T[] {

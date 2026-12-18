@@ -106,13 +106,13 @@ describe('ConsolidationRepository', () => {
   });
 
   const GROUNDED: GroundedRevisionWrite = {
-    item: { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v2', references: [{ cuId: 'cu-1', owner: 'STATED' }] },
+    item: { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v3', references: [{ cuId: 'cu-1', owner: 'STATED' }] },
     statement: 'بيذاكر كل يوم.',
     revision: { revisionId: 'r-1', kind: 'GIST', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T1, basisRevisionId: null, evidenceItemId: 'i-1', sessionId: SESSION,
-      sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v2', model: 'm', reasoningEffort: 'medium' },
+      sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v3', model: 'm', reasoningEffort: 'medium' },
   };
   const ITEM_PAYLOAD = { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1',
-    promptVersion: 'isr-01-consolidation-v2', references: [{ cuId: 'cu-1', owner: 'STATED' }] };
+    promptVersion: 'isr-01-consolidation-v3', references: [{ cuId: 'cu-1', owner: 'STATED' }] };
 
   it('9.4: records the evidence item, its statement and the revision in ONE call, and never through the three separate writers', async () => {
     const applied = repositoryOf([{ outcome: 'APPLIED', reason_code: null }]);

@@ -1235,6 +1235,27 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.understanding.propose).toHaveBeenCalledTimes(1);
    expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
    expect(s.ledger.finish).not.toHaveBeenCalled();});
+  // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18): the same unchanged capture request is sent at most TWICE when it times out.
+  // A TIMEOUT of the recovery run ends the automatic re-sending at the existing durable stage, with deliveries left below the
+  // ceiling (so the audited re-drive of 0224 can still reopen it); every other interruption keeps the 0224 / 0230 recovery.
+  it.each([2,3] as const)('P-1 - a capture request that times out AGAIN in its recovery run at attempt %i is not sent a third time: it ends durably, re-drivable',async attempt=>{
+   const s=arrangeInterrupted('UNDERSTANDING_CAPTURE_PROVIDER',attempt,attempt===3?1:null);s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError('TIMEOUT'));
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+   expect(s.understanding.propose).toHaveBeenCalledTimes(1);
+   expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
+   expect(s.ledger.finish).toHaveBeenCalledTimes(1);
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED',attempt);
+   // Nothing after the capture ran: no later provider was asked on behalf of an execution that ended.
+   expect(providerCalls(s)).toEqual({association:0,intent:0,candidate:0});});
+  it('P-1 - a capture recovery run that fails with UNAVAILABLE (not a timeout) keeps the unchanged recovery: non-ACK, nothing finished',async()=>{
+   const s=arrangeInterrupted('UNDERSTANDING_CAPTURE_PROVIDER',2);s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError('UNAVAILABLE'));
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
+   expect(s.understanding.propose).toHaveBeenCalledTimes(1);
+   expect(s.ledger.finish).not.toHaveBeenCalled();});
+  it('P-1 - the timeout rule belongs to the capture alone: an Intent recovery run that times out keeps the unchanged recovery',async()=>{
+   const s=arrangeInterrupted('INTENT_PROVIDER',2);s.extraction.extract.mockRejectedValue(new HypothesisIntentExtractionProviderError('TIMEOUT'));
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
+   expect(s.ledger.finish).not.toHaveBeenCalled();});
   it.each(['INVALID_STRUCTURED_OUTPUT','PROVIDER_ERROR'] as const)('Task 6 PO-A1 - a typed deterministic Intent failure %s that reaches the dispatcher is never an interruption: quarantined at once',async code=>{
    const s=eligibleRun(setup());s.extraction.extract.mockRejectedValue(new HypothesisIntentExtractionProviderError(code));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);

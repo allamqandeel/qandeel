@@ -28,7 +28,7 @@
 //
 // Nothing here logs. Results carry identifiers, counts and content-free codes, never words.
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { runWithAiUsageAttribution } from '../../ai-usage/ai-usage-attribution';
 import type { CognitionWorkPermit } from '../../cognition/cognition.types';
 import type { BackgroundPermitGate } from '../../live-analysis/background-permits';
@@ -222,6 +222,28 @@ export class ConsolidationWorker {
         heads.set(prepared.revision.threadId, prepared.revision.revisionId);
         applied += 1;
       }
+      // P-5: matters recognised outside every topic. One item per matter, identified by the unit that first tells it, so a
+      // later consolidation of the same units records nothing twice. It establishes nothing: the interpretation is shown
+      // it, and the existing establishment authority decides at a unit the person says.
+      for (const matter of validated.openMatters) {
+        const source = matter.evidenceRefs[0];
+        const references = referencesOf(matter.evidenceRefs);
+        if (source === undefined || references.length === 0) continue;
+        let answer: WriteAnswer;
+        try {
+          answer = await this.deps.store.recordOpenMatter(work.userId, {
+            itemId: openMatterItemId(work.userId, source.cuId), responsibility: 'CONSOLIDATION', itemKind: 'OPEN_MATTER', subjectId: null,
+            sessionId: source.sessionId, sourceCuId: source.cuId, promptVersion: provenance.promptVersion, references,
+          }, matter.gist);
+        } catch {
+          refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+          continue;
+        }
+        if (answer.outcome === 'HELD_OWED') return settle('RETRY', null, applied, refused);
+        if (answer.outcome === 'NOT_ACTIVE') return settle('DISCARDED', null, applied, refused);
+        if (answer.outcome === 'APPLIED') applied += 1;
+        else if (answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY') refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'OPEN_MATTER_NOT_RECORDED'));
+      }
       return settle('DONE', refused.length > 0 ? 'PARTLY_UNDERSTOOD' : applied > 0 ? 'KNOWLEDGE_CHANGED' : 'UNDERSTOOD_NOTHING_NEW', applied, refused);
     } finally {
       await permit.release().catch(() => undefined);
@@ -284,4 +306,10 @@ export class ConsolidationWorker {
       },
     };
   }
+}
+
+/** The one evidence item of an open matter: a stable identity from the person and the unit that first tells it. */
+export function openMatterItemId(userId: string, cuId: string): string {
+  const hex = createHash('sha256').update(`isr-01:open-matter:${userId}:${cuId}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

@@ -180,7 +180,7 @@ describe('readConsolidationProposal', () => {
 describe('the consolidation schema and instructions', () => {
   it('is one fixed strict object with the three keys and the four verdicts', () => {
     const schema = CONSOLIDATION_SCHEMA as { required: string[]; additionalProperties: boolean; properties: Record<string, { anyOf?: { enum?: string[] }[] }> };
-    expect(schema.required).toEqual(['verdict', 'topics', 'reattributions']);
+    expect(schema.required).toEqual(['verdict', 'topics', 'reattributions', 'openMatters']);
     expect(schema.additionalProperties).toBe(false);
     expect(schema.properties.verdict.anyOf?.[0].enum).toEqual(['DURABLE_STANDS', 'LIVE_ADOPTED', 'BOTH_REFINED', 'STILL_OPEN']);
     expect(Object.isFrozen(CONSOLIDATION_SCHEMA)).toBe(true);
@@ -201,7 +201,7 @@ describe('the consolidation role configuration and its lazy binding', () => {
   it('reads the selected brain through the role table, with its own bounds and identities', () => {
     const config = loadConsolidationBrainConfig(DEEPSEEK);
     expect(config).toMatchObject({ provider: 'DEEPSEEK', timeoutMs: DEFAULT_CONSOLIDATION_TIMEOUT_MS, maxOutputTokens: 8_192, maxRetries: 0, promptVersion: CONSOLIDATION_PROMPT_VERSION, schemaVersion: 1 });
-    expect(CONSOLIDATION_PROMPT_VERSION).toBe('isr-01-consolidation-v2');
+    expect(CONSOLIDATION_PROMPT_VERSION).toBe('isr-01-consolidation-v3');
     expect(loadConsolidationBrainConfig({ ...DEEPSEEK, CONSOLIDATION_TIMEOUT_MS: '45000' }).timeoutMs).toBe(45_000);
     for (const bad of ['999', '90001', 'abc', '1.5']) expect(() => loadConsolidationBrainConfig({ ...DEEPSEEK, CONSOLIDATION_TIMEOUT_MS: bad })).toThrow(/CONSOLIDATION_TIMEOUT_MS/u);
   });
@@ -214,7 +214,7 @@ describe('the consolidation role configuration and its lazy binding', () => {
       const a = accounting();
       const binding = brainConsolidationBinding(environment, a)();
       expect(binding.provider).toBeInstanceOf(BrainConsolidationProvider);
-      expect(binding).toMatchObject({ providerName: name, providerModel: loadConsolidationBrainConfig(environment).model, promptVersion: 'isr-01-consolidation-v2' });
+      expect(binding).toMatchObject({ providerName: name, providerModel: loadConsolidationBrainConfig(environment).model, promptVersion: 'isr-01-consolidation-v3' });
       expect(a.track).not.toHaveBeenCalled();
     }
     expect(() => brainConsolidationBinding({ ...DEEPSEEK, NODE_ENV: 'production' }, idle)()).toThrow(/production/u);

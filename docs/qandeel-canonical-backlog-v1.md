@@ -8500,6 +8500,23 @@ Semantic Correction"; local, USD 0.00):* the item stays `DEFERRED — OWNED`; th
   command proved its executed architecture, modes, provider roles and spending guard; a topic-only evaluation profile
   exists and never substitutes for an integrated run.
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 semantic completion (2026-12-18, the Product Owner's "Stage 2 Semantic
+Completion"; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2f; local, USD 0.00, not pushed):*
+
+- **(g) Answered in part, by a controlled amendment:** consolidation recognises a matter outside every topic and
+  records it through the existing evidence writers; the topic is established by the existing authority at the
+  person's next unit about it. **Still open:** a matter the person never mentions again does not become a topic
+  (establishing after the fact touches historical Replay, D-3).
+- **(h) Answered:** strands that are one matter are read together within a conversation, and across conversations
+  through open matters and retrieval-found Memories (migration `0277`, one read function). A strand still cannot be
+  divided (Stage 3).
+- **Evidence sufficiency** is a judgement of meaning, not a count of units (amendment to CA-02 / FIX-01 step 4).
+- **(i) Unchanged and owed (D-4)**, with D-3, D-5 and D-7.
+- **New, open:** a Memory capture that times out twice is quarantined and is reopened only by the operator's audited
+  re-drive; a written exchange analysed inside the request (hand-off not landed) has no foreground deadline around the
+  interpretation (worst case 60 s). Both are to be settled before activation.
+- **Effect unproven** until a paid re-evaluation; the item stays `DEFERRED — OWNED`.
+
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 
 - **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block

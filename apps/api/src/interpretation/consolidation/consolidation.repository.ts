@@ -35,7 +35,7 @@ export interface EvidenceItemWrite {
   readonly itemId: string;
   readonly responsibility: 'CONSOLIDATION' | 'RECONCILIATION';
   readonly itemKind: string;
-  readonly subjectId: string;
+  readonly subjectId: string | null;
   readonly sessionId: string;
   readonly sourceCuId: string;
   readonly promptVersion: string;
@@ -99,6 +99,8 @@ export interface ConsolidationStore {
   readHeads(userId: string, sessionId: string | null): Promise<Map<string, string | null>>;
   recordGroundedRevision(userId: string, write: GroundedRevisionWrite): Promise<WriteAnswer>;
   decideReconciliation(userId: string, itemId: string, claimToken: string, decision: ReconciliationDecision): Promise<WriteAnswer>;
+  /** P-5: an open matter, written by the two EXISTING evidence writers (0238 item, 0270 statement). */
+  recordOpenMatter(userId: string, item: EvidenceItemWrite, statement: string): Promise<WriteAnswer>;
   settle(work: ConsolidationWork, claimToken: string, outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null): Promise<string>;
 }
 
@@ -229,6 +231,18 @@ export class ConsolidationRepository implements ConsolidationStore {
    * the queue (OPEN) and what ended, including the two ends the reconsideration gives (SUPERSEDED, UNRESOLVED). Content-
    * free counts: nothing ends unseen. An answer that cannot be read is no rows.
    */
+  async recordOpenMatter(userId: string, item: EvidenceItemWrite, statement: string): Promise<WriteAnswer> {
+    const answer = answerOf(await this.serviceApi.rpc<unknown>('server_record_evidence_item_v1', { p_user_id: userId, p_item: itemPayload(item) }));
+    if (answer.outcome !== 'APPLIED') return answer;
+    try {
+      const recorded = await this.serviceApi.rpc<unknown>('server_record_evidence_statement_v1', { p_user_id: userId, p_item_id: item.itemId, p_statement: statement });
+      return recorded === 'RECORDED' ? answer : { outcome: 'NO_CHANGE', reasonCode: typeof recorded === 'string' && CODE.test(recorded) ? recorded : null };
+    } catch {
+      // The matter already carries its statement (statements are immutable): it stands as first told.
+      return { outcome: 'NO_CHANGE', reasonCode: null };
+    }
+  }
+
   async reconciliationBacklog(userId: string): Promise<ReconciliationBacklogRow[]> {
     const rows = await this.serviceApi.rpc<unknown>('server_reconciliation_backlog_v1', { p_user_id: userId });
     return (Array.isArray(rows) ? rows : []).flatMap((row) => {

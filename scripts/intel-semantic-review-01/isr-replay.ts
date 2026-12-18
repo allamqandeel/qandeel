@@ -109,6 +109,9 @@ Object.assign(process.env, {
 // ------------------------------------------------------------------------------------------------ provider requests by role
 interface Call { n: number | null; role: string; conversation: string | null; turn: string | null; at: number; bytes: number; refusedByCeiling?: true }
 const calls: Call[] = [];
+// P-6: how many units the application's own provider requests SHOWED as doubtfully heard (`hearingDoubtful: true` in the
+// request the product built; a count per role, never a word). Read from the request, so it is what the model was given.
+const shownDoubtful: Record<string, number> = {};
 const turnScope = new AsyncLocalStorage<{ conversation: string; turn: string }>();
 const spentUsd = (): number => {
   const attempts = new Map(guard.spend().attempts.map((a) => [a.n, a]));
@@ -125,6 +128,8 @@ function installProviderTagger(): void {
     // The brief QANDEEL replied from, per turn (outside the repository): the baseline of same-conversation knowledge (A1-K1).
     if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, input: body?.input ?? null, instructions: body?.instructions ?? null }) + '\n');
     const role = url.endsWith('/v1/embeddings') ? (scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
+    const doubtfulShown = (String(init.body ?? '').match(/hearingDoubtful\\*"\s*:\s*true/gu) ?? []).length;
+    if (doubtfulShown > 0) shownDoubtful[role] = (shownDoubtful[role] ?? 0) + doubtfulShown;
     if (spentUsd() >= CEILING_USD) {
       calls.push({ n: null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: 0, refusedByCeiling: true });
       log(`CEILING: run spend USD ${spentUsd().toFixed(6)} >= ${CEILING_USD}; ${role} refused`);
@@ -207,8 +212,54 @@ async function waitSettled(emu: PostgrestEmulator, user: string, label: string, 
 // uncertain tokens are computed by the PRODUCTION classifier (classifyVoiceNote). Then the PRODUCTION commit
 // (VoiceNotesService.commitTurn: server_commit_voice_note_turn_v1, the voice source with its band, the unchanged
 // Orchestrator with modality VOICE_NOTE and the semantic establishment) runs. Not exercised, because they are not cognition:
-// the upload, the storage of the audio and the provider job. A turn inside a CALL is not yet replayed through the live call
-// path; it is replayed as a written turn and recorded as such (modalityApproximation), never presented as a call.
+// the upload, the storage of the audio and the provider job.
+//
+// A turn inside a CALL (P-6, Product Owner 2026-12-18: "Preserve genuine word-confidence evidence in the evaluation harness.
+// Do not fabricate confidence values or introduce case-specific corrections."). The live call path (the connection, the
+// realtime recogniser, the call's reply and its analysis worker) is NOT replayed here, and a WRITTEN turn can carry no
+// hearing: the product records a hearing map only for a turn that has a voice source (0239
+// server_record_heard_word_map_v1: a Voice Note recording, or a committed LIVE_CALL_SPEECH turn), and summarises hearing
+// only for units whose modality is heard speech. So, under ISR_STAGE2=active, a call turn whose case file carries its own
+// recogniser words enters at the SAME recognition boundary as a voice message: its words and THEIR confidences (the case's
+// values, unchanged; none is invented, defaulted or corrected) become a READY note, the PRODUCTION builder builds the
+// hearing map, the PRODUCTION server function records it and the PRODUCTION commit runs. Which units are doubtful is then
+// decided by the product alone (UNIT_HEARING_V1: 0239 / 0272 / 0275) - this file holds no threshold and no rule of its own.
+// It is recorded as what it is (modalityApproximation CALL_TURN_AS_VOICE_MESSAGE_WITH_RECOGNISER_CONFIDENCE): the units are
+// VOICE_NOTE units and the reply is a voice message's, never presented as a call. A call turn with no usable words of its
+// own, or a LEGACY replay (baseline B-0 stays what it ran; nothing reads hearing there), is replayed as a written turn as
+// before (CALL_TURN_AS_WRITTEN, with the reason code) and carries no confidence at all.
+export const CALL_AS_WRITTEN = 'CALL_TURN_AS_WRITTEN';
+export const CALL_AS_HEARD = 'CALL_TURN_AS_VOICE_MESSAGE_WITH_RECOGNISER_CONFIDENCE';
+export const CALL_AS_HEARD_NO_MAP = 'CALL_TURN_AS_VOICE_MESSAGE_HEARING_MAP_NOT_RECORDED';
+/** The case's recogniser words as the product's RecognizedWord. Only the word clock is the harness's (a case has no audio). */
+function recognisedWords(turn: ReplayTurn): { words: Json[]; clock: number } {
+  let clock = 0;
+  const words = (turn.asr?.words ?? []).map((x) => {
+    const startMs = x.startMs ?? clock; const endMs = x.endMs ?? startMs + 120 + 70 * [...x.w].length; clock = endMs + 80;
+    return { text: x.w, confidence: x.c, startMs, endMs };
+  });
+  return { words, clock };
+}
+/**
+ * Whether a call turn can be delivered with its own word confidences: every reason is about the turn's SHAPE (never a case
+ * id, a word or a value judged here), and the two product functions answer for the rest (the classifier and the map builder).
+ */
+async function callDeliveryOf(turn: ReplayTurn): Promise<{ heard: true } | { heard: false; reason: string }> {
+  if (STAGE2 !== 'active') return { heard: false, reason: 'LEGACY_ARCHITECTURE' };
+  const given = turn.asr?.words;
+  if (!Array.isArray(given) || given.length === 0) return { heard: false, reason: 'NO_RECOGNISER_WORDS' };
+  if (given.some((x) => typeof x?.w !== 'string' || x.w.trim() === '')) return { heard: false, reason: 'RECOGNISER_WORDS_UNREADABLE' };
+  if (given.some((x) => typeof x.c !== 'number' || !(x.c >= 0 && x.c <= 1))) return { heard: false, reason: 'WORD_WITHOUT_CONFIDENCE' };
+  const { classifyVoiceNote } = await import('../../apps/api/src/voice/asr-confidence/asr-confidence');
+  const { buildHeardWordMap } = await import('../../apps/api/src/voice/asr-confidence/heard-word-map');
+  const { DEFAULT_ASR_BAND_THRESHOLDS } = await import('../../apps/api/src/voice/asr-confidence/asr-confidence');
+  const { words } = recognisedWords(turn);
+  const classified = classifyVoiceNote(words) as Json;
+  if (classified.kind !== 'TRANSCRIBED') return { heard: false, reason: `CLASSIFIER_${classified.kind}` };
+  if (classified.text !== turn.text) return { heard: false, reason: 'WORDS_ARE_NOT_THE_TURN_TEXT' };
+  const built = buildHeardWordMap(classified.text, [{ text: classified.text, words }], DEFAULT_ASR_BAND_THRESHOLDS.high) as Json;
+  return built.kind === 'MAP' ? { heard: true } : { heard: false, reason: `NO_MAP_${built.reason}` };
+}
 async function enableVoiceNotes(emu: PostgrestEmulator, user: string): Promise<void> {
   await emu.owner(`UPDATE voice_private.voice_launch_capability_states SET feature_flag_state = 'ENABLED', launch_requirements_state = 'WAIVED_BY_AUTHORIZED_GOVERNANCE'
     WHERE capability_scope = 'PERSONAL_VOICE_NOTE'`);
@@ -218,11 +269,8 @@ async function enableVoiceNotes(emu: PostgrestEmulator, user: string): Promise<v
 }
 async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: string, turn: ReplayTurn): Promise<{ recordingId: string; band: string; uncertain: number; durationMs: number; heardMap?: string }> {
   const { classifyVoiceNote } = await import('../../apps/api/src/voice/asr-confidence/asr-confidence');
-  let clock = 0;
-  const words = (turn.asr?.words ?? []).map((x) => {
-    const startMs = x.startMs ?? clock; const endMs = x.endMs ?? startMs + 120 + 70 * [...x.w].length; clock = endMs + 80;
-    return { text: x.w, confidence: x.c, startMs, endMs };
-  });
+  // eslint-disable-next-line prefer-const
+  let { words, clock } = recognisedWords(turn);
   const recorded = turn.asr?.recorded;
   const classified = (recorded ? { kind: 'TRANSCRIBED', text: turn.text, band: recorded.band, uncertainTokens: recorded.uncertainTokens } : classifyVoiceNote(words)) as Json;
   if (recorded) clock = recorded.durationMs;
@@ -363,6 +411,12 @@ async function understanding(emu: PostgrestEmulator, user: string): Promise<Json
     executions: await q('SELECT state, current_stage, count(*)::int AS n FROM public.post_response_intelligence_executions WHERE user_id = $1 GROUP BY 1, 2'),
     // Every responsibility mode the run database holds for the person (LEGACY runs included): what the preflight asserts.
     activationModes: await q('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 ORDER BY responsibility').catch(() => []),
+    // P-6: the product's own hearing records (numbers and ids only): the maps it recorded, and its per-unit summary
+    // (UNIT_HEARING_V1). A unit is hearing-doubtful by the product's own test (0272 / 0275: doubtful_count > 0).
+    hearingMaps: await q('SELECT source_kind, count(*)::int AS n FROM cognition_private.heard_word_maps WHERE user_id = $1 GROUP BY 1 ORDER BY 1').catch((e: Json) => [{ error: String(e?.message ?? e).split('\n')[0] }]),
+    unitHearing: await q(`SELECT h.unit_id, h.source_turn_id, h.source_modality, h.rule_version, h.word_count, h.scored_word_count, h.doubtful_count, h.high_impact_doubtful_count,
+        h.doubtful_count > 0 AS hearing_doubtful FROM cognition_private.unit_hearing_confidences h JOIN public.conversation_units u ON u.id = h.unit_id
+       WHERE h.user_id = $1 ORDER BY u.session_id, u.session_position`).catch((e: Json) => [{ error: String(e?.message ?? e).split('\n')[0] }]),
     diagnostics: await q('SELECT path, failure_class, count(*)::int AS n FROM voice_private.semantic_analysis_diagnostics WHERE user_id = $1 GROUP BY 1, 2').catch(() => []),
   };
 }
@@ -402,16 +456,18 @@ async function main(): Promise<void> {
   const episodeCloses: Json[] = [];
   const turns: Json[] = []; const replies: Json[] = [];
   const settleEach = theCase.settleEachTurn !== false;
-  let skippedSpoken = 0; let callAsText = 0; let voiceNotes = 0;
-  if (theCase.conversations.some((cv) => cv.turns.some((t) => t.modality === 'SPOKEN_NOTE'))) await enableVoiceNotes(c.emu, user);
+  let skippedSpoken = 0; let voiceNotes = 0;
+  if (theCase.conversations.some((cv) => cv.turns.some((t) => t.modality === 'SPOKEN_NOTE' || (t.modality === 'SPOKEN_CALL' && STAGE2 === 'active')))) await enableVoiceNotes(c.emu, user);
   for (const conversation of theCase.conversations) {
     const session: Json = await c.conversations.createSession(user, userToken(user));
     for (const turn of conversation.turns) {
       if (turn.modality === 'SPOKEN') { skippedSpoken += 1; continue; }
-      const asNote = turn.modality === 'SPOKEN_NOTE';
-      if (turn.modality === 'SPOKEN_CALL') callAsText += 1;
+      // P-6: a call turn with its own recogniser words is delivered at the recognition boundary (see "spoken turns").
+      const callDelivery = turn.modality === 'SPOKEN_CALL' ? await callDeliveryOf(turn) : null;
+      const asNote = turn.modality === 'SPOKEN_NOTE' || callDelivery?.heard === true;
       const t0 = Date.now();
-      const rec: Json = { conversation: conversation.id, turn: turn.id, session: session.id, chars: turn.text.length, startedAt: t0, modality: turn.modality ?? 'TEXT', ...(turn.modality === 'SPOKEN_CALL' ? { modalityApproximation: 'CALL_TURN_AS_WRITTEN' } : {}) };
+      const rec: Json = { conversation: conversation.id, turn: turn.id, session: session.id, chars: turn.text.length, startedAt: t0, modality: turn.modality ?? 'TEXT',
+        ...(callDelivery === null ? {} : callDelivery.heard ? { modalityApproximation: CALL_AS_HEARD, wordConfidences: turn.asr?.words?.length ?? 0 } : { modalityApproximation: CALL_AS_WRITTEN, asWrittenReason: callDelivery.reason }) };
       // The product's turn admission bound (0131: 40 admissions per rolling 10 minutes per person) refuses a turn BEFORE any
       // provider request; a replay faster than a person meets it, so a refused admission is waited out and retried (the
       // wait is recorded). Any other failure, or a refusal after a provider request was made for the turn, is final.
@@ -421,7 +477,9 @@ async function main(): Promise<void> {
           const result: Json = await turnScope.run({ conversation: conversation.id, turn: turn.id }, async () => {
             if (!asNote) return c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, theCase.timeZone);
             const note = rec.voiceNote ?? (rec.voiceNote = await injectVoiceNote(c.emu, user, session.id, turn));
-            voiceNotes += attempt === 1 ? 1 : 0;
+            // The product did not record the map (its own refusal): the turn still commits as heard speech, with no per-unit hearing, and says so.
+            if (callDelivery?.heard === true && note.heardMap !== 'RECORDED') { rec.modalityApproximation = CALL_AS_HEARD_NO_MAP; delete rec.wordConfidences; }
+            voiceNotes += attempt === 1 && turn.modality === 'SPOKEN_NOTE' ? 1 : 0;
             return c.notes.commitTurn(user, userToken(user), note.recordingId, false);
           });
           rec.userTurnId = result?.userTurn?.id ?? null; rec.assistantTurnId = result?.assistantTurn?.id ?? null;
@@ -431,7 +489,8 @@ async function main(): Promise<void> {
           break;
         } catch (error) {
           rec.error = `${(error as Json)?.name ?? 'Error'}: ${String((error as Json)?.message ?? error).slice(0, 240)}`;
-          const admissionRefused = /status (?:400|429)/u.test(rec.error) && calls.length === callsBefore;
+          // A voice message's commit answers the SAME admission bound as the application's own 429 (TURN_ADMISSION_LIMITED), not a Data API status.
+          const admissionRefused = (/status (?:400|429)/u.test(rec.error) || (asNote && (error as Json)?.getStatus?.() === 429)) && calls.length === callsBefore;
           if (!admissionRefused || attempt >= 30) break;
           rec.admissionWaits = attempt;
           log(`${conversation.id}/${turn.id}: admission refused (no provider request); waiting 30 s (${attempt})`);
@@ -465,6 +524,25 @@ async function main(): Promise<void> {
   }
   const usd = rows.reduce((s, r) => s + Number(r.usd ?? 0), 0);
   const replayed = turns.filter((t) => !t.error).length;
+  // P-6: how the call turns were delivered, how many turns carried the case's own word confidences into the product (a
+  // hearing map the PRODUCT recorded), and how many units the PRODUCT marked hearing-doubtful. Counts and codes only.
+  const callRecs = turns.filter((t) => t.modality === 'SPOKEN_CALL');
+  const approx = (value: string) => callRecs.filter((t) => t.modalityApproximation === value).length;
+  const asWrittenReasons: Record<string, number> = {};
+  for (const t of callRecs) if (t.asWrittenReason) asWrittenReasons[t.asWrittenReason] = (asWrittenReasons[t.asWrittenReason] ?? 0) + 1;
+  const unitHearing: Json[] = Array.isArray(understood.unitHearing) && !understood.unitHearing[0]?.error ? understood.unitHearing : [];
+  const heardUnitsOf = (modality: string) => (understood.units as Json[]).filter((u) => u.source_role === 'USER' && u.source_modality === modality).length;
+  const hearing = {
+    rule: 'UNIT_HEARING_V1 (the product\'s; no threshold or rule of the harness)',
+    turnsCarryingWordConfidence: turns.filter((t) => t.voiceNote?.heardMap === 'RECORDED').length,
+    callTurnsCarryingWordConfidence: approx(CALL_AS_HEARD), voiceNotesCarryingWordConfidence: turns.filter((t) => t.modality === 'SPOKEN_NOTE' && t.voiceNote?.heardMap === 'RECORDED').length,
+    hearingMapsRecorded: Array.isArray(understood.hearingMaps) ? understood.hearingMaps : [],
+    personUnits: (understood.units as Json[]).filter((u) => u.source_role === 'USER').length,
+    personUnitsByModality: { TEXT: heardUnitsOf('TEXT'), VOICE_NOTE: heardUnitsOf('VOICE_NOTE'), LIVE_CALL_SPEECH: heardUnitsOf('LIVE_CALL_SPEECH') },
+    unitsWithHearingSummary: unitHearing.length,
+    hearingDoubtfulUnits: unitHearing.filter((h) => h.hearing_doubtful === true).length,
+    doubtfulUnitsShownToProviderByRole: shownDoubtful,
+  };
   // A disabled role that issued (or tried) a request: the profile did not hold, and the run says so and fails.
   const violations = (PROFILE_LIB.disabledRoles(PROFILE) as string[]).filter((role) => byRole[role] !== undefined);
   const blocked: Record<string, number> = {};
@@ -475,7 +553,9 @@ async function main(): Promise<void> {
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
     ...(silence !== null ? { episodeClose: { how: 'REAL_SILENCE_THEN_APPLICATION_OFFER', ...silence, silenceSetByHarness: EPISODE_SILENCE_MS !== null, conversations: episodeCloses } } : {}),
-    turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: callAsText,
+    turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: approx(CALL_AS_WRITTEN),
+    callTurns: { total: callRecs.length, [CALL_AS_WRITTEN]: approx(CALL_AS_WRITTEN), [CALL_AS_HEARD]: approx(CALL_AS_HEARD), [CALL_AS_HEARD_NO_MAP]: approx(CALL_AS_HEARD_NO_MAP), asWrittenReasons },
+    callTurnsWithRecogniserConfidence: approx(CALL_AS_HEARD), hearing,
     finalSettleMs, usd, usdPerReplayedTurn: replayed ? usd / replayed : null, byRole, guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`done: ${replayed}/${turns.length} turns, USD ${usd.toFixed(6)} (guard cumulative ${guard!.spend().settledUsd.toFixed(6)})`);
   await c.app.close();

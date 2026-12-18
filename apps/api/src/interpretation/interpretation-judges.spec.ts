@@ -396,3 +396,28 @@ describe('interpretationJudges: whole walks through the real chain', () => {
     expect([walked.repairs, walked.holds]).toEqual([[], []]);
   });
 });
+
+describe('interpretationJudges: strands that are ONE matter are read together (Stage 2 semantic completion, P-3)', () => {
+  it('a new subject the interpretation says CONTINUES an open strand attends that strand, and the two units together establish it', async () => {
+    const req = strandRequest(units('والشقة الجديدة دي بقى إيجارها غالي أوي عليا'), false);
+    const walked = await walkItem(req, answer([about('U1', 'NEW', 'N1', 'الشقه الجديده')],
+      [subject('N1', { continues: 'S1', isTopic: true, path: 'TE-02', evidence: ['P1', 'U1'], name: 'النقل للشقة الجديدة', gist: 'النقل لشقة جديدة متعب وإيجارها غالي.' })]), strandContext(false));
+    expect(walked.attention).toEqual(['ATTEND_EXISTING_FOCUS']);
+    expect(walked.threads).toEqual([T_MOVE]);
+    expect(walked.declines).toEqual([]);
+  });
+
+  it('a new subject opened by a unit read as an ELABORATION of a unit on an open strand goes on with that strand, unnamed', async () => {
+    const req = strandRequest(units('أصل العفش كله لسه متكرتن'), false);
+    const walked = await walkItem(req, answer([about('U1', 'NEW', 'N1', 'العفش', { position: 'FOLLOW_UP', replyTo: 'P1', subject: { kind: 'NEW', ref: 'N1', reason: 'SUBSTANTIVE_ELABORATION', quote: 'العفش', owner: 'STATED' } })],
+      [subject('N1')]), strandContext(false));
+    expect(walked.attention).toEqual(['ATTEND_EXISTING_FOCUS']);
+    expect(walked.threads).toEqual([null]);
+  });
+
+  it('an unrelated matter is NOT forced onto the open strand: it starts its own', async () => {
+    const req = strandRequest(units('عايز أحكيلك عن كورس الرسم اللي بدأته'), false);
+    const walked = await walkItem(req, answer([about('U1', 'NEW', 'N1', 'كورس الرسم')], [subject('N1')]), strandContext(false));
+    expect(walked.attention).toEqual(['START_NEW_FOCUS']);
+  });
+});

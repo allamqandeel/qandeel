@@ -14,7 +14,7 @@ import type { CognitiveOutcome, EvidenceOwner, KnowledgeSignal } from '../interp
 
 export const CONSOLIDATION_SCHEMA_VERSION = 1 as const;
 /** v2 (0275): the units carry `hearingDoubtful`; a reconsidered reconciliation carries its later units. */
-export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v2';
+export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v3';
 
 export const CONSOLIDATION_SCOPE_KINDS = Object.freeze(['TOPIC', 'ITEM', 'EPISODE', 'RECONCILIATION'] as const);
 export type ConsolidationScopeKind = (typeof CONSOLIDATION_SCOPE_KINDS)[number];
@@ -155,7 +155,13 @@ export interface ReattributionProposal {
   readonly to: string;
   readonly evidence: readonly EvidenceCitationProposal[];
 }
+/** P-5: a matter of the person's own life these units hold that belongs to no known topic. */
+export interface OpenMatterProposal {
+  readonly gist: string;
+  readonly evidence: readonly EvidenceCitationProposal[];
+}
 export interface ConsolidationProposal {
+  readonly openMatters?: readonly OpenMatterProposal[];
   /** RECONCILIATION only; null otherwise. */
   readonly verdict: ReconciliationVerdict | null;
   readonly topics: readonly TopicConsolidationProposal[];

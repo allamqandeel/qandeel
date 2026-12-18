@@ -16,6 +16,7 @@ import type { FocusAttentionHistoryEntry } from '../thread-establishment/thread-
 import type { InterpretationBinding, InterpretationBindingFactory } from './interpretation-binding';
 import {
   buildInterpretationRequest,
+  type InterpretationEarlierItem,
   type InterpretationLiveHint,
   type InterpretationWorldTopic,
 } from './interpretation-request-builder';
@@ -61,7 +62,7 @@ export interface InterpretationGate {
   recordFailure(userId: string, failure: CognitiveFailure, cause?: unknown): Promise<unknown>;
 }
 export interface InterpretationRetrieval {
-  search(request: { userId: string; turnId: string; responsibility: string; text: string; limit: number; kinds?: readonly 'TOPIC_NAME_GIST'[]; anchorSessionId?: string | null }): Promise<{
+  search(request: { userId: string; turnId: string; responsibility: string; text: string; limit: number; kinds?: readonly ('TOPIC_NAME_GIST' | 'MEMORY_ITEM')[]; anchorSessionId?: string | null }): Promise<{
     readonly state: string;
     readonly candidates: readonly { readonly kind: string; readonly itemId: string; readonly stages: readonly string[] }[];
   }>;
@@ -155,6 +156,40 @@ export class InterpretationRuntime {
   }
 
   /**
+   * Stage 2 semantic completion (P-4 / P-5): what the person told QANDEEL before that is not a topic. EVERY open matter
+   * consolidation recognised (no age cutoff, no count: the database answers all that are still open), and the Memories
+   * the unified retrieval FOUND for the item's own words (its own relevance cut decides; retrieval finds, it never
+   * establishes). The database applies consent, the bar and the activation mode. A read that does not land shows the
+   * interpretation nothing earlier - never an error of the item.
+   */
+  async earlier(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<InterpretationEarlierItem[]> {
+    const memoryIds: string[] = [];
+    if (this.retrieval !== null && input.text.trim() !== '') {
+      try {
+        const result = await this.retrieval.search({
+          userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
+          kinds: ['MEMORY_ITEM'], anchorSessionId: input.sessionId,
+        });
+        for (const candidate of result.candidates) if (candidate.kind === 'MEMORY_ITEM' && !memoryIds.includes(candidate.itemId)) memoryIds.push(candidate.itemId);
+      } catch {
+        // Retrieval is a finder, never a gate.
+      }
+    }
+    try {
+      const rows = await this.serviceApi.rpc<{ kind: string; item_id: string; focus_id: string | null; content: string; item_at: string | null; unit_ids: string[] | null }[]>(
+        'server_read_interpretation_earlier_v1', { p_user_id: input.userId, p_session_id: input.sessionId, p_memory_ids: memoryIds });
+      return (Array.isArray(rows) ? rows : [])
+        .filter((row) => (row.kind === 'OPEN_MATTER' || row.kind === 'MEMORY') && typeof row.content === 'string')
+        .map((row) => ({
+          kind: row.kind as 'OPEN_MATTER' | 'MEMORY', itemId: row.item_id, focusId: row.focus_id ?? null, text: row.content,
+          at: row.item_at ?? null, unitIds: Array.isArray(row.unit_ids) ? row.unit_ids : [],
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
    * WP2.1 / WP2.3: the provisional live reading of the call turn under interpretation - what the live attention held
    * open or settled up to that turn, never anything heard after it (the database bounds it by the turn; 0271). A hint,
    * never a fact: the interpretation may agree, refine or ignore it. No call, or a read that does not land: no hint.
@@ -220,6 +255,7 @@ export class InterpretationRuntime {
     const request = buildInterpretationRequest({
       sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
       focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
+      earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text }),
     });
     const started = Date.now();
     let validated = validateInterpretation(await binding.provider.interpret(request), request);
