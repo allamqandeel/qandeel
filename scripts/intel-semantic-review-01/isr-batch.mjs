@@ -102,6 +102,8 @@ const queues = Array.from({ length: lanes }, () => []); const load = Array(lanes
 for (const c of todo) { const i = load.indexOf(Math.min(...load)); queues[i].push(c); load[i] += c.turns; }
 
 const results = [];
+const QUOTA_STOP = join(REPORTS, 'spend', 'PROVIDER_QUOTA_EXHAUSTED.json');
+if (paid && existsSync(QUOTA_STOP)) stop('the provider quota stop is set (spend\PROVIDER_QUOTA_EXHAUSTED.json); remove it once the quota is restored');
 const runOne = (lane, c) => new Promise((res) => {
   const a = [join(HERE, 'isr-launch.mjs'), paid ? '--paid' : '--simulated', `--case=${c.f}`, `--ceiling-usd=${args['case-ceiling-usd']}`, `--template=${args.template}`, `--out-root=${outRoot}`];
   if (args['db-port']) a.push(`--db-port=${args['db-port']}`);
@@ -124,6 +126,7 @@ const runOne = (lane, c) => new Promise((res) => {
 });
 await Promise.all(queues.map(async (q, i) => {
   for (const c of q) {
+    if (paid && existsSync(QUOTA_STOP)) { say(`lane ${i + 1}: PROVIDER QUOTA EXHAUSTED; the evaluation stops, no further case is started`); break; }
     const code = await runOne(i + 1, c);
     if (code === 2) { say(`lane ${i + 1}: the launcher refused; the lane stops`); break; }
   }
