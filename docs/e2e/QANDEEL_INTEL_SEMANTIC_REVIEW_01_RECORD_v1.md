@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 2 FOCUSED COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2g; consolidation establishes a discovered topic without hindsight, automatic episode consolidation, capture and inline recovery, relevance-bounded earlier context; migration 0278; D-2 / D-3 / D-4 delivered, D-5 backfill verified present, D-7 preserved; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 SEMANTIC COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2f; P-1 … P-6, migration 0277, USD 0.00; free proofs only, effect unproven until a paid re-evaluation; D-3 / D-4 / D-5 / D-7 owed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 TARGETED RE-EVALUATION COMPLETED (2026-12-18; §2e; integrated discovery 9 of 10, one duplicate, longitudinal 3 of 4; semantic acceptance pending with the Product Owner) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0278`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 BLOCKING DEFECT CORRECTED LOCALLY (2026-12-18; §2h; a consolidation-established topic bound later in its own conversation no longer blocks analysis; ld-01 duplication diagnosed as decision variability; runner deadline and order fixed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 FOCUSED COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2g; consolidation establishes a discovered topic without hindsight, automatic episode consolidation, capture and inline recovery, relevance-bounded earlier context; migration 0278; D-2 / D-3 / D-4 delivered, D-5 backfill verified present, D-7 preserved; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 SEMANTIC COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2f; P-1 … P-6, migration 0277, USD 0.00; free proofs only, effect unproven until a paid re-evaluation; D-3 / D-4 / D-5 / D-7 owed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 TARGETED RE-EVALUATION COMPLETED (2026-12-18; §2e; integrated discovery 9 of 10, one duplicate, longitudinal 3 of 4; semantic acceptance pending with the Product Owner) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0278`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -481,6 +481,54 @@ untouched.
 - A consolidated topic needs at least one resolved reference of the person in its units for its dossier; without one it
   is refused and the matter stays open.
 
+## 2h. Stage 2 blocking defect and the paid re-evaluation (2026-12-18; the Product Owner's "Stage 2 Blocking Defect Only")
+
+**Authority.** The Product Owner's directive "Stage 2 Blocking Defect Only": fix the blocking runtime defect the paid run
+found, diagnose the `ld-01` duplication from existing records, fix the runner's ineffective deadline and case order,
+rerun `ad-067` only inside the remaining USD 0.4796, then stop. No further corrective round is opened by this record.
+
+### First paid lane (`s2f-pri`, head `e671b3aa`, preflight 16 of 16; USD 0.1229)
+
+`ld-01` completed (integrated, Stage 2 active; USD 0.1074). Deterministic score against the previous round (§2e):
+discovery 75 % → 100 %, attribution 73.5 % → 100 %, returns 100 % → 100 %, false topics 0 % → 0 %, duplicates 0 % →
+42.9 % (7 topics for 4 reference topics). `ad-067` did not complete (USD 0.0155 before the stop): see the defect.
+
+### The blocking defect (corrected in `0278`)
+
+A topic established by consolidation **while its conversation was still going on** was then bound by the person's next
+turn (`ACTIVATE_EXISTING_IN_SESSION`). 0070's completeness judged that unit's batch `PARTIAL` for ever, so the analysis
+was abandoned (`INCOMPLETE_FULL_SEMANTIC_CAPTURE`) and every later analysis of the person was refused
+(`INCOMPLETE_PRIOR_THREAD_HISTORY`). Three conditions written for a topic that always has a founding unit:
+
+- the binding episode's identity evidence was read as every dossier row of the topic in the conversation; it now reads
+  the rows of the episode's own kind (the consolidation's `ESTABLISHMENT` rows are not the binding's);
+- "established at another unit" compared with a NULL origin (`<>`), which is unknown; now `IS DISTINCT FROM`. This also
+  held for a topic kept after its founding conversation was deleted (0256);
+- the same unknown in the decision validator for an ambiguity candidate (`UNKNOWN_THREAD_IDENTITY_CANDIDATE`).
+
+No state lawful before `0278` changes its answer. Proof: on a copy of the failed paid run's database the blocked batch
+becomes `COMPLETE` and the chain reads; the free end-to-end regression `isr-stage2-discovery.mjs --live` (the reading's
+proposal refused, the item owed, the topic established mid-conversation, the next turn bound to it and the one after
+attending it) passes 5 of 5; `verify-migration-0278` 10 of 10, 0070 / 0194 / 0256 verifiers and the two Thread contract
+tests pass.
+
+### `ld-01` duplication (diagnosed from the stored records; nothing implemented)
+
+Three pairs. In each, the earlier topic was already **in the same conversation** when the second was established (4, 3
+and 2 positions earlier; in the third pair it had been bound in that very conversation two units before). Continuity and
+retrieval worked throughout: every topic but two single-unit ones was found again in later conversations (12
+cross-conversation bindings), returns 3 of 3, attribution 37 of 37, no unit without analysis. In one pair both topics
+are reused separately in a later conversation, i.e. the reading consistently holds them to be two matters. **Finding:
+semantic decision variability in topic granularity (the reading splits where the reference joins), not a continuity or
+retrieval defect.** The previous run of the same case made 3 topics with lower discovery. Consolidation opened no
+reconciliation for the pairs; joining topics is Stage 3 and was not implemented.
+
+### Runner corrections (`isr-replay.ts`, `isr-batch.mjs`)
+
+- A failed run now ends: the 15-minute ceiling had fired, but the composed application's timers kept the process alive
+  and only an exit code was set (the lane waited about 85 minutes; no paid request was sent in that time).
+- With `--only` the cases run in the order written there (the batch ran the longer `ld-01` before the priority case).
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -527,6 +575,7 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 
 ## 4. Change log
 
+- 2026-12-18 — **Stage 2 blocking defect** (§2h; the Product Owner's "Stage 2 Blocking Defect Only"): first paid lane (`ld-01` complete, `ad-067` blocked); the completeness and validator conditions corrected for a topic with no founding unit (`0278`); free live-conversation regression 5 of 5; `ld-01` duplication diagnosed; runner exit and order fixed.
 - 2026-12-18 — **Stage 2 focused completion** (§2g; the Product Owner's "Stage 2 Focused Completion"): consolidation establishes a discovered topic through the establishment authority with no further mention and no hindsight (`0278`, origin-detached, unanchored revisions, identity dossier); automatic episode consolidation by the product's own scan (D-4); capture timeouts recovered by the existing owed-work path; the inline analysis never starts without its reserve; earlier open matters shown by relevance. Free end-to-end proof 8 of 8. Next free migration `0279`.
 - 2026-12-18 — **Stage 2 semantic completion** (§2f; the Product Owner's "Stage 2 Semantic Completion"; USD 0.00): P-1 capture limit 15 s and no futile identical retries; P-2 interpretation limit 30 s; P-3 strands that are one matter read together; P-4 open matters and retrieval-found Memories shown to the reading (`0277`, one read function); P-5 consolidation recognises matters outside every topic through the existing evidence writers, the topic being established by the existing authority at the person's next unit about it; P-6 genuine word confidence reaches the product in the evaluation replay. Controlled amendment: evidence sufficiency is a judgement of meaning, not a count of units. Limit stated: a matter never mentioned again does not become a topic. D-3 / D-4 / D-5 / D-7 owed. Effect unproven until a paid re-evaluation; Stage 2 not closed; nothing pushed.
 

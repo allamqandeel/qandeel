@@ -96,7 +96,10 @@ for (const d of readdirSync(outRoot)) {
   if ((s.architecture ?? 'LEGACY') !== command.architecture || profileLib.profileOfSummary(s) !== command.profile) stop(`--out-root already holds a run of ${s.architecture ?? 'LEGACY'} / ${profileLib.profileOfSummary(s)}; use an --out-root of its own`);
   done.add(JSON.parse(readFileSync(join(p, 'started.json'), 'utf8')).caseId);
 }
-const todo = all.filter((c) => !done.has(c.id)).sort((a, b) => b.turns - a.turns); // longest first, spread over lanes
+// Longest first, spread over lanes. With --only the operator's order IS the order: the cases run as written there (a
+// priority under a tight cap must not be reordered by length, as it was on 2026-12-18).
+const written = args.only ? String(args.only).split(',') : null;
+const todo = all.filter((c) => !done.has(c.id)).sort((a, b) => (written ? written.indexOf(a.id) - written.indexOf(b.id) : b.turns - a.turns));
 say(`${all.length} case(s), ${all.length - todo.length} already done (kept), ${todo.length} to run in ${lanes} lane(s)${sealed ? ' [sealed]' : ''}`);
 const queues = Array.from({ length: lanes }, () => []); const load = Array(lanes).fill(0);
 for (const c of todo) { const i = load.indexOf(Math.min(...load)); queues[i].push(c); load[i] += c.turns; }

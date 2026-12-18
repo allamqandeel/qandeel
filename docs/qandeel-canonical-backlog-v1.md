@@ -8533,6 +8533,9 @@ Completion"; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2g; m
   identity dossier, otherwise the matter stays open; governed erasure now re-judges a detached topic an earlier
   deletion kept.
 - D-5: the `0276` backfill is present and verified; D-7 preserved. The item stays `DEFERRED — OWNED`.
+- **Blocking defect found by the paid run and corrected (record §2h):** a consolidation-established topic bound later in
+  its own conversation left that analysis incomplete and blocked the person. **Open:** `ld-01` shows topic-granularity
+  variability (three duplicate pairs in one run, none in the previous); joining topics is Stage 3.
 
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 

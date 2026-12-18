@@ -581,4 +581,7 @@ async function main(): Promise<void> {
   await c.emu.close();
   if (violations.length > 0) { console.error(`[isr-01 replay] FAILED: profile ${PROFILE} did not hold - ${violations.join(', ')} issued requests`); process.exitCode = 1; }
 }
-main().catch((error) => { console.error(`[isr-01 replay] FAILED: ${(error as Json)?.stack ?? error}`); persistCalls(); process.exitCode = 1; });
+// A FAILED run ENDS. The application it composed keeps its workers' timers alive, so setting an exit code alone left the
+// process running for ever after a deadline had fired (the paid run of 2026-12-18 waited 85 minutes behind an expired
+// 15-minute ceiling). What was recorded is persisted first; nothing is sent after this line.
+main().catch((error) => { console.error(`[isr-01 replay] FAILED: ${(error as Json)?.stack ?? error}`); persistCalls(); process.exit(1); });

@@ -210,6 +210,39 @@ REVOKE ALL ON FUNCTION public.server_establish_consolidated_topic_v1(uuid, jsonb
 GRANT EXECUTE ON FUNCTION public.server_establish_consolidated_topic_v1(uuid, jsonb, text, jsonb) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 1b. THE COMPLETENESS OF A LATER BINDING IN THE SAME CONVERSATION
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 0070's completeness of a unit that binds an existing topic in its conversation (ACTIVATE_EXISTING_IN_SESSION) reads
+-- "the identity evidence of this binding episode" as EVERY dossier row of the topic in the conversation, because before
+-- 0278 a topic's only other rows there could not exist (a topic established in a conversation is never activated in it).
+-- A topic established at consolidation may be told in the very conversation that later binds it: its ESTABLISHMENT rows
+-- (section 1) are then in that conversation, at other units, grounded by no focus. Unedited, the binding unit's batch is
+-- judged PARTIAL for ever and every later analysis of the person is refused (found by the paid run of 2026-12-18).
+-- The two checks now read the rows OF THE EPISODE'S OWN KIND, as the count just above them always did. Nothing a state
+-- lawful before 0278 could hold changes its answer: ESTABLISH_NEW has only ESTABLISHMENT rows in its conversation, and
+-- an activation of a topic born at a unit has only SESSION_BINDING rows there.
+SELECT pg_temp.isr01_0278_edit('public.conversation_thread_semantic_batch_state_v1(uuid,uuid,uuid,uuid)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$AND (r.cu_id IS NULL OR r.state <> 'RESOLVED' OR r.resolved_handle_id IS DISTINCT FROM grounding_handle$e$,
+    'to', $e$AND ie.source_kind = (CASE WHEN result_row.outcome = 'ESTABLISH_NEW' THEN 'ESTABLISHMENT' ELSE 'SESSION_BINDING' END) -- ISR-01 (0278)
+                      AND (r.cu_id IS NULL OR r.state <> 'RESOLVED' OR r.resolved_handle_id IS DISTINCT FROM grounding_handle$e$),
+  jsonb_build_object('count', 1,
+    'from', $e$WHERE ie.thread_id = result_row.thread_id AND ie.session_id = p_session_id AND ie.cu_id <> result_row.cu_id) THEN$e$,
+    'to', $e$WHERE ie.thread_id = result_row.thread_id AND ie.session_id = p_session_id AND ie.cu_id <> result_row.cu_id
+             AND ie.source_kind = 'SESSION_BINDING') THEN -- ISR-01 (0278)$e$),
+  -- A topic with no founding unit (0256's erasable origin; section 1) is "established at another unit" by definition:
+  -- NULL <> unit is unknown, which read as "no such topic".
+  jsonb_build_object('count', 1,
+    'from', $e$WHERE t.id = result_row.thread_id AND t.user_id = p_user_id AND t.established_cu_id <> result_row.cu_id) THEN$e$,
+    'to', $e$WHERE t.id = result_row.thread_id AND t.user_id = p_user_id AND t.established_cu_id IS DISTINCT FROM result_row.cu_id) THEN$e$)));
+-- The same unknown in the validator of a unit's decision: a topic with no founding unit named as an ambiguity candidate
+-- answered UNKNOWN_THREAD_IDENTITY_CANDIDATE. For a topic that has a founding unit the condition is the same one.
+SELECT pg_temp.isr01_0278_edit('public.validate_conversation_thread_lifecycle_decision_v1(public.conversation_units,jsonb,jsonb)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$AND NOT (t.established_session_id = p_cu.session_id AND t.established_sp >= p_cu.session_position)) THEN$e$,
+    'to', $e$AND (t.established_session_id IS DISTINCT FROM p_cu.session_id OR t.established_sp < p_cu.session_position)) THEN -- ISR-01 (0278)$e$)));
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 2. GOVERNED ERASURE: a topic without a founding conversation is judged where its units are erased
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT pg_temp.isr01_0278_edit('cognition_private.expand_erasure_v1(cognition_private.erasure_runs)', jsonb_build_array(
