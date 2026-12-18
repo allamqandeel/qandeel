@@ -356,7 +356,7 @@ async function main() {
       const s1 = await newSession(u);
       const [ua] = await units(u, s1, ['USER']);
       await replica(async () => {
-        await q("UPDATE public.conversation_turns SET created_at = now() - make_interval(mins => $2) WHERE session_id = $1", [s1, minutes]);
+        await q("UPDATE public.conversation_turns SET created_at = created_at - make_interval(mins => $2) WHERE session_id = $1", [s1, minutes]);
         await q("UPDATE cognition_private.activation_modes SET changed_at = now() - interval '1 day' WHERE user_id = $1", [u]);
       });
       return { u, s1, ua };
