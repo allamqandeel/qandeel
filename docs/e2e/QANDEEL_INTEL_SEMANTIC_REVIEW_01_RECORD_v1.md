@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 2 TARGETED RE-EVALUATION INTERRUPTED BY PROVIDER QUOTA (2026-12-18; §2e; topic-only step passed, integrated step incomplete; semantic acceptance pending) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 TARGETED RE-EVALUATION COMPLETED (2026-12-18; §2e; integrated discovery 9 of 10, one duplicate, longitudinal 3 of 4; semantic acceptance pending with the Product Owner) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -284,6 +284,39 @@ under the cap: USD 0.8844 of 1.50. Cumulative (counted, conservative) USD 21.407
 must be restored by its owner before any further paid request; whether refused requests count against the cap is the
 Product Owner's call. Holdout not opened; nothing pushed; no CI; everyone stays `LEGACY`.
 
+**Resumption and completion (same day; the Product Owner's quota decisions and the restored provider balance).** The guard
+now treats a provider quota refusal (HTTP 429 `insufficient_quota`) as refused, not spent: the attempt keeps its
+reservation (`refusedReservationUsd`), settles at zero, a stop file is written beside the lanes, the process exits and no
+lane sends anything while the file exists (proved free with a stand-in transport; commit `51f605f8`, scripts only). The
+70 refusals of the interrupted lane were reclassified on their own evidence (429, provider code
+`credit_balance_exhausted`, no usage, median 0.3 s); the original state file is kept beside it. The provider's billing
+page was not readable from here: the account owner can confirm it there. `ad-018` was reused (application code
+unchanged since its run); the four incomplete cases, `ld-01` and the judge were run, each behind its own preflight.
+
+| Measure | Step A `ACTIVE` (5 cases) | Now, integrated `ACTIVE` (5 cases) | `ld-01` now (legacy baseline) |
+|---|---|---|---|
+| Discovery | 7 of 10 topics | 9 of 10 (`ad-014` 3 of 3; `ad-067` 2 of 3) | 3 of 4 (4 of 4) |
+| False topics / duplicates | 0 / 0 | 0 / **1** (`ad-060`, the call case) | 0 / 0 (1 / 6; 11 topics created for 4) |
+| Attribution | 32 of 48 units | 45 of 50 | 25 of 34 (24 of 35) |
+| Topic return | 2 of 2 | 2 of 2 | 3 of 3 (1 of 3) |
+| Names (judge) | 100 % | 9 of 10 | 2 of 3 (56.9 %) |
+| Same-conversation knowledge (judge) | 92.3 % | 12 of 13 | 11 of 11 (100 %) |
+| Reply latency p50 / p95 | 2.2 s / 4.1 s | 2.2 s / 4.7 s | 2.5 s / 3.9 s |
+
+Episode consolidation ran at every conversation's close (harness offer); no reconciliation item arose. **Not closed by this
+evaluation:** one subject still missed in `ad-067` (found in the topic-only run: the result is not stable) and one in
+`ld-01`; the duplicate in `ad-060`; D-1 / D-2 therefore stay open and binding.
+
+**Latency and cost finding (corrects §2d's "about 90 % is Memory capture").** The interpretation request takes 8 – 17 s at
+the median per case and 3 of 43 hit its 20 s limit (two of them in `ad-060`). The Memory capture hits its 8 s limit on 26
+of 60 requests (Step A: 40 of 72). An aborted request is counted at its full reservation, because it may have been
+billed: of the USD 0.544 counted for the five cases, about 0.45 is aborted requests and about 0.09 answered ones. The
+capture's cost is therefore mostly timeouts, not answered work; the true provider charge lies between the two figures.
+
+**Final spend of this round.** USD 0.8975 of the 1.50 cap (topic-only 0.0478; interrupted lane 0.0680; four cases 0.4791;
+`ld-01` 0.2858; judge 0.0168), of which 0.6936 is aborted requests at reservation; USD 0.7686 of refused requests is
+recorded as reserved, not settled. Cumulative USD 21.4210 of 30.00. Holdout not opened; nothing pushed; no CI.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -329,6 +362,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-18 — **Stage 2 targeted re-evaluation completed** (§2e): guard quota stop (`51f605f8`, scripts only); 70 refused requests recorded as reserved, not settled; five integrated cases, `ld-01` and the judge run; USD 0.8975 of the 1.50 cap, cumulative 21.4210 of 30.00; the capture cost finding of §2d corrected (mostly timeouts counted at reservation).
 
 - 2026-12-18 — **Stage 2 targeted re-evaluation** (§2e): the Product Owner's decisions D-1 … D-7 recorded; ledger difference reconciled to USD 0.0500 unexplained (higher figure kept); topic-only step: `ad-014` and `ad-067` find 6 of 6 topics (not an acceptance); integrated step interrupted by the provider's `insufficient_quota` after one complete case; counted spend USD 0.8844 of the 1.50 cap, cumulative 21.4079 of 30.00. No code changed.
 
