@@ -363,6 +363,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 
 ## 4. Change log
 
+- 2026-12-18 — **Stage 2 remaining failures, free root-cause investigation** (existing records only; USD 0.00; no code): the misses in `ad-067` and `ld-01` are evidence split across strands and conversations (D-1), unrecovered because of D-2; the `ad-060` duplicate is a mis-heard name read without a hearing-doubt mark (call turns are replayed as text); none was caused by a timeout. The Memory capture's 8 s limit cuts off its normal latency (5.0 s median, 7.4 s at the 90th percentile) and identical requests are re-sent up to four times. Proposals P-1 … P-6 are with the Product Owner; nothing implemented.
+
 - 2026-12-18 — **Stage 2 targeted re-evaluation completed** (§2e): guard quota stop (`51f605f8`, scripts only); 70 refused requests recorded as reserved, not settled; five integrated cases, `ld-01` and the judge run; USD 0.8975 of the 1.50 cap, cumulative 21.4210 of 30.00; the capture cost finding of §2d corrected (mostly timeouts counted at reservation).
 
 - 2026-12-18 — **Stage 2 targeted re-evaluation** (§2e): the Product Owner's decisions D-1 … D-7 recorded; ledger difference reconciled to USD 0.0500 unexplained (higher figure kept); topic-only step: `ad-014` and `ad-067` find 6 of 6 topics (not an acceptance); integrated step interrupted by the provider's `insufficient_quota` after one complete case; counted spend USD 0.8844 of the 1.50 cap, cumulative 21.4079 of 30.00. No code changed.
