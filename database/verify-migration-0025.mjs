@@ -81,7 +81,10 @@ async function verifyEffectiveAcls() {
     assert.equal(allowed, expected, `${role} EXECUTE ${signature}`);
   }
   const policies = (await rows(
-    "SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='conversation_turns' ORDER BY policyname",
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of conversation_turns - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy
+    // (conversation_turns_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pinned list is unchanged.
+    "SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='conversation_turns' AND permissive='PERMISSIVE' ORDER BY policyname",
   )).map((r) => r.policyname);
   assert.deepEqual(policies, ['conversation_turns_select_own'], 'only the read policy survives on conversation_turns');
   for (const signature of [CREATE, CLAIM, FINALIZE, FINALIZE_V2, FAIL]) {

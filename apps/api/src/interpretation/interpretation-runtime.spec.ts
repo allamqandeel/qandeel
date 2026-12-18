@@ -179,6 +179,51 @@ describe('InterpretationRuntime.interpret', () => {
     expect(item.request.liveSubjects).toEqual([]);
   });
 
+  describe('9.2: hearing at interpretation time', () => {
+    const SPANS = [{ cuId: 'cu-1', turnId: TURN, spanStart: 0, spanEnd: 24 }, { cuId: 'cu-2', turnId: 'turn-2', spanStart: 0, spanEnd: 7 }];
+    const NEW_TOPIC: InterpretationProposal = {
+      units: [{ unit: 'U1', functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote: 'اتمشيت على النيل', owner: 'STATED' } },
+        { unit: 'U2', functions: ['ACKNOWLEDGE'], position: 'RESPONSIVE', replyTo: 'U1', subject: { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'PROPOSED' } }],
+      subjects: [{ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: ['U1'], selectionQuote: 'اتمشيت على النيل', name: 'المشي على النيل', gist: 'اتمشى على النيل.', related: [] }],
+      topicUpdates: [], signals: [],
+    };
+
+    it('previews the hearing of the PERSON units before interpreting, by their spans, and marks the doubtful ones in the request', async () => {
+      const rpc = fakeRpc({ server_preview_unit_hearing_v1: () => [{ ref: 'U1', doubtful: true, source_modality: 'LIVE_CALL_SPEECH' }] });
+      const binding = fakeBinding([ANSWER]);
+      const item = await runtime(rpc, binding).interpret({ ...INPUT, unitSpans: SPANS });
+      // Only the person's unit is offered (QANDEEL's unit was not heard), with exactly the decreed payload. The ref is a
+      // short label of this request (0272 admits [A-Za-z0-9_.:-]{1,32}: a unit id would be refused), mapped back to the unit.
+      expect(rpc.named('server_preview_unit_hearing_v1').map((call) => call.body)).toEqual([{ p_user_id: USER, p_units: [{ ref: 'U1', turnId: TURN, spanStart: 0, spanEnd: 24 }] }]);
+      for (const unit of (rpc.named('server_preview_unit_hearing_v1')[0].body.p_units as { ref: string }[])) expect(unit.ref).toMatch(/^[A-Za-z0-9_.:-]{1,32}$/u);
+      // The preview is read BEFORE the model is asked: the request the model saw already carries the mark.
+      expect(binding.requests[0].units.map((unit) => [unit.cuId, unit.hearingDoubtful])).toEqual([['cu-1', true], ['cu-2', false]]);
+      expect(item.request.units[0].hearingDoubtful).toBe(true);
+    });
+
+    it('the validator then really uses it: a doubtfully heard unit ALONE establishes and states nothing; clearly heard, the same answer does', async () => {
+      const heard = await runtime(fakeRpc(), fakeBinding([NEW_TOPIC])).interpret({ ...INPUT, unitSpans: SPANS });
+      expect(heard.validated.subjects[0]).toMatchObject({ establish: true, name: 'المشي على النيل' });
+      expect(heard.validated.rejections).toEqual([]);
+      const doubted = await runtime(fakeRpc({ server_preview_unit_hearing_v1: () => [{ ref: 'U1', doubtful: true, source_modality: 'VOICE_NOTE' }] }), fakeBinding([NEW_TOPIC])).interpret({ ...INPUT, unitSpans: SPANS });
+      expect(doubted.validated.rejections.map((rejection) => rejection.code)).toEqual(['SUBJECT_RESTS_ON_UNCERTAIN_HEARING']);
+      expect(doubted.validated.subjects.every((subject) => !subject.establish && subject.name === null && subject.gist === null)).toBe(true);
+      // The unit keeps its reading (where the talk belongs); only the statement and the establishment are withheld.
+      expect(doubted.validated.units[0]).toMatchObject({ cuId: 'cu-1', subject: { kind: 'NEW' } });
+    });
+
+    it('asks nothing without spans, ignores rows it cannot read or that name another unit, and a failed read means NOT doubtful - nothing is thrown', async () => {
+      const none = fakeRpc();
+      await runtime(none).interpret(INPUT);
+      await runtime(none).interpret({ ...INPUT, unitSpans: [SPANS[1]] });
+      expect(none.named('server_preview_unit_hearing_v1')).toEqual([]);
+      for (const answer of [() => { throw new Error('down'); }, () => 'nope', () => [null, { ref: 'U9', doubtful: true }, { ref: 'cu-1', doubtful: true }, { ref: 'U1', doubtful: 'yes' }, { ref: 'U1', doubtful: false }]]) {
+        const item = await runtime(fakeRpc({ server_preview_unit_hearing_v1: answer })).interpret({ ...INPUT, unitSpans: SPANS });
+        expect(item.request.units.every((unit) => !unit.hearingDoubtful)).toBe(true);
+      }
+    });
+  });
+
   it('gives an unusable envelope ONE re-ask, marked as such, validated against the same request', async () => {
     const binding = fakeBinding([{ prose: true }, ANSWER]);
     const item = await runtime(fakeRpc(), binding).interpret(INPUT);
@@ -209,13 +254,12 @@ const APPLIED = () => [{ outcome: 'APPLIED', reason_code: null }];
 const ref = (cuId: string, owner: string, speaker = 'USER') => ({ cuId, speaker, owner }) as InterpretationKnowledge['evidenceRefs'][number];
 
 describe('InterpretationRuntime.recordKnowledge', () => {
-  const writers = (overrides: Record<string, RpcHandler> = {}) => fakeRpc({
-    server_record_evidence_item_v1: APPLIED, server_record_evidence_statement_v1: () => 'RECORDED', server_record_understanding_revision_v1: APPLIED, ...overrides,
-  });
+  const GROUNDED = 'server_record_grounded_revision_v1';
+  const writers = (overrides: Record<string, RpcHandler> = {}) => fakeRpc({ [GROUNDED]: APPLIED, ...overrides });
   const record = async (rpc: ReturnType<typeof fakeRpc>, knowledge: InterpretationKnowledge[], established: string[] = [], heads: Record<string, string | null> = {}, sourceCuIdOf: (threadId: string) => string | null = () => 'cu-1') =>
     runtime(rpc).recordKnowledge({ userId: USER, sessionId: SESSION, item: await itemOf(fakeRpc(), heads), knowledge, sourceCuIdOf, established: new Set(established) });
 
-  it('writes only the GIST of a topic this item established: its first name and relations are the frozen chain\'s', async () => {
+  it('writes only the GIST of a topic this item established, as ONE grounded revision: item, statement and revision in one call', async () => {
     const rpc = writers();
     const result = await record(rpc, [
       { kind: 'NAME', threadId: T_NEW, text: 'المشي على النيل', evidenceRefs: [ref('cu-1', 'STATED')] },
@@ -223,20 +267,19 @@ describe('InterpretationRuntime.recordKnowledge', () => {
       { kind: 'RELATION', threadId: T_NEW, relatedThreadId: T_OTHER, relation: 'RELATED', evidenceRefs: [ref('cu-1', 'STATED')] },
     ], [T_NEW]);
     expect(result).toEqual({ applied: 1, refused: [] });
-    expect(rpc.calls.map((call) => call.name)).toEqual(['server_record_evidence_item_v1', 'server_record_evidence_statement_v1', 'server_record_understanding_revision_v1']);
-    const [item, statement, revision] = rpc.calls.map((call) => call.body);
-    const itemId = (item.p_item as { itemId: string }).itemId;
-    expect(item).toEqual({ p_user_id: USER, p_item: {
-      itemId, responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_GIST', subjectId: T_NEW, sessionId: SESSION, sourceCuId: 'cu-1',
-      promptVersion: 'isr-01-interpretation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }],
-    } });
-    expect(statement).toEqual({ p_user_id: USER, p_item_id: itemId, p_statement: 'بيتمشى على النيل.' });
-    expect(revision.p_revision).toMatchObject({
-      kind: 'GIST', author: 'INTERPRETATION', reasonCode: 'INTERPRETED', threadId: T_NEW, basisRevisionId: null, evidenceItemId: itemId, sessionId: SESSION, sourceCuId: 'cu-1',
-      promptVersion: 'isr-01-interpretation-v1', model: 'fake-model', reasoningEffort: 'medium',
+    // 9.4: ONE call. The three-call sequence (item, statement, revision) no longer exists, so nothing can be left half-written.
+    expect(rpc.calls.map((call) => call.name)).toEqual([GROUNDED]);
+    const body = rpc.calls[0].body;
+    const itemId = (body.p_item as { itemId: string }).itemId;
+    expect(body).toEqual({ p_user_id: USER,
+      p_item: { itemId, responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_GIST', subjectId: T_NEW, sessionId: SESSION, sourceCuId: 'cu-1',
+        promptVersion: 'isr-01-interpretation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] },
+      p_statement: 'بيتمشى على النيل.',
+      p_revision: { revisionId: (body.p_revision as { revisionId: string }).revisionId, kind: 'GIST', author: 'INTERPRETATION', reasonCode: 'INTERPRETED', threadId: T_NEW, basisRevisionId: null,
+        evidenceItemId: itemId, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-interpretation-v1', model: 'fake-model', reasoningEffort: 'medium' },
     });
-    // The statement is stored in its own fenced store, never inside the revision.
-    expect(JSON.stringify(revision)).not.toContain('بيتمشى');
+    // The statement travels beside the revision, never inside it.
+    expect(JSON.stringify(body.p_revision)).not.toContain('بيتمشى');
   });
 
   it('bases each revision on the topic\'s head and chains the next one through the revision it just wrote', async () => {
@@ -248,7 +291,8 @@ describe('InterpretationRuntime.recordKnowledge', () => {
       { kind: 'NAME', threadId: T_OTHER, text: 'الرياضة', evidenceRefs: [ref('cu-1', 'STATED')] },
     ], [], { [T_OLD]: 'head-old' });
     expect(result).toEqual({ applied: 4, refused: [] });
-    const revisions = rpc.named('server_record_understanding_revision_v1').map((call) => call.body.p_revision as Record<string, unknown>);
+    const bodies = rpc.named(GROUNDED).map((call) => call.body);
+    const revisions = bodies.map((body) => body.p_revision as Record<string, unknown>);
     expect(revisions.map((revision) => [revision.kind, revision.threadId, revision.basisRevisionId])).toEqual([
       ['NAME', T_OLD, 'head-old'],
       ['GIST', T_OLD, revisions[0].revisionId],
@@ -258,39 +302,37 @@ describe('InterpretationRuntime.recordKnowledge', () => {
     expect(revisions[0].nameText).toBe('مشاوير النيل');
     expect(revisions[2]).toMatchObject({ relatedThreadId: T_OTHER, relation: 'PART_OF' });
     expect(new Set(revisions.map((revision) => revision.revisionId)).size).toBe(4);
-    // Only a GIST has a statement; a NAME's text travels in its revision.
-    expect(rpc.named('server_record_evidence_statement_v1')).toHaveLength(1);
-    expect(rpc.named('server_record_evidence_item_v1').map((call) => (call.body.p_item as { itemKind: string }).itemKind)).toEqual(['TOPIC_NAME', 'TOPIC_GIST', 'TOPIC_RELATION', 'TOPIC_NAME']);
+    // Only a GIST has a statement; a NAME's text travels in its revision. Every revision names its own item.
+    expect(bodies.map((body) => body.p_statement)).toEqual([null, 'بيحب يتمشى على النيل.', null, null]);
+    expect(bodies.map((body) => (body.p_item as { itemKind: string }).itemKind)).toEqual(['TOPIC_NAME', 'TOPIC_GIST', 'TOPIC_RELATION', 'TOPIC_NAME']);
+    for (const body of bodies) expect((body.p_revision as { evidenceItemId: string }).evidenceItemId).toBe((body.p_item as { itemId: string }).itemId);
   });
 
-  it('a refused item costs only itself, and a refused revision does not move the basis', async () => {
-    let items = 0;
-    let revisions = 0;
-    const rpc = writers({
-      server_record_evidence_item_v1: () => { items += 1; return items === 1 ? [{ outcome: 'REFUSED', reason_code: 'EVIDENCE_OWNERSHIP_REFUSED' }] : APPLIED(); },
-      server_record_understanding_revision_v1: () => { revisions += 1; return revisions === 1 ? [{ outcome: 'REFUSED', reason_code: 'REVISION_BASIS_STALE' }] : APPLIED(); },
-      server_record_evidence_statement_v1: (body) => (body.p_statement === 'تالتة.' ? 'DISCARDED' : 'RECORDED'),
-    });
+  it('a refused grounded revision costs only itself, does not move the basis, and no other writer is ever called for it', async () => {
+    let calls = 0;
+    const rpc = writers({ [GROUNDED]: () => { calls += 1; return calls === 1 ? [{ outcome: 'REFUSED', reason_code: 'EVIDENCE_OWNERSHIP_REFUSED' }] : calls === 2 ? [{ outcome: 'REJECTED', reason_code: 'REVISION_BASIS_STALE' }]
+      : calls === 3 ? [{ outcome: 'DISCARDED_SUPPRESSED', reason_code: null }] : APPLIED(); } });
     const gist = (text: string): InterpretationKnowledge => ({ kind: 'GIST', threadId: T_OLD, text, evidenceRefs: [ref('cu-1', 'STATED')] });
-    const result = await record(rpc, [gist('أولى.'), gist('تانية.'), gist('تالتة.'), gist('رابعة.')], [], { [T_OLD]: 'head-old' });
-    expect(result).toEqual({ applied: 1, refused: ['EVIDENCE_OWNERSHIP_REFUSED', 'REVISION_BASIS_STALE', 'DISCARDED'] });
-    const written = rpc.named('server_record_understanding_revision_v1').map((call) => (call.body.p_revision as { basisRevisionId: string }).basisRevisionId);
-    expect(written).toEqual(['head-old', 'head-old']);
+    const result = await record(rpc, [gist('أولى.'), gist('تانية.'), gist('تالتة.'), gist('رابعة.'), gist('خامسة.')], [], { [T_OLD]: 'head-old' });
+    expect(result).toEqual({ applied: 2, refused: ['EVIDENCE_OWNERSHIP_REFUSED', 'REVISION_BASIS_STALE', 'DISCARDED_SUPPRESSED'] });
+    const written = rpc.named(GROUNDED).map((call) => call.body.p_revision as { basisRevisionId: string; revisionId: string });
+    expect(written.map((revision) => revision.basisRevisionId)).toEqual(['head-old', 'head-old', 'head-old', 'head-old', written[3].revisionId]);
+    expect(new Set(rpc.calls.map((call) => call.name))).toEqual(new Set([GROUNDED]));
   });
 
   it('answers a content-free fallback code for an unreadable refusal and for a write that throws', async () => {
     let call = 0;
-    const rpc = writers({ server_record_evidence_item_v1: () => { call += 1; if (call === 1) return [{ outcome: 'nope: يا سلام', reason_code: null }]; if (call === 2) return []; throw new Error('الشبكة وقعت'); } });
+    const rpc = writers({ [GROUNDED]: () => { call += 1; if (call === 1) return [{ outcome: 'nope: يا سلام', reason_code: null }]; if (call === 2) return []; throw new Error('الشبكة وقعت'); } });
     const name = (text: string): InterpretationKnowledge => ({ kind: 'NAME', threadId: T_OLD, text, evidenceRefs: [ref('cu-1', 'STATED')] });
     const result = await record(rpc, [name('أ'), name('ب'), name('ج')]);
-    expect(result).toEqual({ applied: 0, refused: ['EVIDENCE_ITEM_NOT_APPLIED', 'EVIDENCE_ITEM_NOT_APPLIED', 'KNOWLEDGE_WRITE_UNAVAILABLE'] });
+    expect(result).toEqual({ applied: 0, refused: ['REVISION_NOT_APPLIED', 'REVISION_NOT_APPLIED', 'KNOWLEDGE_WRITE_UNAVAILABLE'] });
     for (const code of result.refused) expect(code).toMatch(/^[A-Z][A-Z0-9_]{2,63}$/u);
   });
 
   it('writes CONFIRMED as STATED (nothing is promoted), keeps the other owners, and cites each unit once', async () => {
     const rpc = writers();
     await record(rpc, [{ kind: 'NAME', threadId: T_OLD, text: 'اسم', evidenceRefs: [ref('cu-1', 'CONFIRMED'), ref('cu-2', 'PROPOSED', 'ASSISTANT'), ref('cu-1', 'STATED'), ref('cu-3', 'REPORTED')] }]);
-    expect((rpc.named('server_record_evidence_item_v1')[0].body.p_item as { references: unknown }).references).toEqual([
+    expect((rpc.named(GROUNDED)[0].body.p_item as { references: unknown }).references).toEqual([
       { cuId: 'cu-1', owner: 'STATED' }, { cuId: 'cu-2', owner: 'PROPOSED' }, { cuId: 'cu-3', owner: 'REPORTED' },
     ]);
   });

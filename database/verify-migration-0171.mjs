@@ -194,7 +194,10 @@ async function verifyCatalog() {
       }
       assert.equal((await one('SELECT has_table_privilege($1, $2, $3) AS allowed', [role, `public.${table}`, 'SELECT'])).allowed, role !== 'anon', `${role} SELECT on ${table}`);
     }
-    const policies = await rows('SELECT cmd, roles::text AS roles, qual FROM pg_policies WHERE schemaname = $1 AND tablename = $2', ['public', table]);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of the index tables - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy per covered
+    // table (<table>_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pin is unchanged.
+    const policies = await rows('SELECT cmd, roles::text AS roles, qual FROM pg_policies WHERE schemaname = $1 AND tablename = $2 AND permissive = $3', ['public', table, 'PERMISSIVE']);
     assert.equal(policies.length, 1, `${table}: one policy`);
     assert.deepEqual([policies[0].cmd, policies[0].roles], ['SELECT', '{authenticated}']);
     assert.match(policies[0].qual, /user_id = \( SELECT auth\.uid\(\)/u, `${table}: owner-only`);

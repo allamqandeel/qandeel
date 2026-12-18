@@ -1919,6 +1919,21 @@ jobs:
       # fence (two connections). LEGACY settlement proven identical to the pre-edit definition.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 consolidation and reconciliation (0271) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:consolidation-reconciliation
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 corrective completion (0272, QAN-BL-INTEL-29): the interpretation's prompt
+      # identity written by the marked interpretation writer of an ACTIVE person only; the hearing preview equal to the
+      # committed summary (one computation), behind the read fence; a unit moved to no topic (from its instant on, never
+      # earlier); an evidence item, its statement and its revision written whole or not at all; the complete stale rule of
+      # the reconciliation decision; automatic HELD driven by consolidation and reconciliation failures, owed once,
+      # resumed on release; and Replay integrity with real Replays present (row for row, zero digest mismatches).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 stage 2 corrective completion (0272) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-corrective
+      # INTEL-SEMANTIC-REVIEW-01 owner-table read bar (0273, QAN-BL-INTEL-26 exit criterion (a)): every table a signed-in
+      # person can read through the Data API is covered by a restrictive read bar or exempt by name with a reason (an
+      # exhaustive census); as `authenticated`, a barred item and every row of a conversation under deletion are not read
+      # by their owner from the command's commit, the kept rows are, the erasure still finishes; the bar is read once per
+      # statement through a governed definer that answers the caller's own ids only; negative controls without the policies.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 owner-table read bar (0273) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:owner-table-bar
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

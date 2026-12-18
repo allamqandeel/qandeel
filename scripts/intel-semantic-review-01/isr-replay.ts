@@ -15,6 +15,13 @@
 // Case files hold private conversation text when they come from the Product Owner's evidence: they live OUTSIDE the
 // repository (approval annex OD-4); this runner never copies their text anywhere but ISR_OUT.
 //
+// STAGE 2 (ISR-01 ARC 1 Stage 2 corrective, 9.8): `ISR_STAGE2=active` (the launcher's --stage2=active) replays the SAME case
+// through the SAME composition with the person set ACTIVE for INTERPRETATION + CONSOLIDATION + RECONCILIATION (cognitive
+// consent granted on a synthetic consent text of the disposable database) and the consolidation worker hosted by the
+// application switched ON. Nothing else differs: it is the code path a paid Stage 2 run uses. Without the variable the
+// person is LEGACY, exactly as baseline B-0 was run. `ISR_STAGE2_FIXTURES` (simulated mode ONLY) names a module whose
+// `register(table)` replaces stand-in answers, so a free run controls what the interpretation and consolidation "say".
+//
 // WHAT STANDS IN (as in scripts/ctkl-01/acceptance): Redis (in-process stream), PostgREST (the emulator, production
 // transport classes), the HTTP layer and JWT guard (a synthetic token), and unrelated workers switched off by their own
 // switches. Spoken turns are not replayed here (no audio path); a case marks them and they are skipped and counted.
@@ -39,6 +46,15 @@ if (!OUT || !CASE_FILE) throw new Error('ISR_OUT and ISR_CASE_FILE are required'
 if (!(CEILING_USD > 0 && CEILING_USD <= 30)) throw new Error('ISR_CEILING_USD must be in (0, 30]');
 mkdirSync(OUT, { recursive: true });
 const REPO = resolve(__dirname, '..', '..');
+const STAGE2 = process.env.ISR_STAGE2 ?? '';
+if (STAGE2 !== '' && STAGE2 !== 'active') throw new Error('ISR_STAGE2 is "active" or absent');
+const STAGE2_FIXTURES = process.env.ISR_STAGE2_FIXTURES ?? '';
+// `ISR_STAGE2_DRAIN=consolidation` (the launcher's --drain, simulated + ACTIVE only): the database is a COPY of one a call
+// harness left (so it is not fresh, and no person is added to it); the run waits until the application's consolidation worker
+// has taken every work row of every person, and then two more scans, so a row that would be offered again is seen.
+const DRAIN = process.env.ISR_STAGE2_DRAIN ?? '';
+if (DRAIN !== '' && (DRAIN !== 'consolidation' || STAGE2 !== 'active')) throw new Error('ISR_STAGE2_DRAIN is "consolidation" with ISR_STAGE2=active, or absent');
+const STAGE2_CONSENT_TEXT = 'COGNITIVE_ANALYSIS_V9272'; // a synthetic version, installed in the disposable database only
 const log = (line: string) => console.log(`[isr-01 replay] ${line}`);
 
 // ------------------------------------------------------------------------------------------------ the case
@@ -62,6 +78,8 @@ Object.assign(process.env, {
   REDIS_URL: 'redis://in-process-stand-in.invalid', RUNTIME_EVENT_POLL_MS: '250',
   AI_USAGE_OPERATIONS_DISABLED: 'true', PRIVACY_MAINTENANCE_DISABLED: 'true', INTRODUCTIONS_FORWARD_DISPATCH_DISABLED: 'true',
   INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true',
+  // Stage 2: the consolidation worker is hosted by the application itself (ConsolidationWorkerHost), switched by its own switch.
+  ...(STAGE2 === 'active' ? { ISR_CONSOLIDATION_WORKER: 'on' } : {}),
 });
 
 // ------------------------------------------------------------------------------------------------ provider requests by role
@@ -108,7 +126,12 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
   if (guard.mode === 'simulated') {
     const { registerAcceptanceSimulatedBuilders } = await import('../ctkl-01/acceptance/simulated-builders');
     log(`simulated mode: stand-in answers for ${registerAcceptanceSimulatedBuilders().join(', ')}`);
-  }
+    if (STAGE2_FIXTURES) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const names: string[] = require(resolve(STAGE2_FIXTURES)).register((globalThis as Json).__CTKL01_SIMULATED_BUILDERS__);
+      log(`simulated mode: controlled fixtures for ${names.join(', ')}`);
+    }
+  } else if (STAGE2_FIXTURES) throw new Error('NOT RUN: ISR_STAGE2_FIXTURES is for simulated mode only');
   const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, { passThrough: true, prefixes: ['isr_'], poolMax: 24 });
   emu.install();
   const { Test } = await import('@nestjs/testing');
@@ -134,8 +157,11 @@ async function waitSettled(emu: PostgrestEmulator, user: string, label: string, 
       LEFT JOIN public.post_response_intelligence_executions x ON x.source_turn_id = o.subject_turn_id
       WHERE o.event_type = 'ConversationTurnCompleted' AND o.subject_user_id = $1 AND (x.id IS NULL OR x.state = 'RUNNING')`, [user]);
     const queued = await emu.owner(`SELECT count(*)::int AS n FROM voice_private.call_analysis_queue q WHERE q.user_id = $1 AND q.queue_state IN ('PENDING', 'CLAIMED', 'RETRY_WAIT')`, [user]);
+    // Stage 2: the consolidation work the analysis enqueued is part of what the turn costs and understands.
+    const consolidating = STAGE2 === 'active'
+      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')`, [user]) : [{ n: 0 }];
     // PARKED (deferred with a next attempt) is counted in understanding.json, not waited for here.
-    if (open.length === 0 && Number(queued[0]?.n ?? 0) === 0) return Date.now() - t0;
+    if (open.length === 0 && Number(queued[0]?.n ?? 0) === 0 && Number(consolidating[0]?.n ?? 0) === 0) return Date.now() - t0;
     if (Date.now() - t0 > ceilingMs) throw new Error(`${label}: analysis not terminal after ${ceilingMs} ms`);
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -156,7 +182,7 @@ async function enableVoiceNotes(emu: PostgrestEmulator, user: string): Promise<v
     SELECT gen_random_uuid(), $1, 'VOICE_RECORDING', t.version, gen_random_uuid(), clock_timestamp() FROM voice_private.consent_texts t
      WHERE t.purpose = 'VOICE_RECORDING' AND t.is_current`, [user]);
 }
-async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: string, turn: ReplayTurn): Promise<{ recordingId: string; band: string; uncertain: number; durationMs: number }> {
+async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: string, turn: ReplayTurn): Promise<{ recordingId: string; band: string; uncertain: number; durationMs: number; heardMap?: string }> {
   const { classifyVoiceNote } = await import('../../apps/api/src/voice/asr-confidence/asr-confidence');
   let clock = 0;
   const words = (turn.asr?.words ?? []).map((x) => {
@@ -173,7 +199,79 @@ async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: 
   await emu.owner(`INSERT INTO voice_private.note_transcriptions (recording_id, user_id, session_id, state, duration_ms, transcript_text, transcript_sha256, asr_confidence_band, uncertain_tokens, created_at, updated_at)
     VALUES ($1, $2, $3, 'READY', $4, $5, encode(sha256(convert_to($5, 'UTF8')), 'hex'), $6, $7::text[], clock_timestamp(), clock_timestamp())`,
     [recordingId, user, sessionId, durationMs, classified.text, classified.band, classified.uncertainTokens]);
-  return { recordingId, band: classified.band, uncertain: classified.uncertainTokens.length, durationMs };
+  // Stage 2 (9.2): the transcript's hearing map, built by the PRODUCTION builder and recorded through the PRODUCTION server
+  // function exactly as the transcription worker does once the transcript is durable (bookkeeping: no map, or a refusal,
+  // leaves the note as it is). Only under ISR_STAGE2, so a LEGACY replay stays what baseline B-0 ran; a fixture that
+  // recorded the band alone (no words) has no map, and its units then carry no per-unit hearing.
+  let heardMap: string | null = null;
+  if (STAGE2 === 'active' && !recorded && words.length > 0) {
+    const { buildHeardWordMap } = await import('../../apps/api/src/voice/asr-confidence/heard-word-map');
+    const { DEFAULT_ASR_BAND_THRESHOLDS } = await import('../../apps/api/src/voice/asr-confidence/asr-confidence');
+    const built = buildHeardWordMap(classified.text, [{ text: classified.text, words }], DEFAULT_ASR_BAND_THRESHOLDS.high) as Json;
+    heardMap = built.kind === 'MAP'
+      ? await emu.asService("SELECT outcome FROM public.server_record_heard_word_map_v1($1, 'VOICE_NOTE', $2, $3::jsonb)", [user, recordingId, JSON.stringify(built.map)]).then((r: Json) => String(r[0]?.outcome ?? 'NO_ANSWER'), () => 'REFUSED')
+      : `NO_MAP_${built.reason}`;
+  }
+  return { recordingId, band: classified.band, uncertain: classified.uncertainTokens.length, durationMs, ...(heardMap ? { heardMap } : {}) };
+}
+
+// ------------------------------------------------------------------------------------------------ Stage 2 (ACTIVE)
+/** The person under the new architecture: consent on a synthetic text, then the three responsibilities set ACTIVE by the operator. */
+async function activateStage2(emu: PostgrestEmulator, user: string): Promise<void> {
+  await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
+  await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STAGE2_CONSENT_TEXT]);
+  for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION']) {
+    await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE2_HARNESS')", [user, responsibility]);
+  }
+  const modes = await emu.owner('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 ORDER BY responsibility', [user]);
+  if (modes.length !== 3 || modes.some((m: Json) => m.mode !== 'ACTIVE')) throw new Error('NOT RUN: the person could not be set ACTIVE for the three responsibilities');
+}
+/**
+ * What the new architecture recorded, for the scorer and the report. Content stays OUTSIDE the repository (ISR_OUT), as
+ * the rest of understanding.json. The scorer reads `unitResults[].thread_id` and `threads[].name_text`: under ACTIVE they
+ * are the CURRENT understanding (the ledger's projection - a re-attribution, a detachment and a rename included), and what
+ * the commit itself wrote is kept beside them (`committed_thread_id`, `committed_name_text`).
+ */
+async function stage2Understanding(emu: PostgrestEmulator, user: string, base: Json): Promise<Json> {
+  const q = (sql: string) => emu.owner(sql, [user]).catch((e: Json) => [{ error: String(e?.message ?? e).split('\n')[0] }]);
+  const topics = await q('SELECT thread_id, name_text, gist, head_revision_id FROM cognition_private.consolidation_topics_v1($1)');
+  const unitIds = (base.units as Json[]).map((u) => u.id);
+  const current: Json = unitIds.length === 0 ? [] : await emu.owner('SELECT cognition_private.consolidation_units_v1($1, $2::uuid[]) AS units', [user, unitIds]).then((r: Json) => r[0]?.units ?? [], () => null);
+  if (Array.isArray(current) && !topics[0]?.error) {
+    const threadOf = new Map(current.map((u: Json) => [u.cuId, u.threadId ?? null]));
+    const nameOf = new Map((topics as Json[]).map((t) => [t.thread_id, t.name_text]));
+    for (const r of base.unitResults as Json[]) if (threadOf.has(r.cu_id)) { r.committed_thread_id = r.thread_id; r.thread_id = threadOf.get(r.cu_id); }
+    for (const t of base.threads as Json[]) if (nameOf.has(t.id)) { t.committed_name_text = t.name_text; t.name_text = nameOf.get(t.id) ?? t.name_text; }
+  }
+  return {
+    modes: await q('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 ORDER BY responsibility'),
+    currentTopics: topics, currentAttributionRead: Array.isArray(current),
+    decisions: await q('SELECT responsibility, mode, decision_kind, outcome, reason_code, count(*)::int AS n FROM cognition_private.decision_records WHERE user_id = $1 GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 3, 5'),
+    evidenceItems: await q('SELECT responsibility, item_kind, count(*)::int AS n FROM cognition_private.evidence_items WHERE user_id = $1 GROUP BY 1, 2 ORDER BY 1, 2'),
+    statements: await q('SELECT count(*)::int AS n FROM cognition_private.evidence_statements WHERE user_id = $1'),
+    revisions: await q('SELECT revision_kind, author, count(*)::int AS n FROM cognition_private.understanding_revisions WHERE user_id = $1 GROUP BY 1, 2 ORDER BY 1, 2'),
+    consolidationWork: await q('SELECT scope_kind, trigger, state, cognitive_outcome, attempts, count(*)::int AS n FROM cognition_private.consolidation_work WHERE user_id = $1 GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3'),
+    reconciliationItems: await q('SELECT state, reason_code, count(*)::int AS n FROM cognition_private.reconciliation_items WHERE user_id = $1 GROUP BY 1, 2 ORDER BY 1'),
+  };
+}
+
+/** Waits for the application's own consolidation worker to take every work row in the database (counts and codes only). */
+async function drainConsolidation(emu: PostgrestEmulator, ceilingMs = 300_000): Promise<Json> {
+  const states = () => emu.owner('SELECT scope_kind, state, cognitive_outcome, attempts, count(*)::int AS n FROM cognition_private.consolidation_work GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3');
+  const open = async () => Number((await emu.owner("SELECT count(*)::int AS n FROM cognition_private.consolidation_work WHERE state IN ('PENDING', 'CLAIMED')"))[0].n);
+  const before = await states();
+  const t0 = Date.now();
+  while (await open() > 0) {
+    if (Date.now() - t0 > ceilingMs) throw new Error(`drain: consolidation work still open after ${ceilingMs} ms`);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const drainedMs = Date.now() - t0;
+  const atDrain = await states();
+  // Two more scans of the worker (5 s each): nothing it settled is offered to it again.
+  await new Promise((r) => setTimeout(r, 11_000));
+  const after = await states();
+  log(`drain: every consolidation work row taken in ${drainedMs} ms; unchanged two scans later: ${JSON.stringify(after) === JSON.stringify(atDrain)}`);
+  return { before, drainedMs, atDrain, after, stableAfterTwoScans: JSON.stringify(after) === JSON.stringify(atDrain) && await open() === 0 };
 }
 
 // ------------------------------------------------------------------------------------------------ what was understood
@@ -218,14 +316,18 @@ async function main(): Promise<void> {
   if (existsSync(join(OUT, 'started.json'))) throw new Error(`REFUSED: a run already started in ${OUT}; use a fresh output directory and database`);
   const c = await compose();
   const [{ n }] = await c.emu.owner('SELECT (SELECT count(*) FROM public.conversation_turns) + (SELECT count(*) FROM public.memories) AS n');
-  if (Number(n) !== 0) throw new Error(`REFUSED: ${DB} is not fresh`);
+  if (DRAIN !== '' && guard!.mode !== 'simulated') throw new Error('NOT RUN: ISR_STAGE2_DRAIN is for simulated mode only');
+  if (Number(n) !== 0 && DRAIN === '') throw new Error(`REFUSED: ${DB} is not fresh`);
   const git = (a: string[]) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
   const clean = git(['status', '--porcelain', '--untracked-files=no', '--', 'apps', 'packages', 'database', 'scripts']) === '';
   if (guard!.mode === 'paid' && !clean) throw new Error('REFUSED: uncommitted changes; a paid run must name a committed head');
   const caseSha256 = createHash('sha256').update(readFileSync(CASE_FILE)).digest('hex');
-  writeFileSync(join(OUT, 'started.json'), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, head: git(['rev-parse', 'HEAD']), clean, caseId: theCase.id, caseSha256, ceilingUsd: CEILING_USD }, null, 1));
+  writeFileSync(join(OUT, 'started.json'), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, head: git(['rev-parse', 'HEAD']), clean, caseId: theCase.id, caseSha256, ceilingUsd: CEILING_USD,
+    ...(STAGE2 ? { stage2: STAGE2 } : {}) }, null, 1));
   const user = randomUUID();
   await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
+  if (STAGE2 === 'active' && DRAIN === '') { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
+  writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy' }, null, 1));
   const turns: Json[] = []; const replies: Json[] = [];
   const settleEach = theCase.settleEachTurn !== false;
   let skippedSpoken = 0; let callAsText = 0; let voiceNotes = 0;
@@ -272,10 +374,13 @@ async function main(): Promise<void> {
       persistCalls();
     }
   }
+  if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
   writeFileSync(join(OUT, 'replies.json'), JSON.stringify(replies, null, 1));
   const rows = persistCalls();
-  writeFileSync(join(OUT, 'understanding.json'), JSON.stringify(await understanding(c.emu, user), null, 1));
+  const understood = await understanding(c.emu, user);
+  if (STAGE2 === 'active') understood.stage2 = await stage2Understanding(c.emu, user, understood);
+  writeFileSync(join(OUT, 'understanding.json'), JSON.stringify(understood, null, 1));
   const ledger = await productLedger(c.emu, user);
   writeFileSync(join(OUT, 'ledger.json'), JSON.stringify(ledger, null, 1));
   const byRole: Record<string, Json> = {};
@@ -287,7 +392,7 @@ async function main(): Promise<void> {
   }
   const usd = rows.reduce((s, r) => s + Number(r.usd ?? 0), 0);
   const replayed = turns.filter((t) => !t.error).length;
-  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: callAsText,
+  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY', turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: callAsText,
     finalSettleMs, usd, usdPerReplayedTurn: replayed ? usd / replayed : null, byRole, guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`done: ${replayed}/${turns.length} turns, USD ${usd.toFixed(6)} (guard cumulative ${guard!.spend().settledUsd.toFixed(6)})`);
   await c.app.close();

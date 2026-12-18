@@ -203,7 +203,12 @@ async function catalogueCheck() {
 }
 const APP_ROOTS = ['apps/api/src', 'apps/mobile/src', 'apps/mobile/app'];
 const APP_ALLOWED = ['apps/api/src/conversation/conversation-episode.repository.ts', 'apps/api/src/conversation/conversation-episode.repository.spec.ts',
-  'apps/api/src/conversation/conversation.module.ts'];
+  'apps/api/src/conversation/conversation.module.ts',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.2, 2026-12-18; a declared re-anchor; was: the repository,
+  // its spec and its module only - "no consumer before WP2.2"). WP2.2 is the episodes' first consumer: the interpretation
+  // runtime reads the conversation's CLOSED episodes only to OFFER each one, once, for consolidation (0271's idempotent
+  // enqueue). It forms, names, ends and splits no topic from an episode, and the catalogue half of S1 is unchanged.
+  'apps/api/src/interpretation/interpretation-runtime.ts', 'apps/api/src/interpretation/interpretation-runtime.spec.ts'];
 function walk(dir, out = []) {
   let names;
   try { names = readdirSync(dir); } catch { return out; }
@@ -335,7 +340,7 @@ async function scenarios(report) {
     assert.ok(writers.length > 0, 'the topic writers are found');
     assert.deepEqual(writers.filter((f) => readers.includes(f) && !f.startsWith('cognition_private.erasure_')), [],
       'no topic writer reads an episode (only 0237\'s erasure, which removes the person\'s own data, names both)');
-    assert.deepEqual(applicationReaders(), [...APP_ALLOWED].sort(), 'in the application only the episode repository, its spec and its module name the episodes');
+    assert.deepEqual(applicationReaders(), [...APP_ALLOWED].sort(), 'in the application only the episode repository, its spec, its module and the WP2.2 consolidation offer name the episodes');
     const module = readFileSync('apps/api/src/conversation/conversation.module.ts', 'utf8');
     assert.equal(module.match(/ConversationEpisodeRepository/g).length, 3, 'the module only imports, provides and exports it');
   });

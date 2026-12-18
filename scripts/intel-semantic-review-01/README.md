@@ -1,0 +1,10 @@
+# INTEL-SEMANTIC-REVIEW-01 harness (operator-only; never a CI step)
+
+Each script documents itself in its header. Stage 2 additions:
+
+- `node scripts/intel-semantic-review-01/isr-stage2-active-path.mjs [--template=isr_tpl_s2] [--db-port=55640]` - the FREE end-to-end Stage 2 ACTIVE path through the real Nest application (simulated provider, controlled fixtures under `fixtures/`, case `cases/stage2-active-path.json`): an ACTIVE person, a LEGACY control, two provider-failure runs and a simulated call; asserts what the databases hold and writes `report.json` under `runs\simulated\stage2-active-path\<stamp>`. Zero cost, no network.
+- `--stage2=active` on `isr-launch.mjs` / `isr-batch.mjs` - the same replay with the person ACTIVE for INTERPRETATION + CONSOLIDATION + RECONCILIATION and the application's consolidation worker ON (the code path of a paid Stage 2 run). `--fixtures=<abs module>` is for `--simulated` only.
+- `isr-call-harness.ts --stage2=active` - one opt-in ACTIVE call scenario (`S2A`); the default `C1..C7` set is unchanged.
+- `isr-call-harness.ts --stage2=reconcile` - seven opt-in calls (`RC1..RC5`, controls `RCL1`, `RCL0`) with the real provisional attention lane over a controlled evaluator: the live reading of the third line differs from the durable one, so the settlement opens a reconciliation item. The harness stops there (items OPEN, work PENDING).
+- `isr-launch.mjs --simulated --stage2=active --drain=consolidation --template=<the calls' isr_* database> --case=<abs cases/stage2-drain.json> --fixtures=<abs fixtures/stage2-reconciliation.cjs>` - boots the application over a COPY of that database and lets its own consolidation worker decide every item (one verdict per scenario, a STALE refusal included). `isr-stage2-active-path.mjs` runs both and asserts the result in the databases (checks `RC-00..RC-08`).
+- `node scripts/intel-semantic-review-01/isr-cost-by-responsibility.mjs <run dir | batch out-root> [--out=<file.json>]` - requests, tokens, USD and latency p50 / p95 per responsibility (SEGMENTATION, INTERPRETATION, CONSOLIDATION, LEGACY_JUDGES, REPLY, EMBEDDINGS) from the runs' `calls.json`; asks no provider.

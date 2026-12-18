@@ -2,7 +2,7 @@
 // validation, FIX-03). Operator / test tool: never a CI step against a shared database, never imported by production code.
 //
 //   ISR_DB=isr_<name> node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.json \
-//     scripts/intel-semantic-review-01/isr-call-harness.ts [--scenario=<id>[,<id>]] [--out=<file.json>] [--negative=no-precheck]
+//     scripts/intel-semantic-review-01/isr-call-harness.ts [--scenario=<id>[,<id>]] [--out=<file.json>] [--negative=no-precheck] [--stage2=active|reconcile]
 //
 // ISR_DB names a DISPOSABLE isr_* database on 127.0.0.1:55640 (or :55630), migrated through ISR-01's migrations (isr-db.mjs
 // clone / apply). Everything it writes is synthetic and stays in that database.
@@ -66,7 +66,82 @@ interface Kit {
   LiveCallConversationBinding: Json; FakeCallRecognizer: Json; FakeCallSynthesis: Json; fakeCallSynthesisRoute: Json;
   encodeAudioFrame: Json; decodeReplyAudioFrame: Json; OpusPacketEncoder: Json; UPLINK_OPUS: Json; synthPcm: Json; plainPerformance: Json;
   CallAnalysisWorker: Json; CallAnalysisRepository: Json; ConversationSemanticEstablishmentService: Json; ConversationSemanticRuntimeRepository: Json;
-  UNGATED_BACKGROUND_PERMITS: Json; LiveCallAnalysisSignal: Json;
+  UNGATED_BACKGROUND_PERMITS: Json; LiveCallAnalysisSignal: Json; InterpretationRuntime: Json; CognitionGateService: Json;
+  liveCallAttentionOf: Json; legacyAttentionWriterStopped: Json; signallingAttentionSettlement: Json; CallAttentionRepository: Json; LiveCallAttentionBinding: Json;
+}
+
+/**
+ * Stage 2: the controlled interpretation of one call half (a stand-in reading, no criterion of the product): the person's
+ * unit attends the call's open strand when there is one, else it opens ONE new subject by explicit selection (its own first
+ * words), named and stated by them; QANDEEL's unit has no subject. It counts as a provider call of the claimed half.
+ */
+function controlledInterpretation(count: () => void, seen: Json[]) {
+  return { interpret: async (request: Json) => {
+    count();
+    seen.push({ units: request.units.length, doubtful: request.units.filter((u: Json) => u.hearingDoubtful).length, strands: request.strands.length, topics: request.topics.length });
+    const latest = request.strands.at(-1)?.ref ?? null;
+    const units: Json[] = []; const subjects: Json[] = []; const signals: Json[] = [];
+    let opened = false;
+    for (const unit of request.units as Json[]) {
+      if (unit.speaker !== 'USER') { units.push({ unit: unit.ref, functions: ['ACKNOWLEDGE'], position: 'RESPONSIVE', replyTo: null, subject: { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'PROPOSED' } }); continue; }
+      const words = String(unit.text).split(/\s+/u);
+      if (latest !== null || opened) { units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'FOLLOW_UP', replyTo: null, subject: { kind: opened ? 'NEW' : 'STRAND', ref: opened ? 'N1' : latest, reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' } }); continue; }
+      opened = true;
+      const quote = words.slice(0, 3).join(' ');
+      units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
+      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: quote, gist: String(unit.text), related: [] });
+      signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
+    }
+    return { units, subjects, topicUpdates: [], signals };
+  } };
+}
+
+/**
+ * Stage 2 reconciliation (`--stage2=reconcile`): the controlled DURABLE reading of a three-line call (a stand-in, no criterion
+ * of the product). Line 1 opens a topic, line 2 opens a second one, and line 3 is read as continuing the SECOND - while the
+ * live lane (below) heard line 3 as the FIRST. The two readings of the same half therefore differ, by construction.
+ */
+function reconcileInterpretation(count: () => void, seen: Json[], lines: readonly string[]) {
+  const quoteOf = (text: string) => text.split(/\s+/u).slice(0, 3).join(' ');
+  return { interpret: async (request: Json) => {
+    count();
+    seen.push({ units: request.units.length, doubtful: request.units.filter((u: Json) => u.hearingDoubtful).length, strands: request.strands.length, topics: request.topics.length, liveSubjects: request.liveSubjects?.length ?? 0 });
+    const units: Json[] = []; const subjects: Json[] = []; const signals: Json[] = [];
+    for (const unit of request.units as Json[]) {
+      const text = String(unit.text);
+      if (unit.speaker !== 'USER') { units.push({ unit: unit.ref, functions: ['ACKNOWLEDGE'], position: 'RESPONSIVE', replyTo: null, subject: { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'PROPOSED' } }); continue; }
+      if (text === lines[2]) {
+        const topic = (request.topics as Json[]).find((t) => t.name === quoteOf(lines[1]));
+        const strand = (request.strands as Json[]).find((st) => topic && st.topicRef === topic.ref);
+        const subject = strand ? { kind: 'STRAND', ref: strand.ref } : topic ? { kind: 'TOPIC', ref: topic.ref } : null;
+        units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'FOLLOW_UP', replyTo: null,
+          subject: subject ? { ...subject, reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' } : { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'STATED' } });
+        continue;
+      }
+      const quote = quoteOf(text);
+      units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
+      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: quote, gist: text, related: [] });
+      signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
+    }
+    return { units, subjects, topicUpdates: [], signals };
+  } };
+}
+
+/**
+ * Stage 2 reconciliation: the controlled LIVE reading (the provisional attention lane's evaluator; no model exists behind it).
+ * It says nothing until the person's line 3 is heard, then names ONE subject for it, pointing at the FIRST topic of the call
+ * when the lane was shown that topic (else at no topic). QANDEEL's own speech develops nothing.
+ */
+function scriptedAttention(script: { line: string; key: string; label: string }, firstTopic: () => string | null, seen: Json[]) {
+  const usage = { promptTokens: 0, cacheHitTokens: 0, completionTokens: 0 };
+  return { evaluate: async (input: Json) => {
+    const hit = input.track === 'USER' ? (input.newEvidence as Json[]).find((e) => String(e.text) === script.line) : undefined;
+    const shown = (input.threads as Json[]).find((t) => t.id === firstTopic())?.id ?? null;
+    seen.push({ track: input.track, evidence: input.newEvidence.length, threadsShown: input.threads.length, development: hit !== undefined, pointsAtFirstTopic: hit !== undefined && shown !== null });
+    if (hit === undefined) return { kind: 'NONE', developments: [], contextCarry: null, usage, providerMs: 1 };
+    return { kind: 'DEVELOPMENTS', contextCarry: null, usage, providerMs: 1,
+      developments: [{ op: 'SET', subjectKey: script.key, label: script.label, kind: 'EXPERIENCE', confidence: 'HIGH', threadRef: shown, dependsOnSeq: hit.seq }] };
+  } };
 }
 
 /** The phone's side of the socket: it keeps the server's messages and the reply audio frames it would play. */
@@ -103,7 +178,34 @@ type Step =
   | { kind: 'FORGET' }
   | { kind: 'RECONNECT' };
 /** `hold`: the responsibility set HELD by the operator before the call (B-6.7: the call goes on, its analysis asks nothing). */
-interface Scenario { id: string; title: string; steps: Step[]; hold?: string }
+interface Scenario { id: string; title: string; steps: Step[]; hold?: string; stage2?: true; reconcile?: { label: string; key: string; modes: readonly string[] } }
+// ISR-01 Stage 2 corrective (9.8): `--stage2=active` runs ONE opt-in scenario (never part of the default C1..C7 set): the same
+// real call path with the person ACTIVE for INTERPRETATION + CONSOLIDATION + RECONCILIATION, the REAL InterpretationRuntime
+// over the disposable database and a controlled interpretation provider (no model exists behind it). Each half then goes
+// through the interpretation's own call-half writer; the report's `stage2` block states what the database holds.
+const STAGE2_SCENARIO: Scenario = { id: 'S2A', title: 'Stage 2 ACTIVE: two spoken turns through the interpreted call-half writer', stage2: true,
+  steps: [{ kind: 'SAY', text: 'اتمشيت على النيل الصبح بدري' }, { kind: 'SAY', text: 'والمشي ده بيريح دماغي' }] };
+// ISR-01 Stage 2 (non-vacuous reconciliation): `--stage2=reconcile` runs these opt-in scenarios, one person and one call
+// each, and STOPS after the call's analysis settled: the items the settlement opened and their RECONCILIATION work are left
+// in the database for the application's own consolidation worker (isr-stage2-active-path.mjs drains them through the real
+// Nest application). The call adds the REAL provisional attention lane (CallAttentionTracker over CallAttentionRepository,
+// 0204's writer) with a controlled evaluator, and the worker settles each half through 0204's settlement (0271's detection).
+// RC1..RC5 differ only in the live subject's label (the controlled consolidation answers a verdict per label) and RC5 in its
+// first line and in a fourth line that opens a third topic AFTER the disagreement was detected (the person's world moves on);
+// RCL1 is ACTIVE except RECONCILIATION (the control of that responsibility); RCL0 sets no mode at all.
+const RC_LINES = ['اتمشيت على النيل الصبح بدري', 'الشغل ضاغط عليا الأيام دي', 'والمشي ده بيريح دماغي'];
+const ALL_ACTIVE = ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION'];
+const rc = (id: string, title: string, label: string, key: string, modes: readonly string[], first = RC_LINES[0], more: readonly string[] = []): Scenario => ({ id, title, stage2: true, reconcile: { label, key, modes },
+  steps: [first, RC_LINES[1], RC_LINES[2], ...more].map((text) => ({ kind: 'SAY' as const, text })) });
+const RECONCILE_SCENARIOS: Scenario[] = [
+  rc('RC1', 'reconciliation: the live reading is adopted (a grounded re-attribution)', 'المشي على النيل', 'nile-walk', ALL_ACTIVE),
+  rc('RC2', 'reconciliation: the durable reading stands', 'مشي الصبح', 'morning-walk', ALL_ACTIVE),
+  rc('RC3', 'reconciliation: both refined (a re-attribution, a name and a gist with its statement)', 'راحة الدماغ', 'rest-of-mind', ALL_ACTIVE),
+  rc('RC4', 'reconciliation: still open', 'موضوع لسه مش واضح', 'not-yet-clear', ALL_ACTIVE),
+  rc('RC5', 'reconciliation: newer knowledge lands before the decision (STALE)', 'المشي على الكورنيش', 'corniche-walk', ALL_ACTIVE, 'اتمشيت على الكورنيش بالليل', ['وعايز أسافر إسكندرية قريب']),
+  rc('RCL1', 'control: the same call, RECONCILIATION left LEGACY', 'مشي الصبح', 'morning-walk', ['INTERPRETATION', 'CONSOLIDATION']),
+  rc('RCL0', 'control: the same call, a LEGACY person (no mode set)', 'مشي الصبح', 'morning-walk', []),
+];
 // Synthetic lines (no person's words).
 const L = (n: number) => `سطر اصطناعي رقم ${n}`;
 export const SCENARIOS: Scenario[] = [
@@ -127,7 +229,9 @@ async function main(): Promise<void> {
   const report: Json = { report: 'ISR-01 live call reconciliation (synthetic, provider-free)', version: 1, generatedAt: new Date().toISOString(),
     database: { host: 'loopback', name: DB }, scenarios: [] as Json[] };
   try {
-    for (const scenario of SCENARIOS.filter((s) => !wanted || wanted.includes(s.id))) {
+    const stage2 = opt('stage2');
+    if (stage2 !== undefined && stage2 !== 'active' && stage2 !== 'reconcile') throw new Error('--stage2 is active or reconcile');
+    for (const scenario of stage2 === 'reconcile' ? RECONCILE_SCENARIOS.filter((s) => !wanted || wanted.includes(s.id)) : stage2 ? [STAGE2_SCENARIO] : SCENARIOS.filter((s) => !wanted || wanted.includes(s.id))) {
       const t0 = Date.now();
       let result: Json;
       try { result = await runScenario(kit, emu, scenario); } catch (error) {
@@ -137,7 +241,7 @@ async function main(): Promise<void> {
       console.error(`[isr-call] ${scenario.id} ${result.error ? `ERROR ${result.error}` : `mismatches: ${result.mismatches.map((m: Json) => m.class).join(', ') || 'none'}`}`);
     }
   } finally {
-    await emu.owner('DELETE FROM cognition_private.consent_texts WHERE version = $1', [CONSENT_TEXT]).catch(async () => {
+    if (opt('stage2') !== 'reconcile') await emu.owner('DELETE FROM cognition_private.consent_texts WHERE version = $1', [CONSENT_TEXT]).catch(async () => {
       await emu.owner(`BEGIN; SET LOCAL session_replication_role = 'replica'; DELETE FROM cognition_private.consent_texts WHERE version = '${CONSENT_TEXT}'; COMMIT;`).catch(() => undefined);
     });
     await emu.close();
@@ -177,6 +281,11 @@ async function load(): Promise<Kit> {
     ConversationSemanticRuntimeRepository: (await import(`${api}/live-focus/conversation-semantic-runtime.repository`)).ConversationSemanticRuntimeRepository,
     UNGATED_BACKGROUND_PERMITS: (await import(`${api}/live-analysis/background-permits`)).UNGATED_BACKGROUND_PERMITS,
     LiveCallAnalysisSignal: (await import(`${api}/voice/call-turn/live-call-analysis.signal`)).LiveCallAnalysisSignal,
+    InterpretationRuntime: (await import(`${api}/interpretation/interpretation-runtime`)).InterpretationRuntime,
+    CognitionGateService: (await import(`${api}/cognition/cognition-gate.service`)).CognitionGateService,
+    ...(await import(`${api}/live-attention/live-attention.provider`).then((m) => ({ liveCallAttentionOf: m.liveCallAttentionOf, legacyAttentionWriterStopped: m.legacyAttentionWriterStopped, signallingAttentionSettlement: m.signallingAttentionSettlement }))),
+    CallAttentionRepository: (await import(`${api}/live-attention/call-attention.repository`)).CallAttentionRepository,
+    LiveCallAttentionBinding: (await import(`${api}/voice/call-turn/live-call-attention.port`)).LiveCallAttentionBinding,
   };
 }
 
@@ -214,24 +323,29 @@ async function runScenario(kit: Kit, emu: PostgrestEmulator, scenario: Scenario)
 interface WorkerTally { items: Array<{ callTurnIndex: number; half: string; calls: number; outcome: string | null; failure: string | null }>; strayCalls: number }
 
 /** The four provider bindings of the establishment, counted (no provider exists behind them). */
-function countedBindings(tally: WorkerTally) {
+function countedBindings(tally: WorkerTally, stage2 = false) {
   let current: WorkerTally['items'][number] | null = null;
   const count = () => { if (current) current.calls += 1; else tally.strayCalls += 1; };
   const binding = (provider: Json) => () => ({ provider, providerName: 'HARNESS_FAKE', providerModel: 'harness-fake' });
   // Segmentation: the legal zero-unit proposal (`1 turn = 0..N committed CUs`), so no later layer is asked.
-  const segmentation = { propose: async () => { count(); return { units: [] }; } };
+  // Stage 2: ONE unit per half (the half's own words), so the interpretation has something to read.
+  const segmentation = { propose: async (request: Json) => { count(); return { units: stage2 ? [{ text: String(request.sourceText), occurrence: 1 }] : [] }; } };
   // Any other layer: counted, then refused (a zero-unit half never reaches it; reaching it is a finding).
   const refusing = () => new Proxy({}, { get: (_t, prop) => (prop === 'then' ? undefined : async () => { count(); throw new Error('HARNESS_UNEXPECTED_LAYER'); }) });
   const observe = (o: Json) => {
     if (o.kind === 'CLAIMED') { current = { callTurnIndex: o.callTurnIndex, half: o.half, calls: 0, outcome: null, failure: null }; tally.items.push(current); }
     if (o.kind === 'SETTLED' && current) { current.outcome = o.outcome; current.failure = o.failure; current = null; }
   };
-  return { segmentation: binding(segmentation), focus: binding(refusing()), thread: binding(refusing()), continuity: binding(refusing()), observe };
+  return { segmentation: binding(segmentation), focus: binding(refusing()), thread: binding(refusing()), continuity: binding(refusing()), observe, count };
 }
 
 async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scenario, expose: (f: () => Json) => void): Promise<Json> {
   const { user, session } = await person(emu);
   if (scenario.hold) await emu.owner('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, \'HELD\', \'ISR_CALL_HARNESS\')', [user, scenario.hold]);
+  const interpreting = scenario.stage2 === true && (scenario.reconcile?.modes.includes('INTERPRETATION') ?? true);
+  if (scenario.stage2) for (const responsibility of scenario.reconcile?.modes ?? ALL_ACTIVE) {
+    await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_CALL_HARNESS')", [user, responsibility]);
+  }
   const callId = randomUUID();
   const phone = randomUUID();
   const serverApi = new kit.SupabaseServiceRoleApiService();
@@ -254,33 +368,58 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   });
   const said = scenario.steps.filter((s): s is Extract<Step, { text: string }> => 'text' in s).map((s) => ({ text: s.text }));
   // Synthetic word confidences (the last word of each line doubtful), as the realtime adapter carries them (WP1.4).
-  const lines = said.map(({ text }) => ({ text, words: text.split(' ').map((w, i, all) => ({ text: w, confidence: i === all.length - 1 ? 0.55 : 0.97, startMs: i * 200, endMs: i * 200 + 180 })) }));
+  // Stage 2: the FIRST line is heard clearly (so its subject may be established and stated), the later ones doubtfully.
+  const lines = said.map(({ text }, line) => ({ text, words: text.split(' ').map((w, i, all) => ({ text: w, confidence: i === all.length - 1 && !(scenario.stage2 && line === 0) && !scenario.reconcile ? 0.55 : 0.97, startMs: i * 200, endMs: i * 200 + 180 })) }));
   // One script across the call's recognition sessions (a resumed connection opens a new session; it goes on, as a person does).
   let nextLine = 0;
+  let spoke = { startMs: 0, endMs: 0 };
   const recorder = opt('recorder');
   // A real recorder (long calls, ad-013 / ad-065) replaces only the recognizer: `createRecognizer(lines)` of the given module.
-  const recognizer = recorder ? (await import(resolve(recorder))).createRecognizer(lines) : new kit.FakeCallRecognizer(() => lines[Math.min(nextLine++, lines.length - 1)], { finalDelayMs: 5 });
+  const recognizer = recorder ? (await import(resolve(recorder))).createRecognizer(lines) : new kit.FakeCallRecognizer(() => {
+    const line = lines[Math.min(nextLine++, lines.length - 1)];
+    // Stage 2 reconciliation: the FINAL is placed on the call clock (where its sound was sent), so it is evidence for the lane.
+    return scenario.reconcile ? { ...line, startMs: spoke.startMs, endMs: spoke.endMs } : line;
+  }, { finalDelayMs: 5 });
   // B-6.7: the analysis worker, composed as its host composes it, kicked by the call through the signal.
   const tally: WorkerTally = { items: [], strayCalls: 0 };
-  const fakes = countedBindings(tally);
+  const fakes = countedBindings(tally, interpreting);
   const runtime = new kit.ConversationSemanticRuntimeRepository(serverApi);
+  // Stage 2: the names of the server functions the analysis called (content-free), and what each interpretation was shown.
+  const rpcNames: Record<string, number> = {}; const interpreted: Json[] = [];
+  if (scenario.stage2) {
+    const rpc = serverApi.rpc.bind(serverApi);
+    serverApi.rpc = (name: string, body: Json, ...rest: Json[]) => { rpcNames[name] = (rpcNames[name] ?? 0) + 1; return rpc(name, body, ...rest); };
+  }
+  const interpretation = interpreting
+    ? new kit.InterpretationRuntime(serverApi, new kit.CognitionGateService(serverApi), null,
+      () => ({ provider: scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v1', reasoningEffort: 'medium' }), 0)
+    : undefined;
   // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
   // before 0236 / 0258. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).
   if (opt('negative') === 'no-precheck') runtime.readCognitionEvidence = async () => 'PROCEED';
+  // Stage 2 reconciliation: the provisional attention lane, composed as live-attention.provider.ts composes it (the real
+  // tracker, 0204's writer, the mode-aware stop of the present attention writer) over a controlled evaluator.
+  const attended: Json[] = []; let firstTopic: string | null = null;
+  const lane = scenario.reconcile ? kit.liveCallAttentionOf({
+    evaluator: scriptedAttention({ line: said[2].text, key: scenario.reconcile.key, label: scenario.reconcile.label }, () => firstTopic, attended),
+    store: new kit.CallAttentionRepository(serverApi), permits: kit.UNGATED_BACKGROUND_PERMITS, legacyWriterStopped: kit.legacyAttentionWriterStopped(serverApi) }) : null;
+  const attentionBinding = new kit.LiveCallAttentionBinding();
+  if (lane) attentionBinding.bind(lane);
   const signal = new kit.LiveCallAnalysisSignal();
   const worker = new kit.CallAnalysisWorker({
     store: new kit.CallAnalysisRepository(serverApi),
     semantic: new kit.ConversationSemanticEstablishmentService(runtime, fakes.segmentation, fakes.focus,
-      fakes.thread, fakes.continuity, kit.UNGATED_BACKGROUND_PERMITS),
+      fakes.thread, fakes.continuity, kit.UNGATED_BACKGROUND_PERMITS, ...(interpretation ? [{ interpretation }] : [])),
     permits: kit.UNGATED_BACKGROUND_PERMITS,
     safety: { settleEndedCallSafety: async (request: Json) => { await request.storeSafety('ALLOW'); } },
     start: 'AFTER_FIRST_AUDIO',
     maxClaimHoldMs: 120_000,
     observe: fakes.observe,
+    ...(lane ? { attentionSettlement: kit.signallingAttentionSettlement(new kit.CallAttentionRepository(serverApi), lane) } : {}),
   });
   signal.bind(worker);
   worker.start();
-  const engine = new kit.LiveCallTurnEngine(new kit.CallTurnRepository(serverApi), binding, recognizer, kit.fakeCallSynthesisRoute(new kit.FakeCallSynthesis()), undefined, signal);
+  const engine = new kit.LiveCallTurnEngine(new kit.CallTurnRepository(serverApi), binding, recognizer, kit.fakeCallSynthesisRoute(new kit.FakeCallSynthesis()), undefined, signal, null, attentionBinding);
   const committed: number[] = [];
   const observations: string[] = [];
   engine.observe((o: Json) => { observations.push(o.kind === 'ENDPOINT' ? `ENDPOINT:${o.event}` : o.kind); if (o.kind === 'COMMITTED') committed.push(Date.now()); });
@@ -351,7 +490,9 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
       }
       // A reply the person will talk over is not played out by the phone (it is still under way when they speak).
       if (bargedNext) withheld.add(turnsBefore + 1);
+      const spokeFrom = captureMs;
       await send(speech(700));
+      spoke = { startMs: spokeFrom, endMs: captureMs };
       await send(quiet(1_200));
       await until(`turn ${turnsBefore + 1} committed`, async () => { playOut(); if (committed.length > turnsBefore) return true; await send(quiet(40)); return false; });
       await until(`reply ${turnsBefore + 1} played`, async () => { playOut(); await send(quiet(100)); return live.transport.sent.some((m) => m.type === 'REPLY_END' && m.callTurnIndex === replied.at(-1)) || withheld.has(replied.at(-1) ?? -1); }, 20_000);
@@ -374,6 +515,16 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
       const fn = { PAUSE: 'server_pause_cognitive_analysis_v1', RESUME: 'server_resume_cognitive_analysis_v1', WITHDRAW: 'server_withdraw_cognitive_consent_v1' }[step.kind];
       await emu.asService(`SELECT * FROM public.${fn}($1, gen_random_uuid())`, [user]);
     }
+    if (scenario.reconcile) {
+      // The durable reading of this turn is committed (and its halves' attention settled) before the person speaks again, so
+      // the lane is shown the first topic at the next committed turn - the order of a person who pauses between sentences.
+      await until(`turn ${turnsBefore + 1} analysed`, async () => {
+        worker.kick(session, 'SCAN');
+        const [open] = await emu.owner("SELECT (SELECT count(*) FROM voice_private.call_analysis_queue WHERE call_id = $1 AND half <> 'EXCHANGE' AND queue_state NOT IN ('COMPLETE', 'ABANDONED_INTEGRITY')) + (SELECT 2 - count(*) FROM voice_private.call_analysis_queue WHERE call_id = $1 AND call_turn_index = $2 AND half <> 'EXCHANGE') AS n", [callId, turnsBefore + 1]);
+        return Number(open.n) === 0;
+      }, 60_000);
+      firstTopic ??= (await emu.owner('SELECT id FROM public.conversation_threads WHERE user_id = $1 ORDER BY created_at, id LIMIT 1', [user]))[0]?.id ?? null;
+    }
     timeline.push({ step: step.kind, turnsBefore });
     if (step.kind === 'PAUSE' || step.kind === 'RESUME' || step.kind === 'WITHDRAW') consentAt.push({ turnsBefore, act: step.kind });
   }
@@ -390,8 +541,62 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   await worker.stop();
   signal.bind(null);
   await pause(300);
+  if (scenario.reconcile) {
+    // The settlement of the last halves is not awaited by the queue: wait for 0204's marker of every spoken half.
+    await until('every half\'s attention settled', async () => Number((await emu.owner('SELECT count(*)::int n FROM voice_private.call_attention_settlements WHERE call_id = $1', [callId]))[0].n) >= 2 * said.length, 30_000).catch(() => undefined);
+    return { mismatches: [], drained: settled, person: { user, session, callId }, attended, interpreted, reconciliation: await reconcileFacts(emu, user, session, callId) };
+  }
+  const stage2 = scenario.stage2 ? await stage2Facts(emu, user, session, rpcNames, interpreted) : undefined;
+  if (stage2) {
+    const reconciled = await reconcile(emu, { user, session, callId, scenario, said: said.map((s) => s.text), replied, interrupted, forgotten, consentAt, reconnects: 0, kicks: kicks.length, timeline, worker: { drained: settled, ...tally } });
+    // M-EVIDENCE is the LEGACY person's rule (no evidence item); an ACTIVE person's items are the point of this scenario.
+    return { ...reconciled, mismatches: reconciled.mismatches.filter((m: Json) => m.class !== 'M-EVIDENCE'), stage2 };
+  }
   return reconcile(emu, { user, session, callId, scenario, said: said.map((s) => s.text), replied, interrupted, forgotten, consentAt, reconnects: scenario.steps.filter((s) => s.kind === 'RECONNECT').length, kicks: kicks.length, timeline,
     worker: { drained: settled, ...tally } });
+}
+
+// ------------------------------------------------------------------------------------------------ Stage 2 facts
+/** What the database holds after an ACTIVE call (content-free: versions, kinds, codes and counts only). */
+async function stage2Facts(emu: PostgrestEmulator, user: string, session: string, rpcNames: Record<string, number>, interpreted: Json[]): Promise<Json> {
+  const q = (sql: string, params: Json[] = [user]) => emu.owner(sql, params).catch((e: Error) => [{ error: e.message.split('\n')[0] }]);
+  const units = await emu.owner('SELECT u.id, u.source_role FROM public.conversation_units u WHERE u.session_id = $1 ORDER BY u.session_position', [session]);
+  return {
+    rpc: rpcNames, interpreted,
+    units: { USER: units.filter((u: Json) => u.source_role === 'USER').length, ASSISTANT: units.filter((u: Json) => u.source_role === 'ASSISTANT').length },
+    focusProvenance: await q('SELECT focus_prompt_version, focus_provider, focus_model, focus_schema_version, count(*)::int AS n FROM public.conversation_focus_commit_batches WHERE user_id = $1 GROUP BY 1, 2, 3, 4'),
+    threadProvenance: await q('SELECT thread_prompt_version, count(*)::int AS n FROM public.conversation_thread_commit_batches WHERE user_id = $1 GROUP BY 1'),
+    continuityProvenance: await q('SELECT continuity_prompt_version, count(*)::int AS n FROM public.conversation_thread_semantic_commit_batches WHERE user_id = $1 GROUP BY 1'),
+    names: await q('SELECT prompt_version, count(*)::int AS n FROM public.conversation_thread_semantic_names WHERE user_id = $1 GROUP BY 1'),
+    threads: Number((await emu.owner('SELECT count(*)::int n FROM public.conversation_threads WHERE user_id = $1', [user]))[0].n),
+    decisions: await q('SELECT responsibility, mode, decision_kind, outcome, reason_code, prompt_version, count(*)::int AS n FROM cognition_private.decision_records WHERE user_id = $1 GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 3, 5'),
+    evidenceItems: await q('SELECT responsibility, item_kind, prompt_version, count(*)::int AS n FROM cognition_private.evidence_items WHERE user_id = $1 GROUP BY 1, 2, 3 ORDER BY 1, 2'),
+    statements: Number((await emu.owner('SELECT count(*)::int n FROM cognition_private.evidence_statements WHERE user_id = $1', [user]))[0].n),
+    revisions: await q('SELECT revision_kind, author, prompt_version, model, count(*)::int AS n FROM cognition_private.understanding_revisions WHERE user_id = $1 GROUP BY 1, 2, 3, 4 ORDER BY 1'),
+    consolidationWork: await q('SELECT scope_kind, trigger, state, count(*)::int AS n FROM cognition_private.consolidation_work WHERE user_id = $1 GROUP BY 1, 2, 3 ORDER BY 1, 2'),
+    // The reader's own answer for the committed units' spans (the same call the runtime makes before interpreting).
+    hearing: await emu.owner(`SELECT COALESCE(jsonb_agg(jsonb_build_object('ref', 'U' || u.session_position, 'turnId', u.source_turn_id, 'spanStart', u.source_span_start, 'spanEnd', u.source_span_end)), '[]'::jsonb) AS units
+        FROM public.conversation_units u WHERE u.session_id = $1 AND u.source_role = 'USER'`, [session])
+      .then((rows: Json[]) => emu.asService('SELECT doubtful, source_modality, count(*)::int AS n FROM public.server_preview_unit_hearing_v1($1, $2::jsonb) GROUP BY 1, 2 ORDER BY 1', [user, JSON.stringify(rows[0].units)]))
+      .catch((e: Error) => [{ error: e.message.split('\n')[0] }]),
+  };
+}
+
+/** What a reconciliation scenario's call left (ids, codes, counts; the labels are the script's own synthetic ones). */
+async function reconcileFacts(emu: PostgrestEmulator, user: string, session: string, callId: string): Promise<Json> {
+  const q = (sql: string, params: Json[] = [user]) => emu.owner(sql, params).catch((e: Error) => [{ error: e.message.split('\n')[0] }]);
+  return {
+    modes: await q('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 ORDER BY 1'),
+    threads: (await q('SELECT id FROM public.conversation_threads WHERE user_id = $1 ORDER BY created_at, id')).map((t: Json) => t.id),
+    units: await q(`SELECT u.id, u.session_position AS sp, u.source_turn_id AS turn, r.thread_id AS thread FROM public.conversation_units u
+      LEFT JOIN public.conversation_thread_semantic_unit_results r ON r.cu_id = u.id WHERE u.session_id = $1 AND u.source_role = 'USER' ORDER BY u.session_position`, [session]),
+    events: await q('SELECT event_seq, track, op, subject_key, label, kind, confidence, thread_ref, settles_event_seq, call_turn_index FROM voice_private.call_attention_events WHERE call_id = $1 ORDER BY event_seq', [callId]),
+    settlements: await q('SELECT track, call_turn_index, half_state, confirmed, expired FROM voice_private.call_attention_settlements WHERE call_id = $1 ORDER BY call_turn_index, track', [callId]),
+    evaluations: await q('SELECT track, outcome, count(*)::int n FROM voice_private.call_attention_evaluations WHERE call_id = $1 GROUP BY 1, 2 ORDER BY 1, 2', [callId]),
+    items: await q('SELECT id, state, track, call_turn_index, turn_id, live_thread_ref, durable_thread_ids, basis_identity_version, detected_at FROM cognition_private.reconciliation_items WHERE user_id = $1 ORDER BY detected_at'),
+    work: await q('SELECT scope_kind, trigger, state, count(*)::int n FROM cognition_private.consolidation_work WHERE user_id = $1 GROUP BY 1, 2, 3 ORDER BY 1, 2'),
+    identityVersion: Number((await q('SELECT COALESCE((SELECT current_version FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1), 0) AS n'))[0]?.n ?? 0),
+  };
 }
 
 // ------------------------------------------------------------------------------------------------ reconciliation

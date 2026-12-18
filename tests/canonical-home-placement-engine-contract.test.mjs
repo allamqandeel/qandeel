@@ -497,7 +497,11 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (G2 Final Acceptance Directions INTEL-25, 0266, 2026-12-15; a
     // declared re-anchor): the 0266 verifier's topic fixture is 0263's, byte for byte on these terms, and is held to the same checks.
     if (file === 'database/verify-migration-0253.mjs' || file === 'database/verify-migration-0256.mjs' || file === 'database/verify-migration-0263.mjs'
-      || file === 'database/verify-migration-0266.mjs') {
+      || file === 'database/verify-migration-0266.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 corrective completion (0272, 2026-12-18; a declared re-anchor):
+      // the 0272 verifier carries the same one literal fixture Home (0256's world factory, for its Replay integrity proof)
+      // under the same pinned shape, and never defines, mirrors or calls an engine.
+      || file === 'database/verify-migration-0272.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
@@ -910,7 +914,13 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // topic, the bindings the backstop counts) and names the Thread name table once, as the string 0252's map keys on (in
     // its counted edit of 0270's inline fence). It writes no Thread / Home table by statement, creates, alters or drops
     // none, names no Home, places nothing and establishes nothing.
-    '0271_intel_semantic_review_01_consolidation_reconciliation_v1.sql'];
+    '0271_intel_semantic_review_01_consolidation_reconciliation_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 corrective completion (0272, 2026-12-18; a declared re-anchor):
+    // 0272 READS the person's own Threads and their unit results (the validation and projection of a detached
+    // re-attribution) and names four Thread-layer tables only as the target of a row guard (CREATE TRIGGER ... ON: the
+    // interpretation's prompt identity is refused to any writer but the marked interpretation writer). It writes no
+    // Thread / Home table by statement, creates, alters or drops none, names no Home, places nothing and establishes nothing.
+    '0272_intel_semantic_review_01_stage2_corrective_v1.sql'];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,

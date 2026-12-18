@@ -1194,6 +1194,10 @@ export class ConversationSemanticEstablishmentService {
       userId, sessionId, sourceTurnId: segmented[0].turn.id, sequence, priorContext: context.priorContext,
       focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
       ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
+      // ISR-01 Stage 2 corrective (9.2): where each person unit lies in its turn, so the interpretation can be told
+      // which units were doubtfully heard before any of them is committed.
+      unitSpans: segmented.flatMap((half) => (half.turn.role === 'USER'
+        ? half.batch.units.map((unit) => ({ cuId: unit.unitId, turnId: half.turn.id, spanStart: unit.spanStart, spanEnd: unit.spanEnd })) : [])),
     };
     const item = mode === 'PROVIDER' && notes.use === 'ACTIVE' && sequence.length > 0 ? await this.interpretOnce(interpretationInput, notes) : null;
     const judges = item === null ? null : interpretationJudges(item.validated, item.request);
@@ -1272,7 +1276,7 @@ export class ConversationSemanticEstablishmentService {
       threadResults.push(step.threadResult);
       decisions.push(step.decision);
       if (step.origin !== null) originsByCuId.set(cu.cuId, step.origin);
-      if (step.understanding !== null) understood.push({ ...step.understanding, cuId: cu.cuId, promptVersion: THREAD_ESTABLISHMENT_PROMPT_VERSION });
+      if (step.understanding !== null) understood.push({ ...step.understanding, cuId: cu.cuId, promptVersion: item?.binding.promptVersion ?? THREAD_ESTABLISHMENT_PROMPT_VERSION });
       // A binding created at this CU is visible to this CU's own LF (the same-Moment promotion rule) and to every later CU.
       if ((step.decision.outcome === 'ESTABLISH_NEW' || step.decision.outcome === 'ACTIVATE_EXISTING_IN_SESSION')
         && step.decision.emergingFocusId !== null && step.decision.threadId !== null) {
@@ -1291,7 +1295,7 @@ export class ConversationSemanticEstablishmentService {
           continue;
         }
         understood.push({
-          cuId: cu.cuId, threadId, topicName: null, relations: [{ relatedThreadId, relation: statement.relation }], promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+          cuId: cu.cuId, threadId, topicName: null, relations: [{ relatedThreadId, relation: statement.relation }], promptVersion: item?.binding.promptVersion ?? FOCUS_RESOLUTION_PROMPT_VERSION,
         });
       }
       const reduction = reduceLiveFocus({
@@ -1339,7 +1343,23 @@ export class ConversationSemanticEstablishmentService {
         liveFocusUnits: canonicalLiveFocus.units.slice(...range),
       };
     });
-    return { halves, provenance: { focusProvenance, threadProvenance, lifecycleProvenance, liveFocusProvenance } };
+    // ISR-01 Stage 2 corrective (9.1): WHO JUDGED is recorded truthfully. The agreement checks above ran against what the
+    // frozen evaluators stamped (they did run: they validated, reduced and canonicalized the interpretation's answer).
+    // What is COMMITTED for an ACTIVE person names the judge that actually answered: the ONE interpretation - its prompt
+    // version, its schema version and (already above) its binding's provider and model - on the focus, Thread and
+    // continuity provenance alike. The evaluator / policy / reducer versions stay the frozen chain's own, because that
+    // deterministic code is exactly what ran. LEGACY and SHADOW: `item` is null and nothing here changes.
+    if (item === null) return { halves, provenance: { focusProvenance, threadProvenance, lifecycleProvenance, liveFocusProvenance } };
+    const judged = { promptVersion: item.binding.promptVersion, schemaVersion: item.request.schemaVersion };
+    return {
+      halves,
+      provenance: {
+        focusProvenance: { ...focusProvenance, focusPromptVersion: judged.promptVersion, focusSchemaVersion: judged.schemaVersion },
+        threadProvenance: { ...threadProvenance, threadPromptVersion: judged.promptVersion, threadSchemaVersion: judged.schemaVersion },
+        lifecycleProvenance: { ...lifecycleProvenance, continuityPromptVersion: judged.promptVersion, continuitySchemaVersion: judged.schemaVersion },
+        liveFocusProvenance,
+      },
+    };
   }
 }
 

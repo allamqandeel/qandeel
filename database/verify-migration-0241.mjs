@@ -350,7 +350,14 @@ async function catalogue(report) {
       ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok
         ? ['cognition_private.reconcile_settled_subject_v1', 'public.server_claim_consolidation_work_v1', 'public.server_consolidation_backstop_v1',
           'public.server_decide_reconciliation_v1', 'public.server_enqueue_consolidation_v1', 'public.server_read_call_attention_hints_v1',
-          'public.server_settle_consolidation_work_v1'] : [])].sort(),
+          'public.server_settle_consolidation_work_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 corrective completion (0272; a declared re-anchor): the new path's own three - the
+      // guard of the interpretation's prompt identity (it reads the INTERPRETATION mode ONLY for a row that names that
+      // identity, which no present writer does: a present write never reaches the read), the grounded revision (the mode
+      // of its refusal's record, as 0242's writer) and the hearing preview supplied to the interpretation (SHADOW / ACTIVE
+      // only, as 0239's reader). Each does nothing for a LEGACY person; the present path still reads no mode.
+      ...((await rows("SELECT to_regprocedure('cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.guard_interpretation_identity_v1', 'cognition_private.record_grounded_revision_v1', 'public.server_preview_unit_hearing_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

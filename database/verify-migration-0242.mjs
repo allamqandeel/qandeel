@@ -288,7 +288,13 @@ async function catalogue(report) {
     // INPUT, not a projection of the product - supplied only while the interpretation runs (SHADOW / ACTIVE), exactly as
     // 0239's unit hearing is. The product's projections (current / as-of, Replay, world, reply) still read no mode.
     const topics0270 = (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok;
-    assert.deepEqual(modeReaders, [...(repair0262 ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : []),
+    assert.deepEqual(modeReaders, [
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 corrective completion (0272; a declared re-anchor): the grounded revision is a
+      // WRITER of the ledger (an evidence item, its statement and the revision, all or none, through 0242's own writer) and
+      // reads the mode only to record its refusal as that writer does; still no projection reads one.
+      ...((await rows("SELECT to_regprocedure('cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)'] : []),
+      ...(repair0262 ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : []),
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271; a declared re-anchor): the reconciliation's decision is a WRITER of the ledger
       // (through 0242's own writer) and reads the RECONCILIATION mode as that writer does; still no projection reads one.
       ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok ? ['server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)'] : []),

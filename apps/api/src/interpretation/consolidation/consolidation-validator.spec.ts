@@ -121,6 +121,22 @@ describe('validateConsolidation: reattributions', () => {
     ]);
   });
 
+  it('9.3: a move to NO topic rests on the person\'s own units only - never on QANDEEL\'s words, never on silence, never on what is unowned', () => {
+    const none = (evidence: unknown) => valid(validateConsolidation(proposal({ reattributions: [{ unit: 'U4', to: 'NONE', evidence }] }), REQUEST));
+    // QANDEEL's unit beside the person's: QANDEEL's is dropped from the evidence altogether, the person's alone carries it.
+    expect(none([{ unit: 'U2', owner: 'STATED' }, { unit: 'U4', owner: 'STATED' }]).revisions).toEqual([
+      { kind: 'REATTRIBUTION', cuId: 'cu-4', sessionId: SESSION, fromThreadId: T_GERMAN, threadId: null, evidenceRefs: [{ cuId: 'cu-4', speaker: 'USER', owner: 'STATED', sessionId: SESSION }] },
+    ]);
+    expect(codes(none([{ unit: 'U2', owner: 'STATED' }]))).toEqual(['RESTS_ON_QANDEEL_ONLY']);
+    expect(codes(none([]))).toEqual(['WITHOUT_EVIDENCE']);
+    expect(codes(none(undefined))).toEqual(['WITHOUT_EVIDENCE']);
+    for (const owner of ['INFERRED', 'HYPOTHETICAL', 'PROPOSED']) expect(codes(none([{ unit: 'U4', owner }]))).toEqual(['RESTS_ON_UNOWNED_EVIDENCE']);
+    for (const refused of [none([{ unit: 'U2', owner: 'STATED' }]), none([]), none([{ unit: 'U4', owner: 'INFERRED' }])]) expect(refused.revisions).toEqual([]);
+    // A unit that belongs to no topic already "moved to none" proposes nothing and writes nothing.
+    const loose: ConsolidationRequest = { ...REQUEST, units: REQUEST.units.map((unit) => (unit.ref === 'U4' ? { ...unit, topicRef: null } : unit)) };
+    expect(valid(validateConsolidation(proposal({ reattributions: [{ unit: 'U4', to: 'NONE', evidence: [{ unit: 'U4', owner: 'STATED' }] }] }), loose))).toMatchObject({ revisions: [], rejections: [], proposalsTotal: 0 });
+  });
+
   it('refuses each unusable move alone; saying where a unit already is proposes nothing', () => {
     const result = valid(validateConsolidation(proposal({ reattributions: [
       { unit: 'U9', to: 'T3', evidence: STATED_1 },

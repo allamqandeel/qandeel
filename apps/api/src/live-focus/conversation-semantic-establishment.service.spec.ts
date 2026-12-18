@@ -2249,11 +2249,28 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(b.h.commitRequests).toHaveLength(1);
     expect(commit.interpretationWriter).toBe(true);
     expect([commit.focusProvider, commit.threadProvider, commit.continuityProvider]).toEqual(['INTERPRETER', 'INTERPRETER', 'INTERPRETER']);
+    // ISR-01 Stage 2 corrective (9.1): what is committed names the judge that really answered - the interpretation's prompt
+    // version, schema version, provider and model on the focus, Thread and continuity provenance alike - while the
+    // evaluator / policy / reducer versions stay the frozen chain's (that deterministic code is what ran).
+    const [legacyCommit] = await (async () => { const plain = build(); await plain.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 }); return plain.h.commitRequests; })();
+    expect([commit.focusPromptVersion, commit.threadPromptVersion, commit.continuityPromptVersion]).toEqual(Array(3).fill('isr-01-interpretation-v1'));
+    expect([commit.focusModel, commit.threadModel, commit.continuityModel]).toEqual(Array(3).fill('interpreter-model'));
+    expect([commit.focusSchemaVersion, commit.threadSchemaVersion, commit.continuitySchemaVersion]).toEqual(Array(3).fill(1));
+    for (const frozen of ['focusEvaluatorVersion', 'focusPolicyVersion', 'threadEvaluatorVersion', 'threadPolicyVersion', 'continuityEvaluatorVersion', 'continuityPolicyVersion', 'lifecycleReducerVersion', 'lfReducerVersion'] as const) {
+      expect(commit[frozen]).toBe(legacyCommit[frozen]);
+    }
+    // LEGACY keeps the three judges' own prompt versions, none of them the interpretation's (test (a) proves byte-identity).
+    expect(new Set([legacyCommit.focusPromptVersion, legacyCommit.threadPromptVersion, legacyCommit.continuityPromptVersion]).size).toBe(3);
+    expect([legacyCommit.focusPromptVersion, legacyCommit.threadPromptVersion, legacyCommit.continuityPromptVersion]).not.toContain('isr-01-interpretation-v1');
+    // 9.2: the item's PERSON units are handed over with their spans in the turn, so their hearing can be previewed.
+    const spans = interpretation.interpret.mock.calls[0][0].unitSpans ?? [];
+    expect(spans.map((span) => [span.cuId, span.turnId])).toEqual([[U1_ID, USER_TURN], [U2_ID, USER_TURN]]);
+    expect(spans.every((span) => Number.isInteger(span.spanStart) && span.spanEnd > span.spanStart)).toBe(true);
     expect([...commit.userFocusUnits, ...commit.assistantFocusUnits].map((unit) => unit.attention.kind)).toEqual(['START_NEW_FOCUS', 'START_NEW_FOCUS', 'ATTEND_EXISTING_FOCUS', 'NO_INDEPENDENT_FOCUS']);
     expect([...commit.userLifecycleUnits, ...commit.assistantLifecycleUnits].map((unit) => unit.outcome)).toEqual(['ESTABLISH_NEW', 'NO_THREAD_ACTION', 'ATTEND_EXISTING', 'NO_THREAD_ACTION']);
 
     // The frozen chain's own name record, through the interpretation writer.
-    expect(b.understood).toEqual([expect.objectContaining({ userId: USER, sessionId: SESSION, threadId: T_AHMED, topicName: 'أحمد', sp: 1, interpretationWriter: true })]);
+    expect(b.understood).toEqual([expect.objectContaining({ userId: USER, sessionId: SESSION, threadId: T_AHMED, topicName: 'أحمد', sp: 1, interpretationWriter: true, promptVersion: 'isr-01-interpretation-v1' })]);
 
     expect(interpretation.recordKnowledge).toHaveBeenCalledTimes(1);
     const [knowledge] = interpretation.recordKnowledge.mock.calls[0] as unknown as [{ knowledge: { kind: string; threadId: string }[]; established: Set<string>; sourceCuIdOf: (threadId: string) => string | null }];

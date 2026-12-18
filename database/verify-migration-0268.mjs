@@ -30,6 +30,11 @@ const ABSORBERS = [
 // writer absorbs the refusal of its own table's fence into its DISCARDED answer. It was written after 0268, so it catches
 // PT409 (C3) and has no earlier 55000 refusal of its own to keep catching (C4 stays the four's). Present only with 0270.
 const ABSORBER_0270 = 'public.server_record_evidence_statement_v1(uuid,uuid,text)';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 corrective completion (migration 0272, 2026-12-18; a declared
+// re-anchor): 0272's grounded revision writes the statement of its evidence item itself (inside its all-or-none) and
+// absorbs that same fence refusal into its answered outcome, exactly as 0270's statement writer does. Written after 0268:
+// it catches PT409 (C3) and has no earlier 55000 refusal of its own (C4 stays the four's). Present only with 0272.
+const ABSORBER_0272 = 'cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)';
 
 runVerifier('0268', async (setStage) => {
   await rt.client.connect();
@@ -55,7 +60,8 @@ runVerifier('0268', async (setStage) => {
     const found = await rows(String.raw`SELECT oid::regprocedure::text AS fn FROM pg_proc
       WHERE prosrc ~ $r$(=|<>) 'COGNITION_KNOWLEDGE_DISCARDED'$r$ ORDER BY 1`);
     const [{ applied }] = await rows("SELECT to_regprocedure($1) IS NOT NULL AS applied", [ABSORBER_0270]);
-    const absorbers = [...ABSORBERS, ...(applied ? [ABSORBER_0270] : [])];
+    const [{ applied0272 }] = await rows("SELECT to_regprocedure($1) IS NOT NULL AS applied0272", [ABSORBER_0272]);
+    const absorbers = [...ABSORBERS, ...(applied ? [ABSORBER_0270] : []), ...(applied0272 ? [ABSORBER_0272] : [])];
     assert.deepEqual(found.map((r) => r.fn).sort(), absorbers.map((f) => f.replace(/^public\./u, '')).sort());
     for (const fn of absorbers) assert.match(await src(fn), /SQLSTATE 'PT409'/u, fn);
   });

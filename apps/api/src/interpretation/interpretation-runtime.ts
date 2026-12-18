@@ -78,6 +78,11 @@ export interface InterpretationContextInput {
   readonly focusThreadBindings: readonly { readonly emergingFocusId: string; readonly threadId: string }[];
   /** A call half: the numbered call turn it belongs to, so the provisional live reading of THAT turn can be shown. */
   readonly callHalf?: { readonly callId: string; readonly callTurnIndex: number; readonly half: 'USER' | 'ASSISTANT' };
+  /**
+   * ISR-01 Stage 2 corrective (9.2): where each of the item's PERSON units lies in its source turn (code-point span), so
+   * its hearing can be read BEFORE the unit is committed. Absent or empty: nothing is asked and no unit is doubtful.
+   */
+  readonly unitSpans?: readonly { readonly cuId: string; readonly turnId: string; readonly spanStart: number; readonly spanEnd: number }[];
 }
 
 interface TopicRow { thread_id: string; name_text: string | null; gist: string | null; last_alive_at: string | null; in_session: boolean; head_revision_id?: string | null }
@@ -168,6 +173,39 @@ export class InterpretationRuntime {
   }
 
   /**
+   * ISR-01 Stage 2 corrective (9.2, CA-04): which of the item's person units were DOUBTFULLY HEARD. The units are not yet
+   * committed, so their per-unit summary (0239) does not exist; the database previews it from the turn's hearing map by
+   * the SAME rule and thresholds the commit will apply (0272 `server_preview_unit_hearing_v1`), behind the same read fence
+   * (nothing when not permitted, barred, or the recording is gone). The database also decides WHICH units have hearing at
+   * all: a written unit has no hearing map and is never answered as doubtful, so every person unit is offered and no
+   * modality is guessed here. A read that does not land, or an answer that cannot be read, means NOT doubtful and
+   * nothing is thrown: hearing doubt only ever withholds a statement or an establishment (`ownershipOf`), so its absence
+   * leaves the interpretation exactly as it was before this read existed - it is never a reason to lose the item.
+   */
+  private async doubtfullyHeard(input: InterpretationContextInput): Promise<Set<string>> {
+    const person = new Set(input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.cuId));
+    const spans = (input.unitSpans ?? []).filter((span) => person.has(span.cuId));
+    const doubtful = new Set<string>();
+    if (spans.length === 0) return doubtful;
+    // The reader's `ref` is a short label of the request ([A-Za-z0-9_.:-]{1,32}; a unit id is longer), so each span is
+    // numbered here and its answer mapped back to the unit it names.
+    const cuIdOf = new Map<string, string>(spans.map((span, index) => [`U${index + 1}`, span.cuId]));
+    try {
+      const rows = await this.serviceApi.rpc<{ ref: string; doubtful: boolean; source_modality: string | null }[]>('server_preview_unit_hearing_v1', {
+        p_user_id: input.userId,
+        p_units: spans.map((span, index) => ({ ref: `U${index + 1}`, turnId: span.turnId, spanStart: span.spanStart, spanEnd: span.spanEnd })),
+      });
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const cuId = row !== null && typeof row === 'object' && row.doubtful === true ? cuIdOf.get(row.ref) : undefined;
+        if (cuId !== undefined) doubtful.add(cuId);
+      }
+    } catch {
+      // Not doubtful (see above).
+    }
+    return doubtful;
+  }
+
+  /**
    * The ONE interpretation of one item: one model call; an answer that is not a usable envelope earns ONE re-ask and no
    * more (CA-07: bounded; never a loop). A provider failure, or two unusable envelopes, is thrown as an
    * `InterpretationProviderError`: the caller's existing failure classes, paid-attempt bound and durable order apply
@@ -178,9 +216,10 @@ export class InterpretationRuntime {
     const liveSubjects = await this.liveHints(input);
     const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
     const { topics, heads } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
+    const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
     const request = buildInterpretationRequest({
       sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
-      focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects,
+      focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
     });
     const started = Date.now();
     let validated = validateInterpretation(await binding.provider.interpret(request), request);
@@ -245,24 +284,20 @@ export class InterpretationRuntime {
       const body: Record<string, unknown> = entry.kind === 'NAME' ? { nameText: entry.text }
         : entry.kind === 'RELATION' ? { relatedThreadId: entry.relatedThreadId, relation: entry.relation } : {};
       try {
+        // ISR-01 Stage 2 corrective (9.4): the evidence item, the gist's statement and the revision are ONE grounded
+        // revision, written by ONE call in ONE transaction (0272). A refusal of any of the three leaves none of them:
+        // no item without its revision, no statement nothing points at.
         const itemId = randomUUID();
-        const item = first(await this.serviceApi.rpc<{ outcome: string; reason_code: string | null }[]>('server_record_evidence_item_v1', {
+        const revisionId = randomUUID();
+        const answer = first(await this.serviceApi.rpc<{ outcome: string; reason_code: string | null }[]>('server_record_grounded_revision_v1', {
           p_user_id: input.userId,
           p_item: { itemId, responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: `TOPIC_${entry.kind}`, subjectId: entry.threadId,
             sessionId: input.sessionId, sourceCuId, promptVersion: provenance.promptVersion, references },
-        }));
-        if (item?.outcome !== 'APPLIED') { refused.push(codeOf(item?.reason_code ?? item?.outcome, 'EVIDENCE_ITEM_NOT_APPLIED')); continue; }
-        if (entry.kind === 'GIST') {
-          const stored = await this.serviceApi.rpc<unknown>('server_record_evidence_statement_v1', { p_user_id: input.userId, p_item_id: itemId, p_statement: entry.text });
-          if (stored !== 'RECORDED') { refused.push(codeOf(stored, 'STATEMENT_NOT_RECORDED')); continue; }
-        }
-        const revisionId = randomUUID();
-        const revision = first(await this.serviceApi.rpc<{ outcome: string; reason_code: string | null }[]>('server_record_understanding_revision_v1', {
-          p_user_id: input.userId,
+          p_statement: entry.kind === 'GIST' ? entry.text : null,
           p_revision: { revisionId, kind: entry.kind, author: 'INTERPRETATION', reasonCode: 'INTERPRETED', threadId: entry.threadId, ...body,
             basisRevisionId: heads.get(entry.threadId) ?? null, evidenceItemId: itemId, sessionId: input.sessionId, sourceCuId, ...provenance },
         }));
-        if (revision?.outcome !== 'APPLIED') { refused.push(codeOf(revision?.reason_code ?? revision?.outcome, 'REVISION_NOT_APPLIED')); continue; }
+        if (answer?.outcome !== 'APPLIED') { refused.push(codeOf(answer?.reason_code ?? answer?.outcome, 'REVISION_NOT_APPLIED')); continue; }
         heads.set(entry.threadId, revisionId);
         applied += 1;
       } catch {

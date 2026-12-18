@@ -48,7 +48,7 @@ export type ConsolidationRevision =
   | { readonly kind: 'RELATION'; readonly threadId: string; readonly relatedThreadId: string; readonly relation: FocusTopicRelationKind;
       readonly evidenceRefs: readonly ConsolidationEvidenceRef[] }
   | { readonly kind: 'REATTRIBUTION'; readonly cuId: string; readonly sessionId: string; readonly fromThreadId: string | null;
-      /** The topic the unit belongs to; null: to no topic. */
+      /** The topic the unit belongs to; null: to NO topic (9.3: written as a `detached` revision of `fromThreadId`). */
       readonly threadId: string | null; readonly evidenceRefs: readonly ConsolidationEvidenceRef[] };
 
 export type ValidatedConsolidation =
@@ -111,9 +111,12 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     if (target === undefined) { reject('REATTRIBUTION', ref, 'REATTRIBUTION_TARGET_UNKNOWN'); continue; }
     // Saying where a unit already is proposes nothing.
     if ((target?.ref ?? null) === unit.topicRef) { proposalsTotal -= 1; continue; }
-    const evidence = evidenceOf(entry.evidence);
-    if (typeof evidence === 'string') { reject('REATTRIBUTION', ref, evidence); continue; }
-    const refused = owned(evidence);
+    const cited = evidenceOf(entry.evidence);
+    if (typeof cited === 'string') { reject('REATTRIBUTION', ref, cited); continue; }
+    // ISR-01 Stage 2 corrective (9.3): a unit is moved to NO topic only on what the PERSON said. QANDEEL's words are not
+    // evidence for it at all (they are dropped, not merely outweighed), and silence - no person unit cited - is none.
+    const evidence = target === null ? cited.filter((item) => item.unit.speaker === 'USER') : cited;
+    const refused = evidence.length === 0 ? 'RESTS_ON_QANDEEL_ONLY' : owned(evidence);
     if (refused !== null) { reject('REATTRIBUTION', ref, refused); continue; }
     moved.add(ref);
     topicRefOfUnit.set(ref, target?.ref ?? null);

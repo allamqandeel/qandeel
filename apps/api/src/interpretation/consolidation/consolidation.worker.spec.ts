@@ -1,7 +1,7 @@
 import { currentAiUsageAttribution } from '../../ai-usage/ai-usage-attribution';
 import type { BackgroundPermitGate } from '../../live-analysis/background-permits';
 import type { ConsolidationBinding } from './consolidation-binding';
-import type { ConsolidationStore, RevisionWrite, WriteAnswer } from './consolidation.repository';
+import type { ConsolidationStore, GroundedRevisionWrite, WriteAnswer } from './consolidation.repository';
 import { ConsolidationProviderError, type ConsolidationProposal, type ConsolidationRequest, type ConsolidationResult, type ConsolidationScope, type ConsolidationWork } from './consolidation.types';
 import { ConsolidationWorker } from './consolidation.worker';
 
@@ -47,9 +47,7 @@ function harness(options: { work?: ConsolidationWork | null; scope?: Consolidati
     claim: jest.fn().mockResolvedValueOnce(work).mockResolvedValue(null),
     readScope: jest.fn().mockResolvedValue(options.scope === undefined ? SCOPE : options.scope),
     readHeads: jest.fn().mockResolvedValue(new Map([[T_WORK, 'head-work']])),
-    recordEvidenceItem: jest.fn().mockResolvedValue(APPLIED),
-    recordStatement: jest.fn().mockResolvedValue('RECORDED'),
-    recordRevision: jest.fn().mockResolvedValue(APPLIED),
+    recordGroundedRevision: jest.fn().mockResolvedValue(APPLIED),
     decideReconciliation: jest.fn().mockResolvedValue(APPLIED),
     settle: jest.fn(async (_work: ConsolidationWork, _token: string, outcome: string) => outcome),
   };
@@ -144,7 +142,7 @@ describe('ConsolidationWorker: one claimed row', () => {
     for (const failure of [new ConsolidationProviderError('TIMEOUT'), new ConsolidationProviderError('INVALID_STRUCTURED_OUTPUT'), new Error('anything')]) {
       const h = harness({ answer: failure });
       expect(await h.worker.processOne()).toMatchObject({ settled: 'FAILED', cognitiveOutcome: 'FAILED_OWED' });
-      expect(h.store.recordEvidenceItem).not.toHaveBeenCalled();
+      expect(h.store.recordGroundedRevision).not.toHaveBeenCalled();
       expect(h.release).toHaveBeenCalledTimes(1);
     }
     const envelope = harness({ answer: { topics: 'no' } as unknown as ConsolidationProposal });
@@ -160,20 +158,24 @@ describe('ConsolidationWorker: one claimed row', () => {
   });
 });
 
+const writes = (h: Harness): GroundedRevisionWrite[] => h.store.recordGroundedRevision.mock.calls.map((call) => call[1]);
+
 describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () => {
-  it('each revision rests on its own evidence item, authored CONSOLIDATION, its basis chained through the topic\'s head', async () => {
+  it('each revision is ONE grounded write (item + statement + revision), authored CONSOLIDATION, its basis chained through the topic\'s head', async () => {
     const h = harness({ answer: NAME_AND_GIST });
     expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 2, refused: [] });
-    const items = h.store.recordEvidenceItem.mock.calls.map((call) => call[1]);
-    expect(items.map((item) => item.itemKind)).toEqual(['TOPIC_NAME', 'TOPIC_GIST']);
+    const [name, gist] = writes(h);
+    expect(h.store.recordGroundedRevision).toHaveBeenCalledTimes(2);
+    expect([name.item.itemKind, gist.item.itemKind]).toEqual(['TOPIC_NAME', 'TOPIC_GIST']);
     // CONFIRMED names no route and no earlier reference: the person's words are recorded as STATED, nothing is promoted.
-    for (const item of items) expect(item).toMatchObject({ responsibility: 'CONSOLIDATION', subjectId: T_GERMAN, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] });
-    expect(h.store.recordStatement.mock.calls).toEqual([[USER, items[1].itemId, 'بيذاكر ألماني كل يوم عشان امتحان مارس.']]);
-    const revisions: RevisionWrite[] = h.store.recordRevision.mock.calls.map((call) => call[1]);
-    expect(revisions[0]).toMatchObject({ kind: 'NAME', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T_GERMAN, nameText: 'امتحان الألماني', basisRevisionId: 'head-german',
-      evidenceItemId: items[0].itemId, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', model: 'fake-model', reasoningEffort: 'medium' });
-    expect(revisions[1]).toMatchObject({ kind: 'GIST', basisRevisionId: revisions[0].revisionId, evidenceItemId: items[1].itemId });
-    expect(revisions[1]).not.toHaveProperty('nameText');
+    for (const write of [name, gist]) expect(write.item).toMatchObject({ responsibility: 'CONSOLIDATION', subjectId: T_GERMAN, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] });
+    // Only a gist carries a statement, and it travels WITH its item and revision: never a separate write.
+    expect([name.statement, gist.statement]).toEqual([null, 'بيذاكر ألماني كل يوم عشان امتحان مارس.']);
+    expect(name.revision).toMatchObject({ kind: 'NAME', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T_GERMAN, nameText: 'امتحان الألماني', basisRevisionId: 'head-german',
+      evidenceItemId: name.item.itemId, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', model: 'fake-model', reasoningEffort: 'medium' });
+    expect(gist.revision).toMatchObject({ kind: 'GIST', basisRevisionId: name.revision.revisionId, evidenceItemId: gist.item.itemId });
+    expect(gist.revision).not.toHaveProperty('nameText');
+    expect(gist.revision).not.toHaveProperty('detached');
     // The scope read stated the head: no second read.
     expect(h.store.readHeads).not.toHaveBeenCalled();
     expect(h.store.decideReconciliation).not.toHaveBeenCalled();
@@ -183,9 +185,11 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     const h = harness({ work: { ...WORK, scopeKind: 'ITEM', trigger: 'OWED' }, scope: { ...SCOPE, scopeKind: 'ITEM', topic: null, others: [{ threadId: T_GERMAN, name: 'الألماني', gist: null }, ...SCOPE.others] }, answer: MOVE });
     expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 1 });
     expect(h.store.readHeads.mock.calls).toEqual([[USER, SESSION]]);
-    expect(h.store.recordEvidenceItem.mock.calls[0][1]).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'UNIT_ATTRIBUTION', subjectId: T_WORK, sourceCuId: 'cu-2', references: [{ cuId: 'cu-2', owner: 'STATED' }] });
-    expect(h.store.recordRevision.mock.calls[0][1]).toMatchObject({ kind: 'REATTRIBUTION', author: 'CONSOLIDATION', threadId: T_WORK, subjectCuId: 'cu-2', basisRevisionId: 'head-work', sourceCuId: 'cu-2' });
-    expect(h.store.recordStatement).not.toHaveBeenCalled();
+    const [write] = writes(h);
+    expect(write.item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'UNIT_ATTRIBUTION', subjectId: T_WORK, sourceCuId: 'cu-2', references: [{ cuId: 'cu-2', owner: 'STATED' }] });
+    expect(write.revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'CONSOLIDATION', threadId: T_WORK, subjectCuId: 'cu-2', basisRevisionId: 'head-work', sourceCuId: 'cu-2' });
+    expect(write.revision).not.toHaveProperty('detached');
+    expect(write.statement).toBeNull();
   });
 
   it('a topic with no known head is offered on no basis: the database, not the worker, decides whether that is stale', async () => {
@@ -193,28 +197,32 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     h.store.readHeads.mockResolvedValue(new Map());
     await h.worker.processOne();
     expect(h.store.readHeads).toHaveBeenCalledTimes(1);
-    expect(h.store.recordRevision.mock.calls[0][1]).toHaveProperty('basisRevisionId', null);
+    expect(writes(h)[0].revision).toHaveProperty('basisRevisionId', null);
   });
 
   it('a refused proposal costs only itself', async () => {
     const h = harness({ answer: NAME_AND_GIST });
-    h.store.recordRevision.mockResolvedValueOnce({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' }).mockResolvedValue(APPLIED);
+    h.store.recordGroundedRevision.mockResolvedValueOnce({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' }).mockResolvedValue(APPLIED);
     expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'PARTLY_UNDERSTOOD', applied: 1, refused: ['REVISION_BASIS_STALE'] });
     // The refused name did not move the head: the gist still rests on the head that was read.
-    expect(h.store.recordRevision.mock.calls[1][1]).toMatchObject({ kind: 'GIST', basisRevisionId: 'head-german' });
+    expect(writes(h)[1].revision).toMatchObject({ kind: 'GIST', basisRevisionId: 'head-german' });
 
-    const item = harness({ answer: NAME_AND_GIST });
-    item.store.recordEvidenceItem.mockResolvedValueOnce({ outcome: 'DISCARDED_SUPPRESSED', reasonCode: null }).mockResolvedValue(APPLIED);
-    expect(await item.worker.processOne()).toMatchObject({ applied: 1, refused: ['DISCARDED_SUPPRESSED'] });
-    expect(item.store.recordRevision).toHaveBeenCalledTimes(1);
-
-    const statement = harness({ answer: NAME_AND_GIST });
-    statement.store.recordStatement.mockResolvedValue('DISCARDED');
-    expect(await statement.worker.processOne()).toMatchObject({ applied: 1, refused: ['DISCARDED'] });
+    const suppressed = harness({ answer: NAME_AND_GIST });
+    suppressed.store.recordGroundedRevision.mockResolvedValueOnce({ outcome: 'DISCARDED_SUPPRESSED', reasonCode: null }).mockResolvedValue(APPLIED);
+    expect(await suppressed.worker.processOne()).toMatchObject({ applied: 1, refused: ['DISCARDED_SUPPRESSED'] });
+    expect(suppressed.store.recordGroundedRevision).toHaveBeenCalledTimes(2);
 
     const transport = harness({ answer: NAME_AND_GIST });
-    transport.store.recordEvidenceItem.mockRejectedValueOnce(new Error('down')).mockResolvedValue(APPLIED);
+    transport.store.recordGroundedRevision.mockRejectedValueOnce(new Error('down')).mockResolvedValue(APPLIED);
     expect(await transport.worker.processOne()).toMatchObject({ settled: 'DONE', applied: 1, refused: ['KNOWLEDGE_WRITE_UNAVAILABLE'] });
+  });
+
+  it('9.4: a refused gist is ONE refused call - there is no separate statement write that could outlive it', async () => {
+    const h = harness({ answer: NAME_AND_GIST });
+    h.store.recordGroundedRevision.mockResolvedValueOnce(APPLIED).mockResolvedValueOnce({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' });
+    expect(await h.worker.processOne()).toMatchObject({ applied: 1, refused: ['REVISION_BASIS_STALE'] });
+    expect(Object.keys(h.store).sort()).toEqual(['claim', 'decideReconciliation', 'readHeads', 'readScope', 'recordGroundedRevision', 'settle']);
+    expect(writes(h)[1]).toMatchObject({ statement: 'بيذاكر ألماني كل يوم عشان امتحان مارس.', revision: { kind: 'GIST' } });
   });
 
   it('a proposal the validator refused is counted with the database\'s refusals, and its neighbour is still written', async () => {
@@ -222,19 +230,51 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     expect(await h.worker.processOne()).toMatchObject({ cognitiveOutcome: 'PARTLY_UNDERSTOOD', applied: 2, refused: ['REATTRIBUTION_UNIT_UNKNOWN'] });
   });
 
-  it('a move to no topic has no ledger form: it is refused by its own code and nothing is written for it', async () => {
+  it('9.3: a move to NO topic is a detached REATTRIBUTION in the ledger of the topic the unit LEAVES, resting on the person\'s own unit', async () => {
     const h = harness({ answer: { verdict: null, topics: [], reattributions: [{ unit: 'U2', to: 'NONE', evidence: [{ unit: 'U2', owner: 'STATED' }] }] } });
-    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'PARTLY_UNDERSTOOD', applied: 0, refused: ['REATTRIBUTION_TO_NONE_UNSUPPORTED'] });
-    expect(h.store.recordEvidenceItem).not.toHaveBeenCalled();
-    expect(h.store.recordRevision).not.toHaveBeenCalled();
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 1, refused: [] });
+    const [write] = writes(h);
+    expect(write.item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'UNIT_ATTRIBUTION', subjectId: T_GERMAN, sourceCuId: 'cu-2', references: [{ cuId: 'cu-2', owner: 'STATED' }] });
+    expect(write.revision).toMatchObject({ kind: 'REATTRIBUTION', threadId: T_GERMAN, subjectCuId: 'cu-2', detached: true, basisRevisionId: 'head-german', evidenceItemId: write.item.itemId });
+    expect(write.statement).toBeNull();
   });
 
-  it('SHADOW: the writers answer SHADOW_ONLY; nothing is applied, nothing is counted as refused', async () => {
+  it('9.3: a move to NO topic that cites only QANDEEL, or nothing, writes nothing', async () => {
+    const scope: ConsolidationScope = { ...SCOPE, units: [...SCOPE.units, { cuId: 'cu-3', speaker: 'ASSISTANT', text: 'ده مالوش علاقة بالألماني', sessionId: SESSION, threadId: null }] };
+    for (const evidence of [[{ unit: 'U3', owner: 'STATED' as const }], []]) {
+      const h = harness({ scope, answer: { verdict: null, topics: [], reattributions: [{ unit: 'U2', to: 'NONE', evidence }] } });
+      expect(await h.worker.processOne()).toMatchObject({ applied: 0, cognitiveOutcome: 'PARTLY_UNDERSTOOD' });
+      expect(h.store.recordGroundedRevision).not.toHaveBeenCalled();
+    }
+  });
+
+  it('SHADOW: the writer answers SHADOW_ONLY; nothing is applied, nothing is counted as refused', async () => {
     const h = harness({ work: { ...WORK, mode: 'SHADOW' }, answer: NAME_AND_GIST });
-    h.store.recordEvidenceItem.mockResolvedValue({ outcome: 'SHADOW_ONLY', reasonCode: null });
+    h.store.recordGroundedRevision.mockResolvedValue({ outcome: 'SHADOW_ONLY', reasonCode: null });
     expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'UNDERSTOOD_NOTHING_NEW', applied: 0, refused: [] });
-    expect(h.store.recordStatement).not.toHaveBeenCalled();
-    expect(h.store.recordRevision).not.toHaveBeenCalled();
+  });
+
+  it('9.7: a responsibility put on HOLD mid-row releases the claim uncounted (RETRY), records no outcome and stops writing', async () => {
+    const h = harness({ answer: NAME_AND_GIST });
+    h.store.recordGroundedRevision.mockResolvedValue({ outcome: 'HELD_OWED', reasonCode: null });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'RETRY', cognitiveOutcome: null, applied: 0, refused: [] });
+    expect(h.store.recordGroundedRevision).toHaveBeenCalledTimes(1);
+    expect(settledWith(h)).toEqual([['RETRY', null]]);
+    expect(h.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('a person no longer in the new architecture (NOT_ACTIVE) has the row DISCARDED, never failed', async () => {
+    const h = harness({ answer: NAME_AND_GIST });
+    h.store.recordGroundedRevision.mockResolvedValue({ outcome: 'NOT_ACTIVE', reasonCode: null });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DISCARDED', cognitiveOutcome: null });
+    expect(settledWith(h)).toEqual([['DISCARDED', null]]);
+  });
+
+  it('the database\'s word at the attempt bound is reported: a FAILED that is terminal is FAILED_OWED', async () => {
+    const h = harness({ answer: new ConsolidationProviderError('TIMEOUT') });
+    h.store.settle.mockResolvedValue('FAILED_OWED');
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'FAILED_OWED', cognitiveOutcome: 'FAILED_OWED' });
+    expect(settledWith(h)).toEqual([['FAILED', 'FAILED_OWED']]);
   });
 });
 
@@ -245,19 +285,29 @@ describe('ConsolidationWorker: a RECONCILIATION row', () => {
   const adopted: ConsolidationProposal = { verdict: 'LIVE_ADOPTED', reattributions: [
     { unit: 'U2', to: 'T2', evidence: [{ unit: 'U2', owner: 'STATED' }] }, { unit: 'U1', to: 'T2', evidence: [{ unit: 'U1', owner: 'STATED' }] }], topics: [] };
 
-  it('writes the verdict and its revisions through ONE decision, authored RECONCILIATION, chained within the decision', async () => {
+  it('writes the verdict and its grounded revisions through ONE decision and nothing before it, authored RECONCILIATION, chained within the decision', async () => {
     const h = harness({ work, scope, answer: adopted });
     expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 2, refused: [] });
-    expect(h.store.recordRevision).not.toHaveBeenCalled();
+    // 9.4: no evidence item or statement is written ahead of the decision - a refused decision leaves nothing.
+    expect(h.store.recordGroundedRevision).not.toHaveBeenCalled();
     expect(h.store.decideReconciliation).toHaveBeenCalledTimes(1);
     const [userId, itemId, token, decision] = h.store.decideReconciliation.mock.calls[0];
     expect([userId, itemId, token]).toEqual([USER, ITEM_ID, h.store.claim.mock.calls[0][0]]);
     expect(decision).toMatchObject({ verdict: 'LIVE_ADOPTED', reasonCode: 'LIVE_ADOPTED' });
-    expect(decision.revisions).toHaveLength(2);
-    expect(decision.revisions[0]).toMatchObject({ kind: 'REATTRIBUTION', author: 'RECONCILIATION', reasonCode: 'LIVE_ADOPTED', threadId: T_WORK, subjectCuId: 'cu-2', basisRevisionId: null });
-    expect(decision.revisions[1]).toMatchObject({ subjectCuId: 'cu-1', basisRevisionId: decision.revisions[0].revisionId });
-    expect(h.store.recordEvidenceItem.mock.calls.map((call) => call[1].responsibility)).toEqual(['RECONCILIATION', 'RECONCILIATION']);
+    const grounded: GroundedRevisionWrite[] = decision.revisions;
+    expect(grounded).toHaveLength(2);
+    expect(grounded[0].revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'RECONCILIATION', reasonCode: 'LIVE_ADOPTED', threadId: T_WORK, subjectCuId: 'cu-2', basisRevisionId: null, evidenceItemId: grounded[0].item.itemId });
+    expect(grounded[1].revision).toMatchObject({ subjectCuId: 'cu-1', basisRevisionId: grounded[0].revision.revisionId });
+    expect(grounded.map((write) => [write.item.responsibility, write.statement])).toEqual([['RECONCILIATION', null], ['RECONCILIATION', null]]);
     expect(h.store.readHeads).not.toHaveBeenCalled();
+  });
+
+  it('9.3: a reconciliation may move a unit to NO topic, as a detached revision of the topic it leaves', async () => {
+    const h = harness({ work, scope, answer: { verdict: 'BOTH_REFINED', topics: [], reattributions: [{ unit: 'U2', to: 'NONE', evidence: [{ unit: 'U2', owner: 'STATED' }] }] } });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 1 });
+    const [write] = h.store.decideReconciliation.mock.calls[0][3].revisions as GroundedRevisionWrite[];
+    expect(write.revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'RECONCILIATION', threadId: T_GERMAN, subjectCuId: 'cu-2', detached: true, basisRevisionId: 'head-german' });
+    expect(write.item).toMatchObject({ subjectId: T_GERMAN, references: [{ cuId: 'cu-2', owner: 'STATED' }] });
   });
 
   it('DURABLE_STANDS and STILL_OPEN write no revision and no evidence item', async () => {
@@ -265,25 +315,38 @@ describe('ConsolidationWorker: a RECONCILIATION row', () => {
     stands.store.decideReconciliation.mockResolvedValue({ outcome: 'NO_CHANGE', reasonCode: 'DURABLE_STANDS' });
     expect(await stands.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'UNDERSTOOD_NOTHING_NEW', applied: 0, refused: [] });
     expect(stands.store.decideReconciliation.mock.calls[0][3]).toEqual({ verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] });
-    expect(stands.store.recordEvidenceItem).not.toHaveBeenCalled();
+    expect(stands.store.recordGroundedRevision).not.toHaveBeenCalled();
 
     const open = harness({ work, scope, answer: { ...adopted, verdict: 'STILL_OPEN' } });
     open.store.decideReconciliation.mockResolvedValue({ outcome: 'NO_CHANGE', reasonCode: 'STILL_OPEN' });
     expect(await open.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'NOT_YET_CLEAR', applied: 0 });
   });
 
-  it('a revising verdict whose every revision was refused decides STILL_OPEN, never an empty adoption', async () => {
-    const h = harness({ work, scope, answer: adopted });
-    h.store.recordEvidenceItem.mockResolvedValue({ outcome: 'REJECTED', reasonCode: 'EVIDENCE_NOT_OWNED' });
+  it('a revising verdict none of whose revisions survived decides STILL_OPEN, never an empty adoption', async () => {
+    const h = harness({ work, scope, answer: { verdict: 'LIVE_ADOPTED', topics: [], reattributions: [{ unit: 'U2', to: 'T2', evidence: [] }] } });
     h.store.decideReconciliation.mockResolvedValue({ outcome: 'NO_CHANGE', reasonCode: 'STILL_OPEN' });
-    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'NOT_YET_CLEAR', applied: 0, refused: ['EVIDENCE_NOT_OWNED', 'EVIDENCE_NOT_OWNED'] });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'NOT_YET_CLEAR', applied: 0, refused: ['WITHOUT_EVIDENCE', 'VERDICT_WITHOUT_REVISIONS'] });
     expect(h.store.decideReconciliation.mock.calls[0][3]).toEqual({ verdict: 'STILL_OPEN', reasonCode: 'STILL_OPEN', revisions: [] });
   });
 
-  it('a decision the database refuses as stale applies nothing and stays open', async () => {
-    const h = harness({ work, scope, answer: adopted });
-    h.store.decideReconciliation.mockResolvedValue({ outcome: 'REJECTED', reasonCode: 'STALE' });
-    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'NOT_YET_CLEAR', applied: 0, refused: ['STALE'] });
+  it('9.5: a decision the database refuses as STALE - whatever its reason - applies nothing, stays open, and settles ONCE (no loop)', async () => {
+    for (const answer of [{ outcome: 'STALE', reasonCode: 'STALE' }, { outcome: 'STALE', reasonCode: 'STALE_TOPIC_CHANGED' }, { outcome: 'STILL_OPEN', reasonCode: 'REVISION_BASIS_STALE' }, { outcome: 'REJECTED', reasonCode: 'STALE' }]) {
+      const h = harness({ work, scope, answer: adopted });
+      h.store.decideReconciliation.mockResolvedValue(answer);
+      expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'NOT_YET_CLEAR', applied: 0, refused: [answer.reasonCode] });
+      expect(settledWith(h)).toEqual([['DONE', 'NOT_YET_CLEAR']]);
+      expect(h.store.decideReconciliation).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('9.7: RECONCILIATION put on HOLD mid-row releases the claim uncounted; NOT_ACTIVE discards the row', async () => {
+    const held = harness({ work, scope, answer: adopted });
+    held.store.decideReconciliation.mockResolvedValue({ outcome: 'HELD_OWED', reasonCode: null });
+    expect(await held.worker.processOne()).toMatchObject({ settled: 'RETRY', cognitiveOutcome: null, applied: 0 });
+    expect(settledWith(held)).toEqual([['RETRY', null]]);
+    const legacy = harness({ work, scope, answer: adopted });
+    legacy.store.decideReconciliation.mockResolvedValue({ outcome: 'NOT_ACTIVE', reasonCode: null });
+    expect(await legacy.worker.processOne()).toMatchObject({ settled: 'DISCARDED', cognitiveOutcome: null });
   });
 
   it('a decision that does not land fails the row for the database\'s bounded retry', async () => {

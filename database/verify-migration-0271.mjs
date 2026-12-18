@@ -996,7 +996,13 @@ async function controls(report) {
     const t = await spokenTurn(x);
     await setMode(x.u, 'RECONCILIATION', 'ACTIVE');
     await control(async () => {
-      await rewrite(STOPPED, "AND (m.mode = 'HELD' OR (m.mode = 'ACTIVE' AND m.responsibility <> 'RECONCILIATION')))", "AND m.mode IN ('ACTIVE', 'HELD'))");
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 corrective completion (0272; a declared re-anchor): 0272 widens 0271's exception to
+      // the present Memory capture (CONSOLIDATION, until stage 4). The control removes the exception as it stands: 0271's
+      // text without 0272, 0272's text with it. What it proves is unchanged.
+      const exception = (await one("SELECT to_regprocedure('cognition_private.full_semantic_batch_state_as_committed_v1(uuid,uuid,uuid,uuid)') IS NOT NULL AS x")).x
+        ? "AND (m.mode = 'HELD' OR (m.mode = 'ACTIVE' AND m.responsibility NOT IN ('RECONCILIATION', 'CONSOLIDATION'))))"
+        : "AND (m.mode = 'HELD' OR (m.mode = 'ACTIVE' AND m.responsibility <> 'RECONCILIATION')))";
+      await rewrite(STOPPED, exception, "AND m.mode IN ('ACTIVE', 'HELD'))");
       let error = null;
       await q('SAVEPOINT s');
       try { await q(`SELECT outcome FROM public.server_record_call_attention_evaluation_v1($1, $2, 1, 'USER', 0, $3, 'DEVELOPMENTS', $4, $5, 300, 1200, 900, 60, $6::jsonb)`,

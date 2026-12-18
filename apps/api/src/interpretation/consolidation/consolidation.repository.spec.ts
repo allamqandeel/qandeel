@@ -1,4 +1,4 @@
-import { ConsolidationRepository, type RevisionWrite } from './consolidation.repository';
+import { ConsolidationRepository, type GroundedRevisionWrite } from './consolidation.repository';
 import type { ConsolidationWork } from './consolidation.types';
 
 // Every sentence here is synthetic. The database is a jest function.
@@ -73,33 +73,41 @@ describe('ConsolidationRepository', () => {
     expect((await failing.readHeads(USER, null)).size).toBe(0);
   });
 
-  it('records an evidence item, its statement and a revision exactly as the writers take them', async () => {
-    const item = repositoryOf([{ outcome: 'APPLIED', reason_code: null, item_id: 'i-1' }]);
-    expect(await item.repository.recordEvidenceItem(USER, { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1',
-      promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] })).toEqual({ outcome: 'APPLIED', reasonCode: null });
-    expect(item.rpc.mock.calls).toEqual([['server_record_evidence_item_v1', { p_user_id: USER, p_item: { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_GIST',
-      subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] } }]]);
+  const GROUNDED: GroundedRevisionWrite = {
+    item: { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] },
+    statement: 'بيذاكر كل يوم.',
+    revision: { revisionId: 'r-1', kind: 'GIST', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T1, basisRevisionId: null, evidenceItemId: 'i-1', sessionId: SESSION,
+      sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', model: 'm', reasoningEffort: 'medium' },
+  };
+  const ITEM_PAYLOAD = { itemId: 'i-1', responsibility: 'CONSOLIDATION', itemClass: 'KNOWLEDGE', itemKind: 'TOPIC_GIST', subjectId: T1, sessionId: SESSION, sourceCuId: 'cu-1',
+    promptVersion: 'isr-01-consolidation-v1', references: [{ cuId: 'cu-1', owner: 'STATED' }] };
 
-    const statement = repositoryOf('RECORDED');
-    expect(await statement.repository.recordStatement(USER, 'i-1', 'بيذاكر كل يوم.')).toBe('RECORDED');
-    expect(statement.rpc.mock.calls).toEqual([['server_record_evidence_statement_v1', { p_user_id: USER, p_item_id: 'i-1', p_statement: 'بيذاكر كل يوم.' }]]);
-    expect(await repositoryOf({ weird: true }).repository.recordStatement(USER, 'i-1', 'x')).toBe('UNREADABLE');
+  it('9.4: records the evidence item, its statement and the revision in ONE call, and never through the three separate writers', async () => {
+    const applied = repositoryOf([{ outcome: 'APPLIED', reason_code: null }]);
+    expect(await applied.repository.recordGroundedRevision(USER, GROUNDED)).toEqual({ outcome: 'APPLIED', reasonCode: null });
+    expect(applied.rpc.mock.calls).toEqual([['server_record_grounded_revision_v1', { p_user_id: USER, p_item: ITEM_PAYLOAD, p_statement: 'بيذاكر كل يوم.', p_revision: GROUNDED.revision }]]);
+    expect(applied.rpc.mock.calls[0][1].p_revision).toHaveProperty('basisRevisionId', null);
 
-    const write: RevisionWrite = { revisionId: 'r-1', kind: 'GIST', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T1, basisRevisionId: null, evidenceItemId: 'i-1', sessionId: SESSION,
-      sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v1', model: 'm', reasoningEffort: 'medium' };
-    const revision = repositoryOf([{ outcome: 'REJECTED', reason_code: 'REVISION_BASIS_STALE', revision_id: null }]);
-    expect(await revision.repository.recordRevision(USER, write)).toEqual({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' });
-    expect(revision.rpc.mock.calls).toEqual([['server_record_understanding_revision_v1', { p_user_id: USER, p_revision: write }]]);
-    expect(revision.rpc.mock.calls[0][1].p_revision).toHaveProperty('basisRevisionId', null);
+    // A kind that is not a gist carries no statement; a move to no topic carries the decreed mark (9.3).
+    const detached: GroundedRevisionWrite = { item: { ...GROUNDED.item, itemKind: 'UNIT_ATTRIBUTION' }, statement: null,
+      revision: { ...GROUNDED.revision, kind: 'REATTRIBUTION', subjectCuId: 'cu-1', detached: true } };
+    const moved = repositoryOf([{ outcome: 'REJECTED', reason_code: 'REVISION_BASIS_STALE' }]);
+    expect(await moved.repository.recordGroundedRevision(USER, detached)).toEqual({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' });
+    expect(moved.rpc.mock.calls[0][1]).toMatchObject({ p_statement: null, p_revision: { kind: 'REATTRIBUTION', threadId: T1, subjectCuId: 'cu-1', detached: true } });
+
     // An answer that cannot be read is never "applied".
-    expect(await repositoryOf([]).repository.recordRevision(USER, write)).toEqual({ outcome: 'UNREADABLE', reasonCode: null });
-    expect(await repositoryOf([{ outcome: 'applied; drop', reason_code: 'free text' }]).repository.recordRevision(USER, write)).toEqual({ outcome: 'UNREADABLE', reasonCode: null });
+    expect(await repositoryOf([]).repository.recordGroundedRevision(USER, GROUNDED)).toEqual({ outcome: 'UNREADABLE', reasonCode: null });
+    expect(await repositoryOf([{ outcome: 'applied; drop', reason_code: 'free text' }]).repository.recordGroundedRevision(USER, GROUNDED)).toEqual({ outcome: 'UNREADABLE', reasonCode: null });
+    for (const gone of ['recordEvidenceItem', 'recordStatement', 'recordRevision']) expect(applied.repository).not.toHaveProperty(gone);
   });
 
-  it('decides a reconciliation in one call and settles the row with its cognitive outcome', async () => {
-    const decision = repositoryOf([{ outcome: 'REJECTED', reason_code: 'STALE' }]);
-    expect(await decision.repository.decideReconciliation(USER, 'item-1', TOKEN, { verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] })).toEqual({ outcome: 'REJECTED', reasonCode: 'STALE' });
+  it('decides a reconciliation in one call - each revision with its own item and statement - and settles the row with its cognitive outcome', async () => {
+    const decision = repositoryOf([{ outcome: 'STALE', reason_code: 'STALE' }]);
+    expect(await decision.repository.decideReconciliation(USER, 'item-1', TOKEN, { verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] })).toEqual({ outcome: 'STALE', reasonCode: 'STALE' });
     expect(decision.rpc.mock.calls).toEqual([['server_decide_reconciliation_v1', { p_user_id: USER, p_item_id: 'item-1', p_claim_token: TOKEN, p_decision: { verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] } }]]);
+    const refined = repositoryOf([{ outcome: 'APPLIED', reason_code: 'BOTH_REFINED' }]);
+    await refined.repository.decideReconciliation(USER, 'item-1', TOKEN, { verdict: 'BOTH_REFINED', reasonCode: 'BOTH_REFINED', revisions: [GROUNDED] });
+    expect(refined.rpc.mock.calls[0][1].p_decision.revisions).toEqual([{ item: ITEM_PAYLOAD, statement: 'بيذاكر كل يوم.', revision: GROUNDED.revision }]);
 
     const settle = repositoryOf('DONE');
     expect(await settle.repository.settle(WORK, TOKEN, 'DONE', 'KNOWLEDGE_CHANGED')).toBe('DONE');

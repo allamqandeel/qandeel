@@ -158,7 +158,8 @@ export class ConsolidationProviderError extends Error {
 /** What one processed work row came to. Content-free. */
 export interface ConsolidationResult {
   readonly workId: string;
-  readonly settled: ConsolidationSettleOutcome | 'NOT_HOLDER';
+  /** What the row came to: the settlement asked for, or the database's own word where it says more (the attempt bound). */
+  readonly settled: ConsolidationSettleOutcome | 'NOT_HOLDER' | 'FAILED_OWED';
   readonly cognitiveOutcome: CognitiveOutcome | null;
   readonly applied: number;
   /** The content-free codes of the proposals the validator or the database refused (each cost only itself). */

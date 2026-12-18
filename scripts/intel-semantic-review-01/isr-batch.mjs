@@ -3,6 +3,9 @@
 //   node scripts/intel-semantic-review-01/isr-batch.mjs --paid --confirm-cap-usd=30.00 --label=<b0-ad> --cases=<dir>[,<dir>]
 //        --lanes=<n> --lane-cap-usd=<x> --case-ceiling-usd=<x> --template=<isr_tpl_b0> --out-root=<abs> [--only=<id,id>]
 //   node scripts/intel-semantic-review-01/isr-batch.mjs --simulated ... (same, zero cost; no lanes' state)
+//   ... --stage2=active   every case runs with the person ACTIVE for INTERPRETATION + CONSOLIDATION + RECONCILIATION and the
+//                         consolidation worker ON (isr-launch.mjs --stage2=active). Use an --out-root of its own: a case
+//                         already finished under the same --out-root is kept, whatever architecture ran it.
 //
 // 1. Each lane is one sequential queue with its own spend state under spend\lanes\<label>-L<i>\ and a cap of
 //    --lane-cap-usd; the launcher refuses a lane whose cap, with every other paid state, could pass USD 30.00.
@@ -24,6 +27,7 @@ const paid = args.paid === true; const simulated = args.simulated === true;
 if (paid === simulated) stop('exactly one of --paid / --simulated');
 for (const k of ['label', 'cases', 'out-root', 'template', 'case-ceiling-usd']) if (!args[k]) stop(`--${k} is required`);
 if (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(args.label)) stop('--label: [a-z0-9-]');
+if (args.stage2 !== undefined && args.stage2 !== 'active') stop('--stage2=active is the only Stage 2 option');
 const lanes = Number(args.lanes ?? 1);
 if (!Number.isInteger(lanes) || lanes < 1 || lanes > 6) stop('--lanes in 1..6');
 if (paid && !args['lane-cap-usd']) stop('--lane-cap-usd is required with --paid');
@@ -54,6 +58,7 @@ const results = [];
 const runOne = (lane, c) => new Promise((res) => {
   const a = [join(HERE, 'isr-launch.mjs'), paid ? '--paid' : '--simulated', `--case=${c.f}`, `--ceiling-usd=${args['case-ceiling-usd']}`, `--template=${args.template}`, `--out-root=${outRoot}`];
   if (args['db-port']) a.push(`--db-port=${args['db-port']}`);
+  if (args.stage2) a.push(`--stage2=${args.stage2}`);
   if (paid) a.push(`--confirm-cap-usd=${args['confirm-cap-usd'] ?? ''}`, `--state-dir=${join(REPORTS, 'spend', 'lanes', `${args.label}-L${lane}`)}`, `--lane-cap-usd=${args['lane-cap-usd']}`);
   const t0 = Date.now(); let tail = '';
   const p = spawn(process.execPath, a, { cwd: resolve(HERE, '..', '..'), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -82,7 +87,7 @@ if (paid) for (let i = 1; i <= lanes; i += 1) {
   writeFileSync(s, JSON.stringify(state, null, 2));
 }
 const total = results.reduce((s, r) => s + (r.usd ?? 0), 0);
-const log = { label: args.label, at: new Date().toISOString(), cases: all.length, kept: all.length - todo.length, ran: results.length,
+const log = { label: args.label, architecture: args.stage2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY', at: new Date().toISOString(), cases: all.length, kept: all.length - todo.length, ran: results.length,
   failed: results.filter((r) => r.code !== 0).length, capHits: results.filter((r) => r.capHit).length, usd: Math.round(total * 1e6) / 1e6,
   ...(sealed ? {} : { results }) };
 writeFileSync(join(outRoot, `batch-${args.label}-${Date.now()}.json`), JSON.stringify(log, null, 1));

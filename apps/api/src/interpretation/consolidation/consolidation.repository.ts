@@ -53,6 +53,11 @@ export interface RevisionWrite {
   readonly relatedThreadId?: string;
   readonly relation?: string;
   readonly subjectCuId?: string;
+  /**
+   * ISR-01 Stage 2 corrective (9.3, 0272): a REATTRIBUTION that moves its unit to NO topic. `threadId` is then the topic
+   * the unit LEAVES (the ledger's thread is never null); from this revision's instant on the unit belongs to no topic.
+   */
+  readonly detached?: true;
   readonly basisRevisionId: string | null;
   readonly evidenceItemId: string;
   readonly sessionId: string;
@@ -62,10 +67,21 @@ export interface RevisionWrite {
   readonly reasoningEffort: string;
 }
 
+/**
+ * ISR-01 Stage 2 corrective (9.4): ONE grounded revision - the evidence item it rests on, the statement of a gist (null
+ * for every other kind) and the revision itself, whose `evidenceItemId` is that item. Written all three or none.
+ */
+export interface GroundedRevisionWrite {
+  readonly item: EvidenceItemWrite;
+  readonly statement: string | null;
+  readonly revision: RevisionWrite;
+}
+
 export interface ReconciliationDecision {
   readonly verdict: ReconciliationVerdict;
   readonly reasonCode: string;
-  readonly revisions: readonly RevisionWrite[];
+  /** Each with its own evidence item and statement: the decision records them in its ONE transaction, or none of them. */
+  readonly revisions: readonly GroundedRevisionWrite[];
 }
 
 /** What the worker needs of the database; the worker's specs give it a fake. */
@@ -73,9 +89,7 @@ export interface ConsolidationStore {
   claim(claimToken: string): Promise<ConsolidationWork | null>;
   readScope(work: ConsolidationWork, claimToken: string): Promise<ConsolidationScope | null>;
   readHeads(userId: string, sessionId: string | null): Promise<Map<string, string | null>>;
-  recordEvidenceItem(userId: string, item: EvidenceItemWrite): Promise<WriteAnswer>;
-  recordStatement(userId: string, itemId: string, statement: string): Promise<string>;
-  recordRevision(userId: string, revision: RevisionWrite): Promise<WriteAnswer>;
+  recordGroundedRevision(userId: string, write: GroundedRevisionWrite): Promise<WriteAnswer>;
   decideReconciliation(userId: string, itemId: string, claimToken: string, decision: ReconciliationDecision): Promise<WriteAnswer>;
   settle(work: ConsolidationWork, claimToken: string, outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null): Promise<string>;
 }
@@ -173,27 +187,27 @@ export class ConsolidationRepository implements ConsolidationStore {
     return heads;
   }
 
-  async recordEvidenceItem(userId: string, item: EvidenceItemWrite): Promise<WriteAnswer> {
-    return answerOf(await this.serviceApi.rpc<unknown>('server_record_evidence_item_v1', {
-      p_user_id: userId,
-      p_item: { itemId: item.itemId, responsibility: item.responsibility, itemClass: 'KNOWLEDGE', itemKind: item.itemKind, subjectId: item.subjectId,
-        sessionId: item.sessionId, sourceCuId: item.sourceCuId, promptVersion: item.promptVersion, references: item.references.map((reference) => ({ cuId: reference.cuId, owner: reference.owner })) },
+  /**
+   * ISR-01 Stage 2 corrective (9.4, 0272): the item, the statement and the revision in ONE transaction. A refusal of any
+   * of them is ANSWERED (never raised) and leaves none of the three: no orphan item, no statement nothing points at.
+   */
+  async recordGroundedRevision(userId: string, write: GroundedRevisionWrite): Promise<WriteAnswer> {
+    return answerOf(await this.serviceApi.rpc<unknown>('server_record_grounded_revision_v1', {
+      p_user_id: userId, p_item: itemPayload(write.item), p_statement: write.statement, p_revision: { ...write.revision },
     }));
   }
 
-  async recordStatement(userId: string, itemId: string, statement: string): Promise<string> {
-    const stored = await this.serviceApi.rpc<unknown>('server_record_evidence_statement_v1', { p_user_id: userId, p_item_id: itemId, p_statement: statement });
-    return typeof stored === 'string' && CODE.test(stored) ? stored : 'UNREADABLE';
-  }
-
-  async recordRevision(userId: string, revision: RevisionWrite): Promise<WriteAnswer> {
-    return answerOf(await this.serviceApi.rpc<unknown>('server_record_understanding_revision_v1', { p_user_id: userId, p_revision: { ...revision } }));
-  }
-
+  /**
+   * The verdict and its grounded revisions in ONE all-or-nothing decision. Every entry of `revisions` is the revision as
+   * 0242 takes it, carrying beside it the evidence `item` it rests on (0238's payload) and its `statement` (a gist's text,
+   * else null): the database records all three inside the decision, so a refused or stale decision leaves nothing behind.
+   */
   async decideReconciliation(userId: string, itemId: string, claimToken: string, decision: ReconciliationDecision): Promise<WriteAnswer> {
     return answerOf(await this.serviceApi.rpc<unknown>('server_decide_reconciliation_v1', {
       p_user_id: userId, p_item_id: itemId, p_claim_token: claimToken,
-      p_decision: { verdict: decision.verdict, reasonCode: decision.reasonCode, revisions: decision.revisions.map((revision) => ({ ...revision })) },
+      p_decision: { verdict: decision.verdict, reasonCode: decision.reasonCode,
+        // 0272: each element is {item, statement, revision} - written with the decision, all or none.
+        revisions: decision.revisions.map((write) => ({ item: itemPayload(write.item), statement: write.statement, revision: write.revision })) },
     }));
   }
 
@@ -203,4 +217,9 @@ export class ConsolidationRepository implements ConsolidationStore {
     });
     return typeof settled === 'string' && CODE.test(settled) ? settled : 'UNREADABLE';
   }
+}
+
+function itemPayload(item: EvidenceItemWrite): Record<string, unknown> {
+  return { itemId: item.itemId, responsibility: item.responsibility, itemClass: 'KNOWLEDGE', itemKind: item.itemKind, subjectId: item.subjectId,
+    sessionId: item.sessionId, sourceCuId: item.sourceCuId, promptVersion: item.promptVersion, references: item.references.map((reference) => ({ cuId: reference.cuId, owner: reference.owner })) };
 }

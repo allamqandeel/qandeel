@@ -8,13 +8,19 @@
 //      yields to the live reply and to the live analysis. No permit -> the claim is released as RETRY;
 //   4. the scope's content, as the database releases it (bar, consent and suppression already applied there);
 //   5. ONE call of the CONSOLIDATION role, inside the claim's own AI-COST-01 attribution scope;
-//   6. proposal-level validation, then each surviving proposal is offered to the database's own writers. They decide
-//      (consent, mode, the bar, a stale basis): a refused proposal costs only itself;
+//   6. proposal-level validation, then each surviving proposal is offered to the database as ONE grounded revision (its
+//      evidence item, a gist's statement and the revision, written together or not at all - 0272). The database decides
+//      (consent, mode, the bar, a stale basis): a refused proposal costs only itself and leaves nothing behind;
 //   7. the row is settled with its cognitive outcome. A provider failure settles FAILED (the database asks again until
 //      its bound, then FAILED_OWED).
 //
-// A RECONCILIATION row differs only in step 6: the verdict and its revisions go through ONE all-or-nothing decision
-// (`server_decide_reconciliation_v1`), which refuses a decision made on a world that has moved since.
+// A RECONCILIATION row differs only in step 6: the verdict and its grounded revisions go through ONE all-or-nothing
+// decision (`server_decide_reconciliation_v1`), which refuses a decision made on a world that has moved since (STALE).
+//
+// A responsibility the database put on HOLD while the row was in flight (0241: HELD_OWED) is neither a failure nor an
+// outcome of the row: the claim is released uncounted (RETRY) and the scan yields. The database offers no row of a held
+// person, so nothing loops; an operator's release makes the row claimable again. A person no longer in the new
+// architecture at all (NOT_ACTIVE) has the row DISCARDED.
 //
 // Nothing here logs. Results carry identifiers, counts and content-free codes, never words.
 
@@ -26,7 +32,7 @@ import type { CognitiveOutcome, EvidenceOwner } from '../interpretation.types';
 import { buildConsolidationRequest } from './brain-consolidation.provider';
 import type { ConsolidationBinding, ConsolidationBindingFactory } from './consolidation-binding';
 import { validateConsolidation, type ConsolidationEvidenceRef, type ConsolidationRevision } from './consolidation-validator';
-import type { ConsolidationStore, RevisionWrite, WriteAnswer } from './consolidation.repository';
+import type { ConsolidationStore, GroundedRevisionWrite, WriteAnswer } from './consolidation.repository';
 import {
   ConsolidationProviderError,
   REVISING_VERDICTS,
@@ -127,7 +133,9 @@ export class ConsolidationWorker {
   private async process(work: ConsolidationWork, token: string): Promise<ConsolidationResult> {
     const settle = async (outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null, applied = 0, refused: readonly string[] = []): Promise<ConsolidationResult> => {
       const settled = await this.deps.store.settle(work, token, outcome, cognitiveOutcome);
-      return { workId: work.workId, settled: settled === 'NOT_HOLDER' ? 'NOT_HOLDER' : outcome, cognitiveOutcome, applied, refused };
+      // The database's own word wins where it says more than the request did: a FAILED at the attempt bound is FAILED_OWED
+      // (terminal), and a claim no longer held settled nothing.
+      return { workId: work.workId, settled: settled === 'NOT_HOLDER' || settled === 'FAILED_OWED' ? settled : outcome, cognitiveOutcome, applied, refused };
     };
 
     const consent = await this.deps.gate.begin(work.userId);
@@ -165,13 +173,13 @@ export class ConsolidationWorker {
 
       if (work.scopeKind === 'RECONCILIATION') {
         const verdict = validated.verdict ?? 'STILL_OPEN';
-        const revisions: RevisionWrite[] = [];
+        const revisions: GroundedRevisionWrite[] = [];
         for (const revision of validated.revisions) {
-          const prepared = await this.prepare(work, revision, 'RECONCILIATION', verdict, heads, provenance).catch(() => 'KNOWLEDGE_WRITE_UNAVAILABLE');
-          if (typeof prepared === 'string') { if (prepared !== 'SHADOW_ONLY') refused.push(prepared); continue; }
+          const prepared = this.prepare(revision, 'RECONCILIATION', verdict, heads, provenance);
+          if (typeof prepared === 'string') { refused.push(prepared); continue; }
           revisions.push(prepared);
           // One decision is all-or-nothing in the database: a later revision of the same topic rests on this one.
-          heads.set(prepared.threadId, prepared.revisionId);
+          heads.set(prepared.revision.threadId, prepared.revision.revisionId);
         }
         // A verdict that changes something, none of whose changes could be prepared, decides nothing.
         const decided = REVISING_VERDICTS.includes(verdict) && revisions.length === 0 ? 'STILL_OPEN' : verdict;
@@ -181,24 +189,32 @@ export class ConsolidationWorker {
         } catch {
           return settle('FAILED', 'FAILED_OWED', 0, refused);
         }
+        if (answer.outcome === 'HELD_OWED') return settle('RETRY', null, 0, refused);
+        if (answer.outcome === 'NOT_ACTIVE') return settle('DISCARDED', null, 0, refused);
         if (answer.outcome === 'APPLIED') applied = decided === verdict ? revisions.length : 0;
+        // STALE (the world moved since the detection: 0272 names why in the reason), STILL_OPEN (a revision of the decision
+        // was refused), DISCARDED (consent, suppression): nothing of the decision was written; the item is not decided.
         else if (answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY') refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'RECONCILIATION_NOT_APPLIED'));
         const open = decided === 'STILL_OPEN' || (answer.outcome !== 'APPLIED' && answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY');
         return settle('DONE', open ? 'NOT_YET_CLEAR' : refused.length > 0 ? 'PARTLY_UNDERSTOOD' : applied > 0 ? 'KNOWLEDGE_CHANGED' : 'UNDERSTOOD_NOTHING_NEW', applied, refused);
       }
 
       for (const revision of validated.revisions) {
+        const prepared = this.prepare(revision, 'CONSOLIDATION', 'CONSOLIDATED', heads, provenance);
+        if (typeof prepared === 'string') { refused.push(prepared); continue; }
+        let answer: WriteAnswer;
         try {
-          const prepared = await this.prepare(work, revision, 'CONSOLIDATION', 'CONSOLIDATED', heads, provenance);
-          if (typeof prepared === 'string') { if (prepared !== 'SHADOW_ONLY') refused.push(prepared); continue; }
-          const answer = await this.deps.store.recordRevision(work.userId, prepared);
-          if (answer.outcome === 'SHADOW_ONLY') continue;
-          if (answer.outcome !== 'APPLIED') { refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'REVISION_NOT_APPLIED')); continue; }
-          heads.set(prepared.threadId, prepared.revisionId);
-          applied += 1;
+          answer = await this.deps.store.recordGroundedRevision(work.userId, prepared);
         } catch {
           refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+          continue;
         }
+        if (answer.outcome === 'HELD_OWED') return settle('RETRY', null, applied, refused);
+        if (answer.outcome === 'NOT_ACTIVE') return settle('DISCARDED', null, applied, refused);
+        if (answer.outcome === 'SHADOW_ONLY') continue;
+        if (answer.outcome !== 'APPLIED') { refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'REVISION_NOT_APPLIED')); continue; }
+        heads.set(prepared.revision.threadId, prepared.revision.revisionId);
+        applied += 1;
       }
       return settle('DONE', refused.length > 0 ? 'PARTLY_UNDERSTOOD' : applied > 0 ? 'KNOWLEDGE_CHANGED' : 'UNDERSTOOD_NOTHING_NEW', applied, refused);
     } finally {
@@ -215,7 +231,9 @@ export class ConsolidationWorker {
     for (const topic of [...(scope.topic === null ? [] : [scope.topic]), ...scope.others]) {
       if (topic.headRevisionId !== undefined) heads.set(topic.threadId, topic.headRevisionId);
     }
-    if (revisions.some((revision) => revision.threadId !== null && !heads.has(revision.threadId))) {
+    // A unit moved to no topic is written in the ledger of the topic it LEAVES (9.3): that topic's head is its basis.
+    const ledgerOf = (revision: ConsolidationRevision): string | null => revision.threadId ?? (revision.kind === 'REATTRIBUTION' ? revision.fromThreadId : null);
+    if (revisions.some((revision) => { const threadId = ledgerOf(revision); return threadId !== null && !heads.has(threadId); })) {
       for (const [threadId, head] of await this.deps.store.readHeads(work.userId, work.sessionId)) {
         if (!heads.has(threadId)) heads.set(threadId, head);
       }
@@ -224,37 +242,40 @@ export class ConsolidationWorker {
   }
 
   /**
-   * Records the evidence item one revision rests on (and, for a gist, its statement), and shapes the revision. Answers the
-   * content-free code of what refused it instead. Nothing is written for a proposal the ledger cannot express.
+   * Shapes ONE grounded revision - the evidence item, a gist's statement and the revision - without writing anything
+   * (9.4: the database writes the three together or none). Answers a content-free code for a proposal that has no
+   * evidence to rest on.
+   *
+   * 9.3: a unit moved to NO topic is a REATTRIBUTION in the ledger of the topic it LEAVES, marked `detached`: from that
+   * revision's instant on the unit belongs to no topic (never earlier - Replay as-of an earlier instant is unchanged). It
+   * rests on the person's own units only (the validator kept nothing else for it).
    */
-  private async prepare(
-    work: ConsolidationWork, revision: ConsolidationRevision, author: 'CONSOLIDATION' | 'RECONCILIATION', reasonCode: string,
+  private prepare(
+    revision: ConsolidationRevision, author: 'CONSOLIDATION' | 'RECONCILIATION', reasonCode: string,
     heads: ReadonlyMap<string, string | null>, provenance: { promptVersion: string; model: string; reasoningEffort: string },
-  ): Promise<RevisionWrite | string> {
-    // 0242: a REATTRIBUTION moves a unit TO a topic; "to no topic" has no ledger form yet, so it is never written as one.
-    if (revision.threadId === null) return 'REATTRIBUTION_TO_NONE_UNSUPPORTED';
+  ): GroundedRevisionWrite | string {
+    const detached = revision.kind === 'REATTRIBUTION' && revision.threadId === null;
+    const threadId = revision.threadId ?? (revision.kind === 'REATTRIBUTION' ? revision.fromThreadId : null);
+    // A unit of no topic "moved to no topic" proposes nothing (the validator never keeps it); there is no ledger for it.
+    if (threadId === null) return 'REATTRIBUTION_WITHOUT_TOPIC';
     const references = referencesOf(revision.evidenceRefs);
     const source = revision.kind === 'REATTRIBUTION'
       ? { cuId: revision.cuId, sessionId: revision.sessionId }
       : revision.evidenceRefs.find((ref) => ref.speaker === 'USER') ?? null;
     if (references.length === 0 || source === null) return 'KNOWLEDGE_WITHOUT_EVIDENCE';
     const itemId = randomUUID();
-    const item = await this.deps.store.recordEvidenceItem(work.userId, {
-      itemId, responsibility: author, itemKind: ITEM_KIND[revision.kind], subjectId: revision.threadId,
-      sessionId: source.sessionId, sourceCuId: source.cuId, promptVersion: provenance.promptVersion, references,
-    });
-    if (item.outcome === 'SHADOW_ONLY') return 'SHADOW_ONLY';
-    if (item.outcome !== 'APPLIED') return codeOf(item.reasonCode ?? item.outcome, 'EVIDENCE_ITEM_NOT_APPLIED');
-    if (revision.kind === 'GIST') {
-      const stored = await this.deps.store.recordStatement(work.userId, itemId, revision.text);
-      if (stored !== 'RECORDED') return codeOf(stored, 'STATEMENT_NOT_RECORDED');
-    }
     return {
-      revisionId: randomUUID(), kind: revision.kind, author, reasonCode, threadId: revision.threadId,
-      ...(revision.kind === 'NAME' ? { nameText: revision.text } : {}),
-      ...(revision.kind === 'RELATION' ? { relatedThreadId: revision.relatedThreadId, relation: revision.relation } : {}),
-      ...(revision.kind === 'REATTRIBUTION' ? { subjectCuId: revision.cuId } : {}),
-      basisRevisionId: heads.get(revision.threadId) ?? null, evidenceItemId: itemId, sessionId: source.sessionId, sourceCuId: source.cuId, ...provenance,
+      item: { itemId, responsibility: author, itemKind: ITEM_KIND[revision.kind], subjectId: threadId,
+        sessionId: source.sessionId, sourceCuId: source.cuId, promptVersion: provenance.promptVersion, references },
+      statement: revision.kind === 'GIST' ? revision.text : null,
+      revision: {
+        revisionId: randomUUID(), kind: revision.kind, author, reasonCode, threadId,
+        ...(revision.kind === 'NAME' ? { nameText: revision.text } : {}),
+        ...(revision.kind === 'RELATION' ? { relatedThreadId: revision.relatedThreadId, relation: revision.relation } : {}),
+        ...(revision.kind === 'REATTRIBUTION' ? { subjectCuId: revision.cuId } : {}),
+        ...(detached ? { detached: true as const } : {}),
+        basisRevisionId: heads.get(threadId) ?? null, evidenceItemId: itemId, sessionId: source.sessionId, sourceCuId: source.cuId, ...provenance,
+      },
     };
   }
 }

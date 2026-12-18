@@ -15,6 +15,10 @@
 //    OUTSIDE the repository and is never reset by this launcher.
 // 3. Each run gets a FRESH database cloned from the migrated template (isr-db.mjs) and its own output directory, outside the
 //    repository: E:\QANDEEL_REPORTS\INTEL-SEMANTIC-REVIEW-01\runs\<mode>\<stamp>-<case id>\.
+// 5. --stage2=active (ISR-01 ARC 1 Stage 2): the SAME replay with the person set ACTIVE for INTERPRETATION + CONSOLIDATION +
+//    RECONCILIATION and the application's consolidation worker ON (isr-replay.ts, ISR_STAGE2). Without it the person is
+//    LEGACY, exactly as baseline B-0 ran. --fixtures=<abs module> (with --simulated ONLY) replaces stand-in answers with
+//    controlled ones; a paid run refuses it.
 // 4. --ceiling-usd bounds this run beneath the cap (the runner refuses further requests once reached; production meets that as
 //    a provider failure, recorded as such).
 import { spawnSync } from 'node:child_process';
@@ -39,7 +43,7 @@ const JUDGE = args.includes('--judge');
 const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
 if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x>');
 const mode = modes[0].slice(2);
-for (const a of args) if (!['--guard-test', '--simulated', '--paid', '--judge'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd|score|cases|judge-out|db-port)=/u.test(a)) refuse(`unknown argument ${a}`);
+for (const a of args) if (!['--guard-test', '--simulated', '--paid', '--judge'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd|score|cases|judge-out|db-port|stage2|fixtures|drain)=/u.test(a)) refuse(`unknown argument ${a}`);
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
@@ -68,6 +72,14 @@ if (mode === 'guard-test') {
   process.exit(failed ? 1 : 0);
 }
 
+const stage2 = opt('stage2');
+if (stage2 !== undefined && (stage2 !== 'active' || JUDGE)) refuse('--stage2=active is the only Stage 2 option, and it is not a judge option');
+const fixtures = opt('fixtures');
+if (fixtures !== undefined && (mode !== 'simulated' || !isAbsolute(fixtures) || !existsSync(fixtures))) refuse('--fixtures=<absolute module> is for --simulated only');
+// ISR-01 Stage 2: --drain=consolidation boots the application (its consolidation worker ON) over a COPY of a database a
+// call harness left, replays nothing new and waits until the worker has taken every work row. Free runs only.
+const drain = opt('drain');
+if (drain !== undefined && (drain !== 'consolidation' || mode !== 'simulated' || stage2 !== 'active')) refuse('--drain=consolidation needs --simulated --stage2=active');
 const casePath = JUDGE ? (opt('score') ?? '') : opt('case');
 if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse(JUDGE ? '--score=<absolute isr-score output>' : '--case=<absolute path of an ISR01_CASE_V1 file> is required');
 const theCase = JUDGE ? { schema: 'ISR01_CASE_V1', id: 'judge' } : JSON.parse(readFileSync(casePath, 'utf8'));
@@ -144,9 +156,10 @@ const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', d
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const sealed = /validation[\\/]holdout/iu.test(casePath);
-log(`${mode.toUpperCase()} replay; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
+log(`${mode.toUpperCase()} replay${stage2 ? ' [STAGE 2 ACTIVE]' : ''}; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
 const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${dbPort}`,
-  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}) };
+  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}),
+  ...(stage2 ? { ISR_STAGE2: stage2 } : {}), ...(fixtures ? { ISR_STAGE2_FIXTURES: fixtures } : {}), ...(drain ? { ISR_STAGE2_DRAIN: drain } : {}) };
 key = '';
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];
 const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], driver, env).status ?? 1;
