@@ -45,15 +45,16 @@ const stamp = new Date().toISOString().replace(/[-:TZ.]/gu, '').slice(0, 14);
 const ROOT = join('E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\simulated\\stage2-active-path', stamp);
 mkdirSync(ROOT, { recursive: true });
 const CASE = join(HERE, 'cases', 'stage2-active-path.json');
-const INTERPRETATION_PROMPT = 'isr-01-interpretation-v1';
+const INTERPRETATION_PROMPT = 'isr-01-interpretation-v2';
 const log = (m) => console.error(`[stage2-active-path] ${m}`);
 
 const db = async (name, fn) => { const c = new Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: 'postgres', database: name }); await c.connect(); try { return await fn((sql, p = []) => c.query(sql, p).then((r) => r.rows)); } finally { await c.end(); } };
 
 // ---------------------------------------------------------------------------------------------------- the template's level
 const level = await db(TEMPLATE, async (q) => {
-  const have = (await q("SELECT proname FROM pg_proc WHERE proname IN ('server_record_grounded_revision_v1', 'server_preview_unit_hearing_v1', 'server_decide_reconciliation_v1', 'server_enqueue_consolidation_v1')")).map((r) => r.proname);
+  const have = (await q("SELECT proname FROM pg_proc WHERE proname IN ('server_record_grounded_revision_v1', 'server_preview_unit_hearing_v1', 'server_decide_reconciliation_v1', 'server_enqueue_consolidation_v1', 'reconsider_reconciliation_v1')")).map((r) => r.proname);
   if (!have.includes('server_enqueue_consolidation_v1')) throw new Error(`REFUSED: ${TEMPLATE} is below migration 0271`);
+  if (have.includes('reconsider_reconciliation_v1')) return 275;
   return have.includes('server_record_grounded_revision_v1') && have.includes('server_preview_unit_hearing_v1') ? 272 : 271;
 });
 log(`template ${TEMPLATE} on ${PORT}: migration level ${level}`);
@@ -353,11 +354,18 @@ for (const id of ['RC1', 'RC2', 'RC3', 'RC4', 'RC5', 'RCL1', 'RCL0']) RC[id] = {
       && same(recon(a).filter((x) => x.kind === 'RECONCILIATION'), [{ responsibility: 'RECONCILIATION', kind: 'RECONCILIATION', outcome: 'NO_CHANGE', reason: 'STILL_OPEN', n: 1 }]),
       a && { item: a.items, work: a.work, consolidationCalls: a.consolidationCalls, ledgerBefore: b?.ledger, ledgerAfter: a.ledger, records: recon(a) }, 272); }
   { const b = RC.RC5.before; const a = RC.RC5.after; const newer = by(a, 'CONSOLIDATION');
-    check('RC-06', 'STALE: newer knowledge landed between the detection and the decision (the person\'s world moved on: a third topic; and topic 1 - the one the decision names - was renamed by a CONSOLIDATION revision after the detection, before the decision) -> the LIVE_ADOPTED decision is refused STALE: nothing of it is written, the unit stays under topic 2, the item remains open',
+    check('RC-06', 'STALE: newer knowledge landed between the detection and the decision (the person\'s world moved on: a third topic; and topic 1 - the one the decision names - was renamed by a CONSOLIDATION revision after the detection, before the decision) -> the LIVE_ADOPTED decision is refused STALE and nothing of it is written; from 0275 the item is then re-based on the current world, offered once and decided again there (before 0275: it remained open, never offered again)',
       !!a && !!b && b.items[0].basis < a.identityVersion && newer.length === 1 && newer[0].kind === 'NAME' && newer[0].topic === 1 && newer[0].afterDetection === true && newer[0].beforeDecision === true
-      && a.items[0].state === 'STILL_OPEN' && a.items[0].reason === 'STALE' && a.items[0].revisions === 0 && by(a, 'RECONCILIATION').length === 0 && a.unit.current === 2
-      && a.ledger.revisions === b.ledger.revisions + 1 && a.ledger.evidenceItems === b.ledger.evidenceItems + 1 && a.ledger.statements === b.ledger.statements
-      && same(a.decided.map((d) => [d.outcome, d.reason_code]), [['NO_CHANGE', 'STALE']]),
+      && (level >= 275
+        // 0275: the STALE refusal wrote nothing; at that work's settlement the item was re-based on the current world and
+        // offered ONCE; decided again on that world, the same decision is applied - and nothing is offered after it.
+        ? a.items[0].state === 'LIVE_ADOPTED' && a.items[0].revisions === 1 && by(a, 'RECONCILIATION').length === 1 && by(a, 'RECONCILIATION')[0].kind === 'REATTRIBUTION'
+          && by(a, 'RECONCILIATION')[0].topic === 1 && a.unit.current === 1 && a.unit.committed === 2 && same(a.unit.asOfEveryEarlierPosition, [2])
+          && a.ledger.revisions === b.ledger.revisions + 2 && a.ledger.evidenceItems === b.ledger.evidenceItems + 2
+          && same(a.decided.map((d) => [d.outcome, d.reason_code]), [['NO_CHANGE', 'STALE'], ['NO_CHANGE', 'RECONSIDERATION_OFFERED'], ['APPLIED', 'LIVE_ADOPTED']])
+        : a.items[0].state === 'STILL_OPEN' && a.items[0].reason === 'STALE' && a.items[0].revisions === 0 && by(a, 'RECONCILIATION').length === 0 && a.unit.current === 2
+          && a.ledger.revisions === b.ledger.revisions + 1 && a.ledger.evidenceItems === b.ledger.evidenceItems + 1 && a.ledger.statements === b.ledger.statements
+          && same(a.decided.map((d) => [d.outcome, d.reason_code]), [['NO_CHANGE', 'STALE']])),
       a && { item: a.items, basisIdentityVersion: b?.items[0]?.basis, identityVersionAtDecision: a.identityVersion, newer: newer.map(({ id, ...x }) => x), unit: a.unit, decided: a.decided.map((d) => `${d.outcome}/${d.reason_code}`), ledgerBefore: b?.ledger, ledgerAfter: a.ledger }, 272); }
   { const b = RC.RCL1.before; const a = RC.RCL1.after; const ref = RC.RC2.before;
     check('RC-07', 'CONTROL (RECONCILIATION LEGACY, the rest ACTIVE): the same call opens no item, no RECONCILIATION work and no RECONCILIATION record, before and after the application ran; its provisional layer (attention events and settlements) is identical to the ACTIVE call\'s',

@@ -80,6 +80,7 @@ interface Walked {
   readonly threads: readonly (string | null)[];
   readonly attention: readonly string[];
   readonly holds: readonly string[];
+  readonly declines: readonly string[];
   readonly repairs: readonly string[];
   readonly uncertain: readonly boolean[];
 }
@@ -113,6 +114,7 @@ async function walkItem(
     threads: steps.map((step) => step.decision.threadId),
     attention: canonical.units.map((bundle) => bundle.attention.kind),
     holds: [...walk.holds],
+    declines: [...judges.establishmentDeclines()],
     repairs: focusResults.flatMap((result) => [...(result.diagnostics?.repairs ?? [])]),
     uncertain: focusResults.map((result) => result.diagnostics?.outcome === 'UNCERTAIN'),
   };
@@ -331,6 +333,38 @@ describe('interpretationJudges: whole walks through the real chain', () => {
     expect(walked.attention).toEqual(['START_NEW_FOCUS']);
     expect(walked.outcomes).toEqual(['NO_THREAD_ACTION']);
     expect(walked.holds).toEqual([]);
+  });
+
+  it('several matters in ONE turn, each read as its own subject, become several topics: nothing in the chain limits a turn to one', async () => {
+    const req = request(units('النهارده كان يوم طويل', 'عايز أحكيلك عن عربيتي اللي عطلت', 'وكمان عايز رأيك في كورس المحاسبة', 'وعايز أتكلم عن خلافي مع جاري',
+      { assistant: 'نبدأ بالعربية؟' }));
+    const walked = await walkItem(req, answer(
+      [reading('U1'), about('U2', 'NEW', 'N1', 'عربيتي اللي عطلت'), about('U3', 'NEW', 'N2', 'كورس المحاسبة'), about('U4', 'NEW', 'N3', 'خلافي مع جاري'),
+        about('U5', 'NEW', 'N1', 'بالعربية', { functions: ['ASK'], position: 'RESPONSIVE', replyTo: 'U2' })],
+      [subject('N1', { isTopic: true, path: 'TE-01', evidence: ['U2'], selectionQuote: 'عايز أحكيلك عن عربيتي', name: 'عطل العربية' }),
+        subject('N2', { isTopic: true, path: 'TE-01', evidence: ['U3'], selectionQuote: 'عايز رأيك في كورس المحاسبة', name: 'كورس المحاسبة' }),
+        subject('N3', { isTopic: true, path: 'TE-01', evidence: ['U4'], selectionQuote: 'عايز أتكلم عن خلافي مع جاري', name: 'الخلاف مع الجار' })],
+    ));
+    expect(walked.attention).toEqual(['NO_INDEPENDENT_FOCUS', 'START_NEW_FOCUS', 'START_NEW_FOCUS', 'START_NEW_FOCUS', 'ATTEND_EXISTING_FOCUS']);
+    expect(walked.outcomes).toEqual(['NO_THREAD_ACTION', 'ESTABLISH_NEW', 'ESTABLISH_NEW', 'ESTABLISH_NEW', 'REOPEN_EXISTING']);
+    expect(walked.threads).toEqual([null, newThread(2), newThread(3), newThread(4), newThread(2)]);
+    expect(new Set(walked.threads.slice(1, 4)).size).toBe(3);
+    expect([walked.repairs, walked.holds, walked.declines]).toEqual([[], [], []]);
+  });
+
+  it('an establishment the interpretation read that the chain is never offered is named by its closed reason, not passed in silence', async () => {
+    // TE-03 without a departure: the return is not proven.
+    const noReturn = request(units('امتحان القيادة قرب', 'وخايف من امتحان القيادة ده'));
+    const first = await walkItem(noReturn, answer(
+      [about('U1', 'NEW', 'N1', 'امتحان القيادة'), about('U2', 'NEW', 'N1', 'امتحان القيادة', { functions: ['ELABORATE'] })],
+      [subject('N1', { isTopic: true, path: 'TE-03', evidence: ['U1', 'U2'], name: 'امتحان القيادة' })],
+    ));
+    expect(first.outcomes).toEqual(['NO_THREAD_ACTION', 'NO_THREAD_ACTION']);
+    expect([first.holds, first.declines]).toEqual([[], ['EST_DECLINED_RETURN_NOT_PROVEN']]);
+    // Established: nothing is declined.
+    const established = await walkItem(request(units('عايز أتكلم معاك عن ورشة النجارة')), answer([about('U1', 'NEW', 'N1', 'ورشة النجارة')],
+      [subject('N1', { isTopic: true, path: 'TE-01', evidence: ['U1'], selectionQuote: 'عايز أتكلم معاك عن ورشة النجارة', name: 'ورشة النجارة' })]));
+    expect([established.outcomes, established.declines]).toEqual([['ESTABLISH_NEW'], []]);
   });
 
   it('one unusable proposal costs only itself: its neighbour is still established', async () => {

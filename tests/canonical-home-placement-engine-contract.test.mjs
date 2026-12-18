@@ -920,7 +920,14 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // re-attribution) and names four Thread-layer tables only as the target of a row guard (CREATE TRIGGER ... ON: the
     // interpretation's prompt identity is refused to any writer but the marked interpretation writer). It writes no
     // Thread / Home table by statement, creates, alters or drops none, names no Home, places nothing and establishes nothing.
-    '0272_intel_semantic_review_01_stage2_corrective_v1.sql'];
+    '0272_intel_semantic_review_01_stage2_corrective_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 targeted semantic correction (0274 / 0275, 2026-12-18; a declared
+    // re-anchor): 0274 READS the person's own unit results (what a unit belongs to now) for the interpretation writer; 0275
+    // READS Threads and unit results (the evidence of a reconciliation item) and creates one statement trigger ON the unit
+    // results (new evidence offers an open item again). Neither writes a Thread / Home table by statement, creates, alters
+    // or drops one, names a Home, places or establishes anything.
+    '0274_intel_semantic_review_01_stage2_discovery_correction_v1.sql',
+    '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql'];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,

@@ -1934,6 +1934,23 @@ jobs:
       # statement through a governed definer that answers the caller's own ids only; negative controls without the policies.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 owner-table read bar (0273) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:owner-table-bar
+      # INTEL-SEMANTIC-REVIEW-01 stage 2 targeted semantic correction (0274): the interpretation's identity is the family of
+      # versions of its one prompt (still the marked writer of an ACTIVE person only); the server-only read of what a unit
+      # belongs to now (ACTIVE-gated, behind the bar and the pause); an earlier unattributed unit joins its topic from that
+      # instant on, never earlier; negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 stage 2 discovery correction (0274) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-discovery-correction
+      # INTEL-SEMANTIC-REVIEW-01 reconciliation reconsideration (0275): an open or stale reconciliation item is offered again
+      # exactly once per new evidence, re-based, within a bound, to an explicit end (UNRESOLVED / SUPERSEDED, each with its
+      # record); HELD, a pause and LEGACY stop it; the hearing of a unit is answered to the consolidation's scope read;
+      # negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 reconciliation reconsideration (0275) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:reconciliation-reconsideration
+      # INTEL-SEMANTIC-REVIEW-01 conversation-deletion measurement erasure (0276, QAN-BL-INTEL-26): deleting a conversation
+      # erases the measurement rows and bindings keyed to it in the same run; other conversations, other contexts and other
+      # people are untouched; a deleted conversation accepts no new measurement; the one-time backfill is idempotent.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 conversation-deletion measurement erasure (0276) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:conversation-measurement-erasure
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

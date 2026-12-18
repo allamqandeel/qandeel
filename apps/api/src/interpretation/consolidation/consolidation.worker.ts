@@ -16,6 +16,10 @@
 //
 // A RECONCILIATION row differs only in step 6: the verdict and its grounded revisions go through ONE all-or-nothing
 // decision (`server_decide_reconciliation_v1`), which refuses a decision made on a world that has moved since (STALE).
+// An item left undecided (STILL_OPEN, STALE, a refused revision) is NOT asked again from here - no timer, no retry loop.
+// The database offers it again (0275) only when NEW EVIDENCE is committed for its conversation or its topics (or its
+// decision was STALE: re-based on the current world first), as a new work row this worker claims like any other; the
+// offers of one item are bounded there, and an item that uses them up ends UNRESOLVED with its record - never dropped.
 //
 // A responsibility the database put on HOLD while the row was in flight (0241: HELD_OWED) is neither a failure nor an
 // outcome of the row: the claim is released uncounted (RETRY) and the scan yields. The database offers no row of a held
@@ -194,6 +198,8 @@ export class ConsolidationWorker {
         if (answer.outcome === 'APPLIED') applied = decided === verdict ? revisions.length : 0;
         // STALE (the world moved since the detection: 0272 names why in the reason), STILL_OPEN (a revision of the decision
         // was refused), DISCARDED (consent, suppression): nothing of the decision was written; the item is not decided.
+        // The settlement below is where the database looks at it again (0275): STALE is re-based and offered once more,
+        // an open item waits for new evidence, an exhausted one ends UNRESOLVED.
         else if (answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY') refused.push(codeOf(answer.reasonCode ?? answer.outcome, 'RECONCILIATION_NOT_APPLIED'));
         const open = decided === 'STILL_OPEN' || (answer.outcome !== 'APPLIED' && answer.outcome !== 'NO_CHANGE' && answer.outcome !== 'SHADOW_ONLY');
         return settle('DONE', open ? 'NOT_YET_CLEAR' : refused.length > 0 ? 'PARTLY_UNDERSTOOD' : applied > 0 ? 'KNOWLEDGE_CHANGED' : 'UNDERSTOOD_NOTHING_NEW', applied, refused);

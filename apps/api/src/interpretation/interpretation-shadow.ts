@@ -108,7 +108,15 @@ export type InterpretationKnowledge =
       readonly relatedThreadId: string;
       readonly relation: FocusTopicRelationKind;
       readonly evidenceRefs: readonly ValidatedEvidenceRef[];
-    };
+    }
+  /**
+   * Stage 2 targeted correction: an EARLIER unit of the conversation that the interpretation cites as carrying the
+   * subject that has now become (or joined) the topic. The frozen chain places a unit only from the unit at which its
+   * focus became a topic, so what the person said about the subject BEFORE that would stay outside its own topic. It is
+   * written as a re-attribution of that unit, from this instant on (never earlier), and only when the unit belongs to no
+   * topic: it fills in, it never takes a unit from another topic.
+   */
+  | { readonly kind: 'ATTRIBUTION'; readonly threadId: string; readonly cuId: string; readonly evidenceRefs: readonly ValidatedEvidenceRef[] };
 
 /**
  * The post-commit knowledge of one interpretation. `resolveThreadOfUnit` answers the Thread a unit's focus is bound to
@@ -116,7 +124,8 @@ export type InterpretationKnowledge =
  *   - a subject established in this item: its name, its gist, its relations;
  *   - a subject that IS a known topic (`sameAs`): its relations only - what a known topic is called or how it is
  *     described changes through a topic update, never as a side effect of a return to it;
- *   - a topic update: the name and / or gist it states.
+ *   - a topic update: the name and / or gist it states;
+ *   - for a subject established or bound in this item: the EARLIER units its evidence cites, each as an attribution.
  * Every item passed the validator's ownership rule; its `evidenceRefs` are exactly the units it rests on.
  */
 export function interpretationKnowledge(
@@ -126,6 +135,10 @@ export function interpretationKnowledge(
 ): InterpretationKnowledge[] {
   if (validated.outcome !== 'VALID') return [];
   const knownThreads = new Set(request.topics.map((topic) => topic.threadId));
+  const itemUnits = new Set(request.units.map((unit) => unit.cuId));
+  const episodeUnits = new Set(request.episode.map((prior) => prior.cuId));
+  /** One earlier unit is offered to ONE topic: the first subject (in the answer's order) that cites it. */
+  const attributed = new Set<string>();
   const knowledge: InterpretationKnowledge[] = [];
   for (const subject of validated.subjects) {
     const pointing = validated.units.filter((reading) => subjectOfReading(reading, [subject]) !== undefined);
@@ -141,6 +154,12 @@ export function interpretationKnowledge(
     for (const related of subject.related) {
       if (related.threadId === threadId || !knownThreads.has(related.threadId)) continue;
       knowledge.push({ kind: 'RELATION', threadId, relatedThreadId: related.threadId, relation: related.relation, evidenceRefs });
+    }
+    // The earlier units of the conversation this subject's evidence cites (the units of THIS item are placed by the commit).
+    for (const cuId of subject.evidenceCuIds) {
+      if (itemUnits.has(cuId) || !episodeUnits.has(cuId) || attributed.has(cuId)) continue;
+      attributed.add(cuId);
+      knowledge.push({ kind: 'ATTRIBUTION', threadId, cuId, evidenceRefs });
     }
   }
   for (const update of validated.topicUpdates) {

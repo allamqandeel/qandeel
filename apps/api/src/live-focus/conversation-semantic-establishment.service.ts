@@ -1319,6 +1319,17 @@ export class ConversationSemanticEstablishmentService {
       const focusId = canonicalFocus.units[index].attention.emerging_focus_id ?? null;
       return { cuId: cu.cuId, threadId: decision.threadId ?? (focusId === null ? null : focusThreadBindings.get(focusId) ?? null), established: decision.outcome === 'ESTABLISH_NEW' };
     });
+    // Stage 2 targeted correction: an establishment the interpretation read that the chain was never offered is NOTED with
+    // its content-free reason, and what the validator refused by its closed code, so a lost subject is always traceable to
+    // its stage. They are diagnostics, not holds: consolidation cannot establish a topic today, so owing the item to it
+    // would buy a call that cannot act (the gap is reported for a Product Owner decision, not worked around here).
+    const declines = judges?.establishmentDeclines() ?? [];
+    for (const code of declines) notes.add(code);
+    if (item !== null && item.validated.outcome === 'VALID') {
+      for (const code of new Set(item.validated.rejections.map((rejection) => rejection.code))) notes.add(`INTERPRETATION_REJ_${code}`.slice(0, 64));
+      const read = item.validated.subjects.filter((subject) => subject.establish).length;
+      if (read > 0) notes.add(`INTERPRETATION_TOPICS_READ_${Math.min(read, 99)}`);
+    }
     if (item !== null) notes.interpreted = { item, sourceTurnId: interpretationInput.sourceTurnId, unitThreads, heldCodes: [...walk.holds] };
     else if (mode === 'PROVIDER' && notes.use === 'SHADOW' && sequence.length > 0) notes.shadow = { input: interpretationInput, legacy: unitThreads };
     assertThreadProvenanceAgreement(threadResults, threadProvenance);

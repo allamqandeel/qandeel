@@ -124,6 +124,20 @@ describe('interpretationKnowledge (ACTIVE, after the commit)', () => {
     ]);
   });
 
+  it('offers the EARLIER units a subject\'s evidence cites to the topic it became: once each, never a unit of this item', () => {
+    const work = validate({
+      units: [reading('U1', { kind: 'STRAND', ref: 'S1', reason: 'DIRECT_SUBJECT', quote: null }), reading('U2', { kind: 'TOPIC', ref: 'T1', reason: 'DIRECT_SUBJECT', quote: 'الجنينة' }), reading('U3')],
+      subjects: [{ ref: 'S1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-02', evidence: ['P1', 'U1'], selectionQuote: null, name: 'تعب الشغل', gist: null, related: [] }],
+      topicUpdates: [], signals: [],
+    });
+    const knowledge = interpretationKnowledge(work, REQUEST, committed({ 'cu-1': T_NEW, 'cu-2': T_GARDEN }));
+    expect(knowledge.map((entry) => entry.kind)).toEqual(['NAME', 'ATTRIBUTION']);
+    expect(knowledge[1]).toMatchObject({ kind: 'ATTRIBUTION', threadId: T_NEW, cuId: 'cu-0' });
+    expect([...knowledge[1].evidenceRefs].map((entry) => entry.cuId).sort()).toEqual(['cu-0', 'cu-1']);
+    // Not established by the commit: nothing is offered.
+    expect(interpretationKnowledge(work, REQUEST, committed({ 'cu-2': T_GARDEN }))).toEqual([]);
+  });
+
   it('writes nothing for a subject the commit left without a Thread, and nothing for an unusable envelope', () => {
     expect(interpretationKnowledge(GOOD, REQUEST, committed({ 'cu-2': T_GARDEN }))).toEqual([]);
     expect(interpretationKnowledge(REJECTED, REQUEST, committed({ 'cu-1': T_NEW }))).toEqual([]);

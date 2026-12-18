@@ -357,7 +357,14 @@ async function catalogue(report) {
       // of its refusal's record, as 0242's writer) and the hearing preview supplied to the interpretation (SHADOW / ACTIVE
       // only, as 0239's reader). Each does nothing for a LEGACY person; the present path still reads no mode.
       ...((await rows("SELECT to_regprocedure('cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.guard_interpretation_identity_v1', 'cognition_private.record_grounded_revision_v1', 'public.server_preview_unit_hearing_v1'] : [])].sort(),
+        ? ['cognition_private.guard_interpretation_identity_v1', 'cognition_private.record_grounded_revision_v1', 'public.server_preview_unit_hearing_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0274 / 0275, 2026-12-18; a declared re-anchor): the new
+      // path's own two - the interpretation writer's read of a unit's current topic (answers nothing unless INTERPRETATION is
+      // ACTIVE) and the reconsideration of a reconciliation item (acts only when RECONCILIATION is ACTIVE). The present path
+      // still reads no mode.
+      ...((await rows("SELECT to_regprocedure('public.server_read_unit_attribution_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok ? ['public.server_read_unit_attribution_v1'] : []),
+      ...((await rows("SELECT to_regprocedure('cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconsider_reconciliation_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

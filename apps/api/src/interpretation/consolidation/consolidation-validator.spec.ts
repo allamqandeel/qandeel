@@ -12,14 +12,15 @@ const SCOPE: ConsolidationScope = {
   scopeKind: 'TOPIC',
   topic: { threadId: T_GERMAN, name: 'الألماني', gist: 'بيتعلم ألماني.' },
   units: [
-    { cuId: 'cu-1', speaker: 'USER', text: 'بذاكر ألماني كل يوم ساعة عشان الامتحان في مارس', sessionId: SESSION, threadId: T_GERMAN },
-    { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'يعني الامتحان ده شرط السفر؟', sessionId: SESSION, threadId: T_GERMAN },
-    { cuId: 'cu-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: T_GERMAN },
-    { cuId: 'cu-4', speaker: 'USER', text: 'يمكن أأجل السفر شوية', sessionId: SESSION, threadId: T_GERMAN },
+    { cuId: 'cu-1', speaker: 'USER', text: 'بذاكر ألماني كل يوم ساعة عشان الامتحان في مارس', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'يعني الامتحان ده شرط السفر؟', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-4', speaker: 'USER', text: 'يمكن أأجل السفر شوية', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
   ],
   related: [{ threadId: T_TRAVEL, name: 'السفر لألمانيا', relation: 'PART_OF' }],
   others: [{ threadId: T_TRAVEL, name: 'السفر لألمانيا', gist: null }, { threadId: T_WORK, name: 'work', gist: null }],
   live: null,
+  reconciliation: null,
 };
 const REQUEST = buildConsolidationRequest({ scopeKind: 'TOPIC', trigger: 'SIGNAL', signals: [] }, SCOPE);
 const RECONCILIATION: ConsolidationRequest = { ...REQUEST, scopeKind: 'RECONCILIATION', live: { label: 'الشغل', kind: null, confidence: null, topicRef: 'T3' } };
@@ -181,5 +182,59 @@ describe('validateConsolidation: the reconciliation verdict', () => {
     const unknown = valid(validateConsolidation(proposal({ verdict: 'MAYBE', reattributions: [move] }), RECONCILIATION));
     expect(unknown).toMatchObject({ verdict: 'STILL_OPEN', revisions: [] });
     expect(unknown.rejections.map((rejection) => rejection.code)).toEqual(['VERDICT_INVALID']);
+  });
+});
+
+describe('validateConsolidation: hearing (0275) - the interpretation\'s ownership rule with the unit\'s committed hearing', () => {
+  /** REQUEST with the given units doubtfully heard (as the scope read marks them). */
+  const heard = (...doubtful: string[]): ConsolidationRequest => ({ ...REQUEST, units: REQUEST.units.map((unit) => ({ ...unit, hearingDoubtful: doubtful.includes(unit.ref) })) });
+  const entry = (evidence: unknown) => proposal({ topics: [{ topic: 'T1', name: 'امتحان الألماني', gist: 'بيذاكر ألماني كل يوم عشان امتحان مارس.',
+    relations: [{ topic: 'T3', relation: 'RELATED' }], evidence }] });
+
+  it('a name, a gist and a relation resting only on doubtfully heard words of the person are refused with their own closed code', () => {
+    const result = valid(validateConsolidation(entry([{ unit: 'U1', owner: 'STATED' }]), heard('U1')));
+    expect(result.revisions).toEqual([]);
+    expect(result.rejections).toEqual([{ proposal: 'TOPIC', ref: 'T1', code: 'RESTS_ON_UNCERTAIN_HEARING' }]);
+    // QANDEEL's clearly "heard" words beside them change nothing: they never establish anything alone.
+    expect(codes(validateConsolidation(entry([{ unit: 'U1', owner: 'STATED' }, { unit: 'U2', owner: 'STATED' }]), heard('U1')))).toEqual(['RESTS_ON_UNCERTAIN_HEARING']);
+  });
+
+  it('one clearly heard unit the person owns is enough; the doubtful one stays among the evidence', () => {
+    const result = valid(validateConsolidation(entry([{ unit: 'U1', owner: 'STATED' }, { unit: 'U3', owner: 'STATED' }]), heard('U1')));
+    expect(result.rejections).toEqual([]);
+    expect(result.revisions.map((revision) => revision.kind)).toEqual(['NAME', 'GIST', 'RELATION']);
+    expect(result.revisions[0].evidenceRefs.map((ref) => ref.cuId)).toEqual(['cu-1', 'cu-3']);
+  });
+
+  it('a clearly heard unit that is not OWNED does not rescue doubtful hearing; unowned evidence keeps its own code', () => {
+    expect(codes(validateConsolidation(entry([{ unit: 'U1', owner: 'STATED' }, { unit: 'U3', owner: 'HYPOTHETICAL' }]), heard('U1')))).toEqual(['RESTS_ON_UNCERTAIN_HEARING']);
+    expect(codes(validateConsolidation(entry([{ unit: 'U1', owner: 'INFERRED' }]), heard('U1')))).toEqual(['RESTS_ON_UNOWNED_EVIDENCE']);
+  });
+
+  it('a reattribution - to a topic or to none - resting only on doubtfully heard words is refused; the same move on clear words is kept', () => {
+    const move = (to: string, evidence: unknown, request: ConsolidationRequest) => valid(validateConsolidation(proposal({ reattributions: [{ unit: 'U3', to, evidence }] }), request));
+    for (const to of ['T3', 'NONE']) {
+      const refused = move(to, [{ unit: 'U3', owner: 'STATED' }], heard('U3'));
+      expect(refused.revisions).toEqual([]);
+      expect(refused.rejections).toEqual([{ proposal: 'REATTRIBUTION', ref: 'U3', code: 'RESTS_ON_UNCERTAIN_HEARING' }]);
+      // The doubtfully heard unit itself may be moved - on what was clearly heard elsewhere.
+      expect(move(to, [{ unit: 'U4', owner: 'STATED' }], heard('U3'))).toMatchObject({ rejections: [], revisions: [{ kind: 'REATTRIBUTION', cuId: 'cu-3' }] });
+    }
+  });
+
+  it('a refused move does not carry its unit to the new topic: a statement about that topic cannot rest on it', () => {
+    const result = valid(validateConsolidation(proposal({
+      reattributions: [{ unit: 'U3', to: 'T3', evidence: [{ unit: 'U3', owner: 'STATED' }] }],
+      topics: [{ topic: 'T3', name: null, gist: 'المدير غيّر الميعاد.', relations: [], evidence: [{ unit: 'U3', owner: 'STATED' }] }],
+    }), heard('U3')));
+    expect(result.revisions).toEqual([]);
+    expect(result.rejections.map((rejection) => rejection.code)).toEqual(['RESTS_ON_UNCERTAIN_HEARING', 'EVIDENCE_NOT_OF_TOPIC']);
+  });
+
+  it('a reconciliation whose only change rests on doubtful hearing is left open', () => {
+    const request: ConsolidationRequest = { ...heard('U3'), scopeKind: 'RECONCILIATION', live: { label: 'الشغل', kind: null, confidence: null, topicRef: 'T3' } };
+    const result = valid(validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', reattributions: [{ unit: 'U3', to: 'T3', evidence: [{ unit: 'U3', owner: 'STATED' }] }] }), request));
+    expect(result).toMatchObject({ verdict: 'STILL_OPEN', revisions: [] });
+    expect(result.rejections.map((rejection) => rejection.code)).toEqual(['RESTS_ON_UNCERTAIN_HEARING', 'VERDICT_WITHOUT_REVISIONS']);
   });
 });

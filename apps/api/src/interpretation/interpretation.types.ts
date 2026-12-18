@@ -20,7 +20,12 @@ import type { FocusResolutionProviderErrorCode } from '../conversational-focus/f
 import type { ThreadEstablishmentPath } from '../thread-establishment/thread-establishment.types';
 
 export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v1';
+/**
+ * v2 (Stage 2 targeted semantic correction): how subjects are told apart (one matter each; a unit that only frames what
+ * is about to be told has none yet; matters told together stay several), the frozen meaning of TE-02 (two or more units,
+ * not "several"), and an open strand judged again on the whole conversation. The schema is unchanged.
+ */
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v2';
 
 /** CA-06 - who owns a piece of evidence. The eight owners of migration 0238, in its order. */
 export const EVIDENCE_OWNERS = Object.freeze(['STATED', 'IMPLIED', 'CONFIRMED', 'DENIED', 'PROPOSED', 'HYPOTHETICAL', 'REPORTED', 'INFERRED'] as const);

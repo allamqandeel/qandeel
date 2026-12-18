@@ -24,6 +24,9 @@ const tagged = (data, tag) => { const m = new RegExp(`<${tag}>([\\s\\S]*?)</${ta
 const NOTHING = { verdict: null, topics: [], reattributions: [] };
 const VERDICT_OF = Object.freeze({
   'المشي على النيل': 'LIVE_ADOPTED', 'مشي الصبح': 'DURABLE_STANDS', 'راحة الدماغ': 'BOTH_REFINED', 'موضوع لسه مش واضح': 'STILL_OPEN', 'المشي على الكورنيش': 'LIVE_ADOPTED',
+  // 0275: the same item RECONSIDERED after its STALE refusal - re-based on the current world, where topic 1 carries the
+  // name the consolidation gave it in between. Decided again, on that world.
+  'مشي الكورنيش بالليل': 'LIVE_ADOPTED',
 });
 
 exports.register = (table) => {
@@ -43,7 +46,8 @@ exports.register = (table) => {
     }
     if (source.scope !== 'RECONCILIATION') { seen.otherScopes += 1; note(); return NOTHING; }
     const verdict = VERDICT_OF[source.live?.label] ?? 'STILL_OPEN';
-    const unit = units.find((u) => u.speaker === 'USER');
+    // The disputed unit: on a reconsidered item (0275) the units committed since are shown too, marked later.
+    const unit = units.find((u) => u.speaker === 'USER' && u.later !== true);
     const live = source.live?.topic ?? null;
     seen.reconciliations += 1; seen.verdicts[verdict] = (seen.verdicts[verdict] ?? 0) + 1; seen.unitsShown += units.length; seen.liveTopicShown += live ? 1 : 0; note();
     if (verdict === 'DURABLE_STANDS' || verdict === 'STILL_OPEN' || !unit || !live) return { verdict: unit && live ? verdict : 'STILL_OPEN', topics: [], reattributions: [] };

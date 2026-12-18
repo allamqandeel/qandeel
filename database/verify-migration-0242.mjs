@@ -277,7 +277,12 @@ async function catalogue(report) {
       // current name and status from the ledger's own readers (consolidation_topics_v1, internal, behind a held claim), and
       // the reconciliation's decision reads the ledger for its stale rule (a newer re-attribution is never overwritten) and
       // writes only through the ledger's own writer. No present reader is re-pointed by either.
-      ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok ? ['cognition_private.consolidation_topics_v1(uuid)', 'server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)'] : [])].sort(),
+      ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok ? ['cognition_private.consolidation_topics_v1(uuid)', 'server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0275, 2026-12-18; a declared re-anchor): the evidence of
+      // a reconciliation item COUNTS the ledger revisions of the topics it names (a number, never content; internal, no
+      // application role executes it). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
@@ -289,6 +294,11 @@ async function catalogue(report) {
     // 0239's unit hearing is. The product's projections (current / as-of, Replay, world, reply) still read no mode.
     const topics0270 = (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok;
     assert.deepEqual(modeReaders, [
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0275, 2026-12-18; a declared re-anchor): the
+      // reconsideration of a reconciliation item reads the RECONCILIATION mode (it acts only when ACTIVE) and counts ledger
+      // revisions as evidence; it writes no revision and is no projection.
+      ...((await rows("SELECT to_regprocedure('cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)'] : []),
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 corrective completion (0272; a declared re-anchor): the grounded revision is a
       // WRITER of the ledger (an evidence item, its statement and the revision, all or none, through 0242's own writer) and
       // reads the mode only to record its refusal as that writer does; still no projection reads one.

@@ -54,6 +54,30 @@ const STAGE2_FIXTURES = process.env.ISR_STAGE2_FIXTURES ?? '';
 // has taken every work row of every person, and then two more scans, so a row that would be offered again is seen.
 const DRAIN = process.env.ISR_STAGE2_DRAIN ?? '';
 if (DRAIN !== '' && (DRAIN !== 'consolidation' || STAGE2 !== 'active')) throw new Error('ISR_STAGE2_DRAIN is "consolidation" with ISR_STAGE2=active, or absent');
+// THE EVALUATION PROFILE (isr-profile.cjs; the launcher's --profile). `topic-only` needs ISR_STAGE2=active and switches off,
+// for this run only: the personal-understanding capture (the application is composed WITHOUT PersonalUnderstandingCaptureService,
+// which the dispatcher declares @Optional) and the Reading formation path (the person's READING_FORMATION responsibility
+// is put in HELD by the application's own operator act). Every artefact is stamped; a disabled role that issues a request
+// anyway fails the run. It never substitutes for an integrated run.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PROFILE_LIB = require('./isr-profile.cjs') as Json;
+const PROFILE: string = process.env.ISR_PROFILE ?? 'integrated';
+if (!PROFILE_LIB.profileNames.includes(PROFILE)) throw new Error('ISR_PROFILE is "integrated" or "topic-only"');
+if (PROFILE === 'topic-only' && (STAGE2 !== 'active' || DRAIN !== '')) throw new Error('ISR_PROFILE=topic-only needs ISR_STAGE2=active and no drain');
+const STAMP = PROFILE_LIB.stampOf(PROFILE) as { profile: string; disabled: Json[]; limitations: string[]; acceptanceGrade: boolean };
+// EPISODE CLOSE (the launcher's --episode-close=silence; ACTIVE only). The application offers a CLOSED episode for
+// consolidation only from inside a later analysis of the SAME conversation (InterpretationRuntime.enqueueConsolidation ->
+// enqueueClosedEpisodes), and an episode closes only when its last activity + the configured silence (0240 / 0245: 300 000
+// ms) is behind the database clock. A replayed conversation ends within seconds and is never written in again, so no
+// EPISODE work was ever enqueued (Step A, 2026-12-18). With this switch the runner, after the last turn of EACH conversation
+// has settled, WAITS THE REAL SILENCE on the real clock and then calls the application's own enqueueConsolidation with no
+// trigger (its backstop and its closed-episode offer, unchanged). No clock is faked and no row is written by the harness.
+// ISR_EPISODE_SILENCE_MS sets the application's own tunable (cognition_private.operator_set_episode_silence_v1, 60 000 ms
+// at least) on the disposable database; absent, the database's configured value is waited.
+const EPISODE_CLOSE = process.env.ISR_EPISODE_CLOSE ?? '';
+if (EPISODE_CLOSE !== '' && (EPISODE_CLOSE !== 'silence' || STAGE2 !== 'active' || DRAIN !== '')) throw new Error('ISR_EPISODE_CLOSE is "silence" with ISR_STAGE2=active, or absent');
+const EPISODE_SILENCE_MS = process.env.ISR_EPISODE_SILENCE_MS ? Number(process.env.ISR_EPISODE_SILENCE_MS) : null;
+if (EPISODE_SILENCE_MS !== null && (EPISODE_CLOSE === '' || !Number.isInteger(EPISODE_SILENCE_MS) || EPISODE_SILENCE_MS < 60_000 || EPISODE_SILENCE_MS > 86_400_000)) throw new Error('ISR_EPISODE_SILENCE_MS is an integer in 60000..86400000, with ISR_EPISODE_CLOSE');
 const STAGE2_CONSENT_TEXT = 'COGNITIVE_ANALYSIS_V9272'; // a synthetic version, installed in the disposable database only
 const log = (line: string) => console.log(`[isr-01 replay] ${line}`);
 
@@ -69,7 +93,7 @@ if (theCase.schema !== 'ISR01_CASE_V1' || !Array.isArray(theCase.conversations))
 
 // ------------------------------------------------------------------------------------------------ the guard (required)
 interface GuardAttempt { n: number; reservationUsd: number; actualUsd: number | null; settled: boolean; usage: Json; httpStatus: number | null; totalMs: number | null }
-const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__ as { mode: 'paid' | 'simulated'; disposableDb: Json; capUsd: number; spend: () => { attempts: GuardAttempt[]; settledUsd: number }; selfTest: () => Promise<Json> } | undefined;
+const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__ as { mode: 'paid' | 'simulated'; disposableDb: Json; capUsd: number; spend: () => { attempts: GuardAttempt[]; settledUsd: number }; selfTest: () => Promise<Json>; run: { blocked: string[] } } | undefined;
 if (!guard || !(globalThis as Json).__ISR01_GUARD__) throw new Error('NOT RUN: scripts/intel-semantic-review-01/isr-guard.cjs is not loaded');
 if (!guard.disposableDb || guard.disposableDb.port !== PORT) throw new Error('NOT RUN: the guard was not given the ISR-01 disposable database');
 
@@ -121,7 +145,7 @@ function persistCalls(): Json[] {
 }
 
 // ------------------------------------------------------------------------------------------------ the composition
-async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json }> {
+async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json; captureComposed: boolean; interpretation: Json }> {
   installProviderTagger();
   if (guard.mode === 'simulated') {
     const { registerAcceptanceSimulatedBuilders } = await import('../ctkl-01/acceptance/simulated-builders');
@@ -140,14 +164,24 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
   const { RedisPostResponseConsumer } = await import('../../apps/api/src/post-response-intelligence/redis-post-response-consumer');
   const { ConversationService } = await import('../../apps/api/src/conversation/conversation.service');
   const stream = new InProcessStream(join(OUT, 'stream-journal.json'), `replay-${process.pid}-${randomUUID().slice(0, 8)}`);
-  const ref = await Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(RedisStreamsTransport).useValue(stream)
-    .overrideProvider(RedisPostResponseConsumer).useValue(stream)
-    .compile();
+    .overrideProvider(RedisPostResponseConsumer).useValue(stream);
+  // topic-only: the capture service is NOT composed. The dispatcher's own @Optional branch then answers DONE for the capture
+  // stage (no claim, no provider request), exactly as it does when CONSOLIDATION's present writer is stopped.
+  const { PersonalUnderstandingCaptureService } = await import('../../apps/api/src/personal-understanding/personal-understanding-capture.service');
+  if (PROFILE === 'topic-only') builder = builder.overrideProvider(PersonalUnderstandingCaptureService).useValue(null);
+  const ref = await builder.compile();
   const app = ref.createNestApplication({ logger: ['error', 'warn'] });
   await app.init();
   const { VoiceNotesService } = await import('../../apps/api/src/voice-media/voice-notes.service');
-  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService) };
+  const { PostResponseIntelligenceDispatcherService } = await import('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service');
+  const { InterpretationRuntime } = await import('../../apps/api/src/interpretation/interpretation-runtime');
+  // What the composition REALLY holds (read from the dispatcher the application built, not from the profile's name).
+  const dispatcher: Json = app.get(PostResponseIntelligenceDispatcherService, { strict: false });
+  const captureComposed = dispatcher.understanding !== undefined && dispatcher.understanding !== null;
+  if (captureComposed !== (PROFILE !== 'topic-only')) throw new Error(`NOT RUN: the capture service is ${captureComposed ? '' : 'not '}composed under profile ${PROFILE}`);
+  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation: app.get(InterpretationRuntime, { strict: false }) };
 }
 
 async function waitSettled(emu: PostgrestEmulator, user: string, label: string, ceilingMs = 900_000): Promise<number> {
@@ -223,8 +257,11 @@ async function activateStage2(emu: PostgrestEmulator, user: string): Promise<voi
   for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION']) {
     await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE2_HARNESS')", [user, responsibility]);
   }
-  const modes = await emu.owner('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 ORDER BY responsibility', [user]);
-  if (modes.length !== 3 || modes.some((m: Json) => m.mode !== 'ACTIVE')) throw new Error('NOT RUN: the person could not be set ACTIVE for the three responsibilities');
+  // topic-only: the present Reading writer is stopped by the application's own stop (0258), before any of its providers.
+  if (PROFILE === 'topic-only') await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'READING_FORMATION', 'HELD', 'ISR_TOPIC_ONLY_PROFILE')", [user]);
+  const modes = await emu.owner("SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 AND mode <> 'LEGACY' ORDER BY responsibility", [user]);
+  const want = JSON.stringify(Object.entries(PROFILE_LIB.expectedModes({ architecture: 'STAGE2_ACTIVE', profile: PROFILE })).sort());
+  if (JSON.stringify(modes.map((m: Json) => [m.responsibility, m.mode]).sort()) !== want) throw new Error('NOT RUN: the person could not be set to the responsibility modes of this architecture and profile');
 }
 /**
  * What the new architecture recorded, for the scorer and the report. Content stays OUTSIDE the repository (ISR_OUT), as
@@ -274,6 +311,34 @@ async function drainConsolidation(emu: PostgrestEmulator, ceilingMs = 300_000): 
   return { before, drainedMs, atDrain, after, stableAfterTwoScans: JSON.stringify(after) === JSON.stringify(atDrain) && await open() === 0 };
 }
 
+// ------------------------------------------------------------------------------------------------ the episode boundary
+/** The silence this run waits (the application's own tunable; set through its operator act when the launcher names a value). */
+async function episodeSilence(emu: PostgrestEmulator): Promise<{ silenceMs: number; reason: string }> {
+  if (EPISODE_SILENCE_MS !== null) await emu.owner("SELECT * FROM cognition_private.operator_set_episode_silence_v1($1, 'ISR_HARNESS_EPISODE_CLOSE')", [EPISODE_SILENCE_MS]);
+  const [row] = await emu.owner('SELECT silence_ms, reason FROM cognition_private.episode_policy WHERE singleton');
+  return { silenceMs: Number(row.silence_ms), reason: String(row.reason) };
+}
+/**
+ * After a conversation's last turn has settled: wait until its last activity + the silence is behind the DATABASE clock,
+ * then let the application offer its closed episodes (its own method; no trigger of the harness's own) and wait for the
+ * consolidation worker. Counts only. `episodes` > 1 means the replay itself was slower than the silence between two of
+ * the person's messages and the rule split the conversation (recorded, never hidden).
+ */
+async function closeEpisodes(c: { emu: PostgrestEmulator; interpretation: Json }, user: string, sessionId: string, conversation: string, silenceMs: number): Promise<Json> {
+  const t0 = Date.now();
+  const [{ wait_ms }] = await c.emu.owner(`SELECT greatest(0, ceil(extract(epoch FROM (max(t.created_at) + $3 * interval '1 millisecond' - clock_timestamp())) * 1000))::int AS wait_ms
+    FROM public.conversation_turns t WHERE t.user_id = $1 AND t.session_id = $2`, [user, sessionId, silenceMs]);
+  if (wait_ms === null) return { conversation, waitedMs: 0, episodes: 0, closedEpisodes: 0, episodeWork: 0, note: 'NO_TURN' };
+  log(`${conversation}: waiting the silence (${Number(wait_ms) + 1500} ms) for the episode boundary`);
+  await new Promise((r) => setTimeout(r, Number(wait_ms) + 1500));
+  await c.interpretation.enqueueConsolidation(user, sessionId, []);
+  const [episodes] = await c.emu.owner(`SELECT count(*)::int AS n, (count(*) FILTER (WHERE e.boundary_at <= clock_timestamp() AND e.user_turn_count > 0))::int AS closed
+    FROM cognition_private.conversation_episodes e WHERE e.user_id = $1 AND e.session_id = $2`, [user, sessionId]);
+  const [work] = await c.emu.owner("SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.session_id = $2 AND w.scope_kind = 'EPISODE'", [user, sessionId]);
+  const settleMs = await waitSettled(c.emu, user, `${conversation}/episode`);
+  return { conversation, waitedMs: Date.now() - t0 - settleMs, settleMs, episodes: Number(episodes.n), closedEpisodes: Number(episodes.closed), episodeWork: Number(work.n) };
+}
+
 // ------------------------------------------------------------------------------------------------ what was understood
 async function understanding(emu: PostgrestEmulator, user: string): Promise<Json> {
   const q = (sql: string) => emu.owner(sql, [user]);
@@ -296,6 +361,8 @@ async function understanding(emu: PostgrestEmulator, user: string): Promise<Json
     memories: await q('SELECT id, scope, type, content, source, confidence, status, created_at FROM public.memories WHERE user_id = $1 ORDER BY created_at'),
     readings: await q('SELECT id, statement, type, domain, origin, status, supporting_evidence_ids, created_at FROM public.hypotheses WHERE user_id = $1 ORDER BY created_at'),
     executions: await q('SELECT state, current_stage, count(*)::int AS n FROM public.post_response_intelligence_executions WHERE user_id = $1 GROUP BY 1, 2'),
+    // Every responsibility mode the run database holds for the person (LEGACY runs included): what the preflight asserts.
+    activationModes: await q('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 ORDER BY responsibility').catch(() => []),
     diagnostics: await q('SELECT path, failure_class, count(*)::int AS n FROM voice_private.semantic_analysis_diagnostics WHERE user_id = $1 GROUP BY 1, 2').catch(() => []),
   };
 }
@@ -313,6 +380,7 @@ async function productLedger(emu: PostgrestEmulator, user: string): Promise<Json
 async function main(): Promise<void> {
   const self = await guard!.selfTest();
   if (!self.allBlocked) throw new Error('NOT RUN: the guard self-test let a forbidden destination through');
+  const selfTestBlocked = guard!.run.blocked.length; // the self-test's own refusals are not the run's
   if (existsSync(join(OUT, 'started.json'))) throw new Error(`REFUSED: a run already started in ${OUT}; use a fresh output directory and database`);
   const c = await compose();
   const [{ n }] = await c.emu.owner('SELECT (SELECT count(*) FROM public.conversation_turns) + (SELECT count(*) FROM public.memories) AS n');
@@ -323,11 +391,15 @@ async function main(): Promise<void> {
   if (guard!.mode === 'paid' && !clean) throw new Error('REFUSED: uncommitted changes; a paid run must name a committed head');
   const caseSha256 = createHash('sha256').update(readFileSync(CASE_FILE)).digest('hex');
   writeFileSync(join(OUT, 'started.json'), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, head: git(['rev-parse', 'HEAD']), clean, caseId: theCase.id, caseSha256, ceilingUsd: CEILING_USD,
-    ...(STAGE2 ? { stage2: STAGE2 } : {}) }, null, 1));
+    ...(STAGE2 ? { stage2: STAGE2 } : {}), profile: STAMP.profile, disabled: STAMP.disabled.map((d) => d.path), capUsd: guard!.capUsd,
+    ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}) }, null, 1));
   const user = randomUUID();
   await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
   if (STAGE2 === 'active' && DRAIN === '') { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
-  writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy' }, null, 1));
+  writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy', profile: STAMP.profile }, null, 1));
+  if (PROFILE === 'topic-only') log(`profile topic-only: ${STAMP.disabled.map((d) => `${d.path} off (${d.switch})`).join('; ')}. NOT an integrated acceptance.`);
+  const silence = EPISODE_CLOSE === 'silence' ? await episodeSilence(c.emu) : null;
+  const episodeCloses: Json[] = [];
   const turns: Json[] = []; const replies: Json[] = [];
   const settleEach = theCase.settleEachTurn !== false;
   let skippedSpoken = 0; let callAsText = 0; let voiceNotes = 0;
@@ -373,6 +445,7 @@ async function main(): Promise<void> {
       writeFileSync(join(OUT, 'turns.json'), JSON.stringify(turns, null, 1));
       persistCalls();
     }
+    if (silence !== null) { episodeCloses.push(await closeEpisodes(c, user, session.id, conversation.id, silence.silenceMs)); persistCalls(); }
   }
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
@@ -392,10 +465,21 @@ async function main(): Promise<void> {
   }
   const usd = rows.reduce((s, r) => s + Number(r.usd ?? 0), 0);
   const replayed = turns.filter((t) => !t.error).length;
-  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY', turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: callAsText,
+  // A disabled role that issued (or tried) a request: the profile did not hold, and the run says so and fails.
+  const violations = (PROFILE_LIB.disabledRoles(PROFILE) as string[]).filter((role) => byRole[role] !== undefined);
+  const blocked: Record<string, number> = {};
+  for (const b of guard!.run.blocked.slice(selfTestBlocked)) blocked[b] = (blocked[b] ?? 0) + 1;
+  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
+    profile: STAMP.profile, acceptanceGrade: STAMP.acceptanceGrade, disabled: STAMP.disabled, limitations: STAMP.limitations,
+    profileEnforcement: { captureComposed: c.captureComposed, violations },
+    consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
+    guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
+    ...(silence !== null ? { episodeClose: { how: 'REAL_SILENCE_THEN_APPLICATION_OFFER', ...silence, silenceSetByHarness: EPISODE_SILENCE_MS !== null, conversations: episodeCloses } } : {}),
+    turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: callAsText,
     finalSettleMs, usd, usdPerReplayedTurn: replayed ? usd / replayed : null, byRole, guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`done: ${replayed}/${turns.length} turns, USD ${usd.toFixed(6)} (guard cumulative ${guard!.spend().settledUsd.toFixed(6)})`);
   await c.app.close();
   await c.emu.close();
+  if (violations.length > 0) { console.error(`[isr-01 replay] FAILED: profile ${PROFILE} did not hold - ${violations.join(', ')} issued requests`); process.exitCode = 1; }
 }
 main().catch((error) => { console.error(`[isr-01 replay] FAILED: ${(error as Json)?.stack ?? error}`); persistCalls(); process.exitCode = 1; });

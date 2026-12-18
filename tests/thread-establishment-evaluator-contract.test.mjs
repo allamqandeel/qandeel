@@ -497,6 +497,10 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // provenance exactly as the 0270 / 0271 verifiers do (to prove the prompt-identity guard on a real commit), and never
     // imports this evaluator.
     'database/verify-migration-0272.mjs',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 targeted semantic correction (0274 / 0275, 2026-12-18; a declared
+    // re-anchor): the 0274 and 0275 verifiers build the same synthetic Thread fixtures as 0272's and never import this evaluator.
+    'database/verify-migration-0274.mjs',
+    'database/verify-migration-0275.mjs',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0253, WP1.1, 2026-12-15; declared): the 0253 semantic world copies the
     // frozen T-03D Session 1 history verbatim as a factory and commits it through the FINAL 0071 coordinator with the frozen
     // TE-01 provenance, exactly as replay-composite-proof-world.mjs does, and never imports this evaluator.
@@ -853,6 +857,13 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // interpretation's prompt identity is refused to any writer but the marked interpretation writer). It writes no
     // Thread / Home table by statement, creates, alters or drops none, names no Home, places nothing and establishes nothing.
     '0272_intel_semantic_review_01_stage2_corrective_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 targeted semantic correction (0274 / 0275, 2026-12-18; a declared
+    // re-anchor): 0274 READS the person's own unit results (what a unit belongs to now) for the interpretation writer; 0275
+    // READS Threads and unit results (the evidence of a reconciliation item) and creates one statement trigger ON the unit
+    // results (new evidence offers an open item again). Neither writes a Thread / Home table by statement, creates, alters
+    // or drops one, names a Home, places or establishes anything.
+    '0274_intel_semantic_review_01_stage2_discovery_correction_v1.sql',
+    '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

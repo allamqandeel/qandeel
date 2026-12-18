@@ -4,7 +4,7 @@
 // REJECTED as a whole; inside an envelope every proposal (a topic's name, its gist, one relation, one reattribution, the
 // verdict) stands or falls alone (CA-07). The ownership rule is the interpretation's (CA-06): nothing rests only on
 // QANDEEL's words, nor only on what is PROPOSED, HYPOTHETICAL or INFERRED; an ASSISTANT unit is never the person's own
-// statement, whatever owner the model wrote. A unit supports a statement ABOUT A TOPIC only when it is a unit of that
+// statement, whatever owner the model wrote; a doubtfully heard unit of the person supports nothing alone. A unit supports a statement ABOUT A TOPIC only when it is a unit of that
 // topic - attributed to it now, or moved to it by a reattribution this same answer makes and that was itself kept.
 //
 // Pure: no I/O. Every identity in the result is one the request carried.
@@ -25,7 +25,7 @@ import {
 export const CONSOLIDATION_REJECTION_CODES = Object.freeze([
   'TOPIC_MALFORMED', 'TOPIC_UNKNOWN', 'TOPIC_DUPLICATE', 'NAME_UNUSABLE', 'GIST_UNUSABLE', 'NAME_SENSITIVE_NOT_STATED', 'GIST_SENSITIVE_NOT_STATED',
   'RELATION_DROPPED', 'REATTRIBUTION_MALFORMED', 'REATTRIBUTION_UNIT_UNKNOWN', 'REATTRIBUTION_TARGET_UNKNOWN', 'REATTRIBUTION_DUPLICATE',
-  'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'EVIDENCE_NOT_OF_TOPIC',
+  'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING', 'EVIDENCE_NOT_OF_TOPIC',
   'VERDICT_INVALID', 'VERDICT_WITHOUT_REVISIONS',
 ] as const);
 export type ConsolidationRejectionCode = (typeof CONSOLIDATION_REJECTION_CODES)[number];
@@ -66,7 +66,7 @@ export type ValidatedConsolidation =
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const refOf = (value: unknown): string => (typeof value === 'string' && value.length > 0 && value.length <= 12 ? value : '?');
-const OWNERSHIP_CODE = Object.freeze({ QANDEEL_ONLY: 'RESTS_ON_QANDEEL_ONLY', UNOWNED: 'RESTS_ON_UNOWNED_EVIDENCE', UNCERTAIN_HEARING: 'RESTS_ON_UNOWNED_EVIDENCE' } as const);
+const OWNERSHIP_CODE = Object.freeze({ QANDEEL_ONLY: 'RESTS_ON_QANDEEL_ONLY', UNOWNED: 'RESTS_ON_UNOWNED_EVIDENCE', UNCERTAIN_HEARING: 'RESTS_ON_UNCERTAIN_HEARING' } as const);
 
 export function validateConsolidation(proposal: ConsolidationProposal, request: ConsolidationRequest): ValidatedConsolidation {
   if (!isRecord(proposal) || !Array.isArray(proposal.topics) || !Array.isArray(proposal.reattributions)) return { outcome: 'REJECTED', reason: 'INVALID_PROVIDER_PAYLOAD' };
@@ -89,8 +89,11 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     }
     return [...cited.values()];
   };
+  // 0275: the interpretation's ownership rule WITH the hearing. A name, a gist, a relation or a reattribution whose only
+  // owned person units were doubtfully heard is refused (RESTS_ON_UNCERTAIN_HEARING): a consolidation writes durable
+  // statements and corrections, and doubtfully heard words support neither. One clearly heard owned unit is enough.
   const owned = (evidence: readonly { readonly unit: ConsolidationRequestUnit; readonly owner: EvidenceOwner }[]): ConsolidationRejectionCode | null => {
-    const verdict = ownershipOf(evidence.map((entry) => ({ speaker: entry.unit.speaker, owner: entry.owner, hearingDoubtful: false })));
+    const verdict = ownershipOf(evidence.map((entry) => ({ speaker: entry.unit.speaker, owner: entry.owner, hearingDoubtful: entry.unit.hearingDoubtful })));
     return verdict === 'SUPPORTED' ? null : OWNERSHIP_CODE[verdict];
   };
   const publicRefs = (evidence: readonly { readonly unit: ConsolidationRequestUnit; readonly owner: EvidenceOwner }[]): ConsolidationEvidenceRef[] =>

@@ -273,7 +273,36 @@ export class InterpretationRuntime {
     const refused: string[] = [];
     const heads = new Map(input.item.headRevisionIds);
     const provenance = { promptVersion: input.item.binding.promptVersion, model: input.item.binding.providerModel, reasoningEffort: input.item.binding.reasoningEffort };
+    // An earlier unit is attributed only when it belongs to NO topic now (0274's read; unavailable: nothing is attributed).
+    const offeredUnits = input.knowledge.flatMap((entry) => (entry.kind === 'ATTRIBUTION' ? [entry.cuId] : []));
+    const unattributed = offeredUnits.length === 0 ? new Set<string>() : await this.unattributedUnits(input.userId, offeredUnits);
     for (const entry of input.knowledge) {
+      if (entry.kind === 'ATTRIBUTION') {
+        if (!unattributed.has(entry.cuId)) continue;
+        const references = referencesOf(entry.evidenceRefs);
+        // The revision is made AT this item (its source unit, the conversation's committed head): never at the earlier unit.
+        const sourceCuId = input.sourceCuIdOf(entry.threadId);
+        if (references.length === 0 || sourceCuId === null) { refused.push('KNOWLEDGE_WITHOUT_EVIDENCE'); continue; }
+        try {
+          const itemId = randomUUID();
+          const revisionId = randomUUID();
+          const answer = first(await this.serviceApi.rpc<{ outcome: string; reason_code: string | null }[]>('server_record_grounded_revision_v1', {
+            p_user_id: input.userId,
+            p_item: { itemId, responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: 'UNIT_ATTRIBUTION', subjectId: entry.threadId,
+              sessionId: input.sessionId, sourceCuId, promptVersion: provenance.promptVersion, references },
+            p_statement: null,
+            p_revision: { revisionId, kind: 'REATTRIBUTION', author: 'INTERPRETATION', reasonCode: 'EVIDENCE_OF_TOPIC', threadId: entry.threadId,
+              subjectCuId: entry.cuId, basisRevisionId: heads.get(entry.threadId) ?? null, evidenceItemId: itemId, sessionId: input.sessionId,
+              sourceCuId, ...provenance },
+          }));
+          if (answer?.outcome !== 'APPLIED') { refused.push(codeOf(answer?.reason_code ?? answer?.outcome, 'REVISION_NOT_APPLIED')); continue; }
+          heads.set(entry.threadId, revisionId);
+          applied += 1;
+        } catch {
+          refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+        }
+        continue;
+      }
       const fresh = input.established.has(entry.threadId);
       // A newly established topic's first name and relations are written by the frozen chain's name writer with the
       // commit; the ledger records a NAME / RELATION only when an existing topic's understanding changes.
@@ -305,6 +334,18 @@ export class InterpretationRuntime {
       }
     }
     return { applied, refused };
+  }
+
+  /** The units, of those given, that belong to no topic in the person's CURRENT understanding (0274). Fail-closed: none. */
+  private async unattributedUnits(userId: string, cuIds: readonly string[]): Promise<Set<string>> {
+    try {
+      const rows = await this.serviceApi.rpc<{ cu_id: string; thread_id: string | null }[]>('server_read_unit_attribution_v1', {
+        p_user_id: userId, p_unit_ids: [...new Set(cuIds)],
+      });
+      return new Set((Array.isArray(rows) ? rows : []).filter((row) => row.thread_id === null).map((row) => row.cu_id));
+    } catch {
+      return new Set();
+    }
   }
 
   /**

@@ -57,7 +57,21 @@ export interface InterpretationJudges {
   readonly focus: FocusResolutionProvider;
   readonly continuity: ThreadContinuityProvider;
   readonly establishment: ThreadEstablishmentProvider;
+  /**
+   * Stage 2 targeted correction: the subjects the interpretation read as a topic that this view could not offer to the
+   * chain at ANY unit of the item, each with the content-free reason. Read after the walk. A subject offered at a later
+   * unit of the item is not listed. Nothing here is silent any more: the caller records these as held (the item is then
+   * partly understood and owed, CA-07).
+   */
+  establishmentDeclines(): readonly EstablishmentDeclineCode[];
 }
+
+/** Why the view could not express an establishment the interpretation read, within the frozen rules. Closed, content-free. */
+export const ESTABLISHMENT_DECLINE_CODES = Object.freeze([
+  'EST_DECLINED_NOT_ATTENDED', 'EST_DECLINED_SELECTION_NOT_AT_UNIT', 'EST_DECLINED_EVIDENCE_NOT_YET_VISIBLE',
+  'EST_DECLINED_RETURN_NOT_PROVEN', 'EST_DECLINED_NO_SAME_STRAND_EVIDENCE', 'EST_DECLINED_NO_PERSON_EVIDENCE',
+] as const);
+export type EstablishmentDeclineCode = (typeof ESTABLISHMENT_DECLINE_CODES)[number];
 
 /** Where one unit's attention goes, in the chain's terms. */
 type UnitPlan =
@@ -241,6 +255,9 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
   };
 
   // ---------------------------------------------------------------- establishment
+  /** subject ref -> why it was last declined; removed when the subject is offered to the chain. */
+  const declinedBySubject = new Map<string, EstablishmentDeclineCode>();
+  const offered = new Set<string>();
   const establishment: ThreadEstablishmentProvider = {
     async propose(req: ThreadEstablishmentRequest): Promise<ThreadEstablishmentProposal> {
       const currentCuId = req.currentCu.cuId;
@@ -248,7 +265,17 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
       const subject = reading === undefined ? undefined : subjectOf(reading);
       const attention = req.currentFocusSemantics.attention;
       const target = FOCUS_BEARING.includes(attention.kind) ? attention.emerging_focus_id : null;
-      if (subject === undefined || !subject.establish || subject.path === null || subject.sameAsThreadId !== null || target === null) return NO_ESTABLISHMENT;
+      if (subject === undefined || !subject.establish || subject.path === null || subject.sameAsThreadId !== null) return NO_ESTABLISHMENT;
+      const decline = (code: EstablishmentDeclineCode): ThreadEstablishmentProposal => {
+        if (!offered.has(subject.ref)) declinedBySubject.set(subject.ref, code);
+        return NO_ESTABLISHMENT;
+      };
+      const offer = <T extends ThreadEstablishmentProposal>(proposal: T): T => {
+        offered.add(subject.ref);
+        declinedBySubject.delete(subject.ref);
+        return proposal;
+      };
+      if (target === null) return decline('EST_DECLINED_NOT_ATTENDED');
 
       // Every cited unit of this item must already be visible: a decision never rests on a unit after it.
       const currentIndex = indexByCuId.get(currentCuId) as number;
@@ -258,11 +285,11 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
         // The selecting USER unit, alone, at that unit.
         const selection = subject.selectionAnchor;
         if (selection === null || selection.cuId !== currentCuId || req.currentCu.sourceRole !== 'USER'
-          || mapFocusAnchor(req.currentCu.committedText, selection.anchor).outcome !== 'MAPPED') return NO_ESTABLISHMENT;
-        return { decision: 'ESTABLISH_THREAD', path: 'TE-01', evidenceCuIds: [currentCuId], explicitSelectionAnchor: selection.anchor, ...understanding };
+          || mapFocusAnchor(req.currentCu.committedText, selection.anchor).outcome !== 'MAPPED') return decline('EST_DECLINED_SELECTION_NOT_AT_UNIT');
+        return offer({ decision: 'ESTABLISH_THREAD', path: 'TE-01', evidenceCuIds: [currentCuId], explicitSelectionAnchor: selection.anchor, ...understanding });
       }
 
-      if (subject.evidenceCuIds.some((cuId) => (indexByCuId.get(cuId) ?? -1) > currentIndex)) return NO_ESTABLISHMENT;
+      if (subject.evidenceCuIds.some((cuId) => (indexByCuId.get(cuId) ?? -1) > currentIndex)) return decline('EST_DECLINED_EVIDENCE_NOT_YET_VISIBLE');
       // Prior evidence the frozen validator accepts: a supplied prior unit whose canonical attention is on the SAME focus.
       const position = new Map(req.priorCus.map((cu, index) => [cu.cuId, index]));
       const sameFocus = new Set(req.focusAttentionHistory
@@ -274,20 +301,20 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
         // The return boundary is the frozen one: the LATEST prior unit on this focus (cited or not - it is the same focus
         // by identity), then committed material whose attention lay elsewhere, then an independent return.
         const latest = [...sameFocus].sort((left, right) => (position.get(right) as number) - (position.get(left) as number))[0];
-        if (latest === undefined || attention.reason === 'LOCAL_CLARIFICATION_OR_CORRECTION') return NO_ESTABLISHMENT;
+        if (latest === undefined || attention.reason === 'LOCAL_CLARIFICATION_OR_CORRECTION') return decline('EST_DECLINED_RETURN_NOT_PROVEN');
         const boundary = position.get(latest) as number;
         const departed = req.focusAttentionHistory.some((entry) =>
           (position.get(entry.cuId) ?? -1) > boundary && entry.emergingFocusId !== target && entry.attentionReason !== 'LOCAL_CLARIFICATION_OR_CORRECTION');
-        if (!departed) return NO_ESTABLISHMENT;
+        if (!departed) return decline('EST_DECLINED_RETURN_NOT_PROVEN');
         priorEvidence.add(latest);
       }
-      if (priorEvidence.size === 0) return NO_ESTABLISHMENT;
+      if (priorEvidence.size === 0) return decline('EST_DECLINED_NO_SAME_STRAND_EVIDENCE');
       const evidenceCuIds = [...[...priorEvidence].sort((left, right) => (position.get(left) as number) - (position.get(right) as number)), currentCuId];
       // THR-06 / THR-13: QANDEEL's units never establish alone.
       const role = new Map<string, 'USER' | 'ASSISTANT'>(req.priorCus.map((cu) => [cu.cuId, cu.sourceRole]));
       role.set(currentCuId, req.currentCu.sourceRole);
-      if (!evidenceCuIds.some((cuId) => role.get(cuId) === 'USER')) return NO_ESTABLISHMENT;
-      return { decision: 'ESTABLISH_THREAD', path: subject.path, evidenceCuIds, explicitSelectionAnchor: null, ...understanding };
+      if (!evidenceCuIds.some((cuId) => role.get(cuId) === 'USER')) return decline('EST_DECLINED_NO_PERSON_EVIDENCE');
+      return offer({ decision: 'ESTABLISH_THREAD', path: subject.path, evidenceCuIds, explicitSelectionAnchor: null, ...understanding });
     },
   };
 
@@ -310,5 +337,17 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
     return related;
   }
 
-  return { focus, continuity, establishment };
+  // A subject read as a topic that no unit of the item points at through a focus the chain evaluated is declined too:
+  // its establishment was never asked.
+  const establishmentDeclines = (): readonly EstablishmentDeclineCode[] => {
+    const codes = new Set<EstablishmentDeclineCode>(declinedBySubject.values());
+    const bound = new Set(request.strands.filter((strand) => strand.topicRef !== null).map((strand) => strand.focusCandidateId));
+    for (const subject of subjects) {
+      if (subject.strandFocusCandidateId !== null && bound.has(subject.strandFocusCandidateId)) continue; // already a topic: nothing was lost
+      if (subject.establish && subject.sameAsThreadId === null && !offered.has(subject.ref) && !declinedBySubject.has(subject.ref)) codes.add('EST_DECLINED_NOT_ATTENDED');
+    }
+    return ESTABLISHMENT_DECLINE_CODES.filter((code) => codes.has(code));
+  };
+
+  return { focus, continuity, establishment, establishmentDeclines };
 }

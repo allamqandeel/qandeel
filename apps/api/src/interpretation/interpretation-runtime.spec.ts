@@ -337,6 +337,38 @@ describe('InterpretationRuntime.recordKnowledge', () => {
     ]);
   });
 
+  describe('targeted correction: the earlier units a topic was founded on', () => {
+    const READ = 'server_read_unit_attribution_v1';
+    const attribution = (cuId: string): InterpretationKnowledge => ({ kind: 'ATTRIBUTION', threadId: T_NEW, cuId, evidenceRefs: [ref(cuId, 'STATED'), ref('cu-1', 'STATED')] });
+
+    it('attributes an earlier unit that belongs to NO topic, as one grounded re-attribution made at this item; never one another topic holds', async () => {
+      const rpc = writers({ [READ]: () => [{ cu_id: 'cu-early', thread_id: null }, { cu_id: 'cu-taken', thread_id: T_OTHER }] });
+      const result = await record(rpc, [attribution('cu-early'), attribution('cu-taken'), attribution('cu-unreadable')], [T_NEW], { [T_NEW]: 'head-new' });
+      expect(result).toEqual({ applied: 1, refused: [] });
+      expect(rpc.named(READ).map((call) => call.body)).toEqual([{ p_user_id: USER, p_unit_ids: ['cu-early', 'cu-taken', 'cu-unreadable'] }]);
+      const [body] = rpc.named(GROUNDED).map((call) => call.body);
+      expect(rpc.named(GROUNDED)).toHaveLength(1);
+      expect(body.p_statement).toBeNull();
+      expect(body.p_item).toMatchObject({ responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: 'UNIT_ATTRIBUTION', subjectId: T_NEW, sourceCuId: 'cu-1',
+        references: [{ cuId: 'cu-early', owner: 'STATED' }, { cuId: 'cu-1', owner: 'STATED' }] });
+      expect(body.p_revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'INTERPRETATION', reasonCode: 'EVIDENCE_OF_TOPIC', threadId: T_NEW, subjectCuId: 'cu-early',
+        basisRevisionId: 'head-new', evidenceItemId: (body.p_item as { itemId: string }).itemId, sourceCuId: 'cu-1' });
+    });
+
+    it('chains with the topic\'s other revisions, and attributes nothing when the read does not land', async () => {
+      const rpc = writers({ [READ]: () => [{ cu_id: 'cu-early', thread_id: null }] });
+      await record(rpc, [{ kind: 'GIST', threadId: T_NEW, text: 'خلاصة.', evidenceRefs: [ref('cu-1', 'STATED')] }, attribution('cu-early')], [T_NEW]);
+      const revisions = rpc.named(GROUNDED).map((call) => call.body.p_revision as { kind: string; basisRevisionId: string | null; revisionId: string });
+      expect(revisions.map((revision) => [revision.kind, revision.basisRevisionId])).toEqual([['GIST', null], ['REATTRIBUTION', revisions[0].revisionId]]);
+      const failing = writers({ [READ]: () => { throw new Error('الشبكة وقعت'); } });
+      expect(await record(failing, [attribution('cu-early')], [T_NEW])).toEqual({ applied: 0, refused: [] });
+      expect(failing.named(GROUNDED)).toEqual([]);
+      const none = writers();
+      await record(none, [{ kind: 'GIST', threadId: T_NEW, text: 'خلاصة.', evidenceRefs: [ref('cu-1', 'STATED')] }], [T_NEW]);
+      expect(none.named(READ)).toEqual([]); // nothing offered: the read is never made
+    });
+  });
+
   it('writes nothing for knowledge without evidence or without a unit of this item on the topic', async () => {
     const rpc = writers();
     const none = await record(rpc, [{ kind: 'NAME', threadId: T_OLD, text: 'اسم', evidenceRefs: [] }]);

@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 2 CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -197,6 +197,62 @@ subjects, another 2 of 3) and attribution. Five cases are a small sample; none o
 **Spend.** Step A USD 1.4011 of the 1.50 cap (0.6906 + 0.7014 + judge 0.0091). Cumulative USD 20.5235 of 30.00; USD
 9.4765 unspent and not authorized. Paid execution stopped.
 
+## 2d. Stage 2 — targeted semantic correction (2026-12-18)
+
+The Product Owner's "Targeted Semantic Correction" (2026-12-18): Stage 2 is **not semantically accepted**; free local
+investigation and correction only. **USD 0.00 spent in this round** (no provider request). Local on
+`intel/isr-01-arc1-stage2`, **not pushed**. Migrations `0274`, `0275`, `0276`; **the next free migration is `0277`**.
+Everyone stays `LEGACY`.
+
+**Root cause of the discovery failures (`ad-014`, `ad-067`), traced on the stored Step A runs.** Both lose their
+subjects at the reading, not after it: segmentation was correct, nothing was rejected by the validator or held by the
+chain, and the commit wrote exactly what was read. Three general causes: a strand could not be recognised as several
+matters (a new subject was defined as "none of the strands"); an opening remark could start a strand that then
+absorbed what followed; the topic test was judged only where talk currently stood. Nothing downstream can recover
+such a loss: consolidation cannot establish a topic or divide a strand, and episode consolidation never ran in Step A.
+A second defect: units that spoke about a subject before it became a topic, including its cited evidence, were never
+placed in it - the reason attribution did not improve.
+
+**Corrections.**
+
+| Area | What changed | Proof (free) |
+|---|---|---|
+| Discovery | Interpretation instructions revision 2 (`isr-01-interpretation-v2`): one strand, topic or new subject is one matter; an opening remark is no subject; open strands are judged again on the whole conversation; sustained attention counts earlier units. General rules only. | The real chain establishes three topics from three matters in one turn when read as three (jest). **The effect on the model's reading is not proven: it needs a paid run.** |
+| Attribution | The earlier units a subject's evidence cites join its topic by a ledger re-attribution, in force from that instant, never earlier, and only for a unit that belongs to no topic. | `verify-migration-0274` 8/8; jest. |
+| Traceability | Every establishment the reading asked for that the chain was not offered, and every validator rejection, is recorded by a closed content-free code (diagnostics, not holds). | jest. |
+| `0274` | The interpretation's identity is the family of versions of its one prompt; a server-only read of a unit's current topic. | `verify-migration-0274` 8/8. |
+| Reconciliation (`0275`) | An open or stale item is offered again only on new evidence, exactly once per evidence, re-based, within a bound (default 3), to an explicit end (`UNRESOLVED` / `SUPERSEDED`, each with its record). No timer, no scan; `HELD`, a pause and `LEGACY` stop it. | `verify-migration-0275` 13/13. |
+| Hearing (`0275`) | Consolidation sees each unit's hearing doubt and refuses a name, gist, relation or re-attribution resting only on doubtfully heard units (`isr-01-consolidation-v2`). | `0275` H1; jest. |
+| Deletion (`0276`) | Deleting a conversation erases its measurement rows and bindings in the same run; a conversation under deletion accepts no new measurement; a one-time backfill erases what earlier deletions left. No aggregate table exists, so none is kept. | `verify-migration-0276` 8/8. |
+| Memory clarification | A numeric answer resolves against the list as asked; if that option was deleted the question is asked again. | 23 jest tests (10 fail without the fix). |
+
+**Outcome records (39 requests, "20 records").** A counting error in the Step A report: the stored decisions are
+grouped rows with a count; they sum to 39. No record is missing; nothing was corrected.
+
+**Temporal integrity.** The Stage 1 anchoring contract is unchanged (`0242` is not edited; `0275` C1 asserts it). A
+revision is never visible before its anchor (`0242` T1 / N2; `0274` A2), and a Replay bound before a revision keeps its
+digest (`0253` H1; `0272`). **One conflict is reported for a Product Owner decision, not changed:** a revision written
+after a conversation has closed is anchored at that conversation's last position, so a Replay opened afterwards shows
+it there, though it became known later (probe on a closed conversation: visible at the last position, not before).
+
+**Contract gaps declared (Phase C CA-02, FIX-01 step 4), not implemented:** establishment at consolidation, and
+evidence of one subject carried by more than one strand. Both need the machinery of the Stage 3 split.
+
+**Evaluation efficiency.** Kept: the three legacy judges cost USD 0.188 on the five cases; interpretation plus
+consolidation USD 0.040. Finding for Stage 4 and the AI COST & COMPUTE EFFICIENCY AUDIT: about 90 % of `ACTIVE`
+evaluation spend (USD 0.634 of 0.701) is the unchanged personal-understanding capture (72 requests, USD 0.6052) and
+Reading path (25 requests, USD 0.0286). A **topic-only profile** exists for cheap iteration (Reading formation held by
+its own mode; capture switched off by a harness composition, which production cannot be configured into); every
+artefact carries its limitations and it never substitutes for an integrated run. A **free preflight** is now mandatory:
+a paid batch, launch or judge is refused unless a simulated end-to-end run of the same command, at the same commit and
+template, proved the executed architecture, modes, provider roles, worker, spending guard and caps. It catches the Step
+A lane-1 failure (negative control).
+
+**Product gap found.** Nothing offers the last episode of a conversation to consolidation unless the person writes in
+it again (no trigger exists); the evaluation harness stands in for it with a real silence wait.
+
+**Free verification (targeted, once).** `verify-migration-0274` 8/8, `0275` 13/13, `0276` 8/8; the 39 earlier ISR verifiers (`0235`–`0273`) pass on one template carrying all 276 migrations, after declared re-anchors of the `0241` / `0242` censuses (two new mode readers, one new ledger reader) and of the migration-window pins (`0194`, `0195`, `0196`, `0207`, four contract tests); API type-check clean; interpretation, consolidation and Memory-control jest 17 suites / 407 tests, the establishment service 128; the end-to-end `ACTIVE` path 43 of 43 at level 275 (a stale item is now re-based, offered once and decided); preflight tests 13/13. **Known, not caused by this round:** `verify-migration-0130` fails on its 7-day grace assertion, identically on the previous template. **Not tested:** the full contract suite, `verify-migration-0133` (needs `psql`), mobile, any device, any CI run, any paid request.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -242,6 +298,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-18 — **Stage 2 targeted semantic correction** (§2d; the Product Owner's "Targeted Semantic Correction"; USD 0.00): root cause of the discovery failures confirmed at the reading; interpretation instructions revision 2, founding-unit attribution and loss diagnostics (`0274`); evidence-triggered, bounded reconsideration of reconciliation items and hearing doubt in consolidation (`0275`); conversation-deletion measurement erasure (`0276`) and the numeric Memory clarification; topic-only evaluation profile and a mandatory free preflight for every paid command; **the next free migration is `0277`**. `verify-migration-0274` 8/8, `0275` 13/13, `0276` 8/8; the 39 earlier ISR verifiers (`0235`–`0273`) pass on one template carrying all 276 migrations, after declared re-anchors of the `0241` / `0242` censuses (two new mode readers, one new ledger reader) and of the migration-window pins (`0194`, `0195`, `0196`, `0207`, four contract tests); API type-check clean; interpretation, consolidation and Memory-control jest 17 suites / 407 tests, the establishment service 128; the end-to-end `ACTIVE` path 43 of 43 at level 275 (a stale item is now re-based, offered once and decided); preflight tests 13/13. **Known, not caused by this round:** `verify-migration-0130` fails on its 7-day grace assertion, identically on the previous template. **Not tested:** the full contract suite, `verify-migration-0133` (needs `psql`), mobile, any device, any CI run, any paid request. Paid re-evaluation, Step B, push, CI, activation, merge and Stage 3 NOT AUTHORIZED.
 
 - 2026-12-18 — **Stage 2 corrective completion and Step A** (§2c): `0272`, `0273`; `verify-migration-0259` optimized with demonstrated equivalence; end-to-end `ACTIVE` path and reconciliation proven locally; Step A on five AD cases (USD 1.4011; the longitudinal case not run); Step B, push, CI, activation, merge and Stage 3 not authorized.
 

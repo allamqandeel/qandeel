@@ -1,5 +1,6 @@
 import type { AiProviderCallAccounting } from '../../ai-usage/ai-provider-call-accounting';
 import type { StructuredBrainClient } from '../../model-router/structured-brain-client';
+import { INTERPRETATION_INSTRUCTIONS } from '../brain-interpretation.provider';
 import {
   BrainConsolidationProvider,
   CONSOLIDATION_INSTRUCTIONS,
@@ -22,13 +23,14 @@ const SCOPE: ConsolidationScope = {
   scopeKind: 'TOPIC',
   topic: { threadId: T_GERMAN, name: 'الألماني', gist: 'بيتعلم ألماني.' },
   units: [
-    { cuId: 'cu-secret-1', speaker: 'USER', text: 'بذاكر ألماني كل يوم ساعة عشان <السفر>', sessionId: SESSION, threadId: T_GERMAN },
-    { cuId: 'cu-secret-2', speaker: 'ASSISTANT', text: 'حلو، ناوي تسافر إمتى؟', sessionId: SESSION, threadId: T_GERMAN },
-    { cuId: 'cu-secret-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: 'dddddddd-dddd-5ddd-8ddd-ddddddddddd9' },
+    { cuId: 'cu-secret-1', speaker: 'USER', text: 'بذاكر ألماني كل يوم ساعة عشان <السفر>', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-secret-2', speaker: 'ASSISTANT', text: 'حلو، ناوي تسافر إمتى؟', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
+    { cuId: 'cu-secret-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: 'dddddddd-dddd-5ddd-8ddd-ddddddddddd9', turnId: null, hearingDoubtful: false },
   ],
   related: [{ threadId: T_TRAVEL, name: 'السفر لألمانيا', relation: 'PART_OF' }],
   others: [{ threadId: T_TRAVEL, name: 'السفر لألمانيا', gist: 'ناوي يسافر السنة الجاية.' }, { threadId: T_WORK, name: 'work', gist: null }],
   live: null,
+  reconciliation: null,
 };
 const WORK = { scopeKind: 'TOPIC', trigger: 'SIGNAL', signals: ['STATED_FACT'] } as const;
 const REQUEST = buildConsolidationRequest(WORK, SCOPE);
@@ -51,6 +53,65 @@ describe('buildConsolidationRequest', () => {
       { ...SCOPE, scopeKind: 'RECONCILIATION', topic: null, related: [], live: { label: 'الشغل', kind: 'TOPIC', confidence: '0.7', threadId: T_WORK } });
     expect(request.topics.map((topic) => [topic.ref, topic.threadId, topic.focus])).toEqual([['T1', T_TRAVEL, false], ['T2', T_WORK, false]]);
     expect(request.live).toEqual({ label: 'الشغل', kind: 'TOPIC', confidence: '0.7', topicRef: 'T2' });
+  });
+});
+
+describe('buildConsolidationRequest: hearing and reconsideration (0275)', () => {
+  const TURN = 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeeee1';
+  const LATER_TURN = 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeeee2';
+  const reconciliationScope = (reconsiderations: number): ConsolidationScope => ({
+    ...SCOPE, scopeKind: 'RECONCILIATION', topic: null, related: [], live: { label: 'الشغل', kind: 'TOPIC', confidence: '0.7', threadId: T_WORK },
+    units: [
+      { ...SCOPE.units[0], turnId: TURN, hearingDoubtful: true },
+      { ...SCOPE.units[1], turnId: LATER_TURN },
+      { ...SCOPE.units[2], turnId: null },
+    ],
+    reconciliation: { turnId: TURN, reconsiderations },
+  });
+  const RECONCILIATION_WORK = { scopeKind: 'RECONCILIATION', trigger: 'DISAGREEMENT', signals: [] } as const;
+
+  it('shows each unit\'s committed hearing to the model, exactly as the database released it', () => {
+    const request = buildConsolidationRequest(WORK, { ...SCOPE, units: [{ ...SCOPE.units[0], hearingDoubtful: true }, SCOPE.units[1], SCOPE.units[2]] });
+    expect(request.units.map((unit) => unit.hearingDoubtful)).toEqual([true, false, false]);
+    expect(request.reconsideration).toBe(0);
+    const data = consolidationData(request);
+    expect(data).toContain('"ref":"U1","speaker":"USER"');
+    expect(data.match(/"hearingDoubtful":true/g)).toHaveLength(1);
+    expect(data.match(/"hearingDoubtful":false/g)).toHaveLength(2);
+    expect(data).not.toContain('"later"');
+    expect(data).not.toContain('"reconsideration"');
+  });
+
+  it('a first judgement of a reconciliation marks nothing later, whatever turns its units come from', () => {
+    const request = buildConsolidationRequest(RECONCILIATION_WORK, reconciliationScope(0));
+    expect(request.reconsideration).toBe(0);
+    expect(request.units.map((unit) => unit.later)).toEqual([false, false, false]);
+    expect(consolidationData(request)).not.toContain('"later"');
+  });
+
+  it('a reconsidered reconciliation says so and marks what was said since the disputed turn; a unit whose turn is unknown is not marked', () => {
+    const request = buildConsolidationRequest(RECONCILIATION_WORK, reconciliationScope(2));
+    expect(request.reconsideration).toBe(2);
+    expect(request.units.map((unit) => [unit.ref, unit.later, unit.hearingDoubtful])).toEqual([['U1', false, true], ['U2', true, false], ['U3', false, false]]);
+    const data = consolidationData(request);
+    expect(data).toContain('"reconsideration":2');
+    expect(data.match(/"later":true/g)).toHaveLength(1);
+    for (const hidden of [TURN, LATER_TURN, 'turnId']) expect(data).not.toContain(hidden);
+  });
+
+  it('says once, in the interpretation\'s own sentence, what doubtful hearing means; and what a reconsideration is', () => {
+    const sentence = 'A unit marked hearingDoubtful may inform where the talk belongs but is not a stated fact.';
+    expect(INTERPRETATION_INSTRUCTIONS).toContain(sentence);
+    expect(CONSOLIDATION_INSTRUCTIONS.split(sentence)).toHaveLength(2);
+    expect(CONSOLIDATION_INSTRUCTIONS).toContain('units marked later are that new evidence');
+  });
+
+  it('asks nothing for a request whose unit does not say how it was heard', async () => {
+    const complete = jest.fn();
+    const request = buildConsolidationRequest(WORK, SCOPE);
+    const broken = { ...request, units: [{ ...request.units[0], hearingDoubtful: undefined as unknown as boolean }] };
+    expect(await codeOf(new BrainConsolidationProvider(CONFIG, clientOf(complete)).consolidate(broken))).toBe('INVALID_STRUCTURED_OUTPUT');
+    expect(complete).not.toHaveBeenCalled();
   });
 });
 
@@ -140,7 +201,7 @@ describe('the consolidation role configuration and its lazy binding', () => {
   it('reads the selected brain through the role table, with its own bounds and identities', () => {
     const config = loadConsolidationBrainConfig(DEEPSEEK);
     expect(config).toMatchObject({ provider: 'DEEPSEEK', timeoutMs: DEFAULT_CONSOLIDATION_TIMEOUT_MS, maxOutputTokens: 8_192, maxRetries: 0, promptVersion: CONSOLIDATION_PROMPT_VERSION, schemaVersion: 1 });
-    expect(CONSOLIDATION_PROMPT_VERSION).toBe('isr-01-consolidation-v1');
+    expect(CONSOLIDATION_PROMPT_VERSION).toBe('isr-01-consolidation-v2');
     expect(loadConsolidationBrainConfig({ ...DEEPSEEK, CONSOLIDATION_TIMEOUT_MS: '45000' }).timeoutMs).toBe(45_000);
     for (const bad of ['999', '90001', 'abc', '1.5']) expect(() => loadConsolidationBrainConfig({ ...DEEPSEEK, CONSOLIDATION_TIMEOUT_MS: bad })).toThrow(/CONSOLIDATION_TIMEOUT_MS/u);
   });
@@ -153,7 +214,7 @@ describe('the consolidation role configuration and its lazy binding', () => {
       const a = accounting();
       const binding = brainConsolidationBinding(environment, a)();
       expect(binding.provider).toBeInstanceOf(BrainConsolidationProvider);
-      expect(binding).toMatchObject({ providerName: name, providerModel: loadConsolidationBrainConfig(environment).model, promptVersion: 'isr-01-consolidation-v1' });
+      expect(binding).toMatchObject({ providerName: name, providerModel: loadConsolidationBrainConfig(environment).model, promptVersion: 'isr-01-consolidation-v2' });
       expect(a.track).not.toHaveBeenCalled();
     }
     expect(() => brainConsolidationBinding({ ...DEEPSEEK, NODE_ENV: 'production' }, idle)()).toThrow(/production/u);

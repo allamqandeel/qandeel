@@ -8283,6 +8283,26 @@ measurement rows is unspecified by the contracts (they stay, hidden; account del
 Product Owner; (3) a numeric answer to a Memory clarification indexes the shortened list when an option was deleted in
 between. `verify-migration-0133` is NOT TESTED locally (it needs `psql`).
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 targeted semantic correction (2026-12-18, the Product Owner's "Targeted
+Semantic Correction"; local):* the item stays `DEFERRED — OWNED`; its three open points change.
+- **(2) Closed with proof (`0276`, `verify-migration-0276` 8/8).** The Product Owner decided that a conversation
+  deletion removes the associated measurement content and identifiers (this supersedes "they stay, hidden"). The
+  conversation-keyed HIM rows (events, observations, results, calibration evaluations, snapshots, supersessions) and
+  the session context bindings are erased in the deletion's own run, also when another module holds the conversation's
+  evidence; a conversation under deletion accepts no new measurement; a one-time backfill erases what earlier
+  deletions left. No approved retention requirement was found and no aggregate table exists, so nothing is kept.
+  Measurements of another context (goal, situation, decision, relationship, global) carry no link to a conversation
+  and are not touched.
+- **(3) Closed with proof (23 jest tests).** A numeric answer resolves against the list as it was asked; if that
+  option was deleted, the question is asked again with what remains.
+- **(1) Stays open, with its dependency stated so the roadmap is not circular.** Proactive knowledge lineage is owned
+  by ARC 3 (WP6.2 / WP6.3). It is **not** a precondition of G3 or G4. What G3 and G4 require is only that the proactive
+  paths stay suppressed for every person whose analysis is not `LEGACY`; that suppression exists today and is kept.
+  The lineage is the precondition of one later act only: lifting that suppression, which is ARC 3's own gate. No
+  activation and no bar bypass is authorized by this note.
+- **Remaining exit:** criterion (a) is met for everything except point (1), which closes with ARC 3's lineage or
+  with the Product Owner's written acceptance that suppression is the standing answer.
+
 Admitted by `INTEL-SEMANTIC-REVIEW-01` in the ARC 1 G2 Closure package d8 (2026-12-16; local, effective from the merge of
 its pull request). Nothing here authorizes implementation (BG-07).
 
@@ -8453,6 +8473,33 @@ request). Nothing here authorizes implementation (BG-07).
   application, and reconciliation on real provider answers were not measured; (f) consolidation does not read hearing
   doubt.
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 targeted semantic correction (2026-12-18, the Product Owner's "Targeted
+Semantic Correction"; local, USD 0.00):* the item stays `DEFERRED — OWNED`; the "still open" list above changes.
+- **(a) Root cause confirmed; correction implemented; effect unproven.** Subjects are lost at the reading, not after
+  it (the [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2d). Corrected by general rules in the
+  interpretation's instructions (revision 2), by attributing a topic's founding units to it (`0274`), and by recording
+  every declined establishment and validator rejection. **Whether the model now reads such turns correctly needs a
+  paid re-evaluation, which is not authorized; (a) stays open until then.**
+- **(b) Closed with proof (`0275`, `verify-migration-0275` 13/13):** an open or stale item is offered again only on
+  new evidence, once, within a bound, to an explicit recorded end.
+- **(c) Closed: no record is missing.** The Step A figure was a counting error (grouped rows; they sum to 39).
+- **(d) Stays for the Product Owner's decision:** a revision written after a conversation closed is anchored at its
+  last position (`0242`'s head rule) and is shown there by a Replay opened afterwards. Earlier positions and Replays
+  already bound are unaffected. The contract is not changed.
+- **(e) Stays open:** the longitudinal case, the call path inside the full application, reconciliation on real
+  provider answers.
+- **(f) Closed with proof (`0275` H1, jest):** consolidation reads hearing doubt and states nothing on it alone.
+- **New, open - two contract gaps (Phase C CA-02, FIX-01 step 4), declared rather than worked around:** (g)
+  consolidation cannot establish a topic; (h) evidence of one subject carried by more than one strand is not counted
+  together, and a strand cannot be divided. Both need the machinery of the Stage 3 split; until one exists a subject
+  the reading misses cannot be recovered later. For the Product Owner: bring that part of Stage 3 forward, or accept
+  the limit for Stage 2.
+- **New, open - (i) the last episode of a conversation is never offered to consolidation** unless the person writes in
+  it again (no trigger exists; the evaluation harness stands in for it).
+- **New, operator tooling:** a paid evaluation command is refused unless a free end-to-end preflight of the same
+  command proved its executed architecture, modes, provider roles and spending guard; a topic-only evaluation profile
+  exists and never substitutes for an integrated run.
+
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 
 - **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block
@@ -8472,6 +8519,13 @@ request). Nothing here authorizes implementation (BG-07).
 - **Due point.** After ARC 1's activation decision (G3), or earlier if the Product Owner directs it.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** A written review with the Product Owner's decision on each of the three points.
+
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 targeted semantic correction (2026-12-18; local):* cost evidence preserved
+for this review, for Stage 4 and for the AI COST & COMPUTE EFFICIENCY AUDIT (the
+[record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2c, §2d): on the five Step A cases the three legacy
+judges cost USD 0.188 and the interpretation plus consolidation USD 0.040; about 90 % of `ACTIVE` evaluation spend
+(USD 0.634 of 0.701) is the unchanged personal-understanding capture (72 requests, USD 0.6052) and Reading path (25
+requests, USD 0.0286). The capture has no switch of its own (its only stop is `CONSOLIDATION` `HELD`).
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
@@ -8502,6 +8556,10 @@ item admitted, tombstoned or re-owned. `QAN-BL-INTEL-29` and `QAN-BL-INTEL-26` a
 `QAN-BL-INTEL-27`: the verifier now completes locally in 5 min 47 s (35 of 35) with the oracle's universe unchanged and
 its equivalence to the old oracle demonstrated within the tested scope (7 worlds, 17 injected defects, identical tuple
 counts); the Product Owner accepted it and keeps the CI exit open. `QAN-BL-INTEL-28`: unchanged, CI evidence owed.
+
+*Note (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 targeted semantic correction, 2026-12-18; local):* 179 items, unchanged; no
+item admitted, tombstoned or re-owned. `QAN-BL-INTEL-29`, `QAN-BL-INTEL-26` and `QAN-BL-INTEL-30` are updated in place and
+stay open (the new findings of this round belong to the same owner task and are held inside `QAN-BL-INTEL-29`).
 `QAN-BL-INTEL-30`: accepted by the Product Owner as non-blocking.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2, 2026-12-17; local, effective from the merge of its pull request):*

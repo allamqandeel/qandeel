@@ -13,7 +13,8 @@ import type { FocusResolutionProviderErrorCode } from '../../conversational-focu
 import type { CognitiveOutcome, EvidenceOwner, KnowledgeSignal } from '../interpretation.types';
 
 export const CONSOLIDATION_SCHEMA_VERSION = 1 as const;
-export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v1';
+/** v2 (0275): the units carry `hearingDoubtful`; a reconsidered reconciliation carries its later units. */
+export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v2';
 
 export const CONSOLIDATION_SCOPE_KINDS = Object.freeze(['TOPIC', 'ITEM', 'EPISODE', 'RECONCILIATION'] as const);
 export type ConsolidationScopeKind = (typeof CONSOLIDATION_SCOPE_KINDS)[number];
@@ -53,6 +54,13 @@ export interface ScopeUnit {
   readonly text: string;
   readonly sessionId: string;
   readonly threadId: string | null;
+  /** The turn the unit was cut from (0275); null when the read did not say. */
+  readonly turnId: string | null;
+  /**
+   * The unit's COMMITTED hearing is doubtful (0275: rule UNIT_HEARING_V1 of the committed summary, behind its read fence).
+   * A written unit, QANDEEL's unit, or a unit with no usable summary is not doubtful.
+   */
+  readonly hearingDoubtful: boolean;
 }
 
 /** One topic of the person as the scope read gives it. `headRevisionId` undefined: the read did not state the head. */
@@ -83,6 +91,12 @@ export interface ConsolidationScope {
   readonly others: readonly ScopeTopic[];
   /** RECONCILIATION: the reconciliation item's id (= the work's scope id) and the live reading. */
   readonly live: ScopeLiveReading | null;
+  /**
+   * RECONCILIATION (0275): the disputed turn, and how many times the item has been offered again on new evidence (0: the
+   * first judgement). A reconsidered item's units are the disputed turn's and, after them, what was said since. Other
+   * scopes: null.
+   */
+  readonly reconciliation: { readonly turnId: string | null; readonly reconsiderations: number } | null;
 }
 
 // ------------------------------------------------------------------------------------------------ request / proposal
@@ -95,6 +109,10 @@ export interface ConsolidationRequestUnit {
   readonly sessionId: string;
   /** The T# the unit is currently attributed to, or null. */
   readonly topicRef: string | null;
+  /** As `InterpretationUnit.hearingDoubtful`: doubtfully heard words may say where talk belongs, never state a fact. */
+  readonly hearingDoubtful: boolean;
+  /** A reconsidered reconciliation only: the unit is not of the disputed turn - it is the evidence that came since. */
+  readonly later: boolean;
 }
 
 export interface ConsolidationRequestTopic {
@@ -115,6 +133,8 @@ export interface ConsolidationRequest {
   readonly related: readonly { readonly topicRef: string; readonly relation: string }[];
   readonly units: readonly ConsolidationRequestUnit[];
   readonly live: { readonly label: string; readonly kind: string | null; readonly confidence: string | null; readonly topicRef: string | null } | null;
+  /** RECONCILIATION: how many times this disagreement has been offered again on new evidence (0275); 0 otherwise. */
+  readonly reconsideration: number;
 }
 
 /** UNTRUSTED model output. Every field is checked by `validateConsolidation`, proposal by proposal. */

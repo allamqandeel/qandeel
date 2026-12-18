@@ -84,6 +84,14 @@ export interface ReconciliationDecision {
   readonly revisions: readonly GroundedRevisionWrite[];
 }
 
+/** One line of the reconciliation backlog (0275 `server_reconciliation_backlog_v1`). Content-free. */
+export interface ReconciliationBacklogRow {
+  readonly state: string;
+  readonly reasonCode: string | null;
+  readonly items: number;
+  readonly reconsiderations: number;
+}
+
 /** What the worker needs of the database; the worker's specs give it a fake. */
 export interface ConsolidationStore {
   claim(claimToken: string): Promise<ConsolidationWork | null>;
@@ -149,7 +157,9 @@ export class ConsolidationRepository implements ConsolidationStore {
       const sessionId = text(value.sessionId) ?? work.sessionId;
       if (cuId === null || unitText === null || sessionId === null || (value.speaker !== 'USER' && value.speaker !== 'ASSISTANT')) continue;
       // A TOPIC scope's units are, by the read's own definition, the units currently attributed to that topic.
-      units.push({ cuId, speaker: value.speaker, text: unitText, sessionId, threadId: text(value.threadId) ?? (work.scopeKind === 'TOPIC' ? topic?.threadId ?? null : null) });
+      units.push({ cuId, speaker: value.speaker, text: unitText, sessionId, threadId: text(value.threadId) ?? (work.scopeKind === 'TOPIC' ? topic?.threadId ?? null : null),
+        // 0275: only the database's own explicit `true` makes a unit doubtful; QANDEEL's words are never "heard".
+        turnId: text(value.turnId), hearingDoubtful: value.speaker === 'USER' && value.hearingDoubtful === true });
     }
     const live = isRecord(scope.live) && text(scope.live.label) !== null
       ? { label: scope.live.label as string, kind: text(scope.live.kind), confidence: scope.live.confidence === null || scope.live.confidence === undefined ? null : String(scope.live.confidence),
@@ -166,6 +176,9 @@ export class ConsolidationRepository implements ConsolidationStore {
       }),
       others: (Array.isArray(scope.others) ? scope.others : []).flatMap((value) => { const other = topicOf(value); return other === null ? [] : [other]; }),
       live,
+      reconciliation: work.scopeKind === 'RECONCILIATION' && isRecord(scope.item)
+        ? { turnId: text(scope.item.turnId), reconsiderations: Number.isSafeInteger(scope.reconsiderations) && (scope.reconsiderations as number) > 0 ? (scope.reconsiderations as number) : 0 }
+        : null,
     };
   }
 
@@ -209,6 +222,24 @@ export class ConsolidationRepository implements ConsolidationStore {
         // 0272: each element is {item, statement, revision} - written with the decision, all or none.
         revisions: decision.revisions.map((write) => ({ item: itemPayload(write.item), statement: write.statement, revision: write.revision })) },
     }));
+  }
+
+  /**
+   * 0275: the person's reconciliation items by state and reason - what is waiting for evidence (STILL_OPEN), what is in
+   * the queue (OPEN) and what ended, including the two ends the reconsideration gives (SUPERSEDED, UNRESOLVED). Content-
+   * free counts: nothing ends unseen. An answer that cannot be read is no rows.
+   */
+  async reconciliationBacklog(userId: string): Promise<ReconciliationBacklogRow[]> {
+    const rows = await this.serviceApi.rpc<unknown>('server_reconciliation_backlog_v1', { p_user_id: userId });
+    return (Array.isArray(rows) ? rows : []).flatMap((row) => {
+      if (!isRecord(row)) return [];
+      const state = text(row.state);
+      const reason = text(row.reason_code);
+      const items = Number(row.items);
+      const reconsiderations = Number(row.reconsiderations);
+      if (state === null || !CODE.test(state) || !Number.isSafeInteger(items) || items < 0 || !Number.isSafeInteger(reconsiderations) || reconsiderations < 0) return [];
+      return [{ state, reasonCode: reason !== null && CODE.test(reason) ? reason : null, items, reconsiderations }];
+    });
   }
 
   async settle(work: ConsolidationWork, claimToken: string, outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null): Promise<string> {
