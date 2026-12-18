@@ -20,7 +20,12 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPORTS = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
-const args = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z-]+)(?:=(.*))?$/u.exec(a); return m ? [m[1], m[2] ?? true] : [a, true]; }));
+// An option's name may carry a digit (--stage2). Step A (2026-12-18) lost USD 0.69 to a pattern that read only letters:
+// --stage2=active was not recognised, was kept as a stray key, and the batch ran LEGACY. An argument that is not an
+// option is now refused before anything is spent.
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z0-9-]+)(?:=(.*))?$/u.exec(a); if (!m) { console.error(`[isr-01 batch] NOT RUN: unreadable argument ${a}`); process.exit(2); } return [m[1], m[2] ?? true]; }));
+const KNOWN_OPTIONS = ['paid', 'simulated', 'confirm-cap-usd', 'label', 'cases', 'lanes', 'lane-cap-usd', 'case-ceiling-usd', 'template', 'out-root', 'only', 'stage2', 'db-port'];
+for (const k of Object.keys(args)) if (!KNOWN_OPTIONS.includes(k)) { console.error(`[isr-01 batch] NOT RUN: unknown option --${k}`); process.exit(2); }
 const say = (l) => console.log(`[isr-01 batch] ${l}`);
 const stop = (w) => { console.error(`[isr-01 batch] NOT RUN: ${w}`); process.exit(2); };
 const paid = args.paid === true; const simulated = args.simulated === true;
