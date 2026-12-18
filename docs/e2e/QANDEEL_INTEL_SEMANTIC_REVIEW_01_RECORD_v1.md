@@ -580,6 +580,27 @@ asks for shadow decision records on real use, summarised, and harness scores on 
 Neither exists yet at this head beyond two cases, so **G3 is not ready to be judged**; nothing measured is claimed as
 passed and no threshold is lowered.
 
+### Targeted CI correction (PR #436; the Product Owner's "PR #436 Targeted CI Correction")
+
+The first CI cycle on `f2571a98` failed in API CI (`canonical-home-placement-engine-contract`, subtests 7 and 8, on
+`0278`); the job stopped there, so the later contracts did not run. One local run of every source contract
+(`tests/*.test.mjs`) then found two more failures of this stage's own changes, corrected in the same push:
+
+- **Placement contract (re-anchored, narrowly).** `0278` writes a Home exactly as 0068's canonical writer does:
+  canonical identity first, the world authority created-if-absent and locked `FOR UPDATE`, the world read under the
+  lock, ONE call of the ONE database engine, ONE Home insert with the engine's values, the frozen scheme and engine
+  version and a NULL founding provenance. No update or delete of a Thread, Home or authority row, no table or trigger
+  change, no function of its own that places, no coordinate arithmetic. 0278 leaves the blanket ban only under a pin of
+  that exact reach, statement by statement and in order; it is not exempt from any guarantee.
+- **`ai-cost-01` (re-anchored).** The foreground-deadline file's pinned blob changes for P-2's one optional argument
+  (`reserveMs`, default 0): with 0 the check is byte-for-byte the same; with more it only refuses earlier.
+- **Live-focus cutover contract (code corrected, no exemption).** P-2's helper defaulted to `process.env` inside the
+  semantic runtime, which the contract forbids (no configuration read in the runtime). The default is removed; the
+  module, the composition root, already passes the environment. No behaviour changes.
+
+**iOS Targeted Gate:** cancelled after 15 minutes without a single step: GitHub reported that the job "was not acquired by
+Runner of type hosted" (macOS arm64 capacity). Not a functional result; no mobile code changed.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial

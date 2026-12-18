@@ -611,7 +611,12 @@ function prodSec02Violations(world) {
   // 22873e1b58963ca5fff41df13ceed6698041239f): the file gains ONE additive, read-only accessor, heldForegroundTurnWorkLease,
   // which returns the id of the work lease the current scope already holds for a user turn (so the durable recovery can name
   // its own lease). The deadline, the admission, the scope, the guard and every existing export are byte-identical.
-  if (gitBlobId(world.foreground) !== '37feb34f088e534ae480a1ae361e1e15d1a15ef7') out.push('(23) the foreground deadline / work-lease scope changed');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (P-2, 2026-12-18; a declared re-anchor, PR #436
+  // "Targeted CI Correction"; was: 37feb34f088e534ae480a1ae361e1e15d1a15ef7): assertForegroundProviderBudget gains ONE
+  // optional argument, reserveMs (default 0), so work that could not END inside the deadline is refused before it starts.
+  // With 0 - every caller before P-2, both routers below included - the check is byte-for-byte the same; with more it only
+  // refuses earlier, never later. The deadline, the admission, the scope, the guard and every other export are unchanged.
+  if (gitBlobId(world.foreground) !== '8fe548a74816056ac853bcf1cd7c322c91cc1833') out.push('(23) the foreground deadline / work-lease scope changed');
   for (const key of ['deepseekRouter', 'openaiRouter']) {
     const code = world[key];
     const guardAt = code.indexOf('assertForegroundProviderBudget();');

@@ -291,9 +291,10 @@ export interface SemanticEstablishmentWiring {
 /**
  * ISR-01 Stage 2 (P-2): one interpretation is ONE model call with ONE possible re-ask (InterpretationRuntime.interpret) and
  * no transport retry, so it ends within twice its configured timeout. Configuration that cannot be read answers the
- * longest the configuration allows (60 s per call), never a shorter guess.
+ * longest the configuration allows (60 s per call), never a shorter guess. The environment is the caller's (the module,
+ * the composition root): the runtime reads no credential or configuration of its own.
  */
-export function interpretationWorstCaseMs(environment: NodeJS.ProcessEnv = process.env): number {
+export function interpretationWorstCaseMs(environment: NodeJS.ProcessEnv): number {
   try {
     return 2 * loadInterpretationBrainConfig(environment).timeoutMs;
   } catch {
