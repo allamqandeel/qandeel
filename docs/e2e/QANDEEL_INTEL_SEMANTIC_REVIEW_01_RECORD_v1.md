@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 2 IMPLEMENTED LOCALLY, INERT / READY FOR PO G3 REVIEW (2026-12-17; §2b; no paid evaluation, no activation, not pushed) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -155,6 +155,48 @@ expressible, an orphan statement, the partial staleness rule, Replay after a rec
 **Spend.** USD 0.00 in Stage 2. Cumulative USD 19.1224 of 30.00; USD 10.8776 unspent and not authorized for use. The
 holdout was not opened. No device was used. Nothing pushed; no CI run.
 
+## 2c. Stage 2 — corrective completion and Step A (2026-12-18)
+
+The Product Owner's "Corrective Completion & Controlled Validation" (2026-12-18). Commits `daba124f` and its two successors on
+`intel/isr-01-arc1-stage2`, local, **not pushed**. Migrations `0272` (Stage 2 corrective) and `0273` (owner-table
+bar, `QAN-BL-INTEL-26`); **the next free migration is `0274`**. Everyone stays `LEGACY`.
+
+**Corrections.** Listed with their proofs under `QAN-BL-INTEL-29`, `-26` and `-27` in the backlog.
+
+**Free verification (targeted, once).** `verify-migration-0272` 18/18 and 5/5 controls; `0273` 7/7; `0259` 35/35 in
+5 min 47 s; 59 affected verifiers pass (after the declared `0245` re-anchor for the WP2.2 episode consumer); contract
+and database suites 3,337 of 3,337; API type-check clean; touched jest suites 82 suites, 1,645 tests; the end-to-end
+`ACTIVE` path 43 of 43 (34 path checks, 9 reconciliation checks). **Not tested:** `verify-migration-0133` (needs
+`psql`), mobile, any device, any CI run.
+
+**Step A (paid, development cases only; holdout unopened).** Five AD cases (`ad-014`, `-018`, `-067`, `-060`,
+`-043`). The longitudinal case was **not run**: the first lane ran `LEGACY` by an operator-tool defect (the batch
+runner could not read `--stage2`; fixed and now refused loudly), which consumed USD 0.6906 of the cap.
+
+| Measure, five cases | B-0 | `LEGACY`, same day and database | `ACTIVE` |
+|---|---:|---:|---:|
+| Reference topics found (of 10) | 8 | 8 | 7 |
+| Topics created | 12 | 9 | 7 |
+| False topics | 0 | 0 | 0 |
+| Duplicates | 4 | 1 | 0 |
+| Return in other words | 0 of 2 | 0 of 2 | 2 of 2 |
+| Attribution | 25 of 43 | 33 of 49 | 32 of 48 |
+| Names, rubric judge | — | — | 7 of 7 |
+| Same-conversation knowledge, judge | — | — | 12 of 13 |
+| Reply p50 / p95 | 2.04 / 9.06 s | 2.35 / 4.75 s | 2.23 / 4.15 s |
+| Cost | USD 0.474 | USD 0.691 | USD 0.701 |
+
+`ACTIVE` cost by responsibility (39 turns): interpretation 39 requests, USD 0.0324, p50 7.5 s / p95 18.1 s (after the
+reply); consolidation 37 requests, USD 0.0074; segmentation 78 requests, USD 0.0089; reply USD 0.0189; the rest (USD
+0.634, 90 %) is the present personal-understanding capture and Reading path, unchanged by Stage 2. The three legacy
+judges cost USD 0.188 on the same cases. One case reached its per-case ceiling and lost one turn.
+
+**Reading of it.** Better: no duplicates, both returns recognised. Not better: discovery (one case finds 1 of 3
+subjects, another 2 of 3) and attribution. Five cases are a small sample; none of this is acceptance evidence.
+
+**Spend.** Step A USD 1.4011 of the 1.50 cap (0.6906 + 0.7014 + judge 0.0091). Cumulative USD 20.5235 of 30.00; USD
+9.4765 unspent and not authorized. Paid execution stopped.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -200,6 +242,8 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-18 — **Stage 2 corrective completion and Step A** (§2c): `0272`, `0273`; `verify-migration-0259` optimized with demonstrated equivalence; end-to-end `ACTIVE` path and reconciliation proven locally; Step A on five AD cases (USD 1.4011; the longitudinal case not run); Step B, push, CI, activation, merge and Stage 3 not authorized.
 
 - 2026-12-17 — **Stage 2: Topic Intelligence** (the Product Owner's authorized implementation directive). WP2.1 – WP2.5 implemented locally and inert on `intel/isr-01-arc1-stage2`: migrations `0270` (interpretation writer) and `0271` (consolidation, reconciliation, live hints); **the next free migration is `0272`**; `QAN-BL-INTEL-28` fixed (`9461f08f`) and tombstoned on local evidence; `QAN-BL-INTEL-27` unchanged and open; `QAN-BL-INTEL-29` / `-30` admitted; USD 0.00 spent; no paid request, no holdout, no device, no push (§2b).
 

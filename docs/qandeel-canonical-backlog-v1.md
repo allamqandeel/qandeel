@@ -8271,6 +8271,18 @@ Tombstoned under BG-08.
   by its owner through any table the Data API exposes, proven on real PostgreSQL as `authenticated` with a negative
   control. (b) The Product Owner records that owner-only table reads are outside the bar, and states the window.
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 corrective completion (2026-12-18; local):* migration `0273` adds 27
+RESTRICTIVE owner-read policies (one per exposed table that can hold barred content), evaluated once per statement
+through a governed definer path; no existing policy or grant is changed. `verify-migration-0273` 7 of 7 as
+`authenticated`, with negative controls. The Product Owner decided the same day: turns of a suppressed unit stay
+readable (approved); measurement rows of a deleted conversation hidden (approved). **The item stays open and remains
+an activation blocker** for what criterion (a) does not yet cover: (1) proactive `activity_items` carry no knowledge
+lineage, so no bar can be evaluated on them - the lineage belongs to ARC 3 (WP6.2 / WP6.3), and every proactive item is
+still suppressed in the application; (2) whether a conversation deletion must also erase the conversation-keyed HIM
+measurement rows is unspecified by the contracts (they stay, hidden; account deletion erases them) and awaits the
+Product Owner; (3) a numeric answer to a Memory clarification indexes the shortened list when an option was deleted in
+between. `verify-migration-0133` is NOT TESTED locally (it needs `psql`).
+
 Admitted by `INTEL-SEMANTIC-REVIEW-01` in the ARC 1 G2 Closure package d8 (2026-12-16; local, effective from the merge of
 its pull request). Nothing here authorizes implementation (BG-07).
 
@@ -8419,6 +8431,28 @@ since the fix; the first run of Stage 2's pull request is the first to show `tes
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 corrective completion (2026-12-18, the Product Owner's "Corrective Completion
+& Controlled Validation"; local):* the item stays `DEFERRED — OWNED`; its content changes.
+- **Closed with proof (migration `0272`, commit `daba124f`):** point 2 (stored rows carry the interpretation's
+  identity; a guard refuses that identity outside the interpretation writer), point 3 (a hearing preview by the same
+  rule as the committed summary, read before interpreting), point 5 (a detached re-attribution: "no topic" from its
+  instant on, never earlier), point 6 (item, statement and revision in one atomic writer), point 7 (the staleness rule
+  complete), point 8 (Replay integrity with real Replays and negative controls), point 9 (automatic `HELD` exercised;
+  the `ACTIVE` path run end to end through the real application with controlled providers, 43 checks).
+- **Found and fixed on the way:** a later revision made an earlier batch read as incomplete and stopped the
+  conversation's analysis (present since `0253`; earlier batches are now judged as committed); Memory capture stopped
+  under `CONSOLIDATION = ACTIVE` (now only `HELD` stops it; the Product Owner approved the coexistence until stage 4).
+- **Point 1, partly answered (Step A, five AD development cases, USD 1.4011):** see the
+  [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2c. Not accepted semantically.
+- **Point 4 stays by decision:** segmentation remains its own request (measured: 2 requests per turn, 1.3 % of spend).
+- **Still open:** (a) under-discovery when several subjects share one turn (7 of 10 reference topics found; B-0 8 of
+  10) and attribution not improved (32 of 48); (b) a "still open" or "stale" reconciliation item is never offered
+  again; (c) half of the analysed turns of Step A show no `ANALYSIS_OUTCOME` record (20 records, 39 interpretation
+  requests), unexplained; (d) a reconciliation decision is visible at the conversation's last committed position (the
+  `0242` head rule), for the Product Owner's judgement; (e) the longitudinal case, the call path inside the full
+  application, and reconciliation on real provider answers were not measured; (f) consolidation does not read hearing
+  doubt.
+
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 
 - **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block
@@ -8462,6 +8496,13 @@ request). Nothing here authorizes implementation (BG-07).
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Note (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 corrective completion, 2026-12-18; local):* 179 items, unchanged; no
+item admitted, tombstoned or re-owned. `QAN-BL-INTEL-29` and `QAN-BL-INTEL-26` are narrowed in place and stay open.
+`QAN-BL-INTEL-27`: the verifier now completes locally in 5 min 47 s (35 of 35) with the oracle's universe unchanged and
+its equivalence to the old oracle demonstrated within the tested scope (7 worlds, 17 injected defects, identical tuple
+counts); the Product Owner accepted it and keeps the CI exit open. `QAN-BL-INTEL-28`: unchanged, CI evidence owed.
+`QAN-BL-INTEL-30`: accepted by the Product Owner as non-blocking.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2, 2026-12-17; local, effective from the merge of its pull request):*
 179 items (177 before).
