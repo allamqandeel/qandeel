@@ -155,6 +155,10 @@ async function memory(u, content, status = 'ACTIVE') {
 }
 const read = (u, s, ids = []) => server(`SELECT * FROM public.server_read_interpretation_earlier_v1($1, $2, $3::uuid[])`, [u, s, ids]);
 const ALL = { INTERPRETATION: 'ACTIVE', CONSOLIDATION: 'ACTIVE' };
+// DECLARED RE-ANCHOR (0278, P-4): from 0278 on, an open matter of ANOTHER conversation is supplied only when retrieval
+// found it (0278's verifier R1 proves that rule). At that level these scenarios read from the matter's own conversation.
+let RELEVANCE = false;
+const from = (w) => (RELEVANCE ? w.s1 : w.s2);
 /** A person with two conversations: s1 holds a, b (an open strand) and c; s2 is the current one. */
 async function world(modes = ALL) {
   const u = await person(modes);
@@ -168,6 +172,7 @@ async function world(modes = ALL) {
 // ----------------------------------------------------------------------------------------------------------- scenarios
 async function main() {
   await a.connect();
+  RELEVANCE = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [READ])).d.includes('ISR-01 (0278, P-4)');
   const report = createScenarioReport('0277', { query: q, restore: () => q('RESET ROLE').catch(() => undefined) });
 
   await report.section('C1 catalogue: one server-channel definer; nothing else', async () => {
@@ -189,14 +194,14 @@ async function main() {
       const id = await matter(w.u, [w.ua, w.ub], 'synthetic open matter');
       await matter(w.u, [w.uc], 'synthetic other kind', 'TOPIC_GIST');
       await matter(w.u, [w.uc], null);
-      const other = await read(w.u, w.s2);
+      const other = await read(w.u, from(w));
       assert.equal(other.length, 1);
       assert.deepEqual([other[0].kind, other[0].item_id, other[0].focus_id, other[0].in_session, other[0].content, other[0].unit_ids],
-        ['OPEN_MATTER', id, w.focus, false, 'synthetic open matter', [w.ua.id, w.ub.id]]);
+        ['OPEN_MATTER', id, w.focus, RELEVANCE, 'synthetic open matter', [w.ua.id, w.ub.id]]);
       assert.equal((await read(w.u, w.s1))[0].in_session, true);
       // no cutoff: an old matter is answered
       await replica(() => q("UPDATE cognition_private.evidence_items SET recorded_at = recorded_at - interval '5 years' WHERE id = $1", [id]));
-      assert.equal((await read(w.u, w.s2)).length, 1);
+      assert.equal((await read(w.u, from(w))).length, 1);
     });
   });
 
@@ -206,18 +211,18 @@ async function main() {
       await matter(w.u, [w.ua], 'first statement');
       await replica(() => q("UPDATE cognition_private.evidence_items SET recorded_at = recorded_at - interval '1 hour' WHERE user_id = $1", [w.u]));
       await matter(w.u, [w.ua, w.ub], 'second statement');
-      const answered = await read(w.u, w.s2);
+      const answered = await read(w.u, from(w));
       assert.deepEqual(answered.map((r) => r.content), ['second statement']);
       await bind(w.u, w.focus, w.ub);
-      assert.equal((await read(w.u, w.s2)).length, 0);
+      assert.equal((await read(w.u, from(w))).length, 0);
     });
     await rolledBack(async () => {
       const w = await world();
       await matter(w.u, [w.uc], 'a matter with no strand');
-      assert.equal((await read(w.u, w.s2)).length, 1);
+      assert.equal((await read(w.u, from(w))).length, 1);
       const T = await topic(w.u, w.s1, w.ub);
       await result(w.u, w.uc, T);
-      assert.equal((await read(w.u, w.s2)).length, 0);
+      assert.equal((await read(w.u, from(w))).length, 0);
     });
   });
 
@@ -227,9 +232,9 @@ async function main() {
       const x = await world();
       await matter(w.u, [w.ua], 'mine');
       await matter(x.u, [x.ua], 'theirs');
-      assert.deepEqual((await read(w.u, w.s2)).map((r) => r.content), ['mine']);
+      assert.deepEqual((await read(w.u, from(w))).map((r) => r.content), ['mine']);
       assert.equal(await del(w.u, 'SESSION', w.s1), 'DELETED');
-      assert.equal((await read(w.u, w.s2)).length, 0);
+      assert.equal((await read(w.u, from(w))).length, 0);
     });
   });
 
@@ -238,7 +243,7 @@ async function main() {
       const w = await world();
       const x = await world();
       const [m1, m2, gone, theirs] = [await memory(w.u, 'remembered one'), await memory(w.u, 'remembered two'), await memory(w.u, 'old', 'SUPERSEDED'), await memory(x.u, 'theirs')];
-      assert.equal((await read(w.u, w.s2)).length, 0, 'nothing is found here');
+      assert.equal((await read(w.u, from(w))).length, 0, 'nothing is found here');
       const answered = await read(w.u, w.s2, [m1, gone, theirs, randomUUID()]);
       assert.deepEqual(answered.map((r) => [r.kind, r.item_id, r.content]), [['MEMORY', m1, 'remembered one']]);
       assert.deepEqual((await read(w.u, w.s2, [m1, m2])).map((r) => r.item_id).sort(), [m1, m2].sort());
@@ -253,16 +258,16 @@ async function main() {
         const w = await world();
         await matter(w.u, [w.ua], 'synthetic');
         const m = await memory(w.u, 'remembered');
-        assert.equal((await read(w.u, w.s2, [m])).length, 2);
+        assert.equal((await read(w.u, from(w), [m])).length, 2);
         await setMode(w.u, 'INTERPRETATION', mode);
-        assert.equal((await read(w.u, w.s2, [m])).length, 0, mode);
+        assert.equal((await read(w.u, from(w), [m])).length, 0, mode);
       });
     }
     await rolledBack(async () => {
       const w = await world();
       await matter(w.u, [w.ua], 'synthetic');
       assert.equal((await command('server_pause_cognitive_analysis_v1', w.u))[0].outcome, 'PAUSED');
-      assert.equal((await read(w.u, w.s2)).length, 0);
+      assert.equal((await read(w.u, from(w))).length, 0);
     });
   });
 
@@ -272,7 +277,7 @@ async function main() {
       const w = await world();
       const m = await memory(w.u, 'remembered');
       await setMode(w.u, 'INTERPRETATION', 'LEGACY');
-      assert.equal((await read(w.u, w.s2, [m])).length, 1);
+      assert.equal((await read(w.u, from(w), [m])).length, 1);
     });
   });
 

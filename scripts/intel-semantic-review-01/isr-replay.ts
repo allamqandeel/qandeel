@@ -65,15 +65,16 @@ const PROFILE: string = process.env.ISR_PROFILE ?? 'integrated';
 if (!PROFILE_LIB.profileNames.includes(PROFILE)) throw new Error('ISR_PROFILE is "integrated" or "topic-only"');
 if (PROFILE === 'topic-only' && (STAGE2 !== 'active' || DRAIN !== '')) throw new Error('ISR_PROFILE=topic-only needs ISR_STAGE2=active and no drain');
 const STAMP = PROFILE_LIB.stampOf(PROFILE) as { profile: string; disabled: Json[]; limitations: string[]; acceptanceGrade: boolean };
-// EPISODE CLOSE (the launcher's --episode-close=silence; ACTIVE only). The application offers a CLOSED episode for
-// consolidation only from inside a later analysis of the SAME conversation (InterpretationRuntime.enqueueConsolidation ->
-// enqueueClosedEpisodes), and an episode closes only when its last activity + the configured silence (0240 / 0245: 300 000
-// ms) is behind the database clock. A replayed conversation ends within seconds and is never written in again, so no
-// EPISODE work was ever enqueued (Step A, 2026-12-18). With this switch the runner, after the last turn of EACH conversation
-// has settled, WAITS THE REAL SILENCE on the real clock and then calls the application's own enqueueConsolidation with no
-// trigger (its backstop and its closed-episode offer, unchanged). No clock is faked and no row is written by the harness.
+// EPISODE CLOSE (the launcher's --episode-close=silence; ACTIVE only). An episode closes only when its last activity + the
+// configured silence (0240 / 0245: 300 000 ms) is behind the database clock, and a replayed conversation ends within seconds
+// and is never written in again. Since D-4 the PRODUCT offers such an episode by itself: the consolidation worker's own scan
+// (ConsolidationWorker -> offerEndedEpisodes -> server_consolidation_ended_conversations_v1, then the 0240 reader and the
+// 0271 enqueue). With this switch the runner, after the last turn of EACH conversation has settled, only WAITS: the real
+// silence on the real clock, then the product's scan and its worker. It calls nothing of the application and writes no row
+// (until D-4 it stood in for the missing trigger by calling InterpretationRuntime.enqueueConsolidation itself).
 // ISR_EPISODE_SILENCE_MS sets the application's own tunable (cognition_private.operator_set_episode_silence_v1, 60 000 ms
-// at least) on the disposable database; absent, the database's configured value is waited.
+// at least) on the disposable database; absent, the database's configured value is waited. That value is the ONLY thing
+// that differs from production here (configuration, through the product's operator act); no clock is faked.
 const EPISODE_CLOSE = process.env.ISR_EPISODE_CLOSE ?? '';
 if (EPISODE_CLOSE !== '' && (EPISODE_CLOSE !== 'silence' || STAGE2 !== 'active' || DRAIN !== '')) throw new Error('ISR_EPISODE_CLOSE is "silence" with ISR_STAGE2=active, or absent');
 const EPISODE_SILENCE_MS = process.env.ISR_EPISODE_SILENCE_MS ? Number(process.env.ISR_EPISODE_SILENCE_MS) : null;
@@ -366,25 +367,43 @@ async function episodeSilence(emu: PostgrestEmulator): Promise<{ silenceMs: numb
   const [row] = await emu.owner('SELECT silence_ms, reason FROM cognition_private.episode_policy WHERE singleton');
   return { silenceMs: Number(row.silence_ms), reason: String(row.reason) };
 }
+/** How long the runner waits, past the boundary, for the product's own scan to offer the episode (its ask interval is 30 s, its scan 5 s). */
+const EPISODE_OFFER_CEILING_MS = 120_000;
 /**
  * After a conversation's last turn has settled: wait until its last activity + the silence is behind the DATABASE clock,
- * then let the application offer its closed episodes (its own method; no trigger of the harness's own) and wait for the
- * consolidation worker. Counts only. `episodes` > 1 means the replay itself was slower than the silence between two of
- * the person's messages and the rule split the conversation (recorded, never hidden).
+ * then wait for the PRODUCT to offer its closed episodes (the consolidation worker's scan; nothing is called or written
+ * from here) and for the worker to take them. Counts only. `episodes` > 1 means the replay itself was slower than the
+ * silence between two of the person's messages and the rule split the conversation (recorded, never hidden).
+ * `offeredByProduct` false = the product's scan did not offer every closed episode within the ceiling (recorded; the
+ * preflight's EPISODE_BOUNDARY_CROSSED then fails on the missing work).
  */
-async function closeEpisodes(c: { emu: PostgrestEmulator; interpretation: Json }, user: string, sessionId: string, conversation: string, silenceMs: number): Promise<Json> {
+async function closeEpisodes(c: { emu: PostgrestEmulator }, user: string, sessionId: string, conversation: string, silenceMs: number): Promise<Json> {
   const t0 = Date.now();
   const [{ wait_ms }] = await c.emu.owner(`SELECT greatest(0, ceil(extract(epoch FROM (max(t.created_at) + $3 * interval '1 millisecond' - clock_timestamp())) * 1000))::int AS wait_ms
     FROM public.conversation_turns t WHERE t.user_id = $1 AND t.session_id = $2`, [user, sessionId, silenceMs]);
   if (wait_ms === null) return { conversation, waitedMs: 0, episodes: 0, closedEpisodes: 0, episodeWork: 0, note: 'NO_TURN' };
-  log(`${conversation}: waiting the silence (${Number(wait_ms) + 1500} ms) for the episode boundary`);
-  await new Promise((r) => setTimeout(r, Number(wait_ms) + 1500));
-  await c.interpretation.enqueueConsolidation(user, sessionId, []);
-  const [episodes] = await c.emu.owner(`SELECT count(*)::int AS n, (count(*) FILTER (WHERE e.boundary_at <= clock_timestamp() AND e.user_turn_count > 0))::int AS closed
-    FROM cognition_private.conversation_episodes e WHERE e.user_id = $1 AND e.session_id = $2`, [user, sessionId]);
+  log(`${conversation}: waiting the silence (${Number(wait_ms)} ms) for the episode boundary, then the product's own offer`);
+  await new Promise((r) => setTimeout(r, Number(wait_ms)));
+  const boundaryAt = Date.now();
+  // The product's scan derives the episodes (0240's reader) and enqueues each closed one that holds a message of the person.
+  const counts = async () => {
+    const [episodes] = await c.emu.owner(`SELECT count(*)::int AS n, (count(*) FILTER (WHERE e.boundary_at <= clock_timestamp() AND e.user_turn_count > 0))::int AS closed,
+        (count(*) FILTER (WHERE e.boundary_at <= clock_timestamp() AND e.user_turn_count > 0 AND EXISTS (SELECT 1 FROM cognition_private.consolidation_work w
+          WHERE w.user_id = e.user_id AND w.scope_kind = 'EPISODE' AND w.scope_id = e.first_turn_id AND w.last_turn_id = e.last_turn_id)))::int AS offered
+      FROM cognition_private.conversation_episodes e WHERE e.user_id = $1 AND e.session_id = $2`, [user, sessionId]);
+    return { n: Number(episodes.n), closed: Number(episodes.closed), offered: Number(episodes.offered) };
+  };
+  let seen = await counts();
+  while (!(seen.closed > 0 && seen.offered === seen.closed) && Date.now() - boundaryAt < EPISODE_OFFER_CEILING_MS) {
+    await new Promise((r) => setTimeout(r, 1000));
+    seen = await counts();
+  }
+  const offerMs = Date.now() - boundaryAt;
+  const offeredByProduct = seen.closed > 0 && seen.offered === seen.closed;
+  if (!offeredByProduct) log(`${conversation}: the product's scan did not offer every closed episode within ${EPISODE_OFFER_CEILING_MS} ms`);
   const [work] = await c.emu.owner("SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.session_id = $2 AND w.scope_kind = 'EPISODE'", [user, sessionId]);
   const settleMs = await waitSettled(c.emu, user, `${conversation}/episode`);
-  return { conversation, waitedMs: Date.now() - t0 - settleMs, settleMs, episodes: Number(episodes.n), closedEpisodes: Number(episodes.closed), episodeWork: Number(work.n) };
+  return { conversation, waitedMs: Date.now() - t0 - settleMs, offerMs, offeredByProduct, settleMs, episodes: seen.n, closedEpisodes: seen.closed, episodeWork: Number(work.n) };
 }
 
 // ------------------------------------------------------------------------------------------------ what was understood
@@ -552,7 +571,7 @@ async function main(): Promise<void> {
     profileEnforcement: { captureComposed: c.captureComposed, violations },
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
-    ...(silence !== null ? { episodeClose: { how: 'REAL_SILENCE_THEN_APPLICATION_OFFER', ...silence, silenceSetByHarness: EPISODE_SILENCE_MS !== null, conversations: episodeCloses } } : {}),
+    ...(silence !== null ? { episodeClose: { how: 'REAL_SILENCE_THEN_PRODUCT_SCAN', ...silence, silenceSetByHarness: EPISODE_SILENCE_MS !== null, conversations: episodeCloses } } : {}),
     turns: turns.length, replayed, failedTurns: turns.length - replayed, skippedSpoken, voiceNotes, callTurnsAsWritten: approx(CALL_AS_WRITTEN),
     callTurns: { total: callRecs.length, [CALL_AS_WRITTEN]: approx(CALL_AS_WRITTEN), [CALL_AS_HEARD]: approx(CALL_AS_HEARD), [CALL_AS_HEARD_NO_MAP]: approx(CALL_AS_HEARD_NO_MAP), asWrittenReasons },
     callTurnsWithRecogniserConfidence: approx(CALL_AS_HEARD), hearing,

@@ -63,7 +63,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
-import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
+import { assertForegroundProviderBudget, enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { CommitmentRejectedError, type CommitConversationUnitsRequest, type CommittedConversationUnitEventRow } from '../conversation-unit/conversation-unit.types';
@@ -138,6 +138,7 @@ import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, diagnosticCodes, semanticF
 // and the atomic commit keep their guarantees.
 import { interpretationJudges } from '../interpretation/interpretation-judges';
 import { cognitiveOutcomeOf, isOwed } from '../interpretation/interpretation-outcome';
+import { loadInterpretationBrainConfig } from '../interpretation/interpretation-provider.config';
 import type { InterpretationContextInput, InterpretationRuntime, InterpretedItem } from '../interpretation/interpretation-runtime';
 import { compareWithLegacy, interpretationKnowledge, type LegacyUnitDecision } from '../interpretation/interpretation-shadow';
 import type { ValidatedSignalSubject } from '../interpretation/interpretation-validator';
@@ -278,6 +279,26 @@ export interface SemanticEstablishmentWiring {
    * (0235; LEGACY for everyone until an operator changes it) decides - see `DiagnosticNotes.use`.
    */
   readonly interpretation?: InterpretationRuntime;
+  /**
+   * ISR-01 Stage 2 (P-2): the longest ONE interpretation can take (its provider timeout, asked at most twice). Inside a
+   * request (the exceptional inline path of `establish`) an interpretation is asked only while that much of the request's
+   * foreground deadline is left; otherwise it is not asked at all and the exchange is handed to the durable order, owed.
+   * Absent (unit tests): only a deadline that has already passed refuses. Inert outside a request (the analysis worker).
+   */
+  readonly interpretationWorstCaseMs?: () => number;
+}
+
+/**
+ * ISR-01 Stage 2 (P-2): one interpretation is ONE model call with ONE possible re-ask (InterpretationRuntime.interpret) and
+ * no transport retry, so it ends within twice its configured timeout. Configuration that cannot be read answers the
+ * longest the configuration allows (60 s per call), never a shorter guess.
+ */
+export function interpretationWorstCaseMs(environment: NodeJS.ProcessEnv = process.env): number {
+  try {
+    return 2 * loadInterpretationBrainConfig(environment).timeoutMs;
+  } catch {
+    return 2 * 60_000;
+  }
 }
 
 /** S8B-05 CP3 (A1 §3): how long a text exchange's establishment waits for a shared background permit before deferring. */
@@ -338,6 +359,12 @@ export class ConversationSemanticEstablishmentService {
       // reply, PENDING. Anything else (already stored, not owned, refused, unavailable, OFF) continues inline below.
       const handedOff = await this.handOff(userId, userTurn, assistantTurn);
       if (handedOff) return { ...result, ...handedOff };
+      // ISR-01 Stage 2 (P-2): from here the request itself is the executor - the EXCEPTIONAL path (no worker in this
+      // process, or the order did not take the exchange). It is bounded by the request's foreground deadline for every
+      // judge: the four present ones through their guarded bindings (PROD-SEC-02), the unified interpretation through
+      // `interpret`, which is not even started unless it can END inside the deadline. Refused, nothing is asked and
+      // nothing is committed: the catch below hands this exchange, with every earlier unestablished one, oldest first, to
+      // the durable order (PENDING) - owed, never lost, never out of order, never with hindsight.
       // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
       // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
       // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
@@ -1089,6 +1116,9 @@ export class ConversationSemanticEstablishmentService {
   private async interpret(input: InterpretationContextInput): Promise<InterpretedItem> {
     const interpretation = this.wiring.interpretation;
     if (!interpretation) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+    // ISR-01 Stage 2 (P-2): inside a request, never past its foreground deadline (FOREGROUND_DEADLINE_EXHAUSTED: class
+    // DEFERRED - not a provider failure, not a paid attempt, not counted by the automatic hold). Inert in the worker.
+    assertForegroundProviderBudget(this.wiring.interpretationWorstCaseMs?.() ?? 0);
     try {
       return await interpretation.interpret(input);
     } catch (error) {

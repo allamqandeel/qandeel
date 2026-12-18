@@ -60,8 +60,9 @@ export interface RevisionWrite {
   readonly detached?: true;
   readonly basisRevisionId: string | null;
   readonly evidenceItemId: string;
-  readonly sessionId: string;
-  readonly sourceCuId: string;
+  /** The conversation anchor (0242 item 6). Absent for consolidation's own revisions (D-3). */
+  readonly sessionId?: string;
+  readonly sourceCuId?: string;
   readonly promptVersion: string;
   readonly model: string;
   readonly reasoningEffort: string;
@@ -75,6 +76,13 @@ export interface GroundedRevisionWrite {
   readonly item: EvidenceItemWrite;
   readonly statement: string | null;
   readonly revision: RevisionWrite;
+}
+
+/** One founding revision of a topic established at consolidation: the database sets its topic; it is never anchored in a conversation (D-3). */
+export interface TopicFoundingWrite {
+  readonly item: EvidenceItemWrite;
+  readonly statement: string | null;
+  readonly revision: Omit<RevisionWrite, 'threadId' | 'sessionId' | 'sourceCuId' | 'evidenceItemId'>;
 }
 
 export interface ReconciliationDecision {
@@ -101,6 +109,8 @@ export interface ConsolidationStore {
   decideReconciliation(userId: string, itemId: string, claimToken: string, decision: ReconciliationDecision): Promise<WriteAnswer>;
   /** P-5: an open matter, written by the two EXISTING evidence writers (0238 item, 0270 statement). */
   recordOpenMatter(userId: string, item: EvidenceItemWrite, statement: string): Promise<WriteAnswer>;
+  /** D-2 / D-3 (0278): the topic of a discovered matter, its first name, gist and units, all or none, with no conversation anchor. */
+  establishTopic(userId: string, item: EvidenceItemWrite, statement: string, writes: readonly TopicFoundingWrite[]): Promise<WriteAnswer>;
   settle(work: ConsolidationWork, claimToken: string, outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null): Promise<string>;
 }
 
@@ -231,6 +241,14 @@ export class ConsolidationRepository implements ConsolidationStore {
    * the queue (OPEN) and what ended, including the two ends the reconsideration gives (SUPERSEDED, UNRESOLVED). Content-
    * free counts: nothing ends unseen. An answer that cannot be read is no rows.
    */
+  async establishTopic(userId: string, item: EvidenceItemWrite, statement: string, writes: readonly TopicFoundingWrite[]): Promise<WriteAnswer> {
+    const { subjectId: _derived, ...founding } = itemPayload(item) as Record<string, unknown>;
+    return answerOf(await this.serviceApi.rpc<unknown>('server_establish_consolidated_topic_v1', {
+      p_user_id: userId, p_item: founding, p_statement: statement,
+      p_writes: writes.map((write) => { const { subjectId: _topic, ...payload } = itemPayload(write.item) as Record<string, unknown>; return { item: payload, statement: write.statement, revision: write.revision }; }),
+    }));
+  }
+
   async recordOpenMatter(userId: string, item: EvidenceItemWrite, statement: string): Promise<WriteAnswer> {
     const answer = answerOf(await this.serviceApi.rpc<unknown>('server_record_evidence_item_v1', { p_user_id: userId, p_item: itemPayload(item) }));
     if (answer.outcome !== 'APPLIED') return answer;

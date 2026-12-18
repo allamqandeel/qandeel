@@ -24,7 +24,7 @@ import { FakeThreadContinuityProvider } from '../thread-lifecycle/fake-thread-co
 import type { ThreadContinuityBinding } from '../thread-lifecycle/thread-continuity-binding';
 import type { ThreadContinuityProvider, ThreadContinuityResolutionProposal } from '../thread-lifecycle/thread-continuity-provider.types';
 import type { ThreadIdentityDossier } from '../thread-lifecycle/thread-continuity.types';
-import { ConversationSemanticEstablishmentService } from './conversation-semantic-establishment.service';
+import { ConversationSemanticEstablishmentService, interpretationWorstCaseMs, type SemanticEstablishmentWiring } from './conversation-semantic-establishment.service';
 import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import type { ConversationSemanticRuntimeBoundary } from './conversation-semantic-runtime.repository';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
@@ -2137,7 +2137,7 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
       enqueueConsolidation: jest.fn(async (_userId: string, _sessionId: string, _triggers: readonly unknown[]) => undefined),
     };
   }
-  function stage2(options: { evidence?: string; interpretation?: ReturnType<typeof fakeInterpretation>; writer?: boolean; permits?: BackgroundPermitGate; harness?: Partial<Harness> } = {}) {
+  function stage2(options: { evidence?: string; interpretation?: ReturnType<typeof fakeInterpretation>; writer?: boolean; permits?: BackgroundPermitGate; harness?: Partial<Harness>; wiring?: SemanticEstablishmentWiring } = {}) {
     const h = harness(options.harness);
     const diagnostics: Diagnostics[] = [];
     const understood: Understood[] = [];
@@ -2161,9 +2161,9 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     const continuity = FakeThreadContinuityProvider.nominatingAll(DISTINCT);
     const factories = { focus: jest.fn(() => focusBinding(focus)), thread: jest.fn(() => threadBinding(threadProvider)), continuity: jest.fn(() => continuityBinding(continuity)) };
     const service = new ConversationSemanticEstablishmentService(boundary, () => segmentationBinding(segmentation), factories.focus, factories.thread, factories.continuity,
-      options.permits, options.interpretation === undefined ? {} : { interpretation: options.interpretation as unknown as InterpretationRuntime });
+      options.permits, options.interpretation === undefined ? {} : { interpretation: options.interpretation as unknown as InterpretationRuntime, ...options.wiring });
     const judges = () => [focus.requests.length, threadProvider.requests.length, continuity.screeningRequests.length, continuity.resolutionRequests.length];
-    return { service, h, diagnostics, understood, halfCommits, segmentation, focus, factories, judges, interpretation: options.interpretation };
+    return { service, h, boundary, diagnostics, understood, halfCommits, segmentation, focus, factories, judges, interpretation: options.interpretation };
   }
   const run = (b: ReturnType<typeof stage2>, options: Parameters<ConversationSemanticEstablishmentService['establishExchange']>[3] = {}) =>
     b.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1, ...options });
@@ -2445,5 +2445,109 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(interpretation.interpret).toHaveBeenCalledTimes(2);
     expect(interpretation.interpret.mock.calls[1][0].priorContext.priorCus).toHaveLength(1);
     expect(b.judges()).toEqual([0, 0, 0, 0]);
+  });
+
+  // ISR-01 Stage 2 (P-2, Product Owner 2026-12-18): the exceptional inline path of `establish` (the hand-off to the durable
+  // order is OFF, or did not land) never carries the request past its foreground deadline for the unified interpretation.
+  describe('P-2: an interpretation asked inside a request must be able to end inside the request\'s foreground deadline', () => {
+    type Recovery = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['enqueueTextExchangeRecovery']>>[0];
+    const DEADLINE = 90_000;
+    const WORST = 60_000; // 2 x the 30 s default: one call and its one re-ask
+    function inline(options: { use?: Use; handOff?: boolean; order?: 'ENQUEUED' | 'IN_PROGRESS'; elapsedMs?: number; interpretationTakesMs?: number } = {}) {
+      const clock = { now: 0 };
+      const answering = fakeInterpretation('ACTIVE');
+      const interpretation = fakeInterpretation(options.use ?? 'ACTIVE', async (input) => { clock.now += options.interpretationTakesMs ?? 0; return answering.interpret(input); });
+      const b = stage2({ evidence: (options.use ?? 'ACTIVE') === 'ACTIVE' ? 'DISCARD_LEGACY_WRITER_STOPPED' : 'PROCEED', interpretation,
+        wiring: { handOffToAnalysisOrder: options.handOff === true, interpretationWorstCaseMs: () => WORST } });
+      const requests: Recovery[] = [];
+      b.boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => 'NOT_DEFERRED' as const);
+      b.boundary.readUnanalysedWrittenExchanges = jest.fn(async () => []);
+      b.boundary.enqueueTextExchangeRecovery = jest.fn(async (request: Recovery) => { requests.push(request); return options.order ?? 'ENQUEUED'; });
+      const gate = workGate('GRANTED');
+      // The reply's generation took this exchange's work lease, and `elapsedMs` of the request, before the semantic phase.
+      const establish = () => runForegroundTurnWork(gate, DEADLINE, async () => { await enterForegroundTurnWork(SESSION, USER_TURN); clock.now = options.elapsedMs ?? 0; return b.service.establish(USER, exchange); }, () => clock.now);
+      return { ...b, interpretation, requests, establish, clock };
+    }
+    const owed = (b: ReturnType<typeof inline>) => b.diagnostics.map((entry) => [entry.sourceTurnId, entry.outcome, entry.failureClass]);
+
+    it('no worker in this process, time left: the interpretation runs inline exactly as before (COMPLETED, nothing enqueued)', async () => {
+      const b = inline({ elapsedMs: DEADLINE - WORST - 1 });
+      const result = await b.establish();
+      expect(result.semanticEstablishment).toBe('COMPLETED');
+      expect(result.temporal).toBeDefined();
+      expect(b.interpretation.interpret).toHaveBeenCalledTimes(1);
+      expect(b.h.commitRequests).toHaveLength(1);
+      expect(b.requests).toEqual([]);
+    });
+
+    it('no worker in this process, too little time left: the interpretation is NOT asked; the exchange is owed to the durable order and the reply returns PENDING', async () => {
+      const b = inline({ elapsedMs: DEADLINE - WORST });
+      const result = await b.establish();
+      expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
+      expect(b.interpretation.interpret).not.toHaveBeenCalled();
+      expect(b.judges()).toEqual([0, 0, 0, 0]);
+      expect(b.h.commitRequests).toEqual([]);
+      // Preserved, not lost: ONE durable enqueue under the request's own lease; recorded as a deferral, never as a failure
+      // of the provider (no paid attempt, nothing counted by the automatic hold, no provider-free completion).
+      expect(b.requests).toEqual([{ userId: USER, sessionId: SESSION, userTurnId: USER_TURN, assistantTurnId: ASSISTANT_TURN, ownWorkLeaseId: 'lease-semantic' }]);
+      expect(owed(b)).toEqual([[USER_TURN, 'FAILED', 'DEFERRED'], [USER_TURN, 'DEFERRED', null]]);
+      expect(b.interpretation.recordFailure).not.toHaveBeenCalled();
+      expect(b.interpretation.recordOutcome).not.toHaveBeenCalled();
+    });
+
+    it('an earlier unanalysed exchange used the time: it is established first, in order; this one is not asked and joins the order (no chain of waits)', async () => {
+      const EARLIER_USER = '99999999-9999-4999-8999-999999999981';
+      const earlier = { userTurn: turn({ id: EARLIER_USER }), assistantTurn: turn({ id: '99999999-9999-4999-8999-999999999982', role: 'ASSISTANT', content: ASSISTANT_CONTENT, source_turn_id: EARLIER_USER }), stranded: false };
+      const b = inline({ elapsedMs: 5_000, interpretationTakesMs: 40_000 });
+      b.boundary.readUnanalysedWrittenExchanges = jest.fn(async () => [earlier]);
+      const result = await b.establish();
+      expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
+      expect(b.interpretation.interpret).toHaveBeenCalledTimes(1);
+      expect(b.interpretation.interpret.mock.calls[0][0]).toMatchObject({ sourceTurnId: EARLIER_USER });
+      expect(b.h.commitRequests.map((request) => request.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER)]);
+      expect(b.requests.map((request) => request.userTurnId)).toEqual([USER_TURN]);
+      // The request stopped at 45 s, inside its deadline - it did not wait for a second interpretation.
+      expect(b.clock.now).toBe(45_000);
+    });
+
+    it('the hand-off did not land (IN_PROGRESS) and too little time is left: nothing is asked, nothing is stated falsely - the existing retryable unavailability', async () => {
+      const b = inline({ handOff: true, order: 'IN_PROGRESS', elapsedMs: DEADLINE - WORST });
+      await expect(b.establish()).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(b.interpretation.interpret).not.toHaveBeenCalled();
+      expect(b.h.commitRequests).toEqual([]);
+      expect(b.requests).toHaveLength(2);
+    });
+
+    it('the default path is untouched: the hand-off lands, PENDING at once, and no interpretation is asked whatever time is left', async () => {
+      for (const elapsedMs of [0, DEADLINE - WORST, DEADLINE + 1]) {
+        const b = inline({ handOff: true, elapsedMs });
+        expect(await b.establish()).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
+        expect(b.interpretation.interpret).not.toHaveBeenCalled();
+        expect(b.requests).toHaveLength(1);
+      }
+    });
+
+    it('a LEGACY person is not touched by the interpretation\'s reserve: the present judges run inline late in the request, as before', async () => {
+      const b = inline({ use: 'LEGACY', elapsedMs: DEADLINE - 1 });
+      const result = await b.establish();
+      expect(result.semanticEstablishment).toBe('COMPLETED');
+      expect(b.interpretation.interpret).not.toHaveBeenCalled();
+      expect(b.judges()[0]).toBeGreaterThan(0);
+      expect(b.requests).toEqual([]);
+    });
+
+    it('outside a request (the analysis worker) the reserve is inert: the interpretation is asked', async () => {
+      const b = inline();
+      await run(b);
+      expect(b.interpretation.interpret).toHaveBeenCalledTimes(1);
+    });
+
+    it('the worst case is twice the configured timeout (one call, one re-ask); unreadable configuration answers the longest allowed', () => {
+      const brain = { MODEL_PROVIDER: 'deepseek', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k' };
+      expect(interpretationWorstCaseMs(brain)).toBe(60_000);
+      expect(interpretationWorstCaseMs({ ...brain, INTERPRETATION_TIMEOUT_MS: '20000' })).toBe(40_000);
+      expect(interpretationWorstCaseMs({})).toBe(120_000);
+      expect(interpretationWorstCaseMs({ ...brain, INTERPRETATION_TIMEOUT_MS: 'soon' })).toBe(120_000);
+    });
   });
 });

@@ -282,7 +282,12 @@ async function catalogue(report) {
       // a reconciliation item COUNTS the ledger revisions of the topics it names (a number, never content; internal, no
       // application role executes it). No present reader is re-pointed by it.
       ...((await rows("SELECT to_regprocedure('cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)'] : [])].sort(),
+        ? ['cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 focused completion (0278, 2026-12-18; a declared re-anchor): the erasure expansion reads
+      // the ledger's re-attributions to JUDGE a topic that has no founding conversation where its units are erased (ids only;
+      // internal). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);

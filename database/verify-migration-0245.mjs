@@ -208,7 +208,11 @@ const APP_ALLOWED = ['apps/api/src/conversation/conversation-episode.repository.
   // its spec and its module only - "no consumer before WP2.2"). WP2.2 is the episodes' first consumer: the interpretation
   // runtime reads the conversation's CLOSED episodes only to OFFER each one, once, for consolidation (0271's idempotent
   // enqueue). It forms, names, ends and splits no topic from an episode, and the catalogue half of S1 is unchanged.
-  'apps/api/src/interpretation/interpretation-runtime.ts', 'apps/api/src/interpretation/interpretation-runtime.spec.ts'];
+  'apps/api/src/interpretation/interpretation-runtime.ts', 'apps/api/src/interpretation/interpretation-runtime.spec.ts',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (D-4, 2026-12-18; a declared re-anchor): the same
+  // offer, made by the consolidation worker's own scan for a conversation that ended without another message. It reads the
+  // CLOSED episodes through the same reader only to offer each one, once; it forms, names, ends and splits no topic.
+  'apps/api/src/interpretation/consolidation/episode-boundary-offer.ts', 'apps/api/src/interpretation/consolidation/episode-boundary-offer.spec.ts'];
 function walk(dir, out = []) {
   let names;
   try { names = readdirSync(dir); } catch { return out; }

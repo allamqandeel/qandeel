@@ -17,6 +17,7 @@ import { BACKGROUND_PERMIT_GATE } from './call-analysis-worker.host';
 import { brainConsolidationBinding } from '../interpretation/consolidation/consolidation-binding';
 import { ConsolidationRepository } from '../interpretation/consolidation/consolidation.repository';
 import { ConsolidationWorker } from '../interpretation/consolidation/consolidation.worker';
+import { offerEndedEpisodes } from '../interpretation/consolidation/episode-boundary-offer';
 
 /** ON only where it is explicitly switched on, and never in a test process. */
 export function consolidationWorkerEnabled(environment: NodeJS.ProcessEnv = process.env): boolean {
@@ -41,6 +42,8 @@ export class ConsolidationWorkerHost implements OnModuleInit, OnModuleDestroy {
       permits: this.permits,
       // Lazy: the adapter and its credential are read on the first claimed row, never here.
       createBinding: brainConsolidationBinding(process.env, productionAiProviderCallAccounting()),
+      // D-4: an episode that ended with no further message is offered by this worker's own scan.
+      offerEndedEpisodes: () => offerEndedEpisodes(this.serviceApi),
     });
     this.worker.start();
   }

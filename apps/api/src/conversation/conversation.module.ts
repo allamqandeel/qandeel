@@ -51,7 +51,7 @@ import { brainThreadEstablishmentBinding, type ThreadEstablishmentBindingFactory
 import { brainThreadContinuityBinding, type ThreadContinuityBindingFactory } from '../thread-lifecycle/thread-continuity-binding';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { withRetryReplay } from '../model-router/retry-replay-brain-client';
-import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
+import { ConversationSemanticEstablishmentService, interpretationWorstCaseMs } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
 import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost, callAnalysisWorkerEnabled } from '../live-analysis/call-analysis-worker.host';
 import { ConsolidationWorkerHost } from '../live-analysis/consolidation-worker.host';
@@ -214,7 +214,8 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
         // ISR-01 Stage 2 (WP2.1): the unified interpretation is composed here and acts only for a person whose
         // INTERPRETATION activation mode an operator set to SHADOW or ACTIVE (0235); everyone is LEGACY today.
       ) => new ConversationSemanticEstablishmentService(repository, segmentation, focus, thread, continuity, permits,
-        { handOffToAnalysisOrder: callAnalysisWorkerEnabled(), interpretation }),
+        // ISR-01 Stage 2 (P-2): an interpretation asked inside a request must be able to end inside its foreground deadline.
+        { handOffToAnalysisOrder: callAnalysisWorkerEnabled(), interpretation, interpretationWorstCaseMs: () => interpretationWorstCaseMs(process.env) }),
       inject: [
         ConversationSemanticRuntimeRepository,
         CU_SEGMENTATION_BINDING_FACTORY,

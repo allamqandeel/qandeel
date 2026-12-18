@@ -1956,6 +1956,11 @@ jobs:
       # conversation) and the Memories whose ids retrieval found; modes, consent, bar and deletion respected; one negative control.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 2 semantic completion (0277) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:stage2-semantic-completion
+      # INTEL-SEMANTIC-REVIEW-01 Stage 2 focused completion (0278, D-2 / D-3 / D-4 / P-4): a discovered matter becomes a topic
+      # at the consolidation instant with no hindsight in any conversation's history; governed erasure judges it; the earlier
+      # context is supplied by relevance; an ended conversation is offered to consolidation once; one negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 2 focused completion (0278) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-focused-completion
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

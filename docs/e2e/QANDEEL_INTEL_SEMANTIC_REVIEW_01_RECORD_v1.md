@@ -1,7 +1,7 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 2 SEMANTIC COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2f; P-1 … P-6, migration 0277, USD 0.00; free proofs only, effect unproven until a paid re-evaluation; D-3 / D-4 / D-5 / D-7 owed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 TARGETED RE-EVALUATION COMPLETED (2026-12-18; §2e; integrated discovery 9 of 10, one duplicate, longitudinal 3 of 4; semantic acceptance pending with the Product Owner) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0278`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Status:** `ARC 1 STAGE 2 FOCUSED COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2g; consolidation establishes a discovered topic without hindsight, automatic episode consolidation, capture and inline recovery, relevance-bounded earlier context; migration 0278; D-2 / D-3 / D-4 delivered, D-5 backfill verified present, D-7 preserved; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 SEMANTIC COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2f; P-1 … P-6, migration 0277, USD 0.00; free proofs only, effect unproven until a paid re-evaluation; D-3 / D-4 / D-5 / D-7 owed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 TARGETED RE-EVALUATION COMPLETED (2026-12-18; §2e; integrated discovery 9 of 10, one duplicate, longitudinal 3 of 4; semantic acceptance pending with the Product Owner) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0278`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
 **Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
 by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
 `d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
@@ -432,6 +432,55 @@ Ready after one commit and a fresh free preflight of the exact command (head and
 `isr_tpl_s3y` (277 migrations). Remaining authorized budget: USD 0.6025 of the 1.50 evaluation cap, USD 8.5790 of the
 30.00 cumulative cap. Call cases should be compared only with runs made after P-6.
 
+## 2g. Stage 2 focused completion (2026-12-18; the Product Owner's "Stage 2 Focused Completion")
+
+**Authority.** The Product Owner's directive "Stage 2 Focused Completion": the work at `85c57612` accepted for engineering
+review, not semantic acceptance; five narrowly scoped deficiencies to address before a paid re-evaluation inside the
+remaining USD 0.6025; no Step B, holdout, push, CI, merge, activation or Stage 3. Everyone stays `LEGACY`.
+
+### What changed (migration `0278`; next free `0279`)
+
+| Item | What | Where |
+|---|---|---|
+| 1 · P-5 / D-2 / D-3 | **Consolidation establishes a discovered topic without another mention.** A matter the consolidation judges a topic (`establish`, a name; prompt `isr-01-consolidation-v4`) is created by `server_establish_consolidated_topic_v1` through the canonical identity and the one placement engine of 0068, in the **origin-detached** state 0256 made lawful: no founding conversation, no establishment event, a Home, an identity dossier from the person's own references (0070 requires one of every topic), and its name, gist and attributions as **unanchored** ledger revisions. So the current understanding evolves after the conversation closed, and no position that conversation had reached shows the topic (D-3). Consolidation's own revisions are unanchored for the same reason. All-or-none; a refusal leaves the matter open. Governed erasure judges such a topic by the conversations its units belong to. | `0278` §1–2; `consolidation.worker.ts`, `consolidation.repository.ts`, `consolidation-validator.ts`, `brain-consolidation.provider.ts` |
+| 2 · P-1 | A capture timeout is an ordinary interruption recovered by the existing owed-work path (0224 / 0230): at most four requests, fixed 30 s spacing, then quarantine at `UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED`. No human step, no endless retry, nothing lost silently. | `post-response-intelligence-dispatcher.service.ts` |
+| 3 · P-2 | The exceptional inline analysis reserves its own time inside the foreground deadline; when the reserve is not there it does not start: the evidence is kept and the analysis is recovered durably (`FOREGROUND_DEADLINE_EXHAUSTED` → deferred → pending). | `foreground-turn-work.ts`, `conversation-semantic-establishment.service.ts` |
+| 4 · P-4 | The reading is shown an open matter of **this** conversation always, and one of another conversation only when the unified retrieval found a Memory resting on a turn it was told in. No age cutoff, no count. | `0278` §3 |
+| 5 · D-4 | The product offers an ended episode by itself: the consolidation worker's scan asks `server_consolidation_ended_conversations_v1` at most every 30 s and enqueues each closed episode once. The harness no longer stands in for it. | `0278` §4; `episode-boundary-offer.ts`, `consolidation-worker.host.ts` |
+
+### End-to-end proof (free)
+
+`scripts/intel-semantic-review-01/isr-stage2-discovery.mjs` (synthetic case and fixture of the same name): one run of the
+real composition in which the live reading misses a matter, the person never writes again, the product's scan offers the
+episode after the real silence, the consolidation establishes the topic, and a later conversation is analysed with it as
+an existing topic. **8 of 8**: the topic exists with Home and dossier, is origin-detached with only unanchored revisions,
+both units are on it now, and at the last position the closed conversation reached they are on no topic and it has no
+name. The first attempt of this run found a real defect the component tests had not: without an identity dossier the
+frozen chain refused every later analysis of the person (`INCOMPLETE_PRIOR_THREAD_HISTORY`); corrected in `0278` and
+asserted by its verifier.
+
+### Verification (free, targeted, once)
+
+`verify-migration-0278` 10 of 10 (establishment, no hindsight, all-or-none, modes, erasure, relevance, episode boundary,
+negative control, validation); the affected earlier verifiers pass at level 278 with declared re-anchors (0194, 0195,
+0196, 0207, 0241, 0242, 0245, 0270, 0277; the Thread-substrate contract test pins 0278's exact reach: three INSERTs, no
+table change, no update or delete, no establishment event); interpretation, dispatcher and establishment suites pass;
+type check clean. D-5: the `0276` backfill exists, is idempotent and is verified (8 of 8); nothing was duplicated. D-7
+untouched.
+
+### Limits and open decisions
+
+- P-2 residual: an inline analysis that starts in time can still hold the reply for up to its own limit; it is the rare
+  path (worker absent, or work already in progress).
+- P-4: open matters are not an indexed retrieval kind; relevance across conversations rests on a found Memory of the same
+  turn. A matter with no Memory is found only in its own conversation, or by consolidation.
+- D-4 offers only conversations whose last unit is at or after the person's activation (no backfill of older ones): a
+  conservative choice for the Product Owner to confirm. The scan's cost grows with activated persons.
+- Erasure now re-judges an origin-detached topic kept by an earlier deletion when a later deletion removes a conversation
+  that still tells it: an extension of behaviour, stated.
+- A consolidated topic needs at least one resolved reference of the person in its units for its dossier; without one it
+  is refused and the matter stays open.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -478,6 +527,7 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 
 ## 4. Change log
 
+- 2026-12-18 — **Stage 2 focused completion** (§2g; the Product Owner's "Stage 2 Focused Completion"): consolidation establishes a discovered topic through the establishment authority with no further mention and no hindsight (`0278`, origin-detached, unanchored revisions, identity dossier); automatic episode consolidation by the product's own scan (D-4); capture timeouts recovered by the existing owed-work path; the inline analysis never starts without its reserve; earlier open matters shown by relevance. Free end-to-end proof 8 of 8. Next free migration `0279`.
 - 2026-12-18 — **Stage 2 semantic completion** (§2f; the Product Owner's "Stage 2 Semantic Completion"; USD 0.00): P-1 capture limit 15 s and no futile identical retries; P-2 interpretation limit 30 s; P-3 strands that are one matter read together; P-4 open matters and retrieval-found Memories shown to the reading (`0277`, one read function); P-5 consolidation recognises matters outside every topic through the existing evidence writers, the topic being established by the existing authority at the person's next unit about it; P-6 genuine word confidence reaches the product in the evaluation replay. Controlled amendment: evidence sufficiency is a judgement of meaning, not a count of units. Limit stated: a matter never mentioned again does not become a topic. D-3 / D-4 / D-5 / D-7 owed. Effect unproven until a paid re-evaluation; Stage 2 not closed; nothing pushed.
 
 - 2026-12-18 — **Stage 2 remaining failures, free root-cause investigation** (existing records only; USD 0.00; no code): the misses in `ad-067` and `ld-01` are evidence split across strands and conversations (D-1), unrecovered because of D-2; the `ad-060` duplicate is a mis-heard name read without a hearing-doubt mark (call turns are replayed as text); none was caused by a timeout. The Memory capture's 8 s limit cuts off its normal latency (5.0 s median, 7.4 s at the 90th percentile) and identical requests are re-sent up to four times. Proposals P-1 … P-6 are with the Product Owner; nothing implemented.

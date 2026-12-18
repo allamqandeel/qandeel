@@ -251,7 +251,7 @@ describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)
 
   it('keeps ONE sufficient statement of the person as an open matter: meaning, not a count of units', () => {
     const result = valid(validateConsolidation(proposal({ openMatters: [matter('بيفكر يفتح ورشة نجارة.', 'U1')] }), OPEN_REQUEST));
-    expect(result.openMatters).toEqual([{ gist: 'بيفكر يفتح ورشة نجارة.', evidenceRefs: [{ cuId: 'cu-1', speaker: 'USER', owner: 'STATED', sessionId: SESSION }] }]);
+    expect(result.openMatters).toEqual([{ gist: 'بيفكر يفتح ورشة نجارة.', evidenceRefs: [{ cuId: 'cu-1', speaker: 'USER', owner: 'STATED', sessionId: SESSION }], establish: null }]);
     expect(result.revisions).toEqual([]);
     expect(result.rejections).toEqual([]);
   });

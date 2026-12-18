@@ -8517,6 +8517,23 @@ Completion"; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2f; l
   interpretation (worst case 60 s). Both are to be settled before activation.
 - **Effect unproven** until a paid re-evaluation; the item stays `DEFERRED — OWNED`.
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 focused completion (2026-12-18, the Product Owner's "Stage 2 Focused
+Completion"; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2g; migration `0278`; local, not pushed):*
+
+- **(g) Answered:** a matter the consolidation judges a topic is established through the establishment authority with no
+  further mention, in the origin-detached state and with unanchored revisions, so no position a closed conversation
+  reached shows it (D-2 / D-3). Proven end to end, free.
+- **(i) Answered (D-4):** the product offers an ended episode by itself. **Open for the Product Owner:** conversations
+  that ended before the person's activation are not offered (no backfill); the scan's cost grows with activated persons.
+- **Capture time-out: answered** through the existing automatic recovery (at most four requests, then quarantine).
+- **Inline interpretation: answered in part:** it does not start without its reserve inside the foreground deadline and
+  is then recovered durably. **Still open:** one that starts in time can hold the reply for up to its own limit.
+- **New, open:** earlier open matters are shown across conversations only through a found Memory of the same turn (open
+  matters are not an indexed retrieval kind); a consolidated topic needs a resolved reference of the person for its
+  identity dossier, otherwise the matter stays open; governed erasure now re-judges a detached topic an earlier
+  deletion kept.
+- D-5: the `0276` backfill is present and verified; D-7 preserved. The item stays `DEFERRED — OWNED`.
+
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 
 - **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block

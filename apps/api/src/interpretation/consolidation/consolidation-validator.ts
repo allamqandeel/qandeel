@@ -52,7 +52,12 @@ export type ConsolidationRevision =
       readonly threadId: string | null; readonly evidenceRefs: readonly ConsolidationEvidenceRef[] };
 
 /** P-5: a matter consolidation recognised outside every topic; it rests on the person's own, clearly heard words. */
-export interface ValidatedOpenMatter { readonly gist: string; readonly evidenceRefs: readonly ConsolidationEvidenceRef[] }
+export interface ValidatedOpenMatter {
+  readonly gist: string;
+  readonly evidenceRefs: readonly ConsolidationEvidenceRef[];
+  /** D-2: consolidation judges the matter a topic already; null: it is kept as an open matter only. */
+  readonly establish: { readonly name: string } | null;
+}
 
 export type ValidatedConsolidation =
   | {
@@ -203,7 +208,11 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     if (gist === null) { reject('OPEN_MATTER', ref, 'GIST_UNUSABLE'); continue; }
     if (checkSensitiveInference([gist], personWords).outcome === 'REJECTED') { reject('OPEN_MATTER', ref, 'GIST_SENSITIVE_NOT_STATED'); continue; }
     for (const item of evidence) told.add(item.unit.ref);
-    openMatters.push({ gist, evidenceRefs: publicRefs(evidence) });
+    // D-2: a topic needs a usable name that states nothing sensitive the person did not; without one the matter stays open.
+    const named = entry.establish === true ? statementOf(entry.name, MAX_INTERPRETATION_NAME_CHARS) : null;
+    const establish = named !== null && checkSensitiveInference([named], personWords).outcome !== 'REJECTED' ? { name: named } : null;
+    if (entry.establish === true && establish === null) reject('OPEN_MATTER', ref, 'NAME_UNUSABLE');
+    openMatters.push({ gist, evidenceRefs: publicRefs(evidence), establish });
   }
 
   let revisions: ConsolidationRevision[] = [...reattributions, ...statements];

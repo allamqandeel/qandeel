@@ -51,6 +51,7 @@ function harness(options: { work?: ConsolidationWork | null; scope?: Consolidati
     recordGroundedRevision: jest.fn().mockResolvedValue(APPLIED),
     decideReconciliation: jest.fn().mockResolvedValue(APPLIED),
     recordOpenMatter: jest.fn().mockResolvedValue(APPLIED),
+    establishTopic: jest.fn().mockResolvedValue(APPLIED),
     settle: jest.fn(async (_work: ConsolidationWork, _token: string, outcome: string) => outcome),
   };
   const gate = { begin: jest.fn().mockResolvedValue({ permitted: true, consentState: 'GRANTED', epoch: 4 }) };
@@ -174,7 +175,7 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     // Only a gist carries a statement, and it travels WITH its item and revision: never a separate write.
     expect([name.statement, gist.statement]).toEqual([null, 'بيذاكر ألماني كل يوم عشان امتحان مارس.']);
     expect(name.revision).toMatchObject({ kind: 'NAME', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: T_GERMAN, nameText: 'امتحان الألماني', basisRevisionId: 'head-german',
-      evidenceItemId: name.item.itemId, sessionId: SESSION, sourceCuId: 'cu-1', promptVersion: 'isr-01-consolidation-v3', model: 'fake-model', reasoningEffort: 'medium' });
+      evidenceItemId: name.item.itemId, promptVersion: 'isr-01-consolidation-v3', model: 'fake-model', reasoningEffort: 'medium' });
     expect(gist.revision).toMatchObject({ kind: 'GIST', basisRevisionId: name.revision.revisionId, evidenceItemId: gist.item.itemId });
     expect(gist.revision).not.toHaveProperty('nameText');
     expect(gist.revision).not.toHaveProperty('detached');
@@ -189,7 +190,7 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     expect(h.store.readHeads.mock.calls).toEqual([[USER, SESSION]]);
     const [write] = writes(h);
     expect(write.item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'UNIT_ATTRIBUTION', subjectId: T_WORK, sourceCuId: 'cu-2', references: [{ cuId: 'cu-2', owner: 'STATED' }] });
-    expect(write.revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'CONSOLIDATION', threadId: T_WORK, subjectCuId: 'cu-2', basisRevisionId: 'head-work', sourceCuId: 'cu-2' });
+    expect(write.revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'CONSOLIDATION', threadId: T_WORK, subjectCuId: 'cu-2', basisRevisionId: 'head-work' });
     expect(write.revision).not.toHaveProperty('detached');
     expect(write.statement).toBeNull();
   });
@@ -223,7 +224,7 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     const h = harness({ answer: NAME_AND_GIST });
     h.store.recordGroundedRevision.mockResolvedValueOnce(APPLIED).mockResolvedValueOnce({ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' });
     expect(await h.worker.processOne()).toMatchObject({ applied: 1, refused: ['REVISION_BASIS_STALE'] });
-    expect(Object.keys(h.store).sort()).toEqual(['claim', 'decideReconciliation', 'readHeads', 'readScope', 'recordGroundedRevision', 'recordOpenMatter', 'settle']);
+    expect(Object.keys(h.store).sort()).toEqual(['claim', 'decideReconciliation', 'establishTopic', 'readHeads', 'readScope', 'recordGroundedRevision', 'recordOpenMatter', 'settle']);
     expect(writes(h)[1]).toMatchObject({ statement: 'بيذاكر ألماني كل يوم عشان امتحان مارس.', revision: { kind: 'GIST' } });
   });
 
@@ -484,6 +485,7 @@ describe('ConsolidationWorker: open matters (Stage 2 semantic completion, P-5)',
     expect([userId, statement]).toEqual([USER, 'بيفكر يفتح ورشة نجارة.']);
     expect(item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'OPEN_MATTER', subjectId: null, sessionId: SESSION, sourceCuId: 'cu-1',
       promptVersion: 'isr-01-consolidation-v3', references: [{ cuId: 'cu-1', owner: 'STATED' }, { cuId: 'cu-2', owner: 'STATED' }] });
+    expect(h.store.establishTopic).not.toHaveBeenCalled();
     // the same matter, consolidated again, is the same item: nothing is recorded twice
     const again = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: ANSWER });
     await again.worker.processOne();
@@ -498,5 +500,58 @@ describe('ConsolidationWorker: open matters (Stage 2 semantic completion, P-5)',
     const told = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: ANSWER });
     told.store.recordOpenMatter.mockResolvedValue({ outcome: 'NO_CHANGE', reasonCode: null });
     expect(await told.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'UNDERSTOOD_NOTHING_NEW', applied: 0 });
+  });
+
+  // Focused completion (D-2 / D-3)
+  const TOPIC_ANSWER = { verdict: null, topics: [], reattributions: [], openMatters: [{ establish: true, name: 'ورشة النجارة', gist: 'بيفكر يفتح ورشة نجارة.',
+    evidence: [{ unit: 'U1', owner: 'STATED' }, { unit: 'U2', owner: 'STATED' }] }] } as ConsolidationProposal;
+
+  it('D-2: a matter judged a topic is established now - its name, its gist and its units in ledger order - and is not also kept as an open matter', async () => {
+    const h = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: TOPIC_ANSWER });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 1, refused: [] });
+    expect(h.store.recordOpenMatter).not.toHaveBeenCalled();
+    expect(h.store.establishTopic).toHaveBeenCalledTimes(1);
+    const [userId, item, statement, writes] = h.store.establishTopic.mock.calls[0];
+    expect([userId, statement]).toEqual([USER, 'بيفكر يفتح ورشة نجارة.']);
+    expect(item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_ESTABLISHMENT', subjectId: null, sourceCuId: 'cu-1' });
+    expect(writes.map((write: { revision: { kind: string } }) => write.revision.kind)).toEqual(['NAME', 'GIST', 'REATTRIBUTION', 'REATTRIBUTION']);
+    expect(writes[0].revision).toMatchObject({ nameText: 'ورشة النجارة', basisRevisionId: null, author: 'CONSOLIDATION' });
+    expect(writes[1]).toMatchObject({ statement: 'بيفكر يفتح ورشة نجارة.', revision: { basisRevisionId: writes[0].revision.revisionId } });
+    expect(writes[3].revision).toMatchObject({ subjectCuId: 'cu-2', basisRevisionId: writes[2].revision.revisionId });
+    // the same matter consolidated again is the same founding item: the database answers NO_CHANGE
+    const again = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: TOPIC_ANSWER });
+    await again.worker.processOne();
+    expect(again.store.establishTopic.mock.calls[0][1].itemId).toBe(item.itemId);
+  });
+
+  it('D-3: nothing consolidation writes is anchored inside a conversation', async () => {
+    const h = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: TOPIC_ANSWER });
+    await h.worker.processOne();
+    for (const write of h.store.establishTopic.mock.calls[0][3]) {
+      expect(write.revision).not.toHaveProperty('sessionId');
+      expect(write.revision).not.toHaveProperty('sourceCuId');
+      expect(write.revision).not.toHaveProperty('threadId');
+    }
+    const renamed = harness({ answer: NAME_AND_GIST });
+    await renamed.worker.processOne();
+    for (const write of writes(renamed)) {
+      expect(write.revision).not.toHaveProperty('sessionId');
+      expect(write.revision).not.toHaveProperty('sourceCuId');
+    }
+  });
+
+  it('D-2: a refused establishment leaves the matter kept as an open matter; a held one stays owed; without a usable name nothing is established', async () => {
+    const refused = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: TOPIC_ANSWER });
+    refused.store.establishTopic.mockResolvedValue({ outcome: 'REJECTED', reasonCode: 'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC' });
+    expect(await refused.worker.processOne()).toMatchObject({ settled: 'DONE', applied: 1, refused: ['ESTABLISHMENT_EVIDENCE_OF_A_TOPIC'] });
+    expect(refused.store.recordOpenMatter).toHaveBeenCalledTimes(1);
+    const held = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: TOPIC_ANSWER });
+    held.store.establishTopic.mockResolvedValue({ outcome: 'HELD_OWED', reasonCode: null });
+    expect(await held.worker.processOne()).toMatchObject({ settled: 'RETRY' });
+    expect(held.store.recordOpenMatter).not.toHaveBeenCalled();
+    const unnamed = harness({ work: OPEN_WORK, scope: OPEN_SCOPE, answer: { ...TOPIC_ANSWER, openMatters: [{ ...TOPIC_ANSWER.openMatters![0], name: null }] } as ConsolidationProposal });
+    expect(await unnamed.worker.processOne()).toMatchObject({ settled: 'DONE', refused: ['NAME_UNUSABLE'] });
+    expect(unnamed.store.establishTopic).not.toHaveBeenCalled();
+    expect(unnamed.store.recordOpenMatter).toHaveBeenCalledTimes(1);
   });
 });

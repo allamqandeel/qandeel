@@ -342,7 +342,11 @@ async function catalogue(report) {
     assert.equal(await count(`SELECT count(*) FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
         AND has_table_privilege(r.rolname, 'cognition_private.evidence_statements', 'SELECT,INSERT,UPDATE,DELETE')`), 0, 'no application role touches the statements');
     const setters = (await rows("SELECT p.proname FROM pg_proc p WHERE p.prosrc LIKE '%set_config(''qandeel.cognition_writer''%' ORDER BY 1")).map((r) => r.proname);
-    assert.deepEqual(setters, WRAPPED.map(([w]) => w).sort(), 'only the three wrappers set the marker');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (0278, 2026-12-18; declared; D-2): the establishment
+    // at the consolidation instant is the new chain's own writer of a topic and its Home, and sets the marker around those two
+    // inserts only (restored before anything else is written). 0236's fence still decides: only a person whose INTERPRETATION is ACTIVE.
+    const established = (await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok;
+    assert.deepEqual(setters, [...WRAPPED.map(([w]) => w), ...(established ? ['server_establish_consolidated_topic_v1'] : [])].sort(), 'only the three wrappers (and, from 0278, the consolidated establishment) set the marker');
     assert.equal((await one("SELECT coverage c FROM account_erasure_private.coverage_registry WHERE relation = 'cognition_private.evidence_statements'")).c, 'ACCOUNT_CASCADE');
   });
 }

@@ -156,8 +156,9 @@ export class InterpretationRuntime {
   }
 
   /**
-   * Stage 2 semantic completion (P-4 / P-5): what the person told QANDEEL before that is not a topic. EVERY open matter
-   * consolidation recognised (no age cutoff, no count: the database answers all that are still open), and the Memories
+   * Stage 2 semantic completion (P-4 / P-5): what the person told QANDEEL before that is not a topic. The open matters
+   * consolidation recognised that are RELEVANT here (0278: every one of this conversation, and one of another conversation
+   * when the retrieval found a Memory of a turn it was told in; no age cutoff, no count), and the Memories
    * the unified retrieval FOUND for the item's own words (its own relevance cut decides; retrieval finds, it never
    * establishes). The database applies consent, the bar and the activation mode. A read that does not land shows the
    * interpretation nothing earlier - never an error of the item.

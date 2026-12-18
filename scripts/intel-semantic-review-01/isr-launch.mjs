@@ -22,7 +22,8 @@
 // 6. --profile=topic-only (with --stage2=active): the low-cost TOPIC-ONLY evaluation profile (isr-profile.cjs). It never
 //    substitutes for an integrated run; every artefact is stamped. Default: integrated.
 // 7. --episode-close=silence (with --stage2=active): after each conversation the runner waits the REAL episode silence and
-//    lets the application offer its closed episodes, so episode consolidation is exercised. --episode-silence-ms=<60000..>
+//    then the PRODUCT's own offer of the closed episode (D-4: the consolidation worker's scan; the runner calls nothing of
+//    the application and writes nothing), so episode consolidation is exercised by the product's trigger. --episode-silence-ms=<60000..>
 //    sets the application's own tunable on the disposable database (absent: its configured value, 300 000 ms, is waited).
 // 8. THE PREFLIGHT RULE. --paid refuses unless --preflight=<abs record> names a PASSING isr-preflight.mjs record whose
 //    command, head and options are this launch's (isr-profile.cjs admitPaidLaunch / admitPaid), BEFORE the key is read.

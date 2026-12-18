@@ -35,8 +35,9 @@ import type { BackgroundPermitGate } from '../../live-analysis/background-permit
 import type { CognitiveOutcome, EvidenceOwner } from '../interpretation.types';
 import { buildConsolidationRequest } from './brain-consolidation.provider';
 import type { ConsolidationBinding, ConsolidationBindingFactory } from './consolidation-binding';
-import { validateConsolidation, type ConsolidationEvidenceRef, type ConsolidationRevision } from './consolidation-validator';
-import type { ConsolidationStore, GroundedRevisionWrite, WriteAnswer } from './consolidation.repository';
+import { validateConsolidation, type ConsolidationEvidenceRef, type ConsolidationRevision, type ValidatedOpenMatter } from './consolidation-validator';
+import type { ConsolidationStore, GroundedRevisionWrite, TopicFoundingWrite, WriteAnswer } from './consolidation.repository';
+import { EPISODE_BOUNDARY_OFFER_POLICY } from './episode-boundary-offer';
 import {
   ConsolidationProviderError,
   REVISING_VERDICTS,
@@ -60,6 +61,11 @@ export interface ConsolidationWorkerDeps {
   readonly permits: BackgroundPermitGate;
   readonly createBinding: ConsolidationBindingFactory;
   readonly observe?: (result: ConsolidationResult) => void;
+  /**
+   * D-4: offers the episodes that have ENDED since the last ask (`episode-boundary-offer.ts`; never throws). Asked from
+   * this worker's own scan, at most once per EPISODE_BOUNDARY_OFFER_POLICY.intervalMs; absent, nothing is offered here.
+   */
+  readonly offerEndedEpisodes?: () => Promise<unknown>;
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -80,6 +86,7 @@ export class ConsolidationWorker {
   private timer: NodeJS.Timeout | null = null;
   private draining: Promise<void> | null = null;
   private stopped = false;
+  private episodesOfferedAt: number | null = null;
 
   constructor(private readonly deps: ConsolidationWorkerDeps) {}
 
@@ -107,6 +114,13 @@ export class ConsolidationWorker {
   }
 
   private async drainOnce(): Promise<void> {
+    // D-4: before the rows, the episodes that ended with no further message are offered (they become ordinary rows).
+    const offer = this.deps.offerEndedEpisodes;
+    if (offer !== undefined && !this.stopped
+        && (this.episodesOfferedAt === null || Date.now() - this.episodesOfferedAt >= EPISODE_BOUNDARY_OFFER_POLICY.intervalMs)) {
+      this.episodesOfferedAt = Date.now();
+      await offer().catch(() => undefined);
+    }
     for (let taken = 0; taken < CONSOLIDATION_WORKER_POLICY.drainLimit && !this.stopped; taken += 1) {
       let result: ConsolidationResult | null;
       try {
@@ -230,6 +244,27 @@ export class ConsolidationWorker {
         const references = referencesOf(matter.evidenceRefs);
         if (source === undefined || references.length === 0) continue;
         let answer: WriteAnswer;
+        // D-2: a matter consolidation judges a topic already is established now, through the existing authorities (0278),
+        // with no conversation anchor (D-3: no earlier instant of any conversation shows it). A refusal leaves nothing of
+        // it and the matter is kept as an open matter instead, so nothing the person told is lost.
+        if (matter.establish !== null) {
+          let founded: WriteAnswer | null = null;
+          try {
+            founded = await this.deps.store.establishTopic(work.userId, {
+              itemId: topicFoundingItemId(work.userId, source.cuId), responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_ESTABLISHMENT', subjectId: null,
+              sessionId: source.sessionId, sourceCuId: source.cuId, promptVersion: provenance.promptVersion, references,
+            }, matter.gist, foundingWrites(matter, matter.establish.name, references, provenance));
+          } catch {
+            refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+          }
+          if (founded !== null) {
+            if (founded.outcome === 'HELD_OWED') return settle('RETRY', null, applied, refused);
+            if (founded.outcome === 'NOT_ACTIVE') return settle('DISCARDED', null, applied, refused);
+            if (founded.outcome === 'APPLIED') { applied += 1; continue; }
+            if (founded.outcome === 'NO_CHANGE' || founded.outcome === 'SHADOW_ONLY') continue;
+            refused.push(codeOf(founded.reasonCode ?? founded.outcome, 'TOPIC_NOT_ESTABLISHED'));
+          }
+        }
         try {
           answer = await this.deps.store.recordOpenMatter(work.userId, {
             itemId: openMatterItemId(work.userId, source.cuId), responsibility: 'CONSOLIDATION', itemKind: 'OPEN_MATTER', subjectId: null,
@@ -302,10 +337,48 @@ export class ConsolidationWorker {
         ...(revision.kind === 'RELATION' ? { relatedThreadId: revision.relatedThreadId, relation: revision.relation } : {}),
         ...(revision.kind === 'REATTRIBUTION' ? { subjectCuId: revision.cuId } : {}),
         ...(detached ? { detached: true as const } : {}),
-        basisRevisionId: heads.get(threadId) ?? null, evidenceItemId: itemId, sessionId: source.sessionId, sourceCuId: source.cuId, ...provenance,
+        basisRevisionId: heads.get(threadId) ?? null, evidenceItemId: itemId,
+        // D-3: consolidation works after the fact, outside every conversation's own analysis. Its revisions carry no
+        // conversation anchor, so 0242 bounds them in EVERY conversation to positions after the one reached now: the current
+        // understanding moves, no earlier instant of a conversation's Replay does. A reconciliation decides inside its own
+        // decision and keeps its anchor.
+        ...(author === 'CONSOLIDATION' ? {} : { sessionId: source.sessionId, sourceCuId: source.cuId }), ...provenance,
       },
     };
   }
+}
+
+/** The founding item of a topic established at consolidation: stable from the person and the unit that first tells the matter. */
+export function topicFoundingItemId(userId: string, cuId: string): string {
+  const hex = createHash('sha256').update(`isr-01:topic-founding:${userId}:${cuId}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
+ * The founding revisions of a topic established at consolidation, in ledger order: its first name, its gist, then each of
+ * the person's units that tell it. Each rests on the one before (0242: a revision's basis is the head). None carries a
+ * conversation anchor (D-3): 0242 bounds each, in every conversation, to positions after the one reached now.
+ */
+function foundingWrites(
+  matter: ValidatedOpenMatter, name: string, references: readonly { cuId: string; owner: EvidenceOwner }[],
+  provenance: { promptVersion: string; model: string; reasoningEffort: string },
+): TopicFoundingWrite[] {
+  const source = matter.evidenceRefs[0];
+  const writes: TopicFoundingWrite[] = [];
+  let head: string | null = null;
+  const add = (kind: 'NAME' | 'GIST' | 'REATTRIBUTION', extra: { nameText?: string; subjectCuId?: string }, statement: string | null, sessionId: string, cuId: string): void => {
+    const revisionId = randomUUID();
+    writes.push({
+      item: { itemId: randomUUID(), responsibility: 'CONSOLIDATION', itemKind: ITEM_KIND[kind], subjectId: null, sessionId, sourceCuId: cuId, promptVersion: provenance.promptVersion, references: [...references] },
+      statement,
+      revision: { revisionId, kind, author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', ...extra, basisRevisionId: head, ...provenance },
+    });
+    head = revisionId;
+  };
+  add('NAME', { nameText: name }, null, source.sessionId, source.cuId);
+  add('GIST', {}, matter.gist, source.sessionId, source.cuId);
+  for (const ref of matter.evidenceRefs) if (ref.speaker === 'USER') add('REATTRIBUTION', { subjectCuId: ref.cuId }, null, ref.sessionId, ref.cuId);
+  return writes;
 }
 
 /** The one evidence item of an open matter: a stable identity from the person and the unit that first tells it. */

@@ -472,7 +472,9 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 targeted semantic correction (2026-12-18; declared): exactly 0274, 0275 and 0276 follow 0273.
       '0274_intel_semantic_review_01_stage2_discovery_correction_v1.sql', '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql', '0276_intel_semantic_review_01_conversation_deletion_measurement_erasure_v1.sql',
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 semantic completion (2026-12-18; declared): exactly 0277 (one read function) follows 0276.
-      '0277_intel_semantic_review_01_stage2_semantic_completion_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
+      '0277_intel_semantic_review_01_stage2_semantic_completion_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (2026-12-18; declared): exactly 0278 follows 0277.
+      '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
     const sql = readFileSync(new URL(`./migrations/${M0195}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);
