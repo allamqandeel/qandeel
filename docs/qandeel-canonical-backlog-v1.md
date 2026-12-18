@@ -8537,6 +8537,16 @@ Completion"; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2g; m
   its own conversation left that analysis incomplete and blocked the person. **Open:** `ld-01` shows topic-granularity
   variability (three duplicate pairs in one run, none in the previous); joining topics is Stage 3.
 
+*The Product Owner's "Stage 2 Integration & G3 Closure Preparation" (2026-12-18; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2i). Held here, each still open:*
+
+- **`ld-01` duplicate regression:** an explicit open issue; correction, merging and splitting are Stage 3 stewardship;
+  the contractual threshold (A1-T3 ≤ 5 %) is unchanged and is not met by that run.
+- **Decided:** no automatic bulk analysis of historical conversations on activation (the no-backfill rule stands).
+- **Owed real-provider evidence:** a topic established by consolidation; `ad-060`.
+- **Unresolved obligations:** the exceptional inline analysis latency; Memory-dependent retrieval of open matters.
+- **D-5 / D-7:** the `0276` erasure and backfill are done; measurement evidence lineage (D-5) and D-7 stay owed.
+- **G3:** not ready to be judged; shadow decision records and development-set scores at the candidate head are owed.
+
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 
 - **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block
