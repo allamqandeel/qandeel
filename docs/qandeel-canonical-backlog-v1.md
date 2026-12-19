@@ -380,6 +380,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-31` | ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8619,26 +8620,51 @@ request). Nothing here authorizes implementation (BG-07).
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-31` — ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured
+
+- **Origin.** The E1 evaluation (2026-12-19): the free preflight of the two C-20 long calls (`ad-013`, 59 turns) failed;
+  admitted under BG-06 after the identifier was checked free.
+- **Finding.** In the replay, from the 21st turn of one conversation every turn ends `Conversation generation failed`
+  before any reply request (20 reply requests for 20 completed turns; 39 of 59 turns failed). The baseline B-0 run of
+  `ad-065` (LEGACY, 2026-12-14) failed the same way from its 20th turn (49 of 68). The orchestrator's catch-all hides the
+  cause; it is not diagnosed. The replay delivers call turns as voice messages, so it is not known whether the live call
+  path, or a long written conversation, is affected.
+- **Consequence.** Under the preflight rule the paid long-call runs could not be made: A1-K2 (C-20) is NOT MEASURED.
+- **Why deferred.** The E1 authorization excluded corrective work.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before G3 judges calls, and before any person is switched to `ACTIVE`.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The cause diagnosed; corrected or bounded on the live path; both C-20 cases run.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the E1 evaluation (2026-12-19; local, effective from the merge of its pull
+request). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 77 |
+| `DEFERRED — OWNED` | 78 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 35 |
 | `CLOSED — TOMBSTONE` | 59 |
-| **Total** | **181** |
+| **Total** | **182** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 85 |
+| `HIGH` | 86 |
 | `MEDIUM` | 79 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 E1 evaluation, 2026-12-19; local, effective from the merge of its pull
+request):* 182 items (181 before). Admitted under BG-06 (1): `QAN-BL-INTEL-31` (`HIGH`, `DEFERRED — OWNED`, the long
+single-conversation failure that kept C-20 unmeasured). None tombstoned or re-owned; no severity changed. Counted
+mechanically from the §4 index, one row per ID: 78 / 10 / 35 / 59 by status, 2 / 86 / 79 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 conditional integration closure, 2026-12-19; local, effective from the
 merge of its pull request):* 181 items (179 before).

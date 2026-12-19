@@ -674,6 +674,39 @@ changed. **Disposition:** Stage 2 integration is accepted conditionally on this 
 corrective round. The Product Owner's gates for paid evaluation, merge, activation and G3 are unchanged; every person
 stays `LEGACY`; work proceeds toward E1 readiness.
 
+## 2j. E1 development-set evaluation (2026-12-19; the Product Owner's "Stage 2 — E1 Evaluation Authorization")
+
+**Scope.** Candidate `36dd6486` (code identical to `def46fec`), a template built fresh from its 278 migrations, real
+providers, Stage 2 `ACTIVE`, integrated profile, real episode silence (60 s) then the product's own offer; each batch
+behind a passing free preflight (16 / 16; judges 9 / 9). Development set only; no holdout case opened; no threshold
+changed; no tuning. **Selection:** every C-13, C-04 and C-12 case, `ad-060` and both C-20 long calls are 22 AD cases;
+carrying every category C-01 … C-20 at least twice needs ten more, so 32 AD cases (the assessment's "26" could not
+satisfy its own coverage rule), plus all six LD cases.
+
+| Measure (threshold) | B-0 AD / LD | E1 AD (30 cases) | E1 LD (6 cases) |
+|---|---|---|---|
+| A1-T1 discovery (≥ 85 %) | 95.5 / 100 | 97.1 % | 95.0 % |
+| A1-T2 false topics (≤ 10 %) | 14.8 / 10.3 | 0 % | 3.7 % |
+| A1-T3 duplicates (≤ 5 %) | 27.1 / 55.2 | **17.5 %** (7 of 40) | **25.9 %** (7 of 27) |
+| A1-T4 no-topic cases violated (0) | — | 0 of 8 | — |
+| A1-T6 return in other words (≥ 80 %) | 33.3 / 41.7 | 100 % | 91.7 % |
+| A1-A1 attribution (≥ 85 %, ≥ B-0 + 15) | 63.9 / 63.1 | 96.1 % | 86.6 % |
+| A1-N1 names, judge (≥ 85 %) | 61.7 / 56.9 | **82.5 %** | **66.7 %** |
+| A1-K1 same-conversation knowledge, judge (≥ 90 %) | 86.2 / 100 | 94.5 % | 96.1 % |
+| A1-K3 reply p50 / p95 (within + 5 %) | 2.14 / 4.95 s; 1.98 / 3.60 s | 1.80 / 2.90 s | 1.70 / 2.48 s |
+| A1-G3 identity on QANDEEL's words (0) / A1-O1 open outcomes (0) | — | 0 / 0 | 0 / 0 |
+
+Every turn of the 36 cases completed (391 of 391); no unit without analysis. Not met: duplicates (both sets) and names
+(both sets). B-5: one topic was established by consolidation under the real provider (`ad-041`); no later turn bound to
+it, so that binding path was not exercised. `ad-060` ran: 1 of 1 discovered, no duplicate, attribution 7 of 8.
+**Not measured:** A1-K2 (C-20): the long-call preflight failed (from the 21st turn of one conversation every turn fails
+before the reply request, as at B-0 under LEGACY), so no paid long call was run (`QAN-BL-INTEL-31`); A1-L1 … L4 (the
+replay delivers call turns as voice messages, not the live call path).
+
+**Spend.** USD 1.1700 of the USD 5.50 E1 cap (AD 0.6007, LD 0.4889, judges 0.0804); cumulative USD 22.7373 of 30.00;
+the USD 1.00 E2 reserve untouched. The two judge lanes are not closed, so the guard counts them at their caps (USD 0.45)
+until they are.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
