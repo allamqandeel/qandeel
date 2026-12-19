@@ -31,7 +31,7 @@ export const CONSENT_SOURCES = new Set([
  * `token` is the maximal identifier-ish run around the occurrence ([A-Za-z0-9_@./:-] and the Arabic word).
  */
 export const TOKEN_RULES = [
-  { id: 'K-IDENTITY-SEED', keep: true, why: 'persisted identity seed: a UUIDv5 namespace URI, digest domain, Redis stream / consumer group or codec vendor tag; existing rows, digests and consumer groups were derived from it, so renaming it would silently change identity (rehearsal 2026-12-19)', re: /qandeel\.app\/[a-z0-9/-]+\/v\d+|qandeel(?:[-:][a-z0-9-]+)*[-:]v\d+(?![A-Za-z0-9])/u },
+  { id: 'K-IDENTITY-SEED', keep: true, why: 'persisted identity seed: a UUIDv5 namespace URI, digest domain, Redis stream / consumer group or codec vendor tag; existing rows, digests and consumer groups were derived from it, so renaming it would silently change identity (rehearsal 2026-12-19)', re: /qandeel\.app\/[a-z0-9/-]+\/v\d+|qandeel(?:[-:.][a-z0-9-]+)*[-:.]v\d+(?![A-Za-z0-9])/u }, // also a versioned format ID a user's export already carries (qandeel.personal-data-export.photos.v1)
   { id: 'K-CONTRACT-ID', keep: true, why: 'stable historical decision / contract version ID (M-19); new versions use ANDEEL_', re: /(?:^|[^A-Za-z0-9_])(?:[A-Z0-9_]*_)?QANDEEL_[A-Z0-9_]*_V\d+(?![A-Za-z0-9_])/u },
   { id: 'M-1/2-APP-ID', layer: 'L1', row: 'M-1, M-2', re: /com\.qandeel\.mobile/u },
   { id: 'M-3-SCHEME', layer: 'L1', row: 'M-3', re: /qandeel:\/\//u },
@@ -45,7 +45,7 @@ export const TOKEN_RULES = [
   { id: 'M-11-TESTID', layer: 'L1', row: 'M-11', re: /(?:^|[^A-Za-z0-9_.])qandeel-[a-z0-9$]/u },
   { id: 'M-12/13-KEY', layer: 'L1', row: 'M-12, M-13', re: /(?:^|[^A-Za-z0-9_])qandeel\.[a-z]/u },
   { id: 'M-15..17-DB-OBJECT', layer: 'DB', row: 'M-15, M-16, M-17', re: /[a-z0-9_]*_qandeel|qandeel_[a-z0-9_]+/u },
-  { id: 'M-18-ROLE-VALUE', layer: 'DB', row: 'M-18', re: /['"`]QANDEEL['"`]|(?:^|[\s{,(])QANDEEL\??:\s|\.QANDEEL(?![A-Za-z0-9_])|\[QANDEEL\]/u }, // every syntactic form of the role value moves as ONE unit
+  { id: 'M-18-ROLE-VALUE', layer: 'DB', row: 'M-18', re: /['"`]QANDEEL['"`]|(?:^|[\s{,(])QANDEEL\??:\s|\.QANDEEL(?![A-Za-z0-9_])|\[QANDEEL\]|(?<![A-Za-z0-9_])QANDEEL(?=:[A-Za-z0-9_#$])/u }, // every syntactic form of the role value moves as ONE unit, a composite key ("1:QANDEEL:plan", focus=QANDEEL:…) included
   { id: 'M-14-SYMBOL', layer: 'L1', row: 'M-14', re: /[A-Za-z0-9_]Qandeel|Qandeel[A-Za-z0-9_]|[A-Za-z0-9_]QANDEEL|QANDEEL[A-Za-z0-9]|qandeel[A-Za-z0-9]|[A-Za-z0-9]qandeel/u },
   { id: 'R-ARABIC-REVIEW', keep: true, why: 'Arabic former name after the brand pass: a consent text or a historical pin, reviewed separately', re: /قنديل/u },
   { id: 'M-PROSE', layer: 'L1', row: 'brand (prose in comments, strings and scripts)', re: /QANDEEL|Qandeel|qandeel|قنديل/u },
