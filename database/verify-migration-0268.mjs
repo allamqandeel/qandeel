@@ -35,6 +35,12 @@ const ABSORBER_0270 = 'public.server_record_evidence_statement_v1(uuid,uuid,text
 // absorbs that same fence refusal into its answered outcome, exactly as 0270's statement writer does. Written after 0268:
 // it catches PT409 (C3) and has no earlier 55000 refusal of its own (C4 stays the four's). Present only with 0272.
 const ABSORBER_0272 = 'cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (migration 0278, 2026-12-18; a declared
+// re-anchor, the Product Owner's "Fifth CI Failure" authorization): consolidation's topic establishment absorbs the refusal
+// of the fence on the topic tables it writes into its answered outcome (DISCARDED_* / SKIPPED_NOT_PERMITTED), catching
+// PT409 only and re-raising any other message. Written after 0268: it catches PT409 (C3) and catches no 55000 of its own
+// (its one 55000 is 0068's CANONICAL_WORLD_AUTHORITY_MISSING, raised, never caught; C4 stays the four's). Present only with 0278.
+const ABSORBER_0278 = 'public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)';
 
 runVerifier('0268', async (setStage) => {
   await rt.client.connect();
@@ -61,9 +67,16 @@ runVerifier('0268', async (setStage) => {
       WHERE prosrc ~ $r$(=|<>) 'COGNITION_KNOWLEDGE_DISCARDED'$r$ ORDER BY 1`);
     const [{ applied }] = await rows("SELECT to_regprocedure($1) IS NOT NULL AS applied", [ABSORBER_0270]);
     const [{ applied0272 }] = await rows("SELECT to_regprocedure($1) IS NOT NULL AS applied0272", [ABSORBER_0272]);
-    const absorbers = [...ABSORBERS, ...(applied ? [ABSORBER_0270] : []), ...(applied0272 ? [ABSORBER_0272] : [])];
+    const [{ applied0278 }] = await rows("SELECT to_regprocedure($1) IS NOT NULL AS applied0278", [ABSORBER_0278]);
+    const absorbers = [...ABSORBERS, ...(applied ? [ABSORBER_0270] : []), ...(applied0272 ? [ABSORBER_0272] : []), ...(applied0278 ? [ABSORBER_0278] : [])];
     assert.deepEqual(found.map((r) => r.fn).sort(), absorbers.map((f) => f.replace(/^public\./u, '')).sort());
     for (const fn of absorbers) assert.match(await src(fn), /SQLSTATE 'PT409'/u, fn);
+    if (applied0278) {
+      const establishment = await src(ABSORBER_0278);
+      assert.match(establishment, /EXCEPTION WHEN SQLSTATE 'PT409' THEN\s+GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT, v_detail = PG_EXCEPTION_DETAIL;\s+IF v_message <> 'COGNITION_KNOWLEDGE_DISCARDED' THEN RAISE; END IF;/u,
+        '0278 absorbs exactly the fence refusal under PT409 and re-raises anything else');
+      assert.doesNotMatch(establishment, /WHEN\s+(?:SQLSTATE\s+'55000'|object_not_in_prerequisite_state)/u, '0278 catches no 55000');
+    }
   });
   await report.section('C4 the absorbers still catch their other 55000 refusals', async () => {
     for (const fn of ABSORBERS) assert.match(await src(fn), /object_not_in_prerequisite_state OR SQLSTATE 'PT409'|SQLSTATE '55000' OR SQLSTATE 'PT409'/u, fn);

@@ -73,6 +73,36 @@ async function withKeptOriginDetach(guard) {
     .replace(reachAt, "WHERE w NOT IN ('personal_data_private.erase_personal_account_v1', 'cognition_private.erasure_detach_kept_origins_v1')");
 }
 /**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0278, consolidation establishes a topic, 2026-12-18;
+ * declared, the Product Owner's "Fifth CI Failure" authorization): when 0278 is applied, the writer census holds exactly
+ * one more writer, public.server_establish_consolidated_topic_v1. It is admitted on exactly these terms, each checked here:
+ * owned by postgres, SECURITY DEFINER with an empty search_path, executable by service_role only; of the analysis-context
+ * tables it INSERTs exactly one row set into each of conversation_threads, conversation_thread_homes and
+ * conversation_thread_identity_evidence and UPDATEs or DELETEs none; and no function calls it (the API's consolidation
+ * runtime is its only caller), so the caller reach is unchanged. Without 0278 the guard runs unchanged.
+ */
+async function withConsolidatedEstablishment(guard) {
+  const name = 'public.server_establish_consolidated_topic_v1';
+  const [{ applied }] = await rows(`SELECT to_regprocedure('${name}(uuid,jsonb,text,jsonb)') IS NOT NULL AS applied`);
+  if (!applied) return guard;
+  const [fn] = await rows(`SELECT pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer, p.proconfig AS config, p.prosrc AS src,
+      has_function_privilege('service_role', p.oid, 'EXECUTE') AS service, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+      has_function_privilege('anon', p.oid, 'EXECUTE') AS anon FROM pg_proc p WHERE p.oid = '${name}(uuid,jsonb,text,jsonb)'::regprocedure`);
+  assert.deepEqual([fn.owner, fn.definer, fn.config, fn.service, fn.authed, fn.anon], ['postgres', true, ['search_path=""'], true, false, false],
+    '0278 establishment: a postgres-owned definer with an empty search_path, executable by service_role only');
+  const writes = [...fn.src.matchAll(/(insert\s+into|update|delete\s+from)\s+(?:public\.)?(conversation_[a-z_]+)\b/giu)]
+    .map((m) => `${m[1].toUpperCase().replace(/\s+/gu, ' ')} ${m[2]}`).filter((w) => !/conversation_world_/u.test(w));
+  assert.deepEqual(writes, ['INSERT INTO conversation_threads', 'INSERT INTO conversation_thread_homes', 'INSERT INTO conversation_thread_identity_evidence'],
+    '0278 establishment inserts one topic, its Home and its identity dossier, and updates or deletes no analysis-context row');
+  const [{ callers }] = await rows(`SELECT count(*)::int AS callers FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.oid <> '${name}(uuid,jsonb,text,jsonb)'::regprocedure
+        AND p.prosrc ~ '\\mserver_establish_consolidated_topic_v1\\s*\\('`);
+  assert.equal(callers, 0, '0278 establishment is called by no function');
+  const writersEnd = "    'public.server_record_thread_semantic_knowledge_v1'];";
+  assert.equal(guard.split(writersEnd).length, 2, 'the declared writers close exactly once');
+  return guard.replace(writersEnd, "    'public.server_establish_consolidated_topic_v1',\n    'public.server_record_thread_semantic_knowledge_v1'];");
+}
+/**
  * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, the interpretation writer, 2026-12-17; declared):
  * when 0270 is applied, the functions reaching an analysis-context writer are the declared list plus exactly 0270's three
  * wrappers. Each calls ONE declared function (0226's two fenced commits; 0210 / 0213's topic-knowledge writer) with its
@@ -362,7 +392,7 @@ async function verifyCatalogue(report) {
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15;
     // declared): with 0256 applied, the post-guard's census admits exactly 0256's kept-origin detach as an erasure writer,
     // excluded from the caller reach like 0222's own erasure writer (see withKeptOriginDetach). Nothing else changes.
-    const GUARD = await withInterpretationWrappers(await withKeptOriginDetach(POST_GUARD)); // 0270: see withInterpretationWrappers
+    const GUARD = await withConsolidatedEstablishment(await withInterpretationWrappers(await withKeptOriginDetach(POST_GUARD))); // 0270 / 0278: see the helpers
     await q('BEGIN');
     try {
       await q(GUARD);

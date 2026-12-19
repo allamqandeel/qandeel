@@ -601,6 +601,22 @@ The first CI cycle on `f2571a98` failed in API CI (`canonical-home-placement-eng
 **iOS Targeted Gate:** cancelled after 15 minutes without a single step: GitHub reported that the job "was not acquired by
 Runner of type hosted" (macOS arm64 capacity). Not a functional result; no mobile code changed.
 
+**Later cycles (heads `6f7de548`, `5385ef11`, then a local forward-validation round).** H1 in the 0278 verifier's fixture
+(a turn aged from its stored instant). The S8B-05 CP3 R1a and INTEL-04 proofs: their service_role shims answered a scalar
+function with its row array, so since 0258 (Stage 1) the cognition precheck was never a string and every analysis completed
+provider-free; reproduced identically on the Stage 1 merged baseline `f312ceb6`; the shims now answer as PostgREST does.
+Run 50433105529 (`5385ef11`): the 0222 writer census (X8) did not list 0278's `server_establish_consolidated_topic_v1`.
+Declared re-anchors, migration-aware, in `verify-migration-0222.mjs` and `verify-migration-0226.mjs` (the writer is admitted
+only while it is postgres-owned, a definer with an empty search_path, service_role only, inserts exactly one topic, its Home
+and its identity dossier and updates or deletes no analysis-context row, and no function calls it; every planted-writer,
+planted-caller and retired-v1 control still refuses) and in `verify-migration-0268.mjs` (the same function absorbs the
+fence refusal under PT409 only). Every remaining verify-api verifier step (0223 – 0278, AEA integrity) then passed locally
+on the full chain. Not runnable locally: the Replay media proofs (pinned ffmpeg), Redis dispatch and the three end-to-end
+smokes (Redis), and the live-PostgREST loop (Docker / PostgREST / rclone). In that loop **CALL-ATTR-01 fails under Stage 1's
+DEC-18** (0257): with no consent text installed only `{OPENAI}` is covered, and its fixture drives live attention and call
+analysis through DEEPSEEK, refused before any request (`NOT_COVERED`); with DEEPSEEK covered in a throwaway database it
+passes 23 / 23. Its correction depends on DEC-18 and is reported to the Product Owner, not made here.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
