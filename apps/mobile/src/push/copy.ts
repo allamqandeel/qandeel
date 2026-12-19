@@ -65,19 +65,19 @@ const gate = (language: ChromeLanguage) => {
 
 const AR: PushCopy = {
   ...gate('ar'),
-  osOff: 'إشعارات قنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.', // APPROVED — p3.osOff
+  osOff: 'إشعارات أنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.', // APPROVED — p3.osOff
   // CANON product name; the rest CANON / APPROVED p3.filters.*.
   channels: {
-    qandeel: 'قنديل', 'category-qandeel': 'من قنديل', 'category-shared': 'العالم المشترك', 'category-public': 'العالم العام',
+    qandeel: 'أنديل', 'category-qandeel': 'من أنديل', 'category-shared': 'العالم المشترك', 'category-public': 'العالم العام',
     'category-introductions': 'التعارف', 'category-system': 'النظام',
   },
 };
 
 const EN: PushCopy = {
   ...gate('en'),
-  osOff: 'Notifications for QANDEEL are off on this device. Activity still appears here in the app.',
+  osOff: 'Notifications for ANDEEL are off on this device. Activity still appears here in the app.',
   channels: {
-    qandeel: 'QANDEEL', 'category-qandeel': 'From QANDEEL', 'category-shared': 'Shared World', 'category-public': 'Public World',
+    qandeel: 'ANDEEL', 'category-qandeel': 'From ANDEEL', 'category-shared': 'Shared World', 'category-public': 'Public World',
     'category-introductions': 'Introductions', 'category-system': 'System',
   },
 };

@@ -31,7 +31,7 @@ enum ReplayDelivery {
 
   /// An opaque name for the saved copy: QANDEEL and eight random hex digits (nothing of the Replay, its date or its people).
   static func opaqueName() -> String {
-    "QANDEEL_" + (0..<4).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined() + ".mp4"
+    "ANDEEL_" + (0..<4).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined() + ".mp4"
   }
 }
 

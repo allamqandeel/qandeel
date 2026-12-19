@@ -53,7 +53,7 @@ export interface SharedConversationCopy {
 const AR_APPROVED = {
   composerName: 'رسالتك في هذا العالم المشترك', // APPROVED — S4-02 Product Copy Gate — the input's accessible name
   delete: 'حذف', // APPROVED — S4-02 Product Copy Gate — the action on the reader's own words
-  deleteExplanation: 'سيختفي هذا الكلام من هذا العالم المشترك عند الجميع، ولن يستخدمه قنديل بعد ذلك.', // APPROVED — S4-02 Product Copy Gate — what deletion truthfully does (CW2-03 §37)
+  deleteExplanation: 'سيختفي هذا الكلام من هذا العالم المشترك عند الجميع، ولن يستخدمه أنديل بعد ذلك.', // APPROVED — S4-02 Product Copy Gate — what deletion truthfully does (CW2-03 §37)
   deleteConfirm: 'حذف عند الجميع', // APPROVED — S4-02 Product Copy Gate
   deleted: 'تم الحذف.', // APPROVED — S4-02 Product Copy Gate
   refresh: 'تحديث', // APPROVED — S4-02 Product Copy Gate — the explicit re-read of the World's conversation
@@ -64,7 +64,7 @@ const AR_APPROVED = {
 const EN_APPROVED = {
   composerName: 'Your message in this Shared World', // APPROVED — S4-02 Product Copy Gate — the input's accessible name
   delete: 'Delete', // APPROVED — S4-02 Product Copy Gate — the action on the reader's own words
-  deleteExplanation: "This message will disappear from this Shared World for everyone, and QANDEEL won't use it again.", // APPROVED — S4-02 Product Copy Gate — what deletion truthfully does (CW2-03 §37)
+  deleteExplanation: "This message will disappear from this Shared World for everyone, and ANDEEL won't use it again.", // APPROVED — S4-02 Product Copy Gate — what deletion truthfully does (CW2-03 §37)
   deleteConfirm: 'Delete for everyone', // APPROVED — S4-02 Product Copy Gate
   deleted: 'Deleted.', // APPROVED — S4-02 Product Copy Gate
   refresh: 'Refresh', // APPROVED — S4-02 Product Copy Gate — the explicit re-read of the World's conversation

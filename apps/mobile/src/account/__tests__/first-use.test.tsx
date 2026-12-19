@@ -144,7 +144,7 @@ describe('the openings', () => {
     return { view, transport };
   }
 
-  it('the First Conversation Opening in an empty Conversation, attributed to QANDEEL, with the composer below it', async () => {
+  it('the First Conversation Opening in an empty Conversation, attributed to ANDEEL, with the composer below it', async () => {
     const { account } = await accountWith({ displayName: 'منى', welcomePending: false, firstConversationOpening: true });
     account.start();
     await flush();
@@ -172,7 +172,7 @@ describe('the openings', () => {
       transport.answerRead(page([]));
       await flush();
     });
-    expect(view.getByTestId('qandeel-conversation-opener').props.accessibilityLabel).toBe(`QANDEEL: Hi ${FSI}Mona${PDI} ... I'm here, ready when you are ... let's begin`);
+    expect(view.getByTestId('qandeel-conversation-opener').props.accessibilityLabel).toBe(`ANDEEL: Hi ${FSI}Mona${PDI} ... I'm here, ready when you are ... let's begin`);
     expect(view.queryByTestId('qandeel-first-conversation-opening')).toBeNull();
     await view.unmount();
   });

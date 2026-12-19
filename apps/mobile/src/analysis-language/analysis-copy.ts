@@ -210,7 +210,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'من كلامك',
   topicNameYours: 'اسم من اختيارك',
-  topicNameByQandeel: 'اسم اقترحه قنديل',
+  topicNameByQandeel: 'اسم اقترحه أنديل',
   topicUnnamed: 'موضوع بلا اسم',
   nameTopic: 'تسمية الموضوع',
   topicNameField: 'اسم الموضوع',
@@ -226,7 +226,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   readingWords: Object.freeze({
     // APPROVED 2026-12-04 - SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate (CLOSED), PO decision
     supportsIt: 'يدعمه', challengesIt: 'يدعو لمراجعته', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة',
-    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة', qandeelAsked: 'سأل قنديل',
+    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة', qandeelAsked: 'سأل أنديل',
   }),
   conversationsMore: 'المزيد',
 });
@@ -275,7 +275,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'From your words',
   topicNameYours: 'Your name for it',
-  topicNameByQandeel: 'Suggested by QANDEEL',
+  topicNameByQandeel: 'Suggested by ANDEEL',
   topicUnnamed: 'Unnamed topic',
   nameTopic: 'Name this topic',
   topicNameField: 'Topic name',
@@ -290,7 +290,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldUnavailable: "Your topics can't be shown right now.",
   readingWords: Object.freeze({
     supportsIt: 'Supports it', challengesIt: 'Challenges it', notYetClear: 'Not yet clear', fromYourWords: 'From your words', noLongerCurrent: 'No longer current',
-    recordsUnavailable: "Evidence records for that moment aren't available", qandeelAsked: 'QANDEEL asked',
+    recordsUnavailable: "Evidence records for that moment aren't available", qandeelAsked: 'ANDEEL asked',
   }),
   conversationsMore: 'More',
 });

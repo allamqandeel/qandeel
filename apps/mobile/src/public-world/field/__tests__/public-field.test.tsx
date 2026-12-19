@@ -75,7 +75,7 @@ const E3 = entry(3, -1_000_000n, -1_500_000n, 'hope.waiting');
 const served = (e: PublicFieldEntry, nearby: PublicFieldEntry[] = []): PublicFieldPanel => ({ kind: 'SERVED', experience: {
   entry: e, primaryThemes: ['fear'], secondaryThemes: ['work'], publisher: { mode: 'PSEUDONYM', label: 'nightlamp27' },
   publishedAt: '2026-10-07T10:00:00.000Z', discussionCount: 0, // S5-04 re-anchor (validation only): the panel's D7 fields
-  content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the public words' }, { ordinal: 2, kind: 'ANALYSIS', text: 'what QANDEEL read' }], nearby,
+  content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the public words' }, { ordinal: 2, kind: 'ANALYSIS', text: 'what ANDEEL read' }], nearby,
   // S5-03C (re-anchor): a served panel carries its explicit relations; these S5-03B fixtures hold none.
   relations: [],
 } });
@@ -1005,7 +1005,7 @@ describe('S5-03B — the place section', () => {
     await flush();
     return view;
   };
-  it.each(['ar', 'en'] as const)('asks QANDEEL, from meaning alone (%s)', async (language) => {
+  it.each(['ar', 'en'] as const)('asks ANDEEL, from meaning alone (%s)', async (language) => {
     const onPrepare = jest.fn();
     const view = await draw('NOT_PLACED', language, onPrepare);
     expect(view.getByText(publicFieldCopy(language).placeExplain)).toBeTruthy();
@@ -1081,7 +1081,7 @@ describe('S5-03B — isolation and the Product Copy Gate', () => {
     expect(publicFieldCopy('en').searchLabel).toBe('Search for an experience, feeling, or meaning');
     expect(publicFieldCopy('en').placeReady).toBe('Its place has been set.');
     expect(publicFieldCopy('ar').back).toBe('رجوع');
-    expect(publicFieldCopy('en').analysisItem).toBe('QANDEEL analysis');
+    expect(publicFieldCopy('en').analysisItem).toBe('ANDEEL analysis');
   });
 
   // UI-POLISH-01 closure pass, Issue D (Product Owner, 2026-11-16): the compact field shows a shorter English placeholder;

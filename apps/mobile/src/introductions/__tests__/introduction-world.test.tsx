@@ -8,6 +8,7 @@
  * The appearance is the REAL authority; the controllers are the REAL controllers over scripted transports.
  */
 import { readFileSync, readdirSync } from 'node:fs';
+import { rebrandHistoricalCopy } from '../../brand/rebrand-historical-copy';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { Keyboard, StyleSheet } from 'react-native';
@@ -52,7 +53,7 @@ const M2 = '56666666-6666-4666-8666-666666666662';
 const M3 = '56666666-6666-4666-8666-666666666663';
 const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
-const GATE = readFileSync(join(__dirname, '../../../../../docs/e2e/QANDEEL_S6_05_VISUAL_COPY_GATE_v1.md'), 'utf8');
+const GATE = rebrandHistoricalCopy(readFileSync(join(__dirname, '../../../../../docs/e2e/QANDEEL_S6_05_VISUAL_COPY_GATE_v1.md'), 'utf8')) /* ANDEEL brand migration: the historical gate, re-anchored */;
 
 const msg = (materialId: string, producer: 'SELF' | 'HUMAN', text: string, at: string): IntroductionMessage =>
   ({ materialId, producer, text, establishedAt: at, canDelete: producer === 'SELF' });
@@ -489,7 +490,7 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('the Introduction Worl
     expect(view.queryByTestId('qandeel-introduction-end')).toBeNull();
   });
 
-  it('S6 / S7 / S9: ONE opening inside the 2px start-edge seam in the primary ink — the name, M-11, IW-22, IW-23 — and nothing of QANDEEL', async () => {
+  it('S6 / S7 / S9: ONE opening inside the 2px start-edge seam in the primary ink — the name, M-11, IW-22, IW-23 — and nothing of ANDEEL', async () => {
     const { view } = await worldView(language, worldsServer({ messages: [] }), preference);
     const root = view.getByTestId('qandeel-introduction-world');
     expect(flat(root).direction).toBe(writing);

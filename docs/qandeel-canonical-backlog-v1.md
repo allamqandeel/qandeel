@@ -1,4 +1,8 @@
-# QANDEEL — Canonical Backlog v1
+# ANDEEL — Canonical Backlog v1
+
+> **Identity (the Product Owner, 2026-12-19):** the product is **ANDEEL — أنديل** (formerly QANDEEL — قنديل). In this
+> backlog, «قنديل» / QANDEEL / Qandeel written before that date means ANDEEL. Item IDs (`QAN-BL-*`) and file names are
+> stable identifiers and keep their spelling (BG-04). [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md).
 
 **Status:** ACTIVE — governance authority
 **Established by:** QAN-GOV-01 (documentation-only normalization)
@@ -375,6 +379,10 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-27` | ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
+| `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
+| `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-BRAND-04` | ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel` (the Database Rule of `0147`); No `@andeel` | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -8318,24 +8326,91 @@ merge of its pull request). Nothing here authorizes implementation (BG-07).
 
 ---
 
+### `QAN-BL-BRAND-01` — ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL
+
+- **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` (the Product Owner's decision of 2026-12-19), [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §7.
+  Admitted under BG-06, after the identifier family `QAN-BL-BRAND-*` was checked free.
+- **Finding.** The texts a person agrees to are versioned by the database and recorded with every grant: the voice
+  recording consent (`VOICE_RECORDING_V1` … `V5`, current `V5`, `0261`), the AI-01 provider disclosures (`0269`,
+  installed, enforcement off) and the Introductions preparation consent `MATCHING_ONBOARDING_ASSISTANCE_V1` (`0154`). They
+  still say «قنديل» / QANDEEL / Qandeel. One changed character is a new version, and a new version asks every person again.
+- **Why not current work.** The brand migration may not change a consent semantic or re-ask anyone; whether a brand-only
+  re-version is worth asking every person again (or should ride on the next substantive version) is a Product decision.
+- **Owner.** `UNASSIGNED` (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** The Product Owner's recorded decision; if re-versioned, each new text approved through the Product
+  Copy Gate, installed by its own migration with its SHA-256, and served and shown byte for byte.
+
+### `QAN-BL-BRAND-02` — ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically
+
+- **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §5 and §9. Admitted under BG-06.
+- **Finding.** The identity lines are built from one canonical source and proven by deterministic tests; no paid model
+  call checked that the assistant actually introduces itself as ANDEEL / أنديل in text, voice messages, calls, Shared and
+  Public World, nor how the TTS voice pronounces «أنديل». Nothing is known to be wrong.
+- **Why not current work.** The Product Owner's decision forbids unnecessary paid calls; any paid check is justified and
+  authorized separately.
+- **Owner.** `UNASSIGNED` (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `VALIDATION — OPEN`.
+- **Exit criterion.** A small authorized check (or the Product Owner's waiver): asked "who are you" / «انت مين؟» on each
+  surface, the reply names ANDEEL / أنديل and never introduces the former name; a listening check of the spoken «أنديل».
+
+### `QAN-BL-BRAND-03` — ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity
+
+- **Origin.** The Product Owner's decision of 2026-12-19, §8 (visual identity explicitly out of scope), [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §1.
+- **Finding.** `apps/mobile/assets/brand/**` (app icon, launch art) and the design-system brand assets are unchanged.
+- **Why not current work.** The new logo and visual identity are designed and approved by the Product Owner directly, in
+  a separate task.
+- **Owner.** `ANDEEL — VISUAL BRAND IDENTITY-01`.
+- **Severity.** `MEDIUM`.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The Product Owner's approved visual identity implemented in the app's icon and launch identity,
+  with its own verification.
+
+### `QAN-BL-BRAND-04` — ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel`
+
+- **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §8, [register](brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md) T-14. Admitted under BG-06.
+- **Finding.** A Public post asks for ANDEEL's public reply only when it holds the standalone token `@qandeel`, detected by
+  the database (`0147`). A person must type the former name to invoke ANDEEL in public; the hint says so accurately.
+- **Why not current work.** Accepting `@andeel` beside `@qandeel` is a database migration, which must be numbered and
+  integrated with the Intelligence workstream's open migrations (`INTEL-SEMANTIC-REVIEW-01`, pull request #436).
+- **Owner.** `UNASSIGNED` (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** `@andeel` invokes exactly as `@qandeel` does (one response per post, same lease and accounting),
+  `@qandeel` still works, the hint names `@andeel`, and the migration's verifier proves both.
+
+Admitted by `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` (2026-12-19; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 73 |
-| `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 35 |
+| `DEFERRED — OWNED` | 74 |
+| `VALIDATION — OPEN` | 11 |
+| `OPEN — UNASSIGNED` | 37 |
 | `CLOSED — TOMBSTONE` | 58 |
-| **Total** | **176** |
+| **Total** | **180** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 82 |
-| `MEDIUM` | 79 |
+| `MEDIUM` | 83 |
 | `LOW` | 13 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, 2026-12-19; effective from the merge of its pull request):*
+180 items (176 before). Admitted under BG-06 (4): `QAN-BL-BRAND-01` (`MEDIUM`, `OPEN — UNASSIGNED`, database-versioned
+consent texts), `QAN-BL-BRAND-02` (`MEDIUM`, `VALIDATION — OPEN`, the paid identity check), `QAN-BL-BRAND-03` (`MEDIUM`,
+`DEFERRED — OWNED` by `ANDEEL — VISUAL BRAND IDENTITY-01`) and `QAN-BL-BRAND-04` (`MEDIUM`, `OPEN — UNASSIGNED`, the
+`@andeel` handle). None tombstoned or re-owned; no severity changed. Counted mechanically from the §4 index, one row per
+ID: 74 / 11 / 37 / 58 by status, 2 / 82 / 83 / 13 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the close of the ARC 1 G2 device round, 2026-12-17; local, effective from the merge
 of its pull request):* 176 items (174 before). Admitted under BG-06 (2): `QAN-BL-INTEL-27` (`MEDIUM`, `DEFERRED — OWNED`,

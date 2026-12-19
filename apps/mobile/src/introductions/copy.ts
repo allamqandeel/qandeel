@@ -17,13 +17,13 @@ import type { ChromeLanguage } from '../orientation-chrome';
 
 /** The Product Owner's approved 2026-10-09 pairs, kept exactly as approved (history; not all are displayed). */
 export const INTRODUCTIONS_HISTORICAL_COPY = Object.freeze({
-  C01: { ar: 'التعارف مع قنديل', en: 'Introductions with QANDEEL' },
+  C01: { ar: 'التعارف مع أنديل', en: 'Introductions with ANDEEL' },
   C02: { ar: 'خليني أساعدك تكتشف فرصة تعارف مناسبة بهدف الزواج، بطريقتك وبالحدود اللي تختارها.', en: 'Let me help you explore a meaningful introduction for marriage, on your terms.' },
   C03: { ar: 'تحب أستفيد من فهمي السابق ليك علشان أخصص حوارنا وأساعدك في التوفيق؟', en: "May I use what I've learned about you to personalize our conversation and help with matching?" },
   C04: { ar: 'عندي فهم سابق لبعض أولوياتك. هسألك أسئلة مخصوصة ليك علشان نتأكد من فهمي ونكمل الصورة مع بعض.', en: "I already have some understanding of your priorities. I'll ask questions tailored to you so we can check my understanding together." },
   C05: { ar: 'لسه بنتعرف على بعض، وده طبيعي. خليني أسألك شوية أسئلة تساعدني أفهم إيه المهم ليك فعلًا.', en: "We're still getting to know each other. I'll ask a few questions to understand what truly matters to you." },
   C06: { ar: 'دي الصورة اللي وصلنا لها مع بعض. راجعها وعدّل أي حاجة مش بتعبّر عنك.', en: "Here's the introduction profile we've put together. Review it and change anything that doesn't feel right." },
-  C07: { ar: 'اختار المعلومات اللي تسمح لقنديل يعرضها عند اقتراح تعارف. بياناتك وتحليلاتك الخاصة مش جزء من البطاقة.', en: 'Choose what QANDEEL may show in an introduction proposal. Your private data and analysis are not part of this profile.' },
+  C07: { ar: 'اختار المعلومات اللي تسمح لأنديل يعرضها عند اقتراح تعارف. بياناتك وتحليلاتك الخاصة مش جزء من البطاقة.', en: 'Choose what ANDEEL may show in an introduction proposal. Your private data and analysis are not part of this profile.' },
 });
 
 export const INTRODUCTIONS_COPY_GATE = {
@@ -43,7 +43,7 @@ export const INTRODUCTIONS_COPY_GATE = {
 
 type Pair = { readonly ar: string; readonly en: string };
 const ROWS = {
-  name: { ar: 'التعارف مع قنديل', en: 'Introductions with QANDEEL' }, // APPROVED — C01 (Product Owner, 2026-10-09), unchanged
+  name: { ar: 'التعارف مع أنديل', en: 'Introductions with ANDEEL' }, // APPROVED — C01 (Product Owner, 2026-10-09), unchanged
   opening: { ar: 'سأساعدك على استكشاف فرصة تعارف مناسبة بهدف الزواج، بطريقتك وضمن حدود من اختيارك.', en: 'Let me help you explore a meaningful introduction for marriage, on your terms.' }, // PROPOSED — controlled replacement of C02 (Arabic); English as approved
   privateNote: { ar: 'هذا تحضير خاص بك وحدك، ولا يراه أحد غيرك.', en: 'This is a private preparation, for you only. No one else sees it.' }, // PROPOSED
   enrollmentUnavailable: { ar: 'التسجيل في التعارف غير متاح حاليًا. يمكنك التحضير الآن ومراجعة ما أعددته في أي وقت.', en: "Enrolling in Introductions isn't available yet. You can prepare now and review what you've prepared at any time." }, // PROPOSED
@@ -52,12 +52,12 @@ const ROWS = {
   pathNew: { ar: 'ما زلنا في بداية التعارف، وهذا طبيعي. سأطرح عليك بعض الأسئلة لأفهم ما يهمك فعلًا.', en: "We're still getting to know each other. I'll ask a few questions to understand what truly matters to you." }, // PROPOSED — controlled replacement of C05 (Arabic); English as approved
   pathKnown: { ar: 'لديّ فهم سابق لبعض أولوياتك. سأطرح عليك أسئلة خاصة بك لنتأكد من فهمي ونكمل الصورة معًا.', en: "I already have some understanding of your priorities. I'll ask questions tailored to you so we can check my understanding together." }, // PROPOSED — controlled replacement of C04 (Arabic); English as approved
   pathMixed: { ar: 'بعض ما أعرفه عنك ربما تغيّر. سأسألك عنه أولًا قبل أن أعتمد عليه.', en: "Some of what I know about you may have changed. I'll ask you about it first before relying on it." }, // PROPOSED
-  assistanceOfferTitle: { ar: 'الاستفادة مما يعرفه قنديل عنك في التحضير', en: 'Using what QANDEEL knows about you to prepare' }, // PROPOSED — C03 split (a): the onboarding-assistance permission
-  matchingContextGrantLabel: { ar: 'السماح باستخدام فهم قنديل لك في التوفيق', en: "Allow QANDEEL's understanding of you to be used for matching" }, // PROPOSED — C03 split (b): the Matching Context Grant; NOT DISPLAYED in S6-01
+  assistanceOfferTitle: { ar: 'الاستفادة مما يعرفه أنديل عنك في التحضير', en: 'Using what ANDEEL knows about you to prepare' }, // PROPOSED — C03 split (a): the onboarding-assistance permission
+  matchingContextGrantLabel: { ar: 'السماح باستخدام فهم أنديل لك في التوفيق', en: "Allow ANDEEL's understanding of you to be used for matching" }, // PROPOSED — C03 split (b): the Matching Context Grant; NOT DISPLAYED in S6-01
   allowAssistance: { ar: 'السماح', en: 'Allow' }, // PROPOSED
   continueWithout: { ar: 'المتابعة دون ذلك', en: 'Continue without it' }, // PROPOSED
-  assistanceOn: { ar: 'يستفيد قنديل مما يعرفه عنك في التحضير.', en: 'QANDEEL uses what it knows about you to help you prepare.' }, // PROPOSED
-  assistanceOff: { ar: 'لا يستفيد قنديل مما يعرفه عنك في التحضير.', en: "QANDEEL doesn't use what it knows about you to help you prepare." }, // PROPOSED
+  assistanceOn: { ar: 'يستفيد أنديل مما يعرفه عنك في التحضير.', en: 'ANDEEL uses what it knows about you to help you prepare.' }, // PROPOSED
+  assistanceOff: { ar: 'لا يستفيد أنديل مما يعرفه عنك في التحضير.', en: "ANDEEL doesn't use what it knows about you to help you prepare." }, // PROPOSED
   stopAssistance: { ar: 'إيقاف هذا الإذن', en: 'Withdraw this permission' }, // PROPOSED
   priorLead: { ar: 'مما شاركته معي سابقًا:', en: "Something you've shared with me:" }, // PROPOSED
   priorConfirmQuestion: { ar: 'هل ما زال هذا صحيحًا ومهمًا لك في التعارف؟', en: 'Is this still true, and does it matter to you for Introductions?' }, // PROPOSED
@@ -68,12 +68,12 @@ const ROWS = {
   priorNoLonger: { ar: 'لم يعد صحيحًا', en: 'No longer true' }, // PROPOSED
   priorDecline: { ar: 'عدم استخدامه', en: "Don't use it" }, // PROPOSED
   priorCorrectionLabel: { ar: 'الصياغة الصحيحة بكلماتك', en: 'The right wording, in your words' }, // PROPOSED
-  priorMemoryNote: { ar: 'لن يغيّر ذلك ما يتذكره قنديل في محادثاتك.', en: "This won't change what QANDEEL remembers in your conversations." }, // PROPOSED
+  priorMemoryNote: { ar: 'لن يغيّر ذلك ما يتذكره أنديل في محادثاتك.', en: "This won't change what ANDEEL remembers in your conversations." }, // PROPOSED
   priorStop: { ar: 'التوقف عن عرض ما أعرفه', en: 'Stop showing what I know' }, // PROPOSED
   firstNameTitle: { ar: 'الاسم الأول للتعارف', en: 'First name for Introductions' }, // PROPOSED
   firstNameHint: { ar: 'الاسم الذي يُستخدم في التعارف، وقد يختلف عن اسم حسابك.', en: 'The name used in Introductions. It can differ from your account name.' }, // PROPOSED
   sexTitle: { ar: 'الجنس', en: 'Sex' }, // PROPOSED
-  sexHint: { ar: 'يكون التعارف بين رجل وامرأة فقط. لا يستنتج قنديل هذه المعلومة من أي شيء آخر.', en: "Introductions are only between a man and a woman. QANDEEL never infers this from anything else." }, // PROPOSED
+  sexHint: { ar: 'يكون التعارف بين رجل وامرأة فقط. لا يستنتج أنديل هذه المعلومة من أي شيء آخر.', en: "Introductions are only between a man and a woman. ANDEEL never infers this from anything else." }, // PROPOSED
   male: { ar: 'ذكر', en: 'Male' }, // PROPOSED
   female: { ar: 'أنثى', en: 'Female' }, // PROPOSED
   sexConfirmQuestion: { ar: 'هل هذه المعلومة صحيحة؟ تأكيدها خطوة مستقلة عن إدخالها.', en: 'Is this correct? Confirming it is a separate step from entering it.' }, // PROPOSED
@@ -173,7 +173,9 @@ export const INTRODUCTIONS_COPY_DELTA = Object.freeze({
 /** Every row, both languages — for the Product Copy Gate package and its tests. */
 export const INTRODUCTIONS_COPY_ROWS: Readonly<Record<keyof typeof ROWS, Pair>> = ROWS;
 
-/** The consent text exactly as migration 0154 stores it for MATCHING_ONBOARDING_ASSISTANCE_V1 (proved equal by a test). */
+/** The consent text exactly as migration 0154 stores it for MATCHING_ONBOARDING_ASSISTANCE_V1 (proved equal by a test). It keeps the former name: a
+ * consent text is versioned by the database and the ANDEEL brand migration (2026-12-19) does not re-version it
+ * (QAN-BL-BRAND-01). */
 export const ASSISTANCE_CONSENT_TEXT: Readonly<Record<string, Pair>> = Object.freeze({
   MATCHING_ONBOARDING_ASSISTANCE_V1: {
     ar: 'يعرض قنديل ما يعرفه عنك من محادثاتك السابقة، معلومةً تلو الأخرى، لتأكيدها أو تصحيحها أو رفضها أثناء التحضير للتعارف. لا يُستخدم ذلك لتقييم أي شخص، ولا يُعرض على أحد، ويمكن إلغاء هذا الإذن في أي وقت.',

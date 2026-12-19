@@ -2,7 +2,7 @@
 # W2-02 — native launch identity proof on an iOS simulator. VALIDATION ONLY; nothing here ships.
 #
 # Proves, on the INSTALLED Product Release simulator app (the same Product entry Mobile CI builds):
-#   1. the compiled bundle: CFBundleDisplayName QANDEEL, UIUserInterfaceStyle Automatic, the Info.plist launch
+#   1. the compiled bundle: CFBundleDisplayName ANDEEL (QANDEEL before the 2026-12-19 brand migration), UIUserInterfaceStyle Automatic, the Info.plist launch
 #      screen UILaunchScreen = { UIColorName: QandeelWorld } and no storyboard (R2), and an asset catalogue holding
 #      the AppIcon set and the QandeelWorld colour (with a dark appearance) and no splash logo;
 #   2. the SpringBoard icon (home-screen screenshots, Light and Dark device appearance);
@@ -26,7 +26,7 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist" 2>/dev/null; 
 
 # ---- 1. compiled bundle evidence --------------------------------------------------------------------------
 plutil -p "$APP/Info.plist" > "$OUT/bundle/Info.plist.txt"
-for pair in "CFBundleDisplayName=QANDEEL" "UIUserInterfaceStyle=Automatic" "UILaunchScreen:UIColorName=QandeelWorld"; do
+for pair in "CFBundleDisplayName=ANDEEL" "UIUserInterfaceStyle=Automatic" "UILaunchScreen:UIColorName=QandeelWorld"; do
   key="${pair%%=*}"; want="${pair#*=}"; got="$(plist "$key")"
   if [ "$got" = "$want" ]; then note "PASS $key = $got"; else note "FAIL $key = '${got}', expected '$want'"; status=1; fi
 done

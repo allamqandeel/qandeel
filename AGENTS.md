@@ -1,4 +1,12 @@
-# QANDEEL — Coding Agent Guardrails
+# ANDEEL — Coding Agent Guardrails
+
+> **Identity (the Product Owner, 2026-12-19):** the product, application and AI personality are **ANDEEL — أنديل**
+> (formerly QANDEEL — قنديل). Write ANDEEL in English and أنديل in Arabic in every new user-facing word, document title
+> and task name. Do **not** rename technical identifiers (file names such as `QANDEEL_CURRENT_STATE.md`, `QAN-BL-*` IDs,
+> packages, database objects, bundle / application IDs, environment variables): see
+> `docs/brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md`. The assistant's name comes only from
+> `apps/api/src/capabilities/brand-identity.ts`. A consent or disclosure text the database versions is never edited for
+> the brand (`QAN-BL-BRAND-01`). Record: `docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md`.
 
 These instructions apply to coding agents working in this repository.
 
@@ -29,7 +37,7 @@ defines your scope.
 
 ## 2. Source-of-truth rule
 Engineering implements canonical contracts; it does not invent missing product logic.
-If a genuinely blocking product-contract gap appears, report it explicitly instead of silently redefining Qandeel.
+If a genuinely blocking product-contract gap appears, report it explicitly instead of silently redefining ANDEEL.
 
 ## 3. Scope discipline
 Implement only the requested task. Do not opportunistically add unrelated features, providers, screens, services, engines, or abstractions.
@@ -43,7 +51,7 @@ Prefer the simplest implementation compatible with the frozen foundation.
 - Voice-provider-specific logic stays behind Voice Adapter abstractions.
 - Memory is user-scoped, selective, bounded, and provenance-aware.
 - Conversation Orchestrator owns authoritative turn lifecycle.
-- Behavioral Runtime governs visible Qandeel behavior.
+- Behavioral Runtime governs visible ANDEEL behavior.
 - Safety is a runtime constraint, not just a post-filter.
 
 ## 5. Security and privacy
@@ -54,7 +62,7 @@ Prefer the simplest implementation compatible with the frozen foundation.
 - Do not log private transcripts, raw audio, memory content, or sensitive data unless the approved contract explicitly requires it.
 
 ## 6. Behavioral integrity
-Do not turn Qandeel into a generic chatbot.
+Do not turn ANDEEL into a generic chatbot.
 Preserve the frozen behavior principles: concise ordinary conversation, minimal intervention, direct questions when appropriate, hypothesis restraint, narrative non-steering, optional reflection, and anti-lecture behavior.
 
 ## 7. Testing rule

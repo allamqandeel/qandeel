@@ -19,7 +19,7 @@ const DURABLE_MARKERS = [
   'always', 'from now on', 'going forward', 'from here on', 'by default', 'every time', 'permanently',
 ] as const;
 
-const POLITE = /^(?:لو سمحت|من فضلك|بليز|يا قنديل|قنديل|please|pls|qandeel)\s+|\s+(?:لو سمحت|من فضلك|بليز|please|pls)$/u;
+const POLITE = /^(?:لو سمحت|من فضلك|بليز|يا قنديل|قنديل|يا [أاإ]نديل|[أاإ]نديل|please|pls|qandeel|andeel)\s+|\s+(?:لو سمحت|من فضلك|بليز|please|pls)$/u;
 
 // ------------------------------------------------------------------------------------------------------------------
 // Reply language / dialect. Only an exact, named variety; «بالعربي» alone names no variety and is not a command.

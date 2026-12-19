@@ -114,7 +114,7 @@ describe('QANDEEL self-knowledge', () => {
       expect(sentences.some((sentence) => sentence.includes('watching a conversation again') || sentence.includes('Watching a conversation again'))).toBe(false);
       expect(sentences.some((sentence) => sentence.includes('مشروع التطبيق'))).toBe(false);
       // The instructions themselves stay checked for verbatim echo.
-      expect(sentences.some((sentence) => sentence.startsWith('you are QANDEEL (قنديل), the intelligence'))).toBe(true);
+      expect(sentences.some((sentence) => sentence.startsWith('you are ANDEEL (أنديل), the intelligence'))).toBe(true);
     }
   });
 

@@ -174,10 +174,12 @@ test('Android: the frozen 48 dp adaptive framing, the canonical monochrome and t
   assert.equal((monochrome.match(/android:fillType="nonZero"/gu) ?? []).length, 3, 'ring, tail and light core, non-zero winding');
 });
 
-test('the launcher / home-screen label is the frozen Product casing QANDEEL', () => {
-  const isFrozenName = (config) => config.name === 'QANDEEL';
-  assert.equal(isFrozenName(appJson), true, 'P4-C2 §5 English Product-name casing');
-  assert.equal(isFrozenName({ ...appJson, name: 'Qandeel' }), false, 'planted casing must be rejected');
+// ANDEEL brand migration (the Product Owner, 2026-12-19): the label is the official identity in the P4-C2 §5 casing.
+test('the launcher / home-screen label is the official Product name ANDEEL, in the frozen casing', () => {
+  const isFrozenName = (config) => config.name === 'ANDEEL';
+  assert.equal(isFrozenName(appJson), true, 'P4-C2 §5 English Product-name casing, ANDEEL');
+  assert.equal(isFrozenName({ ...appJson, name: 'Andeel' }), false, 'planted casing must be rejected');
+  assert.equal(isFrozenName({ ...appJson, name: 'QANDEEL' }), false, 'the former name must be rejected');
   assert.equal(appJson.slug, 'qandeel', 'the slug is an identifier, not a label, and stays unchanged');
 });
 

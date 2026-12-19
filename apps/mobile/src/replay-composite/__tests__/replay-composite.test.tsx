@@ -171,11 +171,11 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
     expect(cosmosThreads(view)).toEqual(threadsAt(1).map((id) => `THREAD:${id}`));
   });
 
-  it('(1) an assistant moment is QANDEEL\'s, with its own accessible name', async () => {
+  it('(1) an assistant moment is ANDEEL\'s, with its own accessible name', async () => {
     const { view } = await mount('main', 4);
-    expect(text(view, 'qandeel-replay-speaker')).toBe('قنديل');
+    expect(text(view, 'qandeel-replay-speaker')).toBe('أنديل');
     expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[3].text);
-    expect(view.getByTestId('qandeel-replay-source').props.accessibilityLabel).toBe(`قنديل: ${MAIN.moments[3].text}`);
+    expect(view.getByTestId('qandeel-replay-source').props.accessibilityLabel).toBe(`أنديل: ${MAIN.moments[3].text}`);
   });
 
   it('(3) the transition 2 → 3 → 2 carries no future knowledge: a Thread established at 3 is absent at 2, before and after', async () => {

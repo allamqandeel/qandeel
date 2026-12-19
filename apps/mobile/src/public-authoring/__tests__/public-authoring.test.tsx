@@ -252,7 +252,7 @@ describe('S5-02 Product Copy Gate', () => {
     expect(PUBLIC_AUTHORING_COPY_GATE.proposed).toEqual([]);
     expect(publicAuthoringCopy('ar').back).toBe('رجوع');
     expect(publicAuthoringCopy('ar').shownAs).toBe('الظهور في العالم العام');
-    expect(publicAuthoringCopy('en').qandeel).toBe('QANDEEL');
+    expect(publicAuthoringCopy('en').qandeel).toBe('ANDEEL');
     for (const language of ['ar', 'en'] as const) {
       const words = publicAuthoringCopy(language);
       for (const row of PUBLIC_AUTHORING_COPY_GATE.approved) expect(typeof words[row]).toBe('string');

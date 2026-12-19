@@ -37,7 +37,7 @@ export const LIVE_CALL_COPY_ROWS: readonly LiveCallCopyRow[] = [
   { id: 'LCE-12', status: 'APPROVED', ar: 'مدة المكالمة {d}', en: 'Call time {d}' },
   { id: 'LCE-19', status: 'APPROVED', ar: 'انقطع الاتصال. جارٍ إعادة الاتصال.', en: 'The call dropped. Reconnecting.' },
   { id: 'LCE-20', status: 'APPROVED', ar: 'توقفت المكالمة. يمكنك المتابعة كتابةً.', en: 'The call stopped. You can keep going in writing.' },
-  { id: 'LCE-21', status: 'APPROVED', ar: 'الميكروفون غير متاح لقنديل. الكتابة متاحة.', en: "The microphone isn't available to Qandeel. Writing is available." },
+  { id: 'LCE-21', status: 'APPROVED', ar: 'الميكروفون غير متاح لأنديل. الكتابة متاحة.', en: "The microphone isn't available to ANDEEL. Writing is available." },
   { id: 'LC-01', status: 'APPROVED', ar: 'يُحتفظ بتسجيل المكالمة لمدة ٣٠ يومًا من بدايتها.', en: 'The call recording is kept for 30 days from its start.' },
   { id: 'LC-02', status: 'APPROVED', ar: 'خدمة المكالمات مشغولة حاليًا. حاول بعد قليل، ويمكنك المتابعة كتابةً.', en: 'Calls are busy right now. Try again shortly; writing is available.' },
   { id: 'LC-03', status: 'APPROVED', ar: 'المكالمة جارية على جهاز آخر.', en: 'The call is active on another device.' },
@@ -45,11 +45,11 @@ export const LIVE_CALL_COPY_ROWS: readonly LiveCallCopyRow[] = [
   { id: 'LC-05', status: 'APPROVED', ar: 'انتهت المكالمة بعد ٦٠ دقيقة. يمكنك المتابعة كتابةً أو بدء مكالمة جديدة.', en: 'The call ended after 60 minutes. You can keep going in writing or start a new call.' },
   { id: 'LC-06', status: 'APPROVED', ar: 'بقيت خمس دقائق على نهاية المكالمة.', en: 'Five minutes left in this call.' },
   { id: 'LC-07', status: 'APPROVED', ar: 'بقيت دقيقة واحدة على نهاية المكالمة.', en: 'One minute left in this call.' },
-  { id: 'LC-08', status: 'APPROVED', ar: 'يحتاج قنديل إلى إذن الميكروفون لإجراء المكالمة. الكتابة متاحة.', en: 'Qandeel needs microphone access for the call. Writing is available.' },
+  { id: 'LC-08', status: 'APPROVED', ar: 'يحتاج أنديل إلى إذن الميكروفون لإجراء المكالمة. الكتابة متاحة.', en: 'ANDEEL needs microphone access for the call. Writing is available.' },
   { id: 'LC-09', status: 'APPROVED', ar: 'افتح الإعدادات', en: 'Open settings' },
   { id: 'LC-10', status: 'APPROVED', ar: 'المكالمة متوقفة مؤقتًا بسبب مكالمة أخرى.', en: 'The call is paused for another call.' },
-  { id: 'LC-11', status: 'APPROVED', ar: 'مكالمة مع قنديل', en: 'Call with QANDEEL' },
-  { id: 'LC-12', status: 'APPROVED', ar: 'QANDEEL', en: 'QANDEEL' },
+  { id: 'LC-11', status: 'APPROVED', ar: 'مكالمة مع أنديل', en: 'Call with ANDEEL' },
+  { id: 'LC-12', status: 'APPROVED', ar: 'ANDEEL', en: 'ANDEEL' },
   { id: 'LC-13', status: 'APPROVED', ar: 'تنتهي المكالمة خلال ٥ دقائق', en: 'The call ends in 5 minutes' },
   { id: 'LC-15', status: 'APPROVED', ar: 'تمت مقاطعة الرد', en: 'Reply interrupted' },
   { id: 'LC-16', status: 'APPROVED', ar: 'تحتاج المكالمة إلى موافقتك على تسجيل الصوت.', en: 'A call needs your consent to voice recording.' },
@@ -58,7 +58,7 @@ export const LIVE_CALL_COPY_ROWS: readonly LiveCallCopyRow[] = [
   { id: 'LC-19', status: 'APPROVED', ar: 'تنتهي المكالمة خلال دقيقة', en: 'The call ends in 1 minute' },
   { id: 'LC-20', status: 'APPROVED', ar: 'المكالمات', en: 'Calls' },
   { id: 'LC-21', status: 'APPROVED', ar: 'توقفت', en: 'stopped' },
-  { id: 'LC-22', status: 'APPROVED', ar: 'قنديل يتحدث', en: 'QANDEEL is speaking' },
+  { id: 'LC-22', status: 'APPROVED', ar: 'أنديل يتحدث', en: 'ANDEEL is speaking' },
 ];
 
 const BY_ID = new Map(LIVE_CALL_COPY_ROWS.map((row) => [row.id, row]));

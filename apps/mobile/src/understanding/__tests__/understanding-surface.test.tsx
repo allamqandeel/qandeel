@@ -125,7 +125,7 @@ const words = (view: RenderResult) => view.getAllByText(/.+/u).map((node) => nod
 
 afterEach(() => jest.restoreAllMocks());
 
-describe.each(['ar', 'en'] as const)('%s — QANDEEL Understanding', (language) => {
+describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) => {
   const copy = understandingCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
 
@@ -217,7 +217,7 @@ describe.each(['ar', 'en'] as const)('%s — QANDEEL Understanding', (language) 
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('talk to QANDEEL about this: bound to the exact revision shown, then a bounded context line — nothing written for the reader', async () => {
+  it('talk to ANDEEL about this: bound to the exact revision shown, then a bounded context line — nothing written for the reader', async () => {
     const { view, onTalk, fake } = await surface(language);
     await press(view, `qandeel-understanding-item-${REF_A}`);
     await press(view, 'qandeel-understanding-talk');
@@ -456,11 +456,11 @@ describe.each(['ar', 'en'] as const)('%s — INTEL-TM-01 withheld understanding'
     expect(copy.evidenceChange).toEqual(language === 'ar'
       ? {
         REVIEW_PENDING: 'هذا الاستنتاج يحتاج إلى مراجعة بعد تغيير معلومات كان يعتمد عليها.',
-        NO_REMAINING_SUPPORT: 'لا توجد حاليًا معلومات مؤهلة تدعم هذا الاستنتاج، ولذلك لن يعتمد عليه قنديل.',
+        NO_REMAINING_SUPPORT: 'لا توجد حاليًا معلومات مؤهلة تدعم هذا الاستنتاج، ولذلك لن يعتمد عليه أنديل.',
       }
       : {
         REVIEW_PENDING: 'This conclusion needs review after a change to information it relied on.',
-        NO_REMAINING_SUPPORT: "No eligible information currently supports this conclusion, so QANDEEL won't rely on it.",
+        NO_REMAINING_SUPPORT: "No eligible information currently supports this conclusion, so ANDEEL won't rely on it.",
       });
   });
 

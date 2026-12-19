@@ -12,7 +12,7 @@
 //   - the iOS Launch Screen is the World colour asset and nothing else, follows the device appearance
 //     (`UIUserInterfaceStyle` Automatic), and the first app-owned iOS pixels are the World (W3-01: the World
 //     colour asset, resolved for the view's own appearance);
-//   - the launcher / home-screen label is QANDEEL.
+//   - the launcher / home-screen label is ANDEEL (the ANDEEL brand migration, 2026-12-19; QANDEEL before).
 //
 // It then PLANTS a defect for every check family into the generated tree and requires each one to be
 // caught, so no check here can pass by being unable to fail. Generated `android/` and `ios/` output is
@@ -118,7 +118,7 @@ export function checkAndroid(androidRoot) {
   if ((manifest.match(/android\.intent\.category\.LAUNCHER/gu) ?? []).length !== 1) failures.push('A-MANIFEST: exactly one LAUNCHER entry is allowed');
 
   const strings = read(join(res, 'values', 'strings.xml'));
-  if (!/<string name="app_name">QANDEEL<\/string>/u.test(strings)) failures.push('A-LABEL: the launcher label (app_name) must be QANDEEL');
+  if (!/<string name="app_name">ANDEEL<\/string>/u.test(strings)) failures.push('A-LABEL: the launcher label (app_name) must be ANDEEL');
 
   const javaFiles = listFiles(join(main, 'java')).map((file) => join(main, 'java', file));
   const mainApplication = javaFiles.find((file) => file.endsWith('MainApplication.kt'));
@@ -196,7 +196,7 @@ export function checkIos(iosRoot) {
   if (/\.storyboard\b/u.test(pbxproj)) failures.push('I-LAUNCH: the Xcode project must reference no storyboard');
 
   if (plistString(plist, 'UIUserInterfaceStyle') !== 'Automatic') failures.push('I-PLIST: UIUserInterfaceStyle must be Automatic so the Launch Screen follows the device');
-  if (plistString(plist, 'CFBundleDisplayName') !== 'QANDEEL') failures.push('I-PLIST: the home-screen label (CFBundleDisplayName) must be QANDEEL');
+  if (plistString(plist, 'CFBundleDisplayName') !== 'ANDEEL') failures.push('I-PLIST: the home-screen label (CFBundleDisplayName) must be ANDEEL');
 
   const appDelegate = read(join(app, 'AppDelegate.swift'));
   if ((appDelegate.match(/override func customize\(_ rootView: UIView\)/gu) ?? []).length !== 1 || !appDelegate.includes(internals.ROOT_VIEW_BEGIN)) {
@@ -230,7 +230,7 @@ export function plantedDefects(androidRoot, iosRoot) {
     ['android', 'A-WORLD-LIGHT', 'the Light launch ground becomes white', join(res, 'values', 'colors.xml'), (file) => replaceIn(file, WORLD.light, '#ffffff')],
     ['android', 'A-THEME', 'a custom splash icon replaces the launcher icon', join(res, 'values', 'styles.xml'), (file) => replaceIn(file, '</style>\n</resources>', '  <item name="android:windowSplashScreenAnimatedIcon">@drawable/rn_edit_text_material</item>\n  </style>\n</resources>')],
     ['android', 'A-MANIFEST', 'a second splash activity is declared', join(main, 'AndroidManifest.xml'), (file) => replaceIn(file, '</application>', '<activity android:name=".SplashActivity" android:exported="false"/></application>')],
-    ['android', 'A-LABEL', 'the launcher label reverts to Qandeel', join(res, 'values', 'strings.xml'), (file) => replaceIn(file, '>QANDEEL<', '>Qandeel<')],
+    ['android', 'A-LABEL', 'the launcher label reverts to the former name', join(res, 'values', 'strings.xml'), (file) => replaceIn(file, '>ANDEEL<', '>QANDEEL<')],
     ['android', 'A-NIGHT-MODE', 'a launch-time constant overrides the reader\'s persisted night mode (the superseded W2-02 declaration)', mainApplication, (file) => replaceIn(
       file,
       'super.onCreate()',

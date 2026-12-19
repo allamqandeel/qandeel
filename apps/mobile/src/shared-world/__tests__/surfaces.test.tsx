@@ -150,7 +150,7 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-01 surfaces — %s
     expect(view.queryByText(/\d+%|\bscore\b|closest|most important/iu)).toBeNull();
   });
 
-  it('the World shell: nothing before ALLOW; then members and QANDEEL\'s welcome, no composer', async () => {
+  it('the World shell: nothing before ALLOW; then members and ANDEEL\'s welcome, no composer', async () => {
     let release: () => void = () => undefined;
     const controller = areaController(() => new Promise((resolve) => { release = () => resolve(ALLOW); }));
     const view = await render(
@@ -209,14 +209,14 @@ describe('S4-01 copy', () => {
     expect(sharedCopy('ar').declined).toBe('تم رفض الدعوة.');
     expect(sharedCopy('ar').invalidSharedId).toBe('يُرجى التأكد من المعرّف المشترك والمحاولة مرة أخرى.');
     expect(sharedCopy('en').invalidSharedId).toBe('Check the Shared ID and try again.');
-    expect(sharedCopy('ar').switcherLabel).toBe('التنقل بين قنديل والعالم المشترك');
-    expect(sharedCopy('en').switcherLabel).toBe('Switch between QANDEEL and Shared World');
+    expect(sharedCopy('ar').switcherLabel).toBe('التنقل بين أنديل والعالم المشترك');
+    expect(sharedCopy('en').switcherLabel).toBe('Switch between ANDEEL and Shared World');
     expect(sharedCopy('ar').sharedWorld).toBe('العالم المشترك');
     expect(sharedCopy('en').sharedWorld).toBe('Shared World');
-    expect(sharedCopy('ar').personalWorld).toBe('قنديل');
-    expect(sharedCopy('en').personalWorld).toBe('QANDEEL');
-    expect(fill(sharedCopy('ar').invitation, 'محمد')).toBe('دعوة من محمد لإنشاء عالم مشترك بينكما ومع قنديل.');
-    expect(fill(sharedCopy('en').invitation, 'Mohamed')).toBe('Mohamed invites you to create a Shared World together with QANDEEL.');
+    expect(sharedCopy('ar').personalWorld).toBe('أنديل');
+    expect(sharedCopy('en').personalWorld).toBe('ANDEEL');
+    expect(fill(sharedCopy('ar').invitation, 'محمد')).toBe('دعوة من محمد لإنشاء عالم مشترك بينكما ومع أنديل.');
+    expect(fill(sharedCopy('en').invitation, 'Mohamed')).toBe('Mohamed invites you to create a Shared World together with ANDEEL.');
     expect(sharedCopy('ar').welcome).toBe('أهلًا بكما. هذا عالمكما المشترك معي.');
     expect(sharedCopy('en').welcome).toBe('Welcome. This is your Shared World with me.');
   });

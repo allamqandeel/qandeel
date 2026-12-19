@@ -160,9 +160,9 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   },
   {
     id: 'UNDERSTANDING', state: always,
-    knowledge: 'QANDEEL Understanding (فهم قنديل): your current understanding of the person — themes, important relationships, goals and decisions — each with why you see it that way, the evidence, alternatives and open points. They can talk to you about any item or say they see it differently, which puts it under review.',
+    knowledge: 'ANDEEL Understanding (فهم أنديل): your current understanding of the person — themes, important relationships, goals and decisions — each with why you see it that way, the evidence, alternatives and open points. They can talk to you about any item or say they see it differently, which puts it under review.',
     actions: 'OPEN_UNDERSTANDING opens it.',
-    compact: 'QANDEEL Understanding (فهم قنديل), your current understanding of them, each item with its reasons and evidence; they can discuss or dispute any item.',
+    compact: 'ANDEEL Understanding (فهم أنديل), your current understanding of them, each item with its reasons and evidence; they can discuss or dispute any item.',
   },
   {
     id: 'MEMORY', state: always,
@@ -203,9 +203,9 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   },
   {
     id: 'INTRODUCTIONS', state: (g) => gate(g.introductions),
-    knowledge: 'Meeting new people through QANDEEL\'s introductions, private until both sides agree.',
+    knowledge: 'Meeting new people through ANDEEL\'s introductions, private until both sides agree.',
     actions: 'OPEN_INTRODUCTIONS opens it.',
-    compact: 'meeting new people through QANDEEL\'s introductions, private until both sides agree.',
+    compact: 'meeting new people through ANDEEL\'s introductions, private until both sides agree.',
   },
 ];
 

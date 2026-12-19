@@ -27,7 +27,7 @@ import type { ReplayVideoApi, ReplayVideoAvailability } from './video-api';
 import type { ReplayVideoScene } from './scene';
 
 /**
- * The working copy's export id, and so its file name: `QANDEEL-` and 8 random hex digits, nothing of the Replay, its
+ * The working copy's export id, and so its file name: `ANDEEL-` (ANDEEL brand migration, 2026-12-19; `QANDEEL-` before) and 8 random hex digits, nothing of the Replay, its
  * package, its date or its people. A share hands this file to other apps under its own name (HONOR H-3, 2026-11-30: the
  * chooser showed `video-<packageId>.mp4`), so it is as opaque as the Gallery copy's (dash, not underscore: the native
  * modules' export-id rule is letters, digits and dashes).
@@ -37,7 +37,7 @@ export function mintReplayVideoFileId(): string {
   const source = (globalThis as { crypto?: { getRandomValues?: (b: Uint8Array) => Uint8Array } }).crypto;
   if (typeof source?.getRandomValues === 'function') source.getRandomValues(bytes);
   else for (let i = 0; i < 4; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-  return `QANDEEL-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  return `ANDEEL-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export interface ReplayVideoPorts {

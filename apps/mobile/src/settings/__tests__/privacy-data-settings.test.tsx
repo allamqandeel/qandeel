@@ -85,7 +85,7 @@ afterEach(() => {
   (saveExportBundle as jest.Mock).mockClear();
 });
 
-describe.each(['ar', 'en'] as const)('%s — QANDEEL & Conversation and Privacy & Data', (language) => {
+describe.each(['ar', 'en'] as const)('%s — ANDEEL & Conversation and Privacy & Data', (language) => {
   const copy = settingsCopy(language);
   const p = copy.privacy;
 
@@ -102,7 +102,7 @@ describe.each(['ar', 'en'] as const)('%s — QANDEEL & Conversation and Privacy 
       copy.supportGroup, copy.signOut,
     ]);
     // P4-C4 §4, verbatim: the two group names are the approved ones.
-    expect([copy.qandeelGroup, copy.privacyGroup]).toEqual(language === 'ar' ? ['قنديل والمحادثة', 'الخصوصية والبيانات'] : ['QANDEEL & Conversation', 'Privacy & Data']);
+    expect([copy.qandeelGroup, copy.privacyGroup]).toEqual(language === 'ar' ? ['أنديل والمحادثة', 'الخصوصية والبيانات'] : ['ANDEEL & Conversation', 'Privacy & Data']);
     // No in-app language switch and no in-app accessibility switch: one row that opens the system's setting.
     expect(view.queryAllByRole('switch')).toHaveLength(0);
     expect(view.getByTestId('qandeel-language-row').props.accessibilityLabel).toBe([copy.language.term, copy.language.names[language]].join(', '));

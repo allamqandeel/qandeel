@@ -123,14 +123,14 @@ describe('S8A-04 CP3-C — the copy (CP3 Copy Gate, APPROVED 6/6)', () => {
   it('carries the approved words verbatim', () => {
     const ar = sharedPermissionsCopy('ar');
     const en = sharedPermissionsCopy('en');
-    expect(ar.request.split('\n')[0]).toBe('في «{world}»، قد يفيد قنديل أن يعرف هذا عنك: «{item}».');
+    expect(ar.request.split('\n')[0]).toBe('في «{world}»، قد يفيد أنديل أن يعرف هذا عنك: «{item}».');
     expect(ar.request.split('\n')[3]).toBe('لا يرى هذا الطلب أحد غيرك. ينتهي الإذن إذا غادرت هذا العالم أو صححت هذه المعلومة أو طلبت نسيانها، ويمكنك سحبه في أي وقت.');
-    expect(en.request.split('\n')[1]).toBe('If you allow it, QANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).');
+    expect(en.request.split('\n')[1]).toBe('If you allow it, ANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).');
     expect([ar.allow, ar.decline, ar.allowEveryone, ar.stopUsing, ar.title, ar.allowedHeading, ar.declinedHeading, ar.withdraw, ar.withdrawConfirm, ar.cancel, ar.allowNow])
       .toEqual(['اسمح', 'لا', 'اسمح للجميع', 'أوقف استخدامها', 'ما سمحت به هنا', 'مسموح', 'رفضته', 'سحب الإذن', 'اسحب', 'إلغاء', 'اسمح الآن']);
     expect([en.allow, en.decline, en.allowEveryone, en.stopUsing, en.title, en.allowedHeading, en.declinedHeading, en.withdraw, en.withdrawConfirm, en.cancel, en.allowNow])
       .toEqual(['Allow', 'No', 'Allow for everyone', 'Stop using it', 'What you\'ve allowed here', 'Allowed', 'Declined', 'Withdraw', 'Withdraw', 'Cancel', 'Allow now']);
-    expect(en.declinedDone).toBe('QANDEEL won\'t ask about this again in this World. You can still allow it later from "What you\'ve allowed here".');
+    expect(en.declinedDone).toBe('ANDEEL won\'t ask about this again in this World. You can still allow it later from "What you\'ve allowed here".');
   });
 
   it('joins {members} as the gate defines it, each Name isolated, and isolates every inserted value', () => {
@@ -140,9 +140,9 @@ describe('S8A-04 CP3-C — the copy (CP3 Copy Gate, APPROVED 6/6)', () => {
     expect(joinMembers(ar, ['هالة', 'سارة'])).toBe(`${isolate('هالة')} و${isolate('سارة')}`);
     expect(joinMembers(ar, ['هالة', 'Sam', 'سارة'])).toBe(`${isolate('هالة')}، ${isolate('Sam')} و${isolate('سارة')}`);
     expect(joinMembers(en, ['Hala', 'Sam', 'Sara'])).toBe(`${isolate('Hala')}, ${isolate('Sam')} and ${isolate('Sara')}`);
-    expect(fillPermission(en.allowedDone, { world: 'Walks 2' })).toBe(`Done. QANDEEL can use and mention this in "${isolate('Walks 2')}".`);
+    expect(fillPermission(en.allowedDone, { world: 'Walks 2' })).toBe(`Done. ANDEEL can use and mention this in "${isolate('Walks 2')}".`);
     expect(endedText(ar, 'LEFT')).toBe('انتهى هذا الإذن لأنك غادرت هذا العالم.');
-    expect(endedText(en, 'FORGOTTEN')).toBe('This permission ended because you asked QANDEEL to forget it.');
+    expect(endedText(en, 'FORGOTTEN')).toBe('This permission ended because you asked ANDEEL to forget it.');
     expect(endedText(en, 'NO_LONGER_CURRENT')).toBe('This permission ended because this is no longer current.');
   });
 });

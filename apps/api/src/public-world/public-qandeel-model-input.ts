@@ -58,7 +58,7 @@ export interface PublicQandeelContext {
 }
 
 export const PUBLIC_QANDEEL_FRAME = [
-  'This is a public discussion under one published Experience in the QANDEEL Public World. A participant explicitly asked you, QANDEEL, to respond.',
+  'This is a public discussion under one published Experience in the ANDEEL Public World. A participant explicitly asked you, ANDEEL, to respond.',
   'Your answer is public discussion material: everyone who can see this Experience can read it. It is not a private conversation.',
   'You know only the published Experience and the public discussion below. You know nothing else about any participant, and you never imply otherwise or guess who anyone is.',
 ].join('\n');
@@ -74,7 +74,7 @@ function experienceBlock(context: PublicQandeelContext): string {
   if (context.primaryThemes.length > 0) lines.push(`Themes: ${[...context.primaryThemes, ...context.secondaryThemes].join(', ')}`);
   for (const item of context.content) lines.push(`${item.kind === 'ANALYSIS' ? 'Published analysis' : 'Published words'}: ${item.text}`);
   if (context.related.length > 0) lines.push(`Explicitly related public Experiences: ${context.related.join(' | ')}`);
-  if (context.earlierResponses.length > 0) lines.push(...context.earlierResponses.map((response) => `An earlier public QANDEEL response here: ${response}`));
+  if (context.earlierResponses.length > 0) lines.push(...context.earlierResponses.map((response) => `An earlier public ANDEEL response here: ${response}`));
   return lines.join('\n');
 }
 
