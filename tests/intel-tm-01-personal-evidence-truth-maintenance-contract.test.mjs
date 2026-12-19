@@ -15,6 +15,7 @@
 //     implementation SHA.
 // Each detector returns a list of violations; planted defects prove the detectors are not vacuous.
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,14 +68,17 @@ const L1_SIGNATURE = "'public.personal_evidence_standing_v1(uuid,text,timestamp 
 const PO_D7 = '-- CTKL-01 0229 PO-D7';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
-const AR = Object.freeze({
+const AR_HISTORICAL = Object.freeze({
   REVIEW_PENDING: 'هذا الاستنتاج يحتاج إلى مراجعة بعد تغيير معلومات كان يعتمد عليها.',
   NO_REMAINING_SUPPORT: 'لا توجد حاليًا معلومات مؤهلة تدعم هذا الاستنتاج، ولذلك لن يعتمد عليه قنديل.',
 });
-const EN = Object.freeze({
+const EN_HISTORICAL = Object.freeze({
   REVIEW_PENDING: 'This conclusion needs review after a change to information it relied on.',
   NO_REMAINING_SUPPORT: "No eligible information currently supports this conclusion, so QANDEEL won't rely on it.",
 });
+
+const AR = rebrandApproved(AR_HISTORICAL); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
+const EN = rebrandApproved(EN_HISTORICAL);
 
 /** Every non-spec TypeScript file under apps/api/src, by path. */
 function apiSources() {

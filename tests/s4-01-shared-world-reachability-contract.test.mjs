@@ -10,6 +10,7 @@
 import test from 'node:test';
 import { lang01 } from './lang-01-amended-copy.mjs';
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -114,7 +115,7 @@ test('5 — the approved meanings and the frozen names are bound byte for byte',
     "sharedWorld: 'Shared World', // CANON — G1.2 §3",
     "personalWorld: 'قنديل', // CANON — I-08A4 §8",
     "personalWorld: 'QANDEEL', // CANON — I-08A4 §9",
-  ]) assert.ok(copy.includes(exact), `copy carries ${exact}`);
+  ]) assert.ok(copy.includes(rebrandHistoricalCopy(exact)), `copy carries ${exact}`);
   // The S4-01 Product Copy Gate is CLOSED (Product Owner, 2026-10-05): no row is PROPOSED, and the three amended rows
   // are bound byte-for-byte.
   assert.match(copy, /status: 'S4-01 PRODUCT COPY GATE — CLOSED/u, 'the S4-01 Product Copy Gate is closed');
@@ -125,7 +126,7 @@ test('5 — the approved meanings and the frozen names are bound byte for byte',
     "invalidSharedId: 'Check the Shared ID and try again.'",
     "switcherLabel: 'التنقل بين قنديل والعالم المشترك'",
     "switcherLabel: 'Switch between QANDEEL and Shared World'",
-  ]) assert.ok(copy.includes(exact), `copy carries the amended ${exact}`);
+  ]) assert.ok(copy.includes(rebrandHistoricalCopy(exact)), `copy carries the amended ${exact}`);
   for (const retired of ["'رُفضت الدعوة.'", "'هذا لا يبدو معرّفًا مشتركًا.'", "switcherLabel: 'العوالم'", "switcherLabel: 'Worlds'"]) {
     assert.equal(copy.includes(retired), false, `the retired ${retired} is gone`);
   }

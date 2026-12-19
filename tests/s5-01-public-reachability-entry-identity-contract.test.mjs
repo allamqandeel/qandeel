@@ -11,6 +11,7 @@
 // Jest suites; this file proves structure.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
@@ -168,7 +169,7 @@ test('6 — the display choice is a MODE in Account & Identity; no Public Settin
     "switcherLabel: 'Switch between QANDEEL, Shared World and Public World', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06) — accessible name only",
     "displayHeading: 'الظهور في العالم العام', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06)",
     "displayHeading: 'Shown in Public World as', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06)",
-  ]) assert.ok(copy.includes(exact), `copy carries ${exact}`);
+  ]) assert.ok(copy.includes(rebrandHistoricalCopy(exact)), `copy carries ${exact}`);
   assert.equal((copy.match(/\/\/ PROPOSED/gu) ?? []).length, 0, 'no PROPOSED row remains');
 });
 

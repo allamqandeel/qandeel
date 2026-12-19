@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -275,7 +276,7 @@ test('T2-01 … T2-07 and R-01 (CP2) are verbatim on the phone; R-01 is in no co
   const inCode = new Map([...mobile.matchAll(/\{?\s*id: '((?:T2-\d{2})|R-01)',\s*ar: ('(?:[^'\\]|\\.)*'),\s*en: ('(?:[^'\\]|\\.)*'),?\s*\}?/gu)]
     .map((m) => [m[1], { ar: unquote(m[2]), en: unquote(m[3]) }]));
   assert.deepEqual([...inCode.keys()].sort(), [...ids('T2', 7), 'R-01'].sort());
-  for (const [id, row] of inCode) assert.deepEqual([row.ar, row.en], [cp2.get(id).a, cp2.get(id).b], `${id} is verbatim`);
+  for (const [id, row] of inCode) assert.deepEqual([row.ar, row.en], rebrandApproved([cp2.get(id).a, cp2.get(id).b]), `${id} is verbatim`); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
   assert.doesNotMatch(mobile, /T2-0\d[^\n]*PROPOSED|PROPOSED, Arabic and English, for the CP2 Copy Gate/u, 'no CP2 row is described as PROPOSED');
   assert.ok(!read(M0188).includes(cp2.get('R-01').a) && !read(CONSENT).includes(cp2.get('R-01').a), 'R-01 is outside every consent text');
 });

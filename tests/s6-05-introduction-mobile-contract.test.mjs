@@ -9,6 +9,7 @@
 // jest-expo suite apps/mobile/src/introductions/__tests__/introduction-world.test.tsx and, on the server, by
 // verify-migration-0159 / 0160 / 0161 and their PostgREST proofs.
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -29,7 +30,7 @@ test('1 — the copy is the Copy Gate record\'s 30 APPROVED rows word for word; 
   for (const line of GATE.split(/\r?\n/u)) {
     if (!/^\| (IW|M)-/u.test(line)) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    approved.set(cells[0].split(' ')[0], { ar: cells[2], en: cells[3], status: cells[4] });
+    approved.set(cells[0].split(' ')[0], { ar: rebrandHistoricalCopy(cells[2]), en: rebrandHistoricalCopy(cells[3]), status: cells[4] }); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
   }
   const copy = read(`${INTRO}/introduction-world-copy.ts`);
   const rows = [...copy.matchAll(/^ {2}(\w+): \{ id: '([^']+)', ar: ("(?:[^"\\]|\\.)*"), en: ("(?:[^"\\]|\\.)*") \}, \/\/ APPROVED — S6-05 Copy Gate/gmu)];
