@@ -191,7 +191,10 @@ async function verifyCatalog() {
       }
     }
     assert.equal((await one('SELECT has_table_privilege($1, $2, $3) AS allowed', ['anon', table, 'SELECT'])).allowed, false, `${table}: anon reads nothing`);
-    const policies = await rows('SELECT polname, polcmd, pg_get_expr(polqual, polrelid) AS qual FROM pg_policy WHERE polrelid = $1::regclass', [table]);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of the tables - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy per covered
+    // table (<table>_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pin is unchanged.
+    const policies = await rows('SELECT polname, polcmd, pg_get_expr(polqual, polrelid) AS qual FROM pg_policy WHERE polrelid = $1::regclass AND polpermissive', [table]);
     assert.equal(policies.length, 1, `${table}: one policy`);
     assert.equal(policies[0].polcmd, 'r', `${table}: SELECT only`);
     assert.match(policies[0].qual, /user_id = \( SELECT auth\.uid\(\)/u, `${table}: the caller's own rows`);

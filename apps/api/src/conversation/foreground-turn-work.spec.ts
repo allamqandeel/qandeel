@@ -58,6 +58,21 @@ describe('the foreground scope', () => {
     await expect(enterForegroundTurnWork('session', 'turn')).resolves.toBe('UNSCOPED');
   });
 
+  it('ISR-01 P-2: work that could not END inside the deadline is refused before it starts; a zero reserve is the unchanged check', async () => {
+    const time = clock();
+    expect(() => assertForegroundProviderBudget(60_000)).not.toThrow();
+    await runForegroundTurnWork(gateAnswering(), 90_000, async () => {
+      time.advance(29_999);
+      expect(() => assertForegroundProviderBudget(60_000)).not.toThrow();
+      time.advance(1);
+      expect(() => assertForegroundProviderBudget(60_000)).toThrow(ForegroundTurnDeadlineExceededError);
+      // A short call is still allowed; a reserve longer than the whole deadline never starts; a negative one is zero.
+      expect(() => assertForegroundProviderBudget()).not.toThrow();
+      expect(() => assertForegroundProviderBudget(-5)).not.toThrow();
+      expect(() => assertForegroundProviderBudget(120_000)).toThrow(ForegroundTurnDeadlineExceededError);
+    }, time.now);
+  });
+
   it('allows provider calls before the deadline and refuses every NEW one at or after it', async () => {
     const time = clock();
     await runForegroundTurnWork(gateAnswering(), 30_000, async () => {

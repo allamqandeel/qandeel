@@ -132,7 +132,14 @@ test('0184: the TypeScript mirrors equal the CHECKs, the text registries keep th
   // RE-ANCHORED by INTEL-LIVE-01 CP1 (2026-11-25): 0204 widens the family CHECK by LIVE_ATTENTION_EVALUATION; the TypeScript
   // mirror equals the LATEST CHECK (0204's), and 0184's is that list without the one family 0204 added.
   const family0204 = /ai_provider_calls_feature_family_check CHECK \(feature_family IN \(([^)]*)\)\)/u.exec(read(`${MIGRATIONS}/${file('0204_')}`));
-  assert.deepEqual(list(family0204[1]), [...tsArray(types, 'AI_FEATURE_FAMILIES'), ...tsArray(types, 'AI_VOICE_FEATURE_FAMILIES')]);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, 2026-12-17; a declared re-anchor): 0270 widens the family CHECK
+  // by INTERPRETATION and CONSOLIDATION (after the text families, before the voice ones). The TypeScript mirror equals the
+  // LATEST CHECK (0270's: text, voice, then 0214's embedding family), and 0204's is the text and voice lists without the two.
+  const ISR_FAMILIES = ['INTERPRETATION', 'CONSOLIDATION'];
+  const family0270 = /ai_provider_calls_feature_family_check CHECK \(feature_family IN \(([^)]*)\)\)/u.exec(read(`${MIGRATIONS}/${file('0270_')}`));
+  assert.deepEqual(list(family0270[1]), [...tsArray(types, 'AI_FEATURE_FAMILIES'), ...tsArray(types, 'AI_VOICE_FEATURE_FAMILIES'), ...tsArray(types, 'AI_EMBEDDING_FEATURE_FAMILIES')]);
+  assert.deepEqual(tsArray(types, 'AI_FEATURE_FAMILIES').slice(-ISR_FAMILIES.length), ISR_FAMILIES);
+  assert.deepEqual(list(family0204[1]), [...tsArray(types, 'AI_FEATURE_FAMILIES').filter((f) => !ISR_FAMILIES.includes(f)), ...tsArray(types, 'AI_VOICE_FEATURE_FAMILIES')]);
   assert.deepEqual(list(familyCheck[1]), list(family0204[1]).filter((f) => f !== 'LIVE_ATTENTION_EVALUATION'));
   assert.deepEqual(tsArray(types, 'AI_VOICE_FEATURE_FAMILIES'), [...VOICE_FAMILIES]);
   assert.deepEqual(tsArray(types, 'AI_PROVIDERS'), ['OPENAI', 'ANTHROPIC', 'GEMINI', 'DEEPSEEK'], 'the text providers are unchanged');

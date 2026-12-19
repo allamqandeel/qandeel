@@ -60,7 +60,8 @@ for (const f of readdirSync(args.cases).filter((x) => x.endsWith('.json')).sort(
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'started.json'), JSON.stringify({ ...started, caseId: h.id, derivedFromWorldRun: run }, null, 1));
   writeFileSync(join(dir, 'summary.json'), JSON.stringify({ caseId: h.id, mode: started.mode, turns: turns.length, replayed: turns.length, failedTurns: 0,
-    voiceNotes: turns.filter((t) => t.modality === 'SPOKEN_NOTE').length, callTurnsAsWritten: turns.filter((t) => t.modality === 'SPOKEN_CALL').length,
+    voiceNotes: turns.filter((t) => t.modality === 'SPOKEN_NOTE').length, callTurnsAsWritten: turns.filter((t) => t.modality === 'SPOKEN_CALL' && (t.modalityApproximation ?? 'CALL_TURN_AS_WRITTEN') === 'CALL_TURN_AS_WRITTEN').length,
+    callTurnsWithRecogniserConfidence: turns.filter((t) => t.modalityApproximation === 'CALL_TURN_AS_VOICE_MESSAGE_WITH_RECOGNISER_CONFIDENCE').length,
     usd: 0, costAttributedTo: W.id }, null, 1));
   writeFileSync(join(dir, 'turns.json'), JSON.stringify(turns, null, 1));
   writeFileSync(join(dir, 'understanding.json'), JSON.stringify(derived, null, 1));

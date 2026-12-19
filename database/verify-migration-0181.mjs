@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import { VOICE_COST_PROBE, VOICE_FAMILIES } from './voice-cost-families-0184.mjs';
 import { ATTENTION_COST_PROBE, ATTENTION_FAMILIES } from './live-attention-cost-family-0204.mjs';
 import { EMBEDDING_COST_PROBE, EMBEDDING_FAMILIES } from './reading-embedding-cost-family-0214.mjs';
+import { INTERPRETATION_COST_PROBE, INTERPRETATION_FAMILIES } from './interpretation-cost-family-0270.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
@@ -214,7 +215,9 @@ async function verifyBoundary() {
     // RE-ANCHORED by INTEL-LIVE-01 CP1 (migration 0204, 2026-11-25): 0204 adds exactly LIVE_ATTENTION_EVALUATION (0204's own verifier proves it admitted); nothing else in this list changes.
     ...((await first(ATTENTION_COST_PROBE)).attention ? ATTENTION_FAMILIES : []),
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 adds exactly READING_RETRIEVAL_EMBEDDING (0214's own verifier proves it admitted); nothing else in this list changes.
-    ...((await first(EMBEDDING_COST_PROBE)).embedding ? EMBEDDING_FAMILIES : [])].sort(), 'B05 the family list');
+    ...((await first(EMBEDDING_COST_PROBE)).embedding ? EMBEDDING_FAMILIES : []),
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, 2026-12-17; a declared re-anchor): 0270 adds exactly INTERPRETATION and CONSOLIDATION (0270's own verifier proves them admitted and an unknown family refused); nothing else in this list changes.
+    ...((await first(INTERPRETATION_COST_PROBE)).interpretation ? INTERPRETATION_FAMILIES : [])].sort(), 'B05 the family list');
   // B06 the only writer of a coordinate is still the 0145 commit; still five lifecycle movers; the seam is closed.
   const writers = await rows(`SELECT n.nspname || '.' || p.proname fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE p.prosrc ~* 'INSERT INTO public_spatial_private\\.spatial_placements' ORDER BY 1`);

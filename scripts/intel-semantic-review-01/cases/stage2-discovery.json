@@ -1,0 +1,15 @@
+{
+  "schema": "ISR01_CASE_V1",
+  "id": "stage2-discovery",
+  "note": "Authored, synthetic (no private data): the free Stage 2 consolidation recovery path. A first conversation tells one matter in two turns and is never written in again; a second conversation speaks of something else.",
+  "timeZone": "Africa/Cairo",
+  "conversations": [
+    { "id": "C1", "turns": [
+      { "id": "t1", "text": "بفكر أفتح ورشة نجارة صغيرة السنة الجاية." },
+      { "id": "t2", "text": "ولسه بدور على مكان واسع يكفي المكن." }
+    ] },
+    { "id": "C2", "turns": [
+      { "id": "t3", "text": "النهاردة الجو حر جدا والمواصلات زحمة." }
+    ] }
+  ]
+}

@@ -300,7 +300,13 @@ async function verifyCatalogue(report) {
         has_function_privilege('anon', p.oid, 'EXECUTE') AS anon, p.prosrc FROM pg_proc p WHERE p.oid = $1::regprocedure`, [SETTLE]);
     assert.deepEqual([fn.definer, fn.vol, fn.owner, fn.config, fn.service, fn.authed, fn.anon], [true, 'v', 'postgres', ['search_path=""'], true, false, false]);
     assert.ok(fn.prosrc.includes('CTKL-01 TASK 6 OC-B (0231): A PROBE THE LEDGER PROVES UNPAID'), 'the refund is installed');
-    assert.ok(fn.prosrc.includes(`AND c.feature_family IN (${ANALYSIS_FAMILIES.map((f) => `'${f}'`).join(', ')})`), 'the four analysis families');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, 2026-12-17; a declared re-anchor): once 0270 is
+    // applied the refund counts a row of the INTERPRETATION family as an analysis attempt too (the one judgement that replaces
+    // the establishment's); the four are kept, in order, and nothing else of the settlement changes (0270's guard pins it).
+    const interpretation = (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS applied"))[0].applied;
+    const four = ANALYSIS_FAMILIES.map((f) => `'${f}'`).join(', ');
+    assert.ok(interpretation ? new RegExp(`AND c\\.feature_family IN \\(${four},\\s+'INTERPRETATION' /\\*[^*]*\\*/\\)\\) THEN`, 'u').test(fn.prosrc)
+      : fn.prosrc.includes(`AND c.feature_family IN (${four})`), 'the four analysis families (and, with 0270, INTERPRETATION)');
     assert.ok(fn.prosrc.indexOf('INTO v_claimed_at') < fn.prosrc.indexOf('drop_session_semantic_lease_v1'), 'the claim instant is read before the lease is dropped');
     const lease = fn.prosrc.indexOf('PERFORM 1 FROM voice_private.session_semantic_leases l WHERE l.session_id = p_session_id FOR UPDATE;');
     assert.ok(lease > 0 && fn.prosrc.indexOf('FROM voice_private.call_analysis_queue q') > lease, 'the lease row first, then the item (0225 R3-2)');

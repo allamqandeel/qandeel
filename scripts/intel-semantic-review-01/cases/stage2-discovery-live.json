@@ -1,0 +1,13 @@
+{
+  "schema": "ISR01_CASE_V1",
+  "id": "stage2-discovery-live",
+  "note": "Authored, synthetic (no private data): consolidation establishes a topic while the conversation that tells it is still going on, and the person's next turns are analysed and bound to it (the blocking defect of 2026-12-18).",
+  "timeZone": "Africa/Cairo",
+  "conversations": [
+    { "id": "C1", "turns": [
+      { "id": "t1", "text": "بفكر أفتح ورشة نجارة صغيرة السنة الجاية." },
+      { "id": "t2", "text": "ورشة النجارة محتاجة مكان واسع يكفي المكن." },
+      { "id": "t3", "text": "وهبدأ ورشة النجارة بمكنة واحدة بس." }
+    ] }
+  ]
+}

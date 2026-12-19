@@ -36,7 +36,7 @@ import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-cand
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { PostResponseIntelligenceConsumerService } from './post-response-intelligence-consumer.service';
+import { POST_RESPONSE_HEARTBEAT_MS, PostResponseIntelligenceConsumerService } from './post-response-intelligence-consumer.service';
 import { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
 import { PostResponseProviderBudgetService } from './post-response-provider-budget.service';
 import type { IntelligenceEffectState, PostResponseRedisConsumer, RedisRuntimeEventEntry } from './post-response-intelligence.types';
@@ -608,9 +608,13 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     expect(DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS).toBe(10_000);
     // The provider stages of ONE execution run strictly in sequence; their timeouts bound its provider time.
     const providerBound = (candidate: number) => DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS + DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS + DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS + candidate;
-    expect(providerBound(5_000)).toBe(23_000);
-    expect(providerBound(10_000)).toBe(28_000);
-    expect(providerBound(10_000)).toBeLessThan(XAUTOCLAIM_MIN_IDLE_MS);
+    // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18): the capture timeout is 15 s (was 8 s), so the bound is 30 s / 35 s (was
+    // 23 s / 28 s) and is NO LONGER below the XAUTOCLAIM idle time on its own. What keeps a live owner's entry from being
+    // reclaimed mid-execution is the F-7 heartbeat (every held entry refreshed well inside the idle time), and what keeps a
+    // reclaimed execution safe is the 0224 attempt fence - not the sum of the timeouts.
+    expect(providerBound(5_000)).toBe(30_000);
+    expect(providerBound(10_000)).toBe(35_000);
+    expect(POST_RESPONSE_HEARTBEAT_MS * 2).toBeLessThan(XAUTOCLAIM_MIN_IDLE_MS);
     expect(providerBound(10_000)).toBeLessThan(SESSION_LEASE_MS);
   });
 

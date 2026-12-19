@@ -166,9 +166,24 @@ const tracer = {
 // half and FINAL coordinators (v1 without the Same-SP sequence argument); v1 is executable by no role, so the allowlist names v2.
 const RPC_NAME = /^(?:server_[a-z0-9_]+|commit_conversation_units_call_half_v2|commit_finalized_exchange_with_full_semantic_chain_v2|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
 const RPC_RTT_MS = Number(process.env.S8B05_CP3_RPC_RTT_MS ?? 0);
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (PR #436 CI diagnosis; declared): PostgREST answers a function that returns ONE
+// scalar (not a set, not a row type) with the bare value; this shim answered every function with its row array. Since 0258
+// (Stage 1) the analysis asks the scalar cognition precheck first, read as `typeof outcome === 'string'`; through the old
+// shim it was never a string, so every analysis was refused fail-closed (provider-free, zero provider calls) and R1a's
+// positive-call check failed. The shim now answers a scalar function as PostgREST does; nothing else changes.
+const SCALAR_RPC = new Map<string, boolean>();
 class PgServiceRoleRpc {
   calls = 0;
   constructor(private readonly pool: PgPool) {}
+  private async scalar(client: PgClient, name: string): Promise<boolean> {
+    const known = SCALAR_RPC.get(name);
+    if (known !== undefined) return known;
+    const rows = (await client.query(`SELECT bool_and(NOT p.proretset AND t.typtype IN ('b', 'd', 'e')) AS scalar FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_type t ON t.oid = p.prorettype WHERE p.pronamespace = 'public'::regnamespace AND p.proname = $1`, [name])).rows;
+    const scalar = rows[0]?.scalar === true;
+    SCALAR_RPC.set(name, scalar);
+    return scalar;
+  }
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     if (!RPC_NAME.test(name)) throw new Error(`S8B05_CP3_PROOF_RPC_NAME ${name}`);
     this.calls += 1;
@@ -185,10 +200,12 @@ class PgServiceRoleRpc {
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE service_role');
+      const scalar = await this.scalar(client, name);
       const result = await client.query(`SELECT * FROM public.${name}(${args})`, values);
       await client.query('COMMIT');
       const first = result.rows[0] as { outcome?: unknown } | undefined;
       outcome = typeof first?.outcome === 'string' ? first.outcome : null;
+      if (scalar) return JSON.parse(JSON.stringify(first?.[name as keyof typeof first] ?? null)) as T;
       return JSON.parse(JSON.stringify(result.rows)) as T;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
