@@ -44,7 +44,7 @@ export const TOKEN_RULES = [
   { id: 'M-11-TESTID', layer: 'L1', row: 'M-11', re: /(?:^|[^A-Za-z0-9_.])qandeel-[a-z0-9$]/u },
   { id: 'M-12/13-KEY', layer: 'L1', row: 'M-12, M-13', re: /(?:^|[^A-Za-z0-9_])qandeel\.[a-z]/u },
   { id: 'M-15..17-DB-OBJECT', layer: 'DB', row: 'M-15, M-16, M-17', re: /[a-z0-9_]*_qandeel|qandeel_[a-z0-9_]+/u },
-  { id: 'M-18-ROLE-VALUE', layer: 'DB', row: 'M-18', re: /['"`]QANDEEL['"`]/u },
+  { id: 'M-18-ROLE-VALUE', layer: 'DB', row: 'M-18', re: /['"`]QANDEEL['"`]|(?:^|[\s{,(])QANDEEL\??:\s|\.QANDEEL(?![A-Za-z0-9_])|\[QANDEEL\]/u }, // every syntactic form of the role value moves as ONE unit
   { id: 'M-14-SYMBOL', layer: 'L1', row: 'M-14', re: /[A-Za-z0-9_]Qandeel|Qandeel[A-Za-z0-9_]|[A-Za-z0-9_]QANDEEL|QANDEEL[A-Za-z0-9]|qandeel[A-Za-z0-9]|[A-Za-z0-9]qandeel/u },
   { id: 'R-ARABIC-REVIEW', keep: true, why: 'Arabic former name after the brand pass: a consent text or a historical pin, reviewed separately', re: /قنديل/u },
   { id: 'M-PROSE', layer: 'L1', row: 'brand (prose in comments, strings and scripts)', re: /QANDEEL|Qandeel|qandeel|قنديل/u },
