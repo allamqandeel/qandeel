@@ -6503,7 +6503,7 @@ credential security through `QAN-BL-SEC-01`, which T-14 left untouched.
   - Different people who share a Name get the collision-only labels " (1)", " (2)".
   - No identifier reaches the model: only request-local tokens leave the composition.
   - The frozen-RPC change the item anticipated was not needed, and no migration was added.
-  - **Proof (zero calls):** `apps/api/src/connected-worlds/material-commit/shared-qandeel-reply.speaker-provenance.spec.ts`,
+  - **Proof (zero calls):** `apps/api/src/connected-worlds/material-commit/shared-andeel-reply.speaker-provenance.spec.ts`,
     at the Model Router boundary and in the DeepSeek request body.
 
   **Not covered:** how a model reads attribution (`QAN-BL-AI-09`, below), and the person an earlier QANDEEL reply

@@ -1,4 +1,3 @@
-import '../legacy-env-alias'; // D-6: must run before anything reads ANDEEL_* (every process imports this file first)
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';

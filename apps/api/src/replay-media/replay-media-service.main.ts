@@ -1,3 +1,4 @@
+import '../legacy-env-alias'; // D-6 (temporary): before anything reads ANDEEL_*
 import '../observability/instrumentation';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
