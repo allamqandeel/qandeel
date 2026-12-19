@@ -418,7 +418,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-31` | ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
 | `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -8662,22 +8662,27 @@ request). Nothing here authorizes implementation (BG-07).
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
-### `QAN-BL-INTEL-31` — ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured
+### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
 - **Origin.** The E1 evaluation (2026-12-19): the free preflight of the two C-20 long calls (`ad-013`, 59 turns) failed;
   admitted under BG-06 after the identifier was checked free.
-- **Finding.** In the replay, from the 21st turn of one conversation every turn ends `Conversation generation failed`
-  before any reply request (20 reply requests for 20 completed turns; 39 of 59 turns failed). The baseline B-0 run of
-  `ad-065` (LEGACY, 2026-12-14) failed the same way from its 20th turn (49 of 68). The orchestrator's catch-all hides the
-  cause; it is not diagnosed. The replay delivers call turns as voice messages, so it is not known whether the live call
-  path, or a long written conversation, is affected.
+- **Finding** (diagnosed 2026-12-19, free: a 22-turn simulated reproduction, the swallowed error printed once by a
+  temporary line, reverted). The reply fails with `HYPOTHESIS_REASONING_CONTEXT_INVARIANT`: the reply-context reader
+  (`hypothesis-reasoning-context.service.ts`, `validText`) requires a Reading's statement to equal its trimmed form and
+  refuses the whole read, so every later reply of that person fails until the Reading changes. The generator
+  (`brain-hypothesis-candidate.generator.ts`, `validText`) and the table check (`btrim` length) accept edge whitespace.
+  Here the simulated stand-in cut the person's words at 140 characters and left a trailing space; the twentieth turn is
+  only when the first Reading formed. Not a harness limit, an episode lifecycle or an admission limit: a latent product
+  defect present since 2026-08 (`a8cb40b2`), not Stage 2. Real providers stored 22 Readings in ISR-01 runs, none with
+  edge whitespace. The B-0 long calls stopped at their USD 1.20 case ceiling, a different cause (corrected here).
 - **Consequence.** Under the preflight rule the paid long-call runs could not be made: A1-K2 (C-20) is NOT MEASURED.
 - **Why deferred.** The E1 authorization excluded corrective work.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before G3 judges calls, and before any person is switched to `ACTIVE`.
 - **Status.** `DEFERRED — OWNED`.
-- **Exit criterion.** The cause diagnosed; corrected or bounded on the live path; both C-20 cases run.
+- **Exit criterion.** Writer and reader agree (the reviewed correction), the stand-in emits trimmed text, and both C-20
+  cases run.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the E1 evaluation (2026-12-19; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).

@@ -699,13 +699,17 @@ satisfy its own coverage rule), plus all six LD cases.
 Every turn of the 36 cases completed (391 of 391); no unit without analysis. Not met: duplicates (both sets) and names
 (both sets). B-5: one topic was established by consolidation under the real provider (`ad-041`); no later turn bound to
 it, so that binding path was not exercised. `ad-060` ran: 1 of 1 discovered, no duplicate, attribution 7 of 8.
-**Not measured:** A1-K2 (C-20): the long-call preflight failed (from the 21st turn of one conversation every turn fails
-before the reply request, as at B-0 under LEGACY), so no paid long call was run (`QAN-BL-INTEL-31`); A1-L1 … L4 (the
+**Not measured:** A1-K2 (C-20): the long-call preflight failed, so no paid long call was run (`QAN-BL-INTEL-31`: a stored
+Reading with edge whitespace fails every later reply; diagnosed after the merge, a latent defect older than ISR-01; the B-0
+long calls had stopped at their case ceiling, another cause); A1-L1 … L4 (the
 replay delivers call turns as voice messages, not the live call path).
 
 **Spend.** USD 1.1700 of the USD 5.50 E1 cap (AD 0.6007, LD 0.4889, judges 0.0804); cumulative USD 22.7373 of 30.00;
 the USD 1.00 E2 reserve untouched. The two judge lanes are not closed, so the guard counts them at their caps (USD 0.45)
 until they are.
+
+**Merged** as `d98d87c6` (PR #436, squash, 2026-12-19; tree = PR head `71643cce`); everyone `LEGACY`. Migration `0279` is
+reserved provisionally for the identity migration.
 
 ## 3. Calibration
 
