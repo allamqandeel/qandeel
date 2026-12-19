@@ -326,8 +326,8 @@ test('generated native projects are never W2-02 source, and the Level-4 install 
     // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the native call's own plugin (typed manifest + Info.plist mods only, no dangerous
     // mod; pinned by tests/s8b-06-native-call-lifecycle-contract.test.mjs and the native Voice Note gate), before expo-audio.
     './plugins/with-qandeel-voice-call',
-    ['expo-audio', { microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'QANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
+    ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
   // Exactly two dangerous mods: one Android install, one iOS install. Everything else is a typed mod.
   const dangerousCount = (text) => (code(text).match(/withDangerousMod\(config,/gu) ?? []).length;
   assert.equal(dangerousCount(pluginText), 2);

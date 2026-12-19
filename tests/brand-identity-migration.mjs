@@ -13,3 +13,11 @@ export function rebrandHistoricalCopy(text) {
     .replace(/(?<![-_/.@A-Za-z0-9[])QANDEEL(?![-_A-Za-z0-9\]])/gu, 'ANDEEL')
     .replace(/(?<![-_/.@A-Za-z0-9])Qandeel(?![-_A-Za-z0-9])/gu, 'ANDEEL');
 }
+
+// The same rule over a historical approved-string table (strings, arrays and plain objects, recursively).
+export function rebrandApproved(value) {
+  if (typeof value === 'string') return rebrandHistoricalCopy(value);
+  if (Array.isArray(value)) return value.map(rebrandApproved);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rebrandApproved(v)]));
+  return value;
+}

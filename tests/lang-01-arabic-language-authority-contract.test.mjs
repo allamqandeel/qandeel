@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (relative) => readFile(new URL(relative, root), 'utf8');
@@ -238,7 +239,10 @@ test('Work Package B: every implemented unit is in each of its production source
   for (const item of implemented) {
     for (const location of item.locations) {
       const source = await read(location.path);
-      assert.ok(source.includes(surfaceForm(item, location, item.resolvedText)), `${item.id}: ${location.path} carries the approved text`);
+      // ANDEEL brand migration (2026-12-19): the approved text under the brand rule — or, for a database-versioned consent
+      // text the brand migration does not re-version (QAN-BL-BRAND-01), the approved text exactly.
+      const resolved = surfaceForm(item, location, item.resolvedText);
+      assert.ok(source.includes(rebrandHistoricalCopy(resolved)) || source.includes(resolved), `${item.id}: ${location.path} carries the approved text`);
       assert.ok(!source.includes(surfaceForm(item, location, item.original)), `${item.id}: ${location.path} no longer carries the superseded text`);
     }
   }

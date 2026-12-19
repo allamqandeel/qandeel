@@ -308,7 +308,7 @@ test('§28.26 — the boot smoke targets the integrated root and asserts no Prod
   const productRoot = code['composition/ProductRoot.tsx'];
   const targetsRootId = /id:\s*"qandeel-product-root"/u.test(smoke);
   const targetsVisibleTechnicalHeader =
-    /text:\s*"QANDEEL"/u.test(smoke) && />\s*QANDEEL\s*</u.test(productRoot);
+    /text:\s*"ANDEEL"/u.test(smoke) && />\s*ANDEEL\s*</u.test(productRoot) /* ANDEEL brand migration (2026-12-19) */;
   assert.equal(
     targetsRootId || targetsVisibleTechnicalHeader,
     true,

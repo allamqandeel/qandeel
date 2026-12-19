@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { rebrandApproved } from './brand-identity-migration.mjs';
 import { lang01 } from './lang-01-amended-copy.mjs';
 
 // W1B-01 — Account Identity + Verified Sign-up + First Use (E2E-A-09, A-13, A-14, B-02, K-02; the
@@ -75,7 +76,9 @@ const APPROVED = {
 };
 
 /** The production form: the Arabic as amended by LANG-01 (CA-01, CA-02, CA-06, CA-07); the record keeps APPROVED. */
-const CODE = { ar: APPROVED.ar.map(lang01), en: APPROVED.en };
+// ANDEEL brand migration (the Product Owner, 2026-12-19): the shipped words are the approved (LANG-01-amended) words under
+// the one brand rule (tests/brand-identity-migration.mjs); the record checks keep the historical text.
+const CODE = rebrandApproved({ ar: APPROVED.ar.map(lang01), en: APPROVED.en });
 
 /** The copy module's literals, with the isolated substitutions written as their placeholders. */
 function copyLiterals() {

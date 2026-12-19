@@ -182,7 +182,7 @@ test('one React, one React Native and one TypeScript (5.9 line) exist in the loc
 test('app config carries provisional technical identifiers only and no architecture toggle', () => {
   const { expo } = appConfig;
   // W2-02: the display name is no longer provisional; it is the frozen Product casing (P4-C2 §5).
-  assert.equal(expo.name, 'QANDEEL');
+  assert.equal(expo.name, 'ANDEEL'); // the ANDEEL brand migration (2026-12-19); QANDEEL before
   assert.equal(expo.slug, 'qandeel');
   assert.equal(expo.scheme, 'qandeel');
   assert.equal(expo.ios.bundleIdentifier, 'com.qandeel.mobile');
@@ -204,8 +204,8 @@ test('app config carries provisional technical identifiers only and no architect
   assert.deepEqual(expo.plugins, ['expo-router', './plugins/with-qandeel-launch-identity', './plugins/with-qandeel-push', ['expo-notifications', { mode: 'production' }],
     './plugins/with-qandeel-voice-backup',
     './plugins/with-qandeel-voice-call',
-    ['expo-audio', { microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'QANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
+    ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
   assert.equal('newArchEnabled' in expo, false, 'New Architecture is structural on this SDK line; no toggle may be reintroduced');
   assert.equal('extra' in expo, false);
   assert.match(bootSmoke, /^appId: com\.qandeel\.mobile$/mu);
