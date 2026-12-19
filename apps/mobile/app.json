@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "QANDEEL",
+    "name": "ANDEEL",
     "slug": "qandeel",
     "version": "0.1.0",
     "scheme": "qandeel",
@@ -16,7 +16,7 @@
           "ar",
           "en"
         ],
-        "NSPhotoLibraryAddUsageDescription": "Qandeel saves to Photos only the video you ask it to save."
+        "NSPhotoLibraryAddUsageDescription": "ANDEEL saves to Photos only the video you ask it to save."
       }
     },
     "android": {
@@ -41,7 +41,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.",
+          "microphonePermission": "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.",
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
@@ -49,9 +49,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "QANDEEL uses only the photo you choose, to share it in your introduction.",
+          "photosPermission": "ANDEEL uses only the photo you choose, to share it in your introduction.",
           "cameraPermission": false,
-          "microphonePermission": "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings."
+          "microphonePermission": "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings."
         }
       ]
     ],

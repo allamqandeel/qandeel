@@ -112,10 +112,10 @@ jest.mock('../../cosmos/product', () => {
   };
 });
 
-describe('MAP-RECOVERY-01 M4: QANDEEL\'s name, and the person\'s rename over it', () => {
-  it.each(['en', 'ar'] as const)('%s: QANDEEL\'s name is said as its suggestion; once the person names the topic, their name wins and is said as their choice', async (language) => {
+describe('MAP-RECOVERY-01 M4: ANDEEL\'s name, and the person\'s rename over it', () => {
+  it.each(['en', 'ar'] as const)('%s: ANDEEL\'s name is said as its suggestion; once the person names the topic, their name wins and is said as their choice', async (language) => {
     const copy = analysisCopy(language);
-    expect(copy.topicNameByQandeel).toBe(language === 'ar' ? 'اسم اقترحه قنديل' : 'Suggested by QANDEEL');
+    expect(copy.topicNameByQandeel).toBe(language === 'ar' ? 'اسم اقترحه أنديل' : 'Suggested by ANDEEL');
     const { h, view, onAlias } = await mount(language);
     await inspectThread(h, 'thread-a');
     expect(words(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:name`, hidden))).toBe('Work and the manager');

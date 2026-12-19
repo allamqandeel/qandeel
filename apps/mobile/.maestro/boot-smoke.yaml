@@ -19,4 +19,4 @@ appId: com.qandeel.mobile
 - launchApp:
     clearState: true
 - assertVisible:
-    text: "QANDEEL"
+    text: "ANDEEL"

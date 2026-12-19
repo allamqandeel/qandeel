@@ -24,6 +24,7 @@ const orchestrator = await read('apps/api/src/conversation/conversation-orchestr
 const shared = await read('apps/api/src/shared-world/shared-conversation-model-input.ts');
 const publicInput = await read('apps/api/src/public-world/public-qandeel-model-input.ts');
 const worldIdentity = await read('apps/api/src/capabilities/world-identity.ts');
+const brandIdentity = await read('apps/api/src/capabilities/brand-identity.ts');
 const evalTypes = await read('apps/api/src/brain-eval/brain-eval.types.ts');
 const suites = await read('apps/api/src/brain-eval/brain-eval.suites.ts');
 const golden = await read('apps/api/src/brain-eval/brain-eval.golden.suite.ts');
@@ -109,7 +110,10 @@ test('the World identity helper keeps the world-neutral prefix first and imports
   assert.deepEqual(worldIdentity.match(/^import .*$/gmu), [
     "import { withWorldNeutralPersonality } from '../conversation/behavioral-response-policy.service';",
     "import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';",
-  ], 'it imports the world-neutral helper and the suspension line only');
+    // ANDEEL brand migration (2026-12-19): the official name comes from the one canonical brand source.
+    "import { BRAND_CONTINUITY_GUIDANCE, BRAND_NAME_AR, BRAND_NAME_EN } from './brand-identity';",
+  ], 'it imports the world-neutral helper, the suspension line and the brand constants only');
+  assert.equal(brandIdentity.match(/^import .*$/gmu), null, 'the brand source is pure constants and imports nothing (nothing Personal)');
   assert.doesNotMatch(worldIdentity, /qandeel-self-knowledge|qandeel-capability-catalogue|memory|Memory|await |process\.env|fetch\(/u, 'pure, and nothing Personal');
 });
 

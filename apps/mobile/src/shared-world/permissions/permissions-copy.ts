@@ -67,23 +67,23 @@ export interface SharedPermissionsCopy {
 type OwnCopy = Omit<SharedPermissionsCopy, 'actionUnavailable' | 'retry'>;
 
 const AR_OWN: OwnCopy = {
-  request: 'في «{world}»، قد يفيد قنديل أن يعرف هذا عنك: «{item}».\nإذا سمحت، سيستخدمه قنديل في ردوده هنا، وقد يذكره أمام أعضاء هذا العالم ({members}) على أنه يخصك.\nلن يذكر قنديل كيف عرفه، ولا أي حديث بينكما.\nلا يرى هذا الطلب أحد غيرك. ينتهي الإذن إذا غادرت هذا العالم أو صححت هذه المعلومة أو طلبت نسيانها، ويمكنك سحبه في أي وقت.', // APPROVED — CG-1 (Product Owner, 2026-10-25)
+  request: 'في «{world}»، قد يفيد أنديل أن يعرف هذا عنك: «{item}».\nإذا سمحت، سيستخدمه أنديل في ردوده هنا، وقد يذكره أمام أعضاء هذا العالم ({members}) على أنه يخصك.\nلن يذكر أنديل كيف عرفه، ولا أي حديث بينكما.\nلا يرى هذا الطلب أحد غيرك. ينتهي الإذن إذا غادرت هذا العالم أو صححت هذه المعلومة أو طلبت نسيانها، ويمكنك سحبه في أي وقت.', // APPROVED — CG-1 (Product Owner, 2026-10-25)
   allow: 'اسمح', // APPROVED — CG-2
   decline: 'لا', // APPROVED — CG-2
-  allowedDone: 'تم. يمكن لقنديل استخدام هذه المعلومة وذكرها في «{world}».', // APPROVED — CG-2
-  declinedDone: 'لن يسألك قنديل عنها مرة أخرى في هذا العالم. يمكنك السماح بها لاحقًا من «ما سمحت به هنا».', // APPROVED — CG-2
-  reconfirm: 'انضم إلى «{world}» أعضاء جدد: {members}. سمحت بأن يذكر قنديل «{item}» أمام الأعضاء السابقين فقط. هل تسمح بذكرها أمام الجميع الآن؟ إلى أن تختار، لن يستخدمها قنديل في هذا العالم.', // APPROVED — CG-3
+  allowedDone: 'تم. يمكن لأنديل استخدام هذه المعلومة وذكرها في «{world}».', // APPROVED — CG-2
+  declinedDone: 'لن يسألك أنديل عنها مرة أخرى في هذا العالم. يمكنك السماح بها لاحقًا من «ما سمحت به هنا».', // APPROVED — CG-2
+  reconfirm: 'انضم إلى «{world}» أعضاء جدد: {members}. سمحت بأن يذكر أنديل «{item}» أمام الأعضاء السابقين فقط. هل تسمح بذكرها أمام الجميع الآن؟ إلى أن تختار، لن يستخدمها أنديل في هذا العالم.', // APPROVED — CG-3
   allowEveryone: 'اسمح للجميع', // APPROVED — CG-3
   stopUsing: 'أوقف استخدامها', // APPROVED — CG-3
   title: 'ما سمحت به هنا', // APPROVED — CG-4
   allowedHeading: 'مسموح', // APPROVED — CG-4
   declinedHeading: 'رفضته', // APPROVED — CG-4
   withdraw: 'سحب الإذن', // APPROVED — CG-4 (on an allowed item)
-  withdrawExplain: 'سحب الإذن؟ لن يستخدم قنديل هذه المعلومة أو يذكرها في «{world}» بعد الآن. ما قيل من قبل يبقى كما هو.', // APPROVED — CG-4
+  withdrawExplain: 'سحب الإذن؟ لن يستخدم أنديل هذه المعلومة أو يذكرها في «{world}» بعد الآن. ما قيل من قبل يبقى كما هو.', // APPROVED — CG-4
   withdrawConfirm: 'اسحب', // APPROVED — CG-4
   cancel: 'إلغاء', // APPROVED — CG-4
   allowNow: 'اسمح الآن', // APPROVED — CG-4 (on a declined item)
-  allowNowExplain: 'سيستخدم قنديل هذه المعلومة وقد يذكرها أمام: {members}.', // APPROVED — CG-4 (the Allow-now confirmation)
+  allowNowExplain: 'سيستخدم أنديل هذه المعلومة وقد يذكرها أمام: {members}.', // APPROVED — CG-4 (the Allow-now confirmation)
   allowNowConfirm: 'اسمح', // APPROVED — CG-4
   ended: 'انتهى هذا الإذن لأنك {reason}.', // APPROVED — CG-5
   endedLeft: 'غادرت هذا العالم', // APPROVED — CG-5
@@ -96,28 +96,28 @@ const AR_OWN: OwnCopy = {
 };
 
 const EN_OWN: OwnCopy = {
-  request: 'In "{world}", it may help QANDEEL to know this about you: "{item}".\nIf you allow it, QANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).\nQANDEEL won\'t say how it knows it, or anything you\'ve talked about together.\nNo one else sees this request. The permission ends if you leave this World, correct this, or ask QANDEEL to forget it, and you can withdraw it at any time.', // APPROVED — CG-1 (Product Owner, 2026-10-25)
+  request: 'In "{world}", it may help ANDEEL to know this about you: "{item}".\nIf you allow it, ANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).\nQANDEEL won\'t say how it knows it, or anything you\'ve talked about together.\nNo one else sees this request. The permission ends if you leave this World, correct this, or ask ANDEEL to forget it, and you can withdraw it at any time.', // APPROVED — CG-1 (Product Owner, 2026-10-25)
   allow: 'Allow', // APPROVED — CG-2
   decline: 'No', // APPROVED — CG-2
-  allowedDone: 'Done. QANDEEL can use and mention this in "{world}".', // APPROVED — CG-2
-  declinedDone: 'QANDEEL won\'t ask about this again in this World. You can still allow it later from "What you\'ve allowed here".', // APPROVED — CG-2
-  reconfirm: 'New members joined "{world}": {members}. You allowed QANDEEL to mention "{item}" only in front of the earlier members. Allow it in front of everyone now? Until you choose, QANDEEL won\'t use it in this World.', // APPROVED — CG-3
+  allowedDone: 'Done. ANDEEL can use and mention this in "{world}".', // APPROVED — CG-2
+  declinedDone: 'ANDEEL won\'t ask about this again in this World. You can still allow it later from "What you\'ve allowed here".', // APPROVED — CG-2
+  reconfirm: 'New members joined "{world}": {members}. You allowed ANDEEL to mention "{item}" only in front of the earlier members. Allow it in front of everyone now? Until you choose, ANDEEL won\'t use it in this World.', // APPROVED — CG-3
   allowEveryone: 'Allow for everyone', // APPROVED — CG-3
   stopUsing: 'Stop using it', // APPROVED — CG-3
   title: 'What you\'ve allowed here', // APPROVED — CG-4
   allowedHeading: 'Allowed', // APPROVED — CG-4
   declinedHeading: 'Declined', // APPROVED — CG-4
   withdraw: 'Withdraw', // APPROVED — CG-4 (on an allowed item)
-  withdrawExplain: 'Withdraw permission? QANDEEL will no longer use or mention this in "{world}". What was already said stays as it is.', // APPROVED — CG-4
+  withdrawExplain: 'Withdraw permission? ANDEEL will no longer use or mention this in "{world}". What was already said stays as it is.', // APPROVED — CG-4
   withdrawConfirm: 'Withdraw', // APPROVED — CG-4
   cancel: 'Cancel', // APPROVED — CG-4
   allowNow: 'Allow now', // APPROVED — CG-4 (on a declined item)
-  allowNowExplain: 'QANDEEL will use this and may mention it in front of: {members}.', // APPROVED — CG-4 (the Allow-now confirmation)
+  allowNowExplain: 'ANDEEL will use this and may mention it in front of: {members}.', // APPROVED — CG-4 (the Allow-now confirmation)
   allowNowConfirm: 'Allow', // APPROVED — CG-4
   ended: 'This permission ended because you {reason}.', // APPROVED — CG-5
   endedLeft: 'left this World', // APPROVED — CG-5
   endedCorrected: 'corrected this', // APPROVED — CG-5
-  endedForgotten: 'asked QANDEEL to forget it', // APPROVED — CG-5
+  endedForgotten: 'asked ANDEEL to forget it', // APPROVED — CG-5
   endedTurnedOff: 'turned it off', // APPROVED — CG-5
   endedNoLongerCurrent: 'This permission ended because this is no longer current.', // APPROVED — CG-5 (the ending by time)
   membersSeparator: ', ', // APPROVED — the gate's `{members}` definition

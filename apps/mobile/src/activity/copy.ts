@@ -129,9 +129,9 @@ const AR_ACTIVITY: Omit<ActivityCopy, 'gate'> = Object.freeze({
   settingsName: 'إعدادات الإشعارات والنشاط', // APPROVED — p3.activitySettings
   filterGroup: 'تصفية النشاط', // APPROVED — p3.filterGroup
   all: 'الكل', // CANON — p3.filters.all
-  filters: { QANDEEL: 'من قنديل', SHARED: 'العالم المشترك', PUBLIC: 'العالم العام', INTRODUCTIONS: 'التعارف', SYSTEM: 'النظام' },
+  filters: { QANDEEL: 'من أنديل', SHARED: 'العالم المشترك', PUBLIC: 'العالم العام', INTRODUCTIONS: 'التعارف', SYSTEM: 'النظام' },
   // CANON product / World / capability names; SYSTEM is APPROVED p3.filters.system.
-  sources: { QANDEEL: 'قنديل', SHARED: 'العالم المشترك', PUBLIC: 'العالم العام', INTRODUCTIONS: 'التعارف', SYSTEM: 'النظام' },
+  sources: { QANDEEL: 'أنديل', SHARED: 'العالم المشترك', PUBLIC: 'العالم العام', INTRODUCTIONS: 'التعارف', SYSTEM: 'النظام' },
   today: 'اليوم', // APPROVED — p3.day.today
   yesterday: 'أمس', // APPROVED — p3.day.yesterday
   earlier: 'في وقت سابق', // APPROVED — p3.day.earlier
@@ -157,8 +157,8 @@ const EN_ACTIVITY: Omit<ActivityCopy, 'gate'> = Object.freeze({
   settingsName: 'Notifications & Activity settings',
   filterGroup: 'Filter Activity',
   all: 'All',
-  filters: { QANDEEL: 'From QANDEEL', SHARED: 'Shared World', PUBLIC: 'Public World', INTRODUCTIONS: 'Introductions', SYSTEM: 'System' },
-  sources: { QANDEEL: 'QANDEEL', SHARED: 'Shared World', PUBLIC: 'Public World', INTRODUCTIONS: 'Introductions', SYSTEM: 'System' },
+  filters: { QANDEEL: 'From ANDEEL', SHARED: 'Shared World', PUBLIC: 'Public World', INTRODUCTIONS: 'Introductions', SYSTEM: 'System' },
+  sources: { QANDEEL: 'ANDEEL', SHARED: 'Shared World', PUBLIC: 'Public World', INTRODUCTIONS: 'Introductions', SYSTEM: 'System' },
   today: 'Today',
   yesterday: 'Yesterday',
   earlier: 'Earlier',
@@ -178,13 +178,13 @@ const EN_ACTIVITY: Omit<ActivityCopy, 'gate'> = Object.freeze({
 
 const AR_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
   section: 'الإشعارات والنشاط', // CANON — gNotif / P3 §12
-  proactive: 'مبادرة قنديل', // APPROVED — p3.proactive
-  proactiveHelp: 'يحدّد هذا الخيار متى يبدأ قنديل الكلام معك فقط، ولا يغيّر ذاكرته أو فهمه أو التحليل.', // APPROVED — p3.proactiveHelp
+  proactive: 'مبادرة أنديل', // APPROVED — p3.proactive
+  proactiveHelp: 'يحدّد هذا الخيار متى يبدأ أنديل الكلام معك فقط، ولا يغيّر ذاكرته أو فهمه أو التحليل.', // APPROVED — p3.proactiveHelp
   proactiveOptions: { ALLOW: 'سماح', REDUCE: 'أقل', OFF: 'إيقاف' }, // CANON — p3.proactiveOpts.*
   proactiveOptionHelp: { // APPROVED — p3.proactiveOptHelp.*
-    ALLOW: 'يبدأ قنديل الكلام معك عندما يكون لديه سبب يستحق.',
-    REDUCE: 'يقاطعك قنديل أقل، ولا ينبّهك إلا لما هو أهم أو لما لا يحتمل التأجيل.',
-    OFF: 'لن يبدأ قنديل الكلام معك من تلقاء نفسه، ويمكنك محادثته متى شئت.',
+    ALLOW: 'يبدأ أنديل الكلام معك عندما يكون لديه سبب يستحق.',
+    REDUCE: 'يقاطعك أنديل أقل، ولا ينبّهك إلا لما هو أهم أو لما لا يحتمل التأجيل.',
+    OFF: 'لن يبدأ أنديل الكلام معك من تلقاء نفسه، ويمكنك محادثته متى شئت.',
   },
   shared: 'العالم المشترك', // CANON — shared
   sharedAlerts: 'تنبيهات العالم المشترك', // APPROVED — p3.sharedAll
@@ -205,7 +205,7 @@ const AR_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
   snooze: 'إيقاف مؤقت', // APPROVED — p3.snooze
   snoozeOptions: { '1h': 'ساعة', '8h': '8 ساعات', '24h': '24 ساعة', custom: 'مدة أخرى' }, // APPROVED — p3.snoozeOpts.*
   lock: 'معاينات شاشة القفل', // APPROVED — p3.lockSec
-  lockHelp: 'هذا حدّ أقصى: قد يُظهر قنديل تفاصيل أقل.', // APPROVED — p3.lockHelp
+  lockHelp: 'هذا حدّ أقصى: قد يُظهر أنديل تفاصيل أقل.', // APPROVED — p3.lockHelp
   levels: { L0: 'خاصة جدًا', L1: 'إظهار النوع', L2: 'إظهار السياق', L3: 'إظهار المعاينة' }, // CANON — p3.levels.*
   levelHelp: { // APPROVED — p3.levelHelp.*
     L0: 'لا يظهر إلا أن هناك إشعارًا جديدًا.',
@@ -214,7 +214,7 @@ const AR_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
     L3: 'يظهر جزء من المحتوى على شاشة القفل.',
   },
   // CANON product / World / capability names; the rest APPROVED p3.lockSubjects.*.
-  lockSubjects: { QANDEEL: 'قنديل', SHARED: 'العالم المشترك', PUBLIC: 'العالم العام', DISCOVERY: 'اكتشافات العالم العام', INTRODUCTIONS: 'التعارف', REMINDERS: 'التذكيرات', ACCOUNT: 'الحساب', SECURITY: 'الأمان' },
+  lockSubjects: { QANDEEL: 'أنديل', SHARED: 'العالم المشترك', PUBLIC: 'العالم العام', DISCOVERY: 'اكتشافات العالم العام', INTRODUCTIONS: 'التعارف', REMINDERS: 'التذكيرات', ACCOUNT: 'الحساب', SECURITY: 'الأمان' },
   device: 'إعدادات إشعارات الجهاز', // APPROVED — p3.device
   deviceHelp: 'الصوت وشكل التنبيه وشاشة القفل يتحكم فيها جهازك.', // APPROVED — p3.deviceHelp
   on: 'مفعّل', // APPROVED — p3.on
@@ -224,13 +224,13 @@ const AR_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
 
 const EN_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
   section: 'Notifications & Activity',
-  proactive: 'QANDEEL reaching out',
-  proactiveHelp: 'This only controls when QANDEEL starts a conversation with you. Its memory, understanding and analysis stay the same.',
+  proactive: 'ANDEEL reaching out',
+  proactiveHelp: 'This only controls when ANDEEL starts a conversation with you. Its memory, understanding and analysis stay the same.',
   proactiveOptions: { ALLOW: 'Allow', REDUCE: 'Reduce', OFF: 'Off' },
   proactiveOptionHelp: {
-    ALLOW: 'QANDEEL can reach out when there\'s a good reason.',
-    REDUCE: 'QANDEEL interrupts you less, and only for what matters most or can\'t wait.',
-    OFF: 'QANDEEL won\'t start a conversation on its own. You can talk to it whenever you like.',
+    ALLOW: 'ANDEEL can reach out when there\'s a good reason.',
+    REDUCE: 'ANDEEL interrupts you less, and only for what matters most or can\'t wait.',
+    OFF: 'ANDEEL won\'t start a conversation on its own. You can talk to it whenever you like.',
   },
   shared: 'Shared World',
   sharedAlerts: 'Shared World alerts',
@@ -251,7 +251,7 @@ const EN_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
   snooze: 'Snooze',
   snoozeOptions: { '1h': '1 hour', '8h': '8 hours', '24h': '24 hours', custom: 'Custom' },
   lock: 'Lock Screen previews',
-  lockHelp: 'This is a limit: QANDEEL may show less.',
+  lockHelp: 'This is a limit: ANDEEL may show less.',
   levels: { L0: 'Very private', L1: 'Show type', L2: 'Show context', L3: 'Show preview' },
   levelHelp: {
     L0: 'Only shows that there is a new notification.',
@@ -259,7 +259,7 @@ const EN_NOTIFICATIONS: Omit<NotificationsCopy, 'gate'> = Object.freeze({
     L2: 'Shows where and who did what, without the content.',
     L3: 'Shows part of the content on the Lock Screen.',
   },
-  lockSubjects: { QANDEEL: 'QANDEEL', SHARED: 'Shared World', PUBLIC: 'Public World', DISCOVERY: 'Public World discoveries', INTRODUCTIONS: 'Introductions', REMINDERS: 'Reminders', ACCOUNT: 'Account', SECURITY: 'Security' },
+  lockSubjects: { QANDEEL: 'ANDEEL', SHARED: 'Shared World', PUBLIC: 'Public World', DISCOVERY: 'Public World discoveries', INTRODUCTIONS: 'Introductions', REMINDERS: 'Reminders', ACCOUNT: 'Account', SECURITY: 'Security' },
   device: 'Device Notification Settings',
   deviceHelp: 'Sound, alert style and the Lock Screen are controlled by your device.',
   on: 'On',

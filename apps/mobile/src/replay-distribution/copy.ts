@@ -71,7 +71,7 @@ export const REPLAY_DISTRIBUTION_COPY_ROWS = Object.freeze({
   unavailable: reused('هذا غير متاح الآن.', 'This is not available now.'),
   failed: reused('تعذّر ذلك الآن.', 'That could not be done now.'),
   /** iOS NSPhotoLibraryAddUsageDescription (add-only access; the app never reads Photos for this). */
-  photosAddPurpose: approved('يحفظ قنديل في الصور الفيديو الذي يُطلب حفظه فقط.', 'Qandeel saves to Photos only the video you ask it to save.'),
+  photosAddPurpose: approved('يحفظ أنديل في الصور الفيديو الذي يُطلب حفظه فقط.', 'ANDEEL saves to Photos only the video you ask it to save.'),
 } satisfies Record<string, Row>);
 
 export type ReplayDistributionCopyKey = keyof typeof REPLAY_DISTRIBUTION_COPY_ROWS;

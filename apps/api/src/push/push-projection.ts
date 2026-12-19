@@ -25,7 +25,7 @@ export const LOCK_SCREEN_COPY = Object.freeze({
   l0: { ar: 'إشعار جديد', en: 'New notification' },
   /** p3.generic.* — the L1 line per Lock Screen subject (D15). */
   generic: {
-    QANDEEL: { ar: 'رسالة من قنديل', en: 'A message from QANDEEL' },
+    QANDEEL: { ar: 'رسالة من أنديل', en: 'A message from ANDEEL' },
     SHARED: { ar: 'نشاط جديد في العالم المشترك', en: 'New activity in Shared World' },
     PUBLIC: { ar: 'نشاط جديد في العالم العام', en: 'New activity in the Public World' },
     DISCOVERY: { ar: 'جديد في العالم العام', en: 'Something new in the Public World' },
@@ -39,7 +39,7 @@ export const LOCK_SCREEN_COPY = Object.freeze({
    * product / World / capability names (p3.lockSubjects.*) for the rest.
    */
   title: {
-    QANDEEL: { ar: 'قنديل', en: 'QANDEEL' },
+    QANDEEL: { ar: 'أنديل', en: 'ANDEEL' },
     SHARED: { ar: 'العالم المشترك', en: 'Shared World' },
     PUBLIC: { ar: 'العالم العام', en: 'Public World' },
     DISCOVERY: { ar: 'العالم العام', en: 'Public World' },

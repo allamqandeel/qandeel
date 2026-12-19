@@ -162,7 +162,8 @@ start_client_diagnostics() {
   CLIENT_LOG_FROM="$(date '+%Y-%m-%d %H:%M:%S')"
   CLIENT_LOG_T0="$(date +%s)"
   # epoch seconds, host load average, the app's pid, %CPU and RSS (KiB)
-  ( while :; do pid="$(pgrep -x QANDEEL | head -n 1)"
+  # The executable is named after expo.name: ANDEEL since the brand migration (2026-12-19), QANDEEL before.
+  ( while :; do pid="$(pgrep -x ANDEEL | head -n 1)"
       printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$(sysctl -n vm.loadavg)" "${pid:--}" "$([ -n "$pid" ] && ps -o %cpu=,rss= -p "$pid" | tr -s ' ')"
       sleep 1; done ) \
     > "$OUT/client/load-1hz.tsv" 2>/dev/null &
@@ -187,7 +188,7 @@ collect_client_log() {
   [ -n "$CLIENT_LOG_FROM" ] && [ -d "$OUT/client" ] || return 0
   local minutes=$(( ( $(date +%s) - CLIENT_LOG_T0 ) / 60 + 2 ))
   $BOUND --seconds 180 --label client-log --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --info --last "${minutes}m" \
-    --predicate 'process == "QANDEEL" OR subsystem == "com.facebook.react.log"' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"
+    --predicate 'process == "ANDEEL" OR subsystem == "com.facebook.react.log"' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"
   local status=$?
   local entries
   entries="$(grep -c '^20' "$OUT/client/app-log.txt" 2>/dev/null)"

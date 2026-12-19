@@ -103,7 +103,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   // default level), the React Native subsystem, the warning apart from the log, and a status that counts the entries.
   if (!/^start_client_diagnostics$/mu.test(r) || !/log show --style compact --info --last "\$\{minutes\}m"/u.test(r) || !/^\s+collect_client_log$/mu.test(r)
     || !/client_snapshot "failure-\$1"/u.test(r)) out.push('the client-side diagnostics are missing');
-  if (!r.includes('--predicate \'process == "QANDEEL" OR subsystem == "com.facebook.react.log"\' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"')
+  if (!r.includes('--predicate \'process == "ANDEEL" OR subsystem == "com.facebook.react.log"\' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"')
     || !r.includes('printf \'exit %s\\nentries %s\\nwindow %sm\\n\' "$status" "${entries:-0}" "$minutes" > "$OUT/client/app-log.status"')) {
     out.push('the client log does not keep its warning apart and count its entries');
   }
@@ -116,7 +116,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   if (!/const stopTrace = followProofCallTrace\(\{/u.test(root ?? '') || !/stopTrace\(\);/u.test(root ?? '')) out.push('the call trace is not mounted in the proof root');
   if (!(trace ?? '').includes('${PROOF_CALL_COMMANDS_BASE}/proof/call/trace?seq=') || /console\./u.test(trace ?? '')) out.push('the call trace does not report to the loopback proof server only');
   // Run 45612961224: ITG-02's tap reached the app and nothing followed, with no client evidence. They start before ITG-01.
-  if (!/\nstart_client_diagnostics\nflow itg-call-launch\.yaml launch /u.test(r) || !/\( while :; do pid="\$\(pgrep -x QANDEEL \| head -n 1\)"/u.test(r)) {
+  if (!/\nstart_client_diagnostics\nflow itg-call-launch\.yaml launch /u.test(r) || !/\( while :; do pid="\$\(pgrep -x ANDEEL \| head -n 1\)"/u.test(r)) {
     out.push('the client-side diagnostics do not cover the run from ITG-01');
   }
   // The functional cases start and end the call by the proof root's call commands, never a touch (PO, 2026-11-25, the
@@ -392,7 +392,7 @@ test('each refusal is real: planted regressions are caught', () => {
     ['the loss taken from elsewhere', plant('runner', 'if [ "$(losses)" -gt "$before" ]; then', 'if false; then')],
     ['the diagnostics dropped', plant('runner', '\nstart_client_diagnostics\n', '\n')],
     ['the diagnostics started late again', plant('runner', '\nstart_client_diagnostics\nflow itg-call-launch.yaml', '\nflow itg-call-launch.yaml')],
-    ['the pid read once', plant('runner', '( while :; do pid="$(pgrep -x QANDEEL | head -n 1)"', 'pid="$(pgrep -x QANDEEL | head -n 1)"; ( while :; do')],
+    ['the pid read once', plant('runner', '( while :; do pid="$(pgrep -x ANDEEL | head -n 1)"', 'pid="$(pgrep -x ANDEEL | head -n 1)"; ( while :; do')],
     ['the HTTP evidence dropped', plant('server', "evidence('http', {", 'void ({')],
     ['the HTTP evidence with its query', plant('server', "path: req.url.split('?')[0]", 'path: req.url')],
     ['a functional case by touch again', plant('runner', 'call_command start 02-command \\', 'flow itg-call-tap.yaml connect -e ID=qandeel-call-entry -e WAIT_ID=qandeel-call-rail:end -e SHOT=02-in-call \\')],

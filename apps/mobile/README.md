@@ -1,4 +1,7 @@
-# Qandeel Mobile
+# ANDEEL Mobile
+
+> Formerly QANDEEL. The Product Owner renamed the product ANDEEL — أنديل on 2026-12-19
+> ([record](../../docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md)); `qandeel` identifiers below are kept on purpose.
 
 React Native (New Architecture) + Expo (Continuous Native Generation) + TypeScript client
 for iOS and Android, established by implementation task T-01 as a **technical foundation
@@ -17,8 +20,8 @@ Do not implement product screens before the core text runtime path and its contr
   screen and no navigation UI. QANDEEL navigation is not a route stack: the canonical
   state / action foundation lives in `src/state/` (T-02, below) and is not mounted in the
   shell.
-- The display label is the frozen Product casing `QANDEEL` (`expo.name`, the launcher / home-screen
-  label; P4-C2 §5, set by W2-02). The slug `qandeel`, the `qandeel` URL scheme, the iOS bundle id and the
+- The display label is the official Product name `ANDEEL` in the frozen casing (`expo.name`, the launcher /
+  home-screen label; P4-C2 §5, set by W2-02 as `QANDEEL`, renamed by the ANDEEL brand migration of 2026-12-19). The slug `qandeel`, the `qandeel` URL scheme, the iOS bundle id and the
   Android package `com.qandeel.mobile` remain technical identifiers, unchanged. No store registration and no
   production build credentials exist for them.
 

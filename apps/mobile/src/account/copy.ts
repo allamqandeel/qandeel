@@ -74,7 +74,7 @@ const ENTRY_AR: AccountEntryCopy = Object.freeze({
   createAccountTitle: 'إنشاء حساب',
   nameLabel: 'الاسم',
   loginIdLabel: 'معرّف الدخول',
-  loginIdHelp: 'معرّف خاص لتسجيل الدخول إلى قنديل. من المهم الاحتفاظ به، ولن يظهر للآخرين.',
+  loginIdHelp: 'معرّف خاص لتسجيل الدخول إلى أنديل. من المهم الاحتفاظ به، ولن يظهر للآخرين.',
   emailLabel: 'البريد الإلكتروني',
   passwordLabel: 'كلمة المرور',
   createAccountAction: 'إنشاء الحساب',
@@ -104,7 +104,7 @@ const ENTRY_EN: AccountEntryCopy = Object.freeze({
   createAccountTitle: 'Create account',
   nameLabel: 'Name',
   loginIdLabel: 'Login ID',
-  loginIdHelp: "A private ID you can use to sign in to QANDEEL. Keep it safe; it won't be shown to others.",
+  loginIdHelp: "A private ID you can use to sign in to ANDEEL. Keep it safe; it won't be shown to others.",
   emailLabel: 'Email',
   passwordLabel: 'Password',
   createAccountAction: 'Create account',
@@ -134,7 +134,7 @@ const FIRST_USE_AR: FirstUseCopy = Object.freeze({
   welcome: (displayName: string) =>
     [
       `أهلًا يا ${isolate(displayName)}.`,
-      'أنا قنديل. كلما تحدثنا أكثر، فهمتك أكثر وتذكّرت ما يهمك، لأساعدك على رؤية نفسك وحياتك بوضوح أكبر.',
+      'أنا أنديل. كلما تحدثنا أكثر، فهمتك أكثر وتذكّرت ما يهمك، لأساعدك على رؤية نفسك وحياتك بوضوح أكبر.',
       'لنبدأ بما يشغلك الآن.',
     ] as const,
   firstOpening: (displayName: string) =>
@@ -146,7 +146,7 @@ const FIRST_USE_EN: FirstUseCopy = Object.freeze({
   welcome: (displayName: string) =>
     [
       `Welcome, ${isolate(displayName)}.`,
-      "I'm QANDEEL. The more we talk, the better I understand you and remember what matters to you, so I can help you see yourself and your life more clearly.",
+      "I'm ANDEEL. The more we talk, the better I understand you and remember what matters to you, so I can help you see yourself and your life more clearly.",
       "Start with what's on your mind.",
     ] as const,
   firstOpening: (displayName: string) =>

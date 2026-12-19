@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { lang01 } from './lang-01-amended-copy.mjs';
 
 // W3-MEGA-S — Personal Controls & Settings Integration v1 (E2E-D-11 App Language, D-12 Accessibility parity, D-16 Export
@@ -203,8 +204,8 @@ test('App language: the system’s own setting — no in-app switch, no stored l
     // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the native call's own plugin (typed manifest + Info.plist mods only, no dangerous
     // mod; pinned by tests/s8b-06-native-call-lifecycle-contract.test.mjs and the native Voice Note gate), before expo-audio.
     './plugins/with-qandeel-voice-call',
-    ['expo-audio', { microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'QANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]], 'no new native plugin and no new Level-4 step');
+    ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]], 'no new native plugin and no new Level-4 step');
   // The one locale authority is unchanged: the device is still read once, by the same call.
   assert.match(read('apps/mobile/src/integration/composition/ProductRoot.tsx'), /const locale = useMemo\(\(\) => deviceProductLocale\(\), \[\]\);/u);
 });
@@ -233,7 +234,7 @@ test('Accessibility: no in-app accessibility switch; Reduce Motion is followed m
 
 // W3-MEGA-S-CLOSE-01: the Product Owner approved every §9 pair as written, with ONE Arabic correction (`exportExplain`).
 // They are pinned byte-for-byte, and they are still the ONLY words this slice writes itself.
-const APPROVED_W3_MEGA_S = [
+const APPROVED_W3_MEGA_S_HISTORICAL = [
   ['languageTerm', 'اللغة', 'Language'],
   ['exportAction', 'تصدير بياناتي', 'Export my data'],
   ['exportExplain', 'سنجهّز نسخة من بياناتك. وعندما تصبح جاهزة، يمكنك تنزيلها من هنا لمدة محدودة.', "We'll prepare a copy of your data. When it's ready, you can download it here for a limited time."],
@@ -256,6 +257,7 @@ const APPROVED_W3_MEGA_S = [
   ['deleteBlocked', 'يتعذّر إتمام الحذف حاليًا، ويبقى حسابك كما هو.', "The deletion can't be completed right now. Your account stays as it is."],
   ['enterPassword', lang01('أدخل كلمة المرور.'), 'Enter your password.'], // Arabic as amended by LANG-01 CA-06 (A-18)
 ];
+const APPROVED_W3_MEGA_S = rebrandApproved(APPROVED_W3_MEGA_S_HISTORICAL); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
 const SUPERSEDED_EXPORT_EXPLAIN_AR = 'سنجهّز نسخة من بياناتك، ويمكنك تنزيلها من هنا حين تجهز لمدة محدودة.';
 
 /** Every `key: 'value'` / `key: "value"` entry of the block, in order. */
@@ -272,7 +274,8 @@ test('Privacy & Data: one destination, approved group names, exactly the PO-appr
   const rows = Array.isArray(registry) ? registry : registry.rows ?? Object.values(registry).find(Array.isArray);
   for (const key of ['gQandeel', 'gPrivacy']) {
     const row = rows.find((r) => r.k === key);
-    assert.ok(copy.includes(`'${row.ar}'`) && copy.includes(`'${row.en}'`), `${key}, byte-for-byte`);
+    const [ar, en] = [rebrandHistoricalCopy(row.ar), rebrandHistoricalCopy(row.en)]; // ANDEEL brand migration (2026-12-19)
+    assert.ok(copy.includes(`'${ar}'`) && copy.includes(`'${en}'`), `${key}, byte-for-byte`);
   }
   assert.ok(copy.indexOf('const APPROVED_W3_MEGA_S') > 0, 'the block carries its approval-true name');
   const approved = copy.slice(copy.indexOf('const APPROVED_W3_MEGA_S'), copy.indexOf('function privacyCopy'));

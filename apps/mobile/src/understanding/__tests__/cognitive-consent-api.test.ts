@@ -60,7 +60,7 @@ describe('ISR-01 consent — approved words', () => {
 describe('ISR-01 DEC-22 — the management words: Arabic APPROVED, English PROPOSED', () => {
   const APPROVED_AR = [
     'التحليل يعمل بموافقتك.',
-    'التحليل متوقف مؤقتًا. ما زال قنديل يستخدم المعرفة الموجودة.',
+    'التحليل متوقف مؤقتًا. ما زال أنديل يستخدم المعرفة الموجودة.',
     'لم توافق على التحليل.',
     'تغيّر نص الموافقة. التحليل متوقف حتى توافق على النص الجديد.',
     'سحبت موافقتك. توقف التحليل واستخدام المعرفة، وستُحذف المعرفة في {اليوم} ما لم تجدد موافقتك.',
@@ -70,16 +70,16 @@ describe('ISR-01 DEC-22 — the management words: Arabic APPROVED, English PROPO
     'إيقاف التحليل مؤقتًا',
     'استئناف التحليل',
     'سحب الموافقة',
-    'حذف المعرفة التي كوّنها قنديل عنك الآن',
+    'حذف المعرفة التي كوّنها أنديل عنك الآن',
     'سيتوقف التحليل واستخدام المعرفة فورًا، وتُحذف المعرفة خلال 30 يومًا ما لم تجدد موافقتك.',
     'سحب الموافقة',
-    'ستُسحب موافقتك وتُحذف المعرفة التي كوّنها قنديل عنك. تبقى محادثاتك وما طلبت منه صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.',
+    'ستُسحب موافقتك وتُحذف المعرفة التي كوّنها أنديل عنك. تبقى محادثاتك وما طلبت منه صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.',
     'حذف',
-    'لدى قنديل معرفة كوّنها من محادثاتك.',
+    'لدى أنديل معرفة كوّنها من محادثاتك.',
     'يجري حذف المعرفة الآن.',
     'حُذفت المعرفة.',
     'توقف استخدام المعرفة، وتعذّر إكمال حذفها.',
-    'ستُحذف المعرفة التي كوّنها قنديل عنك. تبقى محادثاتك وما طلبت منه صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.',
+    'ستُحذف المعرفة التي كوّنها أنديل عنك. تبقى محادثاتك وما طلبت منه صراحةً أن يتذكره. لا يمكن التراجع عن الحذف.',
     'التحليل متوقف مؤقتًا، وتغيّر نص الموافقة. لاستئناف التحليل وافق على النص الجديد.',
   ];
   const shown = (language: 'ar' | 'en', key: string): string => {
@@ -106,10 +106,10 @@ describe('ISR-01 DEC-22 — the management words: Arabic APPROVED, English PROPO
     for (const key of COGNITIVE_CONSENT_COPY_GATE.englishApproved) expect(shown('en', key).trim()).not.toBe('');
   });
 
-  it('the English of the amended rows follows the amended Arabic: "the knowledge QANDEEL formed about you", no "all"', () => {
-    expect(shown('en', 'erase')).toBe('Delete the knowledge QANDEEL formed about you now');
+  it('the English of the amended rows follows the amended Arabic: "the knowledge ANDEEL formed about you", no "all"', () => {
+    expect(shown('en', 'erase')).toBe('Delete the knowledge ANDEEL formed about you now');
     for (const key of ['eraseConfirmBody', 'eraseNeverGrantedConfirmBody']) {
-      expect(shown('en', key)).toMatch(/the knowledge QANDEEL formed about you will be deleted/iu);
+      expect(shown('en', key)).toMatch(/the knowledge ANDEEL formed about you will be deleted/iu);
       expect(shown('en', key)).not.toMatch(/\ball\b|\bnow\b/iu);
     }
   });

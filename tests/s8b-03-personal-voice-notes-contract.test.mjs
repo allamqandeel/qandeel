@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -154,14 +155,14 @@ test('C-12 … C-53: the app shows exactly the approved rows; C-12 is the microp
   for (const text of C45_V2) assert.ok(v4.slice(0, v4.indexOf("id: 'K-08'")).includes(text), 'C-45 v2 is the approved text, the same as V4\'s K-03');
   for (const id of ['C-12', ...CP2_IDS]) {
     assert.ok(mobile.has(id), `${id} is in voice-note-copy.ts`);
-    const expected = id === 'C-45' ? C45_V2 : [rows.get(id).a, rows.get(id).b];
+    const expected = id === 'C-45' ? C45_V2 : rebrandApproved([rows.get(id).a, rows.get(id).b]); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording; C-45 mirrors the pinned consent text and is not rebranded
     assert.deepEqual([mobile.get(id).ar, mobile.get(id).en], expected, `${id} is verbatim`);
   }
   // RE-ANCHORED by S8B-04 CP2 (2026-11-02, migration 0188): the client's guard copy is the CURRENT consent text,
   // VOICE_RECORDING_V3 (K-01 … K-15), pinned row for row to the server's by the S8B-04 contract test. V1's C-01 … C-11
   // are history on the server only; the phone no longer carries them.
   for (const id of EXPECTED_IDS.slice(0, 11)) assert.equal(mobile.has(id), false, `${id} is not the phone's consent copy any more`);
-  const c12 = rows.get('C-12');
+  const c12 = rebrandApproved(rows.get('C-12')); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
   const plugins = JSON.parse(read('apps/mobile/app.json')).expo.plugins;
   const option = (name) => plugins.find((p) => Array.isArray(p) && p[0] === name)?.[1];
   assert.equal(option('expo-audio').microphonePermission, c12.b, 'NSMicrophoneUsageDescription (English) = C-12');

@@ -9,6 +9,7 @@
 // Push. Live behaviour is proven by the jest-expo suites under apps/mobile/src/introductions/__tests__ and
 // apps/mobile/src/runtime-entry/__tests__/introduction-sharing-api.test.ts; the native build by the photo-permission gate.
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -32,7 +33,7 @@ test('1 — the copy is the Copy Gate record\'s 74 APPROVED rows word for word; 
     if (!line.startsWith('| PD-')) continue;
     const cells = line.split(' | ');
     const status = cells.slice(4).join(' | ');
-    if (cells.length >= 5 && status.startsWith('APPROVED')) approved.set(cells[0].slice(2), { ar: cells[2], en: cells[3] });
+    if (cells.length >= 5 && status.startsWith('APPROVED')) approved.set(cells[0].slice(2), { ar: rebrandHistoricalCopy(cells[2]), en: rebrandHistoricalCopy(cells[3]) }); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
   }
   assert.equal(approved.size, 74);
   const copy = read(`${INTRO}/introduction-sharing-copy.ts`);

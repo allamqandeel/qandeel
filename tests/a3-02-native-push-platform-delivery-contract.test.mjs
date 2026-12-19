@@ -10,6 +10,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 import { lang01 } from './lang-01-amended-copy.mjs';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -30,7 +31,8 @@ const REGISTRY = JSON.parse(read('docs/design/p4-residual/QANDEEL_P4-C3_RESIDUAL
 const registry = (key) => {
   const row = REGISTRY.find((r) => r.k === key);
   assert.ok(row, `registry row ${key}`);
-  return row;
+  // ANDEEL brand migration (2026-12-19): the registry is historical; today's words are its rows with the official name.
+  return { ...row, ar: rebrandHistoricalCopy(row.ar), en: rebrandHistoricalCopy(row.en) };
 };
 
 test('1 — schema: the two tables, server-only, erased with the account; the verifier is wired', () => {

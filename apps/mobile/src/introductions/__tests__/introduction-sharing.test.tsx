@@ -7,6 +7,7 @@
  * source is a stand-in that records what is chosen and deleted (the device source is proven by its own suite).
  */
 import { readFileSync } from 'node:fs';
+import { rebrandHistoricalCopy } from '../../brand/rebrand-historical-copy';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { Keyboard, StyleSheet } from 'react-native';
@@ -54,7 +55,7 @@ const AT = '2026-10-17T10:00:00+00:00';
 const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
 const settle = async () => { for (let i = 0; i < 4; i += 1) await flush(); };
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
-const GATE = readFileSync(join(__dirname, '../../../../../docs/e2e/QANDEEL_S6_06_VISUAL_COPY_GATE_v1.md'), 'utf8');
+const GATE = rebrandHistoricalCopy(readFileSync(join(__dirname, '../../../../../docs/e2e/QANDEEL_S6_06_VISUAL_COPY_GATE_v1.md'), 'utf8')) /* ANDEEL brand migration: the historical gate, re-anchored */;
 const APP = JSON.parse(readFileSync(join(__dirname, '../../../app.json'), 'utf8')) as { expo: { plugins: unknown[]; android: { blockedPermissions: string[] } } };
 
 let seq = 0;

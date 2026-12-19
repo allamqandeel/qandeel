@@ -89,7 +89,8 @@ function copyViolations(world) {
       if (!block.includes(`${state}: '${word}'`)) out.push(`${language} ${state} is not the approved word`);
     }
   }
-  if (!world.copy.includes("name: 'فهم قنديل'") || !world.copy.includes("name: 'QANDEEL Understanding'")) out.push('the frozen name altered');
+  // ANDEEL brand migration (2026-12-19): the frozen name under the official identity.
+  if (!world.copy.includes("name: 'فهم أنديل'") || !world.copy.includes("name: 'ANDEEL Understanding'")) out.push('the frozen name altered');
   for (const frozen of ["evidence: 'الأدلة'", "contradictions: 'التناقضات'", "alternatives: 'البدائل'", "unresolved: 'نقاط غير محسومة'", "evolution: 'تطور التحليل'",
     "evidence: 'Evidence'", "contradictions: 'Contradictions'", "alternatives: 'Alternatives'", "unresolved: 'Unresolved points'", "evolution: 'Analysis evolution'"]) {
     if (!world.copy.includes(frozen)) out.push(`a frozen I-08A4 detail name altered: ${frozen}`);
@@ -171,7 +172,7 @@ const PLANTED = [
   ['the Personal world rebuilt instead of kept', 'notARouteViolations', () => plant('depth', 'const reachable = current && !settingsShown && !understandingShown;', 'const reachable = current && !settingsShown;')],
   ['an altered confidence word', 'copyViolations', () => plant('copy', "MIXED: 'يوجد تعارض'", "MIXED: 'متناقض'")],
   ['an invented fifth state word', 'copyViolations', () => plant('copy', "NEEDS_MORE: 'Needs more to go on',", "NEEDS_MORE: 'Needs more to go on',\n    UNKNOWN: 'Hypothesis pending',")],
-  ['an internal term shown to the reader', 'copyViolations', () => plant('copy', "empty: \"QANDEEL hasn't formed an understanding to show yet.\"", "empty: 'No hypothesis passed PG-01 policy yet.'")],
+  ['an internal term shown to the reader', 'copyViolations', () => plant('copy', "empty: \"ANDEEL hasn't formed an understanding to show yet.\"", "empty: 'No hypothesis passed PG-01 policy yet.'")],
   ['a percentage shown', 'numericViolations', () => plant('surface', '{confidence}', '{`${Math.round(0.72 * 100)}%`}')],
   ['a loose decoder', 'strictDecodingViolations', () => plant('api', 'if (!isRecord(entry) || !hasExactly(entry, SUMMARY_KEYS)) return null;', 'if (!isRecord(entry)) return null;')],
   ['a client-supplied user id', 'strictDecodingViolations', () => plant('api', 'body: JSON.stringify({ revision })', 'body: JSON.stringify({ revision, userId: "me" })')],

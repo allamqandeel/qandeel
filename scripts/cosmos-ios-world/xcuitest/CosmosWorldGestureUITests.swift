@@ -957,7 +957,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
       .allElementsBoundByIndex.filter { $0.exists }
     // Status lines (waiting, failed) and the reply companion carry no words of a speaker; every other turn must.
     let spoken = turns.filter { e in !["qandeel-reply-companion-", "qandeel-reply-pending-", "qandeel-reply-failed-"].contains { e.identifier.hasPrefix($0) } }
-    let reader = ["كلامك: ", "You: "], qandeel = ["قنديل: ", "QANDEEL: "]
+    let reader = ["كلامك: ", "You: "], qandeel = ["أنديل: ", "ANDEEL: "] // the ANDEEL brand migration (2026-12-19): the app names its speaker ANDEEL
     var lines = ["window width \(Int(W)), \(spoken.count) turn(s)"]
     var readerEdges = Set<String>(), qandeelEdges = Set<String>()
     var readerCount = 0, qandeelCount = 0

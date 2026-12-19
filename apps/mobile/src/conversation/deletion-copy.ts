@@ -72,9 +72,9 @@ const AR: GateRows = Object.freeze({
   deleteReading: 'حذف القراءة', // APPROVED (Arabic) — DEC-22 row 3
   deleteReadingConfirm: 'حذف هذه القراءة؟ لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 4
   deleteConversation: 'حذف المحادثة', // APPROVED (Arabic) — DEC-22 row 5
-  deleteConversationConfirm: 'حذف هذه المحادثة؟ سيُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 6
-  deleteOpenConversationConfirm: 'هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه قنديل منها وحدها. لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 7 (DEC-15)
-  videoCopiesOutside: 'الفيديوهات التي حفظتها على هاتفك أو شاركتها خارج قنديل لا يمكن لقنديل حذفها.', // APPROVED (Arabic) — DEC-22 row 30 (B-5)
+  deleteConversationConfirm: 'حذف هذه المحادثة؟ سيُحذف معها ما فهمه أنديل منها وحدها. لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 6
+  deleteOpenConversationConfirm: 'هذه المحادثة مفتوحة الآن. حذفها يُنهيها، ويُحذف معها ما فهمه أنديل منها وحدها. لا يمكن التراجع عن الحذف.', // APPROVED (Arabic) — DEC-22 row 7 (DEC-15)
+  videoCopiesOutside: 'الفيديوهات التي حفظتها على هاتفك أو شاركتها خارج أنديل لا يمكن لأنديل حذفها.', // APPROVED (Arabic) — DEC-22 row 30 (B-5)
 });
 
 const EN: GateRows = Object.freeze({
@@ -83,9 +83,9 @@ const EN: GateRows = Object.freeze({
   deleteReading: 'Delete Reading', // APPROVED (English) — DEC-22 English, 2026-12-15 (row 3)
   deleteReadingConfirm: "Delete this Reading? This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 4)
   deleteConversation: 'Delete conversation', // APPROVED (English) — DEC-22 English, 2026-12-15 (row 5)
-  deleteConversationConfirm: "Delete this conversation? What QANDEEL understood only from it is deleted with it. This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 6)
-  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what QANDEEL understood only from it is deleted with it. This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 7, DEC-15)
-  videoCopiesOutside: "Videos you saved to your phone or shared outside QANDEEL can't be deleted by QANDEEL.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 30, B-5)
+  deleteConversationConfirm: "Delete this conversation? What ANDEEL understood only from it is deleted with it. This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 6)
+  deleteOpenConversationConfirm: "This conversation is open now. Deleting it ends it, and what ANDEEL understood only from it is deleted with it. This can't be undone.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 7, DEC-15)
+  videoCopiesOutside: "Videos you saved to your phone or shared outside ANDEEL can't be deleted by ANDEEL.", // APPROVED (English) — DEC-22 English, 2026-12-15 (row 30, B-5)
 });
 
 /** The copy for one Product language. There is no default language. */

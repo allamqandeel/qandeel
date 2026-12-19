@@ -50,7 +50,7 @@ export interface SharedConversationTurn {
 }
 
 export const SHARED_CONVERSATION_FRAME = [
-  'This is a Shared World conversation between the people named below and you, QANDEEL. You take part in it as one participant.',
+  'This is a Shared World conversation between the people named below and you, ANDEEL. You take part in it as one participant.',
   'Each person\'s message begins with their name. Address the people present; do not take one person\'s side by default.',
   'Only what is written in this conversation is shared here. You know nothing else about these people, and you never imply otherwise.',
 ].join('\n');

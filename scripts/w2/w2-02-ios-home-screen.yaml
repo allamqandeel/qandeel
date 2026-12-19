@@ -8,6 +8,6 @@ appId: com.qandeel.mobile
     direction: LEFT
 - takeScreenshot: ${OUT}/springboard-${APPEARANCE}-page-2
 - assertVisible:
-    text: "QANDEEL"
+    text: "ANDEEL"
     optional: true
 - pressKey: Home

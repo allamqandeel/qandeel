@@ -101,7 +101,7 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-02 Shared conversa
   const copy = sharedConversationCopy(language);
   const palette = P[preference].standard;
 
-  it('attributes every material from server truth: the reader on their own edge, another person by Name, QANDEEL open', async () => {
+  it('attributes every material from server truth: the reader on their own edge, another person by Name, ANDEEL open', async () => {
     const view = await openWorld(language, preference, world());
     const self = view.getByTestId(`qandeel-shared-material-self-${MINE}`);
     const other = view.getByTestId(`qandeel-shared-material-human-${THEIRS}`);
@@ -120,7 +120,7 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-02 Shared conversa
     expect(flat(within(other).getByText(/Q3 numbers/u)).writingDirection).toBe('rtl');
   });
 
-  it('COSMOS-FINAL-01 E-1: each speaker carries one badge — the reader’s initials, another person’s from their Name, QANDEEL QA — on a stable tone', async () => {
+  it('COSMOS-FINAL-01 E-1: each speaker carries one badge — the reader’s initials, another person’s from their Name, ANDEEL QA — on a stable tone', async () => {
     const readerName = language === 'ar' ? 'منى عادل' : 'Mona Adel';
     const view = await openWorld(language, preference, world(), readerName);
     // The badge is hidden from assistive technology, so it is read from the rendered tree, not by query.
@@ -242,11 +242,11 @@ describe('S4-02 copy', () => {
     const ar = sharedConversationCopy('ar');
     const en = sharedConversationCopy('en');
     expect([ar.composerName, ar.delete, ar.deleteExplanation, ar.deleteConfirm, ar.deleted, ar.refresh, ar.conversationNotOpen, ar.olderMessages]).toEqual([
-      'رسالتك في هذا العالم المشترك', 'حذف', 'سيختفي هذا الكلام من هذا العالم المشترك عند الجميع، ولن يستخدمه قنديل بعد ذلك.', 'حذف عند الجميع',
+      'رسالتك في هذا العالم المشترك', 'حذف', 'سيختفي هذا الكلام من هذا العالم المشترك عند الجميع، ولن يستخدمه أنديل بعد ذلك.', 'حذف عند الجميع',
       'تم الحذف.', 'تحديث', 'المحادثة غير متاحة الآن في هذا العالم المشترك.', 'عرض رسائل أقدم',
     ]);
     expect([en.composerName, en.delete, en.deleteExplanation, en.deleteConfirm, en.deleted, en.refresh, en.conversationNotOpen, en.olderMessages]).toEqual([
-      'Your message in this Shared World', 'Delete', "This message will disappear from this Shared World for everyone, and QANDEEL won't use it again.",
+      'Your message in this Shared World', 'Delete', "This message will disappear from this Shared World for everyone, and ANDEEL won't use it again.",
       'Delete for everyone', 'Deleted.', 'Refresh', "Conversation isn't available in this Shared World right now.", 'Show older messages',
     ]);
   });

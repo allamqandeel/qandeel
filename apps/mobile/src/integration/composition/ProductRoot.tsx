@@ -106,7 +106,7 @@ function RuntimeState({ phase }: { readonly phase: IntegrationPhase['kind'] }) {
       accessibilityRole="summary"
     >
       <Text accessibilityRole="header" style={styles.title}>
-        QANDEEL
+        ANDEEL
       </Text>
       <Text style={styles.phase}>{`runtime: ${phase}`}</Text>
     </View>

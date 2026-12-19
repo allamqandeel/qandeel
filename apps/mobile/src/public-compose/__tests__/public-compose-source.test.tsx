@@ -264,7 +264,7 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from the co
   });
 });
 
-describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from «فهم قنديل»', (language) => {
+describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from «فهم أنديل»', (language) => {
   const words = publicSourceCopy(language);
 
   it('labels the shown summary as an unconfirmed inference, asks the acknowledgement, and refuses a changed item without a draft', async () => {
@@ -302,8 +302,8 @@ describe('S8A-05 CP2 — the Copy Gate', () => {
     expect([PUBLIC_SOURCE_COPY_GATE.proposed, PUBLIC_SOURCE_COPY_GATE.englishProposed]).toEqual([[], []]);
     expect(PUBLIC_SOURCE_COPY_GATE.status).toMatch(/CLOSED \/ APPROVED/u);
     expect(PUBLIC_SOURCE_COPY_ROWS.shareEntry.ar).toBe('شارك في العالم العام');
-    expect(PUBLIC_SOURCE_COPY_ROWS.understandingLabel.ar).toBe('فهم قنديل — استنتاج غير مؤكد، ليس حقيقة');
-    expect(PUBLIC_SOURCE_COPY_ROWS.acknowledgement.ar).toBe('كلام قنديل قد يصف أشخاصًا آخرين؛ نشره قرارك');
+    expect(PUBLIC_SOURCE_COPY_ROWS.understandingLabel.ar).toBe('فهم أنديل — استنتاج غير مؤكد، ليس حقيقة');
+    expect(PUBLIC_SOURCE_COPY_ROWS.acknowledgement.ar).toBe('كلام أنديل قد يصف أشخاصًا آخرين؛ نشره قرارك');
     // No word says the topic IS published, and no engineering term reaches the reader.
     for (const row of Object.values(PUBLIC_SOURCE_COPY_ROWS)) {
       expect(row.en).not.toMatch(/\bpublished\b|session|position|sp\b|revision|token|hypothes|memory|evidence|score/iu);

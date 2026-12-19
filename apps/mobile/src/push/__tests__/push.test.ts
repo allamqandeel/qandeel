@@ -93,7 +93,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     expect(calls.request).toBe(1);
   });
 
-  it('"Not now": nothing asked, the note once, and QANDEEL never asks again by itself — only the reader’s settings visit does', async () => {
+  it('"Not now": nothing asked, the note once, and ANDEEL never asks again by itself — only the reader’s settings visit does', async () => {
     const { port, calls } = fakePort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { c, store } = controller(port);
     c.start();
@@ -107,7 +107,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     expect(calls.request).toBe(0);
   });
 
-  it('Android 13+ reports a never-asked permission like a refusal: before QANDEEL ever asked, it is NOT_REQUESTED', async () => {
+  it('Android 13+ reports a never-asked permission like a refusal: before ANDEEL ever asked, it is NOT_REQUESTED', async () => {
     const f = fakePort({ permission: 'DENIED', canAskAgain: true }, { permission: 'DENIED', canAskAgain: true });
     const { c, store } = controller(f.port);
     c.start();
@@ -163,7 +163,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     c.start();
     await flush();
     expect(f.calls.channels).toEqual(['qandeel', 'category-qandeel', 'category-shared', 'category-public', 'category-introductions', 'category-system']);
-    expect(channelsFor('en').find((ch) => ch.id === 'qandeel')?.name).toBe('QANDEEL');
+    expect(channelsFor('en').find((ch) => ch.id === 'qandeel')?.name).toBe('ANDEEL');
   });
 });
 
@@ -249,6 +249,6 @@ describe('A3-02 copy authority', () => {
     expect(PUSH_COPY_GATE.status).toMatch(/A3-02 PRODUCT COPY GATE/u);
     expect(pushCopy('ar').eduAllow).toBe('السماح بالإشعارات');
     expect(pushCopy('en').eduNotNow).toBe('Not now');
-    expect(pushCopy('ar').osOff).toBe('إشعارات قنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.');
+    expect(pushCopy('ar').osOff).toBe('إشعارات أنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.');
   });
 });

@@ -42,7 +42,7 @@ export const PUBLIC_SOURCE_COPY_ROWS = Object.freeze({
   // The entry, from the conversation and from a «فهم قنديل» card.
   shareEntry: approved('شارك في العالم العام', 'Share in Public World', OWNER),
   shareTitle: approved('اختيار الرسائل التي يصير منها الموضوع', 'Choose the messages the topic is made from'),
-  shareHint: approved('يُختار ما يُنشر رسالةً رسالة، كلامك وردود قنديل.', 'Choose what is shared message by message: your words and QANDEEL\'s replies.'),
+  shareHint: approved('يُختار ما يُنشر رسالةً رسالة، كلامك وردود أنديل.', 'Choose what is shared message by message: your words and ANDEEL\'s replies.'),
   shareWhole: reused('المحادثة كاملة', 'The whole conversation', 'G1.1 closure; G1.2 §L (Arabic). English APPROVED by the Product Owner, 2026-10-20 (S7-05 D2)'),
   shareContinue: approved('متابعة', 'Continue'),
   shareCancel: reused('إلغاء', 'Cancel', 'S4-01 Product Copy Gate'),
@@ -51,14 +51,14 @@ export const PUBLIC_SOURCE_COPY_ROWS = Object.freeze({
   understandingChanged: approved('تغيّر هذا الفهم منذ عرضه. يُرجى فتحه من جديد.', 'This understanding changed since it was shown. Please open it again.'),
   // The topic's material inside the draft.
   sourceHeading: approved('مادة الموضوع', 'The topic\'s material'),
-  sourceConversation: approved('من المحادثة مع قنديل', 'From the conversation with QANDEEL'),
-  sourceUnderstanding: approved('من «فهم قنديل»', 'From «QANDEEL Understanding»'),
+  sourceConversation: approved('من المحادثة مع أنديل', 'From the conversation with ANDEEL'),
+  sourceUnderstanding: approved('من «فهم أنديل»', 'From «ANDEEL Understanding»'),
   textOptional: approved('النص اختياري حين تكون للموضوع مادة.', 'The text is optional when the topic has material.'),
   clearSource: approved('إزالة المادة', 'Remove the material'),
   clearSourceNote: approved('تبقى المسودة وما كُتب فيها.', 'The draft and what was written in it stay.'),
   // The paged preview.
-  understandingLabel: approved('فهم قنديل — استنتاج غير مؤكد، ليس حقيقة', 'QANDEEL Understanding — an unconfirmed inference, not a fact', OWNER),
-  speakerQandeel: approved('قنديل', 'QANDEEL'),
+  understandingLabel: approved('فهم أنديل — استنتاج غير مؤكد، ليس حقيقة', 'ANDEEL Understanding — an unconfirmed inference, not a fact', OWNER),
+  speakerQandeel: approved('أنديل', 'ANDEEL'),
   // The author is named by their public name; this row stands in only when the topic shows none.
   speakerAuthor: approved('صاحب الموضوع', 'The topic\'s author'),
   writtenLabel: approved('النص المكتوب', 'Written text'),
@@ -71,7 +71,7 @@ export const PUBLIC_SOURCE_COPY_ROWS = Object.freeze({
   previous: approved('السابق', 'Previous'),
   // The one acknowledgement QANDEEL material needs (CA-S8A05-A3 6).
   mentionWarning: approved('قد يذكر هذا الكلام أشخاصًا آخرين أو يصفهم.', 'These words may mention or describe other people.'),
-  acknowledgement: approved('كلام قنديل قد يصف أشخاصًا آخرين؛ نشره قرارك', 'QANDEEL\'s words may describe other people; publishing them is your decision', OWNER),
+  acknowledgement: approved('كلام أنديل قد يصف أشخاصًا آخرين؛ نشره قرارك', 'ANDEEL\'s words may describe other people; publishing them is your decision', OWNER),
   acknowledge: approved('أُقرّ بذلك', 'I acknowledge this'),
   acknowledged: approved('تمّ الإقرار.', 'Acknowledged.'),
   // A source's own refusals and the acknowledgement it needs (CA-S8A05-A3 9).

@@ -24,6 +24,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { lang01 } from './lang-01-amended-copy.mjs';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8').replace(/\r\n/gu, '\n');
@@ -227,8 +228,11 @@ test('10 — copy authority: APPROVED / CANON byte-equal to the pinned registry;
     for (const row of expand) {
       assert.ok(row, `${key} is a registry key`);
       assert.ok(['CANON', 'PROPOSED_FOR_PO_REVIEW'].includes(row.st), `${row.k} is CANON or P4-C4-ratified`);
-      assert.ok(copy.includes(row.ar), `${row.k} Arabic is byte-equal: ${row.ar}`);
-      assert.ok(copy.includes(row.en.replace(/'/gu, "\\'")) || copy.includes(row.en), `${row.k} English is byte-equal: ${row.en}`);
+      // ANDEEL brand migration (2026-12-19): the pinned registry is historical; the shipped row is it under the brand rule.
+      const ar = rebrandHistoricalCopy(row.ar);
+      const en = rebrandHistoricalCopy(row.en);
+      assert.ok(copy.includes(ar), `${row.k} Arabic is byte-equal: ${ar}`);
+      assert.ok(copy.includes(en.replace(/'/gu, "\\'")) || copy.includes(en), `${row.k} English is byte-equal: ${en}`);
     }
   }
   const fixtures = registry.rows.filter((row) => row.st === 'FIXTURE_ONLY' || row.st === 'AUDIT_OWNED').flatMap((row) => [row.ar, row.en]).filter((text) => text && text !== '—' && text.length > 6);

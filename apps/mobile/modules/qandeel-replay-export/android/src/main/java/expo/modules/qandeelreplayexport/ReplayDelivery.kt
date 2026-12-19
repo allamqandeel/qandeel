@@ -19,7 +19,7 @@ import java.security.SecureRandom
  * S8B-07 CP2-B (contract v0.2 FINAL §3, §4, §7, §10; annex C, D) — the finished video's three deliveries from the ONE
  * working copy (the sanitized, committed MP4 in the export folder; never re-rendered, never copied for a destination):
  *
- *   DOWNLOAD          MediaStore `Movies/QANDEEL` (API 29+: no permission at all). The user's one copy is written pending
+ *   DOWNLOAD          MediaStore `Movies/ANDEEL` (`Movies/QANDEEL` before the ANDEEL brand migration of 2026-12-19; earlier saves stay there) (API 29+: no permission at all). The user's one copy is written pending
  *                     (`IS_PENDING = 1`) and published only once whole; a cancel or a failure deletes the pending row.
  *                     Below API 29 the destination is unavailable: the app holds no storage permission (`blockedPermissions`).
  *   SHARE_EXTERNALLY  `ACTION_SEND` through the system chooser, a FileProvider URI of the working copy with a temporary
@@ -58,7 +58,7 @@ object ReplayDelivery {
   /** An opaque display name: QANDEEL and eight random hex digits (nothing of the Replay, its date or its people). */
   fun opaqueName(): String {
     val b = ByteArray(4).also { SecureRandom().nextBytes(it) }
-    return "QANDEEL_" + b.joinToString("") { "%02x".format(it) } + ".mp4"
+    return "ANDEEL_" + b.joinToString("") { "%02x".format(it) } + ".mp4"
   }
 
   /** DOWNLOAD: "SAVED", "CANCELLED", "UNAVAILABLE" (below API 29) or throws. */
@@ -68,7 +68,7 @@ object ReplayDelivery {
     val values = ContentValues().apply {
       put(MediaStore.Video.Media.DISPLAY_NAME, opaqueName())
       put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-      put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/QANDEEL")
+      put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ANDEEL")
       put(MediaStore.Video.Media.IS_PENDING, 1)
     }
     val uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)

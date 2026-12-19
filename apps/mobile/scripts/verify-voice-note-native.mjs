@@ -151,7 +151,11 @@ export function checkAndroid(androidRoot) {
 
 export function checkIos(iosRoot, purpose) {
   const failures = [];
-  const project = join(iosRoot, 'QANDEEL');
+  // The generated project is named after expo.name (ANDEEL since the brand migration, 2026-12-19; QANDEEL before):
+  // find it rather than assume it, as verify-launch-identity-native.mjs does.
+  const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');
+  if (!projectName) return ['ios: no .xcodeproj was generated'];
+  const project = join(iosRoot, projectName);
   const plistFile = join(project, 'Info.plist');
   if (!existsSync(plistFile)) return ['ios: Info.plist was not generated'];
   const plist = read(plistFile);

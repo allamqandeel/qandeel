@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 // S8B-05 CP1 — the Integrated Live Call's server foundation (contract v1.2 FINAL, Part A, 05-CP1; migration 0189). This
 // static contract proves, with no database and nothing sent off the machine:
@@ -455,8 +456,9 @@ test('the call Copy Gate is one gate for both stages, every row PROPOSED, and no
     const gate = gateRows.get(id);
     assert.ok(gate, `${id} is a row of the unified gate`);
     assert.equal(status, 'APPROVED', `${id} is APPROVED on the phone (the CP3 gate)`);
-    assert.equal(ar, gate[3], `${id} Arabic is the gate's, character for character`);
-    assert.equal(en, gate[4], `${id} English is the gate's, character for character`);
+    // ANDEEL brand migration (2026-12-19): the gate rows are historical; the phone carries them under the brand rule.
+    assert.equal(ar, rebrandHistoricalCopy(gate[3]), `${id} Arabic is the gate's, character for character`);
+    assert.equal(en, rebrandHistoricalCopy(gate[4]), `${id} English is the gate's, character for character`);
   }
   for (const path of mobile) {
     if (path !== COPY_FILE) assert.doesNotMatch(read(path), /\bLCE?-\d{2}\b/u, `${path} carries no call copy`);

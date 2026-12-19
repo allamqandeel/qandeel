@@ -103,7 +103,7 @@ const words = (view: RenderResult) => view.getAllByText(/.+/u).map((node) => Str
 
 afterEach(() => jest.restoreAllMocks());
 
-describe.each(['ar', 'en'] as const)('%s — Introductions with QANDEEL', (language) => {
+describe.each(['ar', 'en'] as const)('%s — Introductions with ANDEEL', (language) => {
   const copy = introductionsCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
 
@@ -286,7 +286,7 @@ describe('the entry', () => {
     expect((await entry({ preparation: false, assistance: false, hasDraft: false })).queryByTestId('qandeel-introductions-entry')).toBeNull();
   });
   it('is drawn when preparation is available, or when the owner has a draft to see or delete', async () => {
-    expect((await entry({ preparation: true, assistance: false, hasDraft: false })).getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe('التعارف مع قنديل');
+    expect((await entry({ preparation: true, assistance: false, hasDraft: false })).getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe('التعارف مع أنديل');
     expect((await entry({ preparation: false, assistance: false, hasDraft: true })).getByTestId('qandeel-introductions-entry')).toBeTruthy();
   });
 });

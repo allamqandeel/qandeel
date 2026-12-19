@@ -54,7 +54,7 @@ export const ENROLLMENT_COPY_ROWS = Object.freeze({
   withdraw: { id: 'RV-04', ar: 'سحب الموافقة', en: 'Withdraw consent' },
   withdrawTitle: { id: 'RV-05', ar: 'سحب هذه الموافقة؟', en: 'Withdraw this consent?' },
   withdrawParticipation: { id: 'RV-06', ar: 'تتوقف مشاركتك في مقترحات التعارف الجديدة، دون إنهاء أي تعارف بدأ بالفعل.', en: 'You will stop taking part in new introduction proposals. This does not end an introduction that has already begun.' },
-  withdrawContextGrant: { id: 'RV-07', ar: 'يتوقف الاستناد إلى عالمك الخاص في التعارف.', en: 'QANDEEL stops drawing on your My World for Introductions.' },
+  withdrawContextGrant: { id: 'RV-07', ar: 'يتوقف الاستناد إلى عالمك الخاص في التعارف.', en: 'ANDEEL stops drawing on your My World for Introductions.' },
   withdrawDisclosureAuthority: { id: 'RV-08', ar: 'لن يُسمح بتمرير مقترحات جديدة إلى الطرف الآخر استنادًا إلى هذه الموافقة.', en: 'This consent will no longer authorize new proposals to be forwarded to the other person.' },
   withdrawConfirm: { id: 'RV-09', ar: 'سحب', en: 'Withdraw' },
   withdrawn: { id: 'RV-10', ar: 'تمّ سحب الموافقة.', en: 'Consent withdrawn.' },

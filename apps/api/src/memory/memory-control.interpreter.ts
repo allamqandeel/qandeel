@@ -61,7 +61,7 @@ export function cleanUtterance(value: string): string {
   return value.normalize('NFKC').replace(/[ـً-ٰٟ]/gu, '').replace(/\s+/gu, ' ').trim();
 }
 
-const PREAMBLE = /^(?:(?:يا\s+)?قنديل|qandeel|(?:من\s+فضلك|لو\s+سمحت|please)|(?:hey|ok|okay|تمام|طيب)(?=[،,\s]))[،,:]?\s*/iu;
+const PREAMBLE = /^(?:(?:يا\s+)?(?:قنديل|[أاإ]نديل)|qandeel|andeel|(?:من\s+فضلك|لو\s+سمحت|please)|(?:hey|ok|okay|تمام|طيب)(?=[،,\s]))[،,:]?\s*/iu;
 const TRAILING = /[\s.!؟?،,؛;…]+$/u;
 
 function core(content: string): string {
@@ -274,7 +274,7 @@ const ORDINALS: ReadonlyArray<ReadonlyArray<string>> = [
 const YES = new Set(['ايوه', 'ايوا', 'اه', 'نعم', 'صح', 'بالظبط', 'اكيد', 'طبعا', 'yes', 'yeah', 'yep', 'yup', 'correct', 'right', 'exactly', 'sure']);
 const NO = new Set(['لا', 'لأ', 'لاء', 'مش', 'no', 'nope', 'none', 'neither', 'ولا', 'حاجه', 'واحده']);
 const ALL = new Set(['الاتنين', 'الاثنين', 'كلهم', 'التلاته', 'both', 'all']);
-const FILLER = new Set(['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', "it's", "that's"]);
+const FILLER = new Set(['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'أنديل', 'انديل', 'إنديل', 'andeel', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', "it's", "that's"]);
 /** A verb that only repeats the request: «انسى التانية», "forget the second one", "I mean the first". */
 const ANSWER_VERBS = new Set(['انسي', 'امسح', 'شيل', 'forget', 'delete', 'remove', 'i', 'mean', 'اقصد', 'قصدي', 'يعني', 'pick', 'choose']);
 /** Pointing at the option shown: "that one", «هي دي». With several options it is asked again. */

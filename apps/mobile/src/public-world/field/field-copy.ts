@@ -102,10 +102,10 @@ const AR = {
   sharedBy: 'مشاركة من {0}', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07); Arabic amended by LANG-01 CA-17 (PW-07)
   experienceUnavailable: 'لم تعد هذه التجربة في العالم العام.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
   placeHeading: 'مكان التجربة في العالم العام', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
-  placeExplain: 'يحدد قنديل مكانها من معناها وحده، ولا يمكن اختيار المكان يدويًا.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
-  placeAsk: 'طلب تحديد مكان التجربة من قنديل', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07); Arabic amended by LANG-01 CA-17 (PW-08)
+  placeExplain: 'يحدد أنديل مكانها من معناها وحده، ولا يمكن اختيار المكان يدويًا.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
+  placeAsk: 'طلب تحديد مكان التجربة من أنديل', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07); Arabic amended by LANG-01 CA-17 (PW-08)
   placeReady: 'تم تحديد مكانها.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07; text as revised by the Owner, R1)
-  placeUnavailable: 'تعذّر على قنديل تحديد مكانها الآن.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
+  placeUnavailable: 'تعذّر على أنديل تحديد مكانها الآن.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
 } as const;
 
 const EN = {
@@ -118,10 +118,10 @@ const EN = {
   sharedBy: 'Shared by {0}', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
   experienceUnavailable: 'This experience is no longer in Public World.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
   placeHeading: "The experience's place in Public World", // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
-  placeExplain: "QANDEEL places it by its meaning alone; the place can't be chosen by hand.", // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
-  placeAsk: 'Ask QANDEEL to find its place', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
+  placeExplain: "ANDEEL places it by its meaning alone; the place can't be chosen by hand.", // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
+  placeAsk: 'Ask ANDEEL to find its place', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
   placeReady: 'Its place has been set.', // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07; text as revised by the Owner, R1)
-  placeUnavailable: "QANDEEL couldn't find its place right now.", // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
+  placeUnavailable: "ANDEEL couldn't find its place right now.", // APPROVED — S5-03B Product Copy Gate (Product Owner, 2026-10-07)
 } as const;
 
 export function publicFieldCopy(language: ChromeLanguage): PublicFieldCopy {

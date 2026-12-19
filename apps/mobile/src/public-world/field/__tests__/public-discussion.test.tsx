@@ -261,7 +261,7 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
     expect(tree).not.toMatch(/popular|trending|important|qandeelResponseCount/iu);
   });
 
-  it('the discussion: Public display, QANDEEL attributed truthfully and distinctly, Back returns to the same panel', async () => {
+  it('the discussion: Public display, ANDEEL attributed truthfully and distinctly, Back returns to the same panel', async () => {
     const copy = publicDiscussionCopy('en');
     const { view, field } = await mount('en');
     await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
@@ -461,7 +461,7 @@ describe('S5-04 — returning from the discussion reads the same panel again', (
     expect(t.experience).toHaveBeenLastCalledWith(E1.id);
   });
 
-  it('the count is the human count the server serves; its QANDEEL response count never reaches the panel', async () => {
+  it('the count is the human count the server serves; its ANDEEL response count never reaches the panel', async () => {
     let wire = { discussionCount: 0, qandeelResponseCount: 0 };
     const body = () => ({ state: 'SERVED', experience: { id: E1.id, x: '300000', y: '600000', meaning: E1.meaning, region: E1.region, primaryThemes: ['fear'],
       secondaryThemes: [], publisher: { mode: 'PSEUDONYM', label: 'nightlamp27' }, publishedAt: PUBLISHED, ...wire },
@@ -544,8 +544,8 @@ describe('S5-04 — the Product Copy Gate', () => {
       const copy = publicDiscussionCopy(language) as unknown as Record<string, unknown>;
       for (const key of PUBLIC_DISCUSSION_COPY_GATE.approved) expect(typeof copy[key]).toBe('string');
     }
-    expect(publicDiscussionCopy('ar').qandeel).toBe('قنديل');
-    expect(publicDiscussionCopy('en').qandeel).toBe('QANDEEL');
+    expect(publicDiscussionCopy('ar').qandeel).toBe('أنديل');
+    expect(publicDiscussionCopy('en').qandeel).toBe('ANDEEL');
     const source = readFileSync(join(__dirname, '..', 'discussion-copy.ts'), 'utf8');
     expect(source.match(/APPROVED — S5-04 Product Copy Gate/gu)).toHaveLength(18);
     expect(source).not.toMatch(/PROPOSED — S5-04/u);

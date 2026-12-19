@@ -42,8 +42,8 @@ describe('COSMOS E-2 Product Copy Gate — Slices A and C, CLOSED 2026-11-21', (
     expect(INTEL_TOPIC_NAME_COPY_GATE.approved).toEqual(['topicNameByQandeel']);
     expect(INTEL_TOPIC_NAME_COPY_GATE.proposed).toEqual([]);
     expect(PERSONAL_TOPIC_NAME_COPY_GATE.approved).not.toContain('topicNameByQandeel');
-    expect(analysisCopy('ar').topicNameByQandeel).toBe('اسم اقترحه قنديل');
-    expect(analysisCopy('en').topicNameByQandeel).toBe('Suggested by QANDEEL');
+    expect(analysisCopy('ar').topicNameByQandeel).toBe('اسم اقترحه أنديل');
+    expect(analysisCopy('en').topicNameByQandeel).toBe('Suggested by ANDEEL');
   });
 
   it('Open the original conversation names the conversation, never an exact message position', () => {

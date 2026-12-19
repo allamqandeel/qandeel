@@ -174,10 +174,12 @@ test('Android: the frozen 48 dp adaptive framing, the canonical monochrome and t
   assert.equal((monochrome.match(/android:fillType="nonZero"/gu) ?? []).length, 3, 'ring, tail and light core, non-zero winding');
 });
 
-test('the launcher / home-screen label is the frozen Product casing QANDEEL', () => {
-  const isFrozenName = (config) => config.name === 'QANDEEL';
-  assert.equal(isFrozenName(appJson), true, 'P4-C2 §5 English Product-name casing');
-  assert.equal(isFrozenName({ ...appJson, name: 'Qandeel' }), false, 'planted casing must be rejected');
+// ANDEEL brand migration (the Product Owner, 2026-12-19): the label is the official identity in the P4-C2 §5 casing.
+test('the launcher / home-screen label is the official Product name ANDEEL, in the frozen casing', () => {
+  const isFrozenName = (config) => config.name === 'ANDEEL';
+  assert.equal(isFrozenName(appJson), true, 'P4-C2 §5 English Product-name casing, ANDEEL');
+  assert.equal(isFrozenName({ ...appJson, name: 'Andeel' }), false, 'planted casing must be rejected');
+  assert.equal(isFrozenName({ ...appJson, name: 'QANDEEL' }), false, 'the former name must be rejected');
   assert.equal(appJson.slug, 'qandeel', 'the slug is an identifier, not a label, and stays unchanged');
 });
 
@@ -324,8 +326,8 @@ test('generated native projects are never W2-02 source, and the Level-4 install 
     // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the native call's own plugin (typed manifest + Info.plist mods only, no dangerous
     // mod; pinned by tests/s8b-06-native-call-lifecycle-contract.test.mjs and the native Voice Note gate), before expo-audio.
     './plugins/with-qandeel-voice-call',
-    ['expo-audio', { microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'QANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
+    ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
   // Exactly two dangerous mods: one Android install, one iOS install. Everything else is a typed mod.
   const dangerousCount = (text) => (code(text).match(/withDangerousMod\(config,/gu) ?? []).length;
   assert.equal(dangerousCount(pluginText), 2);

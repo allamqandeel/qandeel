@@ -101,7 +101,7 @@ export type ReplayShareOutcome = 'HANDED' | 'COMPLETED' | 'CANCELLED' | 'NOT_DEL
 export interface ReplayDeliveryNative {
   /** The working copy's size and SHA-256 (read natively, off the JS thread); null when it is not deliverable. */
   workingCopy(path: string): Promise<{ readonly bytes: number; readonly sha256: string } | null>;
-  /** DOWNLOAD: Android MediaStore `Movies/QANDEEL` (API 29+, no permission); iOS Photos with add-only access. */
+  /** DOWNLOAD: Android MediaStore `Movies/ANDEEL` (API 29+, no permission); iOS Photos with add-only access. */
   saveToLibrary(path: string): Promise<ReplaySaveOutcome>;
   share(path: string): Promise<ReplayShareOutcome>;
   /** PUBLISH: the working copy as the reservation's one PUT; `status` 0 when cancelled or unreachable. */

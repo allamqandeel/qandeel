@@ -1,4 +1,12 @@
-# QANDEEL — Current State
+# ANDEEL — Current State
+
+> **2026-12-19, `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` — the product, application and AI personality are now ANDEEL — أنديل (formerly QANDEEL — قنديل); the Product Owner's decision, APPROVED FOR EXECUTION. DELIVERED / READY FOR PO REVIEW on `brand/andeel-identity-migration-01` (its own pull request, not merged; no merge without the Product Owner).**
+> - **Identity annotation (binding):** «قنديل» / QANDEEL / Qandeel in anything written before 2026-12-19 — every entry below, every record, evidence file, commit, task and identifier — means ANDEEL. Historical text, task IDs, backlog IDs (`QAN-BL-*`), file names (including this file's) and commit references keep their spelling. The naming convention: ANDEEL in English, أنديل in Arabic, "an ANDEEL".
+> - Implemented: the AI identity from one canonical source (`apps/api/src/capabilities/brand-identity.ts`) for text, voice messages, calls, Shared and Public World; the former name is still understood, never required (except the Public `@qandeel` handle, `QAN-BL-BRAND-04`); the app's display name, permission strings and user-facing copy in Arabic and English, server-written notification titles, export file names.
+> - Unchanged: every approved decision, contract, milestone and acceptance; database-versioned consent and disclosure texts (`QAN-BL-BRAND-01`); every technical identifier ([register](docs/brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md)); the logo and graphical assets (`QAN-BL-BRAND-03`, task `ANDEEL — VISUAL BRAND IDENTITY-01`). `INTEL-SEMANTIC-REVIEW-01` continues unchanged.
+> - Backlog: 180 items (176 before): `QAN-BL-BRAND-01` … `QAN-BL-BRAND-04` admitted.
+> - [Record](docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md).
+>
 
 > **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
 > - **2026-12-17 — ARC 1 Stage 1 CLOSED / READY FOR PO MERGE DECISION** (the Product Owner's "AI-01 Disclosure Approval & Stage 1 Closure"): the AI-01 texts APPROVED and installed by `0269` with enforcement OFF (nobody is asked; no conversation changes); the Shared World rule approved; **the next free migration is `0270`**. PRODUCTION ACTIVATION NOT AUTHORIZED; Stage 2 only after the merge and an explicit authorization.

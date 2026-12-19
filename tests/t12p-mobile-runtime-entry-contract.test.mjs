@@ -539,7 +539,7 @@ test('the app shell is untouched and mounts nothing from this layer', () => {
   const smoke = read('apps/mobile/.maestro/boot-smoke.yaml');
   assert.match(
     smoke,
-    /(?:id:\s*"qandeel-product-root"|text:\s*"QANDEEL")/u,
+    /(?:id:\s*"qandeel-product-root"|text:\s*"ANDEEL")/u, // the ANDEEL brand migration (2026-12-19): the header reads ANDEEL
     'the boot smoke targets the integrated Product root through a stable technical integration marker',
   );
   assert.equal((smoke.match(/assertVisible/gu) ?? []).length, 1, 'the boot smoke keeps exactly one visibility assertion');

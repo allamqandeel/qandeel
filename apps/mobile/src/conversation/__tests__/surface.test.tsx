@@ -69,8 +69,8 @@ async function type(view: RenderResult, text: string) {
   await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), text);
 }
 
-describe('W1A-01 — speaker sides follow the reader’s language; QANDEEL takes the other edge', () => {
-  it('Arabic: the reader’s committed turn is on the RIGHT, bleeding to the edge; QANDEEL is on the LEFT', async () => {
+describe('W1A-01 — speaker sides follow the reader’s language; ANDEEL takes the other edge', () => {
+  it('Arabic: the reader’s committed turn is on the RIGHT, bleeding to the edge; ANDEEL is on the LEFT', async () => {
     const { view, controller } = await mounted('ar');
     const [first] = controller.getState().exchanges;
     const utterance = style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`));
@@ -81,7 +81,7 @@ describe('W1A-01 — speaker sides follow the reader’s language; QANDEEL takes
     expect(reply.alignSelf).toBe('flex-start');
   });
 
-  it('English: the reader’s committed turn is on the LEFT; QANDEEL is on the RIGHT', async () => {
+  it('English: the reader’s committed turn is on the LEFT; ANDEEL is on the RIGHT', async () => {
     const { view, controller } = await mounted('en');
     const [first] = controller.getState().exchanges;
     const utterance = style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`));
@@ -122,7 +122,7 @@ describe('W1A-01 — paragraph direction is independent of the speaker', () => {
 });
 
 describe('W1A-01 — the frozen roles: UTTERANCE is the committed turn, FIELD is the composer', () => {
-  it('the committed turn and the composer paint their canonical roles; QANDEEL paints no surface; the World is the ground', async () => {
+  it('the committed turn and the composer paint their canonical roles; ANDEEL paints no surface; the World is the ground', async () => {
     const { view, controller } = await mounted('ar');
     const [first] = controller.getState().exchanges;
     expect(style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`)).backgroundColor).toBe(PALETTE.utterance);
@@ -169,20 +169,20 @@ describe('W1A-01 — accessible names are the approved ones', () => {
   // «كلامك هنا»); every other string, and the English 'Write here', is pinned exactly as before.
   it('the exact approved strings, both languages', () => {
     expect(conversationCopy('ar')).toMatchObject({
-      composerPlaceholder: 'اكتب هنا', composerName: 'رسالتك لقنديل', sendName: 'إرسال', waitingForReply: 'في انتظار رد قنديل',
-      sendUnconfirmed: 'تعذّر التأكد من إرسال الرسالة.', sendRefused: 'تعذّر إرسال الرسالة.', replyFailed: 'تعذّر إكمال رد قنديل.', historyUnavailable: 'تعذّر تحميل المحادثة.',
+      composerPlaceholder: 'اكتب هنا', composerName: 'رسالتك لأنديل', sendName: 'إرسال', waitingForReply: 'في انتظار رد أنديل',
+      sendUnconfirmed: 'تعذّر التأكد من إرسال الرسالة.', sendRefused: 'تعذّر إرسال الرسالة.', replyFailed: 'تعذّر إكمال رد أنديل.', historyUnavailable: 'تعذّر تحميل المحادثة.',
       tryAgain: 'إعادة المحاولة', doorLabel: 'تحليل المحادثة', doorName: 'تحليل المحادثة', backLabel: 'المحادثة', backName: 'المحادثة',
     });
     expect(conversationCopy('ar').userTurnName('x')).toBe('كلامك: x');
-    expect(conversationCopy('ar').replyTurnName('x')).toBe('قنديل: x');
+    expect(conversationCopy('ar').replyTurnName('x')).toBe('أنديل: x');
     expect(conversationCopy('en')).toMatchObject({
-      composerPlaceholder: 'Write here', composerName: 'Your message to QANDEEL', sendName: 'Send', waitingForReply: "Waiting for QANDEEL's reply",
-      sendUnconfirmed: "It couldn't be confirmed that the message was sent.", sendRefused: "The message wasn't sent.", replyFailed: "QANDEEL's reply couldn't be completed.",
+      composerPlaceholder: 'Write here', composerName: 'Your message to ANDEEL', sendName: 'Send', waitingForReply: "Waiting for ANDEEL's reply",
+      sendUnconfirmed: "It couldn't be confirmed that the message was sent.", sendRefused: "The message wasn't sent.", replyFailed: "ANDEEL's reply couldn't be completed.",
       historyUnavailable: "The conversation didn't load.", tryAgain: 'Try again', doorLabel: 'Analysis', doorName: 'Analysis of this conversation',
       backLabel: 'Conversation', backName: 'Conversation',
     });
     expect(conversationCopy('en').userTurnName('x')).toBe('You: x');
-    expect(conversationCopy('en').replyTurnName('x')).toBe('QANDEEL: x');
+    expect(conversationCopy('en').replyTurnName('x')).toBe('ANDEEL: x');
   });
 });
 
@@ -217,7 +217,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     expect(input.props.editable).toBe(true);
     // No words in the composer, so no Send (the rule of the FIELD is unchanged).
     expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-awaiting').props.children).toBe('في انتظار رد قنديل');
+    expect(view.getByTestId('qandeel-conversation-awaiting').props.children).toBe('في انتظار رد أنديل');
     expect(view.queryAllByTestId(/^qandeel-utterance-/u)).toHaveLength(0);
     const provisional = view.getByTestId('qandeel-provisional-key-1');
     expect(texts(byTestId(view, 'qandeel-provisional-key-1')).map(({ text }) => text).join('')).toContain('fixture: مرحبا');
@@ -225,7 +225,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     expect(style(provisional)).toMatchObject({ alignSelf: 'flex-end', marginRight: -24, borderWidth: 1, borderColor: PALETTE.tertiary });
     expect(style(provisional).backgroundColor).toBeUndefined();
     expect(provisional.props.accessibilityLabel).toBe(conversationCopy('ar').userTurnName('fixture: مرحبا'));
-    expect(provisional.props.accessibilityHint).toBe('في انتظار رد قنديل');
+    expect(provisional.props.accessibilityHint).toBe('في انتظار رد أنديل');
     expect(provisional.props.accessibilityState).toEqual({ busy: true });
     const [{ node: words }] = texts(byTestId(view, 'qandeel-provisional-key-1')).filter(({ text }) => text.includes('fixture:'));
     expect(style(words).color).toBe(PALETTE.secondary);
@@ -249,14 +249,14 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     announce.mockClear(); // the platform mock is shared by the suite: only this test's announcements are counted
     await type(view, 'fixture: first');
     await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
-    expect(announce.mock.calls).toEqual([["Waiting for QANDEEL's reply"]]);
+    expect(announce.mock.calls).toEqual([["Waiting for ANDEEL's reply"]]);
 
     // Typing while the reply is awaited: kept, editable, Send present - and nothing is announced per keystroke.
     for (const typed of ['f', 'fi', 'fixture: second']) await type(view, typed);
     const input = view.getByTestId('qandeel-conversation-input');
     expect(input.props.value).toBe('fixture: second');
     expect(input.props.editable).toBe(true);
-    expect(announce.mock.calls).toEqual([["Waiting for QANDEEL's reply"]]);
+    expect(announce.mock.calls).toEqual([["Waiting for ANDEEL's reply"]]);
     await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
     expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
     expect(transport.submissions).toHaveLength(1);
@@ -277,7 +277,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
       { content: 'fixture: second', idempotencyKey: 'key-2' },
     ]);
     // One announcement per item that is issued, and the reply's own - said last, so the reply's words are what is heard.
-    expect(announce.mock.calls.map(([said]) => said)).toEqual(["Waiting for QANDEEL's reply", "Waiting for QANDEEL's reply", 'QANDEEL: fixture: reply one']);
+    expect(announce.mock.calls.map(([said]) => said)).toEqual(["Waiting for ANDEEL's reply", "Waiting for ANDEEL's reply", 'ANDEEL: fixture: reply one']);
     announce.mockRestore();
   });
 
@@ -352,11 +352,11 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     announce.mockRestore();
   });
 
-  it('a committed turn whose reply failed shows the approved failure on QANDEEL’s side and NO retry', async () => {
+  it('a committed turn whose reply failed shows the approved failure on ANDEEL’s side and NO retry', async () => {
     const failed = exchange('fixture: words', { replyState: 'FAILED' });
     const { view } = await mounted('ar', [failed]);
     const line = view.getByTestId(`qandeel-reply-failed-${failed.userTurn.id}`);
-    expect(line.props.children).toBe('تعذّر إكمال رد قنديل.');
+    expect(line.props.children).toBe('تعذّر إكمال رد أنديل.');
     expect(style(line)).toMatchObject({ alignSelf: 'flex-start', color: PALETTE.error });
     expect(view.getByTestId(`qandeel-utterance-${failed.userTurn.id}`)).toBeTruthy();
     expect(view.queryAllByText('إعادة المحاولة')).toHaveLength(0);
@@ -367,7 +367,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     const silent = { ...base, deliveryState: 'FAILED' as const };
     const spoken = { ...exchange('fixture: more', { reply: 'fixture: a reply', order: 2 }), deliveryState: 'FAILED' as const };
     const { view } = await mounted('ar', [silent, spoken]);
-    expect(view.getByTestId(`qandeel-reply-failed-${silent.userTurn.id}`).props.children).toBe('تعذّر إكمال رد قنديل.');
+    expect(view.getByTestId(`qandeel-reply-failed-${silent.userTurn.id}`).props.children).toBe('تعذّر إكمال رد أنديل.');
     expect(view.queryByTestId(`qandeel-reply-${silent.reply!.id}`)).toBeNull();
     // A FAILED call reply that has words keeps them (what was heard is the record).
     expect(view.getByTestId(`qandeel-reply-${spoken.reply!.id}`)).toBeTruthy();
@@ -375,11 +375,11 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     expect(view.queryAllByText('إعادة المحاولة')).toHaveLength(0);
   });
 
-  it('a committed turn still awaiting its reply shows the waiting line on QANDEEL’s side', async () => {
+  it('a committed turn still awaiting its reply shows the waiting line on ANDEEL’s side', async () => {
     const pending = exchange('fixture: words', { replyState: 'PENDING' });
     const { view } = await mounted('en', [pending]);
     const line = view.getByTestId(`qandeel-reply-pending-${pending.userTurn.id}`);
-    expect(line.props.children).toBe("Waiting for QANDEEL's reply");
+    expect(line.props.children).toBe("Waiting for ANDEEL's reply");
     expect(style(line).alignSelf).toBe('flex-end');
   });
 
@@ -718,7 +718,7 @@ describe('COSMOS-FINAL-01 E-1 — every turn carries its speaker’s badge (PO U
     initials: texts(byTestId(view, `qandeel-speaker-${id}`)).map(({ text }) => text).join(''),
   });
 
-  it('Arabic: the reader’s turns carry «م ع» as separate letters, QANDEEL’s carry QA, each on one stable tone', async () => {
+  it('Arabic: the reader’s turns carry «م ع» as separate letters, ANDEEL’s carry QA, each on one stable tone', async () => {
     const history = [exchange('fixture: one', { reply: 'fixture: r1' }), exchange('fixture: two', { reply: 'fixture: r2' })];
     const { view, controller } = await mounted('ar', history, 'منى عادل');
     const tones = SPEAKER_TONES.DARK;

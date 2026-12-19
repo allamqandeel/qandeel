@@ -20,7 +20,7 @@ public class QandeelVoiceCallModule: Module {
     #if targetEnvironment(simulator)
     let backend = AudioSessionOnlyBackend()
     #else
-    let backend = CallKitBackend(displayName: "QANDEEL")
+    let backend = CallKitBackend(displayName: "ANDEEL")
     #endif
     let coordinator = CallCoordinator(
       backend: backend,

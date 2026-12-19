@@ -8,6 +8,7 @@
  * The appearance is the REAL authority; the controller is the REAL controller over a scripted transport.
  */
 import { readFileSync } from 'node:fs';
+import { rebrandHistoricalCopy } from '../../brand/rebrand-historical-copy';
 import { join } from 'node:path';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { AccessibilityInfo, BackHandler, StyleSheet } from 'react-native';
@@ -34,7 +35,7 @@ const V1 = '33333333-3333-4333-8333-333333333333';
 const V2 = '44444444-4444-4444-8444-444444444444';
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
-const AMENDMENT = readFileSync(join(__dirname, '../../../../../docs/design/i-08b3.1-g2.3/G2_3_LANG01_MATCHING_COPY_CONTROLLED_AMENDMENT.md'), 'utf8');
+const AMENDMENT = rebrandHistoricalCopy(readFileSync(join(__dirname, '../../../../../docs/design/i-08b3.1-g2.3/G2_3_LANG01_MATCHING_COPY_CONTROLLED_AMENDMENT.md'), 'utf8')) /* ANDEEL brand migration: the historical gate, re-anchored */;
 const COPY_SOURCE = readFileSync(join(__dirname, '../proposals-copy.ts'), 'utf8');
 
 const proposal = (over: Partial<PrivateProposal> = {}): PrivateProposal => ({
@@ -131,7 +132,7 @@ describe.each(['ar', 'en'] as const)('%s — Introduction proposals', (language)
     expect(words(pending)).toContain(copy.loading);
   });
 
-  it('the first recipient\'s review: QANDEEL\'s view, its role, what allowing means, the privacy promise; allow and decline only', async () => {
+  it('the first recipient\'s review: ANDEEL\'s view, its role, what allowing means, the privacy promise; allow and decline only', async () => {
     const { view } = await space(language, server([proposal()]));
     const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus');
     await press(view, `qandeel-proposals-card-${P1}`);
@@ -285,12 +286,12 @@ describe('the quiet entry and cue (D1, D11)', () => {
   it('without proposals the entry is exactly the S6-01 entry; nothing is drawn while nothing exists', async () => {
     expect((await entry(undefined)).queryByTestId('qandeel-introductions-entry')).toBeNull();
     expect((await entry(proposalsOf([]))).queryByTestId('qandeel-introductions-entry')).toBeNull();
-    expect((await entry(proposalsOf([]), true)).getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe('التعارف مع قنديل');
+    expect((await entry(proposalsOf([]), true)).getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe('التعارف مع أنديل');
   });
 
   it('a waiting proposal draws the entry with one quiet mark, and the screen reader hears the arrival once in its label', async () => {
     const view = await entry(proposalsOf([proposal()]));
-    expect(view.getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe(`التعارف مع قنديل، ${proposalsCopy('ar').arrival}`);
+    expect(view.getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe(`التعارف مع أنديل، ${proposalsCopy('ar').arrival}`);
     expect(view.getByTestId('qandeel-introductions-entry-waiting', { includeHiddenElements: true })).toBeTruthy();
     const ended = await entry(proposalsOf([proposal({ status: 'CLOSED_BY_YOU', actions: [] })]));
     expect(ended.getByTestId('qandeel-introductions-entry')).toBeTruthy();
