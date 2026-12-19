@@ -50,12 +50,16 @@ export function classifyPath(path, active) {
 }
 
 const TOKEN_CHAR = /[A-Za-z0-9_@./:$-]/u;
+// A regex escape of punctuation (`qandeel\.app\/`, `@qandeel\/mobile`) is part of the token; the token is classified
+// unescaped, so a regex in a test reads as the value it matches (rehearsal r7).
+const ESCAPED = /[./\-()$^]/u;
 function tokenAround(line, index, length) {
   let a = index;
   let b = index + length;
-  while (a > 0 && TOKEN_CHAR.test(line[a - 1])) a -= 1;
-  while (b < line.length && TOKEN_CHAR.test(line[b])) b += 1;
-  return line.slice(Math.max(0, a - 1), Math.min(line.length, b + 1));
+  const inToken = (i) => TOKEN_CHAR.test(line[i]) || (line[i] === '\\' && ESCAPED.test(line[i + 1] ?? ''));
+  while (a > 0 && (inToken(a - 1) || (line[a - 2] === '\\' && ESCAPED.test(line[a - 1])))) a -= 1;
+  while (b < line.length && inToken(b)) b += 1;
+  return line.slice(Math.max(0, a - 1), Math.min(line.length, b + 1)).replace(/\\([./\-()$^])/gu, '$1');
 }
 
 export function classifyToken(token) {
@@ -76,10 +80,12 @@ export function storedCodePattern() {
   if (storedCodes) return storedCodes;
   const codes = new Set();
   for (const p of trackedFiles().filter((f) => /^database\/migrations\/.+\.sql$/u.test(f))) {
-    for (const m of (readText(p) ?? '').matchAll(/'((?:qandeel|QANDEEL)[A-Za-z0-9_]*)'/gu)) codes.add(m[1]);
+    for (const m of (readText(p) ?? '').matchAll(/'((?:qandeel|QANDEEL)[A-Za-z0-9_.]*)'/gu)) codes.add(m[1]);
   }
-  const words = [...codes].filter((c) => c.includes('_')).sort((a, b) => b.length - a.length);
-  const alt = words.length ? [`(?<![A-Za-z0-9_])(?:${words.join('|')})(?![A-Za-z0-9_])`] : [];
+  // Dotted keys a migration stores or reads (set_config / current_setting names such as qandeel.erasure_...) too (r7).
+  const words = [...codes].filter((c) => c.includes('_') || c.includes('.')).sort((a, b) => b.length - a.length)
+    .map((c) => c.replace(/\./gu, '\\.'));
+  const alt = words.length ? [`(?<![A-Za-z0-9_.])(?:${words.join('|')})(?![A-Za-z0-9_])`] : [];
   storedCodes = alt.length ? new RegExp(alt.join('|'), 'u') : /$^/u;
   return storedCodes;
 }
@@ -125,7 +131,8 @@ function corpusOf(files, active) {
   for (const p of files) {
     const t = readText(p);
     if (!t || !/qandeel/iu.test(t)) continue;
-    if (classifyPath(p, active)?.keep) kept.push(t);
+    const c = classifyPath(p, active);
+    if (c?.keep || c?.editorial) kept.push(t); // an editorial file is unchanged by the code layers, as a kept one is
     else if (!isTestLike(p)) moving.push(t); // the assertions themselves are not what they assert about
   }
   corpora = { kept: kept.join('\n\u0000\n'), moving: moving.join('\n\u0000\n') };
@@ -142,7 +149,7 @@ export function literalAround(line, index, length) {
   if (a === 0 || b === line.length) return ''; // not inside a literal: code, not an asserted text (rehearsal r5)
   let frag = line.slice(a, b);
   if (/\\[sdwbS]|[*+?]\)|\[\^/u.test(frag)) frag = frag.slice(0, Math.max(0, frag.search(/\\[sdwbS]|\(|\[|[*+?]/u))); // regex: the literal prefix only
-  frag = frag.replace(/\\(.)/gu, '$1').replace(/^\^/u, '');
+  frag = frag.replace(/\\(.)/gu, '$1').replace(/^\^/u, '').replace(/\$$/u, '');
   return frag;
 }
 
@@ -150,6 +157,7 @@ function pinsKeptText(path, line, index, length, files, active) {
   if (!files || !isTestLike(path)) return false;
   const frag = literalAround(line, index, length);
   if (frag.length < length + 6) return false; // too little context to say what it pins
+  if (!/\s/u.test(frag)) return false; // an asserted TEXT is prose; a bare name or path is code, classified by its token (r7)
   const { kept, moving } = corpusOf(files, active);
   return kept.includes(frag) && !moving.includes(frag);
 }
@@ -186,6 +194,14 @@ export function occurrencesOf(path, text, active, files = null) {
       }
       if (!c.keep && c.id === 'M-PROSE' && files && frozenFiles(files).has(path)) {
         c = { id: 'K-FROZEN-BLOB-PROSE', keep: true, why: 'prose in a file a contract pins byte for byte' };
+      }
+      // RECORDED KEYS (r7): a dotted key (qandeel.routing.decisions) that a kept canonical record names is part of
+      // that contract's vocabulary: code, record and the contract asserting both keep it (a stored one is DB, above).
+      // Anchored to the start of the dotted name (never com.qandeel.mobile, the app ID) and never a domain.
+      let key = /(?<![A-Za-z0-9_.])qandeel(?:\.[A-Za-z0-9_-]+)+/u.exec(token)?.[0];
+      if (key && /^qandeel\.(?:app|com|dev|net|org)(?:\.|$)/u.test(key)) key = undefined;
+      if (!c.keep && c.layer === 'L1' && key && files && corpusOf(files, active).kept.includes(key)) {
+        c = { id: 'K-RECORDED-KEY', keep: true, why: `a key a kept record names (${key})` };
       }
       // The role value lowercased inside a test ID (`qandeel-lock-${subject.toLowerCase()}`) is M-18, not the prefix.
       if (!c.keep && line.slice(Math.max(0, m.index - 5), m.index) === 'lock-') {

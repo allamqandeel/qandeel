@@ -15,6 +15,11 @@ export const HISTORICAL_PINS = [
     why: 'the former name, held on purpose for continuity guidance (rehearsal 2026-12-19)' },
   { path: 'apps/mobile/src/brand/rebrand-historical-copy.ts', test: everyLine,
     why: 'maps the historical Copy Gate records (former name) to today\'s words; renaming it makes it the identity (rehearsal 2026-12-19)' },
+  // The generators read KEPT design artifacts (docs/design/canonical-artifacts/...) whose top-level key is "qandeel".
+  { path: 'apps/mobile/scripts/generate-conversation-visual.mjs', test: (line) => /JSON\.parse\(readFileSync\([A-Z0-9_]+, 'utf8'\)\)\.qandeel\./u.test(line),
+    why: 'reads a kept design artifact by its recorded key (rehearsal r7)' },
+  { path: 'tests/brand-identity-migration.mjs', test: everyLine,
+    why: 'the root contracts\' former-to-new brand mapper for historical approved copy (rehearsal r7)' },
   { path: 'apps/mobile/scripts/verify-launch-identity-native.mjs', test: (line) => /reverts to the former name|>QANDEEL</u.test(line),
     why: 'planted defect: the launcher label reverting to the former name (rehearsal 2026-12-19)' },
   // The model is told a message's writer is "a speaker token, or QANDEEL": the ROLE VALUE as the model reads it in the
