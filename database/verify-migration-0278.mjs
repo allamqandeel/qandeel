@@ -31,6 +31,8 @@
 //   K4  ANOTHER PERSON is not serialised: their establishment completes while the first person's is held open
 //   V1  THE IDENTITY VERSION: a person's first topic established by consolidation creates the canonical clock row and
 //       advances it (an analysis screened at 0 is stale); an existing clock advances by one; a refusal changes nothing
+//   V2  A LIVE COMMIT IN FLIGHT: an exchange whose analysis read identity version 0 before consolidation established the
+//       first topic is refused PT409 STALE_THREAD_IDENTITY_CONTEXT by the live coordinator, nothing written; re-read, it commits
 //   O1  THE LOCK ORDER: the identity clock, the world authority, the naming lock, then every check; no other writer takes
 //       the naming lock (or a revision writer) together with the clock or the authority, nor the authority before the clock
 import assert from 'node:assert/strict';
@@ -207,6 +209,31 @@ function founding(list, { name = 'synthetic name', breakBasis = false } = {}) {
   for (const unit of list.filter((x) => x.role === 'USER')) add('REATTRIBUTION', 'UNIT_ATTRIBUTION', { subjectCuId: unit.id }, null, unit);
   if (breakBasis) writes[1].revision.basisRevisionId = randomUUID();
   return { item, writes };
+}
+/**
+ * A written exchange committed with its interpretation, as the worker commits it for an INTERPRETATION-ACTIVE person (0270's
+ * wrapper over 0226's fenced commit and 0222's v2 coordinator; a written exchange carries no claim token), NO_ESTABLISHMENT units.
+ */
+const EXCHANGE_SQL = `SELECT * FROM public.server_commit_interpreted_exchange_v1(${Array.from({ length: 44 }, (_, i) =>
+  ([6, 7, 8, 9, 10, 13, 14, 15, 16, 17].includes(i + 1) ? `$${i + 1}::jsonb` : `$${i + 1}`)).join(',')})`;
+function exchangeArgs(s, u, e, token) {
+  const half = (text) => {
+    const id = randomUUID();
+    return [[{ unit_id: id, span_start: 0, span_end: Array.from(text).length }],
+      [{ unit_id: id, functions: ['INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, references: [], claim_attributions: [],
+        attention: { kind: 'NO_INDEPENDENT_FOCUS', reason: 'INCIDENTAL_OR_SUBORDINATE', emerging_focus_id: null, creates_focus: false, grounding_reference_index: null } }],
+      [{ unit_id: id, decision: 'NO_ESTABLISHMENT', no_establishment_reason: 'NO_INDEPENDENT_FOCUS', emerging_focus_id: null, path: null, thread_id: null,
+        home_anchor_id: null, thread_established_event_id: null, evidence: [], explicit_selection_grounding: null, origin_state: 'NONE', origin_thread_ids: [] }],
+      [{ unit_id: id, outcome: 'NO_THREAD_ACTION', emerging_focus_id: null, thread_id: null, binding_kind: null, focus_binding_id: null, identity_evidence: [],
+        prior_identity_evidence: [], candidate_thread_ids: [], lifecycle_transitions: [] }],
+      [{ unit_id: id, effective_kind: 'NONE', effective_ref: null, transition: false, reason_code: null, transition_event_id: null }]].map((x) => JSON.stringify(x));
+  };
+  return [null, s, u, e.userTurn, randomUUID(), ...half('نص اصطناعي.'), e.assistantTurn, randomUUID(), ...half('رد اصطناعي؟'),
+    'cu-anchor-mapper-v1', 'stage-1.2-cu-commitment-v1', 'OPENAI', 'gpt-5-mini', 'cu-segmentation-anchored-v1',
+    'conversational-focus-evaluator-v1', 'stage-1.2-1.3-reference-attention-v1', 'OPENAI', 'gpt-5-mini', 'focus-resolution-anchored-v2', 1,
+    'thread-establishment-evaluator-v1', 'stage-1.3-thread-establishment-v1', 'OPENAI', 'gpt-5-mini', 'thread-establishment-evidence-path-v1', 1,
+    'thread-continuity-evaluator-v1', 'stage-1.3-thread-lifecycle-v1', 'OPENAI', 'gpt-5-mini', 'thread-continuity-identity-v1', 1, 'thread-lifecycle-reducer-v1',
+    'live-focus-reducer-v1', token.sp, token.version];
 }
 const establish = async (u, f, statement = 'synthetic statement') =>
   (await server(`SELECT * FROM ${ESTABLISH.split('(')[0]}($1, $2::jsonb, $3, $4::jsonb)`, [u, JSON.stringify(f.item), statement, JSON.stringify(f.writes)]))[0];
@@ -611,6 +638,46 @@ async function main() {
       await result(y.u, ux, await topic(y.u, y.s1, ux));
       assert.equal((await establish(y.u, founding([y.ua, ux]))).reason_code, 'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC');
       assert.equal(await versionOf(y.u), null, 'a refusal creates and advances nothing');
+    });
+  });
+
+  await report.section('V2 a live commit in flight across a consolidation establishment: the token read before it is refused STALE_THREAD_IDENTITY_CONTEXT, nothing written; re-read, it commits', async () => {
+    await rolledBack(async () => {
+      // A person whose first topic is established by consolidation while a written exchange's analysis is in flight. The
+      // exchange is created, claimed and finalized through the product's own commands, and committed through the live
+      // commit exactly as the worker commits it (0270's interpreted exchange, over 0226 and 0222's v2), with the token it read.
+      const w = await told();
+      const s = await newSession(w.u);
+      const as = async (role, sql, v = []) => {
+        await q(`SET ROLE ${role}`);
+        await q("SELECT set_config('request.jwt.claims', $1, false)", [role === 'authenticated' ? JSON.stringify({ sub: w.u, role }) : '']);
+        // On a refusal the transaction is aborted until the caller's savepoint is rolled back: the refusal itself is returned.
+        try { return await rows(sql, v); } finally { await a.query('RESET ROLE').catch(() => undefined); await a.query("SELECT set_config('request.jwt.claims', '', false)").catch(() => undefined); }
+      };
+      const [userTurn, assistantTurn] = [randomUUID(), randomUUID()];
+      await q("UPDATE public.conversation_turns SET created_at = created_at - interval '2 days' WHERE user_id = $1", [w.u]);
+      await as('authenticated', 'SELECT * FROM create_user_conversation_turn($1, $2, $3, $4)', [userTurn, s, 'نص اصطناعي.', null]);
+      await as('service_role', 'SELECT * FROM claim_conversation_turn($1, $2, $3, $4, $5)', [s, w.u, userTurn, 'FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT']);
+      await as('service_role', 'SELECT * FROM finalize_conversation_turn_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+        [s, w.u, userTurn, assistantTurn, 'رد اصطناعي؟', 'ALLOW', randomUUID(), null, null, null]);
+      await q('UPDATE public.conversation_turns SET created_at = clock_timestamp() WHERE id = ANY ($1::uuid[])', [[userTurn, assistantTurn]]);
+      const e = { userTurn, assistantTurn };
+      const token = async () => one(`SELECT (SELECT nullif(current_sp, 0) FROM public.session_semantic_clocks WHERE session_id = $1) sp,
+          COALESCE((SELECT current_version FROM public.conversation_world_thread_identity_clocks WHERE user_id = $2), 0)::text version`, [s, w.u]);
+      const unitsOf = async () => (await one('SELECT count(*)::int n FROM public.conversation_units WHERE session_id = $1', [s])).n;
+      const read = await token();
+      assert.equal(read.version, '0', 'the analysis reads identity version 0 (the person has no topic yet)');
+      assert.equal((await establish(w.u, founding([w.ua, w.ub]))).outcome, 'APPLIED', 'consolidation establishes the first topic meanwhile');
+      const before = await unitsOf();
+      const err = await errorOf(() => as('service_role', EXCHANGE_SQL, exchangeArgs(s, w.u, e, read)));
+      assert.ok(err, 'the in-flight commit is refused');
+      assert.deepEqual([err.code, err.message], ['PT409', 'STALE_THREAD_IDENTITY_CONTEXT'], 'refused as stale identity context');
+      assert.equal(await unitsOf(), before, 'nothing written');
+      const reread = await token();
+      assert.equal(reread.version, '1');
+      const committed = (await as('service_role', EXCHANGE_SQL, exchangeArgs(s, w.u, e, reread)))[0];
+      assert.equal(String(committed.world_thread_identity_version), '1', 're-read, it commits at the current identity version');
+      assert.ok(await unitsOf() > before, 'the re-read commit writes its units');
     });
   });
 

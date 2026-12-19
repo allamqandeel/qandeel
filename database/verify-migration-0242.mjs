@@ -298,6 +298,12 @@ async function catalogue(report) {
     // INPUT, not a projection of the product - supplied only while the interpretation runs (SHADOW / ACTIVE), exactly as
     // 0239's unit hearing is. The product's projections (current / as-of, Replay, world, reply) still read no mode.
     const topics0270 = (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok;
+    const establishment0278 = (await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok;
+    if (establishment0278) {
+      const [src] = await rows("SELECT prosrc s FROM pg_proc WHERE oid = 'public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'::regprocedure");
+      assert.match(src.s, /cognition_private\.record_grounded_revision_v1\(/u, '0278 establishment writes the ledger through the grounded revision');
+      assert.match(src.s, /server_activation_mode_v1\(p_user_id, 'CONSOLIDATION'\)/u, '0278 establishment reads the CONSOLIDATION mode (its writer gate)');
+    }
     assert.deepEqual(modeReaders, [
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0275, 2026-12-18; a declared re-anchor): the
       // reconsideration of a reconciliation item reads the RECONCILIATION mode (it acts only when ACTIVE) and counts ledger
@@ -313,6 +319,11 @@ async function catalogue(report) {
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271; a declared re-anchor): the reconciliation's decision is a WRITER of the ledger
       // (through 0242's own writer) and reads the RECONCILIATION mode as that writer does; still no projection reads one.
       ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok ? ['server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 Final Concurrency Integrity Correction (0278, 2026-12-19; a declared re-anchor):
+      // the consolidated establishment is a WRITER of the ledger (its founding revisions through 0272's grounded revision,
+      // checked below) and reads the CONSOLIDATION mode only to refuse when LEGACY. It always was; the census's textual test
+      // found it once its body named the understanding ledger. Still no projection reads a mode.
+      ...(establishment0278 ? ['server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'] : []),
       ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []), 'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }
