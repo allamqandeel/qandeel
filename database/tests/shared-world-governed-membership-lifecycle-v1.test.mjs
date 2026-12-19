@@ -49,7 +49,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-world-governed-membership-lifecycle-v1.test.mjs';
 /** Set in the child runs of the forward-safety probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04E_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04E_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -370,7 +370,7 @@ test('the human-authority primitives derive their human from the session subject
   for (const name of [ACCEPT_FN, REJOIN_FN]) {
     assert.match(BODY[name], /u uuid := auth\.uid\(\)/u, `${name} derives its human from the session subject`);
     assert.match(BODY[name], /IF u IS NULL THEN\s*\n\s*RAISE EXCEPTION 'SHARED_WORLD_MEMBERSHIP_AUTHENTICATION_REQUIRED'/u,
-      `${name} fails closed with no session, so QANDEEL can never act for a human`);
+      `${name} fails closed with no session, so ANDEEL can never act for a human`);
   }
   assert.match(BODY[ACCEPT_FN], /invitation\.target_user_id <> u/u, 'only the exact invited human may accept');
   assert.match(BODY[REJOIN_FN], /payload\.target_user_id <> u/u,
@@ -778,7 +778,7 @@ const MIRRORED = ['database', 'apps/api/src/connected-worlds', '.github/workflow
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04e-forward-');
+  const mirror = createHarnessMirror('andeel-i04e-forward-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

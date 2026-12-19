@@ -62,7 +62,7 @@ const DRAIN_MS = 3_000;
 /**
  * RECOVERY-01 Task 10 (QRE-02, silent replies): how long after a barge-in the engine waits before it records that no turn
  * followed it (the person is not speaking, nothing recognized waits for its commit, no newer turn was committed). A short
- * word said over QANDEEL (measured: 0.3 s) cuts the reply on the phone and may be recognized as nothing; the reply is then
+ * word said over ANDEEL (measured: 0.3 s) cuts the reply on the phone and may be recognized as nothing; the reply is then
  * gone and both sides wait. This is the diagnosis of that case, not a pause added to any turn.
  */
 export const BARGE_IN_FOLLOW_MS = 3_000;
@@ -117,7 +117,7 @@ type HeldReply = { readonly callTurnIndex: number; readonly reply: CallReply; re
 
 /**
  * RECOVERY-01 Task 10 (false numeric transcription) — the longest speech, on the call clock, of an utterance that may be
- * weighed as an unintended sound over QANDEEL's reply when its whole transcript is a bare numeral. MEASURED, not a rule
+ * weighed as an unintended sound over ANDEEL's reply when its whole transcript is a bare numeral. MEASURED, not a rule
  * of language: the three recorded incidents (the recognizer writing a 240 / 300 / 320 ms voiced sound as "0.", band HIGH)
  * all lie under it. It is one of three conditions that must hold together (see `falseNumeric`), never a filter by itself.
  */
@@ -155,15 +155,15 @@ const ceil20 = (ms: number) => Math.ceil(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_MS
 
 /**
  * S8B-05 CP2 — the call turn engine: the live call's speech sink (`voice/call/live-call-speech.port.ts`). One session per
- * connection, from the decoded uplink to QANDEEL's reply heard on the phone:
+ * connection, from the decoded uplink to ANDEEL's reply heard on the phone:
  *
  *   - the uplink streams, without a break, to the call's realtime recognizer (Speechmatics Enhanced ar_en, PCM 16 kHz); its
  *     one ledger row per session is settled with the gateway-measured audio (AI-COST-01);
  *   - the endpointer (D-A1) asks ForceEndOfUtterance after 500 ms of silence and allows the commit after 800 ms, once the
  *     final is accepted (its last FINAL, or the 1000 ms timeout). Speech that resumes before the commit is the SAME turn;
  *   - partials never leave the recognizer: only FINAL words make a turn. INTEL-LIVE-01 (D-2, the controlled amendment of
- *     §5.1): each FINAL segment, and each piece of QANDEEL's speech once heard, is also evidence for the call's provisional
- *     attention (`live-call-attention.port.ts`), handed synchronously and never awaited on the way to QANDEEL's voice; the
+ *     §5.1): each FINAL segment, and each piece of ANDEEL's speech once heard, is also evidence for the call's provisional
+ *     attention (`live-call-attention.port.ts`), handed synchronously and never awaited on the way to ANDEEL's voice; the
  *     turn's reply still reaches DeepSeek only after the commit;
  *   - the commit (0190) writes the USER turn with its anchor inside the USER track (written first), and closes the open
  *     exchange in the same transaction (N1); the phone gets TURN_COMMITTED, and REPLY_END for the exchange it closed;
@@ -171,7 +171,7 @@ const ceil20 = (ms: number) => Math.ceil(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_MS
  *     the reply plays and is recorded as the phone confirms it (CallReply).
  *
  * S8B-05 CP4 adds the rest of the call's turns (P4 / P5, D-05-07, §5.2):
- *   - BARGE_IN stops QANDEEL's voice at once and records its onset; the person's words are kept from it, and the reply's
+ *   - BARGE_IN stops ANDEEL's voice at once and records its onset; the person's words are kept from it, and the reply's
  *     residual echo before it is never taken as theirs (§5.2 step 5); the next commit closes the reply INTERRUPTED (N1);
  *   - TEXT_TURN, a message typed during the call, is a turn in the same order (one backlog with speech), committed once by
  *     its clientTurnId and answered in text through the same conversation;
@@ -386,7 +386,7 @@ class CallTurnSession implements LiveCallSpeechStream {
   /** INTEL-LIVE-01 CP1: this connection's provisional attention (null when the lane is OFF). */
   private readonly attention: LiveCallAttentionSession | null;
   /**
-   * INTEL-LIVE-01 CP1: FINAL segments that ended while QANDEEL was playing, held until it is known whether they were the
+   * INTEL-LIVE-01 CP1: FINAL segments that ended while ANDEEL was playing, held until it is known whether they were the
    * reply's residual echo (§5.2 step 5: a barge-in excludes what ended before its onset): released by the same rule as the
    * turn's words once the reply stopped playing, so echo is never evidence of what the person said.
    */
@@ -768,7 +768,7 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   /**
-   * ISR-01 G2 Closure §5: no recognizer could be recovered. QANDEEL must not go on unable to understand the person (the
+   * ISR-01 G2 Closure §5: no recognizer could be recovered. ANDEEL must not go on unable to understand the person (the
    * VAD is never a permanent substitute): the connection is asked to end the call through its server end.
    */
   private loseRecognition(): void {
@@ -859,11 +859,11 @@ class CallTurnSession implements LiveCallSpeechStream {
     if (content === '' || turnStart === null) {
       // Noise, or nothing recognized: no turn. A turn waiting at the head of the backlog goes on alone.
       this.deps.signal('commit', 'no_speech');
-      // Task 10: the sound that cut QANDEEL's reply ended and was not a turn: the reply plays on (unless a turn waits).
+      // Task 10: the sound that cut ANDEEL's reply ended and was not a turn: the reply plays on (unless a turn waits).
       if (this.backlog.length === 0) this.resumeProvisional('no_turn');
       return;
     }
-    // Task 10: a short numeral-only recognition over QANDEEL's reply that the reply can outlive is not a turn.
+    // Task 10: a short numeral-only recognition over ANDEEL's reply that the reply can outlive is not a turn.
     if (this.backlog.length === 0 && this.falseNumeric(content, kept, turnStart, speechEnd)) return;
     // A spoken turn still waiting at the end of the backlog and the words said since are ONE turn, in order (as speech
     // resumed before a commit is, D-A1); after a typed turn they are a turn of their own.
@@ -955,7 +955,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     await Promise.race([previous.safetySettled, new Promise((resolve) => { wait = setTimeout(resolve, SAFETY_WAIT_MS); })]);
     clearTimeout(wait);
     if (!(await previous.settleSafety())) return false;
-    await this.channel.settleQandeelTrack();
+    await this.channel.settleAndeelTrack();
     return true;
   }
 
@@ -1101,13 +1101,13 @@ class CallTurnSession implements LiveCallSpeechStream {
 
   /**
    * RECOVERY-01 Task 10 — the recurring false numeric transcription. The recognizer has written a brief voiced sound made
-   * while QANDEEL spoke as a numeral ("0.", band HIGH), which then stood as the person's turn and ended the reply. This
+   * while ANDEEL spoke as a numeral ("0.", band HIGH), which then stood as the person's turn and ended the reply. This
    * weighs three things TOGETHER, and only inside the reversible interruption:
    *   1. the utterance's whole transcript is a bare numeral;
    *   2. its speech lasted under FALSE_NUMERIC_MAX_SPEECH_MS (measured on the recorded incidents);
-   *   3. it was made over a reply of QANDEEL's that can go on: the reply held for this onset (it resumes, from what was
+   *   3. it was made over a reply of ANDEEL's that can go on: the reply held for this onset (it resumes, from what was
    *      heard, with the audio already produced), or a reply still playing that the phone never cut.
-   * Anything else is the person's turn exactly as before: a numeral said while QANDEEL is silent (an answer), a longer one,
+   * Anything else is the person's turn exactly as before: a numeral said while ANDEEL is silent (an answer), a longer one,
    * one with any other word, one after a turn already waiting, one over a reply that cannot be taken up again (an older
    * phone: dropping it there would leave silence). Speech that follows is a new utterance and interrupts as always. The
    * recognition is never discarded unseen: it is observed whole, and counted, whatever the outcome. True = not a turn.
@@ -1219,7 +1219,7 @@ class CallTurnSession implements LiveCallSpeechStream {
         this.deps.observe(event);
         if (event.kind === 'REPLY_END') this.releaseHeldEvidence();
       },
-      // INTEL-LIVE-01 CP1: a whole piece of QANDEEL's speech, once the phone confirmed it heard it, is evidence.
+      // INTEL-LIVE-01 CP1: a whole piece of ANDEEL's speech, once the phone confirmed it heard it, is evidence.
       heard: (text, clockStartMs, clockEndMs) => this.attention?.evidence('QANDEEL', text, clockStartMs, clockEndMs),
       // RECOVERY-01 Task 11: the reply's start waits while the person is speaking (asked only before its first packet).
       personSpeaking: () => this.personSpeaking(),
@@ -1326,7 +1326,7 @@ class CallTurnSession implements LiveCallSpeechStream {
    *     the VAD's silence, with nobody else active, is QUIET. The recognizer still opening stays a technical delay (ACTIVE),
    *     bounded by its own start timeout and MAX_PENDING_RECOGNITION_MS, after which it is failed;
    *   - MUTE (`reading.muted`): no uplink arrives, so what waits only on it - an open utterance, words awaiting its commit
-   *     silence, a reply held for a speech onset - cannot move on and is not activity. QANDEEL's own activity, a turn waiting
+   *     silence, a reply held for a speech onset - cannot move on and is not activity. ANDEEL's own activity, a turn waiting
    *     for its commit and the technical delays still are;
    *   - a reply's playing is bounded in time (CallReply.active, CALL_PLAYOUT_BOUND): a lost playout-end confirmation never
    *     holds the clock.
@@ -1361,7 +1361,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     const reply = this.replies.get(input.callTurnIndex);
     if (reply) return reply.playout(input);
     // S8B-05 CP4 (P5): a confirmation resent after a resume, for a reply an older connection sent. It is applied while the
-    // exchange is open (the stored clock start; the heard mark stays bounded by the QANDEEL track at the close), else
+    // exchange is open (the stored clock start; the heard mark stays bounded by the ANDEEL track at the close), else
     // rejected and counted (P3); this connection never had that audio, so nothing is written to the track.
     const channel = this.channel;
     const result = await this.deps.store.confirmPlayout({
@@ -1371,7 +1371,7 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   /**
-   * S8B-05 CP4 (P4, §5.2): the person began to speak over QANDEEL. The reply stops at once (the one AbortController: the
+   * S8B-05 CP4 (P4, §5.2): the person began to speak over ANDEEL. The reply stops at once (the one AbortController: the
    * generation, every synthesis attempt, no later chunk), never finished: the next turn's commit (N1) closes it with what
    * was heard (INTERRUPTED). The onset is recorded (the first one; a BARGE_IN for a closed exchange is late, P3).
    */
@@ -1400,7 +1400,7 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   /**
-   * S8B-05 CP4 (D-05-07 T1, P4): a message typed during the call. QANDEEL's voice stops at once (as a barge-in without an
+   * S8B-05 CP4 (D-05-07 T1, P4): a message typed during the call. ANDEEL's voice stops at once (as a barge-in without an
    * onset), the message takes its place in the call's order behind any turn still waiting, and its commit closes the open
    * exchange (N1). One commit per clientTurnId: a resend settles with the first.
    */
@@ -1420,7 +1420,7 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   /**
-   * S8B-05 CP4: the connection is going while it still holds the call. QANDEEL stops; the utterance in progress is
+   * S8B-05 CP4: the connection is going while it still holds the call. ANDEEL stops; the utterance in progress is
    * finalized and committed with every turn still waiting (no word the person said is lost); the open exchange's Safety is
    * stored so the next connection's first commit can close it. Bounded: what does not finish in time is left (a typed turn
    * not ACKed is resent by the phone after the resume).
@@ -1472,7 +1472,7 @@ class CallTurnSession implements LiveCallSpeechStream {
       this.provisional.reply.interrupt(this.provisional.onsetMs);
       this.provisional = null;
     }
-    // QANDEEL's voice stops with the connection; a text reply is the conversation's and goes on to its close.
+    // ANDEEL's voice stops with the connection; a text reply is the conversation's and goes on to its close.
     for (const reply of this.replies.values()) if (reply instanceof CallReply) reply.interrupt(null);
     this.attention?.close();
     // ISR-01 G2 Closure §5: a recovery under way stops with the connection (the next connection opens its own recognizer,

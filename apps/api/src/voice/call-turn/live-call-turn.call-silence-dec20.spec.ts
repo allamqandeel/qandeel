@@ -15,7 +15,7 @@ import { RECOGNIZER_RECOVERY, type RecognizerRecoveryPolicy } from './recognizer
  *   - a recognizer failure is not real silence, and no longer holds the call for ever: the server's VAD stands in for it
  *     (sound = ACTIVE, its onset restarts the clock; only the VAD's silence is QUIET);
  *   - MUTE is not conversational activity: what waits only on the person's uplink is not held over a mute;
- *   - QANDEEL's reply whose playout-end confirmation is lost holds the clock only up to the time-bound of its audio;
+ *   - ANDEEL's reply whose playout-end confirmation is lost holds the clock only up to the time-bound of its audio;
  *   - a reconnect (a new stream) opens a fresh recognizer.
  * A reading only: the turn, the queue, the commit and the reply are what they always were.
  *
@@ -171,7 +171,7 @@ describe('ISR-01 DEC-20 — MUTE is not conversational activity', () => {
     expect(h.state({ muted: true })).toBe('ACTIVE'); // its reply is being generated
     h.letGo();
     await until(() => h.channel.replyAudio.length > 0 && h.store.calls.includes('finishGeneration'));
-    expect(h.state({ muted: true })).toBe('ACTIVE'); // QANDEEL speaking, within its playout bound
+    expect(h.state({ muted: true })).toBe('ACTIVE'); // ANDEEL speaking, within its playout bound
     h.stream.close();
   });
 

@@ -1,4 +1,4 @@
-import type { HistoricalDisclosure } from '@qandeel/runtime';
+import type { HistoricalDisclosure } from '@andeel/runtime';
 import { HistoricalDisclosureCache } from '../historical-projection-cache';
 import { decodeHistoricalDisclosure } from '../historical-projection-wire';
 import { disclosure } from './historical-projection-wire.test';

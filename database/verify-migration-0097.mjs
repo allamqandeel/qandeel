@@ -442,7 +442,7 @@ await runVerifier('0097', async (stage) => {
     await actAs(f.stranger);
     await rt.post(randomUUID(), randomUUID(), f.experience, null, 'a second one');
     await actAs(null);
-    await rt.recordResponse(randomUUID(), randomUUID(), f.experience, post1, 'QANDEEL responds', [post1]);
+    await rt.recordResponse(randomUUID(), randomUUID(), f.experience, post1, 'ANDEEL responds', [post1]);
     await actAs(f.mohamed);
     const draft = randomUUID(); const dm = randomUUID(); const dv = randomUUID();
     await rt.createDraft(randomUUID(), draft);

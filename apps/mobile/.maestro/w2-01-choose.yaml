@@ -3,7 +3,7 @@
 # The proof root (apps/mobile/src/integration/__validation__/W2ProofRoot.tsx) opens on a bare engineering
 # chooser, then mounts the PRODUCTION phase surface over the W2 proof world for the chosen launch.
 # SCENARIO_ID comes from the caller.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - stopApp
 # The proof world is in memory: every launch starts from its chosen scenario, with nothing kept.

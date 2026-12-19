@@ -342,9 +342,9 @@ test('Account & Identity holds only REAL functions — no placeholder, no Photo,
   assert.match(sharedIdSection, /controller\.regenerate\(\)/u);
   assert.match(sharedIdSection, /copy\.regenerateWarning/u);
   const settings = code(read(SETTINGS));
-  const group = settings.slice(settings.indexOf('testID="qandeel-settings-group-account"'), settings.indexOf('testID="qandeel-settings-group-security"'));
+  const group = settings.slice(settings.indexOf('testID="andeel-settings-group-account"'), settings.indexOf('testID="andeel-settings-group-security"'));
   assert.equal((group.match(/<PublicIdRow\b/gu) ?? []).length, 1);
-  assert.deepEqual([...group.matchAll(/testID="(qandeel-[a-z-]+-row)"/gu)].map((m) => m[1]), ['qandeel-name-row', 'qandeel-login-id-row', 'qandeel-email-row'],
+  assert.deepEqual([...group.matchAll(/testID="(andeel-[a-z-]+-row)"/gu)].map((m) => m[1]), ['andeel-name-row', 'andeel-login-id-row', 'andeel-email-row'],
     'the group’s other rows are exactly Name, Login ID and Email');
   assert.equal((group.match(/<Pressable\b|<TextInput\b/gu) ?? []).length, 0, 'no field lives on the group itself; changes are states');
   // The W1B / W3-02 account service carries none of the newer functions: they live in their own files.

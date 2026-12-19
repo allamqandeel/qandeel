@@ -7,7 +7,7 @@
  *   A — the third destination: the Global Switcher's Public World enters through the real entry verdict — the neutral
  *       shell until ALLOW, then the root (its name, its own ground, nothing else); a refusal is one neutral answer; the
  *       Personal world is untouched; switching to Shared and back re-resolves and reassigns no state.
- *   B — `qandeel://public`: exact, through the SAME entry controller; anything else is ignored; signed out it is dropped.
+ *   B — `andeel://public`: exact, through the SAME entry controller; anything else is ignored; signed out it is dropped.
  *   C — the Public display choice in General Settings → Account & Identity: the current Public ID by default, Name on
  *       choice, a mode and never label text on the wire.
  */
@@ -27,7 +27,7 @@ import { resize } from '../../responsive/__fixtures__/composition';
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -107,47 +107,47 @@ describe('S5-01 A — the third Global Area', () => {
     const storeBefore = runtime.store.getState();
     // Nothing of Public is read until the reader goes there.
     expect(publicReads(h)).toHaveLength(0);
-    const switcher = within(view.getByTestId('qandeel-global-switcher'));
+    const switcher = within(view.getByTestId('andeel-global-switcher'));
     expect(switcher.getAllByRole('radio').map((node) => node.props.accessibilityLabel)[2]).toBe(WORDS.publicWorld);
-    expect(view.getByTestId('qandeel-global-switcher').props.accessibilityLabel).toBe(WORDS.switcherLabel);
+    expect(view.getByTestId('andeel-global-switcher').props.accessibilityLabel).toBe(WORDS.switcherLabel);
 
-    await press(view, 'qandeel-switcher-public_world');
+    await press(view, 'andeel-switcher-public_world');
     expect(entries(h)).toHaveLength(1);
     // Pre-authority: the neutral shell, and no destination detail — not even the Public World's name as a title.
-    expect(view.getByTestId('qandeel-public-transition')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-public-title')).toBeNull();
-    expect(view.queryByTestId('qandeel-public-field')).toBeNull();
-    expect(view.getByTestId('qandeel-switcher-public_world').props.accessibilityState).toMatchObject({ selected: true });
+    expect(view.getByTestId('andeel-public-transition')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-title')).toBeNull();
+    expect(view.queryByTestId('andeel-public-field')).toBeNull();
+    expect(view.getByTestId('andeel-switcher-public_world').props.accessibilityState).toMatchObject({ selected: true });
     // COSMOS-FINAL-01 O-2: the pending shell draws a loading indication, and the World navigation stays usable over it.
-    expect(within(view.getByTestId('qandeel-public-transition')).getByTestId('qandeel-public-opening-indicator')).toBeTruthy();
-    expect(view.getByTestId('qandeel-switcher-my_world')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-public-transition')).getByTestId('andeel-public-opening-indicator')).toBeTruthy();
+    expect(view.getByTestId('andeel-switcher-my_world')).toBeTruthy();
 
     await act(async () => { release?.(); await settle(); });
-    expect(view.getByTestId('qandeel-public-root')).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-public-root')).getByTestId('qandeel-public-title').props.children).toBe(WORDS.publicWorld);
+    expect(view.getByTestId('andeel-public-root')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-public-root')).getByTestId('andeel-public-title').props.children).toBe(WORDS.publicWorld);
     // Content-empty by truth (re-anchored by S5-03B): the field is the semantic field, and an empty World is drawn as
     // empty — no Experience, feed, list, count or control stands in for content that does not exist.
     // RE-ANCHORED by S5-03B R2 (validation only): the field is analysed on the ONE Living Analysis surface, whose top band
     // carries the root's own heading — the Activity entry and the way into authoring. The field itself, the world frame
     // and the chrome band, holds no button.
-    const field = within(view.getByTestId('qandeel-public-field'));
-    expect(within(field.getByTestId('qandeel-responsive-map-frame')).queryAllByRole('button')).toHaveLength(0);
-    expect(within(field.getByTestId('qandeel-responsive-chrome-band')).queryAllByRole('button')).toHaveLength(0);
+    const field = within(view.getByTestId('andeel-public-field'));
+    expect(within(field.getByTestId('andeel-responsive-map-frame')).queryAllByRole('button')).toHaveLength(0);
+    expect(within(field.getByTestId('andeel-responsive-chrome-band')).queryAllByRole('button')).toHaveLength(0);
     // RE-ANCHORED by S8A-05 CP1 (validation only): the root's heading also carries the ONE way into «اكتب موضوعك» beside the
     // authoring entry, both drawn only after ALLOW; the field itself still holds no control.
     // RE-ANCHORED by S8A-05 CP1 R2 (2026-10-26, validation only): the top band also carries the ONE way to view a single
     // section (WP1 §2.5), drawn while search is closed; the world frame and the chrome band still hold no control.
-    expect(field.queryAllByRole('button').map((button) => button.props.testID)).toEqual(['qandeel-activity-entry', 'qandeel-public-compose-entry', 'qandeel-public-authoring-entry',
-      'qandeel-public-section-control']);
+    expect(field.queryAllByRole('button').map((button) => button.props.testID)).toEqual(['andeel-activity-entry', 'andeel-public-compose-entry', 'andeel-public-authoring-entry',
+      'andeel-public-section-control']);
     // RE-ANCHORED by COSMOS-INT-01 Slice D (PO, 2026-11-16, Contract v1.5 §19.3 / §19.5; validation only): the field's state
     // is the content of the COSMOS Detail Sheet, in the STAGE, which the surface draws once it has measured its glass — so
     // the surface is laid out here, after the no-control assertions above (which keep reading the unmeasured field). The
     // protection is unchanged: an empty World is said to be empty, and nothing stands in for content.
     await resize(view, 400, 800, { mapHeight: 800 });
-    expect(view.getByTestId('qandeel-public-field-empty')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-field-empty')).toBeTruthy();
     // The Personal world is untouched and still mounted beneath; only the Public routes were asked, on the reader's token.
     expect(runtime.store.getState()).toBe(storeBefore);
-    expect(view.getByTestId('qandeel-conversation', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation', { includeHiddenElements: true })).toBeTruthy();
     for (const call of publicReads(h)) expect(call.authorization).toBe('Bearer token-a');
     // S5-03B (re-anchored): after ALLOW the field reads the whole World once; nothing else of Public is asked.
     expect(publicReads(h).every((c) => c.url.endsWith('/public/entry') || /\/public\/field\?minX=-?\d+&minY=-?\d+&maxX=\d+&maxY=\d+$/u.test(c.url))).toBe(true);
@@ -158,13 +158,13 @@ describe('S5-01 A — the third Global Area', () => {
   it('a refusal is one neutral answer with a retry that asks again; nothing of Public World is drawn', async () => {
     const answers: Answer[] = [{ status: 200, body: { outcome: 'UNAVAILABLE' } }, ALLOW];
     const { h, view } = await world({ server: { entry: () => answers.shift() ?? ALLOW } });
-    await press(view, 'qandeel-switcher-public_world');
-    expect(view.getByTestId('qandeel-public-unavailable')).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-public-unavailable')).getByText(WORDS.worldUnavailable)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-public-title')).toBeNull();
-    await press(view, 'qandeel-public-retry');
+    await press(view, 'andeel-switcher-public_world');
+    expect(view.getByTestId('andeel-public-unavailable')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-public-unavailable')).getByText(WORDS.worldUnavailable)).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-title')).toBeNull();
+    await press(view, 'andeel-public-retry');
     expect(entries(h)).toHaveLength(2);
-    expect(view.getByTestId('qandeel-public-root')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-root')).toBeTruthy();
     h.dispose();
   });
 
@@ -172,43 +172,43 @@ describe('S5-01 A — the third Global Area', () => {
     const { h, view } = await world();
     const runtime = h.ready();
     const storeBefore = runtime.store.getState();
-    await press(view, 'qandeel-switcher-public_world');
-    expect(view.getByTestId('qandeel-public-root')).toBeTruthy();
-    await press(view, 'qandeel-switcher-shared_world');
-    expect(view.queryByTestId('qandeel-public-area')).toBeNull();
-    expect(view.getByTestId('qandeel-shared-area')).toBeTruthy();
+    await press(view, 'andeel-switcher-public_world');
+    expect(view.getByTestId('andeel-public-root')).toBeTruthy();
+    await press(view, 'andeel-switcher-shared_world');
+    expect(view.queryByTestId('andeel-public-area')).toBeNull();
+    expect(view.getByTestId('andeel-shared-area')).toBeTruthy();
     const sharedPlace = runtime.sharedWorld.getState().place;
-    await press(view, 'qandeel-switcher-public_world');
+    await press(view, 'andeel-switcher-public_world');
     // A previous ALLOW is never kept as authority: entering again asks again.
     expect(entries(h)).toHaveLength(2);
-    expect(view.getByTestId('qandeel-public-root')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-root')).toBeTruthy();
     expect(runtime.sharedWorld.getState().place).toEqual(sharedPlace);
-    await press(view, 'qandeel-switcher-my_world');
-    expect(view.queryByTestId('qandeel-public-area')).toBeNull();
+    await press(view, 'andeel-switcher-my_world');
+    expect(view.queryByTestId('andeel-public-area')).toBeNull();
     expect(runtime.store.getState()).toBe(storeBefore);
     h.dispose();
   });
 });
 
-describe('S5-01 B — qandeel://public', () => {
+describe('S5-01 B — andeel://public', () => {
   it('the exact root link enters through the same entry controller; anything else is ignored; signed out it is dropped', async () => {
     const links = testLinks();
     const { h, view } = await world({ links: links.source });
-    for (const url of ['qandeel://public/', 'qandeel://public?x=1', 'qandeel://public#y', 'qandeel://PUBLIC', 'qandeel://public/experience/1', 'https://example.invalid/public', ' qandeel://public']) {
+    for (const url of ['andeel://public/', 'andeel://public?x=1', 'andeel://public#y', 'andeel://PUBLIC', 'andeel://public/experience/1', 'https://example.invalid/public', ' andeel://public']) {
       await deliver(() => links.open(url));
     }
-    expect(view.queryByTestId('qandeel-public-area')).toBeNull();
+    expect(view.queryByTestId('andeel-public-area')).toBeNull();
     expect(publicReads(h)).toHaveLength(0);
-    await deliver(() => links.open('qandeel://public'));
+    await deliver(() => links.open('andeel://public'));
     expect(entries(h)).toHaveLength(1);
-    expect(view.getByTestId('qandeel-public-root')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-root')).toBeTruthy();
     // Already in Public World, a second link asks the SAME controller again — it is never authority by itself.
-    await deliver(() => links.open('qandeel://public'));
+    await deliver(() => links.open('andeel://public'));
     expect(entries(h)).toHaveLength(2);
     expect(h.ready().publicLinks.take()).toBe(false);
     h.dispose();
 
-    const signedOut = testLinks('qandeel://public');
+    const signedOut = testLinks('andeel://public');
     const out = await world({ links: signedOut.source, session: null });
     expect(out.h.phase().kind).toBe('SIGNED_OUT');
     expect(publicReads(out.h)).toHaveLength(0);
@@ -216,9 +216,9 @@ describe('S5-01 B — qandeel://public', () => {
   });
 
   it('a link that launched the app waits for the reader\'s world, then is taken once', async () => {
-    const links = testLinks('qandeel://public');
+    const links = testLinks('andeel://public');
     const { h, view } = await world({ links: links.source });
-    expect(view.getByTestId('qandeel-public-root')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-root')).toBeTruthy();
     expect(entries(h)).toHaveLength(1);
     expect(h.ready().publicLinks.take()).toBe(false);
     h.dispose();
@@ -228,21 +228,21 @@ describe('S5-01 B — qandeel://public', () => {
 describe('S5-01 C — the Public display choice in Account & Identity', () => {
   it('shows the current Public ID by default; choosing Name sends a MODE only; the selection is the server answer', async () => {
     const { h, view, s } = await world();
-    await press(view, 'qandeel-settings-entry');
-    const account = within(view.getByTestId('qandeel-settings-group-account'));
-    expect(account.getByTestId('qandeel-public-display-heading').props.children).toBe(WORDS.displayHeading);
-    expect(account.getByTestId('qandeel-public-display-pseudonym').props.accessibilityState).toMatchObject({ checked: true });
-    expect(account.getByTestId('qandeel-public-display-label').props.children).toContain(`@${HANDLE}`);
+    await press(view, 'andeel-settings-entry');
+    const account = within(view.getByTestId('andeel-settings-group-account'));
+    expect(account.getByTestId('andeel-public-display-heading').props.children).toBe(WORDS.displayHeading);
+    expect(account.getByTestId('andeel-public-display-pseudonym').props.accessibilityState).toMatchObject({ checked: true });
+    expect(account.getByTestId('andeel-public-display-label').props.children).toContain(`@${HANDLE}`);
 
-    await press(view, 'qandeel-public-display-real_name');
+    await press(view, 'andeel-public-display-real_name');
     const puts = h.http.calls.filter((c) => c.url.endsWith('/public/display') && c.method === 'PUT');
     expect(puts).toHaveLength(1);
     expect(JSON.parse(puts[0].body ?? '{}')).toEqual({ mode: 'REAL_NAME' });
     expect(s.mode).toBe('REAL_NAME');
-    expect(within(view.getByTestId('qandeel-settings-group-account')).getByTestId('qandeel-public-display-real_name').props.accessibilityState).toMatchObject({ checked: true });
-    expect(within(view.getByTestId('qandeel-settings-group-account')).getByTestId('qandeel-public-display-label').props.children).toBe(NAME);
+    expect(within(view.getByTestId('andeel-settings-group-account')).getByTestId('andeel-public-display-real_name').props.accessibilityState).toMatchObject({ checked: true });
+    expect(within(view.getByTestId('andeel-settings-group-account')).getByTestId('andeel-public-display-label').props.children).toBe(NAME);
     // No Public Settings page: the choice lives in the ONE General Settings destination.
-    expect(view.queryByTestId('qandeel-public-area')).toBeNull();
+    expect(view.queryByTestId('andeel-public-area')).toBeNull();
     h.dispose();
   });
 });

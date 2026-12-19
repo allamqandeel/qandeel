@@ -1,26 +1,26 @@
 # VPORT-02 — QAN-BL-A11Y-01 on a device, part A: launched with standard motion, into the Analysis, one camera travel
 # recorded at full motion. The app is NOT stopped after this flow: the driver then turns Reduce Motion ON while the app
 # keeps running, and part B records the same travel without any relaunch. VALIDATION ONLY.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
 - tapOn:
-    id: "qandeel-depth-to-analysis"
+    id: "andeel-depth-to-analysis"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-map-surface"
+      id: "andeel-map-surface"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 6000
 - startRecording: ${PREFIX}-before
-- openLink: "qandeel://vport02-proof/zoom-in"
+- openLink: "andeel://vport02-proof/zoom-in"
 - waitForAnimationToEnd:
     timeout: 4000
-- openLink: "qandeel://vport02-proof/zoom-out"
+- openLink: "andeel://vport02-proof/zoom-out"
 - waitForAnimationToEnd:
     timeout: 4000
 - stopRecording

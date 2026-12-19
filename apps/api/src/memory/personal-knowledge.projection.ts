@@ -4,7 +4,7 @@
 // (migration 0172 personal_knowledge_sources_v1), so a correction, a forget, a disable or an expiry is reflected the
 // moment it happens and nothing derived from a withdrawn Memory can survive it. Pure: no I/O, no model, no clock.
 //
-//   CORE     what the user told QANDEEL about who they are, present on every turn, from four groups:
+//   CORE     what the user told ANDEEL about who they are, present on every turn, from four groups:
 //              1. their current facts with a slot (home, work, employer, study, marital status, smoking) - two or more
 //                 in one slot are ONE UNSETTLED unit, served whole or not at all (CP2 R1);
 //              2. their family and relationships: their own relationship statements, their own facts that name their

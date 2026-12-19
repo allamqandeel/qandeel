@@ -18,7 +18,7 @@
  * W2-01 R1 — a reader who signed in by LOGIN ID verifies the Email linked to it without ever learning it
  * (P1 §3: a client never learns which Email belongs to a Login ID, including after password proof). That
  * branch shows the Product Owner's approved generic instruction instead of an address, and its verify and
- * resend go through the auth authority's Login-ID commands, which the QANDEEL API resolves on the server.
+ * resend go through the auth authority's Login-ID commands, which the ANDEEL API resolves on the server.
  * Everything else — title, label, actions, messages, the rules above — is the same step, unchanged.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,7 +30,7 @@ import { accountEntryCopy } from '../copy';
 import { EMAIL_CODE_LENGTH, normalizeEmailCode } from '../entry-rules';
 import { EntryAction, EntryField, EntryFrame, EntryLink, EntryMessage, EntryText, EntryTitle, type EntryLocale } from './EntryParts';
 
-export const VERIFY_EMAIL_TEST_ID = 'qandeel-verify-email';
+export const VERIFY_EMAIL_TEST_ID = 'andeel-verify-email';
 
 export interface VerifyEmailFormProps {
   readonly auth: MobileAuthAuthority;
@@ -128,10 +128,10 @@ export function VerifyEmailForm({ auth, locale, target, onReturn }: VerifyEmailF
 
   return (
     <EntryFrame locale={locale} testID={VERIFY_EMAIL_TEST_ID}>
-      <EntryTitle text={copy.verifyTitle} language={locale.language} testID="qandeel-verify-email-title" />
-      <EntryText text={instruction} language={locale.language} testID="qandeel-verify-email-instruction" />
+      <EntryTitle text={copy.verifyTitle} language={locale.language} testID="andeel-verify-email-title" />
+      <EntryText text={instruction} language={locale.language} testID="andeel-verify-email-instruction" />
       <EntryField
-        testID="qandeel-verify-email-code"
+        testID="andeel-verify-email-code"
         label={copy.codeLabel}
         language={locale.language}
         latin
@@ -144,10 +144,10 @@ export function VerifyEmailForm({ auth, locale, target, onReturn }: VerifyEmailF
         returnKeyType="done"
         onSubmitEditing={onVerifyPress}
       />
-      <EntryAction label={copy.verifyAction} onPress={onVerifyPress} busy={busy === 'VERIFYING'} language={locale.language} testID="qandeel-verify-email-submit" />
-      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="qandeel-verify-email-notice" />
-      <EntryLink label={copy.resendAction} onPress={onResendPress} inert={busy !== null} language={locale.language} testID="qandeel-verify-email-resend" />
-      <EntryLink label={copy.returnFromVerify} onPress={leave} inert={busy !== null} back language={locale.language} testID="qandeel-verify-email-return" />
+      <EntryAction label={copy.verifyAction} onPress={onVerifyPress} busy={busy === 'VERIFYING'} language={locale.language} testID="andeel-verify-email-submit" />
+      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="andeel-verify-email-notice" />
+      <EntryLink label={copy.resendAction} onPress={onResendPress} inert={busy !== null} language={locale.language} testID="andeel-verify-email-resend" />
+      <EntryLink label={copy.returnFromVerify} onPress={leave} inert={busy !== null} back language={locale.language} testID="andeel-verify-email-return" />
     </EntryFrame>
   );
 }

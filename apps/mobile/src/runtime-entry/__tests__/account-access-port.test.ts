@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 describe('Login ID sign-in — resolved on the server, adopted into the ONE client', () => {
-  it('sends the Login ID and the untouched password in a body to the QANDEEL API, and adopts the tokens with setSession', async () => {
+  it('sends the Login ID and the untouched password in a body to the ANDEEL API, and adopts the tokens with setSession', async () => {
     const { net, port: p } = port();
     net.answer(200, { accessToken: 'access-1', refreshToken: 'refresh-1' });
     mockAuth.setSession.mockResolvedValue({ data: { user: SESSION.user, session: SESSION }, error: null });

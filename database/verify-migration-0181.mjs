@@ -58,9 +58,9 @@ const NO_ROLE = [
 const FAMILIES = ['CONVERSATION_REPLY', 'CU_SEGMENTATION', 'FOCUS_RESOLUTION', 'THREAD_FORMATION', 'THREAD_CONTINUITY',
   'HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION', 'PERSONAL_UNDERSTANDING_CAPTURE',
   'SHARED_SEMANTIC_READING', 'SHARED_KNOWLEDGE_RECALL', 'SHARED_SPATIAL_PLACEMENT', 'SHARED_DISCLOSURE_JUDGE', 'PUBLIC_SEMANTIC_INTERPRETATION'];
-// RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_QANDEEL_REPLY, detected by its
+// RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_ANDEEL_REPLY, detected by its
 // branch-scoped context read (0182's own verifier pins the full list); nothing else in this list changes.
-const LATER_FAMILIES = ['PUBLIC_QANDEEL_REPLY'];
+const LATER_FAMILIES = ['PUBLIC_ANDEEL_REPLY'];
 const WORLD = ['-4611686018427387904', '-4611686018427387904', '4611686018427387903', '4611686018427387903'];
 const MAX = 4611686018427387903n;
 
@@ -140,7 +140,7 @@ async function readyExperience(f) {
   return { experience, version: v, manifest: m };
 }
 
-/** SEMANTICALLY_READY through the v2 server command: QANDEEL's proposal with its profile, the human's commit and accept. */
+/** SEMANTICALLY_READY through the v2 server command: ANDEEL's proposal with its profile, the human's commit and accept. */
 async function reviewed(f, e, keys, weights) {
   const work = (await requestProposal(f.mohamed, e.experience)).work_id;
   assert.equal(await recordV2(work, 'PROPOSED', keys, weights, 'A topic about what it says', ['what it says'], [], 'The words say so.'), 'RECORDED');

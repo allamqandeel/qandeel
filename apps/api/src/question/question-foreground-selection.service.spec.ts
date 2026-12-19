@@ -58,7 +58,7 @@ describe('QIR-006 QuestionForegroundSelectionService', () => {
     expect(outcome).toEqual({
       state: 'SELECTED', bindingId: BINDING_ID,
       questionContext: {
-        contractVersion: 1, source: 'QANDEEL_QUESTION_ENGINE', questionType: 'FACT_FINDING',
+        contractVersion: 1, source: 'ANDEEL_QUESTION_ENGINE', questionType: 'FACT_FINDING',
         answerFormat: 'FREE_TEXT', informationObjective: QUESTION_INFORMATION_OBJECTIVES.FACT_FINDING,
       },
     });

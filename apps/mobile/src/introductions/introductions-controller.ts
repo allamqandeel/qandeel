@@ -1,5 +1,5 @@
 /**
- * S6-01 — «التعارف مع قنديل» / Introductions with QANDEEL, the owner's preparation, for ONE runtime generation.
+ * S6-01 — «التعارف مع قنديل» / Introductions with ANDEEL, the owner's preparation, for ONE runtime generation.
  *
  * It holds exactly what the server answered — the availability hint, and the preparation view with its objective plan —
  * and nothing it has not been told. No identity, credential or persistence of its own: the integration owner builds one

@@ -189,7 +189,7 @@ function playoutTruth(call: ProofCall, turn: number) {
   return { marks: lagMs.length, admittedMinusPlayedMs: stats(lagMs), aheadOfAdmitted, aheadOfTime, sources, sent: call.of('playoutSent').filter((p) => p.ev.callTurnIndex === turn).length };
 }
 
-/** The microphone against the reply, per 20 ms frame while QANDEEL was audible (the levels trace). */
+/** The microphone against the reply, per 20 ms frame while ANDEEL was audible (the levels trace). */
 function echoLevels(call: ProofCall, since: number) {
   const mic: number[] = [];
   const ref: number[] = [];

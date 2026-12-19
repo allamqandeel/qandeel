@@ -34,7 +34,7 @@ interface Guard {
 }
 
 const cases = () => attributionLayerCases((path) => readFileSync(join(REPOSITORY_ROOT, path), 'utf8'));
-const simulatedMode = () => `simulated${process.env.QANDEEL_EVAL_SIMULATE_TAG ? `-${process.env.QANDEEL_EVAL_SIMULATE_TAG}` : ''}`;
+const simulatedMode = () => `simulated${process.env.ANDEEL_EVAL_SIMULATE_TAG ? `-${process.env.ANDEEL_EVAL_SIMULATE_TAG}` : ''}`;
 const mode = (guard: Guard) => (guard.dry ? 'dry' : guard.simulated ? simulatedMode() : 'live');
 
 /** Each recorded call beside the guard's own record of the same request (sequential within an attempt, so in order). */
@@ -59,7 +59,7 @@ function plan(): void {
 
 async function run(arm: string | undefined): Promise<void> {
   if (!isAttributionLayerArm(arm)) throw new Error(`Usage: brain-eval.ts attribution-layer-run ${ATTRIBUTION_LAYER_ARMS.join('|')}`);
-  const guard = (globalThis as { __QANDEEL_DEEPSEEK_EVAL_GUARD__?: Guard }).__QANDEEL_DEEPSEEK_EVAL_GUARD__;
+  const guard = (globalThis as { __ANDEEL_DEEPSEEK_EVAL_GUARD__?: Guard }).__ANDEEL_DEEPSEEK_EVAL_GUARD__;
   assertDeepSeekRunAllowed(process.env, guard !== undefined);
   if (guard === undefined) return;
   if ((guard.round ?? 1) !== ATTRIBUTION_LAYER_ROUND) throw new Error(`NOT RUN: the guard enforces round ${guard.round ?? 1} caps; the attribution layer is round ${ATTRIBUTION_LAYER_ROUND}.`);
@@ -108,14 +108,14 @@ async function run(arm: string | undefined): Promise<void> {
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, 'results.json'), JSON.stringify({
     suite: 'shared-attribution-layer', arm, round: ATTRIBUTION_LAYER_ROUND, mode: runMode, repeats: ATTRIBUTION_LAYER_REPEATS,
-    startedAt, finishedAt: new Date().toISOString(), gitHead: process.env.QANDEEL_EVAL_GIT_HEAD ?? null,
+    startedAt, finishedAt: new Date().toISOString(), gitHead: process.env.ANDEEL_EVAL_GIT_HEAD ?? null,
     transportBudgetMs: ATTRIBUTION_LAYER_TRANSPORT_MS, planned, stoppedByCap,
     measured: measureLayerArm(results),
     controls: {
       guardSelfTest: selfTest.allBlocked, blockedDuringRun: guard.run.blocked.slice(selfTest.blockedBySelfTest),
       contentInLedger: words.filter((word) => ledgerText.includes(word)).length,
       callsMatchGuardAttempts: results.every((result) => (evidence.get(layerAttemptKey(result.arm, result.caseId, result.repeat))?.attempts.length ?? 0) === result.calls.length),
-      ...(guard.simulated ? { simulator: (globalThis as { __QANDEEL_SIMULATED_DEEPSEEK__?: { counts: unknown } }).__QANDEEL_SIMULATED_DEEPSEEK__?.counts ?? null } : {}),
+      ...(guard.simulated ? { simulator: (globalThis as { __ANDEEL_SIMULATED_DEEPSEEK__?: { counts: unknown } }).__ANDEEL_SIMULATED_DEEPSEEK__?.counts ?? null } : {}),
       cumulativeAttempts: guard.spend.attempts.length, cumulativePeakUsd: guard.spend.spentPeakUsd, cumulativeApplicableUsd: guard.spend.spentApplicableUsd,
     },
     results: results.map((result) => {
@@ -156,7 +156,7 @@ async function compare(runMode = 'live'): Promise<void> {
   ].join('\n')).join('\n');
   await Promise.all([
     writeFile(join(review, 'blinded-packet.json'), JSON.stringify(packet, null, 2)),
-    writeFile(join(review, 'blinded-packet.md'), `# QANDEEL — attribution layer, blinded packet (${packet.length} items)\n\n${markdown}`),
+    writeFile(join(review, 'blinded-packet.md'), `# ANDEEL — attribution layer, blinded packet (${packet.length} items)\n\n${markdown}`),
     writeFile(join(review, 'ai-rater-form.json'), JSON.stringify(layerReviewForm(packet), null, 2)),
     writeFile(join(review, 'human-review-form.json'), JSON.stringify(layerReviewForm(packet), null, 2)),
     writeFile(join(review, 'human-review-status.json'), JSON.stringify({ state: 'NOT_STARTED', note: 'Only the Founder completes the human review; no command marks it complete.' }, null, 2)),

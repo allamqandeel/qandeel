@@ -30,7 +30,7 @@ const dir = join(root, 'scripts', 's8b-01');
 const plan = JSON.parse(readFileSync(join(dir, 'bench-plan.json'), 'utf8'));
 // Every temporary folder comes from the shared harness lifecycle (QAN-INF-02) and is removed when the file ends.
 const mirrors = [];
-const harnessMirror = (name) => { const mirror = createHarnessMirror(`qandeel-s8b01-${name}-`); mirrors.push(mirror); return mirror; };
+const harnessMirror = (name) => { const mirror = createHarnessMirror(`andeel-s8b01-${name}-`); mirrors.push(mirror); return mirror; };
 after(() => { for (const mirror of mirrors) removeHarnessMirror(mirror); });
 const launch = (args, env = {}) => spawnSync(process.execPath, [join(dir, 'bench-launch.mjs'), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
 
@@ -167,7 +167,7 @@ test('the CP1 lock still refuses a live run before anything is sent, in the guar
   const guarded = underGuard(guardMirror({ authorized: false }), '');
   assert.notEqual(guarded.status, 0);
   assert.match(guarded.stderr, /not authorized for a live run \(CP1 lock\); nothing was sent/u);
-  const unapproved = spawnSync(process.execPath, ['--require', join(dir, 'spend-guard.cjs'), '-e', ''], { encoding: 'utf8', env: { ...process.env, QANDEEL_S8B_MODE: 'live', QANDEEL_S8B_RUN_ID: 'not-the-run' } });
+  const unapproved = spawnSync(process.execPath, ['--require', join(dir, 'spend-guard.cjs'), '-e', ''], { encoding: 'utf8', env: { ...process.env, ANDEEL_S8B_MODE: 'live', ANDEEL_S8B_RUN_ID: 'not-the-run' } });
   assert.notEqual(unapproved.status, 0, 'the real guard refuses any run that is not the approved one');
 });
 
@@ -181,7 +181,7 @@ test('under the guard, every non-loopback destination is refused', () => {
     try { require('node:net').connect(443, 'api.openai.com'); results.push('SENT'); } catch (e) { results.push(e.code); }
     console.log(JSON.stringify(results));`;
   const r = spawnSync(process.execPath, ['--require', join(dir, 'spend-guard.cjs'), '--input-type=commonjs', '-e', `(async () => { ${probe} })()`],
-    { encoding: 'utf8', env: { ...process.env, QANDEEL_S8B_MODE: 'simulate' } });
+    { encoding: 'utf8', env: { ...process.env, ANDEEL_S8B_MODE: 'simulate' } });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout.trim()), ['S8B_01_NETWORK_FORBIDDEN', 'S8B_01_NETWORK_FORBIDDEN', 'S8B_01_NETWORK_FORBIDDEN']);
 });
@@ -220,7 +220,7 @@ function guardMirror({ authorized = true, approval = 'APPROVED', planEdit = (p) 
   return m;
 }
 const underGuard = (mirror, script, env = {}) => spawnSync(process.execPath, ['--require', join(mirror, 'spend-guard.cjs'), '--input-type=commonjs', '-e', `(async () => { ${script} })()`],
-  { cwd: mirror, encoding: 'utf8', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_MODE: 'live', QANDEEL_S8B_RUN_ID: 'r-test', ...env } });
+  { cwd: mirror, encoding: 'utf8', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_MODE: 'live', ANDEEL_S8B_RUN_ID: 'r-test', ...env } });
 
 test('CP2: the recorded approval names this exact plan, the USD 10 cap and one run; the plan carries only the approved hosts and keys', () => {
   const approval = JSON.parse(readFileSync(join(dir, 'cp2-approval.json'), 'utf8'));
@@ -239,7 +239,7 @@ test('CP2: the guard refuses a live run whose plan is locked, unapproved, consum
     [guardMirror({ authorized: false }), {}, /CP1 lock/u],
     [guardMirror({ approval: null }), {}, /no unconsumed Product Owner approval/u],
     [guardMirror({ approval: 'CONSUMED' }), {}, /no unconsumed Product Owner approval/u],
-    [guardMirror(), { QANDEEL_S8B_RUN_ID: 'another-run' }, /not the approved run/u],
+    [guardMirror(), { ANDEEL_S8B_RUN_ID: 'another-run' }, /not the approved run/u],
   ]) {
     const r = underGuard(m, '', env);
     assert.notEqual(r.status, 0);
@@ -252,7 +252,7 @@ test('CP2: the guard refuses a live run whose plan is locked, unapproved, consum
 
 test('CP2: live mode admits only an allowed host, only over https, only with a reservation, one request per reservation', () => {
   const r = underGuard(guardMirror(), `
-    const g = globalThis.__QANDEEL_S8B_01_GUARD__; const out = [];
+    const g = globalThis.__ANDEEL_S8B_01_GUARD__; const out = [];
     const tryFetch = async (u) => { try { await fetch(u); return 'SENT'; } catch (e) { return e.code ?? e.cause?.code ?? e.message; } };
     out.push(await tryFetch('https://example.com/'));
     out.push(await tryFetch('https://provider.test/x'));
@@ -274,12 +274,12 @@ test('CP2: a reservation that would pass a bucket budget or the cap is refused, 
   const m = guardMirror();
   const state = join(m, 'spend-state.json');
   const r = underGuard(m, `
-    const g = globalThis.__QANDEEL_S8B_01_GUARD__; const out = [];
+    const g = globalThis.__ANDEEL_S8B_01_GUARD__; const out = [];
     const id = g.reserve('tts', 4.0); g.settle(id, 4.0);
     try { g.reserve('tts', 0.6); out.push('RESERVED'); } catch (e) { out.push(e.code); }
     const id2 = g.reserve('tts', 0.4); const o = g.settle(id2, 0.45); out.push(o.overrun);
     try { g.reserve('nope', 0); } catch (e) { out.push(e.message); }
-    console.log(JSON.stringify({ out, spend: g.spend() }));`, { QANDEEL_S8B_STATE_FILE: state });
+    console.log(JSON.stringify({ out, spend: g.spend() }));`, { ANDEEL_S8B_STATE_FILE: state });
   assert.equal(r.status, 0, r.stderr);
   const { out, spend } = JSON.parse(r.stdout.trim());
   assert.equal(out[0], 'S8B_01_BUDGET_REFUSED', 'tts budget is USD 4.5');
@@ -400,20 +400,20 @@ test('gcp-paygo: the plan is two calls, USD 0.25, the Google Cloud host and the 
 });
 
 test('gcp-paygo: the guard refuses an unknown check and an unapproved or consumed check, and keeps the token only when approved', () => {
-  const unknown = underGuard(gcpMirror(), '', { QANDEEL_S8B_CHECK: 'anything' });
+  const unknown = underGuard(gcpMirror(), '', { ANDEEL_S8B_CHECK: 'anything' });
   assert.match(unknown.stderr, /unknown check/u);
   for (const status of ['PENDING', 'CONSUMED']) {
-    const r = underGuard(gcpMirror(status), '', { QANDEEL_S8B_CHECK: 'gcp-paygo', QANDEEL_S8B_RUN_ID: 'r-gcp' });
+    const r = underGuard(gcpMirror(status), '', { ANDEEL_S8B_CHECK: 'gcp-paygo', ANDEEL_S8B_RUN_ID: 'r-gcp' });
     assert.match(r.stderr, /no unconsumed Product Owner approval/u, status);
   }
   const ok = underGuard(gcpMirror(), `
-    const g = globalThis.__QANDEEL_S8B_01_GUARD__; const out = { check: g.check, token: Boolean(process.env.GOOGLE_CLOUD_ACCESS_TOKEN), gemini: Boolean(process.env.GEMINI_API_KEY) };
+    const g = globalThis.__ANDEEL_S8B_01_GUARD__; const out = { check: g.check, token: Boolean(process.env.GOOGLE_CLOUD_ACCESS_TOKEN), gemini: Boolean(process.env.GEMINI_API_KEY) };
     try { g.reserve('tts', 0.3); out.over = 'RESERVED'; } catch (e) { out.over = e.code; }
     try { await fetch('https://generativelanguage.googleapis.com/'); out.studio = 'SENT'; } catch (e) { out.studio = e.code; }
-    console.log(JSON.stringify(out));`, { QANDEEL_S8B_CHECK: 'gcp-paygo', QANDEEL_S8B_RUN_ID: 'r-gcp', GOOGLE_CLOUD_ACCESS_TOKEN: 'x'.repeat(30), GEMINI_API_KEY: 'y'.repeat(30) });
+    console.log(JSON.stringify(out));`, { ANDEEL_S8B_CHECK: 'gcp-paygo', ANDEEL_S8B_RUN_ID: 'r-gcp', GOOGLE_CLOUD_ACCESS_TOKEN: 'x'.repeat(30), GEMINI_API_KEY: 'y'.repeat(30) });
   assert.equal(ok.status, 0, ok.stderr);
   assert.deepEqual(JSON.parse(ok.stdout.trim()), { check: 'gcp-paygo', token: true, gemini: false, over: 'S8B_01_BUDGET_REFUSED', studio: 'S8B_01_NETWORK_FORBIDDEN' });
-  const simulate = underGuard(gcpMirror(), 'console.log(Boolean(process.env.GOOGLE_CLOUD_ACCESS_TOKEN));', { QANDEEL_S8B_MODE: 'simulate', GOOGLE_CLOUD_ACCESS_TOKEN: 'x'.repeat(30) });
+  const simulate = underGuard(gcpMirror(), 'console.log(Boolean(process.env.GOOGLE_CLOUD_ACCESS_TOKEN));', { ANDEEL_S8B_MODE: 'simulate', GOOGLE_CLOUD_ACCESS_TOKEN: 'x'.repeat(30) });
   assert.equal(simulate.stdout.trim(), 'false', 'outside an approved live check the token is scrubbed');
 });
 
@@ -490,7 +490,7 @@ test('cp2-cloud: the request carries a style only in speechMetadata; the guard r
   copyFileSync(join(dir, 'spend-guard.cjs'), join(m, 'spend-guard.cjs'));
   copyFileSync(join(dir, 'cp2-cloud-plan.json'), join(m, 'cp2-cloud-plan.json'));
   writeFileSync(join(m, 'cp2-cloud-approval.json'), JSON.stringify({ status: 'PENDING', runId: 'r-cloud', capUsd: 2, planSha256: null }));
-  assert.match(underGuard(m, '', { QANDEEL_S8B_CHECK: 'cp2-cloud', QANDEEL_S8B_RUN_ID: 'r-cloud' }).stderr, /no unconsumed Product Owner approval/u);
+  assert.match(underGuard(m, '', { ANDEEL_S8B_CHECK: 'cp2-cloud', ANDEEL_S8B_RUN_ID: 'r-cloud' }).stderr, /no unconsumed Product Owner approval/u);
   const approval = JSON.parse(readFileSync(join(dir, 'cp2-cloud-approval.json'), 'utf8'));
   if (approval.status !== 'PENDING') assert.equal(approval.planSha256, sha256Normalized(join(dir, 'cp2-cloud-plan.json')), 'an approval is bound to this plan');
   const r = spawnSync(process.execPath, [join(dir, 'cp2-cloud.mjs'), '--live'], { cwd: root, encoding: 'utf8' });
@@ -594,9 +594,9 @@ test('cp2-cloud cap: each call reserves the most Google can bill for it, so the 
   copyFileSync(join(dir, 'spend-guard.cjs'), join(m, 'spend-guard.cjs'));
   writeFileSync(join(m, 'cp2-cloud-approval.json'), JSON.stringify({ status: 'APPROVED', runId: 'r-cap', capUsd: 2, planSha256: createHash('sha256').update(text).digest('hex') }));
   const r = underGuard(m, `
-    const g = globalThis.__QANDEEL_S8B_01_GUARD__; const ceilings = ${JSON.stringify(ceilings)}; let admitted = 0;
+    const g = globalThis.__ANDEEL_S8B_01_GUARD__; const ceilings = ${JSON.stringify(ceilings)}; let admitted = 0;
     for (const c of ceilings) { try { const id = g.reserve('tts', c); g.settle(id, c); admitted += 1; } catch (e) { if (e.code !== 'S8B_01_BUDGET_REFUSED') throw e; break; } }
-    console.log(JSON.stringify({ admitted, spend: g.spend() }));`, { QANDEEL_S8B_CHECK: 'cp2-cloud', QANDEEL_S8B_RUN_ID: 'r-cap' });
+    console.log(JSON.stringify({ admitted, spend: g.spend() }));`, { ANDEEL_S8B_CHECK: 'cp2-cloud', ANDEEL_S8B_RUN_ID: 'r-cap' });
   assert.equal(r.status, 0, r.stderr);
   const { admitted, spend } = JSON.parse(r.stdout.trim());
   assert.ok(spend.settledUsd <= 2, `every call billed at its ceiling stops at USD ${spend.settledUsd}`);
@@ -761,7 +761,7 @@ test('asr-sm po20: 20 numbered lines over the PO\'s categories; any phone format
   writeFileSync(join(po, '01.m4a'), 'phone audio 1, recorded again');
   m = asr.recordingManifest(asrPlan, corpus);
   assert.deepEqual(m.unprepared, ['01', '03'], 'a changed source must be prepared again');
-  assert.match(asr.convertWithFfmpeg(join(po, '03.ogg'), join(po, 'x.wav'), undefined).why, /not installed \(QANDEEL_FFMPEG_DIR\)/u, 'ffmpeg only from the approved folder, never PATH');
+  assert.match(asr.convertWithFfmpeg(join(po, '03.ogg'), join(po, 'x.wav'), undefined).why, /not installed \(ANDEEL_FFMPEG_DIR\)/u, 'ffmpeg only from the approved folder, never PATH');
   assert.equal(asr.convertWithFfmpeg(join(po, '03.ogg'), join(po, 'x.wav'), corpus).ok, false);
   removeHarnessMirror(corpus);
 });
@@ -773,13 +773,13 @@ test('asr-sm guard: a WebSocket reaches only the EU host, over wss, with a reser
   copyFileSync(join(dir, 'spend-guard.cjs'), join(m, 'spend-guard.cjs'));
   writeFileSync(join(m, 'asr-sm-approval.json'), JSON.stringify({ status: 'APPROVED', runId: 'r-asr', capUsd: 0.25, planSha256: createHash('sha256').update(text).digest('hex') }));
   const r = underGuard(m, `
-    const g = globalThis.__QANDEEL_S8B_01_GUARD__; const out = [];
+    const g = globalThis.__ANDEEL_S8B_01_GUARD__; const out = [];
     const tryWs = (u) => { try { const w = new WebSocket(u); w.onerror = () => {}; out.push('opened'); } catch (e) { out.push(e.message.replace('S8B_01_NETWORK_FORBIDDEN:', '')); } };
     tryWs('wss://evil.example/v2');
     tryWs('wss://eu.rt.speechmatics.com/v2');
     g.reserve('asr', 0.01); tryWs('ws://eu.rt.speechmatics.com/v2');
     console.log(JSON.stringify({ out, key: process.env.SPEECHMATICS_API_KEY ?? null, other: process.env.DEEPGRAM_API_KEY ?? null }));
-    process.exit(0);`, { QANDEEL_S8B_CHECK: 'asr-sm', QANDEEL_S8B_RUN_ID: 'r-asr', SPEECHMATICS_API_KEY: 'sm-test', DEEPGRAM_API_KEY: 'dg-test' });
+    process.exit(0);`, { ANDEEL_S8B_CHECK: 'asr-sm', ANDEEL_S8B_RUN_ID: 'r-asr', SPEECHMATICS_API_KEY: 'sm-test', DEEPGRAM_API_KEY: 'dg-test' });
   assert.equal(r.status, 0, r.stderr);
   const o = JSON.parse(r.stdout.trim());
   assert.deepEqual(o.out, ['websocket:evil.example', 'websocket-without-reservation:eu.rt.speechmatics.com', 'websocket:ws:eu.rt.speechmatics.com']);
@@ -850,11 +850,11 @@ test('asr-sm scoring: English words in either script, numbers in digits or words
   assert.equal(verdict(rows.map((r) => ({ ...r, eou_ms: 1200 })), asrPlan, 'ENHANCED_AR_EN').passed, false, 'a slow endpoint fails the verdict');
 });
 
-// The Product Owner's final ASR engineering proof (2026-10-28): 12 sessions, max_delay 0.7, QANDEEL's VAD + ForceEndOfUtterance.
+// The Product Owner's final ASR engineering proof (2026-10-28): 12 sessions, max_delay 0.7, ANDEEL's VAD + ForceEndOfUtterance.
 const proof = await import('../scripts/s8b-01/asr-sm-proof.mjs');
 const proofPlan = JSON.parse(readFileSync(join(dir, 'asr-sm-proof-plan.json'), 'utf8'));
 
-test('asr-sm-proof plan: 12 sessions (6 overlap, 6 latency), Enhanced ar_en only, max_delay 0.7, QANDEEL\'s endpoint alone, sample 20 not repeated, USD 0.10', () => {
+test('asr-sm-proof plan: 12 sessions (6 overlap, 6 latency), Enhanced ar_en only, max_delay 0.7, ANDEEL\'s endpoint alone, sample 20 not repeated, USD 0.10', () => {
   assert.deepEqual(proof.checkProofPlan(proofPlan, dir), []);
   const approval = JSON.parse(readFileSync(join(dir, 'asr-sm-proof-approval.json'), 'utf8'));
   assert.ok(['PENDING', 'APPROVED', 'CONSUMED'].includes(approval.status));
@@ -872,16 +872,16 @@ test('asr-sm-proof plan: 12 sessions (6 overlap, 6 latency), Enhanced ar_en only
   for (const [change, why] of changes) { const p = structuredClone(proofPlan); change(p); assert.match(proof.checkProofPlan(p, dir).join(' | '), why); }
 });
 
-test('asr-sm-proof inputs: every pinned recording and QANDEEL\'s voice file compared byte for byte; a --live launch refuses them missing or changed (synthetic fixture, no private audio)', () => {
+test('asr-sm-proof inputs: every pinned recording and ANDEEL\'s voice file compared byte for byte; a --live launch refuses them missing or changed (synthetic fixture, no private audio)', () => {
   const t = harnessMirror('proof-inputs');
   const corpus = join(t, 'corpus');
   mkdirSync(join(corpus, 'PO', 'wav'), { recursive: true });
   const tone = (k) => { const pcm = new Int16Array(1600); for (let i = 0; i < pcm.length; i += 1) pcm[i] = Math.round(3000 * Math.sin(i / (3 + k))); return wavFile(Buffer.from(pcm.buffer), 16000); };
   const p = structuredClone(proofPlan);
   for (const [i, k] of Object.keys(p.inputs.recordings).entries()) { writeFileSync(join(corpus, 'PO', 'wav', `${k}.wav`), tone(i)); p.inputs.recordings[k] = createHash('sha256').update(readFileSync(join(corpus, 'PO', 'wav', `${k}.wav`))).digest('hex'); }
-  mkdirSync(dirname(join(t, p.inputs.qandeelVoice.file)), { recursive: true });
-  writeFileSync(join(t, p.inputs.qandeelVoice.file), tone(99));
-  p.inputs.qandeelVoice.sha256 = createHash('sha256').update(readFileSync(join(t, p.inputs.qandeelVoice.file))).digest('hex');
+  mkdirSync(dirname(join(t, p.inputs.andeelVoice.file)), { recursive: true });
+  writeFileSync(join(t, p.inputs.andeelVoice.file), tone(99));
+  p.inputs.andeelVoice.sha256 = createHash('sha256').update(readFileSync(join(t, p.inputs.andeelVoice.file))).digest('hex');
   const check = (plan, c = corpus) => proof.checkProofPlan(plan, dir, c, { requireInputs: true, repoDir: t }).join(' | ');
   assert.equal(check(p), '', 'the fixture matches its pins');
   assert.match(check({ ...p, inputs: { ...p.inputs, recordings: { ...p.inputs.recordings, '02': 'x'.repeat(64) } } }), /recording 02 differs/u);
@@ -889,8 +889,8 @@ test('asr-sm-proof inputs: every pinned recording and QANDEEL\'s voice file comp
   assert.match(check(p), /recording 05 differs/u, 'a re-recorded file is refused');
   rmSync(join(corpus, 'PO', 'wav', '05.wav'));
   assert.match(check(p), /recording 05 differs/u, 'a missing file is refused');
-  writeFileSync(join(t, p.inputs.qandeelVoice.file), tone(98));
-  assert.match(check(p), /QANDEEL's voice file differs/u);
+  writeFileSync(join(t, p.inputs.andeelVoice.file), tone(98));
+  assert.match(check(p), /ANDEEL's voice file differs/u);
   assert.match(check(p, join(t, 'absent')), /recording 01 differs/u, '--live refuses when the private corpus is absent');
   assert.doesNotMatch(proof.checkProofPlan(p, dir, join(t, 'absent'), { repoDir: t }).join(' | '), /differs/u, '--plan-check without the corpus checks the structure only');
   removeHarnessMirror(t);
@@ -910,10 +910,10 @@ test('asr-sm-proof VAD: causal, a pause shorter than the silence never ends the 
   const added = Int16Array.from(m.pcm, (v, i) => v - pcm[i]);
   const speechRms = Math.sqrt(pcm.slice(Math.round(0.5 * rate), Math.round(3.0 * rate)).reduce((s, v) => s + v * v, 0) / (2.5 * rate));
   const level = 20 * Math.log10(proof.activeRms(added, rate, 1) / speechRms);
-  assert.ok(Math.abs(level - -25) < 1.5, `QANDEEL ${level.toFixed(1)} dB under the speech`);
+  assert.ok(Math.abs(level - -25) < 1.5, `ANDEEL ${level.toFixed(1)} dB under the speech`);
   const b = proof.mixOverlap(pcm, rate, q, { levelDb: 0, untilMs: 900 });
   assert.notEqual(b.pcm[Math.round(0.85 * rate)], pcm[Math.round(0.85 * rate)]);
-  assert.equal(b.pcm[Math.round(1.2 * rate)], pcm[Math.round(1.2 * rate)], 'barge-in: QANDEEL stops');
+  assert.equal(b.pcm[Math.round(1.2 * rate)], pcm[Math.round(1.2 * rate)], 'barge-in: ANDEEL stops');
 });
 
 test('asr-sm-proof session against a loopback server: each ForceEndOfUtterance carries its timestamp after its audio, the forced answer and text-ready are measured', async () => {
@@ -978,12 +978,12 @@ test('asr-sm-proof guard: its own plan pair, the EU host only, one session per r
   copyFileSync(join(dir, 'spend-guard.cjs'), join(m, 'spend-guard.cjs'));
   writeFileSync(join(m, 'asr-sm-proof-approval.json'), JSON.stringify({ status: 'APPROVED', runId: 'r-proof', capUsd: 0.1, planSha256: createHash('sha256').update(text).digest('hex') }));
   const r = underGuard(m, `
-    const g = globalThis.__QANDEEL_S8B_01_GUARD__; const out = [];
+    const g = globalThis.__ANDEEL_S8B_01_GUARD__; const out = [];
     const tryWs = (u) => { try { const w = new WebSocket(u); w.onerror = () => {}; out.push('opened'); } catch (e) { out.push(e.message.replace('S8B_01_NETWORK_FORBIDDEN:', '')); } };
     tryWs('wss://eu.rt.speechmatics.com/v2');
     tryWs('wss://global.rt.speechmatics.com/v2');
     console.log(JSON.stringify({ out, check: g.check, cap: g.spend().capUsd ?? null }));
-    process.exit(0);`, { QANDEEL_S8B_CHECK: 'asr-sm-proof', QANDEEL_S8B_RUN_ID: 'r-proof', SPEECHMATICS_API_KEY: 'sm-test' });
+    process.exit(0);`, { ANDEEL_S8B_CHECK: 'asr-sm-proof', ANDEEL_S8B_RUN_ID: 'r-proof', SPEECHMATICS_API_KEY: 'sm-test' });
   assert.equal(r.status, 0, r.stderr);
   const o = JSON.parse(r.stdout.trim());
   assert.equal(o.check, 'asr-sm-proof');
@@ -1000,7 +1000,7 @@ test('stage P (CP2, local, free): 6 users × 10 ordinary turns per pass, the ass
   assert.match(launcher, /local-db\.mjs/u);
   assert.doesNotMatch(launcher, /dotenv|DATABASE_URL|SUPABASE_URL/u, 'the child environment is an allowlist plus the process-owned cluster');
   const driver = readFileSync(join(dir, 'stage-p.ts'), 'utf8');
-  assert.match(driver, /__QANDEEL_CI01_NETWORK_GUARD__/u);
+  assert.match(driver, /__ANDEEL_CI01_NETWORK_GUARD__/u);
   assert.match(driver, /new ConversationOrchestratorService\(/u);
   const grep = spawnSync('git', ['grep', '-l', 's8b-01/stage-p', '--', 'apps', 'packages'], { cwd: root, encoding: 'utf8' });
   assert.equal(grep.stdout.trim(), '', 'no production code imports the Stage P harness');

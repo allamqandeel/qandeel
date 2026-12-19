@@ -38,7 +38,7 @@ export type ConversationalFunction = (typeof CONVERSATIONAL_FUNCTIONS)[number];
 export const SEQUENCE_POSITIONS = Object.freeze(['UNMARKED', 'INITIATING', 'RESPONSIVE', 'FOLLOW_UP'] as const);
 export type SequencePosition = (typeof SEQUENCE_POSITIONS)[number];
 
-/** CU-10 - three-state reference resolution. QANDEEL never guesses to complete the structure. */
+/** CU-10 - three-state reference resolution. ANDEEL never guesses to complete the structure. */
 export const REFERENCE_RESOLUTION_STATES = Object.freeze(['RESOLVED', 'AMBIGUOUS', 'UNRESOLVED'] as const);
 export type ReferenceResolutionState = (typeof REFERENCE_RESOLUTION_STATES)[number];
 

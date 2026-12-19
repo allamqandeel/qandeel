@@ -8,13 +8,13 @@ import { OPENAI_API_BASE_URL } from './providers/openai/openai-client';
 import { OpenAIModelRouter } from './providers/openai/openai-model-router';
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the ONE selection of the conversational reply's router. The three
-// compositions (the application router, the Public QANDEEL reply, the live call) select the same way: `MODEL_PROVIDER`
+// compositions (the application router, the Public ANDEEL reply, the live call) select the same way: `MODEL_PROVIDER`
 // names OPENAI (GPT-6 Luna, the primary brain) or DEEPSEEK (retained); nothing else, no default, no fallback. Each
 // router's own factory keeps its qualification gate and its accounting family.
 
 export interface ReplyRouterFactories {
   fromEnvironment(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): ModelRouter;
-  forPublicQandeel(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): ModelRouter;
+  forPublicAndeel(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): ModelRouter;
   forLiveCall(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting, fetchImpl: typeof fetch): ModelRouter;
 }
 

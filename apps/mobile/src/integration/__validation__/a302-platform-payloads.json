@@ -10,12 +10,12 @@
           "body": "نص اختبار: تحديث في الحساب"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000001"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "title": "الحساب",
@@ -24,7 +24,7 @@
           "sound": "default",
           "thread-id": "category-system"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000001"
       }
     },
@@ -37,12 +37,12 @@
           "body": "Fixture: an account update"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000001"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "title": "Account",
@@ -51,7 +51,7 @@
           "sound": "default",
           "thread-id": "category-system"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000001"
       }
     }
@@ -60,50 +60,50 @@
     "ar": {
       "level": "L0",
       "android": {
-        "channelId": "qandeel",
+        "channelId": "andeel",
         "notification": {
           "body": "إشعار جديد"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000002"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "body": "إشعار جديد"
           },
           "sound": "default",
-          "thread-id": "qandeel"
+          "thread-id": "andeel"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000002"
       }
     },
     "en": {
       "level": "L0",
       "android": {
-        "channelId": "qandeel",
+        "channelId": "andeel",
         "notification": {
           "body": "New notification"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000002"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "body": "New notification"
           },
           "sound": "default",
-          "thread-id": "qandeel"
+          "thread-id": "andeel"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000002"
       }
     }
@@ -118,12 +118,12 @@
           "body": "نص اختبار: شيء لم يعد متاحًا"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000003"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "title": "الحساب",
@@ -132,7 +132,7 @@
           "sound": "default",
           "thread-id": "category-system"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000003"
       }
     },
@@ -145,12 +145,12 @@
           "body": "Fixture: something no longer there"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000003"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "title": "Account",
@@ -159,7 +159,7 @@
           "sound": "default",
           "thread-id": "category-system"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000003"
       }
     }
@@ -174,12 +174,12 @@
           "body": "نص اختبار: عنصر لحساب آخر"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000004"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "title": "الحساب",
@@ -188,7 +188,7 @@
           "sound": "default",
           "thread-id": "category-system"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000004"
       }
     },
@@ -201,12 +201,12 @@
           "body": "Fixture: another account item"
         },
         "data": {
-          "qandeel": "a3",
+          "andeel": "a3",
           "item": "a3020000-0000-4000-8000-000000000004"
         }
       },
       "apns": {
-        "Simulator Target Bundle": "com.qandeel.mobile",
+        "Simulator Target Bundle": "com.andeel.mobile",
         "aps": {
           "alert": {
             "title": "Account",
@@ -215,7 +215,7 @@
           "sound": "default",
           "thread-id": "category-system"
         },
-        "qandeel": "a3",
+        "andeel": "a3",
         "item": "a3020000-0000-4000-8000-000000000004"
       }
     }

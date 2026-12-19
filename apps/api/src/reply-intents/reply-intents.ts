@@ -1,6 +1,6 @@
 import {
-  QANDEEL_ACTION_KINDS, QANDEEL_ACTION_SPECS, type CapabilityState, type QandeelActionKind, type QandeelCapabilityId,
-} from '../capabilities/qandeel-capability-catalogue';
+  ANDEEL_ACTION_KINDS, ANDEEL_ACTION_SPECS, type CapabilityState, type AndeelActionKind, type AndeelCapabilityId,
+} from '../capabilities/andeel-capability-catalogue';
 import {
   INTERACTION_PREFERENCE_FIELDS, INTERACTION_PREFERENCE_VALUES, type InteractionPreferenceField,
 } from '../interaction-preferences/interaction-preferences.types';
@@ -21,7 +21,7 @@ const COUNT = /^[0-9]{1,2}$/u;
 
 export type { ActionParamValue };
 export interface ValidatedActionProposal {
-  readonly kind: QandeelActionKind;
+  readonly kind: AndeelActionKind;
   readonly params: Readonly<Record<string, ActionParamValue>>;
 }
 
@@ -29,10 +29,10 @@ export type ActionRejection = 'UNKNOWN_KIND' | 'NOT_AVAILABLE' | 'INVALID_FIELDS
 
 export function validateActionProposal(
   raw: RawActionIntent,
-  states: Readonly<Record<QandeelCapabilityId, CapabilityState>>,
+  states: Readonly<Record<AndeelCapabilityId, CapabilityState>>,
 ): { readonly ok: true; readonly proposal: ValidatedActionProposal } | { readonly ok: false; readonly reason: ActionRejection } {
-  if (!(QANDEEL_ACTION_KINDS as readonly string[]).includes(raw.kind)) return { ok: false, reason: 'UNKNOWN_KIND' };
-  const spec = QANDEEL_ACTION_SPECS[raw.kind as QandeelActionKind];
+  if (!(ANDEEL_ACTION_KINDS as readonly string[]).includes(raw.kind)) return { ok: false, reason: 'UNKNOWN_KIND' };
+  const spec = ANDEEL_ACTION_SPECS[raw.kind as AndeelActionKind];
   if (states[spec.capability] !== 'AVAILABLE') return { ok: false, reason: 'NOT_AVAILABLE' };
   const params: Record<string, ActionParamValue> = {};
   for (const name of Object.keys(raw.fields)) if (!(name in spec.params)) return { ok: false, reason: 'INVALID_FIELDS' };
@@ -65,7 +65,7 @@ export function validateActionProposal(
     if ((params.exchanges !== undefined) !== needs[0] || (params.topic !== undefined) !== needs[1]) return { ok: false, reason: 'INVALID_FIELDS' };
     if (params.said !== undefined && !(needs[0] || needs[1])) return { ok: false, reason: 'INVALID_FIELDS' };
   }
-  return { ok: true, proposal: { kind: raw.kind as QandeelActionKind, params } };
+  return { ok: true, proposal: { kind: raw.kind as AndeelActionKind, params } };
 }
 
 export interface ValidatedPreferenceChange {

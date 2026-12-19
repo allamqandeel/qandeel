@@ -12,7 +12,7 @@ import type { ProviderDisclosureService } from './provider-disclosure-text';
 //
 // Three services send a person's data to the selected brain provider (MODEL_PROVIDER: OpenAI or DeepSeek) and were bound to
 // no consent (d2's reported gap, 0260): the REPLY (the written reply, the voice-note reply and the live call's reply), the
-// SHARED_WORLD (QANDEEL's Shared reply and the SHARED_* roles) and the PUBLIC_WORLD (the Public QANDEEL reply and the
+// SHARED_WORLD (ANDEEL's Shared reply and the SHARED_* roles) and the PUBLIC_WORLD (the Public ANDEEL reply and the
 // PUBLIC_SEMANTIC_INTERPRETATION role). Migration 0265 keeps one versioned disclosure per service, naming its providers, and
 // the person's agreement, and answers per person, service and provider: does the disclosure in force - the CURRENT text,
 // which the person agreed to - name this provider? (`server_provider_disclosure_covered_v1`; for SHARED_WORLD every current

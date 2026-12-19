@@ -96,7 +96,7 @@ const AR_OWN: OwnCopy = {
 };
 
 const EN_OWN: OwnCopy = {
-  request: 'In "{world}", it may help ANDEEL to know this about you: "{item}".\nIf you allow it, ANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).\nQANDEEL won\'t say how it knows it, or anything you\'ve talked about together.\nNo one else sees this request. The permission ends if you leave this World, correct this, or ask ANDEEL to forget it, and you can withdraw it at any time.', // APPROVED — CG-1 (Product Owner, 2026-10-25)
+  request: 'In "{world}", it may help ANDEEL to know this about you: "{item}".\nIf you allow it, ANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).\nANDEEL won\'t say how it knows it, or anything you\'ve talked about together.\nNo one else sees this request. The permission ends if you leave this World, correct this, or ask ANDEEL to forget it, and you can withdraw it at any time.', // APPROVED — CG-1 (Product Owner, 2026-10-25)
   allow: 'Allow', // APPROVED — CG-2
   decline: 'No', // APPROVED — CG-2
   allowedDone: 'Done. ANDEEL can use and mention this in "{world}".', // APPROVED — CG-2

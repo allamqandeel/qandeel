@@ -2,12 +2,12 @@
 // S8A-02 Round 2 (2026-10-21): re-anchored again to core v3 and the world-neutral core v3 (the Round 2 Copy Gate). The D4 lines are unchanged.
 // S8A-02 Round 3 (2026-10-21): re-anchored again to core v3.1 and the world-neutral core v3.1.
 import {
-  ARABIC_DEFAULT_LANGUAGE_LINE, ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL, BehavioralResponsePolicyService, QANDEEL_PERSONALITY_CORE_V3_1 as QANDEEL_PERSONALITY_CORE_V3,
-  QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL as QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL, QANDEEL_PERSONALITY_CORE_V3_2, TEXT_V1_BEHAVIORAL_GUIDANCE, TEXT_V5_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality,
+  ARABIC_DEFAULT_LANGUAGE_LINE, ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL, BehavioralResponsePolicyService, ANDEEL_PERSONALITY_CORE_V3_1 as QANDEEL_PERSONALITY_CORE_V3,
+  ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL as ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL, ANDEEL_PERSONALITY_CORE_V3_2, TEXT_V1_BEHAVIORAL_GUIDANCE, TEXT_V5_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality,
 } from './behavioral-response-policy.service';
 import { INTERACTION_PREFERENCE_GUIDANCE_HEADER, SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
 import { DEFAULT_INTERACTION_PREFERENCES, type InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
-import { PUBLIC_QANDEEL_FRAME } from '../public-world/public-qandeel-model-input';
+import { PUBLIC_ANDEEL_FRAME } from '../public-world/public-andeel-model-input';
 import { SHARED_CONVERSATION_FRAME } from '../shared-world/shared-conversation-model-input';
 
 // LANG-01 Work Package C (the LANG-01 controlled amendment, LA-17): the Product Owner's D4 default for genuinely generated
@@ -17,7 +17,7 @@ import { SHARED_CONVERSATION_FRAME } from '../shared-world/shared-conversation-m
 const count = (text: string, part: string): number => text.split(part).length - 1;
 const prefs = (over: Partial<InteractionPreferences>): InteractionPreferences => ({ ...DEFAULT_INTERACTION_PREFERENCES, ...over });
 const policy = new BehavioralResponsePolicyService();
-const WORLD_PREFIXES = [`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, `${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`];
+const WORLD_PREFIXES = [`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, `${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_ANDEEL_FRAME}`];
 
 describe('LANG-01 D4 — the generated-language default in the model-facing guidance', () => {
   it('Personal: the D4 line follows the core (Text v4 since S8A-02), once, and names no dialect as a default', () => {
@@ -25,7 +25,7 @@ describe('LANG-01 D4 — the generated-language default in the model-facing guid
     // S8A-02 CP3 correction (re-anchored): Text v5, with the Personal core v3.2 in place of v3.1.
     expect(guidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
     expect(guidance.endsWith(`\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`)).toBe(true);
-    expect(guidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${QANDEEL_PERSONALITY_CORE_V3_2}`)).toBe(true);
+    expect(guidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${ANDEEL_PERSONALITY_CORE_V3_2}`)).toBe(true);
     expect(count(guidance, ARABIC_DEFAULT_LANGUAGE_LINE)).toBe(1);
     expect(ARABIC_DEFAULT_LANGUAGE_LINE).toContain('neutral simplified Modern Standard Arabic');
     expect(ARABIC_DEFAULT_LANGUAGE_LINE).toContain('Never default to Egyptian Arabic or any other regional dialect.');
@@ -55,7 +55,7 @@ describe('LANG-01 D4 — the generated-language default in the model-facing guid
     for (const prefix of WORLD_PREFIXES) {
       for (const guided of [false, true]) {
         const guidance = withWorldNeutralPersonality(prefix, guided);
-        expect(guidance.startsWith(`${prefix}\n\n${QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`)).toBe(true);
+        expect(guidance.startsWith(`${prefix}\n\n${ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`)).toBe(true);
         expect(count(guidance, ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL)).toBe(1);
         // No participant's personal authority reaches the others: no Personal line, no preference header.
         expect(guidance).not.toContain(ARABIC_DEFAULT_LANGUAGE_LINE);

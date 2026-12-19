@@ -46,8 +46,8 @@ export const SUBSTITUTIONS = [
 ];
 
 // C1 (the Product Owner's completion round, 2026-12-02): the name of a topic gains ONE source between the person's
-// alias and their grounding wording - the name QANDEEL's establishing judgement gave it (0210 §4). The person's rename
-// always wins; a Thread QANDEEL did not name keeps the grounding wording; nothing else of these readers changes.
+// alias and their grounding wording - the name ANDEEL's establishing judgement gave it (0210 §4). The person's rename
+// always wins; a Thread ANDEEL did not name keeps the grounding wording; nothing else of these readers changes.
 SUBSTITUTIONS.push(
   {
     key: 'name-current-personal-world',
@@ -57,7 +57,7 @@ SUBSTITUTIONS.push(
       ["                       WHEN gw.wording IS NOT NULL THEN jsonb_build_object('text', gw.wording, 'source', 'GROUNDING_WORDING')\n",
        "                       WHEN qn.name_text IS NOT NULL THEN jsonb_build_object('text', qn.name_text, 'source', 'QANDEEL_NAME')\n                       WHEN gw.wording IS NOT NULL THEN jsonb_build_object('text', gw.wording, 'source', 'GROUNDING_WORDING')\n"],
       ["            ) al ON true\n",
-       "            ) al ON true\n            -- " + TAG + "): QANDEEL's name for the topic (its establishing judgement), after the person's own alias.\n            LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = caller\n"],
+       "            ) al ON true\n            -- " + TAG + "): ANDEEL's name for the topic (its establishing judgement), after the person's own alias.\n            LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = caller\n"],
     ],
   },
   {
@@ -68,7 +68,7 @@ SUBSTITUTIONS.push(
       ["                         WHEN gw.wording IS NOT NULL THEN jsonb_build_object('text', gw.wording, 'source', 'GROUNDING_WORDING')\n",
        "                         WHEN qn.name_text IS NOT NULL THEN jsonb_build_object('text', qn.name_text, 'source', 'QANDEEL_NAME')\n                         WHEN gw.wording IS NOT NULL THEN jsonb_build_object('text', gw.wording, 'source', 'GROUNDING_WORDING')\n"],
       ["            ) al ON true\n",
-       "            ) al ON true\n            -- " + TAG + "): QANDEEL's name for the topic (its establishing judgement), after the person's own alias.\n            LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = caller\n"],
+       "            ) al ON true\n            -- " + TAG + "): ANDEEL's name for the topic (its establishing judgement), after the person's own alias.\n            LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = caller\n"],
     ],
   },
   {
@@ -80,13 +80,13 @@ SUBSTITUTIONS.push(
       ['  SELECT t.id, coalesce(al.alias, gw.wording)\n', '  SELECT t.id, coalesce(al.alias, qn.name_text, gw.wording)\n'],
       ['       WHERE a.thread_id = t.id AND a.user_id = p_user_id ORDER BY a.id DESC LIMIT 1) al ON true\n',
        '       WHERE a.thread_id = t.id AND a.user_id = p_user_id ORDER BY a.id DESC LIMIT 1) al ON true\n'
-       + `    -- ${TAG}): QANDEEL's name for the topic, after the person's own alias.\n`
+       + `    -- ${TAG}): ANDEEL's name for the topic, after the person's own alias.\n`
        + '    LEFT JOIN public.conversation_thread_semantic_names qn ON qn.thread_id = t.id AND qn.user_id = p_user_id\n'],
       ['   WHERE coalesce(al.alias, gw.wording) IS NOT NULL\n', '   WHERE coalesce(al.alias, qn.name_text, gw.wording) IS NOT NULL\n'],
     ],
   },
   {
-    // Replay: QANDEEL's name is known from the position its Thread was established at - the judgement that named it -
+    // Replay: ANDEEL's name is known from the position its Thread was established at - the judgement that named it -
     // exactly as the grounding wording is; a known alias still wins, and before the Thread exists there is no name.
     key: 'name-replay-resolver',
     origin: '0208_s8b_07_replay_dist_01_v1.sql',
@@ -94,7 +94,7 @@ SUBSTITUTIONS.push(
     edits: [
       ['  v_wording text;\n', '  v_wording text;\n  v_name text;\n'],
       ["  -- 2. The grounding wording (0198's own derivation, unchanged), once the Thread is established at p.\n",
-       `  -- ${TAG}): 1b. QANDEEL's name (its establishing judgement), once the Thread is established at p.\n`
+       `  -- ${TAG}): 1b. ANDEEL's name (its establishing judgement), once the Thread is established at p.\n`
        + '  IF v_thread.established_session_id IS DISTINCT FROM p_session_id OR v_thread.established_sp <= p_sp THEN\n'
        + '    SELECT n.name_text INTO v_name FROM public.conversation_thread_semantic_names n\n'
        + '     WHERE n.thread_id = p_thread_id AND n.user_id = p_user_id;\n'

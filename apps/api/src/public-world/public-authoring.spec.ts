@@ -142,7 +142,7 @@ describe('S5-02 content approval — the exact human, the exact content requirin
   });
 });
 
-describe('S5-02 sources — existing QANDEEL material only', () => {
+describe('S5-02 sources — existing ANDEEL material only', () => {
   it('maps the caller\'s own Personal text and visible Shared text', async () => {
     await expect(service().sources(TOKEN)).resolves.toEqual({
       personal: [{ sourceId: id(10), text: 'my words', at: 't' }],

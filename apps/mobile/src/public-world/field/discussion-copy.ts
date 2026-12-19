@@ -3,11 +3,11 @@
  *
  * Every string carries its source, as the other surfaces' copy modules do:
  *
- *   - CANON: «قنديل» / QANDEEL (I-08A4 §8–§9), the attribution of a Public QANDEEL response — truthful, and never a
+ *   - CANON: «قنديل» / ANDEEL (I-08A4 §8–§9), the attribution of a Public ANDEEL response — truthful, and never a
  *     human Public identity;
  *   - REUSED: words other surfaces already froze for the same fact, read from their own modules: the composer
- *     placeholder, Send, «قنديل: …» / "QANDEEL: …" (the accessible form of a QANDEEL turn), waiting for QANDEEL's reply,
- *     QANDEEL's reply could not be completed, the send could not be confirmed / was refused (W1A-01 Product Copy Gate);
+ *     placeholder, Send, «قنديل: …» / "ANDEEL: …" (the accessible form of an ANDEEL turn), waiting for ANDEEL's reply,
+ *     ANDEEL's reply could not be completed, the send could not be confirmed / was refused (W1A-01 Product Copy Gate);
  *     Back, Cancel, Try again and «شخص ما» / Someone (S4-01 Product Copy Gate); the no-longer-in-Public-World line
  *     and the cannot-be-shown-right-now line (S5-03B Product Copy Gate);
  *   - APPROVED — the S5-04 PRODUCT COPY GATE, CLOSED (ONE bounded gate for the whole task; implementation record §14):
@@ -23,8 +23,8 @@ import { publicFieldCopy } from './field-copy';
 
 export const PUBLIC_DISCUSSION_COPY_GATE = {
   status: 'S5-04 PRODUCT COPY GATE — CLOSED — 9 rows APPROVED (Product Owner, 2026-10-08; with the 3 Public Activity rows: 12 / 12)',
-  canon: ['qandeel'],
-  reused: ['composerPlaceholder', 'send', 'qandeelSays', 'qandeelPending', 'qandeelUnavailable', 'sendUnconfirmed', 'sendRefused', 'back',
+  canon: ['andeel'],
+  reused: ['composerPlaceholder', 'send', 'andeelSays', 'andeelPending', 'andeelUnavailable', 'sendUnconfirmed', 'sendRefused', 'back',
     'cancel', 'retry', 'someone', 'experienceUnavailable', 'unavailable'],
   approved: ['discussion', 'discussionWithCount', 'noPosts', 'composerName', 'reply', 'replyingTo', 'invokeHint', 'publishedOn', 'morePosts'],
   proposed: [],
@@ -33,7 +33,7 @@ export const PUBLIC_DISCUSSION_COPY_GATE = {
 export interface PublicDiscussionCopy {
   /** The Discussion entry in the panel (no posts yet) and the discussion's heading. */
   readonly discussion: string;
-  /** "Discussion · {0}" — the entry with the human discussion count; never a QANDEEL count, never a ranking. */
+  /** "Discussion · {0}" — the entry with the human discussion count; never an ANDEEL count, never a ranking. */
   readonly discussionWithCount: string;
   readonly noPosts: string;
   /** The composer's accessible name. */
@@ -41,15 +41,15 @@ export interface PublicDiscussionCopy {
   readonly reply: string;
   /** "Replying to {0}" — {0}: the post author's Public display, or «شخص ما» / Someone. */
   readonly replyingTo: string;
-  /** How to ask QANDEEL here, and that its answer is public. */
+  /** How to ask ANDEEL here, and that its answer is public. */
   readonly invokeHint: string;
   /** "Published {0}" — {0}: the publication date. */
   readonly publishedOn: string;
   readonly morePosts: string;
-  readonly qandeel: string;
-  readonly qandeelSays: (text: string) => string;
-  readonly qandeelPending: string;
-  readonly qandeelUnavailable: string;
+  readonly andeel: string;
+  readonly andeelSays: (text: string) => string;
+  readonly andeelPending: string;
+  readonly andeelUnavailable: string;
   readonly composerPlaceholder: string;
   readonly send: string;
   readonly sendUnconfirmed: string;
@@ -93,10 +93,10 @@ function build(language: ChromeLanguage): PublicDiscussionCopy {
   const field = publicFieldCopy(language); // REUSED — S5-03B Product Copy Gate
   return Object.freeze({
     ...(language === 'ar' ? AR : EN),
-    qandeel: conversation.product, // CANON — I-08A4 §8 / §9
-    qandeelSays: conversation.replyTurnName, // REUSED — W1A-01
-    qandeelPending: conversation.waitingForReply, // REUSED — W1A-01
-    qandeelUnavailable: conversation.replyFailed, // REUSED — W1A-01
+    andeel: conversation.product, // CANON — I-08A4 §8 / §9
+    andeelSays: conversation.replyTurnName, // REUSED — W1A-01
+    andeelPending: conversation.waitingForReply, // REUSED — W1A-01
+    andeelUnavailable: conversation.replyFailed, // REUSED — W1A-01
     composerPlaceholder: conversation.composerPlaceholder, // REUSED — W1A-01
     send: conversation.sendName, // REUSED — W1A-01
     sendUnconfirmed: conversation.sendUnconfirmed, // REUSED — W1A-01

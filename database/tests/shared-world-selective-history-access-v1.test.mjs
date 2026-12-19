@@ -41,7 +41,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-world-selective-history-access-v1.test.mjs';
 /** Set in the child runs of the forward-safety probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04F_HISTORY_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04F_HISTORY_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -614,7 +614,7 @@ const MIRRORED = ['database', '.github/workflows/api-ci.yml', 'package.json', 't
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04f-history-');
+  const mirror = createHarnessMirror('andeel-i04f-history-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

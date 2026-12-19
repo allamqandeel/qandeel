@@ -1,10 +1,10 @@
 /**
  * ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01 (Product Owner decision, 19 December 2026): the ONE canonical source, on
  * the API, of the name the assistant and the product carry. Every model-facing identity line is built from these
- * constants (qandeel-self-knowledge.ts, world-identity.ts); nothing rewrites a reply's text after generation.
+ * constants (andeel-self-knowledge.ts, world-identity.ts); nothing rewrites a reply's text after generation.
  *
- * The former name stays recognised, never introduced: people who still say «قنديل» / "Qandeel" are understood, and
- * internal data labels that still read QANDEEL (the producer / speaker / role tokens the database and the model inputs
+ * The former name stays recognised, never introduced: people who still say «قنديل» / "Andeel" are understood, and
+ * internal data labels that still read ANDEEL (the producer / speaker / role tokens the database and the model inputs
  * carry, preserved as technical identifiers — docs/brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md) mean the
  * assistant itself. Record: docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md.
  */

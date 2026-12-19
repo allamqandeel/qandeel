@@ -109,7 +109,7 @@ export class HypothesisReasoningContextService {
     // turn), so the read is refused whole, like any other malformed answer.
     if (grounded && grounded.some((row) => row.meaning_offered === false && readingDoorsOf(row).every((door) => door === 'MEANING'))) this.reject();
     const [reliance, eligibleEvidence, evaluations, focus, underReview] = await Promise.all([
-      // INTEL-TM-01 (PG-02): read after the list and pinned to its versions. An item QANDEEL may not rely on — linked to
+      // INTEL-TM-01 (PG-02): read after the list and pinned to its versions. An item ANDEEL may not rely on — linked to
       // forgotten, disabled or corrected information, or left with no eligible support — never reaches the model: not
       // as an ordinary item, not as the reader's discussed item and not as a contested one. A failed read omits the
       // whole context, exactly like every other read here.
@@ -124,7 +124,7 @@ export class HypothesisReasoningContextService {
     ]);
     const reliable = reliableOnly(candidates, reliance);
     if (reliable.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
-    // W3-MEGA-U U2: the ONE item the reader explicitly chose, from QANDEEL Understanding, to talk about — while its
+    // W3-MEGA-U U2: the ONE item the reader explicitly chose, from ANDEEL Understanding, to talk about — while its
     // focus is open and recent — is marked and offered first. W3-CORR-U (U-5): every other item the reader explicitly
     // disagreed with and is still under review comes next, ahead of ordinary items, so an active contest never gives
     // way to an ordinary item under the model bound. Both groups are the reader's own explicit acts, not a relevance
@@ -165,7 +165,7 @@ export class HypothesisReasoningContextService {
     const dayOf = dayIn(timeZone);
     const today = grounded || unified ? { today: dayOf(new Date()), timeZone } : {};
     // The envelope at its longest (every count at its largest, 'false' over 'true'): an upper bound of the one returned.
-    const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
+    const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
       coverageState: 'AVAILABLE' as const, candidateHypothesisCount: reliable.length, includedHypothesisCount: reliable.length, truncated: false, hypotheses: [], ...today };
     let usedUnits = hypothesisRecommendationFixedTokenUnits(longest);
     let usedBytes = hypothesisRecommendationFixedBytes(longest);
@@ -199,7 +199,7 @@ export class HypothesisReasoningContextService {
     if (included.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     return { coverageState: 'AVAILABLE', context: {
       contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION,
-      source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
+      source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
       candidateHypothesisCount: reliable.length, includedHypothesisCount: included.length,
       truncated: included.length < reliable.length, hypotheses: included, ...today,
     },

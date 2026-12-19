@@ -100,7 +100,7 @@ expect((fetch as jest.Mock).mock.calls[0][0]).toBe('https://database.invalid/res
   for(const rows of [[{memory_id:'x',type:'GOAL',content:'c'}],[{memory_id:m,type:'SECRET',content:'c'}],[{memory_id:m,type:'GOAL',content:1}],{},Array(5).fill({memory_id:m,type:'GOAL',content:'c'})]){
    (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);
    await expect(service.listUnindexedMemories(context,4)).rejects.toThrow('BACKGROUND_UNDERSTANDING_BACKFILL_INTEGRITY');}});
- it('S8A-03 Open Understanding: reads what QANDEEL knows through the execution-scoped definer, with person labels, and fails closed on a malformed row',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize(),m='20000000-0000-4000-8000-000000000001';
+ it('S8A-03 Open Understanding: reads what ANDEEL knows through the execution-scoped definer, with person labels, and fails closed on a malformed row',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize(),m='20000000-0000-4000-8000-000000000001';
   // RE-ANCHORED by S8B-03 (CP1, E5): v2 of the read adds the source and the typed confirmation of each item.
   const good={memory_id:m,type:'PERSONAL_FACT',content:'سلمى بقت مدرسة.',subject:'OTHER',person_name:'سلمى',person_relation:'مراتي',temporal:'CURRENT',ended:false,terms:['مدرس'],source:'MACHINE_ASR',confirmed_by_typing:true};
   (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[good]}as Response);

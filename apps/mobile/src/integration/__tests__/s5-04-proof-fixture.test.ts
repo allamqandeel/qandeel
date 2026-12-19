@@ -40,18 +40,18 @@ describe('S5-04 — the native-proof fixture of the proof world', () => {
 
     const reply = await discussion.post(OTHER, command(2), 'Fixture reply words', topId);
     const replyId = reply.kind === 'ANSWER' && reply.value.kind === 'COMMITTED' ? reply.value.postId : '';
-    expect(reply.kind === 'ANSWER' && reply.value.kind === 'COMMITTED' && [reply.value.threadRootId, reply.value.qandeel]).toEqual([topId, 'NONE']);
-    // A reply to a reply joins the same root (D2), and may invoke QANDEEL (D1).
+    expect(reply.kind === 'ANSWER' && reply.value.kind === 'COMMITTED' && [reply.value.threadRootId, reply.value.andeel]).toEqual([topId, 'NONE']);
+    // A reply to a reply joins the same root (D2), and may invoke ANDEEL (D1).
     const asked = await discussion.post(OTHER, command(3), 'What do you see here, @QANDEEL?', replyId);
-    expect(asked.kind === 'ANSWER' && asked.value.kind === 'COMMITTED' && [asked.value.threadRootId, asked.value.qandeel]).toEqual([topId, 'RESPONDED']);
+    expect(asked.kind === 'ANSWER' && asked.value.kind === 'COMMITTED' && [asked.value.threadRootId, asked.value.andeel]).toEqual([topId, 'RESPONDED']);
 
     const read = await discussion.read(OTHER, null);
     const posts = read.kind === 'ANSWER' && read.value.kind === 'SERVED' ? read.value.posts : [];
     expect(posts.map((p) => p.ordinal)).toEqual([1, 2, 3]);
     expect(posts.every((p) => p.own && p.author.mode === 'PSEUDONYM' && p.threadRootId === topId)).toBe(true);
     expect(posts[2].text).toBe('What do you see here, @QANDEEL?');
-    expect(posts[2].qandeel).toEqual({ state: 'RESPONDED', text: S504_PROOF_LINES.qandeel.en, respondedAt: expect.any(String) });
-    expect(posts[0].qandeel).toEqual({ state: 'NONE' });
+    expect(posts[2].andeel).toEqual({ state: 'RESPONDED', text: S504_PROOF_LINES.andeel.en, respondedAt: expect.any(String) });
+    expect(posts[0].andeel).toEqual({ state: 'NONE' });
 
     const panel = await field.experience(OTHER);
     expect(panel.kind === 'ANSWER' && panel.value.kind === 'SERVED' && panel.value.experience.discussionCount).toBe(3);
@@ -61,12 +61,12 @@ describe('S5-04 — the native-proof fixture of the proof world', () => {
     const { world, discussion } = clients();
     world.publicSeed();
     const cases: [string, string][] = [
-      ['write to mail@qandeel.com', 'NONE'], ['visit @qandeel.com', 'NONE'], ['not @qandeelish', 'NONE'], ['the @@qandeel', 'NONE'],
+      ['write to mail@andeel.com', 'NONE'], ['visit @qandeel.com', 'NONE'], ['not @andeelish', 'NONE'], ['the @@qandeel', 'NONE'],
       ['@qandeel, look', 'RESPONDED'], ['tell me, @qandeel.', 'RESPONDED'], ['(@qandeel)', 'RESPONDED'], ['ما رأيك @qandeel؟', 'RESPONDED'],
     ];
     for (const [index, [text, expected]] of cases.entries()) {
       const answer = await discussion.post(OTHER, command(10 + index), text, null);
-      expect([text, answer.kind === 'ANSWER' && answer.value.kind === 'COMMITTED' ? answer.value.qandeel : null]).toEqual([text, expected]);
+      expect([text, answer.kind === 'ANSWER' && answer.value.kind === 'COMMITTED' ? answer.value.andeel : null]).toEqual([text, expected]);
     }
   });
 

@@ -9,7 +9,7 @@
  *
  * World (S4-01 §1.6, CW2-07 §19–§21): entering resolves authority FIRST. Until the server says ALLOW only a neutral
  * transition shell is drawn — no name, no member, no welcome — and a denial is one neutral "not available" with the
- * way back. On ALLOW: the World's surface, its current members and QANDEEL's short welcome.
+ * way back. On ALLOW: the World's surface, its current members and ANDEEL's short welcome.
  *
  * S4-02: below them, the World's real conversation (`SharedWorldThread.tsx`) — read only after ALLOW, belonging to this
  * one World, with the reader's text input while ordinary sending is open.
@@ -28,10 +28,10 @@
  *
  * S6-05 (CP5): a separate «التعارف» section above the ordinary Worlds lists the reader's own Introduction Worlds; an
  * ended one stands in «عوالم منتهية». An Introduction World opens its own surface (`../introductions`), never this
- * area's World screen: no Living Analysis, no Manage World, no members, no QANDEEL welcome.
+ * area's World screen: no Living Analysis, no Manage World, no members, no ANDEEL welcome.
  *
  * S8A-04 CP3-C: in an ALLOWed World's own screen, above the conversation and apart from it, the reader's OWN private
- * request to let QANDEEL use something about them here (`./permissions`); «ما سمحت به هنا» lives in Manage World.
+ * request to let ANDEEL use something about them here (`./permissions`); «ما سمحت به هنا» lives in Manage World.
  *
  * Nothing here reads the Personal world: no Session, camera, focus or time is passed in, so none can transfer.
  */
@@ -59,7 +59,7 @@ import { SharedManagePage } from './SharedManagePage';
 import { SharedPermissionRequestCards } from './permissions/SharedPermissions';
 import { SharedSendBar, SharedThread } from './SharedWorldThread';
 
-export const SHARED_AREA_TEST_ID = 'qandeel-shared-area';
+export const SHARED_AREA_TEST_ID = 'andeel-shared-area';
 const HEADER_MIN_HEIGHT = 48;
 const ROW_START = 24;
 const ROW_END = 20;
@@ -86,7 +86,7 @@ export interface SharedWorldAreaProps {
    */
   readonly introductionEntry?: { readonly worldId: string; readonly n: number } | null;
   /**
-   * RECOVERY-01 Task 9: the reader opened an invitation a reply of QANDEEL's prepared. Each new value opens the invitation
+   * RECOVERY-01 Task 9: the reader opened an invitation a reply of ANDEEL's prepared. Each new value opens the invitation
    * at the root, with the suggested name and purpose shown beside it to edit and keep. They are NEVER sent: the invitation
    * carries the other person's Shared ID only, and a World's name and purpose are proposed inside it once it begins and
    * agreed by its members (S4-03). Nothing private enters the World unless the reader writes it there.
@@ -174,14 +174,14 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
       minHeight: insets.top + HEADER_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', columnGap: 2,
     }}>
       {back ? (
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="qandeel-shared-back" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="andeel-shared-back" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
       ) : activity !== undefined ? (
         <ActivityEntry controller={activity.controller} language={language} onOpen={activity.onOpen} focus={activity.focus} />
       ) : null}
       {title === null ? <View style={{ flex: 1 }} /> : (
-        <Text testID="qandeel-shared-title" accessibilityRole="header" accessibilityLanguage={language}
+        <Text testID="andeel-shared-title" accessibilityRole="header" accessibilityLanguage={language}
           style={{ ...typeStyle('statement'), color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
           {title}
         </Text>
@@ -214,14 +214,14 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
     // «إدارة العالم» / Manage World: the World's own management place. Its fields stay above the keyboard on both
     // platforms (the S4-02 rule: Android 15+ edge-to-edge does not resize for the keyboard).
     return frame(
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" testID="qandeel-shared-manage-keyboard">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" testID="andeel-shared-manage-keyboard">
         {header(lifecycle.manageWorld, true, () => controller.closeManage())}
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingLeft: insets.left, paddingRight: insets.right }}>
           <SharedManagePage controller={controller} language={language} palette={palette} bottomInset={insets.bottom} preparedWorlds={preparedWorlds}
             worldName={state.entry.world === null ? null : labelOfWorld(copy, state.entry.world)} />
         </ScrollView>
       </KeyboardAvoidingView>,
-      'qandeel-shared-managing',
+      'andeel-shared-managing',
     );
   }
 
@@ -234,7 +234,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
           <SharedClosedWorld controller={controller} language={language} palette={palette} readerName={readerName} />
         </ScrollView>
       </>,
-      'qandeel-shared-ended-world',
+      'andeel-shared-ended-world',
     );
   }
 
@@ -246,7 +246,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
         <SharedLivingAnalysis controller={controller.field} language={language} insets={insets} title={labelOfWorld(copy, world)}
           onBack={() => controller.toRoot()} onConversation={() => controller.openConversation()} onManage={() => controller.openManage()}
           registerSheetBack={registerSheetBack} />,
-        'qandeel-shared-world-field',
+        'andeel-shared-world-field',
         true,
       );
     }
@@ -266,16 +266,16 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
           )}
           <ScrollView ref={threadScroll} keyboardShouldPersistTaps="handled" onContentSizeChange={followNewest}
             contentContainerStyle={{ paddingBottom: 16, paddingLeft: insets.left, paddingRight: insets.right }}>
-            {/* QANDEEL's short, neutral welcome (S4-01 §1.6), then the World's real conversation (S4-02). */}
-            <View testID="qandeel-shared-welcome" accessible accessibilityLabel={`${copy.personalWorld}: ${copy.welcome}`} accessibilityLanguage={language}
+            {/* ANDEEL's short, neutral welcome (S4-01 §1.6), then the World's real conversation (S4-02). */}
+            <View testID="andeel-shared-welcome" accessible accessibilityLabel={`${copy.personalWorld}: ${copy.welcome}`} accessibilityLanguage={language}
               style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 18, rowGap: 4 }}>
               <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.personalWorld}</Text>
               <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.welcome}</Text>
             </View>
             <SectionHeading text={copy.membersHeading} palette={palette} language={language} />
-            <View testID="qandeel-shared-members">
+            <View testID="andeel-shared-members">
               {world.members.map((member, index) => (
-                <View key={`${index}-${member.name ?? ''}`} testID={`qandeel-shared-member-${index}`} style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingStart: ROW_START, paddingEnd: ROW_END }}>
+                <View key={`${index}-${member.name ?? ''}`} testID={`andeel-shared-member-${index}`} style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingStart: ROW_START, paddingEnd: ROW_END }}>
                   <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
                     {member.self ? copy.you : member.name ?? copy.someone}
                   </Text>
@@ -284,7 +284,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
             </View>
             {/* S4-03: the one way into the World's own management place. */}
             <View style={{ paddingStart: ROW_START - 12, paddingTop: 6 }}>
-              <Control palette={palette} language={language} accessibilityLabel={lifecycle.manageWorld} onPress={() => controller.openManage()} testID="qandeel-shared-manage-open"
+              <Control palette={palette} language={language} accessibilityLabel={lifecycle.manageWorld} onPress={() => controller.openManage()} testID="andeel-shared-manage-open"
                 style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                 <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{lifecycle.manageWorld}</Text>
               </Control>
@@ -293,27 +293,27 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
           </ScrollView>
           <SharedSendBar key={`send-${world.worldId}`} controller={controller} language={language} palette={palette} bottomInset={insets.bottom} />
         </KeyboardAvoidingView>,
-        'qandeel-shared-world',
+        'andeel-shared-world',
       );
     }
     if (state.entry.status === 'DENIED') {
       return frame(
         <>
           {header(null, true)}
-          <View testID="qandeel-shared-world-unavailable" accessibilityLiveRegion="polite" style={{ padding: ROW_START }}>
+          <View testID="andeel-shared-world-unavailable" accessibilityLiveRegion="polite" style={{ padding: ROW_START }}>
             <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.worldUnavailable}</Text>
           </View>
         </>,
-        'qandeel-shared-denied',
+        'andeel-shared-denied',
       );
     }
     // The pre-authority transition shell: the world's ground and the way back, and nothing of the destination.
     return frame(
       <>
         {header(null, true)}
-        <View testID="qandeel-shared-transition" accessible accessibilityLabel={copy.opening} accessibilityState={{ busy: true }} accessibilityLanguage={language} style={{ flex: 1 }} />
+        <View testID="andeel-shared-transition" accessible accessibilityLabel={copy.opening} accessibilityState={{ busy: true }} accessibilityLanguage={language} style={{ flex: 1 }} />
       </>,
-      'qandeel-shared-resolving',
+      'andeel-shared-resolving',
     );
   }
 
@@ -323,7 +323,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
       <SharedRoot controller={controller} copy={copy} language={language} palette={palette} insets={insets}
         introductions={introductions} onOpenIntroduction={(worldId) => setIntroduction(worldId)} inviteSuggestion={inviteSuggestion} preparedWorlds={preparedWorlds} />
     </>,
-    'qandeel-shared-root',
+    'andeel-shared-root',
   );
 }
 
@@ -337,7 +337,7 @@ function SectionHeading({ text, palette, language }: { readonly text: string; re
 }
 
 /**
- * RECOVERY-01 Task 9: QANDEEL's suggested name and purpose for the World, editable and selectable, with the line saying
+ * RECOVERY-01 Task 9: ANDEEL's suggested name and purpose for the World, editable and selectable, with the line saying
  * when they are used: proposed inside the World once it begins. They are kept here only while the invitation is open.
  */
 function SuggestionFields({ language, palette, name, purpose, onName, onPurpose }: {
@@ -355,13 +355,13 @@ function SuggestionFields({ language, palette, name, purpose, onName, onPurpose 
     paddingHorizontal: 14, paddingVertical: 9, writingDirection: writing, textAlign: language === 'ar' ? 'right' : 'left',
   } as const;
   return (
-    <View testID="qandeel-shared-invite-suggestion" style={{ rowGap: 8, paddingBottom: 6 }}>
+    <View testID="andeel-shared-invite-suggestion" style={{ rowGap: 8, paddingBottom: 6 }}>
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.inviteSuggestionNote}</Text>
       <Text style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: writing }}>{words.suggestedName}</Text>
-      <TextInput testID="qandeel-shared-invite-suggested-name" value={name} onChangeText={onName} maxLength={80}
+      <TextInput testID="andeel-shared-invite-suggested-name" value={name} onChangeText={onName} maxLength={80}
         accessibilityLabel={words.suggestedName} accessibilityLanguage={language} selectionColor={palette.primary} style={field} />
       <Text style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: writing }}>{words.suggestedPurpose}</Text>
-      <TextInput testID="qandeel-shared-invite-suggested-purpose" value={purpose} onChangeText={onPurpose} maxLength={500} multiline
+      <TextInput testID="andeel-shared-invite-suggested-purpose" value={purpose} onChangeText={onPurpose} maxLength={500} multiline
         accessibilityLabel={words.suggestedPurpose} accessibilityLanguage={language} selectionColor={palette.primary} style={field} />
     </View>
   );
@@ -379,10 +379,10 @@ function PreparedWorldRow({ item, language, palette, onSetAside }: {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const words = replyActionCopy(language);
   return (
-    <View testID={`qandeel-shared-prepared-${item.sourceTurnId}`} style={{ rowGap: 4 }}>
+    <View testID={`andeel-shared-prepared-${item.sourceTurnId}`} style={{ rowGap: 4 }}>
       {item.name === null ? null : <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{item.name}</Text>}
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.preparedWaiting}</Text>
-      <Control palette={palette} language={language} accessibilityLabel={words.dismiss} onPress={onSetAside} testID={`qandeel-shared-prepared-dismiss-${item.sourceTurnId}`}
+      <Control palette={palette} language={language} accessibilityLabel={words.dismiss} onPress={onSetAside} testID={`andeel-shared-prepared-dismiss-${item.sourceTurnId}`}
         style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
         <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{words.dismiss}</Text>
       </Control>
@@ -413,7 +413,7 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
   const introductionsOf = (which: 'ACTIVE' | 'ENDED') => introductionState !== null && introductionState.list.status === 'READY'
     && introductionState.list.worlds.some((w) => w.state === which);
   const activeIntroductions = introductions !== undefined && introductionsOf('ACTIVE') ? (
-    <View testID="qandeel-shared-introductions">
+    <View testID="andeel-shared-introductions">
       <SectionHeading text={introductionWorldCopy(language).sectionHeading} palette={palette} language={language} />
       <IntroductionWorldCards controller={introductions} which="ACTIVE" language={language} palette={palette} onOpen={onOpenIntroduction} />
     </View>
@@ -437,22 +437,22 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
   }, [noticeText]);
 
   return (
-    <ScrollView testID="qandeel-shared-root-body" keyboardShouldPersistTaps="handled"
+    <ScrollView testID="andeel-shared-root-body" keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: 16, paddingLeft: insets.left, paddingRight: insets.right }}>
-      <View testID="qandeel-shared-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+      <View testID="andeel-shared-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
         {noticeText === null ? null : <Text style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 10, writingDirection: writing }}>{noticeText}</Text>}
       </View>
 
       {state.root.status === 'UNAVAILABLE' && root === null ? (
-        <View testID="qandeel-shared-unavailable" style={{ padding: ROW_START, rowGap: 8 }}>
+        <View testID="andeel-shared-unavailable" style={{ padding: ROW_START, rowGap: 8 }}>
           <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.actionUnavailable}</Text>
-          <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.enter()} testID="qandeel-shared-retry"
+          <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.enter()} testID="andeel-shared-retry"
             style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.retry}</Text>
           </Control>
         </View>
       ) : root === null ? (
-        <View testID="qandeel-shared-loading" accessibilityState={{ busy: true }} style={{ padding: ROW_START }} />
+        <View testID="andeel-shared-loading" accessibilityState={{ busy: true }} style={{ padding: ROW_START }} />
       ) : (
         <>
           {root.capabilities.invitation ? (
@@ -464,20 +464,20 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
                 }} />
             ) : (
               <View style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16 }}>
-                <Control palette={palette} language={language} accessibilityLabel={copy.createWorld} onPress={() => setInviting(true)} testID="qandeel-shared-create"
+                <Control palette={palette} language={language} accessibilityLabel={copy.createWorld} onPress={() => setInviting(true)} testID="andeel-shared-create"
                   style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: palette.field }}>
                   <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.createWorld}</Text>
                 </Control>
               </View>
             )
           ) : (
-            <Text testID="qandeel-shared-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
+            <Text testID="andeel-shared-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
               {copy.notOpen}
             </Text>
           )}
 
           {waiting.length === 0 ? null : (
-            <View testID="qandeel-shared-prepared-waiting" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 6 }}>
+            <View testID="andeel-shared-prepared-waiting" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 6 }}>
               {waiting.map((item) => (
                 <PreparedWorldRow key={item.sourceTurnId} item={item} language={language} palette={palette}
                   onSetAside={() => void preparedWorlds?.settle(item.sourceTurnId, 'DISMISSED')} />
@@ -486,22 +486,22 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
           )}
 
           {root.invitations.length > 0 || root.memberRequests.length > 0 ? (
-            <View testID="qandeel-shared-invitations">
+            <View testID="andeel-shared-invitations">
               <SectionHeading text={copy.invitationsHeading} palette={palette} language={language} />
               {root.invitations.map((invitation) => {
                 const busy = state.busy === invitation.invitationId;
                 const text = fill(copy.invitation, invitation.inviterName ?? copy.someone);
                 return (
-                  <View key={invitation.invitationId} testID={`qandeel-shared-invitation-${invitation.invitationId}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 8, opacity: busy ? BUSY_OPACITY : 1 }}>
+                  <View key={invitation.invitationId} testID={`andeel-shared-invitation-${invitation.invitationId}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 8, opacity: busy ? BUSY_OPACITY : 1 }}>
                     <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{text}</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
                       <Control palette={palette} language={language} accessibilityLabel={`${copy.accept}, ${text}`} accessibilityState={{ busy, disabled: state.busy !== null }}
-                        onPress={() => void controller.accept(invitation.invitationId)} testID="qandeel-shared-accept"
+                        onPress={() => void controller.accept(invitation.invitationId)} testID="andeel-shared-accept"
                         style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: palette.field }}>
                         <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.accept}</Text>
                       </Control>
                       <Control palette={palette} language={language} accessibilityLabel={`${copy.decline}, ${text}`} accessibilityState={{ disabled: state.busy !== null }}
-                        onPress={() => void controller.decline(invitation.invitationId)} testID="qandeel-shared-decline"
+                        onPress={() => void controller.decline(invitation.invitationId)} testID="andeel-shared-decline"
                         style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
                         <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.decline}</Text>
                       </Control>
@@ -515,10 +515,10 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
                 const busy = state.busy === request.requestId;
                 const text = fill(request.kind === 'ADD' ? lifecycle.memberRequestAdd : lifecycle.memberRequestRejoin, request.proposerName ?? copy.someone);
                 return (
-                  <View key={request.requestId} testID={`qandeel-shared-member-request-${request.requestId}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 8, opacity: busy ? BUSY_OPACITY : 1 }}>
+                  <View key={request.requestId} testID={`andeel-shared-member-request-${request.requestId}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 8, opacity: busy ? BUSY_OPACITY : 1 }}>
                     <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{text}</Text>
                     <Control palette={palette} language={language} accessibilityLabel={`${lifecycle.accept}, ${text}`} accessibilityState={{ busy, disabled: state.busy !== null }}
-                      onPress={() => void controller.acceptMembershipRequest(request.requestId)} testID="qandeel-shared-member-request-accept"
+                      onPress={() => void controller.acceptMembershipRequest(request.requestId)} testID="andeel-shared-member-request-accept"
                       style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: palette.field }}>
                       <Text style={{ ...typeStyle('action'), color: palette.primary }}>{lifecycle.accept}</Text>
                     </Control>
@@ -531,17 +531,17 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
           {/* S6-05: «التعارف», a separate section above the ordinary Worlds. */}
           {activeIntroductions}
 
-          <View testID="qandeel-shared-worlds">
+          <View testID="andeel-shared-worlds">
             <SectionHeading text={copy.worldsHeading} palette={palette} language={language} />
             {root.worlds.length === 0 ? (
-              <Text testID="qandeel-shared-no-worlds" style={{ ...typeStyle('body'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
+              <Text testID="andeel-shared-no-worlds" style={{ ...typeStyle('body'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
                 {copy.noWorlds}
               </Text>
             ) : root.worlds.map((world) => {
               const label = labelOfWorld(copy, world);
               return (
                 <Control key={world.worldId} palette={palette} language={language} accessibilityLabel={label} onPress={() => controller.openWorld(world.worldId)}
-                  testID={`qandeel-shared-world-${world.worldId}`} style={{ minHeight: MIN_TARGET, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 10, borderRadius: 0 }}>
+                  testID={`andeel-shared-world-${world.worldId}`} style={{ minHeight: MIN_TARGET, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 10, borderRadius: 0 }}>
                   <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{label}</Text>
                 </Control>
               );
@@ -551,13 +551,13 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
           {/* S4-03: the ended Worlds the reader may still read — a separate, read-only place each. S6-05: an ended
               Introduction stands here too, opening its own closed record. */}
           {root.closedWorlds.length > 0 || endedIntroductions !== null ? (
-            <View testID="qandeel-shared-ended-worlds">
+            <View testID="andeel-shared-ended-worlds">
               <SectionHeading text={lifecycle.endedHeading} palette={palette} language={language} />
               {root.closedWorlds.map((world) => {
                 const label = labelOfWorld(copy, world);
                 return (
                   <Control key={world.worldId} palette={palette} language={language} accessibilityLabel={label} onPress={() => controller.openClosed(world.worldId)}
-                    testID={`qandeel-shared-ended-${world.worldId}`} style={{ minHeight: MIN_TARGET, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 10, borderRadius: 0 }}>
+                    testID={`andeel-shared-ended-${world.worldId}`} style={{ minHeight: MIN_TARGET, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 10, borderRadius: 0 }}>
                     <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{label}</Text>
                   </Control>
                 );
@@ -572,7 +572,7 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
         <>
           {activeIntroductions}
           {endedIntroductions === null ? null : (
-            <View testID="qandeel-shared-ended-introductions">
+            <View testID="andeel-shared-ended-introductions">
               <SectionHeading text={sharedLifecycleCopy(language).endedHeading} palette={palette} language={language} />
               {endedIntroductions}
             </View>
@@ -631,7 +631,7 @@ function InvitePanel({ controller, copy, language, palette, suggestion = null, p
   }, [controller, copy, value, suggestion, preparedWorlds, suggestedName, suggestedPurpose]);
 
   return (
-    <View testID="qandeel-shared-invite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 10 }}>
+    <View testID="andeel-shared-invite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 10 }}>
       {suggestion === null ? null : (
         <SuggestionFields language={language} palette={palette} name={suggestedName} purpose={suggestedPurpose}
           onName={setSuggestedName} onPurpose={setSuggestedPurpose} />
@@ -640,7 +640,7 @@ function InvitePanel({ controller, copy, language, palette, suggestion = null, p
       {/* A Shared ID is typed left to right in any language (P1 §16; T-14 §5). */}
       <View style={{ direction: 'ltr' }}>
         <TextInput
-          testID="qandeel-shared-invite-input"
+          testID="andeel-shared-invite-input"
           value={value}
           onChangeText={(text) => {
             setValue(text);
@@ -671,16 +671,16 @@ function InvitePanel({ controller, copy, language, palette, suggestion = null, p
           }}
         />
       </View>
-      <View testID="qandeel-shared-invite-message" accessibilityLiveRegion="polite">
+      <View testID="andeel-shared-invite-message" accessibilityLiveRegion="polite">
         {message === null ? null : <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{message}</Text>}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 10 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={onClose} testID="qandeel-shared-invite-cancel"
+        <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={onClose} testID="andeel-shared-invite-cancel"
           style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
         </Control>
         <Control palette={palette} language={language} accessibilityLabel={copy.sendInvitation} accessibilityState={{ busy, disabled: busy }} onPress={() => void send()}
-          testID="qandeel-shared-invite-send" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: palette.field, opacity: busy ? BUSY_OPACITY : 1 }}>
+          testID="andeel-shared-invite-send" style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: palette.field, opacity: busy ? BUSY_OPACITY : 1 }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.sendInvitation}</Text>
         </Control>
       </View>

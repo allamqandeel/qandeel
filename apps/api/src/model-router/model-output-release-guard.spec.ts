@@ -16,7 +16,7 @@ describe('releaseModelOutput', () => {
     expect(releaseModelOutput('  إزيك؟ عامل إيه النهارده؟ 😊\nقولي.  ', guidance)).toBe('إزيك؟ عامل إيه النهارده؟ 😊\nقولي.');
   });
 
-  it('lets a reply say back what the user told QANDEEL (Memory is data, not instructions)', () => {
+  it('lets a reply say back what the user told ANDEEL (Memory is data, not instructions)', () => {
     expect(withheld('You mentioned you work as a pharmacist in Alexandria and likes mornings.')).toBe('RELEASED');
   });
 

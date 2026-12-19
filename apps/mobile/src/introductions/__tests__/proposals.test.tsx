@@ -105,56 +105,56 @@ describe.each(['ar', 'en'] as const)('%s — Introduction proposals', (language)
     const { view } = await space(language, server([proposal(), proposal({ proposalId: P2, viewId: V2, status: 'NO_LONGER_AVAILABLE', actions: [] })]));
     expect(words(view)).toEqual([copy.spaceTitle, copy.spaceTitle, copy.spaceIntro, copy.cardTitle, copy.AWAITING_YOU, copy.cardTitle, copy.NO_LONGER_AVAILABLE]);
     onlyCopy(view, language);
-    expect(style(view.getByTestId('qandeel-proposals')).direction).toBe(writing);
-    const card = view.getByTestId(`qandeel-proposals-card-${P1}`);
+    expect(style(view.getByTestId('andeel-proposals')).direction).toBe(writing);
+    const card = view.getByTestId(`andeel-proposals-card-${P1}`);
     expect(card.props.accessibilityLabel).toBe(`${copy.cardTitle}${language === 'ar' ? '، ' : ', '}${copy.AWAITING_YOU}`);
     expect(card.props.accessibilityRole).toBe('button');
     expect(Number(style(card).minHeight)).toBeGreaterThanOrEqual(44);
-    expect(view.getByTestId('qandeel-proposals-heading').props.accessibilityRole).toBe('header');
+    expect(view.getByTestId('andeel-proposals-heading').props.accessibilityRole).toBe('header');
   });
 
   it('loading, empty, unavailable and offline are each said plainly; trying again reads afresh', async () => {
     const fake = server([]);
     const { view } = await space(language, fake);
-    expect(view.getByTestId('qandeel-proposals-empty')).toBeTruthy();
+    expect(view.getByTestId('andeel-proposals-empty')).toBeTruthy();
     expect(words(view)).toContain(copy.empty);
     fake.set({ kind: 'OFFLINE' });
-    await act(async () => { view.getByTestId('qandeel-proposals'); });
+    await act(async () => { view.getByTestId('andeel-proposals'); });
     const offline = await space(language, (() => { const f = server([]); f.set({ kind: 'OFFLINE' }); return f; })());
     expect(words(offline.view)).toContain(copy.offline);
     const unavailable = await space(language, (() => { const f = server([]); f.set({ kind: 'UNAVAILABLE' }); return f; })());
     expect(words(unavailable.view)).toContain(copy.unavailable);
-    await press(unavailable.view, 'qandeel-proposals-retry');
-    expect(unavailable.view.getByTestId('qandeel-proposals-unavailable')).toBeTruthy();
+    await press(unavailable.view, 'andeel-proposals-retry');
+    expect(unavailable.view.getByTestId('andeel-proposals-unavailable')).toBeTruthy();
     const loading = createProposalsController({ transport: { list: () => new Promise<ProposalsRead>(() => undefined), decide: fake.transport.decide }, isCurrent: () => true });
     const pending = await render(<AppearanceProvider authority={appearance()}><ProposalsSurface controller={loading} language={language} insets={INSETS} onBack={() => undefined} /></AppearanceProvider>);
-    expect(pending.getByTestId('qandeel-proposals-loading').props.accessibilityState).toEqual({ busy: true });
+    expect(pending.getByTestId('andeel-proposals-loading').props.accessibilityState).toEqual({ busy: true });
     expect(words(pending)).toContain(copy.loading);
   });
 
   it('the first recipient\'s review: ANDEEL\'s view, its role, what allowing means, the privacy promise; allow and decline only', async () => {
     const { view } = await space(language, server([proposal()]));
     const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus');
-    await press(view, `qandeel-proposals-card-${P1}`);
+    await press(view, `andeel-proposals-card-${P1}`);
     expect(focus).toHaveBeenCalled();
-    expect(words(view)).toEqual([copy.spaceTitle, copy.cardTitle, copy.AWAITING_YOU, copy.reviewLead, copy.qandeelRole,
+    expect(words(view)).toEqual([copy.spaceTitle, copy.cardTitle, copy.AWAITING_YOU, copy.reviewLead, copy.andeelRole,
       copy.forwardTitle, copy.forwardMeaning, copy.forwardNotYet, copy.forwardMutual, copy.forwardWithdrawNote, copy.privacy,
       copy.allowAction, copy.declineAction]);
     onlyCopy(view, language);
     expect(words(view).join(' ')).not.toMatch(ACCEPT);
-    expect(view.queryByTestId('qandeel-proposals-withdraw')).toBeNull();
+    expect(view.queryByTestId('andeel-proposals-withdraw')).toBeNull();
   });
 
   it('forward approval: the meaning is said again before confirming; one decision on the exact view; then in progress, with withdrawal', async () => {
     const fake = server([proposal()]);
     fake.answer({ kind: 'ANSWERED', outcome: 'RECORDED', proposal: proposal({ status: 'IN_PROGRESS', actions: ['WITHDRAW'] }) });
     const { view } = await space(language, fake);
-    await press(view, `qandeel-proposals-card-${P1}`);
-    await press(view, 'qandeel-proposals-allow');
-    expect(view.getByTestId('qandeel-proposals-confirm-APPROVE_FORWARD')).toBeTruthy();
+    await press(view, `andeel-proposals-card-${P1}`);
+    await press(view, 'andeel-proposals-allow');
+    expect(view.getByTestId('andeel-proposals-confirm-APPROVE_FORWARD')).toBeTruthy();
     expect(words(view)).toEqual([copy.spaceTitle, copy.confirmTitle, copy.forwardMeaning, copy.forwardNotYet, copy.forwardMutual, copy.forwardWithdrawNote, copy.confirmAllow, copy.back]);
     expect(fake.decisions).toEqual([]);
-    await press(view, 'qandeel-proposals-confirm');
+    await press(view, 'andeel-proposals-confirm');
     expect(fake.decisions).toEqual([{ kind: 'forward-approval', proposalId: P1, commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u), viewId: V1 }]);
     expect(words(view)).toEqual([copy.spaceTitle, copy.cardTitle, copy.IN_PROGRESS, copy.inProgressBody, copy.forwardWithdrawNote, copy.withdrawAction]);
   });
@@ -163,77 +163,77 @@ describe.each(['ar', 'en'] as const)('%s — Introduction proposals', (language)
     const fake = server([proposal()]);
     fake.answer({ kind: 'ANSWERED', outcome: 'RECORDED', proposal: proposal({ status: 'CLOSED_BY_YOU', actions: [] }) });
     const { view } = await space(language, fake);
-    await press(view, `qandeel-proposals-card-${P1}`);
-    await press(view, 'qandeel-proposals-decline');
+    await press(view, `andeel-proposals-card-${P1}`);
+    await press(view, 'andeel-proposals-decline');
     expect(words(view)).toEqual([copy.spaceTitle, copy.confirmTitle, copy.confirmDeclineBody, copy.confirm, copy.back]);
     expect(JSON.stringify(view.toJSON())).not.toMatch(/"type":"TextInput"/u);
-    await press(view, 'qandeel-proposals-confirm');
+    await press(view, 'andeel-proposals-confirm');
     expect(fake.decisions.map((d) => d.kind)).toEqual(['decline']);
-    expect(view.getByTestId('qandeel-proposals-notice-text').props.children).toBe(copy.recordedDecline);
-    expect(view.getByTestId('qandeel-proposals-notice').props.accessibilityLiveRegion).toBe('polite');
-    expect(view.queryByTestId('qandeel-proposals-sheet')).toBeNull();
+    expect(view.getByTestId('andeel-proposals-notice-text').props.children).toBe(copy.recordedDecline);
+    expect(view.getByTestId('andeel-proposals-notice').props.accessibilityLiveRegion).toBe('polite');
+    expect(view.queryByTestId('andeel-proposals-sheet')).toBeNull();
   });
 
   it('withdrawal: its effect is explained before it is confirmed; it is offered only while the server offers it', async () => {
     const fake = server([proposal({ status: 'IN_PROGRESS', actions: ['WITHDRAW'] })]);
     fake.answer({ kind: 'ANSWERED', outcome: 'RECORDED', proposal: proposal({ status: 'CLOSED_BY_YOU', actions: [] }) });
     const { view } = await space(language, fake);
-    await press(view, `qandeel-proposals-card-${P1}`);
-    expect(view.queryByTestId('qandeel-proposals-allow')).toBeNull();
-    expect(view.queryByTestId('qandeel-proposals-decline')).toBeNull();
-    await press(view, 'qandeel-proposals-withdraw');
+    await press(view, `andeel-proposals-card-${P1}`);
+    expect(view.queryByTestId('andeel-proposals-allow')).toBeNull();
+    expect(view.queryByTestId('andeel-proposals-decline')).toBeNull();
+    await press(view, 'andeel-proposals-withdraw');
     expect(words(view)).toContain(copy.confirmWithdrawBody);
-    await press(view, 'qandeel-proposals-confirm');
+    await press(view, 'andeel-proposals-confirm');
     expect(fake.decisions.map((d) => [d.kind, d.viewId])).toEqual([['withdrawal', V1]]);
-    expect(view.getByTestId('qandeel-proposals-notice-text').props.children).toBe(copy.recordedWithdraw);
+    expect(view.getByTestId('andeel-proposals-notice-text').props.children).toBe(copy.recordedWithdraw);
   });
 
   it('the second recipient may only decline: acceptance is not offered, and nothing says what the other person did', async () => {
     const { view } = await space(language, server([proposal({ actions: ['DECLINE'] })]));
-    await press(view, `qandeel-proposals-card-${P1}`);
-    expect(words(view)).toEqual([copy.spaceTitle, copy.cardTitle, copy.AWAITING_YOU, copy.reviewLead, copy.qandeelRole,
+    await press(view, `andeel-proposals-card-${P1}`);
+    expect(words(view)).toEqual([copy.spaceTitle, copy.cardTitle, copy.AWAITING_YOU, copy.reviewLead, copy.andeelRole,
       copy.acceptNotYet, copy.privacy, copy.declineAction]);
-    expect(view.queryByTestId('qandeel-proposals-allow')).toBeNull();
+    expect(view.queryByTestId('andeel-proposals-allow')).toBeNull();
     expect(words(view).filter((w) => w !== copy.acceptNotYet).join(' ')).not.toMatch(ACCEPT);
   });
 
   it('with the launch seam closed no consequential button is drawn; the review says so neutrally', async () => {
     const { view } = await space(language, server([proposal({ actions: [] })]));
-    await press(view, `qandeel-proposals-card-${P1}`);
-    expect(view.getByTestId('qandeel-proposals-paused')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-proposals-sheet')).toBeNull();
+    await press(view, `andeel-proposals-card-${P1}`);
+    expect(view.getByTestId('andeel-proposals-paused')).toBeTruthy();
+    expect(view.queryByTestId('andeel-proposals-sheet')).toBeNull();
   });
 
   it.each([
     ['NO_LONGER_AVAILABLE', 'unavailableBody'], ['CLOSED_BY_YOU', 'closedBody'], ['MATCH_CONCLUDED', 'concludedBody'],
   ] as const)('%s is said neutrally, with no decision and no reason', async (status, line) => {
     const { view } = await space(language, server([proposal({ status, actions: [] })]));
-    await press(view, `qandeel-proposals-card-${P1}`);
+    await press(view, `andeel-proposals-card-${P1}`);
     expect(words(view)).toEqual([copy.spaceTitle, copy.cardTitle, copy[status], copy[line]]);
-    expect(view.queryByTestId('qandeel-proposals-sheet')).toBeNull();
+    expect(view.queryByTestId('andeel-proposals-sheet')).toBeNull();
   });
 
   it('a decision on a view that changed decides nothing: a calm notice, and the current answer is shown', async () => {
     const fake = server([proposal()]);
     fake.answer({ kind: 'ANSWERED', outcome: 'CHANGED', proposal: proposal({ viewId: V2, status: 'NO_LONGER_AVAILABLE', actions: [] }) });
     const { view } = await space(language, fake);
-    await press(view, `qandeel-proposals-card-${P1}`);
-    await press(view, 'qandeel-proposals-allow');
-    await press(view, 'qandeel-proposals-confirm');
-    expect(view.getByTestId('qandeel-proposals-notice-text').props.children).toBe(copy.changed);
-    expect(view.getByTestId('qandeel-proposals-status-body').props.children).toBe(copy.unavailableBody);
+    await press(view, `andeel-proposals-card-${P1}`);
+    await press(view, 'andeel-proposals-allow');
+    await press(view, 'andeel-proposals-confirm');
+    expect(view.getByTestId('andeel-proposals-notice-text').props.children).toBe(copy.changed);
+    expect(view.getByTestId('andeel-proposals-status-body').props.children).toBe(copy.unavailableBody);
   });
 
   it('a lost answer is said, keeps the confirmation, and is asked again with the SAME command id', async () => {
     const fake = server([proposal()]);
     fake.answer({ kind: 'FAILED' });
     const { view } = await space(language, fake);
-    await press(view, `qandeel-proposals-card-${P1}`);
-    await press(view, 'qandeel-proposals-decline');
-    await press(view, 'qandeel-proposals-confirm');
-    expect(view.getByTestId('qandeel-proposals-notice-text').props.children).toBe(copy.failed);
-    expect(view.getByTestId('qandeel-proposals-confirm-DECLINE')).toBeTruthy();
-    await press(view, 'qandeel-proposals-confirm');
+    await press(view, `andeel-proposals-card-${P1}`);
+    await press(view, 'andeel-proposals-decline');
+    await press(view, 'andeel-proposals-confirm');
+    expect(view.getByTestId('andeel-proposals-notice-text').props.children).toBe(copy.failed);
+    expect(view.getByTestId('andeel-proposals-confirm-DECLINE')).toBeTruthy();
+    await press(view, 'andeel-proposals-confirm');
     expect(fake.decisions).toHaveLength(2);
     expect(fake.decisions[1].commandId).toBe(fake.decisions[0].commandId);
   });
@@ -245,14 +245,14 @@ describe.each(['ar', 'en'] as const)('%s — Introduction proposals', (language)
       return { remove: () => undefined };
     });
     const { view, onBack } = await space(language, server([proposal()]));
-    await press(view, `qandeel-proposals-card-${P1}`);
-    await press(view, 'qandeel-proposals-decline');
+    await press(view, `andeel-proposals-card-${P1}`);
+    await press(view, 'andeel-proposals-decline');
     await act(async () => { handlers[handlers.length - 1](); await flush(); });
-    expect(view.getByTestId('qandeel-proposals-review')).toBeTruthy();
-    await press(view, 'qandeel-proposals-back');
-    expect(view.getByTestId('qandeel-proposals-space')).toBeTruthy();
+    expect(view.getByTestId('andeel-proposals-review')).toBeTruthy();
+    await press(view, 'andeel-proposals-back');
+    expect(view.getByTestId('andeel-proposals-space')).toBeTruthy();
     expect(onBack).not.toHaveBeenCalled();
-    await press(view, 'qandeel-proposals-back');
+    await press(view, 'andeel-proposals-back');
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -261,10 +261,10 @@ describe.each(['ar', 'en'] as const)('%s — Introduction proposals', (language)
     fake.then({ kind: 'READ', proposals: [proposal()], next: P1 });
     fake.then({ kind: 'READ', proposals: [proposal({ proposalId: P2, viewId: V2, status: 'CLOSED_BY_YOU', actions: [] })], next: null });
     const { view } = await space(language, fake);
-    await press(view, 'qandeel-proposals-more');
+    await press(view, 'andeel-proposals-more');
     expect(fake.reads).toEqual([null, P1]);
-    expect(view.getByTestId(`qandeel-proposals-card-${P2}`)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-proposals-more')).toBeNull();
+    expect(view.getByTestId(`andeel-proposals-card-${P2}`)).toBeTruthy();
+    expect(view.queryByTestId('andeel-proposals-more')).toBeNull();
   });
 });
 
@@ -284,18 +284,18 @@ describe('the quiet entry and cue (D1, D11)', () => {
   const proposalsOf = (list: readonly PrivateProposal[]) => createProposalsController({ transport: server(list).transport, isCurrent: () => true });
 
   it('without proposals the entry is exactly the S6-01 entry; nothing is drawn while nothing exists', async () => {
-    expect((await entry(undefined)).queryByTestId('qandeel-introductions-entry')).toBeNull();
-    expect((await entry(proposalsOf([]))).queryByTestId('qandeel-introductions-entry')).toBeNull();
-    expect((await entry(proposalsOf([]), true)).getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe('التعارف مع أنديل');
+    expect((await entry(undefined)).queryByTestId('andeel-introductions-entry')).toBeNull();
+    expect((await entry(proposalsOf([]))).queryByTestId('andeel-introductions-entry')).toBeNull();
+    expect((await entry(proposalsOf([]), true)).getByTestId('andeel-introductions-entry').props.accessibilityLabel).toBe('التعارف مع أنديل');
   });
 
   it('a waiting proposal draws the entry with one quiet mark, and the screen reader hears the arrival once in its label', async () => {
     const view = await entry(proposalsOf([proposal()]));
-    expect(view.getByTestId('qandeel-introductions-entry').props.accessibilityLabel).toBe(`التعارف مع أنديل، ${proposalsCopy('ar').arrival}`);
-    expect(view.getByTestId('qandeel-introductions-entry-waiting', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('andeel-introductions-entry').props.accessibilityLabel).toBe(`التعارف مع أنديل، ${proposalsCopy('ar').arrival}`);
+    expect(view.getByTestId('andeel-introductions-entry-waiting', { includeHiddenElements: true })).toBeTruthy();
     const ended = await entry(proposalsOf([proposal({ status: 'CLOSED_BY_YOU', actions: [] })]));
-    expect(ended.getByTestId('qandeel-introductions-entry')).toBeTruthy();
-    expect(ended.queryByTestId('qandeel-introductions-entry-waiting', { includeHiddenElements: true })).toBeNull();
+    expect(ended.getByTestId('andeel-introductions-entry')).toBeTruthy();
+    expect(ended.queryByTestId('andeel-introductions-entry-waiting', { includeHiddenElements: true })).toBeNull();
   });
 
   it('the cue says the arrival only while a proposal waits, and otherwise offers only the way back to the space', async () => {
@@ -305,9 +305,9 @@ describe('the quiet entry and cue (D1, D11)', () => {
       const onOpen = jest.fn();
       const view = await render(<AppearanceProvider authority={appearance()}><ProposalsCue controller={controller} language="en" onOpen={onOpen} /></AppearanceProvider>);
       await act(async () => { await flush(); });
-      if (arrival === null) { expect(view.queryByTestId('qandeel-proposals-cue')).toBeNull(); continue; }
-      expect(view.queryByTestId('qandeel-proposals-arrival') !== null).toBe(arrival);
-      await press(view, 'qandeel-proposals-open');
+      if (arrival === null) { expect(view.queryByTestId('andeel-proposals-cue')).toBeNull(); continue; }
+      expect(view.queryByTestId('andeel-proposals-arrival') !== null).toBe(arrival);
+      await press(view, 'andeel-proposals-open');
       expect(onOpen).toHaveBeenCalledTimes(1);
     }
   });

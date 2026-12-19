@@ -9,7 +9,7 @@
  * `?auto=1` → REPLYING, the live reply (status long-poll, ONE audio stream with a final length announced at its end,
  * DELETE), the recording's playback and the Conversation history.
  *
- * The reply's audio is, for Arabic, a sample QANDEEL's voice already produced in S8B-01 (no new synthesis, nothing paid),
+ * The reply's audio is, for Arabic, a sample ANDEEL's voice already produced in S8B-01 (no new synthesis, nothing paid),
  * paced as Gemini Flash would deliver it (first byte after 655 ms, RTF 0.45); for English, a generated test tone. The
  * reply's words are released in two pieces, as the incremental release guard would release them.
  *

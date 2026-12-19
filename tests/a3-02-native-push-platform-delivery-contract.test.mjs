@@ -94,10 +94,10 @@ test('4 — secrets: none committed; credentials only by name, from the deployme
   assert.equal(existsSync(join(root, 'apps/mobile/google-services.json')), false);
   assert.equal(existsSync(join(root, 'apps/mobile/GoogleService-Info.plist')), false);
   const transport = read(`${API}/push-transport.ts`);
-  for (const name of ['QANDEEL_FCM_PROJECT_ID', 'QANDEEL_FCM_CLIENT_EMAIL', 'QANDEEL_FCM_PRIVATE_KEY', 'QANDEEL_APNS_TEAM_ID', 'QANDEEL_APNS_KEY_ID', 'QANDEEL_APNS_PRIVATE_KEY', 'QANDEEL_APNS_TOPIC']) {
+  for (const name of ['ANDEEL_FCM_PROJECT_ID', 'ANDEEL_FCM_CLIENT_EMAIL', 'ANDEEL_FCM_PRIVATE_KEY', 'ANDEEL_APNS_TEAM_ID', 'ANDEEL_APNS_KEY_ID', 'ANDEEL_APNS_PRIVATE_KEY', 'ANDEEL_APNS_TOPIC']) {
     assert.match(transport, new RegExp(`env\\.${name}\\b`, 'u'), `${name} is read from the environment`);
   }
-  assert.match(read('apps/mobile/app.config.js'), /process\.env\.QANDEEL_ANDROID_GOOGLE_SERVICES_FILE/u, 'the Firebase client file is a build input, never committed');
+  assert.match(read('apps/mobile/app.config.js'), /process\.env\.ANDEEL_ANDROID_GOOGLE_SERVICES_FILE/u, 'the Firebase client file is a build input, never committed');
 });
 
 test('5 — observability without content: no log in the push module; telemetry labels are finite', () => {
@@ -132,12 +132,12 @@ test('7 — native Direct Entry is Activity `open`, never a second deep-link aut
   for (const file of mobileProduction()) {
     assert.doesNotMatch(stripComments(read(file)), /Linking\.(addEventListener|getInitialURL)|useURL|router\.push/u, `${file}: no deep-link handler`);
   }
-  assert.match(read(`${MOBILE}/platform-port.ts`), /record\.qandeel === 'a3' && typeof record\.item === 'string' && UUID\.test\(record\.item\)/u, 'the tap payload is read strictly');
+  assert.match(read(`${MOBILE}/platform-port.ts`), /record\.andeel === 'a3' && typeof record\.item === 'string' && UUID\.test\(record\.item\)/u, 'the tap payload is read strictly');
   const runtime = read('apps/mobile/src/integration/runtime/integration-runtime.ts');
   assert.match(runtime, /if \(state\.kind === 'SIGNED_OUT' \|\| state\.kind === 'ERROR'\) notificationEntries\.drop\(\);/u, 'signed out drops a pending tap');
   assert.match(runtime, /if \(kind !== 'SIGNED_OUT' && kind !== 'ERROR'\) notificationEntries\.put\(tap\);/u, 'a tap while signed out is not held');
   // The server's message carries an opaque item id only.
-  assert.match(read(`${API}/push-projection.ts`), /data: \{ qandeel: 'a3', item: item\.id \}/u);
+  assert.match(read(`${API}/push-projection.ts`), /data: \{ andeel: 'a3', item: item\.id \}/u);
 });
 
 test('8 — the Lock Screen words are the approved registry bytes; L0 is one sentence for every category', () => {
@@ -147,12 +147,12 @@ test('8 — the Lock Screen words are the approved registry bytes; L0 is one sen
     return `{ ar: '${row.ar}', en: '${row.en}' }`;
   };
   assert.ok(projection.includes(`l0: ${pair('p3.l0')}`));
-  const generic = { QANDEEL: 'p3.generic.qandeel', SHARED: 'p3.generic.shared', PUBLIC: 'p3.generic.public', DISCOVERY: 'p3.generic.discovery', INTRODUCTIONS: 'p3.generic.intro', REMINDERS: 'p3.generic.reminder', ACCOUNT: 'p3.generic.system', SECURITY: 'p3.generic.security' };
+  const generic = { QANDEEL: 'p3.generic.andeel', SHARED: 'p3.generic.shared', PUBLIC: 'p3.generic.public', DISCOVERY: 'p3.generic.discovery', INTRODUCTIONS: 'p3.generic.intro', REMINDERS: 'p3.generic.reminder', ACCOUNT: 'p3.generic.system', SECURITY: 'p3.generic.security' };
   for (const [subject, key] of Object.entries(generic)) assert.ok(projection.includes(`${subject}: ${pair(key)}`), `${subject} ← ${key}`);
   for (const [subject, key] of [['REMINDERS', 'p3.ctxTitle.reminder'], ['ACCOUNT', 'p3.ctxTitle.system'], ['SECURITY', 'p3.ctxTitle.security']]) {
     assert.ok(projection.includes(`${subject}: ${pair(key)}`), `title ${subject} ← ${key}`);
   }
-  assert.match(projection, /const channel: PushChannelId = neutral \? 'qandeel'/u, 'L0 uses the neutral channel');
+  assert.match(projection, /const channel: PushChannelId = neutral \? 'andeel'/u, 'L0 uses the neutral channel');
   const copy = read(`${MOBILE}/copy.ts`);
   assert.ok(copy.includes(`'${registry('p3.osOff').ar}'`) && copy.includes(`'${registry('p3.osOff').en}'`), 'p3.osOff byte-exact');
 });

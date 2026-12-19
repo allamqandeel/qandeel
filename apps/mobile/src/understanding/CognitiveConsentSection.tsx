@@ -1,5 +1,5 @@
 /**
- * ISR-01 (DEC-01) — the consent's management on the «فهم قنديل» / QANDEEL Understanding surface (presentation rule: "the
+ * ISR-01 (DEC-01) — the consent's management on the «فهم قنديل» / ANDEEL Understanding surface (presentation rule: "the
  * same text is shown, unchanged, on the understanding surface, beside the pause, withdraw and delete controls").
  *
  *   - the installed text, exactly as served (as on the consent screen), then the person's state in one line, then the
@@ -9,17 +9,17 @@
  *       PAUSED, newer text    «أوافق» to the CURRENT text (it resumes the analysis under it) · withdraw · delete   (DEC-19:
  *                             the consent is obtained BEFORE resuming; the server refuses a resume under the old version)
  *       NOT_GRANTED           «أوافق» / «لا أوافق الآن» — the person is asked again here (presentation rule) · delete all
- *                             the knowledge now, while QANDEEL holds some (DEC-17: no consent is needed to erase)
+ *                             the knowledge now, while ANDEEL holds some (DEC-17: no consent is needed to erase)
  *       VERSION_NOT_CURRENT   «أوافق» / «لا أوافق الآن» · withdraw · delete all the knowledge now
  *       WITHDRAWN             delete all the knowledge now, until it is erased; the erasure date; then, one target height below,
  *                             «أوافق» (renewal), which ignores a press within 1 s of the withdrawal or deletion (ISR-01 G2)
  *   - ISR-01 (DEC-17): while no text is installed (the transition) the text and the consent controls are absent, and only
- *     "delete all the knowledge now" is offered, while QANDEEL holds some understanding of the person (or its request is
+ *     "delete all the knowledge now" is offered, while ANDEEL holds some understanding of the person (or its request is
  *     being carried out); a never-granted person's confirmation does not speak of a withdrawal.
  *   - withdraw and delete are consequential: each first shows its consequence in place, then its confirm and «إلغاء»;
  *   - every answer is read back from the server; a lost answer says T-14's network sentence and the same act may be asked
  *     again (the same command).
- * Nothing is shown while the state cannot be read, nor in the transition when QANDEEL holds nothing of the person.
+ * Nothing is shown while the state cannot be read, nor in the transition when ANDEEL holds nothing of the person.
  */
 import { useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
@@ -32,7 +32,7 @@ import type { CognitiveConsentController } from './cognitive-consent-controller'
 import { ConsentChoice, ConsentText } from './CognitiveConsentScreen';
 import { cognitiveConsentCopy, type CognitiveConsentCopy } from './consent-copy';
 
-export const CONSENT_SETTINGS_TEST_ID = 'qandeel-consent-settings';
+export const CONSENT_SETTINGS_TEST_ID = 'andeel-consent-settings';
 const ROW_START = 24;
 const ROW_END = 20;
 const BUSY_OPACITY = 0.6;
@@ -117,7 +117,7 @@ export function CognitiveConsentSection({ controller, language, palette }: Cogni
   const canPause = view.state === 'GRANTED_CURRENT';
   const canResume = view.state === 'PAUSED' && !renewing;
   const canWithdraw = view.state === 'GRANTED_CURRENT' || view.state === 'PAUSED' || view.state === 'VERSION_NOT_CURRENT';
-  // DEC-17: a person who never granted may delete what QANDEEL holds, at any time (not while a request is under way).
+  // DEC-17: a person who never granted may delete what ANDEEL holds, at any time (not while a request is under way).
   const canEraseNeverGranted = neverGranted(view) && view.hasUnderstanding && view.erasure !== 'ERASING';
   const canErase = canWithdraw || canEraseNeverGranted || (view.state === 'WITHDRAWN' && view.erasure !== 'ERASED' && view.erasure !== 'ERASING');
   const failed = state.failed !== null && state.failed !== 'DEFER';

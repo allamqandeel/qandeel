@@ -8,7 +8,7 @@ import { PublicSpatialService } from './public-spatial.service';
  * token.
  *
  *   GET  /public/authoring/drafts/:experienceId/place   whether its place exists: NOT_SEMANTICALLY_READY | NOT_PLACED | PLACED
- *   POST /public/authoring/drafts/:experienceId/place   ask QANDEEL to prepare it { commandId }
+ *   POST /public/authoring/drafts/:experienceId/place   ask ANDEEL to prepare it { commandId }
  *
  * No route takes or returns a coordinate, a region, a rank, a neighbour, a distance, a model, a readiness, a user or a
  * lifecycle, and no route publishes.

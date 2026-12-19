@@ -40,7 +40,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -317,7 +317,7 @@ async function catalogue(report) {
       AND (has_function_privilege('service_role', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
            OR has_function_privilege('anon', p.oid, 'EXECUTE'))`), [], 'no application role executes a cognition_private internal');
     const setters = await rows(`SELECT n.nspname || '.' || p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE p.prosrc ~ 'set_config\\(''qandeel\\.personal_erasure''' ORDER BY 1`);
+       WHERE p.prosrc ~ 'set_config\\(''andeel\\.personal_erasure''' ORDER BY 1`);
     assert.deepEqual(setters.map((s) => s.fn), ['cognition_private.erase_run_v1', 'personal_data_private.erase_personal_account_v1'], 'the gate: the two governed erasures only');
     const src = (await one("SELECT prosrc s FROM pg_proc WHERE oid = 'cognition_private.erase_run_v1(uuid,integer)'::regprocedure")).s;
     assert.ok(src.indexOf('lock_person_v1') < src.indexOf("consent_state = 'WITHDRAWN'") && src.indexOf("consent_state = 'WITHDRAWN'") < src.indexOf('expand_erasure_v1')

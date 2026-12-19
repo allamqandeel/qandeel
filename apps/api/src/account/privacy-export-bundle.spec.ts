@@ -73,16 +73,16 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
     expect(bundle.photoManifest).toEqual({
       format: EXPORT_PHOTO_MANIFEST_FORMAT,
       files: [
-        { fileName: 'qandeel-photo-01-stage-1.jpg', mimeType: 'image/jpeg', stage: 1, shared: true, introductionStartedAt: STARTED1, derivedRendition: true },
-        { fileName: 'qandeel-photo-01-stage-2.jpg', mimeType: 'image/jpeg', stage: 2, shared: false, introductionStartedAt: STARTED1, derivedRendition: true },
-        { fileName: 'qandeel-photo-02-stage-3.jpg', mimeType: 'image/jpeg', stage: 3, shared: false, introductionStartedAt: STARTED2, derivedRendition: true },
+        { fileName: 'andeel-photo-01-stage-1.jpg', mimeType: 'image/jpeg', stage: 1, shared: true, introductionStartedAt: STARTED1, derivedRendition: true },
+        { fileName: 'andeel-photo-01-stage-2.jpg', mimeType: 'image/jpeg', stage: 2, shared: false, introductionStartedAt: STARTED1, derivedRendition: true },
+        { fileName: 'andeel-photo-02-stage-3.jpg', mimeType: 'image/jpeg', stage: 3, shared: false, introductionStartedAt: STARTED2, derivedRendition: true },
       ],
       notIncluded: [],
     });
     expect(bundle.photoFiles?.map((f) => [f.fileName, f.bytes, Buffer.from(f.bytesBase64, 'base64').toString()])).toEqual([
-      ['qandeel-photo-01-stage-1.jpg', `jpeg:${H(1)}`.length, `jpeg:${H(1)}`],
-      ['qandeel-photo-01-stage-2.jpg', `jpeg:${H(2)}`.length, `jpeg:${H(2)}`],
-      ['qandeel-photo-02-stage-3.jpg', `jpeg:${H(4)}`.length, `jpeg:${H(4)}`],
+      ['andeel-photo-01-stage-1.jpg', `jpeg:${H(1)}`.length, `jpeg:${H(1)}`],
+      ['andeel-photo-01-stage-2.jpg', `jpeg:${H(2)}`.length, `jpeg:${H(2)}`],
+      ['andeel-photo-02-stage-3.jpg', `jpeg:${H(4)}`.length, `jpeg:${H(4)}`],
     ]);
     expect(bundle.photoManifestToken).toMatch(/^[0-9a-f]{64}$/u);
     expect(h.signals()).toEqual(['PRIVACY_EXPORT:bundle:success']);
@@ -91,9 +91,9 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
   it('a rendition the reader may no longer download is listed as not included, never silently missing', async () => {
     const h = harness([rendition(W1, STARTED1, 1, H(1), true), rendition(W1, STARTED1, 2, H(2))], { refused: [H(2)] });
     const bundle = await h.service.downloadExportBundle(TOKEN, IP);
-    expect(bundle.photoManifest?.files.map((f) => f.fileName)).toEqual(['qandeel-photo-01-stage-1.jpg']);
+    expect(bundle.photoManifest?.files.map((f) => f.fileName)).toEqual(['andeel-photo-01-stage-1.jpg']);
     expect(bundle.photoManifest?.notIncluded).toEqual([{ introductionStartedAt: STARTED1, stage: 2, reason: 'NO_LONGER_AVAILABLE' }]);
-    expect(bundle.photoFiles?.map((f) => f.fileName)).toEqual(['qandeel-photo-01-stage-1.jpg']);
+    expect(bundle.photoFiles?.map((f) => f.fileName)).toEqual(['andeel-photo-01-stage-1.jpg']);
     // Every photo is asked for through the reader's own authorization, and only own renditions are ever asked for.
     for (const call of [...h.photos.authorizedForExport.mock.calls, ...h.photos.ownMediaForExport.mock.calls]) expect(call[0]).toBe(TOKEN);
     expect(h.photos.ownMediaForExport.mock.calls.map((c) => c[2])).toEqual([H(1)]);
@@ -106,16 +106,16 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
     const h = harness(renditions, { bytes: big });
     const bundle = await h.service.downloadExportBundle(TOKEN, IP);
     expect(bundle.photoManifest?.files).toHaveLength(4);
-    expect(bundle.photoFiles?.map((f) => f.fileName)).toEqual(['qandeel-photo-01-stage-1.jpg', 'qandeel-photo-01-stage-2.jpg']);
+    expect(bundle.photoFiles?.map((f) => f.fileName)).toEqual(['andeel-photo-01-stage-1.jpg', 'andeel-photo-01-stage-2.jpg']);
     expect(bundle.photoFiles?.reduce((n, f) => n + f.bytes, 0)).toBeLessThanOrEqual(EXPORT_BUNDLE_INLINE_MAX_BYTES);
     const total = renditions.length * 13 * 1024 * 1024;
     expect(total).toBeGreaterThan(EXPORT_BUNDLE_INLINE_MAX_BYTES);
     h.photos.ownMediaForExport.mockClear();
     const rest = [];
-    for (const name of ['qandeel-photo-01-stage-3.jpg', 'qandeel-photo-02-stage-3.jpg']) {
+    for (const name of ['andeel-photo-01-stage-3.jpg', 'andeel-photo-02-stage-3.jpg']) {
       rest.push(await h.service.downloadExportPhoto(TOKEN, name, bundle.photoManifestToken));
     }
-    expect(rest.map((f) => [f.fileName, f.bytes])).toEqual([['qandeel-photo-01-stage-3.jpg', 13 * 1024 * 1024], ['qandeel-photo-02-stage-3.jpg', 13 * 1024 * 1024]]);
+    expect(rest.map((f) => [f.fileName, f.bytes])).toEqual([['andeel-photo-01-stage-3.jpg', 13 * 1024 * 1024], ['andeel-photo-02-stage-3.jpg', 13 * 1024 * 1024]]);
     expect(Buffer.from(rest[1].bytesBase64, 'base64').equals(big(H(4)))).toBe(true);
     expect(h.photos.ownMediaForExport.mock.calls.map((c) => [c[0], c[1], c[2]])).toEqual([[TOKEN, W1, H(3)], [TOKEN, W2, H(4)]]);
     expect(h.signals()).toEqual(['PRIVACY_EXPORT:bundle:success', 'PRIVACY_EXPORT:bundle_file:success', 'PRIVACY_EXPORT:bundle_file:success']);
@@ -125,7 +125,7 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
     const h = harness([rendition(W1, STARTED1, 3, H(3))], { bytes: () => Buffer.alloc(EXPORT_BUNDLE_INLINE_MAX_BYTES + 1, 1) });
     const bundle = await h.service.downloadExportBundle(TOKEN, IP);
     expect(bundle.photoFiles).toEqual([]);
-    const file = await h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-3.jpg', bundle.photoManifestToken);
+    const file = await h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-3.jpg', bundle.photoManifestToken);
     expect(file.bytes).toBe(EXPORT_BUNDLE_INLINE_MAX_BYTES + 1);
   });
 
@@ -135,22 +135,22 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
     const { photoManifestToken: token } = await h.service.downloadExportBundle(TOKEN, IP);
     // another photo removed since the manifest
     h.photos.ownRenditionsForExport.mockResolvedValueOnce([renditions[0]]);
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
     // a token that is not this manifest's
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-1.jpg', 'f'.repeat(64))).rejects.toBeInstanceOf(ConflictException);
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-1.jpg', 'f'.repeat(64))).rejects.toBeInstanceOf(ConflictException);
     // a name the manifest does not list
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-09-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-09-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
     // the photo is no longer the reader's to download
     h.photos.ownMediaForExport.mockResolvedValueOnce({ kind: 'NOT_AVAILABLE' });
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-2.jpg', token)).rejects.toBeInstanceOf(ConflictException);
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-2.jpg', token)).rejects.toBeInstanceOf(ConflictException);
     // a new export replaced the ready one (its availability is in the token), or none is ready
     h.repository.readExport.mockResolvedValueOnce({ export_status: 'READY', available_until: '2026-10-30T10:00:00.000Z', content: PACKAGE });
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
     h.repository.readExport.mockResolvedValueOnce({ export_status: 'EXPIRED', available_until: null, content: null });
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ConflictException);
     expect(h.signals().slice(1)).toEqual(Array(6).fill('PRIVACY_EXPORT:bundle_file:superseded_expected'));
     // and an unchanged request still answers
-    await expect(h.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-2.jpg', token)).resolves.toMatchObject({ fileName: 'qandeel-photo-01-stage-2.jpg' });
+    await expect(h.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-2.jpg', token)).resolves.toMatchObject({ fileName: 'andeel-photo-01-stage-2.jpg' });
   });
 
   it('never a partial answer: a store with no object for a live key, or any transport failure, is 503', async () => {
@@ -167,9 +167,9 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
     const file = harness([rendition(W1, STARTED1, 1, H(1))]);
     const { photoManifestToken: token } = await file.service.downloadExportBundle(TOKEN, IP);
     file.photos.ownMediaForExport.mockRejectedValueOnce(new ExportMediaIntegrityError());
-    await expect(file.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(file.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ServiceUnavailableException);
     file.photos.ownMediaForExport.mockRejectedValueOnce(Object.assign(new Error('timeout'), { name: 'TimeoutError' }));
-    await expect(file.service.downloadExportPhoto(TOKEN, 'qandeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(file.service.downloadExportPhoto(TOKEN, 'andeel-photo-01-stage-1.jpg', token)).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(file.signals().slice(1)).toEqual(['PRIVACY_EXPORT:bundle_file:integrity_failure', 'PRIVACY_EXPORT:bundle_file:transport_failure']);
     // not composed with a photo source: no guess, no package without its photos
     const bare = new PrivacyDataService(file.repository, file.provider);
@@ -195,8 +195,8 @@ describe('S6-07 PrivacyDataService — the export bundle', () => {
     const text = JSON.stringify({ photoManifest: bundle.photoManifest, photoFiles: bundle.photoFiles, token: bundle.photoManifestToken });
     expect(text).not.toMatch(UUID);
     expect(text).not.toMatch(/intro-media\/|qmedia:|https?:/u);
-    for (const [name, token] of [['../etc/passwd', bundle.photoManifestToken], ['qandeel-photo-01-stage-4.jpg', bundle.photoManifestToken],
-      ['qandeel-photo-01-stage-1.png', bundle.photoManifestToken], ['qandeel-photo-01-stage-1.jpg', undefined], ['qandeel-photo-01-stage-1.jpg', 'xyz']]) {
+    for (const [name, token] of [['../etc/passwd', bundle.photoManifestToken], ['andeel-photo-01-stage-4.jpg', bundle.photoManifestToken],
+      ['andeel-photo-01-stage-1.png', bundle.photoManifestToken], ['andeel-photo-01-stage-1.jpg', undefined], ['andeel-photo-01-stage-1.jpg', 'xyz']]) {
       await expect(h.service.downloadExportPhoto(TOKEN, name, token)).rejects.toBeInstanceOf(BadRequestException);
     }
   });

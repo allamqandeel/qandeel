@@ -4,7 +4,7 @@
  *   { contents: [{ role: 'user', parts: [{ text, speechMetadata: { style } }] }],
  *     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice: 'en-us-cruz' } } } }
  *
- * `text` is the speech-only rendering of QANDEEL's own reply segment; `style` is one approved sentence (S-01 … S-06) and
+ * `text` is the speech-only rendering of ANDEEL's own reply segment; `style` is one approved sentence (S-01 … S-06) and
  * rides only in `speechMetadata`, never inside `text`. Nothing else is ever added: no user identifier, user recording,
  * user message, Memory, guidance, `labels`, `systemInstruction`, `tools`, `safetySettings`, `temperature`, `topP`,
  * `topK` or `candidateCount` (the 3.8 TTS models reject the sampling fields and require the others absent).

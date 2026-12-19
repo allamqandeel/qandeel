@@ -111,7 +111,7 @@ export interface LiveCallClientOptions {
   /** RECOVERY-01 Task 10: offer v4 (REPLY_RESUME) ahead of v3; only with `offerAttention` and an engine that can resume. */
   readonly offerReplyResume?: boolean;
   /**
-   * CTKL-01 (D-CTKL-05): the phone's IANA zone, sent additively in the upgrade's `X-Qandeel-Time-Zone` header (absent:
+   * CTKL-01 (D-CTKL-05): the phone's IANA zone, sent additively in the upgrade's `X-Andeel-Time-Zone` header (absent:
    * no header; a server that predates it ignores it). It only sets the clock of the call's grounded context.
    */
   readonly timeZone?: string;
@@ -293,7 +293,7 @@ export class LiveCallClient {
         ? [LIVE_CALL_PROTOCOL_V4, ...withAttention] : withAttention;
       socket = this.factory(this.options.url, withResume, {
         Authorization: `Bearer ${this.options.accessToken()}`,
-        ...(this.options.timeZone !== undefined ? { 'X-Qandeel-Time-Zone': this.options.timeZone } : {}),
+        ...(this.options.timeZone !== undefined ? { 'X-Andeel-Time-Zone': this.options.timeZone } : {}),
       });
     } catch {
       this.lost(0);

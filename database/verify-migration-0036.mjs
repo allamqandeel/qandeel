@@ -126,8 +126,8 @@ const COMPLETE_CANDIDATE = 'SELECT public.complete_post_response_candidate_provi
 const PERSIST = 'SELECT public.persist_post_response_hypothesis_generation_v1($1) ok';
 const EFFECT = 'SELECT * FROM public.post_response_intelligence_effects WHERE execution_id=$1 AND effect_key=$2';
 
-const AUDIT_FAULT = 'qandeel.lifecycle_audit_fault_target';
-const ORDER_GUARD = 'qandeel.lifecycle_completion_order_guard';
+const AUDIT_FAULT = 'andeel.lifecycle_audit_fault_target';
+const ORDER_GUARD = 'andeel.lifecycle_completion_order_guard';
 
 const userId = randomUUID();
 const otherUserId = randomUUID();

@@ -24,7 +24,7 @@
  * world's T-07 Return to World; without it the chip pans to the centre, as the fields do). The view decides nothing more.
  *
  * COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7): `guided` (the Session-bound Personal analysis only; off by
- * default, and off nothing changes) lets the knowledge QANDEEL has just committed guide the camera, calmly, through the
+ * default, and off nothing changes) lets the knowledge ANDEEL has just committed guide the camera, calmly, through the
  * owner's OWN canonical acts: the live director (`../camera-motion/live-director`) picks at most one move per delivery,
  * the owner's step / pan decides where the camera rests, and the stage then flies there along the guided path. The
  * person keeps the camera at every moment: every act of theirs (a drag or pinch from its first touch, a double tap, a
@@ -50,16 +50,16 @@ import { CosmosCanvas, type CosmosCanvasHandle, type GlassBox } from '../skia/Co
 import { cosmosProductCopy } from './copy';
 import { viewOf, type CosmosWorldOwner } from './owner-core';
 
-export const COSMOS_WORLD_VIEW_TEST_ID = 'qandeel-cosmos-world';
-export const COSMOS_BACK_TEST_ID = 'qandeel-cosmos-back';
-export const COSMOS_OVERVIEW_TEST_ID = 'qandeel-cosmos-overview';
-export const COSMOS_RAIL_TEST_ID = 'qandeel-cosmos-rail';
-export const COSMOS_REGISTER_TEST_ID = 'qandeel-cosmos-register';
+export const COSMOS_WORLD_VIEW_TEST_ID = 'andeel-cosmos-world';
+export const COSMOS_BACK_TEST_ID = 'andeel-cosmos-back';
+export const COSMOS_OVERVIEW_TEST_ID = 'andeel-cosmos-overview';
+export const COSMOS_RAIL_TEST_ID = 'andeel-cosmos-rail';
+export const COSMOS_REGISTER_TEST_ID = 'andeel-cosmos-register';
 /** F-SZR-02: the register's one sideways-scrolling row. */
-export const COSMOS_REGISTER_ROW_TEST_ID = 'qandeel-cosmos-register:row';
+export const COSMOS_REGISTER_ROW_TEST_ID = 'andeel-cosmos-register:row';
 /** §16 A-2: the slot under the Overview chip that holds the host's Return to World while Overview is on. */
-export const COSMOS_OVERVIEW_COMPANION_TEST_ID = 'qandeel-cosmos-overview-companion';
-export const COSMOS_NEAREST_TEST_ID = 'qandeel-cosmos-nearest';
+export const COSMOS_OVERVIEW_COMPANION_TEST_ID = 'andeel-cosmos-overview-companion';
+export const COSMOS_NEAREST_TEST_ID = 'andeel-cosmos-nearest';
 export { COSMOS_MARK_TEST_ID_INFIX, COSMOS_STEP_TEST_ID_SUFFIX } from '../skia/CosmosCanvas';
 /** One served relation's accessible name (S5-03C): `${testID}${COSMOS_RELATION_TEST_ID_INFIX}${relationId}`. */
 export const COSMOS_RELATION_TEST_ID_INFIX = ':relation:';

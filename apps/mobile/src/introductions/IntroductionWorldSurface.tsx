@@ -8,7 +8,7 @@
  *     answers; a World this person cannot see is one neutral "not available" (no oracle).
  *   - S6 / S7 / S9: ONE opening block with a 2px start-edge seam in the `primary` ink (the existing `selectedMarker` at
  *     its `markerThickness`) holding the name (IW-11 / IW-11b), the M-11 line, the fixed welcome (IW-22, client text,
- *     R-3) and the note (IW-23). No «قنديل» label: the welcome is the space's own text, not a QANDEEL message.
+ *     R-3) and the note (IW-23). No «قنديل» label: the welcome is the space's own text, not an ANDEEL message.
  *   - S8: the two humans' words in the Shared World's own bubbles (`SharedReadOnlyMaterial` / `SharedOwnMaterial`) and its
  *     composer (`SharedComposer`, IW-24 as its accessible name); the reader deletes their own words through the existing
  *     Shared owner deletion (R-5). When the opening scrolls away, the title moves into the header.
@@ -26,7 +26,7 @@
  *   - S15a / S15b: a failed send keeps its words as an unsent message with «إعادة المحاولة» (same command id), and never
  *     says the Introduction ended; IW-35 appears ONLY when the server itself answered the send with the ended state.
  *
- * QANDEEL never speaks here: no reply, weaving, analysis, Activity or Push (R-1, R-7).
+ * ANDEEL never speaks here: no reply, weaving, analysis, Activity or Push (R-1, R-7).
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, Keyboard, KeyboardAvoidingView, ScrollView, Text, View, findNodeHandle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -49,7 +49,7 @@ import { IntroductionSharingPanel } from './IntroductionSharingPanel';
 import { SuccessCompleted, SuccessProposal } from './IntroductionSuccessCard';
 import { proposalsCopy } from './proposals-copy';
 
-export const INTRODUCTION_WORLD_TEST_ID = 'qandeel-introduction-world';
+export const INTRODUCTION_WORLD_TEST_ID = 'andeel-introduction-world';
 const HEADER_MIN_HEIGHT = 48;
 const SHEET_RADIUS = 24;
 /** V-1: the opening's inner gap between the seam and its words, and between the name block and the welcome. */
@@ -173,12 +173,12 @@ export function IntroductionWorldSurface({ controller, worldId, language, insets
       paddingTop: insets.top, paddingStart: (writing === 'rtl' ? insets.right : insets.left) + 10, paddingEnd: (writing === 'rtl' ? insets.left : insets.right) + 10,
       minHeight: insets.top + HEADER_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', columnGap: 2,
     }}>
-      <Control palette={palette} language={language} accessibilityLabel={shared.back} onPress={back} testID="qandeel-introduction-back"
+      <Control palette={palette} language={language} accessibilityLabel={shared.back} onPress={back} testID="andeel-introduction-back"
         style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
         <Glyph name="back" color={palette.restInk} direction={writing} />
       </Control>
       {headerTitle === null ? <View style={{ flex: 1 }} /> : (
-        <Text testID="qandeel-introduction-title" accessibilityRole="header" accessibilityLanguage={language} numberOfLines={1}
+        <Text testID="andeel-introduction-title" accessibilityRole="header" accessibilityLanguage={language} numberOfLines={1}
           ref={confirmingEnd || status === 'CLOSED' ? onHeading : undefined}
           style={{ ...LOCAL_TYPE.header, color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
           {headerTitle}
@@ -186,14 +186,14 @@ export function IntroductionWorldSurface({ controller, worldId, language, insets
       )}
       {!confirmingEnd && status === 'ACTIVE' && sharing !== undefined && !completed ? (
         // PD-00 (D-12, P0): the one sharing action, in the same quiet text style as IW-26.
-        <Control palette={palette} language={language} accessibilityLabel={introductionSharingCopy(language).sharingAction} onPress={() => setSharingOpen(true)} testID="qandeel-introduction-sharing"
+        <Control palette={palette} language={language} accessibilityLabel={introductionSharingCopy(language).sharingAction} onPress={() => setSharingOpen(true)} testID="andeel-introduction-sharing"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 8, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{introductionSharingCopy(language).sharingAction}</Text>
         </Control>
       ) : null}
       {!confirmingEnd && status === 'ACTIVE' && !completed ? (
         // IW-26: beside Back (D4), with the sharing action (D-12).
-        <Control palette={palette} language={language} accessibilityLabel={copy.endAction} onPress={() => setConfirmingEnd(true)} testID="qandeel-introduction-end"
+        <Control palette={palette} language={language} accessibilityLabel={copy.endAction} onPress={() => setConfirmingEnd(true)} testID="andeel-introduction-end"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 8, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.endAction}</Text>
         </Control>
@@ -214,36 +214,36 @@ export function IntroductionWorldSurface({ controller, worldId, language, insets
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingLeft: insets.left, paddingRight: insets.right }}>
         <EndConfirmation ctx={ctx} copy={copy} view={view} />
         <View style={{ flexGrow: 1 }} />
-        <View testID="qandeel-introduction-end-sheet"
+        <View testID="andeel-introduction-end-sheet"
           style={{ backgroundColor: palette.field, borderTopStartRadius: SHEET_RADIUS, borderTopEndRadius: SHEET_RADIUS, paddingTop: 14, paddingBottom: insets.bottom + 16, marginTop: 16,
             opacity: ending ? BUSY_OPACITY : 1 }}>
           <Action ctx={sheetCtx} primary disabled={ending} label={view.end === 'FAILED' ? shared.retry : copy.endConfirm}
             onPress={() => void controller.endIntroduction().then((kind) => { if (kind !== null && kind !== 'FAILED' && kind !== 'OFFLINE' && kind !== 'INVALID') setConfirmingEnd(false); })}
-            testID="qandeel-introduction-end-confirm" />
-          <Action ctx={sheetCtx} disabled={ending} label={shared.back} onPress={() => setConfirmingEnd(false)} testID="qandeel-introduction-end-cancel" />
+            testID="andeel-introduction-end-confirm" />
+          <Action ctx={sheetCtx} disabled={ending} label={shared.back} onPress={() => setConfirmingEnd(false)} testID="andeel-introduction-end-cancel" />
         </View>
       </ScrollView>
-    </>, 'qandeel-introduction-end-screen');
+    </>, 'andeel-introduction-end-screen');
   }
 
   if (completed && sharing !== undefined) {
     // P12 — SUCCESS completed: the same World continues as a Shared World, opened in the existing screen.
-    return frame(<>{header}<SuccessCompleted ctx={ctx} onOpen={onOpenSharedWorld === undefined ? undefined : () => onOpenSharedWorld(worldId)} /></>, 'qandeel-introduction-continued');
+    return frame(<>{header}<SuccessCompleted ctx={ctx} onOpen={onOpenSharedWorld === undefined ? undefined : () => onOpenSharedWorld(worldId)} /></>, 'andeel-introduction-continued');
   }
 
   if (!authorized) {
     // S13 / S14: the way back and nothing of the World.
     const body = status === 'LOADING' ? (
-      <View testID="qandeel-introduction-loading" accessible accessibilityLabel={shared.opening} accessibilityState={{ busy: true }} style={{ paddingTop: 24 }}>
+      <View testID="andeel-introduction-loading" accessible accessibilityLabel={shared.opening} accessibilityState={{ busy: true }} style={{ paddingTop: 24 }}>
         <Para ctx={ctx} text={shared.opening} role="supporting" color={palette.secondary} />
       </View>
     ) : (
-      <View testID={status === 'UNAVAILABLE' ? 'qandeel-introduction-unavailable' : 'qandeel-introduction-failed'} accessibilityLiveRegion="polite" style={{ paddingTop: 30 }}>
+      <View testID={status === 'UNAVAILABLE' ? 'andeel-introduction-unavailable' : 'andeel-introduction-failed'} accessibilityLiveRegion="polite" style={{ paddingTop: 30 }}>
         <Para ctx={ctx} text={status === 'UNAVAILABLE' ? shared.worldUnavailable : shared.actionUnavailable} color={palette.error} />
-        <Action ctx={ctx} label={shared.retry} onPress={() => controller.reload()} testID="qandeel-introduction-retry" />
+        <Action ctx={ctx} label={shared.retry} onPress={() => controller.reload()} testID="andeel-introduction-retry" />
       </View>
     );
-    return frame(<>{header}{body}</>, status === 'LOADING' ? 'qandeel-introduction-resolving' : 'qandeel-introduction-denied');
+    return frame(<>{header}{body}</>, status === 'LOADING' ? 'andeel-introduction-resolving' : 'andeel-introduction-denied');
   }
 
   const closed = status === 'CLOSED';
@@ -265,7 +265,7 @@ export function IntroductionWorldSurface({ controller, worldId, language, insets
     // As in the Shared World: `padding` on both platforms, so the composer stays above the keyboard.
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       {header}
-      <ScrollView ref={scroll} testID="qandeel-introduction-body" keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={64}
+      <ScrollView ref={scroll} testID="andeel-introduction-body" keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={64}
         onContentSizeChange={followNewest}
         contentContainerStyle={{ paddingBottom: 16, paddingLeft: insets.left, paddingRight: insets.right }}>
         {closed ? null : (
@@ -279,7 +279,7 @@ export function IntroductionWorldSurface({ controller, worldId, language, insets
         <Thread controller={controller} view={view!} ctx={ctx} copy={copy} otherName={otherName} />
       </ScrollView>
       {closed ? (
-        <View testID="qandeel-introduction-closed-banner" accessible accessibilityLanguage={language} accessibilityLiveRegion="polite"
+        <View testID="andeel-introduction-closed-banner" accessible accessibilityLanguage={language} accessibilityLiveRegion="polite"
           style={{ marginStart: ROW_START, marginEnd: ROW_END, paddingTop: 0, paddingBottom: insets.bottom + 18 }}>
           <View style={{ height: 1, marginBottom: 12, backgroundColor: palette.tertiary, opacity: HAIRLINE_OPACITY }} />
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.closedBanner}</Text>
@@ -289,7 +289,7 @@ export function IntroductionWorldSurface({ controller, worldId, language, insets
           sending={view!.pending !== null} maxLength={INTRODUCTION_MESSAGE_MAX_LENGTH} onSend={(draft) => controller.send(draft)} />
       )}
     </KeyboardAvoidingView>,
-    closed ? 'qandeel-introduction-closed' : 'qandeel-introduction-active',
+    closed ? 'andeel-introduction-closed' : 'andeel-introduction-active',
   );
 }
 
@@ -298,17 +298,17 @@ function Opening({ ctx, copy, title }: { readonly ctx: PartContext; readonly cop
   const { palette, language, writing, onHeading } = ctx;
   return (
     <>
-      <View testID="qandeel-introduction-opening"
+      <View testID="andeel-introduction-opening"
         style={{ marginStart: ROW_START, marginEnd: ROW_END, marginTop: 6, marginBottom: 4, paddingVertical: 6, paddingStart: SEAM_GAP,
           borderStartWidth: palette.markerThickness, borderStartColor: palette.selectedMarker }}>
-        <Text ref={onHeading} testID="qandeel-introduction-opening-title" accessibilityRole="header" accessibilityLanguage={language}
+        <Text ref={onHeading} testID="andeel-introduction-opening-title" accessibilityRole="header" accessibilityLanguage={language}
           style={{ ...LOCAL_TYPE.question, color: palette.primary, writingDirection: writing }}>{title}</Text>
-        <Text testID="qandeel-introduction-both-agreed" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.bothAgreed}</Text>
+        <Text testID="andeel-introduction-both-agreed" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.bothAgreed}</Text>
         <View style={{ height: OPENING_GAP }} />
-        <Text testID="qandeel-introduction-welcome" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.welcome}</Text>
-        <Text testID="qandeel-introduction-note" style={{ ...typeStyle('supporting'), color: palette.secondary, marginTop: 6, writingDirection: writing }}>{copy.note}</Text>
+        <Text testID="andeel-introduction-welcome" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.welcome}</Text>
+        <Text testID="andeel-introduction-note" style={{ ...typeStyle('supporting'), color: palette.secondary, marginTop: 6, writingDirection: writing }}>{copy.note}</Text>
       </View>
-      <View testID="qandeel-introduction-hairline" style={{ height: 1, marginTop: 14, marginBottom: 4, marginStart: ROW_START, marginEnd: ROW_END, backgroundColor: palette.tertiary, opacity: HAIRLINE_OPACITY }} />
+      <View testID="andeel-introduction-hairline" style={{ height: 1, marginTop: 14, marginBottom: 4, marginStart: ROW_START, marginEnd: ROW_END, backgroundColor: palette.tertiary, opacity: HAIRLINE_OPACITY }} />
     </>
   );
 }
@@ -337,18 +337,18 @@ function Thread({ controller, view, ctx, copy, otherName }: {
     if (notice !== null) AccessibilityInfo.announceForAccessibility(notice);
   }, [notice]);
   return (
-    <View testID="qandeel-introduction-thread" style={{ paddingTop: 8 }}>
-      <View testID="qandeel-introduction-notice" accessibilityLiveRegion="polite" style={{ marginHorizontal: ROW_START }}>
+    <View testID="andeel-introduction-thread" style={{ paddingTop: 8 }}>
+      <View testID="andeel-introduction-notice" accessibilityLiveRegion="polite" style={{ marginHorizontal: ROW_START }}>
         {notice === null ? null : (
           <Text style={{ ...typeStyle('supporting'), color: view.notice === 'DELETED' || view.notice === 'ALREADY_ENDED' ? palette.secondary : palette.error,
             paddingTop: 10, writingDirection: writing }}>{notice}</Text>
         )}
-        {view.notice === 'LOAD_FAILED' ? <Action ctx={ctx} label={sharedCopy(language).retry} onPress={() => controller.reload()} testID="qandeel-introduction-reload" inline /> : null}
+        {view.notice === 'LOAD_FAILED' ? <Action ctx={ctx} label={sharedCopy(language).retry} onPress={() => controller.reload()} testID="andeel-introduction-reload" inline /> : null}
       </View>
       {view.hasOlder ? (
         // Older words are read one bounded page at a time, and only when the reader asks.
         <Control palette={palette} language={language} accessibilityLabel={conversation.olderMessages} accessibilityState={{ busy: view.loadingOlder, disabled: view.loadingOlder }}
-          onPress={() => controller.loadOlder()} testID="qandeel-introduction-older"
+          onPress={() => controller.loadOlder()} testID="andeel-introduction-older"
           style={{ alignSelf: 'center', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', opacity: view.loadingOlder ? BUSY_OPACITY : 1 }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{conversation.olderMessages}</Text>
         </Control>
@@ -380,27 +380,27 @@ function Pending({ ctx, copy, pending, onRetry }: {
   const material: SharedMaterial = { materialId: 'pending', producer: 'SELF', authorName: null, text: pending.text, establishedAt: '', canDelete: false };
   const failed = pending.status === 'FAILED' || pending.status === 'OFFLINE';
   return (
-    <View testID={`qandeel-introduction-pending-${pending.status.toLowerCase()}`} accessibilityLiveRegion="polite">
+    <View testID={`andeel-introduction-pending-${pending.status.toLowerCase()}`} accessibilityLiveRegion="polite">
       <View style={{ opacity: BUSY_OPACITY }}>
         <SharedReadOnlyMaterial material={material} language={language} palette={palette} />
       </View>
       {pending.status === 'ENDED' ? (
         // IW-35 — only on the server's own ended answer for this member's own World.
-        <Text testID="qandeel-introduction-send-ended" style={{ ...typeStyle('supporting'), color: palette.error, marginTop: 4, marginHorizontal: ROW_START - 8, writingDirection: writing }}>
+        <Text testID="andeel-introduction-send-ended" style={{ ...typeStyle('supporting'), color: palette.error, marginTop: 4, marginHorizontal: ROW_START - 8, writingDirection: writing }}>
           {copy.sendEnded}
         </Text>
       ) : null}
       {failed ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, marginHorizontal: ROW_START - 8, marginTop: 4 }}>
-          <Text testID="qandeel-introduction-send-failed" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>{conversation.sendRefused}</Text>
-          <Control palette={palette} language={language} accessibilityLabel={conversation.retry} onPress={onRetry} testID="qandeel-introduction-send-retry"
+          <Text testID="andeel-introduction-send-failed" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>{conversation.sendRefused}</Text>
+          <Control palette={palette} language={language} accessibilityLabel={conversation.retry} onPress={onRetry} testID="andeel-introduction-send-retry"
             style={{ minHeight: MIN_TARGET, paddingHorizontal: 8, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('supporting'), color: palette.primary, writingDirection: writing }}>{conversation.retry}</Text>
           </Control>
         </View>
       ) : null}
       {pending.status === 'OFFLINE' ? (
-        <Text testID="qandeel-introduction-offline" style={{ ...typeStyle('supporting'), color: palette.error, marginTop: 12, marginHorizontal: ROW_START - 8, writingDirection: writing }}>
+        <Text testID="andeel-introduction-offline" style={{ ...typeStyle('supporting'), color: palette.error, marginTop: 12, marginHorizontal: ROW_START - 8, writingDirection: writing }}>
           {proposalsCopy(language).offline}
         </Text>
       ) : null}
@@ -412,13 +412,13 @@ function Pending({ ctx, copy, pending, onRetry }: {
 function EndConfirmation({ ctx, copy, view }: { readonly ctx: PartContext; readonly copy: IntroductionWorldCopy; readonly view: IntroductionWorldView }) {
   const { palette, language } = ctx;
   return (
-    <View testID="qandeel-introduction-end-confirmation" style={{ paddingTop: 8 }}>
+    <View testID="andeel-introduction-end-confirmation" style={{ paddingTop: 8 }}>
       <Para ctx={ctx} text={copy.endStops} />
       <Para ctx={ctx} text={copy.endNoReason} />
       <Para ctx={ctx} text={copy.endNoResume} />
-      <View accessibilityLiveRegion="polite" testID="qandeel-introduction-end-status">
-        {view.end === 'RUNNING' ? <Para ctx={ctx} text={copy.ending} role="supporting" color={palette.secondary} testID="qandeel-introduction-ending" /> : null}
-        {view.end === 'FAILED' ? <Para ctx={ctx} text={sharedCopy(language).actionUnavailable} color={palette.error} testID="qandeel-introduction-end-failed" /> : null}
+      <View accessibilityLiveRegion="polite" testID="andeel-introduction-end-status">
+        {view.end === 'RUNNING' ? <Para ctx={ctx} text={copy.ending} role="supporting" color={palette.secondary} testID="andeel-introduction-ending" /> : null}
+        {view.end === 'FAILED' ? <Para ctx={ctx} text={sharedCopy(language).actionUnavailable} color={palette.error} testID="andeel-introduction-end-failed" /> : null}
       </View>
     </View>
   );

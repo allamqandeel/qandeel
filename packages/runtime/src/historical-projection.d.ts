@@ -64,7 +64,7 @@ export interface DisclosedHome {
  * count, never a fabricated group.
  *
  * INTEL-RECOVERY-01 (C1, the Product Owner's completion round, 2026-12-02; supersedes D-3's "never an AI-crafted title"):
- * `QANDEEL_NAME` is the name QANDEEL's own establishing judgement gave the topic from what it understood (at most 60
+ * `QANDEEL_NAME` is the name ANDEEL's own establishing judgement gave the topic from what it understood (at most 60
  * characters, in the person's language). It ranks below the person's alias - a rename always wins - and above their
  * grounding wording; in Replay it is shown only from the position the topic was established at.
  */
@@ -105,7 +105,7 @@ export interface DisclosedLiveFocusAtTc {
 }
 
 /**
- * MAP-RECOVERY-01 FIX-2 (migration 0211): how QANDEEL understood two of the person's topics to be related, as known at
+ * MAP-RECOVERY-01 FIX-2 (migration 0211): how ANDEEL understood two of the person's topics to be related, as known at
  * the read's position (the latest understanding of the pair then; a withdrawn one is absent). The pair is in its stored
  * orientation (`a` < `b`) and `kind` is read from `a`'s side: `a` is PART_OF `b`, `a` CONTAINS `b`, or they are RELATED.
  * Both are topics this read discloses; nothing is inferred from nearness, and nothing here is a score.
@@ -210,7 +210,7 @@ export interface DisclosedSubjectGrounding {
  * Reading merely because it exists.
  *
  * COSMOS E-2 (migration 0200; PG-02 / INTEL-TM-01): the Personal projection discloses a Reading's own words exactly
- * when QANDEEL may rely on it. `evidenceChange` is the server's reliance of the Hypothesis row whose words are served;
+ * when ANDEEL may rely on it. `evidenceChange` is the server's reliance of the Hypothesis row whose words are served;
  * when it is not `NONE` the server withholds them (`statement` null, `assumptions` and `disconfirmingConditions`
  * empty) and a client never recomputes or infers it.
  */
@@ -219,7 +219,7 @@ export type DisclosedReadingEvidenceChange = 'NONE' | 'REVIEW_PENDING' | 'NO_REM
 /**
  * SEMANTIC-ZOOM-RICHNESS-01 (migration 0212; controlled amendment H-1): the five questions a Replay moment answers
  * separately for each Reading, as the server decided them. Never recomputed or inferred by a client.
- *   relianceAtTc        did QANDEEL rely on it at the moment's TC (UNKNOWN exactly when the record is unavailable)
+ *   relianceAtTc        did ANDEEL rely on it at the moment's TC (UNKNOWN exactly when the record is unavailable)
  *   evidenceRecordAtTc  is the evidence record for TC available (the PRE_GATE / UNPOSITIONED split is metadata only)
  *   presentRestriction  a genuine present-binding restriction: a supporting Material the person has since withdrawn
  * The words are present exactly when relianceAtTc is RELIED or UNKNOWN and presentRestriction is NONE (H-2).

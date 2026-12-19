@@ -25,7 +25,7 @@
 //     signed-out launch requirement is UNRESOLVED and fails closed;
 //   * PART A installs no writer, so no application role can reach any of it;
 //   * forward safety: a later reviewed semantic placement table, public
-//     discussion, Public QANDEEL producer, vitality and search projection,
+//     discussion, Public ANDEEL producer, vitality and search projection,
 //     Replay source adapter, owner-deletion writer, PUBLISHED transition, launch
 //     gate, additive column, index and audit trigger are created for real inside
 //     a rolled-back SAVEPOINT and this verifier still passes - then every

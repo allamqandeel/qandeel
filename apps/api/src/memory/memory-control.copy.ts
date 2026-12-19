@@ -1,4 +1,4 @@
-// W3-MEGA-M (E2E-D-13) — what QANDEEL says for a conversational Memory command.
+// W3-MEGA-M (E2E-D-13) — what ANDEEL says for a conversational Memory command.
 //
 // Deterministic, like the Safety gate's responses: the words are chosen from the outcome the database COMMITS, so a
 // reply can never claim a change that did not happen. They quote the remembered words themselves and never show an

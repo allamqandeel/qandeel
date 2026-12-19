@@ -6,7 +6,7 @@
 import * as cognitionGate from '../cognition/cognition-gate.service';
 import { CognitionGateService, replyKnowledgeTopics, type ReplyKnowledgeGate } from '../cognition/cognition-gate.service';
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
-import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
@@ -38,7 +38,7 @@ const memory = (id: string, content: string): MemoryRecord => ({
 const reading = {
   coverageState: 'AVAILABLE' as const,
   context: {
-    contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 1,
+    contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 1,
     includedHypothesisCount: 1, truncated: false,
     hypotheses: [{ statement: READING_TEXT, type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'SYSTEM_GENERATED' as const,
       status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0,

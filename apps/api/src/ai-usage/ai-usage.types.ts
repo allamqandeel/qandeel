@@ -20,7 +20,7 @@ export const AI_PROVIDER_OPERATION = {
 } as const satisfies Record<AiProvider, string>;
 export type AiProviderOperation = typeof AI_PROVIDER_OPERATION[AiProvider];
 
-/** Which QANDEEL capability spent the call. One family per production provider path (the census, §20). */
+/** Which ANDEEL capability spent the call. One family per production provider path (the census, §20). */
 export const AI_FEATURE_FAMILIES = [
   'CONVERSATION_REPLY',
   'CU_SEGMENTATION',
@@ -41,8 +41,8 @@ export const AI_FEATURE_FAMILIES = [
   'SHARED_DISCLOSURE_JUDGE',
   // S8A-05 CP3 (migration 0181): the Public semantic interpretation, paid by the publisher who asked.
   'PUBLIC_SEMANTIC_INTERPRETATION',
-  // S8A-05 CP4 (migration 0182): the Public QANDEEL reply, paid by the human who invoked @qandeel.
-  'PUBLIC_QANDEEL_REPLY',
+  // S8A-05 CP4 (migration 0182): the Public ANDEEL reply, paid by the human who invoked @qandeel.
+  'PUBLIC_ANDEEL_REPLY',
   // INTEL-LIVE-01 CP1 (migration 0204): the live call's in-speech attention evaluations, paid by the person speaking.
   'LIVE_ATTENTION_EVALUATION',
 ] as const;
@@ -209,7 +209,7 @@ export const AI_VOICE_COMPLETE_USAGE_KINDS: Readonly<Record<AiVoiceOperation, re
 };
 
 /**
- * D-2: where a settled quantity came from. GATEWAY_MEASURED is what QANDEEL's gateway measured of the audio it streamed;
+ * D-2: where a settled quantity came from. GATEWAY_MEASURED is what ANDEEL's gateway measured of the audio it streamed;
  * it is never evidence that the provider billed the same quantity, is never presented as provider usage, and is
  * admitted only for the two Speechmatics operations. Every reader keeps the two apart.
  */

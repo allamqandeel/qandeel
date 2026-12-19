@@ -13,10 +13,10 @@ const openBody = () => JSON.stringify(PLAYER_WIRE.steps.open.request.body);
 
 describe('S7-05 proof world', () => {
   it('reads its scenario from the launch link alone, and anything else is the plain journey', () => {
-    expect(s705ProofScenario('qandeel://s705-proof/faults')).toBe('faults');
-    expect(s705ProofScenario('qandeel://s705-proof/revoked')).toBe('revoked');
-    expect(s705ProofScenario('qandeel://s705-proof/journey')).toBe('journey');
-    expect(s705ProofScenario('qandeel://s705-proof/anything')).toBe('journey');
+    expect(s705ProofScenario('andeel://s705-proof/faults')).toBe('faults');
+    expect(s705ProofScenario('andeel://s705-proof/revoked')).toBe('revoked');
+    expect(s705ProofScenario('andeel://s705-proof/journey')).toBe('journey');
+    expect(s705ProofScenario('andeel://s705-proof/anything')).toBe('journey');
     expect(s705ProofScenario(null)).toBe('journey');
   });
 

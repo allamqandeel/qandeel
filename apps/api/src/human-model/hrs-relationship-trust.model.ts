@@ -15,7 +15,7 @@ import type { HimCalculationModel,HimMetricCalculationInput,HimMetricCalculation
 // or its absence, hrs.communication, hrs.repair, hrs.emotional-safety,
 // physical safety, an abuse-risk assessment, a truth detector, proof of
 // objective trustworthiness, a prediction the person will act well,
-// provider/model or QANDEEL/SENA trust, epistemic Confidence Runtime,
+// provider/model or ANDEEL/SENA trust, epistemic Confidence Runtime,
 // self-confidence, or a clinical diagnosis - direct structured self-report
 // only. A user may trust someone's follow-through without feeling
 // emotionally safe with them, communicate well without trusting important

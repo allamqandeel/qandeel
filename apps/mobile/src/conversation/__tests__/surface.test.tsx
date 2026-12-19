@@ -5,7 +5,7 @@
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { AccessibilityInfo, FlatList, StyleSheet } from 'react-native';
 
-import { QANDEEL_INITIALS, SPEAKER_TONES } from '../../attribution';
+import { ANDEEL_INITIALS, SPEAKER_TONES } from '../../attribution';
 import { ConversationSurface, MAX_PENDING_SUBMISSIONS, conversationCopy, createConversationController, type ConversationController, type ConversationSelectionMark } from '..';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { CANONICAL_VISUAL } from '../visual/canonical-visual.generated';
@@ -66,34 +66,34 @@ const texts = (root: unknown) =>
   walk(root).filter((node) => node.type === 'Text').map((node) => ({ node, text: (node.children ?? []).filter((c) => typeof c === 'string').join('') }));
 
 async function type(view: RenderResult, text: string) {
-  await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), text);
+  await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), text);
 }
 
 describe('W1A-01 — speaker sides follow the reader’s language; ANDEEL takes the other edge', () => {
   it('Arabic: the reader’s committed turn is on the RIGHT, bleeding to the edge; ANDEEL is on the LEFT', async () => {
     const { view, controller } = await mounted('ar');
     const [first] = controller.getState().exchanges;
-    const utterance = style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`));
+    const utterance = style(view.getByTestId(`andeel-utterance-${first.userTurn.id}`));
     expect(utterance.alignSelf).toBe('flex-end');
     expect(utterance.marginRight).toBe(-24);
     expect(utterance.borderTopLeftRadius).toBe(18);
-    const reply = style(view.getByTestId(`qandeel-reply-${first.reply!.id}`));
+    const reply = style(view.getByTestId(`andeel-reply-${first.reply!.id}`));
     expect(reply.alignSelf).toBe('flex-start');
   });
 
   it('English: the reader’s committed turn is on the LEFT; ANDEEL is on the RIGHT', async () => {
     const { view, controller } = await mounted('en');
     const [first] = controller.getState().exchanges;
-    const utterance = style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`));
+    const utterance = style(view.getByTestId(`andeel-utterance-${first.userTurn.id}`));
     expect(utterance.alignSelf).toBe('flex-start');
     expect(utterance.marginLeft).toBe(-24);
     expect(utterance.borderTopRightRadius).toBe(18);
-    expect(style(view.getByTestId(`qandeel-reply-${first.reply!.id}`)).alignSelf).toBe('flex-end');
+    expect(style(view.getByTestId(`andeel-reply-${first.reply!.id}`)).alignSelf).toBe('flex-end');
   });
 
   it('the surface is an explicit left-to-right frame, so the platform’s global direction cannot move a side', async () => {
     const { view } = await mounted('ar');
-    expect(style(view.getByTestId('qandeel-conversation')).direction).toBe('ltr');
+    expect(style(view.getByTestId('andeel-conversation')).direction).toBe('ltr');
   });
 });
 
@@ -102,7 +102,7 @@ describe('W1A-01 — paragraph direction is independent of the speaker', () => {
     // First-strong would read the first paragraph as left-to-right; its majority is Arabic.
     const mixed = exchange('fixture: Q3 numbers لسه ما وصلتش لحد دلوقتي\nfixture: The report is ready');
     const { view } = await mounted('ar', [mixed]);
-    const slab = byTestId(view, `qandeel-utterance-${mixed.userTurn.id}`);
+    const slab = byTestId(view, `andeel-utterance-${mixed.userTurn.id}`);
     const [arabic, english] = texts(slab).map(({ node }) => style(node));
     expect(arabic).toMatchObject({ textAlign: 'right', writingDirection: 'rtl' });
     expect(english).toMatchObject({ textAlign: 'left', writingDirection: 'ltr' });
@@ -113,9 +113,9 @@ describe('W1A-01 — paragraph direction is independent of the speaker', () => {
   it('an English turn in an English reader’s conversation is left-to-right, and an Arabic reply in it is right-to-left', async () => {
     const turn = exchange('fixture: hello', { reply: 'أهلا بيك fixture' });
     const { view } = await mounted('en', [turn]);
-    const reply = byTestId(view, `qandeel-reply-${turn.reply!.id}`);
-    // COSMOS-FINAL-01 E-1: QANDEEL's badge stands before its words; the paragraph is the words themselves.
-    const { node: paragraph } = texts(reply).find(({ text }) => text !== QANDEEL_INITIALS)!;
+    const reply = byTestId(view, `andeel-reply-${turn.reply!.id}`);
+    // COSMOS-FINAL-01 E-1: ANDEEL's badge stands before its words; the paragraph is the words themselves.
+    const { node: paragraph } = texts(reply).find(({ text }) => text !== ANDEEL_INITIALS)!;
     expect(style(paragraph)).toMatchObject({ textAlign: 'right', writingDirection: 'rtl' });
     expect(style(reply).alignSelf).toBe('flex-end');
   });
@@ -125,10 +125,10 @@ describe('W1A-01 — the frozen roles: UTTERANCE is the committed turn, FIELD is
   it('the committed turn and the composer paint their canonical roles; ANDEEL paints no surface; the World is the ground', async () => {
     const { view, controller } = await mounted('ar');
     const [first] = controller.getState().exchanges;
-    expect(style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`)).backgroundColor).toBe(PALETTE.utterance);
-    expect(style(view.getByTestId('qandeel-conversation-composer')).backgroundColor).toBe(PALETTE.field);
-    expect(style(view.getByTestId(`qandeel-reply-${first.reply!.id}`)).backgroundColor).toBeUndefined();
-    expect(style(view.getByTestId('qandeel-conversation')).backgroundColor).toBe(PALETTE.world);
+    expect(style(view.getByTestId(`andeel-utterance-${first.userTurn.id}`)).backgroundColor).toBe(PALETTE.utterance);
+    expect(style(view.getByTestId('andeel-conversation-composer')).backgroundColor).toBe(PALETTE.field);
+    expect(style(view.getByTestId(`andeel-reply-${first.reply!.id}`)).backgroundColor).toBeUndefined();
+    expect(style(view.getByTestId('andeel-conversation')).backgroundColor).toBe(PALETTE.world);
     // The roles resolve through their canonical routes, never a copied literal.
     expect(PALETTE.routes.utterance.startsWith('qandeel.role.utterance.fill')).toBe(true);
     expect(PALETTE.routes.field.startsWith('qandeel.role.field.fill')).toBe(true);
@@ -137,7 +137,7 @@ describe('W1A-01 — the frozen roles: UTTERANCE is the committed turn, FIELD is
   it('text is set in the Estedad v8.5 static faces at the refined E3 roles, with no letter-spacing and no synthetic weight', async () => {
     const { view, controller } = await mounted('ar');
     const [first] = controller.getState().exchanges;
-    const [{ node: paragraph }] = texts(byTestId(view, `qandeel-utterance-${first.userTurn.id}`));
+    const [{ node: paragraph }] = texts(byTestId(view, `andeel-utterance-${first.userTurn.id}`));
     // UI-POLISH-01 RE-ANCHOR (Product Owner, 2026-11-16, "App-Wide Typography & Premium UI Refinement"). The original
     // protection was that a paragraph is the E3 body role in the Regular face (17 / 30) and the door is the action role in
     // the Medium face (14 / 23). It still holds: the same roles, the same faces, read through `typeStyle`, now at the
@@ -155,12 +155,12 @@ describe('W1A-01 — accessible names are the approved ones', () => {
     const copy = conversationCopy(language);
     const { view, controller } = await mounted(language);
     const [first] = controller.getState().exchanges;
-    expect(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`).props.accessibilityLabel).toBe(copy.userTurnName(first.userTurn.content));
-    expect(view.getByTestId(`qandeel-reply-${first.reply!.id}`).props.accessibilityLabel).toBe(copy.replyTurnName(first.reply!.content));
-    const input = view.getByTestId('qandeel-conversation-input');
+    expect(view.getByTestId(`andeel-utterance-${first.userTurn.id}`).props.accessibilityLabel).toBe(copy.userTurnName(first.userTurn.content));
+    expect(view.getByTestId(`andeel-reply-${first.reply!.id}`).props.accessibilityLabel).toBe(copy.replyTurnName(first.reply!.content));
+    const input = view.getByTestId('andeel-conversation-input');
     expect(input.props.accessibilityLabel).toBe(copy.composerName);
     expect(input.props.placeholder).toBe(copy.composerPlaceholder);
-    const door = view.getByTestId('qandeel-depth-to-analysis');
+    const door = view.getByTestId('andeel-depth-to-analysis');
     expect(door.props.accessibilityLabel).toBe(copy.doorName);
     expect(door.props.accessibilityRole).toBe('button');
   });
@@ -189,13 +189,13 @@ describe('W1A-01 — accessible names are the approved ones', () => {
 describe('W1A-01 — the send flow as the Product Owner approved it', () => {
   it('Send is ABSENT without words, present with them, and is the only way to send', async () => {
     const { view, transport } = await mounted('ar', []);
-    expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-send')).toBeNull();
     await type(view, '   ');
-    expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-send')).toBeNull();
     await type(view, 'fixture: مرحبا');
-    const send = view.getByTestId('qandeel-conversation-send');
+    const send = view.getByTestId('andeel-conversation-send');
     expect(send.props.accessibilityLabel).toBe('إرسال');
-    const input = view.getByTestId('qandeel-conversation-input');
+    const input = view.getByTestId('andeel-conversation-input');
     // Enter is a new line; submitting from the keyboard is not a second send path.
     expect(input.props.multiline).toBe(true);
     expect(input.props.submitBehavior).toBe('newline');
@@ -210,24 +210,24 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
   it('after Send the composer is free at once, the words stand as a PROVISIONAL message with the waiting line, and become an utterance only when confirmed', async () => {
     const { view, controller, transport } = await mounted('ar', []);
     await type(view, 'fixture: مرحبا');
-    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    await fireEvent.press(view.getByTestId('andeel-conversation-send'));
 
-    const input = view.getByTestId('qandeel-conversation-input');
+    const input = view.getByTestId('andeel-conversation-input');
     expect(input.props.value).toBe('');
     expect(input.props.editable).toBe(true);
     // No words in the composer, so no Send (the rule of the FIELD is unchanged).
-    expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-awaiting').props.children).toBe('في انتظار رد أنديل');
-    expect(view.queryAllByTestId(/^qandeel-utterance-/u)).toHaveLength(0);
-    const provisional = view.getByTestId('qandeel-provisional-key-1');
-    expect(texts(byTestId(view, 'qandeel-provisional-key-1')).map(({ text }) => text).join('')).toContain('fixture: مرحبا');
+    expect(view.queryByTestId('andeel-conversation-send')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-awaiting').props.children).toBe('في انتظار رد أنديل');
+    expect(view.queryAllByTestId(/^andeel-utterance-/u)).toHaveLength(0);
+    const provisional = view.getByTestId('andeel-provisional-key-1');
+    expect(texts(byTestId(view, 'andeel-provisional-key-1')).map(({ text }) => text).join('')).toContain('fixture: مرحبا');
     // On the reader's edge, but not the committed role: no fill, an outline, the secondary ink; busy to a screen reader.
     expect(style(provisional)).toMatchObject({ alignSelf: 'flex-end', marginRight: -24, borderWidth: 1, borderColor: PALETTE.tertiary });
     expect(style(provisional).backgroundColor).toBeUndefined();
     expect(provisional.props.accessibilityLabel).toBe(conversationCopy('ar').userTurnName('fixture: مرحبا'));
     expect(provisional.props.accessibilityHint).toBe('في انتظار رد أنديل');
     expect(provisional.props.accessibilityState).toEqual({ busy: true });
-    const [{ node: words }] = texts(byTestId(view, 'qandeel-provisional-key-1')).filter(({ text }) => text.includes('fixture:'));
+    const [{ node: words }] = texts(byTestId(view, 'andeel-provisional-key-1')).filter(({ text }) => text.includes('fixture:'));
     expect(style(words).color).toBe(PALETTE.secondary);
 
     const confirmed = exchange('fixture: مرحبا', { key: 'key-1' });
@@ -235,11 +235,11 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
       transport.answerSubmit({ kind: 'ANSWERED', exchange: confirmed });
       await flush();
     });
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
-    expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(true);
-    expect(view.getByTestId(`qandeel-utterance-${confirmed.userTurn.id}`)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-conversation-awaiting')).toBeNull();
-    expect(view.queryByTestId('qandeel-provisional-key-1')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('');
+    expect(view.getByTestId('andeel-conversation-input').props.editable).toBe(true);
+    expect(view.getByTestId(`andeel-utterance-${confirmed.userTurn.id}`)).toBeTruthy();
+    expect(view.queryByTestId('andeel-conversation-awaiting')).toBeNull();
+    expect(view.queryByTestId('andeel-provisional-key-1')).toBeNull();
     expect(controller.getState().exchanges).toHaveLength(1);
   });
 
@@ -248,22 +248,22 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     const { view, transport } = await mounted('en', []);
     announce.mockClear(); // the platform mock is shared by the suite: only this test's announcements are counted
     await type(view, 'fixture: first');
-    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    await fireEvent.press(view.getByTestId('andeel-conversation-send'));
     expect(announce.mock.calls).toEqual([["Waiting for ANDEEL's reply"]]);
 
     // Typing while the reply is awaited: kept, editable, Send present - and nothing is announced per keystroke.
     for (const typed of ['f', 'fi', 'fixture: second']) await type(view, typed);
-    const input = view.getByTestId('qandeel-conversation-input');
+    const input = view.getByTestId('andeel-conversation-input');
     expect(input.props.value).toBe('fixture: second');
     expect(input.props.editable).toBe(true);
     expect(announce.mock.calls).toEqual([["Waiting for ANDEEL's reply"]]);
-    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
+    await fireEvent.press(view.getByTestId('andeel-conversation-send'));
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('');
     expect(transport.submissions).toHaveLength(1);
 
     // Both stand provisionally, in the order sent, with the waiting line after the one that is in flight.
-    const order = () => walk(view.toJSON()).map((node) => node.props.testID).filter((id): id is string => typeof id === 'string' && /^qandeel-(provisional-key|conversation-awaiting|utterance-|reply-)/u.test(id));
-    expect(order()).toEqual(['qandeel-provisional-key-1', 'qandeel-conversation-awaiting', 'qandeel-provisional-key-2']);
+    const order = () => walk(view.toJSON()).map((node) => node.props.testID).filter((id): id is string => typeof id === 'string' && /^andeel-(provisional-key|conversation-awaiting|utterance-|reply-)/u.test(id));
+    expect(order()).toEqual(['andeel-provisional-key-1', 'andeel-conversation-awaiting', 'andeel-provisional-key-2']);
 
     const first = exchange('fixture: first', { key: 'key-1', reply: 'fixture: reply one' });
     await act(async () => {
@@ -271,7 +271,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
       await flush();
     });
     // The first is the confirmed exchange now; the second is the one in flight, under its own key.
-    expect(order()).toEqual([`qandeel-utterance-${first.userTurn.id}`, `qandeel-reply-${first.reply!.id}`, 'qandeel-provisional-key-2', 'qandeel-conversation-awaiting']);
+    expect(order()).toEqual([`andeel-utterance-${first.userTurn.id}`, `andeel-reply-${first.reply!.id}`, 'andeel-provisional-key-2', 'andeel-conversation-awaiting']);
     expect(transport.submissions.map((s) => s.submission)).toEqual([
       { content: 'fixture: first', idempotencyKey: 'key-1' },
       { content: 'fixture: second', idempotencyKey: 'key-2' },
@@ -285,37 +285,37 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     const { view, transport } = await mounted('en', []);
     for (let index = 1; index <= MAX_PENDING_SUBMISSIONS; index += 1) {
       await type(view, `fixture: words ${index}`);
-      await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+      await fireEvent.press(view.getByTestId('andeel-conversation-send'));
     }
     await type(view, 'fixture: one too many');
-    expect(view.queryByTestId('qandeel-conversation-send')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('fixture: one too many');
-    expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(true);
-    expect(view.getByTestId('qandeel-conversation-awaiting')).toBeTruthy();
-    expect(view.queryAllByTestId(/^qandeel-provisional-key-/u)).toHaveLength(MAX_PENDING_SUBMISSIONS);
+    expect(view.queryByTestId('andeel-conversation-send')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('fixture: one too many');
+    expect(view.getByTestId('andeel-conversation-input').props.editable).toBe(true);
+    expect(view.getByTestId('andeel-conversation-awaiting')).toBeTruthy();
+    expect(view.queryAllByTestId(/^andeel-provisional-key-/u)).toHaveLength(MAX_PENDING_SUBMISSIONS);
     expect(transport.submissions).toHaveLength(1);
   });
 
   it('an unconfirmed send shows the approved line and Try again, which re-issues the SAME key', async () => {
     const { view, transport } = await mounted('en', []);
     await type(view, 'fixture: hello');
-    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    await fireEvent.press(view.getByTestId('andeel-conversation-send'));
     await act(async () => {
       transport.answerSubmit({ kind: 'OUTCOME_UNKNOWN', reason: 'NETWORK' });
       await flush();
       transport.answerRead({ kind: 'UNAVAILABLE', reason: 'NETWORK' });
       await flush();
     });
-    expect(view.getByTestId('qandeel-conversation-unconfirmed')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-unconfirmed')).toBeTruthy();
     expect(view.getByText("It couldn't be confirmed that the message was sent.")).toBeTruthy();
     // Task 11 Corrective Round 01 RE-ANCHOR. Was: the unconfirmed words stay in the composer, not editable. Still
     // protected: the approved line, Try again, the SAME key. Changed: the words stand provisionally with the unconfirmed
     // line as their hint, and the composer stays the reader's.
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
-    expect(view.getByTestId('qandeel-conversation-input').props.editable).toBe(true);
-    expect(view.getByTestId('qandeel-provisional-key-1').props.accessibilityHint).toBe("It couldn't be confirmed that the message was sent.");
-    expect(view.queryByTestId('qandeel-conversation-awaiting')).toBeNull();
-    const retry = view.getByTestId('qandeel-conversation-send-retry');
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('');
+    expect(view.getByTestId('andeel-conversation-input').props.editable).toBe(true);
+    expect(view.getByTestId('andeel-provisional-key-1').props.accessibilityHint).toBe("It couldn't be confirmed that the message was sent.");
+    expect(view.queryByTestId('andeel-conversation-awaiting')).toBeNull();
+    const retry = view.getByTestId('andeel-conversation-send-retry');
     expect(retry.props.accessibilityLabel).toBe('Try again');
     await fireEvent.press(retry);
     expect(transport.submissions.map((s) => s.submission)).toEqual([
@@ -331,34 +331,34 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const { view, transport } = await mounted(language, []);
     await type(view, 'fixture: words');
-    await fireEvent.press(view.getByTestId('qandeel-conversation-send'));
+    await fireEvent.press(view.getByTestId('andeel-conversation-send'));
     await act(async () => {
       transport.answerSubmit({ kind: 'REFUSED', status: 422 });
       await flush();
     });
-    const refused = view.getByTestId('qandeel-conversation-refused');
-    const [{ node, text }] = texts(byTestId(view, 'qandeel-conversation-refused'));
+    const refused = view.getByTestId('andeel-conversation-refused');
+    const [{ node, text }] = texts(byTestId(view, 'andeel-conversation-refused'));
     expect(text).toBe(line);
     expect(style(node).color).toBe(PALETTE.error);
     expect(refused).toBeTruthy();
     expect(announce).toHaveBeenCalledWith(line);
     // No server word, no ambiguous-outcome wording, no retry control.
     expect(view.queryByText(conversationCopy(language).sendUnconfirmed)).toBeNull();
-    expect(view.queryByTestId('qandeel-conversation-send-retry')).toBeNull();
-    const input = view.getByTestId('qandeel-conversation-input');
+    expect(view.queryByTestId('andeel-conversation-send-retry')).toBeNull();
+    const input = view.getByTestId('andeel-conversation-input');
     expect(input.props.value).toBe('fixture: words');
     expect(input.props.editable).toBe(true);
-    expect(view.getByTestId('qandeel-conversation-send')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-send')).toBeTruthy();
     announce.mockRestore();
   });
 
   it('a committed turn whose reply failed shows the approved failure on ANDEEL’s side and NO retry', async () => {
     const failed = exchange('fixture: words', { replyState: 'FAILED' });
     const { view } = await mounted('ar', [failed]);
-    const line = view.getByTestId(`qandeel-reply-failed-${failed.userTurn.id}`);
+    const line = view.getByTestId(`andeel-reply-failed-${failed.userTurn.id}`);
     expect(line.props.children).toBe('تعذّر إكمال رد أنديل.');
     expect(style(line)).toMatchObject({ alignSelf: 'flex-start', color: PALETTE.error });
-    expect(view.getByTestId(`qandeel-utterance-${failed.userTurn.id}`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-utterance-${failed.userTurn.id}`)).toBeTruthy();
     expect(view.queryAllByText('إعادة المحاولة')).toHaveLength(0);
   });
 
@@ -367,18 +367,18 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     const silent = { ...base, deliveryState: 'FAILED' as const };
     const spoken = { ...exchange('fixture: more', { reply: 'fixture: a reply', order: 2 }), deliveryState: 'FAILED' as const };
     const { view } = await mounted('ar', [silent, spoken]);
-    expect(view.getByTestId(`qandeel-reply-failed-${silent.userTurn.id}`).props.children).toBe('تعذّر إكمال رد أنديل.');
-    expect(view.queryByTestId(`qandeel-reply-${silent.reply!.id}`)).toBeNull();
+    expect(view.getByTestId(`andeel-reply-failed-${silent.userTurn.id}`).props.children).toBe('تعذّر إكمال رد أنديل.');
+    expect(view.queryByTestId(`andeel-reply-${silent.reply!.id}`)).toBeNull();
     // A FAILED call reply that has words keeps them (what was heard is the record).
-    expect(view.getByTestId(`qandeel-reply-${spoken.reply!.id}`)).toBeTruthy();
-    expect(view.queryByTestId(`qandeel-reply-failed-${spoken.userTurn.id}`)).toBeNull();
+    expect(view.getByTestId(`andeel-reply-${spoken.reply!.id}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-reply-failed-${spoken.userTurn.id}`)).toBeNull();
     expect(view.queryAllByText('إعادة المحاولة')).toHaveLength(0);
   });
 
   it('a committed turn still awaiting its reply shows the waiting line on ANDEEL’s side', async () => {
     const pending = exchange('fixture: words', { replyState: 'PENDING' });
     const { view } = await mounted('en', [pending]);
-    const line = view.getByTestId(`qandeel-reply-pending-${pending.userTurn.id}`);
+    const line = view.getByTestId(`andeel-reply-pending-${pending.userTurn.id}`);
     expect(line.props.children).toBe("Waiting for ANDEEL's reply");
     expect(style(line).alignSelf).toBe('flex-end');
   });
@@ -395,7 +395,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
       await flush();
     });
     expect(view.getByText('تعذّر تحميل المحادثة.')).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-conversation-history-retry'));
+    await fireEvent.press(view.getByTestId('andeel-conversation-history-retry'));
     expect(transport.reads).toHaveLength(2);
   });
 });
@@ -406,7 +406,7 @@ describe('W1A-01 — nothing but the approved words and the one depth control', 
     const pending = exchange('fixture: third', { replyState: 'PENDING' });
     const { view } = await mounted('ar', [exchange('fixture: first', { reply: 'fixture: reply' }), failed, pending]);
     const copy = conversationCopy('ar');
-    const approved = new Set([copy.doorLabel, copy.replyFailed, copy.waitingForReply, copy.tryAgain, copy.historyUnavailable, copy.sendUnconfirmed, QANDEEL_INITIALS]);
+    const approved = new Set([copy.doorLabel, copy.replyFailed, copy.waitingForReply, copy.tryAgain, copy.historyUnavailable, copy.sendUnconfirmed, ANDEEL_INITIALS]);
     const marks = new RegExp(`^[${String.fromCodePoint(0x200e)}${String.fromCodePoint(0x200f)}]`, 'u');
     const shown = texts(view.toJSON()).map(({ text }) => text.replace(marks, ''));
     expect(shown.length).toBeGreaterThan(3);
@@ -427,15 +427,15 @@ describe('W1A-01 — nothing but the approved words and the one depth control', 
     const { view, opened } = await mounted('ar');
     const buttons = walk(view.toJSON()).filter((node) => node.props.accessibilityRole === 'button');
     // The door, and (with no words typed) nothing else.
-    expect(buttons.map((node) => node.props.testID)).toEqual(['qandeel-depth-to-analysis']);
-    await fireEvent.press(view.getByTestId('qandeel-depth-to-analysis'));
+    expect(buttons.map((node) => node.props.testID)).toEqual(['andeel-depth-to-analysis']);
+    await fireEvent.press(view.getByTestId('andeel-depth-to-analysis'));
     expect(opened.count).toBe(1);
   });
 
   it('every control is at least 44 points in both axes', async () => {
     const { view } = await mounted('en');
     await type(view, 'fixture: words');
-    for (const id of ['qandeel-depth-to-analysis', 'qandeel-conversation-send']) {
+    for (const id of ['andeel-depth-to-analysis', 'andeel-conversation-send']) {
       const s = style(view.getByTestId(id));
       expect(s.minWidth as number).toBeGreaterThanOrEqual(44);
       expect(s.minHeight as number).toBeGreaterThanOrEqual(44);
@@ -460,10 +460,10 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
 
   it('composerEnd stands at the END edge only while there are no words to send', async () => {
     const { view } = await slotted({ composerEnd: <></> });
-    expect(view.getByTestId('qandeel-conversation-composer-end')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-composer-end')).toBeTruthy();
     await type(view, 'fixture: words');
-    expect(view.queryByTestId('qandeel-conversation-composer-end')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-send')).toBeTruthy();
+    expect(view.queryByTestId('andeel-conversation-composer-end')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-send')).toBeTruthy();
   });
 
   it('composerOverride takes the composer’s place on the same FIELD ground; the typed words stay in the controller', async () => {
@@ -472,8 +472,8 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
     await act(async () => {
       await view.rerender(<ConversationSurface controller={controller} language="en" insets={INSETS} onOpenAnalysis={() => undefined} composerOverride={<></>} />);
     });
-    expect(view.queryByTestId('qandeel-conversation-composer')).toBeNull();
-    expect(style(view.getByTestId('qandeel-conversation-composer-override')).backgroundColor).toBe(PALETTE.field);
+    expect(view.queryByTestId('andeel-conversation-composer')).toBeNull();
+    expect(style(view.getByTestId('andeel-conversation-composer-override')).backgroundColor).toBe(PALETTE.field);
     expect(controller.getState().draft).toBe('fixture: kept');
   });
 
@@ -484,15 +484,15 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
       threadTail: <></>,
       utteranceBody: (e) => (e.userTurn.id === spoken.userTurn.id ? <></> : null),
     }, [spoken, plain]);
-    expect(view.getByTestId('qandeel-conversation-tail')).toBeTruthy();
-    const drawn = view.getByTestId(`qandeel-utterance-${spoken.userTurn.id}`);
+    expect(view.getByTestId('andeel-conversation-tail')).toBeTruthy();
+    const drawn = view.getByTestId(`andeel-utterance-${spoken.userTurn.id}`);
     expect(drawn.props.accessible).not.toBe(true);
     expect(drawn.props.accessibilityLabel).toBeUndefined();
     // The place it sits in is not a surface: the body draws the slab (P4-C3 §1 has its own width and insets).
     expect(style(drawn).backgroundColor).toBeUndefined();
     expect(texts(view.toJSON())).not.toContain('fixture: spoken words');
     // An exchange the composition does not recognize is drawn here exactly as before.
-    expect(view.getByTestId(`qandeel-utterance-${plain.userTurn.id}`).props.accessibilityLabel).toBe(conversationCopy('en').userTurnName('fixture: typed words'));
+    expect(view.getByTestId(`andeel-utterance-${plain.userTurn.id}`).props.accessibilityLabel).toBe(conversationCopy('en').userTurnName('fixture: typed words'));
   });
 
   it('device finding: a follow to the newest survives the thread end growing again mid-animation; the reader’s own drag ends it', async () => {
@@ -507,7 +507,7 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
     });
     try {
       const { view } = await slotted({ threadTail: <></> });
-      const list = view.getByTestId('qandeel-conversation-thread');
+      const list = view.getByTestId('andeel-conversation-thread');
       const scrolled = (y: number, content: number) => act(async () => {
         list.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: content }, layoutMeasurement: { width: 390, height: 600 } } });
       });
@@ -562,7 +562,7 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
     const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
     try {
       const { view } = await slotted({ threadTail: <></> });
-      const list = view.getByTestId('qandeel-conversation-thread');
+      const list = view.getByTestId('andeel-conversation-thread');
       expect(list.props.initialNumToRender).toBeGreaterThanOrEqual(10);
       await act(async () => { list.props.onContentSizeChange(390, 2000); });
       const opened = toEnd.mock.calls.length;
@@ -589,7 +589,7 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
         return frames.length;
       });
       const { view, controller } = await slotted({ threadTail: <></>, ...props });
-      const list = () => view.getByTestId('qandeel-conversation-thread');
+      const list = () => view.getByTestId('andeel-conversation-thread');
       return {
         view, controller, toEnd,
         restore: () => { toEnd.mockRestore(); raf.mockRestore(); },
@@ -714,8 +714,8 @@ describe('S8B-03 — the neutral slots: the surface draws what it is handed, and
 
 describe('COSMOS-FINAL-01 E-1 — every turn carries its speaker’s badge (PO UI-Polish Addendum, 2026-11-20)', () => {
   const badge = (view: RenderResult, id: string) => ({
-    fill: style(byTestId(view, `qandeel-speaker-${id}`)).backgroundColor,
-    initials: texts(byTestId(view, `qandeel-speaker-${id}`)).map(({ text }) => text).join(''),
+    fill: style(byTestId(view, `andeel-speaker-${id}`)).backgroundColor,
+    initials: texts(byTestId(view, `andeel-speaker-${id}`)).map(({ text }) => text).join(''),
   });
 
   it('Arabic: the reader’s turns carry «م ع» as separate letters, ANDEEL’s carry QA, each on one stable tone', async () => {
@@ -724,10 +724,10 @@ describe('COSMOS-FINAL-01 E-1 — every turn carries its speaker’s badge (PO U
     const tones = SPEAKER_TONES.DARK;
     for (const turn of controller.getState().exchanges) {
       expect(badge(view, turn.userTurn.id)).toEqual({ fill: tones.READER.fill, initials: 'م ع' });
-      expect(badge(view, turn.reply!.id)).toEqual({ fill: tones.QANDEEL.fill, initials: QANDEEL_INITIALS });
-      // The badge stands at the turn's own edge: the reader's on the right, QANDEEL's on the left.
-      expect(style(view.getByTestId(`qandeel-utterance-${turn.userTurn.id}`)).flexDirection).toBe('row-reverse');
-      expect(style(view.getByTestId(`qandeel-reply-${turn.reply!.id}`)).flexDirection).toBe('row');
+      expect(badge(view, turn.reply!.id)).toEqual({ fill: tones.QANDEEL.fill, initials: ANDEEL_INITIALS });
+      // The badge stands at the turn's own edge: the reader's on the right, ANDEEL's on the left.
+      expect(style(view.getByTestId(`andeel-utterance-${turn.userTurn.id}`)).flexDirection).toBe('row-reverse');
+      expect(style(view.getByTestId(`andeel-reply-${turn.reply!.id}`)).flexDirection).toBe('row');
     }
     expect(tones.READER.fill).not.toBe(tones.QANDEEL.fill);
   });
@@ -745,17 +745,17 @@ describe('COSMOS-FINAL-01 E-1 — every turn carries its speaker’s badge (PO U
     const { view, controller } = await mounted('ar', [exchange('fixture: one', { reply: 'fixture: r1' })], 'منى عادل');
     const [first] = controller.getState().exchanges;
     const copy = conversationCopy('ar');
-    expect(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`).props.accessibilityLabel).toBe(copy.userTurnName(first.userTurn.content));
-    expect(byTestId(view, `qandeel-speaker-${first.userTurn.id}`).props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(byTestId(view, `qandeel-speaker-${first.userTurn.id}`).props.accessibilityElementsHidden).toBe(true);
+    expect(view.getByTestId(`andeel-utterance-${first.userTurn.id}`).props.accessibilityLabel).toBe(copy.userTurnName(first.userTurn.content));
+    expect(byTestId(view, `andeel-speaker-${first.userTurn.id}`).props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(byTestId(view, `andeel-speaker-${first.userTurn.id}`).props.accessibilityElementsHidden).toBe(true);
   });
 
   it('rows are slightly tighter and the slab sits close around its words', async () => {
     const { view, controller } = await mounted('en', [exchange('fixture: one', { reply: 'fixture: r1' })], 'Mona Adel');
     const [first] = controller.getState().exchanges;
-    const slab = style(view.getByTestId(`qandeel-utterance-${first.userTurn.id}`));
+    const slab = style(view.getByTestId(`andeel-utterance-${first.userTurn.id}`));
     expect([slab.marginTop, slab.paddingTop, slab.paddingBottom, slab.paddingRight]).toEqual([22, 8, 9, 14]);
-    expect(style(view.getByTestId(`qandeel-reply-${first.reply!.id}`)).marginTop).toBe(12);
+    expect(style(view.getByTestId(`andeel-reply-${first.reply!.id}`)).marginTop).toBe(12);
   });
 });
 
@@ -779,11 +779,11 @@ describe('Task 11 Corrective Round 01 — the selection mark lies inside what is
   it.each([['ar', 'left'], ['en', 'right']] as const)('%s: the row spans both gutters and the mark stands inside it, at the reader’s END edge (%s)', async (language, end) => {
     const { view, history, toggled } = await selecting(language);
     for (const id of [history[0].userTurn.id, history[0].reply!.id, history[1].userTurn.id, history[1].reply!.id]) {
-      const row = byTestId(view, `qandeel-selectable-${id}`);
+      const row = byTestId(view, `andeel-selectable-${id}`);
       // The row reaches the screen edges (the thread's 24-point gutters) and gives the same room back to its message.
       expect(style(row)).toMatchObject({ marginHorizontal: -24, paddingHorizontal: 24 });
       // The mark is a descendant of the pressed row, and its whole frame is within the row's own box.
-      const mark = walk(row).find((node) => node.props.testID === `qandeel-selection-mark-${id}`)!;
+      const mark = walk(row).find((node) => node.props.testID === `andeel-selection-mark-${id}`)!;
       expect(mark).toBeDefined();
       const frame = style(mark);
       expect(frame.position).toBe('absolute');
@@ -794,19 +794,19 @@ describe('Task 11 Corrective Round 01 — the selection mark lies inside what is
       expect(mark.props.pointerEvents).toBe('none');
     }
     // Pressing the row is what toggles: the mark is part of it.
-    await fireEvent.press(view.getByTestId(`qandeel-selectable-${history[1].reply!.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-selectable-${history[1].reply!.id}`));
     expect(toggled).toEqual([history[1].reply!.id]);
   });
 
   it('a message that is in carries the pressed presence over its whole row; one that is out carries none; the message keeps its own place', async () => {
     const { view, history, chosen } = await selecting('ar');
-    const tint = byTestId(view, `qandeel-selection-tint-${chosen}`);
+    const tint = byTestId(view, `andeel-selection-tint-${chosen}`);
     expect(style(tint)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(216,213,202,0.1)' });
     expect(tint.props.pointerEvents).toBe('none');
-    expect(view.queryByTestId(`qandeel-selection-tint-${history[1].userTurn.id}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-selection-tint-${history[1].userTurn.id}`)).toBeNull();
     // The reader's slab still bleeds to the reader's screen edge, exactly as outside the mode.
-    expect(style(view.getByTestId(`qandeel-utterance-${chosen}`))).toMatchObject({ alignSelf: 'flex-end', marginRight: -24, paddingRight: 24 });
+    expect(style(view.getByTestId(`andeel-utterance-${chosen}`))).toMatchObject({ alignSelf: 'flex-end', marginRight: -24, paddingRight: 24 });
     // Never colour alone: the checked state says it too.
-    expect(view.getByTestId(`qandeel-selectable-${chosen}`).props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId(`andeel-selectable-${chosen}`).props.accessibilityState).toMatchObject({ checked: true });
   });
 });

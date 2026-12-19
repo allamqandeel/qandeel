@@ -7,7 +7,7 @@ import type { ClaimedAttempt, PlatformMessage } from './push.types';
 /**
  * A3-02 — the proof's platform payloads are the SERVER's, not a hand-written copy.
  *
- * The device proof (A301ProofRoot, `qandeel://a301-proof/push/…`) cannot receive a real FCM / APNs message on CI (no
+ * The device proof (A301ProofRoot, `andeel://a301-proof/push/…`) cannot receive a real FCM / APNs message on CI (no
  * credential exists there — record §20 names that as a physical-device Exit Gate). It therefore presents, as a local
  * notification (Android) or a simulator push (iOS), EXACTLY the message this production code renders: the revalidated
  * decision, the disclosure level, the bounded projection, the channel, the collapse id and the data. This test builds
@@ -64,7 +64,7 @@ function build() {
       byLocale[locale] = {
         level: m.level,
         android: { channelId: fcm.message.android.notification.channel_id, notification: fcm.message.notification, data: fcm.message.data },
-        apns: { 'Simulator Target Bundle': 'com.qandeel.mobile', ...apnsPayload(m) },
+        apns: { 'Simulator Target Bundle': 'com.andeel.mobile', ...apnsPayload(m) },
       };
     }
     out[name] = byLocale;

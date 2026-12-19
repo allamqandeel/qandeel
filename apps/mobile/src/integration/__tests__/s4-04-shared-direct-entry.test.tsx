@@ -4,7 +4,7 @@
  * are real; the network is the harness's HTTP double answering as the API does; the notification system and the link
  * source are deterministic test ports (no APNs / FCM hardware). Every Name is synthetic test text.
  *
- *   B — Direct Entry: a notification tap (Activity's ONE `open`) and a QANDEEL link open the EXACT Shared World through the
+ *   B — Direct Entry: a notification tap (Activity's ONE `open`) and an ANDEEL link open the EXACT Shared World through the
  *       Shared entry authority — the neutral shell until ALLOW, then the World; a refused / stale / foreign target shows
  *       nothing of any World; the Personal world is untouched; Back follows the Shared local law.
  *   C — per-World mutes in Notifications & Activity: World A muted, World B untouched, unmute restores; the World itself
@@ -33,7 +33,7 @@ import { resize } from '../../responsive/__fixtures__/composition';
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -139,7 +139,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// SHARED-VIS-01 re-anchor: an entered World opens on its Living Analysis field (`qandeel-shared-world-field`), its main
+// SHARED-VIS-01 re-anchor: an entered World opens on its Living Analysis field (`andeel-shared-world-field`), its main
 // experience; every assertion below that the exact World is shown reads that field and its band (the World's label).
 describe('S4-04 B — Direct Entry into the exact Shared World', () => {
   it('a notification tap: Activity revalidates, the Shared area opens the exact World through its entry authority — the neutral shell until ALLOW, then the World', async () => {
@@ -151,23 +151,23 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
     });
     const runtime = h.ready();
     const storeBefore = runtime.store.getState();
-    expect(view.queryByTestId('qandeel-shared-area')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-area')).toBeNull();
 
     await deliver(() => t.tap(ITEM_A));
     expect(h.http.calls.filter((c) => c.url.endsWith(`/activity/items/${ITEM_A}/open`))).toHaveLength(1);
     // Not trusted: the World is resolved again by the Shared entry authority, for exactly that World.
     expect(entries(h, WORLD_A).length).toBeGreaterThanOrEqual(1);
     expect(entries(h, WORLD_B)).toHaveLength(0);
-    expect(view.getByTestId('qandeel-shared-transition')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-transition')).toBeTruthy();
     expect(view.queryByText('Bassem Fixture')).toBeNull();
-    expect(view.queryByTestId('qandeel-shared-welcome')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-welcome')).toBeNull();
 
     await act(async () => { release?.(); await settle(); });
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-shared-world-field')).getAllByText(/Bassem Fixture/u).length).toBeGreaterThan(0);
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-shared-world-field')).getAllByText(/Bassem Fixture/u).length).toBeGreaterThan(0);
     // The Personal world is untouched and still mounted beneath.
     expect(runtime.store.getState()).toBe(storeBefore);
-    expect(view.getByTestId('qandeel-conversation', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation', { includeHiddenElements: true })).toBeTruthy();
     for (const call of h.http.calls.filter((c) => c.url.includes('/shared') || c.url.includes('/activity'))) expect(call.authorization).toBe('Bearer token-a');
     h.dispose();
   });
@@ -183,22 +183,22 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world({ port: t.port });
     await deliver(() => t.tap(ITEM_A));
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     const live = handlers.filter((x) => !x.removed);
     // RE-ANCHORED by COSMOS-INT-01 Slice D CP2 (PO, 2026-11-16, Contract v1.6 §19.15, D-12 / SD-5; validation only): this
     // World's field is empty, and an empty field is said in the COSMOS Detail Sheet's PEEK. The area's ONE Back handler
     // dismisses an open sheet first — presentation only, the World stays and no history is manufactured. The protection is
     // unchanged and asserted after it: the next Back is the Shared local law (World → Shared root), never Activity.
     await resize(view, 400, 800, { mapHeight: 800 });
-    expect(view.getByTestId('qandeel-shared-field-empty')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-field-empty')).toBeTruthy();
     await act(async () => { live[live.length - 1].handler({ type: 'hardwareBackPress', timeStamp: 0 } as never); await settle(); });
     expect(view.getByTestId(COSMOS_SHEET_TEST_ID, { includeHiddenElements: true }).props.pointerEvents).toBe('none');
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-root')).toBeNull();
-    expect(view.queryByTestId('qandeel-activity')).toBeNull();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-root')).toBeNull();
+    expect(view.queryByTestId('andeel-activity')).toBeNull();
     await act(async () => { live[live.length - 1].handler({ type: 'hardwareBackPress', timeStamp: 0 } as never); await settle(); });
-    expect(view.getByTestId('qandeel-shared-root')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-activity')).toBeNull();
+    expect(view.getByTestId('andeel-shared-root')).toBeTruthy();
+    expect(view.queryByTestId('andeel-activity')).toBeNull();
     h.dispose();
   });
 
@@ -206,9 +206,9 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world({ port: t.port, server: { entry: () => ({ status: 200, body: { outcome: 'UNAVAILABLE' } }) } });
     await deliver(() => t.tap(ITEM_LOST));
-    expect(view.getByTestId('qandeel-shared-world-unavailable')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-unavailable')).toBeTruthy();
     expect(view.queryByText('Bassem Fixture')).toBeNull();
-    expect(view.queryByTestId('qandeel-shared-members')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-members')).toBeNull();
     expect(h.http.calls.filter((c) => c.url.includes('/materials'))).toHaveLength(0);
     h.dispose();
   });
@@ -217,8 +217,8 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world({ port: t.port });
     await deliver(() => t.tap(ITEM_STALE));
-    expect(view.queryByTestId('qandeel-shared-area')).toBeNull();
-    expect(view.getByTestId('qandeel-activity')).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-area')).toBeNull();
+    expect(view.getByTestId('andeel-activity')).toBeTruthy();
     expect(sharedReads(h)).toHaveLength(0);
     h.dispose();
   });
@@ -227,28 +227,28 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world({ port: t.port });
     await deliver(() => t.tap(ITEM_FOREIGN));
-    expect(view.queryByTestId('qandeel-shared-area')).toBeNull();
-    expect(view.queryByTestId('qandeel-activity')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-area')).toBeNull();
+    expect(view.queryByTestId('andeel-activity')).toBeNull();
     expect(sharedReads(h)).toHaveLength(0);
     h.dispose();
   });
 
-  it('a QANDEEL link names one exact World and enters it through the same authority; anything else is ignored; signed out it is dropped', async () => {
+  it('an ANDEEL link names one exact World and enters it through the same authority; anything else is ignored; signed out it is dropped', async () => {
     const links = testLinks();
     const { h, view } = await world({ links: links.source });
-    for (const url of ['qandeel://shared/world/not-a-world', `qandeel://shared/world/${WORLD_A}?x=1`, `https://example.invalid/shared/world/${WORLD_A}`, `qandeel://shared/worlds/${WORLD_A}`]) {
+    for (const url of ['andeel://shared/world/not-a-world', `andeel://shared/world/${WORLD_A}?x=1`, `https://example.invalid/shared/world/${WORLD_A}`, `andeel://shared/worlds/${WORLD_A}`]) {
       await deliver(() => links.open(url));
     }
-    expect(view.queryByTestId('qandeel-shared-area')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-area')).toBeNull();
     expect(sharedReads(h)).toHaveLength(0);
-    await deliver(() => links.open(`qandeel://shared/world/${WORLD_B}`));
+    await deliver(() => links.open(`andeel://shared/world/${WORLD_B}`));
     expect(entries(h, WORLD_B).length).toBeGreaterThanOrEqual(1);
     expect(entries(h, WORLD_A)).toHaveLength(0);
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-shared-world-field')).getAllByText(/Dina Fixture/u).length).toBeGreaterThan(0);
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-shared-world-field')).getAllByText(/Dina Fixture/u).length).toBeGreaterThan(0);
     h.dispose();
 
-    const signedOut = testLinks(`qandeel://shared/world/${WORLD_A}`);
+    const signedOut = testLinks(`andeel://shared/world/${WORLD_A}`);
     const out = await world({ links: signedOut.source, session: null });
     expect(out.h.phase().kind).toBe('SIGNED_OUT');
     expect(sharedReads(out.h)).toHaveLength(0);
@@ -256,9 +256,9 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
   });
 
   it('a link that launched the app waits for the reader\'s world, then is taken once', async () => {
-    const links = testLinks(`qandeel://shared/world/${WORLD_A}`);
+    const links = testLinks(`andeel://shared/world/${WORLD_A}`);
     const { h, view } = await world({ links: links.source });
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     expect(h.ready().sharedLinks.take()).toBeNull();
     h.dispose();
   });
@@ -267,11 +267,11 @@ describe('S4-04 B — Direct Entry into the exact Shared World', () => {
 describe('S4-04 C — per-World mutes in Notifications & Activity', () => {
   it('mutes World A only; World B is untouched; unmuting restores; the Worlds themselves are never read', async () => {
     const { h, view, s } = await world();
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-settings-notifications');
-    const rowA = `qandeel-notifications-shared-world-${WORLD_A}`;
-    const rowB = `qandeel-notifications-shared-world-${WORLD_B}`;
-    expect(view.getByTestId('qandeel-notifications-shared')).toBeTruthy();
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-settings-notifications');
+    const rowA = `andeel-notifications-shared-world-${WORLD_A}`;
+    const rowB = `andeel-notifications-shared-world-${WORLD_B}`;
+    expect(view.getByTestId('andeel-notifications-shared')).toBeTruthy();
     expect(view.getByTestId(`${rowA}-state`).props.children).toBe(NOTIFY_WORDS.on);
     expect(view.getByTestId(`${rowB}-state`).props.children).toBe(NOTIFY_WORDS.on);
     expect(view.getByTestId(rowA).props.accessibilityLabel).toBe('Bassem Fixture');
@@ -301,58 +301,58 @@ describe('S4-04 D — permission education at the first legitimate Shared entry'
     const t = testPort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const store = createEphemeralPushDeviceStore();
     const { h, view } = await world({ port: t.port, store });
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
-    await press(view, 'qandeel-switcher-shared_world');
-    expect(view.getByTestId('qandeel-shared-root')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
+    await press(view, 'andeel-switcher-shared_world');
+    expect(view.getByTestId('andeel-shared-root')).toBeTruthy();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
 
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    const sheet = within(view.getByTestId('qandeel-push-education'));
+    await press(view, `andeel-shared-world-${WORLD_A}`);
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    const sheet = within(view.getByTestId('andeel-push-education'));
     expect(sheet.getByText(PUSH_WORDS.eduTitle)).toBeTruthy();
     expect(sheet.getByText(PUSH_WORDS.eduBody)).toBeTruthy();
     expect(t.requests).toHaveLength(0);
 
-    await press(view, 'qandeel-push-education-not-now');
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    await press(view, 'andeel-push-education-not-now');
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     expect(t.requests).toHaveLength(0);
     expect(store.educationDeclined()).toBe(true);
     // Back to the root and into another World: no pressure, no repeated automatic ask.
-    await press(view, 'qandeel-shared-back');
-    await press(view, `qandeel-shared-world-${WORLD_B}`);
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
+    await press(view, 'andeel-shared-back');
+    await press(view, `andeel-shared-world-${WORLD_B}`);
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
     h.dispose();
 
     // A new world on the same device: the decline is remembered.
     const again = await world({ port: testPort({ permission: 'NOT_REQUESTED', canAskAgain: true }).port, store });
-    await press(again.view, 'qandeel-switcher-shared_world');
-    await press(again.view, `qandeel-shared-world-${WORLD_A}`);
-    expect(again.view.queryByTestId('qandeel-push-education')).toBeNull();
+    await press(again.view, 'andeel-switcher-shared_world');
+    await press(again.view, `andeel-shared-world-${WORLD_A}`);
+    expect(again.view.queryByTestId('andeel-push-education')).toBeNull();
     again.h.dispose();
   });
 
   it('a refused entry is not a legitimate moment', async () => {
     const t = testPort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { h, view } = await world({ port: t.port, server: { entry: () => ({ status: 200, body: { outcome: 'UNAVAILABLE' } }) } });
-    await press(view, 'qandeel-switcher-shared_world');
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
-    expect(view.getByTestId('qandeel-shared-world-unavailable')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
+    await press(view, 'andeel-switcher-shared_world');
+    await press(view, `andeel-shared-world-${WORLD_A}`);
+    expect(view.getByTestId('andeel-shared-world-unavailable')).toBeTruthy();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
     h.dispose();
   });
 
   it('Allow hands to the REAL OS prompt — once, and only after the education', async () => {
     const t = testPort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { h, view } = await world({ port: t.port });
-    await press(view, 'qandeel-switcher-shared_world');
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
+    await press(view, 'andeel-switcher-shared_world');
+    await press(view, `andeel-shared-world-${WORLD_A}`);
     expect(t.requests).toHaveLength(0);
-    await press(view, 'qandeel-push-education-allow');
+    await press(view, 'andeel-push-education-allow');
     expect(t.requests).toHaveLength(1);
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     expect(h.ready().push.getState().permission).toBe('GRANTED');
     h.dispose();
   });
@@ -361,8 +361,8 @@ describe('S4-04 D — permission education at the first legitimate Shared entry'
     const granted = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world({ port: granted.port });
     await deliver(() => granted.tap(ITEM_A));
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
     expect(granted.requests).toHaveLength(0);
     h.dispose();
   });

@@ -1,8 +1,8 @@
 /**
- * S5-03B — the stable place of the reader's own Experience, drawn inside the S5-02 review once QANDEEL's understanding of
+ * S5-03B — the stable place of the reader's own Experience, drawn inside the S5-02 review once ANDEEL's understanding of
  * that exact version is ready (S5-03A).
  *
- * One heading, one line saying the place comes from meaning alone and can't be chosen by hand, and either "ask QANDEEL to
+ * One heading, one line saying the place comes from meaning alone and can't be chosen by hand, and either "ask ANDEEL to
  * find its place" or "its place is ready". The place itself is never shown, chosen, dragged or described here: no map,
  * coordinate, region, neighbour, rank or model appears, and nothing says the Experience is published (the review keeps
  * the S5-02 "not published yet" line). Arabic and English. Hardware Back is not registered (the S5-01 rule).
@@ -33,15 +33,15 @@ export function PublicPlacePreparation({ place, palette, language, busy, onPrepa
     </Text>
   );
   return (
-    <View testID="qandeel-public-place">
+    <View testID="andeel-public-place">
       <Text accessibilityRole="header" accessibilityLanguage={language}
         style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 22, paddingBottom: 6, writingDirection: writing }}>
         {copy.placeHeading}
       </Text>
       {line(copy.placeExplain, palette.secondary)}
-      {place === 'PLACED' ? line(copy.placeReady, palette.primary, 'qandeel-public-place-ready') : (
+      {place === 'PLACED' ? line(copy.placeReady, palette.primary, 'andeel-public-place-ready') : (
         <View style={{ paddingStart: ROW_START - 16, paddingVertical: 4 }}>
-          <Control palette={palette} language={language} accessibilityLabel={copy.placeAsk} onPress={onPrepare} testID="qandeel-public-place-ask"
+          <Control palette={palette} language={language} accessibilityLabel={copy.placeAsk} onPress={onPrepare} testID="andeel-public-place-ask"
             accessibilityState={{ busy }} style={{ alignSelf: 'flex-start', paddingHorizontal: 16, minHeight: MIN_TARGET, opacity: busy ? BUSY_OPACITY : 1 }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.placeAsk}</Text>
           </Control>

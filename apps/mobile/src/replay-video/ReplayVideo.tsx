@@ -3,7 +3,7 @@
  * lifecycle's acts, in the same metadata type and 44 pt target), shown only when the server offers a video for the
  * version shown (finalized, or a preview left before 0209, which the server finalizes as it prepares the video); while
  * the video is made, its progress and Cancel; then the ONE finished-video sheet. No new
- * design: the player's own bar, QANDEEL's existing controls, and the sheet CP2-B already built. Every word is the closed
+ * design: the player's own bar, ANDEEL's existing controls, and the sheet CP2-B already built. Every word is the closed
  * CP2-B / S7-02 Copy Gates' (`replay-distribution/copy.ts`); nothing new is written.
  */
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
@@ -44,7 +44,7 @@ const NOTICE: Readonly<Record<Exclude<ReplayVideoNotice, null>, ReplayDistributi
   UNAVAILABLE: 'unavailable', FAILED: 'failed', LIVE_CALL: 'failed', CANCELLED: 'cancelled',
 };
 
-export const REPLAY_VIDEO_CREATE_TEST_ID = 'qandeel-replay-player-create-video';
+export const REPLAY_VIDEO_CREATE_TEST_ID = 'andeel-replay-player-create-video';
 /** How long a notice stays over the player. */
 export const REPLAY_VIDEO_NOTICE_MS = 6000;
 
@@ -193,18 +193,18 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
     );
   } else if (state.phase === 'PREPARING' || state.phase === 'CREATING') {
     overlay = (
-      <View testID="qandeel-replay-video-creating" style={[styles.panel, styles.padded, { backgroundColor: palette.world }]}>
+      <View testID="andeel-replay-video-creating" style={[styles.panel, styles.padded, { backgroundColor: palette.world }]}>
         {text(state.percent === null ? copy.creating : `${copy.creating} ${state.percent}%`)}
         {state.phase === 'CREATING' ? (
           <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={() => controller.cancel()}
-            testID="qandeel-replay-video-cancel" style={{ alignSelf: 'stretch', paddingHorizontal: 12 }}>
+            testID="andeel-replay-video-cancel" style={{ alignSelf: 'stretch', paddingHorizontal: 12 }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: dir, textAlign: side }}>{copy.cancel}</Text>
           </Control>
         ) : null}
       </View>
     );
   } else if (state.notice !== null) {
-    overlay = <View style={[styles.panel, styles.padded, { backgroundColor: palette.world }]}>{text(copy[NOTICE[state.notice]], 'qandeel-replay-video-notice')}</View>;
+    overlay = <View style={[styles.panel, styles.padded, { backgroundColor: palette.world }]}>{text(copy[NOTICE[state.notice]], 'andeel-replay-video-notice')}</View>;
   }
   return { action, overlay };
 }

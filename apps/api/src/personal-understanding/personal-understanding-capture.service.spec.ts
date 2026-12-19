@@ -127,7 +127,7 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
     });
   });
 
-  it('sends the message, the recent turns and what QANDEEL knows under opaque handles - never an identity or a secret', async () => {
+  it('sends the message, the recent turns and what ANDEEL knows under opaque handles - never an identity or a secret', async () => {
     const { service, provider, data } = setup(
       [{ memoryId: ID(1), type: 'PERSONAL_FACT' as never, content: 'بشتغل مهندس.' }], [],
       [known(2, 'مراتي اسمها سلمى.', { subject: 'OTHER', type: 'RELATIONSHIP_CONTEXT', personName: 'سلمى', personRelation: 'مراتي' }),

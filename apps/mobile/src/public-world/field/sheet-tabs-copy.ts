@@ -13,9 +13,9 @@
  *   - APPROVED — COSMOS E-2 PRODUCT COPY GATE — CLOSED (Product Owner, 2026-11-20, "PO APPROVAL: D-1 THROUGH D-5"):
  *     the three rows below, in the Owner's words «المعلومات», «المناقشة», «المناقشة · {0}». The approval is for this
  *     tab presentation only: the S5-04 word «النقاش» stays byte-exact on every unrelated S5-04 surface (the discussion's
- *     own heading and count), and the count in the tab is the authorized human discussion count, never QANDEEL's replies.
+ *     own heading and count), and the count in the tab is the authorized human discussion count, never ANDEEL's replies.
  *
- * The count in the Discussion tab is the S5-04 human discussion count only — never QANDEEL's, never a ranking; a tab is
+ * The count in the Discussion tab is the S5-04 human discussion count only — never ANDEEL's, never a ranking; a tab is
  * never a feed, a badge or a notification.
  */
 import type { ChromeLanguage } from '../../orientation-chrome';

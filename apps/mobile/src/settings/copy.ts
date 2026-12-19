@@ -147,7 +147,7 @@ export interface SettingsCopy {
   readonly publicId: PublicIdCopy;
   readonly identity: AccountIdentityCopy;
   readonly security: SecurityCopy;
-  readonly qandeelGroup: string;
+  readonly andeelGroup: string;
   readonly language: LanguageCopy;
   readonly appearanceGroup: string;
   readonly privacyGroup: string;
@@ -379,8 +379,8 @@ const AR: SettingsCopy = Object.freeze({
   ...AR_BASE,
   identity: identityCopy('ar', AR_BASE.publicId, AR_BASE.publicId.network),
   security: securityCopy('ar', 'الأمان وتسجيل الدخول'),
-  // P4-C4 §4 `gQandeel` and `gPrivacy`, verbatim.
-  qandeelGroup: 'أنديل والمحادثة',
+  // P4-C4 §4 `gAndeel` and `gPrivacy`, verbatim.
+  andeelGroup: 'أنديل والمحادثة',
   language: Object.freeze({ term: APPROVED_W3_MEGA_S.ar.languageTerm, names: LANGUAGE_NAMES }),
   privacyGroup: 'الخصوصية والبيانات',
   privacy: privacyCopy('ar', AR_BASE.publicId.network),
@@ -390,7 +390,7 @@ const EN: SettingsCopy = Object.freeze({
   ...EN_BASE,
   identity: identityCopy('en', EN_BASE.publicId, EN_BASE.publicId.network),
   security: securityCopy('en', 'Security & Sign-in'),
-  qandeelGroup: 'ANDEEL & Conversation',
+  andeelGroup: 'ANDEEL & Conversation',
   language: Object.freeze({ term: APPROVED_W3_MEGA_S.en.languageTerm, names: LANGUAGE_NAMES }),
   privacyGroup: 'Privacy & Data',
   privacy: privacyCopy('en', EN_BASE.publicId.network),

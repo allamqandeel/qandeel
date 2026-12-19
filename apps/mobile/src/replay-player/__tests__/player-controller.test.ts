@@ -10,7 +10,7 @@
  * no longer exists. What it made stays readable: a Replay made before is opened by its id and shown exactly as the
  * server keeps it, and nothing here can make, change or finalize one.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { createReplayPlayerController, readingPaceMs, REPLAY_READING_PACE, type ReplayPlayerController, type ReplayPlayerScheduler } from '..';
 import {

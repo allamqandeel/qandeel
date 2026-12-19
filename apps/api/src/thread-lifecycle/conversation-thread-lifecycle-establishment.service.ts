@@ -45,7 +45,7 @@
 // marks a completed turn FAILED, never calls failTurn, regenerates nothing,
 // and no Thread, Home, binding or lifecycle value becomes client payload.
 
-import type { ConversationTemporalDelivery, ConversationalUnitsCommittedWireEvent } from '@qandeel/runtime';
+import type { ConversationTemporalDelivery, ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';

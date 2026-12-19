@@ -28,7 +28,7 @@ import { S704_PROOF_CONFIG, createS704ProofWorld, type S704ProofWorld } from './
 export type S705ProofScenario = 'journey' | 'faults' | 'revoked';
 export const S705_PROOF_SCENARIOS: readonly S705ProofScenario[] = ['journey', 'faults', 'revoked'];
 
-const LINK = /^qandeel:\/\/s705-proof\/(journey|faults|revoked)\/?$/u;
+const LINK = /^andeel:\/\/s705-proof\/(journey|faults|revoked)\/?$/u;
 
 /** The scenario a launch link names; anything else is the plain journey. */
 export function s705ProofScenario(url: string | null): S705ProofScenario {

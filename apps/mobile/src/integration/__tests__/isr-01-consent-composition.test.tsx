@@ -18,7 +18,7 @@ import { harness, settle, type IntegrationHarness } from '../__fixtures__/integr
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -80,21 +80,21 @@ const consentCalls = (h: IntegrationHarness) => h.http.calls.filter((call) => ca
 describe('ISR-01 — the consent screen in the composed product', () => {
   it('an empty catalogue: never shown; the Conversation is the screen; one read, nothing written', async () => {
     const { h, view } = await world(false);
-    expect(view.getByTestId('qandeel-conversation-thread')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-consent-screen')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-thread')).toBeTruthy();
+    expect(view.queryByTestId('andeel-consent-screen')).toBeNull();
     expect(consentCalls(h).map((call) => call.method)).toEqual(['GET']);
     h.dispose();
   });
 
   it('a text and no decision: shown over the Conversation with the served text; "Not now" closes it at once and the Conversation stays', async () => {
     const { h, view } = await world(true);
-    expect(view.getByTestId('qandeel-consent-screen')).toBeTruthy();
-    expect(view.getByTestId('qandeel-consent-screen-text-title').props.children).toBe((LANGUAGE === 'ar' ? AR : EN).split('\n\n')[0]);
+    expect(view.getByTestId('andeel-consent-screen')).toBeTruthy();
+    expect(view.getByTestId('andeel-consent-screen-text-title').props.children).toBe((LANGUAGE === 'ar' ? AR : EN).split('\n\n')[0]);
     expect(view.getByText(COPY.accept)).toBeTruthy();
     expect(view.getByText(COPY.decline)).toBeTruthy();
-    await press(view, 'qandeel-consent-screen-choice-decline');
-    expect(view.queryByTestId('qandeel-consent-screen')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-thread')).toBeTruthy();
+    await press(view, 'andeel-consent-screen-choice-decline');
+    expect(view.queryByTestId('andeel-consent-screen')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-thread')).toBeTruthy();
     const posted = consentCalls(h).filter((call) => call.method === 'POST');
     expect(posted.map((call) => [call.url, call.body, call.authorization])).toEqual([
       ['https://api.example.test/v1/understanding/consent/defer', JSON.stringify({ version: V1 }), 'Bearer token-a'],
@@ -105,8 +105,8 @@ describe('ISR-01 — the consent screen in the composed product', () => {
 
   it('"I agree": the version shown, one command; gone once granted', async () => {
     const { h, view } = await world(true);
-    await press(view, 'qandeel-consent-screen-choice-accept');
-    expect(view.queryByTestId('qandeel-consent-screen')).toBeNull();
+    await press(view, 'andeel-consent-screen-choice-accept');
+    expect(view.queryByTestId('andeel-consent-screen')).toBeNull();
     const posted = consentCalls(h).filter((call) => call.method === 'POST');
     expect(posted).toHaveLength(1);
     expect(posted[0]!.url).toBe('https://api.example.test/v1/understanding/consent/grant');

@@ -241,7 +241,7 @@ async function scenarios(report) {
 
   await report.section('S2 a provider the agreed text does not name is refused (a text naming only OpenAI: DeepSeek refused)', async () => {
     await rolled(async () => {
-      const text = { ar: 'قنديل في العالم العام - نص اصطناعي يذكر OpenAI', en: 'QANDEEL in Public World - synthetic text naming OpenAI' };
+      const text = { ar: 'قنديل في العالم العام - نص اصطناعي يذكر OpenAI', en: 'ANDEEL in Public World - synthetic text naming OpenAI' };
       await approve('PUBLIC_WORLD', 'PROVIDER_DISCLOSURE_PUBLIC_WORLD_V2', text.ar, text.en, ['OPENAI']);
       await install('PUBLIC_WORLD', 'PROVIDER_DISCLOSURE_PUBLIC_WORLD_V2', text.ar, text.en, ['OPENAI']);
       const u = await person();

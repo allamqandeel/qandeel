@@ -1,10 +1,10 @@
-// SHARED-VIS-01 — the provider-neutral Shared Semantic Interpreter: QANDEEL's structured reading of what the humans of ONE
+// SHARED-VIS-01 — the provider-neutral Shared Semantic Interpreter: ANDEEL's structured reading of what the humans of ONE
 // exact Shared World said, as the meaningful units («places») of that World's Living Analysis geography.
 //
 // It is the Shared counterpart of the S5-03A Public interpreter and is shaped like it — a port, a deterministic test
 // implementation and a decoder — with the SAME shape rules (`../public-world/public-semantic-interpreter`: one trimmed line,
 // bounded themes, a lens key, no identifier). What differs is only what the Shared World is: there is no publisher who
-// closed a package, so QANDEEL also says WHICH of the given contributions each meaning is read from. That provenance is
+// closed a package, so ANDEEL also says WHICH of the given contributions each meaning is read from. That provenance is
 // exact — a subset of the contributions it was given — and becomes the place's MATERIAL_DEPENDENCY sources.
 //
 // It is NOT the conversational Model Router: a reading is not a turn and carries no reply text. The port names no

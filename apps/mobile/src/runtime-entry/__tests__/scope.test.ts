@@ -21,7 +21,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // W2-01 R1 added exactly one, deliberately: `isEmailIdentifier`, the auth authority's own rule for
   // whether a typed identifier is an Email or a Login ID, so the account layer routes an unconfirmed
   // reader's Verify Email by the same rule the credential was routed by — never by a second copy of it.
-  // W3-MEGA-U added exactly one: UnderstandingApiClient, the QANDEEL Understanding transport (a plain class).
+  // W3-MEGA-U added exactly one: UnderstandingApiClient, the ANDEEL Understanding transport (a plain class).
   // A3-01 added exactly one: ActivityApiClient, the Activity transport (a plain class).
   // A3-02 added exactly one: PushApiClient, the device-registration transport (a plain class).
   // S4-01 added exactly one: SharedWorldApiClient, the Shared World transport (a plain class).
@@ -145,7 +145,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
 test('P56 — FoundationShell is untouched and remains the T-01 technical shell', () => {
   // T-12P mounts nothing. Replacing the shell with the integrated Product composition is T-12's
   // entire job, and doing any of it here would be exactly the scope creep the contract forbids.
-  expect(FOUNDATION_SHELL_TEST_ID).toBe('qandeel-foundation-shell');
+  expect(FOUNDATION_SHELL_TEST_ID).toBe('andeel-foundation-shell');
   expect(FOUNDATION_SHELL_TITLE).toBe('QANDEEL');
   expect(FOUNDATION_SHELL_STATUS).toBe('T-01 foundation shell');
   expect(typeof FoundationShell).toBe('function');

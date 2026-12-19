@@ -14,7 +14,7 @@ import { SupabaseServiceRoleApiService } from './supabase-service-role-api.servi
 // W1A-01 (E2E-B-04) — GET /conversation/sessions/:sessionId/turns.
 //
 // The authoritative conversation-so-far is RAW Conversation history: committed user turns and their
-// QANDEEL replies, owner-scoped, ordered, paged. It is a pure read — it can never admit, claim,
+// ANDEEL replies, owner-scoped, ordered, paged. It is a pure read — it can never admit, claim,
 // regenerate or terminalize a turn — and it keeps a committed user turn whose reply failed.
 
 const SESSION_ID = '4f1c9a52-7c1e-4d4b-9a51-8c2d1e3f4a50';

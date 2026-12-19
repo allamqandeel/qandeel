@@ -6,7 +6,7 @@
 #     authoritative restore, which the proof world answers with the restored session, and the reader's
 #     world opens — once.
 # PREFIX comes from the proof script.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - runFlow:
     file: w2-01-choose.yaml
@@ -14,7 +14,7 @@ appId: com.qandeel.mobile
       SCENARIO_ID: "w2-proof-scenario-session-ended"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-sign-in-email"
+      id: "andeel-sign-in-email"
     timeout: 60000
 - extendedWaitUntil:
     visible:
@@ -29,16 +29,16 @@ appId: com.qandeel.mobile
       SCENARIO_ID: "w2-proof-scenario-unknown"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-session-unverified-retry"
+      id: "andeel-session-unverified-retry"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${PREFIX}-09-session-unverified
 - tapOn:
-    id: "qandeel-session-unverified-retry"
+    id: "andeel-session-unverified-retry"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-input"
+      id: "andeel-conversation-input"
     timeout: 120000
 - waitForAnimationToEnd:
     timeout: 5000

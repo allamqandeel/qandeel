@@ -17,6 +17,6 @@ export function ReplayVideoPreview({ path, accessibilityLabel }: ReplayVideoPrev
   });
   return (
     <VideoView player={player} nativeControls contentFit="contain" accessibilityLabel={accessibilityLabel}
-      style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 360 }} testID="qandeel-replay-distribution-preview" />
+      style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 360 }} testID="andeel-replay-distribution-preview" />
   );
 }

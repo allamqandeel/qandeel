@@ -8,7 +8,7 @@
  * `analysisTc` (OWN: its own; HELD: the sealed one before it; ABSENT: NOT_ANALYZED), and every name is the name AS IT
  * STOOD at that TC (0208 / 0210 `resolve_thread_name_at_v1`): a later rename is never visible earlier.
  */
-import type { DisclosedThreadRelation, ThreadRelationKind } from '@qandeel/runtime';
+import type { DisclosedThreadRelation, ThreadRelationKind } from '@andeel/runtime';
 import { disclosureFixture, type AppearanceFixture, type ReadingFixture } from '../../map/__fixtures__/disclosure';
 import { REPLAY_WIRE, type ReplayWireScene } from '../../replay-composite/__fixtures__/replay-wire';
 
@@ -135,7 +135,7 @@ const B = 'b2000000-0000-4000-8000-00000000000b';
 const C = 'c3000000-0000-4000-8000-00000000000c';
 /**
  * The multi-topic history the Product Owner's report calls for, one event per position so each is proven on its own:
- *  1 no analysis yet (ABSENT) · 2 topic A established (QANDEEL's name) · 3 a held reply · 4 topic B established later ·
+ *  1 no analysis yet (ABSENT) · 2 topic A established (ANDEEL's name) · 3 a held reply · 4 topic B established later ·
  *  5 held (A dormant: a sustained departure) · 6 the conversation RETURNS to A (A reopened; no new knowledge) · 7 A
  *  DEVELOPS (a Reading bound to A) · 8 held · 9 a CONNECTION becomes known on B (a Reading bound to B) · 10 the person
  *  RENAMES A (their alias wins from 10 on, never before) · 11 held · 12 topic C established · 13 held · 14 nothing new.

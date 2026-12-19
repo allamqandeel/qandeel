@@ -47,7 +47,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-world-standard-voluntary-leave-v1.test.mjs';
 /** Set in the child runs of the forward-safety probes, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04C_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04C_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -251,9 +251,9 @@ test('the leaving human is exactly auth.uid(), with no caller-supplied identity,
   // The only structural refusal over the parameters is the one that really is
   // structural: a missing identity.
   assert.match(executableFunction, /IF p_command_id IS NULL OR p_world_id IS NULL OR p_member_left_event_id IS NULL THEN\s*\n\s*RAISE EXCEPTION 'SHARED_WORLD_VOLUNTARY_LEAVE_COMMAND_INVALID'/u);
-  // QANDEEL and an unauthenticated caller both fail closed.
+  // ANDEEL and an unauthenticated caller both fail closed.
   assert.match(executableFunction, /IF u IS NULL THEN\s*\n\s*RAISE EXCEPTION 'SHARED_WORLD_VOLUNTARY_LEAVE_AUTHENTICATION_REQUIRED'/u,
-    'a call with no human session identity fails closed, so QANDEEL can never leave for a human');
+    'a call with no human session identity fails closed, so ANDEEL can never leave for a human');
   // The episode is RESOLVED from canonical state, never accepted from a caller.
   assert.match(executableFunction, /WHERE e\.world_id = p_world_id AND e\.user_id = u AND e\.ended_at IS NULL/u,
     "the episode is exactly the caller's own open one");
@@ -733,7 +733,7 @@ const MIRRORED = ['database', 'apps/api/src/connected-worlds', '.github/workflow
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04c-forward-');
+  const mirror = createHarnessMirror('andeel-i04c-forward-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

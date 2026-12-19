@@ -16,7 +16,7 @@
 //   * S01 the kind-to-body binding is STRUCTURAL: a text body cannot attach to a
 //     voice note, a voice-note body cannot attach to text, and a reserved-kind
 //     material can carry no body at all;
-//   * S02 a human producer always has an author and QANDEEL never does;
+//   * S02 a human producer always has an author and ANDEEL never does;
 //   * S03 one material is one history item, in one exact World, in both directions;
 //   * S04 an empty or whitespace-only text body is refused, and no maximum length
 //     is imposed;
@@ -165,7 +165,7 @@ const OWNED_BINDINGS = [
   [MATERIALS, 'shared_world_materials_instant_key', /UNIQUE \(id, established_at\)/u],
   [MATERIALS, 'shared_world_materials_body_form_key', /UNIQUE \(id, body_form\)/u],
   [MATERIALS, 'shared_world_materials_kind_check', /WORLD_EVENT_DERIVED_MATERIAL/u],
-  [MATERIALS, 'shared_world_materials_producer_check', /HUMAN.*QANDEEL/su],
+  [MATERIALS, 'shared_world_materials_producer_check', /HUMAN.*ANDEEL/su],
   [MATERIALS, 'shared_world_materials_authorship_check', /author_user_id IS NULL/u],
   [MATERIALS, 'shared_world_materials_kind_producer_check', /HUMAN_VOICE_NOTE/u],
   [MATERIALS, 'shared_world_materials_body_form_check', /RESERVED/u],
@@ -382,7 +382,7 @@ async function verifyStructure(f) {
   await rejected(() => q(`INSERT INTO ${TEXT_BODIES}(material_id, body_form, body_text) VALUES($1,'VOICE_NOTE','x')`,
     [randomUUID()]), CHECK_VIOLATION, /shared_world_text_material_bodies_form_check/u);
 
-  stage = 'S02: a human producer always has an author, and QANDEEL never does';
+  stage = 'S02: a human producer always has an author, and ANDEEL never does';
   /** A bare I-04F history item, so a direct envelope INSERT has something legal to bind to. */
   const bareItem = async (mode = 'NO_HUMAN_APPROVAL_REQUIRED') => {
     const id = randomUUID();
@@ -396,13 +396,13 @@ async function verifyStructure(f) {
     `INSERT INTO ${MATERIALS}(id, world_id, history_item_id, material_kind, producer_kind, body_form, author_user_id, established_at)
      VALUES($1,$2,$3,'HUMAN_TEXT','HUMAN','TEXT',NULL, clock_timestamp())`,
     [randomUUID(), world.worldId, humanNoAuthor]), CHECK_VIOLATION, /shared_world_materials_authorship_check/u);
-  const qandeelWithAuthor = await bareItem();
+  const andeelWithAuthor = await bareItem();
   await rejected(() => q(
     `INSERT INTO ${MATERIALS}(id, world_id, history_item_id, material_kind, producer_kind, body_form, author_user_id, established_at)
      VALUES($1,$2,$3,'QANDEEL_OUTPUT','QANDEEL','TEXT',$4, clock_timestamp())`,
-    [randomUUID(), world.worldId, qandeelWithAuthor, f.inviter]),
+    [randomUUID(), world.worldId, andeelWithAuthor, f.inviter]),
   CHECK_VIOLATION, /shared_world_materials_authorship_check/u);
-  // And a human kind can never claim a QANDEEL producer.
+  // And a human kind can never claim an ANDEEL producer.
   await rejected(() => q(
     `INSERT INTO ${MATERIALS}(id, world_id, history_item_id, material_kind, producer_kind, body_form, author_user_id, established_at)
      VALUES($1,$2,$3,'HUMAN_TEXT','QANDEEL','TEXT',NULL, clock_timestamp())`,
@@ -532,7 +532,7 @@ async function verifyStructure(f) {
   UNIQUE_VIOLATION, /shared_world_material_dependencies_one_independent_idx/u);
   await q(`DELETE FROM ${DEPENDENCIES} WHERE id = $1`, [edgeId]);
   await q(`DELETE FROM ${ITEMS} WHERE id = ANY($1::uuid[])`,
-    [[humanNoAuthor, qandeelWithAuthor, reservedItem, emptyItem, voiceItem]]);
+    [[humanNoAuthor, andeelWithAuthor, reservedItem, emptyItem, voiceItem]]);
 }
 
 async function verifyResolver(f) {
@@ -662,7 +662,7 @@ async function verifyForwardSafety(f) {
          ADD CONSTRAINT shared_world_materials_history_item_fk
            FOREIGN KEY (history_item_id) REFERENCES ${ITEMS} (id) ON DELETE RESTRICT`,
         /shared_world_materials_history_item_fk/u],
-      ['QANDEEL could acquire a human author',
+      ['ANDEEL could acquire a human author',
         `ALTER TABLE ${MATERIALS} DROP CONSTRAINT shared_world_materials_authorship_check`,
         /shared_world_materials_authorship_check/u],
       ['a text body could attach to a voice note',

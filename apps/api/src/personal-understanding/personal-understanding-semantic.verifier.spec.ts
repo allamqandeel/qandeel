@@ -130,12 +130,12 @@ describe('Open Understanding semantic verifier (capture v3)', () => {
     expect(r.audit.map((a) => a.verdict)).toEqual(['ENDED', 'NO_CHANGE:ENDING_PLANNED', 'REAFFIRMED']);
   });
 
-  it('grounds a person from the user\'s own recent turns, never from QANDEEL\'s words', () => {
+  it('grounds a person from the user\'s own recent turns, never from ANDEEL\'s words', () => {
     const p = fact({ span: 'بقت مدرسة إنجليزي', owner: 'OTHER', ownerBasis: 'CONVERSATION', personName: 'سلمى' });
     const fromUser = verifySemanticCapture(output({ facts: [p] }), ctx('بقت مدرسة إنجليزي', { recentTurns: [{ role: 'USER', content: 'مراتي سلمى بتدور على شغل' }] }));
     expect(fromUser.items).toHaveLength(1);
-    const fromQandeel = verifySemanticCapture(output({ facts: [p] }), ctx('بقت مدرسة إنجليزي', { recentTurns: [{ role: 'QANDEEL', content: 'سلمى عاملة إيه؟' }] }));
-    expect(fromQandeel.audit[0].verdict).toBe('PERSON_NOT_GROUNDED');
+    const fromAndeel = verifySemanticCapture(output({ facts: [p] }), ctx('بقت مدرسة إنجليزي', { recentTurns: [{ role: 'QANDEEL', content: 'سلمى عاملة إيه؟' }] }));
+    expect(fromAndeel.audit[0].verdict).toBe('PERSON_NOT_GROUNDED');
   });
 
   it('matches a person label as whole words with a one-letter proclitic only', () => {

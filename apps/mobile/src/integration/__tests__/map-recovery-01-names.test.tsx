@@ -3,7 +3,7 @@
  *
  * The real `LivingAnalysisMap` over the real bootstrapped runtime, with a fixture server that serves the 0210 precedence
  * (`USER_ALIAS > QANDEEL_NAME > GROUNDING_WORDING > NONE`) and learns an alias only through the ONE alias seam:
- *  - QANDEEL's own name is said as QANDEEL's suggestion (AR «اسم اقترحه قنديل» / EN "Suggested by QANDEEL"); once the person
+ *  - ANDEEL's own name is said as ANDEEL's suggestion (AR «اسم اقترحه قنديل» / EN "Suggested by QANDEEL"); once the person
  *    names the topic, their name wins and is said as their choice;
  *  - a rename made in «all my topics» reaches this conversation's map without any other trigger (before: only the current
  *    world was re-read, and the conversation's map kept the old name);
@@ -115,11 +115,11 @@ jest.mock('../../cosmos/product', () => {
 describe('MAP-RECOVERY-01 M4: ANDEEL\'s name, and the person\'s rename over it', () => {
   it.each(['en', 'ar'] as const)('%s: ANDEEL\'s name is said as its suggestion; once the person names the topic, their name wins and is said as their choice', async (language) => {
     const copy = analysisCopy(language);
-    expect(copy.topicNameByQandeel).toBe(language === 'ar' ? 'اسم اقترحه أنديل' : 'Suggested by ANDEEL');
+    expect(copy.topicNameByAndeel).toBe(language === 'ar' ? 'اسم اقترحه أنديل' : 'Suggested by ANDEEL');
     const { h, view, onAlias } = await mount(language);
     await inspectThread(h, 'thread-a');
     expect(words(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:name`, hidden))).toBe('Work and the manager');
-    expect(words(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:name-hint`, hidden))).toBe(copy.topicNameByQandeel);
+    expect(words(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:name-hint`, hidden))).toBe(copy.topicNameByAndeel);
 
     await rename(view, '  العمل  ');
     expect(onAlias).toHaveBeenCalledWith('thread-a', '  العمل  ');
@@ -140,12 +140,12 @@ describe('MAP-RECOVERY-01 M4: ANDEEL\'s name, and the person\'s rename over it',
     await press(view, PERSONAL_WORLD_MODE_CURRENT_TEST_ID);
     await act(async () => { currentOwnerFocus('thread-a'); await settle(); });
     await flush();
-    expect(words(view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:name-hint`, hidden))).toBe(copy.topicNameByQandeel);
+    expect(words(view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:name-hint`, hidden))).toBe(copy.topicNameByAndeel);
 
     await rename(view, 'Work');
     expect(words(view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:name`, hidden))).toBe('Work');
     expect(words(view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:name-hint`, hidden))).toBe(copy.topicNameYours);
-    // BEFORE MAP-RECOVERY-01: only the current world was re-read; this conversation's map kept QANDEEL's name.
+    // BEFORE MAP-RECOVERY-01: only the current world was re-read; this conversation's map kept ANDEEL's name.
     expect(heldName(h, LIVE_HEAD, 'thread-a')).toEqual({ text: 'Work', source: 'USER_ALIAS' });
 
     await press(view, PERSONAL_WORLD_MODE_SESSION_TEST_ID);
@@ -165,7 +165,7 @@ describe('MAP-RECOVERY-01 M4: ANDEEL\'s name, and the person\'s rename over it',
 
     await inspectThread(h, 'thread-a');
     await rename(view, 'Work');
-    // BEFORE MAP-RECOVERY-01: SP 4's held disclosure kept QANDEEL's name for as long as it stayed in the cache.
+    // BEFORE MAP-RECOVERY-01: SP 4's held disclosure kept ANDEEL's name for as long as it stayed in the cache.
     expect(heldName(h, 4, 'thread-a')).toBeUndefined();
 
     await act(async () => { expect(h.ready().store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(4) }).outcome).toBe('APPLIED'); await settle(); });

@@ -618,7 +618,7 @@ test('the four verifiers prove the behaviour families the task requires', () => 
   assert.match(SOURCE['0118'], /CREATE OR REPLACE FUNCTION public\.commit_shared_world_human_material_v1/u,
     '0118 extends the frozen human commit core forward-only rather than adding a second one');
   assert.match(SOURCE['0118'], /CREATE OR REPLACE FUNCTION public\.commit_shared_world_qandeel_material_v1/u,
-    'and the frozen QANDEEL commit core the same way');
+    'and the frozen ANDEEL commit core the same way');
   assert.doesNotMatch(EXECUTABLE['0118'], /CREATE TABLE/u,
     'and it creates no relation at all: the Introduction gets no material store of its own');
   assert.match(SOURCE['0118'], /exactly three reviewed producers may write a Shared material/u,

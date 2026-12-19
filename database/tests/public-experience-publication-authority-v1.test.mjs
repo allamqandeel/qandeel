@@ -17,7 +17,7 @@
 // Safety, Launch or entitlement decision.
 //
 // It deliberately does NOT prove that a later reviewed semantic placement table,
-// public discussion, Public QANDEEL producer, search or vitality projection,
+// public discussion, Public ANDEEL producer, search or vitality projection,
 // owner-deletion writer, Replay source adapter, launch wrapper or additive
 // column, index or audit trigger may never appear. Every assertion is scoped to
 // migration 0092 itself and to the frozen predecessors it was required not to

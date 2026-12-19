@@ -2,8 +2,8 @@
  * S5-03A — the client for the semantic review of a READY_FOR_REVIEW Public Experience, beside the S5-02 authoring client
  * on the same identity-bound transport (`PublicWorldApiClient.semantic`).
  *
- *   GET  /public/authoring/drafts/:id/semantic             QANDEEL's understanding of the exact current version
- *   POST /public/authoring/drafts/:id/semantic/proposal    { commandId } → ask QANDEEL to propose it
+ *   GET  /public/authoring/drafts/:id/semantic             ANDEEL's understanding of the exact current version
+ *   POST /public/authoring/drafts/:id/semantic/proposal    { commandId } → ask ANDEEL to propose it
  *   POST /public/authoring/drafts/:id/semantic/accept      { commandId, interpretationId } → accept exactly the revision seen
  *   POST /public/authoring/drafts/:id/semantic/correction  { commandId, interpretationId, meaning, primaryThemes, secondaryThemes }
  *
@@ -13,7 +13,7 @@
  */
 import type { PublicAuthoringAnswer, PublicAuthoringApiConfig } from './public-authoring-api';
 
-/** S5-03A — QANDEEL's understanding of the exact current version of a READY_FOR_REVIEW Experience. */
+/** S5-03A — ANDEEL's understanding of the exact current version of a READY_FOR_REVIEW Experience. */
 export type PublicSemanticReview =
   | { readonly state: 'NOT_READY_FOR_REVIEW' | 'UNAVAILABLE' | 'NO_PROPOSAL'; readonly ready: false }
   | {

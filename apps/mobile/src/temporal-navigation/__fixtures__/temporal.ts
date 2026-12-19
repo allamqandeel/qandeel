@@ -6,7 +6,7 @@
  * disclosures come from T-04's own wire-legal fixture builder, so a projection used here is a
  * projection the server could actually send.
  */
-import type { HistoricalDisclosure } from '@qandeel/runtime';
+import type { HistoricalDisclosure } from '@andeel/runtime';
 
 import { createCanonicalStore, sessionPosition, type CanonicalStore, type SemanticDepth, type TemporalMode } from '../../state';
 import { MAP_ACTION_AUTHORITY, initialCameraIntent, mapInspectionContext, WORLD_ORIGIN, type MapInspectionContext } from '../../map';

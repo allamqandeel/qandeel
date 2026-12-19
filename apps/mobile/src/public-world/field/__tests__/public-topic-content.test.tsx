@@ -1,6 +1,6 @@
 /**
  * S8A-05 CP2 — a served topic's content in its panel, in Arabic and English: a topic made from its author's conversation
- * names its speakers to a READER («صاحب الموضوع», «قنديل», QANDEEL's unconfirmed understanding), shows its emphasis and
+ * names its speakers to a READER («صاحب الموضوع», «قنديل», ANDEEL's unconfirmed understanding), shows its emphasis and
  * gaps, and is read 50 items a page, every page reached and none kept (a new panel read reads the shown page again);
  * content without sealed speakers (before CP2) is drawn exactly as before.
  */
@@ -54,11 +54,11 @@ afterEach(cleanup);
 describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a reader reads a topic made from a conversation', (language) => {
   const words = publicSourceCopy(language);
 
-  it('names the author by their public name and QANDEEL as «قنديل»', async () => {
+  it('names the author by their public name and ANDEEL as «قنديل»', async () => {
     const named = await mount({ ...experienceOf([spoken(1), spoken(2, { kind: 'ANALYSIS', role: 'QANDEEL_REPLY', message: 2 })]), publisher: { label: 'nightlamp27' } } as never,
       language, null);
-    expect(within(named.view.getByTestId('qandeel-public-panel-items')).getAllByTestId('qandeel-public-panel-items-speaker').map((n) => n.props.children))
-      .toEqual(['nightlamp27', words.speakerQandeel]);
+    expect(within(named.view.getByTestId('andeel-public-panel-items')).getAllByTestId('andeel-public-panel-items-speaker').map((n) => n.props.children))
+      .toEqual(['nightlamp27', words.speakerAndeel]);
   });
 
   it('names the author «صاحب الموضوع» when the topic shows no name, with emphasis and gaps', async () => {
@@ -66,14 +66,14 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a reader reads a topic m
       spoken(1), spoken(2, { kind: 'ANALYSIS', role: 'QANDEEL_REPLY', message: 2 }), spoken(3, { message: 3, gapBefore: true, emphasized: true }),
       spoken(4, { kind: 'ANALYSIS', role: 'QANDEEL_UNDERSTANDING', message: null }),
     ]), language, null);
-    const list = view.getByTestId('qandeel-public-panel-items');
-    expect(within(list).getAllByTestId('qandeel-public-panel-items-speaker').map((n) => n.props.children))
-      .toEqual([words.speakerAuthor, words.speakerQandeel, words.speakerAuthor, words.understandingLabel]);
-    expect(within(list).getAllByTestId('qandeel-public-panel-items-gap')).toHaveLength(1);
-    expect(within(list).getByTestId('qandeel-public-panel-items-emphasized').props.children).toBe('t3');
+    const list = view.getByTestId('andeel-public-panel-items');
+    expect(within(list).getAllByTestId('andeel-public-panel-items-speaker').map((n) => n.props.children))
+      .toEqual([words.speakerAuthor, words.speakerAndeel, words.speakerAuthor, words.understandingLabel]);
+    expect(within(list).getAllByTestId('andeel-public-panel-items-gap')).toHaveLength(1);
+    expect(within(list).getByTestId('andeel-public-panel-items-emphasized').props.children).toBe('t3');
     // A reader cannot change emphasis, and one page has no pager.
-    expect(within(list).queryAllByTestId('qandeel-public-panel-items-emphasis')).toHaveLength(0);
-    expect(within(list).queryByTestId('qandeel-public-panel-items-pages')).toBeNull();
+    expect(within(list).queryAllByTestId('andeel-public-panel-items-emphasis')).toHaveLength(0);
+    expect(within(list).queryByTestId('andeel-public-panel-items-pages')).toBeNull();
   });
 
   it('reads 50 items a page, every page reached, and reads the shown page again on a new panel read', async () => {
@@ -85,33 +85,33 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a reader reads a topic m
     });
     const first = experienceOf(pageOne, { itemCount: 70, pageCount: 2 });
     const { view, rerender } = await mount(first, language, readPage);
-    const list = () => view.getByTestId('qandeel-public-panel-items');
-    expect(within(list()).getByTestId('qandeel-public-panel-items-page').props.children).toBe(words.pageOf(1, 2));
-    expect(within(list()).getAllByTestId('qandeel-public-panel-items-text')).toHaveLength(50);
+    const list = () => view.getByTestId('andeel-public-panel-items');
+    expect(within(list()).getByTestId('andeel-public-panel-items-page').props.children).toBe(words.pageOf(1, 2));
+    expect(within(list()).getAllByTestId('andeel-public-panel-items-text')).toHaveLength(50);
     expect(readPage).not.toHaveBeenCalled();
-    await fireEvent.press(within(list()).getByTestId('qandeel-public-panel-items-next'));
+    await fireEvent.press(within(list()).getByTestId('andeel-public-panel-items-next'));
     await flush();
     expect(readPage).toHaveBeenLastCalledWith(EXPERIENCE, 2);
-    expect(within(list()).getByTestId('qandeel-public-panel-items-page').props.children).toBe(words.pageOf(2, 2));
-    expect(within(list()).getAllByTestId('qandeel-public-panel-items-text').map((n) => n.props.children)[0]).toBe('p1-51');
+    expect(within(list()).getByTestId('andeel-public-panel-items-page').props.children).toBe(words.pageOf(2, 2));
+    expect(within(list()).getAllByTestId('andeel-public-panel-items-text').map((n) => n.props.children)[0]).toBe('p1-51');
     // A new panel read: the shown page is read again, never kept from the older read.
     await act(async () => { rerender(experienceOf(pageOne, { itemCount: 70, pageCount: 2 })); });
     await flush();
     expect(reads).toEqual([2, 2]);
-    expect(within(list()).getAllByTestId('qandeel-public-panel-items-text').map((n) => n.props.children)[0]).toBe('p2-51');
-    await fireEvent.press(within(list()).getByTestId('qandeel-public-panel-items-previous'));
+    expect(within(list()).getAllByTestId('andeel-public-panel-items-text').map((n) => n.props.children)[0]).toBe('p2-51');
+    await fireEvent.press(within(list()).getByTestId('andeel-public-panel-items-previous'));
     await flush();
-    expect(within(list()).getAllByTestId('qandeel-public-panel-items-text')).toHaveLength(50);
+    expect(within(list()).getAllByTestId('andeel-public-panel-items-text')).toHaveLength(50);
   });
 
   it('a page that cannot be read says so; content without speakers is drawn as before', async () => {
     const failing = await mount(experienceOf([spoken(1)], { itemCount: 60, pageCount: 2 }), language, async () => 'UNAVAILABLE');
-    await fireEvent.press(failing.view.getByTestId('qandeel-public-panel-items-next'));
+    await fireEvent.press(failing.view.getByTestId('andeel-public-panel-items-next'));
     await flush();
-    expect(failing.view.getByTestId('qandeel-public-panel-content-unavailable').props.children).toBe(publicFieldCopy(language).fieldUnavailable);
+    expect(failing.view.getByTestId('andeel-public-panel-content-unavailable').props.children).toBe(publicFieldCopy(language).fieldUnavailable);
     await cleanup();
     const before = await mount(experienceOf([{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'old words' }, { ordinal: 2, kind: 'ANALYSIS', text: 'old analysis' }]), language, null);
-    expect(before.view.queryByTestId('qandeel-public-panel-items')).toBeNull();
+    expect(before.view.queryByTestId('andeel-public-panel-items')).toBeNull();
     expect(before.view.getByText('old words')).toBeTruthy();
     expect(before.view.getByText(publicFieldCopy(language).analysisItem)).toBeTruthy();
   });

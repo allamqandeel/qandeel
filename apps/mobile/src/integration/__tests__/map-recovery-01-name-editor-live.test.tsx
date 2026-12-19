@@ -2,7 +2,7 @@
  * MAP-RECOVERY-01 FIX-3 (HONOR, 2026-12-02) — naming a topic DURING a live call.
  *
  * Over the PRODUCTION integration runtime, with a fixture server whose answers can be held back: the person opens the
- * topic-name editor in the conversation's PEEK and types; QANDEEL commits the next message (a Live Head advance, FOLLOW_LIVE)
+ * topic-name editor in the conversation's PEEK and types; ANDEEL commits the next message (a Live Head advance, FOLLOW_LIVE)
  * and the new position's reads are on their way. The editor, the draft and the keyboard stay with the SAME inspected topic
  * across that wait, and Save still sends the draft through the ONE alias seam. Before the fix the acts unmounted for the
  * wait: the draft was lost and Android kept a keyboard with no field (a number pad). An editor that does leave while open
@@ -91,7 +91,7 @@ describe('MAP-RECOVERY-01 FIX-3: the topic-name editor during a live call', () =
     await press(view, `${PERSONAL_PEEK_TEST_ID}:name-edit`);
     await act(async () => { fireEvent.changeText(view.getByTestId(FIELD, hidden), 'رحلتي'); });
 
-    // QANDEEL commits the next message; the new position's reads are held back (the window HONOR met on every turn).
+    // ANDEEL commits the next message; the new position's reads are held back (the window HONOR met on every turn).
     holdAnswers();
     await advance(h, 7);
     // BEFORE the fix: no field (the acts unmounted with the stale context), the draft gone.

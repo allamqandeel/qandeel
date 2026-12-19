@@ -27,7 +27,7 @@ export function createConfiguredModelRouter(
  * Nest calls `useFactory` at bootstrap, so registering `createConfiguredModelRouter` directly made
  * choosing a provider a precondition of STARTING the process: an API with no `MODEL_PROVIDER` could
  * not boot, and therefore could not serve `/health`, auth, Session, temporal or projection — routes
- * that reach no provider at all. QANDEEL's production provider choice is deliberately still open,
+ * that reach no provider at all. ANDEEL's production provider choice is deliberately still open,
  * and nothing should force it merely to run the parts of the API that do not generate.
  *
  * `ModelRouter` has exactly one method, so the deferral costs one delegation and adds no

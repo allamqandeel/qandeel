@@ -1,5 +1,5 @@
 {
-  "name": "@qandeel/mobile",
+  "name": "@andeel/mobile",
   "version": "0.1.0",
   "private": true,
   "main": "expo-router/entry",
@@ -46,7 +46,7 @@
     "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
-    "@qandeel/runtime": "*",
+    "@andeel/runtime": "*",
     "@testing-library/react-native": "^14.0.1",
     "@types/jest": "^29.5.14",
     "@types/react": "~19.2.2",

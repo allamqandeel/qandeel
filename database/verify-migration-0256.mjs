@@ -6,12 +6,12 @@
 //       role's; every counted edit live and every earlier edit kept; the superseded originated-topic recursion gone
 //   T1  A TOPIC FOUNDED IN THE DELETED CONVERSATION, ALSO DISCUSSED IN ANOTHER (unit results + a focus binding there): KEPT.
 //       Barred from the command until the worker's detach (no gap); then the same id, the same Home, its relation understood
-//       elsewhere; the deleted origin, QANDEEL's first name, the wording, the name vector and the relation understood in the
+//       elsewhere; the deleted origin, ANDEEL's first name, the wording, the name vector and the relation understood in the
 //       deleted conversation gone; name NONE, origin null on every reader; the topic's conversations list only the survivor
 //   T2  RE-DERIVED NAME: the person's alias survives (USER_ALIAS); with no alias a NAME revision resting on the surviving
-//       conversation is QANDEEL's name; one resting on the deleted conversation is erased with it
+//       conversation is ANDEEL's name; one resting on the deleted conversation is erased with it
 //   T3  KEPT ON A 0238 EVIDENCE ITEM: the person's own STATED word in another conversation is enough
-//   T4  UNSUPPORTED KNOWLEDGE ERASED: only QANDEEL's words elsewhere, only an IDENTITY_AMBIGUOUS candidacy elsewhere, only
+//   T4  UNSUPPORTED KNOWLEDGE ERASED: only ANDEEL's words elsewhere, only an IDENTITY_AMBIGUOUS candidacy elsewhere, only
 //       PROPOSED evidence, only a suppressed unit, only a deleted second conversation - each topic erased
 //   T5  AN ORIGINATED TOPIC (founded elsewhere, originated from an erased topic): kept, the origin row erased with its source
 //   M1  MEMORIES: reconfirmed elsewhere -> kept (the attribution's deleted command id erased, origin_erased_at set, subject
@@ -394,7 +394,7 @@ async function verifyCatalogue(report) {
       assert.ok(code.includes(`SELECT '${kind}', unnest(`), `the expansion records ${kind} outside any comment`);
     }
     // The boundary is still opened by 0237's erase_run_v1 alone (0130's contract).
-    const openers = await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'set_config\\(''qandeel\\.personal_erasure'', pg_catalog\\.txid_current'
+    const openers = await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'set_config\\(''andeel\\.personal_erasure'', pg_catalog\\.txid_current'
         OR p.prosrc ~ 'INSERT INTO personal_data_private\\.erasure_authorizations' ORDER BY 1`);
     assert.ok(!openers.some((r) => INTERNALS.includes(r.f) || r.f === CMD), 'neither the detach nor the command opens the boundary');
   });
@@ -428,7 +428,7 @@ async function verifyBehaviour(report) {
     assert.equal(await has('public.conversation_sessions', w.s1), false, 'the deleted conversation is gone');
     assert.equal(await has('public.conversation_threads', w.B.id), false, 'B is erased');
     assert.equal(await has('public.conversation_emerging_focuses', w.A.focus), false, 'A\'s founding focus is erased');
-    assert.equal(await count('SELECT count(*) FROM public.conversation_thread_semantic_names WHERE thread_id = $1', [w.A.id]), 0, 'QANDEEL\'s first name (founding judgement) is gone');
+    assert.equal(await count('SELECT count(*) FROM public.conversation_thread_semantic_names WHERE thread_id = $1', [w.A.id]), 0, 'ANDEEL\'s first name (founding judgement) is gone');
     assert.equal(await count("SELECT count(*) FROM cognition_private.knowledge_embeddings WHERE thread_id = $1", [w.A.id]), 0, 'the name vector formed from it is gone');
     assert.equal(await count('SELECT count(*) FROM public.conversation_thread_semantic_relations WHERE $1 IN (thread_id, related_thread_id)', [w.A.id]), 1,
       'the relation understood in the surviving conversation stays; the one understood in the deleted conversation is gone');
@@ -479,15 +479,15 @@ async function verifyBehaviour(report) {
     assert.equal((await anchors(T.id)).s, null, 'kept, detached');
   });
 
-  await scenario('T4 unsupported knowledge is erased: QANDEEL\'s words, a mere candidacy, PROPOSED evidence, a suppressed unit, another deleted conversation', async () => {
+  await scenario('T4 unsupported knowledge is erased: ANDEEL\'s words, a mere candidacy, PROPOSED evidence, a suppressed unit, another deleted conversation', async () => {
     const w = await world();
     const s3 = await newSession(w.u);
     const c = await units(w.u, s3, ['USER', 'ASSISTANT', 'USER', 'USER']);
     const g = await focus(w.u, c[0]);
     const founded = [];
     for (let i = 0; i < 5; i += 1) founded.push(await topic(w.u, (await units(w.u, w.s1, 1))[0]));
-    const [onlyQandeel, onlyCandidate, onlyProposed, onlySuppressed, onlyDeletedToo] = founded;
-    await result(w.u, c[1], 'ATTEND_EXISTING', g.id, onlyQandeel.id); // an ASSISTANT unit attributed to it
+    const [onlyAndeel, onlyCandidate, onlyProposed, onlySuppressed, onlyDeletedToo] = founded;
+    await result(w.u, c[1], 'ATTEND_EXISTING', g.id, onlyAndeel.id); // an ASSISTANT unit attributed to it
     await result(w.u, c[0], 'IDENTITY_AMBIGUOUS', g.id, null, [onlyCandidate.id, w.X.id]);
     await item(w.u, [{ unit: c[1], owner: 'PROPOSED', speaker: 'ASSISTANT' }], onlyProposed.id);
     await result(w.u, c[3], 'ATTEND_EXISTING', g.id, onlySuppressed.id);

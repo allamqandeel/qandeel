@@ -1,8 +1,8 @@
 import {
   BRAND_CONTINUITY_GUIDANCE, BRAND_NAME_AR, BRAND_NAME_EN, FORMER_BRAND_NAME_AR, FORMER_BRAND_NAME_EN,
 } from './brand-identity';
-import { QANDEEL_IDENTITY_GUIDANCE } from './qandeel-self-knowledge';
-import { QANDEEL_WORLD_IDENTITY_GUIDANCE } from './world-identity';
+import { ANDEEL_IDENTITY_GUIDANCE } from './andeel-self-knowledge';
+import { ANDEEL_WORLD_IDENTITY_GUIDANCE } from './world-identity';
 import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import {
   interpretInteractionPreferenceCommand, interpretLegacyInteractionPreference,
@@ -24,8 +24,8 @@ describe('ANDEEL brand identity (canonical source)', () => {
   });
 
   it.each([
-    ['Personal (text, voice messages, live calls)', QANDEEL_IDENTITY_GUIDANCE],
-    ['Shared and Public World', QANDEEL_WORLD_IDENTITY_GUIDANCE],
+    ['Personal (text, voice messages, live calls)', ANDEEL_IDENTITY_GUIDANCE],
+    ['Shared and Public World', ANDEEL_WORLD_IDENTITY_GUIDANCE],
   ])('%s: the assistant is ANDEEL (أنديل), and the former name is only recognised', (_surface, guidance) => {
     expect(guidance.startsWith('Who you are: you are ANDEEL (أنديل), the intelligence of the ANDEEL app')).toBe(true);
     expect(guidance).not.toContain('you are QANDEEL');

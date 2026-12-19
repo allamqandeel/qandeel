@@ -48,7 +48,7 @@ const APPROVED_HISTORICAL = {
   ar: ['المحادثة', 'تحليل المحادثة', 'إعادة المحاولة', 'قنديل', 'اكتب هنا', 'رسالتك لقنديل', 'إرسال', 'كلامك: ${text}', 'قنديل: ${text}',
     'في انتظار رد قنديل', 'تعذّر التأكد من إرسال الرسالة.', 'تعذّر إرسال الرسالة.', 'تعذّر إكمال رد قنديل.', 'تعذّر تحميل المحادثة.'],
   en: ['Conversation', 'Analysis', 'Analysis of this conversation', 'Try again', 'QANDEEL', 'Write here', 'Your message to QANDEEL', 'Send',
-    'You: ${text}', 'QANDEEL: ${text}', "Waiting for QANDEEL's reply", "It couldn't be confirmed that the message was sent.", "The message wasn't sent.",
+    'You: ${text}', 'ANDEEL: ${text}', "Waiting for QANDEEL's reply", "It couldn't be confirmed that the message was sent.", "The message wasn't sent.",
     "QANDEEL's reply couldn't be completed.", "The conversation didn't load."],
 };
 const APPROVED = rebrandApproved(APPROVED_HISTORICAL);
@@ -89,7 +89,7 @@ test('§2 — no other production module of the layer, and no W1A composition, w
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (DEC-22 and B-5, PO Final Decisions & G2 Closure Directions §1,
   // 2026-12-15; a declared re-anchor): the Product Owner APPROVED the Arabic of these rows verbatim; their English stays
   // PROPOSED. The gate records one status per language (Arabic APPROVED with its source, English PROPOSED, no English
-  // approved), and DEC-22 row 30 (B-5: the video copies outside QANDEEL are not deleted) is an eighth row (videoCopiesOutside)
+  // approved), and DEC-22 row 30 (B-5: the video copies outside ANDEEL are not deleted) is an eighth row (videoCopiesOutside)
   // in the same two tables, now typed GateRows. The protection is the same: those two frozen tables alone leave the scan.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (the PO, 2026-12-15: "All 31 English DEC-22 strings are APPROVED
   // verbatim"; a declared re-anchor): the gate now records English APPROVED too, and no row PROPOSED. The two frozen tables
@@ -171,7 +171,7 @@ test('§3 — a definitive refusal gives the words back with the approved line a
   assert.match(refusedBranch, /draft: \[content, \.\.\.state\.outbox\.map\(\(queued\) => queued\.content\), state\.draft\]/u, 'no word is lost: refused, then queued, then what is being typed');
   assert.match(refusedBranch, /refused: true,/u);
   const surface = code(read(`${LAYER}/ConversationSurface.tsx`));
-  const refusal = surface.slice(surface.indexOf('testID="qandeel-conversation-refused"'), surface.indexOf('testID="qandeel-conversation-composer"'));
+  const refusal = surface.slice(surface.indexOf('testID="andeel-conversation-refused"'), surface.indexOf('testID="andeel-conversation-composer"'));
   assert.match(refusal, /\{copy\.sendRefused\}/u);
   assert.equal(refusal.includes('retrySubmission'), false, 'the refusal offers no retry');
 });
@@ -344,7 +344,7 @@ test('§7 — no Voice, Replay, Activity, Settings, Understanding, Global Shell,
   // ONE General Settings ENTRY on the Conversation's Personal row, and nothing else of Settings in this layer: the
   // destination is its own layer. Only those named W3-01 identifiers are removed before the scan, so any other
   // Settings code in this layer is still caught.
-  const W3_01_ENTRY = /settingsName|onOpenSettings|focusSettingsEntry|settingsRef|qandeel-settings-entry|name="settings"|'Settings'|"settings": \{/gu;
+  const W3_01_ENTRY = /settingsName|onOpenSettings|focusSettingsEntry|settingsRef|andeel-settings-entry|name="settings"|'Settings'|"settings": \{/gu;
   // S7-02 RE-ANCHOR. The permanent claim stands: this layer implements no Replay. S7-02 ported ONE P2 glyph into the
   // generated constants (the Replay media glyph its own layer draws in the chrome's END-edge seam); only that glyph's
   // key is removed before the scan, so any Replay code in this layer is still caught.
@@ -356,7 +356,7 @@ test('§7 — no Voice, Replay, Activity, Settings, Understanding, Global Shell,
   // wording by reference. Only those named S1-D identifiers and that one reuse are removed before the scan, so any other
   // Understanding or Shared code in this layer is still caught.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (DEC-22 row 30 / B-5, 2026-12-15; a declared re-anchor): the
-  // conversation's deletion confirmation also says that the video copies saved or shared outside QANDEEL are not deleted. That
+  // conversation's deletion confirmation also says that the video copies saved or shared outside ANDEEL are not deleted. That
   // one PROPOSED English sentence (deletion-copy.ts) alone is removed before the scan as well.
   const ISR01_S1D_DELETION = /"Videos you saved to your phone or shared outside ANDEEL can't be deleted by ANDEEL\."|UNDERSTANDING_DELETION_COPY_GATE|\b(?:create)?UnderstandingDeletion(?:Commands|Result|Send|Outcome|Target|Copy)?\b|\bunderstandingDeletionCopy\b|'\.\/understanding-deletion'|import \{ sharedCopy \} from '\.\.\/shared-world\/copy';|\bsharedCopy\(language\)\.actionUnavailable/gu;
   const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '')).join('\n').toLowerCase();

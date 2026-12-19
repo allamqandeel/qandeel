@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
-// W3-MEGA-U U1 — «فهم قنديل» / QANDEEL Understanding Projection Authority (E2E-D-14 server half). Static contract.
+// W3-MEGA-U U1 — «فهم قنديل» / ANDEEL Understanding Projection Authority (E2E-D-14 server half). Static contract.
 //
 // Every guard below is a DETECTOR run twice: once on the shipped source (it must pass) and once on the same source
 // with one planted defect (it must fail). A detector that cannot fail proves nothing.

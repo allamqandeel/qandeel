@@ -1,6 +1,6 @@
 /**
  * W3-MEGA-S (E2E-D-11) — the Language row's one act: send the reader to the SYSTEM's language setting (W3-PDG-01 §5).
- * QANDEEL keeps no language of its own: there is no in-app switch and nothing is stored. When the reader returns, the
+ * ANDEEL keeps no language of its own: there is no in-app switch and nothing is stored. When the reader returns, the
  * app is in the language the platform now gives it, read by the one locale authority (`device-locale.ts`) exactly as at
  * any launch.
  *
@@ -9,7 +9,7 @@
  *   - Android: the device's own language setting. Android 13+ could offer a per-app language only if the app declared
  *     a locale configuration resource, which on this project needs a generated native resource — a Level-4 CNG change
  *     under the T-01 hierarchy that requires Engineering Architecture review first. Until then the closest honest place
- *     is the device language, which QANDEEL follows.
+ *     is the device language, which ANDEEL follows.
  *
  * `false` when the platform refused to open anything; the row then simply stays where it is.
  */

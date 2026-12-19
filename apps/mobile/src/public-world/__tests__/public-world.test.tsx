@@ -25,11 +25,11 @@ function deferred<T>() {
 
 afterEach(cleanup);
 
-describe('S5-01 qandeel://public', () => {
+describe('S5-01 andeel://public', () => {
   it('is read exactly: one form, nothing else', () => {
-    expect(isPublicWorldLink('qandeel://public')).toBe(true);
-    for (const url of ['qandeel://public/', 'qandeel://public?x', 'qandeel://public#x', 'QANDEEL://public', 'qandeel://Public',
-      'qandeel://public/experience/1', 'qandeel://shared/world/x', ' qandeel://public', 'qandeel://public ', null, undefined, 42, {}]) {
+    expect(isPublicWorldLink('andeel://public')).toBe(true);
+    for (const url of ['andeel://public/', 'andeel://public?x', 'andeel://public#x', 'ANDEEL://public', 'andeel://Public',
+      'andeel://public/experience/1', 'andeel://shared/world/x', ' andeel://public', 'andeel://public ', null, undefined, 42, {}]) {
       expect(isPublicWorldLink(url)).toBe(false);
     }
   });
@@ -103,11 +103,11 @@ describe('S5-01 Public World area', () => {
     const view = await render(<AppearanceProvider authority={appearance()}><PublicWorldArea controller={controller} language={language} insets={INSETS} /></AppearanceProvider>);
     await flush();
     expect(transport.entry).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-public-transition').props.accessibilityLabel).toBe(words.opening);
+    expect(view.getByTestId('andeel-public-transition').props.accessibilityLabel).toBe(words.opening);
     expect(view.queryByText(words.publicWorld)).toBeNull();
     answer.resolve({ kind: 'ALLOW' });
     await flush();
-    expect(view.getByTestId('qandeel-public-title').props.children).toBe(words.publicWorld);
+    expect(view.getByTestId('andeel-public-title').props.children).toBe(words.publicWorld);
 
     transport.entry.mockImplementation(async () => ({ kind: 'DENIED' }));
     await act(async () => { controller.enter(); await Promise.resolve(); });
@@ -115,9 +115,9 @@ describe('S5-01 Public World area', () => {
     expect(view.getByText(words.worldUnavailable)).toBeTruthy();
     expect(view.queryByText(words.publicWorld)).toBeNull();
     transport.entry.mockImplementation(async () => ({ kind: 'ALLOW' }));
-    await fireEvent.press(view.getByTestId('qandeel-public-retry'));
+    await fireEvent.press(view.getByTestId('andeel-public-retry'));
     await flush();
-    expect(view.getByTestId('qandeel-public-title')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-title')).toBeTruthy();
   });
 
   it.each(['ar', 'en'] as const)('%s: COSMOS-FINAL-01 O-2 — a pending entry draws a loading indication, never a blank frame, and nothing of the destination', async (language) => {
@@ -128,20 +128,20 @@ describe('S5-01 Public World area', () => {
     const view = await render(<AppearanceProvider authority={appearance()}><PublicWorldArea controller={controller} language={language} insets={INSETS} /></AppearanceProvider>);
     await flush();
     expect(controller.getState().entry).toBe('RESOLVING');
-    const shell = view.getByTestId('qandeel-public-transition');
+    const shell = view.getByTestId('andeel-public-transition');
     expect(shell.props.accessibilityLabel).toBe(words.opening);
     expect(shell.props.accessibilityState).toMatchObject({ busy: true });
     // The indication is drawn inside the shell, wordless: no text, no destination name, no way in.
-    expect(view.getByTestId('qandeel-public-opening-indicator')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-opening-indicator')).toBeTruthy();
     expect(view.queryByText(words.opening)).toBeNull();
     expect(view.queryByText(words.publicWorld)).toBeNull();
-    for (const id of ['qandeel-public-title', 'qandeel-public-field', 'qandeel-public-authoring-entry', 'qandeel-public-compose-entry', 'qandeel-public-retry']) {
+    for (const id of ['andeel-public-title', 'andeel-public-field', 'andeel-public-authoring-entry', 'andeel-public-compose-entry', 'andeel-public-retry']) {
       expect(view.queryByTestId(id)).toBeNull();
     }
     answer.resolve({ kind: 'ALLOW' });
     await flush();
-    expect(view.queryByTestId('qandeel-public-opening-indicator')).toBeNull();
-    expect(view.getByTestId('qandeel-public-title')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-opening-indicator')).toBeNull();
+    expect(view.getByTestId('andeel-public-title')).toBeTruthy();
   });
 
   it('the copy gate names its PROPOSED rows; the area name is CANON', () => {

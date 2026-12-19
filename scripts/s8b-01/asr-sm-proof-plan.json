@@ -1,7 +1,7 @@
 {
   "id": "s8b-01-asr-sm-proof-plan",
   "version": 1,
-  "status": "PREPARED — the Product Owner's final ASR engineering proof (2026-10-28): 12 sessions (6 overlap, 6 latency), Speechmatics Enhanced ar_en only, max_delay 0.7, QANDEEL's VAD + ForceEndOfUtterance endpoint; one bounded run after an explicit approval (asr-sm-proof-approval.json). Nothing has been sent.",
+  "status": "PREPARED — the Product Owner's final ASR engineering proof (2026-10-28): 12 sessions (6 overlap, 6 latency), Speechmatics Enhanced ar_en only, max_delay 0.7, ANDEEL's VAD + ForceEndOfUtterance endpoint; one bounded run after an explicit approval (asr-sm-proof-approval.json). Nothing has been sent.",
   "scope": {
     "preliminarySingleSpeaker": true,
     "deviceAecProofDeferred": true,
@@ -21,7 +21,7 @@
     "liveKeys": [
       "SPEECHMATICS_API_KEY"
     ],
-    "keyFile": "~/.qandeel/speechmatics-api-key.txt (per user, outside the repository; read into memory by the launcher only)",
+    "keyFile": "~/.andeel/speechmatics-api-key.txt (per user, outside the repository; read into memory by the launcher only)",
     "reservation": "each session reserves its timeout (the recording's audio + the tail silence + the margin) at the arm's hourly price, and settles at its measured wall time, which bounds the audio Speechmatics can bill"
   },
   "privacy": {
@@ -51,7 +51,7 @@
   "arms": [
     {
       "id": "ENHANCED_AR_EN_FAST",
-      "role": "the production candidate configuration: max_delay 0.7 (Speechmatics' minimum), flexible kept (numbers), Speechmatics' own end-of-utterance trigger off so that QANDEEL's endpoint is the only one",
+      "role": "the production candidate configuration: max_delay 0.7 (Speechmatics' minimum), flexible kept (numbers), Speechmatics' own end-of-utterance trigger off so that ANDEEL's endpoint is the only one",
       "transcriptionConfig": {
         "model": "enhanced",
         "language": "ar_en",
@@ -67,7 +67,7 @@
     }
   ],
   "endpoint": {
-    "authority": "QANDEEL_VAD_FORCE_END_OF_UTTERANCE",
+    "authority": "ANDEEL_VAD_FORCE_END_OF_UTTERANCE",
     "vad": {
       "frameMs": 20,
       "threshold": 300,
@@ -112,7 +112,7 @@
         {
           "id": "FULL_0DB",
           "levelDb": 0,
-          "meaning": "QANDEEL at the speech level for the whole line: the room condition, reported only"
+          "meaning": "ANDEEL at the speech level for the whole line: the room condition, reported only"
         }
       ],
       "why": "two lines the run transcribed with no word error (§9.17), so a change is the overlap, not the line"
@@ -142,7 +142,7 @@
       "05": "abc9e42ee451f54f7daf50aed58845cdf515bbdb2a6882cf6ca35b52d96f81dc",
       "09": "2a13e29d8c65c75bc155d70a4af71451db4c6d7b3401b98cbc7759af78202377"
     },
-    "qandeelVoice": {
+    "andeelVoice": {
       "file": "artifacts/evals/s8b-01/cloud/s8b01-cp2-cloud-r1/audio/C0177.wav",
       "sha256": "338d3baafc148b6ad552a74dc7804919f61c28cc0f9b08c3073e95997b401a0f"
     }

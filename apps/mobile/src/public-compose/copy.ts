@@ -22,7 +22,7 @@
  *               (`docs/e2e/QANDEEL_S8A_05_PUBLIC_WORLD_WRITE_YOUR_TOPIC_IMPLEMENTATION_RECORD_v1.md` §6).
  *
  * Deliberately absent: any word saying the topic IS published (production publishing is closed until Stage 9 and the
- * honest line says so), any QANDEEL-suggested title or section, a count of readers, a rank or popularity, and any
+ * honest line says so), any ANDEEL-suggested title or section, a count of readers, a rank or popularity, and any
  * engineering term.
  */
 import type { ChromeLanguage } from '../orientation-chrome';

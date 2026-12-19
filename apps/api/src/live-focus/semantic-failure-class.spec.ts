@@ -21,7 +21,7 @@ describe('INTEL-RECOVERY-01: provider-neutral failure classes', () => {
     expect(semanticFailureClass(unavailable(new ThreadEstablishmentRejectedError('INVALID_PROMOTION_PATH')))).toBe('PROVIDER_REJECTED');
   });
 
-  it('never reports QANDEEL\'s own input, a moving context, deferral or transport as the provider', () => {
+  it('never reports ANDEEL\'s own input, a moving context, deferral or transport as the provider', () => {
     expect(semanticFailureClass(new ConversationSemanticUnavailableError('SEMANTIC_INPUT_REJECTED'))).toBe('INTERNAL');
     expect(semanticFailureClass(new ConversationSemanticUnavailableError('STALE_CONTEXT_RETRY_EXHAUSTED'))).toBe('STALE');
     expect(semanticFailureClass(new ConversationSemanticUnavailableError('BACKGROUND_CAPACITY_DEFERRED'))).toBe('DEFERRED');
@@ -62,7 +62,7 @@ describe('INTEL-RECOVERY-01: an unusable Thread-layer proposal is held, never gu
 
 describe('INTEL-RECOVERY-01: provider interchangeability (portability)', () => {
   // Every semantic provider port speaks the same neutral code vocabulary; whichever adapter stands behind a port, the
-  // class - and so what QANDEEL does next - is decided by the code alone, never by which provider answered.
+  // class - and so what ANDEEL does next - is decided by the code alone, never by which provider answered.
   const ports = [
     (code: 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT') => new CuSegmentationProviderError(code),
     (code: 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT') => new FocusResolutionProviderError(code),

@@ -76,15 +76,15 @@ export interface VertexSpeechConfig {
 type Environment = Record<string, string | undefined>;
 
 export function loadVertexSpeechConfig(environment: Environment = process.env): VertexSpeechConfig {
-  const project = environment.QANDEEL_VERTEX_TTS_PROJECT?.trim();
-  if (project && !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u.test(project)) throw new Error('QANDEEL_VERTEX_TTS_PROJECT must be a Google Cloud project id');
-  const override = environment.QANDEEL_VERTEX_TTS_BASE_URL?.trim();
+  const project = environment.ANDEEL_VERTEX_TTS_PROJECT?.trim();
+  if (project && !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u.test(project)) throw new Error('ANDEEL_VERTEX_TTS_PROJECT must be a Google Cloud project id');
+  const override = environment.ANDEEL_VERTEX_TTS_BASE_URL?.trim();
   let baseUrl = VERTEX_SPEECH_BASE_URL;
   if (override) {
     const url = new URL(override);
     const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]';
     if (url.protocol !== 'http:' || !loopback || url.pathname !== '/' || url.username || url.password || url.search || url.hash) {
-      throw new Error('QANDEEL_VERTEX_TTS_BASE_URL may only name a plain-http loopback test server (origin only)');
+      throw new Error('ANDEEL_VERTEX_TTS_BASE_URL may only name a plain-http loopback test server (origin only)');
     }
     baseUrl = url.origin;
   }

@@ -11,7 +11,7 @@
 #   ar-journey-b   Arabic RTL — decline, non-enumerating invite, Shared ID copy/regenerate s4-01-journey-b.yaml
 #   ar-journey-c   Arabic RTL — My World ↔ Shared World, pre-authority shell, fail-safe   s4-01-journey-c.yaml
 #   en-journey-c   English LTR — the same Journey C                                       s4-01-journey-c.yaml
-#   ar-s402-journey-a  Arabic RTL — S4-02: history, send, the deterministic QANDEEL reply  s4-02-journey-a.yaml
+#   ar-s402-journey-a  Arabic RTL — S4-02: history, send, the deterministic ANDEEL reply  s4-02-journey-a.yaml
 #   en-s402-journey-b  English LTR — S4-02: attribution, own deletion, refresh, revocation s4-02-journey-b.yaml
 #   ar-s403-journey-a  Arabic RTL — S4-03: Manage World, a unanimous change, leave, own former words  s4-03-journey-a.yaml
 #   en-s403-journey-b  English LTR — S4-03: hidden history, the exact preview / grant, World end, read-only  s4-03-journey-b.yaml
@@ -25,7 +25,7 @@ LEG="$2"
 OUT="$3"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 
 case "$LEG" in
   ar-journey-a|ar-journey-b|ar-journey-c|en-journey-c|ar-s402-journey-a|en-s402-journey-b|ar-s403-journey-a|en-s403-journey-b) ;;

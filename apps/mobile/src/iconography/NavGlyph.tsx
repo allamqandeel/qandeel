@@ -28,7 +28,7 @@ export function NavGlyph({ name, color }: NavGlyphProps) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       pointerEvents="none"
-      testID={`qandeel-nav-glyph-${name}`}
+      testID={`andeel-nav-glyph-${name}`}
     >
       <Canvas style={{ width: size, height: size }}>
         <Group transform={[{ scale: size / P2_NAV_GLYPHS.grid }]}>

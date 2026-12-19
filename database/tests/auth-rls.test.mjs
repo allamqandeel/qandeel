@@ -5,7 +5,7 @@ import test from 'node:test';
 const migrationUrl = new URL('../migrations/0002_supabase_auth_identity_rls.sql', import.meta.url);
 const sql = await readFile(migrationUrl, 'utf8');
 
-test('provisions the canonical Qandeel identity from Supabase Auth', () => {
+test('provisions the canonical Andeel identity from Supabase Auth', () => {
   assert.match(sql, /CREATE FUNCTION public\.handle_new_auth_user\(\)/i);
   assert.match(sql, /SECURITY DEFINER\s+SET search_path = ''/i);
   assert.match(sql, /INSERT INTO public\.users \(id, auth_subject\)\s+VALUES \(NEW\.id, NEW\.id::text\)/i);

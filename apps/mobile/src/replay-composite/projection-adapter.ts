@@ -45,7 +45,7 @@
  *   read only by inspection, which the Replay viewpoint store does not authorise: no Map act can land, so no reader can
  *   be shown an emptied family as if it were the history.
  */
-import type { HistoricalDisclosure, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalDisclosure, HistoricalSemanticDepth } from '@andeel/runtime';
 
 import type { HistoricalDisclosureEntry } from '../projection';
 import type { ReplayHistoryMoment, ReplayHistoryVersion, ReplayMomentAnalysis } from '../runtime-entry';

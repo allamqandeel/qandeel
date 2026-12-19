@@ -1,6 +1,6 @@
-# W2-02 — photographs the installed QANDEEL icon on SpringBoard. VALIDATION ONLY.
+# W2-02 — photographs the installed ANDEEL icon on SpringBoard. VALIDATION ONLY.
 # Maestro drives the simulator's home screen from outside the app; the app is never launched here.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - pressKey: Home
 - takeScreenshot: ${OUT}/springboard-${APPEARANCE}-page-1

@@ -9,7 +9,7 @@
 # signed-out claim belongs after an explicit sign-out with no replacement, which is phase 7.
 #
 # `clearState` is deliberately absent: this flow reads back what phase 4 wrote.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 # A cold Release launch on a loaded runner can take longer than the default assertion window, and
@@ -18,7 +18,7 @@ appId: com.qandeel.mobile
 # reported the app as broken when it was only slow, so the wait is now explicit.
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 - tapOn:

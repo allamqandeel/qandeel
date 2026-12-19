@@ -80,24 +80,24 @@ describe('D-T9-1 — the Shared World preparation continues past the invitation'
         inviteSuggestion={{ n: 1, name: 'بيتنا', purpose: 'نخطط للسفر', sourceTurnId: SOURCE }} />
     </AppearanceProvider>);
     await flush();
-    await act(async () => { fireEvent.changeText(view.getByTestId('qandeel-shared-invite-suggested-name'), 'بيتنا الصغير'); });
-    await act(async () => { fireEvent.changeText(view.getByTestId('qandeel-shared-invite-input'), 'ABCDEFGHJK'); });
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-shared-invite-send')); });
+    await act(async () => { fireEvent.changeText(view.getByTestId('andeel-shared-invite-suggested-name'), 'بيتنا الصغير'); });
+    await act(async () => { fireEvent.changeText(view.getByTestId('andeel-shared-invite-input'), 'ABCDEFGHJK'); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-shared-invite-send')); });
     await flush();
     // The invitation: the command and the Shared ID only.
     expect(t.invite).toHaveBeenCalledWith('99999999-9999-4999-8999-999999999999', 'ABCDEFGHJK');
     // The suggestion: kept with that command, as the reader edited it.
     expect(s.port.bindPreparedWorld).toHaveBeenCalledWith(SOURCE, { commandId: '99999999-9999-4999-8999-999999999999', name: 'بيتنا الصغير', purpose: 'نخطط للسفر' });
     // While the invitation waits, the root says it is kept — and the reader can set it aside.
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-shared-invite-cancel')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-shared-invite-cancel')); });
     await flush();
-    const row = view.getByTestId(`qandeel-shared-prepared-${SOURCE}`);
+    const row = view.getByTestId(`andeel-shared-prepared-${SOURCE}`);
     expect(within(row).getByText('بيتنا الصغير')).toBeTruthy();
     expect(within(row).getByText(replyActionCopy('ar').preparedWaiting)).toBeTruthy();
-    await act(async () => { fireEvent.press(within(row).getByTestId(`qandeel-shared-prepared-dismiss-${SOURCE}`)); });
+    await act(async () => { fireEvent.press(within(row).getByTestId(`andeel-shared-prepared-dismiss-${SOURCE}`)); });
     await flush();
     expect(s.port.settlePreparedWorld).toHaveBeenCalledWith(SOURCE, 'DISMISSED');
-    expect(view.queryByTestId(`qandeel-shared-prepared-${SOURCE}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-shared-prepared-${SOURCE}`)).toBeNull();
   });
 
   it('keeps nothing when the invitation was not submitted (an invalid Shared ID, a closed capability)', async () => {
@@ -109,8 +109,8 @@ describe('D-T9-1 — the Shared World preparation continues past the invitation'
         <SharedWorldArea controller={controller} language="en" insets={INSETS} preparedWorlds={prepared} inviteSuggestion={{ n: 1, name: 'Home', purpose: null, sourceTurnId: SOURCE }} />
       </AppearanceProvider>);
       await flush();
-      await act(async () => { fireEvent.changeText(view.getByTestId('qandeel-shared-invite-input'), 'ABCDEFGHJK'); });
-      await act(async () => { fireEvent.press(view.getByTestId('qandeel-shared-invite-send')); });
+      await act(async () => { fireEvent.changeText(view.getByTestId('andeel-shared-invite-input'), 'ABCDEFGHJK'); });
+      await act(async () => { fireEvent.press(view.getByTestId('andeel-shared-invite-send')); });
       await flush();
       expect(s.port.bindPreparedWorld).not.toHaveBeenCalled();
     }
@@ -130,17 +130,17 @@ describe('D-T9-1 — the Shared World preparation continues past the invitation'
       <SharedWorldArea controller={controller} language="ar" insets={INSETS} preparedWorlds={prepared} />
     </AppearanceProvider>);
     await flush();
-    const ready = view.getByTestId('qandeel-shared-prepared-ready');
+    const ready = view.getByTestId('andeel-shared-prepared-ready');
     expect(within(ready).getByText(replyActionCopy('ar').preparedReady)).toBeTruthy();
     // Nothing is proposed until the reader reviews and sends it.
     expect(t.proposeSettings).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-shared-prepared-review')); });
-    expect(view.getByTestId('qandeel-shared-settings-name').props.value).toBe('بيتنا');
-    expect(view.getByTestId('qandeel-shared-settings-description').props.value).toBe('نخطط للسفر');
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-shared-prepared-review')); });
+    expect(view.getByTestId('andeel-shared-settings-name').props.value).toBe('بيتنا');
+    expect(view.getByTestId('andeel-shared-settings-description').props.value).toBe('نخطط للسفر');
     // The World's own topic is kept; the suggestion fills only what it has.
-    expect(view.getByTestId('qandeel-shared-settings-topic').props.value).toBe('Fixture topic');
-    await act(async () => { fireEvent.changeText(view.getByTestId('qandeel-shared-settings-name'), 'بيتنا الكبير'); });
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-shared-settings-send')); });
+    expect(view.getByTestId('andeel-shared-settings-topic').props.value).toBe('Fixture topic');
+    await act(async () => { fireEvent.changeText(view.getByTestId('andeel-shared-settings-name'), 'بيتنا الكبير'); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-shared-settings-send')); });
     await flush();
     expect(t.proposeSettings).toHaveBeenCalledWith(WORLD, '12121212-1212-4121-8121-121212121212', { name: 'بيتنا الكبير', description: 'نخطط للسفر', topic: 'Fixture topic' });
     expect(s.port.settlePreparedWorld).toHaveBeenCalledWith(SOURCE, 'USED');

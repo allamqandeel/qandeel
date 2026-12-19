@@ -16,7 +16,7 @@ export const TOPIC_TEXT_MAX = 5000;
 export type TopicDraftState = 'EDITING' | 'PREPARED';
 /**
  * S8A-05 CP2 (0180): a draft whose material is the author's own conversation or a «فهم قنديل» summary has its source's
- * own refusals (CA-S8A05-A3 9, closed), and the one acknowledgement QANDEEL material needs before it is published.
+ * own refusals (CA-S8A05-A3 9, closed), and the one acknowledgement ANDEEL material needs before it is published.
  */
 export const TOPIC_SOURCE_REFUSALS = ['SOURCE_UNAVAILABLE', 'NOT_WHOLE_MESSAGES', 'SELECTION_INVALID', 'NOTHING_SELECTED', 'TOO_LARGE',
   'UNDERSTANDING_CHANGED', 'UNDERSTANDING_UNDER_REVIEW', 'UNDERSTANDING_WITHHELD'] as const;
@@ -74,7 +74,7 @@ export type TopicSource =
   | { readonly kind: 'NONE' }
   | {
     readonly kind: 'CONVERSATION'; readonly sessionId: string; readonly firstPosition: number; readonly lastPosition: number;
-    readonly includeQandeelReplies: boolean; readonly excludedMessagePositions: readonly number[]; readonly emphasizedMessagePositions: readonly number[];
+    readonly includeAndeelReplies: boolean; readonly excludedMessagePositions: readonly number[]; readonly emphasizedMessagePositions: readonly number[];
   }
   | { readonly kind: 'UNDERSTANDING'; readonly ref: string; readonly revision: string };
 export type TopicSourceView =
@@ -339,15 +339,15 @@ export class PublicComposeService {
 
   /**
    * S8A-05 CP2 — the draft takes its material from the author's own conversation, named by Session Positions only:
-   * a contiguous range of whole messages, QANDEEL's replies in it or not, whole messages left out and messages
+   * a contiguous range of whole messages, ANDEEL's replies in it or not, whole messages left out and messages
    * emphasized, each by its first position. No text, speaker or order is sent: the database reads them, and refuses a
    * range or a message that is not whole. Creating is revision 0 under a fresh draft id, as for a written draft.
    */
   setConversationSource(token: string, draftId: string, body: unknown): Promise<TopicSourceSaveView> {
-    const value = bodyOf(body, ['expectedRevision', 'sessionId', 'firstPosition', 'lastPosition', 'includeQandeelReplies',
+    const value = bodyOf(body, ['expectedRevision', 'sessionId', 'firstPosition', 'lastPosition', 'includeAndeelReplies',
       'excludedMessagePositions', 'emphasizedMessagePositions']);
     if (!isUuid(draftId) || !isRevision(value.expectedRevision, 0) || !isUuid(value.sessionId) || !isPosition(value.firstPosition)
-      || !isPosition(value.lastPosition) || value.lastPosition < value.firstPosition || typeof value.includeQandeelReplies !== 'boolean') {
+      || !isPosition(value.lastPosition) || value.lastPosition < value.firstPosition || typeof value.includeAndeelReplies !== 'boolean') {
       invalid();
     }
     const excludedSps = positionsOf(value.excludedMessagePositions ?? []);
@@ -355,7 +355,7 @@ export class PublicComposeService {
     return this.guard(async () => {
       const [row] = await this.repository.setConversationSource(token, draftId, value.expectedRevision as number, {
         sessionId: (value.sessionId as string).toLowerCase(), firstSp: value.firstPosition as number, lastSp: value.lastPosition as number,
-        includeQandeel: value.includeQandeelReplies as boolean, excludedSps, emphasizedSps,
+        includeAndeel: value.includeAndeelReplies as boolean, excludedSps, emphasizedSps,
       });
       if (!row || !SOURCE_OUTCOMES.includes(row.outcome)) return unavailable();
       return { outcome: row.outcome as TopicSourceSaveView['outcome'], revision: revisionOf(row.draft_revision) };
@@ -375,7 +375,7 @@ export class PublicComposeService {
   }
 
   /**
-   * The author's ONE acknowledgement that QANDEEL's words may describe other people and that publishing them is their
+   * The author's ONE acknowledgement that ANDEEL's words may describe other people and that publishing them is their
    * decision (CA-S8A05-A3 6), for the exact revision they previewed. Any later change to the source asks again.
    */
   acknowledgeSource(token: string, draftId: string, body: unknown): Promise<TopicAcknowledgeView> {
@@ -407,7 +407,7 @@ export class PublicComposeService {
           || !Array.isArray(row.excluded_sps) || !row.excluded_sps.every(isPosition)
           || !Array.isArray(row.emphasized_sps) || !row.emphasized_sps.every(isPosition)) return unavailable();
         source = { kind: 'CONVERSATION', sessionId: row.session_id, firstPosition: row.first_sp, lastPosition: row.last_sp,
-          includeQandeelReplies: row.include_qandeel, excludedMessagePositions: [...row.excluded_sps], emphasizedMessagePositions: [...row.emphasized_sps] };
+          includeAndeelReplies: row.include_qandeel, excludedMessagePositions: [...row.excluded_sps], emphasizedMessagePositions: [...row.emphasized_sps] };
       } else if (row.source_kind === 'UNDERSTANDING') {
         if (!isUuid(row.hypothesis_id) || !isPosition(row.hypothesis_version)) return unavailable();
         source = { kind: 'UNDERSTANDING', ref: understandingItemRef(userId, row.hypothesis_id),

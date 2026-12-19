@@ -40,7 +40,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;

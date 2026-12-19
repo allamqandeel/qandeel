@@ -5,39 +5,39 @@
 # the ended World is listed apart and opens read-only — no input, no Manage World; the other person's later deletion is no
 # longer served. Every state change is an explicit deep-link action of the proof world — never a timed delay. Driven by
 # scripts/phase-m/run-s401-proof-leg.sh, which passes PREFIX and GRANTED.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
-- openLink: "qandeel://s401-proof/history/seed"
+- openLink: "andeel://s401-proof/history/seed"
 - tapOn:
-    id: "qandeel-switcher-shared_world"
+    id: "andeel-switcher-shared_world"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-world-5401.*"
+      id: "andeel-shared-world-5401.*"
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-world-5401.*"
+    id: "andeel-shared-world-5401.*"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-thread"
+      id: "andeel-shared-thread"
     timeout: 30000
 - assertVisible:
     text: ".*Fixture words before Rana joined"
 - assertNotVisible:
     text: ".*Fixture words from before I joined"
 - takeScreenshot: ${PREFIX}-01-earlier-history-hidden
-- openLink: "qandeel://s401-proof/history/grant"
+- openLink: "andeel://s401-proof/history/grant"
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-refresh"
+      id: "andeel-shared-refresh"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-refresh"
+    id: "andeel-shared-refresh"
 - extendedWaitUntil:
     visible:
       text: ".*Fixture words from before I joined"
@@ -45,49 +45,49 @@ appId: com.qandeel.mobile
 - takeScreenshot: ${PREFIX}-02-granted-history-visible
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-manage-open"
+      id: "andeel-shared-manage-open"
     direction: UP
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-manage-open"
+    id: "andeel-shared-manage-open"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-manage"
+      id: "andeel-shared-manage"
     timeout: 30000
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-share-with-2"
+      id: "andeel-shared-share-with-2"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-share-with-2"
+    id: "andeel-shared-share-with-2"
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-share-candidate"
+      id: "andeel-shared-share-candidate"
     direction: DOWN
     timeout: 30000
 - tapOn:
     text: ".*Fixture words before Rana joined"
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-share-preview"
+      id: "andeel-shared-share-preview"
     direction: DOWN
     timeout: 30000
 - takeScreenshot: ${PREFIX}-03-exact-preview
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-share-propose"
+      id: "andeel-shared-share-propose"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-share-propose"
+    id: "andeel-shared-share-propose"
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-share-approve"
+      id: "andeel-shared-share-approve"
     direction: UP
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-share-approve"
+    id: "andeel-shared-share-approve"
 - scrollUntilVisible:
     element:
       text: "${GRANTED}"
@@ -96,59 +96,59 @@ appId: com.qandeel.mobile
 - takeScreenshot: ${PREFIX}-04-shared-with-newcomer
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-end"
+      id: "andeel-shared-end"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-end"
+    id: "andeel-shared-end"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-end-confirm"
+      id: "andeel-shared-end-confirm"
     timeout: 10000
 - takeScreenshot: ${PREFIX}-05-end-consequence-first
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-end-confirm-action"
+      id: "andeel-shared-end-confirm-action"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-end-confirm-action"
-- openLink: "qandeel://s401-proof/lifecycle/approve"
+    id: "andeel-shared-end-confirm-action"
+- openLink: "andeel://s401-proof/lifecycle/approve"
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-approve"
+      id: "andeel-shared-approve"
     direction: UP
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-approve"
+    id: "andeel-shared-approve"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-ended-worlds"
+      id: "andeel-shared-ended-worlds"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-shared-world-5401.*"
+    id: "andeel-shared-world-5401.*"
 - takeScreenshot: ${PREFIX}-06-ended-world-listed-apart
 - tapOn:
-    id: "qandeel-shared-ended-5401.*"
+    id: "andeel-shared-ended-5401.*"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-ended-notice"
+      id: "andeel-shared-ended-notice"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-shared-input"
+    id: "andeel-shared-input"
 - assertNotVisible:
-    id: "qandeel-shared-manage-open"
+    id: "andeel-shared-manage-open"
 - assertVisible:
     text: ".*Fixture peer words deleted after the end"
 - takeScreenshot: ${PREFIX}-07-read-only
-- openLink: "qandeel://s401-proof/history/delete"
+- openLink: "andeel://s401-proof/history/delete"
 - tapOn:
-    id: "qandeel-shared-back"
+    id: "andeel-shared-back"
 - tapOn:
-    id: "qandeel-shared-ended-5401.*"
+    id: "andeel-shared-ended-5401.*"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-ended-notice"
+      id: "andeel-shared-ended-notice"
     timeout: 30000
 - assertNotVisible:
     text: ".*Fixture peer words deleted after the end"

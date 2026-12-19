@@ -306,7 +306,7 @@ export type {
   PublicRelation, PublicRelationAct, PublicRelationActOutcome, PublicRelationExperience, PublicRelationRequestOutcome, PublicRelations,
 } from './public-relation-api';
 export type {
-  PublicDiscussionPage, PublicDiscussionPost, PublicDiscussionPostOutcome, PublicQandeelState,
+  PublicDiscussionPage, PublicDiscussionPost, PublicDiscussionPostOutcome, PublicAndeelState,
 } from './public-discussion-api';
 export type { OsPermission, PushDeviceSync, PushPlatform } from './push-api';
 export { PushApiClient } from './push-api';

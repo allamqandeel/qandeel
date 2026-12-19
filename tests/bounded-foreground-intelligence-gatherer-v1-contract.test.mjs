@@ -280,7 +280,7 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   if (!hypothesisEnvelopeGuard) violated('the canonical AVAILABLE Hypothesis envelope validator exists as a bounded block');
   for (const proof of [
     'record.contractVersion === HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION',
-    "record.source === 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT'",
+    "record.source === 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT'",
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215, 2026-12-05; the Product Owner's Corrective Execution directive,
     // §3; a declared re-anchor): the fixed eight-item bound is retired - what reaches the model is the role's budget on
     // the request's own slice - so the envelope's structural bound is the reading-context read's own.
@@ -626,7 +626,7 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
       orchestrator: `${shipped.orchestrator}\n// drift\nconst second = (o) => o.engine('model_router', 'FAST', () => this.router.generate({}));\n`,
     }],
     ['the source-outcome metric was removed', {
-      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.foreground.intelligence.source')", "createCounter('qandeel.foreground.freeform')"),
+      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.foreground.intelligence.source')", "createCounter('andeel.foreground.freeform')"),
     }],
     ['the outcome registry was widened', {
       telemetry: shipped.telemetry.replace(

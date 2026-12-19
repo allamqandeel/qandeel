@@ -4,7 +4,7 @@
 // conversation), the safe path, the strict decoders, the adapters' one bounded call, and that the reply never waits on
 // recall beyond its slack — DEEP at tier 0 has none, so recall is not started.
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
-import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import { DEEPSEEK_FLASH_MODEL } from '../model-router/providers/deepseek/deepseek-client';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { BrainSharedKnowledgeRecaller, SHARED_KNOWLEDGE_RECALL_INSTRUCTIONS } from './brain-shared-knowledge-recall';

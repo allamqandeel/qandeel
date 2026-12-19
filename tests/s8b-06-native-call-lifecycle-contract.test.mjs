@@ -29,27 +29,27 @@ const read = (file) => readFileSync(join(root, file), 'utf8');
 const strip = (code) => code.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/gu, '$1');
 const walk = (dir) => readdirSync(join(root, dir), { recursive: true }).map((f) => `${dir}/${String(f).replace(/\\/gu, '/')}`);
 
-const MODULE = 'apps/mobile/modules/qandeel-voice-call';
-const KOTLIN = `${MODULE}/android/src/main/java/expo/modules/qandeelvoicecall`;
+const MODULE = 'apps/mobile/modules/andeel-voice-call';
+const KOTLIN = `${MODULE}/android/src/main/java/expo/modules/andeelvoicecall`;
 const IOS = `${MODULE}/ios`;
 const CALL = 'apps/mobile/src/voice-call';
 
 test('the module is linked on both platforms: two iOS pods, one Swift module', () => {
   assert.deepEqual(JSON.parse(read(`${MODULE}/expo-module.config.json`)), {
     platforms: ['android', 'apple'],
-    android: { modules: ['expo.modules.qandeelvoicecall.QandeelVoiceCallModule'] },
-    apple: { modules: ['QandeelVoiceCallModule'], podspecPath: ['ios/QandeelOpus.podspec', 'ios/QandeelVoiceCall.podspec'], swiftModuleName: 'QandeelVoiceCall' },
+    android: { modules: ['expo.modules.andeelvoicecall.AndeelVoiceCallModule'] },
+    apple: { modules: ['AndeelVoiceCallModule'], podspecPath: ['ios/AndeelOpus.podspec', 'ios/AndeelVoiceCall.podspec'], swiftModuleName: 'AndeelVoiceCall' },
   });
-  const pod = read(`${IOS}/QandeelVoiceCall.podspec`);
-  assert.match(pod, /s\.dependency 'QandeelOpus'/u);
+  const pod = read(`${IOS}/AndeelVoiceCall.podspec`);
+  assert.match(pod, /s\.dependency 'AndeelOpus'/u);
   assert.match(pod, /s\.frameworks = 'AVFoundation', 'CallKit'/u);
   assert.match(pod, /s\.source_files = 'Core\/\*\*\/\*\.swift', 'Expo\/\*\*\/\*\.swift'/u, 'the app links exactly the tested Core plus the Expo module');
-  const opus = read(`${IOS}/QandeelOpus.podspec`);
+  const opus = read(`${IOS}/AndeelOpus.podspec`);
   assert.match(opus, /s\.version {8}= '1\.5\.2'/u);
   assert.match(opus, /s\.module_name {4}= 'COpus'/u);
   assert.match(opus, /OPUS_BUILD=1 VAR_ARRAYS=1 HAVE_LRINTF=1 HAVE_LRINT=1/u);
   const pkg = read(`${IOS}/Package.swift`);
-  assert.match(pkg, /\.target\(name: "QandeelCallCore", dependencies: \["COpus"\], path: "Core"\)/u, 'the package tests the same Core the pod links');
+  assert.match(pkg, /\.target\(name: "AndeelCallCore", dependencies: \["COpus"\], path: "Core"\)/u, 'the package tests the same Core the pod links');
 });
 
 test('Android: Core-Telecom 1.0.1 is the one added dependency; the CP1 codec stays pinned', () => {
@@ -60,7 +60,7 @@ test('Android: Core-Telecom 1.0.1 is the one added dependency; the CP1 codec sta
 });
 
 test('Android: an outgoing self-managed call, routes only through Telecom, the engine owns nothing inside it', () => {
-  const lifecycleFiles = ['LiveCallRegistry.kt', 'CallNotification.kt', 'CallForegroundService.kt', 'QandeelVoiceCallModule.kt', 'CallLifecycleMachine.kt'];
+  const lifecycleFiles = ['LiveCallRegistry.kt', 'CallNotification.kt', 'CallForegroundService.kt', 'AndeelVoiceCallModule.kt', 'CallLifecycleMachine.kt'];
   for (const f of walk(`${MODULE}/android/src/main/java`).filter((p) => p.endsWith('.kt'))) {
     const name = f.split('/').at(-1);
     if (!lifecycleFiles.includes(name)) {
@@ -77,7 +77,7 @@ test('Android: an outgoing self-managed call, routes only through Telecom, the e
   const engine = read(`${KOTLIN}/CallAudioEngine.kt`);
   assert.match(engine, /enum class AudioOwner \{ SELF, TELECOM \}/u);
   assert.equal((engine.match(/if \(options\.owner == AudioOwner\.TELECOM\) \{/gu) ?? []).length, 2, 'the audio session is taken and given back only in SELF');
-  const module = strip(read(`${KOTLIN}/QandeelVoiceCallModule.kt`));
+  const module = strip(read(`${KOTLIN}/AndeelVoiceCallModule.kt`));
   assert.match(module, /parsed\.owner == CallAudioEngine\.AudioOwner\.TELECOM && !LiveCallRegistry\.attachEngine\(created\)\) throw EngineException\("NO_ACTIVE_CALL"\)/u,
     'a call engine starts only inside an ACTIVE Telecom call');
   const notification = strip(read(`${KOTLIN}/CallNotification.kt`));
@@ -89,10 +89,10 @@ test('Android: an outgoing self-managed call, routes only through Telecom, the e
 });
 
 test('the config plugin: typed mods only, exactly the call declarations, Voice Notes still foreground-only', () => {
-  const source = read('apps/mobile/plugins/with-qandeel-voice-call.js');
+  const source = read('apps/mobile/plugins/with-andeel-voice-call.js');
   assert.doesNotMatch(strip(source), /withDangerousMod|withMod\(|fs\.|require\('node:fs'\)|require\('fs'\)/u, 'no dangerous mod, no file written');
-  const plugin = require(join(root, 'apps/mobile/plugins/with-qandeel-voice-call.js'));
-  assert.equal(plugin.SERVICE_NAME, 'expo.modules.qandeelvoicecall.CallForegroundService');
+  const plugin = require(join(root, 'apps/mobile/plugins/with-andeel-voice-call.js'));
+  assert.equal(plugin.SERVICE_NAME, 'expo.modules.andeelvoicecall.CallForegroundService');
   assert.deepEqual([...plugin.SERVICE_TYPES], ['phoneCall']);
   assert.deepEqual([...plugin.PERMISSIONS], ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_PHONE_CALL', 'android.permission.MANAGE_OWN_CALLS']);
   assert.deepEqual([...plugin.IOS_BACKGROUND_MODES], ['audio', 'voip']);
@@ -126,7 +126,7 @@ test('iOS: CallKit outgoing only, the voice-chat session, audio only after didAc
   assert.match(coordinator, /guard let call = current, call\.machine\.state == \.ACTIVE else \{ return false \}/u, 'the engine attaches only to the ACTIVE call');
   assert.match(coordinator, /if !microphoneGranted\(\) \{[\s\S]*?MIC_PERMISSION_DENIED/u);
   assert.match(coordinator, /ALREADY_IN_CALL/u);
-  const module = strip(read(`${IOS}/Expo/QandeelVoiceCallModule.swift`));
+  const module = strip(read(`${IOS}/Expo/AndeelVoiceCallModule.swift`));
   assert.match(module, /if platformCall && !self\.coordinator\.attach\(created\) \{ throw Self\.fail\("NO_ACTIVE_CALL"\) \}/u);
   assert.match(module, /#if targetEnvironment\(simulator\)\s*let backend = AudioSessionOnlyBackend\(\)\s*#else\s*let backend = CallKitBackend/u, 'CallKit on every device; the session-only path on the simulator alone');
   const io = strip(read(`${IOS}/Core/VoiceProcessingAudioIO.swift`));
@@ -139,17 +139,17 @@ test('iOS: CallKit outgoing only, the voice-chat session, audio only after didAc
 // Without the library (the simulator, the host, every CI gate) the voice-chat path above is unchanged.
 test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it, the output untouched, the source pinned', () => {
   const aec = strip(read(`${IOS}/Core/EchoCanceller3.swift`));
-  assert.match(aec, /#if QANDEEL_AEC3[\s\S]*@_silgen_name\("qandeel_aec3_create"\)/u, 'the C surface exists only in a build that linked it');
+  assert.match(aec, /#if ANDEEL_AEC3[\s\S]*@_silgen_name\("qandeel_aec3_create"\)/u, 'the C surface exists only in a build that linked it');
   assert.match(aec, /static let echoGuardDb: Double = -60/u);
   // Acceptance correction (2026-12-12): no fixed make-up; MicrophoneLevel gives up to +10 dB to a soft voice only, never clips.
   assert.doesNotMatch(aec, /makeup/u, 'the fixed +10 dB make-up is gone');
   assert.match(aec, /private var level = MicrophoneLevel\(\)/u);
   assert.match(aec, /level\.apply\(&out\)\n    return out/u, 'the level stage runs on the cleaned microphone only');
-  const micLevel = read('apps/mobile/modules/qandeel-voice-call/ios/Core/MicrophoneLevel.swift');
+  const micLevel = read('apps/mobile/modules/andeel-voice-call/ios/Core/MicrophoneLevel.swift');
   assert.match(micLevel, /static let maxGain: Float = 3\.1623/u);
   assert.match(micLevel, /static let ceiling: Float = 23_197/u);
   assert.match(micLevel, /if peak \* g > MicrophoneLevel\.ceiling \{ g = MicrophoneLevel\.ceiling \/ peak \}/u);
-  assert.ok(read('apps/mobile/modules/qandeel-voice-call/ios/Tests/MicrophoneLevelTests.swift').includes('func testTheRoomIsNotLiftedForASecondAfterARaisedVoice()'));
+  assert.ok(read('apps/mobile/modules/andeel-voice-call/ios/Tests/MicrophoneLevelTests.swift').includes('func testTheRoomIsNotLiftedForASecondAfterARaisedVoice()'));
   const kit = strip(read(`${IOS}/Core/CallKitBackend.swift`));
   assert.match(kit, /if EchoCanceller3\.available \{\s*try session\.setCategory\(\.playAndRecord, mode: \.default, options: \[\.allowBluetooth\]\)/u);
   const io = strip(read(`${IOS}/Core/VoiceProcessingAudioIO.swift`));
@@ -159,8 +159,8 @@ test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it
   assert.doesNotMatch(io, /tanh|outputGain|limiter/iu, 'no make-up or limiter on the output');
   assert.doesNotMatch(walk(IOS).join('\n'), /T11Variant|T11Rec|T11Aec|libt11aec3|\.a$/mu, 'no evaluation hook and no committed library');
   for (const f of walk(IOS).filter((p) => p.endsWith('.swift'))) assert.doesNotMatch(read(f), /T11Variant|T11Rec|T11Aec\b/u, `${f}: no evaluation hook`);
-  const podspec = read(`${IOS}/QandeelVoiceCall.podspec`);
-  assert.match(podspec, /if File\.exist\?\(File\.join\(__dir__, 'aec3', 'build', 'libqandeelaec3\.a'\)\)\s*s\.vendored_libraries = 'aec3\/build\/libqandeelaec3\.a'/u);
+  const podspec = read(`${IOS}/AndeelVoiceCall.podspec`);
+  assert.match(podspec, /if File\.exist\?\(File\.join\(__dir__, 'aec3', 'build', 'libandeelaec3\.a'\)\)\s*s\.vendored_libraries = 'aec3\/build\/libandeelaec3\.a'/u);
   const script = read(`${IOS}/aec3/build-ios-device.sh`);
   assert.match(script, /WAP_TAG=v1\.3\nWAP_COMMIT=8e258a1933d405073c9e6465628a69ac7d2a1f13/u);
   assert.match(script, /test "\$\(git -C subprojects\/webrtc-audio-processing rev-parse HEAD\)" = "\$WAP_COMMIT"/u);
@@ -194,7 +194,7 @@ test('iOS: the engine is complete — libopus with FEC, the onset rules, the led
   assert.match(io, /outputLatency/u, 'the presented position adds the output latency to the render timestamp');
   // The Android lessons, carried as tests that must exist on iOS too.
   const tests = walk(`${IOS}/Tests`).filter((f) => f.endsWith('.swift')).map((f) => read(f)).join('\n');
-  for (const name of ['testDownlinkDecodesLibopusHybridAndSilkPacketsAtTheirLevel', 'testTheEncoderHoldsTheFrozenSettings', 'testQandeelsOwnEchoNeverCutsItsReply',
+  for (const name of ['testDownlinkDecodesLibopusHybridAndSilkPacketsAtTheirLevel', 'testTheEncoderHoldsTheFrozenSettings', 'testAndeelsOwnEchoNeverCutsItsReply',
     'testSteadyRoomNoiseDuringAReplyNeverCutsIt', 'testDoubleTalkCutsTheReplyWithin200msAndRefusesTheRest', 'testThePersonsFirstWordsAreSentFromTheFirstFrame',
     'testAHoldReleasesBothDirectionsAndTheClockJumpsByTheHeldTime', 'testAScheduledCueFallsDueOnTheEngineClockAndHeardComesFromThePresentedPosition',
     'testAnEndDropsEveryWaitingCueAndNothingFiresAfterIt', 'testTheSystemMuteIsReportedForTheClientToApply',
@@ -226,7 +226,7 @@ test('JS: one controller over the existing session and client; the warning is th
   assert.match(read('docs/e2e/QANDEEL_S8B_06_CALL_UI_LIVE_MAP_DEVICE_CLOSURE_RECORD_v1.md'), /\*\*Gate status: CLOSED\*\* — \*\*all 36 rows APPROVED by the Product Owner\*\*/u,
     'the approval is the Product Owner\'s, in the CP3 record');
   const media = walk('apps/mobile').filter((f) => !f.includes('node_modules') && !f.startsWith('apps/mobile/android/') && !f.startsWith('apps/mobile/ios/'))
-    .filter((f) => /(?:^|\/)(?:voice-call|qandeel-voice-call)\//u.test(f) && /\.(mp3|wav|m4a|aac|caf|ogg|opus)$/iu.test(f));
+    .filter((f) => /(?:^|\/)(?:voice-call|andeel-voice-call)\//u.test(f) && /\.(mp3|wav|m4a|aac|caf|ogg|opus)$/iu.test(f));
   assert.deepEqual(media, [], 'no audio file: the warning fallback is a generated tone, no F-01 file, no TTS');
   const js = walk(CALL).filter((f) => /\.(ts|tsx)$/u.test(f)).map((f) => strip(read(f))).join('\n');
   assert.doesNotMatch(js, /gemini|speechmatics|deepseek|elevenlabs|googleapis|generativelanguage/iu, 'no provider on the phone');
@@ -241,7 +241,7 @@ test('the contract and the native tests are wired', () => {
   assert.match(mobile, /'tests\/s8b-06-native-call-lifecycle-contract\.test\.mjs'/u);
   assert.match(read('.github/workflows/api-ci.yml'), /run: npm run test:s8b-06-native-call-lifecycle-contract/u);
   const native = read('.github/workflows/s8b-06-native-call-tests.yml');
-  assert.match(native, /\.\/gradlew :qandeel-voice-call:testDebugUnitTest --no-daemon/u);
+  assert.match(native, /\.\/gradlew :andeel-voice-call:testDebugUnitTest --no-daemon/u);
   assert.match(native, /run: swift test/u);
   assert.match(native, /xcodebuild test -scheme/u);
   assert.match(native, /runs-on: macos-26/u);

@@ -13,13 +13,13 @@
  * never a second post. Nothing ranks, likes, follows, counts or logs.
  */
 import type {
-  ForegroundSignal, PublicAuthoringAnswer, PublicDiscussionPage, PublicDiscussionPost, PublicDiscussionPostOutcome, PublicQandeelState,
+  ForegroundSignal, PublicAuthoringAnswer, PublicDiscussionPage, PublicDiscussionPost, PublicDiscussionPostOutcome, PublicAndeelState,
 } from '../../runtime-entry';
 
 export interface PublicDiscussionTransport {
   read(experienceId: string, after: number | null): Promise<PublicAuthoringAnswer<PublicDiscussionPage>>;
   post(experienceId: string, commandId: string, text: string, replyTo: string | null): Promise<PublicAuthoringAnswer<PublicDiscussionPostOutcome>>;
-  retryQandeel(experienceId: string, postId: string): Promise<PublicAuthoringAnswer<PublicQandeelState>>;
+  retryAndeel(experienceId: string, postId: string): Promise<PublicAuthoringAnswer<PublicAndeelState>>;
 }
 
 /** One visible thread: a top-level post and the replies beneath it, in canonical ordinal order (one visible depth, D2). */
@@ -48,8 +48,8 @@ export interface PublicDiscussionController {
   replyTo(post: PublicDiscussionPost | null): void;
   /** Send the reader's words (a new post, or a reply to the chosen post). Resolves true when committed. */
   send(text: string): Promise<boolean>;
-  /** Ask again for the one Public QANDEEL response of the reader's own invoking post. */
-  retryQandeel(postId: string): void;
+  /** Ask again for the one Public ANDEEL response of the reader's own invoking post. */
+  retryAndeel(postId: string): void;
   retire(): void;
 }
 
@@ -181,10 +181,10 @@ export function createPublicDiscussionController({ transport, isCurrent, foregro
       refresh();
       return true;
     },
-    retryQandeel(postId) {
+    retryAndeel(postId) {
       const experienceId = state.experienceId;
       if (!transport || experienceId === null) return;
-      void transport.retryQandeel(experienceId, postId).catch(() => undefined).then(() => refresh());
+      void transport.retryAndeel(experienceId, postId).catch(() => undefined).then(() => refresh());
     },
     retire() {
       retired = true;

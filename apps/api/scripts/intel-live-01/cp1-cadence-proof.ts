@@ -17,7 +17,7 @@
  * never printed. Metered at USD 0.80 / audio hour (the CP0 v1.1 basis) and stopped before the ceiling
  * INTEL_LIVE_01_SPEECHMATICS_CEILING_USD (default 0.28 of the PO's 0.30) would be passed, counting the whole next session.
  *
- *   INTEL_LIVE_01_PAID=AUTHORISED INTEL_LIVE_01_SPEECHMATICS_KEY_FILE=~/.qandeel/speechmatics-api-key.txt \
+ *   INTEL_LIVE_01_PAID=AUTHORISED INTEL_LIVE_01_SPEECHMATICS_KEY_FILE=~/.andeel/speechmatics-api-key.txt \
  *     node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.scripts.json apps/api/scripts/intel-live-01/cp1-cadence-proof.ts
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ import { loadSpeechmaticsRealtimeConfig, SPEECHMATICS_REALTIME_BYTES_PER_MS } fr
 import { nodeWebSocketFactory, SpeechmaticsRealtimeAdapter, type RealtimeSocketFactory } from '../../src/voice/speechmatics/speechmatics-realtime.adapter';
 
 const AUDIO_DIR = process.env.INTEL_LIVE_01_AUDIO_DIR ?? 'E:/s8b01/artifacts/evals/s8b-01/cloud/s8b01-cp2-cloud-r1';
-const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/QANDEEL_REPORTS/INTEL-LIVE-01/CP1';
+const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/ANDEEL_REPORTS/INTEL-LIVE-01/CP1';
 const RUN_ID = process.env.INTEL_LIVE_01_RUN_ID ?? `cp1-a0-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
 const USD_PER_AUDIO_HOUR = 0.80;
 const CEILING_USD = Number(process.env.INTEL_LIVE_01_SPEECHMATICS_CEILING_USD ?? 0.28);

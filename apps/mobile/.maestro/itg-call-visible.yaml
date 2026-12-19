@@ -1,6 +1,6 @@
 # INTEL-LIVE-01 CP1 — iOS Targeted Gate (live call): one production element (ID) is still on screen — the app did not
 # crash or leave the call — without sending anything. VALIDATION ONLY. Input: PREFIX, ID, SHOT.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - extendedWaitUntil:
     visible:

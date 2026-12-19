@@ -1,7 +1,7 @@
 import type { HypothesisDomain, HypothesisStatus } from '../hypothesis/hypothesis.types';
 
 /**
- * W3-MEGA-U (E2E-D-14) — the user-facing «فهم قنديل» / QANDEEL Understanding projection.
+ * W3-MEGA-U (E2E-D-14) — the user-facing «فهم قنديل» / ANDEEL Understanding projection.
  *
  * This is a Product view model, not the Hypothesis Runtime object. It carries only what P1 §11 lets the reader see:
  * a theme, the current summary, a qualitative confidence state in words, and — in the detail — the reader's own
@@ -56,7 +56,7 @@ export type UnderstandingEvolutionKind = (typeof UNDERSTANDING_EVOLUTION_KINDS)[
 
 /**
  * INTEL-TM-01 (PG-02, CC-2) — whether information this understanding relied on changed. NONE is the only state in which
- * QANDEEL relies on it and shows its statement. REVIEW_PENDING: it was linked to information the reader forgot,
+ * ANDEEL relies on it and shows its statement. REVIEW_PENDING: it was linked to information the reader forgot,
  * disabled or corrected. NO_REMAINING_SUPPORT: none of the information that supported it is currently eligible. Both
  * are stable states, never a process in progress.
  */

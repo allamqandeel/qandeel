@@ -30,7 +30,7 @@ export interface ActivityCandidate {
   readonly contextLabel?: { readonly ar?: string; readonly en?: string } | null;
   /** D38–D43: one destination inside the item's own authority scope. */
   readonly entry: { readonly destination: EntryDestination; readonly ref?: string | null };
-  /** D18: QANDEEL speaks only where QANDEEL genuinely initiates. */
+  /** D18: ANDEEL speaks only where ANDEEL genuinely initiates. */
   readonly speaker: 'QANDEEL' | 'PRODUCT';
   /** D21: the bounded, already-authorized in-app sentence, in the languages the producer rendered. */
   readonly body: { readonly ar?: string; readonly en?: string };

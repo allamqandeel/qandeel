@@ -1,8 +1,8 @@
 /**
- * W3-MEGA-U — the «فهم قنديل» / QANDEEL Understanding owner layer: its ONE public surface.
+ * W3-MEGA-U — the «فهم قنديل» / ANDEEL Understanding owner layer: its ONE public surface.
  *
- * A depth of Personal QANDEEL (P1 §11): the U-A entry on the Personal row, the Understanding surface (first view and
- * detail) and the bounded "talk to QANDEEL about this" context the Conversation carries. It owns no canonical state,
+ * A depth of Personal ANDEEL (P1 §11): the U-A entry on the Personal row, the Understanding surface (first view and
+ * detail) and the bounded "talk to ANDEEL about this" context the Conversation carries. It owns no canonical state,
  * no Session, no credential and no persistence: the integration owner builds one controller per runtime generation
  * over the T-12P transport and retires it with that generation.
  */

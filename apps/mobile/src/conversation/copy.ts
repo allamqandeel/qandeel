@@ -36,9 +36,9 @@ export interface ConversationCopy {
   readonly sendName: string;
   /** The reader's committed turn, read aloud. PO-approved in the W1A-01 gate. */
   readonly userTurnName: (text: string) => string;
-  /** QANDEEL's turn, read aloud. PO-approved in the W1A-01 gate. */
+  /** ANDEEL's turn, read aloud. PO-approved in the W1A-01 gate. */
   readonly replyTurnName: (text: string) => string;
-  /** While QANDEEL's reply is outstanding. PO-approved in the W1A-01 gate. */
+  /** While ANDEEL's reply is outstanding. PO-approved in the W1A-01 gate. */
   readonly waitingForReply: string;
   /** The client cannot confirm whether the submission was admitted. PO-approved (replacement wording). */
   readonly sendUnconfirmed: string;
@@ -49,7 +49,7 @@ export interface ConversationCopy {
   /** The conversation-so-far could not be read. PO-approved in the W1A-01 gate. */
   readonly historyUnavailable: string;
   /**
-   * W3-01 — the Personal-QANDEEL Settings entry's accessible name (the control is icon-only, P4-C1 S-B).
+   * W3-01 — the Personal-ANDEEL Settings entry's accessible name (the control is icon-only, P4-C1 S-B).
    * Frozen: «الإعدادات» / Settings (P4-C3 registry `settings`, CANON; I-08A4 §8 / §9).
    */
   readonly settingsName: string;

@@ -10,7 +10,7 @@ import { PublicDiscussionService } from './public-discussion.service';
  *
  *   GET  /public/field/experiences/:experienceId/discussion                       the discussion (?after=<ordinal> pages)
  *   POST /public/field/experiences/:experienceId/discussion                       { commandId, text, replyTo } → post / reply
- *   POST /public/field/experiences/:experienceId/discussion/:postId/qandeel       {} — ask again for the one response of
+ *   POST /public/field/experiences/:experienceId/discussion/:postId/andeel       {} — ask again for the one response of
  *                                                                                 the reader's own invoking post
  *
  * No route takes a user, an author, an identity, a version, a visibility, an ordinal, an instant, a recipient or an
@@ -31,9 +31,9 @@ export class PublicDiscussionController {
     return this.discussion.post(request.authenticatedUser.userId, request.authenticatedUser.accessToken, experienceId, body);
   }
 
-  @Post(':postId/qandeel')
-  retryQandeel(@Req() request: AuthenticatedRequest, @Param('experienceId') experienceId: string, @Param('postId') postId: string,
+  @Post(':postId/andeel')
+  retryAndeel(@Req() request: AuthenticatedRequest, @Param('experienceId') experienceId: string, @Param('postId') postId: string,
     @Body() body: unknown) {
-    return this.discussion.retryQandeel(request.authenticatedUser.userId, experienceId, postId, body);
+    return this.discussion.retryAndeel(request.authenticatedUser.userId, experienceId, postId, body);
   }
 }

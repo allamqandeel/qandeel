@@ -166,7 +166,7 @@ describe('the Activity wire is decoded strictly (through the public client)', ()
   });
   const page = (items: unknown[]) => client({ items, before: null }).readPage({ category: null, before: null, limit: 30 });
 
-  it('an item: exact keys; QANDEEL voice only in QANDEEL; unknown categories refused', async () => {
+  it('an item: exact keys; ANDEEL voice only in ANDEEL; unknown categories refused', async () => {
     expect((await page([item()])).kind).toBe('READ');
     expect((await page([{ ...item(), score: 3 }])).kind).toBe('UNAVAILABLE');
     expect((await page([{ ...item(), category: 'WORLD' }])).kind).toBe('UNAVAILABLE');

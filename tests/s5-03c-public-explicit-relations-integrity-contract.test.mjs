@@ -195,8 +195,8 @@ test('8 — governance: the record, the backlog and the locators tell the same t
   // it stays an open Connected Worlds launch blocker, never tombstoned by assignment (P-1).
   assert.match(backlog, /\| `QAN-BL-ACCT-01` \| [^\n]*\| `DEFERRED — OWNED` \|/u);
   // The locators are not mirrored by the forward-safety gate; read them only where they exist.
-  if (existsSync(new URL('QANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('QANDEEL_CURRENT_STATE.md');
+  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
+    const state = read('ANDEEL_CURRENT_STATE.md');
     assert.match(state, /S5-03B — Public Semantic Field \+ Stable Spatial Placement \+ Viewer Runtime \(migration `0145`\) \| \*\*`DONE \/ MERGED` through PR #317 at `afd5e8caecc06884b5adfdb381eef8e650e03c1f`\*\*/u);
     // RE-ANCHORED by S5-04 (validation only): PR #318 merged as 729fe4d.
     assert.match(state, /S5-03C — Public Explicit Relations \+ Integrity Closure \(migration `0146`\) \| \*\*`(CLOSED \/ READY FOR PRODUCT OWNER MERGE DECISION|DONE \/ MERGED)`/u);
@@ -205,8 +205,8 @@ test('8 — governance: the record, the backlog and the locators tell the same t
       assert.doesNotMatch(state, /Stage 5 \(Public World Product Integration\) is \*\*DONE/u, 'Stage 5 is not DONE before S5-04');
     }
   }
-  if (existsSync(new URL('QANDEEL_PROJECT_MAP.md', root))) {
-    const map = read('QANDEEL_PROJECT_MAP.md');
+  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
+    const map = read('ANDEEL_PROJECT_MAP.md');
     // RE-ANCHORED by S5-04 (validation only): S5-03C merged; S5-04 is the current (closed, unmerged) task.
     // RE-ANCHORED by SHARED-VIS-01 (validation only): after Stage 5, SHARED-VIS-01 is the current task.
     // RE-ANCHORED by GOV-REC-01 (2026-10-12, validation only; tightened by its review R1): S5-03C, S5-04 and SHARED-VIS-01

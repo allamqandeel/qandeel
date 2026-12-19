@@ -4,7 +4,7 @@
  * runtime generation, the real account transport bound to the signed-in identity, the real Privacy & Data controller
  * and the real General Settings.
  *
- * Stood in for: the network and the QANDEEL API, answered here exactly as the W3-MEGA-S routes answer (the database is
+ * Stood in for: the network and the ANDEEL API, answered here exactly as the W3-MEGA-S routes answer (the database is
  * proven by `database/verify-migration-0130.mjs`, the server boundary by `privacy-data.spec.ts`), and the system
  * folder picker the package is saved through.
  *
@@ -73,7 +73,7 @@ const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, inset
 const LANGUAGE = deviceProductLocale().language;
 const COPY = settingsCopy(LANGUAGE);
 // A3-01 re-anchor (validation only): «الإشعارات والنشاط» / Notifications & Activity is now a real group, placed where P1 §8.1
-// reserved it — after QANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
+// reserved it — after ANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
 const NOTIFICATIONS = notificationsCopy(LANGUAGE).section;
 const UNTIL = '2026-10-07T09:00:00.000Z';
 
@@ -119,7 +119,7 @@ function server(h: IntegrationHarness) {
   h.http.on('/account/privacy/export/download/bundle/files/', (request) => {
     const name = request.url.slice(request.url.lastIndexOf('/') + 1);
     const file = state.photos.find((f) => f.fileName === name);
-    if (state.moved || file === undefined || request.headers?.['x-qandeel-export-manifest'] !== TOKEN) return { status: 409, body: { outcome: 'CHANGED' } };
+    if (state.moved || file === undefined || request.headers?.['x-andeel-export-manifest'] !== TOKEN) return { status: 409, body: { outcome: 'CHANGED' } };
     return { status: 200, body: { fileName: name, bytes: file.bytes.length, bytesBase64: file.bytes.toString('base64') } };
   });
   h.http.on('/account/privacy/deletion', (request) => {
@@ -184,34 +184,34 @@ describe('W3-MEGA-S — Privacy & Data, end to end', () => {
   it('reads nothing before Settings is shown; then the owner’s own state, on the owner’s token, with no id in any URL', async () => {
     const { h, view } = await world();
     expect(h.http.matching('/account/privacy')).toHaveLength(0);
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     const reads = h.http.matching('/account/privacy');
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ method: 'GET', authorization: 'Bearer token-a' });
     expect(reads[0].url).not.toMatch(/alice|user/u);
-    const settings = within(view.getByTestId('qandeel-settings'));
+    const settings = within(view.getByTestId('andeel-settings'));
     expect(settings.getAllByRole('header').map((node) => node.props.children)).toEqual([
-      COPY.title, COPY.accountGroup, COPY.qandeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.privacyGroup, COPY.supportGroup,
+      COPY.title, COPY.accountGroup, COPY.andeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.privacyGroup, COPY.supportGroup,
     ]);
   });
 
   it('exports: the password, then the server prepares; the ready package is saved; no body carries an account', async () => {
     const { h, view, state } = await world();
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-export-request');
-    await fireEvent.changeText(view.getByTestId('qandeel-export-request-form-password'), 'pw');
-    await press(view, 'qandeel-export-request-form-confirm');
-    expect(view.getByTestId('qandeel-export-status-status').props.children).toBe(COPY.privacy.exportPreparing);
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-export-request');
+    await fireEvent.changeText(view.getByTestId('andeel-export-request-form-password'), 'pw');
+    await press(view, 'andeel-export-request-form-confirm');
+    expect(view.getByTestId('andeel-export-status-status').props.children).toBe(COPY.privacy.exportPreparing);
 
     state.export = { status: 'READY', availableUntil: UNTIL };
-    await press(view, 'qandeel-settings-back');
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-back');
+    await press(view, 'andeel-settings-entry');
     const place = pickedPlace();
-    await press(view, 'qandeel-export-download');
+    await press(view, 'andeel-export-download');
     // No photo: exactly today's one package file, where the reader chose.
-    expect([...place.files.keys()]).toEqual([`picked/qandeel-data-${new Date().toISOString().slice(0, 10)}.json`]);
+    expect([...place.files.keys()]).toEqual([`picked/andeel-data-${new Date().toISOString().slice(0, 10)}.json`]);
     expect(JSON.parse([...place.files.values()][0].toString())).toEqual(PACKAGE);
-    expect(within(view.getByTestId('qandeel-export-download-notice')).getByText(COPY.privacy.exportSaved)).toBeTruthy();
+    expect(within(view.getByTestId('andeel-export-download-notice')).getByText(COPY.privacy.exportSaved)).toBeTruthy();
 
     for (const request of [...h.http.matching('/account/privacy/export'), ...h.http.matching('/account/privacy/deletion')]) {
       expect(request).toMatchObject({ authorization: 'Bearer token-a' });
@@ -225,52 +225,52 @@ describe('W3-MEGA-S — Privacy & Data, end to end', () => {
   it('S6-07: exports the reader\'s own photos too - inline and by name under the token - photos first, the package last', async () => {
     const { h, view, state } = await world();
     state.export = { status: 'READY', availableUntil: UNTIL };
-    state.photos = ['qandeel-photo-01-stage-1.jpg', 'qandeel-photo-01-stage-2.jpg', 'qandeel-photo-01-stage-3.jpg'].map((fileName) => ({ fileName, bytes: jpeg(fileName) }));
+    state.photos = ['andeel-photo-01-stage-1.jpg', 'andeel-photo-01-stage-2.jpg', 'andeel-photo-01-stage-3.jpg'].map((fileName) => ({ fileName, bytes: jpeg(fileName) }));
     state.inline = 1;
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     const place = pickedPlace();
-    await press(view, 'qandeel-export-download');
+    await press(view, 'andeel-export-download');
     const day = new Date().toISOString().slice(0, 10);
-    const folder = `picked/qandeel-data-${day}`;
-    expect(place.order).toEqual([...state.photos.map((f) => `${folder}/${f.fileName}`), `${folder}/qandeel-photos-${day}.json`, `${folder}/qandeel-data-${day}.json`]);
+    const folder = `picked/andeel-data-${day}`;
+    expect(place.order).toEqual([...state.photos.map((f) => `${folder}/${f.fileName}`), `${folder}/andeel-photos-${day}.json`, `${folder}/andeel-data-${day}.json`]);
     for (const f of state.photos) expect(place.files.get(`${folder}/${f.fileName}`)?.equals(f.bytes)).toBe(true);
-    expect(JSON.parse(place.files.get(`${folder}/qandeel-data-${day}.json`)?.toString() ?? '')).toEqual(PACKAGE);
-    expect(within(view.getByTestId('qandeel-export-download-notice')).getByText(COPY.privacy.exportSaved)).toBeTruthy();
+    expect(JSON.parse(place.files.get(`${folder}/andeel-data-${day}.json`)?.toString() ?? '')).toEqual(PACKAGE);
+    expect(within(view.getByTestId('andeel-export-download-notice')).getByText(COPY.privacy.exportSaved)).toBeTruthy();
     const fileRequests = h.http.matching('/bundle/files/');
-    expect(fileRequests.map((r) => r.url.slice(r.url.lastIndexOf('/') + 1))).toEqual(['qandeel-photo-01-stage-2.jpg', 'qandeel-photo-01-stage-3.jpg']);
-    for (const r of fileRequests) expect(r).toMatchObject({ authorization: 'Bearer token-a', headers: expect.objectContaining({ 'x-qandeel-export-manifest': TOKEN }) });
+    expect(fileRequests.map((r) => r.url.slice(r.url.lastIndexOf('/') + 1))).toEqual(['andeel-photo-01-stage-2.jpg', 'andeel-photo-01-stage-3.jpg']);
+    for (const r of fileRequests) expect(r).toMatchObject({ authorization: 'Bearer token-a', headers: expect.objectContaining({ 'x-andeel-export-manifest': TOKEN }) });
     expect(h.http.matching('/account/privacy/export/download').some((r) => r.url.endsWith('/export/download'))).toBe(false);
 
     // The photos moved between the manifest and a file: nothing is kept, and the reader is told it could not be saved.
     state.moved = true;
     const again = pickedPlace();
-    await press(view, 'qandeel-export-download');
+    await press(view, 'andeel-export-download');
     expect(again.files.size).toBe(0);
     expect(again.deleted).toEqual([folder]);
-    expect(within(view.getByTestId('qandeel-export-download-notice')).getByText(COPY.privacy.exportSaveFailed)).toBeTruthy();
+    expect(within(view.getByTestId('andeel-export-download-notice')).getByText(COPY.privacy.exportSaveFailed)).toBeTruthy();
   });
 
   it('S8B-03 (B9): after the package, the reader saves their own voice recordings (C-49) - byte for byte, the manifest last; a gone one is said (C-52)', async () => {
     const { view, state } = await world();
     state.export = { status: 'READY', availableUntil: UNTIL };
-    const A = 'qandeel-voice-note-20261031T100000000000Z.m4a';
-    const B = 'qandeel-voice-note-20261031T101500000000Z.m4a';
+    const A = 'andeel-voice-note-20261031T100000000000Z.m4a';
+    const B = 'andeel-voice-note-20261031T101500000000Z.m4a';
     state.voices = [A, B].map((fileName, i) => ({ fileName, bytes: Buffer.from(Array.from({ length: 300 + i }, (_, k) => (k * 7 + i) % 256)) }));
-    await press(view, 'qandeel-settings-entry');
-    expect(view.queryByTestId('qandeel-export-voices')).toBeNull();
+    await press(view, 'andeel-settings-entry');
+    expect(view.queryByTestId('andeel-export-voices')).toBeNull();
     const place = pickedPlace();
-    await press(view, 'qandeel-export-download');
+    await press(view, 'andeel-export-download');
     const day = new Date().toISOString().slice(0, 10);
     // The package first, exactly as before: the voice files are never part of it, and only offered once it is saved.
-    expect([...place.files.keys()]).toEqual([`picked/qandeel-data-${day}.json`]);
+    expect([...place.files.keys()]).toEqual([`picked/andeel-data-${day}.json`]);
     expect(voiceRequests).toEqual([]);
-    expect(within(view.getByTestId('qandeel-export-voices')).getByText(voiceNoteText('C-49', LANGUAGE))).toBeTruthy();
+    expect(within(view.getByTestId('andeel-export-voices')).getByText(voiceNoteText('C-49', LANGUAGE))).toBeTruthy();
 
-    await press(view, 'qandeel-export-voices');
-    const folder = `picked/qandeel-voice-${day}`;
-    expect(place.order.slice(1)).toEqual([`${folder}/${A}`, `${folder}/${B}`, `${folder}/qandeel-voice-${day}.json`]);
+    await press(view, 'andeel-export-voices');
+    const folder = `picked/andeel-voice-${day}`;
+    expect(place.order.slice(1)).toEqual([`${folder}/${A}`, `${folder}/${B}`, `${folder}/andeel-voice-${day}.json`]);
     for (const v of state.voices) expect(place.files.get(`${folder}/${v.fileName}`)?.equals(v.bytes)).toBe(true);
-    expect(JSON.parse(place.files.get(`${folder}/qandeel-voice-${day}.json`)?.toString() ?? '')).toEqual({
+    expect(JSON.parse(place.files.get(`${folder}/andeel-voice-${day}.json`)?.toString() ?? '')).toEqual({
       format: 'qandeel.personal-data-export.voice.v1', files: [{ fileName: A, bytes: 300 }, { fileName: B, bytes: 301 }],
     });
     expect(voiceRequests.map((r) => r.url.slice(r.url.indexOf('/account/')))).toEqual([A, B].map((n) => `/account/privacy/export/download/bundle/voice/${n}`));
@@ -278,56 +278,56 @@ describe('W3-MEGA-S — Privacy & Data, end to end', () => {
       expect(r.headers).toEqual({ Authorization: 'Bearer token-a' });
       expect(r.url).not.toMatch(/token|bearer|alice/iu);
     }
-    expect(within(view.getByTestId('qandeel-export-voices-notice')).getByText(voiceNoteText('C-50', LANGUAGE))).toBeTruthy();
+    expect(within(view.getByTestId('andeel-export-voices-notice')).getByText(voiceNoteText('C-50', LANGUAGE))).toBeTruthy();
 
     // Again, with one recording gone since the manifest: the rest and the manifest are kept, and it is said (C-52).
     state.goneVoices = [B];
     const again = pickedPlace();
-    await press(view, 'qandeel-export-download');
-    await press(view, 'qandeel-export-voices');
-    const voiceFolder = [...again.files.keys()].filter((k) => k.includes('/qandeel-voice-'));
-    expect(voiceFolder).toEqual([`${folder}/${A}`, `${folder}/qandeel-voice-${day}.json`]);
-    expect(within(view.getByTestId('qandeel-export-voices-notice')).getByText(voiceNoteText('C-52', LANGUAGE))).toBeTruthy();
+    await press(view, 'andeel-export-download');
+    await press(view, 'andeel-export-voices');
+    const voiceFolder = [...again.files.keys()].filter((k) => k.includes('/andeel-voice-'));
+    expect(voiceFolder).toEqual([`${folder}/${A}`, `${folder}/andeel-voice-${day}.json`]);
+    expect(within(view.getByTestId('andeel-export-voices-notice')).getByText(voiceNoteText('C-52', LANGUAGE))).toBeTruthy();
   });
 
   it('S8B-03 (B9): a voice manifest this client cannot trust withholds only the voice files - the package is still saved, C-49 is not offered', async () => {
     const { view, state } = await world();
     state.export = { status: 'READY', availableUntil: UNTIL };
     for (const manifest of [
-      { format: 'qandeel.personal-data-export.voice.v2', files: [{ fileName: 'qandeel-voice-note-20261031T100000000000Z.m4a', bytes: 3 }] },
+      { format: 'qandeel.personal-data-export.voice.v2', files: [{ fileName: 'andeel-voice-note-20261031T100000000000Z.m4a', bytes: 3 }] },
       { format: 'qandeel.personal-data-export.voice.v1', files: [{ fileName: '../escape.m4a', bytes: 3 }] },
-      { format: 'qandeel.personal-data-export.voice.v1', files: [{ fileName: 'qandeel-voice-note-20261031T100000000000Z.m4a', bytes: 0 }] },
+      { format: 'qandeel.personal-data-export.voice.v1', files: [{ fileName: 'andeel-voice-note-20261031T100000000000Z.m4a', bytes: 0 }] },
       { format: 'qandeel.personal-data-export.voice.v1', files: [] },
     ]) {
       state.voiceManifest = manifest;
-      await press(view, 'qandeel-settings-entry');
+      await press(view, 'andeel-settings-entry');
       const place = pickedPlace();
-      await press(view, 'qandeel-export-download');
-      expect([...place.files.keys()]).toEqual([`picked/qandeel-data-${new Date().toISOString().slice(0, 10)}.json`]);
-      expect(within(view.getByTestId('qandeel-export-download-notice')).getByText(COPY.privacy.exportSaved)).toBeTruthy();
-      expect(view.queryByTestId('qandeel-export-voices')).toBeNull();
-      await press(view, 'qandeel-settings-back');
+      await press(view, 'andeel-export-download');
+      expect([...place.files.keys()]).toEqual([`picked/andeel-data-${new Date().toISOString().slice(0, 10)}.json`]);
+      expect(within(view.getByTestId('andeel-export-download-notice')).getByText(COPY.privacy.exportSaved)).toBeTruthy();
+      expect(view.queryByTestId('andeel-export-voices')).toBeNull();
+      await press(view, 'andeel-settings-back');
     }
     expect(voiceRequests).toEqual([]);
   });
 
   it('deletes (Personal world): the password, then the date it becomes final; Cancel keeps the account', async () => {
     const { h, view, state } = await world();
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-deletion-request');
-    await fireEvent.changeText(view.getByTestId('qandeel-deletion-request-form-password'), 'nope');
-    await press(view, 'qandeel-deletion-request-form-confirm');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-deletion-request');
+    await fireEvent.changeText(view.getByTestId('andeel-deletion-request-form-password'), 'nope');
+    await press(view, 'andeel-deletion-request-form-confirm');
     expect(state.deletion.status).toBe('NONE');
-    await fireEvent.changeText(view.getByTestId('qandeel-deletion-request-form-password'), 'pw');
-    await press(view, 'qandeel-deletion-request-form-confirm');
+    await fireEvent.changeText(view.getByTestId('andeel-deletion-request-form-password'), 'pw');
+    await press(view, 'andeel-deletion-request-form-confirm');
     expect(state.deletion.status).toBe('SCHEDULED');
-    expect(view.getByTestId('qandeel-deletion-cancel')).toBeTruthy();
+    expect(view.getByTestId('andeel-deletion-cancel')).toBeTruthy();
     // The reader stays signed in during the grace period: nothing here signs out.
-    expect(view.getByTestId('qandeel-settings')).toBeTruthy();
+    expect(view.getByTestId('andeel-settings')).toBeTruthy();
 
-    await press(view, 'qandeel-deletion-cancel');
+    await press(view, 'andeel-deletion-cancel');
     expect(state.deletion.status).toBe('NONE');
-    expect(view.getByTestId('qandeel-deletion-request')).toBeTruthy();
+    expect(view.getByTestId('andeel-deletion-request')).toBeTruthy();
     const cancels = h.http.matching('/account/privacy/deletion/cancel');
     expect(cancels).toHaveLength(1);
     expect(JSON.parse(cancels[0].body ?? 'null')).toEqual({});

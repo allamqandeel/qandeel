@@ -3,20 +3,20 @@
  * the ONE General Settings destination: the same state-of-the-destination pattern its other pages use, no route, no
  * second Settings framework.
  *
- * Organised by Product meaning, not by channel, in P3's order: QANDEEL reaching out (Allow / Reduce / Off — interruption
+ * Organised by Product meaning, not by channel, in P3's order: ANDEEL reaching out (Allow / Reduce / Off — interruption
  * only), Shared World, Public World, Introductions (ONLY once the capability is entered — today it cannot be, so it is not
  * drawn), Security & Account (critical security is a statement, never a switch), Quiet Hours (ON, 23:00 → 08:00,
  * editable), Snooze (1 h / 8 h / 24 h / Custom), Lock Screen previews (one ceiling per subject, in the approved words),
- * and the separate hand-off to the device's own notification settings, which QANDEEL does not fake owning.
+ * and the separate hand-off to the device's own notification settings, which ANDEEL does not fake owning.
  *
  * A3-02 adds the device's OS permission to that last section: when it is not granted the page says so once, plainly
  * (`p3.osOff`), and Activity keeps working; before the OS has ever asked, the education's own allow act (A3-02 Product
- * Copy Gate, `push/copy.ts`) opens QANDEEL's education, which hands over to the real OS prompt; the Device Notification
+ * Copy Gate, `push/copy.ts`) opens ANDEEL's education, which hands over to the real OS prompt; the Device Notification
  * Settings row hands off to the app's own notification settings in the OS. Choosing «سماح» / Allow for Proactive
- * QANDEEL is one of P3 §11's legitimate moments for the education (once; never again after the reader declined it).
+ * ANDEEL is one of P3 §11's legitimate moments for the education (once; never again after the reader declined it).
  *
  * No meter, no remaining count, no per-channel list, no off switch for critical security, nothing implying that
- * QANDEEL's understanding is turned off.
+ * ANDEEL's understanding is turned off.
  *
  * S4-04 — under the global Shared World alerts control, one row per Shared World the reader is CURRENTLY in (D34; P3
  * §12.2), read from the Shared domain's own safe boundary when the page is shown: the World's own label and its state
@@ -162,7 +162,7 @@ function SharedWorldRows({ controller, palette, language, words }: {
   const shared = sharedCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   return (
-    <View testID="qandeel-notifications-shared-worlds">
+    <View testID="andeel-notifications-shared-worlds">
       {state.failed ? (
         <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {words.gate.saveFailed}
@@ -172,7 +172,7 @@ function SharedWorldRows({ controller, palette, language, words }: {
         const on = !world.muted;
         const label = labelOfWorld(shared, world);
         const busy = state.busy !== null;
-        const testID = `qandeel-notifications-shared-world-${world.worldId}`;
+        const testID = `andeel-notifications-shared-world-${world.worldId}`;
         return (
           <Control
             key={world.worldId}
@@ -217,7 +217,7 @@ function IntroductionWorldRows({ controller, palette, language, words }: {
   const titles = introductionWorldCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   return (
-    <View testID="qandeel-notifications-introduction-worlds">
+    <View testID="andeel-notifications-introduction-worlds">
       {state.failed ? (
         <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {words.gate.saveFailed}
@@ -227,7 +227,7 @@ function IntroductionWorldRows({ controller, palette, language, words }: {
         const on = !world.muted;
         const label = introductionTitle(titles, world.otherFirstName);
         const busy = state.busy !== null;
-        const testID = `qandeel-notifications-introduction-world-${world.worldId}`;
+        const testID = `andeel-notifications-introduction-world-${world.worldId}`;
         return (
           <Control
             key={world.worldId}
@@ -279,7 +279,7 @@ export function NotificationsSettings({ controller, language, palette, push, sha
 
   if (state.status !== 'READY' || state.preferences === null) {
     return (
-      <View testID="qandeel-notifications-state" accessibilityLiveRegion="polite" style={{ padding: ROW_START }}>
+      <View testID="andeel-notifications-state" accessibilityLiveRegion="polite" style={{ padding: ROW_START }}>
         <Text style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>
           {state.status === 'UNAVAILABLE' ? words.gate.settingsUnavailable : words.gate.loading}
         </Text>
@@ -307,9 +307,9 @@ export function NotificationsSettings({ controller, language, palette, push, sha
   const subjects = LOCK_SUBJECTS.filter((subject) => subject !== 'INTRODUCTIONS' || p.introductions.available);
 
   return (
-    <View testID="qandeel-notifications" accessibilityLanguage={language}>
+    <View testID="andeel-notifications" accessibilityLanguage={language}>
       {state.failed ? (
-        <Text testID="qandeel-notifications-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, padding: ROW_START, paddingBottom: 0, writingDirection: writing }}>
+        <Text testID="andeel-notifications-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, padding: ROW_START, paddingBottom: 0, writingDirection: writing }}>
           {words.gate.saveFailed}
         </Text>
       ) : null}
@@ -319,26 +319,26 @@ export function NotificationsSettings({ controller, language, palette, push, sha
       <View accessibilityRole="radiogroup" accessibilityLabel={words.proactive} accessibilityLanguage={language}>
         {(['ALLOW', 'REDUCE', 'OFF'] as const).map((option) => (
           <Choice key={option} label={words.proactiveOptions[option]} help={p.proactive === option ? words.proactiveOptionHelp[option] : null}
-            selected={p.proactive === option} onChoose={() => choose(option)} palette={palette} language={language} testID={`qandeel-proactive-${option.toLowerCase()}`} />
+            selected={p.proactive === option} onChoose={() => choose(option)} palette={palette} language={language} testID={`andeel-proactive-${option.toLowerCase()}`} />
         ))}
       </View>
 
       <Heading text={words.shared} palette={palette} language={language} />
-      <SwitchRow label={words.sharedAlerts} on={p.shared.alerts} busy={busy} words={words} palette={palette} language={language} testID="qandeel-notifications-shared"
+      <SwitchRow label={words.sharedAlerts} on={p.shared.alerts} busy={busy} words={words} palette={palette} language={language} testID="andeel-notifications-shared"
         onToggle={() => save((c) => ({ ...c, shared: { alerts: !c.shared.alerts } }))} />
       <SharedWorldRows controller={sharedWorlds} palette={palette} language={language} words={words} />
 
       <Heading text={words.public} palette={palette} language={language} />
-      <SwitchRow label={words.publicInteractions} on={p.public.interactions} busy={busy} words={words} palette={palette} language={language} testID="qandeel-notifications-public-interactions"
+      <SwitchRow label={words.publicInteractions} on={p.public.interactions} busy={busy} words={words} palette={palette} language={language} testID="andeel-notifications-public-interactions"
         onToggle={() => save((c) => ({ ...c, public: { ...c.public, interactions: !c.public.interactions } }))} />
-      <SwitchRow label={words.publicDiscovery} on={p.public.discovery} busy={busy} words={words} palette={palette} language={language} testID="qandeel-notifications-public-discovery"
+      <SwitchRow label={words.publicDiscovery} on={p.public.discovery} busy={busy} words={words} palette={palette} language={language} testID="andeel-notifications-public-discovery"
         onToggle={() => save((c) => ({ ...c, public: { ...c.public, discovery: !c.public.discovery } }))} />
       <Help text={words.publicDiscoveryHelp} palette={palette} writing={writing} />
 
       {p.introductions.available ? (
-        <View testID="qandeel-notifications-introductions">
+        <View testID="andeel-notifications-introductions">
           <Heading text={words.introductions} palette={palette} language={language} />
-          <SwitchRow label={words.introductionsAlerts} on={p.introductions.alerts} busy={busy} words={words} palette={palette} language={language} testID="qandeel-notifications-introductions-alerts"
+          <SwitchRow label={words.introductionsAlerts} on={p.introductions.alerts} busy={busy} words={words} palette={palette} language={language} testID="andeel-notifications-introductions-alerts"
             onToggle={() => save((c) => ({ ...c, introductions: { alerts: !c.introductions.alerts } }))} />
           <IntroductionWorldRows controller={introductionWorlds} palette={palette} language={language} words={words} />
           <Help text={words.introductionsHelp} palette={palette} writing={writing} />
@@ -347,16 +347,16 @@ export function NotificationsSettings({ controller, language, palette, push, sha
 
       <Heading text={words.system} palette={palette} language={language} />
       {/* D36: critical security has no off switch — it is said, in words, never coloured. */}
-      <Text testID="qandeel-notifications-security-always" style={{ ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, writingDirection: writing }}>
+      <Text testID="andeel-notifications-security-always" style={{ ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, writingDirection: writing }}>
         {words.securityAlways}
       </Text>
-      <SwitchRow label={words.accountUpdates} on={p.account.updates} busy={busy} words={words} palette={palette} language={language} testID="qandeel-notifications-account"
+      <SwitchRow label={words.accountUpdates} on={p.account.updates} busy={busy} words={words} palette={palette} language={language} testID="andeel-notifications-account"
         onToggle={() => save((c) => ({ ...c, account: { updates: !c.account.updates } }))} />
 
       <Heading text={words.quiet} palette={palette} language={language} />
-      <SwitchRow label={words.quietOn} on={p.quietHours.enabled} busy={busy} words={words} palette={palette} language={language} testID="qandeel-notifications-quiet"
+      <SwitchRow label={words.quietOn} on={p.quietHours.enabled} busy={busy} words={words} palette={palette} language={language} testID="andeel-notifications-quiet"
         onToggle={() => save((c) => ({ ...c, quietHours: { ...c.quietHours, enabled: !c.quietHours.enabled } }))} />
-      <Text testID="qandeel-notifications-quiet-range" style={{ ...typeStyle('body'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, writingDirection: writing }}>
+      <Text testID="andeel-notifications-quiet-range" style={{ ...typeStyle('body'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, writingDirection: writing }}>
         {fill(words.quietRange, p.quietHours.start, p.quietHours.end)}
       </Text>
       {(['start', 'end'] as const).map((edge) => {
@@ -364,13 +364,13 @@ export function NotificationsSettings({ controller, language, palette, push, sha
         const label = edge === 'start' ? words.gate.quietStart : words.gate.quietEnd;
         return (
           <View key={edge}>
-            <ValueRow label={label} value={p.quietHours[edge]} expanded={expanded} onPress={() => setOpen(expanded ? null : { kind: 'QUIET', edge })} palette={palette} language={language} testID={`qandeel-notifications-quiet-${edge}`} />
+            <ValueRow label={label} value={p.quietHours[edge]} expanded={expanded} onPress={() => setOpen(expanded ? null : { kind: 'QUIET', edge })} palette={palette} language={language} testID={`andeel-notifications-quiet-${edge}`} />
             {expanded ? (
-              <ScrollView horizontal accessibilityRole="radiogroup" accessibilityLabel={label} testID={`qandeel-notifications-quiet-${edge}-times`} contentContainerStyle={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+              <ScrollView horizontal accessibilityRole="radiogroup" accessibilityLabel={label} testID={`andeel-notifications-quiet-${edge}-times`} contentContainerStyle={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
                 {TIMES.map((time) => (
                   <Control key={time} palette={palette} language={language} accessibilityRole="radio" accessibilityLabel={time}
                     accessibilityState={{ checked: p.quietHours[edge] === time, selected: p.quietHours[edge] === time }}
-                    onPress={() => setQuiet(edge, time)} testID={`qandeel-notifications-quiet-${edge}-${time}`} style={{ minWidth: MIN_TARGET + 12, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}>
+                    onPress={() => setQuiet(edge, time)} testID={`andeel-notifications-quiet-${edge}-${time}`} style={{ minWidth: MIN_TARGET + 12, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ ...typeStyle('action'), color: p.quietHours[edge] === time ? palette.selectedInk : palette.restInk, fontWeight: p.quietHours[edge] === time ? '600' : undefined }}>{time}</Text>
                   </Control>
                 ))}
@@ -383,11 +383,11 @@ export function NotificationsSettings({ controller, language, palette, push, sha
 
       <Heading text={words.snooze} palette={palette} language={language} />
       {snoozed && p.snoozeUntil !== null ? (
-        <View testID="qandeel-notifications-snoozed">
+        <View testID="andeel-notifications-snoozed">
           <Text style={{ ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, writingDirection: writing }}>
             {fill(words.gate.snoozeActive, weekTime(p.snoozeUntil, language))}
           </Text>
-          <Control palette={palette} language={language} accessibilityLabel={words.gate.snoozeEnd} accessibilityState={{ busy, disabled: busy }} onPress={() => void controller.snooze(null)} testID="qandeel-notifications-snooze-end"
+          <Control palette={palette} language={language} accessibilityLabel={words.gate.snoozeEnd} accessibilityState={{ busy, disabled: busy }} onPress={() => void controller.snooze(null)} testID="andeel-notifications-snooze-end"
             style={{ minHeight: MIN_TARGET, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{words.gate.snoozeEnd}</Text>
           </Control>
@@ -396,7 +396,7 @@ export function NotificationsSettings({ controller, language, palette, push, sha
         <View>
           {SNOOZE_PRESETS.map(([key, minutes]) => (
             <Control key={key} palette={palette} language={language} accessibilityLabel={`${words.snooze}${language === 'ar' ? '، ' : ', '}${words.snoozeOptions[key]}`}
-              accessibilityState={{ busy, disabled: busy }} onPress={() => void controller.snooze(minutes)} testID={`qandeel-notifications-snooze-${key}`}
+              accessibilityState={{ busy, disabled: busy }} onPress={() => void controller.snooze(minutes)} testID={`andeel-notifications-snooze-${key}`}
               style={{ minHeight: MIN_TARGET, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, justifyContent: 'center' }}>
               <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{words.snoozeOptions[key]}</Text>
             </Control>
@@ -405,24 +405,24 @@ export function NotificationsSettings({ controller, language, palette, push, sha
               setCustomBase(Date.now());
               setOpen(open?.kind === 'SNOOZE_CUSTOM' ? null : { kind: 'SNOOZE_CUSTOM' });
             }}
-            palette={palette} language={language} testID="qandeel-notifications-snooze-custom" />
+            palette={palette} language={language} testID="andeel-notifications-snooze-custom" />
           {open?.kind === 'SNOOZE_CUSTOM' ? (
-            <View testID="qandeel-notifications-snooze-custom-picker" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, rowGap: 4 }}>
+            <View testID="andeel-notifications-snooze-custom-picker" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, rowGap: 4 }}>
               <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>
                 {fill(words.gate.snoozeUntil, weekTime(customBase + customHours * 3_600_000, language))}
               </Text>
               <View style={{ flexDirection: 'row', columnGap: 8 }}>
                 <Control palette={palette} language={language} accessibilityLabel={words.gate.snoozeShorter} accessibilityState={{ disabled: customHours <= CUSTOM_MIN_HOURS }}
-                  onPress={() => setCustomHours((h) => Math.max(CUSTOM_MIN_HOURS, h - 1))} testID="qandeel-notifications-snooze-shorter" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
+                  onPress={() => setCustomHours((h) => Math.max(CUSTOM_MIN_HOURS, h - 1))} testID="andeel-notifications-snooze-shorter" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                   <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{words.gate.snoozeShorter}</Text>
                 </Control>
                 <Control palette={palette} language={language} accessibilityLabel={words.gate.snoozeLonger} accessibilityState={{ disabled: customHours >= CUSTOM_MAX_HOURS }}
-                  onPress={() => setCustomHours((h) => Math.min(CUSTOM_MAX_HOURS, h + 1))} testID="qandeel-notifications-snooze-longer" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
+                  onPress={() => setCustomHours((h) => Math.min(CUSTOM_MAX_HOURS, h + 1))} testID="andeel-notifications-snooze-longer" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                   <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{words.gate.snoozeLonger}</Text>
                 </Control>
               </View>
               <Control palette={palette} language={language} accessibilityLabel={words.snooze} accessibilityState={{ busy, disabled: busy }}
-                onPress={() => void controller.snooze(customHours * 60).then(() => setOpen(null))} testID="qandeel-notifications-snooze-custom-confirm"
+                onPress={() => void controller.snooze(customHours * 60).then(() => setOpen(null))} testID="andeel-notifications-snooze-custom-confirm"
                 style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                 <Text style={{ ...typeStyle('action'), color: palette.primary }}>{words.snooze}</Text>
               </Control>
@@ -438,12 +438,12 @@ export function NotificationsSettings({ controller, language, palette, push, sha
         return (
           <View key={subject}>
             <ValueRow label={words.lockSubjects[subject]} value={words.levels[p.lockScreen[subject]]} expanded={expanded}
-              onPress={() => setOpen(expanded ? null : { kind: 'LOCK', subject })} palette={palette} language={language} testID={`qandeel-lock-${subject.toLowerCase()}`} />
+              onPress={() => setOpen(expanded ? null : { kind: 'LOCK', subject })} palette={palette} language={language} testID={`andeel-lock-${subject.toLowerCase()}`} />
             {expanded ? (
-              <View accessibilityRole="radiogroup" accessibilityLabel={words.lockSubjects[subject]} testID={`qandeel-lock-${subject.toLowerCase()}-levels`}>
+              <View accessibilityRole="radiogroup" accessibilityLabel={words.lockSubjects[subject]} testID={`andeel-lock-${subject.toLowerCase()}-levels`}>
                 {DISCLOSURE_LEVELS.map((level) => (
                   <Choice key={level} label={words.levels[level]} help={words.levelHelp[level]} selected={p.lockScreen[subject] === level}
-                    onChoose={() => lockLevel(subject, level)} palette={palette} language={language} testID={`qandeel-lock-${subject.toLowerCase()}-${level}`} />
+                    onChoose={() => lockLevel(subject, level)} palette={palette} language={language} testID={`andeel-lock-${subject.toLowerCase()}-${level}`} />
                 ))}
               </View>
             ) : null}
@@ -453,23 +453,23 @@ export function NotificationsSettings({ controller, language, palette, push, sha
 
       {/* A3-02 — the OS permission, said once and plainly when it is not granted; Activity keeps working (P3 §12.2). */}
       {device !== null && (device.permission === 'DENIED' || device.permission === 'NOT_REQUESTED') ? (
-        <Text testID="qandeel-notifications-os-off" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 16, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
+        <Text testID="andeel-notifications-os-off" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 16, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {pushWords.osOff}
         </Text>
       ) : null}
       {push !== undefined && device !== null && device.permission === 'NOT_REQUESTED' && device.canAskAgain ? (
-        <Control palette={palette} language={language} accessibilityLabel={pushWords.eduAllow} onPress={() => push.offer('DEVICE_SETTINGS')} testID="qandeel-notifications-allow"
+        <Control palette={palette} language={language} accessibilityLabel={pushWords.eduAllow} onPress={() => push.offer('DEVICE_SETTINGS')} testID="andeel-notifications-allow"
           style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('body'), color: palette.selectedInk, writingDirection: writing }}>{pushWords.eduAllow}</Text>
         </Control>
       ) : null}
       {device?.notNowNote ? (
-        <Text testID="qandeel-push-not-now-note" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
+        <Text testID="andeel-push-not-now-note" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {pushWords.notNowNote}
         </Text>
       ) : null}
       {/* The device's own notification settings: a hand-off, never an imitation of an OS page (P3 §12.2). */}
-      <Control palette={palette} language={language} accessibilityLabel={words.device} onPress={() => void (push !== undefined ? push.openDeviceSettings() : Linking.openSettings())} testID="qandeel-notifications-device"
+      <Control palette={palette} language={language} accessibilityLabel={words.device} onPress={() => void (push !== undefined ? push.openDeviceSettings() : Linking.openSettings())} testID="andeel-notifications-device"
         style={{ marginTop: 16, minHeight: 52, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, justifyContent: 'center' }}>
         <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{words.device}</Text>
         <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.deviceHelp}</Text>

@@ -146,7 +146,7 @@ describe('ISR-01 B-4: hypothesis formation (server validation before storage)', 
 
 // ISR-01 ARC 1 G2 Closure (Final PO Decisions & G2 Closure Directions §2, 2026-12-15): the three added categories are
 // APPROVED under two rules - no sensitive personal knowledge is formed unless it rests on the person's explicit disclosure,
-// and the protection must not restrict QANDEEL's natural conversation or its discussion of these subjects.
+// and the protection must not restrict ANDEEL's natural conversation or its discussion of these subjects.
 describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal record is not restricted', () => {
   // The person DISCUSSES each subject; no first-person disclosure. Synthetic words only.
   const discussions = {
@@ -176,7 +176,7 @@ describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal
     expect(validate(candidate('Your ethnic background may explain the interest.'), [evidence(E1, discussions.CRIMINAL_HISTORY)])).toBe('SENSITIVE_INFERENCE_NOT_STATED');
   });
 
-  // The reply: the check runs ONLY where knowledge is formed or stored (B-4). No reply writer imports it, so QANDEEL's
+  // The reply: the check runs ONLY where knowledge is formed or stored (B-4). No reply writer imports it, so ANDEEL's
   // replies about these subjects are never refused or filtered by it. A census of the API's importers, exact.
   const KNOWLEDGE_WRITERS = [
     'background-intelligence/background-intelligence-enrichment.service.ts',
@@ -214,7 +214,7 @@ describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal
   it('the reply is never refused by it: the check is imported only by the knowledge-forming writers (exact census)', () => {
     const sources = apiSources();
     expect(importers(sources)).toEqual(KNOWLEDGE_WRITERS);
-    const replyWriters = sources.filter((f) => /(?:qandeel-reply|live-call-reply|live-reply|reply-intents)\.service\.ts$/u.test(f.path));
+    const replyWriters = sources.filter((f) => /(?:andeel-reply|live-call-reply|live-reply|reply-intents)\.service\.ts$/u.test(f.path));
     expect(replyWriters.length).toBeGreaterThanOrEqual(4);
     for (const writer of replyWriters) expect(IMPORT.test(writer.text)).toBe(false);
   });

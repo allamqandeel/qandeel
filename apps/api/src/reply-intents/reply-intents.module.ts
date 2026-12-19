@@ -8,7 +8,7 @@ import { ReplyIntentsRepository } from './reply-intents.repository';
 import { ReplyIntentsService } from './reply-intents.service';
 
 /**
- * RECOVERY-01 Task 9 — QANDEEL's capability truth and the reply intents ledger. It exports ONE thing: the service the
+ * RECOVERY-01 Task 9 — ANDEEL's capability truth and the reply intents ledger. It exports ONE thing: the service the
  * Personal conversation (typed, voice note, live call) reads capabilities from and records what a reply prepared with.
  * No Shared, Public or Matching module imports it: a personal action, preference or capability never enters a World.
  */

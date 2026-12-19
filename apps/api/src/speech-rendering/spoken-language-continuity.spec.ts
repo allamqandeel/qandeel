@@ -1,4 +1,4 @@
-import { composeSpeechStyle, QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC, QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE, type SpeechPerformance } from './speech-performance';
+import { composeSpeechStyle, ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC, ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE, type SpeechPerformance } from './speech-performance';
 import {
   describeSpokenLanguage, inEffectPerformance, SpokenLanguageContinuity, spokenLanguageInEffectLine, spokenLanguageOfPreference,
   withSpokenLanguageInEffect,
@@ -13,7 +13,7 @@ describe('RECOVERY-01 Task 10 (QRE-02 correction, Workstream A): the spoken lang
     expect(continuity.inEffect('c1', 'DEFAULT')).toBeNull();
     // The reply is then spoken exactly as before: the identity follows the text.
     const spoken = inEffectPerformance(performance(null), continuity.inEffect('c1', 'DEFAULT'));
-    expect(composeSpeechStyle(spoken.language, null, false)).toBe(QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE);
+    expect(composeSpeechStyle(spoken.language, null, false)).toBe(ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE);
   });
 
   it('the QRE-02 defect: a reply that declares no language is spoken in the established Egyptian Arabic, on every later turn', () => {
@@ -25,7 +25,7 @@ describe('RECOVERY-01 Task 10 (QRE-02 correction, Workstream A): the spoken lang
       continuity.declare('c1', reply.language);
       const spoken = inEffectPerformance(reply, inEffect);
       expect(spoken.language).toBe('ar-EG');
-      expect(composeSpeechStyle(spoken.language, null, false)).toBe(QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC);
+      expect(composeSpeechStyle(spoken.language, null, false)).toBe(ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC);
     }
   });
 

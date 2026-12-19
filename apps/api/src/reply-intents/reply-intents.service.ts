@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import {
-  QANDEEL_ACTION_KINDS, capabilityStates, unknownCapabilityStates,
-  type CapabilityGateReading, type CapabilityState, type QandeelActionKind, type QandeelCapabilityId,
-} from '../capabilities/qandeel-capability-catalogue';
+  ANDEEL_ACTION_KINDS, capabilityStates, unknownCapabilityStates,
+  type CapabilityGateReading, type CapabilityState, type AndeelActionKind, type AndeelCapabilityId,
+} from '../capabilities/andeel-capability-catalogue';
 import type { ReplyIntents } from './reply-intent-markup';
 import { actionAttempted, actionableIntents, validateActionProposal, validatePreferenceChanges } from './reply-intents';
 import type {
@@ -27,7 +27,7 @@ export type RecordedReplyIntents =
   | { readonly outcome: 'FAILED'; readonly view?: ReplyIntentsView };
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/u;
 
-export type CapabilityStates = Readonly<Record<QandeelCapabilityId, CapabilityState>>;
+export type CapabilityStates = Readonly<Record<AndeelCapabilityId, CapabilityState>>;
 /** The turn's capability truth: availability now, and this conversation's topic names (newest first, ≤ 8). */
 export interface TurnCapabilities {
   readonly states: CapabilityStates;
@@ -48,7 +48,7 @@ export type CapabilityReadOutcome =
 export type ReplyActionOpenView =
   | {
     readonly outcome: 'OPENED';
-    readonly kind: QandeelActionKind;
+    readonly kind: AndeelActionKind;
     readonly params: Readonly<Record<string, ActionParamValue>>;
     /** The conversation the reply was given in. */
     readonly sessionId: string;
@@ -290,8 +290,8 @@ function decodeBindBody(body: unknown): { commandId: string; name: string | null
   return { commandId, name: n, purpose: p };
 }
 
-const actionKind = (value: unknown): QandeelActionKind | null =>
-  typeof value === 'string' && (QANDEEL_ACTION_KINDS as readonly string[]).includes(value) ? value as QandeelActionKind : null;
+const actionKind = (value: unknown): AndeelActionKind | null =>
+  typeof value === 'string' && (ANDEEL_ACTION_KINDS as readonly string[]).includes(value) ? value as AndeelActionKind : null;
 
 /** A uuid, null, or undefined when malformed. */
 const optionalId = (value: unknown): string | null | undefined =>

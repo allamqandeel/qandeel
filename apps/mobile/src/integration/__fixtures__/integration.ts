@@ -90,7 +90,7 @@ export interface HarnessOptions {
   readonly nativeAppearance?: NativeAppearanceSink;
   readonly pushPlatform?: PushPlatformPort;
   readonly pushDeviceStore?: PushDeviceStore;
-  /** S4-04: where QANDEEL links arrive from; none unless a test brings its own. */
+  /** S4-04: where ANDEEL links arrive from; none unless a test brings its own. */
   readonly sharedLinks?: SharedLinkSource;
   /** S5-03B R1: the projection route, registered before the bootstrap fetches anything; the happy path otherwise. */
   readonly projection?: Responder;

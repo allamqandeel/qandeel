@@ -44,10 +44,10 @@ export interface PublicTopicItemsProps {
 
 const EMPHASIS_BAR = 3;
 
-export function PublicTopicItems({ entries, page, pageCount, onPage, authorName, palette, language, busy = false, testID = 'qandeel-public-topic-items', inset = 24 }: PublicTopicItemsProps) {
+export function PublicTopicItems({ entries, page, pageCount, onPage, authorName, palette, language, busy = false, testID = 'andeel-public-topic-items', inset = 24 }: PublicTopicItemsProps) {
   const copy = publicSourceCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
-  const speaker = (role: PublicTopicItemSpeaker) => (role === 'QANDEEL_REPLY' ? copy.speakerQandeel : role === 'QANDEEL_UNDERSTANDING' ? copy.understandingLabel
+  const speaker = (role: PublicTopicItemSpeaker) => (role === 'QANDEEL_REPLY' ? copy.speakerAndeel : role === 'QANDEEL_UNDERSTANDING' ? copy.understandingLabel
     : role === 'WRITTEN' ? copy.writtenLabel : authorName ?? copy.speakerAuthor);
   return (
     <View testID={testID} style={{ paddingVertical: 6 }}>

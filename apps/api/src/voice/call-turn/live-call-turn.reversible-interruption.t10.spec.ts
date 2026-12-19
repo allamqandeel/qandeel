@@ -8,7 +8,7 @@ import { FakeCallRecognizer, type FakeCallLine } from './testing/fake-call-recog
 
 /**
  * RECOVERY-01 Task 10 (QRE-02) — the reversible interruption, over the production engine (the Product Owner's "Silent Reply
- * Reliability — Final PO Correction Authorization", §4 cases 1 – 8). REAL-03 exchange #5: a 0.3 s sound cut QANDEEL's reply,
+ * Reliability — Final PO Correction Authorization", §4 cases 1 – 8). REAL-03 exchange #5: a 0.3 s sound cut ANDEEL's reply,
  * nothing was recognized, no turn followed, and both sides waited 15 s. Towards a phone that can resume (protocol v4) the
  * onset now HOLDS the reply; what the sound becomes decides: a turn stops it for good, nothing lets it play on.
  */
@@ -101,10 +101,10 @@ function setup(answers: Array<string | null>, reversible = true) {
   return { store, channel, stream, synthesis, observed, requests, speak, utter, committed, audioOf, play, interruptions, firstReply, onset, clock: () => clock };
 }
 
-const packets = (channel: FakeCallTurnChannel) => channel.qandeel.flatMap((q) => (q.kind === 'PACKET' ? [q.clockMs] : []));
+const packets = (channel: FakeCallTurnChannel) => channel.andeel.flatMap((q) => (q.kind === 'PACKET' ? [q.clockMs] : []));
 
 describe('RECOVERY-01 Task 10 — reversible interruption (protocol v4)', () => {
-  it('(1)(2) a brief sound that is not a turn: QANDEEL is held, then resumes from what was heard and plays to its end; nothing is said twice, nothing is asked of the brain or the voice again', async () => {
+  it('(1)(2) a brief sound that is not a turn: ANDEEL is held, then resumes from what was heard and plays to its end; nothing is said twice, nothing is asked of the brain or the voice again', async () => {
     const t = setup(['مرحبا', null]);
     const total = await t.firstReply();
     await t.play(1, 0);
@@ -129,7 +129,7 @@ describe('RECOVERY-01 Task 10 — reversible interruption (protocol v4)', () => 
     expect(t.committed()).toHaveLength(1);
     expect(t.requests).toHaveLength(1);
     expect(t.synthesis.requests.length).toBe(synthesized);
-    // The QANDEEL track holds every packet once, in order, with the suspension as a gap (what was heard, when it was heard).
+    // The ANDEEL track holds every packet once, in order, with the suspension as a gap (what was heard, when it was heard).
     const clocks = packets(t.channel);
     expect(clocks).toHaveLength(total);
     expect(clocks[2]! - clocks[1]!).toBeGreaterThan(1_000);
@@ -138,7 +138,7 @@ describe('RECOVERY-01 Task 10 — reversible interruption (protocol v4)', () => 
     t.stream.close();
   });
 
-  it('(3) a genuine interruption: QANDEEL yields at once, the person\'s words are the next turn, the reply closes INTERRUPTED with its onset and never resumes', async () => {
+  it('(3) a genuine interruption: ANDEEL yields at once, the person\'s words are the next turn, the reply closes INTERRUPTED with its onset and never resumes', async () => {
     const t = setup(['مرحبا', 'لا استنى، عندي سؤال']);
     await t.firstReply();
     await t.play(1, 0);
@@ -298,7 +298,7 @@ describe('RECOVERY-01 Task 10 — reversible interruption (protocol v4)', () => 
  * RECOVERY-01 Task 10 — the recurring false numeric transcription ("Final Interruption Correction"). The three recorded
  * incidents, as the recognizer returned them: one FINAL "0." (band HIGH) for a voiced sound of 300 ms (call 2adf440c #20),
  * 320 ms (REAL-03 540cf340 #6) and 240 ms (ef295053 #10). Only the third was made over a reply that was still playing; the
- * first came 1.1 s after QANDEEL's reply had played out, the second after a reply an older phone had already cut for good.
+ * first came 1.1 s after ANDEEL's reply had played out, the second after a reply an older phone had already cut for good.
  */
 const INCIDENTS = [['2adf440c #20', 300], ['540cf340 #6 (REAL-03)', 320], ['ef295053 #10', 240]] as const;
 
@@ -311,7 +311,7 @@ describe('RECOVERY-01 Task 10 — false numeric transcription inside the reversi
     await t.speak('quiet', 1_000);
   };
 
-  it.each(INCIDENTS)('incident %s (%i ms, "0." HIGH) over QANDEEL\'s reply: not a turn; the held reply resumes from what was heard with the audio already produced, and the recognition is kept', async (_name, ms) => {
+  it.each(INCIDENTS)('incident %s (%i ms, "0." HIGH) over ANDEEL\'s reply: not a turn; the held reply resumes from what was heard with the audio already produced, and the recognition is kept', async (_name, ms) => {
     const t = setup(['مرحبا', '0.']);
     const total = await t.firstReply();
     await t.play(1, 0);
@@ -351,7 +351,7 @@ describe('RECOVERY-01 Task 10 — false numeric transcription inside the reversi
     t.stream.close();
   });
 
-  it('NEGATIVE — a numeric answer while QANDEEL is silent is the person\'s turn (incident 2adf440c #20 as recorded: after the reply had played out)', async () => {
+  it('NEGATIVE — a numeric answer while ANDEEL is silent is the person\'s turn (incident 2adf440c #20 as recorded: after the reply had played out)', async () => {
     const t = setup(['مرحبا', '0.']);
     const total = await t.firstReply();
     for (let i = 0; i < total; i += 1) await t.play(1, i);

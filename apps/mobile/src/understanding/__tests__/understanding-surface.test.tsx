@@ -1,6 +1,6 @@
 /**
- * W3-MEGA-U (E2E-D-14) — the «فهم قنديل» / QANDEEL Understanding surface in Arabic and English: the first view, the
- * detail, the honest empty and unavailable states, "talk to QANDEEL about this", and what the reader must never see.
+ * W3-MEGA-U (E2E-D-14) — the «فهم قنديل» / ANDEEL Understanding surface in Arabic and English: the first view, the
+ * detail, the honest empty and unavailable states, "talk to ANDEEL about this", and what the reader must never see.
  *
  * The appearance is the REAL authority; the Understanding controller is the REAL controller over a scripted transport
  * that answers exactly what the server projection would.
@@ -143,15 +143,15 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
     // No percentage, number, score or rank anywhere the reader can see.
     expect(words(view).join(' ')).not.toMatch(/[0-9٠-٩]|%|score/iu);
     // One screen-reader stop per item, its confidence named in words.
-    expect(view.getByTestId(`qandeel-understanding-item-${REF_B}`).props.accessibilityLabel)
+    expect(view.getByTestId(`andeel-understanding-item-${REF_B}`).props.accessibilityLabel)
       .toBe(`${copy.theme.GOALS}, Finishing the course matters to you., ${copy.confidenceName(copy.confidence.MIXED)}`);
-    expect(style(view.getByTestId('qandeel-understanding')).direction).toBe(writing);
-    expect(view.getByTestId('qandeel-understanding-title').props.accessibilityRole).toBe('header');
+    expect(style(view.getByTestId('andeel-understanding')).direction).toBe(writing);
+    expect(view.getByTestId('andeel-understanding-title').props.accessibilityRole).toBe('header');
   });
 
   it('every control is at least 44 × 44, and nothing is fixed-width, so 320 pt and large text reflow', async () => {
     const { view } = await surface(language);
-    for (const id of ['qandeel-understanding-back', `qandeel-understanding-item-${REF_A}`]) {
+    for (const id of ['andeel-understanding-back', `andeel-understanding-item-${REF_A}`]) {
       const node = style(view.getByTestId(id));
       expect(node.minHeight).toBeGreaterThanOrEqual(44);
       expect(node.minWidth).toBeGreaterThanOrEqual(44);
@@ -172,13 +172,13 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
     const { view } = await surface(language, fake);
     expect(words(view)).toEqual([copy.name, copy.unavailable, copy.tryAgain]);
     fake.setList({ kind: 'READ', items: [item(REF_A)] });
-    await press(view, 'qandeel-understanding-retry');
-    expect(view.getByTestId(`qandeel-understanding-item-${REF_A}`)).toBeTruthy();
+    await press(view, 'andeel-understanding-retry');
+    expect(view.getByTestId(`andeel-understanding-item-${REF_A}`)).toBeTruthy();
   });
 
   it('detail: the item, then only the parts that exist — evidence, alternatives, evolution — never a reasoning text', async () => {
     const { view } = await surface(language);
-    await press(view, `qandeel-understanding-item-${REF_A}`);
+    await press(view, `andeel-understanding-item-${REF_A}`);
     expect(words(view)).toEqual([
       copy.theme.WORK,
       'You prepare well before big deadlines.', copy.confidenceName(copy.confidence.TAKING_SHAPE),
@@ -188,8 +188,8 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       copy.talk,
     ]);
     // Empty parts are omitted, not filled in.
-    expect(view.queryByTestId('qandeel-understanding-detail-contradictions')).toBeNull();
-    expect(view.queryByTestId('qandeel-understanding-detail-unresolved')).toBeNull();
+    expect(view.queryByTestId('andeel-understanding-detail-contradictions')).toBeNull();
+    expect(view.queryByTestId('andeel-understanding-detail-unresolved')).toBeNull();
   });
 
   it('Back leaves the item first (the control and Android Back), then the surface', async () => {
@@ -201,49 +201,49 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       return { remove: () => { entry.removed = true; } };
     });
     const { view, onBack } = await surface(language);
-    await press(view, `qandeel-understanding-item-${REF_A}`);
+    await press(view, `andeel-understanding-item-${REF_A}`);
     await act(async () => {
       const live = handlers.filter((entry) => !entry.removed).reverse();
       expect(live[0].handler({} as Parameters<Handler>[0])).toBe(true);
       await flush();
     });
-    expect(view.queryByTestId('qandeel-understanding-detail')).toBeNull();
-    expect(view.getByTestId(`qandeel-understanding-item-${REF_A}`)).toBeTruthy();
-    await press(view, `qandeel-understanding-item-${REF_A}`);
-    await press(view, 'qandeel-understanding-back');
-    expect(view.queryByTestId('qandeel-understanding-detail')).toBeNull();
+    expect(view.queryByTestId('andeel-understanding-detail')).toBeNull();
+    expect(view.getByTestId(`andeel-understanding-item-${REF_A}`)).toBeTruthy();
+    await press(view, `andeel-understanding-item-${REF_A}`);
+    await press(view, 'andeel-understanding-back');
+    expect(view.queryByTestId('andeel-understanding-detail')).toBeNull();
     expect(onBack).not.toHaveBeenCalled();
-    await press(view, 'qandeel-understanding-back');
+    await press(view, 'andeel-understanding-back');
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('talk to ANDEEL about this: bound to the exact revision shown, then a bounded context line — nothing written for the reader', async () => {
     const { view, onTalk, fake } = await surface(language);
-    await press(view, `qandeel-understanding-item-${REF_A}`);
-    await press(view, 'qandeel-understanding-talk');
+    await press(view, `andeel-understanding-item-${REF_A}`);
+    await press(view, 'andeel-understanding-talk');
     expect(fake.discussions).toEqual([{ ref: REF_A, revision: REV_1 }]);
     expect(onTalk).toHaveBeenCalledTimes(1);
-    const strip = view.getByTestId('qandeel-understanding-discussion');
+    const strip = view.getByTestId('andeel-understanding-discussion');
     expect(strip).toBeTruthy();
     expect(words(view)).toContain(copy.discussing(copy.theme.WORK));
     // The item's identity never reaches the reader.
     expect(words(view).join(' ')).not.toContain(REF_A);
-    await press(view, 'qandeel-understanding-discussion-end');
-    expect(view.queryByTestId('qandeel-understanding-discussion')).toBeNull();
+    await press(view, 'andeel-understanding-discussion-end');
+    expect(view.queryByTestId('andeel-understanding-discussion')).toBeNull();
     expect(fake.closes).toEqual([REF_A]);
   });
 
   it('when the item changed meanwhile, nothing is recorded: the current interpretation is shown first', async () => {
     const fake = server();
     const { view, onTalk } = await surface(language, fake);
-    await press(view, `qandeel-understanding-item-${REF_A}`);
+    await press(view, `andeel-understanding-item-${REF_A}`);
     fake.answer({ kind: 'CHANGED' });
     fake.setDetail({ kind: 'READ', view: detailOf(item(REF_A, { revision: REV_2, summary: 'You prepare early when it matters to others.' })) });
-    await press(view, 'qandeel-understanding-talk');
+    await press(view, 'andeel-understanding-talk');
     expect(onTalk).not.toHaveBeenCalled();
-    expect(view.queryByTestId('qandeel-understanding-discussion')).toBeNull();
+    expect(view.queryByTestId('andeel-understanding-discussion')).toBeNull();
     expect(view.getByText('You prepare early when it matters to others.')).toBeTruthy();
-    await press(view, 'qandeel-understanding-talk');
+    await press(view, 'andeel-understanding-talk');
     expect(fake.discussions.at(-1)).toEqual({ ref: REF_A, revision: REV_2 });
     expect(onTalk).toHaveBeenCalledTimes(1);
   });
@@ -251,34 +251,34 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
   describe('U3 — I see it differently (explicit disagreement → Contested / Under Review)', () => {
     async function discussing(fake = server()) {
       const world = await surface(language, fake);
-      await press(world.view, `qandeel-understanding-item-${REF_A}`);
-      await press(world.view, 'qandeel-understanding-talk');
+      await press(world.view, `andeel-understanding-item-${REF_A}`);
+      await press(world.view, 'andeel-understanding-talk');
       return world;
     }
 
     it('is one intentional act on the discussed item, bound to the revision shown, carrying no words; it then says so', async () => {
       const { view, fake } = await discussing();
-      expect(view.getByTestId('qandeel-understanding-disagree').props.accessibilityLabel).toBe(copy.disagree);
-      await press(view, 'qandeel-understanding-disagree');
+      expect(view.getByTestId('andeel-understanding-disagree').props.accessibilityLabel).toBe(copy.disagree);
+      await press(view, 'andeel-understanding-disagree');
       expect(fake.disagreements).toHaveLength(1);
       expect(fake.disagreements[0]).toMatchObject({ ref: REF_A, revision: REV_1 });
       expect(fake.disagreements[0].commandId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
-      expect(view.getByTestId('qandeel-understanding-disagreement-recorded').props.children).toBe(copy.disagreeRecorded);
+      expect(view.getByTestId('andeel-understanding-disagreement-recorded').props.children).toBe(copy.disagreeRecorded);
       // Recorded once: the act is gone, the context stays, the Conversation continues.
-      expect(view.queryByTestId('qandeel-understanding-disagree')).toBeNull();
-      expect(view.getByTestId('qandeel-understanding-discussion')).toBeTruthy();
+      expect(view.queryByTestId('andeel-understanding-disagree')).toBeNull();
+      expect(view.getByTestId('andeel-understanding-discussion')).toBeTruthy();
     });
 
     it('a lost answer is retried as the SAME command, so the server records it at most once', async () => {
       const fake = server();
       fake.verdict({ kind: 'FAILED' });
       const { view } = await discussing(fake);
-      await press(view, 'qandeel-understanding-disagree');
-      expect(view.getByTestId('qandeel-understanding-disagreement-failed').props.children).toBe(copy.disagreeFailed);
-      await press(view, 'qandeel-understanding-disagree');
+      await press(view, 'andeel-understanding-disagree');
+      expect(view.getByTestId('andeel-understanding-disagreement-failed').props.children).toBe(copy.disagreeFailed);
+      await press(view, 'andeel-understanding-disagree');
       expect(fake.disagreements).toHaveLength(2);
       expect(fake.disagreements[1].commandId).toBe(fake.disagreements[0].commandId);
-      expect(view.getByTestId('qandeel-understanding-disagreement-recorded')).toBeTruthy();
+      expect(view.getByTestId('andeel-understanding-disagreement-recorded')).toBeTruthy();
     });
 
     it('never applies the objection to an interpretation the reader did not see: nothing recorded, the current one shown', async () => {
@@ -286,10 +286,10 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       const { view } = await discussing(fake);
       fake.verdict({ kind: 'CHANGED' });
       fake.setDetail({ kind: 'READ', view: detailOf(item(REF_A, { revision: REV_2, summary: 'You prepare early when it matters to others.' })) });
-      await press(view, 'qandeel-understanding-disagree');
-      expect(view.queryByTestId('qandeel-understanding-disagreement-recorded')).toBeNull();
-      expect(within(view.getByTestId('qandeel-understanding-discussion')).getByText('You prepare early when it matters to others.')).toBeTruthy();
-      await press(view, 'qandeel-understanding-disagree');
+      await press(view, 'andeel-understanding-disagree');
+      expect(view.queryByTestId('andeel-understanding-disagreement-recorded')).toBeNull();
+      expect(within(view.getByTestId('andeel-understanding-discussion')).getByText('You prepare early when it matters to others.')).toBeTruthy();
+      await press(view, 'andeel-understanding-disagree');
       expect(fake.disagreements.map((entry) => entry.revision)).toEqual([REV_1, REV_2]);
       expect(fake.disagreements[1].commandId).not.toBe(fake.disagreements[0].commandId);
     });
@@ -298,10 +298,10 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       const contested = item(REF_A, { confidence: 'MIXED', underReview: true });
       const fake = server({ list: { kind: 'READ', items: [contested] }, detail: { kind: 'READ', view: detailOf(contested, { evolution: [{ kind: 'YOU_DISAGREED', at: '2026-09-30T10:00:00Z' }, { kind: 'FIRST_SEEN', at: '2026-09-28T10:00:00Z' }] }) } });
       const { view } = await surface(language, fake);
-      expect(view.getByTestId(`qandeel-understanding-item-${REF_A}-under-review`).props.children).toBe(copy.underReview);
-      expect(view.getByTestId(`qandeel-understanding-item-${REF_A}`).props.accessibilityLabel).toContain(copy.confidenceName(copy.confidence.MIXED));
-      await press(view, `qandeel-understanding-item-${REF_A}`);
-      expect(view.getByTestId('qandeel-understanding-detail-under-review').props.children).toBe(copy.underReviewNote);
+      expect(view.getByTestId(`andeel-understanding-item-${REF_A}-under-review`).props.children).toBe(copy.underReview);
+      expect(view.getByTestId(`andeel-understanding-item-${REF_A}`).props.accessibilityLabel).toContain(copy.confidenceName(copy.confidence.MIXED));
+      await press(view, `andeel-understanding-item-${REF_A}`);
+      expect(view.getByTestId('andeel-understanding-detail-under-review').props.children).toBe(copy.underReviewNote);
       expect(words(view)).toContain(copy.evolutionKind.YOU_DISAGREED);
     });
   });
@@ -309,9 +309,9 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
   describe('W3-CORR-U — I agree with this now (explicit resolution; the disagreement stays history)', () => {
     async function contested(fake = server()) {
       const world = await surface(language, fake);
-      await press(world.view, `qandeel-understanding-item-${REF_A}`);
-      await press(world.view, 'qandeel-understanding-talk');
-      await press(world.view, 'qandeel-understanding-disagree');
+      await press(world.view, `andeel-understanding-item-${REF_A}`);
+      await press(world.view, 'andeel-understanding-talk');
+      await press(world.view, 'andeel-understanding-disagree');
       return world;
     }
 
@@ -322,11 +322,11 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
 
     it('is absent while the item is not under review, and offered once it is', async () => {
       const world = await surface(language);
-      await press(world.view, `qandeel-understanding-item-${REF_A}`);
-      await press(world.view, 'qandeel-understanding-talk');
-      expect(world.view.queryByTestId('qandeel-understanding-agree')).toBeNull();
-      await press(world.view, 'qandeel-understanding-disagree');
-      const agree = world.view.getByTestId('qandeel-understanding-agree');
+      await press(world.view, `andeel-understanding-item-${REF_A}`);
+      await press(world.view, 'andeel-understanding-talk');
+      expect(world.view.queryByTestId('andeel-understanding-agree')).toBeNull();
+      await press(world.view, 'andeel-understanding-disagree');
+      const agree = world.view.getByTestId('andeel-understanding-agree');
       expect(agree.props.accessibilityLabel).toBe(copy.agree);
       expect(within(agree).getByText(copy.agree)).toBeTruthy();
       expect(agree.props.accessibilityState).toMatchObject({ busy: false, disabled: false });
@@ -334,15 +334,15 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
 
     it('bound to the revision shown with its OWN command; success keeps the discussion open and offers a NEW disagreement', async () => {
       const { view, fake } = await contested();
-      await press(view, 'qandeel-understanding-agree');
+      await press(view, 'andeel-understanding-agree');
       expect(fake.resolutions).toHaveLength(1);
       expect(fake.resolutions[0]).toMatchObject({ ref: REF_A, revision: REV_2 });
       expect(fake.resolutions[0].commandId).not.toBe(fake.disagreements[0].commandId);
-      expect(view.getByTestId('qandeel-understanding-discussion')).toBeTruthy();
-      expect(view.queryByTestId('qandeel-understanding-agree')).toBeNull();
-      expect(view.queryByTestId('qandeel-understanding-disagreement-recorded')).toBeNull();
+      expect(view.getByTestId('andeel-understanding-discussion')).toBeTruthy();
+      expect(view.queryByTestId('andeel-understanding-agree')).toBeNull();
+      expect(view.queryByTestId('andeel-understanding-disagreement-recorded')).toBeNull();
       // A later change of mind is a new explicit contest, under a new command identity.
-      await press(view, 'qandeel-understanding-disagree');
+      await press(view, 'andeel-understanding-disagree');
       expect(fake.disagreements).toHaveLength(2);
       expect(fake.disagreements[1]).toMatchObject({ ref: REF_A, revision: REV_2 });
       expect(fake.disagreements[1].commandId).not.toBe(fake.disagreements[0].commandId);
@@ -353,31 +353,31 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       const fake = server();
       const { view, controller } = await contested(fake);
       const release = fake.holdNextResolution();
-      await fireEvent.press(view.getByTestId('qandeel-understanding-agree'));
+      await fireEvent.press(view.getByTestId('andeel-understanding-agree'));
       await act(async () => {
         await flush();
       });
-      expect(view.getByTestId('qandeel-understanding-agree').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+      expect(view.getByTestId('andeel-understanding-agree').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
       await expect(controller.agree()).resolves.toBeNull();
       await act(async () => {
         release();
         await flush();
       });
       expect(fake.resolutions).toHaveLength(1);
-      expect(view.queryByTestId('qandeel-understanding-agree')).toBeNull();
+      expect(view.queryByTestId('andeel-understanding-agree')).toBeNull();
     });
 
     it('a lost answer is retried as the SAME resolution command, and says so in words meanwhile', async () => {
       const fake = server();
       const { view } = await contested(fake);
       fake.resolutionVerdict({ kind: 'FAILED' });
-      await press(view, 'qandeel-understanding-agree');
-      expect(view.getByTestId('qandeel-understanding-resolution-failed').props.children).toBe(copy.disagreeFailed);
-      expect(view.getByTestId('qandeel-understanding-agree')).toBeTruthy();
-      await press(view, 'qandeel-understanding-agree');
+      await press(view, 'andeel-understanding-agree');
+      expect(view.getByTestId('andeel-understanding-resolution-failed').props.children).toBe(copy.disagreeFailed);
+      expect(view.getByTestId('andeel-understanding-agree')).toBeTruthy();
+      await press(view, 'andeel-understanding-agree');
       expect(fake.resolutions).toHaveLength(2);
       expect(fake.resolutions[1].commandId).toBe(fake.resolutions[0].commandId);
-      expect(view.queryByTestId('qandeel-understanding-agree')).toBeNull();
+      expect(view.queryByTestId('andeel-understanding-agree')).toBeNull();
     });
 
     it.each(['CHANGED', 'NOT_UNDER_REVIEW'] as const)('%s is read again first — nothing applied to an unseen revision', async (kind) => {
@@ -385,9 +385,9 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       const { view } = await contested(fake);
       fake.resolutionVerdict({ kind });
       fake.setDetail({ kind: 'READ', view: detailOf(item(REF_A, { revision: REV_1, summary: 'You prepare early when it matters to others.', confidence: 'MIXED', underReview: true })) });
-      await press(view, 'qandeel-understanding-agree');
-      expect(within(view.getByTestId('qandeel-understanding-discussion')).getByText('You prepare early when it matters to others.')).toBeTruthy();
-      await press(view, 'qandeel-understanding-agree');
+      await press(view, 'andeel-understanding-agree');
+      expect(within(view.getByTestId('andeel-understanding-discussion')).getByText('You prepare early when it matters to others.')).toBeTruthy();
+      await press(view, 'andeel-understanding-agree');
       expect(fake.resolutions.map((entry) => entry.revision)).toEqual([REV_2, REV_1]);
       expect(fake.resolutions[1].commandId).not.toBe(fake.resolutions[0].commandId);
     });
@@ -396,8 +396,8 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       const fake = server();
       const { view } = await contested(fake);
       fake.resolutionVerdict({ kind: 'GONE' });
-      await press(view, 'qandeel-understanding-agree');
-      expect(view.queryByTestId('qandeel-understanding-discussion')).toBeNull();
+      await press(view, 'andeel-understanding-agree');
+      expect(view.queryByTestId('andeel-understanding-discussion')).toBeNull();
     });
 
     it('a completion after the controller is retired changes nothing', async () => {
@@ -416,7 +416,7 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       });
       await expect(pending).resolves.toBe('FAILED');
       expect(controller.getState().discussion?.underReview).toBe(true);
-      expect(view.getByTestId('qandeel-understanding-agree')).toBeTruthy();
+      expect(view.getByTestId('andeel-understanding-agree')).toBeTruthy();
     });
 
     it('the evolution keeps the disagreement and tells the later agreement, in words', async () => {
@@ -425,21 +425,21 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
         { kind: 'YOU_RESOLVED_DISAGREEMENT', at: '2026-10-01T10:00:00Z' }, { kind: 'YOU_DISAGREED', at: '2026-09-30T10:00:00Z' }, { kind: 'FIRST_SEEN', at: '2026-09-28T10:00:00Z' },
       ] }) } });
       const { view } = await surface(language, fake);
-      await press(view, `qandeel-understanding-item-${REF_A}`);
+      await press(view, `andeel-understanding-item-${REF_A}`);
       expect(words(view)).toEqual(expect.arrayContaining([copy.evolutionKind.YOU_RESOLVED_DISAGREEMENT, copy.evolutionKind.YOU_DISAGREED]));
-      expect(view.queryByTestId('qandeel-understanding-detail-under-review')).toBeNull();
+      expect(view.queryByTestId('andeel-understanding-detail-under-review')).toBeNull();
     });
   });
 
   it('a talk that did not land says so in words and can be asked again', async () => {
     const fake = server();
     const { view, onTalk } = await surface(language, fake);
-    await press(view, `qandeel-understanding-item-${REF_A}`);
+    await press(view, `andeel-understanding-item-${REF_A}`);
     fake.answer({ kind: 'FAILED' });
-    await press(view, 'qandeel-understanding-talk');
-    expect(view.getByTestId('qandeel-understanding-talk-failed').props.children).toBe(copy.talkFailed);
+    await press(view, 'andeel-understanding-talk');
+    expect(view.getByTestId('andeel-understanding-talk-failed').props.children).toBe(copy.talkFailed);
     expect(onTalk).not.toHaveBeenCalled();
-    await press(view, 'qandeel-understanding-talk');
+    await press(view, 'andeel-understanding-talk');
     expect(onTalk).toHaveBeenCalledTimes(1);
   });
 });
@@ -471,22 +471,22 @@ describe.each(['ar', 'en'] as const)('%s — INTEL-TM-01 withheld understanding'
       copy.theme.WORK, copy.evidenceChange.REVIEW_PENDING, copy.confidenceName(copy.confidence.NEEDS_MORE),
       copy.theme.GOALS, copy.evidenceChange.NO_REMAINING_SUPPORT, copy.confidenceName(copy.confidence.MIXED), copy.underReview,
     ]);
-    expect(view.getByTestId(`qandeel-understanding-item-${REF_A}`).props.accessibilityLabel)
+    expect(view.getByTestId(`andeel-understanding-item-${REF_A}`).props.accessibilityLabel)
       .toBe(`${copy.theme.WORK}, ${copy.evidenceChange.REVIEW_PENDING}, ${copy.confidenceName(copy.confidence.NEEDS_MORE)}`);
-    expect(view.getByTestId(`qandeel-understanding-item-${REF_B}`).props.accessibilityLabel)
+    expect(view.getByTestId(`andeel-understanding-item-${REF_B}`).props.accessibilityLabel)
       .toBe(`${copy.theme.GOALS}, ${copy.evidenceChange.NO_REMAINING_SUPPORT}, ${copy.confidenceName(copy.confidence.MIXED)}, ${copy.underReview}`);
-    expect(view.getByTestId(`qandeel-understanding-item-${REF_A}-evidence-change`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-understanding-item-${REF_A}-evidence-change`)).toBeTruthy();
     expect(JSON.stringify(view.toJSON())).not.toContain('null');
   });
 
   it('the detail shows the line, the confidence, the review note and the evolution — and no talk', async () => {
     const fake = server({ list: { kind: 'READ', items: [unsupported] }, detail: { kind: 'READ', view: withheldDetail(unsupported) } });
     const { view, controller } = await surface(language, fake);
-    await press(view, `qandeel-understanding-item-${REF_B}`);
-    expect(view.getByTestId('qandeel-understanding-detail-evidence-change').props.children).toBe(copy.evidenceChange.NO_REMAINING_SUPPORT);
-    expect(view.getByTestId('qandeel-understanding-detail-under-review')).toBeTruthy();
-    expect(view.getByTestId('qandeel-understanding-detail-evolution')).toBeTruthy();
-    for (const absent of ['qandeel-understanding-talk', 'qandeel-understanding-detail-evidence', 'qandeel-understanding-detail-alternatives']) {
+    await press(view, `andeel-understanding-item-${REF_B}`);
+    expect(view.getByTestId('andeel-understanding-detail-evidence-change').props.children).toBe(copy.evidenceChange.NO_REMAINING_SUPPORT);
+    expect(view.getByTestId('andeel-understanding-detail-under-review')).toBeTruthy();
+    expect(view.getByTestId('andeel-understanding-detail-evolution')).toBeTruthy();
+    for (const absent of ['andeel-understanding-talk', 'andeel-understanding-detail-evidence', 'andeel-understanding-detail-alternatives']) {
       expect(view.queryByTestId(absent)).toBeNull();
     }
     // Nothing can open a discussion of it, even by a direct call.
@@ -497,7 +497,7 @@ describe.each(['ar', 'en'] as const)('%s — INTEL-TM-01 withheld understanding'
   it('a discussion whose item turns out withheld on a re-read ends, and its statement is never shown again', async () => {
     const fake = server();
     const { view, controller } = await surface(language, fake);
-    await press(view, `qandeel-understanding-item-${REF_A}`);
+    await press(view, `andeel-understanding-item-${REF_A}`);
     await act(async () => { await controller.talk(); });
     expect(controller.getState().discussion).not.toBeNull();
     fake.verdict({ kind: 'CHANGED' });

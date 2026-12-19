@@ -82,7 +82,7 @@ export const SECTIONS = [
   // different lengths, and the emotion styles that shortened or lengthened the speech the most.
   ['Flagged by the measures — listen for a dropped word, a misread date, and whether a style registered', [['H04', 'BASELINE'], ['H04', 'RENDERED'], ['D03', 'BASELINE'], ['D03', 'RENDERED'],
     ['X01', 'NO_STYLE'], ['X01', 'EMOTION'], ['X04', 'NO_STYLE'], ['X04', 'EMOTION'], ['X06', 'NO_STYLE'], ['X06', 'EMOTION'], ['X07', 'EMOTION']]],
-  ['Emotions — each text without a style, with QANDEEL\'s persona style, and with its emotion style', range('X', 1, 10).flatMap((id) => [[id, 'NO_STYLE'], [id, 'PERSONA'], [id, 'EMOTION']])],
+  ['Emotions — each text without a style, with ANDEEL\'s persona style, and with its emotion style', range('X', 1, 10).flatMap((id) => [[id, 'NO_STYLE'], [id, 'PERSONA'], [id, 'EMOTION']])],
   ['Egyptian colloquial', [...range('E', 1, 5).map((id) => [id, 'BASELINE']), ['R01', 'BASELINE'], ['R01', 'PERSONA'], ['R02', 'BASELINE'], ['R02', 'PERSONA'],
     ['C01', 'BASELINE'], ['C02', 'BASELINE'], ...SET_ARMS(['H26', 'H27', 'H28', 'H29', 'H30']), ['N05', 'BASELINE'], ...SET_ARMS(['D02', 'D05'])]],
   ['Names', [...SET_ARMS(['N01', 'N02', 'N03']), ['N04', 'BASELINE'], ['N05', 'BASELINE'], ['N06', 'BASELINE'], ...SET_ARMS(['N07', 'N08'])]],

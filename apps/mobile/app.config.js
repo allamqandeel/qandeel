@@ -16,7 +16,7 @@
 // silently points at the wrong backend.
 //
 // A3-02 — the Android Firebase client configuration (`google-services.json`), which FCM needs to hand this app a device
-// token, is a BUILD input: a path the build's secret store provides through `QANDEEL_ANDROID_GOOGLE_SERVICES_FILE`. The
+// token, is a BUILD input: a path the build's secret store provides through `ANDEEL_ANDROID_GOOGLE_SERVICES_FILE`. The
 // file is never committed and never read here; Expo copies it into the generated project. Without it the build has no
 // FCM token, so it registers no address and receives no Push — it fails closed, and every other part works. No APNs or
 // FCM SERVER credential is a mobile input at all: those live only in the API's deployment secrets.
@@ -24,17 +24,17 @@ module.exports = ({ config }) => ({
   ...config,
   android: {
     ...config.android,
-    ...(process.env.QANDEEL_ANDROID_GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.QANDEEL_ANDROID_GOOGLE_SERVICES_FILE } : {}),
+    ...(process.env.ANDEEL_ANDROID_GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.ANDEEL_ANDROID_GOOGLE_SERVICES_FILE } : {}),
   },
   extra: {
     ...config.extra,
-    /** Origin plus any base path of the QANDEEL API, without a trailing slash. */
-    qandeelApiBaseUrl: process.env.QANDEEL_API_BASE_URL ?? null,
+    /** Origin plus any base path of the ANDEEL API, without a trailing slash. */
+    andeelApiBaseUrl: process.env.ANDEEL_API_BASE_URL ?? null,
     /** The Supabase project URL, without a trailing slash. */
-    supabaseUrl: process.env.QANDEEL_SUPABASE_URL ?? null,
+    supabaseUrl: process.env.ANDEEL_SUPABASE_URL ?? null,
     /** The Supabase PUBLISHABLE key. Never the secret key. */
-    supabasePublishableKey: process.env.QANDEEL_SUPABASE_PUBLIC_KEY ?? null,
+    supabasePublishableKey: process.env.ANDEEL_SUPABASE_PUBLIC_KEY ?? null,
     /** S8B-07 CP1-B (INFRA-07): the Replay Media Service's origin, optional; absent, original audio is not fetched. */
-    qandeelReplayMediaBaseUrl: process.env.QANDEEL_REPLAY_MEDIA_BASE_URL ?? null,
+    andeelReplayMediaBaseUrl: process.env.ANDEEL_REPLAY_MEDIA_BASE_URL ?? null,
   },
 });

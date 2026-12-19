@@ -26,7 +26,7 @@ function tapOf(response: Notifications.NotificationResponse | null): Notificatio
   return tapFromPayload(response.notification.request.content.data);
 }
 
-const ANDROID_PACKAGE = 'com.qandeel.mobile';
+const ANDROID_PACKAGE = 'com.andeel.mobile';
 
 export function createExpoPushPlatformPort(): PushPlatformPort {
   const platform = Platform.OS === 'ios' ? 'IOS' : 'ANDROID';

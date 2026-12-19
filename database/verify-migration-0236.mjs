@@ -38,7 +38,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -726,7 +726,7 @@ async function liveAndTables(report) {
     try { await owned(x1); await discarded(() => gap(a, r1), 'DISCARD_CONSENT_CHANGED'); } finally { await q('ROLLBACK'); }
   });
 
-  await report.section('F2 the read filters and the owner\'s personal world (A1-P7): a Reading barred by its conversation; a barred topic leaves the world, a barred origin hides QANDEEL\'s name', async () => {
+  await report.section('F2 the read filters and the owner\'s personal world (A1-P7): a Reading barred by its conversation; a barred topic leaves the world, a barred origin hides ANDEEL\'s name', async () => {
     const u = await person();
     const s = await newSession(u);
     const r = await reading(u, s, 'synthetic reading of the conversation');

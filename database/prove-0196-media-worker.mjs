@@ -1,6 +1,6 @@
 // S8B-07 CP1-B step 2 — the media worker, the reaper and the independent watchdog, proven with the COMPILED Replay pool
 // code against a disposable PostgreSQL 17 (migration 0196 applied), the pinned ffmpeg 9.0.2 and a store: in memory, or
-// the S3 adapter against rclone in CI (REPLAY_PROOF_STORE=s3 with the QANDEEL_MEDIA_S3_* loopback values).
+// the S3 adapter against rclone in CI (REPLAY_PROOF_STORE=s3 with the ANDEEL_MEDIA_S3_* loopback values).
 //
 // Real audio, synthetic only: every call segment is written by the shipped call writer (real libopus packets through
 // muxOggOpus), every Voice Note is an AAC file made by the pinned ffmpeg, and every tone is a pure frequency. The output
@@ -13,7 +13,7 @@
 //        true length, the length = the clock end, AAC-LC mono 24 kHz faststart; P-5 resource facts; V-02 keys read
 //   W03  V-10  a segment container whose timestamps do not start at 0 → the same PCM as the one that does
 //   W04  V-02 / V-03 / V-04 / V-05 / V-07 / V-25  a three-run Replay (note, call with gaps and a long HELD, a second call):
-//        markers outside the windows absent, an unselected QANDEEL reply absent, MIX exactly the intersection, every gap
+//        markers outside the windows absent, an unselected ANDEEL reply absent, MIX exactly the intersection, every gap
 //        kind silent, the HELD shortened to 1.5 s, nothing outside the plan read
 //   W05  V-06  a 30-minute HELD → the run file is the windows + 1.5 s
 //   W06  V-11  fail closed: a corrupt page, a missing object, a length off by > 20 ms, the time cap, the scratch cap →
@@ -77,7 +77,7 @@ const owner = () => asRole('postgres');
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
 
 // ------------------------------------------------------------------ measurement
-/** Tone frequencies: USER, QANDEEL, NOTE, the USER-track marker, the QANDEEL-track marker, a control bin. */
+/** Tone frequencies: USER, ANDEEL, NOTE, the USER-track marker, the ANDEEL-track marker, a control bin. */
 const HZ = Object.freeze({ U: 440, Q: 620, N: 770, MU: 1000, MQ: 1730, CONTROL: 2900 });
 const AMP = 0.25;
 /**
@@ -140,7 +140,7 @@ function assertEdge(samples, expectedMs, hz, label) {
 }
 
 function decodeFile(bytes) {
-  const dir = mkdtempSync(join(tmpdir(), 'qandeel-proof-'));
+  const dir = mkdtempSync(join(tmpdir(), 'andeel-proof-'));
   try {
     const path = join(dir, 'out.m4a');
     writeFileSync(path, bytes);
@@ -215,7 +215,7 @@ function withGranuleOffset(file, offset) {
 }
 /** A Voice Note as the phone uploads one: AAC in MP4, made by the pinned ffmpeg (a pure tone). */
 function noteFile(ms, hz) {
-  const dir = mkdtempSync(join(tmpdir(), 'qandeel-note-'));
+  const dir = mkdtempSync(join(tmpdir(), 'andeel-note-'));
   try {
     const path = join(dir, 'note.m4a');
     execFileSync(BIN.ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=${hz}:sample_rate=24000:duration=${ms / 1000}`,
@@ -270,13 +270,13 @@ async function createProofStore() {
     removeAny = async (key) => { objects.delete(key); };
   } else {
     inner = new S3TransientAudioStore(process.env);
-    assert.ok(inner.isConfigured(), 'the S3 proof store is configured (QANDEEL_MEDIA_S3_* loopback values)');
+    assert.ok(inner.isConfigured(), 'the S3 proof store is configured (ANDEEL_MEDIA_S3_* loopback values)');
     const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
     const client = new S3Client({
-      endpoint: process.env.QANDEEL_MEDIA_S3_ENDPOINT, region: process.env.QANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
-      credentials: { accessKeyId: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
+      endpoint: process.env.ANDEEL_MEDIA_S3_ENDPOINT, region: process.env.ANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
+      credentials: { accessKeyId: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
     });
-    const Bucket = process.env.QANDEEL_MEDIA_S3_BUCKET;
+    const Bucket = process.env.ANDEEL_MEDIA_S3_BUCKET;
     putSource = async (key, bytes) => {
       await client.send(new PutObjectCommand({ Bucket, Key: key, Body: bytes, ContentLength: bytes.length }));
     };
@@ -354,7 +354,7 @@ async function newSession(user) {
   return id;
 }
 /**
- * A sealed call recording of real segments. `tracks` maps USER / QANDEEL to pieces: ['S', a, b, tones, options] (a
+ * A sealed call recording of real segments. `tracks` maps USER / ANDEEL to pieces: ['S', a, b, tones, options] (a
  * segment the writer writes; options: { offset } re-stamps its container, { lie: ms } records a different clock end,
  * { corrupt } flips a byte of one page, { missing } stores nothing) or [GAP_KIND, a, b].
  */
@@ -522,28 +522,28 @@ async function w01Startup(report, env) {
     };
     const W = 'replay-media/media-worker.main.js';
     const D = 'replay-media/replay-watchdog.main.js';
-    await refuses(W, { QANDEEL_COMPUTE_ROLE: '' }, /runs only as REPLAY_MEDIA/u);
-    await refuses(W, { QANDEEL_COMPUTE_ROLE: 'API' }, /runs only as REPLAY_MEDIA/u);
-    await refuses(W, { QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' }, /runs only as REPLAY_MEDIA/u);
-    await refuses(W, { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: 'NONE' }, /REPLAY_PLACEMENT=REPLAY_POOL/u);
-    await refuses(W, { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: '' }, /REPLAY_PLACEMENT=REPLAY_POOL/u);
+    await refuses(W, { ANDEEL_COMPUTE_ROLE: '' }, /runs only as REPLAY_MEDIA/u);
+    await refuses(W, { ANDEEL_COMPUTE_ROLE: 'API' }, /runs only as REPLAY_MEDIA/u);
+    await refuses(W, { ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' }, /runs only as REPLAY_MEDIA/u);
+    await refuses(W, { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: 'NONE' }, /REPLAY_PLACEMENT=REPLAY_POOL/u);
+    await refuses(W, { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: '' }, /REPLAY_PLACEMENT=REPLAY_POOL/u);
     for (const placement of ['DEDICATED', 'SHARED', 'API_HOST']) {
-      await refuses(W, { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: placement }, /no same-host placement/u);
-      await refuses('main.js', { QANDEEL_REPLAY_PLACEMENT: placement }, /no same-host placement/u);
+      await refuses(W, { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: placement }, /no same-host placement/u);
+      await refuses('main.js', { ANDEEL_REPLAY_PLACEMENT: placement }, /no same-host placement/u);
     }
-    await refuses(D, { QANDEEL_COMPUTE_ROLE: '' }, /runs only as REPLAY_WATCHDOG/u);
-    await refuses(D, { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' }, /runs only as REPLAY_WATCHDOG/u);
-    await refuses('main.js', { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' }, /runs only as API/u);
-    await refuses('main.js', { QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' }, /runs only as API/u);
+    await refuses(D, { ANDEEL_COMPUTE_ROLE: '' }, /runs only as REPLAY_WATCHDOG/u);
+    await refuses(D, { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' }, /runs only as REPLAY_WATCHDOG/u);
+    await refuses('main.js', { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' }, /runs only as API/u);
+    await refuses('main.js', { ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' }, /runs only as API/u);
     // The database session must be the Replay role (a superuser session refuses), and ffmpeg the pin.
-    const pool = { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL' };
+    const pool = { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL' };
     await refuses(W, { ...pool, REPLAY_MEDIA_DATABASE_URL: process.env.DATABASE_URL }, /connects only as qandeel_replay_media/u);
     // A superuser login that only sets the role at connection time (current_user = the Replay role, session_user = postgres)
     // could leave it again: refused, as is any session not authenticated as the Replay role itself.
     const roleOption = new URL(process.env.DATABASE_URL);
     roleOption.searchParams.set('options', `-c role=${POOL}`);
     await refuses(W, { ...pool, REPLAY_MEDIA_DATABASE_URL: roleOption.toString() }, /connects only as qandeel_replay_media/u);
-    await refuses(D, { ...pool, QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG', REPLAY_MEDIA_DATABASE_URL: process.env.DATABASE_URL },
+    await refuses(D, { ...pool, ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG', REPLAY_MEDIA_DATABASE_URL: process.env.DATABASE_URL },
       /connects only as qandeel_replay_media/u);
     await refuses(W, { ...pool, FFMPEG_BIN: node }, /pinned ffmpeg 9\.0\.2/u);
     await assert.rejects(assertPinnedFfmpeg({ ffmpeg: node, ffprobe: node }, AbortSignal.timeout(10_000)), /pinned ffmpeg/u);
@@ -560,7 +560,7 @@ async function w01Startup(report, env) {
     assert.ok(beat, 'the compiled worker started under REPLAY_MEDIA / REPLAY_POOL and wrote its heartbeat');
     const worker = await started;
     assert.doesNotMatch(worker.text, UUID, 'the worker printed no id');
-    const watchdog = await run(D, { ...pool, QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' });
+    const watchdog = await run(D, { ...pool, ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' });
     assert.equal(watchdog.code, 0, `the watchdog ran once and exited 0 (${watchdog.text.trim().split('\n')[0] ?? ''})`);
     const [{ w }] = await rows("SELECT count(*)::int w FROM voice_private.replay_pool_heartbeats WHERE role = 'REPLAY_WATCHDOG'");
     assert.ok(w >= 1, 'the watchdog wrote its run heartbeat');
@@ -649,7 +649,7 @@ async function w02Listening(report, ps, worker) {
     absent(samples, 0, 3000, HZ.Q, [0, 3000]);
     present(samples, 3000, 4000, HZ.U);
     present(samples, 3000, 7000, HZ.Q);
-    assertEdge(samples, 3000, HZ.Q, 'the QANDEEL barge-in starts at its clock');
+    assertEdge(samples, 3000, HZ.Q, 'the ANDEEL barge-in starts at its clock');
     absent(samples, 4000, 4500, HZ.U, [4000, 4500]);
     present(samples, 4500, 10_000, HZ.U);
     absent(samples, 7000, 10_000, HZ.Q, [7000, 10_000]);
@@ -681,7 +681,7 @@ async function w04Replay(report, ps, worker) {
     const fx = await committed(async () => {
       const session = await newSession(user);
       const note = await realNote(ps, user, session, 3000, HZ.N);
-      // Run 2: USER [1000, 3000) inside a [0, 6500) segment with markers outside it; QANDEEL [2500, 5000) with an unselected
+      // Run 2: USER [1000, 3000) inside a [0, 6500) segment with markers outside it; ANDEEL [2500, 5000) with an unselected
       // marked head [2000, 2500) overlapping the USER window, NOT_SPEAKING and WRITER_LOSS gaps; then a 16 s HELD; then USER
       // [21000, 25000) with RECONNECTION and MUTED gaps. Segments the plan does not touch carry markers too.
       const c1 = await realCall(ps, user, session, {
@@ -729,19 +729,19 @@ async function w04Replay(report, ps, worker) {
     // Run 1, the note: its tone, its length (± one AAC frame).
     assert.ok(Math.abs(files[0].durationMs - 3000) <= 43, `the note run is 3000 ms ± 43 (${files[0].durationMs})`);
     present(files[0].samples, 0, 3000, HZ.N, PRESENT_NOTE);
-    // Run 2 on the file's clock: USER [0, 2000) (clock [1000, 3000)); QANDEEL [1500, 4000) (clock [2500, 5000)), so the MIX
+    // Run 2 on the file's clock: USER [0, 2000) (clock [1000, 3000)); ANDEEL [1500, 4000) (clock [2500, 5000)), so the MIX
     // is [1500, 2000); inside it NOT_SPEAKING [2500, 2900) and WRITER_LOSS [3400, 3700); the HELD [4000, 5500) (16 s → 1.5 s);
     // USER [5500, 9500) (clock [21000, 25000)) with RECONNECTION [6500, 7100) and MUTED [7500, 8000).
     const r2 = files[1].samples;
     assert.ok(Math.abs(files[1].durationMs - 9500) <= 43, `run 2 is 9500 ms ± 43 (${files[1].durationMs})`);
     const edges = [0, 1500, 2000, 2500, 2900, 3400, 3700, 4000, 5500, 6500, 7100, 7500, 8000, 9500];
     absent(r2, 0, 9500, HZ.MU, edges); // V-03 / V-25: the USER markers outside the windows
-    absent(r2, 0, 9500, HZ.MQ, edges); // V-04: the unselected QANDEEL head and tail
+    absent(r2, 0, 9500, HZ.MQ, edges); // V-04: the unselected ANDEEL head and tail
     present(r2, 0, 2000, HZ.U);
     absent(r2, 0, 1500, HZ.Q, edges);
     present(r2, 1500, 2000, HZ.U); // V-05: the MIX, both
     present(r2, 1500, 2000, HZ.Q);
-    assertEdge(r2, 1500, HZ.Q, 'the MIX begins where the QANDEEL window begins');
+    assertEdge(r2, 1500, HZ.Q, 'the MIX begins where the ANDEEL window begins');
     absent(r2, 2000, 4000, HZ.U, edges);
     present(r2, 2000, 2500, HZ.Q);
     silent(r2, 2500, 2900); // V-07: NOT_SPEAKING at its true length
@@ -760,7 +760,7 @@ async function w04Replay(report, ps, worker) {
     absent(files[2].samples, 0, 2000, HZ.MU, [0, 2000]);
     // The control: the detector does hear both markers where the sources carry them, so "absent" above is a measurement.
     const control = (bytes) => {
-      const dir = mkdtempSync(join(tmpdir(), 'qandeel-control-'));
+      const dir = mkdtempSync(join(tmpdir(), 'andeel-control-'));
       try {
         writeFileSync(join(dir, 'in.ogg'), bytes);
         const raw = execFileSync(BIN.ffmpeg, ['-nostdin', '-v', 'error', '-i', join(dir, 'in.ogg'), '-f', 'f32le', '-ac', '1', '-ar', '24000', 'pipe:1']);
@@ -1120,7 +1120,7 @@ async function w13ExportJunction(report) {
     const RATE = 48_000;
     const MS = 40_000;
     const CUT = 20_032; // a point of the 64 ms grid, in the middle of continuous voiced sound
-    const dir = mkdtempSync(join(tmpdir(), 'qandeel-w13-'));
+    const dir = mkdtempSync(join(tmpdir(), 'andeel-w13-'));
     try {
       const source = voicedPcm(RATE, MS);
       writeFileSync(join(dir, 'source.f32'), Buffer.from(source.buffer));
@@ -1186,11 +1186,11 @@ async function p01Performance(report, ps, worker) {
   await report.section('P01 P-5 / D-06: a 60-minute listening file inside the D-06.5 wall cap; resources measured', async () => {
     const minute = 60_000;
     const userMinute = callSegment('USER', 0, minute, [[0, minute, HZ.U]], 1);
-    const qandeelMinute = callSegment('QANDEEL', 0, minute, [[0, minute, HZ.Q]], 1);
+    const andeelMinute = callSegment('QANDEEL', 0, minute, [[0, minute, HZ.Q]], 1);
     const tracks = { USER: [], QANDEEL: [] };
     for (let m = 0; m < 60; m += 1) {
       tracks.USER.push(['S', m * minute, (m + 1) * minute, [], { bytes: userMinute }]);
-      if (m % 2 === 0) tracks.QANDEEL.push(['S', m * minute, (m + 1) * minute, [], { bytes: qandeelMinute }]);
+      if (m % 2 === 0) tracks.QANDEEL.push(['S', m * minute, (m + 1) * minute, [], { bytes: andeelMinute }]);
     }
     const l = await listenTo(ps, tracks);
     const [row] = await request(l.user, 'LISTENING', l.call);
@@ -1269,19 +1269,19 @@ runVerifier('prove-0196-media-worker', async (setStage) => {
   db = new PgReplayDatabase(url.toString(), 4);
   repo = new TransientMediaRepository(db);
   const ps = await createProofStore();
-  const scratchRoot = mkdtempSync(join(tmpdir(), 'qandeel-replay-scratch-'));
+  const scratchRoot = mkdtempSync(join(tmpdir(), 'andeel-replay-scratch-'));
   const telemetry = recorderTelemetry();
   const worker = newWorker(ps, telemetry, { scratchRoot });
   const watchdog = new ReplayWatchdogService(repo, ps.store, telemetry, randomUUID());
   const childEnv = {
     PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOME: process.env.HOME,
     NODE_ENV: 'test', REPLAY_MEDIA_DATABASE_URL: url.toString(), FFMPEG_BIN: BIN.ffmpeg, FFPROBE_BIN: BIN.ffprobe,
-    REPLAY_SCRATCH_ROOT: mkdtempSync(join(tmpdir(), 'qandeel-replay-child-')),
-    QANDEEL_MEDIA_S3_ENDPOINT: process.env.QANDEEL_MEDIA_S3_ENDPOINT ?? 'http://127.0.0.1:9',
-    QANDEEL_MEDIA_S3_REGION: process.env.QANDEEL_MEDIA_S3_REGION ?? 'us-east-1',
-    QANDEEL_MEDIA_S3_BUCKET: process.env.QANDEEL_MEDIA_S3_BUCKET ?? 'qandeel-media',
-    QANDEEL_MEDIA_S3_ACCESS_KEY_ID: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID ?? 'proof-only',
-    QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY ?? 'proof-only-throwaway',
+    REPLAY_SCRATCH_ROOT: mkdtempSync(join(tmpdir(), 'andeel-replay-child-')),
+    ANDEEL_MEDIA_S3_ENDPOINT: process.env.ANDEEL_MEDIA_S3_ENDPOINT ?? 'http://127.0.0.1:9',
+    ANDEEL_MEDIA_S3_REGION: process.env.ANDEEL_MEDIA_S3_REGION ?? 'us-east-1',
+    ANDEEL_MEDIA_S3_BUCKET: process.env.ANDEEL_MEDIA_S3_BUCKET ?? 'andeel-media',
+    ANDEEL_MEDIA_S3_ACCESS_KEY_ID: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID ?? 'proof-only',
+    ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY ?? 'proof-only-throwaway',
   };
   let perf = null;
   try {

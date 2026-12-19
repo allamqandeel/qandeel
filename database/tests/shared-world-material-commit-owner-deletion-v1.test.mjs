@@ -11,7 +11,7 @@
 // ## What this contract claims, and what it refuses to claim
 //
 // It proves exactly one thing about I-04G PART B: that THIS slice implemented the
-// human and QANDEEL material commit runtime and the human owner deletion over the
+// human and ANDEEL material commit runtime and the human owner deletion over the
 // frozen I-04F projection and the 0089 material store - and nothing beyond it. No
 // route, controller, public RPC, mobile surface, Launch Gate, safety or
 // moderation policy, no media storage provider, no history-grant withdrawal, no
@@ -40,7 +40,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-world-material-commit-owner-deletion-v1.test.mjs';
 /** Set in the child runs of the forward-safety probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04G_RUNTIME_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04G_RUNTIME_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -59,7 +59,7 @@ const readiness = read('../../apps/api/src/connected-worlds/source-disclosure/sh
 /** The frozen I-03D audience boundary whose snapshot fingerprint this migration revalidates against. */
 const audience = read('../../apps/api/src/connected-worlds/audience/shared-human-audience-resolver.service.ts');
 /** The narrow internal evidence binder this slice adds, which is registered nowhere. */
-const binder = read('../../apps/api/src/connected-worlds/material-commit/shared-qandeel-material-commit-binding.ts');
+const binder = read('../../apps/api/src/connected-worlds/material-commit/shared-andeel-material-commit-binding.ts');
 
 const executableSql = migration.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n');
 const deployableSql = executableSql.slice(0, executableSql.indexOf('DO $$\nDECLARE'));
@@ -75,10 +75,10 @@ const OWN_TABLES = [COMMIT_COMMANDS, EVIDENCE, AUTHORITY, DELETED_EVENTS, DELETE
 const HUMAN_CORE = 'commit_shared_world_human_material_v1';
 const TEXT_FN = 'commit_shared_world_human_text_v1';
 const VOICE_FN = 'commit_shared_world_human_voice_note_v1';
-const QANDEEL_FN = 'commit_shared_world_qandeel_material_v1';
+const ANDEEL_FN = 'commit_shared_world_qandeel_material_v1';
 const DELETE_FN = 'delete_shared_world_owned_material_v1';
 const GATE_FN = 'shared_world_material_historical_widening_gate_v1';
-const OWN_FUNCTIONS = [HUMAN_CORE, TEXT_FN, VOICE_FN, QANDEEL_FN, DELETE_FN];
+const OWN_FUNCTIONS = [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN, DELETE_FN];
 const ALL_FUNCTIONS = [...OWN_FUNCTIONS, GATE_FN];
 const OWN_SCRIPT = 'verify:shared-world-material-commit-owner-deletion:integration';
 
@@ -202,7 +202,7 @@ test('one material is one commit command, one deletion and one MATERIAL_DELETED,
   assert.match(tableBlock(COMMIT_COMMANDS), /CONSTRAINT shared_world_material_commit_commands_material_key UNIQUE \(material_id\)/u);
   assert.match(tableBlock(COMMIT_COMMANDS), /CONSTRAINT shared_world_material_commit_commands_history_item_key UNIQUE \(history_item_id\)/u);
   assert.match(tableBlock(COMMIT_COMMANDS), /CHECK \(\(producer_kind = 'HUMAN' AND actor_user_id IS NOT NULL\)\s*\n?\s*OR \(producer_kind = 'QANDEEL' AND actor_user_id IS NULL\)\)/u,
-    'QANDEEL is a system actor and is never recorded as a human principal');
+    'ANDEEL is a system actor and is never recorded as a human principal');
   assert.match(tableBlock(COMMIT_COMMANDS), /CHECK \(baseline_viewer_count > 0\)/u,
     'ordinary material is never committed into an empty audience');
   assert.match(tableBlock(DELETED_EVENTS), /CONSTRAINT shared_world_material_deleted_events_material_key UNIQUE \(material_id\)/u,
@@ -233,7 +233,7 @@ test('the I-03 evidence binds one output to one material, and claims no Safety o
 });
 
 test('the readiness fingerprint is reproduced EXACTLY from the frozen I-03G boundary', () => {
-  // The QANDEEL core recomputes the readiness reference rather than trusting it.
+  // The ANDEEL core recomputes the readiness reference rather than trusting it.
   // That proof is only worth anything if the recomputation is byte-identical to
   // the boundary that produced it, so the migration is checked against the frozen
   // TypeScript source rather than against a copy of it written from memory.
@@ -241,18 +241,18 @@ test('the readiness fingerprint is reproduced EXACTLY from the frozen I-03G boun
     'the frozen I-03G version constant is where this contract believes it is');
   for (const line of ['effectiveContext=', 'output=', 'sourceDisclosureGate=', 'authorityRevalidation=']) {
     assert.ok(readiness.includes(`\`${line}$`), `the frozen I-03G fingerprint carries the ${line} line`);
-    assert.ok(BODY[QANDEEL_FN].includes(`'${line}'`), `and migration 0090 reproduces the ${line} line exactly`);
+    assert.ok(BODY[ANDEEL_FN].includes(`'${line}'`), `and migration 0090 reproduces the ${line} line exactly`);
   }
   assert.match(readiness, /createHash\('sha256'\)\.update\(lines\.join\('\\n'\), 'utf8'\)\.digest\('hex'\)/u,
     'the frozen I-03G fingerprint is sha256 over the UTF-8 lines joined by a newline');
   assert.match(readiness, /return `sha256:\$\{/u, 'and is rendered as sha256:<hex>');
-  assert.match(BODY[QANDEEL_FN], /'sha256:' \|\| encode\(sha256\(convert_to\(/u,
+  assert.match(BODY[ANDEEL_FN], /'sha256:' \|\| encode\(sha256\(convert_to\(/u,
     'migration 0090 uses the same sha256 over UTF-8, rendered the same way');
-  assert.match(BODY[QANDEEL_FN], /'QANDEEL_CWV2_SHARED_PRIVACY_AUTHORITY_DELIVERY_READINESS_V1' \|\| E'\\n'/u,
+  assert.match(BODY[ANDEEL_FN], /'QANDEEL_CWV2_SHARED_PRIVACY_AUTHORITY_DELIVERY_READINESS_V1' \|\| E'\\n'/u,
     'and starts from the same frozen version constant, joined by the same newline');
-  assert.match(BODY[QANDEEL_FN], /IF p_readiness_ref <> recomputed_readiness THEN/u,
+  assert.match(BODY[ANDEEL_FN], /IF p_readiness_ref <> recomputed_readiness THEN/u,
     'the readiness reference is RECOMPUTED and compared, never trusted');
-  assert.match(BODY[QANDEEL_FN], /IF p_output_digest <> digest THEN/u,
+  assert.match(BODY[ANDEEL_FN], /IF p_output_digest <> digest THEN/u,
     'and the output digest must be the digest of the exact body being committed');
 });
 
@@ -293,14 +293,14 @@ test('every primitive is sealed, pinned, World-first, clock-free and executable 
   ]) assert.ok(selfAssertions.includes(phrase), `migration 0090 refuses to deploy without: ${phrase}`);
 });
 
-test('the human surface derives its human, and the QANDEEL core has none', () => {
+test('the human surface derives its human, and the ANDEEL core has none', () => {
   assert.match(BODY[HUMAN_CORE], /u uuid := auth\.uid\(\);/u, 'the committing human is exactly auth.uid()');
   assert.match(BODY[HUMAN_CORE], /VALUES \(p_history_item_id, u\)/u,
     'and is the exact and only required material authority of their own material');
   assert.match(BODY[DELETE_FN], /u uuid := auth\.uid\(\);/u, 'the deleting human is exactly auth.uid()');
-  assert.doesNotMatch(BODY[QANDEEL_FN], /auth\.uid/u,
+  assert.doesNotMatch(BODY[ANDEEL_FN], /auth\.uid/u,
     'QANDEEL is a system actor and never a human consent or ownership principal');
-  assert.match(BODY[QANDEEL_FN], /'QANDEEL', 'TEXT', NULL, commit_instant\)/u,
+  assert.match(BODY[ANDEEL_FN], /'QANDEEL', 'TEXT', NULL, commit_instant\)/u,
     'and its material carries no human author at all');
   // The two named human primitives pin their own kind as a literal.
   assert.match(BODY[TEXT_FN], /'HUMAN_TEXT', p_body_text, NULL, NULL, NULL\)/u,
@@ -318,7 +318,7 @@ test('the human surface derives its human, and the QANDEEL core has none', () =>
 });
 
 test('the audience is derived under the World lock and never supplied, on every surface', () => {
-  for (const name of [HUMAN_CORE, QANDEEL_FN]) {
+  for (const name of [HUMAN_CORE, ANDEEL_FN]) {
     assert.match(BODY[name], /public\.resolve_shared_world_human_audience_snapshot_v1\(p_world_id\)/u,
       `${name} derives the exact current audience through the frozen I-03D boundary`);
     assert.match(BODY[name], /INSERT INTO public\.shared_world_history_item_baseline_viewers/u,
@@ -333,7 +333,7 @@ test('the audience is derived under the World lock and never supplied, on every 
       `${name} refuses an inert zero-human World`);
   }
   // ONE database-owned instant, read once, written to every authoritative moment.
-  for (const name of [HUMAN_CORE, QANDEEL_FN]) {
+  for (const name of [HUMAN_CORE, ANDEEL_FN]) {
     assert.equal((BODY[name].match(/clock_timestamp\(\)/gu) ?? []).length, 1,
       `${name} reads the database clock exactly once`);
     assert.match(BODY[name], /VALUES \(p_history_item_id, p_world_id, commit_instant, [^;]*?1, commit_instant\);/su,
@@ -349,32 +349,32 @@ test('the audience is derived under the World lock and never supplied, on every 
   ]) assert.ok(selfAssertions.includes(phrase), `migration 0090 refuses to deploy without: ${phrase}`);
 });
 
-test('the QANDEEL approver set is dependency-derived, never every member and never a constant', () => {
+test('the ANDEEL approver set is dependency-derived, never every member and never a constant', () => {
   // MISSING AUTHORITY NEVER MEANS EMPTY. A reasoning dependency means a protected
   // human subject may be implicated whose authority this repository cannot yet
   // resolve, and unknown is recorded as unknown.
-  assert.match(BODY[QANDEEL_FN], /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
+  assert.match(BODY[ANDEEL_FN], /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
     'an unresolvable additional human requirement is recorded as unresolved, never as a known-empty one');
-  assert.match(BODY[QANDEEL_FN], /authority_mode := CASE WHEN authority_resolution = 'RESOLVED_NO_HUMAN_REQUIREMENT'/u,
+  assert.match(BODY[ANDEEL_FN], /authority_mode := CASE WHEN authority_resolution = 'RESOLVED_NO_HUMAN_REQUIREMENT'/u,
     'NO_HUMAN_APPROVAL_REQUIRED is reachable only from a RESOLVED empty requirement');
   // Known MATERIAL_DEPENDENCY owners do not resolve the whole requirement alone.
-  assert.match(BODY[QANDEEL_FN], /WHEN reasoning_edges > 0 THEN[\s\S]{0,120}WHEN approvers > 0 THEN 'RESOLVED_EXACT_HUMAN_REQUIREMENT'/u,
+  assert.match(BODY[ANDEEL_FN], /WHEN reasoning_edges > 0 THEN[\s\S]{0,120}WHEN approvers > 0 THEN 'RESOLVED_EXACT_HUMAN_REQUIREMENT'/u,
     'the unresolved branch is decided BEFORE the known-owner branch, so known owners never mask it');
-  assert.match(BODY[QANDEEL_FN], /SELECT DISTINCT p_history_item_id, ra\.approver_user_id\s*\n\s*FROM public\.shared_world_materials m\s*\n\s*JOIN public\.shared_world_history_item_required_approvers ra ON ra\.history_item_id = m\.history_item_id\s*\n\s*WHERE m\.id = ANY\(sources\);/u,
+  assert.match(BODY[ANDEEL_FN], /SELECT DISTINCT p_history_item_id, ra\.approver_user_id\s*\n\s*FROM public\.shared_world_materials m\s*\n\s*JOIN public\.shared_world_history_item_required_approvers ra ON ra\.history_item_id = m\.history_item_id\s*\n\s*WHERE m\.id = ANY\(sources\);/u,
     'the required set is the exact UNION over the MATERIAL_DEPENDENCY sources, and nothing else');
   // A REASONING_DEPENDENCY contributes nothing to material authority.
-  const approverInsert = BODY[QANDEEL_FN].slice(
-    BODY[QANDEEL_FN].indexOf('INSERT INTO public.shared_world_history_item_required_approvers'));
+  const approverInsert = BODY[ANDEEL_FN].slice(
+    BODY[ANDEEL_FN].indexOf('INSERT INTO public.shared_world_history_item_required_approvers'));
   const statement = approverInsert.slice(0, approverInsert.indexOf(';'));
   assert.ok(!statement.includes('reasoning'), 'a reasoning dependency never becomes material consent');
   assert.ok(!statement.includes('audience'), 'and the World audience is never the approver set');
   // Missing or contradictory source authority metadata fails closed.
-  assert.match(BODY[QANDEEL_FN], /i\.authority_requirement_mode = 'EXACT_HUMAN_APPROVER_SET'\s*\n\s*AND NOT EXISTS/u,
+  assert.match(BODY[ANDEEL_FN], /i\.authority_requirement_mode = 'EXACT_HUMAN_APPROVER_SET'\s*\n\s*AND NOT EXISTS/u,
     'a source claiming an exact approver set with no approver fails the commit closed');
-  assert.match(BODY[QANDEEL_FN], /i\.authority_requirement_mode = 'NO_HUMAN_APPROVAL_REQUIRED'\s*\n\s*AND EXISTS/u,
+  assert.match(BODY[ANDEEL_FN], /i\.authority_requirement_mode = 'NO_HUMAN_APPROVAL_REQUIRED'\s*\n\s*AND EXISTS/u,
     'and a source claiming no approval while carrying an approver is contradictory, never approval-free');
   // Stale dependency state refuses the commit.
-  assert.match(BODY[QANDEEL_FN], /SHARED_WORLD_MATERIAL_STALE/u,
+  assert.match(BODY[ANDEEL_FN], /SHARED_WORLD_MATERIAL_STALE/u,
     'a source that is no longer AVAILABLE stales the commit rather than silently succeeding');
   for (const phrase of [
     'I-04G: the QANDEEL approver set is dependency-derived, never the World membership and never a constant',
@@ -392,17 +392,17 @@ test('the supplied audience snapshot is REVALIDATED against the frozen I-03D fin
     'the frozen fingerprint is per (user, EPISODE), which is what makes a rejoin stale an old snapshot');
   assert.match(audience, /const lines = \[SHARED_HUMAN_AUDIENCE_SNAPSHOT_VERSION, `state=\$\{facts\.state\}`, `world=\$\{facts\.worldId\.toLowerCase\(\)\}`, `members=\$\{members\}`\]/u);
   for (const line of ['QANDEEL_CWV2_SHARED_HUMAN_AUDIENCE_SNAPSHOT_V1', 'state=RESOLVED', 'world=', 'members=']) {
-    assert.ok(BODY[QANDEEL_FN].includes(`'${line}`), `migration 0090 reproduces the ${line} line exactly`);
+    assert.ok(BODY[ANDEEL_FN].includes(`'${line}`), `migration 0090 reproduces the ${line} line exactly`);
   }
-  assert.match(BODY[QANDEEL_FN], /lower\(a\.user_id::text\) \|\| '@' \|\| lower\(a\.membership_episode_id::text\)/u,
+  assert.match(BODY[ANDEEL_FN], /lower\(a\.user_id::text\) \|\| '@' \|\| lower\(a\.membership_episode_id::text\)/u,
     'including the exact per-episode member rendering');
-  assert.match(BODY[QANDEEL_FN], /COLLATE "C"/u,
+  assert.match(BODY[ANDEEL_FN], /COLLATE "C"/u,
     'ordered by byte value, which is what the frozen code-unit comparison means');
-  assert.match(BODY[QANDEEL_FN], /IF p_audience_snapshot_ref <> current_audience_ref THEN\s*\n\s*RAISE EXCEPTION 'SHARED_WORLD_MATERIAL_STALE'/u,
+  assert.match(BODY[ANDEEL_FN], /IF p_audience_snapshot_ref <> current_audience_ref THEN\s*\n\s*RAISE EXCEPTION 'SHARED_WORLD_MATERIAL_STALE'/u,
     'and stale audience evidence REFUSES the commit rather than silently retargeting it');
   // One audience meaning: the same resolved rows produce the fingerprint and the
   // baseline viewers.
-  assert.match(BODY[QANDEEL_FN], /INTO audience, current_audience_ref\s*\n\s*FROM public\.resolve_shared_world_human_audience_snapshot_v1\(p_world_id\) a;/u,
+  assert.match(BODY[ANDEEL_FN], /INTO audience, current_audience_ref\s*\n\s*FROM public\.resolve_shared_world_human_audience_snapshot_v1\(p_world_id\) a;/u,
     'the fingerprint and the baseline audience come from the SAME resolved rows');
   for (const phrase of [
     'I-04G: the supplied audience snapshot must be recomputed against the frozen I-03D fingerprint',
@@ -411,7 +411,7 @@ test('the supplied audience snapshot is REVALIDATED against the frozen I-03D fin
 });
 
 test('durable retry identity binds the WHOLE immutable request, not part of it', () => {
-  for (const name of [HUMAN_CORE, QANDEEL_FN]) {
+  for (const name of [HUMAN_CORE, ANDEEL_FN]) {
     assert.match(BODY[name], /'QANDEEL_CWV2_SHARED_MATERIAL_COMMIT_REQUEST_V1'/u,
       `${name} builds one versioned durable request identity`);
     // Every retry path decides on the whole identity. There are three per core:
@@ -427,18 +427,18 @@ test('durable retry identity binds the WHOLE immutable request, not part of it',
     'a NULL duration and a valued duration can never fingerprint alike');
   assert.match(BODY[HUMAN_CORE], /'audio=' \|\| CASE WHEN p_audio_object_ref IS NULL THEN 'NONE'/u);
   assert.match(BODY[HUMAN_CORE], /'transcript=' \|\| CASE WHEN p_transcript_text IS NULL THEN 'NONE'/u);
-  // C2: the QANDEEL identity binds every evidence reference and both exact
+  // C2: the ANDEEL identity binds every evidence reference and both exact
   // dependency sets, in canonical order.
   for (const bound of ['effectiveContext=', 'outputDigest=', 'sourceDisclosureGate=',
     'authorityRevalidation=', 'readiness=', 'audienceSnapshot=', 'materialSources=', 'reasoningSources=']) {
-    assert.ok(BODY[QANDEEL_FN].includes(`'${bound}`), `the QANDEEL request identity binds ${bound}`);
+    assert.ok(BODY[ANDEEL_FN].includes(`'${bound}`), `the ANDEEL request identity binds ${bound}`);
   }
-  assert.match(BODY[QANDEEL_FN], /ORDER BY lower\(s\.item::text\) COLLATE "C"/u,
+  assert.match(BODY[ANDEEL_FN], /ORDER BY lower\(s\.item::text\) COLLATE "C"/u,
     'set ORDER cannot change identity, because the members are canonically ordered');
   // And a retry answers from committed truth, never from its own input arrays.
-  assert.doesNotMatch(BODY[QANDEEL_FN], /committed\.baseline_viewer_count, approvers, material_edges, reasoning_edges/u,
+  assert.doesNotMatch(BODY[ANDEEL_FN], /committed\.baseline_viewer_count, approvers, material_edges, reasoning_edges/u,
     'a retry never reports the counts it was called with');
-  assert.equal((BODY[QANDEEL_FN].match(/INTO db_material_edges, db_reasoning_edges/gu) ?? []).length, 3,
+  assert.equal((BODY[ANDEEL_FN].match(/INTO db_material_edges, db_reasoning_edges/gu) ?? []).length, 3,
     'all three retry paths read their dependency counts from committed rows');
   assert.match(tableBlock(COMMIT_COMMANDS), /CHECK \(request_ref ~ '\^sha256:\[0-9a-f\]\{64\}\$'\)/u);
   for (const phrase of [
@@ -458,32 +458,32 @@ test('unresolved historical-sharing authority is recorded, and blocks widening w
   assert.match(relation, /PRIMARY KEY \(material_id\)/u, 'one resolution per material');
   assert.match(relation, /UNIQUE \(history_item_id\)/u);
   // Every commit records one, so no committed material is silently unclassified.
-  for (const name of [HUMAN_CORE, QANDEEL_FN]) {
+  for (const name of [HUMAN_CORE, ANDEEL_FN]) {
     assert.match(BODY[name], /INSERT INTO public\.shared_world_material_historical_authority/u,
       `${name} records the historical-sharing authority resolution of what it commits`);
   }
   assert.match(BODY[HUMAN_CORE], /'RESOLVED_EXACT_HUMAN_REQUIREMENT'\);/u,
     'a human author is their own known authority: nothing about it is unresolved');
   // A reasoning grantor is NEVER turned into a material approver.
-  const approverInsert = BODY[QANDEEL_FN].slice(
-    BODY[QANDEEL_FN].indexOf('INSERT INTO public.shared_world_history_item_required_approvers'));
+  const approverInsert = BODY[ANDEEL_FN].slice(
+    BODY[ANDEEL_FN].indexOf('INSERT INTO public.shared_world_history_item_required_approvers'));
   assert.ok(!approverInsert.slice(0, approverInsert.indexOf(';')).includes('source_context_ref'),
     'no reasoning context reference ever becomes an approver identity');
   assert.ok(selfAssertions.includes('I-04G: a reasoning dependency is never material consent: no reasoning grantor becomes an approver'));
   assert.ok(selfAssertions.includes('I-04G: unresolved historical-sharing authority must be refused where widening actually happens'));
   // Current delivery is untouched: the gate is on the history package, not on the
   // commit and not on the material resolver.
-  assert.ok(!BODY[QANDEEL_FN].includes('shared_world_history_package_manifest_items'),
+  assert.ok(!BODY[ANDEEL_FN].includes('shared_world_history_package_manifest_items'),
     'committing is never blocked by an unresolved future redistribution authority');
 });
 
-test('the QANDEEL evidence binder is internal, unregistered and binds the exact World and operation', () => {
+test('the ANDEEL evidence binder is internal, unregistered and binds the exact World and operation', () => {
   // The database proves what it can see - the readiness fingerprint, the body
   // digest and the current World-bound audience fingerprint. The one thing it
   // cannot see is whether the I-03F revalidation behind an opaque reference was
   // performed for THIS World, so that half is bound here, against the frozen
   // typed result rather than against a re-implementation of it.
-  assert.match(binder, /export function bindSharedQandeelMaterialCommit\(/u);
+  assert.match(binder, /export function bindSharedAndeelMaterialCommit\(/u);
   assert.match(binder, /if \(authority\.targetWorldId !== request\.targetWorldId\) return refused\('WORLD_MISMATCH'\);/u,
     'evidence for another World cannot assemble a commit here');
   assert.match(binder, /if \(authority\.outputDigest !== outputDigest\) return refused\('OUTPUT_MISMATCH'\);/u);
@@ -512,7 +512,7 @@ test('the QANDEEL evidence binder is internal, unregistered and binds the exact 
       if (entry.isDirectory()) { walk(relative); continue; }
       if (!entry.name.endsWith('.ts')) continue;
       if (relative.includes('material-commit/')) continue;
-      if (readFileSync(join(rootPath, relative), 'utf8').includes('shared-qandeel-material-commit-binding')) {
+      if (readFileSync(join(rootPath, relative), 'utf8').includes('shared-andeel-material-commit-binding')) {
         importers.push(relative);
       }
     }
@@ -524,7 +524,7 @@ test('the QANDEEL evidence binder is internal, unregistered and binds the exact 
 
 test('owner deletion destroys bodies and nothing else, and never reopens a World', () => {
   // Only the deletion primitive deletes, and only a BODY.
-  for (const name of [HUMAN_CORE, TEXT_FN, VOICE_FN, QANDEEL_FN]) {
+  for (const name of [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN]) {
     assert.doesNotMatch(BODY[name], /DELETE FROM/iu, `${name} deletes nothing: committing material destroys nothing`);
   }
   const deletes = [...BODY[DELETE_FN].matchAll(/DELETE FROM public\.(\w+)/gu)].map((m) => m[1]);
@@ -573,7 +573,7 @@ test('every surface accepts exactly its frozen parameter list, and no actor, aud
   assert.deepEqual(parameters(VOICE_FN),
     ['p_command_id', 'p_world_id', 'p_material_id', 'p_history_item_id',
       'p_audio_object_ref', 'p_transcript_text', 'p_duration_ms']);
-  assert.deepEqual(parameters(QANDEEL_FN),
+  assert.deepEqual(parameters(ANDEEL_FN),
     ['p_command_id', 'p_world_id', 'p_material_id', 'p_history_item_id', 'p_material_kind', 'p_body_text',
       'p_effective_context_ref', 'p_output_digest', 'p_source_disclosure_gate_ref',
       'p_authority_revalidation_ref', 'p_readiness_ref', 'p_audience_snapshot_ref',
@@ -600,9 +600,9 @@ test('0090 own parameter deny-patterns never reject the exact frozen parameter l
   const patterns = [...selfAssertions.matchAll(
     /FOREACH arg_name IN ARRAY in_names LOOP\s*\n\s*IF arg_name ~\*\s*'((?:[^']|'')*)'/gu)]
     .map((m) => m[1].replace(/''/gu, "'"));
-  assert.equal(patterns.length, 3, 'exactly three parameter deny-patterns: the human core, the QANDEEL core and deletion');
+  assert.equal(patterns.length, 3, 'exactly three parameter deny-patterns: the human core, the ANDEEL core and deletion');
 
-  const guarded = [parameters(HUMAN_CORE), parameters(QANDEEL_FN), parameters(DELETE_FN)];
+  const guarded = [parameters(HUMAN_CORE), parameters(ANDEEL_FN), parameters(DELETE_FN)];
   patterns.forEach((pattern, index) => {
     assert.ok(guarded[index].length > 0, 'the guarded parameter list is non-empty, so this proof is not vacuous');
     // PostgreSQL `~*` over these tokens is equivalent to a case-insensitive JS
@@ -853,7 +853,7 @@ test('the corrected simulator rejects the broad guard that made migration 0090 r
   // Restoring the exact guard that failed at deploy must now FAIL LOCALLY - and
   // it must be the dotAll correction, not something else, that catches it.
   const anchor = "  IF p.prosrc ~ 'auth\\.uid' THEN\n";
-  assert.ok(selfAssertions.includes(anchor), 'the QANDEEL-core guard region is still anchored where this proof inserts');
+  assert.ok(selfAssertions.includes(anchor), 'the ANDEEL-core guard region is still anchored where this proof inserts');
   const broadGuard = 'reasoning_grantor|reasoning.*approver_user_id|source_context_ref[^;]*approver';
   const restored = selfAssertions.replace(anchor,
     `  IF p.prosrc ~ '${broadGuard}' THEN\n`
@@ -863,35 +863,35 @@ test('the corrected simulator rejects the broad guard that made migration 0090 r
   const reintroduced = prosrcGuards(restored).filter(({ condition }) => condition.includes(broadGuard));
   assert.equal(reintroduced.length, 1, 'the regression probe reintroduces exactly one broad guard');
   const [{ subject, condition, derived }] = reintroduced;
-  assert.ok(subject.includes(QANDEEL_FN), 'the probe lands on the QANDEEL core, the body the real guard rejected');
-  assert.equal(raisesFor(condition, BODY[QANDEEL_FN], derived), true,
+  assert.ok(subject.includes(ANDEEL_FN), 'the probe lands on the ANDEEL core, the body the real guard rejected');
+  assert.equal(raisesFor(condition, BODY[ANDEEL_FN], derived), true,
     'the corrected contract must report the broad guard as self-rejecting, exactly as PostgreSQL did at deploy');
 
   // And the correction is load-bearing: under the OLD flags this same guard passed.
-  assert.equal(new RegExp(broadGuard, 'u').test(BODY[QANDEEL_FN]), false,
+  assert.equal(new RegExp(broadGuard, 'u').test(BODY[ANDEEL_FN]), false,
     'the old non-dotAll simulator did not catch this guard, which is why it reached CI');
-  assert.equal(new RegExp(broadGuard, 'su').test(BODY[QANDEEL_FN]), true,
+  assert.equal(new RegExp(broadGuard, 'su').test(BODY[ANDEEL_FN]), true,
     'PostgreSQL dot-matches-newline semantics are what make the guard reject its own correct body');
 });
 
-test('the QANDEEL approver write is proven structurally, not by an unbounded negative pattern', () => {
+test('the ANDEEL approver write is proven structurally, not by an unbounded negative pattern', () => {
   // The invariant is not "the word reasoning must not precede approver_user_id".
   // It is: exactly ONE approver-writing path, deriving only from
   // MATERIAL_DEPENDENCY source authority. That is what the migration now proves,
   // and what this contract re-proves against the deployed body.
-  const writes = BODY[QANDEEL_FN].split('INSERT INTO public.shared_world_history_item_required_approvers').length - 1;
-  assert.equal(writes, 1, 'the QANDEEL core writes a required approver in exactly one place');
-  assert.doesNotMatch(BODY[QANDEEL_FN], /(?:UPDATE|DELETE FROM) public\.shared_world_history_item_required_approvers/su,
-    'no second approver-writing path exists in the QANDEEL core');
-  const write = pgBounded(BODY[QANDEEL_FN],
+  const writes = BODY[ANDEEL_FN].split('INSERT INTO public.shared_world_history_item_required_approvers').length - 1;
+  assert.equal(writes, 1, 'the ANDEEL core writes a required approver in exactly one place');
+  assert.doesNotMatch(BODY[ANDEEL_FN], /(?:UPDATE|DELETE FROM) public\.shared_world_history_item_required_approvers/su,
+    'no second approver-writing path exists in the ANDEEL core');
+  const write = pgBounded(BODY[ANDEEL_FN],
     { anchor: 'INSERT INTO public.shared_world_history_item_required_approvers', terminator: ';' });
-  assert.ok(write && write.length < BODY[QANDEEL_FN].length, 'the one approver write is a complete bounded statement');
+  assert.ok(write && write.length < BODY[ANDEEL_FN].length, 'the one approver write is a complete bounded statement');
   assert.match(write, /WHERE m\.id = ANY\(sources\)/u, 'it selects the MATERIAL_DEPENDENCY sources, and only them');
   assert.doesNotMatch(write, /reasoning|source_context_ref|grantor/isu,
     'no reasoning identity of any kind reaches the one approver write');
   // `sources` is the MATERIAL_DEPENDENCY selection, never the reasoning one.
-  assert.match(BODY[QANDEEL_FN], /sources := coalesce\(p_material_source_ids/u);
-  assert.match(BODY[QANDEEL_FN], /reasoning := coalesce\(p_reasoning_source_refs/u);
+  assert.match(BODY[ANDEEL_FN], /sources := coalesce\(p_material_source_ids/u);
+  assert.match(BODY[ANDEEL_FN], /reasoning := coalesce\(p_reasoning_source_refs/u);
   // And the migration asserts all three of those things about itself.
   assert.match(selfAssertions, /approver_write := substr\(p\.prosrc, strpos\(p\.prosrc,/u);
   assert.match(selfAssertions, /approver_write := left\(approver_write, strpos\(approver_write, ';'\)\);/u);
@@ -1019,8 +1019,8 @@ test('every auth.uid()-bound primitive the 0090 verifier borrows establishes its
     'REJOIN_COMMIT_SQL', 'HISTORY_APPROVE_SQL', 'TEXT_COMMIT_SQL', 'VOICE_COMMIT_SQL', 'DELETE_SQL']) {
     assert.ok(bound.includes(required), `${required} is a human authority and must be audited`);
   }
-  assert.ok(constants.get('QANDEEL_COMMIT_SQL') && !derivesHuman.has(constants.get('QANDEEL_COMMIT_SQL')),
-    'and QANDEEL is a system actor, so it must NOT be audited as a human authority');
+  assert.ok(constants.get('ANDEEL_COMMIT_SQL') && !derivesHuman.has(constants.get('ANDEEL_COMMIT_SQL')),
+    'and ANDEEL is a system actor, so it must NOT be audited as a human authority');
 
   const violations = fixtureAuthorityViolations(verifier);
   assert.deepEqual(violations, [], violations.map((v) => `${v.name} (${v.fn}) at line ${v.line}: ${v.why}`).join('\n'));
@@ -1223,7 +1223,7 @@ test('the real-PostgreSQL verifier carries no live-schema ceiling of its own', (
   assert.match(verifier, /async function verifyReviewFixes\(/u, 'and proves the Independent Review FIX-01 corrections');
   assert.match(verifier, /await verifyReviewFixes\(f\);/u, 'and actually runs them');
   assert.match(verifier, /async function currentAudienceSnapshotRef\(/u,
-    'valid QANDEEL fixtures use the real canonical I-03D fingerprint, never a fabricated one');
+    'valid ANDEEL fixtures use the real canonical I-03D fingerprint, never a fabricated one');
   assert.doesNotMatch(verifier, /audienceSnapshotRef: `aud:/u, 'no fabricated audience reference survives in a valid fixture');
   for (const authorized of ['_introduction_producer', '_cw208_wrapper', '_launch_gates', '_public_consumer',
     '_replay_consumer', '_subject_authority_resolver', 'CREATE INDEX', 'CREATE TRIGGER', '_command_metadata']) {
@@ -1244,10 +1244,10 @@ test('the contract is not vacuous: every deliberate weakening of migration 0090 
       ['restores the broad bare-author token that makes the migration refuse itself', (text) => text.replace(
         "'actor|author_|author$|user_id|viewer|baseline|approver|member|episode|audience_human",
         "'actor|author|user_id|viewer|baseline|approver|member|episode|audience_human")],
-      ['gives QANDEEL a human actor', (text) => text.replace(
+      ['gives ANDEEL a human actor', (text) => text.replace(
         'DECLARE\n  committed public.shared_world_material_commit_commands;\n  world public.shared_worlds;\n  digest text;\n  request text;',
         'DECLARE\n  u uuid := auth.uid();\n  committed public.shared_world_material_commit_commands;\n  world public.shared_worlds;\n  digest text;\n  request text;')],
-      ['lets the QANDEEL approver set become every current member', (text) => text.replace(
+      ['lets the ANDEEL approver set become every current member', (text) => text.replace(
         "    SELECT DISTINCT p_history_item_id, ra.approver_user_id\n      FROM public.shared_world_materials m\n      JOIN public.shared_world_history_item_required_approvers ra ON ra.history_item_id = m.history_item_id\n     WHERE m.id = ANY(sources);",
         '    SELECT p_history_item_id, v.member FROM unnest(audience) AS v(member);')],
       ['turns an UNRESOLVED additional human requirement into a known-empty one', (text) => text.replace(
@@ -1340,13 +1340,13 @@ test('the contract is not vacuous: every deliberate weakening of migration 0090 
       const caught = [
         () => assert.doesNotMatch(sql, /\bGRANT\b/u),
         () => { for (const p of denyPatterns) assert.doesNotMatch(p, /(?:^|\|)author(?:\||$)/u); },
-        () => assert.doesNotMatch(bodies[QANDEEL_FN], /auth\.uid/u),
-        () => assert.match(bodies[QANDEEL_FN], /SELECT DISTINCT p_history_item_id, ra\.approver_user_id/u),
-        () => assert.match(bodies[QANDEEL_FN], /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u),
-        () => assert.match(bodies[QANDEEL_FN], /authority_mode := CASE WHEN authority_resolution = 'RESOLVED_NO_HUMAN_REQUIREMENT'/u),
+        () => assert.doesNotMatch(bodies[ANDEEL_FN], /auth\.uid/u),
+        () => assert.match(bodies[ANDEEL_FN], /SELECT DISTINCT p_history_item_id, ra\.approver_user_id/u),
+        () => assert.match(bodies[ANDEEL_FN], /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u),
+        () => assert.match(bodies[ANDEEL_FN], /authority_mode := CASE WHEN authority_resolution = 'RESOLVED_NO_HUMAN_REQUIREMENT'/u),
         () => assert.match(sql, /CREATE TRIGGER shared_world_material_historical_widening_gate/u),
-        () => assert.match(bodies[QANDEEL_FN], /IF p_readiness_ref <> recomputed_readiness THEN/u),
-        () => assert.match(bodies[QANDEEL_FN], /IF p_output_digest <> digest THEN/u),
+        () => assert.match(bodies[ANDEEL_FN], /IF p_readiness_ref <> recomputed_readiness THEN/u),
+        () => assert.match(bodies[ANDEEL_FN], /IF p_output_digest <> digest THEN/u),
         () => assert.match(block(EVIDENCE), /UNIQUE \(readiness_ref\)/u),
         () => { for (const l of block(EVIDENCE).split('\n').filter((x) => /^ {4}\w+\s+\S/u.test(x) && !/^ {4}CONSTRAINT\b/u.test(x))) assert.doesNotMatch(l, /safety|launch|clearance/iu); },
         () => { for (const n of OWN_FUNCTIONS) for (const p of names(n)) assert.doesNotMatch(p, /viewer|_at$|actor/u); },
@@ -1358,7 +1358,7 @@ test('the contract is not vacuous: every deliberate weakening of migration 0090 
           const audienceAt = bodies[HUMAN_CORE].indexOf('public.resolve_shared_world_human_audience_snapshot_v1(p_world_id)');
           assert.ok(lockAt > 0 && audienceAt > lockAt);
         },
-        () => { for (const n of [HUMAN_CORE, TEXT_FN, VOICE_FN, QANDEEL_FN]) assert.doesNotMatch(bodies[n], /DELETE FROM/iu); },
+        () => { for (const n of [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN]) assert.doesNotMatch(bodies[n], /DELETE FROM/iu); },
         () => assert.equal((bodies[DELETE_FN].match(/DELETE FROM public\.\w+/gu) ?? []).length, 4),
         () => assert.match(bodies[DELETE_FN], /SET availability_state = 'UNAVAILABLE'/u),
         () => assert.equal((bodies[DELETE_FN].match(/d\.dependency_kind = 'MATERIAL_DEPENDENCY'/gu) ?? []).length, 2),
@@ -1390,7 +1390,7 @@ const MIRRORED = ['database', '.github/workflows/api-ci.yml', 'package.json', 't
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04g-runtime-');
+  const mirror = createHarnessMirror('andeel-i04g-runtime-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;
@@ -1473,7 +1473,7 @@ test('a later reviewed producer, a CW2-08 wrapper, Public and Replay consumers, 
         `GRANT EXECUTE ON FUNCTION public.${DELETE_FN}(uuid, uuid, uuid, uuid) TO authenticated;`],
       ['a frozen predecessor migration is edited', 'database/migrations/0088_shared_world_standard_closure_v1.sql',
         'BEGIN;', 'BEGIN;\n-- edited\n'],
-      ['0090 gives QANDEEL a human actor', `database/migrations/${MIGRATION_NAME}`,
+      ['0090 gives ANDEEL a human actor', `database/migrations/${MIGRATION_NAME}`,
         'DECLARE\n  committed public.shared_world_material_commit_commands;\n  world public.shared_worlds;\n  digest text;\n  request text;',
         'DECLARE\n  u uuid := auth.uid();\n  committed public.shared_world_material_commit_commands;\n  world public.shared_worlds;\n  digest text;\n  request text;'],
       ['0090 alters a predecessor table', `database/migrations/${MIGRATION_NAME}`,

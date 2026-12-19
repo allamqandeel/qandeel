@@ -3,7 +3,7 @@ import { LOCK_SCREEN_COPY } from '../push/push-projection';
 /**
  * S5-04 — the bounded sentences the Public source domain hands Activity (A3-01 `ActivityCandidate.body`). Event sentences
  * belong to their source domain (P3 §17), so they live here, beside the Public producer, and nowhere in Activity. None
- * carries discussion content, a QANDEEL response, an Experience's words, a Public display, a count or anything the
+ * carries discussion content, an ANDEEL response, an Experience's words, a Public display, a count or anything the
  * recipient could not already know, and none names who acted: a notification never needs a Public identity, and D15's
  * L2 is the ceiling.
  *

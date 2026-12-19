@@ -46,7 +46,7 @@
  * that offset. The reading pace keeps its elapsed part: pausing inside a paced moment and playing again continues it, and
  * `pacedElapsed` reports it for the timeline and the stage, so neither times the moment again on its own.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { createReplayCompositeController, type ReplayCompositeController, type ReplayHistoryReader } from '../replay-composite';
 import type { ReplayOpenHandoff } from '../replay-entry';

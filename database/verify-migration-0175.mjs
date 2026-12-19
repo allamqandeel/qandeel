@@ -146,7 +146,7 @@ async function deleteOwn(owner, worldId, materialId) {
   await asOwner();
   return outcome;
 }
-async function qandeelReply(requester, humanCommandId, worldId, body) {
+async function andeelReply(requester, humanCommandId, worldId, body) {
   const e = evidenceFor(body, await audienceRef(worldId));
   await actAs('service_role');
   const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
@@ -567,7 +567,7 @@ async function verifyIsolation(h, w, p) {
 
   stage = 'isolation: a knowledge-bearing reply is UNRESOLVED, with no dependency edge';
   const ask = await send(h.ahmed, w.one, 'قنديل، فاكر ماما مراد قالت إيه عن السفر؟');
-  const reply = await qandeelReply(h.ahmed, ask.command, w.one, 'مراد نقل إن والدته كانت مش موافقة، وبعدين قالت ممكن بعد العيد.');
+  const reply = await andeelReply(h.ahmed, ask.command, w.one, 'مراد نقل إن والدته كانت مش موافقة، وبعدين قالت ممكن بعد العيد.');
   const authority = await first('SELECT resolution_state FROM public.shared_world_material_historical_authority WHERE material_id = $1', [reply]);
   assert.equal(authority.resolution_state, 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
   assert.deepEqual((await rows('SELECT dependency_kind FROM public.shared_world_material_dependencies WHERE target_material_id = $1', [reply]))
@@ -616,12 +616,12 @@ async function verifyLedger(h, w, p, iso) {
   // (0176's own verifier pins the full list); nothing else in this list changes.
   // RE-ANCHORED by S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): migration 0181 adds exactly PUBLIC_SEMANTIC_INTERPRETATION
   // (0181's own verifier pins the full list); nothing else in this list changes.
-  // RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_QANDEEL_REPLY
+  // RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_ANDEEL_REPLY
   // (0182's own verifier pins the full list); nothing else in this list changes.
   assert.deepEqual(families, ['CONVERSATION_REPLY', 'CU_SEGMENTATION', 'FOCUS_RESOLUTION', 'THREAD_FORMATION', 'THREAD_CONTINUITY',
     'HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION', 'PERSONAL_UNDERSTANDING_CAPTURE',
     'SHARED_SEMANTIC_READING', 'SHARED_KNOWLEDGE_RECALL', 'SHARED_SPATIAL_PLACEMENT', 'SHARED_DISCLOSURE_JUDGE',
-    'PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_QANDEEL_REPLY',
+    'PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_ANDEEL_REPLY',
     // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): 0184 adds exactly the four voice families (0184's own verifier pins the full list); nothing else in this list changes.
     ...((await first(VOICE_COST_PROBE)).voice ? VOICE_FAMILIES : []),
     // RE-ANCHORED by INTEL-LIVE-01 CP1 (migration 0204, 2026-11-25): 0204 adds exactly LIVE_ATTENTION_EVALUATION (0204's own verifier proves it admitted); nothing else in this list changes.

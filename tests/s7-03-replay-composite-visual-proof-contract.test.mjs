@@ -143,7 +143,7 @@ const FROZEN = [
   // the keyboard; no Replay surface reads it. Previous: 3f0a0633.
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Personal Reading PEEK shows the Reading statement only when the server disclosed it relied on (evidenceChange NONE), else the approved INTEL-TM-01 line; no Replay surface mounts or reads this composition. Previous pin: 10c4a08c.
-  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when QANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when ANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
   // RE-ANCHORED by MAP-RECOVERY-01 (PO execution authorization 2026-12-02; a declared re-anchor): M2 - the viewpoint's own depth is asked once more when a newer revision drops it, and a Live Focus transition at an unchanged Live Head re-reads the open head; M4 - ONE rename propagation for both Personal modes (every rung of the viewpoint and the inspected read re-read, other positions forgotten, the current world re-read). No Replay surface mounts or reads this composition. Previous pin 5fa7dfde.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-3 - both Personal PEEKs (this conversation's and the current world's) scroll above a spacer the height of an active call's box, so the topic-name row is never under it, and the open name editor stays with the same inspected topic across a live turn (its keyboard closed when it leaves; held as React state, by React's hook rules); no Replay surface mounts or reads this composition. Previous pin 6972af89.
   // RE-ANCHORED by LIVE-KNOWLEDGE-MOTION-01 (the PO's Final Correction & Completion Authorization, D-MOTION-02 APPROVED (LIMITED), 2026-12-03; a declared re-anchor): while «all my topics now» (CURRENT) is shown, the Personal composition attaches followCurrentWorldFreshness, which re-reads it through the existing controller only when the knowledge of the open-head disclosures the ONE cache already holds changed (no polling, no new read type); it detaches on leaving CURRENT. No Replay surface mounts or reads this composition. Previous pin 6762b3d0.
@@ -184,7 +184,7 @@ const FROZEN = [
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): its route comment names the v2 hint's publish state; no code changed. Previous pin: 876cc5df.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five step-by-step routes (drafts, revisions, preview, finalize, reopen) are removed and the one
   // open act (`POST /replay/open`) is added; every read, the guard and G-1 are unchanged. Previous pin: ac7c8c1f.
   ['apps/api/src/replay/replay.controller.ts', '672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3'],
@@ -193,7 +193,7 @@ const FROZEN = [
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c) and the rename retries 55P03 at most three times; nothing else changed. Previous pin: 9d260016.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five retired command wrappers are no longer called; the one open act calls
   // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
   // its v1; every other call is unchanged. Previous pin: b14851bc.
@@ -217,7 +217,7 @@ const FROZEN = [
   // re-anchor): the four G-1 answers decoded exactly (bounded words, no service role), additive only; every existing read, decoder and route is unchanged. Previous pin: fd6f2f85.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment answer carries each World Thread's historical name ({text, source}, decoded exactly, one per Thread or the moment is refused whole) and the hint v2's publish state is decoded strictly; every other read, decoder and route is unchanged. Previous pin: 5dc774a6.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five step-by-step commands are retired and the one open act is decoded strictly (OPENED with its
   // finalized version, or one bounded word); the moments answer carries each moment's analytical state (OWN, HELD,
   // ABSENT); every other read, decoder and route is unchanged. Previous pin: fe23127c.
@@ -236,7 +236,7 @@ const FROZEN = [
   // re-anchor): the four G-1 answers' types (bounded words), additive only; every existing read, decoder and route is unchanged. Previous pin: c5854aa5.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the historical name and the v2 hint's types (bounded words), additive only. Previous pin: b6a16a46.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the draft and lifecycle command types are retired and the open act's request and answer types added
   // (bounded words); every read type is unchanged. Previous pin: 94e9240f.
   // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
@@ -248,7 +248,7 @@ const FROZEN = [
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-04 RE-ANCHOR (2026-10-19): the S7-02 Replay read keeps the current version the S7-01 read already answered
   // (`currentVersion`: its id, its revision, whether it is the private copy) - no new server field, no new route.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the draft commands are retired; the client's one command is the open act, whose body names only the
   // command, the Session and what is opened; the three reads are unchanged. Previous pin: 83df75fb.
   ['apps/mobile/src/runtime-entry/replay-api.ts', 'f389487656945c97913ec011f7aca26b84623bbb024f98dd9dde784b52f188de'],
@@ -276,8 +276,8 @@ const shipped = () => {
     pkg: read('package.json'),
     workflow: read('.github/workflows/api-ci.yml'),
     record: readIfPresent(RECORD),
-    state: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-    map: readIfPresent('QANDEEL_PROJECT_MAP.md'),
+    state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+    map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
   };
 };
 
@@ -450,7 +450,7 @@ const DETECTORS = {
     }
     if (/replay-composite|LivingAnalysis|MapSurface/u.test(w.migration)) out.push('migration 0169 knows nothing of the graphics');
     const adapter = tsCode(w.composite['projection-adapter.ts'] ?? '');
-    if (!/import type \{ HistoricalDisclosure, HistoricalSemanticDepth \} from '@qandeel\/runtime';/u.test(adapter)) out.push('the adapter speaks the frozen T-03C disclosure');
+    if (!/import type \{ HistoricalDisclosure, HistoricalSemanticDepth \} from '@andeel\/runtime';/u.test(adapter)) out.push('the adapter speaks the frozen T-03C disclosure');
     if (/\b(?:color|colour|opacity|radius|fontSize|transform|easing|duration)\b|\b[xy]: /u.test(adapter)) out.push('the adapter decides no graphics');
     if (!/moments: \[\], emergingFocuses: analysis\.session\.value\.emergingFocuses, questionAppearances: \[\]/u.test(adapter)) out.push('the narrowed families are carried empty, never fabricated');
     // Gap G-1 guard: the bridge's horizon and seal reach no reader.
@@ -640,7 +640,7 @@ const PLANTED = [
   ['a colour decided by the adapter', 'engineViolations', edit('composite', 'projection-adapter.ts', 'inspection: null,', "inspection: null, color: '#fff',")],
   ['a fabricated Session Moment', 'engineViolations', edit('composite', 'projection-adapter.ts', 'moments: [], emergingFocuses', 'moments: [{ id: moment.ordinal }], emergingFocuses')],
   ['a T-04 consumer reading the bridged horizon', 'engineViolations', add('mobile', 'apps/mobile/src/map/renderer/Horizon.ts', 'export const h = (context) => context.scene.liveHead;')],
-  ['a frozen file changed', 'frozenViolations', editList('frozen', 'apps/mobile/src/map/renderer/MapSurface.tsx', "export const MAP_SURFACE_TEST_ID = 'qandeel-map-surface';", "export const MAP_SURFACE_TEST_ID = 'qandeel-replay-map';")],
+  ['a frozen file changed', 'frozenViolations', editList('frozen', 'apps/mobile/src/map/renderer/MapSurface.tsx', "export const MAP_SURFACE_TEST_ID = 'andeel-map-surface';", "export const MAP_SURFACE_TEST_ID = 'andeel-replay-map';")],
   ['an S7-02 approved row reworded', 'frozenViolations', editList('frozen', 'apps/mobile/src/replay-entry/copy.ts', "ar: 'هذا غير متاح الآن.'", "ar: 'غير متاح.'")],
   ['a reopened S7-03 Copy Gate', 'copyViolations', edit('composite', 'copy.ts', COPY_GATE_CLOSED, 'S7-03 PRODUCT COPY GATE — OPEN')],
   ['an approved Arabic row reworded', 'copyViolations', edit('composite', 'copy.ts', "'الرسائل الأصلية: متاحة.'", "'الرسائل الأصلية متاحة.'")],

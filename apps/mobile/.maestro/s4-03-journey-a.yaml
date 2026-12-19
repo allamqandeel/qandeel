@@ -5,103 +5,103 @@
 # General Settings → Privacy & Data with nothing else of the World. The settings field is typed with the keyboard open, and
 # Send is pressed with the keyboard still open (the S4-02 Android rule). Every state change is an explicit deep-link action
 # of the proof world — never a timed delay. Driven by scripts/phase-m/run-s401-proof-leg.sh, which passes PREFIX and LEFT.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
-- openLink: "qandeel://s401-proof/lifecycle/seed"
+- openLink: "andeel://s401-proof/lifecycle/seed"
 - tapOn:
-    id: "qandeel-switcher-shared_world"
+    id: "andeel-switcher-shared_world"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-world-5401.*"
+      id: "andeel-shared-world-5401.*"
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-world-5401.*"
+    id: "andeel-shared-world-5401.*"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-manage-open"
+      id: "andeel-shared-manage-open"
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-manage-open"
+    id: "andeel-shared-manage-open"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-manage"
+      id: "andeel-shared-manage"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-01-manage-world
 - tapOn:
-    id: "qandeel-shared-propose-settings"
+    id: "andeel-shared-propose-settings"
 - tapOn:
-    id: "qandeel-shared-settings-name"
+    id: "andeel-shared-settings-name"
 - inputText: "Fixture Lantern"
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-settings-send"
+      id: "andeel-shared-settings-send"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-settings-send"
+    id: "andeel-shared-settings-send"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-proposal-settings"
+      id: "andeel-shared-proposal-settings"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-02-proposed-awaiting-approval
-- openLink: "qandeel://s401-proof/lifecycle/approve"
+- openLink: "andeel://s401-proof/lifecycle/approve"
 - tapOn:
-    id: "qandeel-shared-approve"
+    id: "andeel-shared-approve"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-shared-proposal-settings"
+      id: "andeel-shared-proposal-settings"
     timeout: 30000
 - assertVisible:
     text: "Fixture Lantern"
 - takeScreenshot: ${PREFIX}-03-settings-applied
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-leave"
+      id: "andeel-shared-leave"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-leave"
+    id: "andeel-shared-leave"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-leave-confirm"
+      id: "andeel-shared-leave-confirm"
     timeout: 10000
 - takeScreenshot: ${PREFIX}-04-leave-consequence-first
 - scrollUntilVisible:
     element:
-      id: "qandeel-shared-leave-confirm-action"
+      id: "andeel-shared-leave-confirm-action"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-leave-confirm-action"
+    id: "andeel-shared-leave-confirm-action"
 - extendedWaitUntil:
     visible:
       text: "${LEFT}"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-shared-world-5401.*"
+    id: "andeel-shared-world-5401.*"
 - assertNotVisible:
-    id: "qandeel-shared-manage"
+    id: "andeel-shared-manage"
 - takeScreenshot: ${PREFIX}-05-left-back-at-root
 - tapOn:
-    id: "qandeel-switcher-my_world"
+    id: "andeel-switcher-my_world"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 30000
 - tapOn:
-    id: "qandeel-settings-entry"
+    id: "andeel-settings-entry"
 - scrollUntilVisible:
     element:
-      id: "qandeel-former-shared-material-row"
+      id: "andeel-former-shared-material-row"
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: "qandeel-former-shared-material-row"
+    id: "andeel-former-shared-material-row"
 - extendedWaitUntil:
     visible:
       text: ".*Fixture words I leave behind"

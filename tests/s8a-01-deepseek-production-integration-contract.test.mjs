@@ -42,8 +42,8 @@ const ADMITTED = {
 const world = () => ({
   router: read(ROUTER), config: read(CONFIG), client: read(CLIENT), m0135: read(M0135), m0170: read(M0170),
   record: readIfPresent(RECORD) ?? '', backlog: read(BACKLOG),
-  state: readIfPresent('QANDEEL_CURRENT_STATE.md'), map: readIfPresent('QANDEEL_PROJECT_MAP.md'),
-  roadmap: readIfPresent('QANDEEL_PRODUCT_ROADMAP.md'),
+  state: readIfPresent('ANDEEL_CURRENT_STATE.md'), map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
+  roadmap: readIfPresent('ANDEEL_PRODUCT_ROADMAP.md'),
   pkg: JSON.parse(read('package.json')), apiCi: read('.github/workflows/api-ci.yml'),
 });
 

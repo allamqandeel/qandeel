@@ -34,7 +34,7 @@ export interface ComposeItemsRow {
 }
 /** The conversation a draft takes its material from: Session Positions only, never a text, a speaker or an order. */
 export interface ComposeConversationSource {
-  readonly sessionId: string; readonly firstSp: number; readonly lastSp: number; readonly includeQandeel: boolean;
+  readonly sessionId: string; readonly firstSp: number; readonly lastSp: number; readonly includeAndeel: boolean;
   readonly excludedSps: readonly number[]; readonly emphasizedSps: readonly number[];
 }
 
@@ -96,7 +96,7 @@ export class PublicComposeRepository {
   setConversationSource(token: string, draftId: string, expectedRevision: number, source: ComposeConversationSource): Promise<ComposeSaveRow[]> {
     return this.rpc<ComposeSaveRow>(token, 'set_own_topic_conversation_source_v1', {
       p_draft_id: draftId, p_expected_revision: expectedRevision, p_session_id: source.sessionId, p_first_sp: source.firstSp,
-      p_last_sp: source.lastSp, p_include_qandeel: source.includeQandeel, p_excluded_sps: source.excludedSps, p_emphasized_sps: source.emphasizedSps,
+      p_last_sp: source.lastSp, p_include_qandeel: source.includeAndeel, p_excluded_sps: source.excludedSps, p_emphasized_sps: source.emphasizedSps,
     });
   }
 

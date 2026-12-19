@@ -9,7 +9,7 @@ import { ffmpegBinariesFrom } from './replay-ffmpeg';
 import type { TransientAudioStore } from './transient-audio.store';
 
 /**
- * S8B-07 CP1-B — the media worker's entry point (`npm run start:replay-media-worker --workspace @qandeel/api`).
+ * S8B-07 CP1-B — the media worker's entry point (`npm run start:replay-media-worker --workspace @andeel/api`).
  * It refuses to start unless the process is the Replay pool (role REPLAY_MEDIA, placement REPLAY_POOL), the database
  * session is the Replay role with its approved limits, the store is configured and ffmpeg is the pinned 9.0.2 (V-28).
  */

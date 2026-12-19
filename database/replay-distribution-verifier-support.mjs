@@ -266,7 +266,7 @@ export function createReplayDistributionRuntime(databaseUrl) {
    * The session commits five units at positions 1..5 with alternating source
    * roles and a Live Head at 5, so positions 1..4 are sealed. The selection is
    * positions 1 and 3 - both USER-authored and both sealed - which is the only
-   * shape a Replay distribution can carry: QANDEEL-authored Personal material
+   * shape a Replay distribution can carry: ANDEEL-authored Personal material
    * fails the source-authority derivation closed, and the open Live Head can
    * never be frozen into a Replay Version at all.
    *

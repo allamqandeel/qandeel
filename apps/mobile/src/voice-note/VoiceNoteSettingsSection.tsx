@@ -70,23 +70,23 @@ export function VoiceNoteSettingsSection({ session, language }: { readonly sessi
   // A consent to an earlier version permits nothing, but it is still held: it can be withdrawn like a current one.
   const holdsConsent = own.consentState === 'GRANTED' || own.consentState === 'OUTDATED';
   return (
-    <View testID="qandeel-settings-group-voice">
+    <View testID="andeel-settings-group-voice">
       <Text
         accessibilityRole="header"
         accessibilityLanguage={language}
-        testID="qandeel-settings-group-voice-name"
+        testID="andeel-settings-group-voice-name"
         style={{ ...typeStyle('action'), color: palette.secondary, textAlign: side, writingDirection: writing, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 20, paddingBottom: 6 }}
       >
         {voiceNoteText('C-44', language)}
       </Text>
-      {line(voiceNoteText('C-45', language), 'qandeel-voice-retention')}
-      {own.consentState === 'WITHDRAWN' ? line(voiceNoteText('C-48', language), 'qandeel-voice-consent-withdrawn', true) : null}
+      {line(voiceNoteText('C-45', language), 'andeel-voice-retention')}
+      {own.consentState === 'WITHDRAWN' ? line(voiceNoteText('C-48', language), 'andeel-voice-consent-withdrawn', true) : null}
       {holdsConsent && !confirming ? (
-        <Act label={voiceNoteText('C-46', language)} onPress={() => setConfirming(true)} language={language} palette={palette} testID="qandeel-voice-withdraw" />
+        <Act label={voiceNoteText('C-46', language)} onPress={() => setConfirming(true)} language={language} palette={palette} testID="andeel-voice-withdraw" />
       ) : null}
       {holdsConsent && confirming ? (
-        <View testID="qandeel-voice-withdraw-confirm">
-          {line(voiceNoteText('C-47', language), 'qandeel-voice-withdraw-consequence')}
+        <View testID="andeel-voice-withdraw-confirm">
+          {line(voiceNoteText('C-47', language), 'andeel-voice-withdraw-consequence')}
           <Act
             label={voiceNoteText('C-46', language)}
             busy={own.withdrawing}
@@ -97,9 +97,9 @@ export function VoiceNoteSettingsSection({ session, language }: { readonly sessi
             }}
             language={language}
             palette={palette}
-            testID="qandeel-voice-withdraw-yes"
+            testID="andeel-voice-withdraw-yes"
           />
-          <Act label={cancelLabel} onPress={() => setConfirming(false)} language={language} palette={palette} testID="qandeel-voice-withdraw-no" />
+          <Act label={cancelLabel} onPress={() => setConfirming(false)} language={language} palette={palette} testID="andeel-voice-withdraw-no" />
         </View>
       ) : null}
     </View>

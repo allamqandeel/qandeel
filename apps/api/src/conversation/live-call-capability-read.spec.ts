@@ -1,4 +1,4 @@
-import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
 import { UNREAD_TURN_CAPABILITIES, type CapabilityReadOutcome } from '../reply-intents/reply-intents.service';
 import { CALL_CAPABILITY_READ, CallCapabilityRead } from './live-call-capability-read';
 

@@ -1,4 +1,4 @@
-# `@qandeel/runtime`
+# `@andeel/runtime`
 
 Shared runtime contracts between the API and the mobile client.
 

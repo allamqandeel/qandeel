@@ -9,16 +9,16 @@
  * documents directory and kv-store, the API client — against a local fake voice server reached through `adb reverse`
  * (`http://127.0.0.1:8803`, a proof-only cleartext build). A launch link chooses each step:
  *
- *   qandeel://s803-proof/record      start a capture (permission at the moment of intent)
- *   qandeel://s803-proof/stop        the reader's stop → a SAVED draft; its container is checked on the device
- *   qandeel://s803-proof/list        the drafts of owner A (and, separately, of owner B: never A's)
- *   qandeel://s803-proof/recover     start-up recovery of owner A
- *   qandeel://s803-proof/upload      the newest SAVED draft → the fake server, which runs the CP1 duration prover on it
- *   qandeel://s803-proof/play        the uploaded note, streamed with an Authorization header (and Range)
- *   qandeel://s803-proof/pause
- *   qandeel://s803-proof/export-voices       the PRODUCTION saver (C-49): the newest note under its S8B-02 name → SAVED
- *   qandeel://s803-proof/export-voices-gone  …plus one listed file the server answers 404 → SOME_UNAVAILABLE (C-52)
- *   qandeel://s803-proof/discard    the newest draft of owner A is discarded
+ *   andeel://s803-proof/record      start a capture (permission at the moment of intent)
+ *   andeel://s803-proof/stop        the reader's stop → a SAVED draft; its container is checked on the device
+ *   andeel://s803-proof/list        the drafts of owner A (and, separately, of owner B: never A's)
+ *   andeel://s803-proof/recover     start-up recovery of owner A
+ *   andeel://s803-proof/upload      the newest SAVED draft → the fake server, which runs the CP1 duration prover on it
+ *   andeel://s803-proof/play        the uploaded note, streamed with an Authorization header (and Range)
+ *   andeel://s803-proof/pause
+ *   andeel://s803-proof/export-voices       the PRODUCTION saver (C-49): the newest note under its S8B-02 name → SAVED
+ *   andeel://s803-proof/export-voices-gone  …plus one listed file the server answers 404 → SOME_UNAVAILABLE (C-52)
+ *   andeel://s803-proof/discard    the newest draft of owner A is discarded
  *
  * Every result is printed on screen (testID `s803-log`) as one short line; no audio, path or token is logged anywhere.
  */
@@ -217,7 +217,7 @@ export function S803ProofRoot() {
     }
 
     const handle = (url: string | null) => {
-      const match = url?.match(/^qandeel:\/\/s803-proof\/([a-z-]+)/u);
+      const match = url?.match(/^andeel:\/\/s803-proof\/([a-z-]+)/u);
       if (!match) return;
       // A launch link reaches a running activity while Android has it paused (onNewIntent): the command runs once the
       // app is in front of the reader again, as a reader's tap would be.

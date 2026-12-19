@@ -108,7 +108,7 @@ async function noteRecording(user, session, { expiresIn = null } = {}) {
   return id;
 }
 /**
- * A sealed (WRITER) call recording: `tracks` maps USER / QANDEEL to its pieces in clock order, each
+ * A sealed (WRITER) call recording: `tracks` maps USER / ANDEEL to its pieces in clock order, each
  * ['S', start, end] a STORED segment, ['D', start, end] a DISCARDED one, or [GAP_KIND, start, end] a recorded gap.
  */
 async function callRecording(user, session, tracks) {

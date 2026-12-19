@@ -4,7 +4,7 @@
  * opened, or its stream ends by itself) is closed and disposed, and a new one is opened in its place, a small bounded
  * number of times, with a backoff and a total deadline. The person never has to reconnect for it. If it cannot be
  * recovered, the call ends through the existing server end (reason FAILED, the approved STOPPED notice LCE-20 on the
- * phone): QANDEEL never goes on unable to understand the person, and the server's VAD is never a permanent substitute.
+ * phone): ANDEEL never goes on unable to understand the person, and the server's VAD is never a permanent substitute.
  *
  * ONE place for the values. Each is derived from a governing call or provider bound, and pinned by test:
  *   - `maxAttempts` 3: deliberate, not a loop. Three openings cover a provider blip (a refused socket, a reset) without

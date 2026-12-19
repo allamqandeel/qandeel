@@ -5,7 +5,7 @@
 // canonical Memory is the owner-scoped resolution step (memory-control.resolution.ts), and every change is re-checked
 // by the database under a row lock. Anything it does not recognise is an ordinary conversation turn.
 //
-// It only recognises commands addressed to QANDEEL about its Memory — "what do you remember about me", "remember
+// It only recognises commands addressed to ANDEEL about its Memory — "what do you remember about me", "remember
 // that…", "I don't … anymore, I …" (a correction, which is only a command when it names something remembered),
 // "forget…", "don't rely on…". Idioms that merely look similar are left alone: a bare «انسى» / «انساها» / "forget it"
 // means "never mind", "don't rely on me" is about the user, and a verb reported in someone else's speech is not a cue.
@@ -158,7 +158,7 @@ const CORRECT_AR = /^(?:(?:لا|لأ|على\s+فكرة|غيرت\s+(?:رأيي|ر
 const CORRECT_EN_DO = /^(?:(?:no|actually|that'?s\s+(?:wrong|not\s+right|not\s+true)|correction)[,.:]?\s+)?i\s+(?:don'?t|do\s+not|no\s+longer|didn'?t)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but|\s+—|\s+-)\s*(?:(?:now|actually|but)[,]?\s+)?i\s+(.+)$/iu;
 const CORRECT_EN_BE = /^(?:(?:no|actually|that'?s\s+(?:wrong|not\s+right|not\s+true)|correction)[,.:]?\s+)?i(?:'m|\s+am)\s+(?:not|no\s+longer)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but)\s*(?:(?:now|actually)[,]?\s+)?i(?:'m|\s+am)\s+(.+)$/iu;
 
-/** Nothing QANDEEL should keep as "remembered" is phrased as a question, and no question answers a clarification. */
+/** Nothing ANDEEL should keep as "remembered" is phrased as a question, and no question answers a clarification. */
 const QUESTION = /[؟?]/u;
 
 export function interpretMemoryControl(content: string): MemoryControlIntent | null {

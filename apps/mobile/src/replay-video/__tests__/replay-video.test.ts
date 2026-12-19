@@ -316,7 +316,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     expect(h.cancel).toHaveBeenCalled();
   });
 
-  // REPLAY-RECOVERY-01 (HONOR, call 2 of QANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a video made from one Replay,
+  // REPLAY-RECOVERY-01 (HONOR, call 2 of ANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a video made from one Replay,
   // its sheet left open when Back closed the player, was drawn over the next Replay opened, and its controls took that
   // player's taps. A video belongs to the version it is made from: closing keeps it, another version ends it.
   it('a video belongs to its version: closing the player keeps it; showing another version ends it, silently', async () => {

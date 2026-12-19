@@ -155,7 +155,7 @@ function noPrerequisiteViolations(world) {
 function providerPriorityViolations(world) {
   const out = [];
   const code = ts(world.reasoning);
-  // INTEL-TM-01 (0151) re-anchor: the same three groups in the same order, now over `reliable` — the current items QANDEEL
+  // INTEL-TM-01 (0151) re-anchor: the same three groups in the same order, now over `reliable` — the current items ANDEEL
   // may still rely on (a withheld item is never offered, focused or contested-first).
   if (!/const ordered = \[\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id === discussedId\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && underReview\.has\(id\)\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && !underReview\.has\(id\)\),\n\s+\];/u.test(code)) out.push('contests have no priority over ordinary items (20)');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05; the Product Owner's Corrective Execution

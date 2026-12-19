@@ -134,7 +134,7 @@ describe('Slice A (D-3 / D-4) — the Personal PEEK names the Thread from the wi
 
     await act(async () => { fireEvent.press(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:name-edit`, hidden)); });
     const field = view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:name-field`, hidden);
-    // The grounding wording is Qandeel's reading of the person's words, not a name they chose: the field starts empty.
+    // The grounding wording is Andeel's reading of the person's words, not a name they chose: the field starts empty.
     expect(field.props.value).toBe('');
     expect(field.props.maxLength).toBe(60);
     await act(async () => { fireEvent.changeText(field, '  My manager  '); });

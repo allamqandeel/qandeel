@@ -7,7 +7,7 @@ import type { RefusalReason, ServerMessage } from './live-call.protocol';
  *
  * CP1 bound the null sink below: it kept nothing and sent nothing anywhere. CP2 binds the call turn engine
  * (`voice/call-turn/`) here when a realtime recognizer and the conversation are composed: endpointing, the committed user
- * turn, QANDEEL's spoken reply (REPLY_AUDIO) and the playout truth. This directory stays provider-free: the engine reaches
+ * turn, ANDEEL's spoken reply (REPLY_AUDIO) and the playout truth. This directory stays provider-free: the engine reaches
  * the socket, the tracks and the connection's identity only through the channel below.
  */
 export const LIVE_CALL_SPEECH_SINK = Symbol('LIVE_CALL_SPEECH_SINK');
@@ -29,7 +29,7 @@ export interface LiveCallTurnChannel {
   /** RECOVERY-01 Task 11: the protocol version this connection negotiated at its upgrade (1 – 4); absent: 1. */
   readonly protocolVersion?: number;
   /**
-   * CTKL-01 (D-CTKL-05): the person's validated IANA zone from the upgrade's `X-Qandeel-Time-Zone` header, or absent (the
+   * CTKL-01 (D-CTKL-05): the person's validated IANA zone from the upgrade's `X-Andeel-Time-Zone` header, or absent (the
    * call's grounded reading context is then read in UTC). Never logged.
    */
   readonly timeZone?: string;
@@ -39,14 +39,14 @@ export interface LiveCallTurnChannel {
   latestCaptureMs(): number;
   /** Writes what the USER track has taken and answers its durable end; null when the track can no longer be written. */
   settleUserTrack(): Promise<number | null>;
-  /** The QANDEEL track's accepted end (the next confirmed packet's clock instant). */
-  qandeelEndMs(): number;
-  /** A NOT_SPEAKING gap on the QANDEEL track up to `endMs`. */
-  qandeelSilence(endMs: number): void;
-  /** One confirmed reply packet on the QANDEEL track at `clockMs` (contiguous with what it holds). */
-  qandeelAppend(packet: Buffer, clockMs: number): void;
-  /** Writes what the QANDEEL track has taken and answers its durable end; null when it can no longer be written. */
-  settleQandeelTrack(): Promise<number | null>;
+  /** The ANDEEL track's accepted end (the next confirmed packet's clock instant). */
+  andeelEndMs(): number;
+  /** A NOT_SPEAKING gap on the ANDEEL track up to `endMs`. */
+  andeelSilence(endMs: number): void;
+  /** One confirmed reply packet on the ANDEEL track at `clockMs` (contiguous with what it holds). */
+  andeelAppend(packet: Buffer, clockMs: number): void;
+  /** Writes what the ANDEEL track has taken and answers its durable end; null when it can no longer be written. */
+  settleAndeelTrack(): Promise<number | null>;
   send(message: ServerMessage): void;
   sendReplyAudio(packet: ReplyAudioPacket): void;
   /**
@@ -65,7 +65,7 @@ export interface LiveCallTurnChannel {
   conversationActivity?(): void;
   /**
    * ISR-01 G2 Closure §5 (the PO's Final Decisions, 2026-12-15): the call's speech recognizer failed and could not be
-   * recovered inside this connection within its bounded attempts. QANDEEL cannot understand the person, and the VAD is
+   * recovered inside this connection within its bounded attempts. ANDEEL cannot understand the person, and the VAD is
    * never a permanent substitute: the connection ends the call through its server end (reason FAILED). Synchronous, never
    * awaited; nothing is carried.
    */
@@ -91,7 +91,7 @@ export type LiveCallConversationState = 'ACTIVE' | 'HEARING' | 'QUIET';
  * ISR-01 DEC-20: what the connection knows that the stream does not, for the same reading. `muted`: the phone said MUTE, so
  * no uplink arrives (audio while muted is a violation) and nothing the person says can be heard. What waits only on the
  * person's uplink (an open utterance, words awaiting its commit silence, a reply held for a speech onset) cannot move on
- * while muted and is not activity (DEC-20: MUTE is not conversational activity). QANDEEL's own activity still is.
+ * while muted and is not activity (DEC-20: MUTE is not conversational activity). ANDEEL's own activity still is.
  */
 export interface LiveCallConversationReading {
   readonly muted?: boolean;
@@ -108,7 +108,7 @@ export interface LiveCallSpeechStream {
   push(pcm16k: Buffer, captureMs: number): void;
   /** A PLAYOUT confirmation of the reply `callTurnIndex` (CP2). */
   playout(input: { readonly callTurnIndex: number; readonly chunkSeq: number; readonly playedMs: number }): Promise<PlayoutVerdict>;
-  /** S8B-05 CP4 (P4): the person began to speak over QANDEEL's reply `callTurnIndex` at `captureMs` (the call's clock). */
+  /** S8B-05 CP4 (P4): the person began to speak over ANDEEL's reply `callTurnIndex` at `captureMs` (the call's clock). */
   bargeIn(input: { readonly callTurnIndex: number; readonly captureMs: number }): Promise<'APPLIED' | 'IGNORED'>;
   /** S8B-05 CP4 (D-05-07, P4): a message typed during the call; settles once its USER turn is committed, or refused. */
   textTurn(input: { readonly clientTurnId: string; readonly text: string }): Promise<TextTurnVerdict>;

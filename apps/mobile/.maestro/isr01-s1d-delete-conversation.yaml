@@ -4,47 +4,47 @@
 # open one offers no deletion): ask → the confirmation → Cancel sends nothing and the row stays → ask again → confirm →
 # the row leaves the list; the open conversation's row is still there (OPEN, its id) and offers no deletion.
 # Every testID is the app's own (ConversationCatalogSurface.tsx). Input: PREFIX, CONVERSATION, OPEN.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversations-entry"
+      id: "andeel-conversations-entry"
     timeout: 60000
 - tapOn:
-    id: "qandeel-conversations-entry"
+    id: "andeel-conversations-entry"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-catalog-title"
+      id: "andeel-conversation-catalog-title"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-conversation-delete-${OPEN}"
+    id: "andeel-conversation-delete-${OPEN}"
 - scrollUntilVisible:
     element:
-      id: "qandeel-conversation-delete-${CONVERSATION}"
+      id: "andeel-conversation-delete-${CONVERSATION}"
     direction: DOWN
     timeout: 15000
 - takeScreenshot: ${PREFIX}-01-catalog
 # Cancel: nothing is sent and the row stays.
 - tapOn:
-    id: "qandeel-conversation-delete-${CONVERSATION}"
+    id: "andeel-conversation-delete-${CONVERSATION}"
 - assertVisible:
-    id: "qandeel-conversation-delete-explanation"
+    id: "andeel-conversation-delete-explanation"
 - takeScreenshot: ${PREFIX}-02-confirmation
 - tapOn:
-    id: "qandeel-conversation-delete-cancel"
+    id: "andeel-conversation-delete-cancel"
 - assertNotVisible:
-    id: "qandeel-conversation-delete-explanation"
+    id: "andeel-conversation-delete-explanation"
 - assertVisible:
-    id: "qandeel-conversation-row-${CONVERSATION}"
+    id: "andeel-conversation-row-${CONVERSATION}"
 # Confirm: the row leaves the list.
 - tapOn:
-    id: "qandeel-conversation-delete-${CONVERSATION}"
+    id: "andeel-conversation-delete-${CONVERSATION}"
 - tapOn:
-    id: "qandeel-conversation-delete-confirm"
+    id: "andeel-conversation-delete-confirm"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-conversation-row-${CONVERSATION}"
+      id: "andeel-conversation-row-${CONVERSATION}"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-conversation-delete-failed"
+    id: "andeel-conversation-delete-failed"
 - takeScreenshot: ${PREFIX}-03-conversation-gone

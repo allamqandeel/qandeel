@@ -15,7 +15,7 @@
 //   - the S7-02 Product Copy Gate is CLOSED: the Product Owner approved every Arabic row word for word (2026-10-19), the
 //     approved Arabic is pinned here letter for letter, and no English row is promoted by that approval;
 //   - the record, the locators and the CI wiring exist.
-// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
 // Owner's D-01 / D-05 / D-07 and architectural clarification, principles 1, 3 and 5): the entry no longer saves a draft.
 // Its ONE command is the open act (`POST /replay/open`), which opens a finalized version at once; the draft and revision
 // routes are retired. Previous pins: the client calls the capability, the list, one Replay, create and revise a draft, and
@@ -98,8 +98,8 @@ const shipped = () => ({
   depth: read('apps/mobile/src/integration/composition/DepthComposition.tsx'),
   copy: read(`${ENTRY}/copy.ts`),
   record: read(RECORD),
-  state: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-  map: readIfPresent('QANDEEL_PROJECT_MAP.md'),
+  state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+  map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
   pkg: read('package.json'),
   workflow: read('.github/workflows/api-ci.yml'),
 });
@@ -136,7 +136,7 @@ const DETECTORS = {
     // While a selection mode is on, the composer is not drawn, and its words are never written by the mode.
     // S8B-03 RE-ANCHOR: the composer's place may also hold the composition's own line (a Voice Note being recorded), but the
     // selection is decided FIRST — while a selection mode is on, neither the composer nor that line is drawn.
-    if (!/\{selection !== null \? null : (?:composerOverride !== null \? \(\n\s*<View\n\s*testID="qandeel-conversation-composer-override"[\s\S]*?\) : )?\(\n\s*<View\n\s*testID="qandeel-conversation-composer"\n/u.test(surface)) out.push('the selection bar stands where the composer is');
+    if (!/\{selection !== null \? null : (?:composerOverride !== null \? \(\n\s*<View\n\s*testID="andeel-conversation-composer-override"[\s\S]*?\) : )?\(\n\s*<View\n\s*testID="andeel-conversation-composer"\n/u.test(surface)) out.push('the selection bar stands where the composer is');
     if (/selection[^\n]*setDraft|setDraft[^\n]*selection/u.test(surface)) out.push('the selection never writes the composer');
     return out;
   },
@@ -247,7 +247,7 @@ const DETECTORS = {
       if (!w.record.includes(text)) out.push(`the record carries ${text}`);
     }
     if (!/\*\*Task:\*\* S7-02/u.test(w.record)) out.push('the record carries its lifecycle banner');
-    for (const [name, text] of [['QANDEEL_CURRENT_STATE.md', w.state], ['QANDEEL_PROJECT_MAP.md', w.map]]) {
+    for (const [name, text] of [['ANDEEL_CURRENT_STATE.md', w.state], ['ANDEEL_PROJECT_MAP.md', w.map]]) {
       if (text === null) continue;
       if (!text.includes(RECORD)) out.push(`${name} points to the S7-02 record`);
       if (!/S7-01[^\n]*MERGED[^\n]*#347|#347[^\n]*S7-01[^\n]*MERGED|S7-01[^\n]*#347[^\n]*c152cb4b/u.test(text)) out.push(`${name} records S7-01 merged via #347`);

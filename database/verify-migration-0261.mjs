@@ -29,8 +29,8 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import {
   VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256,
   VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256,
-} from './qandeel-voice-0188-anchor.mjs';
-import { VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256 } from './qandeel-voice-0187-anchor.mjs';
+} from './andeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256 } from './andeel-voice-0187-anchor.mjs';
 
 export const MIGRATION_0261 = '0261_intel_semantic_review_01_voice_consent_v5_v1.sql';
 const V1_AR_SHA256 = '1c2f6a050372da5175a918d040c1259031df798beff5eacfd2a947f3dc4d3f3d';

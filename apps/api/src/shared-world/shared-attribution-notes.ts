@@ -15,7 +15,7 @@
 //
 // Pure; no I/O. Logs and keeps nothing.
 
-import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import { UNNAMED_PARTICIPANT, separatedSharedContext, sharedConversationLabels } from './shared-conversation-model-input';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -129,14 +129,14 @@ export interface WindowMessage {
   readonly index: number;
   readonly messageRef: string;
   readonly producer: 'HUMAN' | 'QANDEEL';
-  /** CP1's trusted request-local author token on a person's message; null on QANDEEL's. */
+  /** CP1's trusted request-local author token on a person's message; null on ANDEEL's. */
   readonly speakerRef: string | null;
   /**
-   * The CP1 label the model sees (Name, `A participant`, or with ` (n)` on a collision); null on QANDEEL's. The notes
+   * The CP1 label the model sees (Name, `A participant`, or with ` (n)` on a collision); null on ANDEEL's. The notes
    * repeat it, so it is escaped as participant words are: a Name can never open a note line or close the container.
    */
   readonly label: string | null;
-  /** The visible Name without any ` (n)`; null on QANDEEL's. */
+  /** The visible Name without any ` (n)`; null on ANDEEL's. */
   readonly baseName: string | null;
   readonly text: string;
 }

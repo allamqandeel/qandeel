@@ -36,9 +36,9 @@ import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
 import { MIGRATION_0186, SUBSTITUTIONS, substitutedStatement, writtenHeader } from './voice-notes-0186-substitutions.mjs';
 import { captureSourceOrderApplied, SUCCESSOR_OF_0186, substitutedBody0223 } from './ctkl-01-0223-substitutions.mjs';
 import {
-  qandeelVoiceApplied, VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256,
-} from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, voiceConsentV5Applied } from './qandeel-voice-0188-anchor.mjs';
+  andeelVoiceApplied, VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256,
+} from './andeel-voice-0187-anchor.mjs';
+import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, voiceConsentV5Applied } from './andeel-voice-0188-anchor.mjs';
 import { liveCallApplied } from './live-call-0189-anchor.mjs';
 import { bodyHolderOf, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
@@ -389,7 +389,7 @@ async function verifyCatalogue(report) {
     // S8B-04 re-anchor (migration 0187): plus 0187's six internals (verify-migration-0187 proves their shape).
     const [{ n }] = await rows("SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'voice_private'");
     // S8B-04 CP2 re-anchor (migration 0188): plus 0188's four internals (verify-migration-0188 proves their shape).
-    const voiceApplied = await qandeelVoiceApplied(rows);
+    const voiceApplied = await andeelVoiceApplied(rows);
     // S8B-05 CP1 re-anchor (migration 0189): plus 0189's ten internals (verify-migration-0189 proves their shape).
     // S8B-05 CP2 re-anchor (migration 0190): plus 0190's six internals (verify-migration-0190 proves their shape).
     const expected = 28 + (voiceApplied ? 6 : 0) + (await fastVoiceApplied(rows) ? 4 : 0) + (await liveCallApplied(rows) ? 10 : 0)
@@ -427,7 +427,7 @@ async function verifyCatalogue(report) {
     assert.deepEqual(scopes, SCOPES.map((s) => ({ capability_scope: s, feature_flag_state: 'DISABLED', launch_requirements_state: 'UNSATISFIED' })));
     // S8B-04 re-anchor (migration 0187): 0187 installs VOICE_RECORDING_V2 (K-01 ... K-15) as current; this text stays,
     // word for word, as history. verify-migration-0187 and 0187's guard G2 pin V2's digests.
-    const voiceApplied = await qandeelVoiceApplied(rows);
+    const voiceApplied = await andeelVoiceApplied(rows);
     // S8B-04 CP2 re-anchor (migration 0188): 0188 installs VOICE_RECORDING_V3 as current; V1 and V2 stay, word for word,
     // as history. verify-migration-0188 and 0188's deploy guard pin all three digests.
     const fastApplied = await fastVoiceApplied(rows);
@@ -1327,7 +1327,7 @@ runVerifier('0186', async (setStage) => {
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '120s'");
   const report = createScenarioReport('0186', { query: q, restore: () => owner() });
-  if (await qandeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
+  if (await andeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
   if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
   // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
   if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;

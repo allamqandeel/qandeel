@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 
 /** Stable technical identifiers used by the component test and the Maestro boot smoke. */
-export const FOUNDATION_SHELL_TEST_ID = 'qandeel-foundation-shell';
+export const FOUNDATION_SHELL_TEST_ID = 'andeel-foundation-shell';
 export const FOUNDATION_SHELL_TITLE = 'QANDEEL';
 export const FOUNDATION_SHELL_STATUS = 'T-01 foundation shell';
 

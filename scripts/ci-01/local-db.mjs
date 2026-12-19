@@ -10,8 +10,8 @@
 //                                                     default to a scratch path, never the committed results directory)
 //
 // Configuration (harness only — never a connection to anything that already exists):
-//   QANDEEL_CI01_PG_BIN   directory holding initdb / pg_ctl / postgres of PostgreSQL 17 (required)
-//   QANDEEL_CI01_ONLY     optional scenario filter forwarded to the driver
+//   ANDEEL_CI01_PG_BIN   directory holding initdb / pg_ctl / postgres of PostgreSQL 17 (required)
+//   ANDEEL_CI01_ONLY     optional scenario filter forwarded to the driver
 //
 // Isolation rules enforced here, by code:
 //   * inherited PG* / DATABASE_URL / SUPABASE_* / provider / proxy variables are deleted before anything
@@ -36,9 +36,9 @@ import pg from 'pg';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-const HARNESS = 'qandeel-ci-01-synthetic-intelligence-reality-baseline';
-const MARKER_FILE = 'QANDEEL_CI01_HARNESS_MARKER.json';
-const TMP_PREFIX = 'qandeel-ci01-';
+const HARNESS = 'andeel-ci-01-synthetic-intelligence-reality-baseline';
+const MARKER_FILE = 'ANDEEL_CI01_HARNESS_MARKER.json';
+const TMP_PREFIX = 'andeel-ci01-';
 const USER = 'postgres';
 
 // ---------------------------------------------------------------------------------------------
@@ -49,14 +49,14 @@ const scrubbedInheritedEnvNames = Object.keys(process.env).filter((name) => SCRU
 for (const name of scrubbedInheritedEnvNames) delete process.env[name];
 
 class StopError extends Error {
-  constructor(message) { super(`QANDEEL_CI01_STOP: ${message}`); }
+  constructor(message) { super(`ANDEEL_CI01_STOP: ${message}`); }
 }
 const log = (line) => console.log(`[ci-01 local-db] ${line}`);
 const normalizePath = (p) => resolve(p).replaceAll('\\', '/').replace(/\/+$/u, '').toLowerCase();
 
 function pgBinDirectory() {
-  const dir = process.env.QANDEEL_CI01_PG_BIN;
-  if (!dir) throw new StopError('QANDEEL_CI01_PG_BIN is not set (directory with initdb / pg_ctl / postgres of PostgreSQL 17)');
+  const dir = process.env.ANDEEL_CI01_PG_BIN;
+  if (!dir) throw new StopError('ANDEEL_CI01_PG_BIN is not set (directory with initdb / pg_ctl / postgres of PostgreSQL 17)');
   const exe = (name) => join(dir, process.platform === 'win32' ? `${name}.exe` : name);
   for (const tool of ['initdb', 'pg_ctl', 'postgres']) {
     if (!existsSync(exe(tool))) throw new StopError(`${exe(tool)} not found`);
@@ -289,11 +289,11 @@ function drive(state, contextFile, resultsPath) {
   const env = Object.fromEntries(KEEP.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
   Object.assign(env, {
     TS_NODE_TRANSPILE_ONLY: 'true',
-    QANDEEL_CI01_DB_HOST: '127.0.0.1', QANDEEL_CI01_DB_PORT: String(state.port), QANDEEL_CI01_DB_NAME: state.database,
-    QANDEEL_CI01_DB_USER: USER, QANDEEL_CI01_DB_PASSWORD: state.password, QANDEEL_CI01_DATA_DIR: state.dataDir, QANDEEL_CI01_NONCE: state.nonce,
-    QANDEEL_CI01_CREATED_BY_PID: String(state.createdByPid), QANDEEL_CI01_CONTEXT_FILE: contextFile, QANDEEL_CI01_RESULTS_PATH: resultsPath,
-    QANDEEL_CI01_FIXTURES_DIR: join(HERE, 'fixtures'),
-    ...(process.env.QANDEEL_CI01_ONLY ? { QANDEEL_CI01_ONLY: process.env.QANDEEL_CI01_ONLY } : {}),
+    ANDEEL_CI01_DB_HOST: '127.0.0.1', ANDEEL_CI01_DB_PORT: String(state.port), ANDEEL_CI01_DB_NAME: state.database,
+    ANDEEL_CI01_DB_USER: USER, ANDEEL_CI01_DB_PASSWORD: state.password, ANDEEL_CI01_DATA_DIR: state.dataDir, ANDEEL_CI01_NONCE: state.nonce,
+    ANDEEL_CI01_CREATED_BY_PID: String(state.createdByPid), ANDEEL_CI01_CONTEXT_FILE: contextFile, ANDEEL_CI01_RESULTS_PATH: resultsPath,
+    ANDEEL_CI01_FIXTURES_DIR: join(HERE, 'fixtures'),
+    ...(process.env.ANDEEL_CI01_ONLY ? { ANDEEL_CI01_ONLY: process.env.ANDEEL_CI01_ONLY } : {}),
   });
   log('driving scripts/ci-01/intelligence-reality.ts (network guard preloaded)');
   const child = spawnSync(process.execPath, [
@@ -348,6 +348,6 @@ try {
     process.exit(2);
   }
 } catch (error) {
-  console.error(error instanceof StopError ? error.message : `QANDEEL_CI01_FATAL: ${error.stack ?? error}`);
+  console.error(error instanceof StopError ? error.message : `ANDEEL_CI01_FATAL: ${error.stack ?? error}`);
   process.exit(1);
 }

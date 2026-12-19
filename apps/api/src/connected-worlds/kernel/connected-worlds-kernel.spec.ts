@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConsentPrincipal, HumanApproval, HumanPrincipal } from './principal.types';
-import { QANDEEL_SYSTEM_ACTOR } from './principal.types';
+import { ANDEEL_SYSTEM_ACTOR } from './principal.types';
 import { ARCHITECTURE_CLASSES, NON_WORLD_KINDS, WORLD_TYPES } from './world.types';
 import type { WorldType } from './world.types';
 import { SHARED_WORLD_LEGAL_STATES } from './shared-world.types';
@@ -99,31 +99,31 @@ describe('Connected Worlds kernel - world taxonomy (task §5-§6)', () => {
   });
 });
 
-describe('Connected Worlds kernel - QANDEEL actor boundary (task §7)', () => {
-  it('lets QANDEEL satisfy neither the human predicate nor a human consent / ownership position', () => {
+describe('Connected Worlds kernel - ANDEEL actor boundary (task §7)', () => {
+  it('lets ANDEEL satisfy neither the human predicate nor a human consent / ownership position', () => {
     expect(isHumanPrincipal(MOHAMED)).toBe(true);
-    expect(isHumanPrincipal(QANDEEL_SYSTEM_ACTOR)).toBe(false);
+    expect(isHumanPrincipal(ANDEEL_SYSTEM_ACTOR)).toBe(false);
     expect(isHumanPrincipal({ kind: 'HUMAN', humanId: '   ' })).toBe(false);
     expect(requireHumanPrincipal(HADIR, 'owner')).toEqual(HADIR);
-    expect(() => requireHumanPrincipal(QANDEEL_SYSTEM_ACTOR, 'consent principal')).toThrow(TypeError);
+    expect(() => requireHumanPrincipal(ANDEEL_SYSTEM_ACTOR, 'consent principal')).toThrow(TypeError);
     // @ts-expect-error a required human approval cannot be given by the system actor.
-    const approval: HumanApproval = { kind: 'HUMAN_APPROVAL', approvedBy: QANDEEL_SYSTEM_ACTOR };
+    const approval: HumanApproval = { kind: 'HUMAN_APPROVAL', approvedBy: ANDEEL_SYSTEM_ACTOR };
     expect(isHumanPrincipal(approval.approvedBy)).toBe(false);
   });
 
-  it('fails a Shared birth closed when QANDEEL is offered as participant or acceptor', () => {
-    const qandeelAsParticipant = { ...standardBirth(), participantsAtBirth: [MOHAMED, QANDEEL_SYSTEM_ACTOR as unknown as HumanPrincipal] };
-    expect(rejectionOf(qandeelAsParticipant)).toBe('NON_HUMAN_PARTICIPANT');
-    const qandeelAsAcceptor: SharedWorldBirthRequest = {
+  it('fails a Shared birth closed when ANDEEL is offered as participant or acceptor', () => {
+    const andeelAsParticipant = { ...standardBirth(), participantsAtBirth: [MOHAMED, ANDEEL_SYSTEM_ACTOR as unknown as HumanPrincipal] };
+    expect(rejectionOf(andeelAsParticipant)).toBe('NON_HUMAN_PARTICIPANT');
+    const andeelAsAcceptor: SharedWorldBirthRequest = {
       ...standardBirth(),
-      event: { basis: 'ACCEPTED_INVITATION', invitation: invitation(MOHAMED, HADIR), acceptance: accepted(QANDEEL_SYSTEM_ACTOR as unknown as ConsentPrincipal) },
+      event: { basis: 'ACCEPTED_INVITATION', invitation: invitation(MOHAMED, HADIR), acceptance: accepted(ANDEEL_SYSTEM_ACTOR as unknown as ConsentPrincipal) },
     };
-    expect(rejectionOf(qandeelAsAcceptor)).toBe('NON_HUMAN_ACCEPTOR');
-    const qandeelAsTarget: SharedWorldBirthRequest = {
+    expect(rejectionOf(andeelAsAcceptor)).toBe('NON_HUMAN_ACCEPTOR');
+    const andeelAsTarget: SharedWorldBirthRequest = {
       ...standardBirth(),
-      event: { basis: 'ACCEPTED_INVITATION', invitation: invitation(MOHAMED, QANDEEL_SYSTEM_ACTOR as unknown as HumanPrincipal), acceptance: accepted(HADIR) },
+      event: { basis: 'ACCEPTED_INVITATION', invitation: invitation(MOHAMED, ANDEEL_SYSTEM_ACTOR as unknown as HumanPrincipal), acceptance: accepted(HADIR) },
     };
-    expect(rejectionOf(qandeelAsTarget)).toBe('NON_HUMAN_PARTICIPANT');
+    expect(rejectionOf(andeelAsTarget)).toBe('NON_HUMAN_PARTICIPANT');
   });
 });
 
@@ -266,7 +266,7 @@ describe('Connected Worlds kernel - membership vs historical access (task §10)'
     expect(validateMembershipEpisodes([rejoin, episode(OMAR, '2026-04-01T00:00:00Z', null)])).toEqual({ valid: false, rejection: 'MULTIPLE_OPEN_EPISODES' });
     expect(validateMembershipEpisodes([episode(OMAR, '2026-02-01T00:00:00Z', '2026-01-01T00:00:00Z')])).toEqual({ valid: false, rejection: 'ENDED_BEFORE_JOINED' });
     expect(validateMembershipEpisodes([episode(OMAR, 'yesterday', null)])).toEqual({ valid: false, rejection: 'UNPARSEABLE_TIMESTAMP' });
-    expect(validateMembershipEpisodes([episode(QANDEEL_SYSTEM_ACTOR as unknown as HumanPrincipal, '2026-01-01T00:00:00Z', null)])).toEqual({ valid: false, rejection: 'NON_HUMAN_MEMBER' });
+    expect(validateMembershipEpisodes([episode(ANDEEL_SYSTEM_ACTOR as unknown as HumanPrincipal, '2026-01-01T00:00:00Z', null)])).toEqual({ valid: false, rejection: 'NON_HUMAN_MEMBER' });
     expect(validateMembershipEpisodes([null as never])).toEqual({ valid: false, rejection: 'MALFORMED_EPISODE' });
     expect(validateMembershipEpisodes([{ kind: 'HISTORY_ACCESS_GRANT' } as never])).toEqual({ valid: false, rejection: 'MALFORMED_EPISODE' });
     expect(validateMembershipEpisodes('none' as never)).toEqual({ valid: false, rejection: 'MALFORMED_EPISODE' });
@@ -328,10 +328,10 @@ describe('Connected Worlds kernel - Context Admission (task §13)', () => {
     expect(validateContextAdmission(publicAdmission).valid).toBe(false);
   });
 
-  it('validates the two supported scopes and fails closed on a QANDEEL owner, a missing target or a foreign purpose', () => {
+  it('validates the two supported scopes and fails closed on an ANDEEL owner, a missing target or a foreign purpose', () => {
     expect(validateContextAdmission(sharedCandidate, sharedWorld)).toEqual({ valid: true, admission: sharedAdmission });
     expect(validateContextAdmission(matchingCandidate)).toEqual({ valid: true, admission: matchingAdmission });
-    expect(validateContextAdmission({ ...sharedCandidate, owner: QANDEEL_SYSTEM_ACTOR }, sharedWorld)).toEqual({ valid: false, rejection: 'NON_HUMAN_OWNER' });
+    expect(validateContextAdmission({ ...sharedCandidate, owner: ANDEEL_SYSTEM_ACTOR }, sharedWorld)).toEqual({ valid: false, rejection: 'NON_HUMAN_OWNER' });
     expect(validateContextAdmission(sharedCandidate)).toEqual({ valid: false, rejection: 'MISSING_TARGET_WORLD' });
     expect(validateContextAdmission({ ...sharedCandidate, purpose: 'MATCHING_CAPABILITY' }, sharedWorld)).toEqual({ valid: false, rejection: 'PURPOSE_SCOPE_MISMATCH' });
     expect(validateContextAdmission({ ...matchingCandidate, purpose: 'SHARED_REASONING' })).toEqual({ valid: false, rejection: 'PURPOSE_SCOPE_MISMATCH' });
@@ -410,7 +410,7 @@ describe('Connected Worlds kernel - domain closure (task §2-§4, §13)', () => 
       // principal.types.ts is the root of the kernel and imports nothing; every other file imports a sibling.
       if (file !== 'principal.types.ts') expect(imports.length).toBeGreaterThan(0);
       // Sibling files only: no `../` reach into human-model, conversation, model-router or any
-      // other Personal module, no package import, no Nest decorator, no `@qandeel/runtime`.
+      // other Personal module, no package import, no Nest decorator, no `@andeel/runtime`.
       for (const specifier of imports) expect(specifier).toMatch(/^\.\/[a-z-]+(\.types)?$/u);
       expect(source).not.toMatch(/\brequire\(/u);
       expect(source).not.toMatch(/^import\b[^;]*?\bfrom '(?!\.\/)/mu);

@@ -1,6 +1,6 @@
 // S8B-07 CP1-B step 3 — the Replay Media Service, proven over real HTTP with the COMPILED module, against a disposable
 // PostgreSQL 17 (migration 0196 applied), the pinned ffmpeg 9.0.2 (the shipped worker makes every file the service reads)
-// and a store: in memory, or the S3 adapter against rclone in CI (REPLAY_PROOF_STORE=s3 with the QANDEEL_MEDIA_S3_*
+// and a store: in memory, or the S3 adapter against rclone in CI (REPLAY_PROOF_STORE=s3 with the ANDEEL_MEDIA_S3_*
 // loopback values).
 //
 // The service is the shipped ReplayMediaServiceModule. Only its edges are replaced: the database is the Replay role's own
@@ -174,13 +174,13 @@ async function createProofStore() {
     removeAny = async (key) => { objects.delete(key); };
   } else {
     inner = new S3TransientAudioStore(process.env);
-    assert.ok(inner.isConfigured(), 'the S3 proof store is configured (QANDEEL_MEDIA_S3_* loopback values)');
+    assert.ok(inner.isConfigured(), 'the S3 proof store is configured (ANDEEL_MEDIA_S3_* loopback values)');
     const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
     const client = new S3Client({
-      endpoint: process.env.QANDEEL_MEDIA_S3_ENDPOINT, region: process.env.QANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
-      credentials: { accessKeyId: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
+      endpoint: process.env.ANDEEL_MEDIA_S3_ENDPOINT, region: process.env.ANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
+      credentials: { accessKeyId: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
     });
-    const Bucket = process.env.QANDEEL_MEDIA_S3_BUCKET;
+    const Bucket = process.env.ANDEEL_MEDIA_S3_BUCKET;
     putSource = async (key, bytes) => {
       await client.send(new PutObjectCommand({ Bucket, Key: key, Body: bytes, ContentLength: bytes.length }));
     };
@@ -296,7 +296,7 @@ async function newSession(user) {
   forbidden.add(id);
   return id;
 }
-/** A sealed call recording: `minutes` USER-track segments of the call writer's real Ogg Opus, nothing on the QANDEEL track. */
+/** A sealed call recording: `minutes` USER-track segments of the call writer's real Ogg Opus, nothing on the ANDEEL track. */
 async function realCall(ps, user, session, minutes) {
   const id = randomUUID();
   const [{ t }] = await rows('SELECT clock_timestamp()::text AS t');
@@ -413,8 +413,8 @@ async function captured(fn) {
 let links = 0;
 function newLinkPath() {
   links += 1;
-  return process.platform === 'win32' ? `\\\\.\\pipe\\qandeel-prove-0196-${process.pid}-${links}`
-    : join(tmpdir(), `qandeel-prove-0196-${process.pid}-${links}.sock`);
+  return process.platform === 'win32' ? `\\\\.\\pipe\\andeel-prove-0196-${process.pid}-${links}`
+    : join(tmpdir(), `andeel-prove-0196-${process.pid}-${links}.sock`);
 }
 async function listenLink(onSocket, path = newLinkPath()) {
   const sockets = new Set();
@@ -589,11 +589,11 @@ async function s01Startup(report, env) {
       assert.doesNotMatch(text, /postgres(?:ql)?:\/\/|password|secret|https?:\/\//iu, 'the refusal prints no URL or secret');
       assert.doesNotMatch(text, UUID, 'the refusal prints no id');
     };
-    await refuses({ QANDEEL_COMPUTE_ROLE: '' }, /runs only as REPLAY_MEDIA/u);
-    await refuses({ QANDEEL_COMPUTE_ROLE: 'API' }, /runs only as REPLAY_MEDIA/u);
-    await refuses({ QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' }, /runs only as REPLAY_MEDIA/u);
-    await refuses({ QANDEEL_REPLAY_PLACEMENT: 'NONE' }, /REPLAY_PLACEMENT=REPLAY_POOL/u);
-    for (const placement of ['DEDICATED', 'SHARED', 'API_HOST']) await refuses({ QANDEEL_REPLAY_PLACEMENT: placement }, /no same-host placement/u);
+    await refuses({ ANDEEL_COMPUTE_ROLE: '' }, /runs only as REPLAY_MEDIA/u);
+    await refuses({ ANDEEL_COMPUTE_ROLE: 'API' }, /runs only as REPLAY_MEDIA/u);
+    await refuses({ ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' }, /runs only as REPLAY_MEDIA/u);
+    await refuses({ ANDEEL_REPLAY_PLACEMENT: 'NONE' }, /REPLAY_PLACEMENT=REPLAY_POOL/u);
+    for (const placement of ['DEDICATED', 'SHARED', 'API_HOST']) await refuses({ ANDEEL_REPLAY_PLACEMENT: placement }, /no same-host placement/u);
     await refuses({ REPLAY_MEDIA_DATABASE_URL: process.env.DATABASE_URL }, /connects only as qandeel_replay_media/u);
     const roleOption = new URL(process.env.DATABASE_URL);
     roleOption.searchParams.set('options', `-c role=${POOL}`);
@@ -1091,7 +1091,7 @@ runVerifier('prove-0196-media-service', async (setStage) => {
   const gateway = await startGateway();
   process.env.SUPABASE_URL = `http://127.0.0.1:${gateway.address().port}`;
   process.env.SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE;
-  const scratchRoot = mkdtempSync(join(tmpdir(), 'qandeel-replay-scratch-'));
+  const scratchRoot = mkdtempSync(join(tmpdir(), 'andeel-replay-scratch-'));
   const worker = new MediaWorkerService(new TransientMediaRepository(db), ps.store, BIN,
     { concurrency: 1, pollMs: 1000, scratchRoot, instanceId: randomUUID() });
   const drain = async () => {
@@ -1105,14 +1105,14 @@ runVerifier('prove-0196-media-service', async (setStage) => {
   const freePort = await new Promise((done) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
   const childEnv = {
     PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOME: process.env.HOME,
-    NODE_ENV: 'test', PORT: String(freePort), QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL',
+    NODE_ENV: 'test', PORT: String(freePort), ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL',
     REPLAY_MEDIA_DATABASE_URL: replayUrl, REPLAY_MEDIA_DB_POOL_MAX: '2',
     SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE,
-    QANDEEL_MEDIA_S3_ENDPOINT: process.env.QANDEEL_MEDIA_S3_ENDPOINT ?? 'http://127.0.0.1:9',
-    QANDEEL_MEDIA_S3_REGION: process.env.QANDEEL_MEDIA_S3_REGION ?? 'us-east-1',
-    QANDEEL_MEDIA_S3_BUCKET: process.env.QANDEEL_MEDIA_S3_BUCKET ?? 'qandeel-media',
-    QANDEEL_MEDIA_S3_ACCESS_KEY_ID: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID ?? 'proof-only',
-    QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY ?? 'proof-only-throwaway',
+    ANDEEL_MEDIA_S3_ENDPOINT: process.env.ANDEEL_MEDIA_S3_ENDPOINT ?? 'http://127.0.0.1:9',
+    ANDEEL_MEDIA_S3_REGION: process.env.ANDEEL_MEDIA_S3_REGION ?? 'us-east-1',
+    ANDEEL_MEDIA_S3_BUCKET: process.env.ANDEEL_MEDIA_S3_BUCKET ?? 'andeel-media',
+    ANDEEL_MEDIA_S3_ACCESS_KEY_ID: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID ?? 'proof-only',
+    ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY ?? 'proof-only-throwaway',
   };
   const ctx = { ps, replayUrl };
   const run = (fn) => captured(fn);

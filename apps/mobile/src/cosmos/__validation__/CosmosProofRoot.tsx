@@ -279,7 +279,7 @@ function CosmosProof() {
     cycling.current = false;
   }, []);
 
-  // ── deep links, so adb can drive the proof (scheme `qandeel-cosmos-proof://`) ────────────────────────────────────
+  // ── deep links, so adb can drive the proof (scheme `andeel-cosmos-proof://`) ────────────────────────────────────
   const follow = useCallback((link: ProofLink | null) => {
     if (link === null) return;
     if (link.kind === 'world') switchWorld(link.world);

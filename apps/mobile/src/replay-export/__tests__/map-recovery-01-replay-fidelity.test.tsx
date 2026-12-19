@@ -9,7 +9,7 @@
 // plan, `replayFramePlan`, and both renderers — the app's element tree (`replayCosmosFrame`) and the export's executor
 // (`drawReplayWireFrame`) — on CanvasKit at the video's 720 × 1280. It checks, at many positions of each video:
 //  - every moment draws exactly the knowledge of the analysis it shows (OWN / HELD / ABSENT), never a later one;
-//  - every topic known then is on the stage, and its name — QANDEEL's, the person's alias after the rename, never before —
+//  - every topic known then is on the stage, and its name — ANDEEL's, the person's alias after the rename, never before —
 //    is the label the frame actually draws inside the frame;
 //  - the player's frame and the video's frame are the same pixels (player / export parity), at positions reached by seek;
 //  - the source plays first: no moment's analysis is drawn before that moment's own window begins.
@@ -88,7 +88,7 @@ beforeAll(async () => {
   if (atlas === null) throw new Error('no atlas');
   images = { deep: solid(10, 14, 40), gas: solid(30, 12, 50), veil: solid(6, 8, 10), atlas };
   fonts = Skia.TypefaceFontProvider.Make();
-  for (const [file, family] of [['Estedad-Medium.ttf', 'QandeelEstedad-Medium'], ['Estedad-Regular.ttf', 'QandeelEstedad-Regular']] as const) {
+  for (const [file, family] of [['Estedad-Medium.ttf', 'AndeelEstedad-Medium'], ['Estedad-Regular.ttf', 'AndeelEstedad-Regular']] as const) {
     const face = Skia.Typeface.MakeFreeTypeFaceFromData(Skia.Data.fromBytes(new Uint8Array(readFileSync(join(FONTS, file)))));
     if (face === null) throw new Error(`no ${file}`);
     fonts.registerFont(face, family);

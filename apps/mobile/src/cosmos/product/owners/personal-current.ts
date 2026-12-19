@@ -13,7 +13,7 @@
  * the Session-bound Personal map centres it (contract §18), through the field owner's `centring` option; without a target,
  * or without an aim, the step is the field owner's own, exactly as before.
  */
-import type { CurrentPersonalThread, DisclosedThreadRelation } from '@qandeel/runtime';
+import type { CurrentPersonalThread, DisclosedThreadRelation } from '@andeel/runtime';
 
 import { analysisCopy, type AnalysisLanguage } from '../../../analysis-language';
 import { fill, publicRelationCopy } from '../../../public-authoring/relation-copy';

@@ -17,7 +17,7 @@
 // modified no predecessor migration at all.
 //
 // It deliberately does NOT prove that a later reviewed semantic placement table, a
-// public discussion table, a Public QANDEEL producer, a search or vitality
+// public discussion table, a Public ANDEEL producer, a search or vitality
 // projection, an owner-deletion writer, a Replay source adapter, a CW2-08 launch
 // wrapper or an additive column, index or audit trigger may never appear. Every
 // assertion is scoped to migration 0091 itself, the verifier it added, the

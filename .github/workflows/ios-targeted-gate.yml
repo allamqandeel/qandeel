@@ -35,7 +35,7 @@ on:
       - 'packages/**'
       - 'apps/mobile/src/call/**'
       - 'apps/mobile/src/voice-call/**'
-      - 'apps/mobile/modules/qandeel-voice-call/**'
+      - 'apps/mobile/modules/andeel-voice-call/**'
       - 'apps/mobile/scripts/select-s806cp3-proof-entry.mjs'
       - 'apps/mobile/.maestro/itg-*.yaml'
       - 'scripts/ios-targeted-gate/**'
@@ -56,7 +56,7 @@ on:
       - 'packages/**'
       - 'apps/mobile/src/call/**'
       - 'apps/mobile/src/voice-call/**'
-      - 'apps/mobile/modules/qandeel-voice-call/**'
+      - 'apps/mobile/modules/andeel-voice-call/**'
       - 'apps/mobile/scripts/select-s806cp3-proof-entry.mjs'
       - 'apps/mobile/.maestro/itg-*.yaml'
       - 'scripts/ios-targeted-gate/**'
@@ -149,7 +149,7 @@ jobs:
           "$PGBIN/psql" "$DATABASE_URL" -tA -c "SELECT version()"
       - name: Select the S8B-06 CP3 proof entry (validation build only; recorded)
         run: S806_DEVICE_PROOF=1 node apps/mobile/scripts/select-s806cp3-proof-entry.mjs --apply
-      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Allow the loopback proof server (proof build only)
         run: |
           plist="$(ls apps/mobile/ios/*/Info.plist | grep -v Pods | head -n 1)"

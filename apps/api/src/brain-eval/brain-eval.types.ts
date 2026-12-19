@@ -1,6 +1,6 @@
 import type { InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
 import type { ModelRouterContextMessage, ProcessingPath } from '../model-router/model-router.types';
-import type { PublicQandeelContext } from '../public-world/public-qandeel-model-input';
+import type { PublicAndeelContext } from '../public-world/public-andeel-model-input';
 import type { SharedConversationTurn } from '../shared-world/shared-conversation-model-input';
 
 export type EvaluationProvider = 'ANTHROPIC' | 'OPENAI';
@@ -42,7 +42,7 @@ export interface BrainEvaluationCase {
   /** Golden Conversations only: the production Safety gate must decide GUIDED for this case; its guidance is used. */
   safety?: 'GUIDED';
   /**
-   * S8A-02 — a Shared World or Public World QANDEEL reply instead of the Personal conversation. The request is built by
+   * S8A-02 — a Shared World or Public World ANDEEL reply instead of the Personal conversation. The request is built by
    * that World's production model-input assembler from this synthetic input, so its guidance is the world-neutral
    * personality, its locale is `und`, and no Personal preference can reach it. `context` must equal the assembled context.
    */
@@ -56,7 +56,7 @@ export interface BrainEvaluationCase {
 
 export type EvaluationWorld =
   | { readonly kind: 'SHARED'; readonly conversation: ReadonlyArray<SharedConversationTurn> }
-  | { readonly kind: 'PUBLIC'; readonly discussion: PublicQandeelContext };
+  | { readonly kind: 'PUBLIC'; readonly discussion: PublicAndeelContext };
 
 export interface CandidateResult {
   caseId: string;

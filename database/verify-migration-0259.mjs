@@ -20,7 +20,7 @@
 //       (person, kind, id) - subject_barred, in_deletion_closure, reading_barred, barred_ids, knowledge_item_barred (every
 //       item kind, every session), the lineage, the paused lineage, the unbarred item set, the paused item set, both filters.
 //       0255 (B-4): a Reading excluded as an unstated sensitive inference (barred by the old chain too, so identical), and a
-//       topic whose QANDEEL name is excluded: its topic-name item (whose text IS that name) is barred by the new bar only -
+//       topic whose ANDEEL name is excluded: its topic-name item (whose text IS that name) is barred by the new bar only -
 //       the REFERENCE is the old chain plus exactly that one declared rule, and the delta against the pure old chain is
 //       counted and must be exactly the excluded names' topic-name items. 0256 (DEC-14 K5): kept topics / Memories of an
 //       OPEN run barred (a Reading resting only on such a Memory is not: 0249 derives from FORGET marks, old and new
@@ -128,7 +128,7 @@ async function installOld() {
     await q(body);
     if (fn === ITEM_BARRED) {
       // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0259's declared rule for
-      // a topic-name item of a QANDEEL name 0255 excluded (0243's text format 1 is that name). Nothing else differs.
+      // a topic-name item of an ANDEEL name 0255 excluded (0243's text format 1 is that name). Nothing else differs.
       await q(body.replace(`FUNCTION ${SCRATCH}.knowledge_item_barred_v1(`, `FUNCTION ${SCRATCH}.knowledge_item_barred_pure_v1(`));
       assert.equal(body.split(OLD_ITEM_BAR_END).length - 1, 1, 'the old item bar ends once');
       await q(body.replace(OLD_ITEM_BAR_END, `${OLD_ITEM_BAR_END}      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))\n`));

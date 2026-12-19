@@ -251,8 +251,8 @@ describe('E-A — the first depth of a conversation opened with a landing', () =
     harnesses.push(h);
     const plain = await render(<SafeAreaProvider initialMetrics={METRICS}><RuntimePhaseSurface runtime={h.runtime} /></SafeAreaProvider>);
     await flush();
-    expect(plain.queryByTestId('qandeel-depth-to-analysis', hidden)).not.toBeNull();
-    expect(plain.queryByTestId('qandeel-analysis-return-bar', hidden)).toBeNull();
+    expect(plain.queryByTestId('andeel-depth-to-analysis', hidden)).not.toBeNull();
+    expect(plain.queryByTestId('andeel-analysis-return-bar', hidden)).toBeNull();
     cleanup();
 
     const g = await harness({ liveHead: LIVE_HEAD, projection });
@@ -260,7 +260,7 @@ describe('E-A — the first depth of a conversation opened with a landing', () =
     g.ready().analysisLanding.put({ sessionId: SESSION_A, sp: 2, threadId: 'thread-a', back: null });
     const landed = await render(<SafeAreaProvider initialMetrics={METRICS}><RuntimePhaseSurface runtime={g.runtime} /></SafeAreaProvider>);
     await flush();
-    expect(landed.queryByTestId('qandeel-analysis-return-bar', hidden)).not.toBeNull();
+    expect(landed.queryByTestId('andeel-analysis-return-bar', hidden)).not.toBeNull();
   });
 });
 

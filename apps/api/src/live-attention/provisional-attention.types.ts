@@ -8,12 +8,12 @@
 // below is backpressure only (serialisation, timeout, backoff, permit retry) and the context bound (A2 §3), and none of it
 // decides WHETHER understanding happens.
 
-/** The call's two tracks: the person's speech, and QANDEEL's speech once the phone confirmed it was heard. */
+/** The call's two tracks: the person's speech, and ANDEEL's speech once the phone confirmed it was heard. */
 export type AttentionTrack = 'USER' | 'QANDEEL';
 
 /**
  * One evidence unit: one FINAL segment as the recognizer emitted it (USER), or one whole reply piece once heard
- * (QANDEEL). Never a word, never an INTERIM (D-1). Its identity is (call, track, clock range) on the call's capture
+ * (ANDEEL). Never a word, never an INTERIM (D-1). Its identity is (call, track, clock range) on the call's capture
  * clock (A2 §4); `seq` is a local order only and is never stored.
  */
 export interface EvidenceUnit {

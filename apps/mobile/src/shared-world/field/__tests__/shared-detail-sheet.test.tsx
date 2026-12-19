@@ -43,7 +43,7 @@ const at = (x: bigint, y: bigint): CanonicalWorldAddress => {
 const entry = (n: number, x: bigint, y: bigint): SharedFieldEntry => ({ id: id(n), address: at(x, y), meaning: `meaning ${n}`, region: 'home.move' });
 const P1 = entry(1, 300_000n, 600_000n);
 const P2 = entry(2, -1_000_000n, -1_500_000n);
-/** P1's place: the decoder's limit of 24 sources, every attribution the conversation uses (SELF, a named HUMAN, an unnamed one, QANDEEL). */
+/** P1's place: the decoder's limit of 24 sources, every attribution the conversation uses (SELF, a named HUMAN, an unnamed one, ANDEEL). */
 const PRODUCERS = [
   { producer: 'SELF', authorName: null }, { producer: 'HUMAN', authorName: 'Fixture Hadir' }, { producer: 'HUMAN', authorName: null }, { producer: 'QANDEEL', authorName: null },
 ] as const;
@@ -125,7 +125,7 @@ async function mount(language: 'ar' | 'en' = 'en', t = transports()): Promise<Mo
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
   const view = await render(<AppearanceProvider authority={appearance()}><SharedWorldArea controller={world} language={language} insets={INSETS} /></AppearanceProvider>);
   await flush();
-  await fireEvent.press(view.getByTestId(`qandeel-shared-world-${WORLD}`));
+  await fireEvent.press(view.getByTestId(`andeel-shared-world-${WORLD}`));
   for (let n = 0; n < 3; n += 1) await flush();
   await measureSurface(view);
   return { view, world, field, t, glass: () => seen.mock.calls[seen.mock.calls.length - 1][0] };
@@ -174,7 +174,7 @@ function deferred<T>() {
 afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
 });
 
 describe('Slice D CP2 — selecting a place: PEEK with its meaning and themes (1, 2)', () => {
@@ -183,7 +183,7 @@ describe('Slice D CP2 — selecting a place: PEEK with its meaning and themes (1
     expect(phaseOf(view)).toBe('CLOSED');
     expect(sheet(view).props.importantForAccessibility).toBe('no-hide-descendants');
     expect(view.getByTestId(COSMOS_SHEET_STAGE_TEST_ID).props.pointerEvents).toBe('auto');
-    for (const act_ of ['qandeel-shared-back', 'qandeel-shared-conversation-open', 'qandeel-shared-manage-open']) expect(view.getByTestId(act_)).toBeTruthy();
+    for (const act_ of ['andeel-shared-back', 'andeel-shared-conversation-open', 'andeel-shared-manage-open']) expect(view.getByTestId(act_)).toBeTruthy();
   });
 
   it('the World\'s own selection act (a step IN at MID focuses the place nearest the centre) opens the PEEK; its panel is read once', async () => {
@@ -210,7 +210,7 @@ describe('Slice D CP2 — selecting a place: PEEK with its meaning and themes (1
     const { view, field } = await mount();
     await select(view, field, P1.id);
     const copy = sharedFieldCopy('en');
-    expect(view.getByTestId('qandeel-shared-panel-meaning').props).toMatchObject({ accessibilityRole: 'header', children: P1.meaning });
+    expect(view.getByTestId('andeel-shared-panel-meaning').props).toMatchObject({ accessibilityRole: 'header', children: P1.meaning });
     expect(view.getByText(copy.primaryHeading)).toBeTruthy();
     expect(view.getByText('home, leaving')).toBeTruthy();
     expect(view.getByText(copy.secondaryHeading)).toBeTruthy();
@@ -229,18 +229,18 @@ describe('Slice D CP2 — EXPANDED: every authorised source, attributed, and not
     await action(view, 'expand');
     expect(phaseOf(view)).toBe('EXPANDED');
     expect(view.getByText(sharedFieldCopy('en').sourcesHeading)).toBeTruthy();
-    const rows = view.getAllByTestId(/^qandeel-shared-source-/u);
-    expect(rows.map((row) => row.props.testID)).toEqual(SOURCES.map((s) => `qandeel-shared-source-${s.materialId}`));
+    const rows = view.getAllByTestId(/^andeel-shared-source-/u);
+    expect(rows.map((row) => row.props.testID)).toEqual(SOURCES.map((s) => `andeel-shared-source-${s.materialId}`));
     expect(view.getByTestId(COSMOS_SHEET_SCROLL_TEST_ID).props.scrollEnabled).not.toBe(false);
   });
 
-  it('each source keeps the conversation\'s attribution: you, the author\'s name, someone, QANDEEL — and its exact words', async () => {
+  it('each source keeps the conversation\'s attribution: you, the author\'s name, someone, ANDEEL — and its exact words', async () => {
     const { view, field } = await mount();
     await select(view, field, P1.id);
     const copy = sharedFieldCopy('en');
-    const who = [copy.you, 'Fixture Hadir', copy.someone, copy.qandeel];
+    const who = [copy.you, 'Fixture Hadir', copy.someone, copy.andeel];
     SOURCES.forEach((s, i) => {
-      expect(view.getByTestId(`qandeel-shared-source-${s.materialId}`, hidden).props.accessibilityLabel).toBe(`${who[i % 4]}: ${s.text}`);
+      expect(view.getByTestId(`andeel-shared-source-${s.materialId}`, hidden).props.accessibilityLabel).toBe(`${who[i % 4]}: ${s.text}`);
     });
   });
 
@@ -249,18 +249,18 @@ describe('Slice D CP2 — EXPANDED: every authorised source, attributed, and not
     t.field.place.mockImplementation(async (_w: string, placeId: string) => (placeId === P2.id ? { kind: 'ABSENT' } : { kind: 'READ', place: placeOf(P1) }));
     const { view, field } = await mount('en', t);
     await select(view, field, P1.id);
-    expect(view.getAllByTestId(/^qandeel-shared-source-/u, hidden)).toHaveLength(SOURCES.length);
+    expect(view.getAllByTestId(/^andeel-shared-source-/u, hidden)).toHaveLength(SOURCES.length);
     await select(view, field, P2.id);
     expect(phaseOf(view)).toBe('PEEK');
-    expect(view.getByTestId('qandeel-shared-panel-absent').props.children).toBe(sharedFieldCopy('en').placeUnavailable);
-    expect(view.queryAllByTestId(/^qandeel-shared-source-/u, hidden)).toHaveLength(0);
-    expect(view.queryByTestId('qandeel-shared-panel-conversation', hidden)).toBeNull();
+    expect(view.getByTestId('andeel-shared-panel-absent').props.children).toBe(sharedFieldCopy('en').placeUnavailable);
+    expect(view.queryAllByTestId(/^andeel-shared-source-/u, hidden)).toHaveLength(0);
+    expect(view.queryByTestId('andeel-shared-panel-conversation', hidden)).toBeNull();
   });
 
   it('a source row offers no navigation: it is read as one text, never a button or a link (SD-2 / G-3)', async () => {
     const { view, field } = await mount();
     await select(view, field, P1.id);
-    for (const row of view.getAllByTestId(/^qandeel-shared-source-/u, hidden)) {
+    for (const row of view.getAllByTestId(/^andeel-shared-source-/u, hidden)) {
       expect(row.props.onPress).toBeUndefined();
       expect(row.props.onClick).toBeUndefined();
       expect(row.props.accessibilityRole).toBeUndefined();
@@ -276,15 +276,15 @@ describe('Slice D CP2 — the conversation, through the existing act (7, 8)', ()
     await measure(view, 2400);
     await action(view, 'expand');
     const copy = sharedFieldCopy('en');
-    const inSheet = view.getByTestId('qandeel-shared-panel-conversation');
+    const inSheet = view.getByTestId('andeel-shared-panel-conversation');
     expect(inSheet.props.accessibilityLabel).toBe(copy.conversation);
-    expect(view.getByTestId('qandeel-shared-conversation-open').props.accessibilityLabel).toBe(copy.conversation);
+    expect(view.getByTestId('andeel-shared-conversation-open').props.accessibilityLabel).toBe(copy.conversation);
     const open = jest.spyOn(world, 'openConversation');
     await fireEvent.press(inSheet);
     await flush();
     expect(open).toHaveBeenCalledTimes(1);
     expect(world.getState().worldView).toBe('CONVERSATION');
-    expect(view.getByTestId('qandeel-shared-world')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world')).toBeTruthy();
   });
 
   it('returning from the conversation restores the same World, camera and focus (the controller\'s anchor), its place peeking', async () => {
@@ -294,11 +294,11 @@ describe('Slice D CP2 — the conversation, through the existing act (7, 8)', ()
     const camera = field.getState().camera;
     await measure(view, 2400);
     await action(view, 'expand');
-    await fireEvent.press(view.getByTestId('qandeel-shared-panel-conversation'));
+    await fireEvent.press(view.getByTestId('andeel-shared-panel-conversation'));
     await flush();
     const before = reads(t);
     expect(await back.press()).toBe(true);
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     await measureSurface(view);
     // The controller's own D7 return: one field read and one panel read, as before Slice D; the sheet adds none.
     expect(reads(t)).toEqual([before[0] + 1, before[1] + 1]);
@@ -341,8 +341,8 @@ describe('Slice D CP2 — dismissal is presentation only (9, 12, 13)', () => {
     expect(stage.props.pointerEvents).toBe('none');
     expect(stage.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(sheet(view).props.accessibilityViewIsModal).toBe(true);
-    expect(view.getByTestId('qandeel-shared-band')).toBeTruthy();
-    expect(view.getByTestId('qandeel-shared-conversation-open')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-band')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-conversation-open')).toBeTruthy();
   });
 
   it('while the sheet peeks, its visible height is the glass\'s bottom inset (SD-10): recorded, never read, the camera unmoved', async () => {
@@ -399,13 +399,13 @@ describe('Slice D CP2 — hardware Back: the area\'s ONE handler, the sheet firs
     const back = backKey();
     const { view, world, field } = await mount();
     await select(view, field, P1.id);
-    await fireEvent.press(view.getByTestId('qandeel-shared-conversation-open'));
+    await fireEvent.press(view.getByTestId('andeel-shared-conversation-open'));
     await flush();
     expect(world.getState().worldView).toBe('CONVERSATION');
     expect(await back.press()).toBe(true);
     expect(world.getState()).toMatchObject({ place: { kind: 'WORLD' }, worldView: 'MAP' });
     await measureSurface(view);
-    await fireEvent.press(view.getByTestId('qandeel-shared-manage-open'));
+    await fireEvent.press(view.getByTestId('andeel-shared-manage-open'));
     await flush();
     expect(world.getState().place.kind).toBe('MANAGE');
     expect(await back.press()).toBe(true);
@@ -453,12 +453,12 @@ describe('Slice D CP2 — the field\'s states in the sheet (15)', () => {
     await select(view, field, P1.id);
     expect(field.getState().focus?.panel.status).toBe('LOADING');
     expect(phaseOf(view)).toBe('PEEK');
-    expect(view.getByTestId('qandeel-shared-panel').props.children).toBeTruthy();
-    expect(view.queryAllByTestId(/^qandeel-shared-panel-(absent|meaning|conversation)$/u, hidden)).toHaveLength(0);
-    expect(view.queryByTestId('qandeel-shared-panel-meaning')).toBeNull();
+    expect(view.getByTestId('andeel-shared-panel').props.children).toBeTruthy();
+    expect(view.queryAllByTestId(/^andeel-shared-panel-(absent|meaning|conversation)$/u, hidden)).toHaveLength(0);
+    expect(view.queryByTestId('andeel-shared-panel-meaning')).toBeNull();
     await act(async () => { slow.resolve({ kind: 'READ', place: placeOf(P1) }); });
     await flush();
-    expect(view.getByTestId('qandeel-shared-panel-meaning').props.children).toBe(P1.meaning);
+    expect(view.getByTestId('andeel-shared-panel-meaning').props.children).toBe(P1.meaning);
   });
 
   it('the field unavailable: the PEEK says so with the existing Retry, which reads the field again', async () => {
@@ -466,9 +466,9 @@ describe('Slice D CP2 — the field\'s states in the sheet (15)', () => {
     t.field.field.mockImplementationOnce(async () => ({ kind: 'UNAVAILABLE' }));
     const { view, t: tt } = await mount('en', t);
     expect(phaseOf(view)).toBe('PEEK');
-    expect(view.getByTestId('qandeel-shared-field-unavailable').props.children).toBe(sharedFieldCopy('en').fieldUnavailable);
+    expect(view.getByTestId('andeel-shared-field-unavailable').props.children).toBe(sharedFieldCopy('en').fieldUnavailable);
     const before = tt.field.field.mock.calls.length;
-    await fireEvent.press(view.getByTestId('qandeel-shared-field-retry'));
+    await fireEvent.press(view.getByTestId('andeel-shared-field-retry'));
     await flush();
     expect(tt.field.field.mock.calls.length).toBe(before + 1);
     expect(phaseOf(view)).toBe('CLOSED');
@@ -477,7 +477,7 @@ describe('Slice D CP2 — the field\'s states in the sheet (15)', () => {
   it('an empty World: the PEEK says so; it fits, so EXPANDED is not offered', async () => {
     const { view } = await mount('en', transports([]));
     expect(phaseOf(view)).toBe('PEEK');
-    expect(view.getByTestId('qandeel-shared-field-empty').props.children).toBe(sharedFieldCopy('en').empty);
+    expect(view.getByTestId('andeel-shared-field-empty').props.children).toBe(sharedFieldCopy('en').empty);
     await measure(view, 60);
     expect(actionNames(view)).not.toContain('expand');
   });
@@ -491,16 +491,16 @@ describe('Slice D CP2 — language, accessibility and Reduce Motion (16, 17)', (
     await select(view, field, P1.id);
     await measure(view, 2400);
     const writing = language === 'ar' ? 'rtl' : 'ltr';
-    expect(StyleSheet.flatten(view.getByTestId('qandeel-shared-panel-meaning').props.style)).toMatchObject({ writingDirection: writing });
+    expect(StyleSheet.flatten(view.getByTestId('andeel-shared-panel-meaning').props.style)).toMatchObject({ writingDirection: writing });
     expect(view.getByText(copy.sourcesHeading, hidden)).toBeTruthy();
-    expect(view.getByTestId('qandeel-shared-panel-conversation', hidden).props.accessibilityLabel).toBe(copy.conversation);
+    expect(view.getByTestId('andeel-shared-panel-conversation', hidden).props.accessibilityLabel).toBe(copy.conversation);
     expect(handle(view).props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: words.sheetExpand, accessibilityLanguage: language });
     expect(handle(view).props.accessibilityActions).toEqual([{ name: 'expand', label: words.sheetExpand }, { name: 'close', label: words.sheetClose }]);
     for (const word of [words.sheetExpand, words.sheetCollapse, words.sheetClose]) expect(view.queryByText(word)).toBeNull();
   });
 
   it('Reduce Motion changes how it moves, never where it settles', async () => {
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     const { view, field } = await mount();
     await select(view, field, P1.id);
     await measure(view, 2400);

@@ -331,7 +331,7 @@ describe('ISR-01 G2 Closure §5 — exactly one recognizer: single flight, and l
 });
 
 describe('ISR-01 G2 Closure §5 — call continuity: barge-in, silence, MUTE and a reconnect during a recovery', () => {
-  it('barge-in during recovery (v4): the VAD holds QANDEEL over the person; the recovered recognizer\'s words make the turn that stops it', async () => {
+  it('barge-in during recovery (v4): the VAD holds ANDEEL over the person; the recovered recognizer\'s words make the turn that stops it', async () => {
     // The reopened session's words lie after the onset on its own stream (its time 0 is the reopen gap's first frame).
     const t = setup(['مرحبا', { text: 'انتظر لحظة من فضلك', startMs: 100, endMs: 400 }], { reversible: true, policy: { ...TEST, backoffMs: [400, 400, 400] } });
     await ready(t);
@@ -341,7 +341,7 @@ describe('ISR-01 G2 Closure §5 — call continuity: barge-in, silence, MUTE and
     await t.stream.playout({ callTurnIndex: 1, chunkSeq: 0, playedMs: 20 });
     t.recognizer.sessions[0]!.fail();
     await until(() => t.count('recognition_recovery:started') === 1);
-    // The person speaks over QANDEEL with no recognizer: the onset holds the reply (the call and its audio go on).
+    // The person speaks over ANDEEL with no recognizer: the onset holds the reply (the call and its audio go on).
     await t.speak('loud', 100);
     expect(await t.stream.bargeIn({ callTurnIndex: 1, captureMs: t.clock() - 100 })).toBe('APPLIED');
     await t.speak('loud', 300);
@@ -351,7 +351,7 @@ describe('ISR-01 G2 Closure §5 — call continuity: barge-in, silence, MUTE and
     expect(t.interruptions()).toEqual(['PROVISIONAL:']);
     expect(t.channel.resumes).toEqual([]);
     expect(t.committed()).toEqual(['مرحبا']);
-    // The recognizer is back; the replayed utterance is understood: the person's turn stops QANDEEL for good.
+    // The recognizer is back; the replayed utterance is understood: the person's turn stops ANDEEL for good.
     await until(() => t.committed().length === 2);
     expect(t.committed()).toEqual(['مرحبا', 'انتظر لحظة من فضلك']);
     expect(t.interruptions()).toEqual(['PROVISIONAL:', 'CONFIRMED:turn']);
@@ -359,7 +359,7 @@ describe('ISR-01 G2 Closure §5 — call continuity: barge-in, silence, MUTE and
     t.stream.close();
   });
 
-  it('barge-in during recovery (a phone that cannot resume): QANDEEL stops at once, as it always did', async () => {
+  it('barge-in during recovery (a phone that cannot resume): ANDEEL stops at once, as it always did', async () => {
     const t = setup(['مرحبا'], { policy: { ...TEST, backoffMs: [250, 250, 250] } });
     await ready(t);
     await t.utter();

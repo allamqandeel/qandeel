@@ -52,15 +52,15 @@ function boundedSharedContextBeforeSplit(conversation: ReadonlyArray<SharedConve
 }
 
 const human = (authorName: string | null, text: string): SharedConversationTurn => ({ producer: 'HUMAN', authorName, text });
-const qandeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
+const andeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
 
-// Edge inputs beside the suites: leading and consecutive QANDEEL turns, missing Names, a history over the budget, a QANDEEL
+// Edge inputs beside the suites: leading and consecutive ANDEEL turns, missing Names, a history over the budget, an ANDEEL
 // turn last (nothing to answer), and an empty conversation.
 const EDGE_CONVERSATIONS: ReadonlyArray<ReadonlyArray<SharedConversationTurn>> = [
-  [qandeel('Welcome.'), qandeel('Again.'), human('Bassem', 'Hello'), human(null, 'and me'), qandeel('Hi both.'), qandeel('Still here.'), human('Amal', 'كيف حالك؟')],
+  [andeel('Welcome.'), andeel('Again.'), human('Bassem', 'Hello'), human(null, 'and me'), andeel('Hi both.'), andeel('Still here.'), human('Amal', 'كيف حالك؟')],
   [human(null, 'one'), human(null, 'two'), human('سارة', 'three')],
   [...Array.from({ length: 40 }, (_, index) => human(index % 3 === 0 ? 'منى' : index % 3 === 1 ? 'رامي' : null, `${index}: ${'كلام طويل جدًا '.repeat(40)}`)), human('ليلى', 'آخر رسالة')],
-  [human('سارة', 'hi'), qandeel('hello')],
+  [human('سارة', 'hi'), andeel('hello')],
   [],
 ];
 
@@ -110,7 +110,7 @@ describe('S8A-02 Shared attribution — the separated candidate (a-1) against pr
     for (const conversation of ALL_CONVERSATIONS) {
       const separated = separatedSharedContext(conversation);
       if (separated.length === 0) continue;
-      // The kept turns are a suffix of the conversation (the history budget drops the oldest), minus leading QANDEEL turns.
+      // The kept turns are a suffix of the conversation (the history budget drops the oldest), minus leading ANDEEL turns.
       const rendered = conversation.map((turn) => turn.producer === 'QANDEEL'
         ? { role: 'ASSISTANT', content: turn.text }
         : { role: 'USER', content: `${turn.authorName ?? UNNAMED_PARTICIPANT}: ${turn.text}` });
@@ -228,7 +228,7 @@ describe('S8A-02 Shared attribution — the identity hazards (QAN-BL-AI-06 / AI-
     expect(Object.keys(human('سارة', 'x')).sort()).toEqual(['authorName', 'producer', 'text']);
   });
 
-  it('two people with one Name, people without a Name, and the person a QANDEEL reply answered reach the model as identical bytes, in BOTH representations', () => {
+  it('two people with one Name, people without a Name, and the person an ANDEEL reply answered reach the model as identical bytes, in BOTH representations', () => {
     for (const hazard of SHARED_IDENTITY_HAZARDS.filter((entry) => entry.finding !== 'quotation of another person')) {
       expect(separatedSharedContext(hazard.first)).toEqual(separatedSharedContext(hazard.second));
       expect(boundedSharedContext(hazard.first)).toEqual(boundedSharedContext(hazard.second));

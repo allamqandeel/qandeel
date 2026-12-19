@@ -45,7 +45,7 @@ import { I06B_FROZEN } from './replay-distribution-frozen-predecessors.mjs';
 
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 /** Set in the child runs of the probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I06C_REPLAY_DISTRIBUTION_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I06C_REPLAY_DISTRIBUTION_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -330,7 +330,7 @@ test('the required approver set is DERIVED from canonical truth, never from memb
     'and anything but a RESOLVED answer fails the derivation closed');
   assert.ok(body.includes("personal_source_role IS DISTINCT FROM 'USER'")
     && body.includes('REPLAY_DISTRIBUTION_SOURCE_AUTHORITY_UNRESOLVED'),
-  'QANDEEL-authored Personal material fails closed exactly as the frozen Public preparation refuses it');
+  'ANDEEL-authored Personal material fails closed exactly as the frozen Public preparation refuses it');
   assert.ok(body.includes('replay_selection_spec_items'),
     'authority follows the SELECTED segments, not everything the manifest captured');
   for (const forbidden of ['shared_world_membership_episodes', 'shared_world_history_access_grants',
@@ -684,7 +684,7 @@ test('the 0105 verifier RUNS the scenarios it claims, through the permanent aggr
     'X06 a Replay Version that was never finalized cannot be prepared',
     'X07 a stranger and a nonexistent Replay reach ONE bounded class',
     'X08 the required approver set is derived and membership adds nobody',
-    'X09 QANDEEL-authored Personal material fails the source authority closed',
+    'X09 ANDEEL-authored Personal material fails the source authority closed',
     'X10 a bound source that moved blocks preparation',
     'X11 the sanitized descriptor is the whole audience-visible surface',
     'X12 a second destination is a NEW package with its own authority identity',
@@ -757,7 +757,7 @@ const MIRRORED = ['.github', 'database', 'tests', 'package.json'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i06c-replay-');
+  const mirror = createHarnessMirror('andeel-i06c-replay-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;
@@ -904,7 +904,7 @@ test('the contracts are not vacuous: every deliberate weakening of I-06C is refu
       ['the required approver derivation stops consuming the analytical seam', M105,
         '  SELECT a.resolution_state, a.required_approvers INTO analytical\n    FROM public.resolve_replay_analytical_distribution_authority_v1(version.analytical_projection_version_id) a;',
         '  analytical := ROW(NULL, NULL);'],
-      ['QANDEEL-authored Personal material stops failing the source authority closed', M105,
+      ['ANDEEL-authored Personal material stops failing the source authority closed', M105,
         "       AND (mi.personal_conversation_unit_id IS NULL OR mi.personal_source_role IS DISTINCT FROM 'USER')",
         '       AND mi.personal_conversation_unit_id IS NULL'],
       ['the distribution commit stops revalidating source currency', M105,

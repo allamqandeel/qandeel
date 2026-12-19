@@ -10,7 +10,7 @@
 // its words, with a few fixed search keys; every supplied Memory handle with the same naive reading. It is NOT a model and
 // proves no quality: it makes the zero-cost run exercise the verifier, the 0171 write / index, the semantic read and the
 // served context end to end. A fault the s8a-02 stand-in injected is passed through untouched.
-const stub = globalThis.__QANDEEL_SIMULATED_DEEPSEEK__;
+const stub = globalThis.__ANDEEL_SIMULATED_DEEPSEEK__;
 if (!stub || globalThis.fetch !== stub.fetch) throw new Error('SIMULATED_CAPTURE: scripts/s8a-02/simulated-deepseek.cjs must be preloaded first');
 const CAPTURE_MARK = 'You read one message a user wrote to a personal companion.';
 const DATA = /^<personal_understanding_data>([\s\S]*)<\/personal_understanding_data>$/u;

@@ -5,7 +5,7 @@
 //                                                           the work list (refused while it finds a defect), the call count
 //                                                           and the worst / expected cost; sends nothing
 //   node scripts/s8b-01/cp2-cloud.mjs --live --confirm <runId>  the ONE approved run, through spend-guard.cjs
-//                                                           (QANDEEL_S8B_CHECK=cp2-cloud)
+//                                                           (ANDEEL_S8B_CHECK=cp2-cloud)
 //
 // The credential is the ADC access token, held in memory and passed only to the guarded child; never printed, logged
 // or written.
@@ -171,8 +171,8 @@ function launchLive(plan, args) {
   console.log(`S8B-01 cp2-cloud run ${approval.runId} at ${head} (cap USD ${plan.guard.costCapUsd}; ${plan.workList.calls} calls; no retry).`);
   const child = spawnSync(process.execPath, ['--require', join(HERE, 'spend-guard.cjs'), join(HERE, 'cp2-cloud-run.mjs'), runDir], {
     cwd: REPO, stdio: 'inherit',
-    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_CHECK: 'cp2-cloud', QANDEEL_S8B_MODE: 'live',
-      QANDEEL_S8B_RUN_ID: approval.runId, QANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), QANDEEL_S8B_HEAD: head,
+    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_CHECK: 'cp2-cloud', ANDEEL_S8B_MODE: 'live',
+      ANDEEL_S8B_RUN_ID: approval.runId, ANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), ANDEEL_S8B_HEAD: head,
       GOOGLE_CLOUD_ACCESS_TOKEN: token },
   });
   console.log(`S8B-01 cp2-cloud run directory: ${runDir}`);

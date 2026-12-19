@@ -257,7 +257,7 @@ describe('A3-01 ActivityPublisher — the one server-side candidate boundary', (
   it('refuses every authority, voice or exception mismatch the frozen contracts forbid', () => {
     const bad: Partial<ActivityCandidate>[] = [
       { entry: { destination: 'PERSONAL_CONVERSATION' } },                          // D43: no cross-World Direct Entry
-      { speaker: 'QANDEEL' },                                                        // D18: QANDEEL voice only for QANDEEL
+      { speaker: 'QANDEEL' },                                                        // D18: ANDEEL voice only for ANDEEL
       { critical: true },                                                            // only SECURITY may be critical
       { requested: true },                                                           // only REMINDER may be requested
       { interruptionClass: 1 },                                                      // Class 1 is critical security only

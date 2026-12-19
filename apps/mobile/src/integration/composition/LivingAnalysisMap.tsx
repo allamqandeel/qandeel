@@ -101,7 +101,7 @@ import { understandingCopy } from '../../understanding';
 import { returnMapContext, returnWorld } from '../../return-navigation';
 import type { ResponsiveInsets } from '../../responsive';
 import { sessionPosition, type CanonicalStore } from '../../state';
-import type { TopicConversation, TopicConversationsCursor } from '@qandeel/runtime';
+import type { TopicConversation, TopicConversationsCursor } from '@andeel/runtime';
 
 import {
   conversationCatalogCopy, conversationDisplayName, conversationWhenOf, followCurrentWorldFreshness, understandingDeletionCopy,
@@ -115,10 +115,10 @@ import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
 import { TIMELINE_TRACK_DEPTH, trackFromDisclosure } from '../timeline/disclosed-track-source';
 
-/** Whose name a topic carries (COSMOS E-2 D-4; INTEL-RECOVERY-01 C1 adds QANDEEL's own). Never shown for NONE. */
-function topicNameHint(source: string, copy: { readonly topicNameYours: string; readonly topicNameByQandeel: string; readonly topicNameFromWords: string }): string {
+/** Whose name a topic carries (COSMOS E-2 D-4; INTEL-RECOVERY-01 C1 adds ANDEEL's own). Never shown for NONE. */
+function topicNameHint(source: string, copy: { readonly topicNameYours: string; readonly topicNameByAndeel: string; readonly topicNameFromWords: string }): string {
   if (source === 'USER_ALIAS') return copy.topicNameYours;
-  if (source === 'QANDEEL_NAME') return copy.topicNameByQandeel;
+  if (source === 'QANDEEL_NAME') return copy.topicNameByAndeel;
   return copy.topicNameFromWords;
 }
 
@@ -166,7 +166,7 @@ export interface LivingAnalysisMapProps {
 }
 
 /** Slice D CP3: the Personal PEEK's content and its parts. */
-export const PERSONAL_PEEK_TEST_ID = 'qandeel-personal-peek';
+export const PERSONAL_PEEK_TEST_ID = 'andeel-personal-peek';
 export const PERSONAL_PEEK_FAMILY_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:family`;
 export const PERSONAL_PEEK_STATEMENT_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:statement`;
 export const PERSONAL_PEEK_LINEAGE_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:lineage`;
@@ -174,11 +174,11 @@ export const PERSONAL_PEEK_CHOICE_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:choice`;
 export const PERSONAL_PEEK_GO_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:go`;
 export const PERSONAL_PEEK_INSET_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:inset`;
 /** COSMOS E-2 Slice C (D-5, Option U): the Personal map's mode chips and the CURRENT world's PEEK. */
-export const PERSONAL_WORLD_MODE_TEST_ID = 'qandeel-personal-world-mode';
+export const PERSONAL_WORLD_MODE_TEST_ID = 'andeel-personal-world-mode';
 export const PERSONAL_WORLD_MODE_SESSION_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:session`;
 export const PERSONAL_WORLD_MODE_CURRENT_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:current`;
 export const PERSONAL_WORLD_MODE_NOTE_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:note`;
-export const PERSONAL_CURRENT_PEEK_TEST_ID = 'qandeel-personal-current-peek';
+export const PERSONAL_CURRENT_PEEK_TEST_ID = 'andeel-personal-current-peek';
 export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:inset`;
 /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the CURRENT topic's knowledge across conversations (E-C) in its PEEK. */
 export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:knowledge`;
@@ -186,7 +186,7 @@ export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_
 export const PERSONAL_CURRENT_PEEK_DELETE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:delete`;
 export type PersonalWorldMode = 'SESSION' | 'CURRENT';
 /** The rail's holder: the rail stays mounted in it, and is inert and hidden beneath an open PEEK. */
-export const PERSONAL_RAIL_HOLDER_TEST_ID = 'qandeel-personal-rail-holder';
+export const PERSONAL_RAIL_HOLDER_TEST_ID = 'andeel-personal-rail-holder';
 /** Where the host lays the rail: `bottom = inset + 12` (CosmosWorldView's `railWrap`). The PEEK reaches at least its top. */
 const RAIL_BOTTOM_GAP = 12;
 
@@ -277,9 +277,9 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   }, [hereStatus, projection, request]);
 
   /**
-   * MAP-RECOVERY-01 (M2 / M3) — the open head evolves while TC stays the Live Head: QANDEEL's analysis of the latest message
+   * MAP-RECOVERY-01 (M2 / M3) — the open head evolves while TC stays the Live Head: ANDEEL's analysis of the latest message
    * lands after the message itself. Nothing re-read the open head until the NEXT message moved the Live Head, so a topic
-   * QANDEEL had just established stayed off the map for a whole exchange (and the last one until the map was reopened). The
+   * ANDEEL had just established stayed off the map for a whole exchange (and the last one until the map was reopened). The
    * Live Focus transition the live driver already delivers (T-03, the same catch-up, no new request and no polling) is that
    * analysis arriving: when it moves at an unchanged Live Head while the map follows it, the held open-head disclosure of the
    * viewpoint is read again. A sealed (earlier) position never changes and is never re-read.
@@ -695,7 +695,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
  * (no SD-10 lift here): the camera, the semantic zoom and #396's usable centre answer exactly as before.
  *
  * COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7): this Session-bound stage is the one the live guided camera serves
- * (`guided`): the knowledge QANDEEL commits may guide the camera, yielding to the person at every moment; the open PEEK is
+ * (`guided`): the knowledge ANDEEL commits may guide the camera, yielding to the person at every moment; the open PEEK is
  * reading (`reading`), so nothing moves the camera under it. The CURRENT stage below keeps its field camera, unguided.
  */
 function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, onAlias, onOpenTopic, busy }: {
@@ -877,7 +877,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     if (grounding !== undefined) readingDetails.push({ key: 'words', text: grounding, tone: 'QUOTE' });
     const unclear = sceneWords.unclear.get(id);
     if (unclear !== undefined) readingDetails.push({ key: 'unclear', text: unclear, tone: 'PLAIN' });
-    // Directive 2026-12-04 §10: the Formal Question QANDEEL asked about it in this conversation, whole.
+    // Directive 2026-12-04 §10: the Formal Question ANDEEL asked about it in this conversation, whole.
     const asked = sceneWords.questions.get(id);
     if (asked !== undefined) readingDetails.push({ key: 'asked', text: asked, tone: 'PLAIN' });
     for (const e of sceneWords.evidence.get(id) ?? []) readingDetails.push({ key: `${e.role}:${e.materialId}`, text: e.text, tone: e.role });

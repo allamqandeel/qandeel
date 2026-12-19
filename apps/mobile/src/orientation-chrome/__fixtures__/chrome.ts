@@ -11,7 +11,7 @@
  * inspection act through T-04's executor, a checkpoint target by a real act through T-07's, and a
  * chrome projection by T-08's own public builder over the entry the projection boundary would hold.
  */
-import type { HistoricalDisclosure, HistoricalInspectionResolution, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalDisclosure, HistoricalInspectionResolution, HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { inspectObject, mapProjectionRequest, type MapInspectionContext } from '../../map';
 import type { HistoricalDisclosureEntry } from '../../projection';

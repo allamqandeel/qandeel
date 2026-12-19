@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 /**
  * PROD-SEC-01 (SEC-B) — the ONE authority for "which address is this client?".
  *
- * The answer is security authority, not metadata: it keys QANDEEL's own rate limits and it is forwarded to Supabase
+ * The answer is security authority, not metadata: it keys ANDEEL's own rate limits and it is forwarded to Supabase
  * Auth as `Sb-Forwarded-For`, where it keys the provider's per-IP limits. So it is never read from a forwarding header
  * by hand, never accepted from a body, query or route parameter, and never decided per request.
  *
@@ -29,8 +29,8 @@ export interface ProxyConfiguration {
   readonly trustedProxies: readonly string[];
 }
 
-export const PROXY_MODE_VARIABLE = 'QANDEEL_API_PROXY_MODE';
-export const TRUSTED_PROXIES_VARIABLE = 'QANDEEL_API_TRUSTED_PROXIES';
+export const PROXY_MODE_VARIABLE = 'ANDEEL_API_PROXY_MODE';
+export const TRUSTED_PROXIES_VARIABLE = 'ANDEEL_API_TRUSTED_PROXIES';
 
 export class ProxyConfigurationError extends Error {
   constructor(reason: string) {
@@ -115,7 +115,7 @@ export function expressTrustProxySetting(configuration: ProxyConfiguration): fal
 
 /**
  * The client address of a request, as Express resolved it under the startup topology, normalized: an IPv4-mapped IPv6
- * address becomes its IPv4 form and an IPv6 zone is dropped, so the same client is one address for QANDEEL's limits
+ * address becomes its IPv4 form and an IPv6 zone is dropped, so the same client is one address for ANDEEL's limits
  * and for the provider's. `undefined` when there is no valid address — callers fail closed on that.
  */
 export function clientAddressOf(request: { readonly ip?: unknown }): string | undefined {

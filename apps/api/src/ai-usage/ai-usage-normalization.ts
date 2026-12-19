@@ -73,7 +73,7 @@ export function normalizeAnthropicMessagesUsage(message: unknown): NormalizedAiU
     OUTPUT_TOKEN: count(usage.output_tokens),
   };
   // A 1-hour cache write is priced differently from a 5-minute one, and CACHE_WRITE_INPUT_TOKEN is one rate. Production
-  // QANDEEL sets no cache_control, so this never happens; if it ever does, the write is not mispriced - it is unknown.
+  // ANDEEL sets no cache_control, so this never happens; if it ever does, the write is not mispriced - it is unknown.
   const byTtl = record(usage.cache_creation);
   const oneHourWrites = count(byTtl?.ephemeral_1h_input_tokens);
   if (byTtl && (oneHourWrites === undefined || oneHourWrites > 0)) {
@@ -121,7 +121,7 @@ export function normalizeGeminiGenerateContentUsage(body: unknown): NormalizedAi
   const thoughts = optional('thoughtsTokenCount');
   const toolPrompt = optional('toolUsePromptTokenCount');
   const output = candidates !== undefined && thoughts !== undefined ? candidates + thoughts : undefined;
-  // Tool-use prompt tokens are not part of QANDEEL's partition (no production call uses tools): any is unknown input.
+  // Tool-use prompt tokens are not part of ANDEEL's partition (no production call uses tools): any is unknown input.
   if (prompt === undefined || cached === undefined || cached > prompt || toolPrompt !== 0) {
     return result({ OUTPUT_TOKEN: output }, false);
   }

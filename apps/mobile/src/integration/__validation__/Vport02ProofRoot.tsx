@@ -10,10 +10,10 @@
  * The device driver cannot scrub a strip by a precise Moment, so proof links reach the SAME production executors a
  * finger, a keyboard or a screen reader reaches; none writes state of its own:
  *
- *   qandeel://vport02-proof/pin/<n>      `commitMoment` — the T-06 commit a completed scrub or a tap makes → PINNED(n)
- *   qandeel://vport02-proof/preview/<n>  `preview.preview(…, 'EXACT_ENTRY')` — the T-06 navigator's exact entry route
- *   qandeel://vport02-proof/cancel       `preview.cancel()` — the navigator's cancel
- *   qandeel://vport02-proof/zoom-in|out  `zoomSemanticStep` — the pinch's settle and the accessible zoom actions
+ *   andeel://vport02-proof/pin/<n>      `commitMoment` — the T-06 commit a completed scrub or a tap makes → PINNED(n)
+ *   andeel://vport02-proof/preview/<n>  `preview.preview(…, 'EXACT_ENTRY')` — the T-06 navigator's exact entry route
+ *   andeel://vport02-proof/cancel       `preview.cancel()` — the navigator's cancel
+ *   andeel://vport02-proof/zoom-in|out  `zoomSemanticStep` — the pinch's settle and the accessible zoom actions
  *
  * Return Live is NOT a link: the flow taps the Live edge itself, its one canonical home.
  *
@@ -22,8 +22,8 @@
  * component alone, on the Analysis ground, with fixture states and the G1.2 R1 action labels as fixture words, so its
  * geometry can be seen on a device. It is never a call.
  *
- *   qandeel://vport02-proof/rail/<live-earpiece|muted-loudspeaker|connecting>   show the specimen in that state
- *   qandeel://vport02-proof/product                                             back to the Product surface
+ *   andeel://vport02-proof/rail/<live-earpiece|muted-loudspeaker|connecting>   show the specimen in that state
+ *   andeel://vport02-proof/product                                             back to the Product surface
  */
 import { useEffect, useState } from 'react';
 import { I18nManager, Linking, StyleSheet, Text, View } from 'react-native';
@@ -42,7 +42,7 @@ import { deviceProductLanguage } from '../locale/device-locale';
 import { createIntegrationRuntime, type IntegrationRuntime } from '../runtime/integration-runtime';
 import { createVport01ProofWorld } from './vport01-proof-world';
 
-const LINK = /^qandeel:\/\/vport02-proof\/(pin|preview|cancel|zoom-in|zoom-out|rail|product)(?:\/([a-z0-9-]+))?$/u;
+const LINK = /^andeel:\/\/vport02-proof\/(pin|preview|cancel|zoom-in|zoom-out|rail|product)(?:\/([a-z0-9-]+))?$/u;
 
 /** FIXTURE words for the specimen only: G1.2 R1's action labels as the P2-A inventory lists them. Not Product copy. */
 const SPECIMEN_LABELS: Readonly<Record<'ar' | 'en', CallRailLabels>> = {

@@ -2,9 +2,9 @@
  * S7-02 — test doubles for the Replay entry: a Replay transport whose every answer the test decides, a conversation
  * (REPLAY-RECOVERY-01: its one command is the open act, `POST /replay/open`; the earlier create / revise are gone)
  * source, and committed-unit events built the way the frozen T-03A2 coordinator commits them (one batch per turn's
- * commitment, positions dense from 1, the reader's turn before QANDEEL's reply).
+ * commitment, positions dense from 1, the reader's turn before ANDEEL's reply).
  */
-import type { ConversationalUnitsCommittedWireEvent } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 import { CONVERSATIONAL_UNITS_COMMITTED } from '../../temporal';
 
 import type {

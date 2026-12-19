@@ -4,7 +4,7 @@
 //
 // Pure and deterministic: authorised disclosure in, words out. No LLM, no classifier, no rewording: every word shown is the
 // authority's own text, whole, or cut only at a clause boundary whose dropped clause qualifies nothing (§4: a qualifier,
-// comparison, attribution, negation or uncertainty is never dropped). A Material is QANDEEL's summary of what was said and
+// comparison, attribution, negation or uncertainty is never dropped). A Material is ANDEEL's summary of what was said and
 // is never shown as a quote; only a committed USER moment's text is quoted.
 //
 // Which statements may be shown is decided by the authority, never here:
@@ -22,8 +22,8 @@ export interface ReadingWordsCopy {
   readonly fromYourWords: string;
   readonly noLongerCurrent: string;
   readonly recordsUnavailable: string;
-  /** «سأل قنديل» / "QANDEEL asked": the SESSION Formal Question line (Copy Gate, 2026-12-04). */
-  readonly qandeelAsked: string;
+  /** «سأل قنديل» / "ANDEEL asked": the SESSION Formal Question line (Copy Gate, 2026-12-04). */
+  readonly andeelAsked: string;
 }
 
 export type ReadingWordsState = 'SHOWN' | 'SHOWN_RECORDS_UNAVAILABLE' | 'WITHHELD';
@@ -39,7 +39,7 @@ export interface ReadingWords {
 export interface EvidenceWords {
   readonly materialId: string;
   readonly role: 'SUPPORTING' | 'CONTRADICTING';
-  /** The role's word and QANDEEL's summary of the Material, never quoted («يدعمه · …»). */
+  /** The role's word and ANDEEL's summary of the Material, never quoted («يدعمه · …»). */
   readonly text: string;
 }
 
@@ -52,12 +52,12 @@ export interface SceneWords {
   readonly groundings: ReadonlyMap<string, string>;
   /**
    * By Reading id: that something about it is not yet clear (an open Gap), «لم يتّضح بعد». Only the approved words: a Gap's
-   * `informationNeeded` is QANDEEL's own planning text (the automatic sync writes it as fixed English diagnostics), never
+   * `informationNeeded` is ANDEEL's own planning text (the automatic sync writes it as fixed English diagnostics), never
    * addressed to the person (continuation round, HONOR c17).
    */
   readonly unclear: ReadonlyMap<string, string>;
   /**
-   * By Reading id: the Formal Question QANDEEL asked about it IN THIS CONVERSATION («سأل قنديل: …», the question's own
+   * By Reading id: the Formal Question ANDEEL asked about it IN THIS CONVERSATION («سأل قنديل: …», the question's own
    * text, whole) - a question that targets the Reading and whose appearance the Session rung records. Never generated.
    */
   readonly questions: ReadonlyMap<string, string>;
@@ -143,13 +143,13 @@ export function sceneWordsOf(disclosure: WordsDisclosure, copy: ReadingWordsCopy
       const moment = (session.moments ?? []).find((m) => m.sp === at && m.sourceRole === 'USER');
       if (moment !== undefined && moment.committedText.trim().length > 0) groundings.set(reading.id, `${copy.fromYourWords}: ${quoteOf(moment.committedText.trim(), language)}`);
     }
-    // The Formal Question QANDEEL asked about a Reading in this conversation: its first recorded appearance (by position) whose
+    // The Formal Question ANDEEL asked about a Reading in this conversation: its first recorded appearance (by position) whose
     // question targets that Reading. A withheld Reading carries none (R-5); a question never asked here is never shown.
     const asked = [...(session.questionAppearances ?? [])].sort((a, b) => a.appearedAtSp - b.appearedAtSp);
     for (const appearance of asked) {
       if (questions.has(appearance.readingId) || !readings.has(appearance.readingId) || !shown(appearance.readingId)) continue;
       const question = (ao.questions ?? []).find((q) => q.gapId === appearance.gapId && q.targetReadingIds.includes(appearance.readingId));
-      if (question !== undefined && question.questionText.trim().length > 0) questions.set(appearance.readingId, `${copy.qandeelAsked}: ${question.questionText.trim()}`);
+      if (question !== undefined && question.questionText.trim().length > 0) questions.set(appearance.readingId, `${copy.andeelAsked}: ${question.questionText.trim()}`);
     }
   }
 

@@ -533,7 +533,7 @@ async function verifyTargetAuthority(f) {
   assert.equal(new Set(failures.map((e) => `${e.code}:${e.message}`)).size, 1,
     'a non-target caller, an unrelated human and a nonexistent invitation are indistinguishable');
 
-  stage = 'authority: QANDEEL has no session identity, so it can never accept';
+  stage = 'authority: ANDEEL has no session identity, so it can never accept';
   await identity('postgres', null);
   await rejected(attempt, INSUFFICIENT_PRIVILEGE, /SHARED_DIRECT_ACCEPTANCE_AUTHENTICATION_REQUIRED/u);
 

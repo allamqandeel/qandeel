@@ -25,7 +25,7 @@ const USAGE = { prompt_tokens: 40, prompt_cache_hit_tokens: 10, prompt_cache_mis
 
 const request = (path: 'FAST' | 'DEEP' = 'FAST', latencyBudgetMs = 3_000): ModelRouterRequest => ({
   task: 'CONVERSATIONAL_RESPONSE', path, complexity: path === 'FAST' ? 'LOW' : 'HIGH',
-  behavioralGuidance: `You are Qandeel. ${ECHO}`,
+  behavioralGuidance: `You are Andeel. ${ECHO}`,
   context: [
     { role: 'USER', content: 'first' },
     { role: 'ASSISTANT', content: 'second' },

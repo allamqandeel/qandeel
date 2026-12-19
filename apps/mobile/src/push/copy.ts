@@ -5,7 +5,7 @@
  * Authority, per string (no proof copy is silently promoted):
  *   - CANON / APPROVED — the Android channel names are the Activity filter names (`p3.filters.*`, CANON / P4-C4 APPROVED,
  *     the same words the reader already sees in Activity) and the CANON product name for the neutral L0 channel;
- *     «إشعارات قنديل متوقفة …» / "Notifications for QANDEEL are off …" is `p3.osOff` (P4-C4 APPROVED), byte-exact from the
+ *     «إشعارات قنديل متوقفة …» / "Notifications for ANDEEL are off …" is `p3.osOff` (P4-C4 APPROVED), byte-exact from the
  *     pinned P4-C3 registry;
  *   - A3-02 PRODUCT COPY GATE — `PUSH_COPY_GATE` below: the permission-education sheet and its "Not now" note. Their
  *     registry status is `AUDIT_OWNED` (P4-C2 §5 handed the sheet to the End-to-End audit; E2E-E-10 is
@@ -27,7 +27,7 @@ export type PushCopyGateStatus =
 export const PUSH_COPY_GATE = Object.freeze({
   status: 'APPROVED BY THE PRODUCT OWNER — A3-02 PRODUCT COPY GATE' as PushCopyGateStatus,
   rows: Object.freeze({
-    /** p3.eduTitle — the education sheet's heading (QANDEEL speaks in the first person, P3-A EDU). */
+    /** p3.eduTitle — the education sheet's heading (ANDEEL speaks in the first person, P3-A EDU). */
     eduTitle: { ar: 'إشعارات لما يهمّك فقط', en: "Let me reach you when it's worth it" },
     /** p3.eduBody — what notifications are for, and that they can be reduced or turned off. */
     eduBody: {
@@ -36,7 +36,7 @@ export const PUSH_COPY_GATE = Object.freeze({
     },
     /** p3.eduAllow — hands over to the platform's own prompt. Also the Device Notification Settings act before any ask. */
     eduAllow: { ar: 'السماح بالإشعارات', en: 'Allow notifications' },
-    /** p3.eduNotNow — keeps everything in the app working; QANDEEL does not ask again by itself. */
+    /** p3.eduNotNow — keeps everything in the app working; ANDEEL does not ask again by itself. */
     eduNotNow: { ar: 'ليس الآن', en: 'Not now' },
     /** p3.notNowNote — said once, after "Not now". */
     notNowNote: { ar: 'حسنًا. سيظل النشاط يظهر هنا داخل التطبيق.', en: 'Okay. Activity will keep showing here in the app.' },
@@ -52,7 +52,7 @@ export interface PushCopy {
   /** p3.osOff — the OS permission is not granted: said once, plainly; Activity keeps working (P3 §12.2). */
   readonly osOff: string;
   /** Android channel names, by channel id (the server names the id; the device names the channel). */
-  readonly channels: Readonly<Record<'qandeel' | 'category-qandeel' | 'category-shared' | 'category-public' | 'category-introductions' | 'category-system', string>>;
+  readonly channels: Readonly<Record<'andeel' | 'category-andeel' | 'category-shared' | 'category-public' | 'category-introductions' | 'category-system', string>>;
 }
 
 const gate = (language: ChromeLanguage) => {
@@ -68,7 +68,7 @@ const AR: PushCopy = {
   osOff: 'إشعارات أنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.', // APPROVED — p3.osOff
   // CANON product name; the rest CANON / APPROVED p3.filters.*.
   channels: {
-    qandeel: 'أنديل', 'category-qandeel': 'من أنديل', 'category-shared': 'العالم المشترك', 'category-public': 'العالم العام',
+    andeel: 'أنديل', 'category-andeel': 'من أنديل', 'category-shared': 'العالم المشترك', 'category-public': 'العالم العام',
     'category-introductions': 'التعارف', 'category-system': 'النظام',
   },
 };
@@ -77,7 +77,7 @@ const EN: PushCopy = {
   ...gate('en'),
   osOff: 'Notifications for ANDEEL are off on this device. Activity still appears here in the app.',
   channels: {
-    qandeel: 'ANDEEL', 'category-qandeel': 'From ANDEEL', 'category-shared': 'Shared World', 'category-public': 'Public World',
+    andeel: 'ANDEEL', 'category-andeel': 'From ANDEEL', 'category-shared': 'Shared World', 'category-public': 'Public World',
     'category-introductions': 'Introductions', 'category-system': 'System',
   },
 };

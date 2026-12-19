@@ -6,7 +6,7 @@
  * focus; the family word is the accessible label, with the served name when there is one. No kernel is written: the
  * controller is the only thing read, and the host is told of the focus.
  */
-import type { CurrentPersonalThread, DisclosedThreadRelation } from '@qandeel/runtime';
+import type { CurrentPersonalThread, DisclosedThreadRelation } from '@andeel/runtime';
 
 import { analysisCopy } from '../../../analysis-language';
 import { createCurrentPersonalWorldController, type CurrentPersonalWorldController } from '../../../conversation/current-personal-world-controller';

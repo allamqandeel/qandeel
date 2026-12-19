@@ -15,8 +15,8 @@
 //   T3   Safety S1 – S3: stored once, SAME again, a different value is a Safety error; no close without it; the stored
 //        value is the one ConversationTurnCompleted v2 carries
 //   T4   CA-05-02, the five cases: COMPLETE, WITHHELD_TAIL, INTERRUPTED after a complete chunk, INTERRUPTED before the first
-//        (heard audio, or none), FAILED; the heard mark bounded by the QANDEEL track; text = chunks whose end ≤ the mark
-//   T5   PLAYOUT P1 – P3: the highest mark only; the reply's call-clock start once, never before the QANDEEL track's end;
+//        (heard audio, or none), FAILED; the heard mark bounded by the ANDEEL track; text = chunks whose end ≤ the mark
+//   T5   PLAYOUT P1 – P3: the highest mark only; the reply's call-clock start once, never before the ANDEEL track's end;
 //        late PLAYOUT / segment / finish / close after the close: rejected, counted, nothing changed; one close wins
 //   T6   N1 and the long call: a new turn closes the open exchange in its transaction; 40 turns in a row, never stopped
 //        by the text windows; the call's own turn bound
@@ -34,7 +34,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
-import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { MIGRATION_0190, SUBSTITUTIONS, substitutedStatement, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -98,7 +98,7 @@ async function setCapacity(capacity) {
 }
 const grant = async (user) =>
   (await one('SELECT * FROM public.server_grant_voice_recording_consent_v1($1, $2, $3)', [user, randomUUID(), await grantableVoiceConsent(one)])).outcome;
-/** A call begun and activated, with track counters: { user, session, client, call, recording, epoch, next: {USER, QANDEEL} }. */
+/** A call begun and activated, with track counters: { user, session, client, call, recording, epoch, next: {USER, ANDEEL} }. */
 async function activeCall() {
   const user = await human();
   const session = await newSession(user);
@@ -120,7 +120,7 @@ async function audio(x, track, endMs) {
   x.next[track] += 1;
   x.end[track] = endMs;
 }
-/** A NOT_SPEAKING gap on the QANDEEL track up to `endMs` (never artificial silence). */
+/** A NOT_SPEAKING gap on the ANDEEL track up to `endMs` (never artificial silence). */
 async function notSpeaking(x, endMs) {
   const r = await one('SELECT * FROM public.server_record_call_gap_v2($1, $2, $3, $4, $5, $6, $7)',
     [x.user, x.recording, x.epoch, 'QANDEEL', x.end.QANDEEL, endMs, 'NOT_SPEAKING']);
@@ -166,7 +166,7 @@ async function reply(x, idx, pieces, finishState = null) {
   if (finishState) assert.equal(await finish(x, idx, finishState, at), 'FINISHED');
   return at;
 }
-/** The phone confirmed `played` ms of the reply; the server writes heard audio to the QANDEEL track up to the mark. */
+/** The phone confirmed `played` ms of the reply; the server writes heard audio to the ANDEEL track up to the mark. */
 async function heard(x, idx, played, clockStart = null) {
   const start = clockStart ?? x.end.QANDEEL;
   const r = await playout(x, idx, played, start);
@@ -379,7 +379,7 @@ async function verifyBehaviour(report) {
       await rejected(() => safety(x, r.call_turn_index, 'BLOCK'), ['55000']);
     });
 
-    await report.isolated('T4 CA-05-02: the five cases, the heard mark bounded by the QANDEEL track, text = chunks whose end ≤ the mark', async () => {
+    await report.isolated('T4 CA-05-02: the five cases, the heard mark bounded by the ANDEEL track, text = chunks whose end ≤ the mark', async () => {
       const check = async (x, closed, idx, userTurn, expected) => {
         assert.equal(closed.delivery_state, expected.delivery, `${expected.label}: delivery_state`);
         const a = await turnRow(closed.assistant_turn_id);
@@ -458,7 +458,7 @@ async function verifyBehaviour(report) {
         const c = await close(x, t.idx, 'GENERATION_FAILED');
         await check(x, c, t.idx, t.turn, { label: 'FAILED', delivery: 'FAILED', text: '', anchor: [null, null] });
       }
-      // The mark is bounded by what the QANDEEL track holds: a PLAYOUT past the recorded audio counts only what is recorded.
+      // The mark is bounded by what the ANDEEL track holds: a PLAYOUT past the recorded audio counts only what is recorded.
       {
         const x = await activeCall();
         const t = await spokenTurn(x, { audioTo: 1000 });
@@ -473,7 +473,7 @@ async function verifyBehaviour(report) {
       }
     });
 
-    await report.isolated('T5 PLAYOUT P1 – P3: the highest mark only; the clock start once and never before the QANDEEL track; after the close every late command rejected and counted; one close', async () => {
+    await report.isolated('T5 PLAYOUT P1 – P3: the highest mark only; the clock start once and never before the ANDEEL track; after the close every late command rejected and counted; one close', async () => {
       const x = await activeCall();
       const t = await spokenTurn(x, { audioTo: 1000 });
       await reply(x, t.idx, [['واحد. ', 1000], ['اتنين.', 1000]]);

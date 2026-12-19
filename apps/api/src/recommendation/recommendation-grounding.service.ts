@@ -28,7 +28,7 @@ export class RecommendationGroundingService {
     const evaluatedCount = context.hypotheses.filter((item) => item.confidence.state === 'EXACT_CURRENT_VERSION_EVALUATED').length;
     return { coverageState: 'AVAILABLE', context: {
       contractVersion: RECOMMENDATION_GROUNDING_CONTRACT_VERSION,
-      source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT',
+      source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT',
       sourceContractVersion: context.contractVersion,
       currentVersionConfidenceCoverage: evaluatedCount === 0 ? 'NONE' : evaluatedCount === context.hypotheses.length ? 'FULL' : 'PARTIAL',
       actionableMissingInformationCodes: RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES.filter((code) => evaluatedCodes.has(code)),
@@ -39,7 +39,7 @@ export class RecommendationGroundingService {
   }
 
   private validateSource(context: HypothesisReasoningContext): void {
-    if (context.contractVersion !== 1 || context.source !== 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' ||
+    if (context.contractVersion !== 1 || context.source !== 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' ||
       context.coverageState !== 'AVAILABLE' || typeof context.truncated !== 'boolean' ||
       !Array.isArray(context.hypotheses) || context.hypotheses.length === 0 ||
       context.hypotheses.length > MAX_READING_CONTEXT_CANDIDATES ||

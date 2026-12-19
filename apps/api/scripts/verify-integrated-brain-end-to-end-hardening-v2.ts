@@ -285,7 +285,7 @@ const CROSS_CONTEXT_AUTHORIZED_INSTRUCTION_IDS: ReadonlyArray<string> = Object.f
 // The verifier never sleeps for the threshold. It hands the ALREADY-PENDING
 // original entry to an abandoned consumer and ages it past the threshold with a
 // raw XCLAIM IDLE - verification-only Redis pending-entry setup that creates no
-// stream entry and touches no QANDEEL durable database authority - and then
+// stream entry and touches no ANDEEL durable database authority - and then
 // calls the REAL production reclaim.
 const PRODUCTION_RECLAIM_IDLE_THRESHOLD_MS = 30000;
 const VERIFICATION_STALE_IDLE_MS = 45000;
@@ -609,7 +609,7 @@ async function main(): Promise<void> {
       assert.deepEqual(pendingBefore.map((entry) => String(entry.id)), [original.id],
         `${label}: the ORIGINAL Redis entry is genuinely PENDING before reclaim, and nothing else is`);
       // Verification-only Redis pending-entry setup. It creates no stream entry,
-      // publishes nothing, and mutates no QANDEEL durable database authority.
+      // publishes nothing, and mutates no ANDEEL durable database authority.
       const handedOver = await redisObserver.xClaim(
         STREAM, GROUP, ABANDONED_CONSUMER, 0, original.id, { IDLE: VERIFICATION_STALE_IDLE_MS });
       assert.equal(handedOver.length, 1,
@@ -810,7 +810,7 @@ async function main(): Promise<void> {
       'A: Turn 2 carries the formal Question inside the SAME single conversational provider call');
     assert.ok(turn2Call.request.questionContext, 'A: Turn 2 consumed a REAL eligible same-session Information Gap');
     const turn2Question = turn2Call.request.questionContext!;
-    assert.equal(turn2Question.source, 'QANDEEL_QUESTION_ENGINE');
+    assert.equal(turn2Question.source, 'ANDEEL_QUESTION_ENGINE');
     assert.equal(turn2Question.answerFormat, 'FREE_TEXT');
     assert.equal(turn2Question.informationObjective, QUESTION_INFORMATION_OBJECTIVES[turn2Question.questionType],
       'A/G5: the provider-safe objective is exactly the frozen server-owned text for the derived question type');
@@ -1152,7 +1152,7 @@ async function main(): Promise<void> {
     // measured reality rather than a guess.
     for (const questionType of FORMAL_QUESTION_TYPES) {
       const offered: QuestionContextV1 = {
-        contractVersion: 1, source: 'QANDEEL_QUESTION_ENGINE', questionType, answerFormat: 'FREE_TEXT',
+        contractVersion: 1, source: 'ANDEEL_QUESTION_ENGINE', questionType, answerFormat: 'FREE_TEXT',
         informationObjective: QUESTION_INFORMATION_OBJECTIVES[questionType],
       };
       const included = contextBudgetAssembler.assemble({ ...baseAssembly, questionContext: offered });
@@ -1162,7 +1162,7 @@ async function main(): Promise<void> {
       console.log(`INTEGRATED_BRAIN_E2E_HARDENING_V2 question slice ${questionType}: offered_bytes=${decision.offeredBytes}`);
     }
     const oversizedQuestion: QuestionContextV1 = {
-      contractVersion: 1, source: 'QANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
+      contractVersion: 1, source: 'ANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
       informationObjective: `${QUESTION_INFORMATION_OBJECTIVES.VALIDATION} ${'q'.repeat(QUESTION_BUDGET_BYTES)}`,
     };
     const questionPressure = contextBudgetAssembler.assemble({ ...baseAssembly, questionContext: oversizedQuestion });

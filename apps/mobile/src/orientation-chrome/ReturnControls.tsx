@@ -64,7 +64,7 @@ import {
 import { returnActWords } from './product-copy';
 import type { ChromeLanguage, ReturnChrome, ReturnOpportunity, ReturnOpportunityId } from './types';
 
-export const RETURN_CONTROLS_TEST_ID = 'qandeel-return-controls';
+export const RETURN_CONTROLS_TEST_ID = 'andeel-return-controls';
 
 export interface ReturnControlsProps {
   readonly surface: ReturnSurface;

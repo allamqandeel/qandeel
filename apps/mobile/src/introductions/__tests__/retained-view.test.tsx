@@ -126,17 +126,17 @@ describe.each([['ar'], ['en']] as const)('ACCT-DEL-01 — the counterpart\'s ret
   it('is listed under the ended Worlds with IW-11b (no name), and opens its closed record with the reader\'s own words', async () => {
     const s = server();
     const view = await area(language, s);
-    const card = view.getByTestId(`qandeel-introduction-card-${W}`);
+    const card = view.getByTestId(`andeel-introduction-card-${W}`);
     expect(card.props.accessibilityLabel).toBe(`${copy.titleNoName}${language === 'ar' ? '، ' : ', '}${copy.endedStatus}`);
-    await press(view, `qandeel-introduction-card-${W}`);
-    expect(view.getByTestId('qandeel-introduction-closed')).toBeTruthy();
+    await press(view, `andeel-introduction-card-${W}`);
+    expect(view.getByTestId('andeel-introduction-closed')).toBeTruthy();
     expect(view.getByText(copy.closedBanner)).toBeTruthy();
     expect(s.calls.messages).toBeGreaterThan(0);
     expect(s.calls.history).toBeGreaterThan(0);
-    for (const m of [M1, M2]) expect(view.getByTestId(`qandeel-shared-material-self-${m}`)).toBeTruthy();
-    expect(view.queryAllByTestId(/^qandeel-shared-material-human-/u)).toHaveLength(0);
+    for (const m of [M1, M2]) expect(view.getByTestId(`andeel-shared-material-self-${m}`)).toBeTruthy();
+    expect(view.queryAllByTestId(/^andeel-shared-material-human-/u)).toHaveLength(0);
     // Nothing the reader cannot do here is offered, and nothing says the World is unavailable.
-    for (const absent of ['qandeel-shared-input', 'qandeel-introduction-end', 'qandeel-introduction-sharing', 'qandeel-introduction-denied']) {
+    for (const absent of ['andeel-shared-input', 'andeel-introduction-end', 'andeel-introduction-sharing', 'andeel-introduction-denied']) {
       expect(view.queryByTestId(absent)).toBeNull();
     }
     expect(view.queryByText(shared.worldUnavailable)).toBeNull();
@@ -147,12 +147,12 @@ describe.each([['ar'], ['en']] as const)('ACCT-DEL-01 — the counterpart\'s ret
   it('the reader deletes their own retained words through the existing owner deletion (R-5)', async () => {
     const s = server();
     const view = await area(language, s);
-    await press(view, `qandeel-introduction-card-${W}`);
-    await press(view, `qandeel-shared-material-self-${M2}`);
-    await press(view, 'qandeel-shared-delete');
-    await press(view, 'qandeel-shared-delete-confirm-action');
+    await press(view, `andeel-introduction-card-${W}`);
+    await press(view, `andeel-shared-material-self-${M2}`);
+    await press(view, 'andeel-shared-delete');
+    await press(view, 'andeel-shared-delete-confirm-action');
     expect(s.calls.del).toEqual([{ worldId: W, materialId: M2 }]);
-    expect(view.queryByTestId(`qandeel-shared-material-self-${M2}`)).toBeNull();
-    expect(view.getByTestId(`qandeel-shared-material-self-${M1}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-shared-material-self-${M2}`)).toBeNull();
+    expect(view.getByTestId(`andeel-shared-material-self-${M1}`)).toBeTruthy();
   });
 });

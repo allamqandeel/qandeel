@@ -1,8 +1,8 @@
 /**
- * A3-02 — QANDEEL's permission education, BEFORE the platform prompt (I-08N-01 D50; P3 §11; P3-A EDU).
+ * A3-02 — ANDEEL's permission education, BEFORE the platform prompt (I-08N-01 D50; P3 §11; P3-A EDU).
  *
  *   - a PASSAGE: a modal bottom sheet on the one Surface tone over one scrim; focus moves to its heading;
- *   - QANDEEL speaks in the first person and asks for a genuine decision — no fear, no guilt, no implication that the
+ *   - ANDEEL speaks in the first person and asks for a genuine decision — no fear, no guilt, no implication that the
  *     Product needs permission to work;
  *   - two text acts: «السماح بالإشعارات» / Allow notifications, which hands over to the REAL OS prompt (never drawn or
  *     imitated here), and «ليس الآن» / Not now, which keeps everything working; the scrim, Android's Back and the
@@ -18,7 +18,7 @@ import { Control, MIN_TARGET, typeStyle, usePalette, withAlpha } from '../conver
 import type { ChromeLanguage } from '../orientation-chrome';
 import { pushCopy } from './copy';
 
-export const EDUCATION_SHEET_TEST_ID = 'qandeel-push-education';
+export const EDUCATION_SHEET_TEST_ID = 'andeel-push-education';
 
 export interface PermissionEducationSheetProps {
   readonly language: ChromeLanguage;
@@ -67,11 +67,11 @@ export function PermissionEducationSheet({ language, insets, onAllow, onNotNow }
           {copy.eduBody}
         </Text>
         <View style={{ rowGap: 4, paddingTop: 4 }}>
-          <Control palette={palette} language={language} accessibilityLabel={copy.eduAllow} onPress={onAllow} testID="qandeel-push-education-allow"
+          <Control palette={palette} language={language} accessibilityLabel={copy.eduAllow} onPress={onAllow} testID="andeel-push-education-allow"
             style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('body'), color: palette.selectedInk, writingDirection: writing }}>{copy.eduAllow}</Text>
           </Control>
-          <Control palette={palette} language={language} accessibilityLabel={copy.eduNotNow} onPress={onNotNow} testID="qandeel-push-education-not-now"
+          <Control palette={palette} language={language} accessibilityLabel={copy.eduNotNow} onPress={onNotNow} testID="andeel-push-education-not-now"
             style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('body'), color: palette.restInk, writingDirection: writing }}>{copy.eduNotNow}</Text>
           </Control>

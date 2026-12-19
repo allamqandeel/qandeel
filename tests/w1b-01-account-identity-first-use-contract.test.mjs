@@ -310,7 +310,7 @@ test('the gate is registered once, the record carries the approval verbatim, and
   const amendment = read(AMENDMENT);
   assert.match(amendment, /\*\*Status:\*\* `CANONICAL PRODUCT DECISION RECORD \/ CONTROLLED AMENDMENT — EFFECTIVE \/ FROZEN ON MERGE`/u);
   const provenance = read('docs/canonical-authority/final-product-experience/FINAL_PRODUCT_EXPERIENCE_SOURCE_PROVENANCE.sha256');
-  const [pinned] = provenance.split('\n').filter((line) => line.includes('QANDEEL_I-08A4_')).map((line) => line.split(/\s+/u)[0]);
+  const [pinned] = provenance.split('\n').filter((line) => line.includes('ANDEEL_I-08A4_')).map((line) => line.split(/\s+/u)[0]);
   const actual = createHash('sha256').update(readFileSync(new URL(I08A4, root))).digest('hex');
   assert.equal(actual, pinned, 'I-08A4 is byte-identical to its provenance pin: the amendment is additive');
 });

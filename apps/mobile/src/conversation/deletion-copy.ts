@@ -8,12 +8,12 @@
  * (2026-12-15, "All 31 English DEC-22 strings are APPROVED verbatim").
  *
  * DEC-22 row 30 (B-5, migration 0254): the conversation's deletion erases its Replay video; the copies saved to the phone or
- * shared outside QANDEEL cannot be. `videoCopiesOutside` says so with both conversation deletion confirmations. The phone
+ * shared outside ANDEEL cannot be. `videoCopiesOutside` says so with both conversation deletion confirmations. The phone
  * holds no per-conversation record of a saved or shared video (the delivery evidence is the server's, and a lower bound),
  * so the sentence is shown with every conversation deletion; it is true of every conversation.
  *
  * Plain and honest, and nothing more than what is true: the item is deleted, and the deletion cannot be undone. A
- * conversation's confirmation also says that what QANDEEL understood only from it goes with it. The open conversation's
+ * conversation's confirmation also says that what ANDEEL understood only from it goes with it. The open conversation's
  * own confirmation (ISR-01 Final Corrective Round, DEC-15) also says that it ends: the conversation, and a call on it, close
  * through the server's own end path before the deletion. No legal text is restated
  * here (what a deletion cannot recall from an external provider belongs to the consent text), no success sentence is
@@ -53,7 +53,7 @@ export interface UnderstandingDeletionCopy {
   readonly deleteConversationConfirm: string;
   /** ISR-01 Final Corrective Round (DEC-15): the confirmation for the conversation open now, which ends before it is deleted. */
   readonly deleteOpenConversationConfirm: string;
-  /** DEC-22 row 30 (B-5): with both conversation confirmations - the video copies outside QANDEEL are not deleted. */
+  /** DEC-22 row 30 (B-5): with both conversation confirmations - the video copies outside ANDEEL are not deleted. */
   readonly videoCopiesOutside: string;
   /** The confirming act. REUSED. */
   readonly confirm: string;

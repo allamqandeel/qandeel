@@ -3,7 +3,7 @@
  * (`replay-composite/__fixtures__/replay-wire.json`: PostgreSQL 0169 wrappers → the real ReplayService), and the planted
  * defects that make an answer unusable whole.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import {
   REPLAY_HISTORY_DEPTHS,

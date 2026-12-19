@@ -100,41 +100,41 @@ describe('the words of a multi-unit voice turn (pure)', () => {
 describe.each(['ar', 'en'] as const)('in the Conversation surface (%s)', (language) => {
   it('B1a: one mark with RA-16 and RA-13 under the long Voice Note; the text and the one-unit turn carry nothing', async () => {
     const { view, turns } = await mounted(language);
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-part');
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-part');
     const voice = turns[1]!.userTurn.id;
-    expect(view.getByTestId(`qandeel-selectable-${voice}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
-    expect(view.getByTestId(`qandeel-selectable-${voice}`).props.accessibilityRole).toBe('checkbox');
-    expect(view.getAllByTestId(`qandeel-selection-mark-${voice}`)).toHaveLength(1);
-    const beneath = view.getByTestId(`qandeel-selection-beneath-${voice}`);
+    expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
+    expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityRole).toBe('checkbox');
+    expect(view.getAllByTestId(`andeel-selection-mark-${voice}`)).toHaveLength(1);
+    const beneath = view.getByTestId(`andeel-selection-beneath-${voice}`);
     expect(beneath.props.children).toBe(originalAudioLengthText('RA-13', language, 83_000));
     expect(beneath.props.style).toEqual(expect.objectContaining({ writingDirection: language === 'ar' ? 'rtl' : 'ltr' }));
     for (const id of [turns[0]!.userTurn.id, turns[0]!.reply!.id, turns[2]!.userTurn.id, turns[1]!.reply!.id]) {
-      expect(view.getByTestId(`qandeel-selectable-${id}`).props.accessibilityHint).toBeUndefined();
-      expect(view.queryByTestId(`qandeel-selection-beneath-${id}`)).toBeNull();
+      expect(view.getByTestId(`andeel-selectable-${id}`).props.accessibilityHint).toBeUndefined();
+      expect(view.queryByTestId(`andeel-selection-beneath-${id}`)).toBeNull();
     }
-    expect(view.getByTestId(`qandeel-selectable-${turns[3]!.reply!.id}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
-    expect(view.queryByTestId(`qandeel-selection-beneath-${turns[3]!.reply!.id}`)).toBeNull();
+    expect(view.getByTestId(`andeel-selectable-${turns[3]!.reply!.id}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
+    expect(view.queryByTestId(`andeel-selection-beneath-${turns[3]!.reply!.id}`)).toBeNull();
   });
 
   it('B1b / B1c: a press on the voice turn selects all of it as one message; a range that leaves it removes all of it', async () => {
     const { view, turns } = await mounted(language);
     const copy = replayEntryCopy(language);
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-part');
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-part');
     const voice = turns[1]!.userTurn.id;
-    await press(view, `qandeel-selectable-${voice}`);
-    expect(view.getByTestId(`qandeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: true });
+    await press(view, `andeel-selectable-${voice}`);
+    expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByText(copy.count(1))).toBeTruthy();
     // The S7-02 ends, unchanged: a range from the voice turn to the call's reply holds it whole, a new range that starts
     // after it leaves it whole.
-    await press(view, `qandeel-selectable-${turns[3]!.reply!.id}`);
-    expect(view.getByTestId(`qandeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: true });
+    await press(view, `andeel-selectable-${turns[3]!.reply!.id}`);
+    expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByText(copy.count(6))).toBeTruthy();
-    await press(view, `qandeel-selectable-${turns[3]!.userTurn.id}`);
-    expect(view.getByTestId(`qandeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: false });
+    await press(view, `andeel-selectable-${turns[3]!.userTurn.id}`);
+    expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: false });
     expect(view.getByText(copy.count(1))).toBeTruthy();
     // The words stay on the one mark whether it is in or out.
-    expect(view.getByTestId(`qandeel-selectable-${voice}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
+    expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
   });
 });

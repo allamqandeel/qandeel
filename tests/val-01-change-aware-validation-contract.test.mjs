@@ -443,7 +443,7 @@ test('11 — a producer that restored a prior-run binary runs no npm ci, prebuil
     assert.deepEqual(producerViolations(a3.jobs[name]), [], `${A3} ${name}`);
     const key = a3.jobs[name].steps.find((s) => String(s.uses ?? '').startsWith('actions/cache@')).with.key;
     // The key names platform, target, role, recipe + version, and the fingerprint (Task Contract §5.1).
-    assert.match(key, name === 'build-android' ? /^qandeel-native-android-x86_64-/u : /^qandeel-native-ios-simulator-iPhone-17-iOS-26-5-/u);
+    assert.match(key, name === 'build-android' ? /^andeel-native-android-x86_64-/u : /^andeel-native-ios-simulator-iPhone-17-iOS-26-5-/u);
     assert.match(key, /-PROOF_VALIDATION-a3-activity-push-proof-v1-\$\{\{ steps\.fingerprint\.outputs\.value \}\}$/u);
     assert.deepEqual(Object.keys(a3.jobs[name].outputs ?? {}), ['provenance_mode'], 'the producer DECLARES the mode its consumers verify under');
   }
@@ -463,7 +463,7 @@ test('11 — a producer that restored a prior-run binary runs no npm ci, prebuil
   assert.ok(plant((s) => { delete s.find((x) => /\bnpm ci\b/u.test(x.run ?? '')).if; }).some((v) => v.startsWith('builds on a hit')));
   assert.ok(plant((s) => { s.find((x) => /verify-native/u.test(x.run ?? '')).if = 'false'; }).includes('the provenance gate is missing or conditional'));
   assert.ok(plant((s) => { s.find((x) => /verify-native/u.test(x.run ?? '')).env.MODE = 'same-run'; }).includes('the mode is not prior-run on a hit'));
-  assert.ok(plant((s) => { s.find((x) => String(x.uses ?? '').startsWith('actions/cache@')).with.key = 'qandeel-native-android-${{ github.sha }}'; }).includes('cache key is not the fingerprint'));
+  assert.ok(plant((s) => { s.find((x) => String(x.uses ?? '').startsWith('actions/cache@')).with.key = 'andeel-native-android-${{ github.sha }}'; }).includes('cache key is not the fingerprint'));
 });
 
 // ------------------------------------------------------------------------------------------------
@@ -503,8 +503,8 @@ test('12 — the third unchanged attempt is refused: VALIDATION RETRY BUDGET EXH
 });
 
 test('13 — a dead driver is terminated within its bound and classified INFRASTRUCTURE, on any OS', () => {
-  // The shared QAN-INF-02 lifecycle: QANDEEL_TMP-aware, bounded removal, the child standing in the directory it uses.
-  const mirror = createHarnessMirror('qandeel-val01-watchdog-');
+  // The shared QAN-INF-02 lifecycle: ANDEEL_TMP-aware, bounded removal, the child standing in the directory it uses.
+  const mirror = createHarnessMirror('andeel-val01-watchdog-');
   try {
     const marker = join(mirror, 'the-child-outlived-the-watchdog');
     const started = Date.now();
@@ -580,7 +580,7 @@ test('13b — the fail-fast signature is exact: Maestro\'s own /deviceInfo 500, 
   };
   assert.equal(sees(DEVICE_INFO_500), true, 'the transcript of run 39047797516');
   // Not an infrastructure signature, each of them:
-  assert.equal(sees(['Request for https://api.qandeel.example/v1/me failed, code: 500']), false, 'an app or API 500');
+  assert.equal(sees(['Request for https://api.andeel.example/v1/me failed, code: 500']), false, 'an app or API 500');
   assert.equal(sees([
     'Exception in thread "main" UnknownFailure(errorResponse=Request for http://127.0.0.1:22087/viewHierarchy failed, code: 500, body: )',
     '\tat xcuitest.XCTestDriverClient.viewHierarchy(XCTestDriverClient.kt:83)',
@@ -605,7 +605,7 @@ test('13b — the fail-fast signature is exact: Maestro\'s own /deviceInfo 500, 
 });
 
 test('13c — on the signature the whole process group ends at once, classified INFRASTRUCTURE, and the run stays red', () => {
-  const mirror = createHarnessMirror('qandeel-val01-failfast-');
+  const mirror = createHarnessMirror('andeel-val01-failfast-');
   const run = (script, extra = []) => {
     const started = Date.now();
     const result = spawnSync(process.execPath, [BOUNDED_RUN(), '--seconds', '60', '--grace-seconds', '1', '--fail-fast', SIGNATURE,
@@ -648,7 +648,7 @@ test('13c — on the signature the whole process group ends at once, classified 
 
     // Without the signature, the armed runner changes nothing: an unrelated 500 then a hang ends at the bound (124).
     const unrelated = spawnSync(process.execPath, [BOUNDED_RUN(), '--seconds', '2', '--grace-seconds', '1', '--fail-fast', SIGNATURE,
-      '--label', 'x', '--', process.execPath, '-e', `${printLines('stderr', ['Request for https://api.qandeel.example/v1/me failed, code: 500'])}setInterval(() => {}, 1000);`],
+      '--label', 'x', '--', process.execPath, '-e', `${printLines('stderr', ['Request for https://api.andeel.example/v1/me failed, code: 500'])}setInterval(() => {}, 1000);`],
     { cwd: mirror, encoding: 'utf8', timeout: 30_000 });
     assert.equal(unrelated.status, TIMEOUT_EXIT_CODE);
     assert.match(unrelated.stdout, /exceeded its 2s bound/u);

@@ -1,4 +1,4 @@
-// T-03B2b1 - Canonical Home Placement Engine v1 (QANDEEL OSDAP v1): the static
+// T-03B2b1 - Canonical Home Placement Engine v1 (ANDEEL OSDAP v1): the static
 // anti-scope contract and the separate-process replay proof.
 //
 // Secret-free and CI-runnable. Behaviour is proven by the Jest suites under
@@ -187,7 +187,7 @@ test('the T-03B2b1 directory exists exactly, nested under T-03B2a, pure and fram
     [...Object.keys(T03B2A_BLOBS), ...B2B2_FILES, ...B2B3_FILES, ...INTEL_RECOVERY_FILES].sort(), 'no T-03B2a file was added or removed');
   for (const name of [...B2B2_FILES, ...B2B3_FILES]) {
     assert.doesNotMatch(stripComments(read(`${THREAD_DIR}/${name}`)),
-      /home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|QANDEEL_OSDAP|OSDAP|HomePlacementRequest/u,
+      /home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|ANDEEL_OSDAP|OSDAP|HomePlacementRequest/u,
       `${name} carries no permanent placement: the database is the only placement authority`);
   }
   assert.deepEqual(b2aTopLevel.filter((entry) => entry.isDirectory()).map((entry) => entry.name), ['home-placement']);
@@ -207,8 +207,8 @@ test('the scheme id, engine version, digest domain and every v1 constant are pin
   assert.match(types, /export const CANDIDATES_PER_SHELL = 32 as const;/u);
   assert.match(types, /export const MAX_ATTEMPTS = 8192 as const;/u);
   assert.match(types, /export const CANONICAL_IDENTITY_PATTERN = \/\^\[A-Za-z0-9\]\[A-Za-z0-9\._:-\]\{0,127\}\$\/u;/u);
-  assert.equal((allCode.match(/'QANDEEL_OSDAP_V/gu) ?? []).length, 1, 'exactly one scheme literal exists; every other use goes through the constant');
-  assert.equal((allCode.match(/'qandeel-osdap-v/gu) ?? []).length, 1, 'exactly one digest domain literal exists');
+  assert.equal((allCode.match(/'ANDEEL_OSDAP_V/gu) ?? []).length, 1, 'exactly one scheme literal exists; every other use goes through the constant');
+  assert.equal((allCode.match(/'andeel-osdap-v/gu) ?? []).length, 1, 'exactly one digest domain literal exists');
   assert.equal((engineCode.match(/MIN_COORD|MAX_COORD|HOME_STEP|MIN_HOME_SEPARATION|CANDIDATES_PER_SHELL|MAX_ATTEMPTS/gu) ?? []).length > 6, true, 'the constants are consumed by name');
   assert.doesNotMatch(engine, /\b(?:1_000_000|1000000|250_000|250000|8192|8_192|62)n?\b/u, 'the engine never restates a constant as a literal');
   assert.match(engine, /export const SEPARATION_CELL_SHIFT = 18n;/u);
@@ -323,7 +323,7 @@ test('the request is closed at type level and at runtime: no semantic-geography,
 
 test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import; only ./ and node:crypto; nothing reaches the slice (task sections 15, 16)', () => {
   for (const forbidden of ['serviceApi', 'dataApi', 'SupabaseClient', '.rpc(', '.rpc<', "from 'pg'", 'INSERT INTO', 'UPDATE ', 'CREATE TABLE', 'fs.', 'writeFile', 'readFile', 'fetch(',
-    '@qandeel/runtime', 'apps/mobile', 'react-native', 'expo-router', 'ConversationService', 'ConversationModule', 'process.env', 'openai', 'OpenAI', 'anthropic', 'WebSocket', 'EventSource',
+    '@andeel/runtime', 'apps/mobile', 'react-native', 'expo-router', 'ConversationService', 'ConversationModule', 'process.env', 'openai', 'OpenAI', 'anthropic', 'WebSocket', 'EventSource',
     'thread-establishment.types', 'thread-establishment-validator', 'thread-establishment-evaluator', 'conversational-focus', 'conversation-unit', 'durable-focus', 'ThreadEstablishment', 'validateThreadEstablishmentProposal']) {
     assert.equal(allCode.includes(forbidden), false, `the T-03B2b1 boundary must not contain ${forbidden}`);
   }
@@ -345,7 +345,7 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
   const referencing = listFiles(join(rootPath, 'apps/api/src'))
     .map((file) => relative(file))
     .filter((file) => !file.startsWith(`${HOME_DIR}/`))
-    .filter((file) => /home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|QANDEEL_OSDAP|OSDAP|HomePlacementRequest/u.test(stripComments(read(file))));
+    .filter((file) => /home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|ANDEEL_OSDAP|OSDAP|HomePlacementRequest/u.test(stripComments(read(file))));
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migration 0249, DEC-11 "prevented at once" includes caches, 2026-12-15; a
   // declared re-anchor): the API in-process cache census SPEC (cognition/in-process-cache.census.spec.ts, a test, never
   // runtime) NAMES the engine's one class-level Map by its path, as a string, so that a new cache fails the census until it is
@@ -564,7 +564,7 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   }
   assert.ok(HOME_VERIFIER_SCRIPT.test('verify:durable-thread-home-same-sp-substrate:integration'));
   assert.ok(HOME_VERIFIER_SCRIPT.test('verify:canonical-placement-engine:integration') && HOME_VERIFIER_SCRIPT.test('verify:placement-engine-v2:integration'));
-  assert.ok(!HOME_VERIFIER_SCRIPT.test('verify:public-semantic-placement-discussion-qandeel:integration'));
+  assert.ok(!HOME_VERIFIER_SCRIPT.test('verify:public-semantic-placement-discussion-andeel:integration'));
   const B2B2_MIGRATION = '0068_durable_thread_home_same_sp_substrate_v1.sql';
   // (T-03B2b3 added 0069, a READ / AUDIT-only migration that creates no table
   // and computes no placement; it is pinned by its own contract.)
@@ -688,7 +688,7 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = p_user_id/u,
     `${DIST01_MIGRATION} the resolver reads that person's own Thread`);
   assert.match(dist01, /v_thread public\.conversation_threads;/u, `${DIST01_MIGRATION} the third is the resolver's row type`);
-  // INTEL-RECOVERY-01 completion round (0210, amendment R-8 / R-9), declared: QANDEEL's understanding of a topic lives in
+  // INTEL-RECOVERY-01 completion round (0210, amendment R-8 / R-9), declared: ANDEEL's understanding of a topic lives in
   // two SEPARATE append-only ledgers that REFERENCE the Thread table (three cascading foreign keys) and READ ownership
   // (`t.id = … AND t.user_id = p_user_id`); its name readers are 0199 / 0200 / 0204 / 0208's statements re-stated with one
   // declared edit each (database/verify-migration-0210.mjs T0d), so the 0199 read JOIN of the Home is named exactly once.
@@ -885,7 +885,7 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255 (sensitive
   // inference) names the Thread tables only to REFERENCE a topic from its content-free exclusion (a cascading key), to read the
   // person's own topic names and units for the re-evaluation, and in its counted edit of 0253's current-names relation (an
-  // excluded QANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
+  // excluded ANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
   const ISR01_THREAD_NAMING_MIGRATIONS = ['0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql', '0237_intel_semantic_review_01_erasure_v1.sql',
     '0242_intel_semantic_review_01_revision_ledger_v1.sql', '0243_intel_semantic_review_01_unified_retrieval_v1.sql',
     '0245_intel_semantic_review_01_episode_silence_5min_v1.sql', '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql',

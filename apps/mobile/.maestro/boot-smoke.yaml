@@ -14,7 +14,7 @@
 # installs a separately-built binary and launches it. Flow files live under apps/mobile/.maestro/,
 # which the build-input fingerprint excludes: Maestro interprets them on the runner and drives the
 # app from outside it, so changing one cannot change a binary and must not invalidate one.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp:
     clearState: true

@@ -4,12 +4,12 @@
  * one route: gemini-3.8-flash-tts and its voice, in a calm style), and writes them as 24 kHz 16-bit mono WAV files with
  * the manifest that pins each by its sha256. The call never synthesizes them at run time (call-failure-line.ts).
  *
- * RECOVERY-01 Task 8: the voice is now `en-us-cruz` and the style QANDEEL's identity for the line's language (Egyptian
+ * RECOVERY-01 Task 8: the voice is now `en-us-cruz` and the style ANDEEL's identity for the line's language (Egyptian
  * Arabic, or English for CALL-R-EN) with one fixed calm direction; the six-expression S-01 sentence is retired. The set
  * was re-recorded and installed on 2026-12-07 under the Product Owner's approval (Task 8 Final Completion, part A).
  *
  * Authentication is Application Default Credentials only (no key in any file). Nothing is logged but the line ids, sizes,
- * durations, digests and the provider-reported usage. Usage: QANDEEL_VERTEX_TTS_PROJECT=<project> ts-node this-file <outDir>
+ * durations, digests and the provider-reported usage. Usage: ANDEEL_VERTEX_TTS_PROJECT=<project> ts-node this-file <outDir>
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   const outDir = resolve(process.argv[2] ?? '');
   if (!process.argv[2]) throw new Error('usage: record-call-recovery-lines.ts <outDir>');
   const config = loadVertexSpeechConfig();
-  if (!config.projectId) throw new Error('NOT RUN: QANDEEL_VERTEX_TTS_PROJECT is required');
+  if (!config.projectId) throw new Error('NOT RUN: ANDEEL_VERTEX_TTS_PROJECT is required');
   const adapter = new VertexSpeechAdapter({ ...config, projectId: config.projectId }, new AdcAccessTokenSource(), { firstByteTimeoutMs: 10_000, maxAudioBytes: MAX_AUDIO_BYTES });
   mkdirSync(outDir, { recursive: true });
   const lines: Record<string, { text: string; file: string; sha256: string; contentType: 'audio/wav' }> = {};

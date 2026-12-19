@@ -1,7 +1,7 @@
 /**
  * S8A-05 CP2 — a served topic's content in its panel, page by page (50 items a page), in its sealed order: nothing is
  * dropped, and the next page is read only when the reader asks for it. A topic made from its author's conversation or
- * from a «فهم قنديل» item names who said what (the author by their public name, «قنديل», or QANDEEL's unconfirmed understanding), shows its
+ * from a «فهم قنديل» item names who said what (the author by their public name, «قنديل», or ANDEEL's unconfirmed understanding), shows its
  * emphasis and a «…» where messages were left out. A reader is never told where in the author's private conversation
  * a message stood: the server sends no such position.
  *
@@ -72,7 +72,7 @@ export function PublicTopicContent({ experience, copy, palette, language, readPa
     emphasized: item.emphasized === true, gapBefore: item.gapBefore === true,
   })) : [];
   return (
-    <View testID="qandeel-public-panel-content" style={{ marginHorizontal: -20 }}>
+    <View testID="andeel-public-panel-content" style={{ marginHorizontal: -20 }}>
       {!spoken && items !== null ? (
         <View style={{ paddingHorizontal: 20, rowGap: 10 }}>
           {items.map((item) => (
@@ -85,13 +85,13 @@ export function PublicTopicContent({ experience, copy, palette, language, readPa
       ) : null}
       {items === null ? (
         shown.failed
-          ? <Text testID="qandeel-public-panel-content-unavailable" accessibilityLiveRegion="polite" style={{ ...text('body', palette.secondary), paddingHorizontal: 20 }}>
+          ? <Text testID="andeel-public-panel-content-unavailable" accessibilityLiveRegion="polite" style={{ ...text('body', palette.secondary), paddingHorizontal: 20 }}>
             {copy.fieldUnavailable}
           </Text>
-          : <View testID="qandeel-public-panel-content-loading" accessible accessibilityState={{ busy: true }} style={{ minHeight: 48 }} />
+          : <View testID="andeel-public-panel-content-loading" accessible accessibilityState={{ busy: true }} style={{ minHeight: 48 }} />
       ) : null}
       <PublicTopicItems entries={entries} page={page} pageCount={pageCount} onPage={onPage} authorName={experience.publisher.label} palette={palette} language={language}
-        busy={items === null && !shown.failed} testID="qandeel-public-panel-items" inset={20} />
+        busy={items === null && !shown.failed} testID="andeel-public-panel-items" inset={20} />
     </View>
   );
 }

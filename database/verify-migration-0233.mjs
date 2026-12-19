@@ -9,11 +9,11 @@
 //       account erasure coverage; every function postgres-owned and pinned; the private ones no role's, the owner doors
 //       authenticated's only, the writer service_role's only
 //   C1  the vocabulary: the kinds and bounds the migration accepts are exactly the API catalogue's
-//       (apps/api/src/capabilities/qandeel-capability-catalogue.ts)
+//       (apps/api/src/capabilities/andeel-capability-catalogue.ts)
 //   A1  availability: each existing gate, opened and closed through its own operator function, moves exactly its own
 //       column; nothing is available while every gate is closed; anon cannot read it and a caller without a subject is
 //       refused
-//   T1  this conversation's topics: the person's rename first, else QANDEEL's name, latest first, at most 8; another
+//   T1  this conversation's topics: the person's rename first, else ANDEEL's name, latest first, at most 8; another
 //       person's conversation names nothing
 //   P1  the action shape: what the API writes is accepted; an unknown kind, an extra or missing field, an out-of-bounds,
 //       padded, bracketed or control-character text, a bad part or count, an id instead of a name is refused
@@ -65,7 +65,7 @@ const { q, rows, asRole } = rt;
 const owner = () => asRole('postgres');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const M0233 = read('./migrations/0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql');
-const CATALOGUE = read('../apps/api/src/capabilities/qandeel-capability-catalogue.ts');
+const CATALOGUE = read('../apps/api/src/capabilities/andeel-capability-catalogue.ts');
 
 const TABLE = 'public.qandeel_reply_intents';
 const WRITER = 'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer,boolean)';
@@ -171,7 +171,7 @@ async function unit(user, session, sourceTurn, sp, role = 'USER') {
   await owner();
   return id;
 }
-/** A topic established at `established` (a unit), attended at each further unit; QANDEEL's name and the person's rename. */
+/** A topic established at `established` (a unit), attended at each further unit; ANDEEL's name and the person's rename. */
 async function topic(user, established, more, { name, alias = null }) {
   const id = randomUUID();
   await rt.asReplica(async () => {
@@ -189,7 +189,7 @@ async function topic(user, established, more, { name, alias = null }) {
   await owner();
   return id;
 }
-/** The live call's record of how QANDEEL's spoken reply was delivered (0183 / 0190), on a recording of the person's. */
+/** The live call's record of how ANDEEL's spoken reply was delivered (0183 / 0190), on a recording of the person's. */
 async function delivered(user, session, replyTurn, state) {
   const recording = randomUUID();
   await owner();
@@ -302,7 +302,7 @@ async function verifyCatalogue(report) {
   });
 
   await report.section('C1 the vocabulary is the API catalogue\'s: the same kinds, the same bounds', async () => {
-    const at = CATALOGUE.indexOf('export const QANDEEL_ACTION_KINDS');
+    const at = CATALOGUE.indexOf('export const ANDEEL_ACTION_KINDS');
     const block = CATALOGUE.slice(at, CATALOGUE.indexOf('] as const;', at));
     const apiKinds = [...block.matchAll(/'([A-Z_]+)'/gu)].map((m) => m[1]).sort();
     const sqlKinds = [...new Set([...STMT_SHAPE.matchAll(/'([A-Z][A-Z_]+)'/gu)].map((m) => m[1]))].sort();
@@ -529,7 +529,7 @@ async function verifyBehaviour(report) {
         [session, project, p1.userTurn, p2.reply], 'W5 the project\'s exchanges, from its first to its last, the request excluded');
       assert.equal(r.action_params.topic, 'مشروعي الجديد');
       ({ r } = await replayOf('مشروع التطبيق', 'REPLAY'));
-      assert.equal(r.target_thread_id, project, 'W5 QANDEEL\'s own name still finds it');
+      assert.equal(r.target_thread_id, project, 'W5 ANDEEL\'s own name still finds it');
       assert.deepEqual(r.action_params, { part: 'topic', topic: 'مشروعي الجديد' }, 'W7 v1.2: kept under the person\'s own name, not the reply\'s words');
       ({ r } = await replayOf('مشروعي', 'REPLAY'));
       assert.equal(r.target_thread_id, project, 'W5 a name contained in the topic\'s name finds it when it is the only one');

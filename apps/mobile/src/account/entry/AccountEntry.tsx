@@ -32,7 +32,7 @@ import { CreateAccountForm, type LoginIdAvailability } from './CreateAccountForm
 import { EntryLink, type EntryLocale } from './EntryParts';
 import { VerifyEmailForm } from './VerifyEmailForm';
 
-export const ACCOUNT_ENTRY_TEST_ID = 'qandeel-account-entry';
+export const ACCOUNT_ENTRY_TEST_ID = 'andeel-account-entry';
 
 /** What the Sign-in form is given by this destination. */
 export interface SignInEntrySlot {
@@ -119,9 +119,9 @@ export function AccountEntry({ auth, loginIds, locale, renderSignIn, sessionEnde
     content = <RecoveryCompleted locale={locale} onReturn={toSignIn} />;
   } else {
     content = renderSignIn({
-      footer: <EntryLink label={copy.createAccountTitle} onPress={toCreateAccount} language={locale.language} testID="qandeel-sign-in-create-account" />,
+      footer: <EntryLink label={copy.createAccountTitle} onPress={toCreateAccount} language={locale.language} testID="andeel-sign-in-create-account" />,
       onEmailNotConfirmed: toVerifyAfterSignIn,
-      passwordAssist: <EntryLink label={access.forgotPassword} onPress={toRecovery} language={locale.language} testID="qandeel-sign-in-forgot-password" />,
+      passwordAssist: <EntryLink label={access.forgotPassword} onPress={toRecovery} language={locale.language} testID="andeel-sign-in-forgot-password" />,
       sessionEnded: sessionEnded && !movedOn,
     });
   }

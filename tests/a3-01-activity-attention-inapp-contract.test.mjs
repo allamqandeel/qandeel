@@ -131,7 +131,7 @@ test('4 — Activity is not a World: the depth pair is unchanged and no Global S
 
 test('5 — no Activity entry or strip in the Analysis; the entry is composed once, at the START edge', () => {
   for (const file of [`${MOBILE}/conversation/AnalysisReturnBar.tsx`, `${MOBILE}/integration/composition/LivingAnalysisMap.tsx`]) {
-    assert.doesNotMatch(code(file), /ActivityEntry|AttentionStrip|CallSafeStrip|qandeel-activity/u, `${file} carries no Activity entry or strip`);
+    assert.doesNotMatch(code(file), /ActivityEntry|AttentionStrip|CallSafeStrip|andeel-activity/u, `${file} carries no Activity entry or strip`);
   }
   const depth = code(`${MOBILE}/integration/composition/DepthComposition.tsx`);
   assert.equal((depth.match(/<ActivityEntry\b/gu) ?? []).length, 1, 'one entry');
@@ -144,7 +144,7 @@ test('5 — no Activity entry or strip in the Analysis; the entry is composed on
   const surface = read(`${MOBILE}/conversation/ConversationSurface.tsx`);
   const chrome = surface.slice(surface.indexOf('minHeight: insets.top + HEADER_MIN_HEIGHT'), surface.indexOf('onOpenSettings === undefined ? null'));
   assert.equal((chrome.match(/<Control\b/gu) ?? []).length, 1, 'the chrome still draws exactly one control of its own');
-  assert.match(chrome, /chromeStart === null \? null : <View testID="qandeel-chrome-start">\{chromeStart\}<\/View>/u);
+  assert.match(chrome, /chromeStart === null \? null : <View testID="andeel-chrome-start">\{chromeStart\}<\/View>/u);
   assert.match(code(`${ACTIVITY}/presentation.ts`), /if \(context\.surface === 'ANALYSIS'\) return \{ kind: 'WAIT' \};/u, 'ordinary attention waits inside the Analysis');
   // RE-ANCHORED by S8B-06 CP3 (was: the call-safe strip is built, not mounted, since no call authority existed —
   // QAN-BL-VOICE-01): CP3's order mounts it under the call owner. It is mounted exactly once, in DepthComposition, only for

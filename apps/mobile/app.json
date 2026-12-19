@@ -1,15 +1,15 @@
 {
   "expo": {
     "name": "ANDEEL",
-    "slug": "qandeel",
+    "slug": "andeel",
     "version": "0.1.0",
-    "scheme": "qandeel",
+    "scheme": "andeel",
     "platforms": [
       "ios",
       "android"
     ],
     "ios": {
-      "bundleIdentifier": "com.qandeel.mobile",
+      "bundleIdentifier": "com.andeel.mobile",
       "userInterfaceStyle": "automatic",
       "infoPlist": {
         "CFBundleLocalizations": [
@@ -20,7 +20,7 @@
       }
     },
     "android": {
-      "package": "com.qandeel.mobile",
+      "package": "com.andeel.mobile",
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
@@ -28,16 +28,16 @@
     },
     "plugins": [
       "expo-router",
-      "./plugins/with-qandeel-launch-identity",
-      "./plugins/with-qandeel-push",
+      "./plugins/with-andeel-launch-identity",
+      "./plugins/with-andeel-push",
       [
         "expo-notifications",
         {
           "mode": "production"
         }
       ],
-      "./plugins/with-qandeel-voice-backup",
-      "./plugins/with-qandeel-voice-call",
+      "./plugins/with-andeel-voice-backup",
+      "./plugins/with-andeel-voice-call",
       [
         "expo-audio",
         {

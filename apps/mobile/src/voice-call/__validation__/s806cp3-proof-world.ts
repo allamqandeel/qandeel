@@ -37,7 +37,7 @@ const respond = (status: number, body: unknown) => ({ ok: status >= 200 && statu
  * server's REAL reply intents controller (the reply line's own client, `reply-action-api.ts`). What a reply prepared is
  * read with the history (`replyIntents`), which the proof server already answers.
  */
-const REPLY_ACTION_ROUTE = /^\/qandeel-actions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:open|preferences\/confirm)$/u;
+const REPLY_ACTION_ROUTE = /^\/andeel-actions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:open|preferences\/confirm)$/u;
 
 /**
  * The routes the proof server answers: the call, its truth, the voice capability, the history and written turns, the

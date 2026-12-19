@@ -1,5 +1,5 @@
 -- The Supabase-compatible posture a fresh PostgreSQL must be given before any
--- QANDEEL migration is applied.
+-- ANDEEL migration is applied.
 --
 -- This is the ONE canonical bootstrap artifact. Both `api-ci.yml` and
 -- `focused-database-verification.yml` apply THIS FILE; neither carries a copy.

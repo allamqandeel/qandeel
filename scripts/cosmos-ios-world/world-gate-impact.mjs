@@ -114,10 +114,10 @@ export const TARGETED_SURFACES = Object.freeze([
   {
     name: 'the live call',
     gate: '.github/workflows/ios-targeted-gate.yml',
-    paths: ['apps/mobile/src/call/**', 'apps/mobile/src/voice-call/**', 'apps/mobile/modules/qandeel-voice-call/**'],
+    paths: ['apps/mobile/src/call/**', 'apps/mobile/src/voice-call/**', 'apps/mobile/modules/andeel-voice-call/**'],
     sources: /^apps\/mobile\/src\/(?:call|voice-call)\//u,
     // The call engine's own Swift. The vendored codec and the module's build files change how the binary builds: FULL.
-    native: /^apps\/mobile\/modules\/qandeel-voice-call\/ios\/(?:Core|Expo)\/[^/]+\.swift$/u,
+    native: /^apps\/mobile\/modules\/andeel-voice-call\/ios\/(?:Core|Expo)\/[^/]+\.swift$/u,
   },
 ]);
 const targetedSurface = (file) => TARGETED_SURFACES.find((s) => s.sources.test(file) || s.native.test(file)) ?? null;

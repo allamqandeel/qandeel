@@ -89,12 +89,12 @@ async function active(over: Parameters<typeof setup>[0] = {}) {
 describe('CTKL-01 D-CTKL-05 — the call carries the phone’s time zone', () => {
   it('opens the call with the zone in the upgrade header, and with no such header when the runtime names none', async () => {
     const zoned = await active({ timeZone: () => 'Africa/Cairo' });
-    expect(zoned.socket.headers).toEqual({ Authorization: 'Bearer token-1', 'X-Qandeel-Time-Zone': 'Africa/Cairo' });
+    expect(zoned.socket.headers).toEqual({ Authorization: 'Bearer token-1', 'X-Andeel-Time-Zone': 'Africa/Cairo' });
     const none = await active({ timeZone: () => null });
     expect(none.socket.headers).toEqual({ Authorization: 'Bearer token-1' });
     // Unset, the device's own zone.
     const device = await active();
-    expect(device.socket.headers['X-Qandeel-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(device.socket.headers['X-Andeel-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
   });
 });
 
@@ -350,7 +350,7 @@ describe('S8B-06 CP3 — the end: chosen or not (J3), and the record (J7)', () =
 describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {
   const submission = { content: 'مرحبا', idempotencyKey: 'w1a-k1' };
 
-  it('send stops QANDEEL here (the local cut), the heard mark goes first, then TEXT_TURN — no BARGE_IN', async () => {
+  it('send stops ANDEEL here (the local cut), the heard mark goes first, then TEXT_TURN — no BARGE_IN', async () => {
     const kit = await active();
     kit.engine.emit({ type: 'playout', callTurnIndex: 2, chunkSeq: 3, playedMs: 240, presentedFrame: 0, source: 'TIMESTAMP' });
     expect(kit.owner.getState().audible).toBe(true);
@@ -367,7 +367,7 @@ describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {
     await expect(outcome).resolves.toMatchObject({ kind: 'ANSWERED', exchange: { userTurn: { id: 'd1d1d1d1-0000-4000-8000-000000000013', idempotencyKey: liveCallKey(CALL_ID, TURN_A) }, replyState: 'PENDING' } });
   });
 
-  it('typing is not sending: while nothing is sent QANDEEL is never cut', async () => {
+  it('typing is not sending: while nothing is sent ANDEEL is never cut', async () => {
     const kit = await active();
     kit.engine.emit({ type: 'playout', callTurnIndex: 2, chunkSeq: 0, playedMs: 20, presentedFrame: 0, source: 'TIMESTAMP' });
     expect(kit.engine.cuts).toBe(0);

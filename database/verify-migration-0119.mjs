@@ -2,7 +2,7 @@
 // historical authority resolution.
 //
 // Runs against a FULLY migrated database and proves, from live catalogs and live
-// rows, that a QANDEEL Shared material whose protected-human requirement was
+// rows, that an ANDEEL Shared material whose protected-human requirement was
 // never established is no longer recorded as a PROVEN EMPTY requirement, that
 // already-committed material carrying that unproven clearance is reconciled
 // forward, and that every audience-widening consumer now fails closed on it -
@@ -15,17 +15,17 @@
 //       still installed
 //
 //   ASSURE-F02, through the REAL frozen commit boundaries
-//     A01 a zero-dependency Standard QANDEEL output commits to its baseline audience
+//     A01 a zero-dependency Standard ANDEEL output commits to its baseline audience
 //     A02 and still persists INDEPENDENT_TARGET_TRUTH provenance
 //     A03 and records UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT
 //     A04 and never RESOLVED_NO_HUMAN_REQUIREMENT - it is the exact durable shape
 //         the reasoning-only case already had
-//     A17 reasoning-only QANDEEL material is still UNRESOLVED
+//     A17 reasoning-only ANDEEL material is still UNRESOLVED
 //     A18 exact material-owner propagation is non-regressed
 //     A19 human Shared material authority is unchanged
 //     A21 a derivative of a zero-dependency output cannot launder it back to proven-empty
 //
-//   A05 a zero-dependency Introduction QANDEEL output commits to the exact
+//   A05 a zero-dependency Introduction ANDEEL output commits to the exact
 //       two-human baseline audience
 //   A06 and records UNRESOLVED authority
 //   A07 and both matched humans retain normal visibility of it
@@ -72,7 +72,7 @@ const UNAVAILABLE = ['P0002'];
 const INCOMPLETE = ['55000'];
 const CONTRADICTORY = ['P0001'];
 
-const QANDEEL_SIG = 'public.commit_shared_world_qandeel_material_v1(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])';
+const ANDEEL_SIG = 'public.commit_shared_world_qandeel_material_v1(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])';
 const GRANT_SIG = 'public.commit_shared_world_history_access_grant_v1(uuid, uuid, uuid, uuid)';
 const ENTRY_SIG = 'public.resolve_shared_world_history_visibility_v1(uuid, uuid)';
 const CLOSED_SIG = 'public.resolve_shared_world_closed_history_visibility_v1(uuid, uuid)';
@@ -164,8 +164,8 @@ async function joinLater(world, human) {
 
 /**
  * ONE Shared material in EXACTLY the shape the PRE-remediation producer wrote for
- * a zero-dependency QANDEEL output: an approval-free history item with no
- * approver row, a QANDEEL material, INDEPENDENT_TARGET_TRUTH provenance and a
+ * a zero-dependency ANDEEL output: an approval-free history item with no
+ * approver row, an ANDEEL material, INDEPENDENT_TARGET_TRUTH provenance and a
  * historical authority of RESOLVED_NO_HUMAN_REQUIREMENT.
  *
  * It is seeded rather than committed because migration 0119 makes that state
@@ -210,8 +210,8 @@ async function verifyPosture() {
   // THE PRODUCER: same signature, same result shape, same posture, corrected arm.
   const [producer] = await rows(
     `SELECT pr.proowner::regrole::text owner, pr.prosecdef, pr.provolatile, pr.proconfig
-       FROM pg_proc pr WHERE pr.oid = $1::regprocedure`, [QANDEEL_SIG]);
-  assert.ok(producer, 'the QANDEEL commit core still resolves at its exact frozen signature');
+       FROM pg_proc pr WHERE pr.oid = $1::regprocedure`, [ANDEEL_SIG]);
+  assert.ok(producer, 'the ANDEEL commit core still resolves at its exact frozen signature');
   assert.equal(producer.owner, 'postgres');
   assert.equal(producer.prosecdef, true, 'it is still SECURITY DEFINER');
   assert.equal(producer.provolatile, 'v', 'it still mutates and is VOLATILE');
@@ -225,8 +225,8 @@ async function verifyPosture() {
     `SELECT a.name FROM pg_proc pr,
             unnest(pr.proargnames, pr.proargmodes) WITH ORDINALITY AS a(name, mode, n)
       WHERE pr.oid = $1::regprocedure AND a.mode = $2 ORDER BY a.n`, [signature, mode])).map((row) => row.name);
-  const inputs = await parametersOf(QANDEEL_SIG, 'i');
-  const results = await parametersOf(QANDEEL_SIG, 't');
+  const inputs = await parametersOf(ANDEEL_SIG, 'i');
+  const results = await parametersOf(ANDEEL_SIG, 't');
   // THE INPUT LIST IS PINNED BY NAME AND POSITION, not by a word list. Two
   // frozen parameters are legitimately NAMED for authority and audience because
   // they carry the frozen I-03 revalidation and audience-snapshot EVIDENCE
@@ -245,7 +245,7 @@ async function verifyPosture() {
   assert.equal(Number(overloads), 1, 'P01 the producer is still ONE function: no overload was created beside it');
 
   // THE CORRECTION ITSELF, read from the real stored body with its prose removed.
-  const body = stripComments(await sourceOf(QANDEEL_SIG));
+  const body = stripComments(await sourceOf(ANDEEL_SIG));
   assert.match(body, /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
     'P01 the reasoning arm is unchanged');
   assert.match(body, /WHEN approvers > 0 THEN 'RESOLVED_EXACT_HUMAN_REQUIREMENT'/u,
@@ -263,7 +263,7 @@ async function verifyPosture() {
   assert.match(body, /authority_mode := CASE WHEN authority_resolution = 'RESOLVED_NO_HUMAN_REQUIREMENT'/u,
     'P01 approval-free is still derived ONLY from a genuinely resolved empty requirement');
   assert.match(body, /'INDEPENDENT_TARGET_TRUTH'/u, 'P01 provenance is untouched and still written');
-  assert.doesNotMatch(body, /auth\.uid/u, 'P01 QANDEEL is still a system actor that derives no human');
+  assert.doesNotMatch(body, /auth\.uid/u, 'P01 ANDEEL is still a system actor that derives no human');
   assert.match(body, /FROM public\.shared_worlds w WHERE w\.id = p_world_id FOR UPDATE/u,
     'P01 the World row is still locked FIRST');
   assert.match(body, /ELSIF world\.phase = 'INTRODUCTION' THEN/u,
@@ -347,7 +347,7 @@ async function verifyPosture() {
 
   // AND NOBODY MAY CALL ANY OF IT. The ONE frozen resolver grant is exactly where
   // it was, and nothing else gained EXECUTE.
-  for (const signature of [QANDEEL_SIG, GRANT_SIG, CLOSED_SIG, RECONCILE_SIG]) {
+  for (const signature of [ANDEEL_SIG, GRANT_SIG, CLOSED_SIG, RECONCILE_SIG]) {
     const [{ allowed }] = await rows("SELECT has_function_privilege('public', $1, 'EXECUTE') allowed", [signature]);
     assert.equal(allowed, false, `P01 PUBLIC must not execute ${signature}`);
     for (const role of APP_ROLES) {
@@ -380,9 +380,9 @@ async function verifyProducer(report, humans) {
   await asRole('postgres');
   await q('BEGIN');
   try {
-    await report.isolated('A01-A04 a zero-dependency QANDEEL output commits, and records UNRESOLVED rather than proven-empty', async () => {
+    await report.isolated('A01-A04 a zero-dependency ANDEEL output commits, and records UNRESOLVED rather than proven-empty', async () => {
       const w = await seedStandardWorld([author, counterpart]);
-      const output = await rt.commitQandeel(w.world, 'an output with no declared source at all', { kind: 'QANDEEL_OUTPUT' });
+      const output = await rt.commitAndeel(w.world, 'an output with no declared source at all', { kind: 'QANDEEL_OUTPUT' });
 
       // A01 IT STILL COMMITS, AND ITS EXACT BASELINE AUDIENCE IS UNCHANGED. This
       // is the requirement, not a side effect: the correction narrows WIDENING,
@@ -417,15 +417,15 @@ async function verifyProducer(report, humans) {
         'A04 and no approver was manufactured to make it so');
 
       // AND THE ANALYSIS KIND BEHAVES IDENTICALLY.
-      const analysis = await rt.commitQandeel(w.world, 'an analysis with no declared source at all');
+      const analysis = await rt.commitAndeel(w.world, 'an analysis with no declared source at all');
       assert.equal(analysis.committed_material_kind, 'QANDEEL_ANALYSIS');
       assert.equal(await authorityOf(analysis.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
-        'A04 both QANDEEL kinds reach the corrected arm');
+        'A04 both ANDEEL kinds reach the corrected arm');
     });
 
-    await report.isolated('A17 reasoning-only QANDEEL material is still UNRESOLVED, on its own frozen rationale', async () => {
+    await report.isolated('A17 reasoning-only ANDEEL material is still UNRESOLVED, on its own frozen rationale', async () => {
       const w = await seedStandardWorld([author, counterpart]);
-      const reasoned = await rt.commitQandeel(w.world, 'an analysis shaped by authorized private reasoning',
+      const reasoned = await rt.commitAndeel(w.world, 'an analysis shaped by authorized private reasoning',
         { reasoning: ['ctx:personal:rem01'] });
       assert.equal(await authorityOf(reasoned.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
         'A17 the reasoning arm is unchanged');
@@ -437,14 +437,14 @@ async function verifyProducer(report, humans) {
       // THE ZERO-DEPENDENCY CASE NOW REACHES THE EXACT SAME DURABLE STATE. That
       // is the whole claim of this remediation, asserted as an equality rather
       // than as two separate expectations.
-      const independent = await rt.commitQandeel(w.world, 'an output with no declared source at all');
+      const independent = await rt.commitAndeel(w.world, 'an output with no declared source at all');
       assert.deepEqual(
         [await authorityOf(independent.material), await modeOf(independent.item), await rt.requiredApproversOf(independent.item)],
         [await authorityOf(reasoned.material), await modeOf(reasoned.item), await rt.requiredApproversOf(reasoned.item)],
         'A17 unknown-because-no-source and unknown-because-reasoning are recorded identically');
     });
 
-    await report.isolated('A18 / A19 exact material-owner authority is non-regressed for QANDEEL and for humans', async () => {
+    await report.isolated('A18 / A19 exact material-owner authority is non-regressed for ANDEEL and for humans', async () => {
       const w = await seedStandardWorld([author, counterpart]);
       const said = await rt.commitText(w.world, author, 'a statement the analysis reproduces');
 
@@ -459,7 +459,7 @@ async function verifyProducer(report, humans) {
         'A19 and so does a voice note');
 
       // A18 KNOWN MATERIAL OWNERS STILL RESOLVE THE EXACT REQUIREMENT.
-      const derived = await rt.commitQandeel(w.world, 'an analysis over a known human owner',
+      const derived = await rt.commitAndeel(w.world, 'an analysis over a known human owner',
         { sources: [said.material] });
       assert.equal(await authorityOf(derived.material), 'RESOLVED_EXACT_HUMAN_REQUIREMENT',
         'A18 propagated exact owners still resolve the requirement');
@@ -469,7 +469,7 @@ async function verifyProducer(report, humans) {
       assert.equal(await modeOf(derived.item), 'EXACT_HUMAN_APPROVER_SET');
 
       // AND A MIXED CASE IS STILL UNRESOLVED: known owners do not resolve the whole.
-      const mixed = await rt.commitQandeel(w.world, 'an analysis with a known owner AND private reasoning',
+      const mixed = await rt.commitAndeel(w.world, 'an analysis with a known owner AND private reasoning',
         { sources: [said.material], reasoning: ['ctx:personal:mixed'] });
       assert.equal(await authorityOf(mixed.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
       assert.deepEqual(await rt.requiredApproversOf(mixed.item), [author],
@@ -478,7 +478,7 @@ async function verifyProducer(report, humans) {
 
     await report.isolated('A21 a derivative cannot launder a zero-dependency output back to proven-empty', async () => {
       const w = await seedStandardWorld([author, counterpart]);
-      const independent = await rt.commitQandeel(w.world, 'an output with no declared source at all');
+      const independent = await rt.commitAndeel(w.world, 'an output with no declared source at all');
       assert.equal(await authorityOf(independent.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
 
       // Its history item is NOT approval-free, so the frozen source-authority
@@ -486,21 +486,21 @@ async function verifyProducer(report, humans) {
       // set with no enumerable approver is contradictory in the frozen I-04F
       // vocabulary, which is exactly what "the requirement exists and cannot be
       // resolved" looks like there.
-      await rejected(() => rt.commitQandeel(w.world, 'an analysis that reproduces the independent output',
+      await rejected(() => rt.commitAndeel(w.world, 'an analysis that reproduces the independent output',
         { sources: [independent.material] }), ['P0001'], /SHARED_WORLD_MATERIAL_CONTRADICTORY_STATE/u);
 
       // AND THE SAME IS ALREADY TRUE OF THE REASONING-ONLY CASE, which is the
       // frozen behaviour this one now matches rather than a new refusal.
-      const reasoned = await rt.commitQandeel(w.world, 'an analysis shaped by private reasoning',
+      const reasoned = await rt.commitAndeel(w.world, 'an analysis shaped by private reasoning',
         { reasoning: ['ctx:personal:launder'] });
-      await rejected(() => rt.commitQandeel(w.world, 'an analysis that reproduces the reasoned analysis',
+      await rejected(() => rt.commitAndeel(w.world, 'an analysis that reproduces the reasoned analysis',
         { sources: [reasoned.material] }), ['P0001'], /SHARED_WORLD_MATERIAL_CONTRADICTORY_STATE/u);
 
       // A PRE-remediation row keeps its approval-free MODE, so it CAN still be a
       // source - and the corrected arm is what stops the derivative inheriting a
       // clearance from it. This is the path a mode-only fix would have left open.
       const old = await seedPreRemediationMaterial(w.world, [author, counterpart], 'an old output committed under the old arm');
-      const derivative = await rt.commitQandeel(w.world, 'an analysis over the old output', { sources: [old.material] });
+      const derivative = await rt.commitAndeel(w.world, 'an analysis over the old output', { sources: [old.material] });
       assert.equal(Number(derivative.authority_size), 0, 'A21 the old row propagates no approver, because it has none');
       assert.equal(await authorityOf(derivative.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
         'A21 and the derivative is UNRESOLVED rather than inheriting a clearance nothing established');
@@ -516,7 +516,7 @@ async function verifyProducer(report, humans) {
       // correction the known-owner arm resolved it EXACT - laundering Q1's
       // unknown half away in exactly one edge.
       const human = await rt.commitText(w.world, author, 'a statement a later analysis reproduces');
-      const q1 = await rt.commitQandeel(w.world, 'an analysis over a human statement AND private reasoning',
+      const q1 = await rt.commitAndeel(w.world, 'an analysis over a human statement AND private reasoning',
         { sources: [human.material], reasoning: ['ctx:personal:rem01-auth-01'] });
       assert.equal(await authorityOf(q1.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
         'A22 Q1 is unresolved, as it always was');
@@ -524,7 +524,7 @@ async function verifyProducer(report, humans) {
         'A22 with the known owner genuinely required - that half really is resolved');
       assert.equal(await modeOf(q1.item), 'EXACT_HUMAN_APPROVER_SET');
 
-      const q2 = await rt.commitQandeel(w.world, 'an analysis that reproduces the unresolved analysis',
+      const q2 = await rt.commitAndeel(w.world, 'an analysis that reproduces the unresolved analysis',
         { sources: [q1.material] });
       assert.equal(q2.outcome, 'MATERIAL_COMMITTED',
         'A22 committing over an unresolved source is allowed: this narrows widening, not participation');
@@ -540,10 +540,10 @@ async function verifyProducer(report, humans) {
     await report.isolated('A23 the propagation is transitive: an unresolved ancestor keeps every descendant unresolved', async () => {
       const w = await seedStandardWorld([author, counterpart]);
       const human = await rt.commitText(w.world, author, 'a statement at the root of the chain');
-      const q1 = await rt.commitQandeel(w.world, 'the unresolved analysis',
+      const q1 = await rt.commitAndeel(w.world, 'the unresolved analysis',
         { sources: [human.material], reasoning: ['ctx:personal:chain'] });
-      const q2 = await rt.commitQandeel(w.world, 'one edge downstream', { sources: [q1.material] });
-      const q3 = await rt.commitQandeel(w.world, 'two edges downstream', { sources: [q2.material] });
+      const q2 = await rt.commitAndeel(w.world, 'one edge downstream', { sources: [q1.material] });
+      const q3 = await rt.commitAndeel(w.world, 'two edges downstream', { sources: [q2.material] });
       for (const [label, m] of [['Q1', q1], ['Q2', q2], ['Q3', q3]]) {
         assert.equal(await authorityOf(m.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
           `A23 ${label} is unresolved: distance from the unknown does not resolve it`);
@@ -554,7 +554,7 @@ async function verifyProducer(report, humans) {
       // A MIXED PACKAGE OF SOURCES FAILS CLOSED ON THE UNRESOLVED ONE, rather
       // than being rescued by the resolved one beside it.
       const clean = await rt.commitText(w.world, counterpart, 'a second statement with resolved authority');
-      const mixed = await rt.commitQandeel(w.world, 'an analysis over one resolved and one unresolved source',
+      const mixed = await rt.commitAndeel(w.world, 'an analysis over one resolved and one unresolved source',
         { sources: [clean.material, q2.material] });
       assert.equal(await authorityOf(mixed.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
         'A23 one unresolved source is enough, however many resolved ones sit beside it');
@@ -568,13 +568,13 @@ async function verifyProducer(report, humans) {
       // correction would be a ban rather than a rule - so the ordinary exact
       // path is proven to still work, two edges deep.
       const human = await rt.commitText(w.world, author, 'a statement with genuinely resolved authority');
-      const q1 = await rt.commitQandeel(w.world, 'an analysis over it, with no reasoning of its own',
+      const q1 = await rt.commitAndeel(w.world, 'an analysis over it, with no reasoning of its own',
         { sources: [human.material] });
       assert.equal(await authorityOf(q1.material), 'RESOLVED_EXACT_HUMAN_REQUIREMENT',
         'A26 a resolved source still resolves its target exactly');
       assert.deepEqual(await rt.requiredApproversOf(q1.item), [author]);
 
-      const q2 = await rt.commitQandeel(w.world, 'an analysis over the resolved analysis', { sources: [q1.material] });
+      const q2 = await rt.commitAndeel(w.world, 'an analysis over the resolved analysis', { sources: [q1.material] });
       assert.equal(await authorityOf(q2.material), 'RESOLVED_EXACT_HUMAN_REQUIREMENT',
         'A26 and so does a resolved chain, two edges deep');
       assert.deepEqual(await rt.requiredApproversOf(q2.item), [author]);
@@ -608,7 +608,7 @@ async function verifyReconciliation(report, humans) {
       const w = await seedStandardWorld([author, counterpart]);
       const old = await seedPreRemediationMaterial(w.world, [author, counterpart], 'material committed under the old arm');
       const human = await rt.commitText(w.world, author, 'a statement whose authority was always exact');
-      const reasoned = await rt.commitQandeel(w.world, 'an analysis shaped by private reasoning',
+      const reasoned = await rt.commitAndeel(w.world, 'an analysis shaped by private reasoning',
         { reasoning: ['ctx:personal:recon'] });
 
       // THE EXACT PRE-REMEDIATION SHAPE, asserted before anything moves.
@@ -680,11 +680,11 @@ async function verifyReconciliation(report, humans) {
       // known approver COUNT alone. Every row below is a shape the old runtime
       // could and did produce.
       const human = await rt.commitText(w.world, author, 'a statement at the root of the laundered chain');
-      const q1 = await rt.commitQandeel(w.world, 'the analysis that was correctly unresolved',
+      const q1 = await rt.commitAndeel(w.world, 'the analysis that was correctly unresolved',
         { sources: [human.material], reasoning: ['ctx:personal:laundered'] });
       assert.equal(await authorityOf(q1.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
-      const q2 = await rt.commitQandeel(w.world, 'one edge downstream', { sources: [q1.material] });
-      const q3 = await rt.commitQandeel(w.world, 'two edges downstream', { sources: [q2.material] });
+      const q2 = await rt.commitAndeel(w.world, 'one edge downstream', { sources: [q1.material] });
+      const q3 = await rt.commitAndeel(w.world, 'two edges downstream', { sources: [q2.material] });
 
       // The post-0119 producer already refuses to launder, so the OLD state is
       // restored on exactly the two descendant rows - the one column the old
@@ -755,7 +755,7 @@ async function verifyHistoricalWidening(report, humans) {
   try {
     await report.isolated('A08 / A09 an unresolved zero-dependency item can enter no NEW package and produce no NEW grant', async () => {
       const w = await seedStandardWorld([author]);
-      const output = await rt.commitQandeel(w.world, 'an output committed while the grantee was absent');
+      const output = await rt.commitAndeel(w.world, 'an output committed while the grantee was absent');
       await joinLater(w.world, grantee);
       assert.equal(await authorityOf(output.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
 
@@ -780,7 +780,7 @@ async function verifyHistoricalWidening(report, humans) {
       // vocabulary can tell that apart from a resolved item, which is the whole
       // reason the gate exists - and it is now reachable through an ordinary
       // MATERIAL_DEPENDENCY chain as well as through a reasoning dependency.
-      const unresolvedWithOwner = await rt.commitQandeel(w.world, 'an analysis over a human statement AND private reasoning',
+      const unresolvedWithOwner = await rt.commitAndeel(w.world, 'an analysis over a human statement AND private reasoning',
         { sources: [said.material], reasoning: ['ctx:personal:a08'] });
       assert.equal(await authorityOf(unresolvedWithOwner.material), 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
       assert.deepEqual(await rt.requiredApproversOf(unresolvedWithOwner.item), [author],
@@ -791,7 +791,7 @@ async function verifyHistoricalWidening(report, humans) {
       await rejected(() => preparePackage(randomUUID(), w.world, grantee, [said.item, unresolvedWithOwner.item]),
         INCOMPLETE, /SHARED_WORLD_MATERIAL_HISTORICAL_AUTHORITY_UNRESOLVED/u);
       // And so does its MATERIAL_DEPENDENCY descendant, which is REM01-AUTH-01.
-      const descendant = await rt.commitQandeel(w.world, 'an analysis one edge downstream',
+      const descendant = await rt.commitAndeel(w.world, 'an analysis one edge downstream',
         { sources: [unresolvedWithOwner.material] });
       await rejected(() => preparePackage(randomUUID(), w.world, grantee, [descendant.item]),
         INCOMPLETE, /SHARED_WORLD_MATERIAL_HISTORICAL_AUTHORITY_UNRESOLVED/u);
@@ -983,7 +983,7 @@ async function verifyPublicDownstream(report, humans) {
 
     await report.isolated('A14 an unresolved zero-dependency Shared source cannot enter a NEW Public package', async () => {
       const w = await seedStandardWorld([author]);
-      const output = await rt.commitQandeel(w.world, 'an output with no declared source at all');
+      const output = await rt.commitAndeel(w.world, 'an output with no declared source at all');
       const said = await rt.commitText(w.world, author, 'a statement the publisher owns');
       await actAs(author);
       await ensureIdentity(randomUUID(), randomUUID(), 'PSEUDONYM', 'the publisher');
@@ -1120,10 +1120,10 @@ async function verifyIntroduction(report, humans) {
   try {
     await report.isolated('A05-A07 a zero-dependency Introduction output reaches both humans and is UNRESOLVED', async () => {
       const f = await rt.bringToIntroduction(one, two);
-      const welcome = await rt.commitQandeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
+      const welcome = await rt.commitAndeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
 
       // A05 IT COMMITS TO THE EXACT TWO-HUMAN BASELINE AUDIENCE.
-      assert.equal(welcome.outcome, 'MATERIAL_COMMITTED', 'A05 QANDEEL can still speak in an Introduction');
+      assert.equal(welcome.outcome, 'MATERIAL_COMMITTED', 'A05 ANDEEL can still speak in an Introduction');
       assert.equal(Number(welcome.audience_size), 2, 'A05 to exactly the two matched humans');
       assert.deepEqual(await rt.baselineViewersOf(welcome.item), [f.lower, f.higher].sort());
 
@@ -1216,7 +1216,7 @@ async function verifyLockCycle(report, fixture) {
     const publicPrepare = stripComments(await sourceOf(PREPARE_PUBLIC_SIG));
     const deletion = stripComments(await sourceOf(DELETE_SIG));
     const historyPrepare = stripComments(await sourceOf(PREPARE_HISTORY_SIG));
-    const producer = stripComments(await sourceOf(QANDEEL_SIG));
+    const producer = stripComments(await sourceOf(ANDEEL_SIG));
 
     // THE PRECONDITIONS THAT MADE THE CYCLE POSSIBLE ARE STRUCTURAL, and they
     // are unchanged: this correction does not pretend the hazard was imaginary.
@@ -1252,7 +1252,7 @@ async function verifyLockCycle(report, fixture) {
       'C01 the history preparation locks items only inside the World it locked first');
     assert.match(producer,
       /WHERE m\.id = ANY\(sources\) AND m\.world_id = p_world_id ORDER BY m\.id FOR UPDATE/u,
-      'C01 and the QANDEEL producer locks sources only inside the World it locked first');
+      'C01 and the ANDEEL producer locks sources only inside the World it locked first');
     // The World-containment half of the producer check moved AHEAD of the lock,
     // which is what keeps the refusal class exactly what it was.
     const containmentAt = producer.indexOf("WHERE m.id = ANY(sources) AND m.world_id <> p_world_id");
@@ -1432,7 +1432,7 @@ async function provisionCycleFixture(author, publisher) {
   const w = await seedStandardWorld([author]);
   const other = await seedStandardWorld([publisher]);
 
-  // X is a human statement its author may delete; Y is the QANDEEL derivative
+  // X is a human statement its author may delete; Y is the ANDEEL derivative
   // that reproduces it. The ids are drawn until Y sorts BELOW X, which is the
   // coin flip the finding depends on and which a fixture must not leave to chance.
   let source = randomUUID();

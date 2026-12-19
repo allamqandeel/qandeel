@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 (WP-D, WP-F) — beneath one of QANDEEL's replies: what it prepared for the reader, and the standing
+ * RECOVERY-01 Task 9 (WP-D, WP-F) — beneath one of ANDEEL's replies: what it prepared for the reader, and the standing
  * preferences it saved. Presentation only; the reply's own words stay the conversation's.
  *
  *   - A prepared action: one control naming what opens, and «ليس الآن» while it was never opened. Opening shows the
@@ -71,7 +71,7 @@ export function ReplyActionLine({ exchange, controller, language, suspended }: {
   const label = action === null ? '' : action.resolution === 'UNRESOLVED' ? copy.choosePart : copy.label[action.kind];
   if (!shown && saved === null && offered === null && !stale && !notPrepared && !preferenceFailed && (suspended || line === null)) return null;
   const savedLine = saved === null ? null : (
-    <Text testID={`qandeel-reply-preference-saved-${id}`} accessibilityLanguage={language}
+    <Text testID={`andeel-reply-preference-saved-${id}`} accessibilityLanguage={language}
       style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>
       {`${copy.preferenceSaved} ${saved}`}
     </Text>
@@ -82,17 +82,17 @@ export function ReplyActionLine({ exchange, controller, language, suspended }: {
       {words}
     </Text>
   );
-  const staleLine = stale ? quiet(`qandeel-reply-preference-stale-${id}`, copy.preferenceStale) : null;
-  const notPreparedLine = notPrepared ? quiet(`qandeel-reply-action-not-prepared-${id}`, copy.notPrepared) : null;
-  const offeredLine = offered === null ? null : quiet(`qandeel-reply-preference-proposed-${id}`, `${copy.preferenceProposed} ${offered}`);
+  const staleLine = stale ? quiet(`andeel-reply-preference-stale-${id}`, copy.preferenceStale) : null;
+  const notPreparedLine = notPrepared ? quiet(`andeel-reply-action-not-prepared-${id}`, copy.notPrepared) : null;
+  const offeredLine = offered === null ? null : quiet(`andeel-reply-preference-proposed-${id}`, `${copy.preferenceProposed} ${offered}`);
   if (suspended) {
     return (
-      <View testID={`qandeel-reply-action-${id}`} style={{ rowGap: 4 }}>
+      <View testID={`andeel-reply-action-${id}`} style={{ rowGap: 4 }}>
         {savedLine}
         {notPreparedLine}
         {offeredLine}
         {shown ? (
-          <Text testID={`qandeel-reply-action-in-call-${id}`} accessibilityLanguage={language}
+          <Text testID={`andeel-reply-action-in-call-${id}`} accessibilityLanguage={language}
             style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: writing }}>
             {openedBefore ? `${label} · ${copy.openedBefore}` : `${copy.afterCall} ${label}`}
           </Text>
@@ -101,7 +101,7 @@ export function ReplyActionLine({ exchange, controller, language, suspended }: {
     );
   }
   return (
-    <View testID={`qandeel-reply-action-${id}`} style={{ rowGap: 4 }}>
+    <View testID={`andeel-reply-action-${id}`} style={{ rowGap: 4 }}>
       {savedLine}
       {staleLine}
       {notPreparedLine}
@@ -111,33 +111,33 @@ export function ReplyActionLine({ exchange, controller, language, suspended }: {
           <View style={{ flexDirection: language === 'ar' ? 'row-reverse' : 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 4 }}>
             <Control palette={palette} language={language} accessibilityLabel={copy.savePreference}
               accessibilityState={{ busy: saving, disabled: saving }} onPress={() => controller.savePreferences(id)}
-              testID={`qandeel-reply-preference-save-${id}`}
+              testID={`andeel-reply-preference-save-${id}`}
               style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: palette.field, opacity: saving ? 0.6 : 1 }}>
               <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.savePreference}</Text>
             </Control>
             {saving ? null : (
               <Control palette={palette} language={language} accessibilityLabel={copy.dismiss} onPress={() => controller.dismissPreferences(id)}
-                testID={`qandeel-reply-preference-dismiss-${id}`} style={{ paddingHorizontal: 14, paddingVertical: 8 }}>
+                testID={`andeel-reply-preference-dismiss-${id}`} style={{ paddingHorizontal: 14, paddingVertical: 8 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.dismiss}</Text>
               </Control>
             )}
           </View>
         </View>
       )}
-      {preferenceFailed ? quiet(`qandeel-reply-preference-failed-${id}`, copy.failed) : null}
+      {preferenceFailed ? quiet(`andeel-reply-preference-failed-${id}`, copy.failed) : null}
       {shown && action !== null ? (
         <View style={{ flexDirection: language === 'ar' ? 'row-reverse' : 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 4 }}>
           <Control palette={palette} language={language} accessibilityLabel={label}
-            accessibilityState={{ busy, disabled: busy }} onPress={() => controller.open(id)} testID={`qandeel-reply-action-open-${id}`}
+            accessibilityState={{ busy, disabled: busy }} onPress={() => controller.open(id)} testID={`andeel-reply-action-open-${id}`}
             style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: palette.field, opacity: busy ? 0.6 : 1 }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{label}</Text>
           </Control>
           {openedBefore ? (
-            <Text testID={`qandeel-reply-action-opened-${id}`} style={{ ...typeStyle('metadata'), color: palette.tertiary, alignSelf: 'center', writingDirection: writing }}>{copy.openedBefore}</Text>
+            <Text testID={`andeel-reply-action-opened-${id}`} style={{ ...typeStyle('metadata'), color: palette.tertiary, alignSelf: 'center', writingDirection: writing }}>{copy.openedBefore}</Text>
           ) : null}
           {neverOpened ? (
             <Control palette={palette} language={language} accessibilityLabel={copy.dismiss} onPress={() => controller.dismiss(id)}
-              testID={`qandeel-reply-action-dismiss-${id}`} style={{ paddingHorizontal: 14, paddingVertical: 8 }}>
+              testID={`andeel-reply-action-dismiss-${id}`} style={{ paddingHorizontal: 14, paddingVertical: 8 }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.dismiss}</Text>
             </Control>
           ) : null}
@@ -147,7 +147,7 @@ export function ReplyActionLine({ exchange, controller, language, suspended }: {
         <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.draftNotice}</Text>
       ) : null}
       {line === null ? null : (
-        <Text testID={`qandeel-reply-action-line-${id}`} accessibilityLiveRegion="polite" accessibilityLanguage={language}
+        <Text testID={`andeel-reply-action-line-${id}`} accessibilityLiveRegion="polite" accessibilityLanguage={language}
           style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>
           {line}
         </Text>

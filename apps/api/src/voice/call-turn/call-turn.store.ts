@@ -84,7 +84,7 @@ export interface CallTurnStore {
   /** `clockStartMs` null: the reply's clock start is already stored (a confirmation resent to a newer connection, P5). */
   confirmPlayout(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; playedMs: number; clockStartMs: number | null }): Promise<PlayoutResult>;
   close(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; reason: CloseReason; assistantTurnId: string; eventId: string }): Promise<CloseResult>;
-  /** S8B-05 CP4 (0192, P4): the onset of the person's speech that stopped QANDEEL; closes nothing. */
+  /** S8B-05 CP4 (0192, P4): the onset of the person's speech that stopped ANDEEL; closes nothing. */
   recordBargeIn(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; captureMs: number }): Promise<BargeInResult>;
   /**
    * S8B-05 CP4 (0192, D-05-07): the close of a typed exchange by its text reply, through the ONE close (the first close
@@ -103,7 +103,7 @@ export interface CallTurnStore {
   /**
    * ISR-01 WP1.4 (0239): the hearing map of a committed USER spoken turn (numbers and offsets only, bound to the turn's
    * content by its digest), so each unit later cut from the turn gets its own hearing confidence. Bookkeeping, never on the
-   * way to QANDEEL's voice: the engine never awaits it and its failure is nobody's. Optional: a store without it records none.
+   * way to ANDEEL's voice: the engine never awaits it and its failure is nobody's. Optional: a store without it records none.
    */
   recordHeardWords?(input: { userId: string; turnId: string; map: HeardWordMap }): Promise<string>;
 }

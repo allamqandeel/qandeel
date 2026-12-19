@@ -103,7 +103,7 @@ export const SUBSTITUTIONS = [
        + '    SELECT si.selected_ordinal, si.source_item_ordinal, mi.personal_session_position AS represented_tc\n',
        `  -- ${TAG}, §6 / §7): NO MOMENT IS REFUSED FOR ITS ANALYSIS. A sealed coordinate binds its own canonical\n`
        + '  -- projection (OWN). The open Live Head is never frozen: its point HOLDS the latest sealed position before it, so\n'
-       + '  -- nothing is shown that QANDEEL had not understood by then and nothing at the open head is ever bound (HELD). A\n'
+       + '  -- nothing is shown that ANDEEL had not understood by then and nothing at the open head is ever bound (HELD). A\n'
        + '  -- source-first turn whose analysis never committed holds the latest sealed analysis of the conversation up to\n'
        + '  -- it in source order (HELD); with none, the point is ABSENT - no analysis is fabricated, and the turn is still\n'
        + '  -- replayed. A held point never moves later: newly committed analysis enters only a newly opened Replay.\n'

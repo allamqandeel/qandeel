@@ -30,10 +30,10 @@ import { EMAIL_CODE_LENGTH, isPlausibleEmail, normalizeEmailCode } from '../entr
 import { EntryAction, EntryField, EntryFrame, EntryLink, EntryMessage, EntryText, EntryTitle, type EntryLocale } from '../entry/EntryParts';
 import { accountAccessCopy } from './copy';
 
-export const RECOVERY_REQUEST_TEST_ID = 'qandeel-recovery-request';
-export const RECOVERY_CODE_TEST_ID = 'qandeel-recovery-code';
-export const RECOVERY_NEW_PASSWORD_TEST_ID = 'qandeel-recovery-new-password';
-export const RECOVERY_COMPLETED_TEST_ID = 'qandeel-recovery-completed';
+export const RECOVERY_REQUEST_TEST_ID = 'andeel-recovery-request';
+export const RECOVERY_CODE_TEST_ID = 'andeel-recovery-code';
+export const RECOVERY_NEW_PASSWORD_TEST_ID = 'andeel-recovery-new-password';
+export const RECOVERY_COMPLETED_TEST_ID = 'andeel-recovery-completed';
 /** The approved recovery code is six digits, exactly as the Email verification code is. */
 export const RECOVERY_CODE_LENGTH = EMAIL_CODE_LENGTH;
 
@@ -125,9 +125,9 @@ export function RecoveryRequestForm({ auth, locale, onRequested, onReturn }: Rec
 
   return (
     <EntryFrame locale={locale} testID={RECOVERY_REQUEST_TEST_ID}>
-      <EntryTitle text={copy.recoveryTitle} language={locale.language} testID="qandeel-recovery-title" />
+      <EntryTitle text={copy.recoveryTitle} language={locale.language} testID="andeel-recovery-title" />
       <EntryField
-        testID="qandeel-recovery-email"
+        testID="andeel-recovery-email"
         inputRef={emailField}
         label={copy.emailLabel}
         message={fieldMessage}
@@ -143,9 +143,9 @@ export function RecoveryRequestForm({ auth, locale, onRequested, onReturn }: Rec
         returnKeyType="send"
         onSubmitEditing={onSendPress}
       />
-      <EntryAction label={copy.sendCode} onPress={onSendPress} busy={busy} language={locale.language} testID="qandeel-recovery-send" />
-      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="qandeel-recovery-request-notice" />
-      <EntryLink label={copy.backToSignIn} onPress={leave} inert={busy} back language={locale.language} testID="qandeel-recovery-request-return" />
+      <EntryAction label={copy.sendCode} onPress={onSendPress} busy={busy} language={locale.language} testID="andeel-recovery-send" />
+      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="andeel-recovery-request-notice" />
+      <EntryLink label={copy.backToSignIn} onPress={leave} inert={busy} back language={locale.language} testID="andeel-recovery-request-return" />
     </EntryFrame>
   );
 }
@@ -220,10 +220,10 @@ export function RecoveryCodeForm({ auth, locale, email, onVerified, onReturn }: 
 
   return (
     <EntryFrame locale={locale} testID={RECOVERY_CODE_TEST_ID}>
-      <EntryTitle text={copy.recoveryTitle} language={locale.language} testID="qandeel-recovery-code-title" />
-      <EntryText text={copy.recoveryRequested} language={locale.language} testID="qandeel-recovery-code-instruction" />
+      <EntryTitle text={copy.recoveryTitle} language={locale.language} testID="andeel-recovery-code-title" />
+      <EntryText text={copy.recoveryRequested} language={locale.language} testID="andeel-recovery-code-instruction" />
       <EntryField
-        testID="qandeel-recovery-code-field"
+        testID="andeel-recovery-code-field"
         label={copy.codeLabel}
         language={locale.language}
         latin
@@ -236,10 +236,10 @@ export function RecoveryCodeForm({ auth, locale, email, onVerified, onReturn }: 
         returnKeyType="done"
         onSubmitEditing={onVerifyPress}
       />
-      <EntryAction label={copy.continueAction} onPress={onVerifyPress} busy={busy === 'VERIFYING'} language={locale.language} testID="qandeel-recovery-code-submit" />
-      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="qandeel-recovery-code-notice" />
-      <EntryLink label={copy.resendAction} onPress={onResendPress} inert={busy !== null} language={locale.language} testID="qandeel-recovery-code-resend" />
-      <EntryLink label={copy.backToSignIn} onPress={leave} inert={busy !== null} back language={locale.language} testID="qandeel-recovery-code-return" />
+      <EntryAction label={copy.continueAction} onPress={onVerifyPress} busy={busy === 'VERIFYING'} language={locale.language} testID="andeel-recovery-code-submit" />
+      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="andeel-recovery-code-notice" />
+      <EntryLink label={copy.resendAction} onPress={onResendPress} inert={busy !== null} language={locale.language} testID="andeel-recovery-code-resend" />
+      <EntryLink label={copy.backToSignIn} onPress={leave} inert={busy !== null} back language={locale.language} testID="andeel-recovery-code-return" />
     </EntryFrame>
   );
 }
@@ -314,9 +314,9 @@ export function NewPasswordForm({ auth, locale, onChanged, onReturn }: NewPasswo
 
   return (
     <EntryFrame locale={locale} testID={RECOVERY_NEW_PASSWORD_TEST_ID}>
-      <EntryTitle text={copy.recoveryTitle} language={locale.language} testID="qandeel-recovery-new-password-title" />
+      <EntryTitle text={copy.recoveryTitle} language={locale.language} testID="andeel-recovery-new-password-title" />
       <EntryField
-        testID="qandeel-recovery-new-password-field"
+        testID="andeel-recovery-new-password-field"
         inputRef={passwordField}
         label={copy.newPasswordLabel}
         message={messages.password}
@@ -334,7 +334,7 @@ export function NewPasswordForm({ auth, locale, onChanged, onReturn }: NewPasswo
         submitBehavior="submit"
       />
       <EntryField
-        testID="qandeel-recovery-confirm-password-field"
+        testID="andeel-recovery-confirm-password-field"
         inputRef={confirmationField}
         label={copy.confirmPasswordLabel}
         message={messages.confirmation}
@@ -350,9 +350,9 @@ export function NewPasswordForm({ auth, locale, onChanged, onReturn }: NewPasswo
         returnKeyType="done"
         onSubmitEditing={onChangePress}
       />
-      <EntryAction label={copy.changePassword} onPress={onChangePress} busy={busy} language={locale.language} testID="qandeel-recovery-change-submit" />
-      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="qandeel-recovery-new-password-notice" />
-      <EntryLink label={copy.backToSignIn} onPress={leave} inert={busy} back language={locale.language} testID="qandeel-recovery-new-password-return" />
+      <EntryAction label={copy.changePassword} onPress={onChangePress} busy={busy} language={locale.language} testID="andeel-recovery-change-submit" />
+      <EntryMessage text={notice?.text ?? null} tone={notice?.tone ?? 'error'} language={locale.language} testID="andeel-recovery-new-password-notice" />
+      <EntryLink label={copy.backToSignIn} onPress={leave} inert={busy} back language={locale.language} testID="andeel-recovery-new-password-return" />
     </EntryFrame>
   );
 }
@@ -381,8 +381,8 @@ export function RecoveryCompleted({ locale, onReturn }: RecoveryCompletedProps) 
   }, [onReturn]);
   return (
     <EntryFrame locale={locale} testID={RECOVERY_COMPLETED_TEST_ID}>
-      <EntryTitle text={copy.passwordChanged} language={locale.language} testID="qandeel-recovery-completed-title" />
-      <EntryAction label={copy.backToSignIn} onPress={onReturn} busy={false} language={locale.language} testID="qandeel-recovery-completed-return" />
+      <EntryTitle text={copy.passwordChanged} language={locale.language} testID="andeel-recovery-completed-title" />
+      <EntryAction label={copy.backToSignIn} onPress={onReturn} busy={false} language={locale.language} testID="andeel-recovery-completed-return" />
     </EntryFrame>
   );
 }

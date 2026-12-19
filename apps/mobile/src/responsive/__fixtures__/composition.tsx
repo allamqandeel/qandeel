@@ -41,7 +41,7 @@ import { RESPONSIVE_SURFACE_TEST_ID, ResponsiveSurface } from '../ResponsiveSurf
 import { RESPONSIVE_TIMELINE_ROW_TEST_ID, ResponsiveTimelineRow } from '../ResponsiveTimelineRow';
 import type { ResponsiveInsets } from '../useResponsiveSurface';
 
-export const RESPONSIVE_PLAN_PROBE_TEST_ID = 'qandeel-responsive-plan-probe';
+export const RESPONSIVE_PLAN_PROBE_TEST_ID = 'andeel-responsive-plan-probe';
 
 export interface ResponsiveWorldProps {
   readonly store: CanonicalStore;
@@ -210,7 +210,7 @@ export type { ReactNode };
  */
 export async function composeAnalysis(view: RenderResult, width = 390, height = 844, options: ResizeOptions = { insetTop: 104, insetBottom: 34 }): Promise<void> {
   await act(async () => {
-    fireEvent(view.getByTestId('qandeel-depth-analysis', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+    fireEvent(view.getByTestId('andeel-depth-analysis', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
   });
   await resize(view, width, height, options);
 }

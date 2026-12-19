@@ -7,13 +7,13 @@
 # The harness clears every credential field the moment the run starts, and the identity email is
 # erased again before the screenshot this flow takes; the password field is `secureTextEntry`. The
 # report carries kinds, modes, counts and the Session LOCATOR — never a credential.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 # Typing is retried until the WHOLE value has arrived — the harness prints character counts, never a

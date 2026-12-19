@@ -109,7 +109,7 @@ const shipped = Object.freeze({
   // L3; it is held to exactly that below.
   m0200: read(`${MIGRATIONS}/${M0200}`),
   // INTEL-RECOVERY-01 completion round (C1, amendment R-8): 0210 re-states 0200's projection with one declared name edit
-  // (QANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
+  // (ANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
   // else of L1 / L3; it is held to exactly what 0200 is held to below.
   m0210: read(`${MIGRATIONS}/${M0210}`),
   m0213: read(`${MIGRATIONS}/${M0213}`),
@@ -129,8 +129,8 @@ const shipped = Object.freeze({
   apiCi: read('.github/workflows/api-ci.yml'),
   record: read(RECORD),
   backlog: read('docs/qandeel-canonical-backlog-v1.md'),
-  currentState: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-  projectMap: readIfPresent('QANDEEL_PROJECT_MAP.md'),
+  currentState: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+  projectMap: readIfPresent('ANDEEL_PROJECT_MAP.md'),
 });
 const api = (world, file) => world.api[`apps/api/src/${file}`] ?? '';
 const code = (text) => text.replace(/--[^\n]*/gu, '');

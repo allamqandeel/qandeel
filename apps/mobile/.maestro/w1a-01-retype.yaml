@@ -4,19 +4,19 @@
 # then discards every character ("Session id mismatch ... commitText" in logcat) and the field stays
 # empty (seen once: run 36407416252, ar-large-text, second message). Send exists only while the field
 # holds words, so its absence means nothing arrived: refocus, let the keyboard settle, and type once more.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - runFlow:
     when:
       notVisible:
-        id: "qandeel-conversation-send"
+        id: "andeel-conversation-send"
     commands:
       - tapOn:
-          id: "qandeel-conversation-input"
+          id: "andeel-conversation-input"
       - waitForAnimationToEnd:
           timeout: 5000
       - inputText: ${TYPED}
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-send"
+      id: "andeel-conversation-send"
     timeout: 10000

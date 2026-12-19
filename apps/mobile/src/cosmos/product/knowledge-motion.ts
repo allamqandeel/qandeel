@@ -1,5 +1,5 @@
 /**
- * LIVE-KNOWLEDGE-MOTION-01 (WP-1) — which knowledge QANDEEL has just COMMITTED, read from the open head of the ONE
+ * LIVE-KNOWLEDGE-MOTION-01 (WP-1) — which knowledge ANDEEL has just COMMITTED, read from the open head of the ONE
  * projection cache, and nothing else.
  *
  * THE AUTHORITY. A disclosure of the open head (`tc === liveHead`, not sealed) carries the server's revision clock
@@ -30,7 +30,7 @@
  * a family the person had not yet been shown (a deeper rung read for the first time) is learned, not announced.
  */
 
-import type { HistoricalDisclosure, HistoricalRevision, ThreadRelationKind } from '@qandeel/runtime';
+import type { HistoricalDisclosure, HistoricalRevision, ThreadRelationKind } from '@andeel/runtime';
 
 /** One committed change of knowledge, in the contract's terms. Ids are the canonical ones (no scene prefix). */
 export type KnowledgeChange =

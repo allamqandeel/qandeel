@@ -126,7 +126,7 @@ async function readyExperience(f, withHadir) {
   return { experience, version: v, manifest: m };
 }
 
-/** SEMANTICALLY_READY through the S5-03A Product path: QANDEEL's proposal on the server channel, the human's commit and accept. */
+/** SEMANTICALLY_READY through the S5-03A Product path: ANDEEL's proposal on the server channel, the human's commit and accept. */
 async function semanticallyReady(f, experience, p) {
   const work = (await requestProposal(f.mohamed, experience)).work_id;
   assert.equal(await recordOutcome(work, 'PROPOSED', p.lens, p.meaning, p.primary, p.secondary, p.explanation), 'RECORDED');
@@ -277,7 +277,7 @@ async function verifyPlacement(f) {
   }
   assert.deepEqual([(await spatialReadiness(f.e1.experience)).readiness, (await spatialReadiness(f.e1.experience)).reason],
     ['NOT_READY', 'NOT_SEMANTICALLY_READY'], 'P01 spatial readiness fails closed');
-  // A proposal QANDEEL made but the publisher has not reviewed is not ready either.
+  // A proposal ANDEEL made but the publisher has not reviewed is not ready either.
   const work = (await requestProposal(f.mohamed, f.e1.experience)).work_id;
   const p1 = MEANINGS.e1;
   assert.equal(await recordOutcome(work, 'PROPOSED', p1.lens, p1.meaning, p1.primary, p1.secondary, p1.explanation), 'RECORDED');

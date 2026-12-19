@@ -84,7 +84,7 @@ beforeAll(async () => {
   // parity test); the strips are drawn on the same plates, so they compare like with like.
   images = { deep: solid(10, 14, 40), gas: solid(30, 12, 50), veil: solid(6, 8, 10), atlas: encoded('light-atlas.png') };
   fonts = Skia.TypefaceFontProvider.Make();
-  for (const [file, family] of [['Estedad-Medium.ttf', 'QandeelEstedad-Medium'], ['Estedad-Regular.ttf', 'QandeelEstedad-Regular']] as const) {
+  for (const [file, family] of [['Estedad-Medium.ttf', 'AndeelEstedad-Medium'], ['Estedad-Regular.ttf', 'AndeelEstedad-Regular']] as const) {
     const face = Skia.Typeface.MakeFreeTypeFaceFromData(Skia.Data.fromBytes(new Uint8Array(readFileSync(join(FONTS, file)))));
     if (face === null) throw new Error(`no ${file}`);
     fonts.registerFont(face, family);

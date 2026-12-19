@@ -18,7 +18,7 @@ import { harness, settle, type IntegrationHarness } from '../__fixtures__/integr
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -79,10 +79,10 @@ describe('A3-02 — native Direct Entry is Activity’s ONE revalidated open (D3
   it('a tap opens the revalidated destination, and records per-device evidence for THIS installation only', async () => {
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world(t.port);
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
     await deliver(() => t.tap(MINE));
     expect(opens(h).map((c) => c.url)).toEqual([expect.stringContaining(`/activity/items/${MINE}/open`)]);
-    expect(view.getByTestId('qandeel-settings')).toBeTruthy();
+    expect(view.getByTestId('andeel-settings')).toBeTruthy();
     const evidence = h.http.matching('/push/opened').map((c) => JSON.parse(c.body ?? '{}'));
     expect(evidence).toEqual([{ installationId: INSTALLATION, itemId: MINE }]);
     for (const call of h.http.calls.filter((c) => c.url.includes('/push') || c.url.includes('/activity'))) expect(call.authorization).toBe('Bearer token-a');
@@ -95,8 +95,8 @@ describe('A3-02 — native Direct Entry is Activity’s ONE revalidated open (D3
     const { h, view } = await world(t.port);
     await deliver(() => t.tap(FOREIGN));
     expect(opens(h)).toHaveLength(1);
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
-    expect(view.queryByTestId('qandeel-activity')).toBeNull();
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
+    expect(view.queryByTestId('andeel-activity')).toBeNull();
     view.unmount();
     h.dispose();
   });
@@ -105,8 +105,8 @@ describe('A3-02 — native Direct Entry is Activity’s ONE revalidated open (D3
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world(t.port);
     await deliver(() => t.tap(STALE));
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
-    expect(view.getByTestId('qandeel-activity')).toBeTruthy();
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
+    expect(view.getByTestId('andeel-activity')).toBeTruthy();
     view.unmount();
     h.dispose();
   });
@@ -115,7 +115,7 @@ describe('A3-02 — native Direct Entry is Activity’s ONE revalidated open (D3
     const t = testPort({ permission: 'GRANTED', canAskAgain: false }, { itemId: MINE });
     const { h, view } = await world(t.port);
     expect(opens(h)).toHaveLength(1);
-    expect(view.getByTestId('qandeel-settings')).toBeTruthy();
+    expect(view.getByTestId('andeel-settings')).toBeTruthy();
     expect(h.ready().notificationEntries.peek()).toBeNull();
     view.unmount();
     h.dispose();
@@ -134,24 +134,24 @@ describe('A3-02 — native Direct Entry is Activity’s ONE revalidated open (D3
 
 describe('A3-02 — the permission boundary in Notifications & Activity (D50, P3 §11, §12.2)', () => {
   async function notificationsPage(view: RenderResult) {
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-settings-notifications');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-settings-notifications');
   }
 
   it('not yet asked: the page says so once; Allow notifications → education → the REAL OS prompt; granted registers the token', async () => {
     const t = testPort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { h, view } = await world(t.port);
     await notificationsPage(view);
-    expect(view.getByTestId('qandeel-notifications-os-off').props.children).toBe(WORDS.osOff);
+    expect(view.getByTestId('andeel-notifications-os-off').props.children).toBe(WORDS.osOff);
     expect(t.requests).toHaveLength(0);
-    await press(view, 'qandeel-notifications-allow');
-    expect(view.getByTestId('qandeel-push-education')).toBeTruthy();
+    await press(view, 'andeel-notifications-allow');
+    expect(view.getByTestId('andeel-push-education')).toBeTruthy();
     expect(view.getByText(WORDS.eduTitle)).toBeTruthy();
     expect(t.requests).toHaveLength(0);
-    await press(view, 'qandeel-push-education-allow');
+    await press(view, 'andeel-push-education-allow');
     expect(t.requests).toHaveLength(1);
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
-    expect(view.queryByTestId('qandeel-notifications-os-off')).toBeNull();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
+    expect(view.queryByTestId('andeel-notifications-os-off')).toBeNull();
     const syncs = h.http.matching('/push/device').filter((c) => c.method === 'PUT').map((c) => JSON.parse(c.body ?? '{}'));
     expect(syncs.at(-1)).toMatchObject({ osPermission: 'GRANTED', pushToken: 'fcm-device-token', installationId: INSTALLATION });
     expect(syncs[0]).toMatchObject({ osPermission: 'NOT_REQUESTED', pushToken: null });
@@ -159,17 +159,17 @@ describe('A3-02 — the permission boundary in Notifications & Activity (D50, P3
     h.dispose();
   });
 
-  it('"Not now": no prompt, the note once, and choosing Allow for Proactive QANDEEL does not ask again', async () => {
+  it('"Not now": no prompt, the note once, and choosing Allow for Proactive ANDEEL does not ask again', async () => {
     const t = testPort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { h, view } = await world(t.port);
     await notificationsPage(view);
-    await press(view, 'qandeel-proactive-allow');
-    expect(view.getByTestId('qandeel-push-education')).toBeTruthy();
-    await press(view, 'qandeel-push-education-not-now');
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
-    expect(view.getByTestId('qandeel-push-not-now-note').props.children).toBe(WORDS.notNowNote);
-    await press(view, 'qandeel-proactive-allow');
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
+    await press(view, 'andeel-proactive-allow');
+    expect(view.getByTestId('andeel-push-education')).toBeTruthy();
+    await press(view, 'andeel-push-education-not-now');
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
+    expect(view.getByTestId('andeel-push-not-now-note').props.children).toBe(WORDS.notNowNote);
+    await press(view, 'andeel-proactive-allow');
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
     expect(t.requests).toHaveLength(0);
     view.unmount();
     h.dispose();
@@ -178,7 +178,7 @@ describe('A3-02 — the permission boundary in Notifications & Activity (D50, P3
   it('nothing asks at launch', async () => {
     const t = testPort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { h, view } = await world(t.port);
-    expect(view.queryByTestId('qandeel-push-education')).toBeNull();
+    expect(view.queryByTestId('andeel-push-education')).toBeNull();
     expect(t.requests).toHaveLength(0);
     view.unmount();
     h.dispose();
@@ -189,8 +189,8 @@ describe('A3-02 — sign-out detaches this installation first', () => {
   it('the detach is sent with the reader’s own token before the session ends', async () => {
     const t = testPort({ permission: 'GRANTED', canAskAgain: false });
     const { h, view } = await world(t.port);
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-settings-sign-out');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-settings-sign-out');
     const detach = h.http.matching('/push/device/detach');
     expect(detach.map((c) => JSON.parse(c.body ?? '{}'))).toEqual([{ installationId: INSTALLATION }]);
     expect(detach[0].authorization).toBe('Bearer token-a');

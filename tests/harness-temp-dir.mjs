@@ -28,7 +28,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 // So the child's `cwd` stays exactly what it always was: the mirror root, indistinguishable from the
 // real repository for anything that reads a cwd-relative path. Two things fix the leak instead:
 //
-//   1. the mirror root comes from `QANDEEL_TMP` when it is set, so a machine that wants its mirrors
+//   1. the mirror root comes from `ANDEEL_TMP` when it is set, so a machine that wants its mirrors
 //      on another volume says so through the environment — nothing here knows about any drive;
 //   2. the removal retries a bounded number of times against the transient lock errors — a released
 //      Windows handle comes back within tens of milliseconds, well inside the retry window — and
@@ -40,7 +40,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 // where the mirror lives and how it is taken down.
 
 /** Every mirror this module will create or remove is named for the project. */
-const MIRROR_PREFIX = 'qandeel-';
+const MIRROR_PREFIX = 'andeel-';
 
 /**
  * Errors that mean "something still has a handle on this, try again in a moment".
@@ -61,14 +61,14 @@ function sleepSync(milliseconds) {
 /**
  * Where harness mirrors are created.
  *
- * `QANDEEL_TMP` is an override, never a default: unset — which is every CI run and every clean
+ * `ANDEEL_TMP` is an override, never a default: unset — which is every CI run and every clean
  * checkout — this is exactly the platform temp directory the harnesses have always used, so nothing
  * about their behaviour changes. A developer whose system drive is small points the variable at
  * another volume and the mirrors follow, without a single path in this repository knowing which
  * volume that is.
  */
 export function harnessTmpRoot() {
-  const override = process.env.QANDEEL_TMP?.trim();
+  const override = process.env.ANDEEL_TMP?.trim();
   if (!override) return tmpdir();
   const root = resolve(override);
   mkdirSync(root, { recursive: true });
@@ -99,7 +99,7 @@ function refuseUnlessHarnessMirror(target) {
     return `refusing to remove ${full}: a harness mirror is named "${MIRROR_PREFIX}…"`;
   }
   const roots = [resolve(tmpdir())];
-  const override = process.env.QANDEEL_TMP?.trim();
+  const override = process.env.ANDEEL_TMP?.trim();
   if (override) roots.push(resolve(override));
   if (!roots.some((root) => parent === root)) {
     return `refusing to remove ${full}: it is not directly inside a harness temp root (${roots.join(', ')})`;
@@ -129,7 +129,7 @@ export function removeHarnessMirror(mirror, {
 } = {}) {
   const refused = refuseUnlessHarnessMirror(mirror);
   if (refused) {
-    warn(`QANDEEL harness cleanup: ${refused}`);
+    warn(`ANDEEL harness cleanup: ${refused}`);
     return { removed: false, attempts: 0, refused };
   }
 
@@ -156,7 +156,7 @@ export function removeHarnessMirror(mirror, {
   }
 
   const plural = attemptsMade === 1 ? 'attempt' : 'attempts';
-  warn(`QANDEEL harness cleanup: could not remove ${resolve(mirror)} after ${attemptsMade} ${plural}`
+  warn(`ANDEEL harness cleanup: could not remove ${resolve(mirror)} after ${attemptsMade} ${plural}`
     + ` (${lastError?.code ?? 'unknown'}: ${lastError?.message ?? lastError}).`
     + ' The test result above is unaffected; remove the directory manually.');
   return { removed: false, attempts: attemptsMade, error: lastError };

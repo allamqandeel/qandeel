@@ -129,11 +129,11 @@ test('§2 — Product recovery and auth persistence are two stores, two files, a
   // material nor Product recovery truth (W3-01's contract pins its database name and vocabulary).
   const APPEARANCE_STORAGE = 'apps/mobile/src/appearance/appearance-storage.ts';
   // A3-02 RE-ANCHOR: A3-02 added the fourth deliberately — this installation's random id and the reader's "Not now" to
-  // the permission education, in its OWN database file (`qandeel-push.db`). It holds no auth material, no push token
+  // the permission education, in its OWN database file (`andeel-push.db`). It holds no auth material, no push token
   // and no Product recovery truth; any fifth is still refused.
   const PUSH_STORAGE = 'apps/mobile/src/push/device-store.ts';
   // S8B-03 RE-ANCHOR (contract §8.2, D3): S8B-03 added the fifth deliberately — the metadata of the reader's UNSENT Voice
-  // Note drafts, per account, in its OWN database file (`qandeel-voice-drafts.db`, excluded from backup). It holds no auth
+  // Note drafts, per account, in its OWN database file (`andeel-voice-drafts.db`, excluded from backup). It holds no auth
   // material, no transcript and no Product recovery truth, and a draft is deleted once the server accepts it; any sixth is
   // still refused.
   const VOICE_DRAFT_STORAGE = 'apps/mobile/src/voice-note/voice-draft-store.ts';
@@ -141,17 +141,17 @@ test('§2 — Product recovery and auth persistence are two stores, two files, a
   assert.deepEqual(storageUsers, [`${INTEGRATION_DIR}`.replace(INTEGRATION_DIR, RECOVERY_STORAGE), AUTH_STORAGE, APPEARANCE_STORAGE, PUSH_STORAGE, VOICE_DRAFT_STORAGE].sort(), 'exactly the five storage modules');
   const voiceDraftStorage = stripComments(read(VOICE_DRAFT_STORAGE));
   assert.doesNotMatch(voiceDraftStorage, /accessToken|refresh_token|supabase|Bearer|Authorization|transcript|viewpoint|checkpoint/iu, 'the Voice Note draft store holds draft metadata only');
-  assert.match(voiceDraftStorage, /VOICE_DRAFTS_DATABASE_NAME = 'qandeel-voice-drafts\.db'/u, 'in its own database file');
+  assert.match(voiceDraftStorage, /VOICE_DRAFTS_DATABASE_NAME = 'andeel-voice-drafts\.db'/u, 'in its own database file');
   const pushStorage = stripComments(read(PUSH_STORAGE));
   assert.doesNotMatch(pushStorage, /accessToken|refresh_token|supabase|sessionId|viewpoint|checkpoint|pushToken|deviceToken/iu, 'the push device store holds an installation id and one decision only');
-  assert.match(pushStorage, /PUSH_DATABASE_NAME = 'qandeel-push\.db'/u, 'in its own database file');
+  assert.match(pushStorage, /PUSH_DATABASE_NAME = 'andeel-push\.db'/u, 'in its own database file');
   const appearanceStorage = stripComments(read(APPEARANCE_STORAGE));
   assert.doesNotMatch(appearanceStorage, /accessToken|refresh_token|supabase|sessionId|viewpoint|checkpoint/iu, 'the appearance store holds a preference only');
-  assert.match(appearanceStorage, /APPEARANCE_DATABASE_NAME = 'qandeel-appearance\.db'/u, 'in its own database file');
+  assert.match(appearanceStorage, /APPEARANCE_DATABASE_NAME = 'andeel-appearance\.db'/u, 'in its own database file');
 
   // Two database files, pinned, and different.
-  assert.match(authStorage, /export const AUTH_SESSION_DATABASE_NAME = 'qandeel-auth-session\.db';/u);
-  assert.match(store, /export const PRODUCT_RECOVERY_DATABASE_NAME = 'qandeel-product-recovery\.db';/u);
+  assert.match(authStorage, /export const AUTH_SESSION_DATABASE_NAME = 'andeel-auth-session\.db';/u);
+  assert.match(store, /export const PRODUCT_RECOVERY_DATABASE_NAME = 'andeel-product-recovery\.db';/u);
 
   // No auth material in the Product store, in any spelling.
   const AUTH_MATERIAL = /accessToken|access_token|refresh_token|refreshToken|Bearer|supabase|createClient|password|apikey|signIn|expires/iu;
@@ -468,8 +468,8 @@ test('§18 — the native restart proof reuses the T-12 Phase-M infrastructure: 
     const text = read(`apps/mobile/.maestro/${flow}`);
     // Commands only: a flow's comment may name `clearState` in order to say it is absent.
     const commands = text.replace(/^\s*#[^\n]*$/gmu, '');
-    assert.match(text, /^appId: com\.qandeel\.mobile$/mu);
-    assert.equal(commands.includes('qandeel-product-root'), false, `${flow} drives the harness, never the Product root`);
+    assert.match(text, /^appId: com\.andeel\.mobile$/mu);
+    assert.equal(commands.includes('andeel-product-root'), false, `${flow} drives the harness, never the Product root`);
     // Only the clean-install phase may clear state: every other flow reads back what an earlier one wrote.
     if (flow !== 't13-recovery-phase-1-fresh-signin.yaml') assert.equal(commands.includes('clearState'), false, `${flow} must not clear the store it reads back`);
     // A flow that types checks that the WHOLE value arrived (the sequencer passes each value's character

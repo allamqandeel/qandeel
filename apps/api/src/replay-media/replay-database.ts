@@ -46,7 +46,7 @@ export class PgReplayDatabase implements ReplayDatabase {
 
   constructor(connectionString: string, max: number) {
     this.pool = new Pool({
-      connectionString, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, application_name: 'qandeel-replay',
+      connectionString, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, application_name: 'andeel-replay',
       allowExitOnIdle: true,
     });
     // An idle client's error (the server restarted) must never crash the process; the next query reconnects.

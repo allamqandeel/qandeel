@@ -128,7 +128,7 @@ async function noteRecording(user, session) {
            VALUES ($1, 'NOTE', 0, $2, 'STORED', 'audio/mp4', 2048, clock_timestamp(), clock_timestamp())`, [id, `voice-note/${randomUUID()}`]);
   return id;
 }
-/** A sealed call recording; `tracks` maps USER / QANDEEL to ['S', a, b] stored segments or [GAP_KIND, a, b] gaps. */
+/** A sealed call recording; `tracks` maps USER / ANDEEL to ['S', a, b] stored segments or [GAP_KIND, a, b] gaps. */
 async function callRecording(user, session, tracks, { state = 'STORED' } = {}) {
   const id = randomUUID();
   await owner();
@@ -218,7 +218,7 @@ async function replayOf(user, session, first, last) {
   return { replay: created.replay_id, version: previewed.replay_version_id };
 }
 /**
- * A V2 Replay of three runs: a note (run 1), text, then a call's USER + QANDEEL windows with a MIX and a long HELD
+ * A V2 Replay of three runs: a note (run 1), text, then a call's USER + ANDEEL windows with a MIX and a long HELD
  * interval (run 2), text, then a second call (run 3, CROSS_RECORDING). Returns the people, recordings and version.
  */
 async function threeRunReplay(user = null) {
@@ -812,14 +812,14 @@ async function verifyBehaviour(report) {
       [r.c1.recording])).map((x) => x.storage_key));
       const named = inputs.filter((x) => x.entry === 'SEGMENT').map((x) => x.storage_key);
       assert.deepEqual(new Set(named), runKeys,
-        'C-B4: only segments intersecting an AUDIBLE span (USER 0 and 2, QANDEEL 0); USER [4000, 9000) and QANDEEL [30000, 40000) never named');
+        'C-B4: only segments intersecting an AUDIBLE span (USER 0 and 2, ANDEEL 0); USER [4000, 9000) and ANDEEL [30000, 40000) never named');
       assert.deepEqual(inputs.filter((x) => x.entry === 'HELD').map((x) => num(x.elapsed_ms)), [16000]);
       assert.ok(inputs.filter((x) => x.entry === 'MIX').length === 1);
       const noteJob = await tm('SELECT * FROM public.server_read_transient_media_job_v1($1, $2)', [jobs[0].id, jobs[0].lease_id]);
       assert.deepEqual(noteJob.filter((x) => x.entry === 'SEGMENT').map((x) => x.track), ['NOTE'], 'run 1 names only the note');
       assert.deepEqual(await tm('SELECT * FROM public.server_read_transient_media_job_v1($1, $2)', [jobs[0].id, randomUUID()]), [],
         'another lease reads nothing');
-      // Listening: every stored USER / QANDEEL segment and gap, the clock end as the length.
+      // Listening: every stored USER / ANDEEL segment and gap, the clock end as the length.
       const l = await listener();
       const [la] = await listen(l);
       const [lj] = await claimSet(la.set_id);

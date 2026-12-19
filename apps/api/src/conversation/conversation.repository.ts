@@ -210,7 +210,7 @@ export class ConversationRepository {
     return this.dataApi.request<ConversationTurn[]>(accessToken, `conversation_turns?${query}`);
   }
 
-  /** W1A-01: the COMPLETED QANDEEL replies of the given source USER turns, under the same scope. */
+  /** W1A-01: the COMPLETED ANDEEL replies of the given source USER turns, under the same scope. */
   async findCompletedAssistantsForSources(
     accessToken: string,
     sessionId: string,

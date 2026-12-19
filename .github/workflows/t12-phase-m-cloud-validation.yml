@@ -4,7 +4,7 @@ name: T-12 Phase M cloud validation
 # `mobile-ci.yml` stays the repository's mobile gate and is untouched by this file. This workflow
 # exists for one narrow job the gate cannot do: produce PHYSICALLY INSTALLABLE Android artifacts and
 # iOS Release-simulator evidence for `QAN-BL-MOT-03`, `QAN-BL-MOT-04`, `QAN-BL-RSP-01` and
-# `QAN-BL-T12-04`, from an exact checkpoint SHA, against a reachable QANDEEL API.
+# `QAN-BL-T12-04`, from an exact checkpoint SHA, against a reachable ANDEEL API.
 #
 # Three differences from the gate, and only three:
 #
@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: 'HTTPS origin of the reachable QANDEEL API (the temporary Cloudflare Quick Tunnel). No trailing slash.'
+        description: 'HTTPS origin of the reachable ANDEEL API (the temporary Cloudflare Quick Tunnel). No trailing slash.'
         required: true
         type: string
       run_ios:
@@ -111,9 +111,9 @@ env:
   # The ONE build-time configuration boundary (`apps/mobile/app.config.js`) reads exactly these three.
   # The publishable key is public by design; the API origin is an input because a Quick Tunnel origin
   # is regenerated per session and is not a credential. No password or token appears here.
-  QANDEEL_API_BASE_URL: ${{ inputs.api_base_url }}
-  QANDEEL_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-  QANDEEL_SUPABASE_PUBLIC_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+  ANDEEL_API_BASE_URL: ${{ inputs.api_base_url }}
+  ANDEEL_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  ANDEEL_SUPABASE_PUBLIC_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
 
 jobs:
   android-product-arm64:
@@ -141,7 +141,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the Android project (CNG)
-        run: npm run prebuild:android --workspace @qandeel/mobile
+        run: npm run prebuild:android --workspace @andeel/mobile
       - name: Build the Release APK (arm64-v8a â€” installable on a physical device)
         working-directory: apps/mobile/android
         run: |
@@ -191,7 +191,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the Android project (CNG)
-        run: npm run prebuild:android --workspace @qandeel/mobile
+        run: npm run prebuild:android --workspace @andeel/mobile
       - name: Build the Release APK (arm64-v8a â€” installable on a physical device)
         working-directory: apps/mobile/android
         run: |
@@ -255,7 +255,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the iOS project (CNG)
-        run: npm run prebuild:ios --workspace @qandeel/mobile
+        run: npm run prebuild:ios --workspace @andeel/mobile
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -304,7 +304,7 @@ jobs:
         if: always()
         run: |
           if [ -n "${IOS_APP_PATH:-}" ] && [ -d "$IOS_APP_PATH" ]; then
-            ditto -c -k --keepParent "$IOS_APP_PATH" "$RUNNER_TEMP/qandeel-ios-simulator.app.zip"
+            ditto -c -k --keepParent "$IOS_APP_PATH" "$RUNNER_TEMP/andeel-ios-simulator.app.zip"
           fi
       - name: Upload the PRODUCT simulator evidence
         if: always()
@@ -312,7 +312,7 @@ jobs:
         with:
           name: t12-phase-m-ios-product-simulator
           path: |
-            ${{ runner.temp }}/qandeel-ios-simulator.app.zip
+            ${{ runner.temp }}/andeel-ios-simulator.app.zip
             ${{ runner.temp }}/ios-product-evidence
             ${{ runner.temp }}/ios-product-identity.txt
           if-no-files-found: warn
@@ -389,7 +389,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the iOS project (CNG)
-        run: npm run prebuild:ios --workspace @qandeel/mobile
+        run: npm run prebuild:ios --workspace @andeel/mobile
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -451,7 +451,7 @@ jobs:
       - name: Kill the process (never a reinstall)
         if: always()
         run: |
-          xcrun simctl terminate "$IOS_SIM_UDID" com.qandeel.mobile || true
+          xcrun simctl terminate "$IOS_SIM_UDID" com.andeel.mobile || true
           sleep 3
       - name: 'T12-04 phase 2 — restart restores the AUTH session only'
         id: phase2
@@ -474,7 +474,7 @@ jobs:
       - name: Kill the process again
         if: always()
         run: |
-          xcrun simctl terminate "$IOS_SIM_UDID" com.qandeel.mobile || true
+          xcrun simctl terminate "$IOS_SIM_UDID" com.andeel.mobile || true
           sleep 3
       - name: 'T12-04 phase 5 — the REPLACEMENT identity survives the restart'
         id: phase5
@@ -489,7 +489,7 @@ jobs:
       - name: Kill the process a third time
         if: always()
         run: |
-          xcrun simctl terminate "$IOS_SIM_UDID" com.qandeel.mobile || true
+          xcrun simctl terminate "$IOS_SIM_UDID" com.andeel.mobile || true
           sleep 3
       - name: 'T12-04 phase 7 — a signed-out store gives nothing back'
         id: phase7
@@ -671,7 +671,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the iOS project (CNG)
-        run: npm run prebuild:ios --workspace @qandeel/mobile
+        run: npm run prebuild:ios --workspace @andeel/mobile
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -733,7 +733,7 @@ jobs:
       - name: Hand the container to the PRODUCT build
         if: steps.signin.outcome == 'success'
         run: |
-          xcrun simctl terminate "$IOS_SIM_UDID" com.qandeel.mobile || true
+          xcrun simctl terminate "$IOS_SIM_UDID" com.andeel.mobile || true
           sleep 3
           # Same bundle id, so this replaces the executable and keeps the data container the session
           # was written into. An uninstall would take the store with it, which is the whole point.
@@ -866,7 +866,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the Android project (CNG)
-        run: npm run prebuild:android --workspace @qandeel/mobile
+        run: npm run prebuild:android --workspace @andeel/mobile
       - name: Build the Release APK (x86_64 for the emulator)
         working-directory: apps/mobile/android
         run: |
@@ -1083,7 +1083,7 @@ jobs:
       - name: Refuse to build without the public configuration
         run: node scripts/phase-m/assert-validation-preconditions.mjs configuration
       - name: Generate the iOS project (CNG)
-        run: npm run prebuild:ios --workspace @qandeel/mobile
+        run: npm run prebuild:ios --workspace @andeel/mobile
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -1102,11 +1102,11 @@ jobs:
           mkdir -p "$out"
           app="$(find apps/mobile/ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
-          ditto -c -k --keepParent "$app" "$out/qandeel-ios-simulator.app.zip"
+          ditto -c -k --keepParent "$app" "$out/andeel-ios-simulator.app.zip"
           node scripts/phase-m/record-artifact-identity.mjs ios AUTH_VALIDATION "${{ github.sha }}" "$out/ios-recovery-validation-identity.txt"
           node scripts/phase-m/native-artifact-manifest.mjs \
             --platform ios --role AUTH_VALIDATION --recipe t13-recovery-validation \
-            --artifact "$out/qandeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
+            --artifact "$out/andeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
       - name: Upload the T-13 iOS validation build
         uses: actions/upload-artifact@v4
         with:
@@ -1192,7 +1192,7 @@ jobs:
           set -o pipefail
           node scripts/phase-m/verify-native-artifact-manifest.mjs \
             --manifest "$RUNNER_TEMP/native-build/native-artifact-manifest.json" \
-            --artifact "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" \
+            --artifact "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" \
             --mode "$MODE" --platform ios --role AUTH_VALIDATION \
             --recipe t13-recovery-validation --commit "${{ github.sha }}" \
             | tee "$RUNNER_TEMP/ios-provenance.txt"
@@ -1210,7 +1210,7 @@ jobs:
           # A fresh simulator shows a one-time "slide to type" introduction over the keyboard; while it
           # is up, every key after the first is swallowed. Declare it shown before the app is installed.
           xcrun simctl spawn "$IOS_SIM_UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-          ditto -x -k "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
+          ditto -x -k "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
           app="$(find "$RUNNER_TEMP/native-app" -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
           xcrun simctl install "$IOS_SIM_UDID" "$app"

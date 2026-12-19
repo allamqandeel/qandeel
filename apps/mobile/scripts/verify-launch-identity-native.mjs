@@ -1,5 +1,5 @@
 // W2-02 native launch-identity gate. It proves, on the REAL generated projects, what the W2-02 plugin
-// (plugins/with-qandeel-launch-identity.js) is for:
+// (plugins/with-andeel-launch-identity.js) is for:
 //
 //   - the installed app icons are the vendored I-08B2.5 bytes, unchanged, and no Expo template icon or
 //     splash logo survives;
@@ -12,7 +12,7 @@
 //   - the iOS Launch Screen is the World colour asset and nothing else, follows the device appearance
 //     (`UIUserInterfaceStyle` Automatic), and the first app-owned iOS pixels are the World (W3-01: the World
 //     colour asset, resolved for the view's own appearance);
-//   - the launcher / home-screen label is ANDEEL (the ANDEEL brand migration, 2026-12-19; QANDEEL before).
+//   - the launcher / home-screen label is ANDEEL (the ANDEEL brand migration, 2026-12-19; ANDEEL before).
 //
 // It then PLANTS a defect for every check family into the generated tree and requires each one to be
 // caught, so no check here can pass by being unable to fail. Generated `android/` and `ios/` output is
@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectDir = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]+$/u, '');
 const require = createRequire(import.meta.url);
-const { internals } = require('../plugins/with-qandeel-launch-identity.js');
+const { internals } = require('../plugins/with-andeel-launch-identity.js');
 
 export const WORLD = internals.WORLD;
 const VENDORED_ANDROID_RES = internals.VENDORED_ANDROID_RES;

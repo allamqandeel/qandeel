@@ -1,12 +1,12 @@
 /**
  * S4-02 — the Shared conversation surfaces in Arabic and English, Dark and Light: who said what is unambiguous and comes
- * from the server; QANDEEL is never a chat bubble; the input exists only while sending is open and has no voice control;
+ * from the server; ANDEEL is never a chat bubble; the input exists only while sending is open and has no voice control;
  * only the reader's own words offer Delete, behind a confirmation; the words stay until the server confirms them.
  */
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { QANDEEL_INITIALS, SPEAKER_TONES, otherSpeakerTone } from '../../attribution';
+import { ANDEEL_INITIALS, SPEAKER_TONES, otherSpeakerTone } from '../../attribution';
 import { AppearanceProvider, createAppearanceAuthority, createEphemeralAppearancePreferenceStore, type AppearancePreference } from '../../appearance';
 import { conversationCopy } from '../../conversation';
 import { CANONICAL_VISUAL } from '../../conversation/visual/canonical-visual.generated';
@@ -44,7 +44,7 @@ const P = CANONICAL_VISUAL.palettes;
 const WORLD = '33333333-3333-4333-8333-333333333333';
 const MINE = '66666666-6666-4666-8666-666666666661';
 const THEIRS = '66666666-6666-4666-8666-666666666662';
-const QANDEEL = '66666666-6666-4666-8666-666666666663';
+const ANDEEL = '66666666-6666-4666-8666-666666666663';
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 const settle = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
 
@@ -61,7 +61,7 @@ function appearance(preference: AppearancePreference) {
 const MATERIALS: SharedMaterial[] = [
   { materialId: THEIRS, producer: 'HUMAN', authorName: 'Bassem Fixture', text: 'Q3 numbers لسه ما وصلتش', establishedAt: '2026-10-05T10:00:00Z', canDelete: false },
   { materialId: MINE, producer: 'SELF', authorName: null, text: 'Fixture words of mine', establishedAt: '2026-10-05T10:01:00Z', canDelete: true },
-  { materialId: QANDEEL, producer: 'QANDEEL', authorName: null, text: 'Fixture reply', establishedAt: '2026-10-05T10:02:00Z', canDelete: false },
+  { materialId: ANDEEL, producer: 'QANDEEL', authorName: null, text: 'Fixture reply', establishedAt: '2026-10-05T10:02:00Z', canDelete: false },
 ];
 const ALLOW: SharedEntryResult = { kind: 'ALLOW', world: { worldId: WORLD, bornAt: '2026-10-05T00:00:00Z', name: null, members: [{ name: 'Amal Fixture', self: true }, { name: 'Bassem Fixture', self: false }] } };
 
@@ -79,7 +79,7 @@ function world(options: { conversation?: boolean; send?: () => Promise<SharedSen
     decline: async () => ({ kind: 'DECLINED' }),
     entry: async () => ALLOW,
     materials: read,
-    send: jest.fn(options.send ?? (async (): Promise<SharedSendResult> => ({ kind: 'COMMITTED', materialId: MINE, qandeel: 'COMMITTED' }))),
+    send: jest.fn(options.send ?? (async (): Promise<SharedSendResult> => ({ kind: 'COMMITTED', materialId: MINE, andeel: 'COMMITTED' }))),
     deleteMaterial: jest.fn(async () => ({ kind: 'DELETED' as const })),
   };
   return { controller: createSharedWorldController({ transport, isCurrent: () => true }), transport, read };
@@ -103,19 +103,19 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-02 Shared conversa
 
   it('attributes every material from server truth: the reader on their own edge, another person by Name, ANDEEL open', async () => {
     const view = await openWorld(language, preference, world());
-    const self = view.getByTestId(`qandeel-shared-material-self-${MINE}`);
-    const other = view.getByTestId(`qandeel-shared-material-human-${THEIRS}`);
-    const qandeel = view.getByTestId(`qandeel-shared-material-qandeel-${QANDEEL}`);
+    const self = view.getByTestId(`andeel-shared-material-self-${MINE}`);
+    const other = view.getByTestId(`andeel-shared-material-human-${THEIRS}`);
+    const andeel = view.getByTestId(`andeel-shared-material-andeel-${ANDEEL}`);
     expect(self.props.accessibilityLabel).toBe(copy.selfTurnName('Fixture words of mine'));
     expect(other.props.accessibilityLabel).toBe(copy.otherTurnName('Bassem Fixture', 'Q3 numbers لسه ما وصلتش'));
-    expect(qandeel.props.accessibilityLabel).toBe(copy.qandeelTurnName('Fixture reply'));
+    expect(andeel.props.accessibilityLabel).toBe(copy.andeelTurnName('Fixture reply'));
     expect(within(other).getByText('Bassem Fixture')).toBeTruthy();
-    expect(within(qandeel).getByText(copy.qandeel)).toBeTruthy();
-    // QANDEEL has no surface of its own: no slab colour anywhere inside its line.
-    expect(flat(qandeel).backgroundColor).toBeUndefined();
-    expect(flat(qandeel).borderRadius).toBeUndefined();
+    expect(within(andeel).getByText(copy.andeel)).toBeTruthy();
+    // ANDEEL has no surface of its own: no slab colour anywhere inside its line.
+    expect(flat(andeel).backgroundColor).toBeUndefined();
+    expect(flat(andeel).borderRadius).toBeUndefined();
     // Humans speak on a slab; the reader on the start edge, everyone else on the end edge.
-    expect(flat(view.getByTestId(`qandeel-shared-material-human-${THEIRS}`)).alignSelf).toBe('flex-end');
+    expect(flat(view.getByTestId(`andeel-shared-material-human-${THEIRS}`)).alignSelf).toBe('flex-end');
     // A mixed paragraph takes its direction from its words (majority Arabic), not from the reader's language.
     expect(flat(within(other).getByText(/Q3 numbers/u)).writingDirection).toBe('rtl');
   });
@@ -134,44 +134,44 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-02 Shared conversa
     };
     visit(view.toJSON());
     const badge = (id: string) => {
-      const circle = nodes.find((node) => node.props.testID === `qandeel-speaker-${id}`)!;
-      const initials = nodes.find((node) => node.props.testID === `qandeel-speaker-${id}-initials`);
+      const circle = nodes.find((node) => node.props.testID === `andeel-speaker-${id}`)!;
+      const initials = nodes.find((node) => node.props.testID === `andeel-speaker-${id}-initials`);
       return { fill: (StyleSheet.flatten(circle.props.style as never) as { backgroundColor: string }).backgroundColor, initials: (initials?.children ?? []).join('') };
     };
     const tones = SPEAKER_TONES[preference];
     expect(badge(MINE)).toEqual({ fill: tones.READER.fill, initials: language === 'ar' ? 'م ع' : 'MA' });
     expect(badge(THEIRS)).toEqual({ fill: tones[otherSpeakerTone('Bassem Fixture')].fill, initials: 'BF' });
-    expect(badge(QANDEEL)).toEqual({ fill: tones.QANDEEL.fill, initials: QANDEEL_INITIALS });
+    expect(badge(ANDEEL)).toEqual({ fill: tones.QANDEEL.fill, initials: ANDEEL_INITIALS });
     // The Name and the accessible names are unchanged; the badge adds nothing a reader could not already see.
-    expect(within(view.getByTestId(`qandeel-shared-material-human-${THEIRS}`)).getByText('Bassem Fixture')).toBeTruthy();
-    expect(view.getByTestId(`qandeel-shared-material-self-${MINE}`).props.accessibilityLabel).toBe(copy.selfTurnName('Fixture words of mine'));
+    expect(within(view.getByTestId(`andeel-shared-material-human-${THEIRS}`)).getByText('Bassem Fixture')).toBeTruthy();
+    expect(view.getByTestId(`andeel-shared-material-self-${MINE}`).props.accessibilityLabel).toBe(copy.selfTurnName('Fixture words of mine'));
   });
 
   it('draws the input only while sending is open, with no voice or microphone control of any kind', async () => {
     const open = await openWorld(language, preference, world());
-    expect(open.getByTestId('qandeel-shared-input').props.accessibilityLabel).toBe(copy.composerName);
-    expect(open.getByTestId('qandeel-shared-input').props.placeholder).toBe(conversationCopy(language).composerPlaceholder);
+    expect(open.getByTestId('andeel-shared-input').props.accessibilityLabel).toBe(copy.composerName);
+    expect(open.getByTestId('andeel-shared-input').props.placeholder).toBe(conversationCopy(language).composerPlaceholder);
     expect(open.queryAllByTestId(/mic|voice|record|audio|call/iu)).toHaveLength(0);
     await cleanup();
     const closed = await openWorld(language, preference, world({ conversation: false }));
-    expect(closed.queryByTestId('qandeel-shared-input')).toBeNull();
+    expect(closed.queryByTestId('andeel-shared-input')).toBeNull();
     expect(closed.getByText(copy.conversationNotOpen)).toBeTruthy();
-    expect(closed.getByTestId(`qandeel-shared-material-human-${THEIRS}`)).toBeTruthy();
+    expect(closed.getByTestId(`andeel-shared-material-human-${THEIRS}`)).toBeTruthy();
   });
 
   it('keeps the words until the server confirms them, and clears them only then', async () => {
     let answer: SharedSendResult = { kind: 'UNAVAILABLE' };
     const w = world({ send: async () => answer });
     const view = await openWorld(language, preference, w);
-    await fireEvent.changeText(view.getByTestId('qandeel-shared-input'), 'كلمة جديدة');
-    await fireEvent.press(view.getByTestId('qandeel-shared-send'));
+    await fireEvent.changeText(view.getByTestId('andeel-shared-input'), 'كلمة جديدة');
+    await fireEvent.press(view.getByTestId('andeel-shared-send'));
     await settle();
-    expect(view.getByTestId('qandeel-shared-input').props.value).toBe('كلمة جديدة');
+    expect(view.getByTestId('andeel-shared-input').props.value).toBe('كلمة جديدة');
     expect(view.getByText(copy.sendUnconfirmed)).toBeTruthy();
-    answer = { kind: 'COMMITTED', materialId: MINE, qandeel: 'COMMITTED' };
-    await fireEvent.press(view.getByTestId('qandeel-shared-send'));
+    answer = { kind: 'COMMITTED', materialId: MINE, andeel: 'COMMITTED' };
+    await fireEvent.press(view.getByTestId('andeel-shared-send'));
     await settle();
-    expect(view.getByTestId('qandeel-shared-input').props.value).toBe('');
+    expect(view.getByTestId('andeel-shared-input').props.value).toBe('');
     const sendCalls = (w.transport.send as jest.Mock).mock.calls;
     expect(sendCalls).toHaveLength(2);
     expect(sendCalls[0][1]).toBe(sendCalls[1][1]);
@@ -180,14 +180,14 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-02 Shared conversa
   it('only the reader\'s own words offer Delete, behind a confirmation that says what deletion does', async () => {
     const w = world();
     const view = await openWorld(language, preference, w);
-    await fireEvent.press(view.getByTestId(`qandeel-shared-material-human-${THEIRS}`));
-    expect(view.queryByTestId('qandeel-shared-delete')).toBeNull();
-    await fireEvent.press(view.getByTestId(`qandeel-shared-material-self-${MINE}`));
-    await fireEvent.press(view.getByTestId('qandeel-shared-delete'));
+    await fireEvent.press(view.getByTestId(`andeel-shared-material-human-${THEIRS}`));
+    expect(view.queryByTestId('andeel-shared-delete')).toBeNull();
+    await fireEvent.press(view.getByTestId(`andeel-shared-material-self-${MINE}`));
+    await fireEvent.press(view.getByTestId('andeel-shared-delete'));
     expect(view.getByText(copy.deleteExplanation)).toBeTruthy();
-    expect(flat(view.getByTestId('qandeel-shared-delete-confirm-action')).minHeight).toBeGreaterThanOrEqual(44);
+    expect(flat(view.getByTestId('andeel-shared-delete-confirm-action')).minHeight).toBeGreaterThanOrEqual(44);
     expect(w.transport.deleteMaterial).not.toHaveBeenCalled();
-    await fireEvent.press(view.getByTestId('qandeel-shared-delete-confirm-action'));
+    await fireEvent.press(view.getByTestId('andeel-shared-delete-confirm-action'));
     await settle();
     expect(w.transport.deleteMaterial).toHaveBeenCalledTimes(1);
     expect(view.getByText(copy.deleted)).toBeTruthy();
@@ -195,31 +195,31 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-02 Shared conversa
 
   it('offers no older-history control when nothing older exists', async () => {
     const view = await openWorld(language, preference, world());
-    expect(view.queryByTestId('qandeel-shared-older')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-older')).toBeNull();
   });
 
   it('offers older history only when it exists, and reads exactly one older page on request', async () => {
     const w = world({ older: true });
     const view = await openWorld(language, preference, w);
-    const control = view.getByTestId('qandeel-shared-older');
+    const control = view.getByTestId('andeel-shared-older');
     expect(control.props.accessibilityLabel).toBe(copy.olderMessages);
     expect(view.getByText(copy.olderMessages)).toBeTruthy();
     await fireEvent.press(control);
     await settle();
     expect(w.read).toHaveBeenLastCalledWith(WORLD, { materialId: MATERIALS[0].materialId, establishedAt: MATERIALS[0].establishedAt });
-    expect(view.getByTestId(`qandeel-shared-material-human-${OLDER.materialId}`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-shared-material-human-${OLDER.materialId}`)).toBeTruthy();
     // Nothing older remains: the control goes away.
-    expect(view.queryByTestId('qandeel-shared-older')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-older')).toBeNull();
   });
 
   it('the explicit refresh re-reads the server\'s truth', async () => {
     const w = world();
     const view = await openWorld(language, preference, w);
     const before = w.read.mock.calls.length;
-    await fireEvent.press(view.getByTestId('qandeel-shared-refresh'));
+    await fireEvent.press(view.getByTestId('andeel-shared-refresh'));
     await settle();
     expect(w.read.mock.calls.length).toBe(before + 1);
-    expect(view.getByTestId('qandeel-shared-refresh').props.accessibilityLabel).toBe(copy.refresh);
+    expect(view.getByTestId('andeel-shared-refresh').props.accessibilityLabel).toBe(copy.refresh);
     expect(palette.world).toBeTruthy();
   });
 });
@@ -230,7 +230,7 @@ describe('S4-02 copy', () => {
       const copy = sharedConversationCopy(language);
       const w1a = conversationCopy(language);
       const s401 = sharedCopy(language);
-      expect(copy.qandeel).toBe(s401.personalWorld);
+      expect(copy.andeel).toBe(s401.personalWorld);
       expect([copy.composerPlaceholder, copy.send, copy.waitingForReply, copy.sendUnconfirmed, copy.sendRefused, copy.replyFailed, copy.loadFailed])
         .toEqual([w1a.composerPlaceholder, w1a.sendName, w1a.waitingForReply, w1a.sendUnconfirmed, w1a.sendRefused, w1a.replyFailed, w1a.historyUnavailable]);
       expect([copy.cancel, copy.retry, copy.deleteFailed, copy.someone]).toEqual([s401.cancel, s401.retry, s401.actionUnavailable, s401.someone]);

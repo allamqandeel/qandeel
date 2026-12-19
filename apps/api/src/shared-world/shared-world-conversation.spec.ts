@@ -1,6 +1,6 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { currentAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
-import type { SharedQandeelReplyService } from '../connected-worlds/material-commit/shared-qandeel-reply.service';
+import type { SharedAndeelReplyService } from '../connected-worlds/material-commit/shared-andeel-reply.service';
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import { withWorldIdentity } from '../capabilities/world-identity';
 import { TEXT_V1_BEHAVIORAL_GUIDANCE } from '../conversation/behavioral-response-policy.service';
@@ -21,10 +21,10 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const COMMAND = '55555555-5555-4555-8555-555555555555';
 const MINE = '66666666-6666-4666-8666-666666666661';
 const THEIRS = '66666666-6666-4666-8666-666666666662';
-const QANDEEL = '66666666-6666-4666-8666-666666666663';
+const ANDEEL = '66666666-6666-4666-8666-666666666663';
 
 const rows: SharedMaterialRow[] = [
-  { material_id: QANDEEL, material_kind: 'QANDEEL_OUTPUT', producer_kind: 'QANDEEL', established_at: '2026-10-05T10:02:00Z', is_self: false, author_name: null, text_body: 'أهلًا', can_delete: false },
+  { material_id: ANDEEL, material_kind: 'QANDEEL_OUTPUT', producer_kind: 'QANDEEL', established_at: '2026-10-05T10:02:00Z', is_self: false, author_name: null, text_body: 'أهلًا', can_delete: false },
   { material_id: THEIRS, material_kind: 'HUMAN_TEXT', producer_kind: 'HUMAN', established_at: '2026-10-05T10:01:00Z', is_self: false, author_name: 'Bassem', text_body: 'Hi', can_delete: false },
   { material_id: MINE, material_kind: 'HUMAN_TEXT', producer_kind: 'HUMAN', established_at: '2026-10-05T10:00:00Z', is_self: true, author_name: 'Amal', text_body: 'مرحبا', can_delete: true },
 ];
@@ -44,10 +44,10 @@ function fakes(options: { entry?: 'ALLOW' | 'UNAVAILABLE'; send?: unknown; reply
   const replies = {
     reply: jest.fn(async () => (options.reply === 'UNAVAILABLE' ? { state: 'UNAVAILABLE', reason: 'GENERATION_UNAVAILABLE' }
       : options.reply === 'IN_PROGRESS' ? { state: 'UNAVAILABLE', reason: 'WORK_IN_PROGRESS' }
-      : options.reply === 'LIMITED' ? { state: 'UNAVAILABLE', reason: 'WORK_LIMITED' } : { state: 'COMMITTED', materialId: QANDEEL })),
+      : options.reply === 'LIMITED' ? { state: 'UNAVAILABLE', reason: 'WORK_LIMITED' } : { state: 'COMMITTED', materialId: ANDEEL })),
   };
   const places = { weave: jest.fn(async () => ({ state: 'NOT_RUN', reason: 'NO_PROVIDER' })) };
-  const service = new SharedWorldConversationService(shared as unknown as SharedWorldRepository, conversation as unknown as SharedWorldConversationRepository, replies as unknown as SharedQandeelReplyService, places as unknown as SharedSemanticPlaceService);
+  const service = new SharedWorldConversationService(shared as unknown as SharedWorldRepository, conversation as unknown as SharedWorldConversationRepository, replies as unknown as SharedAndeelReplyService, places as unknown as SharedSemanticPlaceService);
   return { service, shared, conversation, replies, places };
 }
 
@@ -65,7 +65,7 @@ describe('S4-02 Shared conversation Product boundary', () => {
       outcome: 'ALLOW', conversation: true, materials: [
         { materialId: MINE, producer: 'SELF', authorName: null, text: 'مرحبا', establishedAt: '2026-10-05T10:00:00Z', canDelete: true },
         { materialId: THEIRS, producer: 'HUMAN', authorName: 'Bassem', text: 'Hi', establishedAt: '2026-10-05T10:01:00Z', canDelete: false },
-        { materialId: QANDEEL, producer: 'QANDEEL', authorName: null, text: 'أهلًا', establishedAt: '2026-10-05T10:02:00Z', canDelete: false },
+        { materialId: ANDEEL, producer: 'QANDEEL', authorName: null, text: 'أهلًا', establishedAt: '2026-10-05T10:02:00Z', canDelete: false },
       ], hasOlder: false,
     });
     // The newest page: no cursor, one row beyond the page asked for.
@@ -98,12 +98,12 @@ describe('S4-02 Shared conversation Product boundary', () => {
     expect(f.conversation.material).not.toHaveBeenCalled();
   });
 
-  it('commits the human words, then reports QANDEEL\'s reply as its own outcome', async () => {
+  it('commits the human words, then reports ANDEEL\'s reply as its own outcome', async () => {
     const f = fakes();
-    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, qandeel: 'COMMITTED' });
+    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, andeel: 'COMMITTED' });
     expect(f.conversation.sendText).toHaveBeenCalledWith('token', COMMAND, WORLD, 'مرحبا');
     expect(f.replies.reply).toHaveBeenCalledWith(expect.objectContaining({ worldId: WORLD, humanCommandId: COMMAND, humanMaterialId: MINE, requesterUserId: USER }));
-    // SHARED-VIS-01: QANDEEL's semantic pass rides on the same committed message, after the answer is decided.
+    // SHARED-VIS-01: ANDEEL's semantic pass rides on the same committed message, after the answer is decided.
     // S8A-04 CP1: the pass also receives the sender (verified against the resolver inside it) and the read's visible Names.
     expect(f.places.weave).toHaveBeenCalledWith(expect.objectContaining({ worldId: WORLD, humanCommandId: COMMAND, humanMaterialId: MINE, requesterUserId: USER }));
     expect((f.places.weave.mock.calls[0] as unknown[])[0]).toHaveProperty('authorNames', expect.arrayContaining([{ materialId: MINE, authorName: 'Amal' }]));
@@ -114,7 +114,7 @@ describe('S4-02 Shared conversation Product boundary', () => {
       established_at: '2026-10-05T10:03:00Z', is_self: false, author_name: null, text_body: 'A meaning of the World', can_delete: false };
     const f = fakes({ page: [place, ...rows] });
     const view = await f.service.materials('token', WORLD);
-    expect(view.outcome === 'ALLOW' && view.materials.map((m) => m.materialId)).toEqual([MINE, THEIRS, QANDEEL]);
+    expect(view.outcome === 'ALLOW' && view.materials.map((m) => m.materialId)).toEqual([MINE, THEIRS, ANDEEL]);
     await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' });
     const asked = (f.replies.reply.mock.calls as unknown as [{ requesterView: { materialId: string }[] }][])[0][0];
     expect(asked.requesterView.map((m) => m.materialId)).not.toContain(place.material_id);
@@ -122,22 +122,22 @@ describe('S4-02 Shared conversation Product boundary', () => {
 
   it('a provider failure never undoes the committed human words', async () => {
     const f = fakes({ reply: 'UNAVAILABLE' });
-    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, qandeel: 'UNAVAILABLE' });
+    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, andeel: 'UNAVAILABLE' });
   });
 
   it('a retry while the first request is still generating reports the reply as PENDING, not failed', async () => {
     const f = fakes({ reply: 'IN_PROGRESS' });
-    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, qandeel: 'PENDING' });
+    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, andeel: 'PENDING' });
   });
 
   it('a requester at the work bound is told no reply was committed — never an indefinite PENDING (no worker completes it later)', async () => {
     const f = fakes({ reply: 'LIMITED' });
-    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, qandeel: 'UNAVAILABLE' });
+    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, andeel: 'UNAVAILABLE' });
   });
 
   it('a retry whose reply already committed generates nothing again', async () => {
-    const f = fakes({ send: { outcome: 'COMMITTED', material_id: MINE, established_at: '2026-10-05T10:03:00Z', qandeel_reply_material_id: QANDEEL } });
-    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, qandeel: 'COMMITTED' });
+    const f = fakes({ send: { outcome: 'COMMITTED', material_id: MINE, established_at: '2026-10-05T10:03:00Z', qandeel_reply_material_id: ANDEEL } });
+    expect(await f.service.send(USER, 'token', WORLD, { commandId: COMMAND, content: 'مرحبا' })).toEqual({ outcome: 'COMMITTED', materialId: MINE, andeel: 'COMMITTED' });
     expect(f.replies.reply).not.toHaveBeenCalled();
   });
 
@@ -203,7 +203,7 @@ describe('S4-02 Shared model-input assembler', () => {
       { role: 'USER', content: 'Amal: كيف حالك؟' },
     ]);
     // RE-ANCHORED by ACE-SP-01 (2026-10-12; the ACE-SP-01 controlled amendment): Text v1 + the Shared frame stay the
-    // unchanged prefix, followed by the world-neutral QANDEEL personality (no Safety guidance on this turn).
+    // unchanged prefix, followed by the world-neutral ANDEEL personality (no Safety guidance on this turn).
     // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (cross-World identity, 2026-12-07): the frozen world-neutral guidance is
     // unchanged and still the prefix; the World identity (ID-T9-W1 + the World's role) follows it, before the suspension.
     expect(request.behavioralGuidance).toBe(withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, 'SHARED', false));

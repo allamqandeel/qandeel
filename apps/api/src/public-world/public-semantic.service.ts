@@ -48,11 +48,11 @@ type Interpreted = 'RECORDED' | 'INTERPRETATION_UNAVAILABLE' | 'STALE' | 'UNAVAI
 /**
  * S5-03A — the semantic stage of «العالم العام» / Public World, between READY_FOR_REVIEW and any later publication:
  *
- *   - the exact controller's review of QANDEEL's proposed meaning for the exact current Experience Version;
- *   - ask QANDEEL to propose: a work is opened on the human's token, the PACKAGE-ONLY input is read and the interpreter's
+ *   - the exact controller's review of ANDEEL's proposed meaning for the exact current Experience Version;
+ *   - ask ANDEEL to propose: a work is opened on the human's token, the PACKAGE-ONLY input is read and the interpreter's
  *     answer recorded on the server channel, and the human's own commit adopts it as revision 1;
  *   - accept exactly the revision seen;
- *   - correct the MEANING in one's own words (a short meaning and themes — never a location); QANDEEL checks the
+ *   - correct the MEANING in one's own words (a short meaning and themes — never a location); ANDEEL checks the
  *     correction against the same package on the server channel; only a CONSISTENT correction becomes the next revision.
  *
  * The interpreter sees the package the database served and nothing else: this service holds no Personal, Shared,
@@ -217,7 +217,7 @@ function recorded(rows: ReadonlyArray<{ readonly outcome: string }> | null): Int
   const outcome = rows?.[0]?.outcome;
   if (outcome === 'RECORDED' || outcome === 'ALREADY_RECORDED') return 'RECORDED';
   if (outcome === 'STALE' || outcome === 'UNAVAILABLE') return outcome;
-  // A refused shape, or no answer: QANDEEL produced no usable interpretation.
+  // A refused shape, or no answer: ANDEEL produced no usable interpretation.
   return 'INTERPRETATION_UNAVAILABLE';
 }
 

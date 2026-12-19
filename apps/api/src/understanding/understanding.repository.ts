@@ -77,7 +77,7 @@ export class UnderstandingRepository {
   }
 
   /**
-   * U2 — the reader's explicit "talk to QANDEEL about this" act (migration 0126), on the caller's own token. The
+   * U2 — the reader's explicit "talk to ANDEEL about this" act (migration 0126), on the caller's own token. The
    * database derives the owner from auth.uid(), locks the item, rechecks the exact version and answers a bounded word.
    */
   openDiscussion(token: string, hypothesisId: string, expectedVersion: number): Promise<unknown> {

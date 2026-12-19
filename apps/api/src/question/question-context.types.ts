@@ -11,7 +11,7 @@ export const FORMAL_QUESTION_TYPES = ['FACT_FINDING', 'VALIDATION', 'DISCRIMINAT
 export type FormalQuestionType = typeof FORMAL_QUESTION_TYPES[number];
 
 export const QUESTION_CONTEXT_CONTRACT_VERSION = 1;
-export const QUESTION_CONTEXT_SOURCE = 'QANDEEL_QUESTION_ENGINE';
+export const QUESTION_CONTEXT_SOURCE = 'ANDEEL_QUESTION_ENGINE';
 
 /**
  * QIR-006 - the ONE provider-neutral, provider-safe Question context.

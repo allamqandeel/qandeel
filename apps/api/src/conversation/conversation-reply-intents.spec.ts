@@ -34,8 +34,8 @@ import type { RecommendationGroundingService } from '../recommendation/recommend
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
-import { capabilityStates, CAPABILITY_CONTAINER } from '../capabilities/qandeel-capability-catalogue';
-import { QANDEEL_IDENTITY_GUIDANCE } from '../capabilities/qandeel-self-knowledge';
+import { capabilityStates, CAPABILITY_CONTAINER } from '../capabilities/andeel-capability-catalogue';
+import { ANDEEL_IDENTITY_GUIDANCE } from '../capabilities/andeel-self-knowledge';
 import type { ReplyIntentsService } from '../reply-intents/reply-intents.service';
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { PROVIDER_NOT_COVERED } from '../model-router/cognitive-provider-binding';
@@ -117,12 +117,12 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   const reply = (content: string) => router.generate.mockResolvedValue({ content, routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } });
   const finalizedContent = () => (repository.finalizeTurn.mock.calls[0][0] as { content: string }).content;
 
-  it('the guidance carries who QANDEEL is and this person\'s capability truth, read once per turn', async () => {
+  it('the guidance carries who ANDEEL is and this person\'s capability truth, read once per turn', async () => {
     await orchestrator.orchestrate('token', 'user', turnOf('hello'));
     expect(replyIntents.capabilities).toHaveBeenCalledWith('token', SESSION);
     const guidance = dispatched().behavioralGuidance;
     expect(guidance.startsWith(TEXT_V5_BEHAVIORAL_GUIDANCE)).toBe(true);
-    expect(guidance).toContain(QANDEEL_IDENTITY_GUIDANCE);
+    expect(guidance).toContain(ANDEEL_IDENTITY_GUIDANCE);
     expect(guidance).toContain(`<${CAPABILITY_CONTAINER}>`);
     expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, REPLAY, VIDEO_EXPORT; NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, PUBLIC_WORLD, INTRODUCTIONS;');
     expect(guidance).toContain('Topics of this conversation, newest first: «مشروع التطبيق»');

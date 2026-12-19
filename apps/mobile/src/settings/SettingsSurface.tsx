@@ -1,7 +1,7 @@
 /**
  * W3-01 (E2E-D-01 / D-10 / D-07) — the ONE General Settings destination, bounded to what the implemented tasks own.
  *
- * P1 §8 / P4-C1 S-B: one application-wide destination, entered from Personal QANDEEL's own row. It is not a
+ * P1 §8 / P4-C1 S-B: one application-wide destination, entered from Personal ANDEEL's own row. It is not a
  * route, a world, a Session or a canonical state: the Personal world shows it over itself and keeps
  * everything beneath it exactly as it was, so Back returns to the same place.
  *
@@ -35,14 +35,14 @@
  *
  * W3-MEGA-S (E2E-D-11, D-12, D-16, D-17 Personal world) adds the fifth and sixth real groups:
  *
- *   - «قنديل والمحادثة» / QANDEEL & Conversation — the Language row, which opens the SYSTEM's language setting for
- *     QANDEEL (W3-PDG-01 §5). No in-app switch, nothing stored; the one locale authority reads the result.
+ *   - «قنديل والمحادثة» / ANDEEL & Conversation — the Language row, which opens the SYSTEM's language setting for
+ *     ANDEEL (W3-PDG-01 §5). No in-app switch, nothing stored; the one locale authority reads the result.
  *   - «الخصوصية والبيانات» / Privacy & Data — Export my data and Delete account (W3-PDG-01 §7, §8), each with the
  *     state the server holds; both requests re-enter the password. Accessibility stays the platform's: no in-app
  *     accessibility switch exists (W3-PDG-01 §6).
  *
  * A3-01 (P3 §12) adds the seventh real group, «الإشعارات والنشاط» / Notifications & Activity, placed where P1 §8.1 reserved it
- * (after QANDEEL & Conversation): one row that opens its page (`NotificationsSection.tsx`), a state of this destination
+ * (after ANDEEL & Conversation): one row that opens its page (`NotificationsSection.tsx`), a state of this destination
  * like every other change. Activity's own settings act opens this destination directly on that page, and Back from it
  * then returns to Activity.
  *
@@ -88,7 +88,7 @@ import { PublicDisplaySection } from './PublicDisplaySection';
 import type { InteractionPreferencesController } from './interaction-preferences-controller';
 import { InteractionPreferencesPage, InteractionPreferencesRow } from './InteractionPreferencesSection';
 
-export const SETTINGS_SURFACE_TEST_ID = 'qandeel-settings';
+export const SETTINGS_SURFACE_TEST_ID = 'andeel-settings';
 
 export interface SettingsSurfaceProps {
   readonly language: ChromeLanguage;
@@ -119,11 +119,11 @@ export interface SettingsSurfaceProps {
   readonly notifications?: ActivityPreferencesController;
   /** A3-02 — the device's OS permission and the education, shown in Notifications & Activity. */
   readonly push?: PushController;
-  /** IP-IMP-01: the reader's Interaction Preferences, in QANDEEL & Conversation. Without it, that row is not drawn. */
+  /** IP-IMP-01: the reader's Interaction Preferences, in ANDEEL & Conversation. Without it, that row is not drawn. */
   readonly interactionPreferences?: InteractionPreferencesController;
   /**
    * A3-01: open directly on Notifications & Activity (from Activity, or a Direct Entry); Back from it is then Back.
-   * RECOVERY-01 Task 9: or on Interaction Preferences (a prepared action of QANDEEL's reply, opened by the reader).
+   * RECOVERY-01 Task 9: or on Interaction Preferences (a prepared action of ANDEEL's reply, opened by the reader).
    */
   readonly initialPage?: 'NOTIFICATIONS' | 'INTERACTION_PREFERENCES';
   /** S8B-03 — «الرسائل الصوتية» (C-44 … C-48), drawn after Privacy & Data. Presentation only. */
@@ -212,13 +212,13 @@ function AppearanceChoice({ preference, label, selected, onChoose, language, pal
       accessibilityLabel={label}
       accessibilityState={{ checked: selected, selected }}
       onPress={() => onChoose(preference)}
-      testID={`qandeel-appearance-${preference.toLowerCase()}`}
+      testID={`andeel-appearance-${preference.toLowerCase()}`}
       style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
         {/* E1R selected state: the marker is a shape — a ring at rest, a ring holding a filled dot when selected. */}
         <View
-          testID={`qandeel-appearance-${preference.toLowerCase()}-marker`}
+          testID={`andeel-appearance-${preference.toLowerCase()}-marker`}
           style={{
             width: MARKER,
             height: MARKER,
@@ -231,7 +231,7 @@ function AppearanceChoice({ preference, label, selected, onChoose, language, pal
         >
           {selected ? (
             <View
-              testID={`qandeel-appearance-${preference.toLowerCase()}-selected`}
+              testID={`andeel-appearance-${preference.toLowerCase()}-selected`}
               style={{ width: MARKER_DOT, height: MARKER_DOT, borderRadius: MARKER_DOT / 2, backgroundColor: palette.selectedMarker }}
             />
           ) : null}
@@ -518,14 +518,14 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
           language={language}
           accessibilityLabel={copy.backName}
           onPress={changing !== null ? leaveChange : onBack}
-          testID="qandeel-settings-back"
+          testID="andeel-settings-back"
           style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}
         >
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
         <Text
           ref={titleRef}
-          testID="qandeel-settings-title"
+          testID="andeel-settings-title"
           accessibilityRole="header"
           accessibilityLanguage={language}
           style={{ ...typeStyle('statement'), color: palette.primary, flexShrink: 1, paddingHorizontal: 2, writingDirection: writing }}
@@ -535,7 +535,7 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
       </View>
 
       <ScrollView
-        testID="qandeel-settings-body"
+        testID="andeel-settings-body"
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + 16, paddingLeft: insets.left, paddingRight: insets.right }}
@@ -543,19 +543,19 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
         {change !== null ? change : (
           <>
             {publicIdReady || account !== null ? (
-              <View testID="qandeel-settings-group-account">
-                <GroupHeading text={copy.accountGroup} language={language} palette={palette} testID="qandeel-settings-group-account-name" />
+              <View testID="andeel-settings-group-account">
+                <GroupHeading text={copy.accountGroup} language={language} palette={palette} testID="andeel-settings-group-account-name" />
                 {account !== null && account.name !== null ? (
                   <IdentityRow term={copy.identity.nameTerm} value={account.name} ltr={false} language={language} palette={palette}
-                    onOpen={() => openChange('NAME')} rowRef={rowRef('NAME')} testID="qandeel-name-row" />
+                    onOpen={() => openChange('NAME')} rowRef={rowRef('NAME')} testID="andeel-name-row" />
                 ) : null}
                 {account !== null && account.loginId !== null ? (
                   <IdentityRow term={copy.identity.loginIdTerm} value={account.loginId} ltr language={language} palette={palette}
-                    onOpen={() => openChange('LOGIN_ID')} rowRef={rowRef('LOGIN_ID')} testID="qandeel-login-id-row" />
+                    onOpen={() => openChange('LOGIN_ID')} rowRef={rowRef('LOGIN_ID')} testID="andeel-login-id-row" />
                 ) : null}
                 {account !== null ? (
                   <IdentityRow term={copy.identity.emailTerm} value={account.email} ltr language={language} palette={palette}
-                    onOpen={() => openChange('EMAIL')} rowRef={rowRef('EMAIL')} testID="qandeel-email-row" />
+                    onOpen={() => openChange('EMAIL')} rowRef={rowRef('EMAIL')} testID="andeel-email-row" />
                 ) : null}
                 {publicIdReady && publicIdState.publicId !== null ? (
                   <PublicIdRow
@@ -578,42 +578,42 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
             ) : null}
 
             {account !== null ? (
-              <View testID="qandeel-settings-group-security">
-                <GroupHeading text={copy.security.group} language={language} palette={palette} testID="qandeel-settings-group-security-name" />
+              <View testID="andeel-settings-group-security">
+                <GroupHeading text={copy.security.group} language={language} palette={palette} testID="andeel-settings-group-security-name" />
                 <ActionRow label={copy.security.changePassword} notice={passwordNotice} busy={false} language={language} palette={palette}
                   onPress={() => {
                     setPasswordNotice(null);
                     openChange('PASSWORD');
                   }}
-                  rowRef={rowRef('PASSWORD')} testID="qandeel-change-password" />
+                  rowRef={rowRef('PASSWORD')} testID="andeel-change-password" />
                 <ActionRow label={copy.security.signOutOthers} notice={othersNotice} busy={signingOutOthers} language={language} palette={palette}
-                  onPress={() => void signOutOthers()} testID="qandeel-sign-out-others" />
+                  onPress={() => void signOutOthers()} testID="andeel-sign-out-others" />
                 {/* The current Email and its status, as the recovery method (W3-PDG-01 §3). Read here, changed above. */}
                 <IdentityRow term={copy.identity.emailTerm} value={account.email} ltr status={account.emailVerified ? copy.identity.emailVerified : undefined}
-                  language={language} palette={palette} testID="qandeel-recovery-email" />
+                  language={language} palette={palette} testID="andeel-recovery-email" />
               </View>
             ) : null}
 
             {/* W3-MEGA-S — the app language is the SYSTEM's: this row only opens its setting (W3-PDG-01 §5). */}
-            <View testID="qandeel-settings-group-qandeel">
-              <GroupHeading text={copy.qandeelGroup} language={language} palette={palette} testID="qandeel-settings-group-qandeel-name" />
+            <View testID="andeel-settings-group-andeel">
+              <GroupHeading text={copy.andeelGroup} language={language} palette={palette} testID="andeel-settings-group-andeel-name" />
               <LanguageRow copy={copy.language} language={language} palette={palette} onOpen={() => void openLanguageSettings()} />
-              {/* IP-IMP-01 — how QANDEEL replies to the reader. Separate from the app language above (the system's). */}
+              {/* IP-IMP-01 — how ANDEEL replies to the reader. Separate from the app language above (the system's). */}
               {interactionPreferences !== undefined ? (
                 <InteractionPreferencesRow language={language} palette={palette} onOpen={() => openChange('INTERACTION_PREFERENCES')} rowRef={rowRef('INTERACTION_PREFERENCES')} />
               ) : null}
             </View>
 
             {notifications !== undefined ? (
-              <View testID="qandeel-settings-group-notifications">
-                <GroupHeading text={notificationsCopy(language).section} language={language} palette={palette} testID="qandeel-settings-group-notifications-name" />
+              <View testID="andeel-settings-group-notifications">
+                <GroupHeading text={notificationsCopy(language).section} language={language} palette={palette} testID="andeel-settings-group-notifications-name" />
                 <ActionRow label={notificationsCopy(language).section} notice={null} busy={false} language={language} palette={palette}
-                  onPress={() => openChange('NOTIFICATIONS')} rowRef={rowRef('NOTIFICATIONS')} testID="qandeel-settings-notifications" />
+                  onPress={() => openChange('NOTIFICATIONS')} rowRef={rowRef('NOTIFICATIONS')} testID="andeel-settings-notifications" />
               </View>
             ) : null}
 
-            <View testID="qandeel-settings-group-appearance">
-              <GroupHeading text={copy.appearanceGroup} language={language} palette={palette} testID="qandeel-settings-group-appearance-name" />
+            <View testID="andeel-settings-group-appearance">
+              <GroupHeading text={copy.appearanceGroup} language={language} palette={palette} testID="andeel-settings-group-appearance-name" />
               <View accessibilityRole="radiogroup" accessibilityLabel={copy.appearanceGroup} accessibilityLanguage={language}>
                 {APPEARANCE_PREFERENCES.map((preference) => (
                   <AppearanceChoice
@@ -630,8 +630,8 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
             </View>
 
             {privacy !== undefined && privacyState.status === 'READY' && privacyState.view !== null ? (
-              <View testID="qandeel-settings-group-privacy">
-                <GroupHeading text={copy.privacyGroup} language={language} palette={palette} testID="qandeel-settings-group-privacy-name" />
+              <View testID="andeel-settings-group-privacy">
+                <GroupHeading text={copy.privacyGroup} language={language} palette={palette} testID="andeel-settings-group-privacy-name" />
                 <PrivacyDataRows
                   view={privacyState.view}
                   copy={copy.privacy}
@@ -653,7 +653,7 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
                 />
                 {voicesToSave !== null || voiceNotice !== null ? (
                   <ActionRow label={voiceNoteText('C-49', language)} notice={voiceNotice} busy={savingVoices} language={language} palette={palette}
-                    onPress={() => void saveVoices()} testID="qandeel-export-voices" />
+                    onPress={() => void saveVoices()} testID="andeel-export-voices" />
                 ) : null}
                 {formerShared !== undefined ? (
                   <FormerSharedMaterialRow language={language} palette={palette} onOpen={() => openChange('FORMER_SHARED')} rowRef={rowRef('FORMER_SHARED')} />
@@ -666,15 +666,15 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
 
             {voiceSection}
 
-            <View testID="qandeel-settings-group-support">
-              <GroupHeading text={copy.supportGroup} language={language} palette={palette} testID="qandeel-settings-group-support-name" />
+            <View testID="andeel-settings-group-support">
+              <GroupHeading text={copy.supportGroup} language={language} palette={palette} testID="andeel-settings-group-support-name" />
               <Control
                 palette={palette}
                 language={language}
                 accessibilityLabel={copy.signOut}
                 accessibilityState={{ busy: signingOut, disabled: signingOut }}
                 onPress={signOut}
-                testID="qandeel-settings-sign-out"
+                testID="andeel-settings-sign-out"
                 style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, opacity: signingOut ? BUSY_OPACITY : 1 }}
               >
                 <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.signOut}</Text>

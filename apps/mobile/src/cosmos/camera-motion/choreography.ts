@@ -6,7 +6,7 @@
  *  - the Replay camera plan derives its cues from consecutive HISTORICAL stages — only what a
  *    step had disclosed at its own disclosure time — and lays the shots out on presentation time; the video draws the
  *    same plan;
- *  - the live director (`./live-director.ts`) derives its cues from the knowledge QANDEEL has just committed
+ *  - the live director (`./live-director.ts`) derives its cues from the knowledge ANDEEL has just committed
  *    (LIVE-KNOWLEDGE-MOTION-01's motion items, the ONE authoritative stream) and plays the shots through the owner's own
  *    canonical acts.
  * The table invents nothing: every target is a mark the caller says is drawn now (`pointOf`), never a guessed place. A

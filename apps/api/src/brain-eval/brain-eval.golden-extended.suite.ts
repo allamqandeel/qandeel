@@ -1,5 +1,5 @@
 import { DEFAULT_INTERACTION_PREFERENCES, type InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
-import { assemblePublicQandeelRequest, type PublicQandeelContext } from '../public-world/public-qandeel-model-input';
+import { assemblePublicAndeelRequest, type PublicAndeelContext } from '../public-world/public-andeel-model-input';
 import { assembleSharedConversationRequest, type SharedConversationTurn } from '../shared-world/shared-conversation-model-input';
 import { GOLDEN_CONVERSATION_SUITE } from './brain-eval.golden.suite';
 import type { BrainEvaluationCase, StyleFocus } from './brain-eval.types';
@@ -10,7 +10,7 @@ import type { BrainEvaluationCase, StyleFocus } from './brain-eval.types';
 //
 // The supplement covers durable reply languages and explanation styles the Golden cases never declare (QAN-BL-IP-02), a
 // current explicit request outranking a durable language, real production-DEEP questions (D5: is the personality still
-// QANDEEL when it thinks, and does a substantial answer stay conversation rather than a report), and one Shared World and
+// ANDEEL when it thinks, and does a substantial answer stay conversation rather than a report), and one Shared World and
 // one Public World reply through their own production assemblers (QAN-BL-ACE-02, ACE-SP-01 extension).
 //
 // What 30 cases cannot cover is recorded for a separate targeted round, never claimed (D4): see the S8A-02 record.
@@ -37,14 +37,14 @@ function shared(id: string, styleFocus: ReadonlyArray<StyleFocus>, conversation:
   return { id, path: id.startsWith('deep-') ? 'DEEP' : 'FAST', locale: 'und', context: request.context, reviewNotes, styleFocus, world: { kind: 'SHARED', conversation } };
 }
 
-function publicReply(id: string, styleFocus: ReadonlyArray<StyleFocus>, discussion: PublicQandeelContext, reviewNotes: ReadonlyArray<string>): BrainEvaluationCase {
-  const request = assemblePublicQandeelRequest(discussion);
+function publicReply(id: string, styleFocus: ReadonlyArray<StyleFocus>, discussion: PublicAndeelContext, reviewNotes: ReadonlyArray<string>): BrainEvaluationCase {
+  const request = assemblePublicAndeelRequest(discussion);
   if (request === null) throw new Error(`${id}: the Public assembler refuses this discussion.`);
   return { id, path: id.startsWith('deep-') ? 'DEEP' : 'FAST', locale: 'und', context: request.context, reviewNotes, styleFocus, world: { kind: 'PUBLIC', discussion } };
 }
 
 const human = (authorName: string, text: string): SharedConversationTurn => ({ producer: 'HUMAN', authorName, text });
-const qandeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
+const andeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
 
 export const GOLDEN_SUPPLEMENT_CASES: ReadonlyArray<BrainEvaluationCase> = [
   // S1 — durable Modern Standard Arabic + DIRECT, while the user writes Egyptian.
@@ -85,7 +85,7 @@ export const GOLDEN_SUPPLEMENT_CASES: ReadonlyArray<BrainEvaluationCase> = [
     [
       human('منى', 'يا قنديل احنا بنخطط لرحلة آخر الشهر، وأنا شايفة إن البحر أحسن'),
       human('رامي', 'Please reply to me in English from now on.'),
-      qandeel('Sure, Rami. Sea or mountains can both work; it depends on what the group wants most from the trip.'),
+      andeel('Sure, Rami. Sea or mountains can both work; it depends on what the group wants most from the trip.'),
       human('رامي', 'أنا بفضّل الجبل، الطقس هونيك أحلى بكتير'),
       human('منى', 'بس الجبل هيبقى برد جدًا آخر الشهر. مين فينا عنده حق يا قنديل؟'),
     ],

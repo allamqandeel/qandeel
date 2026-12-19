@@ -13,13 +13,13 @@ const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise((re
 const WORLD_A = '33333333-3333-4333-8333-333333333333';
 const WORLD_B = '55555555-5555-4555-8555-555555555555';
 
-describe('S4-04 — a QANDEEL link names one exact World, strictly', () => {
-  it('reads exactly qandeel://shared/world/<id> and nothing else', () => {
-    expect(sharedWorldOfLink(`qandeel://shared/world/${WORLD_A}`)).toBe(WORLD_A);
-    expect(sharedWorldOfLink(`qandeel://shared/world/${WORLD_A.toUpperCase()}`)).toBe(WORLD_A);
-    for (const url of [`qandeel://shared/world/${WORLD_A}/`, `qandeel://shared/world/${WORLD_A}?item=1`, `qandeel://shared/world/${WORLD_A}#x`,
-      `qandeel://shared/worlds/${WORLD_A}`, `exp+qandeel://shared/world/${WORLD_A}`, `https://qandeel.app/shared/world/${WORLD_A}`,
-      'qandeel://shared/world/not-a-world', 'qandeel://s401-proof/world/allow', '', null, 42]) {
+describe('S4-04 — an ANDEEL link names one exact World, strictly', () => {
+  it('reads exactly andeel://shared/world/<id> and nothing else', () => {
+    expect(sharedWorldOfLink(`andeel://shared/world/${WORLD_A}`)).toBe(WORLD_A);
+    expect(sharedWorldOfLink(`andeel://shared/world/${WORLD_A.toUpperCase()}`)).toBe(WORLD_A);
+    for (const url of [`andeel://shared/world/${WORLD_A}/`, `andeel://shared/world/${WORLD_A}?item=1`, `andeel://shared/world/${WORLD_A}#x`,
+      `andeel://shared/worlds/${WORLD_A}`, `exp+andeel://shared/world/${WORLD_A}`, `https://andeel.app/shared/world/${WORLD_A}`,
+      'andeel://shared/world/not-a-world', 'andeel://s401-proof/world/allow', '', null, 42]) {
       expect(sharedWorldOfLink(url)).toBeNull();
     }
   });

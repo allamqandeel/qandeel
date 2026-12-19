@@ -5,11 +5,11 @@
  * Until a scenario is seeded nothing answers here, so the proof world behaves exactly as before (the enrollment read
  * fails and the S6-01 sentence stays). The seeds:
  *
- *   qandeel://s401-proof/introductions/enroll-closed    production: no gate, no consent text (nothing is offered)
- *   qandeel://s401-proof/introductions/enroll-open      a FIXTURE gate with the APPROVED version-1 texts: the ENROLL step
- *   qandeel://s401-proof/introductions/enroll-outdated  as enroll-open, but the first act meets a newer participation
+ *   andeel://s401-proof/introductions/enroll-closed    production: no gate, no consent text (nothing is offered)
+ *   andeel://s401-proof/introductions/enroll-open      a FIXTURE gate with the APPROVED version-1 texts: the ENROLL step
+ *   andeel://s401-proof/introductions/enroll-outdated  as enroll-open, but the first act meets a newer participation
  *                                                       version (the same approved words under a new version id)
- *   qandeel://s401-proof/introductions/enroll-enrolled  enrolled, the gate closed again: only the consent controls
+ *   andeel://s401-proof/introductions/enroll-enrolled  enrolled, the gate closed again: only the consent controls
  *
  * The consent texts below are copies of `database/matching-consent-texts-v1.mjs` (the one source, approved 2026-10-18),
  * so the photographs show exactly what a reader would be shown; the static contract checks they are identical. It answers
@@ -23,17 +23,17 @@ export const S607_PROOF_CONSENT_TEXTS = Object.freeze({
   participation: {
     version: 'MATCHING_PARTICIPATION_V1',
     textAr: 'أوافق على المشاركة في مقترحات التعارف التي يقدّمها لي قنديل، ويمكنني إيقاف مشاركتي في أي وقت.',
-    textEn: 'I agree to take part in the introduction proposals QANDEEL offers me, and I can stop taking part at any time.',
+    textEn: 'I agree to take part in the introduction proposals ANDEEL offers me, and I can stop taking part at any time.',
   },
   contextGrant: {
     version: 'MATCHING_CONTEXT_GRANT_V1',
     textAr: 'أوافق على أن يستند قنديل إلى ما كتبته بنفسي في عالمي الخاص، لغرض التعارف وحده. لا يُنقل شيء منه إلى أي عالم آخر، ويمكنني سحب هذه الموافقة في أي وقت.',
-    textEn: 'I agree that QANDEEL may draw on what I wrote myself in My World, for Introductions only. Nothing of it is moved into any other World, and I can withdraw this consent at any time.',
+    textEn: 'I agree that ANDEEL may draw on what I wrote myself in My World, for Introductions only. Nothing of it is moved into any other World, and I can withdraw this consent at any time.',
   },
   disclosureAuthority: {
     version: 'PRE_MATCH_DISCLOSURE_AUTHORITY_V1',
     textAr: 'أوافق على أن يقدّم قنديل للطرف الآخر مقترح تعارف خاصًا ومستقلًا قبل التوافق المتبادل، دون مشاركة أي حقل من ملف التعارف الخاص بي. ويمكنني سحب هذه الموافقة في أي وقت.',
-    textEn: 'I agree that QANDEEL may show the other person a separate, private introduction proposal before a mutual match, without sharing any fields from my introduction profile. I can withdraw this consent at any time.',
+    textEn: 'I agree that ANDEEL may show the other person a separate, private introduction proposal before a mutual match, without sharing any fields from my introduction profile. I can withdraw this consent at any time.',
   },
 });
 

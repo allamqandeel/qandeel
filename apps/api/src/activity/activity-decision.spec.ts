@@ -87,7 +87,7 @@ describe('A3-01 attention decision — eligibility', () => {
   });
 });
 
-describe('A3-01 attention decision — Proactive QANDEEL Allow / Reduce / Off (P3 §12.1, Task Contract §7)', () => {
+describe('A3-01 attention decision — Proactive ANDEEL Allow / Reduce / Off (P3 §12.1, Task Contract §7)', () => {
   const proactive = item({ category: 'QANDEEL', kind: 'PROACTIVE', context_kind: 'PERSONAL', context_ref: null, entry_destination: 'PERSONAL_CONVERSATION', entry_ref: null, speaker: 'QANDEEL' });
 
   it('Off: no interruption and no mark — but the item stays in Activity (D35)', () => {

@@ -40,8 +40,8 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { SUBSTITUTIONS, extractStatement, substitutedStatement } from './voice-foundation-0183-substitutions.mjs';
 import { SUBSTITUTIONS as NOTE_SUBSTITUTIONS, substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
-import { qandeelVoiceApplied, VOICE_CONSENT_V2, voiceInternals0187 } from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied, historicalVoiceConsentVersions, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5, voiceConsentV5Applied, voiceInternals0188 } from './qandeel-voice-0188-anchor.mjs';
+import { andeelVoiceApplied, VOICE_CONSENT_V2, voiceInternals0187 } from './andeel-voice-0187-anchor.mjs';
+import { fastVoiceApplied, historicalVoiceConsentVersions, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5, voiceConsentV5Applied, voiceInternals0188 } from './andeel-voice-0188-anchor.mjs';
 import { permanentVoiceSuccessor, substitutedBody as permanentVoiceBody, voiceInternals0234 } from './recovery-01-task-11-0234-substitutions.mjs';
 import { endFixtureCall, fixtureCall, liveCallApplied, voiceInternals0189 } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied, substitutedBody as liveCallBody, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
@@ -404,7 +404,7 @@ async function verifyCatalogue(report) {
     }
     // S8B-04 re-anchor (migration 0187): 0187 adds six voice_private internals of its own, named by its ACL block and held
     // to the same rules (verify-migration-0187 proves their shape).
-    if (await qandeelVoiceApplied(rows)) {
+    if (await andeelVoiceApplied(rows)) {
       const internals = voiceInternals0187();
       assert.equal(internals.length, 6, 'S0b 0187 names six voice_private internals');
       declared.push(...internals);
@@ -540,7 +540,7 @@ async function verifyCatalogue(report) {
     const notesApplied = await voiceNotesApplied(rows);
     // S8B-04 re-anchor (migration 0187): 0187 installs VOICE_RECORDING_V2 (K-01 ... K-15) as the one current version and
     // keeps the 0186 text as history; its guard G2 and verify-migration-0187 pin both texts' digests.
-    const voiceApplied = await qandeelVoiceApplied(rows);
+    const voiceApplied = await andeelVoiceApplied(rows);
     // S8B-04 CP2 re-anchor (migration 0188): 0188 installs VOICE_RECORDING_V3 as current and keeps V1 and V2 as history;
     // its deploy guard and verify-migration-0188 pin all three texts' digests.
     const fastApplied = await fastVoiceApplied(rows);
@@ -1381,7 +1381,7 @@ if (GOLDEN_MODE) {
     await q("SET lock_timeout = '10s'");
     await q("SET statement_timeout = '120s'");
     const report = createScenarioReport('0183', { query: q, restore: () => owner() });
-    if (await qandeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
+    if (await andeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
     if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
     // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
     if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;

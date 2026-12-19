@@ -11,7 +11,7 @@
  *
  * Dedup is the engine's: the ids are fixed per call (`T5`, `T1`); an id fired once is REPEATED forever after (a resume, a
  * late CALL_ENDING, a rescheduled time), a T-5 never plays after a T-1, and an end drops what is waiting. The cue starts at
- * the first suitable silence and is forced, at the latest, `forceAfterMs` after it fell due (never over QANDEEL). It counts
+ * the first suitable silence and is forced, at the latest, `forceAfterMs` after it fell due (never over ANDEEL). It counts
  * as heard ONLY when the engine reports HEARD — the platform presented its last frame — never when it was queued.
  *
  * `endsAt` is the server's wall clock read on the phone's: a skew of a few seconds moves the LOCAL trigger by as much, while

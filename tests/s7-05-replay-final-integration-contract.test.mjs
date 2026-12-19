@@ -50,7 +50,7 @@ const D5_PROOFS = [
   ['composition', 'h.auth.signInWith({ ok: true, value: USER_2 });'],
   ['composition', "describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production composition'"],
   ['composition', 'server.withdrawSource();'],
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0): the draft
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0): the draft
   // revision is retired with the step-by-step commands, so the unconfirmed act proven here is the ONE open act. Previous
   // pin: an unconfirmed revision is retried with the SAME command id, Replay, expected revision and range. Now: an
   // unconfirmed open is retried with the SAME command id and exactly the same two ends (principle 5).
@@ -106,9 +106,9 @@ const shipped = () => ({
   entryCopy: read(ENTRY_COPY),
   compositeCopy: read(COMPOSITE_COPY),
   record: readIfPresent(RECORD) ?? '',
-  state: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-  map: readIfPresent('QANDEEL_PROJECT_MAP.md'),
-  roadmap: readIfPresent('QANDEEL_PRODUCT_ROADMAP.md'),
+  state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+  map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
+  roadmap: readIfPresent('ANDEEL_PRODUCT_ROADMAP.md'),
   pkg: read('package.json'),
   mobilePkg: read('apps/mobile/package.json'),
   selector: read('apps/mobile/scripts/select-s705-proof-entry.mjs'),
@@ -258,7 +258,7 @@ const PLANTED = [
   ['a record without its lifecycle', 'recordViolations', edit('record', '**Status:** ', '**State:** ')],
   ['a locator without the record', 'recordViolations', () => {
     const w = shipped();
-    return { ...w, map: (w.map ?? '').replaceAll('QANDEEL_S7_05_IMPLEMENTATION_RECORD_v1.md', 'QANDEEL_S7_05.md') };
+    return { ...w, map: (w.map ?? '').replaceAll('QANDEEL_S7_05_IMPLEMENTATION_RECORD_v1.md', 'ANDEEL_S7_05.md') };
   }],
   ['the Product entry replaced', 'proofViolations', edit('mobilePkg', '"main": "expo-router/entry"', '"main": "src/integration/__validation__/s705-proof-entry.tsx"')],
   ['an ungated selector', 'proofViolations', edit('selector', "process.env.S705_DEVICE_PROOF !== '1'", 'false')],

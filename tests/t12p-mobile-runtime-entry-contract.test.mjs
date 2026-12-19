@@ -388,7 +388,7 @@ test('ambient configuration is read in exactly one module and never from process
     'no runtime process.env',
     entryText,
     (text) => !/process\.env/u.test(text),
-    'const base = process.env.QANDEEL_API_BASE_URL;',
+    'const base = process.env.ANDEEL_API_BASE_URL;',
   );
 });
 
@@ -528,7 +528,7 @@ test('the app shell is untouched and mounts nothing from this layer', () => {
   assert.match(read('apps/mobile/src/shell/FoundationShell.tsx'), /T-01 foundation shell/u, 'the technical shell is unchanged');
   // The router root is still exactly two files: no login route, no gateway route.
   assert.deepEqual(readdirSync(join(rootPath, 'apps/mobile/src/app')).sort(), ['_layout.tsx', 'index.tsx']);
-  // T-12 §24 RE-ANCHOR. This assertion used to be `qandeel-foundation-shell`, with the reason stated
+  // T-12 §24 RE-ANCHOR. This assertion used to be `andeel-foundation-shell`, with the reason stated
   // beside it: "because no Product root exists yet". One now does, so the delivery fact expired
   // exactly as its own comment predicted — and keeping it would have forced the very defect T-12's
   // contract forbids, a technical shell rendered invisibly to hold an old smoke green.
@@ -539,11 +539,11 @@ test('the app shell is untouched and mounts nothing from this layer', () => {
   const smoke = read('apps/mobile/.maestro/boot-smoke.yaml');
   assert.match(
     smoke,
-    /(?:id:\s*"qandeel-product-root"|text:\s*"ANDEEL")/u, // the ANDEEL brand migration (2026-12-19): the header reads ANDEEL
+    /(?:id:\s*"andeel-product-root"|text:\s*"ANDEEL")/u, // the ANDEEL brand migration (2026-12-19): the header reads ANDEEL
     'the boot smoke targets the integrated Product root through a stable technical integration marker',
   );
   assert.equal((smoke.match(/assertVisible/gu) ?? []).length, 1, 'the boot smoke keeps exactly one visibility assertion');
-  assert.doesNotMatch(smoke, /qandeel-foundation-shell/u, 'and no longer asserts the technical shell it replaced');
+  assert.doesNotMatch(smoke, /andeel-foundation-shell/u, 'and no longer asserts the technical shell it replaced');
 });
 
 test('a consumer may reach this layer only through its public barrel', () => {

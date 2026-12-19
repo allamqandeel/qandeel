@@ -19,7 +19,7 @@
  * Every id is a fixture id and never reaches a label: the accessible Map names objects by type and
  * placement only. No text here is Product copy.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { exchange, historyBody } from '../../conversation/__fixtures__/conversation';
 import { disclosureFixture, inspectionFromQuery, type AppearanceFixture } from '../../map/__fixtures__/disclosure';

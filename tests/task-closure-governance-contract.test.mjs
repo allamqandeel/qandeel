@@ -372,7 +372,7 @@ test('phase discovery is generic: a future phase needs no edit here', () => {
   assert.deepEqual([...closedPhaseIdsIn(futureBacklog)], ['I-42'],
     'a future phase closure record must be discovered by shape, not by being listed here');
 
-  const futureRecord = ['# QANDEEL — Something v1', '', '**Phase:** `I-42 — Something` — **CLOSED / FROZEN**',
+  const futureRecord = ['# ANDEEL — Something v1', '', '**Phase:** `I-42 — Something` — **CLOSED / FROZEN**',
     '**Slice:** `I-42A — a slice` — **CLOSED / MERGED**', ''].join('\n');
   assert.deepEqual(phaseRecordsIn(futureRecord).map((r) => r.phaseId), ['I-42'],
     'the primary record declares the phase, and a slice banner is not the phase');
@@ -386,7 +386,7 @@ test('phase discovery reads both banner shapes the repository already uses', () 
   assert.ok(statusRecord.banners.some((line) => CLOSED_BANNER.test(line)),
     'a phase whose lifecycle sits on the Status banner is read');
 
-  const phaseShape = ['# QANDEEL — A Phase v1', '', '**Phase:** `I-41 — A Phase` — **CLOSED / FROZEN**', ''].join('\n');
+  const phaseShape = ['# ANDEEL — A Phase v1', '', '**Phase:** `I-41 — A Phase` — **CLOSED / FROZEN**', ''].join('\n');
   const [phaseRecord] = phaseRecordsIn(phaseShape);
   assert.equal(phaseRecord.phaseId, 'I-41');
   assert.ok(phaseRecord.banners.some((line) => CLOSED_BANNER.test(line)),
@@ -441,7 +441,7 @@ test('G-SCOPE-02 a SLICE closure heading discovers no phase', () => {
 });
 
 test('G-SCOPE-03 a phase banner declares the parent phase', () => {
-  const record = ['# QANDEEL — Something v1', '',
+  const record = ['# ANDEEL — Something v1', '',
     '**Phase:** `I-42 — Something` — **CLOSED / FROZEN**', ''].join('\n');
   assert.deepEqual(phaseRecordsIn(record).map((r) => r.phaseId), ['I-42']);
 });
@@ -507,7 +507,7 @@ test('phase discovery cannot become vacuous', () => {
     'a task closure record is not a phase closure record');
   assert.equal(phaseRecordsIn('**Slice:** `I-47 — a slice` — **CLOSED / FROZEN**\nI-47 is closed.').length, 0,
     'prose and a slice banner do not make a document a primary phase record');
-  assert.equal(phaseRecordsIn('**Phase:** VII — QANDEEL Connected Worlds').length, 0,
+  assert.equal(phaseRecordsIn('**Phase:** VII — ANDEEL Connected Worlds').length, 0,
     'a phase banner that names no Connected Worlds phase id declares nothing');
 });
 

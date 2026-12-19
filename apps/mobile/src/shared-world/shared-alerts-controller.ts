@@ -6,7 +6,7 @@
  * ended, former or hidden World, no count. Each row mutes or unmutes exactly ONE World; the SERVER's answer is what the
  * page shows afterwards, never an optimistic guess left standing (the A3-01 preferences pattern). A World that stopped
  * being the reader's between the read and the act simply leaves the list. Muting changes notification and attention
- * presentation only — never membership, conversation, QANDEEL's understanding or Shared authority — and the global
+ * presentation only — never membership, conversation, ANDEEL's understanding or Shared authority — and the global
  * Shared World alerts control stays Activity's own.
  */
 import type { SharedAlertsResult, SharedSetAlertsResult, SharedWorldAlert } from '../runtime-entry';

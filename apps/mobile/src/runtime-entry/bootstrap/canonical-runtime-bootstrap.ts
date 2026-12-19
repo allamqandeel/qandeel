@@ -5,7 +5,7 @@
  * sequence or none of it:
  *
  *   authenticated identity
- *   -> acquire ONE QANDEEL conversation Session
+ *   -> acquire ONE ANDEEL conversation Session
  *   -> fetch the authoritative temporal snapshot for that Session
  *   -> if (and only if) an addressable Live Head exists, fetch the WORLD disclosure at it
  *   -> derive the initial canonical state from already-frozen laws

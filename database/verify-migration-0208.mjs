@@ -8,7 +8,7 @@
 //            append-only; the new definers are pinned; the five narrowed guards are 0169's prefix exactly; the census
 //            carries exactly nine edits; the bridge-exclusivity predicate names every relation the catalogue says can
 //            reference a Public experience; gates closed; the Public seam unchanged; the Replay census 36
-//   T-DB-02  M-1 the source half: the creator's own voice AND QANDEEL's voice and analysis prepare, with the creator as
+//   T-DB-02  M-1 the source half: the creator's own voice AND ANDEEL's voice and analysis prepare, with the creator as
 //            the sole approver; another person's unit, a unit of another Session or a role mismatch keep the refusal
 //   T-DB-03  M-2a the analytical seam: the creator alone for a wholly-own MY_WORLD projection; everything else UNRESOLVED
 //   T-DB-04  M-2b the prerequisite seam: the two real gates, the individual entitlement, the Q-2 basis (no evaluation
@@ -234,7 +234,7 @@ async function noteReplay(A = null) {
   await rt.setGate();
   return { user, session, note, units, ...(await replayOf(user, session, 1, 1)) };
 }
-/** A V2 Replay of a call: the person's voice, then QANDEEL's voice (and its analysis), both selected. */
+/** A V2 Replay of a call: the person's voice, then ANDEEL's voice (and its analysis), both selected. */
 async function callReplay(A = null) {
   const user = A ?? await human();
   const session = await newSession(user);
@@ -543,7 +543,7 @@ async function verifyBehaviour(report) {
     }
   };
 
-  await scenario('T-DB-02a M-1 the creator\'s voice, QANDEEL\'s voice and analysis: prepared, the creator the sole approver', async () => {
+  await scenario('T-DB-02a M-1 the creator\'s voice, ANDEEL\'s voice and analysis: prepared, the creator the sole approver', async () => {
     const r = await callReplay();
     await gate(true);
     await owner();
@@ -551,12 +551,12 @@ async function verifyBehaviour(report) {
                                 JOIN public.replay_selection_spec_items si ON si.selection_spec_version_id = v.selection_spec_version_id
                                 JOIN public.replay_source_manifest_items mi ON mi.manifest_version_id = si.source_manifest_version_id
                                  AND mi.source_item_ordinal = si.source_item_ordinal WHERE v.id = $1 ORDER BY 1`, [r.version]);
-    assert.deepEqual(roles.map((x) => x.role), ['ASSISTANT', 'USER'], 'the selection carries QANDEEL\'s reply and the person\'s own words');
+    assert.deepEqual(roles.map((x) => x.role), ['ASSISTANT', 'USER'], 'the selection carries ANDEEL\'s reply and the person\'s own words');
     const [d] = await rows(`SELECT * FROM ${SEAMS.APPROVERS.replace('(uuid)', '($1)')}`, [r.version]);
     assert.deepEqual([d.source_authority_resolution, d.analytical_authority_resolution, d.authority_requirement_state, d.required_approvers, d.required_approver_count],
       ['RESOLVED_EXACT_HUMAN_REQUIREMENT', 'RESOLVED_EXACT_HUMAN_REQUIREMENT', 'RESOLVED_EXACT_HUMAN_REQUIREMENT', [r.user], 1],
-      'D-1: exactly the creator, no QANDEEL approval and nobody else');
-    assert.deepEqual(Object.values(await hint(r)), [true, true, true], 'the hint offers «إنشاء فيديو» for QANDEEL material (it hid it before 0208)');
+      'D-1: exactly the creator, no ANDEEL approval and nobody else');
+    assert.deepEqual(Object.values(await hint(r)), [true, true, true], 'the hint offers «إنشاء فيديو» for ANDEEL material (it hid it before 0208)');
     const made = await prepare(r, 'DOWNLOAD');
     assert.equal(made.outcome, 'PREPARED');
     await owner();
@@ -694,7 +694,7 @@ async function verifyBehaviour(report) {
     const B = await human();
     assert.deepEqual(Object.values(await hint2(r, B)), [false, false, 'NOT_AVAILABLE'], 'a stranger');
     const q2 = await callReplay(r.user);
-    assert.deepEqual(Object.values(await hint2(q2)), [true, true, 'PUBLIC_PUBLICATION_NOT_OPEN'], 'QANDEEL material too (D-1)');
+    assert.deepEqual(Object.values(await hint2(q2)), [true, true, 'PUBLIC_PUBLICATION_NOT_OPEN'], 'ANDEEL material too (D-1)');
     await rejected(() => rt.call(null, G.READ2, [r.replay, r.version]), ['42501']);
     evidence.publishStateNow = h.publish_state;
   });

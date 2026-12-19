@@ -17,7 +17,7 @@ import { ConsentChoice, ConsentText } from './CognitiveConsentScreen';
 import { cognitiveConsentCopy } from './consent-copy';
 import { knownProviderDisclosureText, type ProviderDisclosureService } from './provider-disclosure-copy';
 
-export const PROVIDER_DISCLOSURE_SCREEN_TEST_ID = 'qandeel-provider-disclosure-screen';
+export const PROVIDER_DISCLOSURE_SCREEN_TEST_ID = 'andeel-provider-disclosure-screen';
 
 export interface ProviderDisclosureScreenProps {
   readonly service: ProviderDisclosureService;

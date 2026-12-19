@@ -59,7 +59,7 @@ export function checkAndroid(androidRoot) {
 
 /**
  * The generated iOS project's directory. It is named after expo.name (ANDEEL since the brand migration, 2026-12-19;
- * QANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
+ * ANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
  */
 export function iosProjectDir(iosRoot) {
   const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');

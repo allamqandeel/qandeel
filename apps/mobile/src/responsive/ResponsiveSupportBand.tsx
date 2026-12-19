@@ -38,7 +38,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { SupportComposition } from './plan';
 
-export const RESPONSIVE_SUPPORT_BAND_TEST_ID = 'qandeel-responsive-support-band';
+export const RESPONSIVE_SUPPORT_BAND_TEST_ID = 'andeel-responsive-support-band';
 
 export interface ResponsiveSupportBandProps {
   /** The room the plan gave the two regions, and how they share it. */

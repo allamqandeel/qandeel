@@ -70,9 +70,9 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     await until(() => h.ends().length === 1);
     expect(h.ends()).toEqual([{ type: 'REPLY_END', callTurnIndex: 1, chunks: sent, deliveryState: 'COMPLETE' }]);
     expect(h.ex().closed).toMatchObject({ deliveryState: 'COMPLETE', heardMarkMs: sent * 20, text: FIRST + SECOND, reason: 'PLAYED_OUT' });
-    // The QANDEEL track: NOT_SPEAKING up to the reply's clock start, then each confirmed packet at its instant.
-    expect(h.channel.qandeel[0]).toEqual({ kind: 'SILENCE', endMs: 5_000 });
-    expect(h.channel.qandeel.slice(1)).toEqual(Array.from({ length: sent }, (_, i) => ({ kind: 'PACKET', clockMs: 5_000 + i * 20 })));
+    // The ANDEEL track: NOT_SPEAKING up to the reply's clock start, then each confirmed packet at its instant.
+    expect(h.channel.andeel[0]).toEqual({ kind: 'SILENCE', endMs: 5_000 });
+    expect(h.channel.andeel.slice(1)).toEqual(Array.from({ length: sent }, (_, i) => ({ kind: 'PACKET', clockMs: 5_000 + i * 20 })));
     // AI-COST-01: one ledger row per synthesis attempt, each settled with the provider's usage.
     const rows = [...h.store.ledger.values()];
     expect(rows.length).toBe(h.adapter.requests.length);
@@ -110,7 +110,7 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     expect(h.reply.signal.aborted).toBe(true);
   });
 
-  it('INTERRUPTED before any audio was heard: the reply text is empty and nothing is on the QANDEEL track', async () => {
+  it('INTERRUPTED before any audio was heard: the reply text is empty and nothing is on the ANDEEL track', async () => {
     const h = await exchange({ firstByteMs: 50 });
     h.reply.release(FIRST, CALM);
     const next = await h.store.commit(commitInput('لا، انتظر'));
@@ -118,7 +118,7 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     expect(h.ex().closed).toMatchObject({ deliveryState: 'INTERRUPTED', heardMarkMs: 0, text: '' });
     await new Promise((resolve) => setTimeout(resolve, 120));
     expect(h.channel.replyAudio).toEqual([]);
-    expect(h.channel.qandeel).toEqual([]);
+    expect(h.channel.andeel).toEqual([]);
     // The cancelled attempt is settled once, never as a success, and no late chunk is sent.
     expect([...h.store.ledger.values()].every((r) => r.outcome !== 'SUCCEEDED')).toBe(true);
   });
@@ -152,10 +152,10 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     expect(await h.reply.playout({ chunkSeq: sent, playedMs: (sent + 1) * 20 })).toBe('VIOLATION');
     expect(await h.reply.playout({ chunkSeq: 1, playedMs: 10 })).toBe('VIOLATION');
     expect(await h.reply.playout({ chunkSeq: 1, playedMs: 40 })).toBe('APPLIED');
-    const written = h.channel.qandeel.length;
+    const written = h.channel.andeel.length;
     expect(await h.reply.playout({ chunkSeq: 0, playedMs: 20 })).toBe('IGNORED');
     expect(await h.reply.playout({ chunkSeq: 1, playedMs: 40 })).toBe('IGNORED');
-    expect(h.channel.qandeel.length).toBe(written);
+    expect(h.channel.andeel.length).toBe(written);
     expect(h.ex().markMs).toBe(40);
   });
 
@@ -447,7 +447,7 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     expect(h.signals).toEqual(expect.arrayContaining(['synthesis:overloaded', 'synthesis_retry:admission_wait', 'synthesis_retry:recovered']));
   });
 
-  it('speech lost part-way: the SPEECH line follows the spoken audio (chunkSeq continuing), heard on the QANDEEL track, never stored as the reply', async () => {
+  it('speech lost part-way: the SPEECH line follows the spoken audio (chunkSeq continuing), heard on the ANDEEL track, never stored as the reply', async () => {
     const asked: string[] = [];
     const h = await exchange({ script: (text) => (text.includes('يومك') ? new SpeechSynthesisFailure('REJECTED', false, true) : null) },
       { failureLine: (cause) => { asked.push(cause); return line(5); } });
@@ -469,7 +469,7 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     expect(h.ex().closed).toMatchObject({ deliveryState: 'WITHHELD_TAIL', heardMarkMs: spoken * 20, text: FIRST, reason: 'PLAYED_OUT' });
     // Reply packets at their instants from the reply's clock start (its first mark: capture 5 000 + 20 - 80), then the
     // line's right after them, with no hole and no overlap.
-    expect(h.channel.qandeel.filter((q) => q.kind === 'PACKET').map((q) => (q as { clockMs: number }).clockMs))
+    expect(h.channel.andeel.filter((q) => q.kind === 'PACKET').map((q) => (q as { clockMs: number }).clockMs))
       .toEqual(Array.from({ length: spoken + 5 }, (_, i) => 4_940 + i * 20));
   });
 
@@ -792,7 +792,7 @@ describe('RECOVERY-01 Task 11 — a reply never STARTS over a person who is spea
     expect(h.reply.releaseWithheld()).toBe(false);
     await quiet();
     expect(h.channel.replyAudio).toEqual([]);
-    expect(h.channel.qandeel).toEqual([]);
+    expect(h.channel.andeel).toEqual([]);
     expect(h.adapter.requests.map((r) => r.text)).toEqual([FIRST, SECOND]);
     expect(h.events.some((e) => e.kind === 'FIRST_AUDIO' || e.kind === 'FAILURE_LINE')).toBe(false);
     expect(h.signals.some((s) => s.startsWith('failure_line'))).toBe(false);

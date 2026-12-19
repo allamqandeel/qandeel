@@ -35,7 +35,7 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
     confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: 1 },
   };
   const canonicalAvailableContext: HypothesisReasoningContext = {
-    contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
+    contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
     candidateHypothesisCount: 1, includedHypothesisCount: 1, truncated: false, hypotheses: [availableHypothesisItem],
   };
   const availableHypothesis: HypothesisReasoningContextResult = {

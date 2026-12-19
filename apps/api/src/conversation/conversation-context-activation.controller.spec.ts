@@ -76,7 +76,7 @@ const REJECTED_BODIES: ReadonlyArray<readonly [string, unknown]> = [
   ['a free-text target', { contextId: 'the promotion decision' }],
   ['an extra display field', { contextId: GOAL, displayText: 'my wife' }],
   ['an extra reason field', { contextId: GOAL, reason: 'inferred from the conversation' }],
-  ['a suggestion payload', { contextId: GOAL, suggestion: 'QANDEEL thinks this is Goal X' }],
+  ['a suggestion payload', { contextId: GOAL, suggestion: 'ANDEEL thinks this is Goal X' }],
 ];
 
 describe('ConversationContextActivationController routing and authentication', () => {

@@ -7,7 +7,7 @@
  * metadata needed to write that intent deterministically:
  *
  *   `ownerUserId`   the authenticated identity's namespace locator (non-secret; never a credential)
- *   `sessionId`     the active QANDEEL conversation Session locator (server-minted; never synthesised)
+ *   `sessionId`     the active ANDEEL conversation Session locator (server-minted; never synthesised)
  *   `viewpoint`     `TM`, `IF_ref`, `MC` and `RH` — the four client-owned Class-A facts, verbatim
  *   `sequence`      write-ordering metadata so an older async write can never overwrite a newer one
  *   `schemaVersion` the explicit version this record was written under

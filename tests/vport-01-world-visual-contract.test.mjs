@@ -141,7 +141,7 @@ test('the visual owner reads no analytical quantity, no ordinal and no fact it w
   for (const forbidden of ['ordinal', 'boundSp', 'disclosedAtDepth', '.current', 'confidence', 'importance', 'liveFocus', 'LiveFocus', 'statement', 'HistoricalDisclosure', 'context.disclosure']) {
     assert.equal(all.includes(forbidden), false, `the visual owner must not read ${forbidden}`);
   }
-  // QANDEEL Light: AMBIENT is the atmosphere and CONNECTION's residue is the hosting tether. PATTERN and
+  // ANDEEL Light: AMBIENT is the atmosphere and CONNECTION's residue is the hosting tether. PATTERN and
   // INSIGHT have no production truth, so they have no expression at all.
   for (const forbidden of [/\bpattern\b/iu, /\binsight\b/iu, /\bnow\b/u, /illumination/u]) {
     assert.equal(forbidden.test(all), false, `no expression for ${forbidden}`);

@@ -109,8 +109,8 @@ async function start(proxy: ProxyConfiguration): Promise<Harness> {
   return { app, origin: `http://127.0.0.1:${port}`, readiness, availability };
 }
 
-const DIRECT = parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'direct' });
-const LOOPBACK_PROXY = parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'trusted_proxy', QANDEEL_API_TRUSTED_PROXIES: '127.0.0.1, 10.0.0.0/8' });
+const DIRECT = parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'direct' });
+const LOOPBACK_PROXY = parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'trusted_proxy', ANDEEL_API_TRUSTED_PROXIES: '127.0.0.1, 10.0.0.0/8' });
 
 let providerCalls: { url: string; headers: Record<string, string> }[] = [];
 const savedEnvironment = new Map<string, string | undefined>();
@@ -188,7 +188,7 @@ describe('SEC-B — trusted_proxy mode: only listed proxies are believed, and th
 
 describe('SEC-B — an untrusted peer cannot name a client', () => {
   let harness: Harness;
-  beforeAll(async () => (harness = await start(parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'trusted_proxy', QANDEEL_API_TRUSTED_PROXIES: '10.0.0.1' }))), 60_000);
+  beforeAll(async () => (harness = await start(parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'trusted_proxy', ANDEEL_API_TRUSTED_PROXIES: '10.0.0.1' }))), 60_000);
   afterAll(async () => harness.app.close());
 
   it('keeps the socket peer when the peer is not a listed proxy', async () => {
@@ -331,7 +331,7 @@ describe('SEC-C / SEC-H — the header baseline on every answer, and no wildcard
   it('2xx, with the JSON body unchanged', async () => {
     const answer = await call(harness.origin, 'GET', '/health', { headers: { Origin: 'https://evil.example' } });
     expect(answer.status).toBe(200);
-    expect(JSON.parse(answer.text)).toEqual({ status: 'ok', service: 'qandeel-api' });
+    expect(JSON.parse(answer.text)).toEqual({ status: 'ok', service: 'andeel-api' });
     expectBaseline(answer);
   });
 

@@ -14,7 +14,7 @@ import { isLocalEnvironment, parseProxyConfiguration, ProxyConfigurationError, t
  *                             honoured). It may not be the publishable key, any publishable key, or a legacy anon /
  *                             service_role JWT - there is no fallback credential. (One new-format secret key may serve
  *                             as both this and SUPABASE_SERVICE_ROLE_KEY: that is a secret key, which is what is needed.)
- *   QANDEEL_API_PROXY_MODE    the proxy topology (SEC-B), with its trusted list when `trusted_proxy`.
+ *   ANDEEL_API_PROXY_MODE    the proxy topology (SEC-B), with its trusted list when `trusted_proxy`.
  *
  * The secret key's own format is NOT pinned: Supabase may evolve it. The refusals are semantic — equality with another
  * key, a declared publishable prefix, a legacy JWT whose role claim is anon or service_role.

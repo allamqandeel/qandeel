@@ -1,4 +1,4 @@
-import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import type { ModelRouterRequest } from '../model-router/model-router.types';
 import { type AttributionScan, type AttributionTier, attributionFacts, factNotes, renderAttributionNotes, scanAttribution } from './shared-attribution-notes';
 import { type SharedAttributionReader, type VerifiedReading, attributionReadingInput, readingNotes, verifyAttributionReading } from './shared-attribution-reading';

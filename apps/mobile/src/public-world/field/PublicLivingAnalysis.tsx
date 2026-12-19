@@ -28,7 +28,7 @@
  * shows up to three of its topics nearest the centre of the glass. Nothing ranks, counts or moves.
  *
  * S5-04: the panel carries the Experience's publication date and its ONE dependent Discussion entry («النقاش · n» — the
- * human discussion count only; never QANDEEL's, never a ranking). Opening it draws the discussion in the same chrome band,
+ * human discussion count only; never ANDEEL's, never a ranking). Opening it draws the discussion in the same chrome band,
  * over the same panel; Back returns to the panel, then the field. Counts never move anything in the field.
  *
  * COSMOS-INT-01 Slice D (Contract v1.5 §19, CP1): what the chrome band held — the section list, the discussion, the
@@ -65,10 +65,10 @@ import { PublicDiscussion } from './PublicDiscussion';
 import { PublicTopicContent } from './PublicTopicContent';
 import { PUBLIC_SEARCH_QUERY_MAX, type PublicFieldController, type PublicFieldPanelState, type PublicFieldState } from './public-field-controller';
 
-export const PUBLIC_FIELD_TEST_ID = 'qandeel-public-field';
-export const PUBLIC_BAND_TEST_ID = 'qandeel-public-band';
+export const PUBLIC_FIELD_TEST_ID = 'andeel-public-field';
+export const PUBLIC_BAND_TEST_ID = 'andeel-public-band';
 /** COSMOS-INT-01: the stage's own test id, the one the old field view's world carried. */
-export const PUBLIC_FIELD_WORLD_TEST_ID = 'qandeel-public-field-world';
+export const PUBLIC_FIELD_WORLD_TEST_ID = 'andeel-public-field-world';
 /** S8A-05 CP1: the most topics of the chosen section listed near the centre of the glass (WP1 §2.5 item 5). */
 const SECTION_NEAR_MAX = 3;
 /** The band's height before its first measurement: the heading's and the search field's minimum rows. */
@@ -226,7 +226,7 @@ function SearchRow({ controller, state, copy, language, query, setQuery, onShow 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8, paddingHorizontal: 12 }}>
       {/* A closed search shows no query: closing it — by its own control or by Back — leaves nothing typed behind. */}
-      <TextInput testID="qandeel-public-search" value={search.open ? query : ''} onChangeText={setQuery}
+      <TextInput testID="andeel-public-search" value={search.open ? query : ''} onChangeText={setQuery}
         onFocus={() => { if (!search.open) setQuery(''); controller.openSearch(); }}
         onSubmitEditing={() => { controller.search(query); onShow(); }} returnKeyType="search" maxLength={PUBLIC_SEARCH_QUERY_MAX}
         accessibilityLabel={copy.searchLabel} placeholder={copy.searchPlaceholder} placeholderTextColor={palette.tertiary} accessibilityLanguage={language}
@@ -236,7 +236,7 @@ function SearchRow({ controller, state, copy, language, query, setQuery, onShow 
         style={{ ...typeStyle('body'), flex: 1, minHeight: 44, paddingVertical: 0, color: palette.primary, backgroundColor: palette.field, borderRadius: 22,
           paddingHorizontal: 16, writingDirection: writing, textAlign: writing === 'rtl' ? 'right' : 'left' }} />
       {search.open ? (
-        <Control palette={palette} language={language} accessibilityLabel={copy.cancel} testID="qandeel-public-search-close"
+        <Control palette={palette} language={language} accessibilityLabel={copy.cancel} testID="andeel-public-search-close"
           onPress={() => { setQuery(''); Keyboard.dismiss(); controller.closeSearch(); }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
         </Control>
@@ -258,7 +258,7 @@ function SectionControl({ controller, state, language, onShow }: {
   const shown = state.section.key === null ? words.allSections : words.section(state.section.key);
   return (
     <View style={{ alignItems: 'flex-start', paddingHorizontal: 12 }}>
-      <Control palette={palette} language={language} accessibilityLabel={fillCompose(words.sectionShown, shown)} testID="qandeel-public-section-control"
+      <Control palette={palette} language={language} accessibilityLabel={fillCompose(words.sectionShown, shown)} testID="andeel-public-section-control"
         accessibilityState={{ expanded: state.section.choosing, disabled: state.status !== 'READY' }} onPress={() => { Keyboard.dismiss(); controller.openSections(); onShow(); }}
         style={{ paddingHorizontal: 10 }}>
         <Text numberOfLines={1} style={{ ...typeStyle('supporting'), color: state.section.key === null ? palette.restInk : palette.primary }}>{`${shown} ▾`}</Text>
@@ -274,9 +274,9 @@ function SearchScope({ controller, state, language }: { readonly controller: Pub
   const words = publicComposeCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   return (
-    <View testID="qandeel-public-search-scope" style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, paddingHorizontal: 16 }}>
+    <View testID="andeel-public-search-scope" style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, paddingHorizontal: 16 }}>
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, flexShrink: 1, writingDirection: writing }}>{fillCompose(words.inSection, words.section(state.section.key))}</Text>
-      <Control palette={palette} language={language} accessibilityLabel={words.showAllSections} testID="qandeel-public-search-scope-clear"
+      <Control palette={palette} language={language} accessibilityLabel={words.showAllSections} testID="andeel-public-search-scope-clear"
         onPress={() => controller.chooseSection(null)} style={{ paddingHorizontal: 12 }}>
         <Text style={{ ...typeStyle('action'), color: palette.restInk }}>✕</Text>
       </Control>
@@ -305,9 +305,9 @@ function FieldChrome({ controller, state, copy, language, bottomInset }: {
     content = <FocusSheet controller={controller} focus={state.focus} copy={copy} palette={palette} language={language} />;
   } else if (resultsShown) {
     content = (
-      <View testID="qandeel-public-search-results" style={{ paddingVertical: 4 }}>
+      <View testID="andeel-public-search-results" style={{ paddingVertical: 4 }}>
         {search.status === 'RESULTS' ? search.results.map((entry) => (
-          <Pressable key={entry.id} testID={`qandeel-public-search-result-${entry.id}`} accessibilityRole="button" accessibilityLabel={publicEntryLabel(entry)}
+          <Pressable key={entry.id} testID={`andeel-public-search-result-${entry.id}`} accessibilityRole="button" accessibilityLabel={publicEntryLabel(entry)}
             accessibilityLanguage={language} onPress={() => { Keyboard.dismiss(); controller.focus(entry.id); }}
             style={({ pressed }) => row(palette, pressed, 16)}>
             <Text numberOfLines={1} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{publicEntryLabel(entry)}</Text>
@@ -324,17 +324,17 @@ function FieldChrome({ controller, state, copy, language, bottomInset }: {
   } else if (state.status === 'UNAVAILABLE') {
     content = (
       <View style={{ alignItems: 'center', rowGap: 12, paddingTop: 12 }}>
-        <Text testID="qandeel-public-field-unavailable" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', writingDirection: writing }}>
+        <Text testID="andeel-public-field-unavailable" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', writingDirection: writing }}>
           {copy.fieldUnavailable}
         </Text>
-        <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.enter()} testID="qandeel-public-field-retry">
+        <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.enter()} testID="andeel-public-field-retry">
           <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.retry}</Text>
         </Control>
       </View>
     );
   } else if (state.status === 'READY' && state.entries.length === 0 && !search.open) {
     content = (
-      <Text testID="qandeel-public-field-empty" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', paddingTop: 12, writingDirection: writing }}>
+      <Text testID="andeel-public-field-empty" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', paddingTop: 12, writingDirection: writing }}>
         {copy.empty}
       </Text>
     );
@@ -355,9 +355,9 @@ function SectionList({ controller, state, copy, language }: {
   const options: readonly { readonly key: (typeof PUBLIC_TOPIC_SECTIONS)[number] | null; readonly label: string }[] =
     [{ key: null, label: words.allSections }, ...PUBLIC_TOPIC_SECTIONS.map((key) => ({ key, label: words.section(key) }))];
   return (
-    <View testID="qandeel-public-sections" style={{ paddingBottom: 8 }}>
+    <View testID="andeel-public-sections" style={{ paddingBottom: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 6 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={() => controller.closeSections()} testID="qandeel-public-sections-back">
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={() => controller.closeSections()} testID="andeel-public-sections-back">
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.back}</Text>
         </Control>
         <Text accessibilityRole="header" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingHorizontal: 8, writingDirection: writing }}>{words.sectionsHeading}</Text>
@@ -367,7 +367,7 @@ function SectionList({ controller, state, copy, language }: {
         {options.map((option) => {
           const chosen = option.key === state.section.key;
           return (
-            <Pressable key={option.key ?? 'all'} testID={`qandeel-public-section-${option.key ?? 'all'}`} accessibilityRole="radio" accessibilityLabel={option.label}
+            <Pressable key={option.key ?? 'all'} testID={`andeel-public-section-${option.key ?? 'all'}`} accessibilityRole="radio" accessibilityLabel={option.label}
               accessibilityLanguage={language} accessibilityState={{ checked: chosen }} onPress={() => controller.chooseSection(option.key)}
               style={({ pressed }) => row(palette, pressed, 20)}>
               <Text style={{ ...typeStyle('body'), color: chosen ? palette.primary : palette.secondary, writingDirection: writing }}>{option.label}</Text>
@@ -390,12 +390,12 @@ function SectionNear({ controller, state, language }: { readonly controller: Pub
   const inSection = state.entries.filter((entry) => entry.section === key);
   const near = nearestOf(camera.anchor, inSection, SECTION_NEAR_MAX).map((id) => inSection.find((entry) => entry.id === id)!);
   return (
-    <View testID="qandeel-public-section-near" style={{ paddingVertical: 4 }}>
+    <View testID="andeel-public-section-near" style={{ paddingVertical: 4 }}>
       <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingHorizontal: 16, paddingTop: 8, writingDirection: writing }}>
         {near.length > 0 ? words.sectionNear : words.sectionNoneHere}
       </Text>
       {near.map((entry) => (
-        <Pressable key={entry.id} testID={`qandeel-public-section-near-${entry.id}`} accessibilityRole="button" accessibilityLabel={publicEntryLabel(entry)}
+        <Pressable key={entry.id} testID={`andeel-public-section-near-${entry.id}`} accessibilityRole="button" accessibilityLabel={publicEntryLabel(entry)}
           accessibilityLanguage={language} onPress={() => controller.focus(entry.id)} style={({ pressed }) => row(palette, pressed, 16)}>
           <Text numberOfLines={1} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{publicEntryLabel(entry)}</Text>
         </Pressable>
@@ -445,15 +445,15 @@ function FocusSheet({ controller, focus, copy, palette, language }: {
     );
   };
   return (
-    <View testID="qandeel-public-focus-sheet" accessibilityLanguage={language} style={{ paddingBottom: 12 }}>
+    <View testID="andeel-public-focus-sheet" accessibilityLanguage={language} style={{ paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 6 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={() => controller.back()} testID="qandeel-public-panel-back">
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={() => controller.back()} testID="andeel-public-panel-back">
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.back}</Text>
         </Control>
         {discussion !== null ? (
-          <View testID="qandeel-public-sheet-tabs" accessibilityRole="radiogroup" style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, marginHorizontal: 4 }}>
-            {tab('INFORMATION', tabs.information, 'qandeel-public-sheet-tab-information', () => controller.closeDiscussion())}
-            {tab('DISCUSSION', discussionLabel, 'qandeel-public-sheet-tab-discussion', () => controller.openDiscussion())}
+          <View testID="andeel-public-sheet-tabs" accessibilityRole="radiogroup" style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, marginHorizontal: 4 }}>
+            {tab('INFORMATION', tabs.information, 'andeel-public-sheet-tab-information', () => controller.closeDiscussion())}
+            {tab('DISCUSSION', discussionLabel, 'andeel-public-sheet-tab-discussion', () => controller.openDiscussion())}
           </View>
         ) : null}
       </View>
@@ -475,14 +475,14 @@ function Panel({ copy, palette, language, panel, onFocus, readPage }: {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const text = (role: 'body' | 'supporting' | 'metadata' | 'statement' | 'action', color: string) => ({ ...typeStyle(role), color, writingDirection: writing as 'rtl' | 'ltr' });
   return (
-    <View testID="qandeel-public-panel" accessibilityLanguage={language} style={{ paddingBottom: 12 }}>
+    <View testID="andeel-public-panel" accessibilityLanguage={language} style={{ paddingBottom: 12 }}>
       <View style={{ paddingHorizontal: 20, rowGap: 10, paddingTop: 6 }}>
         {panel.status === 'SERVED' ? (
           <ServedPanel experience={panel.experience} copy={copy} palette={palette} language={language} onFocus={onFocus} readPage={readPage} />
         ) : panel.status === 'LOADING' ? (
           <View accessible accessibilityState={{ busy: true }} style={{ minHeight: 48 }} />
         ) : (
-          <Text testID="qandeel-public-panel-absent" accessibilityLiveRegion="polite" style={text('body', palette.secondary)}>
+          <Text testID="andeel-public-panel-absent" accessibilityLiveRegion="polite" style={text('body', palette.secondary)}>
             {panel.status === 'ABSENT' ? copy.experienceUnavailable : copy.fieldUnavailable}
           </Text>
         )}
@@ -501,15 +501,15 @@ function ServedPanel({ experience, copy, palette, language, onFocus, readPage }:
   const text = (role: 'body' | 'supporting' | 'metadata' | 'statement', color: string) => ({ ...typeStyle(role), color, writingDirection: writing as 'rtl' | 'ltr' });
   return (
     <>
-      {/* S8A-05 CP1: a topic its author wrote is shown by its human title, never by QANDEEL's meaning; then its section. */}
-      <Text testID="qandeel-public-panel-meaning" accessibilityRole="header" style={text('statement', palette.primary)}>{publicEntryLabel(experience.entry)}</Text>
+      {/* S8A-05 CP1: a topic its author wrote is shown by its human title, never by ANDEEL's meaning; then its section. */}
+      <Text testID="andeel-public-panel-meaning" accessibilityRole="header" style={text('statement', palette.primary)}>{publicEntryLabel(experience.entry)}</Text>
       {experience.entry.section !== undefined ? (
-        <Text testID="qandeel-public-panel-section" style={text('metadata', palette.secondary)}>{publicComposeCopy(language).section(experience.entry.section)}</Text>
+        <Text testID="andeel-public-panel-section" style={text('metadata', palette.secondary)}>{publicComposeCopy(language).section(experience.entry.section)}</Text>
       ) : null}
       {experience.publisher.label !== null ? (
         <Text style={text('metadata', palette.secondary)}>{fillPublicFieldCopy(copy.sharedBy, experience.publisher.label)}</Text>
       ) : null}
-      <Text testID="qandeel-public-panel-published" style={text('metadata', palette.tertiary)}>
+      <Text testID="andeel-public-panel-published" style={text('metadata', palette.tertiary)}>
         {fillDiscussionCopy(discussionCopy.publishedOn, formatDay(experience.publishedAt, language))}
       </Text>
       {/* Slice E (2026-11-20): the Discussion entry left the panel for the sheet's tab row (`FocusSheet`); the count lives there. */}
@@ -521,7 +521,7 @@ function ServedPanel({ experience, copy, palette, language, onFocus, readPage }:
         <View style={{ rowGap: 2 }}>
           <Text style={text('metadata', palette.tertiary)}>{copy.nearHeading}</Text>
           {experience.nearby.map((near) => (
-            <Pressable key={near.id} testID={`qandeel-public-nearby-${near.id}`} accessibilityRole="button" accessibilityLabel={publicEntryLabel(near)}
+            <Pressable key={near.id} testID={`andeel-public-nearby-${near.id}`} accessibilityRole="button" accessibilityLabel={publicEntryLabel(near)}
               accessibilityLanguage={language} onPress={() => onFocus(near.id)} style={({ pressed }) => row(palette, pressed, 0)}>
               <Text numberOfLines={1} style={text('body', palette.secondary)}>{publicEntryLabel(near)}</Text>
             </Pressable>

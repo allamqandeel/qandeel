@@ -1,7 +1,7 @@
 /**
  * S4-01 — the first production Global Switcher (I-08A4 §3–§4; P4-C1 SW-3 "Keyed Seam"; P2 §5).
  *
- * Three destinations (I-08A4 §3): «قنديل» / QANDEEL (the Personal world), «العالم المشترك» / Shared World and — since
+ * Three destinations (I-08A4 §3): «قنديل» / ANDEEL (the Personal world), «العالم المشترك» / Shared World and — since
  * S5-01 — «العالم العام» / Public World, each a real area behind its own entry authority (P2 `navPublic`).
  *
  *   - form: SW-3 — the plate (the one functional surface tone), a full-width hairline seam at its top edge, and the
@@ -38,7 +38,7 @@ export function globalSwitcherHeight(fontScale: number): number {
   return Math.max(GLOBAL_SWITCHER_HEIGHT, Math.ceil(GLYPH_AND_AIR + WORD_LEADING * Math.max(1, fontScale)));
 }
 const HAIRLINE = 1;
-export const GLOBAL_SWITCHER_TEST_ID = 'qandeel-global-switcher';
+export const GLOBAL_SWITCHER_TEST_ID = 'andeel-global-switcher';
 
 export interface GlobalSwitcherProps {
   readonly area: WorldArea;
@@ -74,7 +74,7 @@ export function GlobalSwitcher({ area, language, bottomInset, onSelect }: Global
             <View key={item.key} style={{ flex: 1 }}>
               {/* SW-3: the selected cell's seam thickens to the E1R marker across the whole cell. */}
               <View
-                testID={`qandeel-switcher-seam-${item.key.toLowerCase()}`}
+                testID={`andeel-switcher-seam-${item.key.toLowerCase()}`}
                 style={{ position: 'absolute', top: -HAIRLINE, left: 0, right: 0, height: selected ? palette.markerThickness : 0, backgroundColor: palette.selectedMarker }}
               />
               <Control
@@ -86,7 +86,7 @@ export function GlobalSwitcher({ area, language, bottomInset, onSelect }: Global
                 onPress={() => {
                   if (!selected) onSelect(item.key);
                 }}
-                testID={`qandeel-switcher-${item.key.toLowerCase()}`}
+                testID={`andeel-switcher-${item.key.toLowerCase()}`}
                 style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 0, paddingHorizontal: 2 }}
               >
                 <NavGlyph name={item.glyph} color={palette.restInk} />

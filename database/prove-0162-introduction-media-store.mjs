@@ -23,7 +23,7 @@
 //   P08  the storage server refuses unsigned requests; the media route refuses a request without a token
 //
 // It needs DATABASE_URL (the fixture owner), POSTGREST_URL, POSTGREST_JWT_SECRET (a CI-only signing secret for the
-// throwaway PostgREST container), QANDEEL_MEDIA_S3_ENDPOINT / _REGION / _BUCKET / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY (the
+// throwaway PostgREST container), ANDEEL_MEDIA_S3_ENDPOINT / _REGION / _BUCKET / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY (the
 // CI-only rclone credentials), RCLONE_DATA_DIR (the directory rclone serves; the bucket is its sub-directory),
 // RCLONE_LOG_FILE (its DEBUG log) and RCLONE_BIN (the verified binary, for the kill scenario).
 import assert from 'node:assert/strict';
@@ -45,9 +45,9 @@ const version = process.env.POSTGREST_VERSION ?? 'unspecified';
 const dataDir = process.env.RCLONE_DATA_DIR;
 const logFile = process.env.RCLONE_LOG_FILE;
 const rcloneBin = process.env.RCLONE_BIN;
-const bucket = process.env.QANDEEL_MEDIA_S3_BUCKET;
+const bucket = process.env.ANDEEL_MEDIA_S3_BUCKET;
 for (const [name, value] of Object.entries({ DATABASE_URL: databaseUrl, POSTGREST_JWT_SECRET: secret, RCLONE_DATA_DIR: dataDir,
-  RCLONE_LOG_FILE: logFile, RCLONE_BIN: rcloneBin, QANDEEL_MEDIA_S3_BUCKET: bucket, QANDEEL_MEDIA_S3_ENDPOINT: process.env.QANDEEL_MEDIA_S3_ENDPOINT })) {
+  RCLONE_LOG_FILE: logFile, RCLONE_BIN: rcloneBin, ANDEEL_MEDIA_S3_BUCKET: bucket, ANDEEL_MEDIA_S3_ENDPOINT: process.env.ANDEEL_MEDIA_S3_ENDPOINT })) {
   if (!value) throw new Error(`${name} is required.`);
 }
 process.env.NODE_ENV = 'test';
@@ -295,8 +295,8 @@ async function main() {
 
     stage = 'P07 condition 2: aborted and killed uploads';
     const { S3Client, PutObjectCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
-    const client = (endpoint) => new S3Client({ endpoint, region: process.env.QANDEEL_MEDIA_S3_REGION, forcePathStyle: true, maxAttempts: 1,
-      credentials: { accessKeyId: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
+    const client = (endpoint) => new S3Client({ endpoint, region: process.env.ANDEEL_MEDIA_S3_REGION, forcePathStyle: true, maxAttempts: 1,
+      credentials: { accessKeyId: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
       requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
     const { Readable } = await import('node:stream');
     const abortedKey = `intro-media/${randomUUID()}`;
@@ -304,7 +304,7 @@ async function main() {
     const controller = new AbortController();
     const body = new Readable({ read() {} });
     body.push(Buffer.alloc(256 * 1024, 7));
-    const aborted = client(process.env.QANDEEL_MEDIA_S3_ENDPOINT).send(new PutObjectCommand({ Bucket: bucket, Key: abortedKey, Body: body, ContentLength: 4 * 1024 * 1024 }),
+    const aborted = client(process.env.ANDEEL_MEDIA_S3_ENDPOINT).send(new PutObjectCommand({ Bucket: bucket, Key: abortedKey, Body: body, ContentLength: 4 * 1024 * 1024 }),
       { abortSignal: controller.signal }).then(() => 'stored', (e) => e.name);
     await new Promise((resolve) => { setTimeout(resolve, 800); });
     controller.abort();
@@ -318,7 +318,7 @@ async function main() {
     mkdirSync(join(killDir, bucket));
     const port = 9400 + Math.floor(Math.random() * 400);
     const killed = spawn(rcloneBin, ['serve', 's3', '--addr', `127.0.0.1:${port}`, '--auth-key',
-      `${process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID},${process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY}`, killDir], { stdio: 'ignore' });
+      `${process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID},${process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY}`, killDir], { stdio: 'ignore' });
     try {
       for (let i = 0; i < 50; i += 1) {
         const up2 = await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false);
@@ -340,7 +340,7 @@ async function main() {
       const left = filesUnder(join(killDir, bucket)).filter((p) => /rclone_temp_put_/u.test(p));
       console.log(`P07 kill: hidden temporary files left on disk after the kill: ${left.length}`);
       const restarted = spawn(rcloneBin, ['serve', 's3', '--addr', `127.0.0.1:${port}`, '--auth-key',
-        `${process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID},${process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY}`, killDir], { stdio: 'ignore' });
+        `${process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID},${process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY}`, killDir], { stdio: 'ignore' });
       try {
         for (let i = 0; i < 50; i += 1) {
           if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) break;
@@ -360,7 +360,7 @@ async function main() {
     }
 
     stage = 'P08 refusals';
-    const unsigned = await fetch(`${process.env.QANDEEL_MEDIA_S3_ENDPOINT}/${bucket}?list-type=2`).then((r) => r.status);
+    const unsigned = await fetch(`${process.env.ANDEEL_MEDIA_S3_ENDPOINT}/${bucket}?list-type=2`).then((r) => r.status);
     assert.ok([400, 401, 403].includes(unsigned), `P08 an unsigned request is refused (${unsigned})`);
     const anonymous = await fetch(`${api}/introductions/worlds/${world}/media/${randomUUID()}`).then((r) => r.status);
     assert.equal(anonymous, 401, 'P08 the media route refuses a request without a token');

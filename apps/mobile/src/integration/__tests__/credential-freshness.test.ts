@@ -4,7 +4,7 @@
  * > **A refresh must change the credential on the wire and nothing else.**
  *
  * The two halves of that sentence are separately provable and were separately unproven. P19 already
- * showed the second half — a `TOKEN_REFRESHED` creates no second QANDEEL Session — but it says
+ * showed the second half — a `TOKEN_REFRESHED` creates no second ANDEEL Session — but it says
  * nothing about what bearer the NEXT request carries, and the two frozen T-03 transports take their
  * token as an immutable config field. A client constructed at bootstrap therefore presented the
  * bootstrap token for as long as it lived, and because `authGeneration` is deliberately stable

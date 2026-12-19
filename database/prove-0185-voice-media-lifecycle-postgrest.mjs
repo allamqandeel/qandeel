@@ -25,7 +25,7 @@
 //                 is 503 with nothing partial; a failing DELETE or HEAD is never confirmed, and the retry erases
 //   V08  B1 B8    expiry at the instant: readable a moment before, refused at the instant with NO worker run; the retention
 //                 worker expires it and the shared worker erases it
-//   V09  B2 B6 B8 a call: USER and QANDEEL segments in order, an out-of-order index refused, a RECONNECTION gap kept, the
+//   V09  B2 B6 B8 a call: USER and ANDEEL segments in order, an out-of-order index refused, a RECONNECTION gap kept, the
 //                 owner's deletion erases every segment; a call RECORDING past its expiry is sealed RECOVERY by the sweep
 //                 (its pending segment a WRITER_LOSS gap) and erased; a writer that went silent is sealed by the recovery
 //                 worker and stays readable; neither reconnection nor recovery moves the expiry
@@ -42,7 +42,7 @@
 //   V14  B12 B13  every gate is back to DISABLED; the data directory holds nothing of this run; rclone is never claimed as
 //                 a hosted proof
 //
-// It needs DATABASE_URL, POSTGREST_URL, POSTGREST_JWT_SECRET, the CI-only QANDEEL_MEDIA_S3_* values, RCLONE_DATA_DIR and
+// It needs DATABASE_URL, POSTGREST_URL, POSTGREST_JWT_SECRET, the CI-only ANDEEL_MEDIA_S3_* values, RCLONE_DATA_DIR and
 // RCLONE_LOG_FILE (as prove-0162), and a built API. Every fixture is removed afterwards; the gates, consent texts and
 // seams are restored exactly.
 import assert from 'node:assert/strict';
@@ -66,9 +66,9 @@ const secret = process.env.POSTGREST_JWT_SECRET;
 const version = process.env.POSTGREST_VERSION ?? 'unspecified';
 const dataDir = process.env.RCLONE_DATA_DIR;
 const logFile = process.env.RCLONE_LOG_FILE;
-const bucket = process.env.QANDEEL_MEDIA_S3_BUCKET;
+const bucket = process.env.ANDEEL_MEDIA_S3_BUCKET;
 for (const [name, value] of Object.entries({ DATABASE_URL: databaseUrl, POSTGREST_JWT_SECRET: secret, RCLONE_DATA_DIR: dataDir,
-  RCLONE_LOG_FILE: logFile, QANDEEL_MEDIA_S3_BUCKET: bucket, QANDEEL_MEDIA_S3_ENDPOINT: process.env.QANDEEL_MEDIA_S3_ENDPOINT })) {
+  RCLONE_LOG_FILE: logFile, ANDEEL_MEDIA_S3_BUCKET: bucket, ANDEEL_MEDIA_S3_ENDPOINT: process.env.ANDEEL_MEDIA_S3_ENDPOINT })) {
   if (!value) throw new Error(`${name} is required.`);
 }
 process.env.NODE_ENV = 'test';
@@ -405,7 +405,7 @@ async function main() {
     assert.equal((await send(tokens.a, 'GET', `/voice/recordings/${encodeURIComponent(noteKey)}`)).status, 404, 'V05 a storage key is never an identifier');
     assert.equal((await send(tokens.a, 'GET', `/voice/recordings/${noteKey.split('/')[1]}`)).status, 404, 'V05 nor is the key\'s uuid');
     for (const [method, path] of [['POST', `/voice/notes/${sessionA}/${randomUUID()}`], ['GET', `/voice/recordings/${note}`], ['GET', objectPath], ['DELETE', `/voice/recordings/${note}`],
-      ['GET', '/account/privacy/export/download/bundle/voice/qandeel-voice-note-20261030T000000000000Z.m4a']]) {
+      ['GET', '/account/privacy/export/download/bundle/voice/andeel-voice-note-20261030T000000000000Z.m4a']]) {
       assert.equal((await send(null, method, path)).status, 401, `V05 ${method} ${path} without a token is 401`);
     }
 
@@ -637,7 +637,7 @@ async function main() {
     assert.equal(readFileSync(fileOf(userOneKey)).equals(cu1), true, 'V09 the stored segment is the written bytes');
     const call0Keys = call0Objects.map((k) => k.storage_key);
     assert.deepEqual((await send(tokens.a, 'DELETE', `/voice/recordings/${call0.recording_id}`)).json, { outcome: 'DELETED' }, 'V09 the owner deletes the call');
-    assert.equal((await send(tokens.a, 'GET', `/voice/recordings/${call0.recording_id}/objects/QANDEEL/0`)).status, 404, 'V09 refused at once');
+    assert.equal((await send(tokens.a, 'GET', `/voice/recordings/${call0.recording_id}/objects/ANDEEL/0`)).status, 404, 'V09 refused at once');
     await eraser.runOnce();
     assert.equal(call0Keys.some(onDisk), false, 'V09 every segment is erased');
     const call1 = await openCall("clock_timestamp() - interval '30 days' + interval '6 seconds'");
@@ -674,7 +674,7 @@ async function main() {
     assert.equal(c2.retention_expires_at.getTime() - c2.started_at.getTime(), 30 * 86_400_000, 'V09 recovery does not move the expiry');
     // F-1 narrowed (re-anchored, declared): readable means the readability predicate holds and the bytes are kept; the
     // object route itself serves NOTE only.
-    const callRead = await send(tokens.a, 'GET', `/voice/recordings/${call2.recording_id}/objects/QANDEEL/0`);
+    const callRead = await send(tokens.a, 'GET', `/voice/recordings/${call2.recording_id}/objects/ANDEEL/0`);
     assert.equal(callRead.status, 404, 'V09 F-1: a call track is not served by the object route');
     assert.equal((await rows('SELECT voice_private.recording_readable_v1($1, $2) AS ok', [a, call2.recording_id]))[0].ok, true, 'V09 and stays readable');
     const q0Key = (await keysOf(call2.recording_id)).find((k) => k.track === 'QANDEEL').storage_key;
@@ -818,7 +818,7 @@ async function main() {
       refused(await wire(token, 'server_enqueue_unknown_voice_media_v1', { p_storage_keys: [] }), 'the reconciliation');
       refused(await wire(token, 'server_delete_voice_recording_v1', { p_user_id: b, p_recording_id: randomUUID() }), 'delete');
     }
-    const unsigned = await fetch(`${process.env.QANDEEL_MEDIA_S3_ENDPOINT}/${bucket}?list-type=2&prefix=voice-`).then((r) => r.status);
+    const unsigned = await fetch(`${process.env.ANDEEL_MEDIA_S3_ENDPOINT}/${bucket}?list-type=2&prefix=voice-`).then((r) => r.status);
     assert.ok([400, 401, 403].includes(unsigned), `V13 an unsigned request is refused (${unsigned})`);
 
     stage = 'V14 B12 B13 the gates closed again; nothing of this run is stored';

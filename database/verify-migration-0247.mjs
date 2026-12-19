@@ -18,7 +18,7 @@
 //   K1  DEC-05 independent evidence KEPT: an evidence item citing the deleted conversation and another one loses only the
 //       deleted references and is re-evaluated by 0238's rule (kept); a Reading supported also by another conversation's
 //       Memory is kept and re-evaluated by the existing confidence core (the erased Memory is no longer its evidence)
-//   K2  DEC-05 only-evidence DELETED: an item whose remaining support is QANDEEL's PROPOSED words, an item whose only other
+//   K2  DEC-05 only-evidence DELETED: an item whose remaining support is ANDEEL's PROPOSED words, an item whose only other
 //       reference confirmed deleted words, an item whose other support is suppressed, an item citing only the deleted
 //       conversation, a Reading resting only on it - all erased; decision records name each outcome
 //   B1  DEC-06 bookkeeping never rebuilds: every id the retained records name (decision records, the closure) is refused
@@ -391,7 +391,7 @@ async function scenarios(report) {
     const [a3] = await units(x.u, x.A, ['USER']);
     const [b3, b4] = await units(x.u, x.B, ['USER', 'USER']);
     const independent = await item(x.u, [{ unit: a3, owner: 'STATED' }, { unit: b3, owner: 'STATED' }]);
-    const qandeelOnly = await item(x.u, [{ unit: a3, owner: 'STATED' }, { unit: x.b2, owner: 'PROPOSED' }]);
+    const andeelOnly = await item(x.u, [{ unit: a3, owner: 'STATED' }, { unit: x.b2, owner: 'PROPOSED' }]);
     const confirmsDeleted = await item(x.u, [{ unit: a3, owner: 'STATED' }, { unit: b4, owner: 'CONFIRMED', confirms: 0 }]);
     const onlyA = await item(x.u, [{ unit: a3, owner: 'STATED' }]);
     const suppressedElsewhere = await item(x.u, [{ unit: a3, owner: 'STATED' }, { unit: b4, owner: 'STATED' }]);
@@ -419,7 +419,7 @@ async function scenarios(report) {
     assert.equal(await count(`SELECT count(*) FROM cognition_private.decision_records WHERE decision_kind = 'READING_REEVALUATION' AND outcome = 'APPLIED' AND subject_ids[1] = $1`,
       [keptReading]), 1);
     // K2
-    for (const [label, id, code] of [['rests only on QANDEEL\'s PROPOSED words', qandeelOnly, 'EVIDENCE_ITEM_RESTS_ONLY_ON_PROPOSED_HYPOTHETICAL_INFERRED'],
+    for (const [label, id, code] of [['rests only on ANDEEL\'s PROPOSED words', andeelOnly, 'EVIDENCE_ITEM_RESTS_ONLY_ON_PROPOSED_HYPOTHETICAL_INFERRED'],
       ['its only other reference confirmed deleted words', confirmsDeleted, 'EVIDENCE_ITEM_WITHOUT_REFERENCE'],
       ['its other support is suppressed', suppressedElsewhere, 'EVIDENCE_REMAINING_SUPPORT_BARRED']]) {
       assert.equal(await has('cognition_private.evidence_items', id), false, `K2 erased: ${label}`);

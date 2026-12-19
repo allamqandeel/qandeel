@@ -10,7 +10,7 @@
  *
  *   ERROR [PackageLoader] No driver (HTTP) has been selected.
  *
- * — which means the QANDEEL API had never been served over HTTP by this repository. Nothing caught
+ * — which means the ANDEEL API had never been served over HTTP by this repository. Nothing caught
  * it, and the reason is worth writing down: every existing test either constructs services directly
  * or uses `@nestjs/testing`, and the two "end-to-end runtime smoke" verifiers are `ts-node` scripts.
  * Not one of them creates an HTTP application. A defect that lives exactly in the gap between "the
@@ -26,7 +26,7 @@
  * `ModelRouterModule` and `HypothesisIntentExtractionProviderModule` registered their providers with
  * `useFactory`, which Nest calls at BOOTSTRAP. Choosing an AI provider was therefore a precondition
  * of STARTING the process — an API with no `MODEL_PROVIDER` could not serve `/health`, auth,
- * Session, temporal or projection, none of which reach a provider at all. QANDEEL's production
+ * Session, temporal or projection, none of which reach a provider at all. ANDEEL's production
  * provider choice is deliberately still open, so nothing may force it just to run those routes.
  *
  * Under Jest that defect is INVISIBLE: both factories short-circuit to a fake when
@@ -138,7 +138,7 @@ describe('the real API bootstraps over HTTP with no provider configured, and ans
   it('serves GET /health with the canonical liveness body', async () => {
     const response = await fetch(`${origin}/health`);
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ status: 'ok', service: 'qandeel-api' });
+    await expect(response.json()).resolves.toEqual({ status: 'ok', service: 'andeel-api' });
   });
 
   it('serves GET /health/live', async () => {

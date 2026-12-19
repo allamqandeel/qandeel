@@ -4,7 +4,7 @@
  * Every turn in the Personal and the Shared conversation carries one small circular badge: the speaker's initials on
  * a restrained tone that stays the same for that speaker throughout the conversation.
  *
- *   - QANDEEL is always `QA`, on its own tone.
+ *   - ANDEEL is always `QA`, on its own tone.
  *   - The reader is the initials of the reader's own account Name, on the reader's own tone. The reader's Name is
  *     shown only to the reader.
  *   - Another person is the initials of the Name this reader is already shown for them. Nothing is derived from
@@ -17,11 +17,11 @@
  * written together (`MA`); Arabic letters are written apart (`م ع`), so each stands as its own letter and never joins.
  */
 
-export const QANDEEL_INITIALS = 'QA';
+export const ANDEEL_INITIALS = 'QA';
 
 export type SpeakerTone = 'QANDEEL' | 'READER' | 'SAGE' | 'ROSE' | 'PLUM' | 'TEAL';
 
-/** The tones another person may take. QANDEEL's and the reader's are their own and never assigned to anyone else. */
+/** The tones another person may take. ANDEEL's and the reader's are their own and never assigned to anyone else. */
 const OTHER_TONES: readonly SpeakerTone[] = ['SAGE', 'ROSE', 'PLUM', 'TEAL'];
 
 /**

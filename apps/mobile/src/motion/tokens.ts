@@ -20,7 +20,7 @@
  */
 
 /**
- * The one QANDEEL easing curve, as bezier control points: a strong ease-out.
+ * The one ANDEEL easing curve, as bezier control points: a strong ease-out.
  *
  * One curve, deliberately. A second curve would be a second personality on a surface whose whole
  * claim is that it behaves the same way everywhere. It is never `ease-in`: a slow start delays the
@@ -28,7 +28,7 @@
  * disagreeing with the act. It is the same curve T-06 already uses, so the world and the Timeline
  * cannot drift apart.
  */
-export const QANDEEL_EASE_OUT = Object.freeze([0.23, 1, 0.32, 1] as const);
+export const ANDEEL_EASE_OUT = Object.freeze([0.23, 1, 0.32, 1] as const);
 
 /**
  * Critical damping for every act-driven motion.

@@ -8,7 +8,7 @@
  * provider-neutral interpreter and placer, exactly as the S5-03B Public fixture stands in for the Public field.
  *
  * The S4-01 proof world answers the two field reads from it as `apps/api/src/shared-world` and migration 0148 do: only
- * after `qandeel://s401-proof/shared-field/seed`, only to a current member, and a place only while EVERY line it was read
+ * after `andeel://s401-proof/shared-field/seed`, only to a current member, and a place only while EVERY line it was read
  * from still exists and is visible to the reader (one place below rests on a line the reader cannot see, and is therefore
  * never served; deleting one's own line removes every place read from it).
  *

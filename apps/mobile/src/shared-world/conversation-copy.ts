@@ -3,7 +3,7 @@
  *
  * Every row carries its source:
  *
- *   - CANON: a frozen Product name — «قنديل» / QANDEEL (I-08A4 §8–§9);
+ *   - CANON: a frozen Product name — «قنديل» / ANDEEL (I-08A4 §8–§9);
  *   - REUSED: an already approved row of another surface, imported rather than copied, so it can never drift — the W1A-01
  *     Conversation rows (composer, Send, the read-aloud forms, waiting / unconfirmed / refused / reply-failed / history
  *     unavailable) and the S4-01 Shared rows (Cancel, Try again, the neutral "that didn't work", "Someone");
@@ -18,19 +18,19 @@ import { sharedCopy } from './copy';
 
 export const SHARED_CONVERSATION_COPY_GATE = {
   status: 'S4-02 PRODUCT COPY GATE — CLOSED (every row APPROVED by the Product Owner, 2026-10-05)',
-  canon: ['qandeel'],
-  reused: ['composerPlaceholder', 'send', 'selfTurnName', 'qandeelTurnName', 'waitingForReply', 'sendUnconfirmed', 'sendRefused',
+  canon: ['andeel'],
+  reused: ['composerPlaceholder', 'send', 'selfTurnName', 'andeelTurnName', 'waitingForReply', 'sendUnconfirmed', 'sendRefused',
     'replyFailed', 'loadFailed', 'retry', 'cancel', 'deleteFailed', 'someone'],
   approved: ['composerName', 'delete', 'deleteExplanation', 'deleteConfirm', 'deleted', 'refresh', 'conversationNotOpen', 'olderMessages'],
 } as const;
 
 export interface SharedConversationCopy {
-  readonly qandeel: string;
+  readonly andeel: string;
   readonly composerPlaceholder: string;
   readonly composerName: string;
   readonly send: string;
   readonly selfTurnName: (text: string) => string;
-  readonly qandeelTurnName: (text: string) => string;
+  readonly andeelTurnName: (text: string) => string;
   readonly otherTurnName: (name: string, text: string) => string;
   readonly waitingForReply: string;
   readonly sendUnconfirmed: string;
@@ -77,11 +77,11 @@ function build(language: ChromeLanguage): SharedConversationCopy {
   const shared = sharedCopy(language); // REUSED — S4-01 (approved in the S4-01 gate)
   const approved = language === 'ar' ? AR_APPROVED : EN_APPROVED;
   return Object.freeze({
-    qandeel: shared.personalWorld, // CANON — I-08A4 §8 / §9
+    andeel: shared.personalWorld, // CANON — I-08A4 §8 / §9
     composerPlaceholder: conversation.composerPlaceholder, // REUSED — W1A-01
     send: conversation.sendName, // REUSED — W1A-01
     selfTurnName: conversation.userTurnName, // REUSED — W1A-01
-    qandeelTurnName: conversation.replyTurnName, // REUSED — W1A-01
+    andeelTurnName: conversation.replyTurnName, // REUSED — W1A-01
     otherTurnName: (name: string, text: string) => `${name}: ${text}`, // the person's own Name, never copy
     waitingForReply: conversation.waitingForReply, // REUSED — W1A-01
     sendUnconfirmed: conversation.sendUnconfirmed, // REUSED — W1A-01

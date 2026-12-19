@@ -81,7 +81,7 @@ export function ReplayEntryControl({ controller, language }: ReplayEntryControlP
   if (state.status === 'RESERVED') {
     return (
       <View
-        testID="qandeel-replay-entry-slot"
+        testID="andeel-replay-entry-slot"
         style={{ width: MIN_TARGET, height: MIN_TARGET }}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
@@ -99,7 +99,7 @@ export function ReplayEntryControl({ controller, language }: ReplayEntryControlP
       controlRef={(node) => {
         ref.current = node;
       }}
-      testID="qandeel-replay-entry"
+      testID="andeel-replay-entry"
       style={{ width: MIN_TARGET, alignItems: 'center' }}
     >
       <Glyph name="replay" color={palette.primary} direction={readerDirection(language)} />
@@ -139,7 +139,7 @@ export function ReplayEntryMenu({ controller, language, insets }: ReplayEntryMen
   );
   return (
     <View
-      testID="qandeel-replay-menu"
+      testID="andeel-replay-menu"
       accessibilityLanguage={language}
       style={{
         position: 'absolute',
@@ -153,8 +153,8 @@ export function ReplayEntryMenu({ controller, language, insets }: ReplayEntryMen
         borderColor: palette.tertiary,
       }}
     >
-      {item(copy.whole, 'WHOLE', 'qandeel-replay-choose-whole')}
-      {item(copy.part, 'PART', 'qandeel-replay-choose-part')}
+      {item(copy.whole, 'WHOLE', 'andeel-replay-choose-whole')}
+      {item(copy.part, 'PART', 'andeel-replay-choose-part')}
     </View>
   );
 }
@@ -193,7 +193,7 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
 
   return (
     <View
-      testID="qandeel-replay-selection-bar"
+      testID="andeel-replay-selection-bar"
       accessibilityLanguage={language}
       style={{
         direction: writing,
@@ -205,12 +205,12 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
       }}
     >
       {problem === null ? null : (
-        <Text testID="qandeel-replay-problem" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing, paddingBottom: 4 }}>
+        <Text testID="andeel-replay-problem" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing, paddingBottom: 4 }}>
           {problem}
         </Text>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
-        <Text testID="qandeel-replay-selection-what" accessibilityLiveRegion="polite" style={{ flex: 1, ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>
+        <Text testID="andeel-replay-selection-what" accessibilityLiveRegion="polite" style={{ flex: 1, ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>
           {what ?? ''}
         </Text>
         <Control
@@ -219,7 +219,7 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
           accessibilityLabel={copy.cancel}
           accessibilityState={{ disabled: saving }}
           onPress={controller.cancel}
-          testID="qandeel-replay-cancel"
+          testID="andeel-replay-cancel"
           style={{ paddingHorizontal: 10, opacity: saving ? BUSY_OPACITY : 1 }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.cancel}</Text>
@@ -230,7 +230,7 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
           accessibilityLabel={primaryLabel}
           accessibilityState={{ busy: saving, disabled: !primaryEnabled }}
           onPress={failed ? controller.retry : controller.confirm}
-          testID={failed ? 'qandeel-replay-try-again' : 'qandeel-replay-open'}
+          testID={failed ? 'andeel-replay-try-again' : 'andeel-replay-open'}
           style={{ paddingHorizontal: 10, opacity: primaryEnabled ? 1 : BUSY_OPACITY }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{primaryLabel}</Text>
@@ -298,12 +298,12 @@ export function ReplayNoticeLine({ controller, language, insets }: ReplayNoticeL
   if (state.notice === null) return null;
   const writing = readerDirection(language);
   if (state.notice === 'OPENING') {
-    return <View testID="qandeel-replay-notice-opening" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
+    return <View testID="andeel-replay-notice-opening" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
   }
   const text = state.notice === 'FAILED' ? copy.failed : copy.notAvailable;
   return (
     <View
-      testID="qandeel-replay-notice"
+      testID="andeel-replay-notice"
       accessibilityLanguage={language}
       style={{
         direction: writing,
@@ -317,7 +317,7 @@ export function ReplayNoticeLine({ controller, language, insets }: ReplayNoticeL
         <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{text}</Text>
       </View>
       {state.notice === 'FAILED' ? (
-        <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retry} testID="qandeel-replay-notice-try-again"
+        <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retry} testID="andeel-replay-notice-try-again"
           style={{ alignSelf: 'flex-start', paddingHorizontal: 12, marginTop: 2 }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.tryAgain}</Text>
         </Control>

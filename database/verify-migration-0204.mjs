@@ -33,7 +33,7 @@
 //      S-01  a half not yet terminal is NOT_READY and writes nothing
 //      S-02  a COMPLETE USER half: an open SET whose Thread the turn's unit established is CONFIRMED; no Thread, or
 //            another Thread of the person, is EXPIRED; a SET anchored past the window (+ slack) stays open; idempotent
-//      S-03  a COMPLETE ASSISTANT half settles the QANDEEL track only
+//      S-03  a COMPLETE ASSISTANT half settles the ANDEEL track only
 //      S-04  an ABANDONED_INTEGRITY half expires even a matching Thread
 //      S-05  a success wholly inside a settled region is STALE_AFTER_SETTLEMENT
 //      S-06  the sweep: a terminal half of a call with events and no marker (a crash between completion and settlement)
@@ -433,7 +433,7 @@ async function verifyReader(report, w) {
     assert.deepEqual(s.USER.open, ['job-change', 'sister-cairo', 'exam-plan']);
     assert.equal(s.USER.accounted, 20000);
     assert.equal(s.USER.settled, -1);
-    assert.deepEqual([s.QANDEEL.accounted, s.QANDEEL.open], [0, []], 'the QANDEEL track is independent');
+    assert.deepEqual([s.QANDEEL.accounted, s.QANDEEL.open], [0, []], 'the ANDEEL track is independent');
     const r = await record(success(base, 20000, 23000, [ev('WITHDRAW', 'job-change', 21000, 23000), ev('SET', 'sister-cairo', 22000, 23000,
       { kind: 'PERSON', confidence: 'MEDIUM' })]));
     assert.equal(r.outcome, 'RECORDED');
@@ -489,7 +489,7 @@ const alias = (thread, user, text) => tx(() => q('INSERT INTO public.conversatio
 async function verifySettlement(report, w) {
   const { user, session, recording, call } = w.s;
   const base = { user, call };
-  // Turn 1: USER speech on [1000, 9000]; its unit establishes Thread T. Turn 1's reply: QANDEEL on [9500, 14000].
+  // Turn 1: USER speech on [1000, 9000]; its unit establishes Thread T. Turn 1's reply: ANDEEL on [9500, 14000].
   const userTurn = await commitTurn(user, session, 'USER', { recording, a: 1000, b: 9000 });
   const thread = await seedThread(user, session, userTurn.unit, userTurn.sp);
   const replyTurn = await commitTurn(user, session, 'ASSISTANT', { recording, a: 9500, b: 14000 });
@@ -517,13 +517,13 @@ async function verifySettlement(report, w) {
     const s = await state(user, call);
     assert.deepEqual(s.USER.open, ['after-window'], 'a SET anchored past window end + slack (10000) stays open');
     assert.equal(s.USER.settled, 10000);
-    assert.deepEqual(s.QANDEEL.open, ['cairo-move'], 'the QANDEEL track is untouched by the USER half');
+    assert.deepEqual(s.QANDEEL.open, ['cairo-move'], 'the ANDEEL track is untouched by the USER half');
     assert.deepEqual(await settle(user, call, 1, 'USER'), ['ALREADY_SETTLED', 0, 0]);
     assert.equal((await eventsOf(call)).filter((e) => e.settles !== null).length, 3, 'a second settlement writes nothing');
   });
-  await report.section('S-03 a COMPLETE ASSISTANT half settles the QANDEEL track only', async () => {
+  await report.section('S-03 a COMPLETE ASSISTANT half settles the ANDEEL track only', async () => {
     await queueHalf(call, 1, 'ASSISTANT', user, session, replyTurn.turn, 'COMPLETE');
-    // The reply's unit established no Thread: the QANDEEL SET referencing T expires (its Thread is not one the reply bound).
+    // The reply's unit established no Thread: the ANDEEL SET referencing T expires (its Thread is not one the reply bound).
     assert.deepEqual(await settle(user, call, 1, 'ASSISTANT'), ['SETTLED', 0, 1]);
     const s = await state(user, call);
     assert.deepEqual([s.QANDEEL.open, s.QANDEEL.settled, s.USER.open], [[], 15000, ['after-window']]);
@@ -539,7 +539,7 @@ async function verifySettlement(report, w) {
     assert.deepEqual(m, { half_state: 'ABANDONED_INTEGRITY', a: 15000, b: 20000, t: 21000 });
   });
   await report.section('S-05 a success wholly inside a settled region is STALE_AFTER_SETTLEMENT', async () => {
-    // QANDEEL accounted to 14000 and settled through 15000: a result covering (14000, 15000] arrived after settlement.
+    // ANDEEL accounted to 14000 and settled through 15000: a result covering (14000, 15000] arrived after settlement.
     const r = await record(success({ ...base, track: 'QANDEEL' }, 14000, 15000, [ev('SET', 'too-late', 14200, 15000)]));
     assert.deepEqual([r.outcome, r.accounted], ['STALE_AFTER_SETTLEMENT', 14000]);
     const after = await record(success({ ...base, track: 'QANDEEL' }, 14000, 17000, null));

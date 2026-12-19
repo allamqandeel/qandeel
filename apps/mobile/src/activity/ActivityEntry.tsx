@@ -19,7 +19,7 @@ import type { ChromeLanguage } from '../orientation-chrome';
 import type { ActivityAttentionController } from './attention-controller';
 import { activityCopy } from './copy';
 
-export const ACTIVITY_ENTRY_TEST_ID = 'qandeel-activity-entry';
+export const ACTIVITY_ENTRY_TEST_ID = 'andeel-activity-entry';
 /** P3-A reference craft (not Product law): the mark's arrival. */
 const MARK_ARRIVAL_MS = 220;
 const MARK_ARRIVAL_REDUCED_MS = 160;
@@ -86,7 +86,7 @@ export function ActivityEntry({ controller, language, onOpen, focus = false }: A
       <View>
         <P3Glyph name="ledger" color={palette.restInk} />
         <View style={{ position: 'absolute', top: -5, ...end }}>
-          <AttentionMark present={present} ground={palette.world} testID="qandeel-activity-mark" />
+          <AttentionMark present={present} ground={palette.world} testID="andeel-activity-mark" />
         </View>
       </View>
     </Control>

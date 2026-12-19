@@ -53,7 +53,7 @@ const sha = (stage: Stage) => createHash('sha256').update(JSON.stringify(stage))
 // lights are calmed where nebulae overlap (`calmCrowdedLight`). With only that call reverted in place in stage.ts the previous
 // pins (personal 13bb1d22…, personalInspected 5290cb6c…) are produced again; Public and Shared are unchanged (Personal only).
 const GOLDEN = join(__dirname, '__golden__', 'stage-attention-undefined.golden.json');
-const WRITE = process.env.QANDEEL_WRITE_GOLDEN === '1';
+const WRITE = process.env.ANDEEL_WRITE_GOLDEN === '1';
 
 const sprites = (stage: Stage, rung: number) => {
   const sp = stage.layers[rung]!.sprites; const out: { x: number; y: number; size: number; sprite: number; tint: number; alpha: number }[] = [];

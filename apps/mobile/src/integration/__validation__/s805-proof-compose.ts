@@ -2,7 +2,7 @@
  * S8A-05 CP1 — the «اكتب موضوعك» / Write your topic device-proof stand-in. VALIDATION ONLY: reachable only in the S4-01
  * proof build (`select-s401-proof-entry.mjs --apply`), never in the production bundle.
  *
- * Until `qandeel://s401-proof/public/topics` nothing answers here, so the proof world behaves exactly as before. After it:
+ * Until `andeel://s401-proof/public/topics` nothing answers here, so the proof world behaves exactly as before. After it:
  *
  *   - `/public/compose/*` answers in the shapes `apps/api/src/public-world/public-compose.*` returns, deciding like 0179
  *     only as far as the screens need: one SYNTHETIC Arabic draft already saved, compare-and-set saves, the preview of

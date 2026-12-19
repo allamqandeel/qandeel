@@ -1,6 +1,6 @@
 /**
  * RECOVERY-01 Task 9 v1.1 (D-T9-2) — the ONE-SHOT Replay part a conversation switch carries into the conversation it
- * opens: a part one of QANDEEL's replies prepared about a topic discussed in ANOTHER of the reader's conversations, opened
+ * opens: a part one of ANDEEL's replies prepared about a topic discussed in ANOTHER of the reader's conversations, opened
  * on the reader's tap.
  *
  * As for the analysis landing (analysis-landing.ts), a switch retires the whole session generation, so the part is held

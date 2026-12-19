@@ -50,7 +50,7 @@ import {
 } from './auth-storage-validation';
 import { runRecoveryValidation, type RecoveryRunKind, type RecoveryValidationReport } from './recovery-validation';
 
-export const VALIDATION_HARNESS_TEST_ID = 'qandeel-t1204-validation-harness';
+export const VALIDATION_HARNESS_TEST_ID = 'andeel-t1204-validation-harness';
 
 type RunKind = 'BEFORE_RESTART' | 'AFTER_RESTART' | 'SIGN_OUT_AND_REPLACEMENT';
 

@@ -21,7 +21,7 @@
 //     it calls only a version, its moments and one moment's analysis — never a command (draft, preview, finalize,
 //     reopen: S7-04's); the S7-02 client still calls none of the three reads;
 //   - the proofs are wired into CI.
-// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209 section 7b; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209 section 7b; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the
 // Product Owner's D-01 / D-05 / D-07 and architectural clarification: one engine, obsolete paths retired, no fallback):
 // the five step-by-step commands (draft, revise, preview, finalize, reopen) are RETIRED - revoked from every application
 // role by 0209, their routes removed, the S7-04 mobile lifecycle client deleted - and superseded by ONE act,
@@ -213,15 +213,15 @@ const DETECTORS = {
     for (const [name, text] of Object.entries(w.api)) {
       const source = tsCode(text);
       for (const target of [...source.matchAll(/from '([^']+)'/gu)].map((m) => m[1])) {
-        if (!(target.startsWith('./') || ['@nestjs/common', '@qandeel/runtime', '../auth/authenticated-request', '../auth/supabase-auth.guard', '../auth/supabase-auth.service',
+        if (!(target.startsWith('./') || ['@nestjs/common', '@andeel/runtime', '../auth/authenticated-request', '../auth/supabase-auth.guard', '../auth/supabase-auth.service',
           '../conversation/supabase-data-api.service', '../historical-projection/historical-disclosure', '../historical-projection/historical-projection-mapper'].includes(target))) {
           out.push(`${name} imports only auth, the Data API transport and the T-03C functions (${target})`);
         }
       }
       if (/apps\/mobile|react|skia|LivingAnalysis|MapSurface|temporal-navigation|model-router/iu.test(source)) out.push(`${name} imports no mobile, graphics or AI code`);
       if (/colou?r|#[0-9a-f]{6}\b|easing|keyframe/iu.test(source)) out.push(`${name} authors no colour or motion`);
-      for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@qandeel\/runtime'/gmu)) {
-        if (!/import type/u.test(match[0])) out.push(`${name} imports @qandeel/runtime as a type`);
+      for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@andeel\/runtime'/gmu)) {
+        if (!/import type/u.test(match[0])) out.push(`${name} imports @andeel/runtime as a type`);
       }
     }
     let controller = tsCode(w.api['replay.controller.ts']);

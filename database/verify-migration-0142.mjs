@@ -5,7 +5,7 @@
 //      wrappers are SECURITY INVOKER and executable by `authenticated` only; the derivation, the sync and the trigger
 //      function are nobody's; the server channel reaches nothing; no table is granted; no frozen I-05 consequential
 //      primitive (identity creation, label update, Draft, manifest, approval, review, publish, placement, discussion,
-//      Public QANDEEL, vitality, disappearance) became reachable by any application role; no new function reads sealed
+//      Public ANDEEL, vitality, disappearance) became reachable by any application role; no new function reads sealed
 //      provenance or accepts an account, ref, label, audience or authority parameter;
 //   2. entry: auth is required (anon cannot run it; no claims is 42501); the CURRENT registered policy governs it
 //      (REGISTERED_ONLY → ALLOW; a policy that admits nobody registered → UNAVAILABLE); the signed-out policy is still
@@ -201,7 +201,7 @@ async function verifyEntry(h) {
   await actAs('authenticated', h.a);
   assert.equal(await entry(), 'ALLOW', 'a registered reader may enter under REGISTERED_ONLY');
   assert.deepEqual(Object.keys(await first('SELECT * FROM public.read_public_world_entry_v1()')), ['verdict'], 'nothing of the policy is returned');
-  // A reader whose account is not a QANDEEL account row (claims only) is not admitted: one neutral answer.
+  // A reader whose account is not an ANDEEL account row (claims only) is not admitted: one neutral answer.
   await actAs('authenticated', randomUUID());
   assert.equal(await entry(), 'UNAVAILABLE');
   // The verdict reads the policy NOW: a (fixture-only) policy that admits nobody registered closes it.

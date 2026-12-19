@@ -9,7 +9,7 @@ import { UnderstandingRepository } from './understanding.repository';
 import { UnderstandingService } from './understanding.service';
 
 /**
- * W3-MEGA-U — «فهم قنديل» / QANDEEL Understanding, a depth of Personal QANDEEL. It is composed by the application root
+ * W3-MEGA-U — «فهم قنديل» / ANDEEL Understanding, a depth of Personal ANDEEL. It is composed by the application root
  * beside the Account module and consumes the Hypothesis, Evidence and Confidence runtimes through their exported
  * services; it owns no intelligence of its own and adds nothing to the Conversation module.
  *

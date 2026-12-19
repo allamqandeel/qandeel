@@ -1,12 +1,12 @@
 /**
  * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 — E-C on the client (amendment C-3, C-7; D-CTKL-03 / D-CTKL-10 / D-CTKL-14): what
- * QANDEEL knows NOW about ONE of the person's own topics, across every conversation it grew in, one page of its Readings
+ * ANDEEL knows NOW about ONE of the person's own topics, across every conversation it grew in, one page of its Readings
  * at a time (`GET /conversation/threads/:threadId/knowledge`, migrations 0213 / 0219).
  *
  * The database's own shape, decoded at the trust boundary and nothing derived: unknown keys are refused, every id the page
  * names is checked, and a page that contradicts itself (a duplicate Reading, more Readings than were asked for, a cursor
  * that is not the formation key of its own last Reading, another topic's answer) is a transport failure, never a shorter
- * list. A list with a hole in it would be a quiet lie about what QANDEEL knows.
+ * list. A list with a hole in it would be a quiet lie about what ANDEEL knows.
  *
  * Only what the client presents is kept typed: the topic, the page's Readings with their present status, version, gated
  * words (`statement` only while `evidenceChange` is NONE — the 0200 gate, applied by the server), their open gaps (counted,
@@ -34,7 +34,7 @@ export interface TopicKnowledgeReading {
   readonly evidenceChange: string | null;
   /** The Reading's own words, served only while `evidenceChange` is NONE; null otherwise. */
   readonly statement: string | null;
-  /** How many open gaps name it (their words are QANDEEL's planning text and are never shown). */
+  /** How many open gaps name it (their words are ANDEEL's planning text and are never shown). */
   readonly openGapCount: number;
   /** D-CTKL-10: the Readings it was formed as bearing on (1..8, never itself); null when none. */
   readonly relatedReadingIds: readonly string[] | null;

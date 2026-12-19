@@ -908,7 +908,7 @@ async function verifyBehaviour(report) {
 // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (2026-11-30, the PO's FINAL IMPLEMENTATION AUTHORIZATION; declared, equal or
 // stronger): 0208 replaces both I-06C seams with production bodies (D-2 analytical; the gated prerequisites with a true
 // basis, M-2b) and the approvers (M-1). Before 0208 each pin holds as 0207 wrote it; after 0208 the production bodies must
-// carry 0208's own rules and no verifier probe, and the creator's own Personal conversation (QANDEEL's voice and analysis
+// carry 0208's own rules and no verifier probe, and the creator's own Personal conversation (ANDEEL's voice and analysis
 // included) is offered, never another person's.
 async function dist01Applied() {
   await owner();
@@ -1154,30 +1154,30 @@ async function g1() {
   // and the press prepares nothing (the HONOR dry run found the hint offering what the server then refused).
   const qs = await newSession(A);
   await conversation(A, qs, withTail([{ role: 'USER', units: 1 }, { role: 'ASSISTANT', units: 1 }]));
-  const withQandeel = await replayOf(A, qs, 1, 2);
+  const withAndeel = await replayOf(A, qs, 1, 2);
   await owner();
   if (await dist01Applied()) {
-    // After 0208 (M-1) the source half admits QANDEEL's reply in the creator's own Personal conversation: the ONE
+    // After 0208 (M-1) the source half admits ANDEEL's reply in the creator's own Personal conversation: the ONE
     // derivation resolves it to exactly the creator, where 0207 pinned the refusal. This fixture's version is typed only:
     // it binds no source window (no audio digest), so «إنشاء فيديو» is still not offered for IT and nothing is prepared.
     // The voiced case (A's voice and QANDEEL's, both selected, prepared and approved by the creator alone) is
     // verify-0208's T-DB-02a.
     await owner();
-    const [derived] = await rows('SELECT * FROM public.derive_replay_distribution_required_approvers_v1($1)', [withQandeel.version]);
+    const [derived] = await rows('SELECT * FROM public.derive_replay_distribution_required_approvers_v1($1)', [withAndeel.version]);
     assert.deepEqual([derived.source_authority_resolution, derived.required_approvers, derived.required_approver_count],
-      ['RESOLVED_EXACT_HUMAN_REQUIREMENT', [A], 1], 'after 0208 (M-1) QANDEEL\'s reply resolves to exactly the creator');
+      ['RESOLVED_EXACT_HUMAN_REQUIREMENT', [A], 1], 'after 0208 (M-1) ANDEEL\'s reply resolves to exactly the creator');
     const [{ windowless }] = await rows(`SELECT c.source_window_binding_digest IS NULL AS windowless FROM public.replay_versions v
                                            JOIN public.replay_render_contract_versions c ON c.id = v.render_contract_version_id
-                                          WHERE v.id = $1`, [withQandeel.version]);
+                                          WHERE v.id = $1`, [withAndeel.version]);
     assert.equal(windowless, true, 'this typed version binds no source window');
-    assert.deepEqual(await hint(A, withQandeel.replay, withQandeel.version), [false, false, false], 'a version with no source window: no «إنشاء فيديو»');
-    assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withQandeel.replay, withQandeel.version)).outcome, 'NOT_AVAILABLE_NOW',
+    assert.deepEqual(await hint(A, withAndeel.replay, withAndeel.version), [false, false, false], 'a version with no source window: no «إنشاء فيديو»');
+    assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withAndeel.replay, withAndeel.version)).outcome, 'NOT_AVAILABLE_NOW',
       'a version with no source window: nothing prepared');
-    assert.deepEqual(await hint(B, withQandeel.replay, withQandeel.version), [false, false, false], 'a stranger is still offered nothing');
+    assert.deepEqual(await hint(B, withAndeel.replay, withAndeel.version), [false, false, false], 'a stranger is still offered nothing');
   } else {
-    assert.deepEqual(await hint(A, withQandeel.replay, withQandeel.version), [false, false, false], 'QANDEEL-authored material: no «إنشاء فيديو»');
-    assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withQandeel.replay, withQandeel.version)).outcome, 'NOT_AVAILABLE_NOW',
-      'QANDEEL-authored material: nothing prepared');
+    assert.deepEqual(await hint(A, withAndeel.replay, withAndeel.version), [false, false, false], 'ANDEEL-authored material: no «إنشاء فيديو»');
+    assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withAndeel.replay, withAndeel.version)).outcome, 'NOT_AVAILABLE_NOW',
+      'ANDEEL-authored material: nothing prepared');
   }
   assert.deepEqual(await hint(A, r.replay, r.version), [true, true, true], 'the creator\'s own material is still offered');
 

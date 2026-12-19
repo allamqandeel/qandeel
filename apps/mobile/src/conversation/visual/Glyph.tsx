@@ -40,7 +40,7 @@ export function Glyph({ name, color, direction }: GlyphProps) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       pointerEvents="none"
-      testID={`qandeel-glyph-${name}`}
+      testID={`andeel-glyph-${name}`}
     >
       <Canvas style={{ width: size, height: size }}>
         <Group transform={[{ scale: size / GRID }]}>

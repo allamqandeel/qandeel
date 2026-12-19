@@ -53,7 +53,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-direct-world-birth-transaction-v1.test.mjs';
 /** Set in the child runs of the forward-safety probes, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04B_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04B_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -276,7 +276,7 @@ test('human acceptance authority is exactly auth.uid(), with no caller-supplied 
     'exactly the five opaque persistence identities, and no acceptor, actor or target parameter');
   assert.match(functionBody, /u uuid := auth\.uid\(\);/u, 'the accepting human is derived from auth.uid()');
   assert.match(functionBody, /IF u IS NULL THEN\s*\n\s*RAISE EXCEPTION 'SHARED_DIRECT_ACCEPTANCE_AUTHENTICATION_REQUIRED' USING ERRCODE='42501';/u,
-    'a call with no human session identity fails closed, so QANDEEL can never accept');
+    'a call with no human session identity fails closed, so ANDEEL can never accept');
   // The signature accepts no identity, status, epoch or clock. Sliced from the
   // opening parenthesis so the function's own name is not what is scanned.
   const signature = functionBody.slice(functionBody.indexOf('('), functionBody.indexOf('RETURNS TABLE'));
@@ -652,7 +652,7 @@ const MIRRORED = ['database', 'apps/api/src/connected-worlds/kernel', '.github/w
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04b-forward-');
+  const mirror = createHarnessMirror('andeel-i04b-forward-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

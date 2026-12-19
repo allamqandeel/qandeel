@@ -1,7 +1,7 @@
 # COSMOS-INT-01 Slice E (PO, 2026-11-18): add ONE native UI-test target to the generated (CNG) iOS project, after
 # `prebuild` and `pod install`, in this ephemeral checkout only. Nothing in the repository's app changes.
 #
-# The target `QandeelWorldUITests` holds CosmosWorldGestureUITests.swift. Its shared scheme of the same name builds the
+# The target `AndeelWorldUITests` holds CosmosWorldGestureUITests.swift. Its shared scheme of the same name builds the
 # app and the tests together, so ONE `xcodebuild build-for-testing` yields both the app (installed for the Maestro
 # World gate) and the test runner (run by `test-without-building`): no second build of the app.
 #
@@ -17,7 +17,7 @@ project = Xcodeproj::Project.open(project_path)
 app = project.targets.find { |t| t.product_type == 'com.apple.product-type.application' }
 abort 'no application target' if app.nil?
 
-name = 'QandeelWorldUITests'
+name = 'AndeelWorldUITests'
 abort "#{name} already exists" if project.targets.any? { |t| t.name == name }
 deployment = app.build_configurations.map { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] }.compact.first || '15.1'
 
@@ -32,7 +32,7 @@ target.add_dependency(app)
 target.build_configurations.each do |config|
   s = config.build_settings
   s['TEST_TARGET_NAME'] = app.name
-  s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.qandeel.mobile.worlduitests'
+  s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.andeel.mobile.worlduitests'
   s['PRODUCT_NAME'] = name
   s['SWIFT_VERSION'] = '5.0'
   s['GENERATE_INFOPLIST_FILE'] = 'YES'

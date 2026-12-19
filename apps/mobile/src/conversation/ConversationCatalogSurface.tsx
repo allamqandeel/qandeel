@@ -27,7 +27,7 @@ import { Control, MIN_TARGET } from './visual/Control';
 import { Glyph } from './visual/Glyph';
 import { typeStyle, usePalette } from './visual/theme';
 
-export const CONVERSATION_CATALOG_TEST_ID = 'qandeel-conversation-catalog';
+export const CONVERSATION_CATALOG_TEST_ID = 'andeel-conversation-catalog';
 const HEADER_MIN_HEIGHT = 56;
 const TITLE_MAX = 80;
 
@@ -122,27 +122,27 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
     const confirmingThis = confirming === entry.sessionId;
     return (
       <View
-        testID={`qandeel-conversation-row-${entry.sessionId}`}
+        testID={`andeel-conversation-row-${entry.sessionId}`}
         style={{ paddingStart: startEdge, paddingEnd: endEdge, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', columnGap: 8 }}
       >
         {confirmingThis ? (
-          <View testID={`qandeel-conversation-delete-confirmation-${entry.sessionId}`} style={{ flex: 1 }}>
+          <View testID={`andeel-conversation-delete-confirmation-${entry.sessionId}`} style={{ flex: 1 }}>
             <Text numberOfLines={2} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{name}</Text>
-            <Text testID="qandeel-conversation-delete-explanation" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
+            <Text testID="andeel-conversation-delete-explanation" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
               {isCurrent ? removal.deleteOpenConversationConfirm : removal.deleteConversationConfirm}
             </Text>
             {/* DEC-22 row 30 (B-5): the copies of its video kept on the phone or sent out are beyond the deletion. */}
-            <Text testID="qandeel-conversation-delete-copies-outside" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
+            <Text testID="andeel-conversation-delete-copies-outside" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, marginTop: 4 }}>
               {removal.videoCopiesOutside}
             </Text>
-            {deleteFailed ? <Text testID="qandeel-conversation-delete-failed" style={{ ...typeStyle('metadata'), color: palette.error, writingDirection: writing }}>{removal.failed}</Text> : null}
+            {deleteFailed ? <Text testID="andeel-conversation-delete-failed" style={{ ...typeStyle('metadata'), color: palette.error, writingDirection: writing }}>{removal.failed}</Text> : null}
             <View style={{ flexDirection: 'row', columnGap: 8, marginTop: 4 }}>
               <Control palette={palette} language={language} accessibilityLabel={deleteFailed ? removal.tryAgain : removal.confirm} accessibilityState={{ busy: deleting }}
-                onPress={() => void confirmDelete(entry.sessionId)} testID="qandeel-conversation-delete-confirm" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
+                onPress={() => void confirmDelete(entry.sessionId)} testID="andeel-conversation-delete-confirm" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.primary }}>{deleteFailed ? removal.tryAgain : removal.confirm}</Text>
               </Control>
               <Control palette={palette} language={language} accessibilityLabel={removal.cancel} accessibilityState={{ disabled: deleting }} onPress={() => { if (!deleting) cancelDelete(); }}
-                testID="qandeel-conversation-delete-cancel" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
+                testID="andeel-conversation-delete-cancel" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.tertiary }}>{removal.cancel}</Text>
               </Control>
             </View>
@@ -150,7 +150,7 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
         ) : renaming ? (
           <View style={{ flex: 1 }}>
             <TextInput
-              testID="qandeel-conversation-rename-field"
+              testID="andeel-conversation-rename-field"
               accessibilityLabel={copy.renameFieldName}
               value={draft}
               onChangeText={setDraft}
@@ -161,10 +161,10 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
             />
             {state.renameFailed ? <Text style={{ ...typeStyle('metadata'), color: palette.error, writingDirection: writing }}>{copy.unavailable}</Text> : null}
             <View style={{ flexDirection: 'row', columnGap: 8, marginTop: 4 }}>
-              <Control palette={palette} language={language} accessibilityLabel={copy.save} onPress={() => void saveRename(entry.sessionId)} testID="qandeel-conversation-rename-save" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Control palette={palette} language={language} accessibilityLabel={copy.save} onPress={() => void saveRename(entry.sessionId)} testID="andeel-conversation-rename-save" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.save}</Text>
               </Control>
-              <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={() => controller.cancelRename()} testID="qandeel-conversation-rename-cancel" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={() => controller.cancelRename()} testID="andeel-conversation-rename-cancel" style={{ minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 8 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.tertiary }}>{copy.cancel}</Text>
               </Control>
             </View>
@@ -176,7 +176,7 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
               language={language}
               accessibilityLabel={isCurrent ? `${name} · ${copy.current}` : name}
               onPress={() => void switchTo({ kind: 'OPEN', sessionId: entry.sessionId })}
-              testID={`qandeel-conversation-open-${entry.sessionId}`}
+              testID={`andeel-conversation-open-${entry.sessionId}`}
               style={{ flex: 1, minHeight: MIN_TARGET, justifyContent: 'center' }}
             >
               <Text numberOfLines={2} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{name}</Text>
@@ -184,10 +184,10 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
                 {isCurrent ? copy.current : whenOf(entry.lastTurnAt ?? entry.createdAt, language)}
               </Text>
             </Control>
-            <Control palette={palette} language={language} accessibilityLabel={copy.rename} onPress={() => startRename(entry)} testID={`qandeel-conversation-rename-${entry.sessionId}`} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}>
+            <Control palette={palette} language={language} accessibilityLabel={copy.rename} onPress={() => startRename(entry)} testID={`andeel-conversation-rename-${entry.sessionId}`} style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk }}>✎</Text>
             </Control>
-            <Control palette={palette} language={language} accessibilityLabel={removal.deleteConversation} onPress={() => askDelete(entry.sessionId)} testID={`qandeel-conversation-delete-${entry.sessionId}`} style={{ minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+            <Control palette={palette} language={language} accessibilityLabel={removal.deleteConversation} onPress={() => askDelete(entry.sessionId)} testID={`andeel-conversation-delete-${entry.sessionId}`} style={{ minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{removal.confirm}</Text>
             </Control>
           </>
@@ -199,28 +199,28 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
   return (
     <View testID={CONVERSATION_CATALOG_TEST_ID} accessibilityLanguage={language} style={{ flex: 1, backgroundColor: palette.world, direction: writing }}>
       <View style={{ paddingTop: insets.top, paddingStart: startEdge, paddingEnd: endEdge, minHeight: insets.top + HEADER_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', columnGap: 2 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="qandeel-conversation-catalog-back" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="andeel-conversation-catalog-back" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
-        <Text testID="qandeel-conversation-catalog-title" accessibilityRole="header" accessibilityLanguage={language} style={{ ...typeStyle('statement'), color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
+        <Text testID="andeel-conversation-catalog-title" accessibilityRole="header" accessibilityLanguage={language} style={{ ...typeStyle('statement'), color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
           {copy.title}
         </Text>
       </View>
       <View style={{ paddingStart: startEdge, paddingEnd: endEdge, paddingBottom: 6 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.newChat} onPress={() => void switchTo({ kind: 'NEW', clientRequestId: mintRequestId() })} testID="qandeel-conversation-new" style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.newChat} onPress={() => void switchTo({ kind: 'NEW', clientRequestId: mintRequestId() })} testID="andeel-conversation-new" style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{`+ ${copy.newChat}`}</Text>
         </Control>
-        {busy ? <Text testID="qandeel-conversation-busy" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.busy}</Text> : null}
+        {busy ? <Text testID="andeel-conversation-busy" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.busy}</Text> : null}
       </View>
       {state.status === 'UNAVAILABLE' ? (
         <View style={{ paddingStart: startEdge, paddingEnd: endEdge }}>
-          <Text testID="qandeel-conversation-catalog-unavailable" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.unavailable}</Text>
-          <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={() => controller.refresh()} testID="qandeel-conversation-catalog-retry" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
+          <Text testID="andeel-conversation-catalog-unavailable" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.unavailable}</Text>
+          <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={() => controller.refresh()} testID="andeel-conversation-catalog-retry" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.tryAgain}</Text>
           </Control>
         </View>
       ) : state.status === 'LOADING' || state.status === 'IDLE' ? (
-        <Text testID="qandeel-conversation-catalog-loading" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: startEdge, paddingEnd: endEdge, writingDirection: writing }}>{copy.loading}</Text>
+        <Text testID="andeel-conversation-catalog-loading" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: startEdge, paddingEnd: endEdge, writingDirection: writing }}>{copy.loading}</Text>
       ) : (
         <FlatList
           data={state.entries}

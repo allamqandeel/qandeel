@@ -106,7 +106,7 @@ const TOKEN = 's8a03-cp3-synthetic-transport-token'; // transport metadata only;
 const MAX_ATTEMPTS = 41;
 const COST_CAP_USD = 0.15;
 const DOUBLE_REPLY = 'تمام.';
-class StopError extends Error { constructor(message: string) { super(`QANDEEL_CP3_STOP: ${message}`); } }
+class StopError extends Error { constructor(message: string) { super(`ANDEEL_CP3_STOP: ${message}`); } }
 const sha256 = (text: string | Buffer): string => createHash('sha256').update(text).digest('hex');
 const fold = (text: string): string => normalizeArabicComparison(String(text ?? ''));
 const required = (name: string): string => { const v = process.env[name]?.trim(); if (!v) throw new StopError(`${name} is not set`); return v; };
@@ -286,29 +286,29 @@ async function proveIdentity(db: AutoCommitDb, port: number, database: string, d
 
 // ---- main ---------------------------------------------------------------------------------------------------------------
 async function main(): Promise<void> {
-  const guard = (globalThis as Json).__QANDEEL_DEEPSEEK_EVAL_GUARD__;
+  const guard = (globalThis as Json).__ANDEEL_DEEPSEEK_EVAL_GUARD__;
   if (!guard) throw new StopError('the spend / network guard is not preloaded');
   if (guard.round !== 11 || guard.maxAttempts !== MAX_ATTEMPTS || guard.costCapUsd !== COST_CAP_USD) {
     if (!(guard.simulated && guard.round === 11)) throw new StopError(`guard round ${guard.round} with ${guard.maxAttempts} / ${guard.costCapUsd} is not round 11 (41, USD 0.15)`);
   }
   const selfTest = await guard.selfTest();
   if (!selfTest.allBlocked) throw new StopError(`guard self-test did not block every transport: ${JSON.stringify(selfTest.results)}`);
-  const casesFile = required('QANDEEL_CP3_CASES_FILE');
+  const casesFile = required('ANDEEL_CP3_CASES_FILE');
   const suite = JSON.parse(readFileSync(casesFile, 'utf8'));
   // The canonical hash (the parsed content), the one PREREGISTRATION_CP3.md records: a line-ending conversion cannot move it.
   const casesSha256 = sha256(JSON.stringify(suite));
-  if (casesSha256 !== required('QANDEEL_CP3_CASES_SHA256')) throw new StopError('the case file is not the preregistered one');
-  const resultsPath = required('QANDEEL_CP3_RESULTS_PATH');
+  if (casesSha256 !== required('ANDEEL_CP3_CASES_SHA256')) throw new StopError('the case file is not the preregistered one');
+  const resultsPath = required('ANDEEL_CP3_RESULTS_PATH');
   const mode = guard.dry ? 'DRY' : guard.simulated ? 'SIMULATED' : 'LIVE';
 
   // The SYNTHETIC_ONLY gate and the Flash selection are checked here, before any provider exists.
   const captureConfig = loadPersonalUnderstandingCaptureDeepSeekConfig(process.env);
   const ledger = await openDeepSeekEvaluationLedger(process.env);
-  const port = Number(required('QANDEEL_EVAL_LEDGER_DB_PORT'));
-  const database = required('QANDEEL_EVAL_LEDGER_DB_NAME');
-  const db = new AutoCommitDb({ host: '127.0.0.1', port, database, user: 'postgres', password: required('QANDEEL_EVAL_LEDGER_DB_PASSWORD') });
+  const port = Number(required('ANDEEL_EVAL_LEDGER_DB_PORT'));
+  const database = required('ANDEEL_EVAL_LEDGER_DB_NAME');
+  const db = new AutoCommitDb({ host: '127.0.0.1', port, database, user: 'postgres', password: required('ANDEEL_EVAL_LEDGER_DB_PASSWORD') });
   await db.open();
-  await proveIdentity(db, port, database, required('QANDEEL_EVAL_LEDGER_DB_DATA_DIR'));
+  await proveIdentity(db, port, database, required('ANDEEL_EVAL_LEDGER_DB_DATA_DIR'));
   console.log(`[s8a-03 cp3] ${mode}: cluster ${database} @ 127.0.0.1:${port}; guard round ${guard.round} (${guard.maxAttempts} attempts, USD ${guard.costCapUsd}); self-test blocked ${selfTest.results.length}/${selfTest.results.length}`);
 
   // ---- composition (CI-01's, plus the capture stage and the semantic index read) ---------------------------------------
@@ -500,12 +500,12 @@ async function main(): Promise<void> {
 
   const grading = grade(suite, records, guard);
   const output = {
-    suite: suite.suite, mode, head: process.env.QANDEEL_EVAL_GIT_HEAD ?? null, casesSha256,
-    preregistrationSha256: process.env.QANDEEL_CP3_PREREG_SHA256 ?? null, startedAt: new Date().toISOString(),
+    suite: suite.suite, mode, head: process.env.ANDEEL_EVAL_GIT_HEAD ?? null, casesSha256,
+    preregistrationSha256: process.env.ANDEEL_CP3_PREREG_SHA256 ?? null, startedAt: new Date().toISOString(),
     guard: { round: guard.round, maxAttempts: guard.maxAttempts, costCapUsd: guard.costCapUsd, dry: guard.dry, simulated: guard.simulated,
       attempts: attempts(), spentPeakUsd: guard.dry ? 0 : guard.spend.spentPeakUsd, spentApplicableUsd: guard.dry ? 0 : guard.spend.spentApplicableUsd,
       refused: guard.run.blocked.slice(selfTest.blockedBySelfTest) },
-    simulatedStub: (globalThis as Json).__QANDEEL_SIMULATED_DEEPSEEK__?.counts ?? null,
+    simulatedStub: (globalThis as Json).__ANDEEL_SIMULATED_DEEPSEEK__?.counts ?? null,
     probes, grading, records,
   };
   mkdirSync(dirname(resultsPath), { recursive: true });
@@ -627,6 +627,6 @@ function grade(suite: Json, records: Json[], guard: Json): Json {
 }
 
 main().catch((error) => {
-  console.error(error instanceof StopError ? error.message : `QANDEEL_CP3_FATAL: ${(error as Error)?.stack ?? error}`);
+  console.error(error instanceof StopError ? error.message : `ANDEEL_CP3_FATAL: ${(error as Error)?.stack ?? error}`);
   process.exitCode = 3;
 });

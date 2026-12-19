@@ -33,7 +33,7 @@
  * a Reading advances no revision (D-CTKL-11), so it is never delivered. A server without the v2 route (HTTP 404) is read
  * through v1 for the rest of this driver's life, and no revision is ever invented for it.
  */
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot } from '@andeel/runtime';
 import {
   applyCommittedUnitsPage,
   applyLiveFocusEventsPage,

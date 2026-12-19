@@ -10,9 +10,9 @@
 //   2. PUBLIC PACKAGE ONLY: the interpreter's whole input is exactly the package items of the exact version — never the
 //      Personal conversation, a hidden Shared material, the publisher's Public ID or display label;
 //   3. the flow: DRAFT is not reviewable; a non-controller (a rightsholder, a Shared member, a stranger, a guessed id) gets
-//      one neutral answer and writes nothing; QANDEEL's proposal becomes revision 1 (INITIAL_INTERPRETATION) only through
+//      one neutral answer and writes nothing; ANDEEL's proposal becomes revision 1 (INITIAL_INTERPRETATION) only through
 //      the server channel and the requester's own commit; accept binds the exact revision; a correction is checked by
-//      QANDEEL and becomes the next revision (PUBLISHER_CORRECTION) with QANDEEL's lens key; NOT_SUPPORTED writes
+//      ANDEEL and becomes the next revision (PUBLISHER_CORRECTION) with ANDEEL's lens key; NOT_SUPPORTED writes
 //      nothing; history is append-only; idempotent retries; a malformed interpreter answer is refused; no text is judged
 //      by its content, and nothing derived from the package enters the immutable 0096 revision;
 //   4. version binding: readiness is SEMANTICALLY_READY only for the reviewed CURRENT revision of the exact current
@@ -298,7 +298,7 @@ async function verifyFlow(f) {
   await asRole('authenticated');
   await rejected(() => q('SELECT * FROM public.read_own_public_semantic_review_v1($1)', [f.exp]), ['42501'], /AUTHENTICATION_REQUIRED/u);
 
-  // S04 the controller asks for QANDEEL's proposal: one work; the same command again is the same work.
+  // S04 the controller asks for ANDEEL's proposal: one work; the same command again is the same work.
   const proposalCommand = randomUUID();
   const opened = await requestProposal(f.mohamed, proposalCommand, f.exp);
   assert.equal(opened.outcome, 'WORK_OPEN');
@@ -374,12 +374,12 @@ async function verifyFlow(f) {
   const [revision1] = await placements(f.version);
   assert.deepEqual([revision1.id, revision1.placement_revision, revision1.placement_basis, revision1.lens_key, revision1.semantic_label, revision1.recorded_by_user_id],
     [committed.interpretation_id, 1, 'INITIAL_INTERPRETATION', ...FROZEN_DESCRIPTOR, f.mohamed],
-    'S10 QANDEEL\'s proposal is the frozen INITIAL_INTERPRETATION of the exact version, and the immutable row holds nothing derived from the package');
+    'S10 ANDEEL\'s proposal is the frozen INITIAL_INTERPRETATION of the exact version, and the immutable row holds nothing derived from the package');
   assert.deepEqual(await content(committed.interpretation_id), [PROPOSAL.meaning, PROPOSAL.lens, PROPOSAL.primary, PROPOSAL.secondary, PROPOSAL.explanation],
     'S10 the content of revision 1 lives in the erasable private row, keyed by the 0096 revision');
   assert.deepEqual(await requestProposal(f.mohamed, randomUUID(), f.exp), { outcome: 'ALREADY_INTERPRETED', work_id: null }, 'S10');
 
-  // S11 the controller's review: QANDEEL's proposal, awaiting review.
+  // S11 the controller's review: ANDEEL's proposal, awaiting review.
   const [awaiting] = await review(f.mohamed, f.exp);
   assert.deepEqual([awaiting.semantic_state, awaiting.interpretation_id, awaiting.interpretation_revision, awaiting.interpretation_origin,
     awaiting.meaning, awaiting.primary_themes, awaiting.secondary_themes, awaiting.explanation, awaiting.review_decision, awaiting.semantically_ready],
@@ -423,12 +423,12 @@ async function verifyFlow(f) {
     'UNCHANGED', 'S13 identical to the current revision');
   assert.equal(await semanticCount('semantic_work', f.exp), 1, 'S13 no refused correction wrote anything');
 
-  // S13a QANDEEL finds the correction unsupported by the package: nothing is written.
+  // S13an ANDEEL finds the correction unsupported by the package: nothing is written.
   const unsupported = await requestCorrection(f.mohamed, randomUUID(), f.exp, committed.interpretation_id, 'A story about sailing', ['sailing'], []);
   assert.equal(unsupported.outcome, 'WORK_OPEN');
   const correctionInput = await input(unsupported.work_id);
   assert.deepEqual([correctionInput.length, correctionInput[0].work_kind, correctionInput[0].correction_meaning, correctionInput[0].correction_primary_themes],
-    [f.packageTexts.length, 'CORRECTION', 'A story about sailing', ['sailing']], 'S13a QANDEEL assesses the publisher\'s words against the same package');
+    [f.packageTexts.length, 'CORRECTION', 'A story about sailing', ['sailing']], 'S13an ANDEEL assesses the publisher\'s words against the same package');
   await asRole('service_role');
   await rejected(() => q('SELECT * FROM public.record_public_semantic_work_outcome_v1($1, $2, $3, $4, $5::text[], $6::text[], $7)',
     [unsupported.work_id, 'PROPOSED', PROPOSAL.lens, PROPOSAL.meaning, PROPOSAL.primary, PROPOSAL.secondary, PROPOSAL.explanation]), ['22023'], null);
@@ -437,7 +437,7 @@ async function verifyFlow(f) {
   assert.equal((await placements(f.version)).length, 1, 'S13a an unsupported correction writes no revision');
   assert.equal((await readiness(f.exp)).readiness, 'SEMANTICALLY_READY', 'S13a and the reviewed proposal stays ready');
 
-  // S13b a CONSISTENT correction is the next revision; QANDEEL — not the publisher — assigns its lens key.
+  // S13b a CONSISTENT correction is the next revision; ANDEEL — not the publisher — assigns its lens key.
   const correctionCommand = randomUUID();
   const correction = await requestCorrection(f.mohamed, correctionCommand, f.exp, committed.interpretation_id, ...valid);
   assert.equal(correction.outcome, 'WORK_OPEN');
@@ -454,7 +454,7 @@ async function verifyFlow(f) {
     [2, 'PUBLISHER_CORRECTION', ...FROZEN_DESCRIPTOR],
   ], 'S13b append-only: revision 1 is untouched, the correction is revision 2');
   assert.deepEqual(await content(corrected.interpretation_id), [valid[0], 'parenthood.fear', valid[1], valid[2], null],
-    'S13b the correction\'s words and QANDEEL\'s lens key live in the erasable private row');
+    'S13b the correction\'s words and ANDEEL\'s lens key live in the erasable private row');
   assert.deepEqual(await content(committed.interpretation_id), [PROPOSAL.meaning, PROPOSAL.lens, PROPOSAL.primary, PROPOSAL.secondary, PROPOSAL.explanation],
     'S13b revision 1\'s content is untouched');
   const [afterCorrection] = await review(f.mohamed, f.exp);
@@ -557,7 +557,7 @@ async function verifyErasure(f, flow) {
   assert.equal((await rt.deleteMaterial(randomUUID(), f.world, f.hadirMaterial, randomUUID()))[0].outcome, 'MATERIAL_DELETED');
   const [{ instant }] = await own(`SELECT max(content_erased_at) instant FROM ${T.ITEMS} WHERE manifest_version_id = $1 AND content_state = 'ERASED_BY_OWNER'`, [f.manifest]);
   assert.ok(instant, 'E00 the package item copied from Hadir\'s words was erased (0143)');
-  // E03 in the SAME transaction, every content-bearing semantic byte derived from that package is gone - QANDEEL's
+  // E03 in the SAME transaction, every content-bearing semantic byte derived from that package is gone - ANDEEL's
   //     meaning, lens key, themes and explanation, the publisher's correction words, and every digest over them - at
   //     exactly the deletion instant. The audit identity survives: the same rows, ids, kinds, outcomes, decisions.
   const erased = await semanticRows(f.exp);
@@ -743,5 +743,5 @@ await runVerifier('0144', async (stage) => {
   }
   stage('concurrency');
   await verifyConcurrency();
-  console.log('Verified migration 0144: the interpreter sees exactly the public package of the exact version and nothing else; only the exact controller reviews; QANDEEL\'s proposal enters only through the server channel and becomes revision 1 (INITIAL_INTERPRETATION) on the requester\'s own commit; accept binds the exact revision; a correction is the publisher\'s words, checked by QANDEEL against the package, and becomes the next revision with QANDEEL\'s lens key; history is append-only; a malformed answer is refused and no text is judged by its content; nothing derived from the package enters the immutable 0096 revision; an ASSURE-F05 owner deletion erases, in the same transaction and at the same instant, every content-bearing semantic byte derived from that package while the audit identity survives, a package nobody erased keeps its own, and a racing semantic write is erased by the deletion that follows it; readiness is derived for the exact reviewed current revision of the exact version and package and fails closed after an erasure, on a raw revision and on a successor; a concurrent correction of a superseded revision is STALE; nothing can publish and the seam answers NOT_EVALUATED.');
+  console.log('Verified migration 0144: the interpreter sees exactly the public package of the exact version and nothing else; only the exact controller reviews; ANDEEL\'s proposal enters only through the server channel and becomes revision 1 (INITIAL_INTERPRETATION) on the requester\'s own commit; accept binds the exact revision; a correction is the publisher\'s words, checked by ANDEEL against the package, and becomes the next revision with ANDEEL\'s lens key; history is append-only; a malformed answer is refused and no text is judged by its content; nothing derived from the package enters the immutable 0096 revision; an ASSURE-F05 owner deletion erases, in the same transaction and at the same instant, every content-bearing semantic byte derived from that package while the audit identity survives, a package nobody erased keeps its own, and a racing semantic write is erased by the deletion that follows it; readiness is derived for the exact reviewed current revision of the exact version and package and fails closed after an erasure, on a raw revision and on a successor; a concurrent correction of a superseded revision is STALE; nothing can publish and the seam answers NOT_EVALUATED.');
 }, async () => { await rt.client.end().catch(() => undefined); });

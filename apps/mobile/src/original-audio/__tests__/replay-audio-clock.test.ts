@@ -283,7 +283,7 @@ describe('fail closed, and V1 unchanged', () => {
   });
 
   // REPLAY-RECOVERY-01 (the HONOR proof of call 2, 2026-12-01): inside one run, a short USER turn committed while
-  // QANDEEL's reply was already speaking: its window (moment 2) starts INSIDE the reply's (moment 3, and its later unit 4).
+  // ANDEEL's reply was already speaking: its window (moment 2) starts INSIDE the reply's (moment 3, and its later unit 4).
   // Previous rule: refused whole (RA-12, nothing of the call heard). The refusals above are unchanged.
   const NESTED: readonly PresentationSpan[] = [
     { kind: 'WINDOW', fromMs: 0, toMs: 9_000, track: 'QANDEEL', momentOrdinal: 3 },

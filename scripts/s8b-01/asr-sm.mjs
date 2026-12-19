@@ -4,7 +4,7 @@
 //   node scripts/s8b-01/asr-sm.mjs --prepare                    local and free: each phone recording corpus/PO/NN.<any> to a
 //                                                               16 kHz mono WAV (convert-audio.ps1, Windows Media Foundation)
 //   node scripts/s8b-01/asr-sm.mjs --plan-check                 the plan, and every recording's duration and speech, for review
-//   node scripts/s8b-01/asr-sm.mjs --live --confirm <runId>     ONE approved run, under spend-guard.cjs (QANDEEL_S8B_CHECK=asr-sm)
+//   node scripts/s8b-01/asr-sm.mjs --live --confirm <runId>     ONE approved run, under spend-guard.cjs (ANDEEL_S8B_CHECK=asr-sm)
 //
 // The Product Owner's recording simplification (2026-10-28): the Product Owner's own 20 recordings (set `po20` of
 // corpus/asr-cp2-recording-script.json), streamed at real-time pace to the Speechmatics real-time WebSocket in the EU region,
@@ -21,7 +21,7 @@ import { loadRecordingScript, poLines, referenceOf } from './asr-recording-sheet
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-export const KEY_FILE = join(homedir(), '.qandeel', 'speechmatics-api-key.txt');
+export const KEY_FILE = join(homedir(), '.andeel', 'speechmatics-api-key.txt');
 const RATES = [8000, 16000, 22050, 24000, 32000, 44100, 48000];
 const sha256 = (text) => createHash('sha256').update(text.replace(/\r\n/gu, '\n')).digest('hex');
 export const fileSha256 = (p) => sha256(readFileSync(p, 'utf8'));
@@ -99,7 +99,7 @@ export function sessionCeilingUsd(plan, arm, audioMs) {
  * One real-time session. The audio (plus `tailSilenceMs` of silence) is sent in `chunkMs` binary frames at real-time
  * pace; then EndOfStream. Every server message is kept with `t`, the ms since the first audio frame was sent, which is
  * the audio clock of the recording. `forces` ([{ atMs, timestampS }], ascending; or the single legacy `forceAtMs`) are
- * QANDEEL's own endpoint decisions: each ForceEndOfUtterance is sent once the audio up to `atMs` has been sent, with the
+ * ANDEEL's own endpoint decisions: each ForceEndOfUtterance is sent once the audio up to `atMs` has been sent, with the
  * optional `timestamp` (s), and its send instant is kept in `forcesSent` on the same clock.
  */
 export async function smSession({ url, apiKey, pcm, rate, start, chunkMs = 20, tailSilenceMs = 2000, timeoutMs, forceAtMs = null, forces = null }) {
@@ -266,18 +266,18 @@ export function convertWithWindows(source, target) {
 }
 
 /**
- * The local converter for a format Windows cannot decode (WhatsApp's Ogg Opus): ffmpeg from QANDEEL_FFMPEG_DIR only, the
+ * The local converter for a format Windows cannot decode (WhatsApp's Ogg Opus): ffmpeg from ANDEEL_FFMPEG_DIR only, the
  * folder the Product Owner approved; never PATH, never downloaded here. Decodes and resamples to 16 kHz mono PCM 16-bit.
  */
-export function convertWithFfmpeg(source, target, dir = process.env.QANDEEL_FFMPEG_DIR) {
+export function convertWithFfmpeg(source, target, dir = process.env.ANDEEL_FFMPEG_DIR) {
   const exe = dir ? join(dir, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg') : null;
-  if (!exe || !existsSync(exe)) return { ok: false, why: 'ffmpeg is not installed (QANDEEL_FFMPEG_DIR)' };
+  if (!exe || !existsSync(exe)) return { ok: false, why: 'ffmpeg is not installed (ANDEEL_FFMPEG_DIR)' };
   const r = spawnSync(exe, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', source, '-map', '0:a:0', '-map_metadata', '-1', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', target],
     { encoding: 'utf8', timeout: 120000 });
   return r.status === 0 && existsSync(target) ? { ok: true, tool: 'ffmpeg' } : { ok: false, why: (r.stderr || 'conversion failed').trim().split(/\r?\n/u)[0] };
 }
 
-/** Windows Media Foundation first; ffmpeg (only when the approved QANDEEL_FFMPEG_DIR is set) for what Windows cannot read. */
+/** Windows Media Foundation first; ffmpeg (only when the approved ANDEEL_FFMPEG_DIR is set) for what Windows cannot read. */
 export function convertLocally(source, target) {
   const w = convertWithWindows(source, target);
   if (w.ok) return { ...w, tool: 'windows' };
@@ -363,8 +363,8 @@ function launchLive(plan, args) {
   console.log(`S8B-01 asr-sm run ${approval.runId} at ${head} (cap USD ${plan.guard.costCapUsd}; ${plan.set.sessions} sessions; no retry).`);
   const child = spawnSync(process.execPath, ['--require', join(HERE, 'spend-guard.cjs'), join(HERE, 'asr-sm-run.mjs'), runDir, corpus], {
     cwd: REPO, stdio: 'inherit',
-    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_CHECK: 'asr-sm', QANDEEL_S8B_MODE: 'live',
-      QANDEEL_S8B_RUN_ID: approval.runId, QANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), QANDEEL_S8B_HEAD: head, SPEECHMATICS_API_KEY: key },
+    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_CHECK: 'asr-sm', ANDEEL_S8B_MODE: 'live',
+      ANDEEL_S8B_RUN_ID: approval.runId, ANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), ANDEEL_S8B_HEAD: head, SPEECHMATICS_API_KEY: key },
   });
   console.log(`S8B-01 asr-sm run directory: ${runDir}`);
   return child.status ?? 1;

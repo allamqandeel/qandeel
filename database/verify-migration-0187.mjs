@@ -1,4 +1,4 @@
-// Real-PostgreSQL verifier for migration 0187 (S8B-04 CP1, QANDEEL's Voice: server and intelligence).
+// Real-PostgreSQL verifier for migration 0187 (S8B-04 CP1, ANDEEL's Voice: server and intelligence).
 //
 // The acceptance of the S8B-04 contract v1.2 that a database can prove:
 //
@@ -27,7 +27,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, voiceConsentV5Applied } from './qandeel-voice-0188-anchor.mjs';
+import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, voiceConsentV5Applied } from './andeel-voice-0188-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;

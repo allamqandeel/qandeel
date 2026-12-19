@@ -2,7 +2,7 @@
  * T-12P §5 / §12 — the one coordinator that assembles the runtime entry, and the only place the
  * private pieces (the Supabase client, the auth session store, the scheduler) are constructed.
  *
- * It exists so that "one QANDEEL conversation Session per authenticated runtime generation" is a
+ * It exists so that "one ANDEEL conversation Session per authenticated runtime generation" is a
  * property of the code rather than a rule a caller has to remember. A rerender, a remount or a
  * second call cannot produce a second Session: `bootstrap()` memoises its in-flight promise per
  * auth generation, and a token refresh does not change the auth generation, so it does not reach
@@ -167,7 +167,7 @@ export interface MobileRuntimeEntry {
    */
   accountFor(bundle: CanonicalRuntimeBundle): AccountApiClient;
   /**
-   * W3-MEGA-U — the QANDEEL Understanding client for a bundle this coordinator produced, on the same AC-01 seam bound
+   * W3-MEGA-U — the ANDEEL Understanding client for a bundle this coordinator produced, on the same AC-01 seam bound
    * to the bundle's own auth generation: a replaced identity's request is refused before it is issued.
    */
   understandingFor(bundle: CanonicalRuntimeBundle): UnderstandingApiClient;

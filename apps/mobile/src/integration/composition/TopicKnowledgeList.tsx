@@ -2,7 +2,7 @@
  * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 — E-C on Task 5's components (amendment C-3, C-7; record §5, §11.1, §15.7): in the
  * PEEK of a topic of «all my topics now» (the CURRENT world, present tense like E-C itself), beside SEMANTIC-ZOOM-RICHNESS-01's
  * list of the topic's conversations (E-B) and drawn exactly as it is (the sheet's chips, the PEEK words' side inset), the
- * Readings QANDEEL holds now about that topic across every conversation it grew in. No screen, no navigation destination.
+ * Readings ANDEEL holds now about that topic across every conversation it grew in. No screen, no navigation destination.
  *
  * WORDS. Only approved ones, from their owners (this task adds none): each row is the stage's own family word for a Reading
  * («قراءة» / "Reading", `analysisCopy.family`) and the Reading's words by Task 5's ONE rule (`readingWordsOf`, the present

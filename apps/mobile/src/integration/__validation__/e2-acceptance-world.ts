@@ -7,7 +7,7 @@
  *   Personal — 13 interconnected topics (Established Threads with their Homes), Readings hosted across the session and some
  *              shared by two topics, Emerging Focuses, a 26-exchange conversation, and a timeline of 52 Moments;
  *   Shared   — two Worlds; the first has four people (the reader, two with the same initials, one sharing the reader's
- *              initials), QANDEEL lines, short and long messages, and field places read from those lines;
+ *              initials), ANDEEL lines, short and long messages, and field places read from those lines;
  *   Public   — the 29-Experience SYNTHETIC field of `s503b-visual-field.ts`, four titled topics, and discussions with posts,
  *              comments and replies by several fictional Public IDs;
  *   Understanding — eleven labelled SYNTHETIC items over the same 13 topics (`e2-acceptance-understanding.ts`; COSMOS E-2
@@ -21,10 +21,10 @@
  * alias the reader gives it) with WHERE it began, and the user-level CURRENT Personal World of all topics now.
  *
  * Nothing here is a backend: every write answers in memory for the current session only and the seed returns on relaunch.
- * QANDEEL's own replies are labelled stand-in lines, never a model's words. Every Name and Public ID is fictional; every
+ * ANDEEL's own replies are labelled stand-in lines, never a model's words. Every Name and Public ID is fictional; every
  * text is SYNTHETIC validation text, never Product copy.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { exchange, historyBody, submitBody } from '../../conversation/__fixtures__/conversation';
 import { disclosureFixture, inspectionFromQuery, type AppearanceFixture, type FocusFixture, type ReadingFixture, type ThreadFixture } from '../../map/__fixtures__/disclosure';
@@ -53,14 +53,14 @@ export const E2_NAMES = Object.freeze({
 
 /** The stand-in lines that answer the reader's own new messages: labelled, so nothing pretends a model replied. */
 export const E2_STAND_IN = Object.freeze({
-  personal: t('(E-2 synthetic build) Your message is kept for this session only; QANDEEL’s real reply needs the backend.',
+  personal: t('(E-2 synthetic build) Your message is kept for this session only; ANDEEL’s real reply needs the backend.',
     '(نسخة E-2 التجريبية) رسالتك محفوظة في هذه الجلسة فقط؛ رد قنديل الحقيقي يحتاج الخادم.'),
-  shared: t('(E-2 synthetic build) QANDEEL’s real reply in this World needs the backend.',
+  shared: t('(E-2 synthetic build) ANDEEL’s real reply in this World needs the backend.',
     '(نسخة E-2 التجريبية) رد قنديل الحقيقي في هذا العالم يحتاج الخادم.'),
 });
 
 // ── Personal ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-/** 13 topics, two exchanges each (the reader, then QANDEEL), in the order the conversation took them. */
+/** 13 topics, two exchanges each (the reader, then ANDEEL), in the order the conversation took them. */
 const TOPICS: readonly { readonly exchanges: readonly [Bilingual, Bilingual][] }[] = [
   { exchanges: [
     [t("My mother's tests came back and the doctor wants more checks.", 'نتائج تحاليل أمي ظهرت والطبيب يريد فحوصات أكثر.'), t('That sounds worrying. What did the doctor say exactly?', 'هذا مقلق. ماذا قال الطبيب بالضبط؟')],
@@ -118,7 +118,7 @@ const TOPICS: readonly { readonly exchanges: readonly [Bilingual, Bilingual][] }
 
 const EXCHANGES = TOPICS.flatMap((topic) => topic.exchanges);
 const LIVE_HEAD = EXCHANGES.length * 2;
-/** The SP of a topic's first Moment: exchange k holds SP 2k+1 (the reader) and 2k+2 (QANDEEL). */
+/** The SP of a topic's first Moment: exchange k holds SP 2k+1 (the reader) and 2k+2 (ANDEEL). */
 const firstSp = (topic: number) => topic * 4 + 1;
 
 const STEP = 1_000_000;

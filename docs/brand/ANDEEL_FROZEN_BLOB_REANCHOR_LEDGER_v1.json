@@ -1,0 +1,144 @@
+{
+ "record": "ANDEEL FULL IDENTITY MIGRATION-01: frozen files whose pinning contracts were re-anchored (PO addendum C)",
+ "entries": [
+  {
+   "path": "apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts",
+   "historicalPath": "apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts",
+   "historicalBlob": "7593ff28c64b0346c71aa1ec13f3c21eb3fbc2e7",
+   "blob": "2bee7a1553f9e4fa14b24de4e341fe55c95367fb",
+   "contracts": [
+    "database/tests/shared-standing-context-consent-commands-v1.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts",
+   "historicalPath": "apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts",
+   "historicalBlob": "de2633d269552959bfa6666243e15be9ef80ae1c",
+   "blob": "7de1d763e0fcd2eca09af244e410377b3a424fc2",
+   "contracts": [
+    "database/tests/shared-standing-context-consent-commands-v1.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/connected-worlds/kernel/principal.types.ts",
+   "historicalPath": "apps/api/src/connected-worlds/kernel/principal.types.ts",
+   "historicalBlob": "654633ad8b7181c5636d2dd4041bdeb6ec1d3892",
+   "blob": "415cf9513af64ad3ebbe346068b2f2524adccd57",
+   "contracts": [
+    "database/tests/shared-human-audience-snapshot-resolution-v1.test.mjs",
+    "database/tests/shared-pre-model-world-state-resolution-v1.test.mjs",
+    "tests/connected-worlds-i03-authority-closure-contract.test.mjs",
+    "tests/shared-delivery-authority-revalidation-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/connected-worlds/kernel/world.types.ts",
+   "historicalPath": "apps/api/src/connected-worlds/kernel/world.types.ts",
+   "historicalBlob": "597c0e8b736300c911fc542a38bf9c99e308c9cc",
+   "blob": "e6f728598107741c8872327676ece27285f7b9cc",
+   "contracts": [
+    "database/tests/shared-human-audience-snapshot-resolution-v1.test.mjs",
+    "database/tests/shared-pre-model-world-state-resolution-v1.test.mjs",
+    "tests/connected-worlds-i03-authority-closure-contract.test.mjs",
+    "tests/shared-delivery-authority-revalidation-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts",
+   "historicalPath": "apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts",
+   "historicalBlob": "6ddcaf4fcfdaa0c1c437cdad374a134e198b922e",
+   "blob": "97d95e6a49c3e1b5166e7ed9105111d59ba2437d",
+   "contracts": [
+    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/conversational-focus/conversation-focus-establishment.service.ts",
+   "historicalPath": "apps/api/src/conversational-focus/conversation-focus-establishment.service.ts",
+   "historicalBlob": "88455500c66585b8d40dd4077e185e669a398a89",
+   "blob": "e608fab4bf30e7d7d3f4214ca3f88828cc784328",
+   "contracts": [
+    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
+    "tests/thread-runtime-integration-readiness-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/observability/instrumentation.ts",
+   "historicalPath": "apps/api/src/observability/instrumentation.ts",
+   "historicalBlob": "b33772b2718e9661801f966c008c45864312ba5d",
+   "blob": "ac67c2b5d82b9f26e1db3179cc6de37acfbebb4a",
+   "contracts": [
+    "tests/prod-sec-01-api-baseline-security-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/thread-establishment/conversation-thread-establishment.service.ts",
+   "historicalPath": "apps/api/src/thread-establishment/conversation-thread-establishment.service.ts",
+   "historicalBlob": "105f5097dc10bcb8e717b2ac1db6aed6618c4015",
+   "blob": "bb509a74c524beb748754f2ae31b2ea70d123105",
+   "contracts": [
+    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts",
+   "historicalPath": "apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts",
+   "historicalBlob": "ba78fa69f4684b5819db1ffeed256c5bee99275d",
+   "blob": "cf97f3f2e7fbf0bb7ed60d884e569b9818696383",
+   "contracts": [
+    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/mobile/src/map/renderer/MapCanvas.tsx",
+   "historicalPath": "apps/mobile/src/map/renderer/MapCanvas.tsx",
+   "historicalBlob": "a82f761fa4eaede3db08c55f25ceb7da7cff595e",
+   "blob": "2fb3e02617776171afdc0c10f1ab2c0086007591",
+   "contracts": [
+    "tests/vport-02-temporal-orientation-p2-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/mobile/src/map/renderer/MapSurface.tsx",
+   "historicalPath": "apps/mobile/src/map/renderer/MapSurface.tsx",
+   "historicalBlob": "852ac1e21c4b3b192eaee97aaee10fba334ee59f",
+   "blob": "59a61bb375377c668e4668002ab2be2b4ce070a7",
+   "contracts": [
+    "tests/vport-02-temporal-orientation-p2-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "apps/mobile/src/temporal/live-head-sync.ts",
+   "historicalPath": "apps/mobile/src/temporal/live-head-sync.ts",
+   "historicalBlob": "77ec84982d9202c81152907ac6844af1d3e18883",
+   "blob": "98b3b64833dc82e72fb7e097c3493861cf6c5f9e",
+   "contracts": [
+    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+    "tests/historical-projection-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "packages/runtime/package.json",
+   "historicalPath": "packages/runtime/package.json",
+   "historicalBlob": "932b837629f23b5cb765eda196fb659418d07916",
+   "blob": "600f904aca716e4d70c3f14eb07d840f67254631",
+   "contracts": [
+    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
+    "tests/thread-runtime-integration-readiness-contract.test.mjs"
+   ]
+  },
+  {
+   "path": "packages/runtime/src/index.d.ts",
+   "historicalPath": "packages/runtime/src/index.d.ts",
+   "historicalBlob": "cc49d7a96acb3ace15f0ef1e9f357d6a5600804c",
+   "blob": "36560a44f33557edee8635e2782aa36077b1a550",
+   "contracts": [
+    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
+    "tests/thread-runtime-integration-readiness-contract.test.mjs"
+   ]
+  }
+ ]
+}

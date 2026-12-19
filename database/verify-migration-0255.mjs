@@ -11,9 +11,9 @@
 //       an exclusion bars exactly that Reading - reading_barred_v1, barred_ids_v1, the READING read filter (every reply door,
 //       retrieval and the owner's view read through them) - while a stated one and an ordinary one stay; the review
 //       reader no longer offers it; a repeat is a no-op
-//   T1  THREAD_NAME: the review reader returns QANDEEL's name and the PERSON's units of the establishing conversation (not
-//       QANDEEL's); recording the exclusion removes the name from the current-names relation and from the reply's topic
-//       names (the topic itself stays in force and unnamed by QANDEEL); another topic keeps its name
+//   T1  THREAD_NAME: the review reader returns ANDEEL's name and the PERSON's units of the establishing conversation (not
+//       ANDEEL's); recording the exclusion removes the name from the current-names relation and from the reply's topic
+//       names (the topic itself stays in force and unnamed by ANDEEL); another topic keeps its name
 //   D1  DEFAULT-DENY: another person's ids and unknown ids are skipped (nothing recorded, nothing revealed); invalid input
 //       refused; an unknown category refused by the table; no application role other than service_role executes them
 //   N1  NEGATIVE CONTROL (the Reading bar): reading_barred_v1 without 0255's marked line -> the excluded Reading is no longer
@@ -92,7 +92,7 @@ async function reading(u, statement, supporting, { assumptions = [], contradicti
   [id, u, statement, supporting.map((m) => `memory:${m}`), contradicting.map((m) => `memory:${m}`), assumptions]));
   return id;
 }
-/** A topic QANDEEL named, established in one conversation holding the given units ([role, text] in order). */
+/** A topic ANDEEL named, established in one conversation holding the given units ([role, text] in order). */
 async function topic(u, name, units) {
   const [id, s, focus, handle, turn, batch] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const unitIds = units.map(() => randomUUID());
@@ -191,14 +191,14 @@ async function names(report, w) {
     const page = await review(w.u, 'THREAD_NAME');
     const byId = Object.fromEntries(page.map((r) => [r.subject_id, r]));
     assert.deepEqual(byId[w.sensitiveTopic], { subject_id: w.sensitiveTopic, formed_texts: ['synthetic name: depression at work'],
-      person_words: ['work wears me out', 'every evening I am exhausted'] }, 'QANDEEL\'s name and the PERSON\'s units, in order (never QANDEEL\'s)');
+      person_words: ['work wears me out', 'every evening I am exhausted'] }, 'ANDEEL\'s name and the PERSON\'s units, in order (never ANDEEL\'s)');
     assert.equal(await currentName(w.u, w.sensitiveTopic), 'synthetic name: depression at work');
     assert.deepEqual(await exclude(w.u, [{ kind: 'THREAD_NAME', id: w.sensitiveTopic, categories: ['HEALTH'] }]), [`THREAD_NAME:${w.sensitiveTopic}`]);
     assert.equal(await currentName(w.u, w.sensitiveTopic), null, 'the current-names relation');
     assert.equal(await currentName(w.u, w.plainTopic), 'synthetic name: the job search', 'another topic keeps its name');
     const topics = await topicNames(w.u);
     assert.ok(w.sensitiveTopic in topics, 'the topic itself stays in force');
-    assert.equal(topics[w.sensitiveTopic], null, 'the reply\'s topic names: QANDEEL\'s name is not read');
+    assert.equal(topics[w.sensitiveTopic], null, 'the reply\'s topic names: ANDEEL\'s name is not read');
     assert.equal(topics[w.plainTopic], 'synthetic name: the job search');
     assert.ok(!(await review(w.u, 'THREAD_NAME')).some((r) => r.subject_id === w.sensitiveTopic), 'not offered for review again');
   });

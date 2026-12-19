@@ -143,7 +143,7 @@ async function verifyPosture(report) {
       for (const name of await rt.inputParameters(fn)) assert.doesNotMatch(name, /user|owner|actor|counterpart|recipient|audience|viewer/iu, `A01 ${fn} takes no human`);
       const src = p.prosrc.replace(/--[^\n]*/gu, '');
       assert.match(src, /v_user uuid := \(SELECT auth\.uid\(\)\);/u, `A01 ${fn}: the human is auth.uid()`);
-      assert.doesNotMatch(src, /public\.users|EXECUTE\s|qandeel_|activity|push_|personal_context|memory/iu, `A01 ${fn} reaches nothing beyond its boundary`);
+      assert.doesNotMatch(src, /public\.users|EXECUTE\s|andeel_|activity|push_|personal_context|memory/iu, `A01 ${fn} reaches nothing beyond its boundary`);
     }
   });
 

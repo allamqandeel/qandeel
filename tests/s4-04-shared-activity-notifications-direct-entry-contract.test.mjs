@@ -109,7 +109,7 @@ test('4 — Direct Entry: SHARED_WORLD opens on a CURRENT entry verdict only; Re
   assert.match(composition, /runtime\.sharedWorld\.openWorld\(destination\.worldId\);/u, 'the existing Shared controller — no second navigator');
   assert.match(composition, /if \(worldId !== null\) enter\(\{ kind: 'SHARED_WORLD', worldId \}\);/u, 'a link enters through the same Direct Entry');
   const link = code(`${MOBILE}/shared-world/shared-link.ts`);
-  assert.match(link, /const SHARED_WORLD_LINK = \/\^qandeel:\\\/\\\/shared\\\/world\\\/\(\[0-9A-Fa-f-\]\{36\}\)\$\/u;/u, 'one strict form');
+  assert.match(link, /const SHARED_WORLD_LINK = \/\^andeel:\\\/\\\/shared\\\/world\\\/\(\[0-9A-Fa-f-\]\{36\}\)\$\/u;/u, 'one strict form');
   const runtime = code(`${MOBILE}/integration/runtime/integration-runtime.ts`);
   assert.match(runtime, /if \(state\.kind === 'SIGNED_OUT' \|\| state\.kind === 'ERROR'\) sharedLinks\.drop\(\);/u, 'never held across accounts');
   assert.match(runtime, /if \(worldId !== null && !disposed && kind !== 'SIGNED_OUT' && kind !== 'ERROR'\) sharedLinks\.put\(worldId\);/u);

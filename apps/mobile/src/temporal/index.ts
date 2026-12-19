@@ -20,7 +20,7 @@ export type {
   LiveFocusWireValue,
   SessionTemporalSnapshot,
   SessionTemporalSnapshotV2,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 export type { CommittedUnitsResponse, LiveFocusEventsResponse, WireDecode, WireRejectionReason } from './temporal-wire';
 export {

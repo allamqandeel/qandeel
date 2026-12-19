@@ -13,7 +13,7 @@ import { conversationCatalogCopy } from './catalog/copy';
 import { Control, MIN_TARGET } from './visual/Control';
 import { usePalette } from './visual/theme';
 
-export const CONVERSATIONS_ENTRY_TEST_ID = 'qandeel-conversations-entry';
+export const CONVERSATIONS_ENTRY_TEST_ID = 'andeel-conversations-entry';
 
 export interface ConversationsEntryProps {
   readonly language: ChromeLanguage;

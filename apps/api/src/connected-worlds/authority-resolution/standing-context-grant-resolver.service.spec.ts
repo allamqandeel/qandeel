@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { HumanPrincipal } from '../kernel/principal.types';
-import { QANDEEL_SYSTEM_ACTOR } from '../kernel/principal.types';
+import { ANDEEL_SYSTEM_ACTOR } from '../kernel/principal.types';
 import type { SharedWorldId } from '../kernel/world.types';
 import type { SharedWorldBirthRequest } from '../kernel/shared-world.types';
 import { attemptSharedWorldBirth } from '../kernel/world-invariants';
@@ -207,7 +207,7 @@ describe('StandingContextGrantResolverService', () => {
       for (const worldId of ['', '   ', 'shared-world-a', 'PUBLIC_WORLD', 'MATCHING', '10000000-0000-4000-8000-00000000000g']) {
         expect(await service.resolveCurrent(worldId as SharedWorldId, MOHAMED)).toEqual({ state: 'UNRESOLVED', failure: 'CONTRADICTORY_CANONICAL_STATE' });
       }
-      for (const grantor of [human(''), human('human-mohamed'), QANDEEL_SYSTEM_ACTOR, { kind: 'HUMAN' }, null, 'human-mohamed']) {
+      for (const grantor of [human(''), human('human-mohamed'), ANDEEL_SYSTEM_ACTOR, { kind: 'HUMAN' }, null, 'human-mohamed']) {
         expect(await service.resolveCurrent(WORLD, grantor as never)).toEqual({ state: 'UNRESOLVED', failure: 'CONTRADICTORY_CANONICAL_STATE' });
       }
       expect(fetch).not.toHaveBeenCalled();

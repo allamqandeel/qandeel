@@ -46,7 +46,7 @@ export const SUBSTITUTIONS = [
     edits: [[
       "                                                 'confidenceBand', lower(vs.asr_confidence_band)))\n",
       "                                                 'confidenceBand', lower(vs.asr_confidence_band),\n"
-      + `                                                 -- ${TAG}, CA-05-02): what of QANDEEL's spoken reply was heard.\n`
+      + `                                                 -- ${TAG}, CA-05-02): what of ANDEEL's spoken reply was heard.\n`
       + "                                                 'deliveryState', lower(vs.delivery_state)))\n",
     ]],
   },

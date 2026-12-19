@@ -19,7 +19,7 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { isAppearancePreference, type AppearancePreference, type AppearancePreferenceStore } from './appearance-authority';
 
 /** Its OWN database file — neither the auth store's nor the recovery store's. */
-export const APPEARANCE_DATABASE_NAME = 'qandeel-appearance.db';
+export const APPEARANCE_DATABASE_NAME = 'andeel-appearance.db';
 
 /** The key prefix. The owner's identity locator follows it, so each identity is its own namespace. */
 export const APPEARANCE_KEY_PREFIX = 'qandeel.appearance.v1:';

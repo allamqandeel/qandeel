@@ -18,14 +18,14 @@ import { PublicFieldService } from './public-field.service';
  *   POST /public/compose/topics/:experienceId/section            change its section — never its place { commandId, section }
  *
  *
- * S8A-05 CP2 — «انشر من قنديل» / Publish from QANDEEL (migration 0180): the draft's source, by reference only.
+ * S8A-05 CP2 — «انشر من قنديل» / Publish from ANDEEL (migration 0180): the draft's source, by reference only.
  *
  *   GET  /public/compose/drafts/:draftId/source                  the draft's source as its author chose it
  *   PUT  /public/compose/drafts/:draftId/source/conversation     { expectedRevision, sessionId, firstPosition, lastPosition,
- *                                                                includeQandeelReplies, excludedMessagePositions,
+ *                                                                includeAndeelReplies, excludedMessagePositions,
  *                                                                emphasizedMessagePositions } — positions only, never a text
  *   POST /public/compose/drafts/:draftId/source/clear            { expectedRevision }
- *   POST /public/compose/drafts/:draftId/source/acknowledge      { revision } — the one acknowledgement QANDEEL material needs
+ *   POST /public/compose/drafts/:draftId/source/acknowledge      { revision } — the one acknowledgement ANDEEL material needs
  *   GET  /public/compose/drafts/:draftId/items?page=N            one page of 50 of exactly what the topic would contain
  *   GET  /public/compose/topics/:experienceId/items?page=N       a reader's page of 50 of a served topic's content — a viewer
  *                                                                read, admitted by the database exactly as the field's panel

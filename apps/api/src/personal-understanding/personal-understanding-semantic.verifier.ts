@@ -175,7 +175,7 @@ export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: Sem
 function groundingText(basis: string, evidence: string | null, span: string, context: SemanticContext): string | undefined {
   if (basis === 'IN_SPAN') return span;
   if (basis === 'IN_MESSAGE') return clean(context.message);
-  // Only the USER's own recent words ground a person; QANDEEL's replies never do.
+  // Only the USER's own recent words ground a person; ANDEEL's replies never do.
   if (basis === 'CONVERSATION') return context.recentTurns.filter((t) => t.role === 'USER').map((t) => t.content).join('\n') + '\n' + clean(context.message);
   if (basis === 'KNOWN_MEMORY') {
     const item = typeof evidence === 'string' ? context.known.find((k) => k.handle === evidence) : undefined;

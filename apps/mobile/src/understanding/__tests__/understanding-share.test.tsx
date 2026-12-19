@@ -60,30 +60,30 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — sharing a «فهم قن�
   it('hands the opaque ref at the exact revision shown, once', async () => {
     const onShare = jest.fn(async () => 'OPENED' as const);
     const view = await surface(language, item(), onShare);
-    const entry = view.getByTestId('qandeel-understanding-share-entry');
+    const entry = view.getByTestId('andeel-understanding-share-entry');
     expect(entry.props.accessibilityLabel).toBe(words.shareEntry);
     await fireEvent.press(entry);
     await flush();
     expect(onShare).toHaveBeenCalledTimes(1);
     expect(onShare).toHaveBeenCalledWith(REF, REV);
-    expect(view.queryByTestId('qandeel-understanding-share-changed')).toBeNull();
+    expect(view.queryByTestId('andeel-understanding-share-changed')).toBeNull();
   });
 
   it('a changed item asks to open it again; a failure says it did not work', async () => {
     const answers: UnderstandingShareResult[] = ['CHANGED', 'FAILED'];
     const view = await surface(language, item(), async () => answers.shift()!);
-    await fireEvent.press(view.getByTestId('qandeel-understanding-share-entry'));
+    await fireEvent.press(view.getByTestId('andeel-understanding-share-entry'));
     await flush();
-    expect(view.getByTestId('qandeel-understanding-share-changed').props.children).toBe(words.understandingChanged);
-    await fireEvent.press(view.getByTestId('qandeel-understanding-share-entry'));
+    expect(view.getByTestId('andeel-understanding-share-changed').props.children).toBe(words.understandingChanged);
+    await fireEvent.press(view.getByTestId('andeel-understanding-share-entry'));
     await flush();
-    expect(view.getByTestId('qandeel-understanding-share-failed').props.children).toBe(publicComposeCopy(language).actionUnavailable);
+    expect(view.getByTestId('andeel-understanding-share-failed').props.children).toBe(publicComposeCopy(language).actionUnavailable);
   });
 
   it('is not offered under review, while the summary is withheld, or without the composition’s handler', async () => {
     const share = async () => 'OPENED' as const;
-    expect((await surface(language, item({ underReview: true }), share)).queryByTestId('qandeel-understanding-share-entry')).toBeNull();
-    expect((await surface(language, item({ summary: null, evidenceChange: 'REVIEW_PENDING' }), share)).queryByTestId('qandeel-understanding-share-entry')).toBeNull();
-    expect((await surface(language, item())).queryByTestId('qandeel-understanding-share-entry')).toBeNull();
+    expect((await surface(language, item({ underReview: true }), share)).queryByTestId('andeel-understanding-share-entry')).toBeNull();
+    expect((await surface(language, item({ summary: null, evidenceChange: 'REVIEW_PENDING' }), share)).queryByTestId('andeel-understanding-share-entry')).toBeNull();
+    expect((await surface(language, item())).queryByTestId('andeel-understanding-share-entry')).toBeNull();
   });
 });

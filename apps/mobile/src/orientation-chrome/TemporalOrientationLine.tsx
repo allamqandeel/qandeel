@@ -27,7 +27,7 @@ import { temporalLineModel } from './model';
 import { temporalLineSentence } from './product-copy';
 import type { ChromeLanguage, TemporalPreviewSource } from './types';
 
-export const TEMPORAL_ORIENTATION_LINE_TEST_ID = 'qandeel-temporal-orientation-line';
+export const TEMPORAL_ORIENTATION_LINE_TEST_ID = 'andeel-temporal-orientation-line';
 
 export interface TemporalOrientationLineProps {
   readonly store: CanonicalStore;

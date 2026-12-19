@@ -197,13 +197,13 @@ const hypothesisItem = (statement: string): HypothesisReasoningItem => ({
 });
 
 const hypothesisContext = (statements: ReadonlyArray<string>): HypothesisReasoningContext => ({
-  contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
+  contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
   candidateHypothesisCount: statements.length, includedHypothesisCount: statements.length, truncated: false,
   hypotheses: statements.map((statement) => hypothesisItem(statement)),
 });
 
 const recommendationContext: RecommendationGroundingContext = {
-  contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
+  contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
   currentVersionConfidenceCoverage: 'PARTIAL',
   actionableMissingInformationCodes: ['NO_ELIGIBLE_EVIDENCE', 'UNVERIFIED_ASSUMPTIONS'],
   unverifiedAssumptionsPresent: true, contradictingEvidencePresent: true, sourceTruncated: false,
@@ -220,7 +220,7 @@ const oversizedHypothesisContext = hypothesisContext(
 // never merely over today's canonical objective text.
 // ---------------------------------------------------------------------------
 const questionContext: QuestionContextV1 = {
-  contractVersion: 1, source: 'QANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
+  contractVersion: 1, source: 'ANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
   informationObjective: 'Ask the user to confirm, reject, or clarify one important unresolved assumption in the current topic.',
 };
 const oversizedQuestionContext: QuestionContextV1 = {

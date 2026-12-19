@@ -91,7 +91,7 @@ import process from 'node:process';
 export const FINGERPRINT_SCHEMA_VERSION = 2;
 
 /** The domain separator. Present so a bare digest of this shape cannot be mistaken for another one. */
-export const FINGERPRINT_DOMAIN = 'qandeel.native-build-fingerprint';
+export const FINGERPRINT_DOMAIN = 'andeel.native-build-fingerprint';
 
 /** Path prefixes whose contents are proven unable to reach a built native artifact. */
 export const EXCLUDED_PREFIXES = Object.freeze([

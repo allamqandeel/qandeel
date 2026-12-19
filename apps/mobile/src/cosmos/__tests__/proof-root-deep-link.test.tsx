@@ -2,7 +2,7 @@
 //
 // Regression for the deep-link cold-start loop found on the HONOR (2026-11-15): the link effect depended on `follow`,
 // `follow` changed with every owner, so each new owner re-ran the effect, read the launch URL again and switched world
-// again — a process started by `qandeel-cosmos-proof://world/<w>` never left "Reading…". This test cold-starts the
+// again — a process started by `andeel-cosmos-proof://world/<w>` never left "Reading…". This test cold-starts the
 // root through such a URL and proves: the world is entered once; later settles create no further owner; later `url`
 // events, tab presses, language and step links keep working; and owner creation stays exactly one per act that
 // changes (world, language, visit). The same stand-ins as proof-root.test.tsx (Skia declarative, both runtimes one).
@@ -72,7 +72,7 @@ beforeAll(() => {
 });
 
 const copy = COSMOS_COPY.en;
-const SCHEME = 'qandeel-cosmos-proof://';
+const SCHEME = 'andeel-cosmos-proof://';
 let view: RenderResult | null = null;
 let urlHandler: ((event: { url: string }) => void) | null = null;
 const settle = async () => { await act(async () => { await settleLong(); }); };

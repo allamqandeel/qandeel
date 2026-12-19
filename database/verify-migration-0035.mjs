@@ -78,7 +78,7 @@ const ITEMS = `SELECT * FROM ${ITEMS_TABLE} WHERE execution_id=$1 ORDER BY ordin
 const HYPOTHESIS = 'SELECT * FROM public.hypotheses WHERE id=$1';
 // S8A-03 CP2 re-anchor (2026-10-23): migration 0171 registers the fourth provider effect UNDERSTANDING_CAPTURE_PROVIDER (QIR-005 v2).
 const EFFECT_KEYS = ['MEMORY_WRITE', 'INTENT_PROVIDER', 'CANDIDATE_PROVIDER', 'ASSOCIATION_PROVIDER', 'HYPOTHESIS_UPDATE_BATCH', 'HYPOTHESIS_PERSISTENCE', 'CONFIDENCE_BATCH', 'HIM_BRAIN_CONTEXT_MATERIALIZATION', 'UNDERSTANDING_CAPTURE_PROVIDER'];
-const FAULT_SETTING = 'qandeel.confidence_fault_target';
+const FAULT_SETTING = 'andeel.confidence_fault_target';
 
 const userId = randomUUID();
 const otherUserId = randomUUID();

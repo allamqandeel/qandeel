@@ -1,7 +1,7 @@
 /**
  * S8B-07 CP2-A.1 correction round — "REPLAY UI FINAL CORRECTION" (Product Owner, 2026-11-28): the Replay's ONE timeline.
  *
- * A familiar media-player line, in QANDEEL's own ink, for the whole selected Replay and nothing else:
+ * A familiar media-player line, in ANDEEL's own ink, for the whole selected Replay and nothing else:
  *
  *   the control  P2's own play / pause (the caller's, through the generated glyphs): the ONE Play / Pause of the Replay
  *   the track    a beginning and an end (the thumb's radius in from each edge); the elapsed part in the primary ink, the
@@ -26,7 +26,7 @@ import { MIN_TARGET, readerDirection, readerSide, typeStyle, usePalette } from '
 import type { ChromeLanguage } from '../orientation-chrome';
 import { replayListSeparator } from './copy';
 
-export const REPLAY_TIMELINE_TEST_ID = 'qandeel-replay-timeline';
+export const REPLAY_TIMELINE_TEST_ID = 'andeel-replay-timeline';
 /** The thumb's radius at rest; the track's beginning and end lie this far in from the line's edges. */
 export const REPLAY_TIMELINE_INSET = 8;
 const THUMB = 12;
@@ -170,7 +170,7 @@ export function ReplayTimelineBar({ language, control, totalMs, positionMs, mark
   );
 
   return (
-    <View testID="qandeel-replay-transport" accessibilityLanguage={language}>
+    <View testID="andeel-replay-transport" accessibilityLanguage={language}>
       <View style={{ flexDirection: rowDirection, alignItems: 'center', columnGap: 4, minHeight: MIN_TARGET }}>
         {control}
         {seekable ? <GestureDetector gesture={gesture}>{line}</GestureDetector> : line}

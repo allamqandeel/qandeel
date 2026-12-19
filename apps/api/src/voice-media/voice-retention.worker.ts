@@ -75,6 +75,6 @@ export class VoiceRetentionWorker implements OnModuleInit, OnModuleDestroy {
 
 /** The voice workers run in the API process, like the media erasure worker: never under tests, never unconfigured. */
 export function voiceWorkersEnabled(): boolean {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.QANDEEL_MEDIA_S3_ENDPOINT
-    && process.env.QANDEEL_MEDIA_S3_BUCKET) && process.env.NODE_ENV !== 'test';
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.ANDEEL_MEDIA_S3_ENDPOINT
+    && process.env.ANDEEL_MEDIA_S3_BUCKET) && process.env.NODE_ENV !== 'test';
 }

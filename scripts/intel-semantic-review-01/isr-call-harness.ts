@@ -12,7 +12,7 @@
 // VoiceMediaService (their RPCs served by the PostgREST emulator from the real database functions), whose speech sink is
 // the real LiveCallTurnEngine over the real CallTurnRepository (durable commits, Safety, barge-in, closes). What stands in:
 //   - the recognizer: FakeCallRecognizer (the script's lines are the finals; word confidences synthetic);
-//   - QANDEEL's reply: a fake LiveCallConversation (fixed synthetic pieces, Safety ALLOW) - no reply generation, no provider;
+//   - ANDEEL's reply: a fake LiveCallConversation (fixed synthetic pieces, Safety ALLOW) - no reply generation, no provider;
 //   - the synthesis route: FakeCallSynthesis; the object store: the in-memory store (segment bytes are not kept);
 //   - the socket: a fake transport; the access token: synthetic (authentication is not exercised).
 // ISR-01 ARC 1 Final Corrective Round (B-6.7): the call's ANALYSIS WORKER runs too, in process, as the worker host composes
@@ -26,7 +26,7 @@
 //
 // After each scenario it RECONCILES the script against what is durable and reports every MISMATCH CLASS it finds:
 //   M-TURNS       the person's committed turns differ from the script's spoken lines (count, order, text)
-//   M-REPLIES     an answered turn has no closed QANDEEL turn, or an interrupted one is not recorded as interrupted
+//   M-REPLIES     an answered turn has no closed ANDEEL turn, or an interrupted one is not recorded as interrupted
 //   M-CALL        the call record (state, end reason, connection epoch) is not what the scenario did
 //   M-RECORDING   the call has no LIVE_CALL recording, or its user track has no stored segment
 //   M-EPISODE     the call is not exactly one episode (0240) of its turns
@@ -108,7 +108,7 @@ interface Scenario { id: string; title: string; steps: Step[]; hold?: string }
 const L = (n: number) => `سطر اصطناعي رقم ${n}`;
 export const SCENARIOS: Scenario[] = [
   { id: 'C1', title: 'control: three plain turns', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'SAY', text: L(2) }, { kind: 'SAY', text: L(3) }] },
-  { id: 'C2', title: 'interruption / barge-in during QANDEEL\'s reply', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'BARGE_IN', text: L(2) }, { kind: 'SAY', text: L(3) }] },
+  { id: 'C2', title: 'interruption / barge-in during ANDEEL\'s reply', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'BARGE_IN', text: L(2) }, { kind: 'SAY', text: L(3) }] },
   { id: 'C3', title: 'reconnect mid-call (a lost connection, the same call resumed)', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'RECONNECT' }, { kind: 'SAY', text: L(2) }] },
   { id: 'C4', title: 'consent withdrawn mid-call', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'WITHDRAW' }, { kind: 'SAY', text: L(2) }] },
   { id: 'C5', title: 'pause mid-call, then resume', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'PAUSE' }, { kind: 'SAY', text: L(2) }, { kind: 'RESUME' }, { kind: 'SAY', text: L(3) }] },
@@ -343,7 +343,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     const bargedNext = scenario.steps[stepIndex + 1]?.kind === 'BARGE_IN';
     if (step.kind === 'SAY' || step.kind === 'BARGE_IN') {
       if (step.kind === 'BARGE_IN') {
-        // QANDEEL is speaking (the previous turn's reply has begun): the person talks over it.
+        // ANDEEL is speaking (the previous turn's reply has begun): the person talks over it.
         const index = replied.at(-1) ?? 0;
         await until('a reply is under way', async () => { if (live.transport.reply.some((f) => f.callTurnIndex === index)) return true; await send(quiet(40)); return false; });
         live.connection.onText(JSON.stringify({ type: 'BARGE_IN', msgId: (msgId += 1), callTurnIndex: index, captureMs }));
@@ -410,7 +410,7 @@ async function reconcile(emu: PostgrestEmulator, run: Json): Promise<Json> {
   // M-REPLIES
   const exchanges = await emu.owner(`SELECT call_turn_index, delivery_state, close_reason, barge_in_capture_ms FROM voice_private.call_exchanges
      WHERE call_id = $1 ORDER BY call_turn_index`, [run.callId]);
-  if (assistants.length < run.replied.length) add('M-REPLIES', { answered: run.replied.length, closedQandeelTurns: assistants.length });
+  if (assistants.length < run.replied.length) add('M-REPLIES', { answered: run.replied.length, closedAndeelTurns: assistants.length });
   const interruptedDurable = exchanges.filter((e: Json) => e.delivery_state === 'INTERRUPTED' || e.barge_in_capture_ms !== null).length;
   if (run.interrupted > 0 && interruptedDurable < run.interrupted) add('M-REPLIES', { bargeIns: run.interrupted, interruptedDurable });
   // M-CALL
@@ -501,7 +501,7 @@ async function reconcile(emu: PostgrestEmulator, run: Json): Promise<Json> {
     if (usable.length > 0) add('M-FORGET', { forgottenStillUsable: 1 });
   }
   return {
-    counts: { said: run.said.length, durableUserTurns: users.length, durableQandeelTurns: assistants.length, replied: run.replied.length, bargeIns: run.interrupted,
+    counts: { said: run.said.length, durableUserTurns: users.length, durableAndeelTurns: assistants.length, replied: run.replied.length, bargeIns: run.interrupted,
       interruptedDurable, reconnects: run.reconnects, recordings: recordings.length, recordingObjects: recordings[0]?.objects ?? 0, episodes: episodes.length,
       hearingMaps: maps.length, evidenceItems: items, analysisQueue: queue.length, analysisKicks: run.kicks, units: unitIds.length,
       analysisComplete: states.length - unsettled.length, workerClaims: run.worker.items.length, providerCalls, owedRecords: owed.length },

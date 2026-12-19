@@ -60,11 +60,11 @@ export interface DeepSeekEvaluationLedgerOptions { readonly diagnosticDeepMaxOut
 export async function openDeepSeekEvaluationLedger(
   environment: NodeJS.ProcessEnv, options: DeepSeekEvaluationLedgerOptions = {},
 ): Promise<DeepSeekEvaluationLedger> {
-  const port = Number(required(environment, 'QANDEEL_EVAL_LEDGER_DB_PORT'));
-  const database = required(environment, 'QANDEEL_EVAL_LEDGER_DB_NAME');
-  const dataDirectory = required(environment, 'QANDEEL_EVAL_LEDGER_DB_DATA_DIR');
+  const port = Number(required(environment, 'ANDEEL_EVAL_LEDGER_DB_PORT'));
+  const database = required(environment, 'ANDEEL_EVAL_LEDGER_DB_NAME');
+  const dataDirectory = required(environment, 'ANDEEL_EVAL_LEDGER_DB_DATA_DIR');
   const client = new Client({
-    host: '127.0.0.1', port, database, user: 'postgres', password: required(environment, 'QANDEEL_EVAL_LEDGER_DB_PASSWORD'), connectionTimeoutMillis: 10_000,
+    host: '127.0.0.1', port, database, user: 'postgres', password: required(environment, 'ANDEEL_EVAL_LEDGER_DB_PASSWORD'), connectionTimeoutMillis: 10_000,
   });
   await client.connect();
   // Positive identity proof before anything is written: loopback, our port, our database and data directory, PostgreSQL 17.

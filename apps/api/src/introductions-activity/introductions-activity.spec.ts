@@ -188,7 +188,7 @@ describe('S6-07 CP3 — Native Push for Introductions: revalidated, L0, never a 
 
   it('entered: «إشعار جديد» on the neutral channel, nothing else — even with the reader\'s ceiling raised to L2', () => {
     const decision = decideDispatch(claim({ introductionsEntered: true }), NOW);
-    expect(decision).toMatchObject({ kind: 'SEND', level: 'L0', message: { title: null, body: 'إشعار جديد', androidChannel: 'qandeel' } });
+    expect(decision).toMatchObject({ kind: 'SEND', level: 'L0', message: { title: null, body: 'إشعار جديد', androidChannel: 'andeel' } });
     expect(JSON.stringify(decision)).not.toContain(LOCK_SCREEN_COPY.generic.INTRODUCTIONS.ar);
   });
 

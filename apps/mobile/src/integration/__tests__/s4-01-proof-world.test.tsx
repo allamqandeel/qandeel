@@ -35,7 +35,7 @@ import { createInertVoiceNoteDevice } from '../../voice-note';
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
@@ -97,11 +97,11 @@ describe('S4-01 proof world — a signed-in reader', () => {
 
   it('draws Account & Identity with the Shared ID row, and the row opens the reader\'s Shared ID', async () => {
     const view = await proofApp();
-    await press(view, 'qandeel-settings-entry');
-    const account = within(view.getByTestId('qandeel-settings-group-account'));
-    expect(account.getByTestId('qandeel-shared-id-row')).toBeTruthy();
-    await press(view, 'qandeel-shared-id-row');
-    expect(view.getByTestId('qandeel-shared-id-value').props.children).toContain(S401_PROOF_SHARED_IDS[0]);
+    await press(view, 'andeel-settings-entry');
+    const account = within(view.getByTestId('andeel-settings-group-account'));
+    expect(account.getByTestId('andeel-shared-id-row')).toBeTruthy();
+    await press(view, 'andeel-shared-id-row');
+    expect(view.getByTestId('andeel-shared-id-value').props.children).toContain(S401_PROOF_SHARED_IDS[0]);
   });
 });
 
@@ -151,42 +151,42 @@ describe('S4-01 proof world — the pre-authority seam is held, never timed', ()
     const world = createS401ProofWorld(deviceProductLanguage());
     world.seed();
     const view = await proofApp(world);
-    await press(view, 'qandeel-switcher-shared_world');
-    await press(view, `qandeel-shared-world-${SEEDED}`);
-    expect(view.getByTestId('qandeel-shared-transition')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-welcome')).toBeNull();
-    expect(view.queryByTestId('qandeel-shared-members')).toBeNull();
+    await press(view, 'andeel-switcher-shared_world');
+    await press(view, `andeel-shared-world-${SEEDED}`);
+    expect(view.getByTestId('andeel-shared-transition')).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-welcome')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-members')).toBeNull();
     await act(async () => {
       world.allow();
       await settle();
     });
     // SHARED-VIS-01 re-anchor: the World opens on its Living Analysis field; its conversation is one entry away.
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
-    await press(view, 'qandeel-shared-conversation-open');
-    expect(view.getByTestId('qandeel-shared-welcome')).toBeTruthy();
-    expect(view.getByTestId('qandeel-shared-members')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-transition')).toBeNull();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
+    await press(view, 'andeel-shared-conversation-open');
+    expect(view.getByTestId('andeel-shared-welcome')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-members')).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-transition')).toBeNull();
   });
 });
 describe('S4-01 proof world — the malformed Shared ID in its own, fresh invite session (Journey B)', () => {
   it('closes the panel after the sent invite, reopens it empty, holds the typed malformed value, and answers it as malformed', async () => {
     const copy = sharedCopy(deviceProductLanguage());
     const view = await proofApp();
-    await press(view, 'qandeel-switcher-shared_world');
-    await press(view, 'qandeel-shared-create');
-    await fireEvent.changeText(view.getByTestId('qandeel-shared-invite-input'), 'k7qm 4xwd p9tr');
-    await press(view, 'qandeel-shared-invite-send');
-    expect(within(view.getByTestId('qandeel-shared-invite-message')).getByText(copy.invitationSent)).toBeTruthy();
+    await press(view, 'andeel-switcher-shared_world');
+    await press(view, 'andeel-shared-create');
+    await fireEvent.changeText(view.getByTestId('andeel-shared-invite-input'), 'k7qm 4xwd p9tr');
+    await press(view, 'andeel-shared-invite-send');
+    expect(within(view.getByTestId('andeel-shared-invite-message')).getByText(copy.invitationSent)).toBeTruthy();
 
-    await press(view, 'qandeel-shared-invite-cancel');
-    expect(view.queryByTestId('qandeel-shared-invite')).toBeNull();
-    await press(view, 'qandeel-shared-create');
-    expect(view.getByTestId('qandeel-shared-invite-input').props.value).toBe('');
+    await press(view, 'andeel-shared-invite-cancel');
+    expect(view.queryByTestId('andeel-shared-invite')).toBeNull();
+    await press(view, 'andeel-shared-create');
+    expect(view.getByTestId('andeel-shared-invite-input').props.value).toBe('');
     expect(view.queryByText(copy.invitationSent)).toBeNull();
 
-    await fireEvent.changeText(view.getByTestId('qandeel-shared-invite-input'), 'AB');
-    expect(view.getByTestId('qandeel-shared-invite-input').props.value).toBe('AB');
-    await press(view, 'qandeel-shared-invite-send');
-    expect(within(view.getByTestId('qandeel-shared-invite-message')).getByText(copy.invalidSharedId)).toBeTruthy();
+    await fireEvent.changeText(view.getByTestId('andeel-shared-invite-input'), 'AB');
+    expect(view.getByTestId('andeel-shared-invite-input').props.value).toBe('AB');
+    await press(view, 'andeel-shared-invite-send');
+    expect(within(view.getByTestId('andeel-shared-invite-message')).getByText(copy.invalidSharedId)).toBeTruthy();
   });
 });

@@ -56,7 +56,7 @@ import {
 import { PresentationNavigator, TIMELINE_STEP, type PresentationController } from '../../../timeline';
 import { useRailScrub } from './useRailScrub';
 
-export const COSMOS_TIMELINE_RAIL_TEST_ID = 'qandeel-cosmos-timeline-rail';
+export const COSMOS_TIMELINE_RAIL_TEST_ID = 'andeel-cosmos-timeline-rail';
 export const COSMOS_RAIL_SEGMENTS_TEST_ID = `${COSMOS_TIMELINE_RAIL_TEST_ID}:segments`;
 /** One disclosed Moment's segment: `${prefix}${sessionPosition}`. */
 export const COSMOS_RAIL_MOMENT_TEST_ID_PREFIX = `${COSMOS_TIMELINE_RAIL_TEST_ID}:moment:`;

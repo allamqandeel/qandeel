@@ -1,6 +1,6 @@
 {
   "task": "W2-02 — Production Launch Identity",
-  "authority": "I-08B2.5, ratified as the final QANDEEL Brand Authority by P4-C2 §1 (Android adaptive framing 48 dp; no iOS dark / tinted variant in v1)",
+  "authority": "I-08B2.5, ratified as the final ANDEEL Brand Authority by P4-C2 §1 (Android adaptive framing 48 dp; no iOS dark / tinted variant in v1)",
   "rule": "Every file below is a byte-for-byte copy of its canonical I-08B2.5 export. Nothing is re-rendered, resized, re-encoded or re-framed. The canonical package is never edited.",
   "canonicalSource": {
     "path": "docs/design/canonical-artifacts/brand/i-08b2.5/app-icon/APP_ICON_B_DARK_LUMINOUS.svg",

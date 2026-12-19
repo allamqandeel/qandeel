@@ -10,8 +10,8 @@ import type { ApnsEnvironment, PlatformMessage, TransportOutcome } from './push.
  * Credentials come only from the deployment's secret store, by these names (never a value in the repository, a log, an
  * artifact or a client — record §7):
  *
- *   FCM   QANDEEL_FCM_PROJECT_ID, QANDEEL_FCM_CLIENT_EMAIL, QANDEEL_FCM_PRIVATE_KEY   (a Firebase service account)
- *   APNs  QANDEEL_APNS_TEAM_ID, QANDEEL_APNS_KEY_ID, QANDEEL_APNS_PRIVATE_KEY, QANDEEL_APNS_TOPIC   (a .p8 token key)
+ *   FCM   ANDEEL_FCM_PROJECT_ID, ANDEEL_FCM_CLIENT_EMAIL, ANDEEL_FCM_PRIVATE_KEY   (a Firebase service account)
+ *   APNs  ANDEEL_APNS_TEAM_ID, ANDEEL_APNS_KEY_ID, ANDEEL_APNS_PRIVATE_KEY, ANDEEL_APNS_TOPIC   (a .p8 token key)
  *
  * A transport without its credentials answers NOT_CONFIGURED and sends nothing; the intent then waits (it is never
  * recorded as sent, and never as failed delivery).
@@ -31,9 +31,9 @@ const pem = (value: string | undefined) => (value ? value.replace(/\\n/gu, '\n')
 export interface FcmCredentials { readonly projectId: string; readonly clientEmail: string; readonly privateKey: string }
 
 export function fcmCredentialsFrom(env: NodeJS.ProcessEnv = process.env): FcmCredentials | null {
-  const projectId = env.QANDEEL_FCM_PROJECT_ID;
-  const clientEmail = env.QANDEEL_FCM_CLIENT_EMAIL;
-  const privateKey = pem(env.QANDEEL_FCM_PRIVATE_KEY);
+  const projectId = env.ANDEEL_FCM_PROJECT_ID;
+  const clientEmail = env.ANDEEL_FCM_CLIENT_EMAIL;
+  const privateKey = pem(env.ANDEEL_FCM_PRIVATE_KEY);
   return projectId && clientEmail && privateKey ? { projectId, clientEmail, privateKey } : null;
 }
 
@@ -139,10 +139,10 @@ export function classifyFcm(status: number, code: string | null): TransportOutco
 export interface ApnsCredentials { readonly teamId: string; readonly keyId: string; readonly privateKey: string; readonly topic: string }
 
 export function apnsCredentialsFrom(env: NodeJS.ProcessEnv = process.env): ApnsCredentials | null {
-  const teamId = env.QANDEEL_APNS_TEAM_ID;
-  const keyId = env.QANDEEL_APNS_KEY_ID;
-  const privateKey = pem(env.QANDEEL_APNS_PRIVATE_KEY);
-  const topic = env.QANDEEL_APNS_TOPIC;
+  const teamId = env.ANDEEL_APNS_TEAM_ID;
+  const keyId = env.ANDEEL_APNS_KEY_ID;
+  const privateKey = pem(env.ANDEEL_APNS_PRIVATE_KEY);
+  const topic = env.ANDEEL_APNS_TOPIC;
   return teamId && keyId && privateKey && topic ? { teamId, keyId, privateKey, topic } : null;
 }
 

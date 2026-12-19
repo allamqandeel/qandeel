@@ -7,13 +7,13 @@
 # Usage (phone on USB, USB debugging on, the PROOF apk installed):
 #
 #   ./measure-honor.sh <package-id> [serial]
-#   ./measure-honor.sh com.qandeel.mobile.cosmosproof
+#   ./measure-honor.sh com.andeel.mobile.cosmosproof
 #
 # It measures ONLY the given package, and drives it only through that package's own deep links
-# (`qandeel-cosmos-proof://…`, sent with an explicit package). It installs nothing and changes ONE system property, in
+# (`andeel-cosmos-proof://…`, sent with an explicit package). It installs nothing and changes ONE system property, in
 # the optional overdraw step, which it sets back. The Product app is never launched.
 #
-# WHAT IT MEASURES (modelled on docs/e2e/QANDEEL_MAP_CLOSE_01_V3_PRODUCTION_VISUAL_PORT_RECORD_v1.md §9)
+# WHAT IT MEASURES (modelled on docs/e2e/ANDEEL_MAP_CLOSE_01_V3_PRODUCTION_VISUAL_PORT_RECORD_v1.md §9)
 #   1. Cold and warm opening: `am start -W` TotalTime, COLD after force-stop, WARM after Home (6 runs each).
 #   2. Per world (personal, shared, public) × per overdraw mode (full, no-bodies, plates) at FAR:
 #        PAN   three rounds of six 700 ms `input swipe` pans;
@@ -77,7 +77,7 @@ SERIAL="${2:-}"
 if [ -z "$PKG" ]; then echo "usage: $0 <package-id> [serial]" >&2; exit 2; fi
 ADB=(adb)
 [ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
-SCHEME="qandeel-cosmos-proof"
+SCHEME="andeel-cosmos-proof"
 ROUNDS="${ROUNDS:-3}"
 OUT="${OUT:-./cosmos-proof-measure-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$OUT"

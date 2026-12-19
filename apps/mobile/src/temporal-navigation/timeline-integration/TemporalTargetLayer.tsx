@@ -53,14 +53,14 @@ import { temporalTargeting } from '../targeting/disclosed-availability';
 import { commitLiveEdgeIntent } from '../targeting/commit';
 import { useTemporalScrub } from './useTemporalScrub';
 
-export const TEMPORAL_TARGET_LAYER_TEST_ID = 'qandeel-temporal-target-layer';
-export const TEMPORAL_TARGET_STRIP_TEST_ID = 'qandeel-temporal-target-strip';
-export const TEMPORAL_COMMITTED_MARKER_TEST_ID = 'qandeel-temporal-committed-marker';
-export const TEMPORAL_PREVIEW_MARKER_TEST_ID = 'qandeel-temporal-preview-marker';
-export const TEMPORAL_LIVE_EDGE_TEST_ID = 'qandeel-temporal-live-edge';
+export const TEMPORAL_TARGET_LAYER_TEST_ID = 'andeel-temporal-target-layer';
+export const TEMPORAL_TARGET_STRIP_TEST_ID = 'andeel-temporal-target-strip';
+export const TEMPORAL_COMMITTED_MARKER_TEST_ID = 'andeel-temporal-committed-marker';
+export const TEMPORAL_PREVIEW_MARKER_TEST_ID = 'andeel-temporal-preview-marker';
+export const TEMPORAL_LIVE_EDGE_TEST_ID = 'andeel-temporal-live-edge';
 /** VPORT-02: the Temporal Spine (P2 C) on the strip, and the Live terminal where disclosed time ends. */
-export const TEMPORAL_SPINE_TEST_ID = 'qandeel-temporal-spine';
-export const TEMPORAL_LIVE_TERMINAL_TEST_ID = 'qandeel-temporal-live-terminal';
+export const TEMPORAL_SPINE_TEST_ID = 'andeel-temporal-spine';
+export const TEMPORAL_LIVE_TERMINAL_TEST_ID = 'andeel-temporal-live-terminal';
 
 /** Minimum touch target. The strip is the temporal surface, never a presentation control. */
 const STRIP_HEIGHT = 44;

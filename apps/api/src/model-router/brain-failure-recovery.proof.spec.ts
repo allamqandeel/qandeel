@@ -32,7 +32,7 @@ const USAGE = { input_tokens: 40, input_tokens_details: { cached_tokens: 0, cach
 
 const request = (latencyBudgetMs: number, modality: 'TEXT' | 'VOICE' = 'VOICE'): ModelRouterRequest => ({
   task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW',
-  behavioralGuidance: 'You are Qandeel. Keep ordinary conversation concise.',
+  behavioralGuidance: 'You are Andeel. Keep ordinary conversation concise.',
   context: [{ role: 'USER', content: 'كيف حالك؟' }],
   locale: 'ar', modality: modality === 'VOICE' ? 'VOICE' : 'TEXT', latencyBudgetMs,
   costBudget: 'LOW', safetyLevel: 'STANDARD',

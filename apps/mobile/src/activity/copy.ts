@@ -2,7 +2,7 @@
  * A3-01 — the ONE place the words of «النشاط» / Activity, the Attention Strip and Notifications & Activity are written.
  *
  * Authority, per string (no proof copy is silently promoted):
- *   - CANON — frozen by an earlier record: «النشاط» / Activity, «الكل» / All, «من قنديل» / From QANDEEL, the World and
+ *   - CANON — frozen by an earlier record: «النشاط» / Activity, «الكل» / All, «من قنديل» / From ANDEEL, the World and
  *     Introductions names, «الإشعارات والنشاط» / Notifications & Activity, «سماح» / «أقل» / «إيقاف» (Allow / Reduce /
  *     Off), the four Lock Screen labels (P3 §17; the pinned P4-C3 registry `st: CANON`);
  *   - APPROVED — the 72 `p3.*` rows and `activityNew`, ratified by P4-C4 §6–§7, byte-exact from the pinned registry

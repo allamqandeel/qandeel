@@ -90,7 +90,7 @@ function harness(attempts: readonly Attempt[], config: OpenAIModelRouterConfig =
   const router = new OpenAIModelRouter(config, { responses: { create: jest.fn() } }, undefined,
     accountedOpenAIResponsesStream({ responses: { create } }, 'CONVERSATION_REPLY', accounting));
   const request: ModelRouterRequest = {
-    task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Qandeel.',
+    task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Andeel.',
     context: [{ role: 'USER', content: 'مرحبا' }], locale: 'ar', modality: 'TEXT',
     latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs, costBudget: 'LOW', safetyLevel: 'STANDARD',
   };

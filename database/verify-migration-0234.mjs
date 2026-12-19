@@ -30,7 +30,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, voiceConsentV5Applied } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, voiceConsentV5Applied } from './andeel-voice-0188-anchor.mjs';
 import { MIGRATION_0234, SUBSTITUTIONS, substitutedBody, substitutedStatement } from './recovery-01-task-11-0234-substitutions.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
 

@@ -8,7 +8,7 @@ import type { TransientMediaRepository } from './transient-media.repository';
 /**
  * S8B-07 CP1-B (INFRA-07 P-4 as approved, contract §18.2) — the independent Replay watchdog: ONE run, then the process
  * exits. An external scheduler starts it every 60 s as its own deployment (proposed: a Cloud Scheduler-triggered Cloud
- * Run Job in `qandeel-replay`, configured at HOSTED-DEPLOY-01; nothing is created now). It never runs on a call server
+ * Run Job in `andeel-replay`, configured at HOSTED-DEPLOY-01; nothing is created now). It never runs on a call server
  * or on the Replay pool's own instances (the role guard, V-33), so it still works when every pool instance is down.
  *
  * Each run, in order:

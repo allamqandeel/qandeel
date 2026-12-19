@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { capabilityStates, unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates, unknownCapabilityStates } from '../capabilities/andeel-capability-catalogue';
 import type { ReplyIntentsRepository } from './reply-intents.repository';
 import { ReplyIntentsService } from './reply-intents.service';
 

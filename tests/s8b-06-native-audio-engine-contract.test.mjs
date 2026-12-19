@@ -374,8 +374,8 @@ test('gateway (simulated CP2+): REPLY_AUDIO is libopus 24 kHz 20 ms; PLAYOUT kee
 // ------------------------------------------------------------------ 3. CP1 boundaries
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/(^|[^:])\/\/.*$/gmu, '$1');
 const walk = (dir) => readdirSync(join(root, dir), { recursive: true }).map((f) => `${dir}/${String(f).replace(/\\/gu, '/')}`);
-const MODULE = 'apps/mobile/modules/qandeel-voice-call';
-const KOTLIN = `${MODULE}/android/src/main/java/expo/modules/qandeelvoicecall`;
+const MODULE = 'apps/mobile/modules/andeel-voice-call';
+const KOTLIN = `${MODULE}/android/src/main/java/expo/modules/andeelvoicecall`;
 
 test('the one live-call socket lives in src/voice-call; ws:// and the forced cut are the device proof’s alone', () => {
   const mobile = walk('apps/mobile/src').filter((f) => /\.(ts|tsx)$/u.test(f));
@@ -414,7 +414,7 @@ test('the one live-call socket lives in src/voice-call; ws:// and the forced cut
 // module logs nothing, writes no file and opens no network, and its audio rules are unchanged.
 test('the native audio engine: a pinned codec, no call lifecycle in the engine, no logging, and VAD after AEC', () => {
   const config = JSON.parse(read(`${MODULE}/expo-module.config.json`));
-  assert.deepEqual(config.android, { modules: ['expo.modules.qandeelvoicecall.QandeelVoiceCallModule'] });
+  assert.deepEqual(config.android, { modules: ['expo.modules.andeelvoicecall.AndeelVoiceCallModule'] });
   assert.equal(existsSync(join(root, MODULE, 'android/src/main/AndroidManifest.xml')), false, "no module manifest: the service and its permissions are the config plugin's");
   const gradle = read(`${MODULE}/android/build.gradle`);
   assert.match(gradle, /implementation 'io\.github\.jaredmdobson:concentus:1\.0\.2'/u);

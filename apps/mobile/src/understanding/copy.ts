@@ -1,8 +1,8 @@
 /**
- * W3-MEGA-U — the ONE place the «فهم قنديل» / QANDEEL Understanding surface's words are written.
+ * W3-MEGA-U — the ONE place the «فهم قنديل» / ANDEEL Understanding surface's words are written.
  *
  * Frozen or approved, byte-for-byte:
- *   - «فهم قنديل» / QANDEEL Understanding — the surface and its entry (P1 §10; P4-C3 registry `understanding`, CANON);
+ *   - «فهم قنديل» / ANDEEL Understanding — the surface and its entry (P1 §10; P4-C3 registry `understanding`, CANON);
  *   - «واضح» / Clear, «يتشكّل» / Taking shape, «يحتاج سياقًا أكثر» / Needs more to go on and «الثقة: {state}» /
  *     Confidence: {state} (P4-C4 §3 `confClear`, `confForming`, `confMore`, `confName`), and «يوجد تعارض» / Mixed
  *     (P4-C3R, `confMixed`);
@@ -11,9 +11,9 @@
  *   - «رجوع» / Back (P4-C4 `p3.back`) and «إعادة المحاولة» / Try again (VI-01 T03, APPROVED).
  *
  * TASK-APPROVED DELEGATED COPY (W3-MEGA-U §7.6, recorded in the implementation record): the six theme titles, the empty
- * and unavailable sentences, "talk to QANDEEL about this", its failure sentence, the discussion strip and the evolution
+ * and unavailable sentences, "talk to ANDEEL about this", its failure sentence, the discussion strip and the evolution
  * phrases, and (U3) the disagreement act, its two outcomes and the under-review words for P1 §11.4's own concept.
- * Plain, non-diagnostic, in QANDEEL's formal T1 register; none names a new Product concept.
+ * Plain, non-diagnostic, in ANDEEL's formal T1 register; none names a new Product concept.
  *
  * W3-CORR-U EXACT CORRECTIVE COPY (Product Owner, binding): «أوافق عليه الآن» / "I agree with this now" (the resolution
  * act) and «وافقت لاحقًا على هذا الفهم» / "You later agreed with this understanding" (its evolution sentence). A failed
@@ -21,7 +21,7 @@
  *
  * INTEL-TM-01 PRODUCT-OWNER-APPROVED COPY (Implementation Task Contract §6, 2026-10-10): the two evidence-change lines a
  * withheld understanding shows IN PLACE OF its statement. The Arabic is the Product Owner's, byte-for-byte; the English
- * is the WP0R2 natural equivalent, with the product name in its established «QANDEEL» form. Both describe a state, never
+ * is the WP0R2 natural equivalent, with the product name in its established «ANDEEL» form. Both describe a state, never
  * a process in progress, and neither names, quotes or hints at any Memory.
  */
 import type { ChromeLanguage } from '../orientation-chrome';

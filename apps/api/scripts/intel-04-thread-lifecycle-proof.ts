@@ -12,7 +12,7 @@
  *
  *   W  WRITTEN (T1, T2, T3, T5): exchange 1 "السفر ... . الشغل ... ." - its first CU establishes a Thread, its second
  *      starts another focus (ONE departure); exchange 2 has two further departures (the second one is SUSTAINED).
- *   C  CALL (T3, T5): turn 1 establishes the Thread; QANDEEL's reply is cut by turn 2 before a word is heard (its
+ *   C  CALL (T3, T5): turn 1 establishes the Thread; ANDEEL's reply is cut by turn 2 before a word is heard (its
  *      ASSISTANT half has no unit); turn 2 starts another focus; turn 3 two further departures; the worker establishes
  *      every half in order.
  *   P  PARKED RETRY (T5, INTEL04_PHASE=PARK then INTEL04_PHASE=RESUME, the database migrated forward in between): the

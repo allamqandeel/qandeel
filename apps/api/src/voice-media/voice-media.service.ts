@@ -38,7 +38,7 @@ export const VOICE_SEGMENT_LEASE_SECONDS = 30;
 export const VOICE_STORE_OPEN_MS = 15_000;
 export const VOICE_EXPORT_MANIFEST_FORMAT = 'qandeel.personal-data-export.voice.v1';
 /** The stable export file names 0185 derives from each recording's own anchor instant. */
-export const VOICE_EXPORT_FILE_NAME = /^qandeel-voice-(?:note-\d{8}T\d{12}Z(?:-\d+)?\.m4a|call-\d{8}T\d{12}Z(?:-\d+)?-(?:user|qandeel)-\d{6,}\.ogg)$/u;
+export const VOICE_EXPORT_FILE_NAME = /^andeel-voice-(?:note-\d{8}T\d{12}Z(?:-\d+)?\.m4a|call-\d{8}T\d{12}Z(?:-\d+)?-(?:user|andeel)-\d{6,}\.ogg)$/u;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TRACKS = ['NOTE', 'USER', 'QANDEEL'] as const;
@@ -46,7 +46,7 @@ type Track = (typeof TRACKS)[number];
 /**
  * S8B-07 CP1-B, F-1 narrowed (contract §0.3, D-02.3): the owner object route serves a Voice Note's file only. A call's
  * tracks never leave the store as separate files (S8B-01 §10.3); a call is heard only through the Replay pool's one
- * mixed listening file. USER and QANDEEL answer the existing bounded 404 (V-17). Export My Data (PRIV-05) is unchanged.
+ * mixed listening file. USER and ANDEEL answer the existing bounded 404 (V-17). Export My Data (PRIV-05) is unchanged.
  */
 const READABLE_OBJECT_TRACKS: readonly string[] = ['NOTE'];
 

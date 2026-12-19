@@ -195,7 +195,7 @@ describe('M04-15 — the registry and scope firewall', () => {
       }
     }
     expect([...specifiers].sort()).toEqual([
-      '@qandeel/runtime',
+      '@andeel/runtime',
       '@shopify/react-native-skia',
       'react',
       'react-native',

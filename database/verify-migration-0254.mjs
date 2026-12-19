@@ -1,5 +1,5 @@
 // INTEL-SEMANTIC-REVIEW-01 (ISR-01), ARC 1 Stage 1 Final Corrective Round, work package c5 (blocker B-5) - migration 0254:
-// the public and shared Replay reach of a conversation's deletion, the copies outside QANDEEL reported, and the re-arm of
+// the public and shared Replay reach of a conversation's deletion, the copies outside ANDEEL reported, and the re-arm of
 // every held deletion (VOICE, REPLAY, PUBLIC) once what held it has gone. Real PostgreSQL; every scenario runs in its own
 // transaction and is ROLLED BACK (nothing is committed).
 //
@@ -16,13 +16,13 @@
 //   C5  CENSUS of Shared World and notification payloads: a distribution package is MY_WORLD only, a Shared material has no
 //       Replay kind, a REPLAY notification entry exists only from a Shared World and is not executable
 //   S1  [B-5] a conversation whose Replay was SAVED, SHARED and PREPARED FOR PUBLIC WORLD (bridge draft, video uploaded and
-//       attached): every reader refuses it at the command; the erasure ends ERASED; every QANDEEL-held copy is gone
+//       attached): every reader refuses it at the command; the erasure ends ERASED; every ANDEEL-held copy is gone
 //       (Replay, versions, packages, approvals, authorizations, artifacts, the bridge's Experience and Public rows, the
 //       bridge-only identity, the delivery evidence, the public media and the working copies) and every key is in its
 //       existing erasure lifecycle; no other person saw anything before or after; a later account erasure is ERASED
 //   S2  [B-5] the person's other conversation and another person are untouched; publishing and exporting a Replay that is
 //       not deleted still works (prepare, export, delivery evidence, PUBLISH prepared, video uploaded, the closed gate)
-//   S3  [B-5] the export case: the copies saved to the phone / handed to the share sheet are REPORTED as outside QANDEEL
+//   S3  [B-5] the export case: the copies saved to the phone / handed to the share sheet are REPORTED as outside ANDEEL
 //       (one content-free record naming exactly the delivered packages), never claimed erased; no delivery, no record
 //   S4  [B-5] an honest PUBLIC hold: a Replay whose Public artifact names an independent Experience stays (BLOCKED PUBLIC),
 //       barred for every reader, its video not standing; the independent Experience untouched; the recordings erased
@@ -34,7 +34,7 @@
 //   N1  NEGATIVE CONTROL: without the hold narrowing the deletion ends BLOCKED (PUBLIC); the Replay and the bridge stay
 //   N2  NEGATIVE CONTROL: without the bridge erasure the bridge's Experience is left behind
 //   N3  NEGATIVE CONTROL: without a Public guard's admission the reach is refused
-//   N4  NEGATIVE CONTROL: without the report no record says the copies left QANDEEL
+//   N4  NEGATIVE CONTROL: without the report no record says the copies left ANDEEL
 //   N5  NEGATIVE CONTROL: without the delivery-evidence erasure it is left behind
 //   N6  NEGATIVE CONTROL: without the re-arm generalisation a run held by PUBLIC and VOICE stays held after the call ends
 //   N7  NEGATIVE CONTROL: outside the reach the four Public guards refuse the same DELETE
@@ -84,7 +84,7 @@ const REPLAY_HOLD = Object.freeze(['public.replay_reconciliation_commands', 'pub
 /** Outside the family, every relation that names a Replay, a version or a package: each named by the reach. */
 const OUTSIDE_FAMILY = Object.freeze({
   'cognition_private.replay_version_withdrawals': 'REACH 0246: deleted with the versions',
-  'voice_private.distribution_delivery_evidence': 'REACH 0254: reported (COPIES_OUTSIDE_QANDEEL), then deleted',
+  'voice_private.distribution_delivery_evidence': 'REACH 0254: reported (COPIES_OUTSIDE_ANDEEL), then deleted',
   'voice_private.export_audio_fingerprints': 'REACH 0246: working copy fingerprints',
   'voice_private.export_audio_layouts': 'REACH 0246: export layouts',
   'voice_private.export_delivery_windows': 'REACH 0246: delivery windows',
@@ -368,7 +368,7 @@ async function workerCycle() {
   for (const r of listed) await erase(r.run_id);
   return listed.map((r) => r.run_id);
 }
-/** Every QANDEEL-held copy of one world, as counts (all 0 once erased). */
+/** Every ANDEEL-held copy of one world, as counts (all 0 once erased). */
 async function held(x) {
   await owner();
   const pk = [x.download, x.share, x.publish];
@@ -402,7 +402,7 @@ async function held(x) {
 }
 const nonZero = (f) => Object.entries(f).filter(([, n]) => n !== 0);
 const outsideRecords = async (u) => rows(`SELECT outcome, reason_code, subject_ids, session_id FROM cognition_private.decision_records
-                                           WHERE user_id = $1 AND responsibility = 'ERASURE' AND reason_code = 'COPIES_OUTSIDE_QANDEEL'`, [u]);
+                                           WHERE user_id = $1 AND responsibility = 'ERASURE' AND reason_code = 'COPIES_OUTSIDE_ANDEEL'`, [u]);
 /** A function's live definition rewritten in place (inside the scenario's transaction; rolled back with it). */
 async function rewrite(fn, from, to) {
   await owner();
@@ -558,7 +558,7 @@ async function behaviour(report) {
     try { await report.isolated(name, body); } finally { await q('ROLLBACK').catch(() => undefined); }
   };
 
-  await scenario('S1 [B-5] saved, shared and prepared for Public World: every QANDEEL-held copy is erased; every key in its lifecycle', async () => {
+  await scenario('S1 [B-5] saved, shared and prepared for Public World: every ANDEEL-held copy is erased; every key in its lifecycle', async () => {
     const x = await world();
     await owner();
     assert.deepEqual(await hold(x.user, x.session), [{ replay_id: x.replay, hold: null }], 'the bridge draft does not hold the Replay (0246 held it PUBLIC)');
@@ -572,7 +572,7 @@ async function behaviour(report) {
     assert.ok(copies.length > 0, 'fixture: the export working copy is stored');
     const { end } = await deleteConversation(x.user, x.session);
     assert.deepEqual([end.outcome, end.residue_classes], ['ERASED', null], `ERASED, no longer BLOCKED (PUBLIC) (${JSON.stringify(end)})`);
-    assert.deepEqual(nonZero(await held(x)), [], 'every QANDEEL-held copy is gone');
+    assert.deepEqual(nonZero(await held(x)), [], 'every ANDEEL-held copy is gone');
     await owner();
     assert.equal(await count('SELECT count(*) FROM public.public_identities WHERE public_identity_ref = $1', [ref]), 0, 'the bridge-only identity goes with its last draft');
     assert.equal(await count('SELECT count(*) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY ($1::text[])', [x.keys]), 2,
@@ -617,7 +617,7 @@ async function behaviour(report) {
     assert.ok(d.publish && d.media, 'a new Replay of a new conversation is saved, shared, prepared and uploaded');
   });
 
-  await scenario('S3 [B-5] the export case: copies saved to the phone / handed to the share sheet are reported outside QANDEEL, never claimed erased', async () => {
+  await scenario('S3 [B-5] the export case: copies saved to the phone / handed to the share sheet are reported outside ANDEEL, never claimed erased', async () => {
     const x = await world();
     const quiet = await world({ deliver: false });
     await deleteConversation(x.user, x.session);
@@ -725,7 +725,7 @@ async function behaviour(report) {
     assert.match(e.message, /PUBLIC_EXPERIENCE_HISTORY_IS_IMMUTABLE/u, 'disabled: the guard refuses the reach');
   });
 
-  await scenario('N4 NEGATIVE CONTROL: without the report no record says the copies left QANDEEL', async () => {
+  await scenario('N4 NEGATIVE CONTROL: without the report no record says the copies left ANDEEL', async () => {
     const x = await world();
     const src = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [REACH])).d;
     const from = src.slice(src.indexOf('  INSERT INTO cognition_private.decision_records'), src.indexOf('  DELETE FROM voice_private.distribution_delivery_evidence'));
@@ -801,7 +801,7 @@ runVerifier('0254', async (setStage) => {
   await report.section('Z after every scenario: nothing was committed', async () => {
     await owner();
     assert.equal(await count("SELECT count(*) FROM cognition_private.erasure_runs WHERE origin = 'OWNER_DELETION' AND subject_kind = 'SESSION'"), 0);
-    assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE reason_code = 'COPIES_OUTSIDE_QANDEEL'"), 0);
+    assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE reason_code = 'COPIES_OUTSIDE_ANDEEL'"), 0);
     assert.equal(await gates(), gatesBefore, 'the operator gates as they were');
   });
   report.print();

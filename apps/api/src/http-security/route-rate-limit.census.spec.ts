@@ -14,7 +14,7 @@ import { censusClassOf, routeKeyOf, ROUTE_RATE_LIMIT_CENSUS } from './route-rate
  * PROD-SEC-01 (SEC-A) — the route census against the REAL application graphs. Every controller reachable from
  * AppModule, every routed handler on it: each one is named by the census with a deliberate class, nothing stale is
  * named, and every route that carries no authentication guard is classified as health or pre-authentication. S8B-07
- * CP1-B: the Replay Media Service (the Replay pool's own HTTP process, INFRA-07 P-1) is QANDEEL's second HTTP
+ * CP1-B: the Replay Media Service (the Replay pool's own HTTP process, INFRA-07 P-1) is ANDEEL's second HTTP
  * application, read the same way; its `/health` is the same probe key as the API's.
  */
 
@@ -161,7 +161,7 @@ describe('the real application carries the guard and the header baseline', () =>
     for (const name of WITHHELD) delete process.env[name];
     process.env.NODE_ENV = 'production';
     app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false, abortOnError: false });
-    configureHttpSecurity(app, parseProxyConfiguration({ NODE_ENV: 'production', QANDEEL_API_PROXY_MODE: 'direct' }));
+    configureHttpSecurity(app, parseProxyConfiguration({ NODE_ENV: 'production', ANDEEL_API_PROXY_MODE: 'direct' }));
     await app.listen(0, '127.0.0.1');
     port = (app.getHttpServer().address() as AddressInfo).port;
   }, 120_000);
@@ -184,7 +184,7 @@ describe('the real application carries the guard and the header baseline', () =>
   it('2xx, 404 and the authentication refusal all carry the baseline', async () => {
     const health = await get('/health');
     expect(health.status).toBe(200);
-    expect(JSON.parse(health.text)).toEqual({ status: 'ok', service: 'qandeel-api' });
+    expect(JSON.parse(health.text)).toEqual({ status: 'ok', service: 'andeel-api' });
     baseline(health.headers);
     const missing = await get('/nothing-here');
     expect(missing.status).toBe(404);

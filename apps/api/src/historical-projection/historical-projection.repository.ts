@@ -13,7 +13,7 @@
 import { DataApiError, readDataApiUpstreamIdentity, type SupabaseDataApiService } from '../conversation/supabase-data-api.service';
 import { mapCurrentPersonalWorldRow, mapHistoricalProjectionRow, mapThreadRelationsRow, mapTopicConversationsRows } from './historical-projection-mapper';
 import { HistoricalProjectionUnavailableError, type HistoricalKnowledge } from './historical-projection.types';
-import type { CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor, TopicConversationsPage } from '@qandeel/runtime';
+import type { CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor, TopicConversationsPage } from '@andeel/runtime';
 
 /** SEMANTIC-ZOOM-RICHNESS-01 E-B: the approved page size (the PO's directive, 2026-12-03). A page size, never a cap. */
 export const TOPIC_CONVERSATIONS_PAGE_SIZE = 50;

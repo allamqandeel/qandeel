@@ -2,7 +2,7 @@
  * T-11 — the visual proof: the real composition, at every case in the envelope, as documents a
  * browser lays out.
  *
- * This suite always runs and always asserts. Set `QANDEEL_T11_PROOF_DIR` and it ALSO writes each
+ * This suite always runs and always asserts. Set `ANDEEL_T11_PROOF_DIR` and it ALSO writes each
  * scenario to that directory, plus a contact sheet, for the design, accessibility and Arabic
  * reviews. The assertions do not depend on the writing, so what CI checks and what a reviewer looks
  * at come from exactly the same render.
@@ -29,7 +29,7 @@ import type { RecompositionPlan } from '../plan';
 
 jest.setTimeout(180_000);
 
-const OUT = process.env.QANDEEL_T11_PROOF_DIR ?? null;
+const OUT = process.env.ANDEEL_T11_PROOF_DIR ?? null;
 
 interface Scenario {
   readonly id: string;
@@ -87,7 +87,7 @@ function reader() {
 
 describe('T11 — visual proof', () => {
   afterEach(() => {
-    (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+    (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   });
 
   it('composes every required scenario, and writes them when a proof directory is given', async () => {
@@ -97,7 +97,7 @@ describe('T11 — visual proof', () => {
 
     for (const scenario of SCENARIOS) {
       I18nManager.isRTL = scenario.rtl;
-      (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = scenario.act === 'REDUCED_MOTION';
+      (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = scenario.act === 'REDUCED_MOTION';
       try {
         const world = reader();
         const preview = createTemporalPreviewController();

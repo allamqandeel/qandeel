@@ -25,7 +25,7 @@ import { originalAudioText, type OriginalAudioCopyId } from './original-audio-co
 import type { TransientPlaybackState } from './transient-playback';
 import type { TransientUnavailableReason } from './transient-media-api';
 
-export const CALL_LISTENING_TEST_ID = 'qandeel-call-listening';
+export const CALL_LISTENING_TEST_ID = 'andeel-call-listening';
 
 /** CL-06 / CL-07 only for a proven cause; otherwise CL-11 (V-30). */
 export function callEndedRow(reason: TransientUnavailableReason): OriginalAudioCopyId {

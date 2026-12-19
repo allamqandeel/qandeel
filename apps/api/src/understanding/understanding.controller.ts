@@ -4,11 +4,11 @@ import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { UnderstandingService } from './understanding.service';
 
 /**
- * W3-MEGA-U — the «فهم قنديل» / QANDEEL Understanding Product routes. Owner-only reads.
+ * W3-MEGA-U — the «فهم قنديل» / ANDEEL Understanding Product routes. Owner-only reads.
  *
  *   GET /understanding/items?limit=N   — the caller's current understanding, most recently changed first (guarded)
  *   GET /understanding/items/:ref      — one of the caller's items, with its user-facing explanation (guarded)
- *   POST   /understanding/items/:ref/discussion — "talk to QANDEEL about this", at the revision seen (guarded, U2)
+ *   POST   /understanding/items/:ref/discussion — "talk to ANDEEL about this", at the revision seen (guarded, U2)
  *   DELETE /understanding/items/:ref/discussion — close that discussion focus (guarded, U2)
  *   POST   /understanding/items/:ref/disagreement — explicit disagreement → Contested / Under Review (guarded, U3)
  *   POST   /understanding/items/:ref/disagreement/resolve — explicit agreement → the contest is resolved (guarded, W3-CORR-U)
@@ -34,7 +34,7 @@ export class UnderstandingController {
     return this.understanding.detail(userId, accessToken, ref);
   }
 
-  /** U2 — "talk to QANDEEL about this": the reader's explicit choice of this item, at the revision they saw. */
+  /** U2 — "talk to ANDEEL about this": the reader's explicit choice of this item, at the revision they saw. */
   @Post('items/:ref/discussion')
   @HttpCode(204)
   async openDiscussion(@Req() request: AuthenticatedRequest, @Param('ref') ref: string, @Body() body: unknown): Promise<void> {

@@ -784,7 +784,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       }],
     ]),
     ['the provider-budget metric name was changed', {
-      telemetry: shipped.telemetry.replace("createCounter('qandeel.post_response.provider_budget')", "createCounter('qandeel.post_response.budget')"),
+      telemetry: shipped.telemetry.replace("createCounter('qandeel.post_response.provider_budget')", "createCounter('andeel.post_response.budget')"),
     }],
     ['the provider-budget metric stopped validating the effect registry', {
       telemetry: shipped.telemetry.replace('if(!POST_RESPONSE_PROVIDER_EFFECT_KEYS.has(effect))return;', ''),

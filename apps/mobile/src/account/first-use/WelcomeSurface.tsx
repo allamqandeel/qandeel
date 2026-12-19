@@ -15,7 +15,7 @@ import { Control, typeStyle, useConversationTypeface, usePalette } from '../../c
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { firstUseCopy } from '../copy';
 
-export const WELCOME_SURFACE_TEST_ID = 'qandeel-first-use-welcome';
+export const WELCOME_SURFACE_TEST_ID = 'andeel-first-use-welcome';
 
 export interface WelcomeSurfaceProps {
   readonly displayName: string;
@@ -49,10 +49,10 @@ export function WelcomeSurface({ displayName, language, insets, onStart }: Welco
           }}
         >
           <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center', rowGap: 18 }}>
-            <Text testID="qandeel-first-use-greeting" accessibilityRole="header" style={{ ...typeStyle('statement'), color: palette.primary, textAlign, writingDirection }}>
+            <Text testID="andeel-first-use-greeting" accessibilityRole="header" style={{ ...typeStyle('statement'), color: palette.primary, textAlign, writingDirection }}>
               {greeting}
             </Text>
-            <Text testID="qandeel-first-use-definition" style={{ ...typeStyle('body'), color: palette.secondary, textAlign, writingDirection }}>
+            <Text testID="andeel-first-use-definition" style={{ ...typeStyle('body'), color: palette.secondary, textAlign, writingDirection }}>
               {definition}
             </Text>
             <Control
@@ -60,7 +60,7 @@ export function WelcomeSurface({ displayName, language, insets, onStart }: Welco
               language={language}
               accessibilityLabel={start}
               onPress={onStart}
-              testID="qandeel-first-use-start"
+              testID="andeel-first-use-start"
               style={{ marginTop: 14, minHeight: 52, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: palette.field }}
             >
               <Text style={{ ...typeStyle('body'), color: palette.primary, textAlign, writingDirection }}>{start}</Text>

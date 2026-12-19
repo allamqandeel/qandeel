@@ -3,13 +3,13 @@
  *
  * Permission (I-08N-01 D50; P3 §11):
  *   - nothing is asked at launch; the OS permission is read, never assumed;
- *   - QANDEEL's own education comes BEFORE the platform prompt, and only at a legitimate moment: choosing «سماح» /
- *     Allow for Proactive QANDEEL, the reader's own visit to Device Notification Settings, or the first legitimate entry
+ *   - ANDEEL's own education comes BEFORE the platform prompt, and only at a legitimate moment: choosing «سماح» /
+ *     Allow for Proactive ANDEEL, the reader's own visit to Device Notification Settings, or the first legitimate entry
  *     into a Shared World (S4-04: the World's entry verdict is ALLOW — never at launch, never on a refused entry). Entering
  *     Introductions is the fourth moment; that surface does not exist yet (Stage 6);
  *   - «السماح بالإشعارات» hands over to the REAL OS prompt; «ليس الآن» keeps everything working, says so once, and
- *     QANDEEL does not ask again by itself — only the reader's own Device Notification Settings visit offers it again;
- *   - once the OS has an answer it is the platform's: a refusal is never re-prompted by QANDEEL; the settings row then
+ *     ANDEEL does not ask again by itself — only the reader's own Device Notification Settings visit offers it again;
+ *   - once the OS has an answer it is the platform's: a refusal is never re-prompted by ANDEEL; the settings row then
  *     hands off to the device's own notification settings;
  *   - refusal removes Push only: Activity, the mark and the strip keep working.
  *
@@ -126,8 +126,8 @@ export function createPushController(options: PushControllerOptions): PushContro
 
   /**
    * The OS answer, read truthfully. Android 13+ reports a permission nobody has asked for yet exactly like a refusal
-   * (`DENIED`, may ask again); before QANDEEL has ever shown the OS prompt here, that is NOT_REQUESTED. After it has,
-   * DENIED is a refusal and is never re-prompted by QANDEEL.
+   * (`DENIED`, may ask again); before ANDEEL has ever shown the OS prompt here, that is NOT_REQUESTED. After it has,
+   * DENIED is a refusal and is never re-prompted by ANDEEL.
    */
   const truthful = (read: Awaited<ReturnType<PushPlatformPort['readPermission']>>) =>
     (port.platform === 'ANDROID' && read.permission === 'DENIED' && read.canAskAgain && !store.osPromptShown()

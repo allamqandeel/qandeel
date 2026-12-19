@@ -25,8 +25,8 @@ import type { TemporalOutcome } from '../outcome';
 import type { CommitMomentAndLocateOutcome } from '../targeting';
 import { locusChoiceModel, resolvePendingLocusChoice, type PendingLocusChoice } from './pending-locus-choice';
 
-export const LOCUS_CHOICE_TEST_ID = 'qandeel-locus-choice';
-export const LOCUS_CHOICE_CANCEL_TEST_ID = 'qandeel-locus-choice-cancel';
+export const LOCUS_CHOICE_TEST_ID = 'andeel-locus-choice';
+export const LOCUS_CHOICE_CANCEL_TEST_ID = 'andeel-locus-choice-cancel';
 
 /** The accessibility action that backs out of the choice. Option actions are keyed by locus. */
 export const LOCUS_CHOICE_CANCEL_ACTION = 'cancel-locus-choice';

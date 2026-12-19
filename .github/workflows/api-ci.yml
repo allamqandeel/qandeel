@@ -102,12 +102,12 @@ jobs:
             fingerprint="$(gpg --show-keys --with-colons "$file" | awk -F: '$1 == "pub" { primary = 1; next } primary && $1 == "fpr" { print $10; exit }')"
             [ "$primaries" = 1 ] && [ "$fingerprint" = "$3" ] ||
               fail "the $1 signing key at $2 is ${primaries} key(s) with fingerprint '${fingerprint:-none}', not the one pinned key $3"
-            sudo install -D -m 0644 "$file" "/etc/apt/keyrings/qandeel-ci-$1.asc"
+            sudo install -D -m 0644 "$file" "/etc/apt/keyrings/andeel-ci-$1.asc"
           }
           trust_key pgdg "$PG_KEY_URL" "$PG_KEY_FINGERPRINT"
           trust_key redis "$REDIS_KEY_URL" "$REDIS_KEY_FINGERPRINT"
-          echo "deb [signed-by=/etc/apt/keyrings/qandeel-ci-pgdg.asc] $PG_APT_URL $PG_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/qandeel-ci-pgdg.list
-          echo "deb [signed-by=/etc/apt/keyrings/qandeel-ci-redis.asc] $REDIS_APT_URL $REDIS_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/qandeel-ci-redis.list
+          echo "deb [signed-by=/etc/apt/keyrings/andeel-ci-pgdg.asc] $PG_APT_URL $PG_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/andeel-ci-pgdg.list
+          echo "deb [signed-by=/etc/apt/keyrings/andeel-ci-redis.asc] $REDIS_APT_URL $REDIS_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/andeel-ci-redis.list
           # Install only. No packaged cluster is created and no packaged service is started; the next step starts both,
           # so the servers the tests reach are the ones this job configured and nothing the runner image left behind.
           sudo mkdir -p /etc/postgresql-common
@@ -235,7 +235,7 @@ jobs:
       - {name: Verify Connected Worlds I-03 authority / consent / EffectiveContext phase closure contract (I-03G), run: npm run test:connected-worlds-i03-authority-closure-contract}
       - {name: Verify task closure governance contract (BG-08 reconciliation + BG-09 status synchronization), run: npm run test:task-closure-governance-contract}
       - {name: Verify the iOS World gate composition (no deferred first-tap case in the mandatory gate), run: npm run test:cosmos-ios-world-gate-composition-contract}
-      - {name: Verify W3-MEGA-U U1 QANDEEL Understanding projection authority static contract, run: npm run test:w3-mega-u1-understanding-projection-contract}
+      - {name: Verify W3-MEGA-U U1 ANDEEL Understanding projection authority static contract, run: npm run test:w3-mega-u1-understanding-projection-contract}
       - {name: Verify W3-MEGA-U U2 exact-revision discussion focus (API side of the U2 surface contract), run: npm run test:w3-mega-u2-understanding-surface-contract}
       - {name: Verify W3-MEGA-U U3 Contested / Under Review runtime static contract, run: npm run test:w3-mega-u3-contested-runtime-contract}
       - {name: Verify W3-CORR-U Understanding integrity static contract, run: npm run test:w3-corr-u-understanding-integrity-contract}
@@ -253,13 +253,13 @@ jobs:
       - {name: "Verify S5-03A Public Semantic Interpretation & Publisher Review static contract", run: npm run test:s5-03a-public-semantic-review-contract}
       - {name: "Verify S5-03B Public Semantic Field, Stable Spatial Placement & Viewer Runtime static contract", run: npm run test:s5-03b-public-semantic-field-viewer-contract}
       - {name: "Verify S5-03C Public Explicit Relations + Integrity Closure static contract", run: npm run test:s5-03c-public-explicit-relations-integrity-contract}
-      - {name: "Verify S5-04 Public Discussion + @qandeel + Final Public Integration static contract", run: npm run test:s5-04-public-discussion-qandeel-final-integration-contract}
+      - {name: "Verify S5-04 Public Discussion + @qandeel + Final Public Integration static contract", run: npm run test:s5-04-public-discussion-andeel-final-integration-contract}
       - {name: "Verify SHARED-VIS-01 Shared World Living Analysis static contract", run: npm run test:shared-vis-01-shared-living-analysis-contract}
       - {name: "Verify SEC-MATCH-00 Matching direct-RPC protection static contract", run: npm run test:sec-match-00-matching-direct-rpc-protection-contract}
       - {name: "Verify PROD-RETRY-01 Data API stale-state SQLSTATE static contract", run: npm run test:prod-retry-01-data-api-stale-state-contract}
       - {name: "Verify CI-01 Intelligence Evidence Baseline static contract (records, isolation authorities, recorded synthetic proofs)", run: npm run test:ci-01-intelligence-evidence-baseline-contract}
       - {name: "Verify ACE-01 Adaptive Conversational Expression static contract (one personality core, frozen Text v1 prefix for Shared/Public, no tone engine, Golden suite)", run: npm run test:ace-01-adaptive-conversational-expression-contract}
-      - {name: "Verify ACE-SP-01 Shared / Public QANDEEL Personality Core static contract (world-neutral core by reference, GUIDED humour suspension, frozen prefixes, amendment and CW2 provenance)", run: npm run test:ace-sp-01-shared-public-personality-core-contract}
+      - {name: "Verify ACE-SP-01 Shared / Public ANDEEL Personality Core static contract (world-neutral core by reference, GUIDED humour suspension, frozen prefixes, amendment and CW2 provenance)", run: npm run test:ace-sp-01-shared-public-personality-core-contract}
       - {name: "Verify INTEL-TM-01 Personal Evidence Truth Maintenance static contract (reliance guards, withheld Understanding shape, records)", run: npm run test:intel-tm-01-personal-evidence-truth-maintenance-contract}
       - {name: "Verify MEM-AR-01C Memory subject identity static contract (writer surface, R2 guard, locked copy, subject-safe Evidence)", run: npm run test:mem-ar-01-memory-subject-identity-contract}
       - {name: "Verify LANG-01 Arabic language authority static contract (register, derived manifest, one disposition per unit, verbatim amendments, preserved proofs, safety gate)", run: npm run test:lang-01-arabic-language-authority-contract}
@@ -286,7 +286,7 @@ jobs:
       - {name: "Verify S8B-01 voice benchmark harness static contract (the preregistered plan and corpus hashes intact, the USD 10 cap and its split, the preregistered Arabic scoring, an unmeasured stage never a pass, the CP1 lock refusing every live run, loopback only under the guard, the zero-cost simulated rehearsal with no paid call)", run: npm run test:s8b-01-voice-bench-harness-contract}
       - {name: "Verify S8B-02 Voice Foundation static contract (0183 / 0184 forward-only and wired, every voice gate seeded DISABLED with a setter no role holds, the server surface service_role's alone, the 0184 CHECKs mirrored in TypeScript with the text registries unchanged, the P-1 band values, 0104 and I-06C untouched, no provider adapter or client surface)", run: npm run test:s8b-02-voice-foundation-contract}
       - {name: "Verify S8B-03 Personal Voice Notes static contract (the 19 Copy Gate rows APPROVED verbatim in the record, the code and the 0186 consent text under its guarded digests, every voice gate still DISABLED, 0186 wired with its verifier and live proof, the Speechmatics key server-only, no logging, no mobile surface before CP2)", run: npm run test:s8b-03-personal-voice-notes-contract}
-      - {name: "Verify S8B-04 QANDEEL's Voice static contract (the 25 CP1 and 11 CP2 Copy Gate rows APPROVED verbatim in the record and the code, VOICE_RECORDING_V2 history under 0187 and V3 current under 0188 with their guarded digests, the phone on V3 and one consent vocabulary, no voice gate opened, the one Google Cloud ADC route with a closed body and no key, the Listen GET never paying, TM-01 on Voice Notes only, TM-02 unwired, the lexicon disabled, no logging, no mobile Listen surface)", run: npm run test:s8b-04-qandeel-voice-contract}
+      - {name: "Verify S8B-04 ANDEEL's Voice static contract (the 25 CP1 and 11 CP2 Copy Gate rows APPROVED verbatim in the record and the code, VOICE_RECORDING_V2 history under 0187 and V3 current under 0188 with their guarded digests, the phone on V3 and one consent vocabulary, no voice gate opened, the one Google Cloud ADC route with a closed body and no key, the Listen GET never paying, TM-01 on Voice Notes only, TM-02 unwired, the lexicon disabled, no logging, no mobile Listen surface)", run: npm run test:s8b-04-andeel-voice-contract}
       - {name: "Verify S8B-05 CP1 live call static contract (protocol v1 frozen identically in the document and the code, 0189 forward-only and wired, the gateway answering the upgrade itself with no client socket, no environment and no provider, the null speech sink, the CP2-CP4 messages never ACKed, no logging, no voice gate opened, the Copy Gate rows PROPOSED)", run: npm run test:s8b-05-live-call-contract}
       - {name: "Verify S8B-06 CP1 native audio engine contract (the phone and the fake gateway speak the frozen live-call protocol v1 byte for byte, the gateway e2e on a real socket with libopus FEC uplink, one socket in src/voice-call, ws:// and the forced cut proof-only, the Android-only module with a pinned codec, no call lifecycle, no logging, VAD after AEC at 200 ms, no provider)", run: npm run test:s8b-06-native-audio-engine-contract}
       - {name: "Verify S8B-06 CP2 native call lifecycle contract (Core-Telecom 1.0.1 outgoing, routes via requestEndpointChange only, the one phoneCall service with a CallStyle End; CallKit outgoing only with includesCallsInRecents=false and UIBackgroundModes exactly audio + voip with no PushKit; the complete iOS engine with vendored libopus FEC, onset rules, presented-position PLAYOUT; typed plugin mods; Voice Notes foreground-only; copy rows PROPOSED, no audio file, no provider; the native tests wired)", run: npm run test:s8b-06-native-call-lifecycle-contract}
@@ -304,7 +304,7 @@ jobs:
       # devDependency) and re-runs every contract above against the mutated tree — then proves the
       # mutations that must still be refused really are.
       - {name: Verify repository forward-safety gate (no static contract is a mutable-global ceiling), run: npm run test:forward-safety-contract}
-      - {name: Verify harness temp-mirror cleanup (QANDEEL_TMP override + child cwd outside the mirror + bounded retry), run: npm run test:qan-inf-02-windows-temp-harness-cleanup-contract}
+      - {name: Verify harness temp-mirror cleanup (ANDEEL_TMP override + child cwd outside the mirror + bounded retry), run: npm run test:qan-inf-02-windows-temp-harness-cleanup-contract}
       - {name: Verify HIM generic application write authority retirement static contract, run: npm run test:him-generic-write-authority-retirement-contract}
       - {name: Verify HIM structured-measurement preflight, run: npm run verify:him-measurement-preflight}
       - {name: Verify Foundation integration / regression gate, run: npm run verify:foundation-integration-gate}
@@ -431,7 +431,7 @@ jobs:
       - {name: Verify Session Semantic Clock / SP allocation / LH delivery, run: npm run verify:session-semantic-clock-sp-lh-delivery:integration}
       - {name: Verify durable reference / Emerging Focus SP substrate + per-Moment writer, run: npm run verify:durable-reference-emerging-focus-sp-substrate:integration}
       - {name: Verify focus runtime integration readiness (integrated snapshot + cutover-readiness audit), run: npm run verify:conversation-focus-runtime-integration-readiness:integration}
-      - {name: Verify durable Thread / permanent Home / same-SP substrate + QANDEEL OSDAP v1 SQL parity, run: npm run verify:durable-thread-home-same-sp-substrate:integration}
+      - {name: Verify durable Thread / permanent Home / same-SP substrate + ANDEEL OSDAP v1 SQL parity, run: npm run verify:durable-thread-home-same-sp-substrate:integration}
       - {name: Verify Thread runtime integration readiness (integrated B1+B2 snapshot + combined context + cutover-readiness audit), run: npm run verify:thread-runtime-integration-readiness:integration}
       - {name: Verify Thread lifecycle + cross-Session continuity (0070 same-SP Thread layer + identity clock + dossier page + integrated B3 snapshot + context + cutover-readiness audit), run: npm run verify:thread-lifecycle-cross-session-continuity:integration}
       - {name: Verify effective Live Focus + FINAL semantic chain + production authority cutover (0071 LF transitions at same-SP sequence 2/3 + SQL reducer parity + single committing authority + authenticated live state / LF catch-up + cutover audit), run: npm run verify:effective-live-focus-final-semantic-chain-cutover:integration}
@@ -451,7 +451,7 @@ jobs:
       - {name: Verify selective historical access against real PostgreSQL (0087 an opaque history-visibility projection with no material content plus its exact original baseline human audience and its exact per-item human material authorities + an immutable manifest bound to the exact grantee open membership episode and the exact item set with each captured availability revision + a DERIVED required approver set that is the exact union over the included items and is never caller-supplied + one effective approval per manifest and approver bound structurally into that derived set + one committed HISTORY_ACCESS_GRANT per manifest with no withdrawal lifecycle at all + RLS on with zero policies and zero application-role privileges + three internal primitives executable by no application role because the frozen Launch Gate precondition is unimplemented + one service-role-only STABLE visibility resolver returning item identity and time only + FROM_JOIN_FORWARD proven by baseline audience AND truthful membership interval together + rejoin restoring prior authorized membership-period history and never the absence interval + explicit grants adding exact absence-period items across a later rejoin + a former member exercising surviving material authority without regaining any World browsing + missing or contradictory item authority metadata failing closed + a changed availability revision staling the commit + owner deletion removing visibility while the grant and command rows remain + one database-owned instant + World-first lock order races with no deadlock + a forward-safety probe building the I-04G material store and availability writer and a Launch Gate), run: npm run verify:shared-world-selective-history-access:integration}
       - {name: Verify Standard World closure against real PostgreSQL (0088 an identity-only END_WORLD payload with no reason and no initiator bound four-column to its exact proposal + one CLOSED_WORLD_VIEW_ENTITLEMENT per current human with its exact frozen history item snapshot + append-only WORLD_ENDED and durable command history with one closure per World + RLS on with zero policies and zero application-role privileges + both primitives executable by no application role and deriving no closer because closure authority is unanimity + unanimous ALL_CURRENT_MEMBERS governance revalidated in the same transaction as the irreversible mutation + partial approval and payload-version mismatch and stale topology all refused + the entitlement snapshot taken through the ONE frozen visibility resolver BEFORE membership is destroyed + every open episode closed in place as WORLD_CLOSED on the ONE canonical closure instant that closed_at and WORLD_ENDED and the command and every entitlement share + zero open episodes after closure + World identity and phase and settings and history preserved because archival closure is not deletion + a human who left before closure never restored to browsing + later items and later audience rows unable to widen a frozen entitlement + later owner deletion narrowing the closed answer without deleting the audit + every ordinary I-04C and I-04E and I-04F mutation refusing a closed World + a pending member invitation terminalized through the reviewed I-04E topology trigger + empty-set unanimity refused + no Introduction closure + closure races with no deadlock + a forward-safety probe adding an Introduction closure producer and a reviewed privacy material mutation after closure), run: npm run verify:shared-world-standard-closure:integration}
       - {name: Verify Shared material persistence against real PostgreSQL (0089 a normalized material envelope bound one-to-one by composite foreign key to the exact I-04F history item in the exact same World + the complete frozen CW2-03 material vocabulary with the four implemented kinds pinning their producer and the two reserved kinds pinning no producer at all + a structural kind-to-body binding through a composite (id body_form) key so a text body cannot attach to a voice note + real non-empty UTF-8 text bodies with no invented Product copy limit + a voice-note body whose opaque audio object reference is neither a URL nor a credential and whose transcript and duration are optional + normalized MATERIAL_DEPENDENCY and REASONING_DEPENDENCY and INDEPENDENT_TARGET_TRUTH provenance with one exact shape each + a bounded whitespace-free private context reference that can hold no raw content + MATERIAL_DEPENDENCY cycles made unrepresentable by a strict source-precedes-target instant constraint rather than merely refused + RLS on with zero policies and zero application-role privileges on all four relations + no writer and no trigger because PART A is persistence + one service-role-only STABLE material resolver that composes the ONE frozen I-04F visibility entry point and returns renderable material only with no hidden count and no placeholder and no sealed provenance and no authority row and no membership + a forward-safety probe adding later reviewed explicit-disclosure and World-event-derived and Introduction producers and provider metadata and later columns and indexes and audit triggers and a Launch Gate), run: npm run verify:shared-world-material-persistence:integration}
-      - {name: Verify Shared material commit runtime and owner deletion against real PostgreSQL (0090 durable commit and delete command history plus append-only MATERIAL_DELETED and exact I-03 QANDEEL evidence + RLS on with zero policies and zero application-role privileges + five primitives executable by no application role because the frozen Launch Gate precondition is unimplemented + human text and voice-note commits deriving the human from auth.uid() with no actor parameter + the exact current human audience derived under the World lock through the frozen I-03D boundary and never accepted from a caller + the exact human author as the exact and only required material authority so membership never co-owns material owned by another human + a QANDEEL core with no auth.uid() and no human author whose required approver set is the exact union over its MATERIAL_DEPENDENCY sources and never every member and never anything a REASONING_DEPENDENCY contributed + NO_HUMAN_APPROVAL_REQUIRED written explicitly for an empty union + missing or contradictory source authority metadata failing closed + I-03 readiness recomputed rather than trusted and bound to the exact body bytes so evidence is not replayable + READY_FOR_LATER_DELIVERY_GATES never reinterpreted as Safety or Launch or delivery permission + ONE database-owned instant across material and history item and command + owner deletion physically removing text and audio reference and transcript and transitioning history to the terminal DELETED_BY_OWNER from ACTIVE or READ_ONLY_CLOSED without reopening lifecycle + transitive MATERIAL_DEPENDENCY targets becoming UNAVAILABLE with provenance identity preserved while REASONING_DEPENDENCY analytical targets survive + history grant and closed entitlement audits surviving while resolvers stop returning deleted source + World-first lock order races with no deadlock + a forward-safety probe adding later producers and a CW2-08 wrapper and Public and Replay consumers), run: npm run verify:shared-world-material-commit-owner-deletion:integration}
+      - {name: Verify Shared material commit runtime and owner deletion against real PostgreSQL (0090 durable commit and delete command history plus append-only MATERIAL_DELETED and exact I-03 ANDEEL evidence + RLS on with zero policies and zero application-role privileges + five primitives executable by no application role because the frozen Launch Gate precondition is unimplemented + human text and voice-note commits deriving the human from auth.uid() with no actor parameter + the exact current human audience derived under the World lock through the frozen I-03D boundary and never accepted from a caller + the exact human author as the exact and only required material authority so membership never co-owns material owned by another human + an ANDEEL core with no auth.uid() and no human author whose required approver set is the exact union over its MATERIAL_DEPENDENCY sources and never every member and never anything a REASONING_DEPENDENCY contributed + NO_HUMAN_APPROVAL_REQUIRED written explicitly for an empty union + missing or contradictory source authority metadata failing closed + I-03 readiness recomputed rather than trusted and bound to the exact body bytes so evidence is not replayable + READY_FOR_LATER_DELIVERY_GATES never reinterpreted as Safety or Launch or delivery permission + ONE database-owned instant across material and history item and command + owner deletion physically removing text and audio reference and transcript and transitioning history to the terminal DELETED_BY_OWNER from ACTIVE or READ_ONLY_CLOSED without reopening lifecycle + transitive MATERIAL_DEPENDENCY targets becoming UNAVAILABLE with provenance identity preserved while REASONING_DEPENDENCY analytical targets survive + history grant and closed entitlement audits surviving while resolvers stop returning deleted source + World-first lock order races with no deadlock + a forward-safety probe adding later producers and a CW2-08 wrapper and Public and Replay consumers), run: npm run verify:shared-world-material-commit-owner-deletion:integration}
       # The three I-05A verifiers below are NEW. Each one's first contact with real
       # PostgreSQL can expose a defect none of the others would reveal. As three
       # ordinary hard-fail steps a failure in 0091 skipped 0092 and 0093 entirely so
@@ -468,7 +468,7 @@ jobs:
       #
       # 0091 proves: Verify Public World and Experience foundation against real PostgreSQL (0091 exactly one logical PUBLIC_WORLD keyed on a boolean pinned true so a second is unrepresentable + every Public object bound to that singleton by restrictive foreign key + a Public Experience that is an object and carries no world type or phase or membership + PUBLIC_AUDIENCE_POLICY as a separate gate referenced by nothing with the signed-out launch requirement UNRESOLVED + one stable opaque PUBLIC_IDENTITY_REF per human structurally distinct from the private account id with no contact endpoint and no Shared credential + a mutable non-unique PUBLIC_DISPLAY_LABEL in PSEUDONYM or REAL_NAME whose relation reaches no Experience or version or package + normalized EXPERIENCE_CONTROL_AUTHORITY with an open control basis so later reviewed multi-controller semantics stay additive + immutable ordinal Experience Versions with no semantic placement column + the complete forward-safe lifecycle vocabulary + append-only version and transition truth enforced by trigger for every role including the owner + RLS on with zero policies and zero application-role privileges + zero functions but the append-only trigger function)
       # 0092 proves: Verify Public Experience publication package and authority against real PostgreSQL (0092 an immutable non-empty PUBLICATION_PACKAGE_MANIFEST_VERSION bound bijectively to one prospective Experience Version and to the same Experience + PRIVACY_OWNERSHIP_AUTHORITY_ONLY readiness with no Safety or Launch or entitlement column + a public item relation and public body relation carrying the payload and no source identifier of any kind + the structural kind-to-body binding with PUBLIC_VOICE and RESERVED reserved and no body relation and no invented media provider + sealed internal provenance in exactly one shape per source class bound to Shared relations that survive owner deletion and never to a body relation it destroys + REPLAY_ARTIFACT reserved with no producer + per-item authority admitting only the two RESOLVED states so an unresolved source is unrepresentable inside a package + the derived CONTENT_RIGHTSHOLDER_SET with no caller-supplied column + approvals bound into that derived set by composite foreign key + Experience control and content rights referencing each other in neither direction + every relation append-only RLS-enabled and revoked from every application role)
-      # 0093 proves: Verify Public Experience draft approval and READY_FOR_REVIEW runtime against real PostgreSQL (0093 the actor derived from auth.uid() with no actor or approver or authority or audience or visibility or body or ordinal or instant parameter + the canonical Public lock order of singleton then Experience then manifest then source rows taking SHARE locks in I-04G identity order and never the Shared World row + Personal source bound to the canonical committed Conversational Unit owner-exact with Personal QANDEEL analysis failing closed + Shared source using the exact I-04G material authority with unresolved or absent authority metadata and reserved kinds failing closed + one authority derivation shared by preparation approval and commit + an AUTHORITY_REQUEST_FINGERPRINT binding action and target and audience class and Experience and version and manifest and publisher and source scope and rightsholder set and Public World authority snapshot but never the viewing policy + membership-free approval so a former Shared member may approve their own included material without regaining browsing + no approval granting Experience control and no controller bypassing a missing approval + DRAFT and READY_FOR_REVIEW the only producible lifecycles with no public serving surface + durable whole-request idempotency in every command family + one controller-only review resolver disclosing no account and no sealed provenance + every primitive executable by no application role)
+      # 0093 proves: Verify Public Experience draft approval and READY_FOR_REVIEW runtime against real PostgreSQL (0093 the actor derived from auth.uid() with no actor or approver or authority or audience or visibility or body or ordinal or instant parameter + the canonical Public lock order of singleton then Experience then manifest then source rows taking SHARE locks in I-04G identity order and never the Shared World row + Personal source bound to the canonical committed Conversational Unit owner-exact with Personal ANDEEL analysis failing closed + Shared source using the exact I-04G material authority with unresolved or absent authority metadata and reserved kinds failing closed + one authority derivation shared by preparation approval and commit + an AUTHORITY_REQUEST_FINGERPRINT binding action and target and audience class and Experience and version and manifest and publisher and source scope and rightsholder set and Public World authority snapshot but never the viewing policy + membership-free approval so a former Shared member may approve their own included material without regaining browsing + no approval granting Experience control and no controller bypassing a missing approval + DRAFT and READY_FOR_REVIEW the only producible lifecycles with no public serving surface + durable whole-request idempotency in every command family + one controller-only review resolver disclosing no account and no sealed provenance + every primitive executable by no application role)
       - name: Verify the three I-05A Public World verifiers against real PostgreSQL as one reported group
         run: |
           status=0
@@ -501,7 +501,7 @@ jobs:
       #
       # 0094 proves: Verify Public publication effective approval state against real PostgreSQL (0094 append-only withdrawal events and durable withdrawal commands bound by composite foreign key into the immutable 0092 approval evidence + ONE STABLE derivation deciding EFFECTIVE or WITHDRAWN or SUPERSEDED from the evidence plus the human act plus the current version pointer + a manifest-level view reporting MISSING for a required approval never given + withdrawal requiring the exact historical rightsholder from auth.uid() with no membership read so a former Shared member withdraws without regaining browsing + one bounded class for a stranger a controller and a guessed identifier + durable idempotency + supersession by a later preparation transferring nothing + the frozen READY commit proven NOT to be the publication gate + withdrawal versus preparation and duplicate withdrawal races + every function executable by no application role)
       # 0095 proves: Verify Public Experience publication visibility and serving against real PostgreSQL (0095 the ONE READY_FOR_REVIEW to PUBLISHED transition revalidating controller lifecycle exact current version READY binding manifest source locks in I-04 order current Shared visibility through the canonical I-04F entry point Personal ownership the ONE I-05A authority derivation the stored required set every approval EFFECTIVE through the ONE 0094 derivation the READY fingerprint and LAST the CW2-08 prerequisite seam + the seam answering NOT_EVALUATED so production publication fails closed + PUBLISHED reached only under a savepoint-scoped or restored-and-proven seam simulation + an immutable publication record + the ONE canonical PUBLIC_VISIBILITY_STATE requiring PUBLISHED plus a consistent record with DRAFT READY and nonexistent as ONE state + the audience admission gate reading the frozen 0091 policy with signed-out failing closed + the ONE service-role serving resolver composing both gates returning the bounded derivative only + publish versus withdrawal in both orders versus preparation duplicate publish and versus source deletion)
-      # 0096 proves: Verify Public semantic placement discussion and Public QANDEEL against real PostgreSQL (0096 semantic interpretation bound to the exact immutable version with additive publisher corrections whose current answer is the highest revision and which change no version package provenance approval control publication or lifecycle row + one bounded class for a rightsholder a stranger and a nonexistent Experience + discussion posts binding the author own stable Public Identity and the exact visible version through the canonical visibility truth and the admission gate with replies bound to a parent of the same Experience + DRAFT READY and nonexistent targets as ONE class + posting granting no control satisfying no approval and restoring no browsing + Public QANDEEL responses deriving no human creating no consent and carrying a context fingerprint over public-domain identities recomputed byte for byte + append-only history + three service-role resolvers + publish versus placement and concurrent posts)
+      # 0096 proves: Verify Public semantic placement discussion and Public ANDEEL against real PostgreSQL (0096 semantic interpretation bound to the exact immutable version with additive publisher corrections whose current answer is the highest revision and which change no version package provenance approval control publication or lifecycle row + one bounded class for a rightsholder a stranger and a nonexistent Experience + discussion posts binding the author own stable Public Identity and the exact visible version through the canonical visibility truth and the admission gate with replies bound to a parent of the same Experience + DRAFT READY and nonexistent targets as ONE class + posting granting no control satisfying no approval and restoring no browsing + Public ANDEEL responses deriving no human creating no consent and carrying a context fingerprint over public-domain identities recomputed byte for byte + append-only history + three service-role resolvers + publish versus placement and concurrent posts)
       # 0097 proves: Verify Public vitality and search lens panel projections against real PostgreSQL (0097 vitality recomputed deterministically with UNCHANGED for identical inputs and nothing written for a non-visible target + a stored row served only for the currently visible version so a planted row cannot make an invisible Experience visible + the search projection built from the public derivative bodies and the current interpretation only with UNCHANGED on identical inputs + a stale projection never served and cleared on rebuild + a moved version pointer turning search lens panel and vitality dark at once + four service-role resolvers + rebuild versus the visibility transition and concurrent rebuilds converging)
       - name: Verify the four I-05B Public World runtime verifiers against real PostgreSQL as one reported group
         run: |
@@ -516,8 +516,8 @@ jobs:
           echo "::group::migration 0095 - Public Experience publication visibility and serving"
           if npm run verify:public-experience-publication-visibility-serving:integration; then result_0095=PASS; else status=1; fi
           echo "::endgroup::"
-          echo "::group::migration 0096 - Public semantic placement discussion and Public QANDEEL"
-          if npm run verify:public-semantic-placement-discussion-qandeel:integration; then result_0096=PASS; else status=1; fi
+          echo "::group::migration 0096 - Public semantic placement discussion and Public ANDEEL"
+          if npm run verify:public-semantic-placement-discussion-andeel:integration; then result_0096=PASS; else status=1; fi
           echo "::endgroup::"
           echo "::group::migration 0097 - Public vitality and search lens panel projections"
           if npm run verify:public-vitality-search-lens-panel-projections:integration; then result_0097=PASS; else status=1; fi
@@ -539,7 +539,7 @@ jobs:
       # I-05B ones - stops the job before this step. continue-on-error is not used;
       # each exit code is captured and the step exits non-zero if any failed.
       #
-      # 0098 proves: Verify Public continuing eligibility and canonical visibility closure against real PostgreSQL (0098 a PART A that creates no relation and writes no row at all so privacy fails closed immediately through canonical truth + ONE continuing-eligibility derivation that CONTINUES the frozen 0095 publication gates over the exact published package - the publication binding then every required approval currently EFFECTIVE through the ONE 0094 derivation still bound to the recorded fingerprint then source availability and integrity through the ONE I-05A derivation then the stored rightsholder set - actor-specific Shared source ACCESS is deliberately not a continuing-public-eligibility condition, so later loss of publisher Shared browsing alone keeps an otherwise valid publication visible, while canonical source unavailability or integrity loss such as owner deletion fails closed - failing closed on every raise of a consumed derivation + a bounded INTERNAL ineligibility vocabulary of five classes that names no source World human revision or digest + the canonical visibility derivation extended additively with the frozen result shape answering exactly two states and never exposing the internal cause + withdrawal or canonical source unavailability turning serving placement discussion Public QANDEEL vitality search lens and panel dark together with no lifecycle row written + stale projections and planted vitality unable to outvote it + every public write path refusing under its own lock + a complete outward-surface census + eleven refused weakenings each proven non-vacuous + withdrawal versus a public write, source loss versus a Public QANDEEL write, and a rebuild that began before the disappearance)
+      # 0098 proves: Verify Public continuing eligibility and canonical visibility closure against real PostgreSQL (0098 a PART A that creates no relation and writes no row at all so privacy fails closed immediately through canonical truth + ONE continuing-eligibility derivation that CONTINUES the frozen 0095 publication gates over the exact published package - the publication binding then every required approval currently EFFECTIVE through the ONE 0094 derivation still bound to the recorded fingerprint then source availability and integrity through the ONE I-05A derivation then the stored rightsholder set - actor-specific Shared source ACCESS is deliberately not a continuing-public-eligibility condition, so later loss of publisher Shared browsing alone keeps an otherwise valid publication visible, while canonical source unavailability or integrity loss such as owner deletion fails closed - failing closed on every raise of a consumed derivation + a bounded INTERNAL ineligibility vocabulary of five classes that names no source World human revision or digest + the canonical visibility derivation extended additively with the frozen result shape answering exactly two states and never exposing the internal cause + withdrawal or canonical source unavailability turning serving placement discussion Public ANDEEL vitality search lens and panel dark together with no lifecycle row written + stale projections and planted vitality unable to outvote it + every public write path refusing under its own lock + a complete outward-surface census + eleven refused weakenings each proven non-vacuous + withdrawal versus a public write, source loss versus a Public ANDEEL write, and a rebuild that began before the disappearance)
       # 0099 proves: Verify Public Experience disappearance runtime against real PostgreSQL (0099 exactly ONE controlled path to ABSENT_FROM_PUBLIC_WORLD with both consequential primitives delegating to it and writing no lifecycle of their own and none of them writing a serving lifecycle at all + authorized controller removal from auth.uid() with one bounded class for a stranger a content rightsholder who is not a controller and a nonexistent Experience + the exact published version bound and the manifest read from the immutable record + durable idempotency with replay cross-target refusal and ALREADY_ABSENT convergence + DRAFT and READY_FOR_REVIEW refused because they were never in the Public World + deterministic reconciliation with no auth.uid() and no control read consuming the ONE continuing-eligibility truth under the frozen I-04 source order and converging with the exact class passed straight through + every immutable historical evidence row preserved + no collateral disappearance of the stable Public Identity another Experience unrelated Shared material or Personal history + the sealed append-only disappearance record bound to ONE exact publication row through one composite restrictive foreign key onto the additive candidate key + an INTERNAL audit boundary reachable by no application role + eight refused weakenings each proven non-vacuous + publication completion versus removal duplicate removal removal versus withdrawal reconciliation versus removal and removal versus a public write)
       - name: Verify the two I-05C Public World disappearance verifiers against real PostgreSQL as one reported group
         run: |
@@ -560,7 +560,7 @@ jobs:
           fi
           exit "$status"
       # 0100 proves: Verify Replay foundation persistence against real PostgreSQL (0100 the stable REPLAY identity as a MATERIAL_ARTIFACT that is no World and carries no distribution Safety or Launch state + exactly one authorized source context shape per source class on the manifest and exactly one identity shape per class on its items so a class can never carry another class's identifier + the exact source bindings that survive owner deletion and never a body relation the sealed Public provenance or a raw turn + the Public binding as ONE exact version row through the additive 0095 candidate key + the Personal manifest binding its Session owner to the exact Replay creator + no content column no JSON and no binary payload anywhere + manifest completeness GENERATED from the captured counts and never written + FULL_SOURCE representable only over a complete universe selected whole and contiguously + append-only manifest and selection components for every role including the table owner + a chronology reversal unrepresentable by trigger rather than merely refused + a draft pointer that moves forward exactly one revision and binds the selection to its own manifest + RLS on with zero policies and zero application-role privileges + no REPLAY_VERSION and no writer of any kind)
-      # 0101 proves: Verify Replay authorized source capture and draft runtime against real PostgreSQL (0101 the exact human derived from auth.uid() with no actor authority audience order digest medium or completeness parameter + Personal capture from owned committed conversation units with delivered QANDEEL text usable inside the owner's private Replay and no fabricated Personal audio + Shared capture consuming the ONE canonical I-04F visibility entry point and never re-deriving access from membership + a Shared voice note bound as original-audio identity with no handle copied anywhere + reserved Shared kinds unselectable because they have no producer + Public capture requiring EXPERIENCE CONTROL AUTHORITY rather than public visibility and never reading the sealed provenance + one bounded REPLAY_SOURCE_NOT_AVAILABLE class for a nonexistent source another human's source invisible Shared history and an uncontrolled Experience + coverage class derived and never caller-asserted + chronology derived from the manifest whatever order arrives + no natural-language result ever committed from caller assertion + durable idempotency with same-command replay and changed-request conflict + the creator-exact read boundary disclosing no source identity + every consequential primitive executable by no application role pending the CW2-08 wrapper + eight refused weakenings each proven non-vacuous + duplicate birth competing revisions owner deletion in both orderings Public version supersession and Shared access loss racing a capture)
+      # 0101 proves: Verify Replay authorized source capture and draft runtime against real PostgreSQL (0101 the exact human derived from auth.uid() with no actor authority audience order digest medium or completeness parameter + Personal capture from owned committed conversation units with delivered ANDEEL text usable inside the owner's private Replay and no fabricated Personal audio + Shared capture consuming the ONE canonical I-04F visibility entry point and never re-deriving access from membership + a Shared voice note bound as original-audio identity with no handle copied anywhere + reserved Shared kinds unselectable because they have no producer + Public capture requiring EXPERIENCE CONTROL AUTHORITY rather than public visibility and never reading the sealed provenance + one bounded REPLAY_SOURCE_NOT_AVAILABLE class for a nonexistent source another human's source invisible Shared history and an uncontrolled Experience + coverage class derived and never caller-asserted + chronology derived from the manifest whatever order arrives + no natural-language result ever committed from caller assertion + durable idempotency with same-command replay and changed-request conflict + the creator-exact read boundary disclosing no source identity + every consequential primitive executable by no application role pending the CW2-08 wrapper + eight refused weakenings each proven non-vacuous + duplicate birth competing revisions owner deletion in both orderings Public version supersession and Shared access loss racing a capture)
       - name: Verify the two I-06A Replay foundation and draft runtime verifiers against real PostgreSQL as one reported group
         run: |
           status=0
@@ -898,9 +898,9 @@ jobs:
           fi
           exit "$status"
       # QAN-CW-REM-01 corrects the accepted ASSURE-F02 fail-open: the canonical
-      # QANDEEL Shared material producer recorded a POSITIVELY RESOLVED EMPTY
+      # ANDEEL Shared material producer recorded a POSITIVELY RESOLVED EMPTY
       # human requirement for material about which it had established nothing.
-      # 0119 proves that a zero-dependency QANDEEL output still commits and still
+      # 0119 proves that a zero-dependency ANDEEL output still commits and still
       # reaches its exact baseline audience in both frozen World modes while its
       # authority is recorded as unresolved - that material already committed
       # under the old arm is reconciled forward without rewriting one byte of
@@ -968,7 +968,7 @@ jobs:
       # UNAVAILABLE without an oracle, the grants, and two-connection races that cannot both win.
       - name: Verify the W3-02 account Public ID and its one lifetime change against real PostgreSQL
         run: npm run verify:account-public-id:integration
-      # W3-MEGA-U U2 records the reader's explicit "talk to QANDEEL about this" choice as one owner-only discussion
+      # W3-MEGA-U U2 records the reader's explicit "talk to ANDEEL about this" choice as one owner-only discussion
       # focus. This verifier proves the owner-scoped table, the private DEFINER / public INVOKER boundary, exact-version
       # opening (STALE writes nothing), NOT_FOUND for another reader's or a withdrawn item, one focus per reader, and
       # a close that can never close a newer focus.
@@ -1037,8 +1037,8 @@ jobs:
       - name: Verify AI-COST-01 provider-call ledger, Price Cards, exact rating and Credit foundation against real PostgreSQL
         run: npm run verify:ai-usage-cost-ledger:integration
       # A3-01 builds the Product Activity spine. This verifier proves one item per published candidate and recipient, a
-      # replay that changes nothing, the frozen authority constraints (no cross-World Direct Entry, QANDEEL voice only for
-      # QANDEEL, the two exception facts only where their kinds allow), account isolation under RLS, same-context-only
+      # replay that changes nothing, the frozen authority constraints (no cross-World Direct Entry, ANDEEL voice only for
+      # ANDEEL, the two exception facts only where their kinds allow), account isolation under RLS, same-context-only
       # coalescing, attention that never resolves anything, withdrawal that never resurrects, one presented strip with the
       # rest settled, preference / Snooze / mute bounds, bounded retention, and erasure through the governed Personal erasure.
       - name: Verify A3-01 Activity projection, attention state and preferences against real PostgreSQL
@@ -1056,7 +1056,7 @@ jobs:
       - name: Verify S4-01 Shared World reachability, invitation and birth against real PostgreSQL
         run: npm run verify:shared-world-reachability-invitation-birth:integration
       # S4-02: the Shared conversation over the frozen I-04G runtime: the fail-closed conversation gate, idempotent human
-      # text, the Product-safe material read, one server-owned QANDEEL reply per human command with re-checked evidence,
+      # text, the Product-safe material read, one server-owned ANDEEL reply per human command with re-checked evidence,
       # owner deletion, former membership, closure and concurrency.
       - name: Verify S4-02 Shared conversation and material against real PostgreSQL
         run: npm run verify:shared-world-conversation-material:integration
@@ -1084,7 +1084,7 @@ jobs:
       # approval, immediate withdrawal and READY_FOR_REVIEW only with current complete authority; nothing can publish.
       - name: Verify S5-02 Public authoring, rights and ASSURE-F05 privacy closure against real PostgreSQL
         run: npm run verify:public-authoring-rights-privacy:integration
-      # S5-03A: the semantic interpreter sees exactly the public package of the exact version and nothing else; QANDEEL's
+      # S5-03A: the semantic interpreter sees exactly the public package of the exact version and nothing else; ANDEEL's
       # proposal enters only through the server channel and becomes revision 1 on the requester's own commit; accept binds
       # the exact revision; a correction is the publisher's words, checked against the package, appended as the next
       # revision; readiness is derived, exact-version-bound and fail-closed (erasure, raw revision, successor); a concurrent
@@ -1110,7 +1110,7 @@ jobs:
       # under a bounded server lease from a strictly public context, revalidated before the frozen writer; Activity
       # recipients derived from Public truth, never the actor; disappearance darkens every read, command and source.
       - name: Verify S5-04 Public discussion, @qandeel and Public Activity integration against real PostgreSQL
-        run: npm run verify:public-discussion-qandeel-activity:integration
+        run: npm run verify:public-discussion-andeel-activity:integration
       # SHARED-VIS-01: a Shared semantic place is ONE QANDEEL_ANALYSIS material committed through the frozen I-04G core with
       # exact MATERIAL_DEPENDENCY provenance on human text, plus its append-only World-local placement; one live pass per World
       # under the conversation capability; served only to current members who may see every source; erased with its meaning
@@ -1160,7 +1160,7 @@ jobs:
       - name: Verify S6-01 Matching Onboarding Preparation against real PostgreSQL
         run: npm run verify:matching-onboarding-preparation:integration
       # S6-02: migration 0155 - a Matching-born World stays protected by its persisted origin: Stage 4 reads, sends and
-      # QANDEEL reply work refuse an Introduction-phase World; after SUCCESS every name is the recipient-scoped handoff
+      # ANDEEL reply work refuse an Introduction-phase World; after SUCCESS every name is the recipient-scoped handoff
       # first name or NULL (never the account Name, a draft name or a FULL_NAME disclosure); no ADD / REJOIN; Replay and
       # Public authoring exclude Introduction-era material; the ONE ungated authenticated END over the frozen core, with
       # retries, outsiders, OFF, SUCCESS and END x END / END x SUCCESS races proven on real connections.
@@ -1312,14 +1312,14 @@ jobs:
       # that erases every unpublished word; the launch gate untouched.
       - name: Verify S8A-05 Write your topic against real PostgreSQL
         run: npm run verify:public-authored-topics:integration
-      # S8A-05 CP2: migration 0180 (Publish from QANDEEL) - a topic from my own conversation (whole, a range, separate whole
-      # messages, emphasized, with or without QANDEEL's replies) or from a «فهم قنديل» item exactly as shown, resolved by the
+      # S8A-05 CP2: migration 0180 (Publish from ANDEEL) - a topic from my own conversation (whole, a range, separate whole
+      # messages, emphasized, with or without ANDEEL's replies) or from a «فهم قنديل» item exactly as shown, resolved by the
       # server from references; the closed refusal list with nothing written; the paged preview equal to the sealed
       # package; the one acknowledgement; preparing CLOSED, and - in a controlled transaction only - the A-3 package, the
       # envelope refusal, the served pages, the bounded search document and model inputs, and the never-published discard
       # of every class.
-      - name: Verify S8A-05 Publish from QANDEEL against real PostgreSQL
-        run: npm run verify:publish-from-qandeel:integration
+      - name: Verify S8A-05 Publish from ANDEEL against real PostgreSQL
+        run: npm run verify:publish-from-andeel:integration
       # S8A-05 CP3: migration 0181 (Controlled Amendment A-4) - the Public interpretation reads one title-free bounded package
       # and answers a closed region profile (the dominant sub-region kept as the lens key); a place is assigned only inside
       # the publication transaction (still closed in production), at the dominant sub-region's next free lattice slot under
@@ -1329,7 +1329,7 @@ jobs:
       # S8A-05 CP4: migration 0182 (Controlled Amendment A-5) - a Public reply keeps the exact post it answers beside the
       # unchanged 0096 thread root; the read adds that target and a boolean OP flag; REPLY_TO_OWN_POST reaches the exact
       # author answered; the @qandeel context is the invoking branch with OP / ASKER / PARTICIPANT roles, earlier answers
-      # attached to their posts and the topic as one bounded text, public-visible truth only; PUBLIC_QANDEEL_REPLY admitted.
+      # attached to their posts and the topic as one bounded text, public-visible truth only; PUBLIC_ANDEEL_REPLY admitted.
       - name: Verify S8A-05 Public discussion threads and @qandeel context against real PostgreSQL
         run: npm run verify:public-discussion-threads:integration
       # S8B-02 CP1: migration 0183 (Voice Foundation) - the voice source of a turn (VA-3) beside the unchanged text paths
@@ -1354,16 +1354,16 @@ jobs:
       # erasure; every gate still DISABLED and the approved consent text installed verbatim.
       - name: Verify S8B-03 Personal Voice Notes (0186) against real PostgreSQL
         run: npm run verify:personal-voice-notes:integration
-      # S8B-04 CP1: migration 0187 (QANDEEL's Voice) - a voice-note reply's speech channel, the 15-minute Listen store, one
+      # S8B-04 CP1: migration 0187 (ANDEEL's Voice) - a voice-note reply's speech channel, the 15-minute Listen store, one
       # paid admission per segment with its ledger row in the same transaction, crash settlement, TTL, erasure and
       # VOICE_RECORDING_V2 current with V1 kept as history; every gate still DISABLED.
-      - name: Verify S8B-04 QANDEEL's Voice (0187) against real PostgreSQL
-        run: npm run verify:qandeel-voice:integration
+      - name: Verify S8B-04 ANDEEL's Voice (0187) against real PostgreSQL
+        run: npm run verify:andeel-voice:integration
       # S8B-04 CP1 (contract §8.4): Listen end to end with the compiled service, repository, sweeper and Vertex adapter against
       # a LOOPBACK fake of streamGenerateContent that counts every request - one paid call per segment, retries, crashes,
       # TTL, DELETE, refusals, the request allowlist. No credential, no paid call. Repeated over the wire in the PostgREST loop.
       - name: Prove S8B-04 Listen against real PostgreSQL and a fake Vertex server (free)
-        run: npm run prove:qandeel-voice-listen:integration
+        run: npm run prove:andeel-voice-listen:integration
       # S8B-04 CP2: migration 0188 (the Fast Voice Path, controlled amendment FVP v1.0) - the live note admitted only on a
       # consent to VOICE_RECORDING_V3 (a V1 or V2 consent is VERSION_NOT_CURRENT), accept + the live transcript in one
       # transaction, one automatic reply per voice-note turn with one ledger row per synthesis attempt, the withheld tail
@@ -1418,7 +1418,7 @@ jobs:
       - name: Verify S8B-05 CP4 barge-in and typed turn in a call (0192) against real PostgreSQL
         run: npm run verify:live-call-barge-in-text-turn:integration
       # S8B-05 CP4: the synthetic live call closure - two instances of the compiled gateway, connection, call turn engine and
-      # REALTIME reply service over this database: BARGE_IN with residual echo, TEXT_TURN during QANDEEL's voice, a drop on
+      # REALTIME reply service over this database: BARGE_IN with residual echo, TEXT_TURN during ANDEEL's voice, a drop on
       # the same instance mid-reply and mid-utterance, a drop during generation resumed on the other instance, the #38
       # injected faults, the 60 minutes ending during a reply, retrieval / export, F-01 (a generated tone, not the F-01 voice)
       # installed and not installed, and the account erasure. No provider, no paid call, no real person.
@@ -1522,7 +1522,7 @@ jobs:
       - name: Verify S8B-07 CP2-B Replay distribution delivery (0207) against real PostgreSQL
         run: npm run verify:replay-distribution-delivery:integration
       # S8B-07 CP2-B REPLAY-DIST-01 (the PO's FINAL IMPLEMENTATION AUTHORIZATION, 2026-11-30, M-1 - M-4, N-1-B, C-1):
-      # migration 0208 - the source half for the creator's own material (QANDEEL's included), the analytical and CW2-08
+      # migration 0208 - the source half for the creator's own material (ANDEEL's included), the analytical and CW2-08
       # seams bound to the two real gates with no seam body replaced, the hint v2, the historical topic names with their
       # concurrency and performance proof on real connections, and the Replay-scoped account erasure.
       - name: Verify S8B-07 CP2-B REPLAY-DIST-01 (0208) against real PostgreSQL
@@ -1680,7 +1680,7 @@ jobs:
         run: npm run verify:intel-semantic-review-01:erasure
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 1, WP1.3 (0238): evidence and ownership - every reference of an evidence item
       # carries one of CA-06's eight owners and the cited unit's own speaker; the database refuses an item resting only on
-      # PROPOSED / HYPOTHETICAL / INFERRED (A1-G2), an identity decision on QANDEEL's units only (A1-G3), QANDEEL's words as
+      # PROPOSED / HYPOTHETICAL / INFERRED (A1-G2), an identity decision on ANDEEL's units only (A1-G3), ANDEEL's words as
       # the person's (A2-M3) and CONFIRMED without a named later route (CA-04); LEGACY writes nothing, SHADOW keeps only the
       # content-free verdict (and compares the present identity decisions), the 0236 fences cover both tables; the account
       # erasure, the 0237 topic / conversation / 30-day erasures of the items (whole, inside 0237's gate), three negative controls.
@@ -1798,14 +1798,14 @@ jobs:
       # reach of a conversation's deletion. Three censuses fail on a new location (every relation naming a Replay, every
       # stored-object key, every reference to a Public experience); a Replay saved, shared and prepared for Public World is
       # erased whole (the bridge's draft and identity, the delivery evidence, the uploaded video and the working copies, every
-      # key in its existing ledger); the copies saved / shared outside QANDEEL are reported, never claimed erased; an
+      # key in its existing ledger); the copies saved / shared outside ANDEEL are reported, never claimed erased; an
       # independent Public experience stays an honest PUBLIC hold; the re-arm after a call covers VOICE / REPLAY / PUBLIC;
       # saving, sharing and publishing a Replay not deleted still work; eight negative controls.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 public and shared Replay erasure (0254) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:replay-public-erasure
       # INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round, B-4 (0255, provisional number): sensitive inference in storage
       # and use - an exclusion the re-evaluation job records bars the Reading on reading_barred_v1 / barred_ids_v1 / the read
-      # filter and removes QANDEEL's topic name from the current-names relation and the reply's topic names; stated and
+      # filter and removes ANDEEL's topic name from the current-names relation and the reply's topic names; stated and
       # ordinary items stay; default-deny; three negative controls; account erasure.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 sensitive inference (0255) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:sensitive-inference
@@ -1967,11 +1967,11 @@ jobs:
           POSTGREST_JWT_SECRET: ci-only-throwaway-postgrest-signing-secret-prod-sec-02
           # S6-06 (D-01): a CI-only S3-protocol server for the photo path. These are throwaway values for this job's own
           # loopback server, never a deployment credential; the hosted bucket and its keys belong to HOSTED-DEPLOY-01.
-          QANDEEL_MEDIA_S3_ENDPOINT: http://127.0.0.1:9310
-          QANDEEL_MEDIA_S3_REGION: us-east-1
-          QANDEEL_MEDIA_S3_BUCKET: qandeel-media
-          QANDEEL_MEDIA_S3_ACCESS_KEY_ID: ci-s6-06-access
-          QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY: ci-only-throwaway-rclone-secret-s6-06
+          ANDEEL_MEDIA_S3_ENDPOINT: http://127.0.0.1:9310
+          ANDEEL_MEDIA_S3_REGION: us-east-1
+          ANDEEL_MEDIA_S3_BUCKET: andeel-media
+          ANDEEL_MEDIA_S3_ACCESS_KEY_ID: ci-s6-06-access
+          ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY: ci-only-throwaway-rclone-secret-s6-06
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticator LOGIN PASSWORD 'authenticator' NOINHERIT" -c "GRANT anon, authenticated, service_role TO authenticator"
           # S6-06 (D-01): rclone serve s3, from rclone's own release asset at a pinned version, refused unless its sha256 is
@@ -1985,15 +1985,15 @@ jobs:
           export RCLONE_BIN="$RUNNER_TEMP/rclone/rclone-$rclone_version-linux-amd64/rclone"
           export RCLONE_DATA_DIR="$RUNNER_TEMP/rclone-s3"
           export RCLONE_LOG_FILE="$RUNNER_TEMP/rclone-s3.log"
-          mkdir -p "$RCLONE_DATA_DIR/$QANDEEL_MEDIA_S3_BUCKET"
+          mkdir -p "$RCLONE_DATA_DIR/$ANDEEL_MEDIA_S3_BUCKET"
           "$RCLONE_BIN" version | head -1
-          "$RCLONE_BIN" serve s3 --addr 127.0.0.1:9310 --auth-key "$QANDEEL_MEDIA_S3_ACCESS_KEY_ID,$QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY" \
+          "$RCLONE_BIN" serve s3 --addr 127.0.0.1:9310 --auth-key "$ANDEEL_MEDIA_S3_ACCESS_KEY_ID,$ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY" \
             --log-level DEBUG --log-file "$RCLONE_LOG_FILE" "$RCLONE_DATA_DIR" &
           rclone_pid=$!
           # PROD-RETRY-01: whatever happens, no engine container outlives this step; S6-06: nor the S3 server.
           trap 'docker ps -q --filter "name=postgrest-v" | xargs -r docker stop >/dev/null 2>&1 || true; kill "$rclone_pid" >/dev/null 2>&1 || true' EXIT
           for attempt in $(seq 1 30); do
-            status=$(curl -s -o /dev/null -w '%{http_code}' "$QANDEEL_MEDIA_S3_ENDPOINT/" || true)
+            status=$(curl -s -o /dev/null -w '%{http_code}' "$ANDEEL_MEDIA_S3_ENDPOINT/" || true)
             [ "$status" != "000" ] && break
             sleep 1
           done
@@ -2087,7 +2087,7 @@ jobs:
             POSTGREST_VERSION="$version" npm run --silent prove:personal-voice-notes:postgrest || { docker logs "postgrest-$version"; tail -n 80 "$RCLONE_LOG_FILE"; exit 1; }
             # S8B-04 (CP1): Listen over the wire - the same free proof with every repository call through this PostgREST line
             # (bytea, jsonb and timestamps as PostgREST encodes them) and the loopback fake Vertex server.
-            POSTGREST_VERSION="$version" npm run --silent prove:qandeel-voice-listen:integration || { docker logs "postgrest-$version"; exit 1; }
+            POSTGREST_VERSION="$version" npm run --silent prove:andeel-voice-listen:integration || { docker logs "postgrest-$version"; exit 1; }
             # S8B-05 (CP1): the synthetic live call over the wire - every call-authority and media command through this PostgREST
             # line (P0001 REALTIME_CAPACITY_FULL as PostgREST answers it, timestamps as it encodes them), two gateway instances.
             POSTGREST_VERSION="$version" npm run --silent prove:live-call-synthetic:integration || { docker logs "postgrest-$version"; exit 1; }

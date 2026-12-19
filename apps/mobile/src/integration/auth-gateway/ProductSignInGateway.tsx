@@ -12,7 +12,7 @@
  * ## What it deliberately does not do
  *
  * It creates no Supabase client, reads and writes no auth storage, inspects no token, parses no JWT,
- * creates no conversation Session, calls no QANDEEL API and touches no T-13 recovery record. On
+ * creates no conversation Session, calls no ANDEEL API and touches no T-13 recovery record. On
  * success it does not navigate and it manufactures no success state: the authority publishes
  * authentication, the integration runtime leaves `SIGNED_OUT` on its own, and this surface is
  * replaced by whatever that runtime decides comes next. A gateway that pushed a route or started a
@@ -85,19 +85,19 @@ import type { ProductLocale } from '../locale/product-locale';
 import { clearsPasswordAfter, productSignInCopy, signInFailureMessage } from './product-sign-in-copy';
 
 /** The one stable identifier for the Product entry surface. */
-export const PRODUCT_SIGN_IN_GATEWAY_TEST_ID = 'qandeel-sign-in-gateway';
-export const SIGN_IN_TITLE_TEST_ID = 'qandeel-sign-in-title';
+export const PRODUCT_SIGN_IN_GATEWAY_TEST_ID = 'andeel-sign-in-gateway';
+export const SIGN_IN_TITLE_TEST_ID = 'andeel-sign-in-title';
 /**
  * The identifier field (Login ID or Email). W2-01 keeps T-14's constant and value unchanged, so the
  * existing proof flows that address this field keep addressing it.
  */
-export const SIGN_IN_EMAIL_TEST_ID = 'qandeel-sign-in-email';
+export const SIGN_IN_EMAIL_TEST_ID = 'andeel-sign-in-email';
 /** W2-01 — the identifier's persistent help. */
-export const SIGN_IN_IDENTIFIER_HELP_TEST_ID = 'qandeel-sign-in-identifier-help';
-export const SIGN_IN_PASSWORD_TEST_ID = 'qandeel-sign-in-password';
-export const SIGN_IN_SUBMIT_TEST_ID = 'qandeel-sign-in-submit';
+export const SIGN_IN_IDENTIFIER_HELP_TEST_ID = 'andeel-sign-in-identifier-help';
+export const SIGN_IN_PASSWORD_TEST_ID = 'andeel-sign-in-password';
+export const SIGN_IN_SUBMIT_TEST_ID = 'andeel-sign-in-submit';
 /** The single status/error region. Present in every state so it can announce a change into it. */
-export const SIGN_IN_NOTICE_TEST_ID = 'qandeel-sign-in-notice';
+export const SIGN_IN_NOTICE_TEST_ID = 'andeel-sign-in-notice';
 
 export interface ProductSignInGatewayProps {
   /**

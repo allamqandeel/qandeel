@@ -10,7 +10,7 @@ import { FakeCallRecognizer, type FakeCallLine } from './testing/fake-call-recog
 /**
  * RECOVERY-01 Task 11 — FINAL CALL RELIABILITY CORRECTION, over the production engine. The cases are the acceptance call
  * of 2026-12-12 (call 0886e34f), read from its own recording and exchanges:
- *   - reply #12: the phone held QANDEEL's reply for a speech onset; the person spoke below the server endpointer's level,
+ *   - reply #12: the phone held ANDEEL's reply for a speech onset; the person spoke below the server endpointer's level,
  *     the recognizer gave FINAL words on its own, and the endpointer never opened an utterance. No commit could come and
  *     the no-speech resume waited for those words to leave: the reply stayed held, in silence, until the person spoke
  *     again ~10 s later.
@@ -102,7 +102,7 @@ function setup(options: { answers: Array<string | null>; failFirstReply?: boolea
   return { store, channel, stream, observed, requests, synthesis, speak, committed, audioOf, play, interruptions, session, firstReply, clock: () => clock };
 }
 
-const packets = (channel: FakeCallTurnChannel) => channel.qandeel.flatMap((q) => (q.kind === 'PACKET' ? [q.clockMs] : []));
+const packets = (channel: FakeCallTurnChannel) => channel.andeel.flatMap((q) => (q.kind === 'PACKET' ? [q.clockMs] : []));
 
 describe('RECOVERY-01 Task 11 — final call reliability (protocol v4)', () => {
   it('reply #12: words the recognizer gives while the endpointer hears no speech, during a hold, are the person\'s turn (never a held reply waiting for ever)', async () => {
@@ -252,7 +252,7 @@ describe('RECOVERY-01 Task 11 — final call reliability (protocol v4)', () => {
     expect(t.channel.replyAudio.slice(sent).map((a) => [a.callTurnIndex, a.chunkSeq])).toEqual(Array.from({ length: LINE_PACKETS - 2 }, (_, i) => [1, i + 2]));
     expect(t.interruptions()).toEqual(['PROVISIONAL:', 'RESUMED:no_turn']);
     expect(t.requests).toHaveLength(1);
-    // The QANDEEL track: every line packet once, in order; the hold is a gap; the rest of the line is where it was heard.
+    // The ANDEEL track: every line packet once, in order; the hold is a gap; the rest of the line is where it was heard.
     for (let i = 2; i < LINE_PACKETS; i += 1) await t.play(1, i);
     const clocks = packets(t.channel);
     expect(clocks).toHaveLength(LINE_PACKETS);

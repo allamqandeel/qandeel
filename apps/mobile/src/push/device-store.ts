@@ -6,10 +6,10 @@
  *   - the installation id: a random UUID this app creates for itself on first use. It is what lets the server keep ONE
  *     registration per installation and move it when another account signs in here. It is not hardware identity and
  *     not user identity;
- *   - whether QANDEEL has ever shown the OS prompt on this installation. Android 13+ reports a never-asked notification
+ *   - whether ANDEEL has ever shown the OS prompt on this installation. Android 13+ reports a never-asked notification
  *     permission exactly as a refused one (`denied`, may ask again), so this is how a first ask is told from a refusal;
- *   - the education decision: the reader said "Not now" to QANDEEL's permission education on this device. After that,
- *     QANDEEL does not ask again by itself (I-08N-01 D50, P3 §11); only the reader's own visit to Device Notification
+ *   - the education decision: the reader said "Not now" to ANDEEL's permission education on this device. After that,
+ *     ANDEEL does not ask again by itself (I-08N-01 D50, P3 §11); only the reader's own visit to Device Notification
  *     Settings offers it again. The OS permission itself is the platform's, read live, never cached here.
  *
  * The mechanism is the officially documented `expo-sqlite/kv-store` the auth, recovery and appearance stores already use,
@@ -17,7 +17,7 @@
  */
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 
-export const PUSH_DATABASE_NAME = 'qandeel-push.db';
+export const PUSH_DATABASE_NAME = 'andeel-push.db';
 const INSTALLATION_KEY = 'qandeel.push.installation.v1';
 const EDUCATION_KEY = 'qandeel.push.education.v1';
 const PROMPT_KEY = 'qandeel.push.os-prompt.v1';

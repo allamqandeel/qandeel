@@ -39,7 +39,7 @@ async function settled(): Promise<void> {
 /** The depth's first layout as the platform reports it; the Analysis is then given its room and composes (QAN-BL-MOB-05). */
 async function laidOut(view: RenderResult, which: 'conversation' | 'analysis'): Promise<void> {
   if (which === 'analysis') await composeAnalysis(view);
-  else await fireEvent(view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+  else await fireEvent(view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
   await settled();
 }
 
@@ -95,7 +95,7 @@ function serverOf(socket: FakeSocket) {
 describe('S8B-06 CP3 — the call over DepthComposition', () => {
   it('START is Analysis-first: the reader is taken to the Analysis once the call connects, with the call line in its box', async () => {
     const { h, view, sockets, platform } = await withCall();
-    expect(view.getByTestId('qandeel-depth-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-depth-conversation')).toBeTruthy();
     await fireEvent.press(view.getByTestId(CALL_ENTRY_TEST_ID));
     await settled();
     expect(platform.startCalls).toHaveLength(1);
@@ -114,7 +114,7 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
     await laidOut(view, 'analysis');
     await resize(view, 390, 844, { insetTop: 104, insetBottom: 34 });
     await settled();
-    expect(view.getByTestId('qandeel-analysis-call-box')).toBeTruthy();
+    expect(view.getByTestId('andeel-analysis-call-box')).toBeTruthy();
     expect(view.getAllByTestId(CALL_LINE_TEST_ID).length).toBeGreaterThanOrEqual(1);
     expect(view.queryByTestId(CALL_ENTRY_TEST_ID)).toBeNull();
     // COSMOS-INT-01 B-11 (Product Owner APPROVED 2026-11-15): while the call is live the COSMOS stage's ambient drift is
@@ -127,7 +127,7 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
       await settle();
     });
     expect(h.ready().call.getState().stage).toBe('ACTIVE');
-    expect(view.getByTestId('qandeel-analysis-call-box')).toBeTruthy();
+    expect(view.getByTestId('andeel-analysis-call-box')).toBeTruthy();
     expect(new Set(mockDrifts)).toEqual(new Set([false]));
     h.dispose();
   });
@@ -148,15 +148,15 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
       await settle();
     });
     await laidOut(view, 'analysis');
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-analysis']);
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['andeel-depth-analysis']);
     await act(async () => {
       server({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED' });
       await settle();
     });
     expect(h.ready().call.getState()).toMatchObject({ stage: 'IDLE', notice: 'STOPPED', unchosenEnds: 1 });
     await laidOut(view, 'conversation');
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-analysis-call-box')).toBeNull();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
+    expect(view.queryByTestId('andeel-analysis-call-box')).toBeNull();
     expect(view.getByTestId(CALL_NOTICE_TEST_ID)).toBeTruthy();
     expect(view.getByTestId(CALL_ENTRY_TEST_ID)).toBeTruthy();
     h.dispose();
@@ -181,12 +181,12 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
       await settle();
     });
     await laidOut(view, 'analysis');
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-analysis']);
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['andeel-depth-analysis']);
     // The Analysis's own Back is taken first: the reader is back in the Conversation, the app stays in front.
     expect(await back.press()).toBe(true);
     expect(moves).not.toHaveBeenCalled();
     await laidOut(view, 'conversation');
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     // At the root: the app goes to the background; nothing ends the call.
     expect(await back.press()).toBe(true);
     expect(moves).toHaveBeenCalledTimes(1);
@@ -222,7 +222,7 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
     await settled();
     await laidOut(view, 'analysis').catch(() => undefined);
     await laidOut(view, 'conversation');
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-conversation']);
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['andeel-depth-conversation']);
     expect(view.getByTestId(CALL_NOTICE_TEST_ID)).toBeTruthy();
     expect(view.getByTestId(CALL_ENTRY_TEST_ID)).toBeTruthy();
     h.dispose();
@@ -242,14 +242,14 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
       await settle();
     });
     await laidOut(view, 'analysis');
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-analysis']);
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['andeel-depth-analysis']);
     await act(async () => {
       refuseConnection(socket, 'CAPACITY_FULL');
       await settle();
     });
     await laidOut(view, 'conversation');
     expect(h.ready().call.getState()).toMatchObject({ stage: 'IDLE', notice: 'CAPACITY', unchosenEnds: 1 });
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-conversation']);
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['andeel-depth-conversation']);
     expect(view.getByTestId(CALL_NOTICE_TEST_ID)).toBeTruthy();
     expect(view.getByTestId(CALL_ENTRY_TEST_ID)).toBeTruthy();
     h.dispose();
@@ -276,7 +276,7 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
     const { h, view } = await withCall({}, body);
     const records = view.getAllByTestId(CALL_RECORD_TEST_ID);
     expect(records).toHaveLength(2);
-    expect(view.getByTestId('qandeel-conversation-head')).toContainElement(records[0]);
+    expect(view.getByTestId('andeel-conversation-head')).toContainElement(records[0]);
     expect(records[0].props.accessibilityLabel).toMatch(/0:01/u);
     expect(records[1].props.accessibilityLabel).toMatch(/2:05/u);
     h.dispose();

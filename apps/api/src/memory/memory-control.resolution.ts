@@ -5,7 +5,7 @@
 //
 //   * the user's DISTINCTIVE words (pronouns, particles and "the topic / the information" removed, light Arabic
 //     prefix / suffix stemming) must ALL appear in exactly ONE candidate → that one is RESOLVED;
-//   * several candidates contain all of them → AMBIGUOUS, and QANDEEL asks — it never picks the "best" one;
+//   * several candidates contain all of them → AMBIGUOUS, and ANDEEL asks — it never picks the "best" one;
 //   * some contain only part of them → PARTIAL: never acted on; the caller either asks (the request is anchored to
 //     Memory) or treats the words as ordinary conversation;
 //   * words that only name a predicate («بحب», "like", «ساكن») cannot identify a Memory by themselves: at best PARTIAL;
@@ -39,7 +39,7 @@ const STOP_WORDS = new Set([
   // English
   'i', "i'm", 'im', 'me', 'my', 'mine', 'you', 'your', 'the', 'a', 'an', 'that', 'this', 'it', 'is', 'am', 'are', 'was',
   'be', 'to', 'of', 'in', 'on', 'at', 'about', 'and', 'but', 'or', 'anymore', 'any', 'more', 'now', 'fact', 'info',
-  'information', 'thing', 'stuff', 'topic', 'memory', 'please', 'qandeel', 'with', 'when', 'talking', 'so', 'just',
+  'information', 'thing', 'stuff', 'topic', 'memory', 'please', 'andeel', 'with', 'when', 'talking', 'so', 'just',
   'not', "don't", 'dont', 'no', 'longer', 'part', 'bit', 'from', 'there',
 ]);
 

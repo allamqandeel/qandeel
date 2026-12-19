@@ -106,7 +106,7 @@ describe('S5-03C — the strict relation client', () => {
 
   it('decodes a panel only with its explicit relations, each exactly { relationId, other }', async () => {
     const body = (relations: unknown) => ({ state: 'SERVED', experience: { id: id(1), x: '1', y: '2', meaning: 'm', region: 'r', primaryThemes: ['a'],
-      secondaryThemes: [], publisher: { mode: 'PSEUDONYM', label: 'p' }, publishedAt: '2026-10-07T00:00:00Z', discussionCount: 0, qandeelResponseCount: 0 },
+      secondaryThemes: [], publisher: { mode: 'PSEUDONYM', label: 'p' }, publishedAt: '2026-10-07T00:00:00Z', discussionCount: 0, andeelResponseCount: 0 },
     content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 't' }], nearby: [], relations });
     const other = { id: id(3), x: '5', y: '6', meaning: 'm3', region: 'r3' };
     const served = await clientOf(() => body([{ relationId: RELATION, other }])).client.field.experience(id(1));
@@ -164,13 +164,13 @@ describe('S5-03C — relations are managed inside the authoring workspace', () =
     expect(view.getByText(copy.receivedHeading)).toBeTruthy();
     expect(view.getByText(E3.meaning)).toBeTruthy();
     expect(view.getByText(`With your experience: ${E1.meaning}`)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-public-relation-accept'));
+    await fireEvent.press(view.getByTestId('andeel-public-relation-accept'));
     await flush();
     expect(server.transport.act).toHaveBeenCalledWith('accept', RELATION, id(90));
     // What is shown is what the server served on the read AFTER the act — never the act's own assumption.
     expect(server.transport.relations).toHaveBeenCalledTimes(2);
     expect(c.getState().relations).toEqual([{ ...received, state: 'ACTIVE' }]);
-    expect(view.queryByTestId('qandeel-public-relation-accept')).toBeNull();
+    expect(view.queryByTestId('andeel-public-relation-accept')).toBeNull();
   });
 
   it('a relation read that fails shows no relation at all (fail closed) and leaves the rest of the workspace usable', async () => {
@@ -191,23 +191,23 @@ describe('S5-03C — relations are managed inside the authoring workspace', () =
     c.open();
     await flush();
     const view = await render(<PublicAuthoringWorkspace controller={c} language="en" palette={CANONICAL_VISUAL.palettes.DARK.standard} bottomInset={0} />);
-    await fireEvent.press(view.getByTestId('qandeel-public-relations-experience'));
+    await fireEvent.press(view.getByTestId('andeel-public-relations-experience'));
     await flush();
     expect(c.getState()).toMatchObject({ screen: 'RELATIONS', status: 'READY', experienceId: E1.id });
-    expect(view.getByTestId('qandeel-public-authoring-title').props.children).toBe(publicRelationCopy('en').relationsTitle);
+    expect(view.getByTestId('andeel-public-authoring-title').props.children).toBe(publicRelationCopy('en').relationsTitle);
     expect(view.getByText(publicRelationCopy('en').requestHint)).toBeTruthy();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-relations-search'), 'courage');
-    await fireEvent(view.getByTestId('qandeel-public-relations-search'), 'submitEditing');
+    await fireEvent.changeText(view.getByTestId('andeel-public-relations-search'), 'courage');
+    await fireEvent(view.getByTestId('andeel-public-relations-search'), 'submitEditing');
     await flush();
     expect(finder.search).toHaveBeenCalledWith('courage');
     // The open Experience is never offered as its own relation; nothing is suggested, ranked or pre-selected.
     expect(c.getState().relationSearch.results.map((e) => e.id)).toEqual([E2.id, E3.id]);
-    await fireEvent.press(view.getAllByTestId('qandeel-public-relations-request')[1]);
+    await fireEvent.press(view.getAllByTestId('andeel-public-relations-request')[1]);
     await flush();
     expect(server.transport.request).toHaveBeenCalledWith(E1.id, E3.id, expect.any(String));
     expect(c.getState().relations.map((r) => r.state)).toEqual(['REQUEST_SENT']);
     expect(view.getByText(publicRelationCopy('en').sentHeading)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-public-relation-cancel'));
+    await fireEvent.press(view.getByTestId('andeel-public-relation-cancel'));
     await flush();
     expect(server.transport.act).toHaveBeenLastCalledWith('cancel', id(77), expect.any(String));
     expect(c.getState().relations).toEqual([]);
@@ -215,7 +215,7 @@ describe('S5-03C — relations are managed inside the authoring workspace', () =
     c.refresh();
     await flush();
     expect(view.getByText(publicRelationCopy('en').activeHeading)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-public-relation-remove'));
+    await fireEvent.press(view.getByTestId('andeel-public-relation-remove'));
     await flush();
     expect(server.transport.act).toHaveBeenLastCalledWith('remove', RELATION, expect.any(String));
     expect(c.getState().relations).toEqual([]);
@@ -364,7 +364,7 @@ describe('S5-03C — one Product Copy Gate, CLOSED by the Product Owner', () => 
       expect(copy.withYours).toContain('{0}');
       expect(copy.searchLabel).toBe(publicFieldCopy(language).searchLabel);
       expect(copy.noResults).toBe(publicFieldCopy(language).noResults);
-      // No row speaks of nearness, similarity, strength, a count or QANDEEL finding a relation.
+      // No row speaks of nearness, similarity, strength, a count or ANDEEL finding a relation.
       expect(Object.values(copy).join(' ')).not.toMatch(/similar|near|close to|strength|score|suggest|found|قريب|مشابه|اقتراح|قوة/iu);
     }
     expect(publicRelationCopy('ar').relationWith).toBe('علاقة مع {0}');

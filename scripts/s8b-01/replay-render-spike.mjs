@@ -2,7 +2,7 @@
 // render spike"). A local technical proof only, not the Replay runtime: no database, no provider, no network, no user data.
 //
 // It builds a synthetic two-track call on one clock (§6.1): a USER track (synthesized speech in the voice Sulafat, a
-// stand-in for a user; never a human voice) and a QANDEEL track (the selected voice Achird) holding only the ranges
+// stand-in for a user; never a human voice) and an ANDEEL track (the selected voice Achird) holding only the ranges
 // "confirmed played", one reply cut mid-chunk by a barge-in (§4.3 / §4.4), and a reconnection gap left as a gap (§6.2).
 // The two tracks are encoded as mono Opus, the source format (§9.2). The render mixes them on the shared clock and draws
 // a simple visual sequence from the unit anchors (a placeholder for the bound analytical projection, not the Living
@@ -12,7 +12,7 @@
 // extends or touches nothing); and the processing files deleted on completion (§9.1).
 //
 //   node scripts/s8b-01/replay-render-spike.mjs <cloudRunDir> <outDir>
-// needs ffmpeg / ffprobe on PATH or in QANDEEL_FFMPEG_DIR. Outputs (gitignored): source/{user,qandeel}.opus, replay.mp4,
+// needs ffmpeg / ffprobe on PATH or in ANDEEL_FFMPEG_DIR. Outputs (gitignored): source/{user,andeel}.opus, replay.mp4,
 // report.json.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -26,7 +26,7 @@ export const SIZE = { w: 720, h: 1280 };
 const BEEP_MS = 200;
 const BEEP_HZ = 1000;
 
-/** The synthetic call: CP2 Cloud samples (Flash), USER in Sulafat, QANDEEL in Achird. */
+/** The synthetic call: CP2 Cloud samples (Flash), USER in Sulafat, ANDEEL in Achird. */
 export const SCRIPT = [
   { track: 'USER', sample: 'C0013', gapBeforeMs: 300 },
   { track: 'QANDEEL', sample: 'C0177', gapBeforeMs: 450 },
@@ -116,7 +116,7 @@ export function wrapCaption(text, max = 26) {
 
 /**
  * The video filter graph: a dark background, a time bar, one disc per side lit while that side's unit is live (USER
- * right, QANDEEL left, in RTL reading), a grey band over a gap, an «interrupted» mark on a cut unit, the derived caption
+ * right, ANDEEL left, in RTL reading), a grey band over a gap, an «interrupted» mark on a cut unit, the derived caption
  * of the live unit (from text files, shaped by ffmpeg), and a white full frame at each calibration beep.
  */
 export function videoFilter(timeline, captions, font) {
@@ -198,10 +198,10 @@ export function parseBenchmark(stderr) {
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
 function tool(name) {
-  const dir = process.env.QANDEEL_FFMPEG_DIR;
+  const dir = process.env.ANDEEL_FFMPEG_DIR;
   const exe = dir ? join(dir, `${name}${process.platform === 'win32' ? '.exe' : ''}`) : name;
   const probe = spawnSync(exe, ['-version'], { encoding: 'utf8' });
-  if (probe.status !== 0) throw new Error(`S8B_01_REPLAY: ${name} not found (PATH or QANDEEL_FFMPEG_DIR)`);
+  if (probe.status !== 0) throw new Error(`S8B_01_REPLAY: ${name} not found (PATH or ANDEEL_FFMPEG_DIR)`);
   return { exe, version: probe.stdout.split('\n')[0] };
 }
 
@@ -252,7 +252,7 @@ export async function renderSpike(cloudRunDir, outDir) {
     writeFileSync(p, wrapCaption(textOf(u.sample)));
     return p.replace(/\\/gu, '/').replace(/:/gu, '\\:');
   });
-  const font = (process.env.QANDEEL_REPLAY_FONT ?? 'C:/Windows/Fonts/arial.ttf').replace(/:/gu, '\\:');
+  const font = (process.env.ANDEEL_REPLAY_FONT ?? 'C:/Windows/Fonts/arial.ttf').replace(/:/gu, '\\:');
   const graph = `${videoFilter(timeline, captions, font)};[0:a][1:a]amix=inputs=2:normalize=0[a]`;
   writeFileSync(join(work, 'graph.txt'), graph);
 

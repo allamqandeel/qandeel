@@ -264,7 +264,7 @@ export class ReplyListenService {
 export interface PerformedSegment {
   /** The spoken text of the segment (speech-only; never stored or logged). */
   readonly text: string;
-  /** Its `speechMetadata.style`: QANDEEL's identity, the brain's direction for its part, the Safety line. */
+  /** Its `speechMetadata.style`: ANDEEL's identity, the brain's direction for its part, the Safety line. */
   readonly style: string;
 }
 

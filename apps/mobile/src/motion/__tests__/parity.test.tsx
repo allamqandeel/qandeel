@@ -50,7 +50,7 @@ const WORLD = () =>
 
 describe('T10-A56, A57, A58 — reduced motion changes the transition and nothing else', () => {
   afterEach(() => {
-    (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+    (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   });
 
   it('every travel becomes a cut and an opacity resolve, and no x, y or z moves', () => {

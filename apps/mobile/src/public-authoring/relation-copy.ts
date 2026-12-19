@@ -13,7 +13,7 @@
  *     acts in either language, so none was invented as canon. They are drawn in the frozen register (I-08A4 §11: calm,
  *     plain, no exclamation, no persuasion).
  *
- * No string says that QANDEEL found, suggested or measured a relation, names a strength, a type, a count or a score, or
+ * No string says that ANDEEL found, suggested or measured a relation, names a strength, a type, a count or a score, or
  * calls nearness a relation: a relation is an explicit act of two humans (S5-03C, the Product Owner's R+ decision). The
  * accessible name of a line names the OTHER Experience, which the field only ever draws when it is served to this reader.
  */

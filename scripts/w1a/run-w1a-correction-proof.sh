@@ -23,7 +23,7 @@ APK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 OUT="$2"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 mkdir -p "$OUT"
 cd "$OUT" || exit 1
 
@@ -70,14 +70,14 @@ print(f'keyboard top edge: y={ime_top}')
 bounds = {}
 for node in ET.parse(hierarchy).iter('node'):
     rid = node.get('resource-id', '')
-    if rid in ('qandeel-sign-in-email', 'qandeel-sign-in-password', 'qandeel-sign-in-submit'):
+    if rid in ('andeel-sign-in-email', 'andeel-sign-in-password', 'andeel-sign-in-submit'):
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
         if m: bounds[rid] = tuple(int(v) for v in m.groups())
 # The focused field and the submit must both be clear of the keyboard. The email (focused earlier, see
 # screenshot 02) may legitimately have scrolled away at a large text size, so it is reported, not required.
-required = ('qandeel-sign-in-password', 'qandeel-sign-in-submit')
+required = ('andeel-sign-in-password', 'andeel-sign-in-submit')
 ok = True
-for rid in ('qandeel-sign-in-email', 'qandeel-sign-in-password', 'qandeel-sign-in-submit'):
+for rid in ('andeel-sign-in-email', 'andeel-sign-in-password', 'andeel-sign-in-submit'):
     if rid not in bounds:
         print(f'{rid}: not on screen'); ok = ok and rid not in required; continue
     x1, y1, x2, y2 = bounds[rid]
@@ -103,7 +103,7 @@ measure_analysis_language() {
 import re, sys, xml.etree.ElementTree as ET
 strings = []
 for node in ET.parse(sys.argv[1]).iter('node'):
-    if not node.get('package', '').startswith('com.qandeel'):
+    if not node.get('package', '').startswith('com.andeel'):
         continue
     for attr in ('text', 'content-desc', 'hint'):
         value = (node.get(attr) or '').strip()

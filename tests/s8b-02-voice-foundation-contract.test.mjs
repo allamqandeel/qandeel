@@ -256,11 +256,11 @@ test('CP2 boundary: the recording commands live in the media lifecycle alone, th
 
 test('CP2 media privacy: nothing logged, nothing presigned or public, every voice answer no-store, private', () => {
   const media = walk(join(root, 'apps/api/src/voice-media')).map((p) => relative(root, p).replaceAll('\\', '/')).filter((p) => !p.endsWith('.spec.ts'));
-  // S8B-04 CP1: QANDEEL's voice (the Vertex adapter, the admission guard, Listen, the failure line) logs nothing either.
-  const qandeelVoice = walk(join(root, 'apps/api/src/voice')).map((p) => relative(root, p).replaceAll('\\', '/'))
+  // S8B-04 CP1: ANDEEL's voice (the Vertex adapter, the admission guard, Listen, the failure line) logs nothing either.
+  const andeelVoice = walk(join(root, 'apps/api/src/voice')).map((p) => relative(root, p).replaceAll('\\', '/'))
     .filter((p) => !p.endsWith('.spec.ts') && /\/voice\/(?:vertex-speech|listen|failure-line)\/|speech-admission\.guard\.ts$/u.test(p));
-  assert.ok(qandeelVoice.length >= 8, 'the S8B-04 voice files are walked');
-  for (const path of [...media, ...qandeelVoice, 'apps/api/src/voice/speech-recognition.adapter.ts', 'apps/api/src/voice/speech-synthesis.adapter.ts']) {
+  assert.ok(andeelVoice.length >= 8, 'the S8B-04 voice files are walked');
+  for (const path of [...media, ...andeelVoice, 'apps/api/src/voice/speech-recognition.adapter.ts', 'apps/api/src/voice/speech-synthesis.adapter.ts']) {
     const text = codeOnly(read(path));
     assert.doesNotMatch(text, /\bLogger\b|console\.|captureException|Sentry/u, `${path} logs nothing`);
     assert.doesNotMatch(text, /getSignedUrl|presign|s3-request-presigner|\bACL\b|public-read/u, `${path} presigns nothing and sets no ACL`);

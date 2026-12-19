@@ -3,7 +3,7 @@
 // It proves, against a fully migrated database:
 //   1. the boundary: the eight S4-02 definers are pinned SECURITY DEFINERs in `shared_private`; every exposed wrapper is
 //      SECURITY INVOKER; `authenticated` executes exactly the four human commands; `service_role` executes exactly the
-//      three QANDEEL reply-work commands and reaches no shared_private table and no human command; no application role
+//      three ANDEEL reply-work commands and reaches no shared_private table and no human command; no application role
 //      reaches the two work-bound tables or the internal policy; no public `commit_%` function joins the T-03D census; the frozen 0090 primitives and
 //      the 0089 resolver keep their pre-S4-02 ACL; the gate scope CHECK carries three scopes; no conversation scope is
 //      configured by a migration;
@@ -14,9 +14,9 @@
 //      with different text conflicts; another human's command conflicts; a non-member, an unknown World and a closed
 //      World answer one neutral UNAVAILABLE; the request is bounded;
 //   4. the Product-safe read: current members see exactly the frozen resolver's visible text material, newest first,
-//      cursored; attribution (self / other Name / QANDEEL) and deletability come from server truth; a non-member and a
+//      cursored; attribution (self / other Name / ANDEEL) and deletability come from server truth; a non-member and a
 //      former member read nothing; no hidden or deleted row, count or placeholder;
-//   5. the QANDEEL reply: committed by the server only, kind QANDEEL_OUTPUT, no human author; at most one reply per
+//   5. the ANDEEL reply: committed by the server only, kind QANDEEL_OUTPUT, no human author; at most one reply per
 //      human command (a second generation answers the first); evidence is re-checked by the frozen core — a wrong
 //      digest or a non-derived readiness is 22023, stale audience evidence (a leave; another World's evidence; a
 //      deleted source) is STALE; a reply needs a committed human command of this exact World; an authenticated client
@@ -27,9 +27,9 @@
 //      the lease is returned; a committed reply starts nothing again; the rolling 10-minute and 24-hour work-start budget
 //      refuse, roll and are pruned; refusals are never charged; a closed capability grants nothing; no client starts, ends
 //      or reads the work; a requester who left starts no new work, and a lease taken before a leave commits nothing;
-//   6. owner deletion: non-owner deletion and QANDEEL deletion are UNAVAILABLE; the owner deletes once; a retry is
+//   6. owner deletion: non-owner deletion and ANDEEL deletion are UNAVAILABLE; the owner deletes once; a retry is
 //      idempotent; the deleted body disappears from every reader's resolver; a deleted material cannot become a new
-//      source; the QANDEEL reply (an analytical derivative) stays; a closed World still permits it;
+//      source; the ANDEEL reply (an analytical derivative) stays; a closed World still permits it;
 //   7. concurrency on committed state: two identical sends commit one material; two replies for one human command
 //      commit one reply; concurrent begins across connections grant one lease (the second waits on the requester lock).
 //
@@ -198,7 +198,7 @@ async function verifyBoundary() {
     assert.ok((f.proconfig ?? []).includes('search_path=""'));
   }
 
-  stage = 'boundary: authenticated runs exactly the human commands; service_role exactly the three QANDEEL reply-work commands';
+  stage = 'boundary: authenticated runs exactly the human commands; service_role exactly the three ANDEEL reply-work commands';
   const executable = await rows(`SELECT r.rolname, n.nspname, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     CROSS JOIN (VALUES ('anon'), ('authenticated'), ('service_role'), ('public')) AS r(rolname)
     WHERE ((n.nspname = 'shared_private' AND p.proname = ANY($1::text[])) OR (n.nspname = 'public' AND p.proname = ANY($2::text[])))
@@ -211,7 +211,7 @@ async function verifyBoundary() {
     ...HUMAN_COMMANDS.map((proname) => key({ rolname: 'authenticated', nspname: 'shared_private', proname })),
     ...SERVER_COMMANDS.map((proname) => key({ rolname: 'service_role', nspname: 'public', proname })),
     ...SERVER_COMMANDS.map((proname) => key({ rolname: 'service_role', nspname: 'shared_private', proname })),
-  ].sort(), 'the human commands are the human\'s; the QANDEEL reply work is the server\'s; the identity derivation is nobody\'s');
+  ].sort(), 'the human commands are the human\'s; the ANDEEL reply work is the server\'s; the identity derivation is nobody\'s');
   for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
     const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'shared_private.shared_qandeel_reply_work_policy_v1()', 'EXECUTE') AS allowed", [role]);
     assert.equal(allowed, false, `${role} must not execute the internal work policy`);
@@ -412,7 +412,7 @@ async function verifyRead({ a, b, c }, worldId, otherWorldId, { firstMaterial, s
   await asOwner();
 }
 
-async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstCommand, firstMaterial }) {
+async function verifyAndeelReply({ a, b }, worldId, otherWorldId, { firstCommand, firstMaterial }) {
   stage = 'reply: the server commits exactly QANDEEL_OUTPUT with no human author, bound to the current audience';
   const body = 'أهلًا بكما. سمعت كلمتكما الأولى.';
   const evidence = evidenceFor(body, await audienceRef(worldId));
@@ -442,7 +442,7 @@ async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstComman
   const thread = await listMaterial(worldId);
   assert.deepEqual(thread.map((m) => [m.producer_kind, m.is_self, m.author_name, m.can_delete]).slice(0, 1), [['QANDEEL', false, null, false]]);
   await actAs('authenticated', b);
-  assert.deepEqual((await listMaterial(worldId))[0].can_delete, false, 'QANDEEL material is nobody\'s to delete');
+  assert.deepEqual((await listMaterial(worldId))[0].can_delete, false, 'ANDEEL material is nobody\'s to delete');
 
   stage = 'reply: a reply needs a committed human text command of this exact World';
   await asOwner();
@@ -483,7 +483,7 @@ async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstComman
   const [{ replies }] = await rows(`SELECT count(*)::int AS replies FROM public.shared_world_materials WHERE world_id = $1 AND producer_kind = 'QANDEEL'`, [worldId]);
   assert.equal(replies, 1, 'no refused reply left a material behind');
 
-  stage = 'reply: a client cannot commit QANDEEL material';
+  stage = 'reply: a client cannot commit ANDEEL material';
   await actAs('authenticated', a);
   await rejected(() => reply(a, thirdCommand, worldId, 'reply three', good), ['42501']);
   await actAs('anon');
@@ -573,7 +573,7 @@ async function verifyWorkLease({ a, b }, worldId) {
   await asOwner();
   await setGate('SHARED_CONVERSATION', 'ENABLED', 'SATISFIED');
 
-  stage = 'work lease: no client starts, ends or reads QANDEEL work';
+  stage = 'work lease: no client starts, ends or reads ANDEEL work';
   for (const [role, user] of [['authenticated', a], ['anon', null]]) {
     await actAs(role, user);
     await rejected(() => beginWork(c4, worldId, a), ['42501']);
@@ -589,7 +589,7 @@ async function verifyWorkLease({ a, b }, worldId) {
 }
 
 async function verifyDeletion({ a, b }, worldId, { firstMaterial, secondMaterial, replyMaterial, thirdCommand }) {
-  stage = 'deletion: non-owner deletion and QANDEEL deletion are one neutral UNAVAILABLE';
+  stage = 'deletion: non-owner deletion and ANDEEL deletion are one neutral UNAVAILABLE';
   await asOwner();
   const before = await materialCounts(worldId);
   await actAs('authenticated', b);
@@ -616,7 +616,7 @@ async function verifyDeletion({ a, b }, worldId, { firstMaterial, secondMaterial
   assert.deepEqual(item, { availability_state: 'DELETED_BY_OWNER', bodies: 0, events: 1 });
   assert.deepEqual(await materialCounts(worldId), { ...before, bodies: before.bodies - 1 }, 'only the body is gone; the envelope and history identity remain');
 
-  stage = 'deletion: the deleted body disappears from every reader\'s resolver; the QANDEEL reply (an analytical derivative) stays';
+  stage = 'deletion: the deleted body disappears from every reader\'s resolver; the ANDEEL reply (an analytical derivative) stays';
   for (const reader of [a, b]) {
     await actAs('authenticated', reader);
     const ids = (await listMaterial(worldId)).map((m) => m.material_id);
@@ -862,7 +862,7 @@ async function main() {
       await verifyClosedGate(humans, worldId);
       const sent = await verifyHumanText(humans, worldId, otherWorldId);
       await verifyRead(humans, worldId, otherWorldId, sent);
-      const replied = await verifyQandeelReply(humans, worldId, otherWorldId, sent);
+      const replied = await verifyAndeelReply(humans, worldId, otherWorldId, sent);
       // In the other World, between its own two members, so the main World's reply counts stay exact.
       await verifyWorkLease({ a: humans.c, b: humans.d }, otherWorldId);
       await verifyDeletion(humans, worldId, { ...sent, ...replied });
@@ -871,7 +871,7 @@ async function main() {
       await client.query('ROLLBACK');
     }
     await verifyConcurrency();
-    console.log('Verified migration 0139: server-owned boundary, fail-closed conversation gate, idempotent human text, Product-safe read, one QANDEEL reply per human command with re-checked evidence under a durable work lease (one per command, in-flight bound, work-start budget, expiry), owner deletion, former membership, closure, concurrency.');
+    console.log('Verified migration 0139: server-owned boundary, fail-closed conversation gate, idempotent human text, Product-safe read, one ANDEEL reply per human command with re-checked evidence under a durable work lease (one per command, in-flight bound, work-start budget, expiry), owner deletion, former membership, closure, concurrency.');
   } finally {
     await client.end();
   }

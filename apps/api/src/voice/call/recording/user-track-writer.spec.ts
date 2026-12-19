@@ -135,19 +135,19 @@ describe('S8B-05 CP1 the USER track writer (real Opus packets, valid Ogg segment
   });
 });
 
-describe('S8B-05 CP2 the QANDEEL track writer (the same writer, 24 kHz, its own segment numbers)', () => {
+describe('S8B-05 CP2 the ANDEEL track writer (the same writer, 24 kHz, its own segment numbers)', () => {
   it('records NOT_SPEAKING as a gap and the confirmed reply packets as valid 24 kHz Ogg Opus, beside an untouched USER track', async () => {
     const { authority, writer: user } = await started();
     const encoder = new OpusPacketEncoder(DOWNLINK_OPUS.rate, DOWNLINK_OPUS.bitrate);
     const reply = synthPcm(24_000, 60).map((pcm) => encoder.encode(pcm));
     encoder.close();
-    const qandeel = UserTrackWriter.forTrack('QANDEEL', { media: authority, store: authority, userId: USER, callId: CALL, epoch: 1 },
+    const andeel = UserTrackWriter.forTrack('QANDEEL', { media: authority, store: authority, userId: USER, callId: CALL, epoch: 1 },
       authority.calls.get(CALL)!.recordingId!, { endMs: 0, nextSegment: 0 });
     feed(user, 0, 150, 0);
-    qandeel.gap('NOT_SPEAKING', 2_000);
-    reply.forEach((packet, i) => qandeel.append(packet, 2_000 + i * 20));
-    expect(() => qandeel.append(reply[0]!, 1_000)).toThrow('CALL_TRACK_NOT_CONTIGUOUS');
-    await qandeel.close();
+    andeel.gap('NOT_SPEAKING', 2_000);
+    reply.forEach((packet, i) => andeel.append(packet, 2_000 + i * 20));
+    expect(() => andeel.append(reply[0]!, 1_000)).toThrow('CALL_TRACK_NOT_CONTIGUOUS');
+    await andeel.close();
     await user.close();
     expect(authority.gaps).toEqual([{ track: 'QANDEEL', startMs: 0, endMs: 2_000, kind: 'NOT_SPEAKING' }]);
     const tracks = authority.segments.map((s) => [s.track, s.index, s.startMs, s.endMs]);
@@ -156,6 +156,6 @@ describe('S8B-05 CP2 the QANDEEL track writer (the same writer, 24 kHz, its own 
     const ogg = readOggOpus(segment.bytes);
     expect(ogg.inputRate).toBe(24_000);
     expect(ogg.packets.every((p, i) => p.equals(reply[i]!))).toBe(true);
-    expect(qandeel.storedEndMs).toBe(3_200);
+    expect(andeel.storedEndMs).toBe(3_200);
   });
 });

@@ -32,13 +32,13 @@ export function IntroductionWorldCards({ controller, which, language, palette, o
   const worlds = state.list.status === 'READY' ? state.list.worlds.filter((w) => w.state === which) : [];
   if (worlds.length === 0) return null;
   return (
-    <View testID={`qandeel-introduction-cards-${which.toLowerCase()}`} style={{ rowGap: 10, paddingTop: 4 }}>
+    <View testID={`andeel-introduction-cards-${which.toLowerCase()}`} style={{ rowGap: 10, paddingTop: 4 }}>
       {worlds.map((world) => {
         const title = introductionTitle(copy, world.otherFirstName);
         const status = which === 'ACTIVE' ? copy.cardSubtitle : copy.endedStatus;
         return (
           <Control key={world.worldId} palette={palette} language={language} accessibilityLabel={`${title}${language === 'ar' ? '، ' : ', '}${status}`}
-            onPress={() => onOpen(world.worldId)} testID={`qandeel-introduction-card-${world.worldId}`}
+            onPress={() => onOpen(world.worldId)} testID={`andeel-introduction-card-${world.worldId}`}
             style={{ marginStart: ROW_START - 8, marginEnd: ROW_END - 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS,
               backgroundColor: palette.field, alignItems: 'stretch', minHeight: MIN_TARGET,
               // V-1: the live Introduction's card carries the opening's seam; an ended one does not.

@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 
-// S8A-01 / S8A-03 - the ONE DeepSeek transport of QANDEEL.
+// S8A-01 / S8A-03 - the ONE DeepSeek transport of ANDEEL.
 //
 // Every production AI call - the conversational reply and the seven structured adapters (CU segmentation, focus
 // resolution, Thread establishment, Thread continuity, hypothesis intent extraction, candidate generation and evidence
@@ -8,7 +8,7 @@ import OpenAI from 'openai';
 // provider exists in production code (S8A-03 D1), so there is nothing to fall back to.
 
 // The one DeepSeek endpoint. It is a constant, never read from the environment, so no deployment variable
-// (OPENAI_BASE_URL included) can send a QANDEEL request anywhere else.
+// (OPENAI_BASE_URL included) can send an ANDEEL request anywhere else.
 export const DEEPSEEK_API_BASE_URL = 'https://api.deepseek.com';
 
 /** S8A-03 D1: DeepSeek Flash for every function. Pro needs a new Founder decision, so no variable can select it. */

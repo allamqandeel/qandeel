@@ -19,7 +19,7 @@ describe('S8B-04 Vertex speech adapter', () => {
   beforeEach(async () => {
     server = new FakeVertexSpeechServer();
     const baseUrl = await server.start();
-    adapter = new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl }, TOKEN, { firstByteTimeoutMs: 300, maxAudioBytes: 64 * 1024 });
+    adapter = new VertexSpeechAdapter({ projectId: 'andeel-test-01', baseUrl }, TOKEN, { firstByteTimeoutMs: 300, maxAudioBytes: 64 * 1024 });
   });
   afterEach(() => server.stop());
 
@@ -52,7 +52,7 @@ describe('S8B-04 Vertex speech adapter', () => {
   it('sends exactly the closed allowlist to the one endpoint, with a bearer token and nothing else', async () => {
     await run('النص المنطوق فقط.');
     const [request] = server.requests;
-    expect(request.path).toBe(`/v1/projects/qandeel-test-01/locations/global/publishers/google/models/${VERTEX_SPEECH_MODEL}:streamGenerateContent?alt=sse`);
+    expect(request.path).toBe(`/v1/projects/andeel-test-01/locations/global/publishers/google/models/${VERTEX_SPEECH_MODEL}:streamGenerateContent?alt=sse`);
     expect(request.bearer).toBe(true);
     expect(request.body).toEqual(vertexSpeechRequestBody('النص المنطوق فقط.', STYLE));
     expect(jsonPaths(request.body).sort()).toEqual([...VERTEX_SPEECH_REQUEST_PATHS].sort());
@@ -153,7 +153,7 @@ describe('S8B-04 Vertex speech adapter', () => {
 
   it('Task 10 (silent replies): a credential that does not arrive is bounded (CREDENTIALS, provider never reached), and a caller who left does not wait for it (CANCELLED)', async () => {
     const never = { accessToken: () => new Promise<string>(() => undefined) };
-    const slow = new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl: 'https://unused.invalid' }, never, { firstByteTimeoutMs: 300, maxAudioBytes: 64 * 1024, credentialWaitMs: 80 });
+    const slow = new VertexSpeechAdapter({ projectId: 'andeel-test-01', baseUrl: 'https://unused.invalid' }, never, { firstByteTimeoutMs: 300, maxAudioBytes: 64 * 1024, credentialWaitMs: 80 });
     const ask = (signal: AbortSignal) => collectSpeechPcm(slow.synthesize({ text: 'أهلا.', voiceId: VERTEX_SPEECH_VOICE, hint: STYLE, signal, timeoutMs: 3000 }), 64 * 1024);
     const started = Date.now();
     const bounded = await failure(ask(new AbortController().signal));
@@ -173,7 +173,7 @@ describe('S8B-04 Vertex speech adapter', () => {
   });
 
   it('no credentials: CREDENTIALS, the provider is never reached', async () => {
-    const broke = new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl: 'http://127.0.0.1:9' }, { accessToken: () => Promise.reject(new Error('x')) });
+    const broke = new VertexSpeechAdapter({ projectId: 'andeel-test-01', baseUrl: 'http://127.0.0.1:9' }, { accessToken: () => Promise.reject(new Error('x')) });
     const f = await failure(collectSpeechPcm(broke.synthesize({ text: 'أهلا', voiceId: 'en-us-cruz', hint: STYLE, signal: new AbortController().signal }), 1024));
     expect([f.kind, f.providerReached]).toEqual(['CREDENTIALS', false]);
     expect(server.calls).toBe(0);
@@ -199,17 +199,17 @@ describe('S8B-04 Vertex speech adapter', () => {
 describe('S8B-04 Vertex speech configuration', () => {
   it('is unbound without a project; the route, model, voice and location are fixed', () => {
     expect(loadVertexSpeechConfig({})).toEqual({ projectId: null, baseUrl: 'https://aiplatform.googleapis.com' });
-    const config = loadVertexSpeechConfig({ QANDEEL_VERTEX_TTS_PROJECT: 'qandeel-prod-1' });
-    expect(vertexSpeechEndpoint({ ...config, projectId: 'qandeel-prod-1' })).toBe(
-      'https://aiplatform.googleapis.com/v1/projects/qandeel-prod-1/locations/global/publishers/google/models/gemini-3.8-flash-tts:streamGenerateContent?alt=sse');
+    const config = loadVertexSpeechConfig({ ANDEEL_VERTEX_TTS_PROJECT: 'andeel-prod-1' });
+    expect(vertexSpeechEndpoint({ ...config, projectId: 'andeel-prod-1' })).toBe(
+      'https://aiplatform.googleapis.com/v1/projects/andeel-prod-1/locations/global/publishers/google/models/gemini-3.8-flash-tts:streamGenerateContent?alt=sse');
   });
 
   it('only a plain-http loopback test server may override the base URL', () => {
-    expect(loadVertexSpeechConfig({ QANDEEL_VERTEX_TTS_BASE_URL: 'http://127.0.0.1:4010' }).baseUrl).toBe('http://127.0.0.1:4010');
+    expect(loadVertexSpeechConfig({ ANDEEL_VERTEX_TTS_BASE_URL: 'http://127.0.0.1:4010' }).baseUrl).toBe('http://127.0.0.1:4010');
     for (const bad of ['https://generativelanguage.googleapis.com', 'http://example.com', 'https://127.0.0.1:1', 'http://127.0.0.1:1/v1', 'http://u:p@127.0.0.1:1']) {
-      expect(() => loadVertexSpeechConfig({ QANDEEL_VERTEX_TTS_BASE_URL: bad })).toThrow();
+      expect(() => loadVertexSpeechConfig({ ANDEEL_VERTEX_TTS_BASE_URL: bad })).toThrow();
     }
-    expect(() => loadVertexSpeechConfig({ QANDEEL_VERTEX_TTS_PROJECT: 'Bad Project!' })).toThrow();
+    expect(() => loadVertexSpeechConfig({ ANDEEL_VERTEX_TTS_PROJECT: 'Bad Project!' })).toThrow();
   });
 
   it('the segment bound is 0.57 × its longest audio + 2 s; the PROPOSED limits are as recorded', () => {

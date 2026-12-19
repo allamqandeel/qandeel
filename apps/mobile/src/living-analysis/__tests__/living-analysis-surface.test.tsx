@@ -127,7 +127,7 @@ describe('S5-03B R1 — the Living Analysis surface', () => {
     const chromeBefore = styleOf(view.getByTestId(RESPONSIVE_CHROME_BAND_TEST_ID)).height as number;
     const worldBefore = seen.envelopes.at(-1);
     await act(async () => {
-      fireEvent(view.getByTestId('qandeel-responsive-timeline-line'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 39.2 } } });
+      fireEvent(view.getByTestId('andeel-responsive-timeline-line'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 39.2 } } });
     });
     expect(styleOf(view.getByTestId(RESPONSIVE_CHROME_BAND_TEST_ID)).height).toBe(chromeBefore - 40);
     expect(seen.envelopes.at(-1)).toEqual(worldBefore);

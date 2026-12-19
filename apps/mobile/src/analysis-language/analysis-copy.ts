@@ -87,8 +87,8 @@ export interface AnalysisCopy {
   readonly topicNameFromWords: string;
   /** The hint under a name the person gave the topic themselves. */
   readonly topicNameYours: string;
-  /** INTEL-RECOVERY-01 (C1): the hint under a name QANDEEL gave the topic from what it understood. */
-  readonly topicNameByQandeel: string;
+  /** INTEL-RECOVERY-01 (C1): the hint under a name ANDEEL gave the topic from what it understood. */
+  readonly topicNameByAndeel: string;
   /** Shown in the name's place when the server has no truthful name: honest, never invented. */
   readonly topicUnnamed: string;
   /** The act that opens the alias field, and the field's accessible name. */
@@ -129,11 +129,11 @@ export const PERSONAL_TOPIC_NAME_COPY_GATE = Object.freeze({
 });
 
 /** INTEL-RECOVERY-01 (C1) Product Copy Gate — the one new row above, in both languages: CLOSED, APPROVED by the Product
- * Owner's final decisions (D3, 2026-12-02). Shown only while the current name is QANDEEL's; the person's own name replaces it,
- * and the precedence stays the person's name, then QANDEEL's, then the person's original words. */
+ * Owner's final decisions (D3, 2026-12-02). Shown only while the current name is ANDEEL's; the person's own name replaces it,
+ * and the precedence stays the person's name, then ANDEEL's, then the person's original words. */
 export const INTEL_TOPIC_NAME_COPY_GATE = Object.freeze({
   status: 'INTEL-RECOVERY-01 PRODUCT COPY GATE (C1) — CLOSED — 1 row APPROVED by the Product Owner, 2026-12-02 (D3)',
-  approved: ['topicNameByQandeel'] as readonly string[],
+  approved: ['topicNameByAndeel'] as readonly string[],
   proposed: [] as readonly string[],
 });
 
@@ -151,14 +151,14 @@ export const PERSONAL_CURRENT_WORLD_COPY_GATE = Object.freeze({
  * qualifications given there. Challenging evidence is «يدعو لمراجعته» / "Challenges it": a challenge may weaken, qualify or
  * motivate reconsideration of a Reading, never proving it false (the authority's one role, CONTRADICTING, carries exactly that
  * meaning here). «من كلامك» is reserved for the person's own committed words; a Material summary is never a quotation.
- * The SESSION Formal Question line adds ONE row, «سأل قنديل» / "QANDEEL asked" - the R1 wording the same directive names
- * for it (§11), shown only for a question the record says QANDEEL asked in this conversation. Every E-B word other than
+ * The SESSION Formal Question line adds ONE row, «سأل قنديل» / "ANDEEL asked" - the R1 wording the same directive names
+ * for it (§11), shown only for a question the record says ANDEEL asked in this conversation. Every E-B word other than
  * «المزيد» reuses the closed Slice B catalog rows.
  */
 export const SEMANTIC_ZOOM_COPY_GATE = Object.freeze({
   status: 'SEMANTIC-ZOOM-RICHNESS-01 PRODUCT COPY GATE - CLOSED - 8 rows APPROVED by the Product Owner, 2026-12-04',
   approved: ['readingWords.supportsIt', 'readingWords.challengesIt', 'readingWords.notYetClear', 'readingWords.fromYourWords', 'readingWords.noLongerCurrent',
-    'readingWords.recordsUnavailable', 'readingWords.qandeelAsked', 'conversationsMore'] as readonly string[],
+    'readingWords.recordsUnavailable', 'readingWords.andeelAsked', 'conversationsMore'] as readonly string[],
   proposed: [] as readonly string[],
 });
 
@@ -210,7 +210,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'من كلامك',
   topicNameYours: 'اسم من اختيارك',
-  topicNameByQandeel: 'اسم اقترحه أنديل',
+  topicNameByAndeel: 'اسم اقترحه أنديل',
   topicUnnamed: 'موضوع بلا اسم',
   nameTopic: 'تسمية الموضوع',
   topicNameField: 'اسم الموضوع',
@@ -226,7 +226,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   readingWords: Object.freeze({
     // APPROVED 2026-12-04 - SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate (CLOSED), PO decision
     supportsIt: 'يدعمه', challengesIt: 'يدعو لمراجعته', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة',
-    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة', qandeelAsked: 'سأل أنديل',
+    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة', andeelAsked: 'سأل أنديل',
   }),
   conversationsMore: 'المزيد',
 });
@@ -275,7 +275,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'From your words',
   topicNameYours: 'Your name for it',
-  topicNameByQandeel: 'Suggested by ANDEEL',
+  topicNameByAndeel: 'Suggested by ANDEEL',
   topicUnnamed: 'Unnamed topic',
   nameTopic: 'Name this topic',
   topicNameField: 'Topic name',
@@ -290,7 +290,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldUnavailable: "Your topics can't be shown right now.",
   readingWords: Object.freeze({
     supportsIt: 'Supports it', challengesIt: 'Challenges it', notYetClear: 'Not yet clear', fromYourWords: 'From your words', noLongerCurrent: 'No longer current',
-    recordsUnavailable: "Evidence records for that moment aren't available", qandeelAsked: 'ANDEEL asked',
+    recordsUnavailable: "Evidence records for that moment aren't available", andeelAsked: 'ANDEEL asked',
   }),
   conversationsMore: 'More',
 });

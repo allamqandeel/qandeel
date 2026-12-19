@@ -13,7 +13,7 @@
  *                         44 pt target), the line in the Temporal Spine's language (heard part, the Parting at the
  *                         position, seek by tap, drag or the accessible adjust), and the time — nothing else.
  *
- *   VoiceReplyControl     S8B-04 (CP2): QANDEEL's spoken reply to a note sent here, beneath the reply's words, on QANDEEL's
+ *   VoiceReplyControl     S8B-04 (CP2): ANDEEL's spoken reply to a note sent here, beneath the reply's words, on ANDEEL's
  *                         edge: P2 `pause` while it speaks, `play` while paused, `replay` after the end (44 pt), and only
  *                         the line its state needs (T2-06 the voice could not play, T2-07 it is no longer available).
  *
@@ -129,7 +129,7 @@ function Acts({ language, children }: { readonly language: ChromeLanguage; reado
 export function VoiceNoteMicEntry({ session, language }: { readonly session: VoiceNoteSession; readonly language: ChromeLanguage }) {
   const palette = usePalette();
   return (
-    <Control palette={palette} language={language} accessibilityLabel={voiceNoteText('C-13', language)} onPress={() => void session.begin()} testID="qandeel-voice-note-mic" style={{ width: MIN_TARGET, alignItems: 'center' }}>
+    <Control palette={palette} language={language} accessibilityLabel={voiceNoteText('C-13', language)} onPress={() => void session.begin()} testID="andeel-voice-note-mic" style={{ width: MIN_TARGET, alignItems: 'center' }}>
       <Glyph name="mic" color={palette.restInk} direction={readerDirection(language)} />
     </Control>
   );
@@ -163,7 +163,7 @@ export function VoiceNoteCaptureLine({ session, language }: { readonly session: 
   const recording = capture.kind === 'RECORDING';
   const elapsed = capture.kind === 'RECORDING' ? Math.min(capture.elapsedMs, VOICE_NOTE_MAX_DURATION_MS) : 0;
   return (
-    <View testID="qandeel-voice-note-capture" style={{ height: MIN_TARGET, flexDirection: rowFor(language), alignItems: 'center' }}>
+    <View testID="andeel-voice-note-capture" style={{ height: MIN_TARGET, flexDirection: rowFor(language), alignItems: 'center' }}>
       <View
         accessible
         accessibilityLabel={`${voiceNoteText('C-14', language)} ${durationText(elapsed)}`}
@@ -174,11 +174,11 @@ export function VoiceNoteCaptureLine({ session, language }: { readonly session: 
         <Text numberOfLines={1} style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{voiceNoteText('C-14', language)}</Text>
         <Text style={{ ...typeStyle('action'), color: palette.secondary, fontVariant: ['tabular-nums'], writingDirection: 'ltr' }}>{durationText(elapsed)}</Text>
       </View>
-      <Control palette={palette} language={language} accessibilityLabel={voiceNoteText('C-15', language)} onPress={() => void session.cancel()} testID="qandeel-voice-note-cancel" style={{ width: MIN_TARGET, alignItems: 'center' }}>
+      <Control palette={palette} language={language} accessibilityLabel={voiceNoteText('C-15', language)} onPress={() => void session.cancel()} testID="andeel-voice-note-cancel" style={{ width: MIN_TARGET, alignItems: 'center' }}>
         <Glyph name="close" color={palette.restInk} direction={writing} />
       </Control>
       <View style={{ width: SLOT_GAP }} />
-      <Control palette={palette} language={language} accessibilityLabel={voiceNoteText('C-16', language)} onPress={() => { if (recording) void session.send(); }} testID="qandeel-voice-note-send" accessibilityState={recording ? undefined : { busy: true }} style={{ width: MIN_TARGET, alignItems: 'center' }}>
+      <Control palette={palette} language={language} accessibilityLabel={voiceNoteText('C-16', language)} onPress={() => { if (recording) void session.send(); }} testID="andeel-voice-note-send" accessibilityState={recording ? undefined : { busy: true }} style={{ width: MIN_TARGET, alignItems: 'center' }}>
         <Glyph name="send" color={palette.primary} direction={writing} />
       </Control>
     </View>
@@ -203,10 +203,10 @@ export function VoiceConsentPanel({ session, language, maxHeight }: { readonly s
   if (sheet.phase !== 'READY') {
     // Loading says nothing; rows we cannot vouch for are not shown and no consent is asked (only C-11 to leave).
     return (
-      <View testID="qandeel-voice-consent" style={{ minHeight: 64, justifyContent: 'center' }}>
+      <View testID="andeel-voice-consent" style={{ minHeight: 64, justifyContent: 'center' }}>
         {sheet.phase === 'UNAVAILABLE' ? (
           <Acts language={language}>
-            <TextAct label={voiceNoteText('C-11', language)} onPress={session.decline} language={language} palette={palette} testID="qandeel-voice-consent-decline" />
+            <TextAct label={voiceNoteText('C-11', language)} onPress={session.decline} language={language} palette={palette} testID="andeel-voice-consent-decline" />
           </Acts>
         ) : null}
       </View>
@@ -218,10 +218,10 @@ export function VoiceConsentPanel({ session, language, maxHeight }: { readonly s
   const agree = sheet.rows[sheet.rows.length - 2];
   const decline = sheet.rows[sheet.rows.length - 1];
   return (
-    <View testID="qandeel-voice-consent" style={{ paddingHorizontal: 6 }}>
+    <View testID="andeel-voice-consent" style={{ paddingHorizontal: 6 }}>
       <ScrollView style={{ maxHeight }} contentContainerStyle={{ paddingTop: 6, paddingBottom: 12 }}>
         {sheet.renewal ? (
-          <Text testID="qandeel-voice-consent-renewal" accessibilityLanguage={language} style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: side, writingDirection: writing, marginBottom: 10 }}>
+          <Text testID="andeel-voice-consent-renewal" accessibilityLanguage={language} style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: side, writingDirection: writing, marginBottom: 10 }}>
             {voiceNoteText('R-01', language)}
           </Text>
         ) : null}
@@ -229,7 +229,7 @@ export function VoiceConsentPanel({ session, language, maxHeight }: { readonly s
           {title[language]}
         </Text>
         {body.map((row) => (
-          <Text key={row.id} testID={`qandeel-voice-consent-${row.id}`} accessibilityLanguage={language} style={{ ...typeStyle('supporting'), color: palette.primary, textAlign: side, writingDirection: writing, marginTop: 10 }}>
+          <Text key={row.id} testID={`andeel-voice-consent-${row.id}`} accessibilityLanguage={language} style={{ ...typeStyle('supporting'), color: palette.primary, textAlign: side, writingDirection: writing, marginTop: 10 }}>
             {row[language]}
           </Text>
         ))}
@@ -241,12 +241,12 @@ export function VoiceConsentPanel({ session, language, maxHeight }: { readonly s
         accessibilityLabel={agree[language]}
         onPress={() => void session.agree()}
         accessibilityState={sheet.granting ? { busy: true } : undefined}
-        testID="qandeel-voice-consent-agree"
+        testID="andeel-voice-consent-agree"
         style={{ minHeight: 48, alignItems: 'center', paddingHorizontal: 16, backgroundColor: palette.world, opacity: sheet.granting ? 0.6 : 1 }}
       >
         <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{agree[language]}</Text>
       </Control>
-      <Control palette={palette} language={language} accessibilityLabel={decline[language]} onPress={session.decline} testID="qandeel-voice-consent-decline" style={{ alignItems: 'center', paddingHorizontal: 16, marginTop: 4 }}>
+      <Control palette={palette} language={language} accessibilityLabel={decline[language]} onPress={session.decline} testID="andeel-voice-consent-decline" style={{ alignItems: 'center', paddingHorizontal: 16, marginTop: 4 }}>
         <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{decline[language]}</Text>
       </Control>
     </View>
@@ -309,7 +309,7 @@ function clamp01(value: number): number {
 }
 
 /**
- * The voice message's line, in the language of QANDEEL's Temporal Spine (P2 closure §7, drawn by VPORT-02's own
+ * The voice message's line, in the language of ANDEEL's Temporal Spine (P2 closure §7, drawn by VPORT-02's own
  * `Aperture`, as the S7-04 Replay draws it) — simplified for one recording in the conversation:
  *
  *   the line      P2's spine: a 1 pt hairline in tertiary ink at the spine's opacity, through the 44 pt band's axis;
@@ -576,7 +576,7 @@ export function VoiceNoteBody({ session, note, transcript, language, contentWidt
   const rest = voiceNoteRest(note, now());
   const side = readerSide(language);
   const writing = readerDirection(language);
-  const testID = `qandeel-voice-note-${note.recordingId}`;
+  const testID = `andeel-voice-note-${note.recordingId}`;
   const [showLabel, hideLabel] = voiceNotePair('C-35', language);
   const failed = playback.current?.recordingId === note.recordingId && playback.current.phase === 'FAILED';
   const toggle = () => setOpen(!open);
@@ -644,7 +644,7 @@ function DraftRow({ session, item, language, contentWidth }: {
 }) {
   const palette = usePalette();
   const { draft, phase } = item;
-  const testID = `qandeel-voice-draft-${draft.draftId}`;
+  const testID = `andeel-voice-draft-${draft.draftId}`;
   const stopLine = draft.stoppedBy === null ? null : STOP_LINE[draft.stoppedBy];
   const line =
     phase === 'SENDING' ? 'C-24'
@@ -713,7 +713,7 @@ function NoteRow({ session, item, language, contentWidth, gap = NOTE_ROW_GAP }: 
 }) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
-  const testID = `qandeel-voice-pending-${item.recordingId}`;
+  const testID = `andeel-voice-pending-${item.recordingId}`;
   const settled = item.phase !== 'PROCESSING' && item.phase !== 'GATE_CLOSED';
   return (
     <View testID={testID} style={{ marginTop: gap, alignItems: readerSide(language) === 'right' ? 'flex-end' : 'flex-start' }}>
@@ -797,22 +797,22 @@ export function VoiceNoteTail({ session, language, contentWidth, placed = NO_PLA
   const items = placed.size === 0 ? notes.items : notes.items.filter((item) => item.kind === 'DRAFT' || !placed.has(item.recordingId));
   if (own.notice === null && !notes.unrecoverable && items.length === 0) return null;
   return (
-    <View testID="qandeel-voice-note-tail">
+    <View testID="andeel-voice-note-tail">
       {items.map((item) =>
         item.kind === 'DRAFT'
           ? <DraftRow key={item.draft.draftId} session={session} item={item} language={language} contentWidth={contentWidth} />
           : <NoteRow key={item.recordingId} session={session} item={item} language={language} contentWidth={contentWidth} />,
       )}
-      {notes.unrecoverable ? <View style={{ marginTop: 16 }}><Line text={voiceNoteText('C-23', language)} language={language} palette={palette} tone="error" testID="qandeel-voice-draft-unrecoverable" /></View> : null}
+      {notes.unrecoverable ? <View style={{ marginTop: 16 }}><Line text={voiceNoteText('C-23', language)} language={language} palette={palette} tone="error" testID="andeel-voice-draft-unrecoverable" /></View> : null}
       {own.notice === 'PERMISSION_DENIED' ? (
-        <View testID="qandeel-voice-note-permission-denied" style={{ marginTop: 16 }}>
+        <View testID="andeel-voice-note-permission-denied" style={{ marginTop: 16 }}>
           <Line text={voiceNoteText('C-21', language)} language={language} palette={palette} />
           <Acts language={language}>
-            <TextAct label={voiceNoteText('C-22', language)} onPress={() => void Linking.openSettings()} language={language} palette={palette} testID="qandeel-voice-note-open-settings" />
+            <TextAct label={voiceNoteText('C-22', language)} onPress={() => void Linking.openSettings()} language={language} palette={palette} testID="andeel-voice-note-open-settings" />
           </Acts>
         </View>
       ) : null}
-      {own.notice === 'GATE_CLOSED' ? <View style={{ marginTop: 16 }}><Line text={voiceNoteText('C-31', language)} language={language} palette={palette} testID="qandeel-voice-note-unavailable" /></View> : null}
+      {own.notice === 'GATE_CLOSED' ? <View style={{ marginTop: 16 }}><Line text={voiceNoteText('C-31', language)} language={language} palette={palette} testID="andeel-voice-note-unavailable" /></View> : null}
     </View>
   );
 }
@@ -824,7 +824,7 @@ export function VoiceNoteTail({ session, language, contentWidth, placed = NO_PLA
 const NO_REPLIES_STATE: VoiceReplyState = { replies: {} };
 
 /**
- * S8B-04 (CP2): the control of QANDEEL's spoken reply to one note sent here. It never says who makes the voice, how long
+ * S8B-04 (CP2): the control of ANDEEL's spoken reply to one note sent here. It never says who makes the voice, how long
  * it is kept, or anything technical; a failure keeps the written reply and offers the voice again.
  */
 export function VoiceReplyControl({ session, turnId, language }: {
@@ -836,7 +836,7 @@ export function VoiceReplyControl({ session, turnId, language }: {
   const replies = useSyncExternalStore(session.replies.subscribe, session.replies.getState);
   const item = replies.replies[turnId];
   if (item === undefined) return null;
-  const testID = `qandeel-voice-reply-${turnId}`;
+  const testID = `andeel-voice-reply-${turnId}`;
   const theirs = oppositeSide(readerSide(language));
   const writing = readerDirection(language);
   const lineStyle = { ...typeStyle('supporting'), color: palette.secondary, textAlign: theirs, writingDirection: writing } as const;
@@ -874,7 +874,7 @@ export function VoiceReplyControl({ session, turnId, language }: {
 }
 
 /**
- * RECOVERY-01 Task 11 (PO, 2026-12-12): QANDEEL's reply to a voice note, on iOS, as a received voice message: play /
+ * RECOVERY-01 Task 11 (PO, 2026-12-12): ANDEEL's reply to a voice note, on iOS, as a received voice message: play /
  * pause, the line of how much has been heard, and the time - no words, and it plays when the reader plays it. Until the
  * reply is finished (iOS reads only finished audio) the control says the voice is being prepared.
  */
@@ -888,7 +888,7 @@ export function VoiceReplyBar({ session, turnId, language }: {
   const replies = useSyncExternalStore(session.replies.subscribe, session.replies.getState);
   const item = replies.replies[turnId];
   if (item === undefined) return null;
-  const testID = `qandeel-voice-reply-${turnId}`;
+  const testID = `andeel-voice-reply-${turnId}`;
   const writing = readerDirection(language);
   const ready = item.final && (item.durationMs ?? 0) > 0;
   const playing = item.phase === 'PLAYING' || item.phase === 'PREPARING';
@@ -936,7 +936,7 @@ export interface VoiceNoteSurfaceSlots {
   /** The same rows with their instants, for a composition that orders them among other things of the thread. */
   readonly placedRows: (exchange: ConversationExchangeView | null) => readonly TimedThreadRow[];
   readonly utteranceBody: (exchange: ConversationExchangeView) => ReactElement | null;
-  /** S8B-04 (CP2): QANDEEL's spoken reply to a note sent here (its released words and its control); null otherwise. */
+  /** S8B-04 (CP2): ANDEEL's spoken reply to a note sent here (its released words and its control); null otherwise. */
   readonly replyCompanion: (exchange: ConversationExchangeView) => ConversationReplyCompanion | null;
   /** RECOVERY-01 Task 11: changes when the reader sends a new voice note (null: none). */
   readonly followSignal: string | null;

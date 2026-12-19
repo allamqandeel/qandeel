@@ -1,6 +1,6 @@
 /**
  * COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7, Work Package B) — the LIVE guided camera's director: which
- * guided move, if any, the knowledge QANDEEL has just committed deserves, and whether the person lets it play now.
+ * guided move, if any, the knowledge ANDEEL has just committed deserves, and whether the person lets it play now.
  *
  * THE ONE INPUT. The Personal owner's motion items (LIVE-KNOWLEDGE-MOTION-01, `../product/knowledge-motion`): the ONE
  * authoritative stream of committed knowledge, by stage id. One delivery (the items new in one snapshot) yields at most

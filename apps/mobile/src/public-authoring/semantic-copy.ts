@@ -1,5 +1,5 @@
 /**
- * S5-03A — the semantic review copy: QANDEEL's proposed understanding of a READY_FOR_REVIEW Experience, and the
+ * S5-03A — the semantic review copy: ANDEEL's proposed understanding of a READY_FOR_REVIEW Experience, and the
  * publisher's acceptance or correction of it, drawn inside the S5-02 authoring workspace.
  *
  * Every string carries its source, as the other surfaces' copy modules do:
@@ -7,7 +7,7 @@
  *   - REUSED: words other surfaces already froze for the same fact, read from their own modules: «إلغاء» / Cancel
  *     (S4-01 Product Copy Gate, through the Shared copy module) and the neutral refusal «تعذّر ذلك الآن.» (S4-01, through
  *     the S5-02 copy module);
- *   - APPROVED — S5-03A PRODUCT COPY GATE, CLOSED: every genuinely new string below. No frozen record names QANDEEL's
+ *   - APPROVED — S5-03A PRODUCT COPY GATE, CLOSED: every genuinely new string below. No frozen record names ANDEEL's
  *     understanding of a Public Experience, its themes or the publisher's correction in Arabic, so none is invented as
  *     canon. They are drawn in the frozen register (I-08A4 §11: calm, plain, no exclamation, no persuasion) and were
  *     approved by the Product Owner exactly as written on 2026-10-06.
@@ -31,18 +31,18 @@ export const PUBLIC_SEMANTIC_COPY_GATE = {
 } as const;
 
 export interface PublicSemanticCopy {
-  /** The section heading: QANDEEL's understanding. */
+  /** The section heading: ANDEEL's understanding. */
   readonly heading: string;
   /** What this stage is, before anything is published. */
   readonly explain: string;
-  /** Ask QANDEEL to propose its understanding. */
+  /** Ask ANDEEL to propose its understanding. */
   readonly ask: string;
   readonly meaningHeading: string;
   /** The main meanings (primary themes). */
   readonly primaryHeading: string;
   /** Other meanings (secondary themes). */
   readonly secondaryHeading: string;
-  /** Why QANDEEL understands it so (its explanation to the publisher). */
+  /** Why ANDEEL understands it so (its explanation to the publisher). */
   readonly whyHeading: string;
   readonly accept: string;
   readonly correct: string;
@@ -88,7 +88,7 @@ const AR = {
 } as const;
 
 const EN = {
-  heading: 'How ANDEEL understood this experience', // APPROVED — S5-03A Product Copy Gate (Product Owner, 2026-10-06) (not "QANDEEL Understanding": P1's Personal surface)
+  heading: 'How ANDEEL understood this experience', // APPROVED — S5-03A Product Copy Gate (Product Owner, 2026-10-06) (not "ANDEEL Understanding": P1's Personal surface)
   explain: 'Before anything is published, ANDEEL proposes the meaning it understands in this experience. You can accept it or correct it.', // APPROVED — S5-03A Product Copy Gate (Product Owner, 2026-10-06)
   ask: "Ask for ANDEEL's understanding of this experience", // APPROVED — S5-03A Product Copy Gate (Product Owner, 2026-10-06)
   meaningHeading: 'Meaning', // APPROVED — S5-03A Product Copy Gate (Product Owner, 2026-10-06)

@@ -5,7 +5,7 @@
  * Until it is seeded nothing answers here, so every earlier proof leg meets the proof world exactly as before. The seed
  * delivers four SYNTHETIC proposals (opaque ids only — there is no person, name, conclusion or date to show):
  *
- *   qandeel://s401-proof/introductions/seed-proposals
+ *   andeel://s401-proof/introductions/seed-proposals
  *     A  waiting for this human as the first recipient: allow or decline
  *     B  waiting for this human as the second recipient: decline only
  *     C  in progress after this human's forward approval: withdraw

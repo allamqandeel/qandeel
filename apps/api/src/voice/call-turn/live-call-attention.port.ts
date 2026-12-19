@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 /**
  * INTEL-LIVE-01 CP1 (D-2, the controlled amendment of S8B-05 §5.1: "nothing reaches DeepSeek before the commit" becomes
- * "no partial ever leaves the recognizer; each FINAL segment, and each piece of QANDEEL's speech once heard, is evidence for
+ * "no partial ever leaves the recognizer; each FINAL segment, and each piece of ANDEEL's speech once heard, is evidence for
  * the call's provisional attention") — what the call turn engine hands the provisional attention lane, and nothing else.
  *
  * The lane itself (`live-attention/`: its tracker, its DeepSeek evaluator, its permits and its writer) is outside voice/,
@@ -10,7 +10,7 @@ import { Injectable } from '@nestjs/common';
  * implementation into it at start. Unbound (the lane OFF, a test process), the engine hands nothing and nothing changes.
  *
  * Every method is synchronous, in memory and never throws into the voice path: the engine never awaits the lane on the way
- * to QANDEEL's voice (A2 §5). `handover` is awaited only inside the connection's own hand-over flush, bounded by it.
+ * to ANDEEL's voice (A2 §5). `handover` is awaited only inside the connection's own hand-over flush, bounded by it.
  */
 export type LiveCallAttentionTrack = 'USER' | 'QANDEEL';
 
@@ -51,7 +51,7 @@ export interface LiveCallAttentionChannel {
 }
 
 export interface LiveCallAttentionSession {
-  /** One FINAL segment (USER) or one whole piece of QANDEEL's speech once heard (QANDEEL), on the call clock. Never an INTERIM. */
+  /** One FINAL segment (USER) or one whole piece of ANDEEL's speech once heard (ANDEEL), on the call clock. Never an INTERIM. */
   evidence(track: LiveCallAttentionTrack, text: string, clockStartMs: number, clockEndMs: number): void;
   /** A turn of this call was committed (its Threads may have changed). */
   turnCommitted(): void;

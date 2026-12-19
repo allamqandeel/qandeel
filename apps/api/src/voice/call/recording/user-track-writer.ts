@@ -24,7 +24,7 @@ export interface TrackDurable {
   readonly nextSegment: number;
 }
 
-/** USER: the uplink as received (16 kHz). QANDEEL (S8B-05 CP2): the reply audio the phone confirmed playing (24 kHz). */
+/** USER: the uplink as received (16 kHz). ANDEEL (S8B-05 CP2): the reply audio the phone confirmed playing (24 kHz). */
 export type CallTrack = 'USER' | 'QANDEEL';
 const TRACK_RATE: Readonly<Record<CallTrack, number>> = { USER: 16_000, QANDEEL: 24_000 };
 
@@ -52,9 +52,9 @@ type Op =
  *   - the audio held (buffered plus in flight) is bounded by the caller through `pendingBytes`;
  *   - nothing is logged: no audio, no key, no recording id.
  *
- * S8B-05 CP2 — the same writer serves the QANDEEL track (`forTrack('QANDEEL', ...)`): the reply's downlink packets the
+ * S8B-05 CP2 — the same writer serves the ANDEEL track (`forTrack('QANDEEL', ...)`): the reply's downlink packets the
  * phone confirmed playing, placed on the call's capture clock from the reply's clock start, with NOT_SPEAKING gaps where
- * QANDEEL was silent. A packet that was not confirmed is never written (the recorded-as-heard is never more than the heard).
+ * ANDEEL was silent. A packet that was not confirmed is never written (the recorded-as-heard is never more than the heard).
  */
 export class UserTrackWriter {
   static forTrack(track: CallTrack, deps: WriterDeps, recordingId: string, durable: TrackDurable): UserTrackWriter {
@@ -261,11 +261,11 @@ export class UserTrackWriter {
   }
 
   private endOf(durable: TrackState): number {
-    return this.track === 'USER' ? durable.userTrackEndMs : durable.qandeelTrackEndMs;
+    return this.track === 'USER' ? durable.userTrackEndMs : durable.andeelTrackEndMs;
   }
 
   private nextOf(durable: TrackState): number {
-    return this.track === 'USER' ? durable.userNextSegment : durable.qandeelNextSegment;
+    return this.track === 'USER' ? durable.userNextSegment : durable.andeelNextSegment;
   }
 
   /** The database's view of the tracks; null (and a failure set) when the recording is no longer being written. */

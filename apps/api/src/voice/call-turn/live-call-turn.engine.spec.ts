@@ -89,7 +89,7 @@ function harness(script: Array<string | FakeCallLine>, options: {
   return { store, binding, requests, order, recognizer, engine, observed, channel, stream, speak, playAll };
 }
 
-describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed turn, QANDEEL\'s reply heard', () => {
+describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed turn, ANDEEL\'s reply heard', () => {
   it('a spoken turn: finals only, committed after the silence, answered, played out and recorded; the recognizer settled by the gateway bytes', async () => {
     const h = harness(['مرحبا يا قنديل']);
     await h.speak('loud', 600);
@@ -150,7 +150,7 @@ describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed t
     h.stream.close();
   });
 
-  it('N1: a new turn while QANDEEL is still speaking closes the open exchange INTERRUPTED, with only what was heard', async () => {
+  it('N1: a new turn while ANDEEL is still speaking closes the open exchange INTERRUPTED, with only what was heard', async () => {
     const h = harness(['احكيلي عن يومك', 'لحظة واحدة']);
     await h.speak('loud', 400);
     await h.speak('quiet', 1_000);
@@ -272,7 +272,7 @@ describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed t
   });
 
   // S3 race (PR #375 review, head 7d585767): the context read comes back while the person is speaking again, before the
-  // commit silence. The held turn must not be committed early, and QANDEEL must not start replying over the person: the
+  // commit silence. The held turn must not be committed early, and ANDEEL must not start replying over the person: the
   // held words and the new ones are ONE turn, committed after the speech ends, by the usual commit rules.
   it('S3 race: a held turn is not committed while the person is speaking; it joins the new words after the commit silence', async () => {
     let readable = false;
@@ -326,7 +326,7 @@ describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed t
 });
 
 describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume and F-01', () => {
-  it('BARGE_IN stops QANDEEL at once; the echo before the onset is never the person\'s; N1 closes the reply INTERRUPTED, never FAILED', async () => {
+  it('BARGE_IN stops ANDEEL at once; the echo before the onset is never the person\'s; N1 closes the reply INTERRUPTED, never FAILED', async () => {
     const h = harness(['احكيلي عن يومك', [
       { text: 'قل لي أكثر', startMs: 1_400, endMs: 1_480 }, // the reply's residual echo, before the onset
       { text: 'استنى لحظة', startMs: 1_500, endMs: 1_780 },
@@ -360,7 +360,7 @@ describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume 
     h.stream.close();
   });
 
-  it('without a barge-in nothing is excluded: words over QANDEEL\'s voice are the person\'s (no echo is assumed)', async () => {
+  it('without a barge-in nothing is excluded: words over ANDEEL\'s voice are the person\'s (no echo is assumed)', async () => {
     const h = harness(['احكيلي', { text: 'أنا هنا', startMs: 1_400, endMs: 1_480 }]);
     await h.speak('loud', 400);
     await h.speak('quiet', 1_000);
@@ -374,7 +374,7 @@ describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume 
     h.stream.close();
   });
 
-  it('TEXT_TURN: QANDEEL stops, the typed turn commits once by its clientTurnId and is answered in text (TEXT_REPLIED)', async () => {
+  it('TEXT_TURN: ANDEEL stops, the typed turn commits once by its clientTurnId and is answered in text (TEXT_REPLIED)', async () => {
     const h = harness(['مرحبا']);
     await h.speak('loud', 400);
     await h.speak('quiet', 1_000);
@@ -489,7 +489,7 @@ describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume 
     settleSafety: async () => undefined,
   });
 
-  it('F-01 recovery: a reply that produced nothing plays the line for why (heard on the QANDEEL track, not as reply speech) and closes FAILED', async () => {
+  it('F-01 recovery: a reply that produced nothing plays the line for why (heard on the ANDEEL track, not as reply speech) and closes FAILED', async () => {
     const h = harness(['مرحبا'], { conversation: failingWith('TRANSIENT'), failureLine: lines() });
     await h.speak('loud', 400);
     await h.speak('quiet', 1_000);
@@ -497,10 +497,10 @@ describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume 
     expect(h.channel.replyAudio.map((p) => [p.callTurnIndex, p.chunkSeq, p.offsetMs])).toEqual([[1, 0, 0], [1, 1, 20], [1, 2, 40]]);
     expect(h.channel.of('REPLY_END')[0]).toEqual({ type: 'REPLY_END', callTurnIndex: 1, chunks: 3, deliveryState: 'FAILED' });
     expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'FAILED', heardMarkMs: 0, text: '' });
-    // Heard on the phone: recorded on the QANDEEL track; never a mark of the exchange (it is not the reply's speech).
+    // Heard on the phone: recorded on the ANDEEL track; never a mark of the exchange (it is not the reply's speech).
     const confirms = h.store.calls.filter((c) => c === 'confirmPlayout').length;
     expect(await h.stream.playout({ callTurnIndex: 1, chunkSeq: 1, playedMs: 40 })).toBe('APPLIED');
-    expect(h.channel.qandeel.filter((q) => q.kind === 'PACKET')).toHaveLength(2);
+    expect(h.channel.andeel.filter((q) => q.kind === 'PACKET')).toHaveLength(2);
     expect(h.store.calls.filter((c) => c === 'confirmPlayout').length).toBe(confirms);
     expect(await h.stream.playout({ callTurnIndex: 1, chunkSeq: 3, playedMs: 80 })).toBe('VIOLATION');
     h.stream.close();
@@ -605,7 +605,7 @@ describe('INTEL-LIVE-01 CP1 the call turn engine hands the provisional attention
     expect(r.events.at(-1)).toBe('close');
   });
 
-  it('a piece of QANDEEL\'s speech is handed only once the phone confirmed it played, in order, on the call clock', async () => {
+  it('a piece of ANDEEL\'s speech is handed only once the phone confirmed it played, in order, on the call clock', async () => {
     const store = new InMemoryCallTurnStore();
     const r = recorder(store);
     const h = harness(['احكيلي'], { store, attention: r.attention });
@@ -622,7 +622,7 @@ describe('INTEL-LIVE-01 CP1 the call turn engine hands the provisional attention
     h.stream.close();
   });
 
-  it('echo held while QANDEEL plays is never the person\'s: a barge-in excludes what ended before its onset; the rest is released', async () => {
+  it('echo held while ANDEEL plays is never the person\'s: a barge-in excludes what ended before its onset; the rest is released', async () => {
     const store = new InMemoryCallTurnStore();
     const r = recorder(store);
     const h = harness(['احكيلي عن يومك', [
@@ -662,7 +662,7 @@ describe('INTEL-LIVE-01 CP1 the call turn engine hands the provisional attention
   });
 });
 
-describe('RECOVERY-01 Task 11 the call turn engine: QANDEEL never starts a reply over a person who went on speaking', () => {
+describe('RECOVERY-01 Task 11 the call turn engine: ANDEEL never starts a reply over a person who went on speaking', () => {
   /** A conversation whose reply comes `ms` after the commit: the person has gone on speaking by then. */
   const slowReply = (ms: number): LiveCallConversation => ({
     settleSafety: async (request) => { await request.storeSafety('ALLOW'); },

@@ -1,14 +1,14 @@
 /**
  * INTEL-RECOVERY-01 (QRE-01 P1): what kind of failure stopped an analysis, provider-neutrally.
  *
- * Before this, every rejection - an outage, a slow answer, an answer QANDEEL could not use, a broken input - was reported
+ * Before this, every rejection - an outage, a slow answer, an answer ANDEEL could not use, a broken input - was reported
  * as PROVIDER_UNAVAILABLE, so a deterministic rejection was retried as if the provider were down, forever. The class
  * decides what happens next:
  *
  *   PROVIDER_UNREACHABLE  the provider could not be reached (unpaid): wait and ask again, as long as it takes.
  *   PROVIDER_TIMEOUT      the provider was reached and did not answer in time (paid): bounded attempts.
  *   PROVIDER_REJECTED     the provider answered with an error or an answer that cannot be used (paid): bounded attempts.
- *   INTERNAL              QANDEEL refused its own input (a defect, never the provider's): bounded attempts.
+ *   INTERNAL              ANDEEL refused its own input (a defect, never the provider's): bounded attempts.
  *   STALE                 the context moved under the evaluation twice: bounded attempts.
  *   STRUCTURAL            a stored state is not whole (integrity): the item is abandoned, as before.
  *   DEFERRED              no capacity or a foreground deadline: nothing was asked; ask again later.

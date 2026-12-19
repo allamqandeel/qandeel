@@ -3,7 +3,7 @@
  * harness genuinely built: the route's own mapping, the real runtime generation, the real account transport
  * bound to the signed-in identity, the real Public ID controller and the real General Settings.
  *
- * Stood in for: the network and the QANDEEL API, answered here exactly as the account routes and migration
+ * Stood in for: the network and the ANDEEL API, answered here exactly as the account routes and migration
  * 0125 answer (the database's own behaviour is proven by `database/verify-migration-0125.mjs`).
  */
 import { act, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
@@ -20,7 +20,7 @@ const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, inset
 const LANGUAGE = deviceProductLocale().language;
 const COPY = settingsCopy(LANGUAGE);
 // A3-01 re-anchor (validation only): «الإشعارات والنشاط» / Notifications & Activity is now a real group, placed where P1 §8.1
-// reserved it — after QANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
+// reserved it — after ANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
 const NOTIFICATIONS = notificationsCopy(LANGUAGE).section;
 const LRI = String.fromCodePoint(0x2066);
 const PDI = String.fromCodePoint(0x2069);
@@ -81,22 +81,22 @@ describe('E2E-D-09 — the Public ID and its ONE lifetime manual change, end to 
     // Nothing about the Public ID is asked before Settings is shown.
     expect(h.http.matching('/account/public-id')).toHaveLength(0);
 
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     const reads = h.http.matching('/account/public-id');
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ method: 'GET', authorization: 'Bearer token-a' });
     expect(reads[0].url).not.toMatch(/alice|user/u);
 
-    const settings = within(view.getByTestId('qandeel-settings'));
-    expect(settings.getAllByRole('header').map((node) => node.props.children)).toEqual([COPY.title, COPY.accountGroup, COPY.qandeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.supportGroup]);
-    expect(view.getByTestId('qandeel-public-id-value').props.children).toBe(`${LRI}@nightlamp27${PDI}`);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(COPY.publicId.available);
+    const settings = within(view.getByTestId('andeel-settings'));
+    expect(settings.getAllByRole('header').map((node) => node.props.children)).toEqual([COPY.title, COPY.accountGroup, COPY.andeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.supportGroup]);
+    expect(view.getByTestId('andeel-public-id-value').props.children).toBe(`${LRI}@nightlamp27${PDI}`);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(COPY.publicId.available);
 
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     expect(view.getByText(COPY.publicId.title)).toBeTruthy();
     expect(view.getByText(COPY.publicId.body)).toBeTruthy();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-id-change-input'), '@Noor.Writes');
-    await press(view, 'qandeel-public-id-confirm');
+    await fireEvent.changeText(view.getByTestId('andeel-public-id-change-input'), '@Noor.Writes');
+    await press(view, 'andeel-public-id-confirm');
 
     const changes = h.http.matching('/account/public-id/change');
     expect(changes).toHaveLength(1);
@@ -107,48 +107,48 @@ describe('E2E-D-09 — the Public ID and its ONE lifetime manual change, end to 
     expect(body.publicId).toBe('noor.writes');
     expect(account).toMatchObject({ publicId: 'noor.writes' });
 
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    expect(view.getByTestId('qandeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(COPY.publicId.used);
-    expect(view.getByTestId('qandeel-public-id-row').props.accessibilityRole).toBeUndefined();
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    expect(view.getByTestId('andeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(COPY.publicId.used);
+    expect(view.getByTestId('andeel-public-id-row').props.accessibilityRole).toBeUndefined();
     // S4-01 re-anchor (validation only): the group's one remaining control is the Shared ID row (E2E-D-08); the used
     // Public ID row still offers nothing to press.
-    expect(within(view.getByTestId('qandeel-settings-group-account')).queryAllByRole('button').map((node) => node.props.testID)).toEqual(['qandeel-shared-id-row']);
+    expect(within(view.getByTestId('andeel-settings-group-account')).queryAllByRole('button').map((node) => node.props.testID)).toEqual(['andeel-shared-id-row']);
 
-    await press(view, 'qandeel-settings-back');
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
+    await press(view, 'andeel-settings-back');
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
     expect(h.ready()).toBe(before);
     expect(h.ready().generation).toBe(before.generation);
 
     // Settings again: the canonical state, from the same generation's controller.
-    await press(view, 'qandeel-settings-entry');
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(COPY.publicId.used);
+    await press(view, 'andeel-settings-entry');
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(COPY.publicId.used);
     h.dispose();
   });
 
   it('a lost answer on a change that committed is reconciled by reading the canonical state — shown done, never a false failure, never sent twice', async () => {
     const { h, view } = await world({ loseAnswerOnce: true });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-public-id-row');
-    await fireEvent.changeText(view.getByTestId('qandeel-public-id-change-input'), 'noor.writes');
-    await press(view, 'qandeel-public-id-confirm');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-public-id-row');
+    await fireEvent.changeText(view.getByTestId('andeel-public-id-change-input'), 'noor.writes');
+    await press(view, 'andeel-public-id-confirm');
     expect(h.http.matching('/account/public-id/change')).toHaveLength(1);
     // The GET after the lost POST is the reconciliation.
     const gets = h.http.matching('/account/public-id').filter((call) => call.method === 'GET');
     expect(gets).toHaveLength(2);
     expect(view.queryByText(COPY.publicId.network)).toBeNull();
-    expect(view.getByTestId('qandeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(COPY.publicId.used);
+    expect(view.getByTestId('andeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(COPY.publicId.used);
     h.dispose();
   });
 
   it('sign-out retires the Public ID with the generation: nothing is read for the next reader from the old one', async () => {
     const { h, view } = await world();
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     const first = h.ready().publicId;
     expect(first.getState().status).toBe('READY');
-    await press(view, 'qandeel-settings-sign-out');
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
+    await press(view, 'andeel-settings-sign-out');
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
     expect(await first.commit('after.signout')).toBeNull();
     expect(h.http.matching('/account/public-id/change')).toHaveLength(0);
     h.dispose();

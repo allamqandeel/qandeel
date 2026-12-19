@@ -2,7 +2,7 @@
 // VPORT-02 — generate the production geometry of the two P2 MACHINES (the Temporal Spine + Aperture, variant C
 // "Parting"; the Call Rail, variant A "Keyed Seam") and the Call Rail's signature glyphs, FROM THE FROZEN P2-A SOURCES.
 //
-// The P2 closure freezes this geometry BY REFERENCE to the merged P2-A package (`docs/qandeel-p2-final-iconography-
+// The P2 closure freezes this geometry BY REFERENCE to the merged P2-A package (`docs/andeel-p2-final-iconography-
 // canonical-closure.md` §1). Nothing below is typed by hand:
 //
 //   - the Parting aperture is produced by EXECUTING the proof's own `aperture()` (and its `f2()`), lifted as text from
@@ -13,7 +13,7 @@
 //   - the call glyphs are `SIG.mic`, `SIG.muted`, `SIG.routeMorph` and `SIG.endCall` from `source/src/sig.mjs`,
 //     executed with the accepted N1 "Open" nuance at their frozen render sizes (24 px; End Call 27 px);
 //   - S4-01: the persistent navigation family's two members the first production Global Switcher carries —
-//     `SIG.navMine` («قنديل» / QANDEEL) and `SIG.navShared` («العالم المشترك» / Shared World) — executed with N1 at
+//     `SIG.navMine` («قنديل» / ANDEEL) and `SIG.navShared` («العالم المشترك» / Shared World) — executed with N1 at
 //     the 24 px the P2-A rail draws them (P2 closure §5). S5-01 adds the third, `SIG.navPublic` («العالم العام» /
 //     Public World), executed the same way, now that the Public World destination exists.
 //

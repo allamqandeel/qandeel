@@ -111,7 +111,7 @@ function isCanonicalAvailableHypothesisContext(context: unknown): context is Hyp
   if (!hypotheses.every((item) => item !== null && typeof item === 'object' && !Array.isArray(item))) return false;
   const candidateCount = record.candidateHypothesisCount;
   return record.contractVersion === HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION
-    && record.source === 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT'
+    && record.source === 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT'
     && record.coverageState === 'AVAILABLE'
     && typeof record.truncated === 'boolean'
     && record.includedHypothesisCount === hypotheses.length

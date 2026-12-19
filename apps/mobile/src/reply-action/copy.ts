@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 — the ONE place the words of a prepared action beneath QANDEEL's reply are written.
+ * RECOVERY-01 Task 9 — the ONE place the words of a prepared action beneath ANDEEL's reply are written.
  *
  * Fixed Arabic is simplified Modern Standard Arabic and gender-considerate (LANG-01): where a second-person verb would
  * mark gender, the row uses a noun or a passive form instead. Each row names what opens, never how it was decided.

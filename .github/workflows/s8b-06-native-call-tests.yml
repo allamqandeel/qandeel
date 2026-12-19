@@ -2,7 +2,7 @@ name: S8B-06 native call tests
 # S8B-06 CP2 — the native call's own unit and simulator tests, on every change to the module, its config plugin or this
 # workflow. VALIDATION ONLY: no credential, no provider, no network service, nothing paid.
 #
-#   kotlin-unit   the Android module's JUnit tests (`:qandeel-voice-call:testDebugUnitTest`) in the generated project:
+#   kotlin-unit   the Android module's JUnit tests (`:andeel-voice-call:testDebugUnitTest`) in the generated project:
 #                 the lifecycle machine, the cue player and schedule, Opus, the reply ledger, the onset detector.
 #   swift-host    `swift test` on the macOS host: the iOS engine's decisions, libopus (vendored) and the call coordinator
 #                 with CallKit's and AVAudioSession's events injected (the AVFoundation / CallKit adapters compile out).
@@ -17,15 +17,15 @@ name: S8B-06 native call tests
 on:
   pull_request:
     paths:
-      - 'apps/mobile/modules/qandeel-voice-call/**'
-      - 'apps/mobile/plugins/with-qandeel-voice-call.js'
+      - 'apps/mobile/modules/andeel-voice-call/**'
+      - 'apps/mobile/plugins/with-andeel-voice-call.js'
       - 'apps/mobile/app.json'
       - '.github/workflows/s8b-06-native-call-tests.yml'
   push:
     branches: [main]
     paths:
-      - 'apps/mobile/modules/qandeel-voice-call/**'
-      - 'apps/mobile/plugins/with-qandeel-voice-call.js'
+      - 'apps/mobile/modules/andeel-voice-call/**'
+      - 'apps/mobile/plugins/with-andeel-voice-call.js'
       - '.github/workflows/s8b-06-native-call-tests.yml'
   workflow_dispatch:
 concurrency:
@@ -50,18 +50,18 @@ jobs:
         uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: '17'}
       - {name: Install dependencies from the root lockfile, run: npm ci}
-      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @qandeel/mobile}
+      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @andeel/mobile}
       - name: Run the module's JUnit tests
         working-directory: apps/mobile/android
         run: |
           chmod +x ./gradlew
-          ./gradlew :qandeel-voice-call:testDebugUnitTest --no-daemon
+          ./gradlew :andeel-voice-call:testDebugUnitTest --no-daemon
       - name: Upload the JUnit reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: s8b-06-kotlin-unit-reports
-          path: apps/mobile/modules/qandeel-voice-call/android/build/reports/tests/
+          path: apps/mobile/modules/andeel-voice-call/android/build/reports/tests/
           if-no-files-found: warn
 
   swift-host:
@@ -77,7 +77,7 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version | grep -x 'Xcode 26.6'
       - name: swift test
-        working-directory: apps/mobile/modules/qandeel-voice-call/ios
+        working-directory: apps/mobile/modules/andeel-voice-call/ios
         run: swift test 2>&1 | tee "$RUNNER_TEMP/swift-host.log"; test "${PIPESTATUS[0]}" -eq 0
         shell: bash
       - name: Upload the log
@@ -109,13 +109,13 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$udid"
       - name: xcodebuild test on the simulator
-        working-directory: apps/mobile/modules/qandeel-voice-call/ios
+        working-directory: apps/mobile/modules/andeel-voice-call/ios
         shell: bash
         run: |
           scheme="$(xcodebuild -list -json | node -e '
             const j = JSON.parse(require("fs").readFileSync(0, "utf8"));
             const s = (j.workspace || j.project).schemes;
-            console.log(s.find((x) => x.endsWith("-Package")) || s.find((x) => x === "QandeelVoiceCall") || s[0]);')"
+            console.log(s.find((x) => x.endsWith("-Package")) || s.find((x) => x === "AndeelVoiceCall") || s[0]);')"
           echo "scheme: $scheme"
           xcodebuild test -scheme "$scheme" -destination "id=${{ steps.sim.outputs.udid }}" -skipPackagePluginValidation \
             -resultBundlePath "$RUNNER_TEMP/s806-ios.xcresult" 2>&1 | tee "$RUNNER_TEMP/swift-ios.log"

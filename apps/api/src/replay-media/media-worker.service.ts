@@ -62,7 +62,7 @@ export function mediaWorkerOptionsFrom(env: NodeJS.ProcessEnv): MediaWorkerOptio
   const concurrency = env.REPLAY_MEDIA_CONCURRENCY === undefined || env.REPLAY_MEDIA_CONCURRENCY === '' ? 1 : Number(env.REPLAY_MEDIA_CONCURRENCY);
   if (concurrency !== 1 && concurrency !== 2) throw new Error('REPLAY_MEDIA_CONCURRENCY must be 1 or 2 (D-06.1)');
   const pollMs = Math.max(250, Number(env.REPLAY_MEDIA_POLL_MS ?? 1000) || 1000);
-  return { concurrency, pollMs, scratchRoot: env.REPLAY_SCRATCH_ROOT || join(tmpdir(), 'qandeel-replay-scratch'), instanceId: randomUUID() };
+  return { concurrency, pollMs, scratchRoot: env.REPLAY_SCRATCH_ROOT || join(tmpdir(), 'andeel-replay-scratch'), instanceId: randomUUID() };
 }
 
 /** The process's CPU so far, its finished children included where the platform reports them (Linux /proc). */

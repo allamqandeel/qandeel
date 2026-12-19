@@ -2,9 +2,9 @@
 # W2-02 — native launch identity proof on an iOS simulator. VALIDATION ONLY; nothing here ships.
 #
 # Proves, on the INSTALLED Product Release simulator app (the same Product entry Mobile CI builds):
-#   1. the compiled bundle: CFBundleDisplayName ANDEEL (QANDEEL before the 2026-12-19 brand migration), UIUserInterfaceStyle Automatic, the Info.plist launch
-#      screen UILaunchScreen = { UIColorName: QandeelWorld } and no storyboard (R2), and an asset catalogue holding
-#      the AppIcon set and the QandeelWorld colour (with a dark appearance) and no splash logo;
+#   1. the compiled bundle: CFBundleDisplayName ANDEEL (ANDEEL before the 2026-12-19 brand migration), UIUserInterfaceStyle Automatic, the Info.plist launch
+#      screen UILaunchScreen = { UIColorName: AndeelWorld } and no storyboard (R2), and an asset catalogue holding
+#      the AppIcon set and the AndeelWorld colour (with a dark appearance) and no splash logo;
 #   2. the SpringBoard icon (home-screen screenshots, Light and Dark device appearance);
 #   3. recorded cold launches with the device in Light and in Dark: the Launch Screen is the World of the
 #      device appearance (#efeeeb / #101010) with no Q / logo / text, and no black / white surface before it
@@ -17,7 +17,7 @@ set -uo pipefail
 APP="$1"
 OUT="$2"
 UDID="$3"
-BUNDLE=com.qandeel.mobile
+BUNDLE=com.andeel.mobile
 VENDORED=apps/mobile/assets/brand/i-08b2.5/app-icon/ios/AppIcon.appiconset
 mkdir -p "$OUT/bundle" "$OUT/launch" "$OUT/home"
 status=0
@@ -26,7 +26,7 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist" 2>/dev/null; 
 
 # ---- 1. compiled bundle evidence --------------------------------------------------------------------------
 plutil -p "$APP/Info.plist" > "$OUT/bundle/Info.plist.txt"
-for pair in "CFBundleDisplayName=ANDEEL" "UIUserInterfaceStyle=Automatic" "UILaunchScreen:UIColorName=QandeelWorld"; do
+for pair in "CFBundleDisplayName=ANDEEL" "UIUserInterfaceStyle=Automatic" "UILaunchScreen:UIColorName=AndeelWorld"; do
   key="${pair%%=*}"; want="${pair#*=}"; got="$(plist "$key")"
   if [ "$got" = "$want" ]; then note "PASS $key = $got"; else note "FAIL $key = '${got}', expected '$want'"; status=1; fi
 done
@@ -36,8 +36,8 @@ if /usr/libexec/PlistBuddy -c "Print :UILaunchScreen" "$APP/Info.plist" | grep -
 ls -la "$APP" > "$OUT/bundle/app-contents.txt"
 if ls -d "$APP"/*.storyboardc >/dev/null 2>&1; then note "FAIL a compiled storyboard is in the bundle"; status=1; else note "PASS no storyboard is compiled into the bundle"; fi
 xcrun --sdk iphonesimulator assetutil --info "$APP/Assets.car" > "$OUT/bundle/Assets.car.json" 2>&1 || true
-if grep -q '"Name" : "QandeelWorld"' "$OUT/bundle/Assets.car.json"; then note "PASS Assets.car holds the QandeelWorld colour"; else note "FAIL Assets.car has no QandeelWorld colour"; status=1; fi
-grep -A12 '"Name" : "QandeelWorld"' "$OUT/bundle/Assets.car.json" > "$OUT/bundle/QandeelWorld-renditions.txt" || true
+if grep -q '"Name" : "AndeelWorld"' "$OUT/bundle/Assets.car.json"; then note "PASS Assets.car holds the AndeelWorld colour"; else note "FAIL Assets.car has no AndeelWorld colour"; status=1; fi
+grep -A12 '"Name" : "AndeelWorld"' "$OUT/bundle/Assets.car.json" > "$OUT/bundle/AndeelWorld-renditions.txt" || true
 if grep -q -E '"Name" : "(SplashScreen|SplashScreenLogo|SplashScreenBackground)"' "$OUT/bundle/Assets.car.json"; then note "FAIL a template splash asset is compiled into Assets.car"; status=1; else note "PASS no template splash asset is compiled into Assets.car"; fi
 grep -c '"Name" : "AppIcon"' "$OUT/bundle/Assets.car.json" | xargs -I{} echo "AppIcon renditions in Assets.car: {}" | tee -a "$OUT/summary.txt"
 

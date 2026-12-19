@@ -33,7 +33,7 @@ export function SharedIdRow({ language, palette, onOpen, rowRef }: {
 }) {
   const copy = sharedCopy(language);
   return (
-    <Control palette={palette} language={language} accessibilityLabel={copy.yourSharedId} onPress={onOpen} testID="qandeel-shared-id-row" controlRef={rowRef}
+    <Control palette={palette} language={language} accessibilityLabel={copy.yourSharedId} onPress={onOpen} testID="andeel-shared-id-row" controlRef={rowRef}
       style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, justifyContent: 'center' }}>
       <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writingOf(language) }}>{copy.yourSharedId}</Text>
     </Control>
@@ -82,13 +82,13 @@ export function SharedIdPage({ controller, language, palette, busyChanged }: {
 
   const body = (() => {
     if (state.status === 'NOT_OPEN') {
-      return <Text testID="qandeel-shared-id-not-open" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.sharedIdNotOpen}</Text>;
+      return <Text testID="andeel-shared-id-not-open" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.sharedIdNotOpen}</Text>;
     }
     if (state.status === 'UNAVAILABLE') {
       return (
         <View style={{ rowGap: 8 }}>
-          <Text testID="qandeel-shared-id-unavailable" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.actionUnavailable}</Text>
-          <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.start()} testID="qandeel-shared-id-retry"
+          <Text testID="andeel-shared-id-unavailable" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.actionUnavailable}</Text>
+          <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.start()} testID="andeel-shared-id-retry"
             style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.retry}</Text>
           </Control>
@@ -96,27 +96,27 @@ export function SharedIdPage({ controller, language, palette, busyChanged }: {
       );
     }
     if (state.status !== 'READY' || state.sharedId === null) {
-      return <View testID="qandeel-shared-id-loading" accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} />;
+      return <View testID="andeel-shared-id-loading" accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} />;
     }
     const value = state.sharedId;
     return (
       <View style={{ rowGap: 14 }}>
         <View accessible accessibilityLabel={[copy.yourSharedId, value.split('').join(' ')].join(', ')} accessibilityLanguage={language}>
-          <Text testID="qandeel-shared-id-value" selectable style={{ ...typeStyle('statement'), color: palette.primary, writingDirection: writing }}>
+          <Text testID="andeel-shared-id-value" selectable style={{ ...typeStyle('statement'), color: palette.primary, writingDirection: writing }}>
             {isolatedSharedId(value)}
           </Text>
         </View>
         <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.sharedIdPrivacy}</Text>
         {confirming ? (
-          <View testID="qandeel-shared-id-confirm" style={{ rowGap: 10 }}>
+          <View testID="andeel-shared-id-confirm" style={{ rowGap: 10 }}>
             <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.regenerateWarning}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 10 }}>
               <Control palette={palette} language={language} accessibilityLabel={copy.cancel} accessibilityState={{ disabled: state.regenerating }}
-                onPress={() => { if (!state.regenerating) setConfirming(false); }} testID="qandeel-shared-id-keep" style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                onPress={() => { if (!state.regenerating) setConfirming(false); }} testID="andeel-shared-id-keep" style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
               </Control>
               <Control palette={palette} language={language} accessibilityLabel={copy.regenerateConfirm} accessibilityState={{ busy: state.regenerating, disabled: state.regenerating }}
-                onPress={() => void regenerate()} testID="qandeel-shared-id-regenerate-confirm"
+                onPress={() => void regenerate()} testID="andeel-shared-id-regenerate-confirm"
                 style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: palette.field, opacity: state.regenerating ? BUSY_OPACITY : 1 }}>
                 <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.regenerateConfirm}</Text>
               </Control>
@@ -124,11 +124,11 @@ export function SharedIdPage({ controller, language, palette, busyChanged }: {
           </View>
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 10 }}>
-            <Control palette={palette} language={language} accessibilityLabel={copy.copy} onPress={() => void copyValue()} testID="qandeel-shared-id-copy"
+            <Control palette={palette} language={language} accessibilityLabel={copy.copy} onPress={() => void copyValue()} testID="andeel-shared-id-copy"
               style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: palette.field }}>
               <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.copy}</Text>
             </Control>
-            <Control palette={palette} language={language} accessibilityLabel={copy.regenerate} onPress={() => setConfirming(true)} testID="qandeel-shared-id-regenerate"
+            <Control palette={palette} language={language} accessibilityLabel={copy.regenerate} onPress={() => setConfirming(true)} testID="andeel-shared-id-regenerate"
               style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.regenerate}</Text>
             </Control>
@@ -139,12 +139,12 @@ export function SharedIdPage({ controller, language, palette, busyChanged }: {
   })();
 
   return (
-    <View testID="qandeel-shared-id-page" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 18, rowGap: 14 }}>
+    <View testID="andeel-shared-id-page" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 18, rowGap: 14 }}>
       <Text ref={titleRef} accessibilityRole="header" accessibilityLanguage={language} style={{ ...typeStyle('statement'), color: palette.primary, writingDirection: writing }}>
         {copy.yourSharedId}
       </Text>
       {body}
-      <View testID="qandeel-shared-id-message" accessibilityLiveRegion="polite">
+      <View testID="andeel-shared-id-message" accessibilityLiveRegion="polite">
         {message === null ? null : <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{message}</Text>}
       </View>
     </View>

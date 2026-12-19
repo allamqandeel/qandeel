@@ -45,7 +45,7 @@ import { I06A_FROZEN } from './replay-version-frozen-predecessors.mjs';
 
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 /** Set in the child runs of the probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I06B_REPLAY_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I06B_REPLAY_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -774,7 +774,7 @@ const MIRRORED = ['.github', 'database', 'tests', 'package.json'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i06b-replay-');
+  const mirror = createHarnessMirror('andeel-i06b-replay-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

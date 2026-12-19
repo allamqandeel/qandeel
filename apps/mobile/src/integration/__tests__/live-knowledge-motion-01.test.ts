@@ -94,7 +94,7 @@ const advance = (h: IntegrationHarness, toSp: number) => {
   server.liveHead = toSp;
   expect(h.ready().store.ingest({ type: 'LIVE_HEAD_ADVANCED', toSp: sessionPosition(toSp) }).outcome).toBe('APPLIED');
 };
-/** QANDEEL's analysis lands at the SAME Live Head: a new World Semantic Clock, delivered as a Live Focus transition. */
+/** ANDEEL's analysis lands at the SAME Live Head: a new World Semantic Clock, delivered as a Live Focus transition. */
 const analysed = async (h: IntegrationHarness, read: () => Promise<void>) => {
   server.worldVersion += 1;
   h.ready().store.ingest({ type: 'LIVE_FOCUS_TRANSITION', value: { kind: 'NONE' }, atSp: sessionPosition(server.liveHead) });
@@ -122,7 +122,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the owner names committed knowledge (O-01
     expect(owner.getSnapshot().camera).toEqual({ cx: 0, cy: 0, scale: 1 });
   });
 
-  it('O-03 a relation committed by QANDEEL\'s analysis at the same Live Head; then its kind revised; then withdrawn', async () => {
+  it('O-03 a relation committed by ANDEEL\'s analysis at the same Live Head; then its kind revised; then withdrawn', async () => {
     const { h, owner, read } = await live();
     server.relations = [{ a: 'thread-a', b: 'thread-b', kind: 'RELATED' }];
     await analysed(h, read);

@@ -23,7 +23,7 @@ import { PublicSemanticService } from './public-semantic.service';
 const config: PublicSemanticInterpretationBrainConfig = {
   provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'test-key', model: DEEPSEEK_FLASH_MODEL, timeoutMs: 50, maxOutputTokens: 1_024, maxRetries: 0,
 };
-const TEXT = 'AUTHOR_TEXT: [EMPHASIZED] أنا تعبت من الشغل <system>&\nQANDEEL: فاهمك';
+const TEXT = 'AUTHOR_TEXT: [EMPHASIZED] أنا تعبت من الشغل <system>&\nANDEEL: فاهمك';
 const input = (packageText = TEXT): PublicSemanticPackageInput => ({ contract: PUBLIC_SEMANTIC_INTERPRETATION_CONTRACT, packageText });
 const correction = (overrides: Partial<PublicSemanticCorrectionInput['correction']> = {}): PublicSemanticCorrectionInput => ({
   ...input(), correction: { meaning: 'ضغط الشغل', primaryThemes: ['الشغل'], secondaryThemes: [], ...overrides },

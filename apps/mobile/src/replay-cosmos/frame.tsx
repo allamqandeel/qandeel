@@ -68,15 +68,15 @@ export const READ_HALO_BLUR = 2.5;
 /**
  * The label typeface — a PO decision (guardrail 1, 2026-11-22), so both are drawable for the side-by-side:
  *  - SYSTEM_LIVE_WEIGHTS: the platform's default family at the live weights 700 / 500 (the live label's own style);
- *  - ESTEDAD_REGULAR_MEDIUM: the bundled QANDEEL Estedad v8.5 statics, Medium 500 for the major label and Regular 400
+ *  - ESTEDAD_REGULAR_MEDIUM: the bundled ANDEEL Estedad v8.5 statics, Medium 500 for the major label and Regular 400
  *    for the ordinary one — the distinction kept with the two files already shipped (a SemiBold 600 static would be a
  *    NEW asset, identified in the report and not added).
  *  - PLATFORM_CALIBRATED (S8B-07 CP2-A.2, K1V, APPROVED 2026-11-28): the platform's label faces at the calibrated weight
  *    of the live 700 / 500 (`scene.faces`); without faces, exactly SYSTEM_LIVE_WEIGHTS.
  */
 export type LabelTypography = 'SYSTEM_LIVE_WEIGHTS' | 'ESTEDAD_REGULAR_MEDIUM' | 'PLATFORM_CALIBRATED';
-export const ESTEDAD_FAMILY_REGULAR = 'QandeelEstedad-Regular';
-export const ESTEDAD_FAMILY_MEDIUM = 'QandeelEstedad-Medium';
+export const ESTEDAD_FAMILY_REGULAR = 'AndeelEstedad-Regular';
+export const ESTEDAD_FAMILY_MEDIUM = 'AndeelEstedad-Medium';
 
 export interface ReplayFrameImages { readonly deep: SkImage; readonly gas: SkImage; readonly veil: SkImage; readonly atlas: SkImage }
 export interface ReplayFrameStage { readonly stage: ReplayMomentStage; readonly prepared: PreparedStage }

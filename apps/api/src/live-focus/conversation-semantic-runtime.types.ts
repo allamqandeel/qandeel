@@ -118,7 +118,7 @@ export class ConversationSemanticUnavailableError extends Error {
       | 'FOREGROUND_DEADLINE_EXHAUSTED'
       // S8B-05 CP3 (A1 §3): no shared background permit within the bounded wait; nothing was evaluated or written.
       | 'BACKGROUND_CAPACITY_DEFERRED'
-      // INTEL-RECOVERY-01: QANDEEL refused its own evaluation input (a defect, never the provider's).
+      // INTEL-RECOVERY-01: ANDEEL refused its own evaluation input (a defect, never the provider's).
       | 'SEMANTIC_INPUT_REJECTED',
     options?: { cause?: unknown },
   ) {

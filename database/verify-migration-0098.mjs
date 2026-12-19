@@ -49,7 +49,7 @@
 //   future mistake of re-asking actor source ACCESS forever.
 //
 //   concurrency (committed fixtures, database-bounded waits): withdrawal versus
-//   a public write, source loss versus a Public QANDEEL write, and a projection
+//   a public write, source loss versus a Public ANDEEL write, and a projection
 //   rebuild that began BEFORE the disappearance and cannot commit a newly
 //   servable stale result after it.
 import assert from 'node:assert/strict';
@@ -263,7 +263,7 @@ async function verifyContinuingEligibility(f, seam) {
   await actAs(f.mohamed);
   await rt.recordPlacement(randomUUID(), randomUUID(), f.experience, f.version, lensKey, 'the target interpretation');
   await rt.post(randomUUID(), randomUUID(), f.experience, null, 'a public sentence about it');
-  await rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a Public QANDEEL response', NONE);
+  await rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a Public ANDEEL response', NONE);
   await rt.recomputeVitality(f.experience);
   await rt.rebuildProjection(f.experience);
 
@@ -348,7 +348,7 @@ async function verifyContinuingEligibility(f, seam) {
   await rejected(() => rt.post(randomUUID(), randomUUID(), f.experience, null, 'a post after the withdrawal'),
     ['P0002'], /PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE/u);
   await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a response after it', NONE),
-    ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
+    ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
   assert.equal((await rt.recomputeVitality(f.experience))[0].outcome, 'NOT_PUBLICLY_VISIBLE',
     'CE12 a vitality recompute writes nothing');
   assert.equal((await rt.rebuildProjection(f.experience))[0].outcome, 'PROJECTION_CLEARED',
@@ -826,7 +826,7 @@ async function verifyConcurrency(c, seam) {
     assert.equal(await count(T.POSTS, 'experience_id = $1', [exA.experience]), 0, 'R01 nothing partial');
     console.log('0098 concurrency R01 pass');
 
-    // R02 SOURCE LOSS VERSUS A PUBLIC QANDEEL WRITE, in BOTH orderings.
+    // R02 SOURCE LOSS VERSUS A PUBLIC ANDEEL WRITE, in BOTH orderings.
     //
     // The frozen 0096 writer takes the Experience row FOR UPDATE and no Shared
     // lock - it consumes no source - while the frozen I-04G owner deletion
@@ -860,7 +860,7 @@ async function verifyConcurrency(c, seam) {
     await q('BEGIN');
     try {
       await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), exB.experience, null, 'a response after the loss', NONE),
-        ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
+        ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
       await rejected(() => rt.post(randomUUID(), randomUUID(), exB.experience, null, 'a post after the loss'),
         ['P0002'], /PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE/u);
     } finally { await q('ROLLBACK'); }

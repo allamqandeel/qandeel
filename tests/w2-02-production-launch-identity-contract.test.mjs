@@ -58,7 +58,7 @@ function pngHeader(buffer) {
 const CANONICAL = 'docs/design/canonical-artifacts/brand/i-08b2.5/app-icon';
 const VENDORED = 'apps/mobile/assets/brand/i-08b2.5/app-icon';
 const MANIFEST_PATH = 'apps/mobile/assets/brand/i-08b2.5/VENDORED_FROM_CANONICAL.json';
-const PLUGIN_PATH = 'apps/mobile/plugins/with-qandeel-launch-identity.js';
+const PLUGIN_PATH = 'apps/mobile/plugins/with-andeel-launch-identity.js';
 const VERIFIER_PATH = 'apps/mobile/scripts/verify-launch-identity-native.mjs';
 const FROZEN_APP_ICON_SVG_SHA256 = '859665d86a7bbf4248ff479034031a8df1f08833c7db36336b3d29832bcddd09';
 const DENSITY_SCALE = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
@@ -180,14 +180,14 @@ test('the launcher / home-screen label is the official Product name ANDEEL, in t
   assert.equal(isFrozenName(appJson), true, 'P4-C2 §5 English Product-name casing, ANDEEL');
   assert.equal(isFrozenName({ ...appJson, name: 'Andeel' }), false, 'planted casing must be rejected');
   assert.equal(isFrozenName({ ...appJson, name: 'QANDEEL' }), false, 'the former name must be rejected');
-  assert.equal(appJson.slug, 'qandeel', 'the slug is an identifier, not a label, and stays unchanged');
+  assert.equal(appJson.slug, 'andeel', 'the slug is an identifier, not a label, and stays unchanged');
 });
 
 // ---------------------------------------------------------------------------------------------------------
 // Launch
 // ---------------------------------------------------------------------------------------------------------
 
-test('the launch ground is the QANDEEL World, never the app-icon ground', () => {
+test('the launch ground is the ANDEEL World, never the app-icon ground', () => {
   assert.deepEqual({ ...WORLD }, { light: '#efeeeb', dark: '#101010' });
   // The World values are the frozen ones: Dark (A3R2, carried into B4R) and Light (F2 FINAL).
   assert.match(read('docs/design/canonical-artifacts/QANDEEL_CANONICAL_ARTIFACT_INDEX.md'), /Final Light: World `#efeeeb`/u);
@@ -203,7 +203,7 @@ test('iOS: the Launch Screen is the World colour asset only (UILaunchScreen, R2)
   const worldOnly = (plist) =>
     plist.UILaunchStoryboardName === undefined &&
     plist.UILaunchImages === undefined &&
-    JSON.stringify(plist.UILaunchScreen) === JSON.stringify({ UIColorName: 'QandeelWorld' });
+    JSON.stringify(plist.UILaunchScreen) === JSON.stringify({ UIColorName: 'AndeelWorld' });
   assert.equal(worldOnly(launched), true);
   assert.deepEqual(plugin.internals.applyLaunchScreen(launched), launched, 're-application is identical');
   assert.equal(launched.CFBundleName, 'QANDEEL', 'every other key is kept');
@@ -213,7 +213,7 @@ test('iOS: the Launch Screen is the World colour asset only (UILaunchScreen, R2)
   guards('no-launch-storyboard-written', pluginText, noStoryboardWrite, "fs.writeFileSync(path.join(appDirectory, 'SplashScreen.storyboard'), xml);");
   // The template storyboard leaves the Xcode project entirely (file reference, build file, group, resources phase).
   const objects = {
-    PBXFileReference: { REF: { path: 'QANDEEL/SplashScreen.storyboard' }, REF_comment: 'SplashScreen.storyboard', ASSETS: { path: 'QANDEEL/Images.xcassets' } },
+    PBXFileReference: { REF: { path: 'ANDEEL/SplashScreen.storyboard' }, REF_comment: 'SplashScreen.storyboard', ASSETS: { path: 'ANDEEL/Images.xcassets' } },
     PBXBuildFile: { BUILD: { fileRef: 'REF' }, BUILD_comment: 'SplashScreen.storyboard in Resources', BUILDA: { fileRef: 'ASSETS' } },
     PBXResourcesBuildPhase: { PHASE: { files: [{ value: 'BUILDA' }, { value: 'BUILD' }] } },
     PBXGroup: { GROUP: { children: [{ value: 'ASSETS' }, { value: 'REF' }] } },
@@ -257,7 +257,7 @@ test('the Android splash follows the application night mode, which W3-01 made th
   const noPreference = (text) => !/AsyncStorage|SharedPreferences|UserDefaults|MODE_NIGHT_(NO|AUTO|FOLLOW)|setDefaultNightMode|appearancePreference/u.test(code(text));
   guards('no-appearance-preference', pluginText, noPreference, 'const stored = getSharedPreferences("appearance", 0)');
   assert.equal(existsSync(new URL('apps/mobile/src/appearance/appearance-authority.ts', root)), true, 'the W3-01 owner exists');
-  assert.equal(existsSync(new URL('apps/mobile/modules/qandeel-app-appearance/expo-module.config.json', root)), true);
+  assert.equal(existsSync(new URL('apps/mobile/modules/andeel-app-appearance/expo-module.config.json', root)), true);
 });
 
 test('iOS: the first app-owned pixels are the World, not React Native\'s systemBackgroundColor', () => {
@@ -265,7 +265,7 @@ test('iOS: the first app-owned pixels are the World, not React Native\'s systemB
   const once = plugin.internals.applyRootViewWorld(template);
   assert.equal(plugin.internals.applyRootViewWorld(once), once, 're-application is byte-identical');
   // W3-01 (carry-forward item 2): the World colour asset for the view's own appearance, the Dark World its fallback.
-  assert.match(once, /override func customize\(_ rootView: UIView\) \{\n    super\.customize\(rootView\)\n    rootView\.backgroundColor = UIColor\(named: "QandeelWorld"\) \?\? UIColor\(red: 16\.0 \/ 255\.0, green: 16\.0 \/ 255\.0, blue: 16\.0 \/ 255\.0, alpha: 1\.0\)/u);
+  assert.match(once, /override func customize\(_ rootView: UIView\) \{\n    super\.customize\(rootView\)\n    rootView\.backgroundColor = UIColor\(named: "AndeelWorld"\) \?\? UIColor\(red: 16\.0 \/ 255\.0, green: 16\.0 \/ 255\.0, blue: 16\.0 \/ 255\.0, alpha: 1\.0\)/u);
   assert.throws(() => plugin.internals.applyRootViewWorld('class AppDelegate {}'), /anchor/u);
 });
 
@@ -321,11 +321,11 @@ test('generated native projects are never W2-02 source, and the Level-4 install 
   // manifest mod only; its two rule files ship in the local module's Android res/, no dangerous mod) and Expo's
   // first-party expo-audio with background recording and playback OFF and the approved C-12; the picker carries C-12
   // instead of `false`, which would strip the microphone from the whole app.
-  assert.deepEqual(appJson.plugins, ['expo-router', './plugins/with-qandeel-launch-identity', './plugins/with-qandeel-push', ['expo-notifications', { mode: 'production' }],
-    './plugins/with-qandeel-voice-backup',
+  assert.deepEqual(appJson.plugins, ['expo-router', './plugins/with-andeel-launch-identity', './plugins/with-andeel-push', ['expo-notifications', { mode: 'production' }],
+    './plugins/with-andeel-voice-backup',
     // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the native call's own plugin (typed manifest + Info.plist mods only, no dangerous
     // mod; pinned by tests/s8b-06-native-call-lifecycle-contract.test.mjs and the native Voice Note gate), before expo-audio.
-    './plugins/with-qandeel-voice-call',
+    './plugins/with-andeel-voice-call',
     ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
     ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
   // Exactly two dangerous mods: one Android install, one iOS install. Everything else is a typed mod.
@@ -337,20 +337,20 @@ test('generated native projects are never W2-02 source, and the Level-4 install 
   for (const file of W2_02_OWNED_FILES.filter((path) => path !== PLUGIN_PATH)) {
     assert.doesNotMatch(read(file), /withDangerousMod/u, `${file} must not use a dangerous mod`);
   }
-  // A3-02 RE-ANCHOR: one more plugin, `with-qandeel-push.js` — TYPED manifest mods only (the notification small icon
+  // A3-02 RE-ANCHOR: one more plugin, `with-andeel-push.js` — TYPED manifest mods only (the notification small icon
   // REFERENCES this plugin's installed monochrome drawable; it copies, derives or deletes nothing). It is not a second
   // Level-4 step: the dangerous-mod scan below and the level-4 exception set still name this plugin alone.
-  // S8B-03 RE-ANCHOR (OD-6): one more plugin, `with-qandeel-voice-backup.js` — ONE typed manifest mod pointing
+  // S8B-03 RE-ANCHOR (OD-6): one more plugin, `with-andeel-voice-backup.js` — ONE typed manifest mod pointing
   // <application> at the two backup rule files the local module ships in its Android res/. It writes, copies or deletes
   // nothing, so it is not a Level-4 step either.
-  // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): one more plugin, `with-qandeel-voice-call.js` — TYPED manifest and Info.plist mods
+  // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): one more plugin, `with-andeel-voice-call.js` — TYPED manifest and Info.plist mods
   // only (the call's service, its permissions, UIBackgroundModes audio). It writes, copies or deletes nothing: not a
   // Level-4 step.
-  assert.deepEqual(listFiles('apps/mobile/plugins'), [PLUGIN_PATH, 'apps/mobile/plugins/with-qandeel-push.js', 'apps/mobile/plugins/with-qandeel-voice-backup.js', 'apps/mobile/plugins/with-qandeel-voice-call.js']);
-  assert.doesNotMatch(read('apps/mobile/plugins/with-qandeel-push.js'), /withDangerousMod|writeFileSync|copyFileSync|unlinkSync|rmSync/u);
-  assert.doesNotMatch(read('apps/mobile/plugins/with-qandeel-voice-backup.js'), /withDangerousMod|writeFileSync|copyFileSync|unlinkSync|rmSync/u);
-  assert.doesNotMatch(read('apps/mobile/plugins/with-qandeel-voice-call.js'), /withDangerousMod|writeFileSync|copyFileSync|unlinkSync|rmSync/u);
-  assert.match(read('tests/mobile-foundation-toolchain-contract.test.mjs'), /const level4Exceptions = new Set\(\['apps\/mobile\/plugins\/with-qandeel-launch-identity\.js'\]\);/u);
+  assert.deepEqual(listFiles('apps/mobile/plugins'), [PLUGIN_PATH, 'apps/mobile/plugins/with-andeel-push.js', 'apps/mobile/plugins/with-andeel-voice-backup.js', 'apps/mobile/plugins/with-andeel-voice-call.js']);
+  assert.doesNotMatch(read('apps/mobile/plugins/with-andeel-push.js'), /withDangerousMod|writeFileSync|copyFileSync|unlinkSync|rmSync/u);
+  assert.doesNotMatch(read('apps/mobile/plugins/with-andeel-voice-backup.js'), /withDangerousMod|writeFileSync|copyFileSync|unlinkSync|rmSync/u);
+  assert.doesNotMatch(read('apps/mobile/plugins/with-andeel-voice-call.js'), /withDangerousMod|writeFileSync|copyFileSync|unlinkSync|rmSync/u);
+  assert.match(read('tests/mobile-foundation-toolchain-contract.test.mjs'), /const level4Exceptions = new Set\(\['apps\/mobile\/plugins\/with-andeel-launch-identity\.js'\]\);/u);
   const readme = read('apps/mobile/README.md');
   assert.match(readme, /\*\*W2-02 Level-4 exception — APPROVED \(bounded\)\.\*\*/u, 'the approved, bounded exception is recorded in the CNG policy');
   assert.match(readme, /does not authorize any future expansion/u);
@@ -362,7 +362,7 @@ test('the native launch-identity gate is wired, plants a defect per family, and 
   }
   assert.equal(readJson('apps/mobile/package.json').scripts['prebuild:verify-launch-identity'], 'node scripts/verify-launch-identity-native.mjs');
   const rootPackage = readJson('package.json');
-  assert.equal(rootPackage.scripts['prebuild:launch-identity:mobile'], 'npm run prebuild:verify-launch-identity --workspace @qandeel/mobile');
+  assert.equal(rootPackage.scripts['prebuild:launch-identity:mobile'], 'npm run prebuild:verify-launch-identity --workspace @andeel/mobile');
   assert.equal(rootPackage.scripts['test:w2-02-production-launch-identity-contract'], 'node --test tests/w2-02-production-launch-identity-contract.test.mjs');
   const mobileCi = read('.github/workflows/mobile-ci.yml');
   assert.match(mobileCi, /run: npm run test:w2-02-production-launch-identity-contract\}/u);

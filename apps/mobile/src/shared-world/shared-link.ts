@@ -1,7 +1,7 @@
 /**
- * S4-04 — Shared World Direct Entry from a QANDEEL link (`E2E-G-15`; S4-01 G-15b).
+ * S4-04 — Shared World Direct Entry from an ANDEEL link (`E2E-G-15`; S4-01 G-15b).
  *
- * The ONE supported Shared link is `qandeel://shared/world/<World id>`. A link is never authority: it names one exact,
+ * The ONE supported Shared link is `andeel://shared/world/<World id>`. A link is never authority: it names one exact,
  * opaque World and nothing else, and the reader is taken there only through the existing Shared entry authority, which
  * resolves the World NOW — the neutral transition shell until ALLOW, and one neutral "not available" for every other
  * answer (a World that is not theirs, one they left or were removed from, an ended one, one that never existed). It is
@@ -12,9 +12,9 @@
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-const SHARED_WORLD_LINK = /^qandeel:\/\/shared\/world\/([0-9A-Fa-f-]{36})$/u;
+const SHARED_WORLD_LINK = /^andeel:\/\/shared\/world\/([0-9A-Fa-f-]{36})$/u;
 
-/** The exact World a QANDEEL link names, or null. Strict: one form, one id, nothing else read. */
+/** The exact World an ANDEEL link names, or null. Strict: one form, one id, nothing else read. */
 export function sharedWorldOfLink(url: unknown): string | null {
   if (typeof url !== 'string' || url.length > 128) return null;
   const match = SHARED_WORLD_LINK.exec(url);

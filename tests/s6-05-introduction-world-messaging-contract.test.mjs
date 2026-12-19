@@ -6,7 +6,7 @@
 // THREE authenticated boundaries beside the S6-02 fence - discovery, one page of human words, one human text message -
 // each deciding membership from the Introduction Record before anything else and answering ENDED to the two humans only;
 // the send calls the frozen human text core once under Introduction-only identities, after the World row lock; nothing reaches
-// a QANDEEL reply, weaving, Living Analysis, Activity, a launch gate, an account Name, a grant or Personal Context (R-1,
+// an ANDEEL reply, weaving, Living Analysis, Activity, a launch gate, an account Name, a grant or Personal Context (R-1,
 // R-7); the send route is SECURITY_SENSITIVE (R-8) and deletion is the existing owner route (R-5); the API module imports
 // no AI; mobile is untouched (CP5); and the proofs are wired into CI. Live behaviour is proven by
 // database/verify-migration-0160.mjs (real PostgreSQL) and database/prove-0160-introduction-world-messaging-postgrest.mjs
@@ -115,7 +115,7 @@ test('3 — the send: the World row first, then the frozen human text core exact
 
 test('4 — human words only: no reply, weaving, analysis, Activity, gate, account Name, grant or Personal Context anywhere (R-1, R-7)', () => {
   for (const name of BOUNDARIES) {
-    assert.doesNotMatch(statementOf(name), /qandeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory/iu, name);
+    assert.doesNotMatch(statementOf(name), /andeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory/iu, name);
   }
   for (const file of readdirSync(new URL(`${API}/`, root)).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))) {
     const text = code(`${API}/${file}`);
@@ -123,7 +123,7 @@ test('4 — human words only: no reply, weaving, analysis, Activity, gate, accou
       assert.ok(target.startsWith('./') || ['@nestjs/common', '../auth/authenticated-request', '../auth/supabase-auth.guard',
         '../auth/supabase-auth.service', '../conversation/supabase-data-api.service'].includes(target), `${file} imports ${target}`);
     }
-    assert.doesNotMatch(text, /router|qandeel|reply|semantic|weave|analysis|activity|push|notification|memory|personal|grant|service[-_]role|shared-world/iu, file);
+    assert.doesNotMatch(text, /router|andeel|reply|semantic|weave|analysis|activity|push|notification|memory|personal|grant|service[-_]role|shared-world/iu, file);
     assert.doesNotMatch(text, /console\.|Logger|retry|setTimeout/u, `${file} logs nothing and never retries`);
   }
 });

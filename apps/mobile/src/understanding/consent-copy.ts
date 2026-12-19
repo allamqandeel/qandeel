@@ -1,6 +1,6 @@
 /**
  * ISR-01 (DEC-01) — the ONE place the words of the cognitive-analysis consent screen and its management on the
- * «فهم قنديل» / QANDEEL Understanding surface are written, other than the consent text itself.
+ * «فهم قنديل» / ANDEEL Understanding surface are written, other than the consent text itself.
  *
  * THE CONSENT TEXT is never written here: the screen shows exactly the text the server serves from the installed catalogue
  * (`COGNITIVE_ANALYSIS_V1`, APPROVED verbatim by the Product Owner on 2026-12-15, DEC-01; the source files and their
@@ -82,7 +82,7 @@ export interface CognitiveConsentCopy {
   readonly eraseConfirmBody: string;
   readonly eraseConfirm: string;
   // ---------------- ISR-01 ARC 1 Final Corrective Round (DEC-17 / DEC-19): Arabic APPROVED, English APPROVED (DEC-22)
-  /** DEC-17: the state line of a person who never granted while QANDEEL holds knowledge of them (no text installed yet). */
+  /** DEC-17: the state line of a person who never granted while ANDEEL holds knowledge of them (no text installed yet). */
   readonly stateUnderstandingHeld: string;
   /** DEC-17: the state of a never-granted person's "delete everything" request (no consent was withdrawn). */
   readonly stateRequestErasing: string;

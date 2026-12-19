@@ -3,7 +3,7 @@
  * Living Analysis World.
  *
  * A node is exactly one served place, at the place the World's placer committed for it; nothing is invented to stand
- * beside it: no region body, no member, no QANDEEL figure, no weight, no line of any kind, and an empty World projects to
+ * beside it: no region body, no member, no ANDEEL figure, no weight, no line of any kind, and an empty World projects to
  * no node at all. Its presence is the World's disclosure alone — the semantic-field policy S5-03B froze for a non-Personal
  * World, reused here unchanged (`../../public-world/field/public-field-projection`):
  *

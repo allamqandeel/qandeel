@@ -65,7 +65,7 @@ const REJECTED_BODIES: ReadonlyArray<readonly [string, unknown]> = [
   ['a confidence beside the id', { contextId: TARGETS.GOAL, confidence: 0.9 }],
   ['a source selector beside the id', { contextId: TARGETS.GOAL, source: 'MODEL_SUGGESTION' }],
   ['a suggestion payload beside the id', { contextId: TARGETS.GOAL, suggestion: { targetLabel: 'the promotion decision' } }],
-  ['a provider output beside the id', { contextId: TARGETS.GOAL, providerOutput: 'QANDEEL thinks this is Goal X' }],
+  ['a provider output beside the id', { contextId: TARGETS.GOAL, providerOutput: 'ANDEEL thinks this is Goal X' }],
   ['a caller-supplied identity beside the id', { contextId: TARGETS.GOAL, userId: OTHER_GOAL }],
   ['a caller-supplied token beside the id', { contextId: TARGETS.GOAL, accessToken: 'forged' }],
   ['a latest-target selector instead of an id', { latest: true }],

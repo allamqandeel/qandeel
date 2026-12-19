@@ -5,7 +5,7 @@
  * independent):
  *
  *   - the SPEAKER SIDE comes from the reader's Product language. The reader's committed turn is
- *     attached to the reader's own screen edge — RIGHT in Arabic, LEFT in English — and QANDEEL
+ *     attached to the reader's own screen edge — RIGHT in Arabic, LEFT in English — and ANDEEL
  *     speaks from the opposite edge. A turn never changes side because of what it says.
  *   - the PARAGRAPH DIRECTION comes from the words. It is the canonical G1.1-A1 rule
  *     (`docs/design/canonical-artifacts/product-proofs/g3/g3.2/source/src/bidi.js`), ported verbatim:
@@ -43,7 +43,7 @@ export function readerDirection(language: ChromeLanguage): ParagraphDirection {
   return language === 'ar' ? 'rtl' : 'ltr';
 }
 
-/** The screen edge the reader's committed turn is attached to. QANDEEL is always the other one. */
+/** The screen edge the reader's committed turn is attached to. ANDEEL is always the other one. */
 export function readerSide(language: ChromeLanguage): PhysicalSide {
   return language === 'ar' ? 'right' : 'left';
 }

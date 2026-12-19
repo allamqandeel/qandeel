@@ -20,7 +20,7 @@ import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyl
 import type { MapFrameComposition } from './plan';
 import { presentationSurface, quantizePoints, type PresentationRect } from './surface';
 
-export const RESPONSIVE_MAP_FRAME_TEST_ID = 'qandeel-responsive-map-frame';
+export const RESPONSIVE_MAP_FRAME_TEST_ID = 'andeel-responsive-map-frame';
 
 export interface ResponsiveMapFrameProps {
   readonly frame: MapFrameComposition;

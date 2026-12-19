@@ -19,7 +19,7 @@ describe('IP-IMP-01 — Personal interaction preferences never enter a Shared or
     expect(offenders).toEqual([]);
   });
 
-  it.each(['shared-world/shared-conversation-model-input.ts', 'public-world/public-qandeel-model-input.ts'])('%s renders the fixed Text v1 constant', (path) => {
+  it.each(['shared-world/shared-conversation-model-input.ts', 'public-world/public-andeel-model-input.ts'])('%s renders the fixed Text v1 constant', (path) => {
     const text = readFileSync(join(SRC, path), 'utf8');
     expect(text).toMatch(/TEXT_V1_BEHAVIORAL_GUIDANCE/u);
     expect(text).not.toMatch(/buildTextGuidance\(/u);

@@ -1,0 +1,11 @@
+{
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": ["expo.modules.andeelreplayexport.AndeelReplayExportModule"]
+  },
+  "apple": {
+    "modules": ["AndeelReplayExportModule"],
+    "podspecPath": ["ios/AndeelReplayExport.podspec"],
+    "swiftModuleName": "AndeelReplayExport"
+  }
+}

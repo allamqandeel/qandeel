@@ -15,9 +15,9 @@
  *
  *   GET  /public/compose/drafts/:id/source               the source as the reader chose it
  *   PUT  /public/compose/drafts/:id/source/conversation  { expectedRevision, sessionId, firstPosition, lastPosition,
- *                                                        includeQandeelReplies, excludedMessagePositions, emphasizedMessagePositions }
+ *                                                        includeAndeelReplies, excludedMessagePositions, emphasizedMessagePositions }
  *   POST /public/compose/drafts/:id/source/clear         { expectedRevision }
- *   POST /public/compose/drafts/:id/source/acknowledge   { revision } — the one acknowledgement QANDEEL material needs
+ *   POST /public/compose/drafts/:id/source/acknowledge   { revision } — the one acknowledgement ANDEEL material needs
  *   GET  /public/compose/drafts/:id/items?page=N         one page of 50 of exactly what the topic would contain
  *   POST /understanding/items/:ref/public-topic          { draftId, expectedRevision, revision } — a «فهم قنديل» item
  *
@@ -34,7 +34,7 @@ export const PUBLIC_TOPIC_TITLE_MAX = 100;
 export const PUBLIC_TOPIC_TEXT_MAX = 5000;
 
 export type PublicTopicDraftState = 'EDITING' | 'PREPARED';
-/** S8A-05 CP2 (0180): a source's own refusals — closed — and the one acknowledgement QANDEEL material needs. */
+/** S8A-05 CP2 (0180): a source's own refusals — closed — and the one acknowledgement ANDEEL material needs. */
 export const PUBLIC_TOPIC_SOURCE_REFUSALS = ['SOURCE_UNAVAILABLE', 'NOT_WHOLE_MESSAGES', 'SELECTION_INVALID', 'NOTHING_SELECTED', 'TOO_LARGE',
   'UNDERSTANDING_CHANGED', 'UNDERSTANDING_UNDER_REVIEW', 'UNDERSTANDING_WITHHELD'] as const;
 export type PublicTopicSourceRefusal = typeof PUBLIC_TOPIC_SOURCE_REFUSALS[number];
@@ -70,11 +70,11 @@ export type PublicTopicSource =
   | { readonly kind: 'NONE' }
   | {
     readonly kind: 'CONVERSATION'; readonly sessionId: string; readonly firstPosition: number; readonly lastPosition: number;
-    readonly includeQandeelReplies: boolean; readonly excludedMessagePositions: ReadonlyArray<number>; readonly emphasizedMessagePositions: ReadonlyArray<number>;
+    readonly includeAndeelReplies: boolean; readonly excludedMessagePositions: ReadonlyArray<number>; readonly emphasizedMessagePositions: ReadonlyArray<number>;
   }
   | { readonly kind: 'UNDERSTANDING'; readonly ref: string; readonly revision: string };
 export interface PublicTopicConversationChoice {
-  readonly sessionId: string; readonly firstPosition: number; readonly lastPosition: number; readonly includeQandeelReplies: boolean;
+  readonly sessionId: string; readonly firstPosition: number; readonly lastPosition: number; readonly includeAndeelReplies: boolean;
   readonly excludedMessagePositions: ReadonlyArray<number>; readonly emphasizedMessagePositions: ReadonlyArray<number>;
 }
 export type PublicTopicSourceRead =
@@ -233,7 +233,7 @@ export class PublicComposeApiClient {
   async setConversationSource(draftId: string, expectedRevision: number, choice: PublicTopicConversationChoice): Promise<PublicAuthoringAnswer<PublicTopicSourceResult>> {
     const answer = await this.exchange('PUT', `/public/compose/drafts/${encodeURIComponent(draftId)}/source/conversation`, {
       expectedRevision, sessionId: choice.sessionId, firstPosition: choice.firstPosition, lastPosition: choice.lastPosition,
-      includeQandeelReplies: choice.includeQandeelReplies, excludedMessagePositions: [...choice.excludedMessagePositions],
+      includeAndeelReplies: choice.includeAndeelReplies, excludedMessagePositions: [...choice.excludedMessagePositions],
       emphasizedMessagePositions: [...choice.emphasizedMessagePositions],
     });
     const decided = outcomeOf(answer, SOURCE_OUTCOMES, ['outcome', 'revision']);
@@ -277,11 +277,11 @@ export class PublicComposeApiClient {
     let source: PublicTopicSource;
     if (s.kind === 'NONE' && hasExactly(s, ['kind'])) {
       source = { kind: 'NONE' };
-    } else if (s.kind === 'CONVERSATION' && hasExactly(s, ['kind', 'sessionId', 'firstPosition', 'lastPosition', 'includeQandeelReplies',
+    } else if (s.kind === 'CONVERSATION' && hasExactly(s, ['kind', 'sessionId', 'firstPosition', 'lastPosition', 'includeAndeelReplies',
       'excludedMessagePositions', 'emphasizedMessagePositions']) && isUuid(s.sessionId) && isPosition(s.firstPosition) && isPosition(s.lastPosition)
-      && typeof s.includeQandeelReplies === 'boolean' && isPositions(s.excludedMessagePositions) && isPositions(s.emphasizedMessagePositions)) {
+      && typeof s.includeAndeelReplies === 'boolean' && isPositions(s.excludedMessagePositions) && isPositions(s.emphasizedMessagePositions)) {
       source = { kind: 'CONVERSATION', sessionId: s.sessionId, firstPosition: s.firstPosition, lastPosition: s.lastPosition,
-        includeQandeelReplies: s.includeQandeelReplies, excludedMessagePositions: [...s.excludedMessagePositions], emphasizedMessagePositions: [...s.emphasizedMessagePositions] };
+        includeAndeelReplies: s.includeAndeelReplies, excludedMessagePositions: [...s.excludedMessagePositions], emphasizedMessagePositions: [...s.emphasizedMessagePositions] };
     } else if (s.kind === 'UNDERSTANDING' && hasExactly(s, ['kind', 'ref', 'revision']) && typeof s.ref === 'string' && OPAQUE.test(s.ref)
       && typeof s.revision === 'string' && OPAQUE.test(s.revision)) {
       source = { kind: 'UNDERSTANDING', ref: s.ref, revision: s.revision };

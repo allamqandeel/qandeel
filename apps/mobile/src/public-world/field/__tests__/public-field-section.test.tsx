@@ -207,30 +207,30 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 R2 %s — the section view on t
 
   it('one control names the section shown and opens the list: every section, in the catalogue order, names only', async () => {
     const { view, field } = await mountArea(language);
-    const control = view.getByTestId('qandeel-public-section-control');
+    const control = view.getByTestId('andeel-public-section-control');
     expect(control.props.accessibilityLabel).toBe(fillCompose(words.sectionShown, words.allSections));
     await fireEvent.press(control);
-    const list = view.getByTestId('qandeel-public-sections');
+    const list = view.getByTestId('andeel-public-sections');
     expect(list).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-section-all').props.accessibilityState.checked).toBe(true);
-    for (const key of PUBLIC_TOPIC_SECTIONS) expect(view.getByTestId(`qandeel-public-section-${key}`).props.accessibilityLabel).toBe(words.section(key));
-    await fireEvent.press(view.getByTestId('qandeel-public-section-parenting'));
-    expect(view.queryByTestId('qandeel-public-sections')).toBeNull();
+    expect(view.getByTestId('andeel-public-section-all').props.accessibilityState.checked).toBe(true);
+    for (const key of PUBLIC_TOPIC_SECTIONS) expect(view.getByTestId(`andeel-public-section-${key}`).props.accessibilityLabel).toBe(words.section(key));
+    await fireEvent.press(view.getByTestId('andeel-public-section-parenting'));
+    expect(view.queryByTestId('andeel-public-sections')).toBeNull();
     expect(field.getState().section.key).toBe('parenting');
-    expect(view.getByTestId('qandeel-public-section-control').props.accessibilityLabel).toBe(fillCompose(words.sectionShown, words.section('parenting')));
+    expect(view.getByTestId('andeel-public-section-control').props.accessibilityLabel).toBe(fillCompose(words.sectionShown, words.section('parenting')));
   });
 
   it('lists the three topics of the section nearest the centre, by title; pressing one focuses it', async () => {
     const { view, field } = await mountArea(language);
     await act(async () => { field.chooseSection('parenting'); });
     await flush();
-    const near = view.getByTestId('qandeel-public-section-near');
+    const near = view.getByTestId('andeel-public-section-near');
     expect(near).toBeTruthy();
     expect(view.getByText(words.sectionNear)).toBeTruthy();
-    expect([P1, P4, P3].map((e) => view.getByTestId(`qandeel-public-section-near-${e.id}`).props.accessibilityLabel)).toEqual([P1.title, P4.title, P3.title]);
-    expect(view.queryByTestId(`qandeel-public-section-near-${P2.id}`)).toBeNull();
-    expect(view.queryByTestId(`qandeel-public-section-near-${F1.id}`)).toBeNull();
-    await fireEvent.press(view.getByTestId(`qandeel-public-section-near-${P1.id}`));
+    expect([P1, P4, P3].map((e) => view.getByTestId(`andeel-public-section-near-${e.id}`).props.accessibilityLabel)).toEqual([P1.title, P4.title, P3.title]);
+    expect(view.queryByTestId(`andeel-public-section-near-${P2.id}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-public-section-near-${F1.id}`)).toBeNull();
+    await fireEvent.press(view.getByTestId(`andeel-public-section-near-${P1.id}`));
     await flush();
     expect(field.getState().focus?.id).toBe(P1.id);
   });
@@ -246,18 +246,18 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 R2 %s — the section view on t
     const { view, field, t } = await mountArea(language);
     await act(async () => { field.chooseSection('parenting'); });
     await flush();
-    await fireEvent.press(view.getByTestId('qandeel-public-section-control'));
-    expect(view.getByTestId('qandeel-public-sections')).toBeTruthy();
-    const input = view.getByTestId('qandeel-public-search');
+    await fireEvent.press(view.getByTestId('andeel-public-section-control'));
+    expect(view.getByTestId('andeel-public-sections')).toBeTruthy();
+    const input = view.getByTestId('andeel-public-search');
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, 'المدرسة');
     // While the reader types, the list stays: only an executed search closes it.
-    expect(view.getByTestId('qandeel-public-sections')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-sections')).toBeTruthy();
     await fireEvent(input, 'submitEditing');
     await flush();
-    expect(view.queryByTestId('qandeel-public-sections')).toBeNull();
-    expect(view.getByTestId('qandeel-public-search-results')).toBeTruthy();
-    expect(view.getByTestId(`qandeel-public-search-result-${P1.id}`)).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-sections')).toBeNull();
+    expect(view.getByTestId('andeel-public-search-results')).toBeTruthy();
+    expect(view.getByTestId(`andeel-public-search-result-${P1.id}`)).toBeTruthy();
     expect(t.search).toHaveBeenLastCalledWith('المدرسة', 'parenting');
     expect(field.getState().section).toEqual({ key: 'parenting', choosing: false });
     expect(view.getByText(fillCompose(words.inSection, words.section('parenting')))).toBeTruthy();
@@ -270,11 +270,11 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 R2 %s — the section view on t
     expect(t.search).toHaveBeenLastCalledWith('البيت', 'family');
     expect(view.getByText(fillCompose(words.inSection, words.section('family')))).toBeTruthy();
     // While the search is open the section control gives way to the search; the scope names the section instead.
-    expect(view.queryByTestId('qandeel-public-section-control')).toBeNull();
-    await fireEvent.press(view.getByTestId('qandeel-public-search-scope-clear'));
+    expect(view.queryByTestId('andeel-public-section-control')).toBeNull();
+    await fireEvent.press(view.getByTestId('andeel-public-search-scope-clear'));
     await flush();
     expect(field.getState().section.key).toBeNull();
     expect(t.search).toHaveBeenLastCalledWith('البيت');
-    expect(view.queryByTestId('qandeel-public-search-scope')).toBeNull();
+    expect(view.queryByTestId('andeel-public-search-scope')).toBeNull();
   });
 });

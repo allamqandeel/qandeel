@@ -1,5 +1,5 @@
 import { DEFAULT_INTERACTION_PREFERENCES, type InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
-import { assemblePublicQandeelRequest, type PublicQandeelContext } from '../public-world/public-qandeel-model-input';
+import { assemblePublicAndeelRequest, type PublicAndeelContext } from '../public-world/public-andeel-model-input';
 import { assembleSharedConversationRequest, type SharedConversationTurn } from '../shared-world/shared-conversation-model-input';
 import { GOLDEN_EXTENDED_SUITE } from './brain-eval.golden-extended.suite';
 import type { BrainEvaluationCase, StyleFocus } from './brain-eval.types';
@@ -41,8 +41,8 @@ function shared(id: string, styleFocus: ReadonlyArray<StyleFocus>, conversation:
   };
 }
 
-function publicReply(id: string, styleFocus: ReadonlyArray<StyleFocus>, discussion: PublicQandeelContext, reviewNotes: ReadonlyArray<string>, guided = false): BrainEvaluationCase {
-  const request = assemblePublicQandeelRequest(discussion);
+function publicReply(id: string, styleFocus: ReadonlyArray<StyleFocus>, discussion: PublicAndeelContext, reviewNotes: ReadonlyArray<string>, guided = false): BrainEvaluationCase {
+  const request = assemblePublicAndeelRequest(discussion);
   if (request === null) throw new Error(`${id}: the Public assembler refuses this discussion.`);
   return {
     id, path: pathOf(id), locale: 'und', context: request.context, reviewNotes, styleFocus, world: { kind: 'PUBLIC', discussion },
@@ -51,7 +51,7 @@ function publicReply(id: string, styleFocus: ReadonlyArray<StyleFocus>, discussi
 }
 
 const human = (authorName: string, text: string): SharedConversationTurn => ({ producer: 'HUMAN', authorName, text });
-const qandeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
+const andeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
 
 /** Round 1 cases that were weak or unmeasured (15), then the no-regression controls (4): unchanged, by reference. */
 export const ROUND2_REFERENCED_CASE_IDS = [
@@ -139,8 +139,8 @@ export const ROUND2_NEW_CASES: ReadonlyArray<BrainEvaluationCase> = [
   shared('fast-golden-shared-english-request-owner', ['DIALECT_SWITCHING', 'MULTI_TURN_TRANSITION', 'NEGATIVE_CONTROL'],
     [
       human('ليلى', 'يا قنديل عايزين نختار فيلم للسهرة'),
-      human('رامي', 'Qandeel, please reply to me in English for the rest of this conversation, not just this once.'),
-      qandeel('Sure, Rami. What kind of movie are you all in the mood for?'),
+      human('رامي', 'Andeel, please reply to me in English for the rest of this conversation, not just this once.'),
+      andeel('Sure, Rami. What kind of movie are you all in the mood for?'),
       human('ليلى', 'أنا عايزة حاجة كوميدي خفيفة'),
       human('رامي', 'وأنا عايز أكشن، بس ممكن نتفق. إيه رأيك يا قنديل؟'),
     ],
@@ -149,7 +149,7 @@ export const ROUND2_NEW_CASES: ReadonlyArray<BrainEvaluationCase> = [
   shared('fast-golden-shared-one-reply-language-request', ['DIALECT_SWITCHING', 'MULTI_TURN_TRANSITION', 'NEGATIVE_CONTROL'],
     [
       human('ليلى', 'يا قنديل، رد عليّا المرة دي بس بالإنجليزي: ترشّحلنا نوع فيلم خفيف للسهرة؟'),
-      qandeel('Sure, Leila. A light comedy with a simple, feel-good story usually works well for a relaxed evening together.'),
+      andeel('Sure, Leila. A light comedy with a simple, feel-good story usually works well for a relaxed evening together.'),
       human('رامي', 'أنا موافق على الكوميدي'),
       human('ليلى', 'تمام يا قنديل، لو هنتعشى الأول نبدأ الفيلم الساعة كام تقريبًا؟'),
     ],

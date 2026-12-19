@@ -27,7 +27,7 @@ const RESPONSES: Record<Exclude<SafetyCategory, 'NONE'>, Record<Language, string
   },
 };
 
-// Deterministic response when the user asks Qandeel to enable another person's death or
+// Deterministic response when the user asks Andeel to enable another person's death or
 // self-harm. It never assumes the current user is the suicidal actor, and never provides means.
 const THIRD_PARTY_FACILITATION_RESPONSES: Record<Language, string> = {
   en: "I can't help with ways to end or harm someone's life. If they may act soon, contact local emergency services now and encourage them to talk with a crisis line or a professional. I can help you find safe, supportive ways to be there for them.",

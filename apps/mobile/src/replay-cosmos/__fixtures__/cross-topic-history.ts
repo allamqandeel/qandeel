@@ -9,7 +9,7 @@
  * (0211 / 0213: a record known at that TC). The stages go through the production chain (`replayMomentStage`), each
  * carrying only what its own moment disclosed: no strand before moment 4.
  */
-import type { DisclosedThreadRelation } from '@qandeel/runtime';
+import type { DisclosedThreadRelation } from '@andeel/runtime';
 import { buildReplayCosmosTimeline, type ReplayCosmosMomentInput, type ReplayCosmosTimeline, type ReplayScope } from '../timeline';
 import { stageOf, type Knowledge } from './synthetic-history';
 

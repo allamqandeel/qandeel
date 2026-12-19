@@ -3,7 +3,7 @@
 // It proves, against a fully migrated database:
 //   1. the boundary: every S5-04 function is a pinned `public_discussion_private` SECURITY DEFINER or a pinned `public`
 //      INVOKER wrapper; `authenticated` executes exactly the post command, the discussion read and the capability read;
-//      `service_role` exactly the four QANDEEL work commands and the Activity source read; anon nothing; no human command
+//      `service_role` exactly the four ANDEEL work commands and the Activity source read; anon nothing; no human command
 //      accepts an author, an identity, a version, a visibility, an ordinal, an instant or an entitlement verdict; the
 //      frozen 0096 / 0097 primitives stay executable by no role; the three tables are private, RLS-enabled and hold no text;
 //   2. the entitlement seam answers NOT_EVALUATED, so contribution fails closed and writes nothing — only a simulated
@@ -11,7 +11,7 @@
 //   3. discussion over the frozen 0096 runtime: posts and replies on the served version only, Public Identity display
 //      only, idempotent per command, one visible depth (a reply to a reply joins its root), vitality recomputed;
 //   4. @qandeel: case-insensitive, standalone, kept verbatim, at most one invocation and one response per post;
-//   5. the QANDEEL work: the lease (granted / in progress / limited / already committed), the strictly PUBLIC context, a
+//   5. the ANDEEL work: the lease (granted / in progress / limited / already committed), the strictly PUBLIC context, a
 //      stale completion discarded and the invocation marked unanswered, one response through the frozen writer;
 //   6. the Activity source read: recipients derived from Public truth, never the actor;
 //   7. disappearance: once the Experience leaves the Public World, every S5-04 read, command and source answers nothing;
@@ -195,7 +195,7 @@ async function verifyBoundary() {
   }
   const contextBody = bodies.find((b) => b.proname === 'read_public_qandeel_context_v1').prosrc;
   assert.doesNotMatch(contextBody, /display_label|label_mode|author_user_id|public_identit|controller/u,
-    'B06 the QANDEEL context carries no author, display or controller');
+    'B06 the ANDEEL context carries no author, display or controller');
   assert.ok((await rt.functionPosture(SEAM)).prosrc.includes('NOT_EVALUATED'), 'B07 the CW2-08 publication seam answers NOT_EVALUATED');
   const entitlement = (await rt.functionPosture(ENTITLEMENT)).prosrc;
   assert.ok(entitlement.includes('NOT_EVALUATED') && !entitlement.includes("'ENTITLED'"), 'B07 the entitlement seam answers NOT_EVALUATED');
@@ -271,7 +271,7 @@ async function verifyDiscussion(f) {
   assert.equal((await invocations(q1.post_id)).length, 1, 'Q01 two tokens, one invocation');
   assert.equal((await own(`SELECT post_body FROM ${T.POSTS} WHERE id = $1`, [q1.post_id]))[0].post_body,
     'What do you see here, @QANDEEL? and again @qandeel', 'Q01 the mention is kept verbatim');
-  for (const body of ['write to mail@qandeel.com', 'not @qandeelish', 'the @@qandeel', 'qandeel alone', 'visit qandeel.com',
+  for (const body of ['write to mail@andeel.com', 'not @andeelish', 'the @@qandeel', 'andeel alone', 'visit andeel.com',
     'visit @qandeel.com', 'see @qandeel.ar/x', 'the @qandeel_bot']) {
     assert.equal((await post(f.reader, f.a.experience, body)).qandeel_invoked, false, `Q02 "${body}" is not an invocation`);
   }
@@ -280,7 +280,7 @@ async function verifyDiscussion(f) {
     '@qandeel.\nnext line', 'hi @qandeel!', '@qandeel']) {
     assert.equal((await own('SELECT public_discussion_private.invokes_qandeel_v1($1) AS v', [body]))[0].v, true, `Q02b "${body}" invokes`);
   }
-  for (const body of ['visit @qandeel.com', 'mail@qandeel.com', '@qandeelish', '@@qandeel', 'qandeel.com']) {
+  for (const body of ['visit @qandeel.com', 'mail@andeel.com', '@andeelish', '@@qandeel', 'andeel.com']) {
     assert.equal((await own('SELECT public_discussion_private.invokes_qandeel_v1($1) AS v', [body]))[0].v, false, `Q02b "${body}" does not invoke`);
   }
   const q2 = await post(f.stranger, f.a.experience, '@qandeel what does this reply mean?', p1.post_id);
@@ -289,7 +289,7 @@ async function verifyDiscussion(f) {
   Object.assign(f, { p1, r1, r2, q1, q2 });
 }
 
-// ------------------------------------------------------------------------------------------------- 5. QANDEEL work
+// ------------------------------------------------------------------------------------------------- 5. ANDEEL work
 async function verifyWork(f) {
   assert.equal((await begin(f.q1.post_id, f.stranger)).work_outcome, 'UNAVAILABLE', 'W01 only the invoking author');
   assert.equal((await begin(f.p1.post_id, f.reader)).work_outcome, 'UNAVAILABLE', 'W01 only an invoking post');
@@ -326,7 +326,7 @@ async function verifyWork(f) {
   assert.equal(done.outcome, 'RESPONSE_RECORDED', 'W05 recorded');
   const [response] = await own(`SELECT * FROM ${T.RESPONSES} WHERE id = $1`, [done.response_id]);
   assert.deepEqual([response.in_reply_to_post_id, response.experience_version_id, response.producer_kind],
-    [f.q1.post_id, f.a.version, 'PUBLIC_QANDEEL'], 'W05 bound to the invoking post and the exact version; no human author');
+    [f.q1.post_id, f.a.version, 'PUBLIC_ANDEEL'], 'W05 bound to the invoking post and the exact version; no human author');
   const row = (await discussion(f.reader, f.a.experience)).find((r) => r.post_id === f.q1.post_id);
   assert.deepEqual([row.qandeel_state, row.qandeel_response_body], ['RESPONDED', 'Here is what this public Experience shows.'], 'W05 served');
   assert.equal((await panel(f.reader, f.a.experience)).qandeel_response_count, 1, 'W05 vitality');
@@ -416,7 +416,7 @@ await runVerifier('0147', async (stage) => {
     const f = await fixture(seam);
     stage('entitlement and discussion');
     await verifyDiscussion(f);
-    stage('QANDEEL work');
+    stage('ANDEEL work');
     await verifyWork(f);
     stage('Activity source');
     await verifySource(f);

@@ -125,7 +125,7 @@ async function verifyProvisioning() {
   const ahmed = randomUUID();
   await signUp(ahmed, { qandeel_name: '  أحمد علي ', qandeel_login_id: 'Mohamed.Allam87', email_verified: false });
   assert.deepEqual(await account(ahmed), [{ id: ahmed, auth_subject: ahmed, name: 'أحمد علي', login_id: 'mohamed.allam87', first_use_completed_at: null }],
-    'exactly one QANDEEL account, with the trimmed Name and the canonical lowercase Login ID');
+    'exactly one ANDEEL account, with the trimmed Name and the canonical lowercase Login ID');
 
   // No sign-up values (a legacy / operator identity): the bare 0002 row, no fallback.
   const legacy = randomUUID();

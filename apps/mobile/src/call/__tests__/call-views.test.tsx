@@ -1,7 +1,7 @@
 /**
  * S8B-06 CP3 — the call's surfaces over the ONE owner (G1.2, P4-C3, J7): the entry only while no call is live, the call
  * line's words only for what is not normal (the disclosure in CONNECTING only), the time with its spoken name, the
- * microphone and QANDEEL's voice as assistive status only, the notice after an end the reader did not choose, the record
+ * microphone and ANDEEL's voice as assistive status only, the notice after an end the reader did not choose, the record
  * on a call's last turn (never interactive), the interrupted mark on a cut reply, and the depth control's suffix while a
  * call continues. Both languages.
  */
@@ -113,7 +113,7 @@ describe.each(['ar', 'en'] as const)('S8B-06 CP3 — the call surfaces (%s)', (l
     }
   });
 
-  it('the time is m:ss with its spoken name; the microphone and QANDEEL\'s voice are assistive status only', async () => {
+  it('the time is m:ss with its spoken name; the microphone and ANDEEL\'s voice are assistive status only', async () => {
     const t = fakeOwner({ stage: 'ACTIVE', callId: CALL, activeSince: Date.now() });
     const view = await render(<Host owner={t.owner} exchanges={[]} language={language} />);
     const time = view.getByLabelText(copy.elapsedName('0:00'));
@@ -184,8 +184,8 @@ describe.each(['ar', 'en'] as const)('S8B-06 CP3 — the call surfaces (%s)', (l
     const whole = callTurn('2', { deliveryState: 'COMPLETE' });
     const t = fakeOwner({ stage: 'ACTIVE', callId: CALL, activeSince: Date.now() });
     const view = await render(<Host owner={t.owner} exchanges={[cut, whole]} language={language} />);
-    expect(view.getByTestId(`qandeel-call-interrupted-${cut.userTurn.id}`)).toBeTruthy();
-    expect(view.queryByTestId(`qandeel-call-interrupted-${whole.userTurn.id}`)).toBeNull();
+    expect(view.getByTestId(`andeel-call-interrupted-${cut.userTurn.id}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-call-interrupted-${whole.userTurn.id}`)).toBeNull();
     expect(view.getByText(copy.interrupted)).toBeTruthy();
   });
 });

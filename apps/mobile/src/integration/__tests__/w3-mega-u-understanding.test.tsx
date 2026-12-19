@@ -1,5 +1,5 @@
 /**
- * W3-MEGA-U — E2E-D-14: open «فهم قنديل» / QANDEEL Understanding from Personal QANDEEL (P4-C1 U-A), on the PRODUCTION
+ * W3-MEGA-U — E2E-D-14: open «فهم قنديل» / ANDEEL Understanding from Personal ANDEEL (P4-C1 U-A), on the PRODUCTION
  * phase surface, over a runtime the harness genuinely built. The store, the bootstrap, the Conversation, the depth pair
  * and the Understanding controller are real; the network is the harness's HTTP double, answering as the server would.
  */
@@ -17,7 +17,7 @@ import { harness, settle, type IntegrationHarness } from '../__fixtures__/integr
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -89,12 +89,12 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('E2E-D-14 — QANDEEL Understanding, a depth of Personal QANDEEL (P4-C1 U-A)', () => {
+describe('E2E-D-14 — ANDEEL Understanding, a depth of Personal ANDEEL (P4-C1 U-A)', () => {
   it('the entry is ONE persistent word on the Personal row beneath the upper chrome, at the reader’s START edge, reached first', async () => {
     const { h, view } = await world();
-    const row = view.getByTestId('qandeel-personal-row');
-    const entry = within(row).getByTestId('qandeel-understanding-entry');
-    expect(view.getAllByTestId('qandeel-understanding-entry')).toHaveLength(1);
+    const row = view.getByTestId('andeel-personal-row');
+    const entry = within(row).getByTestId('andeel-understanding-entry');
+    expect(view.getAllByTestId('andeel-understanding-entry')).toHaveLength(1);
     expect(entry.props.accessibilityLabel).toBe(COPY.name);
     expect(entry.props.accessibilityRole).toBe('button');
     expect(style(entry)).toMatchObject({ minWidth: 44, minHeight: 44 });
@@ -102,7 +102,7 @@ describe('E2E-D-14 — QANDEEL Understanding, a depth of Personal QANDEEL (P4-C1
     const order = within(row).getAllByRole('button').map((node) => node.props.testID);
     // S8A-05 CP2 (controlled re-anchor): the Personal row's second slot now also holds the Share in Public World entry;
     // the Understanding entry is still read first and Settings last.
-    expect(order).toEqual(['qandeel-understanding-entry', 'qandeel-public-share-entry', 'qandeel-settings-entry']);
+    expect(order).toEqual(['andeel-understanding-entry', 'andeel-public-share-entry', 'andeel-settings-entry']);
     expect(style(row).flexDirection).toBe(LANGUAGE === 'ar' ? 'row-reverse' : 'row');
     // Nothing is read until the reader opens it.
     expect(understandingRequests(h)).toEqual([]);
@@ -115,60 +115,60 @@ describe('E2E-D-14 — QANDEEL Understanding, a depth of Personal QANDEEL (P4-C1
     const { h, view } = await world();
     const before = h.ready();
     const sessions = h.http.creates().length;
-    await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'unsent words');
-    await press(view, 'qandeel-understanding-entry');
-    expect(view.getByTestId('qandeel-understanding')).toBeTruthy();
-    const layer = view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true });
+    await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'unsent words');
+    await press(view, 'andeel-understanding-entry');
+    expect(view.getByTestId('andeel-understanding')).toBeTruthy();
+    const layer = view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true });
     expect(layer.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(layer.props.pointerEvents).toBe('none');
     // The owner's own data, with the owner's own credential, and no user id anywhere.
     expect(understandingRequests(h).map((request) => [request.method, request.authorization])).toEqual([['GET', 'Bearer token-a']]);
     expect(understandingRequests(h).every((request) => !/alice|user/iu.test(request.url + (request.body ?? '')))).toBe(true);
     expect(view.getByText(COPY.confidenceName(COPY.confidence.MIXED))).toBeTruthy();
-    await press(view, 'qandeel-understanding-back');
-    expect(view.queryByTestId('qandeel-understanding')).toBeNull();
+    await press(view, 'andeel-understanding-back');
+    expect(view.queryByTestId('andeel-understanding')).toBeNull();
     expect(h.ready()).toBe(before);
     expect(h.ready().conversation).toBe(before.conversation);
     expect(h.ready().generation).toBe(before.generation);
     expect(h.http.creates()).toHaveLength(sessions);
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('unsent words');
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('unsent words');
     h.dispose();
   });
 
   it('Android system Back leaves an open item, then Understanding, then leaves Back to the platform', async () => {
     const back = systemBack();
     const { h, view } = await world();
-    await press(view, 'qandeel-understanding-entry');
-    await press(view, `qandeel-understanding-item-${REF}`);
-    expect(view.getByTestId('qandeel-understanding-detail')).toBeTruthy();
+    await press(view, 'andeel-understanding-entry');
+    await press(view, `andeel-understanding-item-${REF}`);
+    expect(view.getByTestId('andeel-understanding-detail')).toBeTruthy();
     expect(await back.press()).toBe(true);
-    expect(view.queryByTestId('qandeel-understanding-detail')).toBeNull();
-    expect(view.getByTestId('qandeel-understanding')).toBeTruthy();
+    expect(view.queryByTestId('andeel-understanding-detail')).toBeNull();
+    expect(view.getByTestId('andeel-understanding')).toBeTruthy();
     expect(await back.press()).toBe(true);
-    expect(view.queryByTestId('qandeel-understanding')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.queryByTestId('andeel-understanding')).toBeNull();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(await back.press()).toBe(false);
     h.dispose();
   });
 
-  it('talk to QANDEEL about this: back to the SAME Conversation with a bounded context line; nothing typed, nothing sent', async () => {
+  it('talk to ANDEEL about this: back to the SAME Conversation with a bounded context line; nothing typed, nothing sent', async () => {
     const { h, view } = await world();
     const before = h.ready();
-    await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'my own words');
-    await press(view, 'qandeel-understanding-entry');
-    await press(view, `qandeel-understanding-item-${REF}`);
-    await press(view, 'qandeel-understanding-talk');
-    expect(view.queryByTestId('qandeel-understanding')).toBeNull();
+    await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'my own words');
+    await press(view, 'andeel-understanding-entry');
+    await press(view, `andeel-understanding-item-${REF}`);
+    await press(view, 'andeel-understanding-talk');
+    expect(view.queryByTestId('andeel-understanding')).toBeNull();
     expect(h.ready()).toBe(before);
-    const strip = view.getByTestId('qandeel-understanding-discussion');
+    const strip = view.getByTestId('andeel-understanding-discussion');
     expect(within(strip).getByText(COPY.discussing(COPY.theme.GOALS))).toBeTruthy();
     // The reader's own draft is untouched, and no turn was submitted for them.
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('my own words');
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('my own words');
     expect(h.http.calls.filter((request) => request.url.endsWith('/turns') && request.method === 'POST')).toEqual([]);
     const talk = understandingRequests(h).find((request) => request.method === 'POST');
     expect(talk).toMatchObject({ authorization: 'Bearer token-a', body: JSON.stringify({ revision: REV }) });
-    await press(view, 'qandeel-understanding-discussion-end');
-    expect(view.queryByTestId('qandeel-understanding-discussion')).toBeNull();
+    await press(view, 'andeel-understanding-discussion-end');
+    expect(view.queryByTestId('andeel-understanding-discussion')).toBeNull();
     expect(understandingRequests(h).filter((request) => request.method === 'DELETE')).toHaveLength(1);
     h.dispose();
   });
@@ -186,45 +186,45 @@ describe('E2E-D-14 — QANDEEL Understanding, a depth of Personal QANDEEL (P4-C1
     };
     const first = await world();
     serve(first.h);
-    await press(first.view, 'qandeel-understanding-entry');
-    await press(first.view, `qandeel-understanding-item-${REF}`);
-    await press(first.view, 'qandeel-understanding-talk');
-    await fireEvent.changeText(first.view.getByTestId('qandeel-conversation-input'), 'my own words');
-    await press(first.view, 'qandeel-understanding-disagree');
+    await press(first.view, 'andeel-understanding-entry');
+    await press(first.view, `andeel-understanding-item-${REF}`);
+    await press(first.view, 'andeel-understanding-talk');
+    await fireEvent.changeText(first.view.getByTestId('andeel-conversation-input'), 'my own words');
+    await press(first.view, 'andeel-understanding-disagree');
     const sent = understandingRequests(first.h).filter((request) => request.url.endsWith('/disagreement'));
     expect(sent).toHaveLength(1);
     expect(sent[0].authorization).toBe('Bearer token-a');
     expect(Object.keys(JSON.parse(sent[0].body ?? '{}')).sort()).toEqual(['commandId', 'revision']);
     expect(JSON.parse(sent[0].body ?? '{}').revision).toBe(REV);
     expect(sent[0].body).not.toContain('my own words');
-    expect(first.view.getByTestId('qandeel-understanding-disagreement-recorded').props.children).toBe(COPY.disagreeRecorded);
+    expect(first.view.getByTestId('andeel-understanding-disagreement-recorded').props.children).toBe(COPY.disagreeRecorded);
     // The Conversation continues: the reader's draft is theirs, and nothing was sent for them.
-    expect(first.view.getByTestId('qandeel-conversation-input').props.value).toBe('my own words');
+    expect(first.view.getByTestId('andeel-conversation-input').props.value).toBe('my own words');
     expect(first.h.http.calls.filter((request) => request.url.endsWith('/turns') && request.method === 'POST')).toEqual([]);
-    await press(first.view, 'qandeel-understanding-entry');
-    expect(first.view.getByTestId(`qandeel-understanding-item-${REF}-under-review`).props.children).toBe(COPY.underReview);
+    await press(first.view, 'andeel-understanding-entry');
+    expect(first.view.getByTestId(`andeel-understanding-item-${REF}-under-review`).props.children).toBe(COPY.underReview);
     expect(first.view.getByText(COPY.confidenceName(COPY.confidence.MIXED))).toBeTruthy();
     first.h.dispose();
 
     const restarted = await world();
     serve(restarted.h);
-    await press(restarted.view, 'qandeel-understanding-entry');
-    expect(restarted.view.getByTestId(`qandeel-understanding-item-${REF}-under-review`)).toBeTruthy();
+    await press(restarted.view, 'andeel-understanding-entry');
+    expect(restarted.view.getByTestId(`andeel-understanding-item-${REF}-under-review`)).toBeTruthy();
     restarted.h.dispose();
   });
 
   it('is never in the Analysis and never inside General Settings', async () => {
     const { h, view } = await world();
-    await press(view, 'qandeel-settings-entry');
-    expect(within(view.getByTestId('qandeel-settings')).queryByText(COPY.name)).toBeNull();
-    await press(view, 'qandeel-settings-back');
-    await press(view, 'qandeel-depth-to-analysis');
-    await fireEvent(view.getByTestId('qandeel-depth-analysis', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+    await press(view, 'andeel-settings-entry');
+    expect(within(view.getByTestId('andeel-settings')).queryByText(COPY.name)).toBeNull();
+    await press(view, 'andeel-settings-back');
+    await press(view, 'andeel-depth-to-analysis');
+    await fireEvent(view.getByTestId('andeel-depth-analysis', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
     await resize(view, 390, 844, { insetTop: 104, insetBottom: 34 });
     await act(async () => {
       await settle();
     });
-    expect(within(view.getByTestId('qandeel-depth-analysis')).queryByTestId('qandeel-understanding-entry')).toBeNull();
+    expect(within(view.getByTestId('andeel-depth-analysis')).queryByTestId('andeel-understanding-entry')).toBeNull();
     h.dispose();
   });
 });

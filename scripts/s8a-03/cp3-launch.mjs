@@ -14,11 +14,11 @@
 //    cumulative in ONE spend-state file), with an allow-listed environment: the key (read from the key file into the child
 //    only; never printed, logged or written), SYNTHETIC_ONLY, the ledger database, the case file and the preregistration.
 //    --simulate preloads scripts/s8a-02/simulated-deepseek.cjs and scripts/s8a-03/simulated-capture.cjs BEFORE the guard,
-//    reads no key, and keeps its own spend state per tag; QANDEEL_EVAL_SIMULATED_FAULTS / _LATENCY / _CAPS pass through to
+//    reads no key, and keeps its own spend state per tag; ANDEEL_EVAL_SIMULATED_FAULTS / _LATENCY / _CAPS pass through to
 //    the stub and the guard in this mode only.
 // 4. Stops and removes the cluster, always.
 //
-// Configuration: QANDEEL_EVAL_PG_BIN — the directory holding initdb / pg_ctl / postgres of PostgreSQL 17.
+// Configuration: ANDEEL_EVAL_PG_BIN — the directory holding initdb / pg_ctl / postgres of PostgreSQL 17.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -64,22 +64,22 @@ if (existsSync(PREREG) && existsSync(PREREG_HASH)) {
   else if (!prereg.toString('utf8').includes(casesSha256)) { unregistered(`the case file (canonical SHA-256 ${casesSha256}) is not the preregistered one`); preregSha256 = null; }
 } else unregistered('the preregistration or its recorded SHA-256 is missing');
 
-const pgBin = process.env.QANDEEL_EVAL_PG_BIN;
-if (!pgBin) refuse('QANDEEL_EVAL_PG_BIN is not set');
+const pgBin = process.env.ANDEEL_EVAL_PG_BIN;
+if (!pgBin) refuse('ANDEEL_EVAL_PG_BIN is not set');
 const spendState = join(REPO, 'artifacts', 'evals', 's8a-03-cp3', live ? 'deepseek' : simulateTag ? `deepseek-simulated-${simulateTag[1]}` : 'deepseek-dry', 'spend-state.json');
 // One paid run, never a second; a simulated tag is used once, so every simulated run starts from zero.
 if (!dry && existsSync(spendState)) refuse(`${live ? 'the round 11 spend state already exists (one run only)' : `simulated tag ${simulateTag[1]} was already used`}`);
 
 let key = '';
 if (live) {
-  const keyFile = join(homedir(), '.qandeel', 'deepseek-api-key.txt');
+  const keyFile = join(homedir(), '.andeel', 'deepseek-api-key.txt');
   if (!existsSync(keyFile)) refuse('the DeepSeek key file is missing');
   key = readFileSync(keyFile, 'ascii').trim();
   if (key.length < 20) refuse('the DeepSeek key file is empty or too short');
 }
 
 const localDb = (args) => spawnSync(process.execPath, [join(REPO, 'scripts', 'ci-01', 'local-db.mjs'), ...args],
-  { cwd: REPO, env: { ...process.env, QANDEEL_CI01_PG_BIN: pgBin }, encoding: 'utf8', maxBuffer: 1 << 26 });
+  { cwd: REPO, env: { ...process.env, ANDEEL_CI01_PG_BIN: pgBin }, encoding: 'utf8', maxBuffer: 1 << 26 });
 const started = localDb(['start']);
 if (started.status !== 0) { console.error(`[s8a-03 cp3] local database did not start: ${(started.stderr || started.stdout).slice(-600)}`); process.exit(1); }
 const stateFile = started.stdout.trim().split(/\r?\n/u).at(-1);
@@ -94,13 +94,13 @@ try {
   Object.assign(env, {
     NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true',
     DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: live ? key : 'sk-dry-run-placeholder-not-a-real-key-0000',
-    QANDEEL_EVAL_LEDGER_DB_PORT: String(state.port), QANDEEL_EVAL_LEDGER_DB_NAME: state.database,
-    QANDEEL_EVAL_LEDGER_DB_PASSWORD: state.password, QANDEEL_EVAL_LEDGER_DB_DATA_DIR: state.dataDir,
-    QANDEEL_EVAL_ROUND: String(ROUND), QANDEEL_EVAL_SPEND_STATE: spendState, QANDEEL_EVAL_RUN_LABEL: `cp3-${mode}`, QANDEEL_EVAL_GIT_HEAD: head,
-    QANDEEL_CP3_CASES_FILE: CASES, QANDEEL_CP3_CASES_SHA256: casesSha256, ...(preregSha256 ? { QANDEEL_CP3_PREREG_SHA256: preregSha256 } : {}),
-    QANDEEL_CP3_RESULTS_PATH: join(REPO, '.s8a-03-reports', 'cp3', 'results', `${mode}.json`),
-    ...(dry ? { QANDEEL_EVAL_DRY: '1' } : {}),
-    ...(simulateTag ? { QANDEEL_EVAL_SIMULATE: '1', ...Object.fromEntries(['QANDEEL_EVAL_SIMULATED_FAULTS', 'QANDEEL_EVAL_SIMULATED_LATENCY', 'QANDEEL_EVAL_SIMULATED_CAPS']
+    ANDEEL_EVAL_LEDGER_DB_PORT: String(state.port), ANDEEL_EVAL_LEDGER_DB_NAME: state.database,
+    ANDEEL_EVAL_LEDGER_DB_PASSWORD: state.password, ANDEEL_EVAL_LEDGER_DB_DATA_DIR: state.dataDir,
+    ANDEEL_EVAL_ROUND: String(ROUND), ANDEEL_EVAL_SPEND_STATE: spendState, ANDEEL_EVAL_RUN_LABEL: `cp3-${mode}`, ANDEEL_EVAL_GIT_HEAD: head,
+    ANDEEL_CP3_CASES_FILE: CASES, ANDEEL_CP3_CASES_SHA256: casesSha256, ...(preregSha256 ? { ANDEEL_CP3_PREREG_SHA256: preregSha256 } : {}),
+    ANDEEL_CP3_RESULTS_PATH: join(REPO, '.s8a-03-reports', 'cp3', 'results', `${mode}.json`),
+    ...(dry ? { ANDEEL_EVAL_DRY: '1' } : {}),
+    ...(simulateTag ? { ANDEEL_EVAL_SIMULATE: '1', ...Object.fromEntries(['ANDEEL_EVAL_SIMULATED_FAULTS', 'ANDEEL_EVAL_SIMULATED_LATENCY', 'ANDEEL_EVAL_SIMULATED_CAPS']
       .filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]])) } : {}),
   });
   key = '';

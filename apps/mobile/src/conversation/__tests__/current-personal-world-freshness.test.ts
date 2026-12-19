@@ -6,7 +6,7 @@
  * never for a turn, a re-read or a depth that changed nothing. The controller coalesces what is asked during a read into
  * ONE read after it: rapid commits never overlap requests, never lose the latest state, never land out of order.
  */
-import type { DisclosedThreadRelation, HistoricalDisclosure, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { DisclosedThreadRelation, HistoricalDisclosure, HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { disclosureFixture, type ThreadFixture } from '../../map/__fixtures__/disclosure';
 import type { CurrentPersonalWorldApiClient } from '../../runtime-entry';
@@ -55,7 +55,7 @@ describe('D-MOTION-02 — the follower reads again only when the shown knowledge
     expect(world.refresh).toHaveBeenCalledTimes(3);
   });
 
-  it('a topic formed and a topic named by QANDEEL each read once; a topic no longer disclosed reads once (its removal is the server\'s)', () => {
+  it('a topic formed and a topic named by ANDEEL each read once; a topic no longer disclosed reads once (its removal is the server\'s)', () => {
     const { source, hold } = cache([at({ lh: 4 })]);
     const world = { refresh: jest.fn() };
     followCurrentWorldFreshness(source, world);

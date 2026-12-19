@@ -306,7 +306,7 @@ test('the route renders the integrated Product root, and the technical shell is 
 test('§28.26 — the boot smoke targets the integrated root and asserts no Product semantics', () => {
   const smoke = read('apps/mobile/.maestro/boot-smoke.yaml');
   const productRoot = code['composition/ProductRoot.tsx'];
-  const targetsRootId = /id:\s*"qandeel-product-root"/u.test(smoke);
+  const targetsRootId = /id:\s*"andeel-product-root"/u.test(smoke);
   const targetsVisibleTechnicalHeader =
     /text:\s*"ANDEEL"/u.test(smoke) && />\s*ANDEEL\s*</u.test(productRoot) /* ANDEEL brand migration (2026-12-19) */;
   assert.equal(
@@ -314,7 +314,7 @@ test('§28.26 — the boot smoke targets the integrated root and asserts no Prod
     true,
     'the boot smoke must target either the stable root identity or the visible technical header rendered by ProductRoot',
   );
-  assert.doesNotMatch(smoke, /qandeel-foundation-shell/u);
+  assert.doesNotMatch(smoke, /andeel-foundation-shell/u);
   // A boot smoke proves launch and mount. This build carries no configuration and no credentials, so
   // there is no Session, no viewpoint and no world for it to assert on — and it asserts none.
   for (const semantic of ['Moment', 'Thread', 'Reading', 'Live', 'Return', 'inspect']) {
@@ -516,7 +516,7 @@ test('§28.29 — T-12 introduces no dependency and no lockfile drift', () => {
   // T-12's own imports, not a census of the manifest, so an authorized later dependency is fine.
   for (const match of layerCode.matchAll(/from\s+'([^'.][^']*)'/gu)) {
     const specifier = match[1];
-    if (specifier.startsWith('@qandeel/')) continue;
+    if (specifier.startsWith('@andeel/')) continue;
     const pkg = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
     if (pkg === 'react' || pkg === 'react-native') continue;
     assert.ok(declared.has(pkg), `T-12 imports ${pkg}, which is not declared`);

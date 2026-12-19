@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 — a part a reply of QANDEEL's prepared opens in ONE act of the line, on the reader's tap, between
+ * RECOVERY-01 Task 9 — a part a reply of ANDEEL's prepared opens in ONE act of the line, on the reader's tap, between
  * exactly the two turns the server resolved. It is never a selection, and it is never opened without the call.
  */
 import { exchange } from '../../conversation/__fixtures__/conversation';

@@ -23,7 +23,7 @@ import type { ChromeLanguage } from '../orientation-chrome';
 import type { ActivityItem } from '../runtime-entry';
 import { activityCopy } from './copy';
 
-export const ATTENTION_STRIP_TEST_ID = 'qandeel-attention-strip';
+export const ATTENTION_STRIP_TEST_ID = 'andeel-attention-strip';
 
 /** P3-A reference craft. */
 export const STRIP_TIMING = Object.freeze({ appearMs: 240, holdMs: 6000, leaveMs: 180, reducedAppearMs: 160, reducedLeaveMs: 140, travel: 10 });
@@ -117,7 +117,7 @@ export function AttentionStrip({ item, language, top, insets, onEnter, onDismiss
       }, style]}
     >
       <Pressable
-        testID="qandeel-attention-strip-body"
+        testID="andeel-attention-strip-body"
         accessibilityRole="button"
         accessibilityLabel={`${source}${language === 'ar' ? '، ' : ', '}${sentence}`}
         accessibilityLanguage={language}
@@ -142,7 +142,7 @@ export function AttentionStrip({ item, language, top, insets, onEnter, onDismiss
         language={language}
         accessibilityLabel={copy.stripDismiss}
         onPress={() => leave(onDismiss)}
-        testID="qandeel-attention-strip-dismiss"
+        testID="andeel-attention-strip-dismiss"
         style={{ minWidth: MIN_TARGET, minHeight: MIN_TARGET, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' }}
       >
         <Text style={{ ...typeStyle('metadata'), color: palette.restInk }}>{copy.stripDismiss}</Text>

@@ -165,7 +165,7 @@ export class BackgroundIntelligenceEnrichmentService {
 
  async listEligibleEvidence(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<ReadonlyArray<EvidenceItem>>{this.assert(context);return projectEligibleEvidence(context.userId,await this.usableMemories(context,await this.data.listActiveMemories(context,EVIDENCE_CANDIDATE_LIMIT,now),row=>row.id),now).slice(0,MAX_ELIGIBLE_EVIDENCE);}
 
- // INTEL-TM-01 (PG-02): the ONE background list of current Hypotheses, and it holds only those QANDEEL may rely on.
+ // INTEL-TM-01 (PG-02): the ONE background list of current Hypotheses, and it holds only those ANDEEL may rely on.
  // Association and generation read nothing else, so an item linked to forgotten, disabled or corrected information,
  // or left with no eligible support, is never offered to a provider, never a collision key and never a target. The
  // reliance read follows the list read and is pinned to its versions; a malformed answer throws (fail closed).

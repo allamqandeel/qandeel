@@ -1,6 +1,6 @@
 /**
  * ISR-01 (DEC-01) — the person's cognitive-analysis consent, for ONE runtime generation: what the consent screen and the
- * management on the «فهم قنديل» / QANDEEL Understanding surface show, and the person's acts.
+ * management on the «فهم قنديل» / ANDEEL Understanding surface show, and the person's acts.
  *
  * It holds exactly what the server said and nothing it has not been told; no identity, no credential, no persistence.
  *

@@ -1,4 +1,4 @@
-// W3-MEGA-U U3 — QANDEEL Understanding: the real-PostgreSQL verifier for migration 0127 (explicit user disagreement →
+// W3-MEGA-U U3 — ANDEEL Understanding: the real-PostgreSQL verifier for migration 0127 (explicit user disagreement →
 // Contested / Under Review, E2E-D-15, PG-01).
 //
 // It proves, against a fully migrated database:
@@ -146,7 +146,7 @@ async function verifyCatalog() {
   for (const fn of fns) assert.deepEqual(fn.proconfig, ['search_path=""']);
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migrations 0242 the understanding-revision ledger and 0247 the person
   // deletion routes, 2026-12-15; a declared re-anchor): four server-channel functions of the ISR-01 cognition layer carry
-  // "understanding" in their names - QANDEEL's understanding (the revision ledger's writer and its current / as-of reads,
+  // "understanding" in their names - ANDEEL's understanding (the revision ledger's writer and its current / as-of reads,
   // and the deletion of an understood item now), not the person's Understanding surface. Like every server_* command they
   // are SECURITY DEFINER in public, take the person's id and are executable by service_role ONLY (the API's server channel).
   // They are named here exactly and held to that: no anon, authenticated or PUBLIC EXECUTE, search_path '' and a server_

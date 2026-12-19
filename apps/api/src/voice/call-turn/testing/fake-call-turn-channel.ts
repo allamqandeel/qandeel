@@ -3,12 +3,12 @@ import type { ServerMessage } from '../../call/live-call.protocol';
 
 /**
  * S8B-05 CP2 — the connection's side of a call turn engine, in memory, for tests only: what was sent to the phone, what
- * went to the QANDEEL track (silence gaps and packets at their clock instants, contiguity enforced as the writer does).
+ * went to the ANDEEL track (silence gaps and packets at their clock instants, contiguity enforced as the writer does).
  */
 export class FakeCallTurnChannel implements LiveCallTurnChannel {
   readonly sent: ServerMessage[] = [];
   readonly replyAudio: ReplyAudioPacket[] = [];
-  readonly qandeel: Array<{ kind: 'SILENCE'; endMs: number } | { kind: 'PACKET'; clockMs: number }> = [];
+  readonly andeel: Array<{ kind: 'SILENCE'; endMs: number } | { kind: 'PACKET'; clockMs: number }> = [];
   captureMs = 0;
   userEndMs: number | null = 0;
   token = 'token-a';
@@ -16,7 +16,7 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
   timeZone?: string;
   /** RECOVERY-01 Task 11: the protocol version the connection negotiated, when a test gives one. */
   protocolVersion?: number;
-  private qandeelEnd = 0;
+  private andeelEnd = 0;
   /** Task 10: a v4 phone (REPLY_RESUME) when true; the resumes sent, in order. */
   reversible = false;
   readonly resumes: Array<{ callTurnIndex: number; fromChunkSeq: number; audioBefore: number }> = [];
@@ -40,24 +40,24 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
     return this.userEndMs;
   }
 
-  qandeelEndMs(): number {
-    return this.qandeelEnd;
+  andeelEndMs(): number {
+    return this.andeelEnd;
   }
 
-  qandeelSilence(endMs: number): void {
-    if (endMs < this.qandeelEnd) throw new Error('CALL_TRACK_NOT_CONTIGUOUS');
-    if (endMs > this.qandeelEnd) this.qandeel.push({ kind: 'SILENCE', endMs });
-    this.qandeelEnd = endMs;
+  andeelSilence(endMs: number): void {
+    if (endMs < this.andeelEnd) throw new Error('CALL_TRACK_NOT_CONTIGUOUS');
+    if (endMs > this.andeelEnd) this.andeel.push({ kind: 'SILENCE', endMs });
+    this.andeelEnd = endMs;
   }
 
-  qandeelAppend(_packet: Buffer, clockMs: number): void {
-    if (clockMs !== this.qandeelEnd) throw new Error('CALL_TRACK_NOT_CONTIGUOUS');
-    this.qandeel.push({ kind: 'PACKET', clockMs });
-    this.qandeelEnd = clockMs + 20;
+  andeelAppend(_packet: Buffer, clockMs: number): void {
+    if (clockMs !== this.andeelEnd) throw new Error('CALL_TRACK_NOT_CONTIGUOUS');
+    this.andeel.push({ kind: 'PACKET', clockMs });
+    this.andeelEnd = clockMs + 20;
   }
 
-  async settleQandeelTrack(): Promise<number | null> {
-    return this.qandeelEnd;
+  async settleAndeelTrack(): Promise<number | null> {
+    return this.andeelEnd;
   }
 
   send(message: ServerMessage): void {

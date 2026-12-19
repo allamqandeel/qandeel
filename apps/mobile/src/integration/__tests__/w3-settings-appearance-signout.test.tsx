@@ -28,17 +28,17 @@ import { harness, settle, type IntegrationHarness } from '../__fixtures__/integr
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
 const LANGUAGE = deviceProductLocale().language;
 const COPY = settingsCopy(LANGUAGE);
 // A3-01 re-anchor (validation only): «الإشعارات والنشاط» / Notifications & Activity is now a real group, placed where P1 §8.1
-// reserved it — after QANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
+// reserved it — after ANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
 const NOTIFICATIONS = notificationsCopy(LANGUAGE).section;
 // IP-IMP-01 re-anchor (validation only): «تفضيلات التعامل» / Interaction Preferences is one row inside the existing
-// QANDEEL & Conversation group, after the Language row. No group is added; every other group and control is unchanged.
+// ANDEEL & Conversation group, after the Language row. No group is added; every other group and control is unchanged.
 const INTERACTION_PREFERENCES = interactionPreferencesCopy(LANGUAGE).row;
 const DARK = CANONICAL_VISUAL.palettes.DARK.standard;
 const LIGHT = CANONICAL_VISUAL.palettes.LIGHT.standard;
@@ -103,10 +103,10 @@ async function press(view: RenderResult, testID: string): Promise<void> {
 }
 
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
-const conversationGround = (view: RenderResult) => style(view.getByTestId('qandeel-conversation', { includeHiddenElements: true })).backgroundColor;
-const settingsGround = (view: RenderResult) => style(view.getByTestId('qandeel-settings')).backgroundColor;
+const conversationGround = (view: RenderResult) => style(view.getByTestId('andeel-conversation', { includeHiddenElements: true })).backgroundColor;
+const settingsGround = (view: RenderResult) => style(view.getByTestId('andeel-settings')).backgroundColor;
 const statusBars = (view: RenderResult) =>
-  view.queryAllByTestId('qandeel-test-status-bar', { includeHiddenElements: true }).map((node) => node.props.statusStyle as string);
+  view.queryAllByTestId('andeel-test-status-bar', { includeHiddenElements: true }).map((node) => node.props.statusStyle as string);
 
 function systemBack() {
   type Handler = Parameters<typeof BackHandler.addEventListener>[1];
@@ -134,8 +134,8 @@ function systemBack() {
 }
 
 async function openAnalysis(view: RenderResult): Promise<void> {
-  await press(view, 'qandeel-depth-to-analysis');
-  await fireEvent(view.getByTestId('qandeel-depth-analysis', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+  await press(view, 'andeel-depth-to-analysis');
+  await fireEvent(view.getByTestId('andeel-depth-analysis', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
   await resize(view, 390, 844, { insetTop: 104, insetBottom: 34 });
   await act(async () => {
     await settle();
@@ -146,14 +146,14 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('E2E-D-01 — the ONE General Settings destination, entered from Personal QANDEEL (P4-C1 S-B)', () => {
+describe('E2E-D-01 — the ONE General Settings destination, entered from Personal ANDEEL (P4-C1 S-B)', () => {
   it('the entry is on the Personal row beneath the upper chrome — never in it — at the logical END, 44 × 44, with its approved name', async () => {
     const { h, view } = await world();
-    const row = view.getByTestId('qandeel-personal-row');
-    const entry = within(row).getByTestId('qandeel-settings-entry');
-    expect(view.getAllByTestId('qandeel-settings-entry')).toHaveLength(1);
+    const row = view.getByTestId('andeel-personal-row');
+    const entry = within(row).getByTestId('andeel-settings-entry');
+    expect(view.getAllByTestId('andeel-settings-entry')).toHaveLength(1);
     // The upper chrome still holds only the depth control, and the row holds only the Settings entry.
-    expect(within(row).queryByTestId('qandeel-depth-to-analysis')).toBeNull();
+    expect(within(row).queryByTestId('andeel-depth-to-analysis')).toBeNull();
     expect(entry.props.accessibilityLabel).toBe(COPY.title);
     expect(entry.props.accessibilityRole).toBe('button');
     expect(style(entry)).toMatchObject({ width: 44, height: 44, minWidth: 44, minHeight: 44 });
@@ -169,34 +169,34 @@ describe('E2E-D-01 — the ONE General Settings destination, entered from Person
     const { h, view } = await world();
     const before = h.ready();
     const sessionsBefore = h.http.creates().length;
-    await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'unsent words');
+    await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'unsent words');
 
-    await press(view, 'qandeel-settings-entry');
-    expect(view.getByTestId('qandeel-settings')).toBeTruthy();
+    await press(view, 'andeel-settings-entry');
+    expect(view.getByTestId('andeel-settings')).toBeTruthy();
     // The Personal world is still mounted beneath, out of reach of touch and assistive technology.
-    const layer = view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true });
+    const layer = view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true });
     expect(layer.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(layer.props.pointerEvents).toBe('none');
-    expect(view.queryByTestId('qandeel-conversation-input')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-input')).toBeNull();
     expect(h.ready()).toBe(before);
 
-    await press(view, 'qandeel-settings-back');
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
+    await press(view, 'andeel-settings-back');
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
     expect(h.ready()).toBe(before);
     expect(h.ready().conversation).toBe(before.conversation);
     expect(h.ready().generation).toBe(before.generation);
     expect(h.http.creates()).toHaveLength(sessionsBefore);
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('unsent words');
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('unsent words');
     h.dispose();
   });
 
   it('Android system Back closes Settings and nothing else; with Settings closed, the Conversation leaves Back to the platform', async () => {
     const back = systemBack();
     const { h, view } = await world();
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     expect(await back.press()).toBe(true);
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(await back.press()).toBe(false);
     h.dispose();
   });
@@ -205,27 +205,27 @@ describe('E2E-D-01 — the ONE General Settings destination, entered from Person
   // function (the Public ID row), before the two W3-01 owns. Still no placeholder and no other group.
   it('exposes exactly the functional groups that exist — W3-02’s Account & Identity and W3-01’s two — no placeholder, no other group — and exactly these controls', async () => {
     const { h, view } = await world();
-    await press(view, 'qandeel-settings-entry');
-    const settings = within(view.getByTestId('qandeel-settings'));
+    await press(view, 'andeel-settings-entry');
+    const settings = within(view.getByTestId('andeel-settings'));
     const headers = settings.getAllByRole('header').map((node) => (node.props.children as string));
-    expect(headers).toEqual([COPY.title, COPY.accountGroup, COPY.qandeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.supportGroup]);
+    expect(headers).toEqual([COPY.title, COPY.accountGroup, COPY.andeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.supportGroup]);
     const controls = [...settings.getAllByRole('button'), ...settings.getAllByRole('radio')].map((node) => node.props.accessibilityLabel as string).sort();
     const publicIdRow = [COPY.publicId.term, '@nightlamp27', COPY.publicId.available].join(', ');
-    // W3-MEGA-S re-anchor (validation only): the Language row is a real control of the QANDEEL & Conversation group.
+    // W3-MEGA-S re-anchor (validation only): the Language row is a real control of the ANDEEL & Conversation group.
     const languageRow = [COPY.language.term, COPY.language.names[LANGUAGE]].join(', ');
     // S4-01 re-anchor (validation only): Account & Identity also holds the Shared ID row (E2E-D-08).
     const sharedIdRow = sharedCopy(LANGUAGE).yourSharedId;
     expect(controls).toEqual([COPY.backName, publicIdRow, sharedIdRow, languageRow, INTERACTION_PREFERENCES, NOTIFICATIONS, COPY.appearance.DARK, COPY.appearance.LIGHT, COPY.appearance.SYSTEM, COPY.signOut].sort());
     for (const node of settings.getAllByRole('radio')) expect(style(node).minHeight).toBeGreaterThanOrEqual(44);
-    expect(style(settings.getByTestId('qandeel-settings-back'))).toMatchObject({ width: 44, height: 44 });
+    expect(style(settings.getByTestId('andeel-settings-back'))).toMatchObject({ width: 44, height: 44 });
     h.dispose();
   });
 
   it('Settings is never reachable from the Analysis depth', async () => {
     const { h, view } = await world();
     await openAnalysis(view);
-    expect(view.queryByTestId('qandeel-settings-entry')).toBeNull();
-    expect(within(view.getByTestId('qandeel-depth-analysis')).queryByTestId('qandeel-settings-entry', { includeHiddenElements: true })).toBeNull();
+    expect(view.queryByTestId('andeel-settings-entry')).toBeNull();
+    expect(within(view.getByTestId('andeel-depth-analysis')).queryByTestId('andeel-settings-entry', { includeHiddenElements: true })).toBeNull();
     h.dispose();
   });
 });
@@ -234,44 +234,44 @@ describe('E2E-D-10 — Dark / Light / System, painted from the canonical familie
   it('the default is Dark: a reader with no choice on a Light device sees the Dark Conversation and Settings, with Dark selected', async () => {
     const { h, view } = await world({ system: 'LIGHT' });
     expect(conversationGround(view)).toBe(DARK.world);
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     expect(settingsGround(view)).toBe(DARK.world);
-    const dark = view.getByTestId('qandeel-appearance-dark');
+    const dark = view.getByTestId('andeel-appearance-dark');
     expect(dark.props.accessibilityState).toMatchObject({ checked: true, selected: true });
-    expect(view.getByTestId('qandeel-appearance-dark-selected')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-appearance-light-selected')).toBeNull();
+    expect(view.getByTestId('andeel-appearance-dark-selected')).toBeTruthy();
+    expect(view.queryByTestId('andeel-appearance-light-selected')).toBeNull();
     h.dispose();
   });
 
   it('choosing Light repaints Settings and the Conversation from the canonical Light family, and the status content turns dark', async () => {
     const { h, view, declared, store } = await world({ system: 'DARK' });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-appearance-light');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-appearance-light');
     expect(settingsGround(view)).toBe(LIGHT.world);
     expect(LIGHT.routes.world).toBe('qandeel.world.fill → qandeel.expression.world');
-    expect(view.getByTestId('qandeel-appearance-light').props.accessibilityState).toMatchObject({ checked: true, selected: true });
-    expect(view.getByTestId('qandeel-appearance-dark').props.accessibilityState).toMatchObject({ checked: false, selected: false });
+    expect(view.getByTestId('andeel-appearance-light').props.accessibilityState).toMatchObject({ checked: true, selected: true });
+    expect(view.getByTestId('andeel-appearance-dark').props.accessibilityState).toMatchObject({ checked: false, selected: false });
     // Not colour alone: the selected choice carries a SHAPE the others do not.
-    expect(view.getByTestId('qandeel-appearance-light-selected')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-appearance-dark-selected')).toBeNull();
+    expect(view.getByTestId('andeel-appearance-light-selected')).toBeTruthy();
+    expect(view.queryByTestId('andeel-appearance-dark-selected')).toBeNull();
     expect(statusBars(view).at(-1)).toBe('dark');
     expect(store.read('alice')).toBe('LIGHT');
     expect(declared.at(-1)).toBe('LIGHT');
 
-    await press(view, 'qandeel-settings-back');
+    await press(view, 'andeel-settings-back');
     expect(conversationGround(view)).toBe(LIGHT.world);
-    expect(style(view.getByTestId('qandeel-conversation-composer')).backgroundColor).toBe(LIGHT.field);
+    expect(style(view.getByTestId('andeel-conversation-composer')).backgroundColor).toBe(LIGHT.field);
     h.dispose();
   });
 
   it('System follows the operating system live, on Settings and the Conversation', async () => {
     const { h, view, system } = await world({ system: 'DARK' });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-appearance-system');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-appearance-system');
     expect(settingsGround(view)).toBe(DARK.world);
     await system.set('LIGHT');
     expect(settingsGround(view)).toBe(LIGHT.world);
-    await press(view, 'qandeel-settings-back');
+    await press(view, 'andeel-settings-back');
     expect(conversationGround(view)).toBe(LIGHT.world);
     await system.set('DARK');
     expect(conversationGround(view)).toBe(DARK.world);
@@ -280,19 +280,19 @@ describe('E2E-D-10 — Dark / Light / System, painted from the canonical familie
 
   it('the Analysis stays the dark place under a Light preference, and returning from it restores Light', async () => {
     const { h, view } = await world({ system: 'LIGHT' });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-appearance-light');
-    await press(view, 'qandeel-settings-back');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-appearance-light');
+    await press(view, 'andeel-settings-back');
     expect(conversationGround(view)).toBe(LIGHT.world);
 
     await openAnalysis(view);
-    expect(style(view.getByTestId('qandeel-analysis-return-bar')).backgroundColor).toBe(DARK.world);
+    expect(style(view.getByTestId('andeel-analysis-return-bar')).backgroundColor).toBe(DARK.world);
     expect(statusBars(view).at(-1)).toBe('light');
     // Non-vacuity: the preference really is Light while the Analysis paints Dark.
     expect(h.runtime.appearance.getState().effective).toBe('LIGHT');
 
-    await press(view, 'qandeel-depth-to-conversation');
-    await fireEvent(view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+    await press(view, 'andeel-depth-to-conversation');
+    await fireEvent(view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
     await act(async () => {
       await settle();
     });
@@ -305,23 +305,23 @@ describe('E2E-D-10 — Dark / Light / System, painted from the canonical familie
     // The platform setting the surface reads (iOS under the Jest preset), switched on.
     jest.spyOn(AccessibilityInfo, 'isDarkerSystemColorsEnabled').mockResolvedValue(true);
     const { h, view } = await world({ system: 'LIGHT' });
-    const restMarker = () => style(view.getByTestId('qandeel-appearance-system-marker')).borderColor;
+    const restMarker = () => style(view.getByTestId('andeel-appearance-system-marker')).borderColor;
     // Non-vacuity: the F1 increased rest ink differs from the standard one in BOTH families.
     expect(CANONICAL_VISUAL.palettes.DARK.increased.restInk).not.toBe(DARK.restInk);
     expect(CANONICAL_VISUAL.palettes.LIGHT.increased.restInk).not.toBe(LIGHT.restInk);
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     expect(restMarker()).toBe(CANONICAL_VISUAL.palettes.DARK.increased.restInk);
-    await press(view, 'qandeel-appearance-light');
+    await press(view, 'andeel-appearance-light');
     expect(restMarker()).toBe(CANONICAL_VISUAL.palettes.LIGHT.increased.restInk);
-    expect(style(view.getByTestId('qandeel-appearance-light-marker')).borderColor).toBe(CANONICAL_VISUAL.palettes.LIGHT.increased.selectedInk);
+    expect(style(view.getByTestId('andeel-appearance-light-marker')).borderColor).toBe(CANONICAL_VISUAL.palettes.LIGHT.increased.selectedInk);
     h.dispose();
   });
 
   it('the same reader on the same device gets their choice after a restart; another reader does not', async () => {
     const store = createEphemeralAppearancePreferenceStore();
     const first = await world({ store, system: 'DARK' });
-    await press(first.view, 'qandeel-settings-entry');
-    await press(first.view, 'qandeel-appearance-light');
+    await press(first.view, 'andeel-settings-entry');
+    await press(first.view, 'andeel-appearance-light');
     await first.view.unmount();
     first.h.dispose();
 
@@ -350,9 +350,9 @@ describe('E2E-D-07 — Sign out: this device, once, back to the ordinary Sign in
       await held;
       return real();
     });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-settings-sign-out');
-    await press(view, 'qandeel-settings-sign-out');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-settings-sign-out');
+    await press(view, 'andeel-settings-sign-out');
     await act(async () => {
       release();
       await settle();
@@ -361,10 +361,10 @@ describe('E2E-D-07 — Sign out: this device, once, back to the ordinary Sign in
     expect(h.auth.signOutCount()).toBe(1);
     expect(h.runtime.auth.getState()).toEqual({ kind: 'SIGNED_OUT' });
     expect(h.phase().kind).toBe('SIGNED_OUT');
-    expect(view.getByTestId('qandeel-sign-in-gateway')).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-sign-in-notice')).queryByText(productSignInCopy(LANGUAGE).sessionEnded)).toBeNull();
-    expect(view.queryByTestId('qandeel-settings')).toBeNull();
-    expect(view.queryByTestId('qandeel-world-depth')).toBeNull();
+    expect(view.getByTestId('andeel-sign-in-gateway')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-sign-in-notice')).queryByText(productSignInCopy(LANGUAGE).sessionEnded)).toBeNull();
+    expect(view.queryByTestId('andeel-settings')).toBeNull();
+    expect(view.queryByTestId('andeel-world-depth')).toBeNull();
     h.dispose();
   });
 
@@ -379,11 +379,11 @@ describe('E2E-D-07 — Sign out: this device, once, back to the ordinary Sign in
       await held;
       return real();
     });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-settings-sign-out');
-    const control = view.getByTestId('qandeel-settings-sign-out');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-settings-sign-out');
+    const control = view.getByTestId('andeel-settings-sign-out');
     expect(control.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
-    await press(view, 'qandeel-settings-sign-out');
+    await press(view, 'andeel-settings-sign-out');
     await act(async () => {
       release();
       await settle();
@@ -395,7 +395,7 @@ describe('E2E-D-07 — Sign out: this device, once, back to the ordinary Sign in
 
   it('a stale refresh callback landing during or after the sign-out cannot bring the reader back', async () => {
     const { h, view } = await world();
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -405,7 +405,7 @@ describe('E2E-D-07 — Sign out: this device, once, back to the ordinary Sign in
       await held;
       return real();
     });
-    await press(view, 'qandeel-settings-sign-out');
+    await press(view, 'andeel-settings-sign-out');
     await act(async () => {
       // DURING the sign-out: a refresh that was already in flight lands.
       h.auth.emit({ userId: 'alice', accessToken: 'token-refreshed' }, 'TOKEN_REFRESHED');
@@ -416,15 +416,15 @@ describe('E2E-D-07 — Sign out: this device, once, back to the ordinary Sign in
     });
     expect(h.runtime.auth.getState().kind).toBe('SIGNED_OUT');
     expect(h.phase().kind).toBe('SIGNED_OUT');
-    expect(view.getByTestId('qandeel-sign-in-gateway')).toBeTruthy();
+    expect(view.getByTestId('andeel-sign-in-gateway')).toBeTruthy();
     h.dispose();
   });
 
   it('after sign-out the appearance is the Dark default; the reader’s own choice returns at their next explicit sign-in', async () => {
     const { h, view, declared, store } = await world({ system: 'LIGHT' });
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-appearance-light');
-    await press(view, 'qandeel-settings-sign-out');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-appearance-light');
+    await press(view, 'andeel-settings-sign-out');
     expect(h.runtime.appearance.getState()).toEqual({ bound: false, preference: 'DARK', effective: 'DARK' });
     expect(declared.at(-1)).toBe('DARK');
     expect(statusBars(view).at(-1)).toBe('light');

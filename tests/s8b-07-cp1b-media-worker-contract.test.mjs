@@ -1,7 +1,7 @@
 // S8B-07 CP1-B step 2 — the Replay pool's media worker, reaper and independent watchdog (INFRA-07, contract §0.2, §4 –
 // §5, §9, §10, §17, §18; D-06). A static pin of what step 2 shipped, so a later change cannot quietly undo it:
 //
-//   placement  the worker and the watchdog start only under their own role with QANDEEL_REPLAY_PLACEMENT=REPLAY_POOL;
+//   placement  the worker and the watchdog start only under their own role with ANDEEL_REPLAY_PLACEMENT=REPLAY_POOL;
 //              the API refuses every Replay role and every same-host placement before anything is built (V-28, V-33)
 //   database   the Replay pool connects directly as qandeel_replay_media (pg pinned exactly), and checks the role's
 //              approved limits at start-up; it never uses the service-role API channel

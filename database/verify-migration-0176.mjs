@@ -251,7 +251,7 @@ const tally = async () => ({
 });
 
 const COMPLETE_V2 = `SELECT * FROM public.complete_shared_world_qandeel_reply_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`;
-/** Begin QANDEEL's reply to `on`; returns the lease and the evidence computed NOW (as the API does before generating). */
+/** Begin ANDEEL's reply to `on`; returns the lease and the evidence computed NOW (as the API does before generating). */
 async function beginReply(on, body) {
   const e = evidenceFor(body, await audienceRef(on.world));
   await actAs('service_role');
@@ -347,12 +347,12 @@ async function verifyBoundary() {
     WHERE c.conrelid = 'public.ai_provider_calls'::regclass AND c.conname = 'ai_provider_calls_feature_family_check'`);
   // RE-ANCHORED by S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): migration 0181 adds exactly PUBLIC_SEMANTIC_INTERPRETATION
   // (0181's own verifier pins the full list); the judge family is still admitted and nothing else in this list changes.
-  // RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_QANDEEL_REPLY
+  // RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_ANDEEL_REPLY
   // (0182's own verifier pins the full list); nothing else in this list changes.
   assert.deepEqual([...def.matchAll(/'([A-Z_]+)'::text/gu)].map((m) => m[1]).sort(), ['CONVERSATION_REPLY', 'CU_SEGMENTATION', 'FOCUS_RESOLUTION',
     'THREAD_FORMATION', 'THREAD_CONTINUITY', 'HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION',
     'PERSONAL_UNDERSTANDING_CAPTURE', 'SHARED_SEMANTIC_READING', 'SHARED_KNOWLEDGE_RECALL', 'SHARED_SPATIAL_PLACEMENT', 'SHARED_DISCLOSURE_JUDGE',
-    'PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_QANDEEL_REPLY',
+    'PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_ANDEEL_REPLY',
     // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): 0184 adds exactly the four voice families (0184's own verifier pins the full list); nothing else in this list changes.
     ...((await first(VOICE_COST_PROBE)).voice ? VOICE_FAMILIES : []),
     // RE-ANCHORED by INTEL-LIVE-01 CP1 (migration 0204, 2026-11-25): 0204 adds exactly LIVE_ATTENTION_EVALUATION (0204's own verifier proves it admitted); nothing else in this list changes.

@@ -18,7 +18,7 @@
  * fails closed. The server re-proves every range on its own (`NOT_WHOLE_MESSAGES`, `UNAVAILABLE`); the client only
  * refuses to send a range it cannot prove.
  */
-import type { ConversationalUnitsCommittedWireEvent } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 
 import type { ConversationExchangeView } from '../runtime-entry';
 
@@ -70,7 +70,7 @@ export interface MessageSelectionMark {
 
 const lower = (id: string) => id.toLowerCase();
 
-/** The displayed messages, in display order: each exchange's own words, then QANDEEL's reply when it exists. */
+/** The displayed messages, in display order: each exchange's own words, then ANDEEL's reply when it exists. */
 export function displayedMessageIds(exchanges: readonly ConversationExchangeView[]): string[] {
   const ids: string[] = [];
   for (const exchange of exchanges) {

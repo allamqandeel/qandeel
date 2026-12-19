@@ -1,8 +1,8 @@
 /**
- * S6-01 — the manual «التعارف مع قنديل» / Introductions with QANDEEL entry (GATE-13: manual entry inside MY_WORLD; no
+ * S6-01 — the manual «التعارف مع قنديل» / Introductions with ANDEEL entry (GATE-13: manual entry inside MY_WORLD; no
  * fourth World, no tab, no conversational offer before Stage 8A).
  *
- * It stands on Personal QANDEEL's own row, after the Understanding entry at the reader's START edge, as a word (no glyph
+ * It stands on Personal ANDEEL's own row, after the Understanding entry at the reader's START edge, as a word (no glyph
  * is frozen for it). It is drawn only when the server says preparation is available now, or the owner already has a
  * draft to see or delete: while both gates are closed and nothing was prepared, nothing is drawn — no teaser, no badge,
  * no notification.
@@ -60,7 +60,7 @@ export function IntroductionsEntry({ controller, language, onOpen, focus = false
       language={language}
       accessibilityLabel={waiting ? `${copy.name}${language === 'ar' ? '، ' : ', '}${proposalsCopy(language).arrival}` : copy.name}
       onPress={onOpen}
-      testID="qandeel-introductions-entry"
+      testID="andeel-introductions-entry"
       controlRef={(value) => {
         node.current = value;
       }}
@@ -71,7 +71,7 @@ export function IntroductionsEntry({ controller, language, onOpen, focus = false
           {copy.name}
         </Text>
         {waiting ? (
-          <View testID="qandeel-introductions-entry-waiting" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          <View testID="andeel-introductions-entry-waiting" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: palette.primary }} />
         ) : null}
       </View>

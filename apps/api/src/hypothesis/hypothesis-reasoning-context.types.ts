@@ -24,13 +24,13 @@ export interface HypothesisReasoningItem {
     confidenceBand: null; calibrationState: 'UNCALIBRATED'; stability: 'UNASSESSED';
     missingInformationCodes: readonly ConfidenceMissingInformationCode[]; policyVersion: string;
   } | { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION'; targetVersion: number };
-  /** W3-MEGA-U U2: present only on the ONE item the reader chose, from QANDEEL Understanding, to talk about. */
+  /** W3-MEGA-U U2: present only on the ONE item the reader chose, from ANDEEL Understanding, to talk about. */
   userDiscussion?: 'OPENED_FROM_UNDERSTANDING';
   /** W3-MEGA-U U3 (PG-01): present only on an item the reader explicitly disagreed with — Contested / Under Review. */
   userContest?: 'UNDER_REVIEW';
   /**
    * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213) - present only on a grounded context (one built for a turn
-   * of a conversation): the day QANDEEL first formed this Reading and the day it last revised it (never the day of
+   * of a conversation): the day ANDEEL first formed this Reading and the day it last revised it (never the day of
    * anything the Reading is about), the present name of the topic it is bound to, and the day the conversation it belongs
    * to began. Why the item is here at all is NOT sent to the model (D-CTKL-09): it is the result's `selection`.
    * D-CTKL-05: all three days are read in the context's `timeZone` (one clock): `formedOn` / `lastRevisedOn` from the
@@ -64,7 +64,7 @@ export interface HypothesisReasoningSelectionDiagnostic {
   readonly meaning?: { readonly rank: number; readonly margin: number | null; readonly offered: boolean };
   /**
    * CTKL-01 (0215): what became of it - INCLUDED; BUDGET (the role's token budget was spent before it); REDUNDANT (the same
-   * statement was already included); WITHHELD (QANDEEL may not rely on it: PG-02).
+   * statement was already included); WITHHELD (ANDEEL may not rely on it: PG-02).
    */
   readonly outcome: HypothesisReadingOutcome;
 }
@@ -103,7 +103,7 @@ export interface HypothesisReasoningTurn {
   /** CTKL-01 (0215): whose token budget the context is built under; the text reply's when absent. */
   readonly role?: ReadingContextRole;
   /**
-   * CTKL-01 (D-CTKL-05): the person's IANA time zone as their phone sent it (the `X-Qandeel-Time-Zone` header of the turn's
+   * CTKL-01 (D-CTKL-05): the person's IANA time zone as their phone sent it (the `X-Andeel-Time-Zone` header of the turn's
    * request, or of the call's upgrade). Validated where it is used; absent or invalid, the context is read in UTC, stated.
    */
   readonly timeZone?: string;
@@ -111,7 +111,7 @@ export interface HypothesisReasoningTurn {
 
 export interface HypothesisReasoningContext {
   contractVersion: 1;
-  source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT';
+  source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT';
   coverageState: 'AVAILABLE';
   candidateHypothesisCount: number;
   includedHypothesisCount: number;

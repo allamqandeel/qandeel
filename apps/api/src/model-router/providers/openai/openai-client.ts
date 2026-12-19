@@ -15,7 +15,7 @@ import {
 //
 // Why the Responses API and not Chat Completions: the model page states that Chat Completions supports function calling
 // only with `reasoning_effort` set to `none`, and the reasoning guide says reasoning models work better with the Responses
-// API; QANDEEL's structured functions want a reasoning effort per role AND a strictly structured answer.
+// API; ANDEEL's structured functions want a reasoning effort per role AND a strictly structured answer.
 
 /** The one OpenAI endpoint. A constant, never read from the environment, so no deployment variable can redirect a request. */
 export const OPENAI_API_BASE_URL = 'https://api.openai.com/v1';
@@ -126,7 +126,7 @@ export interface OpenAIResponsesRequest {
 /** The streamed form of the same request (the live call, a VOICE NOTE reply). */
 export type OpenAIResponsesStreamRequest = Omit<OpenAIResponsesRequest, 'stream'> & { stream: true; stream_options?: { include_obfuscation: false } };
 
-/** The part of a Responses API answer QANDEEL reads. `output_text` is the SDK's aggregate of the text output items. */
+/** The part of a Responses API answer ANDEEL reads. `output_text` is the SDK's aggregate of the text output items. */
 export interface OpenAIResponseShape {
   status?: 'completed' | 'failed' | 'in_progress' | 'cancelled' | 'queued' | 'incomplete' | string;
   incomplete_details?: { reason?: string } | null;

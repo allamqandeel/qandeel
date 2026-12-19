@@ -299,7 +299,7 @@ describe('RB-2 / S3: the availability read (GET /replay/:replayId/versions/:vers
 
 describe('INTEL-LIVE-01 CP3: the attention read (GET /replay/:replayId/versions/:versionId/attention)', () => {
   const DIGEST = `sha256:${'b'.repeat(64)}`;
-  // One call run [1000, 24000): USER [1000, 3000), QANDEEL [3000, 6000), a 14 s HELD [6000, 20000) (presented 1500 ms),
+  // One call run [1000, 24000): USER [1000, 3000), ANDEEL [3000, 6000), a 14 s HELD [6000, 20000) (presented 1500 ms),
   // USER [20000, 24000).
   const HELD_MAP: TransientMapRow[] = [
     mapRow('RUN', { entry_ordinal: 1, run_ordinal: 1, clock_start_ms: 1000, clock_end_ms: 24000 }),

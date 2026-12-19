@@ -48,7 +48,7 @@ import { MemoryControlService } from '../memory/memory-control.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import { resolveConversationLocale } from './conversation-turn-locale';
-import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { withAndeelSelfKnowledge } from '../capabilities/andeel-self-knowledge';
 import { assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type CapabilityStates, type TurnCapabilities } from '../reply-intents/reply-intents.service';
 
@@ -102,7 +102,7 @@ class HimSnapshotForegroundWaitBudgetExceededError extends Error {
   constructor() { super('HIM_SNAPSHOT_FOREGROUND_WAIT_BUDGET_EXCEEDED'); }
 }
 
-/** S8B-04 (CP1): how the turn reached QANDEEL. Only the Voice Note runner passes VOICE_NOTE; absent means typed. */
+/** S8B-04 (CP1): how the turn reached ANDEEL. Only the Voice Note runner passes VOICE_NOTE; absent means typed. */
 export interface OrchestrateOptions {
   readonly modality?: 'VOICE_NOTE';
   /**
@@ -113,7 +113,7 @@ export interface OrchestrateOptions {
    */
   readonly liveReply?: LiveReplySink;
   /**
-   * CTKL-01 (D-CTKL-05): the person's IANA zone as their phone sent it with the typed turn (`X-Qandeel-Time-Zone`). It only
+   * CTKL-01 (D-CTKL-05): the person's IANA zone as their phone sent it with the typed turn (`X-Andeel-Time-Zone`). It only
    * sets the clock the grounded reading context is read in (validated there; absent or invalid, UTC, stated).
    */
   readonly timeZone?: string;
@@ -246,7 +246,7 @@ export class ConversationOrchestratorService {
         this.speakWhole(options.liveReply, finalized.assistantTurn, true);
         return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
       }
-      // W3-MEGA-M (E2E-D-13): an explicit conversational Memory request (P1 §9) - what QANDEEL remembers, remember,
+      // W3-MEGA-M (E2E-D-13): an explicit conversational Memory request (P1 §9) - what ANDEEL remembers, remember,
       // correct, forget, stop relying on - is answered from canonical Memory truth, never by the provider. Only an
       // ALLOW turn is eligible: a GUIDED turn keeps its Safety guidance on the ordinary provider path. The boundary is
       // deterministic and reads only the caller's own Memory; `null` means "not a Memory request" and the turn
@@ -594,14 +594,14 @@ export class ConversationOrchestratorService {
       // Mandatory Core, the ONE composeServerGuidance). All DEFAULT leaves the guidance exactly the Personal Text v2
       // (ACE-01: frozen Text v1 + the approved personality core).
       const interactionPreferences = await interactionPreferencesPromise;
-      // RECOVERY-01 Task 9 (WP-A/B/C/D/F): QANDEEL's self-knowledge follows the Behavioral Runtime's text guidance - who it
+      // RECOVERY-01 Task 9 (WP-A/B/C/D/F): ANDEEL's self-knowledge follows the Behavioral Runtime's text guidance - who it
       // is, initiative, capability truth with this person's availability, prepared actions and standing preferences (a
       // Safety GUIDED turn: identity and capability truth only, the humour suspension still last).
       // v1.1: this conversation's topics travel with the knowledge (a Replay part or a target is named, then grounded by the
       // server); the reply's intents are recorded against the preference version THIS turn read (the closed grammar's rule).
       const turnCapabilities = await capabilitiesPromise;
       const capabilities: ReplyIntentTurn = { states: turnCapabilities.states, preferenceVersion: interactionPreferences.version };
-      const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
+      const textGuidance = withAndeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
       }), { capabilities: turnCapabilities.states, topics: replyKnowledgeTopics(turnCapabilities.topics, replyKnowledge), surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
       // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
@@ -890,7 +890,7 @@ export class ConversationOrchestratorService {
   }
 
   /**
-   * A reply QANDEEL wrote without the provider (Safety BLOCK, a Memory or preference command): spoken whole, with the
+   * A reply ANDEEL wrote without the provider (Safety BLOCK, a Memory or preference command): spoken whole, with the
    * identity alone (there is no brain direction); a Safety BLOCK reply carries the Safety line.
    */
   private speakWhole(live: LiveReplySink | undefined, assistantTurn: ConversationTurn, sensitive = false): void {

@@ -215,7 +215,7 @@ export function createUiRuntimeModel(): UiRuntimeModel {
 
 /** The one model a test file's stand-ins share (both factories run lazily, in either order). */
 export function sharedUiRuntimeModel(): UiRuntimeModel {
-  const holder = globalThis as { __QANDEEL_UI_RUNTIME_MODEL__?: UiRuntimeModel };
-  holder.__QANDEEL_UI_RUNTIME_MODEL__ ??= createUiRuntimeModel();
-  return holder.__QANDEEL_UI_RUNTIME_MODEL__;
+  const holder = globalThis as { __ANDEEL_UI_RUNTIME_MODEL__?: UiRuntimeModel };
+  holder.__ANDEEL_UI_RUNTIME_MODEL__ ??= createUiRuntimeModel();
+  return holder.__ANDEEL_UI_RUNTIME_MODEL__;
 }

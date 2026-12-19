@@ -476,7 +476,7 @@ test('P2 - anti-vacuity: the real guard rejects every named regression', () => {
       telemetry: shipped.telemetry.replace('if(!isLegalCurrentRoutePair(decision.path,decision.reason))return;', ''),
     }],
     ['the routing metric was removed', {
-      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.routing.decisions')", "createCounter('qandeel.routing.freeform')"),
+      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.routing.decisions')", "createCounter('andeel.routing.freeform')"),
     }],
     ['the persisted check stopped accepting historical rows', {
       migration: shipped.migration.replaceAll("routing_reason = 'INPUT_LENGTH_REQUIRES_DEEP_CONTEXT'", "routing_reason = 'RETIRED'"),

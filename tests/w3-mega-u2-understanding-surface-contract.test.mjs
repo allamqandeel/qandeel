@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-// W3-MEGA-U U2 — the «فهم قنديل» / QANDEEL Understanding Product surface (E2E-D-14 mobile half) and the "talk to QANDEEL
+// W3-MEGA-U U2 — the «فهم قنديل» / ANDEEL Understanding Product surface (E2E-D-14 mobile half) and the "talk to ANDEEL
 // about this" context seam. Static contract. Every detector passes on the shipped source and fails on a planted defect.
 
 const root = new URL('../', import.meta.url);
@@ -49,7 +49,7 @@ const plant = (key, from, to) => {
 function placementViolations(world) {
   const out = [];
   const production = PRODUCTION.map((file) => (file.endsWith('UnderstandingEntry.tsx') ? world.entry : read(file))).join('\n');
-  if ((production.match(/testID="qandeel-understanding-entry"/gu) ?? []).length !== 1) out.push('not exactly one Understanding entry');
+  if ((production.match(/testID="andeel-understanding-entry"/gu) ?? []).length !== 1) out.push('not exactly one Understanding entry');
   if ((code(world.depth).match(/<UnderstandingEntry\b/gu) ?? []).length !== 1) out.push('the entry is not composed once, by the Personal world');
   if (!/personalEntry=\{onSignOut === undefined \? null : \(\n\s*<UnderstandingEntry /u.test(world.depth)) out.push('the entry is not the Personal row’s start entry');
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, 2026-12-15; a declared re-anchor): the Analysis's «all my topics now»
@@ -164,7 +164,7 @@ test('the shipped surface is clean under every detector', () => {
 });
 
 const PLANTED = [
-  ['a second entry in the upper chrome', 'placementViolations', () => plant('conversation', "testID=\"qandeel-depth-to-analysis\"", "testID=\"qandeel-depth-to-analysis\"\n          personalEntry={personalEntry}")],
+  ['a second entry in the upper chrome', 'placementViolations', () => plant('conversation', "testID=\"andeel-depth-to-analysis\"", "testID=\"andeel-depth-to-analysis\"\n          personalEntry={personalEntry}")],
   ['an entry inside General Settings', 'placementViolations', () => ({ ...src, settings: `${src.settings}\n<UnderstandingEntry />` })],
   ['an entry in the Analysis', 'placementViolations', () => ({ ...src, analysis: `${src.analysis}\nconst x = <UnderstandingEntry />;` })],
   ['reachable from the Analysis', 'placementViolations', () => plant('depth', "understandingShown && depth === 'CONVERSATION' && onSignOut !== undefined ?", 'understandingShown ?')],
@@ -193,8 +193,8 @@ for (const [name, detector, world] of PLANTED) {
 
 test('the delegated copy is recorded, verbatim, in the implementation record', () => {
   const record = read('docs/e2e/QANDEEL_W3_MEGA_U_UNDERSTANDING_CONTESTED_IMPLEMENTATION_RECORD_v1.md');
-  for (const word of ['عنك', 'About you', 'طريقة حديثنا', 'How we talk', 'لم يتكوّن لدى قنديل فهمٌ يعرضه بعد.', "QANDEEL hasn't formed an understanding to show yet.",
-    'الحديث مع قنديل عن هذا', 'Talk to QANDEEL about this', 'تعذّر نقل هذا إلى المحادثة.', 'إنهاء الحديث عن هذا']) {
+  for (const word of ['عنك', 'About you', 'طريقة حديثنا', 'How we talk', 'لم يتكوّن لدى قنديل فهمٌ يعرضه بعد.', "ANDEEL hasn't formed an understanding to show yet.",
+    'الحديث مع قنديل عن هذا', 'Talk to ANDEEL about this', 'تعذّر نقل هذا إلى المحادثة.', 'إنهاء الحديث عن هذا']) {
     assert.ok(record.includes(word), `the record does not carry: ${word}`);
   }
   assert.match(record, /TASK-APPROVED DELEGATED COPY/u);

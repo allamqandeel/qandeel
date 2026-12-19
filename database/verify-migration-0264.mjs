@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V4, VOICE_CONSENT_V5 } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V4, VOICE_CONSENT_V5 } from './andeel-voice-0188-anchor.mjs';
 
 export const MIGRATION_0264 = '0264_intel_semantic_review_01_resume_consent_v1.sql';
 const RESUME = 'public.server_resume_call_v1(uuid,uuid,uuid)';

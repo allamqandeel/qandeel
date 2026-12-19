@@ -471,7 +471,7 @@ async function verifyBehaviour(report) {
     assert.equal(eq.mismatched, 0, 'the as-of name equals the Replay resolver everywhere');
     assert.ok(eq.revised >= 2 && eq.checked > eq.revised, 'revised positions are compared too');
     assert.equal((await nameEquality(w.u, 'v1')).mismatched, 0, 'v1 (revised positions excluded) unchanged');
-    // A newer revision supersedes; the person's alias keeps precedence over every QANDEEL name.
+    // A newer revision supersedes; the person's alias keeps precedence over every ANDEEL name.
     await revision(w, { thread: w.A.id, name: 'اسم أحدث' });
     assert.equal((await topicNames(w.u))[w.A.id], 'اسم أحدث', 'the latest in force');
     await as(w.u, 'public.set_conversation_thread_alias_v1(uuid,text)', [w.A.id, 'اسمي']);
@@ -589,7 +589,7 @@ async function verifyBehaviour(report) {
     assert.deepEqual(await dossier(w.u), sorted(w.A.id, w.C.id), 'the establishment dossier: the retired topic is not a candidate');
     assert.equal((await topicNames(w.u))[w.A.id], 'اسم مصحح', 'the reply uses the corrected name');
     assert.equal((await topicNames(w.u))[w.B.id], undefined);
-    // The legacy name writer cannot overwrite a correction: QANDEEL's first-name record wins only where none exists, and
+    // The legacy name writer cannot overwrite a correction: ANDEEL's first-name record wins only where none exists, and
     // the projection puts the correction above it.
     assert.equal((await one('SELECT name_text FROM public.conversation_thread_semantic_names WHERE thread_id = $1', [w.A.id])).name_text, 'اسم أ', 'the first record stays');
     const readers = await rows("SELECT count(*) n FROM pg_proc p WHERE p.oid = ANY ($1::regprocedure[]) AND p.prosrc ~ 'activation_modes|server_activation_mode_v1'", [EDITED_0253]);

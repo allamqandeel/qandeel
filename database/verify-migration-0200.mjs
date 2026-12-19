@@ -1,5 +1,5 @@
 // Real-PostgreSQL verifier for migration 0200 (COSMOS E-2 corrections, the Reading statement: the Personal projection V2
-// discloses a Reading's own words exactly when QANDEEL may rely on it — PG-02 / INTEL-TM-01, 0151). No provider is
+// discloses a Reading's own words exactly when ANDEEL may rely on it — PG-02 / INTEL-TM-01, 0151). No provider is
 // called; everything runs in ONE transaction that is rolled back, so nothing is retained.
 //
 //   T0   catalogue: V2 is postgres-owned, SECURITY DEFINER, search_path-pinned, EXECUTE to authenticated only, returns

@@ -5,7 +5,7 @@
  * Session-bound camera or touches the timeline: the current world is a separate mode of the Personal map, beside the
  * Session-bound one. Retired with the generation like everything else bound to it.
  */
-import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor } from '@qandeel/runtime';
+import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor } from '@andeel/runtime';
 
 import type { CurrentPersonalWorldApiClient, TopicConversationsOutcome, TopicKnowledgeOutcome, TopicKnowledgePageRequest } from '../runtime-entry';
 import { createUnderstandingDeletionCommands, type UnderstandingDeletionResult } from './understanding-deletion';
@@ -39,7 +39,7 @@ export interface CurrentPersonalWorldController {
    */
   topicConversations(threadId: string, after: TopicConversationsCursor | null): Promise<TopicConversationsOutcome>;
   /**
-   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: one page of what QANDEEL knows now about one topic, read on the same
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: one page of what ANDEEL knows now about one topic, read on the same
    * identity-bound transport. Not held here: the knowledge belongs to the open PEEK that asked for it; a retired
    * generation reads nothing.
    */

@@ -1,9 +1,9 @@
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import type {
-  SharedQandeelReplyGenerator,
+  SharedAndeelReplyGenerator,
   SharedReplyGeneration,
   SharedReplyGenerationInput,
-} from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+} from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import type { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import type { ModelRouter, ModelRouterContextMessage, ModelRouterRequest } from '../model-router/model-router.types';
 import { type AttributionScan, type AttributionTier, attributionFacts, factNotes, renderAttributionNotes, scanAttribution } from './shared-attribution-notes';
@@ -62,7 +62,7 @@ export function withAttributionNotes(request: ModelRouterRequest, notes: string 
   return notes === null ? request : { ...request, behavioralGuidance: `${request.behavioralGuidance}\n\n${notes}` };
 }
 
-export class AttributionNotesReplyGenerator implements SharedQandeelReplyGenerator {
+export class AttributionNotesReplyGenerator implements SharedAndeelReplyGenerator {
   constructor(
     private readonly router: ModelRouter,
     private readonly safety: SafetyResponseGateService,
@@ -131,7 +131,7 @@ export class AttributionNotesReplyGenerator implements SharedQandeelReplyGenerat
 class ReadingTimeout extends Error {}
 
 /** Arm B: the Shared reply generator exactly as production ran it before CP2 (Safety, the one assembler, one attributed call). */
-export class PreLayerSharedReplyGenerator implements SharedQandeelReplyGenerator {
+export class PreLayerSharedReplyGenerator implements SharedAndeelReplyGenerator {
   constructor(private readonly router: ModelRouter, private readonly safety: SafetyResponseGateService) {}
 
   async generate(input: SharedReplyGenerationInput): Promise<SharedReplyGeneration> {

@@ -90,7 +90,7 @@ export class HypothesisGenerationService {
       domain,
       scope,
       eligibleEvidence: requested as HypothesisGenerationRequest['eligibleEvidence'],
-      // INTEL-TM-01: only Hypotheses QANDEEL may rely on are shown to the generator or used for collision.
+      // INTEL-TM-01: only Hypotheses ANDEEL may rely on are shown to the generator or used for collision.
       existingActiveHypotheses: await this.hypotheses.listReliableActiveForUser(userId, accessToken),
       maxCandidateCount: MAX_GENERATED_HYPOTHESIS_CANDIDATES,
     };

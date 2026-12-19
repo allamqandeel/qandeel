@@ -479,7 +479,7 @@ export function createIntroductionRuntime(databaseUrl) {
    * The exact frozen I-03D audience-state fingerprint of a World's CURRENT
    * audience, reproduced from its own definition. It is per (user, EPISODE) and
    * carries the exact World, so evidence generated for a different audience or a
-   * different World can never satisfy the QANDEEL core.
+   * different World can never satisfy the ANDEEL core.
    */
   async function audienceSnapshotRef(world) {
     const members = await rows(
@@ -524,11 +524,11 @@ export function createIntroductionRuntime(databaseUrl) {
   }
 
   /**
-   * One real QANDEEL commit. QANDEEL is a SYSTEM actor, so this runs with no
+   * One real ANDEEL commit. ANDEEL is a SYSTEM actor, so this runs with no
    * session subject at all, and the evidence bundle is the real frozen one for
    * this World's current audience unless a scenario deliberately supplies another.
    */
-  async function commitQandeel(world, body, options = {}) {
+  async function commitAndeel(world, body, options = {}) {
     const {
       kind = 'QANDEEL_ANALYSIS', sources = [], reasoning = [], evidence = null,
       command = randomUUID(), material = randomUUID(), item = randomUUID(),
@@ -665,7 +665,7 @@ export function createIntroductionRuntime(databaseUrl) {
     terminalEffects, disclosureEffects, terminalInstantCoherence,
     clearSeam, clearAllSeams, seamClearance,
     bringToIntroduction, bringToSuccessProposed, bringToSuccessApproved, discloseAs,
-    commitText, commitVoice, commitQandeel, resolveMaterial, visibleItems, audienceSnapshotRef,
+    commitText, commitVoice, commitAndeel, resolveMaterial, visibleItems, audienceSnapshotRef,
     currentActOf, turnOffDuringIntroduction,
     removeCommittedIntroductionState, cleanupIntroductionRace,
   };

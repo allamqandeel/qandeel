@@ -44,7 +44,7 @@ import type {
   HistoricalSemanticDepth,
   LiveFocusWireValue,
   ThreadRelationKind,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 import type { RuntimeHttpFetch } from './conversation/conversation-session-api';
 
@@ -340,7 +340,7 @@ function liveFocusValue(raw: unknown, path: string): LiveFocusWireValue {
 const REPLAY_THREAD_NAME_MAX = 80;
 /**
  * REPLAY-DIST-01 M-3: a closed pair, text exactly when the source is not NONE; never blank, never beyond the stored bound,
- * never a source outside the closed set (no count; QANDEEL's own name joins it, INTEL-RECOVERY-01 C1). Anything else
+ * never a source outside the closed set (no count; ANDEEL's own name joins it, INTEL-RECOVERY-01 C1). Anything else
  * refuses the whole moment.
  */
 function replayThreadName(raw: unknown, path: string): DisclosedThreadName {

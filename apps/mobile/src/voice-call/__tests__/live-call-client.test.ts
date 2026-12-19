@@ -50,18 +50,18 @@ describe('S8B-06 CP1 — the live-call client over the frozen protocol', () => {
 
   // CTKL-01 (D-CTKL-05): the phone's zone rides in the upgrade header beside the bearer (never the URL, never the HELLO,
   // whose frozen shape is unchanged); with no zone, no header - exactly the upgrade before.
-  it('sends the phone’s time zone in the upgrade’s X-Qandeel-Time-Zone header, on every reconnect, and HELLO is unchanged', () => {
+  it('sends the phone’s time zone in the upgrade’s X-Andeel-Time-Zone header, on every reconnect, and HELLO is unchanged', () => {
     const { client, sockets, timers } = setup({ timeZone: 'Africa/Cairo' });
     client.connect();
     const s = sockets[0]!;
     expect(s.url).toBe(URL_WSS);
-    expect(s.headers).toEqual({ Authorization: 'Bearer tok-1', 'X-Qandeel-Time-Zone': 'Africa/Cairo' });
+    expect(s.headers).toEqual({ Authorization: 'Bearer tok-1', 'X-Andeel-Time-Zone': 'Africa/Cairo' });
     s.open();
     expect(s.texts()[0]).toEqual({ type: 'HELLO', v: 1, callId: CALL_ID, sessionId: SESSION_ID, clientInstanceId: CLIENT_ID, resume: false });
     s.server(state({ state: 'CONNECTING', epoch: 1 }));
     s.drop(1006);
     timers.advance(250);
-    expect(sockets[1]?.headers).toEqual({ Authorization: 'Bearer tok-1', 'X-Qandeel-Time-Zone': 'Africa/Cairo' });
+    expect(sockets[1]?.headers).toEqual({ Authorization: 'Bearer tok-1', 'X-Andeel-Time-Zone': 'Africa/Cairo' });
   });
 
   it('sends HEARTBEAT once a second while open', () => {

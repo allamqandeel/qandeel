@@ -23,7 +23,7 @@ run_test() {
   mkdir -p "$out"
   echo "[$(date -u +%H:%M:%S)] $name: $test (D3_TAG=$tag)" | tee -a "$out/run.log"
   TEST_RUNNER_D3_TAG="$tag" xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$u" \
-    -only-testing "QandeelWorldUITests/CosmosWorldGestureUITests/$test" -resultBundlePath "$out/$name.xcresult" > "$out/$name.log" 2>&1 || true
+    -only-testing "AndeelWorldUITests/CosmosWorldGestureUITests/$test" -resultBundlePath "$out/$name.xcresult" > "$out/$name.log" 2>&1 || true
   local outcome
   outcome="$(grep -oE "Test [Cc]ase '[^']*' (passed|failed|skipped)" "$out/$name.log" | tail -n 1 | awk '{print $NF}')"
   printf '%s\t%s\t%s\t%s\n' "$name" "$test" "${outcome:-not run}" "$(grep -E 'error: -\[' "$out/$name.log" | sed 's/.*error: -\[[^]]*\] : //' | tr '\n' ' ' | cut -c1-400)" >> "$out/summary.tsv"
@@ -39,7 +39,7 @@ run_test() {
 fresh_round() {
   xcrun simctl shutdown "$1" 2>/dev/null || true
   boot_wait "$1"
-  xcrun simctl uninstall "$1" com.qandeel.mobile 2>/dev/null || true
+  xcrun simctl uninstall "$1" com.andeel.mobile 2>/dev/null || true
   xcrun simctl install "$1" "$APP"
   run_test "$1" "$2" "$3" testFreshInstallFirstVisibleDoorTapOpensTheAnalysis
 }

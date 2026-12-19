@@ -22,11 +22,11 @@
  *
  * S4-02 — the Shared conversation, answered as migration 0139 and `apps/api/src/shared-world` do:
  *
- *   - `converse()` seeds one World (entered at once, never held) whose history holds another person's words, QANDEEL's
+ *   - `converse()` seeds one World (entered at once, never held) whose history holds another person's words, ANDEEL's
  *     reply and the reader's own words; ordinary sending is open;
  *   - `/materials` answers the entry verdict first, then the visible material with server-owned attribution and
  *     deletability; a revoked membership answers one neutral UNAVAILABLE;
- *   - `/messages` commits the reader's words once per command and answers QANDEEL's reply from the VALIDATION-ONLY
+ *   - `/messages` commits the reader's words once per command and answers ANDEEL's reply from the VALIDATION-ONLY
  *     deterministic reply below — the deterministic provider seam of this proof, reachable only in the proof build;
  *   - `/delete` removes the reader's own words only;
  *   - `peer()` lets the other person speak, so the reader's explicit refresh can be proved to show it — never a timer.
@@ -70,7 +70,7 @@
  *     one visible depth (a reply to a reply joins its root), Public display only, idempotent per command. The reader may
  *     contribute HERE because this proof world stands in for an entitled reader; the production entitlement seam (0147,
  *     NOT_EVALUATED) is untouched and nothing here reaches it;
- *   - `@qandeel` — the standalone, case-insensitive token (0147's detector, mirrored) invokes at most ONE Public QANDEEL
+ *   - `@qandeel` — the standalone, case-insensitive token (0147's detector, mirrored) invokes at most ONE Public ANDEEL
  *     response per post, answered from the VALIDATION-ONLY deterministic provider seam below (no provider exists until
  *     Stage 8A);
  *   - `peerReply()` — a synthetic other person replies to the reader's latest own post, and the Public producer's
@@ -123,13 +123,13 @@ const GUEST = { ar: 'ضيف الاختبار', en: 'Fixture Guest' };
 export const S401_PROOF_SHARED_IDS = Object.freeze(['K7QM-4XWD-P9TR', 'AB12-CD34-EF56', 'MN78-PQ90-RS12']);
 const COMPACT = /^[0-9A-HJKMNP-TV-Z]{12}$/u;
 
-/** S4-02 — SYNTHETIC conversation lines and the deterministic QANDEEL reply of this proof. Validation text, not copy. */
+/** S4-02 — SYNTHETIC conversation lines and the deterministic ANDEEL reply of this proof. Validation text, not copy. */
 export const S402_PROOF_LINES = Object.freeze({
   peerOpening: 'Fixture hello from the other side',
-  qandeelOpening: 'Fixture QANDEEL line',
+  andeelOpening: 'Fixture ANDEEL line',
   mine: 'Fixture words of mine',
   peerLater: 'Fixture peer words after refresh',
-  reply: { ar: 'رد اختباري ثابت من قنديل', en: 'Fixture deterministic QANDEEL reply' },
+  reply: { ar: 'رد اختباري ثابت من قنديل', en: 'Fixture deterministic ANDEEL reply' },
 });
 
 /** S4-03 — SYNTHETIC lines of the lifecycle proof. Validation text, not copy. */
@@ -144,18 +144,18 @@ export const S403_PROOF_LINES = Object.freeze({
 export const S8A04_PROOF_LINES = Object.freeze({
   world: { ar: 'رحلة الصيف الاختبارية', en: 'Fixture summer trip' },
   peer: { ar: 'نسافر بالقطار ولا بالطيارة؟', en: 'Train or plane for the trip?' },
-  qandeel: { ar: 'رد اختباري ثابت من قنديل عن الرحلة', en: 'Fixture deterministic QANDEEL reply about the trip' },
+  andeel: { ar: 'رد اختباري ثابت من قنديل عن الرحلة', en: 'Fixture deterministic ANDEEL reply about the trip' },
 });
 
 /** S5-04 — SYNTHETIC discussion lines, the other person's Public display and the Activity body. Validation text, not copy. */
 export const S504_PROOF_LINES = Object.freeze({
   peerPublicId: 's504.proof.peer',
   peerReply: { ar: 'رد اختباري من شخص آخر على مشاركتك', en: 'Fixture reply from another person' },
-  qandeel: { ar: 'رد اختباري ثابت من قنديل في النقاش العام', en: 'Fixture deterministic Public QANDEEL response' },
+  andeel: { ar: 'رد اختباري ثابت من قنديل في النقاش العام', en: 'Fixture deterministic Public ANDEEL response' },
   activity: { ar: 'عنصر نشاط اختباري: رد على مشاركتك', en: 'Fixture Activity item: a reply to your post' },
 });
 /** 0147's `invokes_qandeel_v1`, mirrored: the standalone token, case-insensitive; `@qandeel.com` is an address. */
-const INVOKES_QANDEEL = /(^|[^\p{L}\p{N}_@.])@qandeel($|[^\p{L}\p{N}_@.]|\.($|[^\p{L}\p{N}_@]))/iu;
+const INVOKES_ANDEEL = /(^|[^\p{L}\p{N}_@.])@qandeel($|[^\p{L}\p{N}_@.]|\.($|[^\p{L}\p{N}_@]))/iu;
 
 interface ProofPublicPost {
   id: string;
@@ -191,7 +191,7 @@ export interface S401ProofWorldOptions {
   readonly names?: Partial<Record<Person, Bilingual>>;
   /** false: the Public World entry answers ALLOW at once instead of waiting for `publicAllow()`. */
   readonly publicHeld?: boolean;
-  /** The deterministic QANDEEL line that answers each Shared message the reader sends. */
+  /** The deterministic ANDEEL line that answers each Shared message the reader sends. */
   readonly sharedReply?: Bilingual;
 }
 /** E-2: one SYNTHETIC Shared World — its people, its conversation (oldest first) and the field places read from it. */
@@ -532,12 +532,12 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
       const commandId = typeof body?.commandId === 'string' ? body.commandId : '';
       const content = typeof body?.content === 'string' ? body.content : '';
       const already = sent.get(commandId);
-      if (already !== undefined) return json(200, { outcome: 'COMMITTED', materialId: already, qandeel: 'COMMITTED' });
+      if (already !== undefined) return json(200, { outcome: 'COMMITTED', materialId: already, andeel: 'COMMITTED' });
       const mine = say(worldId, 'SELF', content);
       sent.set(commandId, mine.materialId);
       // VALIDATION-ONLY deterministic provider seam: one fixed reply per human command.
       say(worldId, 'QANDEEL', options.sharedReply?.[language] ?? S402_PROOF_LINES.reply[language]);
-      return json(200, { outcome: 'COMMITTED', materialId: mine.materialId, qandeel: 'COMMITTED' });
+      return json(200, { outcome: 'COMMITTED', materialId: mine.materialId, andeel: 'COMMITTED' });
     }
     const removal = /^\/shared\/worlds\/([0-9a-f-]+)\/materials\/([0-9a-f-]+)\/delete$/u.exec(path);
     if (removal !== null && method === 'POST') {
@@ -696,9 +696,9 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
     // One visible depth (D2): a reply to a reply joins the same root.
     const post: ProofPublicPost = { id, experienceId, threadRootId: parent === null ? id : parent.threadRootId, replyToPostId: parent?.id ?? null,
       ordinal: discussionOf(experienceId).length + 1,
-      author, label, text, postedAt: at(), commandId, invoked: author === 'SELF' && INVOKES_QANDEEL.test(text), response: null };
-    // VALIDATION-ONLY deterministic provider seam: the ONE Public QANDEEL response of an invoking post.
-    if (post.invoked) post.response = { text: S504_PROOF_LINES.qandeel[language], respondedAt: at() };
+      author, label, text, postedAt: at(), commandId, invoked: author === 'SELF' && INVOKES_ANDEEL.test(text), response: null };
+    // VALIDATION-ONLY deterministic provider seam: the ONE Public ANDEEL response of an invoking post.
+    if (post.invoked) post.response = { text: S504_PROOF_LINES.andeel[language], respondedAt: at() };
     posts.push(post);
     return post;
   };
@@ -707,14 +707,14 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
     id: p.id, threadRootId: p.threadRootId, replyToPostId: p.replyToPostId, ordinal: p.ordinal, isOp: false,
     author: p.author === 'SELF' ? { mode: publicMode, label: publicLabel() } : { mode: 'PSEUDONYM', label: p.label ?? S504_PROOF_LINES.peerPublicId },
     text: p.text, postedAt: p.postedAt, own: p.author === 'SELF',
-    qandeel: !p.invoked ? { state: 'NONE' } : p.response === null ? { state: 'PENDING' } : { state: 'RESPONDED', text: p.response.text, respondedAt: p.response.respondedAt },
+    andeel: !p.invoked ? { state: 'NONE' } : p.response === null ? { state: 'PENDING' } : { state: 'RESPONDED', text: p.response.text, respondedAt: p.response.respondedAt },
   });
   function discussion(experienceId: string, retry: string | null, method: string, input: string, raw: string | undefined) {
     const served = fixtureEntry(experienceId) !== null;
     if (retry !== null) {
       if (method !== 'POST') return json(404, {});
       const own = posts.find((p) => p.id === retry && p.experienceId === experienceId && p.author === 'SELF' && p.invoked);
-      return json(200, { qandeel: served && own?.response ? 'RESPONDED' : 'UNAVAILABLE' });
+      return json(200, { andeel: served && own?.response ? 'RESPONDED' : 'UNAVAILABLE' });
     }
     if (method === 'GET') {
       if (!served) return json(200, { state: 'UNAVAILABLE' });
@@ -729,12 +729,12 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
     if (!served) return json(200, { outcome: 'UNAVAILABLE' });
     const already = posts.find((p) => p.commandId === body.commandId);
     if (already) {
-      return json(200, { outcome: 'COMMITTED', postId: already.id, threadRootId: already.threadRootId, qandeel: already.invoked ? 'RESPONDED' : 'NONE' });
+      return json(200, { outcome: 'COMMITTED', postId: already.id, threadRootId: already.threadRootId, andeel: already.invoked ? 'RESPONDED' : 'NONE' });
     }
     const parent = body.replyTo === null ? null : posts.find((p) => p.id === body.replyTo && p.experienceId === experienceId) ?? undefined;
     if (parent === undefined) return json(200, { outcome: 'UNAVAILABLE' });
     const post = addPost(experienceId, 'SELF', body.text, parent, body.commandId);
-    return json(200, { outcome: 'COMMITTED', postId: post.id, threadRootId: post.threadRootId, qandeel: post.invoked ? 'RESPONDED' : 'NONE' });
+    return json(200, { outcome: 'COMMITTED', postId: post.id, threadRootId: post.threadRootId, andeel: post.invoked ? 'RESPONDED' : 'NONE' });
   }
 
   // S5-04 — the reader's `/activity/*` (A3-01), holding only the Public items the S5-04 producer projects for them.
@@ -835,7 +835,7 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
     const composed = compose.route(path, method, init?.body === undefined ? undefined : JSON.parse(init.body) as Record<string, unknown>);
     if (composed !== undefined) return composed;
     if (path === '/public/authoring' || path.startsWith('/public/authoring/')) return authoring(path, method);
-    const discussed = /^\/public\/field\/experiences\/([^/]+)\/discussion(?:\/([^/]+)\/qandeel)?$/u.exec(path);
+    const discussed = /^\/public\/field\/experiences\/([^/]+)\/discussion(?:\/([^/]+)\/andeel)?$/u.exec(path);
     if (publicField && discussed) {
       return discussion(decodeURIComponent(discussed[1]), discussed[2] === undefined ? null : decodeURIComponent(discussed[2]), method, input, init?.body);
     }
@@ -923,7 +923,7 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
       worlds.push(newWorld(worldId));
       threads.set(worldId, []);
       say(worldId, 'HUMAN', S402_PROOF_LINES.peerOpening);
-      say(worldId, 'QANDEEL', S402_PROOF_LINES.qandeelOpening);
+      say(worldId, 'QANDEEL', S402_PROOF_LINES.andeelOpening);
       say(worldId, 'SELF', S402_PROOF_LINES.mine);
     },
     sharedField: () => {
@@ -949,7 +949,7 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
         worlds.push({ ...newWorld(worldId), name: S8A04_PROOF_LINES.world[language] });
         threads.set(worldId, []);
         say(worldId, 'HUMAN', S8A04_PROOF_LINES.peer[language]);
-        say(worldId, 'QANDEEL', S8A04_PROOF_LINES.qandeel[language]);
+        say(worldId, 'QANDEEL', S8A04_PROOF_LINES.andeel[language]);
         permissions.seed(worldId);
         knowledgeWorlds.push(worldId);
       } else if (action === 'grow') {

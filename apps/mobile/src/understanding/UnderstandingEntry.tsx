@@ -1,7 +1,7 @@
 /**
- * W3-MEGA-U (E2E-D-14) — the persistent «فهم قنديل» / QANDEEL Understanding entry (P4-C1 U-A).
+ * W3-MEGA-U (E2E-D-14) — the persistent «فهم قنديل» / ANDEEL Understanding entry (P4-C1 U-A).
  *
- * It stands on Personal QANDEEL's own row beneath the upper chrome, at the reader's START edge, with the General
+ * It stands on Personal ANDEEL's own row beneath the upper chrome, at the reader's START edge, with the General
  * Settings entry at the END edge. It is a word, not an icon: no glyph is frozen for it (P1 §16.1), and the frozen name
  * is its accessible name. It is never in the upper chrome, never in the Analysis and never in Settings.
  */
@@ -34,7 +34,7 @@ export function UnderstandingEntry({ language, onOpen, focus = false }: Understa
       language={language}
       accessibilityLabel={copy.name}
       onPress={onOpen}
-      testID="qandeel-understanding-entry"
+      testID="andeel-understanding-entry"
       controlRef={(value) => {
         node.current = value;
       }}

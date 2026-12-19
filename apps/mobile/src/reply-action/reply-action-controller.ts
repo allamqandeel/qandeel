@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 (WP-D) — the reader's side of what QANDEEL's replies prepared: open it, or set it aside.
+ * RECOVERY-01 Task 9 (WP-D) — the reader's side of what ANDEEL's replies prepared: open it, or set it aside.
  *
  * The model proposed; the server validated and recorded it; here the READER decides. Opening asks the server what to open
  * (re-checked now) and hands that to the composition, which opens it through the existing surface only — where every

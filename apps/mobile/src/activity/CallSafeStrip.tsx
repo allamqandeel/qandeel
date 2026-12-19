@@ -24,7 +24,7 @@ import type { ActivityItem } from '../runtime-entry';
 import { pick, sourceOf } from './AttentionStrip';
 import { activityCopy } from './copy';
 
-export const CALL_SAFE_STRIP_TEST_ID = 'qandeel-call-safe-strip';
+export const CALL_SAFE_STRIP_TEST_ID = 'andeel-call-safe-strip';
 
 export interface CallSafeStripProps {
   readonly item: ActivityItem;
@@ -51,7 +51,7 @@ export function CallSafeStrip({ item, language, onDismiss }: CallSafeStripProps)
       style={{ minHeight: MIN_TARGET, borderRadius: 14, backgroundColor: palette.field, flexDirection: 'row', alignItems: 'center', direction: writing, paddingStart: 12 }}
     >
       {/* Text only: no Direct Entry from a call-safe strip. */}
-      <Text testID="qandeel-call-safe-strip-text" numberOfLines={2} style={{ flex: 1, ...typeStyle('supporting'), color: palette.primary, writingDirection: writing }}>
+      <Text testID="andeel-call-safe-strip-text" numberOfLines={2} style={{ flex: 1, ...typeStyle('supporting'), color: palette.primary, writingDirection: writing }}>
         {`${sourceOf(item, language)} · ${sentence}`}
       </Text>
       <Control
@@ -59,7 +59,7 @@ export function CallSafeStrip({ item, language, onDismiss }: CallSafeStripProps)
         language={language}
         accessibilityLabel={copy.stripDismiss}
         onPress={onDismiss}
-        testID="qandeel-call-safe-strip-dismiss"
+        testID="andeel-call-safe-strip-dismiss"
         style={{ minWidth: MIN_TARGET, minHeight: MIN_TARGET, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' }}
       >
         <Text style={{ ...typeStyle('metadata'), color: palette.restInk }}>{copy.stripDismiss}</Text>

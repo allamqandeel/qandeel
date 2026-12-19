@@ -81,11 +81,11 @@ delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 // Unique Redis fixture identities, set BEFORE the real transport/consumer are
 // constructed (both read these at construction time) and deleted in finally.
 const RUN_ID = randomUUID();
-const STREAM = `qandeel:a2-e2e-smoke:${RUN_ID}`;
-const GROUP = `qandeel-a2-e2e-smoke-group-${RUN_ID}`;
+const STREAM = `andeel:a2-e2e-smoke:${RUN_ID}`;
+const GROUP = `andeel-a2-e2e-smoke-group-${RUN_ID}`;
 process.env.RUNTIME_EVENT_STREAM = STREAM;
 process.env.POST_RESPONSE_CONSUMER_GROUP = GROUP;
-process.env.POST_RESPONSE_CONSUMER_NAME = `qandeel-a2-e2e-smoke-consumer-${RUN_ID}`;
+process.env.POST_RESPONSE_CONSUMER_NAME = `andeel-a2-e2e-smoke-consumer-${RUN_ID}`;
 
 // The source-turn text must satisfy the REAL current deterministic Memory rule
 // (verified in-process before any infrastructure is touched):

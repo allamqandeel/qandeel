@@ -22,9 +22,9 @@ export interface TrackState {
   readonly recordingState: string;
   readonly userTrackEndMs: number;
   readonly userNextSegment: number;
-  /** S8B-05 CP2: the QANDEEL track (the reply audio the phone confirmed playing), on the same capture clock. */
-  readonly qandeelTrackEndMs: number;
-  readonly qandeelNextSegment: number;
+  /** S8B-05 CP2: the ANDEEL track (the reply audio the phone confirmed playing), on the same capture clock. */
+  readonly andeelTrackEndMs: number;
+  readonly andeelNextSegment: number;
 }
 
 export interface CallTruth {

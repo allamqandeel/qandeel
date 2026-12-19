@@ -116,7 +116,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     expect(c.offer('DEVICE_SETTINGS')).toBe('EDUCATION');
     await c.allow();
     expect(store.osPromptShown()).toBe(true);
-    // Refused after QANDEEL's own ask: DENIED, and the moment no longer asks.
+    // Refused after ANDEEL's own ask: DENIED, and the moment no longer asks.
     expect(c.getState().permission).toBe('DENIED');
     expect(c.offer('PROACTIVE_ALLOW')).toBe('NOTHING');
   });
@@ -162,8 +162,8 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     const { c } = controller(f.port);
     c.start();
     await flush();
-    expect(f.calls.channels).toEqual(['qandeel', 'category-qandeel', 'category-shared', 'category-public', 'category-introductions', 'category-system']);
-    expect(channelsFor('en').find((ch) => ch.id === 'qandeel')?.name).toBe('ANDEEL');
+    expect(f.calls.channels).toEqual(['andeel', 'category-andeel', 'category-shared', 'category-public', 'category-introductions', 'category-system']);
+    expect(channelsFor('en').find((ch) => ch.id === 'andeel')?.name).toBe('ANDEEL');
   });
 });
 
@@ -205,10 +205,10 @@ describe('A3-02 sign-out and other devices', () => {
 
 describe('A3-02 native Direct Entry inbox and payload', () => {
   it('a tap payload is read strictly: the marker and one item id, nothing else', () => {
-    expect(tapFromPayload({ qandeel: 'a3', item: ITEM })).toEqual({ itemId: ITEM });
-    expect(tapFromPayload({ qandeel: 'a3', item: 'not-an-id' })).toBeNull();
+    expect(tapFromPayload({ andeel: 'a3', item: ITEM })).toEqual({ itemId: ITEM });
+    expect(tapFromPayload({ andeel: 'a3', item: 'not-an-id' })).toBeNull();
     expect(tapFromPayload({ item: ITEM })).toBeNull();
-    expect(tapFromPayload({ qandeel: 'x', item: ITEM })).toBeNull();
+    expect(tapFromPayload({ andeel: 'x', item: ITEM })).toBeNull();
     expect(tapFromPayload(null)).toBeNull();
   });
 

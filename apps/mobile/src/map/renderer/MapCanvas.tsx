@@ -56,7 +56,7 @@ import { WorldCanvas, type CanonicalCameraCommit } from './WorldCanvas';
 
 export type { CanonicalCameraCommit } from './WorldCanvas';
 
-export const MAP_CANVAS_TEST_ID = 'qandeel-map-canvas';
+export const MAP_CANVAS_TEST_ID = 'andeel-map-canvas';
 
 export interface MapCanvasProps {
   readonly envelope: ViewportEnvelope;

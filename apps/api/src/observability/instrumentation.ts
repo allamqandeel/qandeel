@@ -55,7 +55,7 @@ export function initializeTelemetry(environment:NodeJS.ProcessEnv,factories:Tele
  try{
   const traceExporter=hasExplicitTraceEndpoint(environment)?new PrivacySafeSpanExporter(factories.createTraceExporter()):undefined;
   const metricReader=hasExplicitMetricEndpoint(environment)?factories.createMetricReader(factories.createMetricExporter()):undefined;
-  const sdk=factories.createSdk({resource:resourceFromAttributes({'service.name':environment.OTEL_SERVICE_NAME??'qandeel-api','service.version':environment.npm_package_version??'0.1.0','deployment.environment.name':environment.NODE_ENV??'development'}),instrumentations:[new HttpInstrumentation({disableOutgoingRequestInstrumentation:true,headersToSpanAttributes:{server:{requestHeaders:[],responseHeaders:[]}},enableSyntheticSourceDetection:false}),new ExpressInstrumentation()],...(traceExporter?{traceExporter}:{spanProcessors:[]}as const),...(metricReader?{metricReader}:{})});
+  const sdk=factories.createSdk({resource:resourceFromAttributes({'service.name':environment.OTEL_SERVICE_NAME??'andeel-api','service.version':environment.npm_package_version??'0.1.0','deployment.environment.name':environment.NODE_ENV??'development'}),instrumentations:[new HttpInstrumentation({disableOutgoingRequestInstrumentation:true,headersToSpanAttributes:{server:{requestHeaders:[],responseHeaders:[]}},enableSyntheticSourceDetection:false}),new ExpressInstrumentation()],...(traceExporter?{traceExporter}:{spanProcessors:[]}as const),...(metricReader?{metricReader}:{})});
   sdk.start();return sdk;
  }catch{return undefined;}
 }

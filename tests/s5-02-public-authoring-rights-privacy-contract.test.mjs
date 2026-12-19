@@ -154,8 +154,8 @@ test('6 — mobile: existing material only, inside the Public root, never "publi
     assert.doesNotMatch(code(`${MOBILE}/${file}`), /['"`][^'"`\n]*[؀-ۿ][^'"`\n]*['"`]/u, `${file} carries no Arabic literal`);
   }
   const area = code(`${MOBILE}/public-world/PublicWorldArea.tsx`);
-  assert.ok(area.indexOf("entry === 'NONE' || entry === 'RESOLVING'") < area.indexOf('qandeel-public-authoring-entry'), 'no authoring before ALLOW');
-  assert.match(area, /<View testID="qandeel-public-field" style=\{\{ flex: 1 \}\} \/>/u, 'the field stays empty');
+  assert.ok(area.indexOf("entry === 'NONE' || entry === 'RESOLVING'") < area.indexOf('andeel-public-authoring-entry'), 'no authoring before ALLOW');
+  assert.match(area, /<View testID="andeel-public-field" style=\{\{ flex: 1 \}\} \/>/u, 'the field stays empty');
   assert.doesNotMatch(area, /BackHandler/u);
   // RE-ANCHORED by S5-03A (validation only): the authoring controller also receives the S5-03A semantic client, on the same
   // identity-bound Public transport; the authoring transport itself is unchanged.
@@ -183,7 +183,7 @@ test('7 — the S5-02 Product Copy Gate: one gate, CLOSED, every new row APPROVE
   assert.ok(copy.includes("approvalScope: 'Your approval applies only to the content shown here; it does not approve the rest of the experience.'"));
   assert.ok(copy.includes("approvalScope: 'موافقتك تخص المحتوى المعروض هنا فقط، ولا تعني موافقتك على باقي محتوى التجربة.'"));
   for (const reuse of ['back: shared.back', 'retry: shared.retry', 'actionUnavailable: shared.actionUnavailable', 'you: shared.you',
-    'shownAs: publicWorld.displayHeading', 'qandeel: shared.personalWorld', 'sharedWorld: shared.sharedWorld']) {
+    'shownAs: publicWorld.displayHeading', 'andeel: shared.personalWorld', 'sharedWorld: shared.sharedWorld']) {
     assert.ok(copy.includes(reuse), `reused: ${reuse}`);
   }
   assert.doesNotMatch(copy, /PUBLISHED|نُشرت بنجاح|Published successfully/u, 'no fake publication state');
@@ -212,13 +212,13 @@ test('8 — governance: the record, QAN-BL-CW-01 tombstoned, QAN-BL-ACCT-01 stil
   assert.match(backlog, /\*\*S5-02 reconciliation \(2026-10-06; Draft PR, not merged\)\.\*\*/u);
   // The root locators are asserted wherever they exist: always in the repository, never in the forward-safety mirror,
   // which carries only the source trees.
-  if (existsSync(new URL('QANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('QANDEEL_CURRENT_STATE.md');
+  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
+    const state = read('ANDEEL_CURRENT_STATE.md');
     assert.match(state, /\| S5-01 — Public World Reachability, Entry & Identity Foundation \(migration `0142`\) \| \*\*`MERGED \/ CLOSED` through PR #314 at `8dfc7b38baa133c8cecbffea8c65ae17ddc245ff`\*\*/u);
     // RE-ANCHORED by S5-03A (governance reconciliation, validation only): S5-02 merged through PR #315.
     assert.match(state, /\| S5-02 — Publishing \+ Rights \+ Draft\/Review \+ Privacy Closure \(migration `0143`\) \| \*\*`MERGED \/ CLOSED` through PR #315 at `1a10127672f8db7ff475bca4732635bf88536730`\*\*/u);
   }
-  if (existsSync(new URL('QANDEEL_PROJECT_MAP.md', root))) {
-    assert.match(read('QANDEEL_PROJECT_MAP.md'), /\*\(Historical: S5-02 was the current task until PR #315 merged on 2026-10-06\.\)\*/u);
+  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
+    assert.match(read('ANDEEL_PROJECT_MAP.md'), /\*\(Historical: S5-02 was the current task until PR #315 merged on 2026-10-06\.\)\*/u);
   }
 });

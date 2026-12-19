@@ -4,7 +4,7 @@
  *
  * Six moments: topics established at 1, 3 and 5; a Reading bound at 4.
  */
-import type { DisclosedThreadRelation } from '@qandeel/runtime';
+import type { DisclosedThreadRelation } from '@andeel/runtime';
 import type { StageWords } from '../../cosmos/core/stage';
 import type { MapScene } from '../../map';
 import { canonicalWorldAddress } from '../../map/world';

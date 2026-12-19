@@ -76,11 +76,11 @@ function commandOf(body: unknown, allowed: readonly string[]): Record<string, un
  *   - start a Public Experience Draft (the first real authoring act provisions the ONE Public Identity, derived from the
  *     account's own Public display choice — never supplied);
  *   - list the caller's own eligible EXISTING material — their own committed Personal text and the visible Shared text
- *     of Worlds they currently belong to. There is no free-text composer: a Public Experience originates in QANDEEL;
+ *     of Worlds they currently belong to. There is no free-text composer: a Public Experience originates in ANDEEL;
  *   - prepare the exact immutable package from 1–20 of those sources;
  *   - the controller's truthful review of exactly what would become public, with bounded approval progress;
  *   - the content rightsholder's own approval requests, showing only the exact included content requiring this human's
- *     approval (their words, or QANDEEL output over which they hold the exact publication authority) — never another
+ *     approval (their words, or ANDEEL output over which they hold the exact publication authority) — never another
  *     rightsholder's items, another approver, sealed provenance or hidden context; approve (authority over the content
  *     shown, not an endorsement of the Experience); withdraw;
  *   - DRAFT → READY_FOR_REVIEW, only with every current approval effective.

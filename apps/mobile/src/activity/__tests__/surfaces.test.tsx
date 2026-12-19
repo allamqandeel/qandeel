@@ -77,14 +77,14 @@ describe.each<[ChromeLanguage, AppearancePreference]>([['ar', 'DARK'], ['en', 'L
       </AppearanceProvider>,
     );
     await flush();
-    const entry = view.getByTestId('qandeel-activity-entry');
+    const entry = view.getByTestId('andeel-activity-entry');
     expect(entry.props.accessibilityLabel).toBe(`${copy.openName}${language === 'ar' ? '، ' : ', '}${copy.newState}`);
     expect(entry.props.accessibilityLabel).not.toMatch(/\d/u);
     expect(flat(entry)).toMatchObject({ width: 44, height: 44 });
-    const glyph = view.getByTestId('qandeel-p3-glyph-ledger', { includeHiddenElements: true });
+    const glyph = view.getByTestId('andeel-p3-glyph-ledger', { includeHiddenElements: true });
     expect(glyph.props.accessibilityElementsHidden).toBe(true);
     expect(flat(glyph).transform).toBeUndefined(); // never mirrored
-    const mark = view.getByTestId('qandeel-activity-mark', { includeHiddenElements: true });
+    const mark = view.getByTestId('andeel-activity-mark', { includeHiddenElements: true });
     expect(mark.props.accessibilityElementsHidden).toBe(true);
     attention.retire();
   });
@@ -102,23 +102,23 @@ describe.each<[ChromeLanguage, AppearancePreference]>([['ar', 'DARK'], ['en', 'L
       </AppearanceProvider>,
     );
     await flush();
-    expect(flat(view.getByTestId('qandeel-activity'))).toMatchObject({ backgroundColor: palette.world, direction: language === 'ar' ? 'rtl' : 'ltr' });
-    expect(view.getByTestId('qandeel-activity-title').props.children).toBe(copy.title);
-    const name = (target: ActivityItem) => view.getByTestId(`qandeel-activity-row-${target.id}`).props.accessibilityLabel as string;
+    expect(flat(view.getByTestId('andeel-activity'))).toMatchObject({ backgroundColor: palette.world, direction: language === 'ar' ? 'rtl' : 'ltr' });
+    expect(view.getByTestId('andeel-activity-title').props.children).toBe(copy.title);
+    const name = (target: ActivityItem) => view.getByTestId(`andeel-activity-row-${target.id}`).props.accessibilityLabel as string;
     expect(name(fresh)).toContain(copy.markNew);
     expect(name(waiting)).toContain(copy.markWaiting);
     expect(name(stale)).toContain(copy.stale);
-    expect(view.getByTestId(`qandeel-activity-row-${fresh.id}-mark-new`, { includeHiddenElements: true })).toBeTruthy();
-    expect(flat(view.getByTestId(`qandeel-activity-row-${waiting.id}-mark-waiting`))).toMatchObject({ borderWidth: 1.5, borderColor: palette.primary });
+    expect(view.getByTestId(`andeel-activity-row-${fresh.id}-mark-new`, { includeHiddenElements: true })).toBeTruthy();
+    expect(flat(view.getByTestId(`andeel-activity-row-${waiting.id}-mark-waiting`))).toMatchObject({ borderWidth: 1.5, borderColor: palette.primary });
     // The filters: All selected by default; toggle buttons, not tabs; 44-pt targets.
-    const all = view.getByTestId('qandeel-activity-filter-all');
+    const all = view.getByTestId('andeel-activity-filter-all');
     expect(all.props.accessibilityRole).toBe('togglebutton');
     expect(all.props.accessibilityState).toMatchObject({ selected: true });
     expect(all.props.accessibilityLabel).toBe(copy.all);
-    expect(view.getByTestId('qandeel-activity-filter-introductions').props.accessibilityLabel).toBe(copy.filters.INTRODUCTIONS);
-    await fireEvent.press(view.getByTestId('qandeel-activity-back'));
+    expect(view.getByTestId('andeel-activity-filter-introductions').props.accessibilityLabel).toBe(copy.filters.INTRODUCTIONS);
+    await fireEvent.press(view.getByTestId('andeel-activity-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
-    await fireEvent.press(view.getByTestId('qandeel-activity-settings'));
+    await fireEvent.press(view.getByTestId('andeel-activity-settings'));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -139,18 +139,18 @@ describe.each<[ChromeLanguage, AppearancePreference]>([['ar', 'DARK'], ['en', 'L
       </AppearanceProvider>,
     );
     await flush();
-    await fireEvent.press(view.getByTestId(`qandeel-activity-row-${valid.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-activity-row-${valid.id}`));
     await flush();
     expect(onEnter).toHaveBeenCalledWith({ kind: 'GENERAL_SETTINGS', section: 'SECURITY' });
-    await fireEvent.press(view.getByTestId(`qandeel-activity-row-${stale.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-activity-row-${stale.id}`));
     await flush();
     expect(view.getByText(copy.staleExplain)).toBeTruthy();
-    await fireEvent.press(view.getByTestId(`qandeel-activity-row-${stale.id}-fallback`));
+    await fireEvent.press(view.getByTestId(`andeel-activity-row-${stale.id}-fallback`));
     expect(onEnter).toHaveBeenLastCalledWith({ kind: 'PERSONAL_CONVERSATION' });
-    await fireEvent.press(view.getByTestId(`qandeel-activity-row-${future.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-activity-row-${future.id}`));
     await flush();
     expect(view.getByText(ACTIVITY_COPY_GATE.rows.entryUnavailable[language])).toBeTruthy();
-    expect(view.queryByTestId(`qandeel-activity-row-${future.id}-fallback`)).toBeNull();
+    expect(view.queryByTestId(`andeel-activity-row-${future.id}-fallback`)).toBeNull();
     expect(onEnter).toHaveBeenCalledTimes(2);
   });
 
@@ -176,7 +176,7 @@ describe.each<[ChromeLanguage, AppearancePreference]>([['ar', 'DARK'], ['en', 'L
     await flush();
     expect(view.getByText(copy.gate.unavailable)).toBeTruthy();
     fail = false;
-    await fireEvent.press(view.getByTestId('qandeel-activity-retry'));
+    await fireEvent.press(view.getByTestId('andeel-activity-retry'));
     await flush();
     await flush();
     expect(view.getByText(copy.empty)).toBeTruthy();
@@ -186,7 +186,7 @@ describe.each<[ChromeLanguage, AppearancePreference]>([['ar', 'DARK'], ['en', 'L
 describe('the ordinary Attention Strip', () => {
   afterEach(() => {
     jest.useRealTimers();
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   });
 
   it('is announced ONCE; its body is the Direct Entry; dismiss is its other act; the hold pauses under a finger', async () => {
@@ -202,8 +202,8 @@ describe('the ordinary Attention Strip', () => {
       </AppearanceProvider>,
     );
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-attention-strip').props.accessibilityLabel).toBe('Alert');
-    expect(view.getByTestId('qandeel-attention-strip-dismiss').props.accessibilityLabel).toBe('Dismiss alert');
+    expect(view.getByTestId('andeel-attention-strip').props.accessibilityLabel).toBe('Alert');
+    expect(view.getByTestId('andeel-attention-strip-dismiss').props.accessibilityLabel).toBe('Dismiss alert');
     await view.rerender(
       <AppearanceProvider authority={appearance('DARK')}>
         <AttentionStrip item={shown} language="en" top={92} insets={{ left: 0, right: 0 }} onEnter={onEnter} onDismiss={onDismiss} />
@@ -211,12 +211,12 @@ describe('the ordinary Attention Strip', () => {
     );
     expect(announce).toHaveBeenCalledTimes(1);
     // A finger on it: the readable hold does not run out.
-    await fireEvent(view.getByTestId('qandeel-attention-strip-body'), 'pressIn');
+    await fireEvent(view.getByTestId('andeel-attention-strip-body'), 'pressIn');
     await act(async () => {
       jest.advanceTimersByTime(STRIP_TIMING.holdMs * 3);
     });
     expect(onDismiss).not.toHaveBeenCalled();
-    await fireEvent(view.getByTestId('qandeel-attention-strip-body'), 'pressOut');
+    await fireEvent(view.getByTestId('andeel-attention-strip-body'), 'pressOut');
     await act(async () => {
       jest.advanceTimersByTime(STRIP_TIMING.holdMs + STRIP_TIMING.leaveMs + 10);
     });
@@ -226,7 +226,7 @@ describe('the ordinary Attention Strip', () => {
 
   it('never times out under a screen reader; Reduced Motion is the same strip without travel', async () => {
     jest.useFakeTimers();
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
     jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const onDismiss = jest.fn();
@@ -243,10 +243,10 @@ describe('the ordinary Attention Strip', () => {
       jest.advanceTimersByTime(STRIP_TIMING.holdMs * 5);
     });
     expect(onDismiss).not.toHaveBeenCalled();
-    const strip = flat(view.getByTestId('qandeel-attention-strip'));
+    const strip = flat(view.getByTestId('andeel-attention-strip'));
     expect(strip.transform).toEqual([{ translateY: 0 }]);
     expect(strip.direction).toBe('rtl');
-    await fireEvent.press(view.getByTestId('qandeel-attention-strip-body'));
+    await fireEvent.press(view.getByTestId('andeel-attention-strip-body'));
     await act(async () => {
       jest.advanceTimersByTime(STRIP_TIMING.reducedLeaveMs + 10);
     });
@@ -263,9 +263,9 @@ describe('the call-safe strip — validation fixture only (no call authority exi
         <CallSafeStrip item={item({ category: 'SYSTEM' })} language="ar" onDismiss={onDismiss} />
       </AppearanceProvider>,
     );
-    expect(view.getByTestId('qandeel-call-safe-strip').props.accessibilityLabel).toBe(activityCopy('ar').callSafeRegion);
+    expect(view.getByTestId('andeel-call-safe-strip').props.accessibilityLabel).toBe(activityCopy('ar').callSafeRegion);
     expect(view.getAllByRole('button')).toHaveLength(1);
-    await fireEvent.press(view.getByTestId('qandeel-call-safe-strip-dismiss'));
+    await fireEvent.press(view.getByTestId('andeel-call-safe-strip-dismiss'));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });
@@ -311,42 +311,42 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Notifications & Activity — %s', (
     const view = await page(controller);
     const headers = view.getAllByRole('header').map((node) => node.props.children as string);
     expect(headers).toEqual([words.proactive, words.shared, words.public, words.system, words.quiet, words.snooze, words.lock]);
-    expect(view.queryByTestId('qandeel-notifications-introductions')).toBeNull();
-    expect(view.getByTestId('qandeel-notifications-security-always').props.children).toBe(words.securityAlways);
+    expect(view.queryByTestId('andeel-notifications-introductions')).toBeNull();
+    expect(view.getByTestId('andeel-notifications-security-always').props.children).toBe(words.securityAlways);
     const toggles = view.getAllByRole('togglebutton').map((node) => node.props.accessibilityLabel as string);
     expect(toggles.join(' ')).not.toContain(words.securityAlways);
-    expect(view.getByTestId('qandeel-notifications-quiet-range').props.children).toBe(language === 'ar' ? 'من 23:00 إلى 08:00' : '23:00 to 08:00');
-    expect(view.getByTestId('qandeel-proactive-allow').props.accessibilityState).toMatchObject({ checked: true });
-    expect(view.getByTestId('qandeel-notifications-public-discovery').props.accessibilityState).toMatchObject({ checked: false });
+    expect(view.getByTestId('andeel-notifications-quiet-range').props.children).toBe(language === 'ar' ? 'من 23:00 إلى 08:00' : '23:00 to 08:00');
+    expect(view.getByTestId('andeel-proactive-allow').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId('andeel-notifications-public-discovery').props.accessibilityState).toMatchObject({ checked: false });
     // The Lock Screen subjects: no Introductions row before the capability exists.
-    expect(view.queryByTestId('qandeel-lock-introductions')).toBeNull();
-    expect(view.getByTestId('qandeel-lock-qandeel').props.accessibilityLabel).toContain(words.levels.L1);
+    expect(view.queryByTestId('andeel-lock-introductions')).toBeNull();
+    expect(view.getByTestId('andeel-lock-qandeel').props.accessibilityLabel).toContain(words.levels.L1);
   });
 
   it('a change sends the WHOLE set; the server answer is what is shown; a refused save keeps the confirmed state and says so', async () => {
     let refuse = false;
     const { controller, sent } = prefs(PREFERENCES, (input) => (refuse ? null : { ...PREFERENCES, ...(input as object), snoozeUntil: null, introductions: PREFERENCES.introductions }));
     const view = await page(controller);
-    await fireEvent.press(view.getByTestId('qandeel-proactive-reduce'));
+    await fireEvent.press(view.getByTestId('andeel-proactive-reduce'));
     await flush();
     expect(sent[0]).toMatchObject({ proactive: 'REDUCE', quietHours: PREFERENCES.quietHours, lockScreen: PREFERENCES.lockScreen });
-    expect(view.getByTestId('qandeel-proactive-reduce').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId('andeel-proactive-reduce').props.accessibilityState).toMatchObject({ checked: true });
     refuse = true;
-    await fireEvent.press(view.getByTestId('qandeel-notifications-shared'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-shared'));
     await flush();
-    expect(view.getByTestId('qandeel-notifications-shared').props.accessibilityState).toMatchObject({ checked: true });
-    expect(view.getByTestId('qandeel-notifications-failed').props.children).toBe(ACTIVITY_COPY_GATE.rows.saveFailed[language]);
+    expect(view.getByTestId('andeel-notifications-shared').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId('andeel-notifications-failed').props.children).toBe(ACTIVITY_COPY_GATE.rows.saveFailed[language]);
   });
 
   it('Quiet Hours edit on a 30-minute grid; a zero-length window is refused before sending', async () => {
     const { controller, sent } = prefs(PREFERENCES, (input) => ({ ...PREFERENCES, ...(input as object), snoozeUntil: null, introductions: PREFERENCES.introductions }));
     const view = await page(controller);
-    await fireEvent.press(view.getByTestId('qandeel-notifications-quiet-start'));
-    await fireEvent.press(view.getByTestId('qandeel-notifications-quiet-start-22:30'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-quiet-start'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-quiet-start-22:30'));
     await flush();
     expect(sent[0]).toMatchObject({ quietHours: { enabled: true, start: '22:30', end: '08:00' } });
-    await fireEvent.press(view.getByTestId('qandeel-notifications-quiet-end'));
-    await fireEvent.press(view.getByTestId('qandeel-notifications-quiet-end-22:30'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-quiet-end'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-quiet-end-22:30'));
     await flush();
     expect(sent).toHaveLength(1);
   });
@@ -354,26 +354,26 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Notifications & Activity — %s', (
   it('Snooze: 1 h / 8 h / 24 h / Custom, then its active state and End', async () => {
     const { controller, snoozes } = prefs(PREFERENCES);
     const view = await page(controller);
-    expect(view.getByTestId('qandeel-notifications-snooze-8h').props.accessibilityLabel).toContain(words.snoozeOptions['8h']);
-    await fireEvent.press(view.getByTestId('qandeel-notifications-snooze-custom'));
-    await fireEvent.press(view.getByTestId('qandeel-notifications-snooze-longer'));
-    await fireEvent.press(view.getByTestId('qandeel-notifications-snooze-custom-confirm'));
+    expect(view.getByTestId('andeel-notifications-snooze-8h').props.accessibilityLabel).toContain(words.snoozeOptions['8h']);
+    await fireEvent.press(view.getByTestId('andeel-notifications-snooze-custom'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-snooze-longer'));
+    await fireEvent.press(view.getByTestId('andeel-notifications-snooze-custom-confirm'));
     await flush();
     expect(snoozes).toEqual([180]);
-    expect(view.getByTestId('qandeel-notifications-snoozed')).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-notifications-snooze-end'));
+    expect(view.getByTestId('andeel-notifications-snoozed')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('andeel-notifications-snooze-end'));
     await flush();
     expect(snoozes).toEqual([180, null]);
-    expect(view.queryByTestId('qandeel-notifications-snoozed')).toBeNull();
+    expect(view.queryByTestId('andeel-notifications-snoozed')).toBeNull();
   });
 
   it('Lock Screen ceilings: the four approved labels with their help; a choice saves that one subject', async () => {
     const { controller, sent } = prefs(PREFERENCES, (input) => ({ ...PREFERENCES, ...(input as object), snoozeUntil: null, introductions: PREFERENCES.introductions }));
     const view = await page(controller);
-    await fireEvent.press(view.getByTestId('qandeel-lock-shared'));
-    const levels = view.getByTestId('qandeel-lock-shared-levels');
+    await fireEvent.press(view.getByTestId('andeel-lock-shared'));
+    const levels = view.getByTestId('andeel-lock-shared-levels');
     expect(levels.props.accessibilityRole).toBe('radiogroup');
-    await fireEvent.press(view.getByTestId('qandeel-lock-shared-L3'));
+    await fireEvent.press(view.getByTestId('andeel-lock-shared-L3'));
     await flush();
     expect((sent[0] as ActivityPreferences).lockScreen).toEqual({ ...PREFERENCES.lockScreen, SHARED: 'L3' });
   });

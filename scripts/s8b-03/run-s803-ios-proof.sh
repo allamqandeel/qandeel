@@ -26,7 +26,7 @@ OUT="$2"
 UDID="$3"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-BUNDLE="com.qandeel.mobile"
+BUNDLE="com.andeel.mobile"
 OWNER_A="a0000000-0000-4000-8000-000000000803"
 mkdir -p "$OUT/server" "$OUT/shots"
 SUMMARY="$OUT/summary.txt"
@@ -58,7 +58,7 @@ surface() {
 }
 uploads() { grep -c '"kind":"upload"' "$OUT/server/server.log"; }
 data_dir() { xcrun simctl get_app_container "$UDID" "$BUNDLE" data; }
-drafts_of_a() { ls "$1/Documents/qandeel-voice-drafts/$OWNER_A/"*.m4a 2>/dev/null | wc -l | tr -d ' '; }
+drafts_of_a() { ls "$1/Documents/andeel-voice-drafts/$OWNER_A/"*.m4a 2>/dev/null | wc -l | tr -d ' '; }
 # An AAC-LC, mono, 16 kHz M4A with a duration and both moov and mdat: <label> <file>.
 m4a_ok() {
   local info
@@ -75,7 +75,7 @@ draft_m4a() {
   local data
   data="$(data_dir)" || fail "$1: the app's data container"
   [ "$(drafts_of_a "$data")" = "1" ] || fail "$1: expected exactly one kept draft file, found $(drafts_of_a "$data")"
-  m4a_ok "$1 kept draft" "$(ls "$data/Documents/qandeel-voice-drafts/$OWNER_A/"*.m4a)"
+  m4a_ok "$1 kept draft" "$(ls "$data/Documents/andeel-voice-drafts/$OWNER_A/"*.m4a)"
 }
 
 # The fake voice server (CP1's prover and consent text from the built API).
@@ -151,11 +151,11 @@ note "PASS B3 — capture #2 recorded (its clock advanced), the background (AppS
 # B4 — iOS's backup flag on the drafts folder and database, read on the host.
 DATA="$(data_dir)" || fail "the app's data container"
 FLAG="com.apple.metadata:com_apple_backup_excludeItem"
-for item in "Documents/qandeel-voice-drafts" "Documents/SQLite/qandeel-voice-drafts.db"; do
+for item in "Documents/andeel-voice-drafts" "Documents/SQLite/andeel-voice-drafts.db"; do
   [ -e "$DATA/$item" ] || fail "B4: $item does not exist"
   xattr -p "$FLAG" "$DATA/$item" >/dev/null 2>&1 || fail "B4: $item is not excluded from backup"
 done
-ls "$DATA/Documents/qandeel-voice-drafts/$OWNER_A/" > "$OUT/drafts-of-owner-a.txt" 2>&1 || true
+ls "$DATA/Documents/andeel-voice-drafts/$OWNER_A/" > "$OUT/drafts-of-owner-a.txt" 2>&1 || true
 note "PASS B4 — the drafts folder and the drafts database carry iOS's excluded-from-backup flag"
 
 # B4 — relaunch: the draft is recovered and nothing is sent.

@@ -1,16 +1,16 @@
 // COSMOS proof (experimental, isolated) — the proof's measurement helpers that need no React. VALIDATION ONLY.
 //
-// Deep links let `adb` drive the proof (scheme `qandeel-cosmos-proof://`, registered in the GENERATED manifest of the
+// Deep links let `adb` drive the proof (scheme `andeel-cosmos-proof://`, registered in the GENERATED manifest of the
 // proof build only, never in `app.json`):
 //
-//   qandeel-cosmos-proof://world/personal | shared | public     switch world (a fresh entry)
-//   qandeel-cosmos-proof://mode/full | no-bodies | plates        the measurement-only overdraw mode
-//   qandeel-cosmos-proof://step/in | out                         ONE semantic step by the accessible route (the same
+//   andeel-cosmos-proof://world/personal | shared | public     switch world (a fresh entry)
+//   andeel-cosmos-proof://mode/full | no-bodies | plates        the measurement-only overdraw mode
+//   andeel-cosmos-proof://step/in | out                         ONE semantic step by the accessible route (the same
 //                                                                act as the screen reader's zoom-in / zoom-out)
-//   qandeel-cosmos-proof://cycle/20                              mount / unmount the world canvas N times (1–200)
-//   qandeel-cosmos-proof://drift/on | off                        the atmosphere's drift at rest
-//   qandeel-cosmos-proof://surface/texture | surface             TextureView (default) or SurfaceView
-//   qandeel-cosmos-proof://lang/ar | en
+//   andeel-cosmos-proof://cycle/20                              mount / unmount the world canvas N times (1–200)
+//   andeel-cosmos-proof://drift/on | off                        the atmosphere's drift at rest
+//   andeel-cosmos-proof://surface/texture | surface             TextureView (default) or SurfaceView
+//   andeel-cosmos-proof://lang/ar | en
 
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
@@ -18,7 +18,7 @@ import type { WorldKind } from '../core/stage';
 import type { OverdrawMode } from '../skia/CosmosCanvas';
 import type { CosmosLanguage } from './copy';
 
-export const PROOF_SCHEME = 'qandeel-cosmos-proof';
+export const PROOF_SCHEME = 'andeel-cosmos-proof';
 
 export type ProofLink =
   | { readonly kind: 'world'; readonly world: WorldKind }
@@ -38,7 +38,7 @@ const MODE_OF: Readonly<Record<string, OverdrawMode>> = { full: 'FULL', 'no-bodi
 
 /** A proof link, or null for anything else (another scheme, an unknown verb, a malformed value). */
 export function parseProofLink(url: string): ProofLink | null {
-  const match = /^qandeel-cosmos-proof:\/\/([a-z]+)\/([a-z0-9-]+)\/?$/u.exec(url.trim());
+  const match = /^andeel-cosmos-proof:\/\/([a-z]+)\/([a-z0-9-]+)\/?$/u.exec(url.trim());
   if (match === null) return null;
   const [, verb, value] = match;
   if (verb === 'world') return Object.prototype.hasOwnProperty.call(WORLD_OF, value) ? { kind: 'world', world: WORLD_OF[value] } : null;

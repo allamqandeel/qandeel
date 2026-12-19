@@ -159,7 +159,7 @@ describe('the stage carries the words, and only with them', () => {
 });
 
 // Directive 2026-12-04 §10 (R1 §3.1): the SESSION bloom - the person's grounding words and, directly beneath, the Formal
-// Question QANDEEL asked about the Reading in this conversation, from existing question data only.
+// Question ANDEEL asked about the Reading in this conversation, from existing question data only.
 describe('§10 — the Formal Question at the Session rung', () => {
   const G = 'dddddddd-0000-4000-8000-000000000001';
   const asked = (over: { appearances?: { gapId: string; readingId: string; appearedAtSp: number }[]; questions?: { gapId: string; questionText: string; targetReadingIds: string[] }[]; readings?: WordsReading[] } = {}): WordsDisclosure => {

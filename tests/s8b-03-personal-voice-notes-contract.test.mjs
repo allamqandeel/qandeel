@@ -101,7 +101,7 @@ test('C-01 … C-11: the consent text in code equals the record, and 0186 instal
   assert.ok(migration.includes(`t.text_en_sha256 = '${sha256(en)}'`), 'the deploy guard requires this English digest');
 });
 
-test('C-54 … C-57 are QANDEEL\'s spoken Memory command replies, verbatim', () => {
+test('C-54 … C-57 are ANDEEL\'s spoken Memory command replies, verbatim', () => {
   const rows = approvedRows();
   const copy = read('apps/api/src/memory/memory-control.copy.ts');
   assert.ok(copy.includes(`ar: '${rows.get('C-54').a}'`), 'C-54 ar');
@@ -191,7 +191,7 @@ test('the mobile Voice Note: expo-audio in the foreground only, the routes reach
   assert.match(views, /export const VOICE_NOTE_LONG_RECORDING_MS = 30_000;/u);
   assert.match(views, /return totalMs < VOICE_NOTE_LONG_RECORDING_MS \? VOICE_NOTE_SHORT_SEEK_STEP_MS : VOICE_NOTE_LONG_SEEK_STEP_MS;/u);
   // The native gate runs in Mobile CI; the proof build is reachable only by its guarded selector.
-  assert.equal(JSON.parse(read('package.json')).scripts['prebuild:voice-note:mobile'], 'npm run prebuild:verify-voice-note --workspace @qandeel/mobile');
+  assert.equal(JSON.parse(read('package.json')).scripts['prebuild:voice-note:mobile'], 'npm run prebuild:verify-voice-note --workspace @andeel/mobile');
   assert.ok(read('.github/workflows/mobile-ci.yml').includes('npm run prebuild:voice-note:mobile'));
   assert.match(read('apps/mobile/scripts/select-s803-proof-entry.mjs'), /S803_DEVICE_PROOF/u);
   const proof = read('.github/workflows/s8b-03-ios-proof.yml');

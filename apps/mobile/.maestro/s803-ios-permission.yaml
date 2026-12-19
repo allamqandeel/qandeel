@@ -4,7 +4,7 @@
 # on screen (`PORT …`). iOS's own alert carries C-12 (NSMicrophoneUsageDescription, English: the simulator's language);
 # «Don't Allow» ends the capture PERMISSION_DENIED with nothing prepared and nothing recorded.
 # Driven by scripts/s8b-03/run-s803-ios-proof.sh, which passes PREFIX.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 # Maestro grants every permission at launch by default; this leg needs the REAL never-asked state.
 - launchApp:

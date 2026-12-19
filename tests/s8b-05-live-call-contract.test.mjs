@@ -85,7 +85,7 @@ test('protocol v1 is frozen identically in its document and its code', () => {
   assert.deepEqual(frozen.serverMessages, ['STATE', 'TURN_COMMITTED', 'REPLY_AUDIO', 'REPLY_END', 'REFUSED', 'CALL_ENDING', 'ACK'],
     'the server messages the contract froze (05-CP1 Scope C)');
   assert.match(doc, /^\*\*Status:\*\* FROZEN by S8B-05 CP1/mu);
-  assert.match(code, /docs\/voice\/QANDEEL_LIVE_CALL_PROTOCOL_v1\.md/u, 'the code names its document');
+  assert.match(code, /docs\/voice\/ANDEEL_LIVE_CALL_PROTOCOL_v1\.md/u, 'the code names its document');
 });
 
 // RE-ANCHORED by S8B-05 CP2 (was: CP2 - CP4 refused and never sent). PLAYOUT is applied (ACTIVE only, the highest mark,
@@ -628,7 +628,7 @@ test('every proof that seals call recordings removes its fixtures\' erasure queu
 // drain and the resume, F-01. Statically: 0192 is forward-only, one transaction, opens no gate and grants no client role;
 // its verifier and the CP4 synthetic proof run in CI after CP3's, and the proof reaches no provider; F-01's files stay NOT
 // INSTALLED in the repository (the proof plays a generated tone from a temporary directory); the call turn engine logs
-// nothing and writes F-01 to the QANDEEL track only when heard; M2 joins the CP3 matrix, measured and reported.
+// nothing and writes F-01 to the ANDEEL track only when heard; M2 joins the CP3 matrix, measured and reported.
 const M0192 = 'database/migrations/0192_s8b_05_live_call_barge_in_text_turn_v1.sql';
 const CP4_PROOF = 'apps/api/scripts/s8b-05-cp4-live-call-closure-proof.ts';
 

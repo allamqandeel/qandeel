@@ -63,7 +63,7 @@ import { createHarnessMirror, removeHarnessMirror } from './harness-temp-dir.mjs
 const rootPath = fileURLToPath(new URL('../', import.meta.url));
 const SELF = 'connected-worlds-i03-authority-closure-contract.test.mjs';
 /** Set in the child runs of the forward-safety probe, so the probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I03_CLOSURE_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I03_CLOSURE_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -158,7 +158,7 @@ test('the seven I-03 layers exist as separate namespaces, and each one depends o
   assert.ok(code[LAYERS.G_READINESS].includes("import { SharedSourceDisclosureGateService } from './shared-source-disclosure-gate.service';"));
   // No competing digest or fingerprint semantics were invented anywhere in G.
   for (const name of G_PRODUCTION) {
-    assert.doesNotMatch(code[name], /QANDEEL_CWV2_SHARED_EFFECTIVE_CONTEXT|QANDEEL_CWV2_SHARED_DELIVERY_AUTHORITY|QANDEEL_CWV2_SHARED_HUMAN_AUDIENCE|QANDEEL_CWV2_SHARED_PRE_MODEL/u,
+    assert.doesNotMatch(code[name], /ANDEEL_CWV2_SHARED_EFFECTIVE_CONTEXT|ANDEEL_CWV2_SHARED_DELIVERY_AUTHORITY|ANDEEL_CWV2_SHARED_HUMAN_AUDIENCE|ANDEEL_CWV2_SHARED_PRE_MODEL/u,
       `${name} does not re-declare a predecessor's fingerprint version`);
   }
 });
@@ -365,10 +365,10 @@ test('every merged predecessor source and Connected Worlds migration I-03G was r
   for (const [path, blob] of [
     ['../apps/api/src/connected-worlds/kernel/authority.types.ts', '1dd6f0e49aa64685b4650a72872c01fceebd517e'],
     ['../apps/api/src/connected-worlds/kernel/material.types.ts', '86b89d87965763405ac79086bae99655eb8d110d'],
-    ['../apps/api/src/connected-worlds/kernel/principal.types.ts', '654633ad8b7181c5636d2dd4041bdeb6ec1d3892'],
+    ['../apps/api/src/connected-worlds/kernel/principal.types.ts', '415cf9513af64ad3ebbe346068b2f2524adccd57'],
     ['../apps/api/src/connected-worlds/kernel/shared-world.types.ts', '7f65364091a0896ee229add95baad941ad656cbc'],
     ['../apps/api/src/connected-worlds/kernel/world-invariants.ts', 'bd000e20700253dbba5684e2bb745ff3872470f7'],
-    ['../apps/api/src/connected-worlds/kernel/world.types.ts', '597c0e8b736300c911fc542a38bf9c99e308c9cc'],
+    ['../apps/api/src/connected-worlds/kernel/world.types.ts', 'e6f728598107741c8872327676ece27285f7b9cc'],
     ['../apps/api/src/connected-worlds/authority/standing-context-authority.types.ts', '7b6478480a5490ae52bae2316c2c0aa51a679cf5'],
     ['../apps/api/src/connected-worlds/authority/standing-context-authority.ts', 'f08a3349994a6273ee9f4be4f6fa91bf50d0bc97'],
     ['../apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.ts', 'f72b2665e543c5259a9a682c53c721653c9779b7'],
@@ -443,7 +443,7 @@ const MIRRORED = ['apps/api/src', 'apps/mobile/src', 'database/migrations', '.gi
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i03-closure-');
+  const mirror = createHarnessMirror('andeel-i03-closure-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

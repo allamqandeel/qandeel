@@ -280,7 +280,7 @@ export interface IntegrationSessionRuntime {
    */
   readonly currentWorld: CurrentPersonalWorldController;
   /**
-   * W1B-01: the account's first use for THIS identity — the Name QANDEEL addresses the reader by, the
+   * W1B-01: the account's first use for THIS identity — the Name ANDEEL addresses the reader by, the
    * one-time Welcome and which Conversation opening is owed — on the T-12P account transport bound to
    * this identity. It holds no identity of its own and is retired with the generation.
    */
@@ -301,7 +301,7 @@ export interface IntegrationSessionRuntime {
    */
   readonly privacy: PrivacyDataController;
   /**
-   * W3-MEGA-U: the reader's QANDEEL Understanding, for THIS identity, on the T-12P Understanding transport bound to it.
+   * W3-MEGA-U: the reader's ANDEEL Understanding, for THIS identity, on the T-12P Understanding transport bound to it.
    * The Understanding depth reads it when shown; it is retired with the generation.
    */
   readonly understanding: UnderstandingController;
@@ -316,7 +316,7 @@ export interface IntegrationSessionRuntime {
    */
   readonly interactionPreferences: InteractionPreferencesController;
   /**
-   * RECOVERY-01 Task 9: what QANDEEL's replies prepared, for THIS identity, on the transport bound to it — opened or set
+   * RECOVERY-01 Task 9: what ANDEEL's replies prepared, for THIS identity, on the transport bound to it — opened or set
    * aside only by the reader. Absent (or null): no prepared action is offered.
    */
   readonly replyActions?: ReplyActionApiClient | null;
@@ -427,11 +427,11 @@ export interface IntegrationSessionRuntime {
   /** S4-04 — the per-World Shared mute rows of Notifications & Activity, read when that page is shown; retired with the generation. */
   readonly sharedAlerts: SharedAlertsController;
   /**
-   * S4-04 — a Shared World link (`qandeel://shared/world/<id>`) waiting for the Shared entry authority (app-level, like a
+   * S4-04 — a Shared World link (`andeel://shared/world/<id>`) waiting for the Shared entry authority (app-level, like a
    * notification tap; never per identity, never held across accounts).
    */
   readonly sharedLinks: SharedLinkInbox;
-  /** S5-01 — the Public World area's ONE entry controller (the Global Switcher and the `qandeel://public` link alike). */
+  /** S5-01 — the Public World area's ONE entry controller (the Global Switcher and the `andeel://public` link alike). */
   readonly publicWorld: PublicWorldController;
   /** S5-01 — the reader's Public display choice (Account & Identity). */
   readonly publicDisplay: PublicDisplayController;
@@ -469,7 +469,7 @@ export interface IntegrationRuntime {
   readonly auth: MobileAuthAuthority;
   /**
    * W1B-01: the one signed-out account question — may a Login ID still be chosen. A boolean from the
-   * QANDEEL API, carrying no credential; it is how Create account can say a Login ID is unavailable.
+   * ANDEEL API, carrying no credential; it is how Create account can say a Login ID is unavailable.
    */
   readonly loginIds: LoginIdAvailabilityClient;
   /**
@@ -518,7 +518,7 @@ export interface IntegrationRuntimeOptions extends MobileRuntimeEntryOptions {
   /** A3-02 — the device's notification system. Production: `expo-notifications`; tests and proofs: their own. */
   readonly pushPlatform?: PushPlatformPort;
   readonly pushDeviceStore?: PushDeviceStore;
-  /** S4-04 — where QANDEEL links arrive from. Production: React Native `Linking`; tests and proofs: their own. */
+  /** S4-04 — where ANDEEL links arrive from. Production: React Native `Linking`; tests and proofs: their own. */
   readonly sharedLinks?: SharedLinkSource;
   /** S8B-03 — the device's Voice Note parts. Production: the drafts store, `expo-audio` and the screen hold; tests: their own. */
   readonly voiceNoteDevice?: VoiceNoteDevice;
@@ -567,7 +567,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
   // signed in; it is executed through the Shared entry authority, never trusted.
   const sharedLinkSource: SharedLinkSource = options.sharedLinks ?? createLinkingSharedLinkSource();
   const sharedLinks = createSharedLinkInbox();
-  // S5-01 — the Public World root link (`qandeel://public`, exactly) arrives through the same source and is held the same way.
+  // S5-01 — the Public World root link (`andeel://public`, exactly) arrives through the same source and is held the same way.
   const publicLinks = createPublicLinkInbox();
   const takeLink = (url: unknown) => {
     const worldId = sharedWorldOfLink(url);

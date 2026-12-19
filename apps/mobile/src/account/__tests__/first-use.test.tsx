@@ -52,12 +52,12 @@ describe('first use — the gate before the reader’s world', () => {
       await flush();
     });
     const [greeting, definition, start] = firstUseCopy('ar').welcome('منى');
-    expect(view.getByTestId('qandeel-first-use-greeting').props.children).toBe(greeting);
+    expect(view.getByTestId('andeel-first-use-greeting').props.children).toBe(greeting);
     expect(greeting).toBe(`أهلًا يا ${FSI}منى${PDI}.`);
-    expect(view.getByTestId('qandeel-first-use-definition').props.children).toBe(definition);
-    expect(view.getByTestId('qandeel-first-use-start').props.accessibilityLabel).toBe(start);
+    expect(view.getByTestId('andeel-first-use-definition').props.children).toBe(definition);
+    expect(view.getByTestId('andeel-first-use-start').props.accessibilityLabel).toBe(start);
     expect(view.queryByTestId('world')).toBeNull();
-    await fireEvent.press(view.getByTestId('qandeel-first-use-start'));
+    await fireEvent.press(view.getByTestId('andeel-first-use-start'));
     expect(view.getByTestId('world')).toBeTruthy();
     expect(completions()).toBe(1);
     await view.unmount();
@@ -111,7 +111,7 @@ describe('first use — the gate before the reader’s world', () => {
       ticks[ticks.length - 1]();
       await flush();
     });
-    expect(view.getByTestId('qandeel-first-use-greeting').props.children).toBe(firstUseCopy('ar').welcome('منى')[0]);
+    expect(view.getByTestId('andeel-first-use-greeting').props.children).toBe(firstUseCopy('ar').welcome('منى')[0]);
     expect(view.queryByTestId('world')).toBeNull();
     await view.unmount();
   });
@@ -149,17 +149,17 @@ describe('the openings', () => {
     account.start();
     await flush();
     const { view, transport } = await conversationWith(account, 'ar', []);
-    expect(view.queryByTestId('qandeel-first-conversation-opening')).toBeNull();
+    expect(view.queryByTestId('andeel-first-conversation-opening')).toBeNull();
     await act(async () => {
       transport.answerRead(page([]));
       await flush();
     });
-    const opening = view.getByTestId('qandeel-first-conversation-opening');
+    const opening = view.getByTestId('andeel-first-conversation-opening');
     const lines = firstUseCopy('ar').firstOpening('منى');
     expect(opening.props.accessibilityLabel).toBe(conversationCopy('ar').replyTurnName(lines.join(' ')));
     expect(tree(view)).toContain(lines[1]);
-    expect(view.queryByTestId('qandeel-conversation-opener')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-input')).toBeTruthy();
+    expect(view.queryByTestId('andeel-conversation-opener')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-input')).toBeTruthy();
     await view.unmount();
   });
 
@@ -172,8 +172,8 @@ describe('the openings', () => {
       transport.answerRead(page([]));
       await flush();
     });
-    expect(view.getByTestId('qandeel-conversation-opener').props.accessibilityLabel).toBe(`ANDEEL: Hi ${FSI}Mona${PDI} ... I'm here, ready when you are ... let's begin`);
-    expect(view.queryByTestId('qandeel-first-conversation-opening')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-opener').props.accessibilityLabel).toBe(`ANDEEL: Hi ${FSI}Mona${PDI} ... I'm here, ready when you are ... let's begin`);
+    expect(view.queryByTestId('andeel-first-conversation-opening')).toBeNull();
     await view.unmount();
   });
 
@@ -186,8 +186,8 @@ describe('the openings', () => {
       transport.answerRead(page([exchange('fixture: hello', { reply: 'fixture: hi' })]));
       await flush();
     });
-    expect(view.queryByTestId('qandeel-first-conversation-opening')).toBeNull();
-    expect(view.queryByTestId('qandeel-conversation-opener')).toBeNull();
+    expect(view.queryByTestId('andeel-first-conversation-opening')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-opener')).toBeNull();
     await view.unmount();
   });
 
@@ -200,8 +200,8 @@ describe('the openings', () => {
       transport.answerRead(page([]));
       await flush();
     });
-    expect(view.queryByTestId('qandeel-first-conversation-opening')).toBeNull();
-    expect(view.queryByTestId('qandeel-conversation-opener')).toBeNull();
+    expect(view.queryByTestId('andeel-first-conversation-opening')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-opener')).toBeNull();
     await view.unmount();
   });
 });

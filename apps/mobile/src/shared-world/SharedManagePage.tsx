@@ -18,7 +18,7 @@
  *   - leaving (a human exit right: never behind the governance capability) and ending the World, each behind a calm
  *     confirmation that states the consequence BEFORE the act.
  *
- *   - RECOVERY-01 Task 9 v1.1 (D-T9-1): a name and purpose QANDEEL suggested privately to THIS reader and kept with the
+ *   - RECOVERY-01 Task 9 v1.1 (D-T9-1): a name and purpose ANDEEL suggested privately to THIS reader and kept with the
  *     invitation that produced this World — offered here, to the reader only, as a settings proposal prefilled for them
  *     to review, edit and send (or set aside). It is never sent by itself and no other member sees it until proposed.
  *
@@ -152,11 +152,11 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
 
   if (data === null) {
     return manage.status === 'UNAVAILABLE' ? (
-      <View testID="qandeel-shared-manage-unavailable" style={{ padding: ROW_START, rowGap: 8 }}>
+      <View testID="andeel-shared-manage-unavailable" style={{ padding: ROW_START, rowGap: 8 }}>
         <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.actionUnavailable}</Text>
-        <Action label={copy.retry} onPress={() => controller.refreshManage()} palette={palette} language={language} testID="qandeel-shared-manage-retry" />
+        <Action label={copy.retry} onPress={() => controller.refreshManage()} palette={palette} language={language} testID="andeel-shared-manage-retry" />
       </View>
-    ) : <View testID="qandeel-shared-manage-loading" accessibilityState={{ busy: true }} style={{ padding: ROW_START }} />;
+    ) : <View testID="andeel-shared-manage-loading" accessibilityState={{ busy: true }} style={{ padding: ROW_START }} />;
   }
 
   const busy = manage.busy !== null;
@@ -168,26 +168,26 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
       : proposal.kind === 'ADD' ? copy.proposalAdd : proposal.kind === 'REJOIN' ? copy.proposalRejoin : copy.proposalEnd);
 
   return (
-    <View testID="qandeel-shared-manage" style={{ paddingBottom: bottomInset + 16 }}>
-      <View testID="qandeel-shared-manage-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+    <View testID="andeel-shared-manage" style={{ paddingBottom: bottomInset + 16 }}>
+      <View testID="andeel-shared-manage-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
         {said === null ? null : <Text style={{ ...typeStyle('supporting'), color: manage.notice === 'STALE' || manage.notice === 'REFUSED' || manage.notice === 'UNAVAILABLE' || manage.notice === 'INVALID_SHARED_ID' ? palette.error : palette.secondary, paddingTop: 10, writingDirection: writing }}>{said}</Text>}
       </View>
       {governance ? null : (
-        <Text testID="qandeel-shared-governance-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 12, writingDirection: writing }}>
+        <Text testID="andeel-shared-governance-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 12, writingDirection: writing }}>
           {copy.governanceNotOpen}
         </Text>
       )}
       {history ? null : (
-        <Text testID="qandeel-shared-history-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 6, writingDirection: writing }}>
+        <Text testID="andeel-shared-history-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 6, writingDirection: writing }}>
           {copy.historyNotOpen}
         </Text>
       )}
 
       {/* «إعدادات العالم» / World Settings — the committed values; a change is a unanimous proposal. */}
       <Heading text={copy.worldSettings} palette={palette} language={language} />
-      <View testID="qandeel-shared-settings" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, rowGap: 6 }}>
+      <View testID="andeel-shared-settings" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, rowGap: 6 }}>
         {([[copy.nameLabel, data.settings.name, 'name'], [copy.descriptionLabel, data.settings.description, 'description'], [copy.topicLabel, data.settings.topic, 'topic']] as const).map(([term, text, key]) => (
-          <View key={key} testID={`qandeel-shared-setting-${key}`} accessible accessibilityLabel={`${term}: ${value(text)}`} accessibilityLanguage={language} style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
+          <View key={key} testID={`andeel-shared-setting-${key}`} accessible accessibilityLabel={`${term}: ${value(text)}`} accessibilityLanguage={language} style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{term}</Text>
             <Text style={{ ...typeStyle('body'), color: text === null ? palette.tertiary : palette.primary, writingDirection: writing }}>{value(text)}</Text>
           </View>
@@ -195,17 +195,17 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
       </View>
       {governance && panel?.kind !== 'SETTINGS' ? (
         <View style={{ paddingStart: ROW_START - 16, paddingTop: 6 }}>
-          <Action label={copy.proposeChange} onPress={() => open({ kind: 'SETTINGS' }, 'settings')} palette={palette} language={language} testID="qandeel-shared-propose-settings" rowRef={rowRef('settings')} />
+          <Action label={copy.proposeChange} onPress={() => open({ kind: 'SETTINGS' }, 'settings')} palette={palette} language={language} testID="andeel-shared-propose-settings" rowRef={rowRef('settings')} />
         </View>
       ) : null}
       {governance && ready !== null && panel?.kind !== 'SETTINGS' ? (
-        <View testID="qandeel-shared-prepared-ready" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, rowGap: 6 }}>
+        <View testID="andeel-shared-prepared-ready" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, rowGap: 6 }}>
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.preparedReady}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 6, marginStart: -16 }}>
             <Action label={words.reviewSuggestion} emphasis onPress={() => open({ kind: 'SETTINGS', prepared: ready }, 'settings')} palette={palette} language={language}
-              testID="qandeel-shared-prepared-review" rowRef={rowRef('prepared')} />
+              testID="andeel-shared-prepared-review" rowRef={rowRef('prepared')} />
             <Action label={words.dismiss} onPress={() => void preparedWorlds?.settle(ready.sourceTurnId, 'DISMISSED')} palette={palette} language={language}
-              testID="qandeel-shared-prepared-dismiss" />
+              testID="andeel-shared-prepared-dismiss" />
           </View>
         </View>
       ) : null}
@@ -225,7 +225,7 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
       {/* Adding a member, or bringing a former one back, by the person's CURRENT Shared ID. */}
       {governance && panel?.kind !== 'ADD' ? (
         <View style={{ paddingStart: ROW_START - 16, paddingTop: 10 }}>
-          <Action label={copy.addMember} onPress={() => open({ kind: 'ADD' }, 'add')} palette={palette} language={language} testID="qandeel-shared-add-member" rowRef={rowRef('add')} />
+          <Action label={copy.addMember} onPress={() => open({ kind: 'ADD' }, 'add')} palette={palette} language={language} testID="andeel-shared-add-member" rowRef={rowRef('add')} />
         </View>
       ) : null}
       {governance && panel?.kind === 'ADD' ? (
@@ -238,15 +238,15 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
 
       {/* The proposals that wait on THIS reader. */}
       {data.proposals.length > 0 ? (
-        <View testID="qandeel-shared-proposals">
+        <View testID="andeel-shared-proposals">
           <Heading text={copy.proposalsHeading} palette={palette} language={language} />
           {data.proposals.map((proposal) => (
-            <View key={proposal.proposalId} testID={`qandeel-shared-proposal-${proposal.kind.toLowerCase()}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 6 }}>
+            <View key={proposal.proposalId} testID={`andeel-shared-proposal-${proposal.kind.toLowerCase()}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 6 }}>
               <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{proposalTitle(proposal)}</Text>
-              <Text testID="qandeel-shared-proposal-proposer" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>
+              <Text testID="andeel-shared-proposal-proposer" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>
                 {proposal.proposer.self ? copy.proposedBySelf : fill(copy.proposedBy, proposal.proposer.name ?? copy.someone)}
               </Text>
-              <Text testID="qandeel-shared-proposal-progress" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>
+              <Text testID="andeel-shared-proposal-progress" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>
                 {fillTwo(copy.progress, String(proposal.progress.approved), String(proposal.progress.required))}
               </Text>
               {proposal.settings === null ? null : (
@@ -257,10 +257,10 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
                 </View>
               )}
               {proposal.approvedBySelf ? (
-                <Text testID="qandeel-shared-proposal-approved" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{copy.approvedWaiting}</Text>
+                <Text testID="andeel-shared-proposal-approved" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{copy.approvedWaiting}</Text>
               ) : governance ? (
                 <Action label={copy.approve} emphasis busy={manage.busy === `approve|${proposal.proposalId}`} onPress={() => void controller.approve(proposal.proposalId)}
-                  palette={palette} language={language} testID="qandeel-shared-approve" />
+                  palette={palette} language={language} testID="andeel-shared-approve" />
               ) : null}
             </View>
           ))}
@@ -269,10 +269,10 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
 
       {/* The requests to share the reader's OWN earlier words with one member. */}
       {data.historyRequests.length > 0 ? (
-        <View testID="qandeel-shared-share-requests">
+        <View testID="andeel-shared-share-requests">
           <Heading text={copy.shareRequestsHeading} palette={palette} language={language} />
           {data.historyRequests.map((request) => (
-            <View key={request.packageId} testID="qandeel-shared-share-request" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 6 }}>
+            <View key={request.packageId} testID="andeel-shared-share-request" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 6 }}>
               <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{fill(copy.shareRequest, request.granteeName ?? copy.someone)}</Text>
               {request.items.map((item) => (
                 <Text key={item.materialId} style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{item.text}</Text>
@@ -281,7 +281,7 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
                 <Text style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{copy.approvedWaiting}</Text>
               ) : history ? (
                 <Action label={copy.approve} emphasis busy={manage.busy === `shareApprove|${request.packageId}`} onPress={() => void controller.approveHistoryShare(request.packageId)}
-                  palette={palette} language={language} testID="qandeel-shared-share-approve" />
+                  palette={palette} language={language} testID="andeel-shared-share-approve" />
               ) : null}
             </View>
           ))}
@@ -296,22 +296,22 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
 
       {/* The current members: removal and sharing earlier messages are proposals about one exact member. */}
       <Heading text={copy.membersHeading} palette={palette} language={language} />
-      <View testID="qandeel-shared-manage-members">
+      <View testID="andeel-shared-manage-members">
         {data.members.map((member, index) => {
           const name = member.self ? copy.you : member.name ?? copy.someone;
           return (
-            <View key={member.handle} testID={`qandeel-shared-manage-member-${index}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 4 }}>
+            <View key={member.handle} testID={`andeel-shared-manage-member-${index}`} style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 4 }}>
               <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{name}</Text>
               {member.self ? null : (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 4, marginStart: -16 }}>
                   {governance ? <Action label={copy.proposeRemoval} onPress={() => open({ kind: 'REMOVE', member }, `remove-${member.handle}`)} palette={palette} language={language}
-                    testID={`qandeel-shared-propose-removal-${index}`} rowRef={rowRef(`remove-${member.handle}`)} /> : null}
+                    testID={`andeel-shared-propose-removal-${index}`} rowRef={rowRef(`remove-${member.handle}`)} /> : null}
                   {history ? <Action label={fill(copy.shareWith, name)} onPress={() => { open({ kind: 'SHARE', member }, `share-${member.handle}`); controller.loadHistoryCandidates(member.handle); }}
-                    palette={palette} language={language} testID={`qandeel-shared-share-with-${index}`} rowRef={rowRef(`share-${member.handle}`)} /> : null}
+                    palette={palette} language={language} testID={`andeel-shared-share-with-${index}`} rowRef={rowRef(`share-${member.handle}`)} /> : null}
                 </View>
               )}
               {panel?.kind === 'REMOVE' && panel.member.handle === member.handle ? (
-                <Confirm explain={fill(copy.removeExplain, name)} confirm={copy.confirmRemoval} cancel={copy.cancel} busy={busy} palette={palette} language={language} testID="qandeel-shared-removal-confirm"
+                <Confirm explain={fill(copy.removeExplain, name)} confirm={copy.confirmRemoval} cancel={copy.cancel} busy={busy} palette={palette} language={language} testID="andeel-shared-removal-confirm"
                   onCancel={close} onConfirm={async () => { const result = await controller.proposeRemoval(member.handle); if (result !== 'UNAVAILABLE') close(); }} />
               ) : null}
               {panel?.kind === 'SHARE' && panel.member.handle === member.handle ? (
@@ -326,16 +326,16 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
       <View style={{ paddingStart: ROW_START - 16, paddingTop: 22, rowGap: 6 }}>
         {panel?.kind === 'LEAVE' ? (
           <View style={{ paddingStart: 16 }}>
-            <Confirm explain={copy.leaveExplain} confirm={copy.leaveConfirm} cancel={copy.cancel} busy={busy} palette={palette} language={language} testID="qandeel-shared-leave-confirm"
+            <Confirm explain={copy.leaveExplain} confirm={copy.leaveConfirm} cancel={copy.cancel} busy={busy} palette={palette} language={language} testID="andeel-shared-leave-confirm"
               onCancel={close} onConfirm={async () => { const result = await controller.leaveWorld(); if (result !== null && result !== 'LEFT') close(); }} />
           </View>
-        ) : <Action label={copy.leave} onPress={() => open({ kind: 'LEAVE' }, 'leave')} palette={palette} language={language} testID="qandeel-shared-leave" rowRef={rowRef('leave')} />}
+        ) : <Action label={copy.leave} onPress={() => open({ kind: 'LEAVE' }, 'leave')} palette={palette} language={language} testID="andeel-shared-leave" rowRef={rowRef('leave')} />}
         {governance ? (panel?.kind === 'END' ? (
           <View style={{ paddingStart: 16 }}>
-            <Confirm explain={copy.endExplain} confirm={copy.endConfirm} cancel={copy.cancel} busy={busy} palette={palette} language={language} testID="qandeel-shared-end-confirm"
+            <Confirm explain={copy.endExplain} confirm={copy.endConfirm} cancel={copy.cancel} busy={busy} palette={palette} language={language} testID="andeel-shared-end-confirm"
               onCancel={close} onConfirm={async () => { const result = await controller.proposeEnd(); if (result !== 'UNAVAILABLE') close(); }} />
           </View>
-        ) : <Action label={copy.endWorld} onPress={() => open({ kind: 'END' }, 'end')} palette={palette} language={language} testID="qandeel-shared-end" rowRef={rowRef('end')} />) : null}
+        ) : <Action label={copy.endWorld} onPress={() => open({ kind: 'END' }, 'end')} palette={palette} language={language} testID="andeel-shared-end" rowRef={rowRef('end')} />) : null}
       </View>
     </View>
   );
@@ -394,7 +394,7 @@ function SettingsForm({ copy, language, palette, current, busy, onCancel, onSend
   const field = (key: 'name' | 'description' | 'topic', label: string, text: string, set: (value: string) => void, multiline = false) => (
     <View key={key} style={{ rowGap: 4 }}>
       <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{label}</Text>
-      <TextInput testID={`qandeel-shared-settings-${key}`} value={text} onChangeText={set} editable={!busy} maxLength={BOUNDS[key]} multiline={multiline}
+      <TextInput testID={`andeel-shared-settings-${key}`} value={text} onChangeText={set} editable={!busy} maxLength={BOUNDS[key]} multiline={multiline}
         accessibilityLabel={label} accessibilityLanguage={language} placeholder={copy.notSet} placeholderTextColor={palette.tertiary}
         onFocus={() => setFocused(key)} onBlur={() => setFocused(null)} selectionColor={palette.primary} cursorColor={palette.primary}
         style={{
@@ -405,18 +405,18 @@ function SettingsForm({ copy, language, palette, current, busy, onCancel, onSend
     </View>
   );
   return (
-    <View testID="qandeel-shared-settings-form" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, rowGap: 10 }}>
+    <View testID="andeel-shared-settings-form" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, rowGap: 10 }}>
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.proposeSettingsExplain}</Text>
       {field('name', copy.nameLabel, name, setName)}
       {field('description', copy.descriptionLabel, description, setDescription, true)}
       {field('topic', copy.topicLabel, topic, setTopic)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 8 }}>
         <Control palette={palette} language={language} accessibilityLabel={copy.cancel} accessibilityState={{ disabled: busy }} onPress={() => { if (!busy) onCancel(); }}
-          testID="qandeel-shared-settings-cancel" style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
+          testID="andeel-shared-settings-cancel" style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
         </Control>
         <Control palette={palette} language={language} accessibilityLabel={copy.sendProposal} accessibilityState={{ busy, disabled: busy }}
-          onPress={() => { if (!busy) void onSend({ name, description, topic }); }} testID="qandeel-shared-settings-send"
+          onPress={() => { if (!busy) void onSend({ name, description, topic }); }} testID="andeel-shared-settings-send"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: palette.field, opacity: busy ? BUSY_OPACITY : 1 }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.sendProposal}</Text>
         </Control>
@@ -442,11 +442,11 @@ function AddMemberForm({ copy, language, palette, busy, onCancel, onSend }: {
   const [focused, setFocused] = useState(false);
   const ready = sharedId.trim().length > 0;
   return (
-    <View testID="qandeel-shared-add-member-form" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, rowGap: 10 }}>
+    <View testID="andeel-shared-add-member-form" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, rowGap: 10 }}>
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.addMemberExplain}</Text>
       <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.inviteFieldLabel}</Text>
       {/* The Shared ID is a Latin pattern: typed and read left to right in both languages (W3-PDG-01 §4). */}
-      <TextInput testID="qandeel-shared-add-member-id" value={sharedId} onChangeText={setSharedId} editable={!busy} maxLength={32}
+      <TextInput testID="andeel-shared-add-member-id" value={sharedId} onChangeText={setSharedId} editable={!busy} maxLength={32}
         autoCapitalize="characters" autoCorrect={false} autoComplete="off" accessibilityLabel={copy.inviteFieldLabel} accessibilityLanguage={language}
         placeholder={copy.inviteHint} placeholderTextColor={palette.tertiary} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         selectionColor={palette.primary} cursorColor={palette.primary}
@@ -457,11 +457,11 @@ function AddMemberForm({ copy, language, palette, busy, onCancel, onSend }: {
         }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 8 }}>
         <Control palette={palette} language={language} accessibilityLabel={copy.cancel} accessibilityState={{ disabled: busy }} onPress={() => { if (!busy) onCancel(); }}
-          testID="qandeel-shared-add-member-cancel" style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
+          testID="andeel-shared-add-member-cancel" style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
         </Control>
         <Control palette={palette} language={language} accessibilityLabel={copy.sendRequest} accessibilityState={{ busy, disabled: busy || !ready }}
-          onPress={() => { if (!busy && ready) void onSend(sharedId); }} testID="qandeel-shared-add-member-send"
+          onPress={() => { if (!busy && ready) void onSend(sharedId); }} testID="andeel-shared-add-member-send"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: palette.field, opacity: busy || !ready ? BUSY_OPACITY : 1 }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.sendRequest}</Text>
         </Control>
@@ -494,19 +494,19 @@ function SharePanel({ controller, copy, language, palette, memberName, memberHan
     : held.length >= SHARED_HISTORY_PACKAGE_MAX ? held : [...held, materialId]));
   const preview = (candidates?.list ?? []).filter((c) => chosen.includes(c.materialId));
   return (
-    <View testID="qandeel-shared-share-panel" style={{ rowGap: 8, paddingTop: 6 }}>
+    <View testID="andeel-shared-share-panel" style={{ rowGap: 8, paddingTop: 6 }}>
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.shareExplain}</Text>
       {candidates === null || candidates.status === 'LOADING' ? <View accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} /> : null}
       {candidates?.status === 'UNAVAILABLE' ? <Text style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>{copy.actionUnavailable}</Text> : null}
       {candidates?.status === 'READY' && candidates.list.length === 0 ? (
-        <Text testID="qandeel-shared-share-none" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{fill(copy.noCandidates, memberName)}</Text>
+        <Text testID="andeel-shared-share-none" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{fill(copy.noCandidates, memberName)}</Text>
       ) : null}
       {candidates?.status === 'READY' ? candidates.list.map((candidate) => {
         const checked = chosen.includes(candidate.materialId);
         const author = candidate.self ? copy.you : candidate.authorName ?? copy.someone;
         return (
           <Control key={candidate.materialId} palette={palette} language={language} accessibilityRole="togglebutton" accessibilityState={{ checked, disabled: busy }}
-            accessibilityLabel={`${author}: ${candidate.text}`} onPress={() => { if (!busy) toggle(candidate.materialId); }} testID="qandeel-shared-share-candidate"
+            accessibilityLabel={`${author}: ${candidate.text}`} onPress={() => { if (!busy) toggle(candidate.materialId); }} testID="andeel-shared-share-candidate"
             style={{ minHeight: MIN_TARGET, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: palette.markerThickness, borderColor: checked ? palette.selectedInk : palette.field }}>
             <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{author}</Text>
             <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{candidate.text}</Text>
@@ -515,26 +515,26 @@ function SharePanel({ controller, copy, language, palette, memberName, memberHan
       }) : null}
       {candidates?.status === 'READY' && candidates.hasOlder ? (
         <Control palette={palette} language={language} accessibilityLabel={copy.olderMessages} accessibilityState={{ busy: candidates.loadingOlder, disabled: candidates.loadingOlder }}
-          onPress={() => { if (!candidates.loadingOlder) controller.loadOlderHistoryCandidates(); }} testID="qandeel-shared-share-older"
+          onPress={() => { if (!candidates.loadingOlder) controller.loadOlderHistoryCandidates(); }} testID="andeel-shared-share-older"
           style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.olderMessages}</Text>
         </Control>
       ) : null}
       {preview.length > 0 ? (
-        <View testID="qandeel-shared-share-preview" style={{ rowGap: 4, paddingTop: 4 }}>
+        <View testID="andeel-shared-share-preview" style={{ rowGap: 4, paddingTop: 4 }}>
           <Text accessibilityRole="header" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{fill(copy.previewHeading, memberName)}</Text>
           {preview.map((item) => <Text key={item.materialId} style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{item.text}</Text>)}
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
         <Control palette={palette} language={language} accessibilityLabel={copy.cancel} accessibilityState={{ disabled: busy }} onPress={() => { if (!busy) onClose(); }}
-          testID="qandeel-shared-share-cancel" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
+          testID="andeel-shared-share-cancel" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
         </Control>
         {preview.length > 0 ? (
           <Control palette={palette} language={language} accessibilityLabel={copy.proposeShare} accessibilityState={{ busy, disabled: busy }}
             onPress={() => { if (!busy) void controller.proposeHistoryShare(memberHandle, preview.map((p) => p.materialId)).then((result) => { if (result === 'PROPOSED') onClose(); }); }}
-            testID="qandeel-shared-share-propose" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: palette.field, opacity: busy ? BUSY_OPACITY : 1 }}>
+            testID="andeel-shared-share-propose" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: palette.field, opacity: busy ? BUSY_OPACITY : 1 }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.proposeShare}</Text>
           </Control>
         ) : null}

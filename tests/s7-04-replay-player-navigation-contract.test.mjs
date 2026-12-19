@@ -35,7 +35,7 @@
 //     word for word as decided, and the S7-02 / S7-03 approved rows are reused, not rewritten (their files are
 //     byte-identical);
 //   - the proof build is validation-only, and the record stops at the final merge review gate.
-// REPLAY-RECOVERY-01 CONTROLLED RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the
+// REPLAY-RECOVERY-01 CONTROLLED RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the
 // Product Owner's D-01 / D-05 / D-07 / D-10 and architectural clarification, principles 1, 3, 4 and 6): the player's
 // private lifecycle (preview, finalize, reopen) is RETIRED with the step-by-step commands it sent - revoked in the
 // database, removed from the API, and its mobile client `replay-lifecycle-api.ts` deleted. A Replay is made by ONE act (the
@@ -84,7 +84,7 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // and rebuilt; the recordings and exports erased) is the eighth, named
 // by its whole file name. Still not a pattern.
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-5, 2026-12-15; a declared re-anchor): the PO's binding
-// B-5 requirement (the erasure reaches the public and shared Replay copies QANDEEL holds; the re-arm covers REPLAY / PUBLIC
+// B-5 requirement (the erasure reaches the public and shared Replay copies ANDEEL holds; the re-arm covers REPLAY / PUBLIC
 // holds) is migration 0254, the ninth, named by its whole file name. Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
@@ -128,7 +128,7 @@ const FROZEN = [
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): its route comment names the v2 hint's publish state; no code changed. Previous pin: 876cc5df.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five step-by-step routes (drafts, revisions, preview, finalize, reopen) are removed and the one
   // open act (`POST /replay/open`) is added; every read, the guard and G-1 are unchanged. Previous pin: ac7c8c1f.
   ['apps/api/src/replay/replay.controller.ts', '672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3'],
@@ -137,7 +137,7 @@ const FROZEN = [
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c) and the rename retries 55P03 at most three times; nothing else changed. Previous pin: 9d260016.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five retired command wrappers are no longer called; the one open act calls
   // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
   // its v1; every other call is unchanged. Previous pin: b14851bc.
@@ -161,7 +161,7 @@ const FROZEN = [
   // re-anchor): the four G-1 answers decoded exactly (bounded words, no service role), additive only; every existing read, decoder and route is unchanged. Previous pin: fd6f2f85.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment answer carries each World Thread's historical name ({text, source}, decoded exactly, one per Thread or the moment is refused whole) and the hint v2's publish state is decoded strictly; every other read, decoder and route is unchanged. Previous pin: 5dc774a6.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five step-by-step commands are retired and the one open act is decoded strictly (OPENED with its
   // finalized version, or one bounded word); the moments answer carries each moment's analytical state (OWN, HELD,
   // ABSENT); G-1, F-2, the render contracts and every other read are unchanged. Previous pin: fe23127c.
@@ -180,7 +180,7 @@ const FROZEN = [
   // re-anchor): the four G-1 answer types, additive only; every existing read, decoder and route is unchanged. Previous pin: c5854aa5.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the historical name and the v2 hint's types (bounded words), additive only. Previous pin: b6a16a46.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the draft and lifecycle command types are retired and the open act's request and answer types added
   // (bounded words); every read type is unchanged. Previous pin: 94e9240f.
   // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
@@ -193,11 +193,11 @@ const FROZEN = [
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of all 14 S7-03 rows APPROVED word for word; no Arabic changed).
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): one comment marks the S7-03 no-analysis preview row as said by no surface (the preview refusal is
   // retired); every row, word and status is unchanged. Previous pin: 927c24f5.
   ['apps/mobile/src/replay-composite/copy.ts', 'efcf3bc9a5fced99a185ee4b3556caf5ecbcfeceea940bbc31fb4665479f7ae9'],
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the viewpoint's horizon is the version's last position or a later sealed one a moment holds
   // (`replayHorizon`), since a message whose analysis never committed has no position of its own; the store, the
   // depth law and the Replay key are unchanged. Previous pin: 56166095.
@@ -209,7 +209,7 @@ const FROZEN = [
   // S8B-07 CP1-B RE-ANCHOR (2026-11-08, step 6, F-1 third place, r11 `feaad0fb`): `hasOwnReading` is added, and a moment
   // is disclosed when it has its own reading: its text, or its original audio (an audio moment carries no text). The
   // two approved render contracts, the depth law and the viewpoint key are unchanged.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): a moment's analysis is disclosed at `analysisTc` (its own sealed position, OWN, or the sealed one it
   // holds, HELD); an ABSENT moment discloses nothing; still only sealed analysis, never beyond the moment, never
   // outside the version; the render contracts and the depth law are unchanged. Previous pin: cc4b7a4f.
@@ -226,7 +226,7 @@ const FROZEN = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay history decoder states a Reading's `evidenceChange` honestly as null (the frozen Replay wire carries none, and no key is accepted); the moments and scope decoders are unchanged. Previous pin: 06c0ae49.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment decoder carries the historical name to the Replay COSMOS (which already drew `name.text`); the routes are unchanged. Previous pin: cb36df37.
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the moments decoder reads each moment's analytical state (OWN, HELD, ABSENT) and `analysisTc`, a
   // moment may have no position of its own (a version's first and last positions null when none has), and a moment
   // never analysed reads NOT_ANALYZED; the routes and every other decoder are unchanged. Previous pin: 71a89e86.
@@ -300,7 +300,7 @@ const FROZEN = [
   // the keyboard; no Replay surface reads it. Previous: 3f0a0633.
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Personal Reading PEEK shows the Reading statement only when the server disclosed it relied on (evidenceChange NONE), else the approved INTEL-TM-01 line; no Replay surface mounts or reads this composition. Previous pin: 10c4a08c.
-  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when QANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when ANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
   // RE-ANCHORED by MAP-RECOVERY-01 (PO execution authorization 2026-12-02; a declared re-anchor): M2 - the viewpoint's own depth is asked once more when a newer revision drops it, and a Live Focus transition at an unchanged Live Head re-reads the open head; M4 - ONE rename propagation for both Personal modes (every rung of the viewpoint and the inspected read re-read, other positions forgotten, the current world re-read). No Replay surface mounts or reads this composition. Previous pin 5fa7dfde.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-3 - both Personal PEEKs (this conversation's and the current world's) scroll above a spacer the height of an active call's box, so the topic-name row is never under it, and the open name editor stays with the same inspected topic across a live turn (its keyboard closed when it leaves; held as React state, by React's hook rules); no Replay surface mounts or reads this composition. Previous pin 6972af89.
   // RE-ANCHORED by LIVE-KNOWLEDGE-MOTION-01 (the PO's Final Correction & Completion Authorization, D-MOTION-02 APPROVED (LIMITED), 2026-12-03; a declared re-anchor): while «all my topics now» (CURRENT) is shown, the Personal composition attaches followCurrentWorldFreshness, which re-reads it through the existing controller only when the knowledge of the open-head disclosures the ONE cache already holds changed (no polling, no new read type); it detaches on leaving CURRENT. No Replay surface mounts or reads this composition. Previous pin 6762b3d0.
@@ -347,8 +347,8 @@ const shipped = () => {
     pkg: read('package.json'),
     workflow: read('.github/workflows/api-ci.yml'),
     record: readIfPresent(RECORD),
-    state: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-    map: readIfPresent('QANDEEL_PROJECT_MAP.md'),
+    state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+    map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
   };
 };
 
@@ -382,10 +382,10 @@ const DETECTORS = {
     // Product Owner review (2026-10-20): P2's discontinuity keeps its one meaning; an omission is said in words, by the
     // composite's own historical disclosure, and never drawn on the timeline.
     if (/discontinuity|omittedBefore|P2_SPINE/u.test(bar)) out.push('the timeline draws no omission and reuses no P2 discontinuity');
-    if (!/testID="qandeel-replay-gap"/u.test(composite) || !composite.includes('words.gap(entry.count(moment.omittedBefore))')) out.push("an omission is said in the composite's own approved words");
+    if (!/testID="andeel-replay-gap"/u.test(composite) || !composite.includes('words.gap(entry.count(moment.omittedBefore))')) out.push("an omission is said in the composite's own approved words");
     // The controls held in place: only the moment's reading scrolls under them, bounded by T-11's own cap, and only
     // when the player hands controls (an S7-03 consumer is composed exactly as before).
-    if (!/<ScrollView ref=\{reader\} testID="qandeel-replay-moment-reading"/u.test(composite)) out.push('the reading scrolls on its own under the controls');
+    if (!/<ScrollView ref=\{reader\} testID="andeel-replay-moment-reading"/u.test(composite)) out.push('the reading scrolls on its own under the controls');
     if (!composite.includes('reader.current?.scrollTo({ y: 0, animated: false });')) out.push('a different moment is read from its start, with no motion');
     if (!/onLayout=\{controls === null \? undefined : onRect\}/u.test(composite) || !/controls === null \|\| rect === null \? null/u.test(composite)) out.push('nothing is measured without controls');
     if (!/import \{ presentationSurface, recompositionPlan \} from '\.\.\/responsive';/u.test(composite) || !/recompositionPlan\(surface, \{ support: 'CHROME_ONLY' \}\)\.support\.chromePoints/u.test(composite)) out.push("the reading is bounded by T-11's own band cap");
@@ -456,7 +456,7 @@ const DETECTORS = {
     const out = [];
     for (const [name, text] of Object.entries(w.player)) {
       const code = tsCode(text);
-      if (/integration\/runtime|IntegrationRuntime|\.\.\/state'|useQandeelStore|createQandeelStore|createHistoricalProjectionCache|\.ingest\(|commitLiveEdge|conversation-session|ConversationSessionApiClient|setDraft|submitTurn/u.test(code)) {
+      if (/integration\/runtime|IntegrationRuntime|\.\.\/state'|useAndeelStore|createAndeelStore|createHistoricalProjectionCache|\.ingest\(|commitLiveEdge|conversation-session|ConversationSessionApiClient|setDraft|submitTurn/u.test(code)) {
         out.push(`${name}: nothing live enters, and no Replay state leaves`);
       }
       if (/createReplayViewpointStore|viewpoint-store/u.test(code)) out.push(`${name}: the viewpoint is the composite's own (T-13)`);
@@ -614,12 +614,12 @@ const PLANTED = [
   ['a Live terminal on the timeline', 'graphicsViolations', edit('player', 'ReplayTimelineBar.tsx', "import type { ChromeLanguage } from '../orientation-chrome';", "import type { ChromeLanguage } from '../orientation-chrome';\nimport { LiveTerminal } from '../iconography';")],
   ['a motion of the timeline’s own', 'graphicsViolations', edit('player', 'ReplayTimelineBar.tsx', "import { Gesture, GestureDetector } from 'react-native-gesture-handler';", "import { Gesture, GestureDetector } from 'react-native-gesture-handler';\nimport Animated, { withTiming } from 'react-native-reanimated';")],
   ['a clock of the timeline’s own', 'graphicsViolations', edit('player', 'ReplayTimelineBar.tsx', 'const shownMs = Math.round(shown * total);', 'const shownMs = Math.round(shown * total);\n  setInterval(() => undefined, 100);')],
-  ['the live store on the timeline', 'graphicsViolations', edit('player', 'ReplayTimelineBar.tsx', "import type { ChromeLanguage } from '../orientation-chrome';", "import type { ChromeLanguage } from '../orientation-chrome';\nimport { useQandeelStore } from '../state';")],
+  ['the live store on the timeline', 'graphicsViolations', edit('player', 'ReplayTimelineBar.tsx', "import type { ChromeLanguage } from '../orientation-chrome';", "import type { ChromeLanguage } from '../orientation-chrome';\nimport { useAndeelStore } from '../state';")],
   ['an animation in the player', 'graphicsViolations', edit('player', 'ReplayPlayer.tsx', "import { ReplayTimelineBar } from './ReplayTimelineBar';", "import { ReplayTimelineBar } from './ReplayTimelineBar';\nimport Animated from 'react-native-reanimated';")],
   ['the three points reused for omissions', 'graphicsViolations', edit('player', 'ReplayTimelineBar.tsx', 'const RAIL = 3;', 'const RAIL = 3;\nconst { discontinuity } = P2_SPINE;')],
   ['the pace paragraph back in the band', 'graphicsViolations', edit('composite', '', '{controls.instrument}', '{controls.instrument}\n        {controls.note}')],
-  ['the omission no longer said in words', 'graphicsViolations', edit('composite', '', 'testID="qandeel-replay-gap"', 'testID="qandeel-replay-omitted"')],
-  ['the controls scrolled away with the message', 'graphicsViolations', edit('composite', '', '<ScrollView ref={reader} testID="qandeel-replay-moment-reading"', '<View testID="qandeel-replay-moment-reading"')],
+  ['the omission no longer said in words', 'graphicsViolations', edit('composite', '', 'testID="andeel-replay-gap"', 'testID="andeel-replay-omitted"')],
+  ['the controls scrolled away with the message', 'graphicsViolations', edit('composite', '', '<ScrollView ref={reader} testID="andeel-replay-moment-reading"', '<View testID="andeel-replay-moment-reading"')],
   ['the reading scrolled to a new moment with motion', 'graphicsViolations', edit('composite', '', 'scrollTo({ y: 0, animated: false })', 'scrollTo({ y: 0, animated: true })')],
   ['an S7-03 consumer measured too', 'graphicsViolations', edit('composite', '', 'onLayout={controls === null ? undefined : onRect}', 'onLayout={onRect}')],
   ['a band cap guessed', 'graphicsViolations', edit('composite', '', "recompositionPlan(surface, { support: 'CHROME_ONLY' }).support.chromePoints", 'surface.height / 2')],
@@ -642,7 +642,7 @@ const PLANTED = [
   ['Activity opened beneath the passage', 'navigationViolations', edit('depth', '', 'const openActivity = useCallback(() => {\n    // S7-04: Activity is not entered from beneath the Replay passage; the passage closes first.\n    replayPlayer.close();', 'const openActivity = useCallback(() => {')],
   ['a route of its own', 'navigationViolations', add('player', 'route.ts', "import { useRouter } from 'expo-router';")],
   ['Back not handled', 'navigationViolations', edit('player', 'ReplayPlayer.tsx', "BackHandler.addEventListener('hardwareBackPress'", "BackHandler.addEventListener('blur'")],
-  ['the live store in the player', 'liveStateViolations', add('player', 'live.ts', "import { useQandeelStore } from '../state';")],
+  ['the live store in the player', 'liveStateViolations', add('player', 'live.ts', "import { useAndeelStore } from '../state';")],
   ['a viewpoint opened by the player', 'liveStateViolations', add('player', 'viewpoint.ts', "import { createReplayViewpointStore } from '../replay-composite/viewpoint-store';")],
   ['a draft written into the Conversation', 'liveStateViolations', add('player', 'quote.ts', 'export const quote = (c: { setDraft(t: string): void }) => c.setDraft("x");')],
   ['a player shared across generations', 'generationViolations', edit('runtime', '', 'reads: entry.replayFor(bundle), history: entry.replayHistoryFor(bundle)', 'reads: sharedReads, history: entry.replayHistoryFor(bundle)')],

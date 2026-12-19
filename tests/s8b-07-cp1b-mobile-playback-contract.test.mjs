@@ -147,9 +147,9 @@ test('the live call outranks it: one owner, transient plays refused and evicted 
 });
 
 test('the media base URL: optional, never required, never a secret', () => {
-  assert.ok(config.includes("export const MOBILE_OPTIONAL_PUBLIC_CONFIG_KEYS = Object.freeze(['qandeelReplayMediaBaseUrl'] as const);"));
-  assert.match(config, /export const MOBILE_PUBLIC_CONFIG_KEYS = Object\.freeze\(\[\n\s+'qandeelApiBaseUrl',\n\s+'supabaseUrl',\n\s+'supabasePublishableKey',\n\] as const\);/u);
-  assert.ok(read('apps/mobile/app.config.js').includes('qandeelReplayMediaBaseUrl: process.env.QANDEEL_REPLAY_MEDIA_BASE_URL ?? null,'));
+  assert.ok(config.includes("export const MOBILE_OPTIONAL_PUBLIC_CONFIG_KEYS = Object.freeze(['andeelReplayMediaBaseUrl'] as const);"));
+  assert.match(config, /export const MOBILE_PUBLIC_CONFIG_KEYS = Object\.freeze\(\[\n\s+'andeelApiBaseUrl',\n\s+'supabaseUrl',\n\s+'supabasePublishableKey',\n\] as const\);/u);
+  assert.ok(read('apps/mobile/app.config.js').includes('andeelReplayMediaBaseUrl: process.env.ANDEEL_REPLAY_MEDIA_BASE_URL ?? null,'));
 });
 
 test('wired once into CI', () => {

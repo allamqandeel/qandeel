@@ -97,7 +97,7 @@ const startNew = (text: string, reason: FocusResolutionProposal['attention']['re
 
 // INTEL-RECOVERY-01 re-anchoring. This file used to assert that one element-level slip REJECTS the whole unit, and that
 // the model's judgement of attention was refused unless a reference it marked RESOLVED grounded it. Those rules were
-// reviewed and withdrawn (QRE-01 P1, INTEL-LIVE-01 H-3): every such case below now asserts what QANDEEL KEEPS (the
+// reviewed and withdrawn (QRE-01 P1, INTEL-LIVE-01 H-3): every such case below now asserts what ANDEEL KEEPS (the
 // interpretation, repaired) and the content-free repair code it records. The invariants that protect integrity are still
 // asserted as invariants - an invented id never reaches the result, an anchor is always an exact excerpt, a known identity
 // is never minted twice, and uncertainty is stated as uncertainty.

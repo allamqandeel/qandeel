@@ -284,7 +284,7 @@ describe('S6-05 - the Introduction World module is isolated and runs no AI', () 
         '../auth/supabase-auth.service', '../conversation/supabase-data-api.service'].includes(target)).toBe(true);
     }
     const code = text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
-    expect(code).not.toMatch(/router|qandeel|reply|semantic|weave|analysis|activity|push|notification|memory|personal|grant|_core_v1|commit_shared|service[-_]role|shared-world/iu);
+    expect(code).not.toMatch(/router|andeel|reply|semantic|weave|analysis|activity|push|notification|memory|personal|grant|_core_v1|commit_shared|service[-_]role|shared-world/iu);
     expect(code).not.toMatch(/console\.|Logger|captureException|Sentry|retry|setTimeout/iu);
   });
 

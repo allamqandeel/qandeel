@@ -16,7 +16,7 @@
  *   - A rendition is fetched only to be drawn, re-authorized by the server on that request; it is held as an in-memory
  *     `data:` URI for the open World only, dropped as soon as its share leaves the server's read, and everything is
  *     dropped — with expo-image's memory cache — when the World closes.
- *   - Nothing here reaches QANDEEL's reply, Living Analysis, Activity or Push.
+ *   - Nothing here reaches ANDEEL's reply, Living Analysis, Activity or Push.
  */
 import type {
   ForegroundSignal, IntroductionDiscloseResult, IntroductionDisclosures, IntroductionDisclosuresRead, IntroductionGrantResult,

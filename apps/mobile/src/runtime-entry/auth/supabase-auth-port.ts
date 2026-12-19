@@ -6,12 +6,12 @@
  * below is the ONLY place in the repository that constructs a Supabase client.
  *
  * The port carries the two facts the rest of the runtime is allowed to know — who is authenticated
- * and the access token to forward to the QANDEEL API — and nothing else. The refresh token is never
+ * and the access token to forward to the ANDEEL API — and nothing else. The refresh token is never
  * surfaced across this boundary; it stays inside the SDK and its storage. No value crossing this
  * port is ever logged.
  *
  * W2-01 — two narrow additions, still behind this one boundary and still with one client:
- *   - a Login ID sign-in, which the QANDEEL API resolves on the server and answers with the provider's
+ *   - a Login ID sign-in, which the ANDEEL API resolves on the server and answers with the provider's
  *     verdict; the tokens of a proved password are adopted into THIS client with `setSession`;
  *   - password recovery. Its temporary authority (`RecoveryGrant`) is the one exception to "the refresh
  *     token never crosses": it crosses to the auth authority's memory, and nowhere else — never the
@@ -24,7 +24,7 @@ import type { AuthSessionStorage } from './auth-session-storage';
 /** Exactly what the runtime is allowed to learn about an authenticated session. */
 export interface AuthSessionSnapshot {
   readonly userId: string;
-  /** The Supabase access token, forwarded to the QANDEEL API as `Authorization: Bearer`. */
+  /** The Supabase access token, forwarded to the ANDEEL API as `Authorization: Bearer`. */
   readonly accessToken: string;
 }
 
@@ -165,7 +165,7 @@ export interface SupabaseAuthPort {
   /**
    * W1B-01 — create an account whose Email must be verified before it can be used. It NEVER yields an
    * authenticated session: a project that would hand one back (Email confirmation switched off) is
-   * refused and the session is discarded locally, because verification is mandatory before QANDEEL.
+   * refused and the session is discarded locally, because verification is mandatory before ANDEEL.
    */
   signUp(email: string, password: string, identity: SignUpIdentity): Promise<SignUpResult>;
   /** W1B-01 — verify the account's Email with the 6-digit code sent to it. The session it yields is the first. */
@@ -174,14 +174,14 @@ export interface SupabaseAuthPort {
   resendEmailCode(email: string): Promise<ResendResult>;
   /**
    * W2-01 R1 — verify the Email of the account a Login ID names, WITHOUT the device learning that Email:
-   * the QANDEEL API resolves the Login ID and asks the provider to verify the code. The session it yields
+   * the ANDEEL API resolves the Login ID and asks the provider to verify the code. The session it yields
    * is adopted into the ONE client (`setSession`), exactly as a Login ID sign-in's is.
    */
   verifyLoginIdEmailCode(loginId: string, code: string): Promise<EmailCodeResult>;
-  /** W2-01 R1 — ask, through the QANDEEL API, for a new code for that Email. One result for every Login ID. */
+  /** W2-01 R1 — ask, through the ANDEEL API, for a new code for that Email. One result for every Login ID. */
   resendLoginIdEmailCode(loginId: string): Promise<ResendResult>;
   /**
-   * W2-01 — sign in with a Login ID. The QANDEEL API resolves it on the server and spends the
+   * W2-01 — sign in with a Login ID. The ANDEEL API resolves it on the server and spends the
    * provider's own password grant; the device never learns which Email it belongs to. The session it
    * yields is adopted into the ONE client (`setSession`), exactly as any other sign-in's is.
    */
@@ -423,7 +423,7 @@ export function createSupabaseAuthPort({ config, storage, fetch: restFetch }: Su
   }
 
   /**
-   * The provider's session, relayed by the QANDEEL API for a Login ID (a sign-in, or W2-01 R1's
+   * The provider's session, relayed by the ANDEEL API for a Login ID (a sign-in, or W2-01 R1's
    * verification), adopted into the ONE client — which persists it and notifies its subscribers of
    * SIGNED_IN before resolving, exactly as a password sign-in does, so the authority's barrier treats it
    * the same. A 200 without both tokens is not a session.
@@ -487,7 +487,7 @@ export function createSupabaseAuthPort({ config, storage, fetch: restFetch }: Su
         });
         if (error) return { ok: false, failure: signUpFailureOf(error) };
         if (data.session !== null && data.session !== undefined) {
-          // The project handed back a session, so Email confirmation is not being enforced. QANDEEL
+          // The project handed back a session, so Email confirmation is not being enforced. ANDEEL
           // requires verification before entry: the session is discarded locally and never reaches the
           // authority as an explicit completion (its SIGNED_IN event already met the retired barrier).
           await client.auth.signOut({ scope: 'local' });
@@ -519,7 +519,7 @@ export function createSupabaseAuthPort({ config, storage, fetch: restFetch }: Su
       }
     },
     async signInWithLoginId(loginId, password) {
-      // The Login ID and the password travel in a body to the QANDEEL API, never a URL. The API answers
+      // The Login ID and the password travel in a body to the ANDEEL API, never a URL. The API answers
       // the provider's verdict: tokens for the reader who proved the password, and otherwise a bare
       // outcome — never which Email a Login ID belongs to (P1 §3).
       const answer = await rest(`${config.apiBaseUrl}/account/login-id-sign-in`, 'POST', { Accept: 'application/json' }, { loginId, password });

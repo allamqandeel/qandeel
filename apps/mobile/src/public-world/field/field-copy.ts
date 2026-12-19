@@ -5,7 +5,7 @@
  * Every string carries its source, as the other surfaces' copy modules do:
  *
  *   - REUSED, read from their own modules: «رجوع» / Back, «إلغاء» / Cancel, «إعادة المحاولة» / Try again (S4-01 Product
- *     Copy Gate, through the Shared copy module); «تحليل قنديل» / QANDEEL analysis (S5-02); «المعاني الأساسية» / Main
+ *     Copy Gate, through the Shared copy module); «تحليل قنديل» / ANDEEL analysis (S5-02); «المعاني الأساسية» / Main
  *     meanings and «معانٍ أخرى» / Other meanings (S5-03A); «إظهار تفاصيل أكثر» / Show more detail and «إظهار تفاصيل أقل» /
  *     Show less detail (the Living Analysis's own accessible semantic step, W1A-01) — S5-03B R2: the Public field is
  *     stepped through the same Living Analysis surface, so it says the step in the surface's words;

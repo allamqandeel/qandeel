@@ -51,7 +51,7 @@ function fakes(options: { allow?: boolean; outcome?: string } = {}) {
     closedWorlds: jest.fn(async () => [{ world_id: WORLD, closed_at: AT, world_name: 'Our Lantern' }]),
     closedMembers: jest.fn(async () => [{ world_id: WORLD, is_self: true, member_name: 'Amal' }, { world_id: OTHER_WORLD, is_self: true, member_name: 'Elsewhere' }]),
     closedMaterial: jest.fn(async () => [
-      { material_id: MATERIAL_2, producer_kind: 'QANDEEL', established_at: AT, is_self: false, author_name: null, text_body: 'qandeel' },
+      { material_id: MATERIAL_2, producer_kind: 'QANDEEL', established_at: AT, is_self: false, author_name: null, text_body: 'andeel' },
       { material_id: MATERIAL, producer_kind: 'HUMAN', established_at: AT, is_self: true, author_name: 'Amal', text_body: 'mine' },
     ]),
     formerMaterial: jest.fn(async () => [{ material_id: MATERIAL, world_id: WORLD, established_at: AT, text_body: 'my old words' }]),
@@ -227,7 +227,7 @@ describe('S4-03 Shared lifecycle Product boundary', () => {
       world: { worldId: WORLD, name: 'Our Lantern', members: [{ name: 'Amal', self: true }] },
       materials: [
         { materialId: MATERIAL, producer: 'SELF', authorName: null, text: 'mine', establishedAt: AT },
-        { materialId: MATERIAL_2, producer: 'QANDEEL', authorName: null, text: 'qandeel', establishedAt: AT },
+        { materialId: MATERIAL_2, producer: 'QANDEEL', authorName: null, text: 'andeel', establishedAt: AT },
       ],
       hasOlder: false,
     });

@@ -31,7 +31,7 @@
  *                   Focus is not consulted, geometry is not consulted, the first row is not
  *                   taken, no Class-A field is written and no RH entry is appended.
  */
-import type { HistoricalDisclosure } from '@qandeel/runtime';
+import type { HistoricalDisclosure } from '@andeel/runtime';
 
 import type { CanonicalStore, MapAction, MapActionAuthority, SemanticDepth } from '../../state';
 import type { HistoricalDisclosureEntry } from '../../projection';

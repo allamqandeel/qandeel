@@ -1,6 +1,6 @@
 /**
  * S5-01 — the «العالم العام» / Public World entry controller: the ONE way into the Public World root, for the Global
- * Switcher and for a `qandeel://public` link alike.
+ * Switcher and for a `andeel://public` link alike.
  *
  * Entering asks the server's entry verdict NOW (CW2-07 §25: destination content renders only after the current Public
  * audience policy allows viewing). Until it answers, the area is the neutral pre-authority shell; ALLOW makes the root

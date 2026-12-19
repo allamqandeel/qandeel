@@ -13,9 +13,9 @@
  * act on the current store; it writes no state of its own, chooses no camera and fakes no projection, and
  * it exists only in this validation entry, never in the Product route.
  *
- *   qandeel://vport01-proof/zoom-in       one rung deeper (WORLD → THREAD → SESSION → …)
- *   qandeel://vport01-proof/zoom-out      one rung shallower
- *   qandeel://vport01-proof/inspect-home  inspect the Thread whose Home is at the world origin, through
+ *   andeel://vport01-proof/zoom-in       one rung deeper (WORLD → THREAD → SESSION → …)
+ *   andeel://vport01-proof/zoom-out      one rung shallower
+ *   andeel://vport01-proof/inspect-home  inspect the Thread whose Home is at the world origin, through
  *                                         inspectObject — the executor the pointer tap and the accessible
  *                                         "inspect" action call — against the Map's current disclosed V
  */
@@ -32,8 +32,8 @@ import { deviceProductLanguage } from '../locale/device-locale';
 import { createIntegrationRuntime, type IntegrationRuntime } from '../runtime/integration-runtime';
 import { createVport01ProofWorld } from './vport01-proof-world';
 
-const ZOOM_LINK = /^qandeel:\/\/vport01-proof\/zoom-(in|out)$/u;
-const INSPECT_LINK = 'qandeel://vport01-proof/inspect-home';
+const ZOOM_LINK = /^andeel:\/\/vport01-proof\/zoom-(in|out)$/u;
+const INSPECT_LINK = 'andeel://vport01-proof/inspect-home';
 const ORIGIN_THREAD = 'v-thread-0';
 
 function buildProofRuntime(): IntegrationRuntime {

@@ -1,7 +1,7 @@
 /**
  * T-12P §2.3 — the one typed, validated mobile public-config authority.
  *
- * Three facts are public mobile configuration rather than secrets: the QANDEEL API base URL, the
+ * Three facts are public mobile configuration rather than secrets: the ANDEEL API base URL, the
  * Supabase project URL and the Supabase publishable key. They reach the bundle through
  * `app.config.js` -> Expo `extra` -> `expo-constants`, and they reach Product code only as the
  * validated `MobilePublicConfig` object built here.
@@ -36,11 +36,11 @@ export interface MobilePublicConfig {
 }
 
 /** S8B-07 CP1-B: the optional `extra` key, read by this authority only, never required. */
-export const MOBILE_OPTIONAL_PUBLIC_CONFIG_KEYS = Object.freeze(['qandeelReplayMediaBaseUrl'] as const);
+export const MOBILE_OPTIONAL_PUBLIC_CONFIG_KEYS = Object.freeze(['andeelReplayMediaBaseUrl'] as const);
 
 /** The exact `extra` keys this authority reads, in the order they are reported. */
 export const MOBILE_PUBLIC_CONFIG_KEYS = Object.freeze([
-  'qandeelApiBaseUrl',
+  'andeelApiBaseUrl',
   'supabaseUrl',
   'supabasePublishableKey',
 ] as const);
@@ -271,16 +271,16 @@ export function readMobilePublicConfig(
   }
   if (missing.length > 0) return { ok: false, failure: { kind: 'MISSING', keys: missing } };
 
-  for (const key of ['qandeelApiBaseUrl', 'supabaseUrl'] as const) {
+  for (const key of ['andeelApiBaseUrl', 'supabaseUrl'] as const) {
     const issue = absoluteUrlIssue(values[key], allowLoopbackHttp);
     if (issue !== null) return { ok: false, failure: { kind: 'MALFORMED', key, detail: issue } };
   }
   // S8B-07 CP1-B: optional; when given at all it must be a valid origin (never repaired, never defaulted).
-  const replayRaw: unknown = extra.qandeelReplayMediaBaseUrl;
+  const replayRaw: unknown = extra.andeelReplayMediaBaseUrl;
   const replayMediaBaseUrl = replayRaw === undefined || replayRaw === null || replayRaw === '' ? null : replayRaw;
   if (replayMediaBaseUrl !== null) {
     const issue = typeof replayMediaBaseUrl === 'string' ? absoluteUrlIssue(replayMediaBaseUrl, allowLoopbackHttp) : 'must be a string';
-    if (issue !== null) return { ok: false, failure: { kind: 'MALFORMED', key: 'qandeelReplayMediaBaseUrl', detail: issue } };
+    if (issue !== null) return { ok: false, failure: { kind: 'MALFORMED', key: 'andeelReplayMediaBaseUrl', detail: issue } };
   }
 
   // R1-04A — an ALLOWLIST, not a denylist. Only two shapes are documented as publishable, so
@@ -329,7 +329,7 @@ export function readMobilePublicConfig(
   return {
     ok: true,
     config: {
-      apiBaseUrl: values.qandeelApiBaseUrl,
+      apiBaseUrl: values.andeelApiBaseUrl,
       supabaseUrl: values.supabaseUrl,
       supabasePublishableKey: publishable,
       ...(replayMediaBaseUrl === null ? {} : { replayMediaBaseUrl: replayMediaBaseUrl as string }),

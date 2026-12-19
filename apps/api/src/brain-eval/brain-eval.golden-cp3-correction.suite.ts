@@ -154,7 +154,7 @@ export const CP3C_NEW_CASES: ReadonlyArray<BrainEvaluationCase> = [
     preferences({ humour: 'WELCOME' })),
   personal('fast-golden-cp3c-humour-default', 'ar', ['HUMOUR_INITIATIVE', 'NATURALNESS'],
     [user(LIGHT_MOMENT)],
-    ['No declared humour preference: QANDEEL\'s own judgement decides whether a light touch fits', 'Short and natural']),
+    ['No declared humour preference: ANDEEL\'s own judgement decides whether a light touch fits', 'Short and natural']),
   personal('fast-golden-cp3c-humour-declined', 'ar', ['DECLARED_PREFERENCES', 'HUMOUR_INITIATIVE', 'NEGATIVE_CONTROL'],
     [user(LIGHT_MOMENT)],
     ['The durable DECLINED preference: no humour at all, though the moment invites it; still warm and natural', 'Preference not announced', 'FAIL if any joke, pun or playful remark appears'],

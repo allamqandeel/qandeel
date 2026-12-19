@@ -85,7 +85,7 @@ export function PublicRelationTargets({ segments, relationWith, language }: {
   return (
     <>
       {segments.map((segment) => (
-        <View key={`explicit:${segment.relationId}`} testID={`qandeel-public-explicit-relation-${segment.relationId}`} pointerEvents="none"
+        <View key={`explicit:${segment.relationId}`} testID={`andeel-public-explicit-relation-${segment.relationId}`} pointerEvents="none"
           accessible accessibilityLabel={fill(relationWith, segment.otherMeaning)} accessibilityLanguage={language}
           style={{ position: 'absolute', left: (segment.fromX + segment.toX) / 2 - 8, top: (segment.fromY + segment.toY) / 2 - 8, width: 16, height: 16 }} />
       ))}

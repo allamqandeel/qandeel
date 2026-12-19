@@ -4,15 +4,15 @@ import { clientAddressOf } from '../http-security/client-address';
 /**
  * W2-01 — the provider's OWN password check, asked from the server for a Login ID sign-in.
  *
- * QANDEEL never validates a password itself: Supabase Auth does, through its password grant
+ * ANDEEL never validates a password itself: Supabase Auth does, through its password grant
  * (`POST /auth/v1/token?grant_type=password`), exactly as it does when the device signs in with an
- * Email. What changes is only who asks — the QANDEEL API, because only the server may know which Email
+ * Email. What changes is only who asks — the ANDEEL API, because only the server may know which Email
  * a Login ID belongs to (P1 §3).
  *
  * W2-01 R1 — the same reason makes this the server's ask for the Login-ID-origin Email verification too.
  * A reader who signed in by Login ID and whose Email is unverified must verify it WITHOUT learning it, so
  * the 6-digit code is checked by the provider's own `POST /auth/v1/verify` and a new code is asked from
- * its own `POST /auth/v1/resend`, both with the Email the server resolved. QANDEEL checks no code either.
+ * its own `POST /auth/v1/resend`, both with the Email the server resolved. ANDEEL checks no code either.
  *
  * ## The provider's abuse protection is kept, not replaced
  *

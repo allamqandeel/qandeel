@@ -119,7 +119,7 @@ const DETECTORS = {
     if (!body.includes('if (photos === null) return saveExportDocument(document, now);')) out.push('without photos the package is saved as before');
     if (/'SAVED'[^;]*catch/u.test(body)) out.push('no partial SAVED');
     const client = code(w.client);
-    if (!client.includes("'/account/privacy/export/download/bundle'") || !client.includes("'x-qandeel-export-manifest': token")) out.push('the bundle and file routes, under the token');
+    if (!client.includes("'/account/privacy/export/download/bundle'") || !client.includes("'x-andeel-export-manifest': token")) out.push('the bundle and file routes, under the token');
     if (!client.includes('if (total > EXPORT_BUNDLE_INLINE_MAX_BYTES) return null;') || !client.includes('base64Length(bytesBase64) !== bytes')) out.push('the decoder fails closed');
     if (/setTimeout|setInterval/u.test(client)) out.push('the runtime-entry layer owns no timer');
     if (!code(w.privacyController).includes('const handle = setTimer(() => abort.abort(), ms);')) out.push('the bound is the controller\'s injectable timer');

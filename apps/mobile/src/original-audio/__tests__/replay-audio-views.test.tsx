@@ -50,7 +50,7 @@ const text = (view: RenderResult, id: string) => {
   const node = view.getByTestId(id, { includeHiddenElements: true });
   return (Array.isArray(node.props.children) ? node.props.children.join('') : node.props.children) as string;
 };
-const TIMELINE = 'qandeel-replay-timeline-line';
+const TIMELINE = 'andeel-replay-timeline-line';
 const show = async (w: ReturnType<typeof world>, ordinal: number) => {
   await act(async () => { w.player.seek(ordinal); });
   await tick();
@@ -69,21 +69,21 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     const { view, w } = await mount(language);
     expect(view.getByTestId(TIMELINE).props.accessibilityHint).toBe(originalAudioText('RA-02', language));
     expect(view.getByTestId(TIMELINE).props.accessibilityHint).not.toBe(replayPlayerCopy(language).pacing);
-    expect(view.queryByTestId('qandeel-replay-pacing')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-pacing')).toBeNull();
     // Moment 1 is text: the V1 source surface, no line and no derived caption.
     expect(w.ordinal()).toBe(1);
-    expect(text(view, 'qandeel-replay-text')).toBe('first');
-    expect(view.queryByTestId('qandeel-replay-derived')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-audio-line-1-line')).toBeNull();
+    expect(text(view, 'andeel-replay-text')).toBe('first');
+    expect(view.queryByTestId('andeel-replay-derived')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-line-1-line')).toBeNull();
     // Moment 2 is audio: its own source surface, never the original message's text, and no RA-03 transcript, since the
     // server gives none (F-1 on HONOR; F-2 open): nothing stands in for it, and it is never "not viewable".
     await show(w, 2);
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-derived')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-not-viewable')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-source')).not.toBeNull();
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-derived')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-not-viewable')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-source')).not.toBeNull();
     // No line of its own (RA-14 retired: one timeline), and no request until play.
-    expect(view.queryByTestId('qandeel-replay-audio-line-2-line')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-line-2-line')).toBeNull();
     expect(w.server.calls).toHaveLength(0);
   });
 
@@ -92,7 +92,7 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     const line = view.getByTestId(TIMELINE);
     expect(line.props.accessibilityValue.max).toBe(22);
     expect(line.props.accessibilityValue.now).toBe(0);
-    expect(text(view, 'qandeel-replay-timeline-time')).toBe('0:00 / 0:22');
+    expect(text(view, 'andeel-replay-timeline-time')).toBe('0:00 / 0:22');
     await act(async () => { fireEvent(line, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } }); });
     await tick();
     expect(view.getByTestId(TIMELINE).props.accessibilityValue.now).toBe(1);
@@ -106,26 +106,26 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     expect(line.props.accessibilityValue.max).toBeUndefined();
     expect(line.props.accessibilityState.disabled).toBe(true);
     expect(line.props.accessibilityActions).toEqual([]);
-    expect(text(view, 'qandeel-replay-timeline-time')).toBe('');
-    expect(view.queryByTestId('qandeel-replay-timeline-thumb')).toBeNull();
+    expect(text(view, 'andeel-replay-timeline-time')).toBe('');
+    expect(view.queryByTestId('andeel-replay-timeline-thumb')).toBeNull();
   });
 
   it('while playing: RA-11 after a second of preparing, in the held status line; no line of the moment\'s own (RA-14 retired)', async () => {
     const { view, w } = await mount(language);
     await show(w, 2);
-    const held = view.getByTestId('qandeel-replay-timeline-status').props.style.height;
+    const held = view.getByTestId('andeel-replay-timeline-status').props.style.height;
     await act(async () => { w.player.play(); });
     await tick(1_100);
-    expect(text(view, 'qandeel-replay-audio-waiting')).toBe(originalAudioText('RA-11', language));
-    expect(view.getByTestId('qandeel-replay-timeline-status').props.style.height).toBe(held);
+    expect(text(view, 'andeel-replay-audio-waiting')).toBe(originalAudioText('RA-11', language));
+    expect(view.getByTestId('andeel-replay-timeline-status').props.style.height).toBe(held);
     await act(async () => { await until(() => w.clock()!.getState().phase === 'RUNNING'); });
     await tick(2_500);
-    expect(view.queryByTestId('qandeel-replay-audio-waiting')).toBeNull();
-    expect(view.getByTestId('qandeel-replay-timeline-status').props.style.height).toBe(held);
-    expect(view.queryByTestId('qandeel-replay-audio-line-2-line')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-waiting')).toBeNull();
+    expect(view.getByTestId('andeel-replay-timeline-status').props.style.height).toBe(held);
+    expect(view.queryByTestId('andeel-replay-audio-line-2-line')).toBeNull();
     // The transport's play is the only one.
-    expect(view.queryByTestId('qandeel-replay-audio-line-2-play')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-audio-line-2-play-unavailable')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-line-2-play')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-line-2-play-unavailable')).toBeNull();
   });
 
   it('S8B-07 CP2-A.1: one timeline of the whole part, at the clock place; a step on it places the clock there', async () => {
@@ -142,7 +142,7 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     expect(line.props.accessibilityValue.now).toBeGreaterThanOrEqual(5);
     expect(line.props.accessibilityValue.now).toBeLessThanOrEqual(6);
     // There is no second play control: the transport's is the only one.
-    expect(view.queryByTestId('qandeel-replay-audio-timeline-play')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-timeline-play')).toBeNull();
     await act(async () => { w.player.pause(); });
     await tick();
     const before = w.clock()!.place();
@@ -165,11 +165,11 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     await act(async () => { await until(() => w.clock()!.getState().ordinal === 6); });
     await tick(500);
     expect(w.ordinal()).toBe(6);
-    expect(view.getByTestId('qandeel-replay-audio-before-6').props.accessibilityLabel).toBe(originalAudioText('RA-05', language));
-    expect(text(view, 'qandeel-replay-audio-gap-6-1000')).toBe(originalAudioLengthText('RA-06', language, 1_000));
+    expect(view.getByTestId('andeel-replay-audio-before-6').props.accessibilityLabel).toBe(originalAudioText('RA-05', language));
+    expect(text(view, 'andeel-replay-audio-gap-6-1000')).toBe(originalAudioLengthText('RA-06', language, 1_000));
     // Moment 2 is the first of its recording: no frame above it.
     await show(w, 2);
-    expect(view.queryByTestId('qandeel-replay-audio-before-2')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-before-2')).toBeNull();
   });
 
   it('RA-08\'s floor under the moment: a 999 ms writer loss has no line, a 1 000 ms one has RA-08; RA-06 is unchanged', async () => {
@@ -182,9 +182,9 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     await act(async () => { w.player.play(); });
     await act(async () => { await until(() => w.clock()!.getState().ordinal === 6); });
     await tick(500);
-    expect(text(view, 'qandeel-replay-audio-gap-6-1000')).toBe(originalAudioLengthText('RA-06', language, 1_000));
-    expect(view.queryByTestId('qandeel-replay-audio-gap-6-2500')).toBeNull();
-    expect(text(view, 'qandeel-replay-audio-gap-6-3600')).toBe(originalAudioLengthText('RA-08', language, 1_000));
+    expect(text(view, 'andeel-replay-audio-gap-6-1000')).toBe(originalAudioLengthText('RA-06', language, 1_000));
+    expect(view.queryByTestId('andeel-replay-audio-gap-6-2500')).toBeNull();
+    expect(text(view, 'andeel-replay-audio-gap-6-3600')).toBe(originalAudioLengthText('RA-08', language, 1_000));
     // The loss itself stays in the map: the server's spans are kept whole, only the line is not shown.
     expect(w.clock()!.detail().plan!.runs[1]!.spans.filter((span) => span.kind === 'GAP')).toHaveLength(3);
   });
@@ -197,12 +197,12 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     w.server.deleteSource();
     await act(async () => { await until(() => w.clock()!.getState().phase === 'ENDED'); });
     await tick();
-    expect(text(view, 'qandeel-replay-audio-ended')).toBe(originalAudioText('RA-10', language));
-    expect(view.queryByTestId('qandeel-replay-pacing')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-derived')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    expect(text(view, 'andeel-replay-audio-ended')).toBe(originalAudioText('RA-10', language));
+    expect(view.queryByTestId('andeel-replay-pacing')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-derived')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
     await show(w, 1);
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
   });
 
   it('a cause the server does not prove: RA-17, never RA-09 or RA-10', async () => {
@@ -211,7 +211,7 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     await act(async () => { w.player.play(); });
     await act(async () => { await until(() => w.clock()!.getState().phase === 'ENDED'); });
     await tick();
-    const ended = text(view, 'qandeel-replay-audio-ended');
+    const ended = text(view, 'andeel-replay-audio-ended');
     const reason = w.clock()!.detail().engine.endedReason;
     expect(ended).toBe(originalAudioText(reason === 'EXPIRED' ? 'RA-09' : reason === 'DELETED' ? 'RA-10' : 'RA-17', language));
   });
@@ -222,11 +222,11 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
     await show(w, 2);
     await act(async () => { w.player.play(); });
     await tick(500);
-    expect(text(view, 'qandeel-replay-audio-failed-text')).toBe(originalAudioText('RA-12', language));
-    await act(async () => { await fireEvent.press(view.getByTestId('qandeel-replay-audio-retry')); });
+    expect(text(view, 'andeel-replay-audio-failed-text')).toBe(originalAudioText('RA-12', language));
+    await act(async () => { await fireEvent.press(view.getByTestId('andeel-replay-audio-retry')); });
     await act(async () => { await until(() => w.clock()!.getState().phase === 'RUNNING'); });
     await tick();
-    expect(view.queryByTestId('qandeel-replay-audio-failed')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-failed')).toBeNull();
     expect(w.playing()).toBe(true);
   });
 });
@@ -239,8 +239,8 @@ describe('V1 is untouched by the surface', () => {
     ] });
     expect(w.clock()).toBeNull();
     expect(view.getByTestId(TIMELINE).props.accessibilityHint).toBe(replayPlayerCopy(language).pacing);
-    expect(text(view, 'qandeel-replay-text')).toBe('first');
-    expect(view.queryByTestId('qandeel-replay-derived')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-audio-waiting')).toBeNull();
+    expect(text(view, 'andeel-replay-text')).toBe('first');
+    expect(view.queryByTestId('andeel-replay-derived')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-audio-waiting')).toBeNull();
   });
 });

@@ -142,7 +142,7 @@ test('T1 (D-05-07): typed during a call rides the call, through the Conversation
   const session = strip(read(`${MOBILE}/voice-call/live-call-session.ts`));
   // RE-ANCHORED by RECOVERY-01 Task 9.1 (2026-12-07; a declared re-anchor, QAN-BL-VOICE-12): the text cut and the cut of a
   // reply the server closed share one quiet local cut (no BARGE_IN); the text cut also strikes any queued reply.
-  assert.match(session, /if \(this\.audibleTurn !== null && this\.quietCut\(\)\) \{/u, 'sending cuts QANDEEL; typing does not');
+  assert.match(session, /if \(this\.audibleTurn !== null && this\.quietCut\(\)\) \{/u, 'sending cuts ANDEEL; typing does not');
   assert.match(session, /private quietCut\(\): boolean \{\n\s*this\.quietCuts \+= 1;\n\s*if \(this\.engine\.cutReply\?\.\(\) === true\) return true;\n\s*this\.quietCuts -= 1;\n\s*return false;\n\s*\}/u,
     'the cut is quiet: its forced barge-in is announced before the engine is asked');
   assert.match(session, /this\.flushPlayout\('CUT'\);\n\s*return this\.client\.sendText\(clientTurnId, text\);/u, 'PLAYOUT before TEXT_TURN');

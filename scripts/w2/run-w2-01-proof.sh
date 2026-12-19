@@ -31,7 +31,7 @@ APK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 OUT="$2"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 mkdir -p "$OUT"
 cd "$OUT" || exit 1
 
@@ -111,13 +111,13 @@ census() {
 import re, sys, xml.etree.ElementTree as ET
 strings = []
 for node in ET.parse(sys.argv[1]).iter('node'):
-    if not node.get('package', '').startswith('com.qandeel'):
+    if not node.get('package', '').startswith('com.andeel'):
         continue
     for attr in ('text', 'content-desc', 'hint'):
         value = (node.get(attr) or '').strip()
         if value:
             strings.append((node.get('resource-id', ''), attr, value))
-technical = re.compile(r'supabase|\botp\b|token|bearer|error|exception|undefined|\bnull\b|NaN|qandeel-|https?://|w2-proof|proof scenario|SESSION_ENDED|INVALID_CREDENTIALS|login_id|runtime:|[0-9a-f]{8}-[0-9a-f]{4}-', re.I)
+technical = re.compile(r'supabase|\botp\b|token|bearer|error|exception|undefined|\bnull\b|NaN|andeel-|https?://|w2-proof|proof scenario|SESSION_ENDED|INVALID_CREDENTIALS|login_id|runtime:|[0-9a-f]{8}-[0-9a-f]{4}-', re.I)
 forbidden = re.compile(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else None
 ok = len(strings) > 1
 for rid, attr, value in strings:
@@ -184,11 +184,11 @@ run ar-large-login-id-unverified w2-01-login-id-unverified.yaml
 census ar-large-login-id-unverified "" "@|\*\*|••"
 adb shell am force-stop "$PKG"
 run ar-large-sign-in-keyboard w2-01-sign-in-keyboard.yaml
-measure_keyboard ar-large-sign-in-keyboard qandeel-sign-in-password qandeel-sign-in-submit
+measure_keyboard ar-large-sign-in-keyboard andeel-sign-in-password andeel-sign-in-submit
 census ar-large-sign-in-keyboard "كلمة المرور|دخول"
 adb shell am force-stop "$PKG"
 run ar-large-new-password-keyboard w2-01-new-password-keyboard.yaml
-measure_keyboard ar-large-new-password-keyboard qandeel-recovery-confirm-password-field qandeel-recovery-change-submit
+measure_keyboard ar-large-new-password-keyboard andeel-recovery-confirm-password-field andeel-recovery-change-submit
 census ar-large-new-password-keyboard "كلمة المرور الجديدة|تأكيد كلمة المرور الجديدة|تغيير كلمة المرور"
 adb shell am force-stop "$PKG"
 adb shell settings put system font_scale 1.0

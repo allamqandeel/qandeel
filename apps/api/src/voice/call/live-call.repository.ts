@@ -110,8 +110,8 @@ export class LiveCallRepository implements LiveCallStore, ClockSlotStore {
     const row = rows[0]!;
     return {
       recordingId: String(row.recording_id), recordingState: String(row.recording_state), userTrackEndMs: Number(row.user_track_end_ms),
-      userNextSegment: Number(row.user_next_segment), qandeelTrackEndMs: Number(row.qandeel_track_end_ms),
-      qandeelNextSegment: Number(row.qandeel_next_segment),
+      userNextSegment: Number(row.user_next_segment), andeelTrackEndMs: Number(row.qandeel_track_end_ms),
+      andeelNextSegment: Number(row.qandeel_next_segment),
     };
   }
 

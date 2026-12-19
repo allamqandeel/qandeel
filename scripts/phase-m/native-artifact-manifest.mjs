@@ -24,12 +24,12 @@
  *
  * ## Configuration is recorded as digests
  *
- * `QANDEEL_API_BASE_URL` is a build-time value: `app.config.js` embeds it in `extra`, so a binary
+ * `ANDEEL_API_BASE_URL` is a build-time value: `app.config.js` embeds it in `extra`, so a binary
  * built for a dead Cloudflare Quick Tunnel is a binary that points at a dead origin, whatever the
  * rest of its provenance says. It therefore participates in reuse, and a differing origin refuses.
  *
  * The three values are recorded as SHA-256 digests plus an explicit `present` flag, never as values.
- * `QANDEEL_SUPABASE_URL` and `QANDEEL_SUPABASE_PUBLIC_KEY` come from repository secrets and must not
+ * `ANDEEL_SUPABASE_URL` and `ANDEEL_SUPABASE_PUBLIC_KEY` come from repository secrets and must not
  * appear in an uploaded artifact. The API origin is a public dispatch input rather than a credential,
  * and `assert-validation-preconditions.mjs` has already refused any URL carrying userinfo, a query or
  * a fragment — so its HOSTNAME is additionally recorded in clear, because a refusal that can only say
@@ -115,10 +115,10 @@ export function entryFor(role, recipe) {
  * others, so one is never reused for a job that runs the other way.
  */
 export const CONFIGURATION_KEYS = Object.freeze([
-  'QANDEEL_API_BASE_URL',
-  'QANDEEL_SUPABASE_URL',
-  'QANDEEL_SUPABASE_PUBLIC_KEY',
-  'QANDEEL_REPLAY_MEDIA_BASE_URL',
+  'ANDEEL_API_BASE_URL',
+  'ANDEEL_SUPABASE_URL',
+  'ANDEEL_SUPABASE_PUBLIC_KEY',
+  'ANDEEL_REPLAY_MEDIA_BASE_URL',
 ]);
 
 const fail = (message) => {
@@ -139,7 +139,7 @@ export function digestConfigurationValue(key, value) {
   if (value === undefined || value === null || value === '') return { present: false, sha256: null };
   return {
     present: true,
-    sha256: createHash('sha256').update(`qandeel.mobile-build-config/1\n${key}\n${value}`, 'utf8').digest('hex'),
+    sha256: createHash('sha256').update(`andeel.mobile-build-config/1\n${key}\n${value}`, 'utf8').digest('hex'),
   };
 }
 
@@ -151,7 +151,7 @@ export function describeConfiguration(env = process.env) {
   // Diagnosability, bounded: the hostname of a public dispatch input, never the Supabase values.
   let apiHost = null;
   try {
-    apiHost = env.QANDEEL_API_BASE_URL ? new URL(env.QANDEEL_API_BASE_URL).hostname : null;
+    apiHost = env.ANDEEL_API_BASE_URL ? new URL(env.ANDEEL_API_BASE_URL).hostname : null;
   } catch {
     apiHost = 'unparseable';
   }

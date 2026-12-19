@@ -199,11 +199,11 @@ test('App language: the system’s own setting — no in-app switch, no stored l
   // manifest mod only; its two rule files ship in the local module's Android res/, no dangerous mod) and Expo's
   // first-party expo-audio with background recording and playback OFF and the approved C-12; the picker carries C-12
   // instead of `false`, which would strip the microphone from the whole app.
-  assert.deepEqual(app.expo.plugins, ['expo-router', './plugins/with-qandeel-launch-identity', './plugins/with-qandeel-push', ['expo-notifications', { mode: 'production' }],
-    './plugins/with-qandeel-voice-backup',
+  assert.deepEqual(app.expo.plugins, ['expo-router', './plugins/with-andeel-launch-identity', './plugins/with-andeel-push', ['expo-notifications', { mode: 'production' }],
+    './plugins/with-andeel-voice-backup',
     // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the native call's own plugin (typed manifest + Info.plist mods only, no dangerous
     // mod; pinned by tests/s8b-06-native-call-lifecycle-contract.test.mjs and the native Voice Note gate), before expo-audio.
-    './plugins/with-qandeel-voice-call',
+    './plugins/with-andeel-voice-call',
     ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
     ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]], 'no new native plugin and no new Level-4 step');
   // The one locale authority is unchanged: the device is still read once, by the same call.
@@ -272,7 +272,7 @@ test('Privacy & Data: one destination, approved group names, exactly the PO-appr
   const copy = read(`${SETTINGS}/copy.ts`);
   const registry = readJson('docs/design/p4-residual/QANDEEL_P4-C3_RESIDUAL_VISUAL_COPY_PROOF/data/COPY_REGISTRY.json');
   const rows = Array.isArray(registry) ? registry : registry.rows ?? Object.values(registry).find(Array.isArray);
-  for (const key of ['gQandeel', 'gPrivacy']) {
+  for (const key of ['gAndeel', 'gPrivacy']) {
     const row = rows.find((r) => r.k === key);
     const [ar, en] = [rebrandHistoricalCopy(row.ar), rebrandHistoricalCopy(row.en)]; // ANDEEL brand migration (2026-12-19)
     assert.ok(copy.includes(`'${ar}'`) && copy.includes(`'${en}'`), `${key}, byte-for-byte`);

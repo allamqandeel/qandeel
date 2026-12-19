@@ -1,7 +1,7 @@
 /**
  * IP-IMP-01 (WP5) — «تفضيلات التعامل» / Interaction Preferences in General Settings, in Arabic and English.
  *
- * The transport, the controller and the page: one row inside the existing QANDEEL & Conversation group; the four
+ * The transport, the controller and the page: one row inside the existing ANDEEL & Conversation group; the four
  * approved groups with every approved option; a direct commit with an accessible PENDING state in which the confirmed
  * value stays selected (an uncommitted choice is never shown as saved); the server's answer said once; STALE and failure
  * never shown as saved; the load failure; the optional review (empty is legitimate; apply / replace / skip); RTL / LTR.
@@ -62,7 +62,7 @@ async function settingsWith(language: ChromeLanguage, transport: InteractionPref
   return { view, controller };
 }
 const open = async (view: Awaited<ReturnType<typeof settingsWith>>['view']) => {
-  await act(async () => { fireEvent.press(view.getByTestId('qandeel-settings-interaction-preferences')); });
+  await act(async () => { fireEvent.press(view.getByTestId('andeel-settings-interaction-preferences')); });
   await act(async () => undefined);
 };
 
@@ -73,14 +73,14 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
   beforeEach(() => { announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined); });
   afterEach(() => announce.mockRestore());
 
-  it('is ONE row inside the existing «قنديل والمحادثة» / QANDEEL & Conversation group, after the Language row - no new group, nothing read until opened', async () => {
+  it('is ONE row inside the existing «قنديل والمحادثة» / ANDEEL & Conversation group, after the Language row - no new group, nothing read until opened', async () => {
     const t = controlledTransport();
     const { view } = await settingsWith(language, t.transport);
-    const group = within(view.getByTestId('qandeel-settings-group-qandeel'));
+    const group = within(view.getByTestId('andeel-settings-group-andeel'));
     const labels = [...group.getAllByRole('button')].map((node) => node.props.accessibilityLabel as string);
     expect(labels[labels.length - 1]).toBe(words.row);
     expect(labels).toHaveLength(2);
-    expect(view.getAllByRole('header').map((node) => node.props.children)).toContain(settingsCopy(language).qandeelGroup);
+    expect(view.getAllByRole('header').map((node) => node.props.children)).toContain(settingsCopy(language).andeelGroup);
     expect(t.calls).toEqual([]);
   });
 
@@ -89,11 +89,11 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
     const { view } = await settingsWith(language, t.transport);
     await open(view);
     expect(t.calls).toEqual(['read']);
-    const page = within(view.getByTestId('qandeel-interaction-preferences'));
+    const page = within(view.getByTestId('andeel-interaction-preferences'));
     expect(page.getAllByRole('header').map((node) => node.props.children)).toEqual([
       words.fields.REPLY_LENGTH, words.fields.REPLY_LANGUAGE, words.fields.HUMOUR, words.fields.EXPLANATION_STYLE,
     ]);
-    const groups = ['reply-length', 'reply-language', 'humour', 'explanation-style'].map((field) => page.getByTestId(`qandeel-interaction-preferences-${field}-group`));
+    const groups = ['reply-length', 'reply-language', 'humour', 'explanation-style'].map((field) => page.getByTestId(`andeel-interaction-preferences-${field}-group`));
     expect(groups.map((g) => g.props.accessibilityLabel)).toEqual([words.fields.REPLY_LENGTH, words.fields.REPLY_LANGUAGE, words.fields.HUMOUR, words.fields.EXPLANATION_STYLE]);
     const options = (index: number) => within(groups[index]).getAllByRole('radio').map((node) => node.props.accessibilityLabel);
     expect(options(0)).toEqual([words.values.REPLY_LENGTH.DEFAULT, words.values.REPLY_LENGTH.ALWAYS_BRIEF]);
@@ -113,20 +113,20 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
     const t = controlledTransport(record({}, 4));
     const { view } = await settingsWith(language, t.transport);
     await open(view);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-reply-language-egyptian-arabic')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-reply-language-egyptian-arabic')); });
     expect(t.calls).toContain('set REPLY_LANGUAGE EGYPTIAN_ARABIC 4');
-    const chosen = view.getByTestId('qandeel-interaction-preferences-reply-language-egyptian-arabic');
+    const chosen = view.getByTestId('andeel-interaction-preferences-reply-language-egyptian-arabic');
     expect(chosen.props.accessibilityState).toMatchObject({ checked: false, busy: true });
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-language-default').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId('andeel-interaction-preferences-reply-language-default').props.accessibilityState).toMatchObject({ checked: true });
     // Nothing else can be chosen while one change is in flight.
-    expect(view.getByTestId('qandeel-interaction-preferences-humour-welcome').props.accessibilityState).toMatchObject({ disabled: true });
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-humour-welcome')); });
+    expect(view.getByTestId('andeel-interaction-preferences-humour-welcome').props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-humour-welcome')); });
     expect(t.calls.filter((c) => c.startsWith('set'))).toHaveLength(1);
-    expect(within(view.getByTestId('qandeel-interaction-preferences-notice')).queryByText(words.saved)).toBeNull();
+    expect(within(view.getByTestId('andeel-interaction-preferences-notice')).queryByText(words.saved)).toBeNull();
 
     await t.answer({ kind: 'SAVED', record: record({ replyLanguage: 'EGYPTIAN_ARABIC' }, 5) });
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-language-egyptian-arabic').props.accessibilityState).toMatchObject({ checked: true, busy: false });
-    expect(within(view.getByTestId('qandeel-interaction-preferences-notice')).getByText(words.saved)).toBeTruthy();
+    expect(view.getByTestId('andeel-interaction-preferences-reply-language-egyptian-arabic').props.accessibilityState).toMatchObject({ checked: true, busy: false });
+    expect(within(view.getByTestId('andeel-interaction-preferences-notice')).getByText(words.saved)).toBeTruthy();
     expect(announce).toHaveBeenCalledWith(words.saved);
     expect(announce).toHaveBeenCalledTimes(1);
   });
@@ -135,27 +135,27 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
     const t = controlledTransport(record({ humour: 'DECLINED' }, 2));
     const { view } = await settingsWith(language, t.transport);
     await open(view);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-humour-default')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-humour-default')); });
     await t.answer({ kind: 'SAVED', record: record({}, 3) });
-    expect(within(view.getByTestId('qandeel-interaction-preferences-notice')).getByText(words.reset)).toBeTruthy();
-    expect(view.getByTestId('qandeel-interaction-preferences-humour-default').props.accessibilityState).toMatchObject({ checked: true });
+    expect(within(view.getByTestId('andeel-interaction-preferences-notice')).getByText(words.reset)).toBeTruthy();
+    expect(view.getByTestId('andeel-interaction-preferences-humour-default').props.accessibilityState).toMatchObject({ checked: true });
   });
 
   it('STALE shows the newer value the server holds and says the change was not saved; a failure keeps the confirmed value', async () => {
     const t = controlledTransport(record({}, 1));
     const { view } = await settingsWith(language, t.transport);
     await open(view);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-reply-length-always-brief')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-reply-length-always-brief')); });
     await t.answer({ kind: 'STALE', record: record({ replyLanguage: 'ENGLISH' }, 2) });
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-length-always-brief').props.accessibilityState).toMatchObject({ checked: false });
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-language-english').props.accessibilityState).toMatchObject({ checked: true });
-    expect(within(view.getByTestId('qandeel-interaction-preferences-notice')).getByText(words.notSaved)).toBeTruthy();
+    expect(view.getByTestId('andeel-interaction-preferences-reply-length-always-brief').props.accessibilityState).toMatchObject({ checked: false });
+    expect(view.getByTestId('andeel-interaction-preferences-reply-language-english').props.accessibilityState).toMatchObject({ checked: true });
+    expect(within(view.getByTestId('andeel-interaction-preferences-notice')).getByText(words.notSaved)).toBeTruthy();
 
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-reply-length-always-brief')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-reply-length-always-brief')); });
     expect(t.calls).toContain('set REPLY_LENGTH ALWAYS_BRIEF 2');
     await t.answer({ kind: 'FAILED' });
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-length-default').props.accessibilityState).toMatchObject({ checked: true });
-    expect(within(view.getByTestId('qandeel-interaction-preferences-notice')).getByText(words.notSaved)).toBeTruthy();
+    expect(view.getByTestId('andeel-interaction-preferences-reply-length-default').props.accessibilityState).toMatchObject({ checked: true });
+    expect(within(view.getByTestId('andeel-interaction-preferences-notice')).getByText(words.notSaved)).toBeTruthy();
   });
 
   it('a load failure says so in the approved words, and pressing it reads again', async () => {
@@ -163,12 +163,12 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
     t.readWith(() => Promise.resolve({ kind: 'UNAVAILABLE' }));
     const { view } = await settingsWith(language, t.transport);
     await open(view);
-    const failed = view.getByTestId('qandeel-interaction-preferences-load-failed');
+    const failed = view.getByTestId('andeel-interaction-preferences-load-failed');
     expect(failed.props.accessibilityLabel).toBe(words.loadFailed);
     t.readWith(() => Promise.resolve({ kind: 'READ', record: record() }));
     await act(async () => { fireEvent.press(failed); });
     await act(async () => undefined);
-    expect(view.getByTestId('qandeel-interaction-preferences')).toBeTruthy();
+    expect(view.getByTestId('andeel-interaction-preferences')).toBeTruthy();
     expect(t.calls).toEqual(['read', 'read']);
   });
 
@@ -176,10 +176,10 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
     const t = controlledTransport();
     const { view } = await settingsWith(language, t.transport);
     await open(view);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-review')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-review')); });
     await act(async () => undefined);
-    expect(view.getByTestId('qandeel-interaction-preferences-review').props.accessibilityLabel).toBe(words.review);
-    expect(view.getByTestId('qandeel-interaction-preferences-review-empty').props.children).toBe(words.noCandidates);
+    expect(view.getByTestId('andeel-interaction-preferences-review').props.accessibilityLabel).toBe(words.review);
+    expect(view.getByTestId('andeel-interaction-preferences-review-empty').props.children).toBe(words.noCandidates);
   });
 
   it('the review offers the reader\'s own words; Apply / Replace commit through the server, Skip changes nothing anywhere', async () => {
@@ -190,25 +190,25 @@ describe.each(['ar', 'en'] as const)('IP-IMP-01 Interaction Preferences (%s)', (
     ] });
     const { view } = await settingsWith(language, t.transport);
     await open(view);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-interaction-preferences-review')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-interaction-preferences-review')); });
     await act(async () => undefined);
     // A different current choice: the act is «استبدال التفضيل الحالي» / Replace current preference.
-    const replace = view.getByTestId(`qandeel-interaction-preferences-apply-${MEMORY}`);
+    const replace = view.getByTestId(`andeel-interaction-preferences-apply-${MEMORY}`);
     expect(within(replace).getByText(words.replace)).toBeTruthy();
-    expect(within(view.getByTestId(`qandeel-interaction-preferences-apply-${OTHER_MEMORY}`)).getByText(words.apply)).toBeTruthy();
+    expect(within(view.getByTestId(`andeel-interaction-preferences-apply-${OTHER_MEMORY}`)).getByText(words.apply)).toBeTruthy();
     expect(view.getByText('«كلمني بالمصري.»')).toBeTruthy();
 
-    await act(async () => { fireEvent.press(view.getByTestId(`qandeel-interaction-preferences-skip-${OTHER_MEMORY}`)); });
-    expect(view.queryByTestId(`qandeel-interaction-preferences-candidate-${OTHER_MEMORY}`)).toBeNull();
+    await act(async () => { fireEvent.press(view.getByTestId(`andeel-interaction-preferences-skip-${OTHER_MEMORY}`)); });
+    expect(view.queryByTestId(`andeel-interaction-preferences-candidate-${OTHER_MEMORY}`)).toBeNull();
     expect(t.calls.filter((c) => c.startsWith('apply') || c.startsWith('set'))).toEqual([]);
 
     await act(async () => { fireEvent.press(replace); });
     expect(t.calls).toContain(`apply ${MEMORY} 3`);
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-language-english').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId('andeel-interaction-preferences-reply-language-english').props.accessibilityState).toMatchObject({ checked: true });
     await t.answer({ kind: 'SAVED', record: record({ replyLanguage: 'EGYPTIAN_ARABIC' }, 4) });
-    expect(view.getByTestId('qandeel-interaction-preferences-reply-language-egyptian-arabic').props.accessibilityState).toMatchObject({ checked: true });
-    expect(view.queryByTestId(`qandeel-interaction-preferences-candidate-${MEMORY}`)).toBeNull();
-    expect(view.getByTestId('qandeel-interaction-preferences-review-empty').props.children).toBe(words.noCandidates);
+    expect(view.getByTestId('andeel-interaction-preferences-reply-language-egyptian-arabic').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.queryByTestId(`andeel-interaction-preferences-candidate-${MEMORY}`)).toBeNull();
+    expect(view.getByTestId('andeel-interaction-preferences-review-empty').props.children).toBe(words.noCandidates);
   });
 });
 

@@ -21,7 +21,7 @@
  *     the Introduction surface at the same time (DepthComposition shows one area or the other).
  *   - A message or an END whose answer was lost keeps its command id for that World for the whole generation, across
  *     leaving and re-opening it, so a later retry is still the same request.
- *   - Nothing here reaches QANDEEL's reply, weaving, Living Analysis, Activity or Push: an Introduction is the two humans'
+ *   - Nothing here reaches ANDEEL's reply, weaving, Living Analysis, Activity or Push: an Introduction is the two humans'
  *     words only (R-1, R-7). Deletion is the existing Shared owner deletion (R-5).
  */
 import type {

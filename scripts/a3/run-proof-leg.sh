@@ -36,7 +36,7 @@ OUT="$3"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
 PAYLOADS="$REPO/apps/mobile/src/integration/__validation__/a302-platform-payloads.json"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 
 case "$LEG" in
   ar-standard|en-standard|ar-rtl-device|ar-narrow|en-narrow|ar-narrow-large|ar-increased|ar-reduced|en-light) ;;
@@ -118,10 +118,10 @@ adb logcat -c || true
 
 # The words the OS was handed, from the server-rendered payloads (Arabic: the A3-02 legs run in Arabic).
 word() { node -e "const p=require(process.argv[1]); const n=p[process.argv[2]].ar.android.notification; process.stdout.write(process.argv[3]==='title'?(n.title??''):n.body)" "$PAYLOADS" "$1" "$2"; }
-# The QANDEEL notifications the OS currently holds, one record per line: channel | title | text.
+# The ANDEEL notifications the OS currently holds, one record per line: channel | title | text.
 posted() {
   adb shell dumpsys notification --noredact | tr -d '\r' | awk -v pkg="$PKG" '
-    # The OS files its own auto-group summary under the package; it is not a QANDEEL message.
+    # The OS files its own auto-group summary under the package; it is not an ANDEEL message.
     /NotificationRecord\(/ { inpkg = index($0, "pkg=" pkg) > 0 && index($0, "GROUP_SUMMARY") == 0; if (inpkg) { n++; ch[n] = ""; t[n] = ""; x[n] = "" } }
     inpkg && /channel=/ && ch[n] == "" { if (match($0, /channel=[^ ]+/)) ch[n] = substr($0, RSTART + 8, RLENGTH - 8) }
     # An absent extra prints as "=null"; a present one as "=String (value)".
@@ -129,7 +129,7 @@ posted() {
     inpkg && /android\.text=/ { sub(/.*android\.text=/, ""); if ($0 == "null") $0 = ""; else { sub(/^[A-Za-z]* \(/, ""); sub(/\)$/, "") }; x[n] = $0 }
     END { for (i = 1; i <= n; i++) print ch[i] " | " t[i] " | " x[i] }'
 }
-wait_posted() { # <count> — a real condition: the OS holds at least <count> QANDEEL notifications
+wait_posted() { # <count> — a real condition: the OS holds at least <count> ANDEEL notifications
   local deadline=$((SECONDS + 90))
   until [ "$(posted | grep -c .)" -ge "$1" ]; do
     [ "$SECONDS" -ge "$deadline" ] && return 1
@@ -161,7 +161,7 @@ case "$LEG" in
     adb shell dumpsys package "$PKG" | tr -d '\r' | grep -q "android.permission.POST_NOTIFICATIONS: granted=true" || fail "the OS does not hold the grant"
     # The channels the device registered, mapped from the Product categories (D52), named in approved words.
     adb shell dumpsys notification --noredact | tr -d '\r' > "$OUT/$LEG-channels.txt"
-    for channel in qandeel category-qandeel category-shared category-public category-introductions category-system; do
+    for channel in andeel category-andeel category-shared category-public category-introductions category-system; do
       grep -q "mId='$channel'" "$OUT/$LEG-channels.txt" || fail "channel $channel is not registered"
     done
     ;;
@@ -188,7 +188,7 @@ case "$LEG" in
     posted > "$OUT/$LEG-posted.txt"
     cat "$OUT/$LEG-posted.txt"
     l0="$(word l0 body)"; l2_title="$(word valid title)"; l2_body="$(word valid body)"; l0_sentence="نص اختبار: لا يظهر على شاشة القفل"
-    grep -qF "qandeel |  | $l0" "$OUT/$LEG-posted.txt" || fail "the L0 message is not exactly «$l0» on the neutral channel"
+    grep -qF "andeel |  | $l0" "$OUT/$LEG-posted.txt" || fail "the L0 message is not exactly «$l0» on the neutral channel"
     grep -qF "$l0_sentence" "$OUT/$LEG-posted.txt" && fail "the L0 message carried its sentence"
     grep -qF "category-system | $l2_title | $l2_body" "$OUT/$LEG-posted.txt" || fail "the L2 message is not its title + bounded sentence on its channel"
     grep -qF "معاينة" "$OUT/$LEG-posted.txt" && fail "an L2 message carried the L3 preview"
@@ -197,7 +197,7 @@ case "$LEG" in
     adb exec-out screencap -p > "$OUT/$LEG-lock-screen.png"
     adb shell wm dismiss-keyguard; sleep 2
     adb shell cmd statusbar expand-notifications
-    maestro_flow a3-02-tap.yaml tap -e STEP=02 -e TEXT="$l2_body" -e TARGET=qandeel-settings || fail "the tap did not reach its revalidated destination"
+    maestro_flow a3-02-tap.yaml tap -e STEP=02 -e TEXT="$l2_body" -e TARGET=andeel-settings || fail "the tap did not reach its revalidated destination"
     ;;
 
   android-terminated-entry)
@@ -211,10 +211,10 @@ case "$LEG" in
     echo "process ended; notifications still posted: $(posted | grep -c .)" | tee "$OUT/$LEG-terminated.txt"
     [ "$(posted | grep -c .)" -ge 3 ] || fail "killing the process removed the notifications"
     adb shell cmd statusbar expand-notifications
-    maestro_flow a3-02-tap.yaml valid -e STEP=01 -e TEXT="$(word valid body)" -e TARGET=qandeel-settings || fail "cold start: the tap did not reach its revalidated destination"
+    maestro_flow a3-02-tap.yaml valid -e STEP=01 -e TEXT="$(word valid body)" -e TARGET=andeel-settings || fail "cold start: the tap did not reach its revalidated destination"
     maestro_flow a3-02-return-home.yaml home1 || fail "return home"
     adb shell cmd statusbar expand-notifications
-    maestro_flow a3-02-tap.yaml stale -e STEP=02 -e TEXT="$(word stale body)" -e TARGET=qandeel-activity || fail "a stale target did not fail closed into Activity"
+    maestro_flow a3-02-tap.yaml stale -e STEP=02 -e TEXT="$(word stale body)" -e TARGET=andeel-activity || fail "a stale target did not fail closed into Activity"
     maestro_flow a3-02-return-home.yaml home2 || fail "return home"
     adb shell cmd statusbar expand-notifications
     maestro_flow a3-02-foreign-nowhere.yaml foreign -e TEXT="$(word foreign body)" || fail "another account's item was not taken nowhere"

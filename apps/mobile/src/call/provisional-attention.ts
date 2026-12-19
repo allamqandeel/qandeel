@@ -8,7 +8,7 @@
  *   ATTENTION        applies only when its seq is above the layer's (a duplicate or a stale event changes nothing). SET
  *                    opens or updates its subject; WITHDRAW, CONFIRMED and EXPIRED remove it.
  *
- * A subject is identified by its track AND its key: the person's attention and QANDEEL's are never merged. The layer is
+ * A subject is identified by its track AND its key: the person's attention and ANDEEL's are never merged. The layer is
  * the call's only: the owner drops it at the call's end, and nothing of it is kept as knowledge (a CONFIRMED subject leaves
  * the layer; what is durable arrives through the conversation's own Analysis).
  */

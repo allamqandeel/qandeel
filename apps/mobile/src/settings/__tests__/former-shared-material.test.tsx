@@ -117,53 +117,53 @@ describe.each([['ar'], ['en']] as const)('S4-03 former-member own material — P
 
   it('one row inside Privacy & Data; nothing is read before it is opened', async () => {
     const { view, transport } = await settings();
-    const group = view.getByTestId('qandeel-settings-group-privacy');
-    expect(within(group).getByTestId('qandeel-former-shared-material-row').props.accessibilityLabel).toBe(copy.formerRow);
+    const group = view.getByTestId('andeel-settings-group-privacy');
+    expect(within(group).getByTestId('andeel-former-shared-material-row').props.accessibilityLabel).toBe(copy.formerRow);
     expect(transport.ownMaterial).not.toHaveBeenCalled();
   });
 
   it('the page shows only the reader\'s own words, and deletion states its consequence first', async () => {
     const { view, transport } = await settings();
-    await fireEvent.press(view.getByTestId('qandeel-former-shared-material-row'));
+    await fireEvent.press(view.getByTestId('andeel-former-shared-material-row'));
     await flush();
-    const page = view.getByTestId('qandeel-former-shared-material');
+    const page = view.getByTestId('andeel-former-shared-material');
     expect(within(page).getByText(copy.formerExplain)).toBeTruthy();
-    expect(within(page).getAllByTestId('qandeel-former-shared-material-item')).toHaveLength(2);
+    expect(within(page).getAllByTestId('andeel-former-shared-material-item')).toHaveLength(2);
     expect(within(page).getByText(/Fixture words I left behind/u)).toBeTruthy();
     // No World label, member or Name appears: only the reader's own words and their day.
     expect(within(page).queryByText(/Fixture peer|Bassem|Shared World members/u)).toBeNull();
-    await fireEvent.press(within(page).getAllByTestId('qandeel-former-shared-material-delete')[0]);
-    expect(within(page).getByTestId('qandeel-former-shared-material-confirm')).toBeTruthy();
+    await fireEvent.press(within(page).getAllByTestId('andeel-former-shared-material-delete')[0]);
+    expect(within(page).getByTestId('andeel-former-shared-material-confirm')).toBeTruthy();
     expect(within(page).getByText(copy.deleteExplanation)).toBeTruthy();
     expect(transport.deleteOwnMaterial).not.toHaveBeenCalled();
-    await fireEvent.press(within(page).getByTestId('qandeel-former-shared-material-delete-action'));
+    await fireEvent.press(within(page).getByTestId('andeel-former-shared-material-delete-action'));
     await flush();
     expect(transport.deleteOwnMaterial).toHaveBeenCalledWith(WORLD, OWN[0].materialId, expect.any(String));
-    expect(view.getAllByTestId('qandeel-former-shared-material-item')).toHaveLength(1);
+    expect(view.getAllByTestId('andeel-former-shared-material-item')).toHaveLength(1);
     expect(view.getByText(copy.deleted)).toBeTruthy();
   });
 
   it("a request to share the reader's own earlier words: exactly those words, no grantee; approving brings them back into nothing", async () => {
     const { view, transport } = await settings();
-    await fireEvent.press(view.getByTestId('qandeel-former-shared-material-row'));
+    await fireEvent.press(view.getByTestId('andeel-former-shared-material-row'));
     await flush();
-    const request = view.getByTestId('qandeel-former-shared-request');
+    const request = view.getByTestId('andeel-former-shared-request');
     expect(within(request).getByText(copy.formerShareRequest)).toBeTruthy();
     expect(within(request).getByText(OWN[1].text)).toBeTruthy();
     expect(within(request).queryByText(/Fixture words I left behind|Rana|Bassem/u)).toBeNull();
-    await fireEvent.press(within(request).getByTestId('qandeel-former-shared-request-approve'));
+    await fireEvent.press(within(request).getByTestId('andeel-former-shared-request-approve'));
     await flush();
     expect(transport.approveFormerHistoryShare).toHaveBeenCalledWith(WORLD, PACKAGE, expect.any(String));
     expect(view.getByText(copy.granted)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-former-shared-request')).toBeNull();
+    expect(view.queryByTestId('andeel-former-shared-request')).toBeNull();
   });
 
   it('with nothing left, the page says so', async () => {
     const empty: FormerSharedMaterialTransport = { ownMaterial: jest.fn(async () => ({ kind: 'READ' as const, materials: [], hasOlder: false })), deleteOwnMaterial: jest.fn(),
       formerHistoryRequests: jest.fn(async () => ({ kind: 'READ' as const, requests: [] })), approveFormerHistoryShare: jest.fn() };
     const { view } = await settings(empty as never);
-    await fireEvent.press(view.getByTestId('qandeel-former-shared-material-row'));
+    await fireEvent.press(view.getByTestId('andeel-former-shared-material-row'));
     await flush();
-    expect(view.getByTestId('qandeel-former-shared-material-empty').props.children).toBe(copy.formerEmpty);
+    expect(view.getByTestId('andeel-former-shared-material-empty').props.children).toBe(copy.formerEmpty);
   });
 });

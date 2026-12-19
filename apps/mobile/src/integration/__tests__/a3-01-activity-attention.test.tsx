@@ -19,7 +19,7 @@ import { composeAnalysis } from '../../responsive/__fixtures__/composition';
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -99,9 +99,9 @@ afterEach(() => {
 describe('A3-01 — the global Activity entry (P3 §3, §6)', () => {
   it('ONE icon-only entry in the non-Analysis upper chrome, at the START edge; presence in its name, never a count', async () => {
     const { h, view } = await world({ interruptions: [], present: true, feed: [] });
-    expect(view.getAllByTestId('qandeel-activity-entry')).toHaveLength(1);
-    const chrome = view.getByTestId('qandeel-chrome-start');
-    const entry = within(chrome).getByTestId('qandeel-activity-entry');
+    expect(view.getAllByTestId('andeel-activity-entry')).toHaveLength(1);
+    const chrome = view.getByTestId('andeel-chrome-start');
+    const entry = within(chrome).getByTestId('andeel-activity-entry');
     expect(entry.props.accessibilityLabel).toBe(`${COPY.openName}${LANGUAGE === 'ar' ? '، ' : ', '}${COPY.newState}`);
     expect(style(entry)).toMatchObject({ width: 44, height: 44 });
     // Every Activity request: the reader's own token, and no account named anywhere.
@@ -115,9 +115,9 @@ describe('A3-01 — the global Activity entry (P3 §3, §6)', () => {
 
   it('the Analysis never receives the entry, and Activity is not a fourth World destination', async () => {
     const { h, view } = await world({ interruptions: [], present: false, feed: [] });
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await composeAnalysis(view);
-    expect(within(view.getByTestId('qandeel-depth-analysis')).queryByTestId('qandeel-activity-entry', { includeHiddenElements: true })).toBeNull();
+    expect(within(view.getByTestId('andeel-depth-analysis')).queryByTestId('andeel-activity-entry', { includeHiddenElements: true })).toBeNull();
     view.unmount();
     h.dispose();
   });
@@ -126,29 +126,29 @@ describe('A3-01 — the global Activity entry (P3 §3, §6)', () => {
     const back = systemBack();
     const row = item({ category: 'SYSTEM' });
     const { h, view } = await world({ interruptions: [], present: true, feed: [row] });
-    await press(view, 'qandeel-activity-entry');
-    expect(view.getByTestId('qandeel-activity-title').props.children).toBe(COPY.title);
-    expect(view.getByTestId(`qandeel-activity-row-${row.id}`)).toBeTruthy();
+    await press(view, 'andeel-activity-entry');
+    expect(view.getByTestId('andeel-activity-title').props.children).toBe(COPY.title);
+    expect(view.getByTestId(`andeel-activity-row-${row.id}`)).toBeTruthy();
     // Beneath Activity the Conversation stays mounted, out of reach.
-    expect(view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    expect(view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
     await back();
-    expect(view.queryByTestId('qandeel-activity')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
-    await press(view, 'qandeel-activity-entry');
-    await press(view, 'qandeel-activity-back');
-    expect(view.queryByTestId('qandeel-activity')).toBeNull();
+    expect(view.queryByTestId('andeel-activity')).toBeNull();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
+    await press(view, 'andeel-activity-entry');
+    await press(view, 'andeel-activity-back');
+    expect(view.queryByTestId('andeel-activity')).toBeNull();
     view.unmount();
     h.dispose();
   });
 
   it('Activity’s own settings act opens General Settings directly on Notifications & Activity; Back returns to Activity', async () => {
     const { h, view } = await world({ interruptions: [], present: false, feed: [] });
-    await press(view, 'qandeel-activity-entry');
-    await press(view, 'qandeel-activity-settings');
-    expect(view.getByTestId('qandeel-notifications')).toBeTruthy();
+    await press(view, 'andeel-activity-entry');
+    await press(view, 'andeel-activity-settings');
+    expect(view.getByTestId('andeel-notifications')).toBeTruthy();
     expect(view.getAllByText(notificationsCopy(LANGUAGE).proactive).length).toBeGreaterThan(0);
-    await press(view, 'qandeel-settings-back');
-    expect(view.getByTestId('qandeel-activity')).toBeTruthy();
+    await press(view, 'andeel-settings-back');
+    expect(view.getByTestId('andeel-activity')).toBeTruthy();
     view.unmount();
     h.dispose();
   });
@@ -159,8 +159,8 @@ describe('A3-01 — the ordinary Attention Strip and the Analysis law (P3 §7, �
     const first = candidate({}, 2);
     const second = candidate({}, 3);
     const { h, view } = await world({ interruptions: [first, second], present: true, feed: [] });
-    expect(view.getByTestId('qandeel-attention-strip')).toBeTruthy();
-    expect(view.getAllByTestId('qandeel-attention-strip')).toHaveLength(1);
+    expect(view.getByTestId('andeel-attention-strip')).toBeTruthy();
+    expect(view.getAllByTestId('andeel-attention-strip')).toHaveLength(1);
     expect(strips(h)).toEqual([{ presentedItemId: first.item.id, settledItemIds: [second.item.id] }]);
     view.unmount();
     h.dispose();
@@ -169,7 +169,7 @@ describe('A3-01 — the ordinary Attention Strip and the Analysis law (P3 §7, �
   it('inside the Analysis: no strip, no record; leaving re-reads current truth and presents AT MOST one — no dump', async () => {
     const state = { interruptions: [] as ReturnType<typeof candidate>[], present: false, feed: [] as ActivityItem[] };
     const { h, view } = await world(state);
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await composeAnalysis(view);
     const a = candidate({}, 3);
     const b = candidate({}, 2);
@@ -177,17 +177,17 @@ describe('A3-01 — the ordinary Attention Strip and the Analysis law (P3 §7, �
     state.interruptions = [a, b, c];
     state.present = true;
     await refresh(h);
-    expect(view.queryByTestId('qandeel-attention-strip')).toBeNull();
+    expect(view.queryByTestId('andeel-attention-strip')).toBeNull();
     expect(strips(h)).toEqual([]);
     // c went stale while the reader was in the Analysis: current truth no longer lists it.
     state.interruptions = [a, b];
-    await press(view, 'qandeel-depth-to-conversation');
+    await press(view, 'andeel-depth-to-conversation');
     await act(async () => {
       // The returning Conversation's first layout, as the platform reports it.
-      fireEvent(view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+      fireEvent(view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
       await settle();
     });
-    expect(view.getAllByTestId('qandeel-attention-strip')).toHaveLength(1);
+    expect(view.getAllByTestId('andeel-attention-strip')).toHaveLength(1);
     expect(strips(h)).toEqual([{ presentedItemId: b.item.id, settledItemIds: [a.item.id] }]);
     view.unmount();
     h.dispose();
@@ -196,7 +196,7 @@ describe('A3-01 — the ordinary Attention Strip and the Analysis law (P3 §7, �
   it('the strip body is the Direct Entry, revalidated by the server first, executed into a surface that exists', async () => {
     const shown = candidate({ category: 'SYSTEM' }, 2);
     const { h, view } = await world({ interruptions: [shown], present: true, feed: [] });
-    await press(view, 'qandeel-attention-strip-body');
+    await press(view, 'andeel-attention-strip-body');
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       await settle();
@@ -204,7 +204,7 @@ describe('A3-01 — the ordinary Attention Strip and the Analysis law (P3 §7, �
     const opens = h.http.calls.filter((call) => call.url.endsWith(`/activity/items/${shown.item.id}/open`));
     expect(opens).toHaveLength(1);
     expect(opens[0].method).toBe('POST');
-    expect(view.getByTestId('qandeel-settings')).toBeTruthy();
+    expect(view.getByTestId('andeel-settings')).toBeTruthy();
     view.unmount();
     h.dispose();
   });
@@ -221,7 +221,7 @@ describe('A3-01 — the ordinary Attention Strip and the Analysis law (P3 §7, �
       await settle();
     });
     expect(h.http.calls.filter((call) => call.url.includes('/activity/attention'))).toHaveLength(0);
-    expect(view.queryByTestId('qandeel-attention-strip')).toBeNull();
+    expect(view.queryByTestId('andeel-attention-strip')).toBeNull();
     view.unmount();
     h.dispose();
   });

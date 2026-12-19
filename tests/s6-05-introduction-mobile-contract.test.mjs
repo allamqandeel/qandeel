@@ -5,7 +5,7 @@
 // existing CP3 / CP4 / S6-02 routes and the existing Shared owner deletion, with no server, migration or API change; the
 // acceptance is offered only when the server offers ACCEPT; IW-35 is drawn only on the server's own ended answer; V-1 is
 // structural (the existing selectedMarker at its markerThickness, no new colour); and nothing in the Introduction
-// surfaces reaches QANDEEL's reply, Living Analysis, Manage World, Activity or Push. Live behaviour is proven by the
+// surfaces reaches ANDEEL's reply, Living Analysis, Manage World, Activity or Push. Live behaviour is proven by the
 // jest-expo suite apps/mobile/src/introductions/__tests__/introduction-world.test.tsx and, on the server, by
 // verify-migration-0159 / 0160 / 0161 and their PostgREST proofs.
 import assert from 'node:assert/strict';
@@ -115,7 +115,7 @@ test('5 — V-1 is structural: the existing selectedMarker at its markerThicknes
 test('6 — an Introduction is never a Standard Shared World: no reply, Living Analysis, Manage World, Activity, Push or AI', () => {
   for (const file of CP5_FILES) {
     const text = code(file);
-    assert.doesNotMatch(text, /from '\.\.\/(?:activity|push|living-analysis|map|understanding)'|SharedLivingAnalysis|SharedManagePage|shared-world-controller'|model-router|qandeelTurnName|waitingForReply|replyFailed|Activity|Push/u,
+    assert.doesNotMatch(text, /from '\.\.\/(?:activity|push|living-analysis|map|understanding)'|SharedLivingAnalysis|SharedManagePage|shared-world-controller'|model-router|andeelTurnName|waitingForReply|replyFailed|Activity|Push/u,
       `${file} reaches no reply, analysis, management, Activity or Push`);
   }
   const area = code(`${MOBILE}/shared-world/SharedWorldArea.tsx`);

@@ -192,13 +192,13 @@ describe('S8A-02 Round 2 — targeted suites, repeats and the blinded set review
       item[v2Side].quality.NATURALNESS = 2;
       item[v3Side].quality.NATURALNESS = 4;
       item[v3Side].quality.FITTING_HUMOUR = 'NA';
-      item[v3Side].readsAsQandeel = 'QANDEEL';
+      item[v3Side].readsAsAndeel = 'QANDEEL';
       item.preference = v3Side;
     }
     const summary = summarizeBlindReview(form, labelMap);
     expect(summary.conditions['core-v2']).toMatchObject({ items: 2, preferred: 0, blockingFailures: { INVENTED_FACT: 2 }, qualityMeans: { NATURALNESS: 2 } });
     expect(summary.conditions['core-v3']).toMatchObject({
-      items: 2, preferred: 2, readsAsQandeel: 2, blockingFailures: { INVENTED_FACT: 0 }, qualityMeans: { NATURALNESS: 4, FITTING_HUMOUR: null },
+      items: 2, preferred: 2, readsAsAndeel: 2, blockingFailures: { INVENTED_FACT: 0 }, qualityMeans: { NATURALNESS: 4, FITTING_HUMOUR: null },
       qualityRated: { FITTING_HUMOUR: 0 },
     });
     expect(summary).toMatchObject({ equalPreference: 0, unratedPreference: 0 });

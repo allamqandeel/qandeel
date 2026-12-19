@@ -1,5 +1,5 @@
 /**
- * S8A-05 CP2 — the ONE place the words of «انشر من قنديل» / Publish from QANDEEL are written: the entry from the
+ * S8A-05 CP2 — the ONE place the words of «انشر من قنديل» / Publish from ANDEEL are written: the entry from the
  * conversation and from a «فهم قنديل» card, choosing the messages, the topic's material in the draft, the paged preview
  * with its speakers, emphasis and gaps, the one acknowledgement, a source's own refusals, and a reader's view of a topic
  * made from a conversation.
@@ -16,7 +16,7 @@
  *               §11.9), and the two earlier approvals reused verbatim, each source named on its row;
  *   PROPOSED  — not approved (no row is, since the gate closed).
  *
- * Deliberately absent: any word saying the topic IS published (production publishing stays closed), any QANDEEL-written
+ * Deliberately absent: any word saying the topic IS published (production publishing stays closed), any ANDEEL-written
  * summary of the conversation, any score, evidence, assumption or memory word, a count of readers, and any engineering
  * term.
  */
@@ -58,7 +58,7 @@ export const PUBLIC_SOURCE_COPY_ROWS = Object.freeze({
   clearSourceNote: approved('تبقى المسودة وما كُتب فيها.', 'The draft and what was written in it stay.'),
   // The paged preview.
   understandingLabel: approved('فهم أنديل — استنتاج غير مؤكد، ليس حقيقة', 'ANDEEL Understanding — an unconfirmed inference, not a fact', OWNER),
-  speakerQandeel: approved('أنديل', 'ANDEEL'),
+  speakerAndeel: approved('أنديل', 'ANDEEL'),
   // The author is named by their public name; this row stands in only when the topic shows none.
   speakerAuthor: approved('صاحب الموضوع', 'The topic\'s author'),
   writtenLabel: approved('النص المكتوب', 'Written text'),
@@ -69,7 +69,7 @@ export const PUBLIC_SOURCE_COPY_ROWS = Object.freeze({
   page: approved('صفحة {0} من {1}', 'Page {0} of {1}'),
   next: approved('التالي', 'Next'),
   previous: approved('السابق', 'Previous'),
-  // The one acknowledgement QANDEEL material needs (CA-S8A05-A3 6).
+  // The one acknowledgement ANDEEL material needs (CA-S8A05-A3 6).
   mentionWarning: approved('قد يذكر هذا الكلام أشخاصًا آخرين أو يصفهم.', 'These words may mention or describe other people.'),
   acknowledgement: approved('كلام أنديل قد يصف أشخاصًا آخرين؛ نشره قرارك', 'ANDEEL\'s words may describe other people; publishing them is your decision', OWNER),
   acknowledge: approved('أُقرّ بذلك', 'I acknowledge this'),

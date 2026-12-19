@@ -95,7 +95,7 @@ async function thread(user, session, unit, wording, { worldVersion = null, home 
 }
 /** The one thing COMMIT does to the capture context: a new transaction starts with none (0072; CTKL-01, 0213). */
 const fresh = async () => { await owner(); await q("SELECT set_config('qandeel.historical_capture_context', '', true)"); };
-/** QANDEEL's understanding of a pair, recorded by the server's own command (0210) at a committed position. */
+/** ANDEEL's understanding of a pair, recorded by the server's own command (0210) at a committed position. */
 async function understand(user, threadId, relatedThreadId, relation, at) {
   await fresh();
   await asRole('service_role');

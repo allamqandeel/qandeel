@@ -1,7 +1,7 @@
 // S4-02 — Shared Conversation & Material Production Integration v1: secret-free structural contract over migration 0139.
 //
 // Every "must not contain" assertion runs against executable SQL only. Live semantics — the gate, the human text commit
-// and its idempotency, the QANDEEL reply (one per human command, evidence re-checked by the frozen core, made only under
+// and its idempotency, the ANDEEL reply (one per human command, evidence re-checked by the frozen core, made only under
 // its durable work lease), the Product-safe read, owner deletion and concurrency — are proven by the real-PostgreSQL
 // verifier this file pins into the toolchain and API CI.
 import test from 'node:test';
@@ -37,7 +37,7 @@ test('0139 is the one forward migration after 0138 and edits no historical objec
   assert.match(sql, /COMMIT;\s*$/u);
   assert.doesNotMatch(sql, /DROP (?:TABLE|FUNCTION|TRIGGER|POLICY|INDEX|SCHEMA)/iu);
   assert.doesNotMatch(sql, /CREATE OR REPLACE|CREATE TRIGGER|CREATE POLICY|CREATE EXTENSION|LOCK TABLE/iu, 'no frozen function is rewritten');
-  // No second message, history, ownership, audience or QANDEEL material model: the only tables are the two runtime-
+  // No second message, history, ownership, audience or ANDEEL material model: the only tables are the two runtime-
   // authority tables of the provider-work bound, in the private schema, holding no content.
   assert.deepEqual([...sql.matchAll(/CREATE TABLE ([\w.]+)/gu)].map((m) => m[1]).sort(), [...WORK_TABLES].sort());
   for (const table of WORK_TABLES) {
@@ -119,7 +119,7 @@ test('Shared generation is bounded at the database: one live lease per command, 
   assert.match(end, /l\.human_command_id = p_human_command_id AND l\.lease_id = p_lease_id/u, 'only the exact holder returns a lease');
 });
 
-test('the QANDEEL reply is the server\'s act: QANDEEL_OUTPUT only, one per human command, under its lease, evidence handed to the frozen core unchanged', () => {
+test('the ANDEEL reply is the server\'s act: QANDEEL_OUTPUT only, one per human command, under its lease, evidence handed to the frozen core unchanged', () => {
   const reply = fnBody('shared_private.complete_shared_world_qandeel_reply_v1');
   assert.doesNotMatch(reply, /auth\.uid/u, 'QANDEEL is a system actor and never a human principal');
   const signature = reply.split('RETURNS')[0];
@@ -130,7 +130,7 @@ test('the QANDEEL reply is the server\'s act: QANDEEL_OUTPUT only, one per human
   const replay = reply.indexOf('SELECT * INTO v_committed FROM public.shared_world_material_commit_commands c');
   assert.ok(human > 0 && replay > human, 'the human command is bound to this exact World before any committed reply is answered');
   assert.match(reply, /WHERE c\.id = v_reply_command AND c\.world_id = p_world_id AND c\.producer_kind = 'QANDEEL';/u,
-    'only this World\'s own QANDEEL reply is replayed');
+    'only this World\'s own ANDEEL reply is replayed');
   const gate = reply.indexOf("bind_shared_launch_gate_v1('SHARED_CONVERSATION')");
   const lease = reply.indexOf('l.lease_id = p_lease_id AND l.world_id = p_world_id\n     FOR UPDATE');
   const core = reply.indexOf('public.commit_shared_world_qandeel_material_v1(');
@@ -147,7 +147,7 @@ test('the QANDEEL reply is the server\'s act: QANDEEL_OUTPUT only, one per human
   const clientGrant = sql.slice(sql.lastIndexOf('GRANT EXECUTE ON FUNCTION', clientGrantEnd), clientGrantEnd);
   assert.match(clientGrant, /send_shared_world_human_text_v1/u, 'the slice is the authenticated grant');
   assert.doesNotMatch(clientGrant, /qandeel_reply|commit_shared_world_qandeel_material_v1|commit_shared_world_human_text_v1|delete_shared_world_owned_material_v1/u,
-    'no client starts, ends or commits QANDEEL work, or executes a frozen 0090 primitive');
+    'no client starts, ends or commits ANDEEL work, or executes a frozen 0090 primitive');
   assert.doesNotMatch(sql, /GRANT[^;]*public\.(?:commit_shared_world_human|commit_shared_world_qandeel_material|delete_shared_world_owned|resolve_shared_world_material)/u);
   assert.doesNotMatch(sql, /GRANT[^;]*ON TABLE/u, 'no table grant of any kind');
   for (const table of WORK_TABLES) assert.match(sql, new RegExp(`REVOKE ALL ON TABLE[^;]*${table.replace('.', '\\.')}`, 'u'));
@@ -160,7 +160,7 @@ test('the read is the frozen 0089 resolver, bounded and cursored, for a current 
   assert.match(list, /p_limit < 1 OR p_limit > 200/u);
   assert.match(list, /\(m\.established_at, m\.material_id\) < \(p_before_established_at, p_before_material_id\)/u, 'a keyset cursor, strictly older');
   assert.match(list, /WHERE m\.text_body IS NOT NULL/u, 'no body form without a Product source is faked');
-  assert.match(list, /COALESCE\(m\.author_user_id = v_user, false\),/u, 'QANDEEL (no author) is never the reader: is_self is FALSE, never NULL');
+  assert.match(list, /COALESCE\(m\.author_user_id = v_user, false\),/u, 'ANDEEL (no author) is never the reader: is_self is FALSE, never NULL');
   assert.doesNotMatch(list, /shared_world_material_dependencies|required_approvers|source_context_ref|audio_object_ref|transcript_text(?!\b.*FROM public\.resolve)/u,
     'no provenance, authority, approver or audio reference reaches the projection');
   const del = fnBody('shared_private.delete_own_shared_world_material_v1');

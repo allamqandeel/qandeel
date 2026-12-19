@@ -103,7 +103,7 @@ describe('ISR-01 DEC-02 — the call turn engine\'s reading of who is active', (
     h.stream.close();
   });
 
-  it('the person\'s recognised speech restarts the clock; the turn, its awaited reply and QANDEEL speaking are ACTIVE; then QUIET', async () => {
+  it('the person\'s recognised speech restarts the clock; the turn, its awaited reply and ANDEEL speaking are ACTIVE; then QUIET', async () => {
     const h = harness(['مرحبا يا قنديل'], { interims: 'ALWAYS' });
     await until(() => h.state() === 'QUIET');
     await h.speak('loud', 600);
@@ -118,7 +118,7 @@ describe('ISR-01 DEC-02 — the call turn engine\'s reading of who is active', (
     }
     h.letGo();
     await until(() => h.channel.replyAudio.length > 0 && h.store.calls.includes('finishGeneration'));
-    expect(h.state()).toBe('ACTIVE'); // QANDEEL's reply is sent and not yet heard to its end
+    expect(h.state()).toBe('ACTIVE'); // ANDEEL's reply is sent and not yet heard to its end
     await h.playAll(1);
     await until(() => h.channel.of('REPLY_END').length === 1);
     expect(h.channel.of('REPLY_END')[0]).toMatchObject({ callTurnIndex: 1, deliveryState: 'COMPLETE' });

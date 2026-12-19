@@ -9,7 +9,7 @@
 //       0242's edits beside 0238's / 0239's / 0240's; INERT - no present reader is re-pointed (the Replay name resolver,
 //       the moment read and the API read nothing of the ledger), and only the writer reads a mode
 //   L1  LEGACY (every person today): the writer answers NOT_ACTIVE, writes nothing, records nothing
-//   H1  A1-H1 PRECONDITION: on fixtures (grounding wording, QANDEEL's first name, a rename bounded inside a Session and
+//   H1  A1-H1 PRECONDITION: on fixtures (grounding wording, ANDEEL's first name, a rename bounded inside a Session and
 //       known from the start of a later Session, a topic with no name, positions before establishment) the as-of name
 //       equals replay_private.resolve_thread_name_at_v1 at every (topic, Session, position) - text, source and evidence
 //   M1  modes: HELD - HELD_OWED, a content-free record, nothing written; SHADOW - SHADOW_ONLY / REJECTED + reason, the
@@ -153,7 +153,7 @@ async function units(u, s, n = 1, { voice = false } = {}) {
            ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
   return out;
 }
-/** A topic established at `unit` (the 0208 / 0210 fixture), with its grounding wording and QANDEEL's first name if given. */
+/** A topic established at `unit` (the 0208 / 0210 fixture), with its grounding wording and ANDEEL's first name if given. */
 async function topic(u, unit, { wording = null, firstName = null } = {}) {
   const [id, focus, handle] = [randomUUID(), randomUUID(), randomUUID()];
   await replica(async () => {
@@ -315,7 +315,7 @@ async function legacyAndEquality(report) {
     assert.deepEqual(await nameAt(u, tRenamed.id, s2, 1), { name_text: 'اسم الشخص', name_source: 'USER_ALIAS', evidence: 'BASELINE' });
     assert.deepEqual(await nameAt(u, tWording.id, s1, 1), { name_text: null, name_source: 'NONE', evidence: 'NONE' }, 'before establishment');
     assert.deepEqual(await nameAt(u, tWording.id, s1, 2), { name_text: 'كلمة أولى', name_source: 'GROUNDING_WORDING', evidence: 'GROUNDING_RESOLUTION' });
-    assert.equal((await nameAt(u, tFirst.id, s2, 1)).name_source, 'QANDEEL_NAME', 'QANDEEL\'s first name precedes the wording');
+    assert.equal((await nameAt(u, tFirst.id, s2, 1)).name_source, 'QANDEEL_NAME', 'ANDEEL\'s first name precedes the wording');
     assert.deepEqual(await nameAt(u, tNone.id, s1, 5), await resolverAt(u, tNone.id, s1, 5));
   });
 }

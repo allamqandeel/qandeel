@@ -1,5 +1,5 @@
 /**
- * S5-03A — the semantic review stage of the Public authoring workspace: drawn only for READY_FOR_REVIEW, QANDEEL's
+ * S5-03A — the semantic review stage of the Public authoring workspace: drawn only for READY_FOR_REVIEW, ANDEEL's
  * proposed understanding (meaning, main and other meanings, why), accept exactly the revision seen, correct the MEANING
  * in one's own words (never a place), the notices, the strict client, and the S5-03A Product Copy Gate census.
  */
@@ -29,7 +29,7 @@ const yes = <T,>(value: T): PublicAuthoringAnswer<T> => ({ kind: 'ANSWER', value
 const readyReview = (lifecycle: 'DRAFT' | 'READY_FOR_REVIEW' = 'READY_FOR_REVIEW'): PublicAuthoringReview => ({
   state: 'CURRENT', lifecycle, manifestId: MANIFEST, publisher: { mode: 'PSEUDONYM', label: 'nightlamp27' }, itemCount: 1,
   requiredApprovals: 1, effectiveApprovals: 1, ownApproval: 'EFFECTIVE', readyAllowed: false,
-  items: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'what I told QANDEEL' }],
+  items: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'what I told ANDEEL' }],
 });
 const proposed = (over: Partial<Extract<PublicSemanticReview, { interpretationId: string }>> = {}): PublicSemanticReview => ({
   state: 'AWAITING_REVIEW', interpretationId: INTERPRETATION, revision: 1, origin: 'QANDEEL', meaning: 'Fear for a family while work feels uncertain',
@@ -95,8 +95,8 @@ describe('S5-03A the semantic stage exists only once the Experience is READY_FOR
   it('draws nothing of it for a Draft, and asks nothing', async () => {
     const t = transports(readyReview('DRAFT'));
     const { view } = await mount('en', t);
-    expect(view.getByTestId('qandeel-public-authoring-review-current')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-public-semantic')).toBeNull();
+    expect(view.getByTestId('andeel-public-authoring-review-current')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-semantic')).toBeNull();
     expect(t.semantic.semanticReview).not.toHaveBeenCalled();
   });
 
@@ -104,34 +104,34 @@ describe('S5-03A the semantic stage exists only once the Experience is READY_FOR
     const t = transports();
     t.semantic.semanticReview.mockImplementation(async () => ({ kind: 'NO_ANSWER' as const }));
     const { view } = await mount('en', t);
-    expect(view.getByTestId('qandeel-public-semantic-unavailable').props.children).toBe(publicSemanticCopy('en').actionUnavailable);
-    expect(view.queryByTestId('qandeel-public-semantic-ask')).toBeNull();
-    expect(view.queryByTestId('qandeel-public-semantic-accept')).toBeNull();
+    expect(view.getByTestId('andeel-public-semantic-unavailable').props.children).toBe(publicSemanticCopy('en').actionUnavailable);
+    expect(view.queryByTestId('andeel-public-semantic-ask')).toBeNull();
+    expect(view.queryByTestId('andeel-public-semantic-accept')).toBeNull();
   });
 });
 
-describe.each(['ar', 'en'] as const)('S5-03A %s journey: ask → QANDEEL\'s understanding → accept, or correct the meaning', (language) => {
+describe.each(['ar', 'en'] as const)('S5-03A %s journey: ask → ANDEEL\'s understanding → accept, or correct the meaning', (language) => {
   const words = publicSemanticCopy(language);
   const separator = language === 'ar' ? '، ' : ', ';
 
   it('asks, shows the meaning, main and other meanings and why, then accepts exactly the revision seen', async () => {
     const t = transports();
     const { view } = await mount(language, t);
-    expect(view.getByTestId('qandeel-public-semantic-heading').props.children).toBe(words.heading);
+    expect(view.getByTestId('andeel-public-semantic-heading').props.children).toBe(words.heading);
     expect(view.getByText(words.explain)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-public-semantic-ask'));
+    await fireEvent.press(view.getByTestId('andeel-public-semantic-ask'));
     await flush();
     expect(t.semantic.proposeSemantic).toHaveBeenCalledWith(EXPERIENCE, id(100));
-    expect(view.getByTestId('qandeel-public-semantic-awaiting')).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-semantic-meaning').props.children).toBe('Fear for a family while work feels uncertain');
-    expect(view.getByTestId('qandeel-public-semantic-primary').props.children).toBe(['fear', 'family'].join(separator));
-    expect(view.getByTestId('qandeel-public-semantic-secondary').props.children).toBe('work');
-    expect(view.getByTestId('qandeel-public-semantic-why').props.children).toContain('people who depend');
-    await fireEvent.press(view.getByTestId('qandeel-public-semantic-accept'));
+    expect(view.getByTestId('andeel-public-semantic-awaiting')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-semantic-meaning').props.children).toBe('Fear for a family while work feels uncertain');
+    expect(view.getByTestId('andeel-public-semantic-primary').props.children).toBe(['fear', 'family'].join(separator));
+    expect(view.getByTestId('andeel-public-semantic-secondary').props.children).toBe('work');
+    expect(view.getByTestId('andeel-public-semantic-why').props.children).toContain('people who depend');
+    await fireEvent.press(view.getByTestId('andeel-public-semantic-accept'));
     await flush();
     expect(t.semantic.acceptSemantic).toHaveBeenCalledWith(EXPERIENCE, expect.any(String), INTERPRETATION);
-    expect(view.getByTestId('qandeel-public-semantic-accepted').props.children).toBe(words.acceptedState);
-    expect(view.queryByTestId('qandeel-public-semantic-accept')).toBeNull();
+    expect(view.getByTestId('andeel-public-semantic-accepted').props.children).toBe(words.acceptedState);
+    expect(view.queryByTestId('andeel-public-semantic-accept')).toBeNull();
     // Still not published; no place, coordinate, model or lens anywhere.
     const everything = JSON.stringify(view.toJSON());
     expect(everything).toContain(language === 'ar' ? 'لم تُنشر' : 'Not published');
@@ -139,27 +139,27 @@ describe.each(['ar', 'en'] as const)('S5-03A %s journey: ask → QANDEEL\'s unde
     expect(everything).not.toMatch(/coordinate|lens|vector|embedding|placement|model|إحداثي/iu);
   });
 
-  it('corrects the meaning in the reader\'s own words, starting from what QANDEEL proposed', async () => {
+  it('corrects the meaning in the reader\'s own words, starting from what ANDEEL proposed', async () => {
     const t = transports();
     t.semantic.set(proposed());
     const { view } = await mount(language, t);
     expect(hostTypes(view.toJSON())).not.toContain('TextInput');
-    await fireEvent.press(view.getByTestId('qandeel-public-semantic-correct'));
+    await fireEvent.press(view.getByTestId('andeel-public-semantic-correct'));
     await flush();
     expect(view.getByText(words.correctionScope)).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-semantic-meaning-field').props.value).toBe('Fear for a family while work feels uncertain');
-    expect(view.getByTestId('qandeel-public-semantic-primary-field').props.value).toBe(['fear', 'family'].join(separator));
-    await fireEvent.changeText(view.getByTestId('qandeel-public-semantic-meaning-field'), '  A parent   afraid of losing work ');
-    await fireEvent.changeText(view.getByTestId('qandeel-public-semantic-primary-field'), 'parenthood، fear');
-    await fireEvent.changeText(view.getByTestId('qandeel-public-semantic-secondary-field'), 'work,');
-    await fireEvent.press(view.getByTestId('qandeel-public-semantic-submit'));
+    expect(view.getByTestId('andeel-public-semantic-meaning-field').props.value).toBe('Fear for a family while work feels uncertain');
+    expect(view.getByTestId('andeel-public-semantic-primary-field').props.value).toBe(['fear', 'family'].join(separator));
+    await fireEvent.changeText(view.getByTestId('andeel-public-semantic-meaning-field'), '  A parent   afraid of losing work ');
+    await fireEvent.changeText(view.getByTestId('andeel-public-semantic-primary-field'), 'parenthood، fear');
+    await fireEvent.changeText(view.getByTestId('andeel-public-semantic-secondary-field'), 'work,');
+    await fireEvent.press(view.getByTestId('andeel-public-semantic-submit'));
     await flush();
     expect(t.semantic.correctSemantic).toHaveBeenCalledWith(EXPERIENCE, expect.any(String), INTERPRETATION,
       { meaning: 'A parent afraid of losing work', primaryThemes: ['parenthood', 'fear'], secondaryThemes: ['work'] });
-    expect(view.getByTestId('qandeel-public-semantic-corrected').props.children).toBe(words.correctedState);
-    expect(view.getByTestId('qandeel-public-semantic-meaning').props.children).toBe('A parent afraid of losing work');
-    expect(view.queryByTestId('qandeel-public-semantic-correction')).toBeNull();
-    expect(view.queryByTestId('qandeel-public-semantic-why')).toBeNull();
+    expect(view.getByTestId('andeel-public-semantic-corrected').props.children).toBe(words.correctedState);
+    expect(view.getByTestId('andeel-public-semantic-meaning').props.children).toBe('A parent afraid of losing work');
+    expect(view.queryByTestId('andeel-public-semantic-correction')).toBeNull();
+    expect(view.queryByTestId('andeel-public-semantic-why')).toBeNull();
   });
 });
 
@@ -177,10 +177,10 @@ describe('S5-03A the correction is checked, and the controller never decides', (
     }
     expect(t.semantic.correctSemantic).not.toHaveBeenCalled();
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-notice').props.children).toBe(publicSemanticCopy('en').correctionInvalid);
+    expect(view.getByTestId('andeel-public-authoring-notice').props.children).toBe(publicSemanticCopy('en').correctionInvalid);
   });
 
-  it('keeps the form and the reader\'s words when QANDEEL finds the correction unsupported or unchanged', async () => {
+  it('keeps the form and the reader\'s words when ANDEEL finds the correction unsupported or unchanged', async () => {
     for (const [outcome, notice] of [['NOT_SUPPORTED', 'notSupported'], ['UNCHANGED', 'unchanged'],
       ['LIMITED', 'limited'], ['INTERPRETATION_UNAVAILABLE', 'interpretationUnavailable']] as const) {
       const t = transports();
@@ -192,12 +192,12 @@ describe('S5-03A the correction is checked, and the controller never decides', (
       await act(async () => { authoring.submitCorrection('A story about sailing', 'sailing', ''); });
       await flush();
       expect(authoring.getState().correcting).toBe(true);
-      expect(view.getByTestId('qandeel-public-authoring-notice').props.children).toBe(publicSemanticCopy('en')[notice]);
+      expect(view.getByTestId('andeel-public-authoring-notice').props.children).toBe(publicSemanticCopy('en')[notice]);
       await cleanup();
     }
   });
 
-  it('an interpretation QANDEEL could not produce is retried with the SAME command', async () => {
+  it('an interpretation ANDEEL could not produce is retried with the SAME command', async () => {
     const t = transports();
     t.semantic.proposeSemantic.mockImplementation(async () => yes('INTERPRETATION_UNAVAILABLE' as const) as never);
     const { authoring } = await mount('en', t);

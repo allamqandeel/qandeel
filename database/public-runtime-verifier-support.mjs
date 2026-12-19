@@ -230,7 +230,7 @@ export function createRuntime(databaseUrl) {
     assert.deepEqual(await serving(experience, viewer), [], 'the serving resolver returns nothing');
     assert.deepEqual(await resolvePlacement(experience, viewer), [], 'semantic placement returns nothing');
     assert.deepEqual(await resolveDiscussion(experience, viewer), [], 'the discussion read returns nothing');
-    assert.deepEqual(await resolveResponses(experience, viewer), [], 'Public QANDEEL returns nothing');
+    assert.deepEqual(await resolveResponses(experience, viewer), [], 'Public ANDEEL returns nothing');
     assert.deepEqual(await resolveVitality(experience, viewer), [], 'vitality returns nothing');
     assert.deepEqual(await panel(experience, viewer), [], 'the panel returns nothing');
     if (searchTerm) {
@@ -440,7 +440,7 @@ export function createRuntime(databaseUrl) {
       mohamedRef: randomUUID(), hadirRef: randomUUID(), strangerRef: randomUUID(),
       session: randomUUID(), turn: randomUUID(), batch: randomUUID(),
       userUnit: randomUUID(), assistantUnit: randomUUID(),
-      userText: 'the exact committed human sentence', assistantText: 'the analysis QANDEEL produced',
+      userText: 'the exact committed human sentence', assistantText: 'the analysis ANDEEL produced',
       world: randomUUID(), mohamedMaterial: randomUUID(), hadirMaterial: randomUUID(),
       unresolvedMaterial: randomUUID(), noHumanMaterial: randomUUID(), voiceMaterial: randomUUID(),
       metadatalessMaterial: randomUUID(), hiddenMaterial: randomUUID(),
@@ -593,7 +593,7 @@ export function createRuntime(databaseUrl) {
    * the immutable publication record re-pointed at both with its guard lifted
    * and restored, and the current pointer moved - so the ONE visibility
    * derivation now answers the successor. It exists so the exact-version closure
-   * of discussion, Public QANDEEL and vitality can be proven against a visible
+   * of discussion, Public ANDEEL and vitality can be proven against a visible
    * V2 that has REAL V1 history behind it, written by the real writers.
    */
   async function simulateSuccessorVersion(experience, manifest) {

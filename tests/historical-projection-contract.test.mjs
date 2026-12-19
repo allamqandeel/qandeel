@@ -239,8 +239,8 @@ test('the wire is additive and closed: K(TC) never crosses, V crosses typed per 
   for (const path of [`${API_DIR}/historical-projection.types.ts`, `${API_DIR}/historical-projection-mapper.ts`, `${API_DIR}/historical-disclosure.ts`, CONTROLLER,
     `${MOBILE_DIR}/historical-projection-wire.ts`, `${MOBILE_DIR}/historical-projection-api.ts`, `${MOBILE_DIR}/historical-projection-cache.ts`, `${MOBILE_DIR}/index.ts`]) {
     const source = stripComments(read(path));
-    for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@qandeel\/runtime'/gmu)) assert.match(match[0], /import type|export type/u, `${path} imports @qandeel/runtime as a type`);
-    for (const match of source.matchAll(/^export\s+(type\s+)?\{[\s\S]*?\}\s+from\s+'@qandeel\/runtime'/gmu)) assert.match(match[0], /export type/u, `${path} re-exports @qandeel/runtime as types`);
+    for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@andeel\/runtime'/gmu)) assert.match(match[0], /import type|export type/u, `${path} imports @andeel/runtime as a type`);
+    for (const match of source.matchAll(/^export\s+(type\s+)?\{[\s\S]*?\}\s+from\s+'@andeel\/runtime'/gmu)) assert.match(match[0], /export type/u, `${path} re-exports @andeel/runtime as types`);
   }
 });
 
@@ -268,7 +268,7 @@ test('the client seam is passive and typed: decode, fetch, hold; NOT_FETCHED / D
   }
   for (const [name, text] of [['historical-projection-wire.ts', mobileWire], ['historical-projection-api.ts', mobileApi], ['historical-projection-cache.ts', mobileCache], ['index.ts', mobileIndex]]) {
     for (const specifier of [...stripComments(text).matchAll(/from\s+'([^']+)'/gu)].map((m) => m[1])) {
-      if (!specifier.startsWith('.')) assert.equal(specifier, '@qandeel/runtime', `${name} imports ${specifier}; only @qandeel/runtime and relative modules are allowed`);
+      if (!specifier.startsWith('.')) assert.equal(specifier, '@andeel/runtime', `${name} imports ${specifier}; only @andeel/runtime and relative modules are allowed`);
     }
   }
   // The T-02 kernel, the shell, the router root and the T-03A2 / T-03D temporal boundary are byte-identical; nothing is mounted.
@@ -288,7 +288,7 @@ test('the client seam is passive and typed: decode, fetch, hold; NOT_FETCHED / D
     ['apps/mobile/src/state/store.ts', '5d52ed4dab69de862a6381244bf44e32018609fa'],
     ['apps/mobile/src/state/transitions.ts', '14577b58af5aba0d2e95a1b4e2f969d094bc2c38'],
     ['apps/mobile/src/state/CanonicalStateProvider.tsx', 'b7ea8b6e775f74f7d331843e4783dc7291b11b49'],
-    ['apps/mobile/src/temporal/live-head-sync.ts', '77ec84982d9202c81152907ac6844af1d3e18883'],
+    ['apps/mobile/src/temporal/live-head-sync.ts', '98b3b64833dc82e72fb7e097c3493861cf6c5f9e'],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical: the kernel and the LH seam are untouched`);
   }

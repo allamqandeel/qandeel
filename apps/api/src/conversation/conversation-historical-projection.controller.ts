@@ -18,7 +18,7 @@
 //   404                                            a Session this caller cannot see
 
 import { BadRequestException, ConflictException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
-import type { CurrentPersonalWorld, HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableBody, HistoricalSemanticDepth, TopicConversationsCursor, TopicConversationsPage } from '@qandeel/runtime';
+import type { CurrentPersonalWorld, HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableBody, HistoricalSemanticDepth, TopicConversationsCursor, TopicConversationsPage } from '@andeel/runtime';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { disclose, isHistoricalFamily, isHistoricalSemanticDepth } from '../historical-projection/historical-disclosure';

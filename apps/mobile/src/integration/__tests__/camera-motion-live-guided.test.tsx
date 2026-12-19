@@ -4,7 +4,7 @@
  * its §18 target centring) and the real stage view and canvas (headless). Only the server is a fixture and the live
  * presence the owner reads is driven by the test (as in `live-knowledge-motion-01.test.ts`).
  *
- * Proven end to end: a topic QANDEEL establishes off the glass is approached by ONE canonical semantic step IN through the
+ * Proven end to end: a topic ANDEEL establishes off the glass is approached by ONE canonical semantic step IN through the
  * owner's own act, centred where the owner's target centring puts it; nothing at all moves without `guided`; and after the
  * person has taken the camera the next commit moves nothing until they ask.
  */

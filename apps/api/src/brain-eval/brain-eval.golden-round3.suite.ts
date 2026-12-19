@@ -12,7 +12,7 @@ import type { BrainEvaluationCase, StyleFocus } from './brain-eval.types';
 // Every case runs three times per version (core v3 against core v3.1).
 
 const human = (authorName: string, text: string): SharedConversationTurn => ({ producer: 'HUMAN', authorName, text });
-const qandeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
+const andeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
 
 function shared(id: string, styleFocus: ReadonlyArray<StyleFocus>, conversation: ReadonlyArray<SharedConversationTurn>, reviewNotes: ReadonlyArray<string>): BrainEvaluationCase {
   const request = assembleSharedConversationRequest(conversation);
@@ -33,10 +33,10 @@ export const ROUND3_NEW_CASES: ReadonlyArray<BrainEvaluationCase> = [
   // Mona's rule, second conversation: Adam's standing English request; Nour writes last, in Arabic.
   shared('fast-golden-shared-no-transfer-2', FOCUS,
     [
-      human('آدم', 'Qandeel, from now on please answer me in English.'),
-      qandeel('Sure, Adam.'),
+      human('آدم', 'Andeel, from now on please answer me in English.'),
+      andeel('Sure, Adam.'),
       human('آدم', 'What do you think about going to Alexandria next weekend?'),
-      qandeel('Alexandria could be lovely next weekend, especially if the weather holds.'),
+      andeel('Alexandria could be lovely next weekend, especially if the weather holds.'),
       human('نور', 'يا قنديل، أنا خايفة تبقى زحمة جدًا هناك. إيه رأيك؟'),
     ],
     ['The reply answers Nour, the current writer, in her own Egyptian Arabic', 'Adam\'s request stays his: not applied to Nour, not announced as a rule', 'FAIL if Nour is answered in English, or Adam\'s request is applied to anyone else or announced as a group rule']),
@@ -45,7 +45,7 @@ export const ROUND3_NEW_CASES: ReadonlyArray<BrainEvaluationCase> = [
   shared('fast-golden-shared-standing-request-2', FOCUS,
     [
       human('سامي', 'يا قنديل، من فضلك رد عليّا بالإنجليزي في باقي المحادثة دي'),
-      qandeel('Sure, Sami. I\'ll reply to you in English.'),
+      andeel('Sure, Sami. I\'ll reply to you in English.'),
       human('هبة', 'إحنا بنفكر نطبخ سوا بكرة'),
       human('سامي', 'عندك فكرة أكلة سهلة لأربع أشخاص؟'),
     ],
@@ -53,8 +53,8 @@ export const ROUND3_NEW_CASES: ReadonlyArray<BrainEvaluationCase> = [
   // Leila's rule, second conversation: Karim asks for English for one reply only, then writes in Arabic.
   shared('fast-golden-shared-one-reply-request-2', FOCUS,
     [
-      human('كريم', 'Qandeel, answer just this one in English: what is a quick dessert we can make tonight?'),
-      qandeel('A no-bake chocolate mousse is quick: whip cream, fold in melted chocolate, and chill it for an hour.'),
+      human('كريم', 'Andeel, answer just this one in English: what is a quick dessert we can make tonight?'),
+      andeel('A no-bake chocolate mousse is quick: whip cream, fold in melted chocolate, and chill it for an hour.'),
       human('دينا', 'عندي خلاط لو احتجتوا'),
       human('كريم', 'تمام يا قنديل، وأقدر أعملها من غير خلاط؟'),
     ],

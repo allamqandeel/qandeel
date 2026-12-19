@@ -10,7 +10,7 @@ const ROWS = {
   fromYourWords: ['من كلامك', 'From your words'],
   noLongerCurrent: ['لم تعد قائمة', 'No longer current'],
   recordsUnavailable: ['لا تتوفّر سجلات الأدلة لتلك اللحظة', "Evidence records for that moment aren't available"],
-  qandeelAsked: ['سأل أنديل', 'ANDEEL asked'],
+  andeelAsked: ['سأل أنديل', 'ANDEEL asked'],
 } as const;
 
 const CP2 = { conversationsMore: ['المزيد', 'More'] } as const;

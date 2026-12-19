@@ -1,5 +1,5 @@
 /**
- * S6-05 — VALIDATION guard for the device proof stand-in `qandeel://s401-proof/introductions/seed-match`: until it is
+ * S6-05 — VALIDATION guard for the device proof stand-in `andeel://s401-proof/introductions/seed-match`: until it is
  * seeded it answers nothing (every earlier proof leg is unchanged); every answer it serves passes the shipped strict
  * clients; a command id answers the same way when sent again; ENDED reaches a send only after the other person ended
  * it; a network failure is a thrown request, never an ending; the reader deletes only their own words.

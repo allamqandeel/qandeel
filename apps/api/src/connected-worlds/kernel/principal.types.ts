@@ -17,12 +17,12 @@ export interface HumanPrincipal {
 }
 
 /** QANDEEL itself, as a system actor. Never a member, owner, consent principal or approval substitute. */
-export interface QandeelSystemActor {
-  readonly kind: 'QANDEEL_SYSTEM';
+export interface AndeelSystemActor {
+  readonly kind: 'ANDEEL_SYSTEM';
 }
 
 /** The ONE system actor value. Frozen because it is a runtime constant compared by structure. */
-export const QANDEEL_SYSTEM_ACTOR: QandeelSystemActor = Object.freeze({ kind: 'QANDEEL_SYSTEM' as const });
+export const ANDEEL_SYSTEM_ACTOR: AndeelSystemActor = Object.freeze({ kind: 'ANDEEL_SYSTEM' as const });
 
 /** A principal that may OWN a World or World material. Humans only. */
 export type OwnershipPrincipal = HumanPrincipal;

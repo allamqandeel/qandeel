@@ -18,8 +18,8 @@ import { createPersonalReplayRuntime } from './replay-personal-verifier-support.
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
-import { qandeelVoiceApplied } from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied } from './qandeel-voice-0188-anchor.mjs';
+import { andeelVoiceApplied } from './andeel-voice-0187-anchor.mjs';
+import { fastVoiceApplied } from './andeel-voice-0188-anchor.mjs';
 import { endFixtureCall, fixtureCall, liveCallApplied } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied } from './live-call-0191-substitutions.mjs';
@@ -78,7 +78,7 @@ async function note(user, sess, { state = 'STORED', acceptedAgo = '1 hour', obje
   }
   return { id, key };
 }
-/** A sealed call recording with USER 0, 1 and QANDEEL 0 stored and USER 2 discarded. */
+/** A sealed call recording with USER 0, 1 and ANDEEL 0 stored and USER 2 discarded. */
 async function sealedCall(user, sess, startedAgo = '1 hour') {
   const id = randomUUID();
   await owner();
@@ -131,7 +131,7 @@ async function verifyCatalogue(report) {
     // S8B-04 re-anchor (migration 0187): 0187 adds six voice_private internals of its own (verify-migration-0187).
     // S8B-04 CP2 re-anchor (migration 0188): and four 0188 internals (verify-migration-0188).
     // S8B-05 CP1 re-anchor (migration 0189): and ten 0189 internals (verify-migration-0189).
-    const expected = (await voiceNotesApplied(rows) ? 28 : 20) + (await qandeelVoiceApplied(rows) ? 6 : 0) + (await fastVoiceApplied(rows) ? 4 : 0)
+    const expected = (await voiceNotesApplied(rows) ? 28 : 20) + (await andeelVoiceApplied(rows) ? 6 : 0) + (await fastVoiceApplied(rows) ? 4 : 0)
       + (await liveCallApplied(rows) ? 10 : 0) + (await liveCallTurnsApplied(rows) ? 6 : 0) + (await liveCallHalvesApplied(rows) ? 8 : 0)
       + (await liveCallTextTurnApplied(rows) ? 1 : 0) + (await transientMediaApplied(rows) ? 10 : 0)
       + (await historicalAvailabilityApplied(rows) ? voiceInternals0202().length : 0)
@@ -180,11 +180,11 @@ async function verifyBehaviour(report) {
       const [{ started }] = await rows('SELECT started_at::text AS started FROM voice_private.recordings WHERE id = $1', [call.id]);
       const callStamp = await stampOf(started);
       assert.deepEqual(listed.filter((r) => r.recording_id === call.id).map((r) => r.file_name),
-        [`qandeel-voice-call-${callStamp}-qandeel-000000.ogg`, `qandeel-voice-call-${callStamp}-user-000000.ogg`, `qandeel-voice-call-${callStamp}-user-000001.ogg`],
+        [`andeel-voice-call-${callStamp}-andeel-000000.ogg`, `andeel-voice-call-${callStamp}-user-000000.ogg`, `andeel-voice-call-${callStamp}-user-000001.ogg`],
         `L1 the call file names: anchor instant, track and six-digit index (${JSON.stringify(listed.filter((r) => r.recording_id === call.id).map((r) => r.file_name))} vs ${callStamp})`);
       const twinStamp = await stampOf(at);
       assert.deepEqual(twins.map((t) => listed.find((r) => r.recording_id === t.id).file_name),
-        [`qandeel-voice-note-${twinStamp}.m4a`, `qandeel-voice-note-${twinStamp}-2.m4a`], 'L1 two notes at one instant are told apart');
+        [`andeel-voice-note-${twinStamp}.m4a`, `andeel-voice-note-${twinStamp}-2.m4a`], 'L1 two notes at one instant are told apart');
       assert.equal(new Set(listed.map((r) => r.file_name)).size, listed.length, 'L1 every file name is unique');
       assert.deepEqual((await list(b)).map((r) => r.recording_id).includes(stored.id), false, 'L1 another human lists nothing of A');
       await q("SELECT pg_sleep(2.5)");

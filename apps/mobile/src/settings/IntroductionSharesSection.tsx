@@ -39,7 +39,7 @@ const textLabel = (copy: IntroductionSharingCopy, type: IntroductionTextType, ke
 export function IntroductionSharesRow({ language, palette, onOpen, rowRef }: {
   readonly language: ChromeLanguage; readonly palette: ConversationPalette; readonly onOpen: () => void; readonly rowRef?: (node: View | null) => void;
 }) {
-  return <ActionRow label={introductionSharingCopy(language).settingsRow} notice={null} busy={false} language={language} palette={palette} onPress={onOpen} rowRef={rowRef} testID="qandeel-introduction-shares-row" />;
+  return <ActionRow label={introductionSharingCopy(language).settingsRow} notice={null} busy={false} language={language} palette={palette} onPress={onOpen} rowRef={rowRef} testID="andeel-introduction-shares-row" />;
 }
 
 type Confirming = { readonly kind: 'DELETE'; readonly worldId: string; readonly materialId: string } | { readonly kind: 'REMOVE'; readonly worldId: string; readonly seriesId: string } | null;
@@ -62,7 +62,7 @@ export function IntroductionSharesPage({ controller, language, palette }: {
   }, [said]);
 
   return (
-    <View testID="qandeel-introduction-shares" style={{ paddingBottom: 16 }}>
+    <View testID="andeel-introduction-shares" style={{ paddingBottom: 16 }}>
       <Text accessibilityRole="header" accessibilityLanguage={language}
         style={{ ...typeStyle('statement'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 12, writingDirection: writing }}>
         {copy.settingsRow}
@@ -70,21 +70,21 @@ export function IntroductionSharesPage({ controller, language, palette }: {
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, writingDirection: writing }}>
         {copy.settingsLead}
       </Text>
-      <View testID="qandeel-introduction-shares-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+      <View testID="andeel-introduction-shares-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
         {said === null ? null : <Text style={{ ...typeStyle('supporting'), color: state.notice === 'FAILED' ? palette.error : palette.secondary, paddingTop: 10, writingDirection: writing }}>{said}</Text>}
       </View>
       {state.status === 'LOADING' ? <View accessible accessibilityLabel={shared.opening} accessibilityState={{ busy: true }} style={{ padding: ROW_START }} /> : null}
       {state.status === 'FAILED' || state.status === 'OFFLINE' ? (
-        <View testID="qandeel-introduction-shares-failed" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16 }}>
+        <View testID="andeel-introduction-shares-failed" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16 }}>
           <Text style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>{shared.actionUnavailable}</Text>
-          <Control palette={palette} language={language} accessibilityLabel={shared.retry} onPress={() => controller.open()} testID="qandeel-introduction-shares-retry"
+          <Control palette={palette} language={language} accessibilityLabel={shared.retry} onPress={() => controller.open()} testID="andeel-introduction-shares-retry"
             style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{shared.retry}</Text>
           </Control>
         </View>
       ) : null}
       {state.status === 'READY' && state.worlds.length === 0 ? (
-        <Text testID="qandeel-introduction-shares-empty" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
+        <Text testID="andeel-introduction-shares-empty" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
           {copy.settingsEmpty}
         </Text>
       ) : null}
@@ -132,7 +132,7 @@ function SharesWorld({ world, controller, language, palette, busy, confirming, s
     </View>
   );
   return (
-    <View testID="qandeel-introduction-shares-world" style={{ paddingTop: 8 }}>
+    <View testID="andeel-introduction-shares-world" style={{ paddingTop: 8 }}>
       <Text accessibilityRole="header" accessibilityLanguage={language}
         style={{ ...typeStyle('action'), color: palette.primary, paddingTop: 18, paddingBottom: 4, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
         {fillSharing(copy.settingsWith, { name })}
@@ -146,34 +146,34 @@ function SharesWorld({ world, controller, language, palette, busy, confirming, s
         const label = textLabel(copy, share.textType, share.fieldKey);
         const asking = confirming?.kind === 'DELETE' && confirming.materialId === share.materialId;
         return (
-          <View key={share.materialId} testID="qandeel-introduction-shares-text" style={{ ...card, opacity: busy?.includes(share.materialId) ? BUSY_OPACITY : 1 }}>
+          <View key={share.materialId} testID="andeel-introduction-shares-text" style={{ ...card, opacity: busy?.includes(share.materialId) ? BUSY_OPACITY : 1 }}>
             <View accessible accessibilityLabel={`${label}: ${share.text}`} accessibilityLanguage={language}>
               <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{label}</Text>
               <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: share.textType === 'CONTACT_METHOD' ? 'ltr' : writing, textAlign: writing === 'rtl' ? 'right' : 'left' }}>{share.text}</Text>
             </View>
             {share.displayed ? (
               <>
-                <Text testID="qandeel-introduction-shares-displayed" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 4, writingDirection: writing }}>{copy.displayGranted}</Text>
-                {action(copy.displayRevoke, () => void controller.revokeDisplay(world.worldId), 'qandeel-introduction-shares-revoke')}
+                <Text testID="andeel-introduction-shares-displayed" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 4, writingDirection: writing }}>{copy.displayGranted}</Text>
+                {action(copy.displayRevoke, () => void controller.revokeDisplay(world.worldId), 'andeel-introduction-shares-revoke')}
               </>
             ) : null}
             {asking
               ? confirmation(fillSharing(copy.deleteConfirm, { name }), copy.deleteShare,
-                () => void controller.deleteText(world.worldId, share.materialId).then(() => setConfirming(null)), 'qandeel-introduction-shares-delete-confirmation')
-              : action(copy.deleteShare, () => setConfirming({ kind: 'DELETE', worldId: world.worldId, materialId: share.materialId }), 'qandeel-introduction-shares-delete', `${copy.deleteShare}، ${label}`)}
+                () => void controller.deleteText(world.worldId, share.materialId).then(() => setConfirming(null)), 'andeel-introduction-shares-delete-confirmation')
+              : action(copy.deleteShare, () => setConfirming({ kind: 'DELETE', worldId: world.worldId, materialId: share.materialId }), 'andeel-introduction-shares-delete', `${copy.deleteShare}، ${label}`)}
           </View>
         );
       })}
       {[...photos.entries()].map(([seriesId, stage]) => {
         const asking = confirming?.kind === 'REMOVE' && confirming.seriesId === seriesId;
         return (
-          <View key={seriesId} testID="qandeel-introduction-shares-photo" style={{ ...card, opacity: busy?.includes(seriesId) ? BUSY_OPACITY : 1 }}>
+          <View key={seriesId} testID="andeel-introduction-shares-photo" style={{ ...card, opacity: busy?.includes(seriesId) ? BUSY_OPACITY : 1 }}>
             <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.typePhoto}</Text>
             <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{stageName(copy, stage)}</Text>
             {asking
               ? confirmation(fillSharing(copy.removeConfirm, { name }), copy.removePhoto,
-                () => void controller.removePhoto(world.worldId, seriesId).then(() => setConfirming(null)), 'qandeel-introduction-shares-remove-confirmation')
-              : action(copy.removePhoto, () => setConfirming({ kind: 'REMOVE', worldId: world.worldId, seriesId }), 'qandeel-introduction-shares-remove')}
+                () => void controller.removePhoto(world.worldId, seriesId).then(() => setConfirming(null)), 'andeel-introduction-shares-remove-confirmation')
+              : action(copy.removePhoto, () => setConfirming({ kind: 'REMOVE', worldId: world.worldId, seriesId }), 'andeel-introduction-shares-remove')}
           </View>
         );
       })}

@@ -53,7 +53,7 @@ export const CALL_SPEECH_PACING = Object.freeze({ lookaheadMs: 10_000, rateMargi
  * audio ahead of playback, so a slow but progressing stream is heard whole instead of replaced by the recovery line.
  */
 export const CALL_SPEECH_STREAM = Object.freeze({ stallMs: 3_000, wholeBackstopFactor: 3 });
-/** The bounds of what one call reply keeps for the QANDEEL track (64 registered pieces, 0190's policy). */
+/** The bounds of what one call reply keeps for the ANDEEL track (64 registered pieces, 0190's policy). */
 const MAX_PIECES = 64;
 const MAX_TERMS = 64;
 const MAX_TERM_LENGTH = 48;
@@ -67,7 +67,7 @@ const SETTLE_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000] as const;
 
 /**
  * ISR-01 DEC-20 (the PO's Final Corrective Round: "keeping the call up to 60 minutes because a playout-end confirmation was
- * lost" is NOT approved) — the independent, time-bounded reading of whether QANDEEL's audio can still be playing on the
+ * lost" is NOT approved) — the independent, time-bounded reading of whether ANDEEL's audio can still be playing on the
  * phone, for the call's conversational-silence clock only. It decides no close, no mark, no track and no turn (P1 – P3 are
  * unchanged: only a confirmed PLAYOUT is ever "heard").
  *
@@ -151,7 +151,7 @@ type Production = {
 const floor20 = (ms: number) => Math.floor(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_MS;
 
 /**
- * S8B-05 CP2 (contract §6 – §8) — QANDEEL's spoken reply of ONE call exchange, from the released text to the recording.
+ * S8B-05 CP2 (contract §6 – §8) — ANDEEL's spoken reply of ONE call exchange, from the released text to the recording.
  *
  *   - Each released piece is rendered for speech as Listen renders a reply and cut into segments; each segment is
  *     synthesized (Gemini TTS, the one route's voice, `en-us-cruz` since RECOVERY-01 Task 8), at most two at a time, in
@@ -166,7 +166,7 @@ const floor20 = (ms: number) => Math.floor(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_
  *   - A piece is registered once its whole audio was produced, with its VISIBLE text and its range in the reply
  *     (0190 `server_register_call_reply_segment_v1`), so the stored reply is never more than what was spoken.
  *   - PLAYOUT (P1 – P3): only a higher mark advances; the first one fixes the reply's clock start on the call's clock. The
- *     packets confirmed played go to the QANDEEL track at their clock instants, after a NOT_SPEAKING gap; nothing that was
+ *     packets confirmed played go to the ANDEEL track at their clock instants, after a NOT_SPEAKING gap; nothing that was
  *     not confirmed is ever written.
  *   - The exchange closes once: PLAYED_OUT when the mark reaches the produced audio after the generation finished,
  *     GENERATION_FAILED when nothing was produced, or by the next committed turn (N1, in the database). REPLY_END carries
@@ -268,9 +268,9 @@ export class CallReply {
   }
 
   /**
-   * ISR-01 DEC-02 (a reading only; it changes nothing here): QANDEEL is busy with this reply - its generation awaited, its
+   * ISR-01 DEC-02 (a reading only; it changes nothing here): ANDEEL is busy with this reply - its generation awaited, its
    * audio produced, sent or playing, or it is held for a speech onset - until it closes. A reply the person stopped
-   * (interrupted) is no longer QANDEEL's activity: what follows is the person's.
+   * (interrupted) is no longer ANDEEL's activity: what follows is the person's.
    *
    * ISR-01 DEC-20: once all of its audio is produced, it is busy only while that audio can still be playing on the phone
    * (CALL_PLAYOUT_BOUND: its real-time end, read from what was sent and from the phone's progress, plus the margin) or while
@@ -374,7 +374,7 @@ export class CallReply {
       if (last && last.shiftMs === null) last.shiftMs = this.shiftAt(last.fromChunk - 1);
       this.resumedParts.push({ fromChunk, shiftMs: null });
     }
-    // The line is heard later than where it was first placed on the QANDEEL track (failurePlayout places it again).
+    // The line is heard later than where it was first placed on the ANDEEL track (failurePlayout places it again).
     if (this.failurePackets.length > 0) this.lineResumed = true;
     if (this.firstSentAt === null && this.emitted.length > 0) this.firstSentAt = this.deps.now();
     // Task 11: the phone plays again from here: the pace is counted from this instant.
@@ -506,7 +506,7 @@ export class CallReply {
   }
 
   /**
-   * S8B-05 CP4 (P4, §5.2): the person spoke over QANDEEL (`onsetMs`, the first one kept) or the connection went (null): the
+   * S8B-05 CP4 (P4, §5.2): the person spoke over ANDEEL (`onsetMs`, the first one kept) or the connection went (null): the
    * one AbortController stops the generation and every synthesis attempt, no later chunk is sent, and the generation is
    * left unfinished, so nothing closes the exchange as FAILED: the close that follows (N1, the call's end, the sweep) keeps
    * only what was heard. The uplink is untouched.
@@ -535,12 +535,12 @@ export class CallReply {
     this.playoutProgress(playedMs);
     if (this.emitted.length === 0 && this.failurePackets.length > 0) return this.failurePlayout(playedMs);
     // RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10): a mark inside the recovery line that followed the reply's speech. The reply was
-    // heard to its end, so its mark is confirmed at the produced audio. The line's part goes to the QANDEEL track right after
+    // heard to its end, so its mark is confirmed at the produced audio. The line's part goes to the ANDEEL track right after
     // it and never to the exchange, because it is not the reply's speech.
     if (this.failurePackets.length > 0 && playedMs > this.producedMs) {
       const reply = this.markMs < this.producedMs || this.clockStartMs === null
         ? await this.playout({ chunkSeq: this.emitted.length - 1, playedMs: this.producedMs }) : 'IGNORED';
-      // Task 11: after the reply's resumed part (its shift included), never before the QANDEEL track's end.
+      // Task 11: after the reply's resumed part (its shift included), never before the ANDEEL track's end.
       const line = this.failurePlayout(playedMs - this.producedMs,
         this.clockStartMs === null ? null : this.clockStartMs + this.producedMs + this.shiftAt(this.emitted.length - 1));
       return reply === 'APPLIED' || line === 'APPLIED' ? 'APPLIED' : 'IGNORED';
@@ -548,7 +548,7 @@ export class CallReply {
     if (!this.closed && this.clockStartMs !== null && playedMs <= this.markMs) return 'IGNORED';
     const channel = this.deps.channel;
     const clockStartMs = this.clockStartMs
-      ?? Math.max(channel.qandeelEndMs(), floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs)));
+      ?? Math.max(channel.andeelEndMs(), floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs)));
     const result = await this.deps.store.confirmPlayout({
       userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, playedMs, clockStartMs,
     }).catch(() => null);
@@ -561,12 +561,12 @@ export class CallReply {
     this.markMs = result.markMs;
     this.clockStartMs = result.clockStartMs;
     // Task 10: the first mark inside a resumed part says when that part is really heard: later than the reply's own
-    // clock by the time it was suspended. The QANDEEL track records it there (a NOT_SPEAKING gap in between).
+    // clock by the time it was suspended. The ANDEEL track records it there (a NOT_SPEAKING gap in between).
     const part = this.resumedParts[this.resumedParts.length - 1];
     if (part && part.shiftMs === null && playedMs > part.fromChunk * AUDIO_PACKET_MS) {
       const before = this.shiftAt(part.fromChunk - 1);
       const heardAt = floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs));
-      part.shiftMs = Math.max(before, heardAt - this.clockStartMs, channel.qandeelEndMs() - this.clockStartMs - part.fromChunk * AUDIO_PACKET_MS);
+      part.shiftMs = Math.max(before, heardAt - this.clockStartMs, channel.andeelEndMs() - this.clockStartMs - part.fromChunk * AUDIO_PACKET_MS);
     }
     this.writeHeard();
     this.reportHeard();
@@ -574,20 +574,20 @@ export class CallReply {
     return 'APPLIED';
   }
 
-  /** The packets confirmed played, on the QANDEEL track at their clock instants (whole 20 ms packets only). */
+  /** The packets confirmed played, on the ANDEEL track at their clock instants (whole 20 ms packets only). */
   private writeHeard(): void {
     if (this.clockStartMs === null) return;
     const heard = Math.min(Math.floor(this.markMs / AUDIO_PACKET_MS), this.emitted.length);
     const channel = this.deps.channel;
     try {
-      if (this.written === 0 && heard > 0) channel.qandeelSilence(this.clockStartMs);
+      if (this.written === 0 && heard > 0) channel.andeelSilence(this.clockStartMs);
       for (; this.written < heard; this.written += 1) {
         const clockMs = this.clockStartMs + this.written * AUDIO_PACKET_MS + this.shiftAt(this.written);
-        if (clockMs > channel.qandeelEndMs()) channel.qandeelSilence(clockMs);
-        channel.qandeelAppend(this.emitted[this.written]!, clockMs);
+        if (clockMs > channel.andeelEndMs()) channel.andeelSilence(clockMs);
+        channel.andeelAppend(this.emitted[this.written]!, clockMs);
       }
     } catch {
-      // The QANDEEL track moved past this reply's clock: nothing more is written for it (the heard mark stays bounded by
+      // The ANDEEL track moved past this reply's clock: nothing more is written for it (the heard mark stays bounded by
       // what the track holds, in the database).
       this.written = Number.POSITIVE_INFINITY;
       this.deps.signal('qandeel_track', 'integrity_failure');
@@ -595,13 +595,13 @@ export class CallReply {
   }
 
   /**
-   * S8B-05 CP4: F-01 heard on the phone goes to the QANDEEL track (what the person heard is recorded), never to the
+   * S8B-05 CP4: F-01 heard on the phone goes to the ANDEEL track (what the person heard is recorded), never to the
    * exchange: it is not the reply's speech (CA-05-02: FAILED, heard mark 0, no anchor), so no mark is confirmed for it.
    */
   private failurePlayout(playedMs: number, clockStartMs: number | null = null): PlayoutVerdict {
     const channel = this.deps.channel;
     this.failureClockStartMs ??= clockStartMs
-      ?? Math.max(channel.qandeelEndMs(), floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs)));
+      ?? Math.max(channel.andeelEndMs(), floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - playedMs)));
     const heard = Math.min(Math.floor(playedMs / AUDIO_PACKET_MS), this.failurePackets.length);
     if (heard <= this.failureWritten) return 'IGNORED';
     // Task 11: the first mark after the line was resumed says when its next packet was really heard (later than its first
@@ -610,14 +610,14 @@ export class CallReply {
       this.lineResumed = false;
       const heardAt = floor20(Math.max(0, channel.latestCaptureMs() + AUDIO_PACKET_MS - (playedMs - this.failureWritten * AUDIO_PACKET_MS)));
       this.failureClockStartMs = Math.max(this.failureClockStartMs, heardAt - this.failureWritten * AUDIO_PACKET_MS,
-        channel.qandeelEndMs() - this.failureWritten * AUDIO_PACKET_MS);
+        channel.andeelEndMs() - this.failureWritten * AUDIO_PACKET_MS);
     }
     try {
-      if (this.failureWritten === 0) channel.qandeelSilence(this.failureClockStartMs);
+      if (this.failureWritten === 0) channel.andeelSilence(this.failureClockStartMs);
       for (; this.failureWritten < heard; this.failureWritten += 1) {
         const clockMs = this.failureClockStartMs + this.failureWritten * AUDIO_PACKET_MS;
-        if (clockMs > channel.qandeelEndMs()) channel.qandeelSilence(clockMs);
-        channel.qandeelAppend(this.failurePackets[this.failureWritten]!, clockMs);
+        if (clockMs > channel.andeelEndMs()) channel.andeelSilence(clockMs);
+        channel.andeelAppend(this.failurePackets[this.failureWritten]!, clockMs);
       }
     } catch {
       this.failureWritten = Number.POSITIVE_INFINITY;
@@ -1124,8 +1124,8 @@ export class CallReply {
         this.deps.signal('close', 'safety_unsettled');
         return false;
       }
-      // The QANDEEL track holds what was confirmed before the close reads it (the heard mark is bounded by it).
-      await channel.settleQandeelTrack();
+      // The ANDEEL track holds what was confirmed before the close reads it (the heard mark is bounded by it).
+      await channel.settleAndeelTrack();
       const result = await this.deps.store.close({
         userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, reason, assistantTurnId: randomUUID(),
         eventId: randomUUID(),

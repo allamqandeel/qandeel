@@ -36,7 +36,7 @@ import { PublicComposeWorkspace, publicComposeCopy, type PublicComposeScreen } f
 import type { PublicWorldController } from './public-world-controller';
 import { PublicLivingAnalysis } from './field/PublicLivingAnalysis';
 
-export const PUBLIC_AREA_TEST_ID = 'qandeel-public-area';
+export const PUBLIC_AREA_TEST_ID = 'andeel-public-area';
 const HEADER_MIN_HEIGHT = 48;
 const ROW_START = 24;
 const noSubscribe = () => () => undefined;
@@ -82,19 +82,19 @@ export function PublicWorldArea({ controller, language, insets, activity }: Publ
     // The pre-authority shell: the area's ground, and nothing of the destination. COSMOS-FINAL-01 O-2 (PO): never a blank
     // frame while the entry waits. One platform loading indication, wordless (the shell keeps its approved accessible
     // name), over the World navigation, which stays. It says nothing of the answer and implies no admission.
-    return frame('qandeel-public-resolving', (
-      <View testID="qandeel-public-transition" accessible accessibilityLabel={copy.opening} accessibilityState={{ busy: true }}
+    return frame('andeel-public-resolving', (
+      <View testID="andeel-public-transition" accessible accessibilityLabel={copy.opening} accessibilityState={{ busy: true }}
         accessibilityLanguage={language} style={{ flex: 1, paddingTop: insets.top, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator testID="qandeel-public-opening-indicator" color={palette.secondary} />
+        <ActivityIndicator testID="andeel-public-opening-indicator" color={palette.secondary} />
       </View>
     ));
   }
 
   if (entry === 'DENIED') {
-    return frame('qandeel-public-denied', (
-      <View testID="qandeel-public-unavailable" accessibilityLiveRegion="polite" style={{ paddingTop: insets.top + HEADER_MIN_HEIGHT, padding: ROW_START, rowGap: 12 }}>
+    return frame('andeel-public-denied', (
+      <View testID="andeel-public-unavailable" accessibilityLiveRegion="polite" style={{ paddingTop: insets.top + HEADER_MIN_HEIGHT, padding: ROW_START, rowGap: 12 }}>
         <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.worldUnavailable}</Text>
-        <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.enter()} testID="qandeel-public-retry"
+        <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.enter()} testID="andeel-public-retry"
           style={{ alignSelf: 'flex-start' }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.retry}</Text>
         </Control>
@@ -112,12 +112,12 @@ export function PublicWorldArea({ controller, language, insets, activity }: Publ
 
   // S5-03B R2 — the field is analysed on the ONE Living Analysis surface; this root's heading is read first in its top band.
   if (!workspaceOpen && !composeOpen && controller.field !== null) {
-    return frame('qandeel-public-root', (
+    return frame('andeel-public-root', (
       <PublicLivingAnalysis controller={controller.field} language={language} insets={insets} heading={heading} />
     ), true);
   }
 
-  return frame('qandeel-public-root', (
+  return frame('andeel-public-root', (
     <View style={{ flex: 1, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       {heading}
       {authoring !== null && workspaceOpen ? (
@@ -126,7 +126,7 @@ export function PublicWorldArea({ controller, language, insets, activity }: Publ
         <PublicComposeWorkspace controller={compose} language={language} palette={palette} bottomInset={insets.bottom} />
       ) : (
         // Without a field controller, nothing stands in for the field.
-        <View testID="qandeel-public-field" style={{ flex: 1 }} />
+        <View testID="andeel-public-field" style={{ flex: 1 }} />
       )}
     </View>
   ));
@@ -147,7 +147,7 @@ function PublicHeading({ language, title, activity, onAuthoring, onCompose }: {
     <View>
       <View style={{ paddingHorizontal: 10, minHeight: HEADER_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', columnGap: 2 }}>
         {activity !== undefined ? <ActivityEntry controller={activity.controller} language={language} onOpen={activity.onOpen} focus={activity.focus} /> : null}
-        <Text testID="qandeel-public-title" accessibilityRole="header" accessibilityLanguage={language}
+        <Text testID="andeel-public-title" accessibilityRole="header" accessibilityLanguage={language}
           style={{ ...typeStyle('statement'), color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
           {title}
         </Text>
@@ -156,13 +156,13 @@ function PublicHeading({ language, title, activity, onAuthoring, onCompose }: {
         <View style={{ paddingStart: ROW_START - 16, flexDirection: 'row', flexWrap: 'wrap' }}>
           {onCompose !== null ? (
             <Control palette={palette} language={language} accessibilityLabel={publicComposeCopy(language).entry} onPress={onCompose}
-              testID="qandeel-public-compose-entry" style={{ alignSelf: 'flex-start', paddingHorizontal: 16 }}>
+              testID="andeel-public-compose-entry" style={{ alignSelf: 'flex-start', paddingHorizontal: 16 }}>
               <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{publicComposeCopy(language).entry}</Text>
             </Control>
           ) : null}
           {onAuthoring !== null ? (
             <Control palette={palette} language={language} accessibilityLabel={publicAuthoringCopy(language).entry} onPress={onAuthoring}
-              testID="qandeel-public-authoring-entry" style={{ alignSelf: 'flex-start', paddingHorizontal: 16 }}>
+              testID="andeel-public-authoring-entry" style={{ alignSelf: 'flex-start', paddingHorizontal: 16 }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{publicAuthoringCopy(language).entry}</Text>
             </Control>
           ) : null}

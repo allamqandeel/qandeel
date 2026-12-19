@@ -630,7 +630,7 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['the Provider/LLM deferral was withdrawn', {
       freezeDoc: shipped.freezeDoc.replace('**QANDEEL has NOT selected its final conversational Provider or LLM.**',
-        'QANDEEL has selected its final Provider.'),
+        'ANDEEL has selected its final Provider.'),
     }],
     ['the change-control section was removed', {
       freezeDoc: shipped.freezeDoc.replace('\n## Change-control rule\n', '\n## Notes\n'),

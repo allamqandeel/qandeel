@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 //
 // It freezes the half of this task that no database verifier and no single
 // Jest spec can freeze on its own: that ONE authenticated product entry exists,
-// that it is the ONLY thing in QANDEEL able to change explicit relevance, and
+// that it is the ONLY thing in ANDEEL able to change explicit relevance, and
 // that it creates no new authority of its own.
 //
 //   * the authenticated production controller exists with its three exact

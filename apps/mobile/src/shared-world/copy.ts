@@ -3,7 +3,7 @@
  *
  * Every string carries its source, as the other surfaces' copy modules do:
  *
- *   - CANON: frozen Product names — «قنديل» / QANDEEL (I-08A4 §8–§9, the Personal destination) and «العالم المشترك» /
+ *   - CANON: frozen Product names — «قنديل» / ANDEEL (I-08A4 §8–§9, the Personal destination) and «العالم المشترك» /
  *     Shared World (G1.2 §3, singular regardless of count);
  *   - APPROVED: the S4-01 Task Contract's Product Owner-approved meanings — the invitation (§1.3) with the inviter's
  *     real Name, and the first-entry welcome (§1.6);

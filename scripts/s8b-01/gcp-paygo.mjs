@@ -3,7 +3,7 @@
 //
 //   node scripts/s8b-01/gcp-paygo.mjs --plan-check            the plan's structural rules and the approval's state; sends nothing
 //   node scripts/s8b-01/gcp-paygo.mjs --live --confirm <runId>  the ONE approved check: two streamed requests (one per model)
-//                                                             through spend-guard.cjs (QANDEEL_S8B_CHECK=gcp-paygo)
+//                                                             through spend-guard.cjs (ANDEEL_S8B_CHECK=gcp-paygo)
 //
 // The credential is an OAuth access token from Application Default Credentials (`gcloud auth application-default
 // print-access-token`). The launcher holds it in memory and passes it only to the guarded child; it is never printed,
@@ -104,8 +104,8 @@ function launchLive(plan, args) {
   console.log(`S8B-01 gcp-paygo check ${approval.runId} at ${head} (cap USD ${plan.guard.costCapUsd}; two calls; no retry).`);
   const child = spawnSync(process.execPath, ['--require', join(HERE, 'spend-guard.cjs'), join(HERE, 'gcp-paygo-run.mjs'), runDir], {
     cwd: REPO, stdio: 'inherit',
-    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_CHECK: 'gcp-paygo', QANDEEL_S8B_MODE: 'live',
-      QANDEEL_S8B_RUN_ID: approval.runId, QANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), QANDEEL_S8B_HEAD: head,
+    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_CHECK: 'gcp-paygo', ANDEEL_S8B_MODE: 'live',
+      ANDEEL_S8B_RUN_ID: approval.runId, ANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), ANDEEL_S8B_HEAD: head,
       GOOGLE_CLOUD_ACCESS_TOKEN: token },
   });
   console.log(`S8B-01 gcp-paygo run directory: ${runDir}`);

@@ -20,7 +20,7 @@
 //     * X06 a version that was never finalized cannot be prepared;
 //     * X07 a stranger and a nonexistent Replay reach ONE bounded class;
 //     * X08 the required approver set is DERIVED and membership adds nobody;
-//     * X09 QANDEEL-authored Personal material fails the source authority closed;
+//     * X09 ANDEEL-authored Personal material fails the source authority closed;
 //     * X10 a bound source that moved blocks preparation;
 //     * X11 the sanitized descriptor is the whole audience-visible surface;
 //     * X12 a second destination is a NEW package with its own identity;
@@ -389,7 +389,7 @@ async function verifyPreparation(report, f, base) {
       }
     });
 
-    await report.isolated('X09 QANDEEL-authored Personal material fails the source authority closed', async () => {
+    await report.isolated('X09 ANDEEL-authored Personal material fails the source authority closed', async () => {
       // A second Replay over the SAME Session whose selection includes the
       // ASSISTANT-authored committed unit at a sealed position.
       await actAs(f.creator);
@@ -404,13 +404,13 @@ async function verifyPreparation(report, f, base) {
       await rt.preview(preview);
       const [finalized] = await rt.finalize({ command: randomUUID(), replay: other, version: preview.version });
       assert.equal(finalized.outcome, 'REPLAY_VERSION_FINALIZED',
-        'X09 a Replay carrying QANDEEL-authored Personal material finalizes perfectly well');
+        'X09 a Replay carrying ANDEEL-authored Personal material finalizes perfectly well');
       if (await dist01Applied()) {
-        // 0208 M-1 (D-1b): QANDEEL's reply in the creator's own Session is the creator's to distribute, with the
+        // 0208 M-1 (D-1b): ANDEEL's reply in the creator's own Session is the creator's to distribute, with the
         // creator the sole approver. The refusals for another person's unit, another Session and a role mismatch are
         // verify-0208 T-DB-02b.
         const [prepared] = await rt.prepare(rt.freshPackage(other, preview.version, 'DOWNLOAD'));
-        assert.equal(prepared.outcome, 'REPLAY_DISTRIBUTION_PACKAGE_PREPARED', 'X09 (0208 M-1) QANDEEL material prepares');
+        assert.equal(prepared.outcome, 'REPLAY_DISTRIBUTION_PACKAGE_PREPARED', 'X09 (0208 M-1) ANDEEL material prepares');
         assert.equal(prepared.authority_requirement_state, 'RESOLVED_EXACT_HUMAN_REQUIREMENT');
         assert.equal(Number(prepared.required_approver_count), 1, 'X09 the creator is the sole approver');
         await asRole('postgres');

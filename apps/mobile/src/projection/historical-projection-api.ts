@@ -20,7 +20,7 @@
  * runtime validation, or a payload naming another Session or another TC
  * throws instead of returning a partial or invented value.
  */
-import type { HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableCode, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableCode, HistoricalSemanticDepth } from '@andeel/runtime';
 import { isSemanticDepth, isSessionPosition } from '../state';
 import { decodeHistoricalDisclosure, decodeUnavailableBody, type HistoricalWireRejectionReason } from './historical-projection-wire';
 

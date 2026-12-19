@@ -1,9 +1,9 @@
 /**
- * W3-MEGA-U (E2E-D-14) — the client for the «فهم قنديل» / QANDEEL Understanding routes.
+ * W3-MEGA-U (E2E-D-14) — the client for the «فهم قنديل» / ANDEEL Understanding routes.
  *
  *   GET    /understanding/items                   — the reader's current understanding
  *   GET    /understanding/items/:ref              — one item, with its user-facing explanation
- *   POST   /understanding/items/:ref/discussion   — "talk to QANDEEL about this", at the revision the reader saw
+ *   POST   /understanding/items/:ref/discussion   — "talk to ANDEEL about this", at the revision the reader saw
  *   DELETE /understanding/items/:ref/discussion   — close that discussion
  *   POST   /understanding/items/:ref/disagreement — an explicit disagreement (U3): Contested / Under Review
  *   POST   /understanding/items/:ref/disagreement/resolve — an explicit agreement (W3-CORR-U): no longer under review
@@ -24,7 +24,7 @@ export type UnderstandingConfidence = 'CLEAR' | 'TAKING_SHAPE' | 'MIXED' | 'NEED
 export type UnderstandingTheme = 'YOU' | 'RELATIONSHIPS' | 'WORK' | 'DECISIONS' | 'GOALS' | 'HOW_WE_TALK';
 /**
  * INTEL-TM-01 (PG-02) — whether information an understanding relied on changed. Only NONE carries a statement; the two
- * other states are withheld: QANDEEL does not rely on them and the statement is never sent to be shown.
+ * other states are withheld: ANDEEL does not rely on them and the statement is never sent to be shown.
  */
 export type UnderstandingEvidenceChange = 'NONE' | 'REVIEW_PENDING' | 'NO_REMAINING_SUPPORT';
 export type UnderstandingEvolutionKind =
@@ -139,7 +139,7 @@ function decodeSummaryFields(value: Record<string, unknown>): UnderstandingItemV
   if (typeof ref !== 'string' || !TOKEN.test(ref) || typeof revision !== 'string' || !TOKEN.test(revision)) return null;
   if (typeof theme !== 'string' || !THEMES.includes(theme) || typeof confidence !== 'string' || !CONFIDENCES.includes(confidence)) return null;
   if (typeof evidenceChange !== 'string' || !EVIDENCE_CHANGES.includes(evidenceChange)) return null;
-  // INTEL-TM-01: a statement arrives exactly when QANDEEL relies on the item; a withheld item has none and is never
+  // INTEL-TM-01: a statement arrives exactly when ANDEEL relies on the item; a withheld item has none and is never
   // Clear or Taking shape. Anything else is not an answer.
   if (evidenceChange === 'NONE' ? !isText(summary) : summary !== null || (confidence !== 'MIXED' && confidence !== 'NEEDS_MORE')) return null;
   return {

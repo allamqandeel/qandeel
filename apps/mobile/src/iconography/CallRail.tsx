@@ -31,10 +31,10 @@ import { Easing, ReduceMotion, useSharedValue, withTiming } from 'react-native-r
 
 import { Control } from '../conversation/visual/Control';
 import type { ConversationPalette } from '../conversation/visual/theme';
-import { QANDEEL_EASE_OUT } from '../motion/tokens';
+import { ANDEEL_EASE_OUT } from '../motion/tokens';
 import { P2_CALL_GLYPHS, P2_CALL_RAIL } from './p2-production.generated';
 
-export const CALL_RAIL_TEST_ID = 'qandeel-call-rail';
+export const CALL_RAIL_TEST_ID = 'andeel-call-rail';
 
 /**
  * P2-A's toggle morph duration: CRAFT, not Product law (P2 closure §9 freezes no timing). The morph DRAWS a line and
@@ -43,7 +43,7 @@ export const CALL_RAIL_TEST_ID = 'qandeel-call-rail';
  */
 export const CALL_RAIL_MORPH_MS = 180;
 
-const EASE_OUT = Easing.bezier(QANDEEL_EASE_OUT[0], QANDEEL_EASE_OUT[1], QANDEEL_EASE_OUT[2], QANDEEL_EASE_OUT[3]);
+const EASE_OUT = Easing.bezier(ANDEEL_EASE_OUT[0], ANDEEL_EASE_OUT[1], ANDEEL_EASE_OUT[2], ANDEEL_EASE_OUT[3]);
 
 /** The words of the three controls, supplied by the call owner. P2 adds no call copy (P4-C2 §5). */
 export interface CallRailLabels {

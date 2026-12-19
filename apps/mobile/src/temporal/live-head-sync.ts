@@ -18,7 +18,7 @@
  * touches `TM`, `IF_ref`, `MC` or `LF` — it hands the mirrored position to the
  * T-02 store's authoritative-event seam and lets the kernel's own guard decide.
  */
-import type { ConversationalUnitsCommittedWireEvent } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 import { RetractionRejected, sessionPosition, type CanonicalStore } from '../state';
 import { decodeCommittedUnitsEvent, type WireRejectionReason } from './temporal-wire';
 

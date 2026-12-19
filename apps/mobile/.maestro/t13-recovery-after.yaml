@@ -7,12 +7,12 @@
 #
 # Reused for every "after" checkpoint of the sequence; the sequencer names the screenshot per phase
 # through SHOT, and the expected temporal mode through TM so a pinned viewpoint is asserted exactly.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 - tapOn:

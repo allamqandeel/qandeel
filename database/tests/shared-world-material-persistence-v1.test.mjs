@@ -38,7 +38,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-world-material-persistence-v1.test.mjs';
 /** Set in the child runs of the forward-safety probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04G_MATERIAL_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04G_MATERIAL_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -210,9 +210,9 @@ test('the frozen material vocabulary is complete, and only the four implemented 
     assert.ok(envelope.includes(`'${kind}'`), `${kind} is part of the frozen CW2-03 section 36 vocabulary`);
   }
   assert.match(envelope, /CHECK \(producer_kind IN \('HUMAN', 'QANDEEL'\)\)/u);
-  // QANDEEL never has a human author; a human producer always does.
+  // ANDEEL never has a human author; a human producer always does.
   assert.match(envelope, /CHECK \(\(producer_kind = 'HUMAN' AND author_user_id IS NOT NULL\)\s*\n?\s*OR \(producer_kind = 'QANDEEL' AND author_user_id IS NULL\)\)/u,
-    'QANDEEL is a system actor and never a human consent principal');
+    'ANDEEL is a system actor and never a human consent principal');
   assert.match(envelope, /material_kind IN \('HUMAN_TEXT', 'HUMAN_VOICE_NOTE'\) AND producer_kind = 'HUMAN'/u);
   assert.match(envelope, /material_kind IN \('QANDEEL_OUTPUT', 'QANDEEL_ANALYSIS'\) AND producer_kind = 'QANDEEL'/u);
   // The kind-to-body binding is structural.
@@ -438,7 +438,7 @@ test('the contract is not vacuous: every deliberate weakening of migration 0089 
       ['lets a material bind a history item from another World', (text) => text.replace(
         'FOREIGN KEY (history_item_id, world_id)\n        REFERENCES public.shared_world_history_items (id, world_id) ON DELETE RESTRICT',
         'FOREIGN KEY (history_item_id) REFERENCES public.shared_world_history_items (id) ON DELETE RESTRICT')],
-      ['gives QANDEEL a human author', (text) => text.replace(
+      ['gives ANDEEL a human author', (text) => text.replace(
         "OR (producer_kind = 'QANDEEL' AND author_user_id IS NULL)),",
         "OR (producer_kind = 'QANDEEL')),")],
       ['stores a universal JSON payload instead of a normalized body', (text) => text.replace(
@@ -525,7 +525,7 @@ const MIRRORED = ['database', '.github/workflows/api-ci.yml', 'package.json', 't
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04g-material-');
+  const mirror = createHarnessMirror('andeel-i04g-material-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

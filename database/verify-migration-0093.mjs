@@ -27,7 +27,7 @@
 //     * P09 another human cannot prepare that Personal source;
 //     * P10 the derivative is a SNAPSHOT: a later Personal change does not rewrite it;
 //     * P11 the package creates no navigation path back to the Personal Session;
-//     * P12 Personal QANDEEL analysis FAILS CLOSED rather than becoming approval-free.
+//     * P12 Personal ANDEEL analysis FAILS CLOSED rather than becoming approval-free.
 //
 //   Shared source and authority
 //     * P13 Mohamed-only material requires Mohamed, not Hadir for membership;
@@ -383,7 +383,7 @@ async function verifyPersonalSource(f) {
     [randomUUID()], [f.userUnit], NONE, NONE, NONE), ['42501'], /PUBLIC_EXPERIENCE_NOT_AUTHORIZED/u);
   await actAs(f.mohamed);
 
-  // P12 Personal QANDEEL analysis FAILS CLOSED. It is not approval-free, and no
+  // P12 Personal ANDEEL analysis FAILS CLOSED. It is not approval-free, and no
   // parameter can declare it so.
   await rejected(() => prepare(randomUUID(), f.experience, randomUUID(), randomUUID(),
     [randomUUID()], [f.assistantUnit], NONE, NONE, NONE), ['55000'],
@@ -1154,7 +1154,7 @@ async function provision(f) {
 /**
  * One committed Shared material, in the exact shape I-04G leaves behind. The
  * required approvers are passed explicitly rather than derived from the author,
- * because QANDEEL material has NO author and still carries an exact approver set.
+ * because ANDEEL material has NO author and still carries an exact approver set.
  */
 async function commitMaterial(world, id, kind, author, text, mode, resolution, approvers, baselineViewer) {
   const historyItem = randomUUID();
@@ -1203,7 +1203,7 @@ async function provisionMaterials(f, world) {
     EXACT, 'RESOLVED_EXACT_HUMAN_REQUIREMENT', [f.mohamed], f.mohamed);
   await commitMaterial(world, f.hadirMaterial, 'HUMAN_TEXT', f.hadir, 'a sentence Hadir wrote',
     EXACT, 'RESOLVED_EXACT_HUMAN_REQUIREMENT', [f.hadir], f.mohamed);
-  // QANDEEL analysis whose ADDITIONAL protected-human requirement is unresolved.
+  // ANDEEL analysis whose ADDITIONAL protected-human requirement is unresolved.
   // Its exact-approver metadata is self-consistent on purpose, so the refusal
   // below is unambiguously about the RESOLUTION and not about missing rows.
   await commitMaterial(world, f.unresolvedMaterial, 'QANDEEL_ANALYSIS', null, 'analysis over protected human material',
@@ -1374,7 +1374,7 @@ async function main() {
       mohamedRef: randomUUID(), hadirRef: randomUUID(),
       session: randomUUID(), turn: randomUUID(), batch: randomUUID(),
       userUnit: randomUUID(), assistantUnit: randomUUID(),
-      userText: 'the exact committed human sentence', assistantText: 'the analysis QANDEEL produced',
+      userText: 'the exact committed human sentence', assistantText: 'the analysis ANDEEL produced',
       world: randomUUID(), mohamedMaterial: randomUUID(), hadirMaterial: randomUUID(),
       unresolvedMaterial: randomUUID(), noHumanMaterial: randomUUID(), voiceMaterial: randomUUID(),
       metadatalessMaterial: randomUUID(), hiddenMaterial: randomUUID(),

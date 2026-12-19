@@ -45,7 +45,7 @@ import { fixtureCall } from './live-call-0189-anchor.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const requireApi = createRequire(join(ROOT, 'apps/api/package.json'));
 const POOL = 'qandeel_replay_media';
-const POOL_APPLICATION = 'qandeel-replay';
+const POOL_APPLICATION = 'andeel-replay';
 const STORE_MODE = process.env.REPLAY_PROOF_STORE === 's3' ? 's3' : 'memory';
 /** At least 3 (mandatory). V24A_TRIAL=1 allows fewer, for iterating on the proof only: such a run is never a V-24a result. */
 const TRIAL = process.env.V24A_TRIAL === '1';
@@ -351,15 +351,15 @@ runVerifier('prove-0196-first-audio-isolation', async (setStage) => {
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '120s'");
   const report = createScenarioReport('prove-0196-v24a', { query: q, restore: () => owner() });
-  const work = mkdtempSync(join(os.tmpdir(), 'qandeel-v24a-'));
+  const work = mkdtempSync(join(os.tmpdir(), 'andeel-v24a-'));
   let storeRemove = null;
   if (STORE_MODE === 's3') {
     const { S3Client, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
     const client = new S3Client({
-      endpoint: process.env.QANDEEL_MEDIA_S3_ENDPOINT, region: process.env.QANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
-      credentials: { accessKeyId: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
+      endpoint: process.env.ANDEEL_MEDIA_S3_ENDPOINT, region: process.env.ANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
+      credentials: { accessKeyId: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
     });
-    storeRemove = (Key) => client.send(new DeleteObjectCommand({ Bucket: process.env.QANDEEL_MEDIA_S3_BUCKET, Key })).catch(() => undefined);
+    storeRemove = (Key) => client.send(new DeleteObjectCommand({ Bucket: process.env.ANDEEL_MEDIA_S3_BUCKET, Key })).catch(() => undefined);
   }
   const runs = [];
   const machine = { platform: process.platform, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model, memGiB: Math.round(os.totalmem() / 1073741824) };
@@ -388,9 +388,9 @@ runVerifier('prove-0196-first-audio-isolation', async (setStage) => {
     writeFileSync(fixturesPath, JSON.stringify({ listeners, replays, natural }), { mode: 0o600 });
     const poolEnv = {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOME: process.env.HOME,
-      NODE_ENV: 'test', QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL',
+      NODE_ENV: 'test', ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL',
       REPLAY_MEDIA_DATABASE_URL: url.toString(), FFMPEG_BIN: BIN.ffmpeg, FFPROBE_BIN: BIN.ffprobe, REPLAY_PROOF_STORE: STORE_MODE,
-      ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('QANDEEL_MEDIA_S3_') || k === 'REPLAY_STORE_MAX_CONCURRENT')),
+      ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('ANDEEL_MEDIA_S3_') || k === 'REPLAY_STORE_MAX_CONCURRENT')),
     };
 
     for (let rep = 1; rep <= REPS; rep += 1) {

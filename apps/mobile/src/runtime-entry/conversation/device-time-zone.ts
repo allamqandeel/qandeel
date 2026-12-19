@@ -1,11 +1,11 @@
 /**
  * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-05) — the phone's IANA time zone, sent additively with a typed turn and with a
- * live call's upgrade so the server can read "today" (and the days of what QANDEEL knows) in the person's own zone.
+ * live call's upgrade so the server can read "today" (and the days of what ANDEEL knows) in the person's own zone.
  *
  * It travels in one header. A server that predates it ignores it; when the runtime cannot name a zone the header is simply
  * not sent, and the server reads the context in UTC, stated. The server validates it; this side only reports it.
  */
-export const TIME_ZONE_HEADER = 'X-Qandeel-Time-Zone';
+export const TIME_ZONE_HEADER = 'X-Andeel-Time-Zone';
 
 /** The device's IANA zone, or null when the runtime cannot say (never a guessed default). */
 export function deviceTimeZone(): string | null {

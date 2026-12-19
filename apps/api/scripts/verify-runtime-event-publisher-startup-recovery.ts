@@ -108,7 +108,7 @@ async function cleanupStream(stream: string): Promise<void> {
 }
 
 async function verifyTransportRetryability(): Promise<void> {
-  const stream = `qandeel:verify:startup-recovery:transport:${randomUUID()}`;
+  const stream = `andeel:verify:startup-recovery:transport:${randomUUID()}`;
   process.env.RUNTIME_EVENT_STREAM = stream;
   process.env.REDIS_URL = UNAVAILABLE_REDIS_URL;
   const transport = new RedisStreamsTransport();
@@ -138,7 +138,7 @@ async function verifyTransportRetryability(): Promise<void> {
 }
 
 async function verifyPublisherStartupRecovery(): Promise<void> {
-  const stream = `qandeel:verify:startup-recovery:publisher:${randomUUID()}`;
+  const stream = `andeel:verify:startup-recovery:publisher:${randomUUID()}`;
   process.env.RUNTIME_EVENT_STREAM = stream;
   process.env.REDIS_URL = realRedisUrl;
   process.env.RUNTIME_EVENT_POLL_MS = '100';

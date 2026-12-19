@@ -15,7 +15,7 @@
 //   D  owner deletion, reused unchanged (R-5): the author finds their own message ids in the history and deletes them
 //      after END; the message is gone for BOTH and never comes back; nobody deletes another's words; a message deleted
 //      before END never enters either history
-//   E  after END: no send, no re-opening, no Stage 4 path; no reply, QANDEEL material, Activity or Push; no
+//   E  after END: no send, no re-opening, no Stage 4 path; no reply, ANDEEL material, Activity or Push; no
 //      entitlement, item or grant is created or widened by reading or deleting
 //   G  races, on two real connections: END against END (one ENDED, one ALREADY_SETTLED); the same END twice at once;
 //      deletion against END in both orders (the message is gone from both histories either way)
@@ -175,7 +175,7 @@ async function verifyPosture(report) {
     assert.ok(src.indexOf('public.introduction_closed_view_entitlements ent') < src.indexOf('public.resolve_shared_world_material_v1(p_world_id, v_user)'),
       'A02 no entitlement is answered before any history is read');
     assert.match(src, /m\.material_kind = 'HUMAN_TEXT' AND m\.author_user_id IS NOT NULL AND m\.text_body IS NOT NULL/u, 'A02 human words only');
-    assert.doesNotMatch(src, /membership_episodes|qandeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory/iu,
+    assert.doesNotMatch(src, /membership_episodes|andeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory/iu,
       'A02 no membership, reply, analysis, Activity, gate, account Name, grant or Personal Context');
     assert.doesNotMatch(src, /INSERT\s+INTO|UPDATE\s+public|DELETE\s+FROM|EXECUTE\s|RAISE;|ISOLATION|FOR\s+UPDATE/iu, 'A02 writes and locks nothing');
   });
@@ -304,15 +304,15 @@ async function verifyBehaviour(report, H) {
       await owner();
     });
 
-    await report.isolated('C05 only human words are messages: neither a disclosure nor a text-bodied QANDEEL material in the same closed history is one', async () => {
+    await report.isolated('C05 only human words are messages: neither a disclosure nor a text-bodied ANDEEL material in the same closed history is one', async () => {
       const f = await introduction(first, a);
       const { answer } = await rt.discloseAs(first, f.world, 'FULL_NAME', { text: 'Mona Disclosed Fullname' });
       assert.ok(answer, 'C05 a real EXPLICIT_DISCLOSURE was committed into the same history');
-      const machine = await privateText(f.world, null, [first, a], 'a QANDEEL text body');
+      const machine = await privateText(f.world, null, [first, a], 'an ANDEEL text body');
       await sendOf(a, f.world, 'hello');
       assert.equal(await endAs(a, f.world), 'ENDED');
       for (const human of [first, a]) {
-        assert.ok((await rt.entitlementItemsOf(f.world, human)).includes(machine.item), 'C05 the QANDEEL text IS in the frozen entitlement and available');
+        assert.ok((await rt.entitlementItemsOf(f.world, human)).includes(machine.item), 'C05 the ANDEEL text IS in the frozen entitlement and available');
         const page = await historyOf(human, f.world);
         assert.deepEqual(page.filter((r) => r.material_id !== null).map((r) => r.text_body), ['hello'], 'C05 the message, and nothing else');
         assert.ok(!JSON.stringify(page).includes('Mona Disclosed Fullname'), 'C05 the disclosed value never appears');
@@ -392,7 +392,7 @@ async function verifyBehaviour(report, H) {
       assert.deepEqual(await footprint(f.world, [first, a]), closed, 'E01 nothing written');
     });
 
-    await report.isolated('E02 no reply, QANDEEL material, Activity or Push; reading and deleting create or widen no entitlement, item or grant', async () => {
+    await report.isolated('E02 no reply, ANDEEL material, Activity or Push; reading and deleting create or widen no entitlement, item or grant', async () => {
       const f = await introduction(first, a);
       const said = await sendOf(first, f.world, 'hello');
       await sendOf(a, f.world, 'hello back');
@@ -401,7 +401,7 @@ async function verifyBehaviour(report, H) {
       assert.deepEqual([closed.leases, closed.activity, closed.push, closed.standardEntitlements, closed.historyGrants], [0, 0, 0, 0, 0],
         'E02 no reply work, no Activity, no Push, no Standard entitlement and no history grant');
       assert.equal(await count(`SELECT count(*) n FROM public.shared_world_materials WHERE world_id = $1 AND producer_kind = 'QANDEEL'`, [f.world]), 0,
-        'E02 no QANDEEL material');
+        'E02 no ANDEEL material');
       for (let round = 0; round < 3; round += 1) for (const human of [first, a, b, outsider]) await historyOf(human, f.world);
       assert.deepEqual(await footprint(f.world, [first, a]), closed, 'E02 reading writes nothing');
       assert.equal(await deleteOwn(first, f.world, said.material_id), 'DELETED');

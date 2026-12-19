@@ -355,7 +355,7 @@ export function NameChange({ controller, current, copy, ...props }: ChangeProps 
   }, [controller, copy, props]);
   return (
     <ChangeForm
-      testID="qandeel-name-change"
+      testID="andeel-name-change"
       title={copy.nameTerm}
       current={{ label: copy.current, value: current, ltr: false }}
       fields={[{ key: 'name', label: copy.next, kind: 'name' }]}
@@ -391,7 +391,7 @@ export function LoginIdChange({ controller, current, copy, ...props }: ChangePro
   }, [controller, copy, props]);
   return (
     <ChangeForm
-      testID="qandeel-login-id-change"
+      testID="andeel-login-id-change"
       title={copy.loginIdTerm}
       current={{ label: copy.current, value: current, ltr: true }}
       fields={[
@@ -468,7 +468,7 @@ export function EmailChange({ controller, current, copy, onChanged, ...props }: 
   if (pending === null) {
     return (
       <ChangeForm
-        testID="qandeel-email-change"
+        testID="andeel-email-change"
         title={copy.emailTerm}
         current={{ label: copy.current, value: current, ltr: true }}
         fields={[
@@ -486,7 +486,7 @@ export function EmailChange({ controller, current, copy, onChanged, ...props }: 
   return (
     <ChangeForm
       key="codes"
-      testID="qandeel-email-verify"
+      testID="andeel-email-verify"
       title={copy.emailTerm}
       fields={[
         { key: 'newCode', label: copy.codeLabel, instruction: copy.codeInstruction(pending.email), kind: 'code' },
@@ -536,7 +536,7 @@ export function PasswordChange({ controller, copy, network, onChanged, onSignedO
   }, [controller, copy, network, onChanged, onSignedOut, passwordIncorrect]);
   return (
     <ChangeForm
-      testID="qandeel-password-change"
+      testID="andeel-password-change"
       title={copy.changePassword}
       fields={[
         { key: 'password', label: copy.currentPassword, kind: 'password' },

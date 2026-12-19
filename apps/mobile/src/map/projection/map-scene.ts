@@ -33,7 +33,7 @@ import type {
   HistoricalDisclosure,
   HistoricalProjectionUnavailableCode,
   HistoricalSemanticDepth,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 import { effectiveTC, type CanonicalState, type SemanticDepth, type SessionPosition } from '../../state';
 import type { HistoricalDisclosureEntry } from '../../projection';

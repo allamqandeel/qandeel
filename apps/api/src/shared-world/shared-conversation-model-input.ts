@@ -5,9 +5,9 @@
  * current recipient may see, hidden and deleted material excluded — into one provider-neutral Model Router request:
  *
  *   - the frozen Behavioral Response Policy (TEXT_V1), unchanged, plus a short STRUCTURAL frame that tells the model
- *     the truth about where it is: a Shared World conversation between named people and QANDEEL, with nothing known
+ *     the truth about where it is: a Shared World conversation between named people and ANDEEL, with nothing known
  *     about them beyond what is written there (CW2-03 §41, §43; Product definition §10). It adds no new behaviour law;
- *   - after that unchanged prefix, the ONE QANDEEL personality in its world-neutral form, and on a Safety GUIDED turn
+ *   - after that unchanged prefix, the ONE ANDEEL personality in its world-neutral form, and on a Safety GUIDED turn
  *     the approved humour suspension (the ACE-SP-01 controlled amendment). It reads no Personal preference, person or
  *     state, so the requester gains no authority over the others and nothing about anyone is kept;
  *   - the Safety Response Gate's guidance when it guided this turn;
@@ -43,7 +43,7 @@ export interface SharedConversationTurn {
    */
   readonly speakerKey?: number;
   /**
-   * S8A-02 (EXPERIMENTAL): on a QANDEEL turn, the index in this conversation of the human message it answered, set only when
+   * S8A-02 (EXPERIMENTAL): on an ANDEEL turn, the index in this conversation of the human message it answered, set only when
    * the server proved the link from stored data. Never inferred from order. No read supplies it yet.
    */
   readonly answersTurn?: number;
@@ -61,7 +61,7 @@ export const UNNAMED_PARTICIPANT = 'A participant';
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
 
 /**
- * S8A-02 CP1 — the label of every turn (null for QANDEEL). A speaker is the trusted author (`speakerRef`), or, on a turn
+ * S8A-02 CP1 — the label of every turn (null for ANDEEL). A speaker is the trusted author (`speakerRef`), or, on a turn
  * without one, the label itself. Each speaker's label is their visible Name (the one on their newest message), or
  * `A participant`; only when two or more different speakers would share a label does each get ` (n)` in order of first
  * appearance, skipping any label already in use. Nothing a person writes takes part.
@@ -98,7 +98,7 @@ function render(turn: SharedConversationTurn, label: string | null): ModelRouter
 
 /**
  * The bounded context with one provider message per turn: the current (last) message always; earlier messages
- * newest-first while they fit the history budget; leading QANDEEL lines dropped so the provider context opens with a
+ * newest-first while they fit the history budget; leading ANDEEL lines dropped so the provider context opens with a
  * person.
  *
  * S8A-02 (Product Owner Shared Attribution Engineering Decision, 2026-10-21): this began as the EXPERIMENTAL candidate
@@ -123,7 +123,7 @@ export function separatedSharedContext(conversation: ReadonlyArray<SharedConvers
   return messages;
 }
 
-/** Consecutive same-role messages joined into one with a blank line between them (several people may speak before QANDEEL). */
+/** Consecutive same-role messages joined into one with a blank line between them (several people may speak before ANDEEL). */
 export function mergeConsecutiveSameRole(messages: ReadonlyArray<ModelRouterContextMessage>): ModelRouterContextMessage[] {
   const merged: ModelRouterContextMessage[] = [];
   for (const message of messages) {
@@ -136,7 +136,7 @@ export function mergeConsecutiveSameRole(messages: ReadonlyArray<ModelRouterCont
 
 /**
  * The separated context with consecutive same-role messages merged: what production sent before S8A-02 CP1, kept as the
- * evaluation harness's `shared-merged` arm. Production no longer sends it. Leading QANDEEL lines are dropped before the
+ * evaluation harness's `shared-merged` arm. Production no longer sends it. Leading ANDEEL lines are dropped before the
  * merge, which leaves the same result as dropping them after it.
  */
 export function boundedSharedContext(conversation: ReadonlyArray<SharedConversationTurn>): ModelRouterContextMessage[] {
@@ -148,7 +148,7 @@ export function boundedSharedContext(conversation: ReadonlyArray<SharedConversat
 // Production does not send it. Each person's message is one record the server writes: `from` is the sender the server
 // knows, `text` is exactly what they wrote. The record is one JSON line with no line break of any kind, so nothing a
 // person writes or quotes can start a record or a speaker line of its own; a Name or a "Name:" line inside `text` stays
-// inside that sender's words. QANDEEL's own earlier replies stay plain assistant messages. Which person an earlier reply
+// inside that sender's words. ANDEEL's own earlier replies stay plain assistant messages. Which person an earlier reply
 // answered is shown only when the server proved it (`answersTurn`) and the rendering cannot point at the wrong message.
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -181,7 +181,7 @@ export function sharedConversationFrameSourced(uses: { readonly numberedLabel: b
 export const SHARED_CONVERSATION_FRAME_SOURCED = sharedConversationFrameSourced({ numberedLabel: false, replyLink: false });
 
 /**
- * The `from` label of every turn (null for QANDEEL): the visible Name, or `A participant` without one; when two or more
+ * The `from` label of every turn (null for ANDEEL): the visible Name, or `A participant` without one; when two or more
  * different authors share that label, each gets ` (n)` in order of first appearance, skipping any label already in use.
  * Authors are told apart by `speakerKey`; a turn without one is told apart by its label only (production's limit today).
  */
@@ -214,10 +214,10 @@ export function sharedSpeakerLabels(conversation: ReadonlyArray<SharedConversati
 }
 
 /**
- * The human turns whose reply the model can be shown exactly: a QANDEEL turn's `answersTurn` names an earlier HUMAN turn,
- * no other QANDEEL turn stands between them, and no second reply names the same turn. Anything else shows no link at all.
+ * The human turns whose reply the model can be shown exactly: an ANDEEL turn's `answersTurn` names an earlier HUMAN turn,
+ * no other ANDEEL turn stands between them, and no second reply names the same turn. Anything else shows no link at all.
  */
-export function provenQandeelReplyTargets(conversation: ReadonlyArray<SharedConversationTurn>): Set<number> {
+export function provenAndeelReplyTargets(conversation: ReadonlyArray<SharedConversationTurn>): Set<number> {
   const claims = new Map<number, number>();
   conversation.forEach((turn, index) => {
     if (turn.producer !== 'QANDEEL' || turn.answersTurn === undefined) return;
@@ -244,7 +244,7 @@ function sourcedRendering(conversation: ReadonlyArray<SharedConversationTurn>): 
   const current = conversation.at(-1);
   if (current === undefined || current.producer !== 'HUMAN') return { messages: [], numberedLabel: false, replyLink: false };
   const labels = sharedSpeakerLabels(conversation);
-  const replied = provenQandeelReplyTargets(conversation);
+  const replied = provenAndeelReplyTargets(conversation);
   const rendered: ModelRouterContextMessage[] = conversation.map((turn, index) => (turn.producer === 'QANDEEL'
     ? { role: 'ASSISTANT', content: turn.text }
     : { role: 'USER', content: sourcedRecord(labels[index] as string, turn.text, replied.has(index)) }));
@@ -266,8 +266,8 @@ function sourcedRendering(conversation: ReadonlyArray<SharedConversationTurn>): 
 }
 
 /**
- * The sourced candidate's context: one provider message per turn, a record for each person's message, QANDEEL's replies as
- * they are; the same current-message, newest-first history budget and leading-QANDEEL rules as production, measured on the
+ * The sourced candidate's context: one provider message per turn, a record for each person's message, ANDEEL's replies as
+ * they are; the same current-message, newest-first history budget and leading-ANDEEL rules as production, measured on the
  * rendered bytes.
  */
 export function sourcedSharedContext(conversation: ReadonlyArray<SharedConversationTurn>): ModelRouterContextMessage[] {

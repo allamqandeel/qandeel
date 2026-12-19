@@ -1,5 +1,5 @@
 /**
- * IP-IMP-01 — General Settings → «قنديل والمحادثة» / QANDEEL & Conversation → «تفضيلات التعامل» / Interaction
+ * IP-IMP-01 — General Settings → «قنديل والمحادثة» / ANDEEL & Conversation → «تفضيلات التعامل» / Interaction
  * Preferences: ONE row in the existing group, opening a page of the ONE General Settings destination (the same
  * state-of-the-destination pattern its other pages use; no route, no second Settings framework, no forced popup).
  *
@@ -7,7 +7,7 @@
  * Explanation Style - each a radio group whose first option is «تلقائي» / Automatic (no durable declaration). A choice
  * commits directly (no Save button) and is PENDING until the server answers: the confirmed value stays selected, the
  * chosen option says it is busy, and nothing else can be chosen meanwhile. The server's answer is shown afterwards, and
- * said once: saved, reset to Automatic, or not saved. The reply language here is QANDEEL's reply language; the app's own
+ * said once: saved, reset to Automatic, or not saved. The reply language here is ANDEEL's reply language; the app's own
  * UI language is the system's and stays in the Language row beside this one.
  *
  * Below them, «مراجعة تفضيلات سابقة» / Review previous preferences opens, in place, the optional review of what the
@@ -29,9 +29,9 @@ const ROW_START = 24;
 const ROW_END = 20;
 const BUSY_OPACITY = 0.55;
 
-export const INTERACTION_PREFERENCES_ROW_TEST_ID = 'qandeel-settings-interaction-preferences';
+export const INTERACTION_PREFERENCES_ROW_TEST_ID = 'andeel-settings-interaction-preferences';
 
-/** The row in «قنديل والمحادثة» / QANDEEL & Conversation that opens the page. */
+/** The row in «قنديل والمحادثة» / ANDEEL & Conversation that opens the page. */
 export function InteractionPreferencesRow({ language, palette, onOpen, rowRef }: {
   readonly language: ChromeLanguage; readonly palette: ConversationPalette; readonly onOpen: () => void; readonly rowRef?: (node: View | null) => void;
 }) {
@@ -111,12 +111,12 @@ export function InteractionPreferencesPage({ controller, language, palette, busy
   }, [notice, state]);
 
   if (state.status === 'LOADING') {
-    return <View testID="qandeel-interaction-preferences-loading" accessibilityState={{ busy: true }} style={{ padding: ROW_START }} />;
+    return <View testID="andeel-interaction-preferences-loading" accessibilityState={{ busy: true }} style={{ padding: ROW_START }} />;
   }
   if (state.status === 'UNAVAILABLE' || state.record === null) {
     // The one approved sentence says what happened and what to do; pressing it reads again.
     return (
-      <Control palette={palette} language={language} accessibilityLabel={words.loadFailed} onPress={() => controller.start()} testID="qandeel-interaction-preferences-load-failed"
+      <Control palette={palette} language={language} accessibilityLabel={words.loadFailed} onPress={() => controller.start()} testID="andeel-interaction-preferences-load-failed"
         style={{ minHeight: MIN_TARGET, padding: ROW_START, borderRadius: 0 }}>
         <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.loadFailed}</Text>
       </Control>
@@ -128,15 +128,15 @@ export function InteractionPreferencesPage({ controller, language, palette, busy
   const review = state.review;
 
   return (
-    <View testID="qandeel-interaction-preferences" accessibilityLanguage={language}>
-      <View testID="qandeel-interaction-preferences-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+    <View testID="andeel-interaction-preferences" accessibilityLanguage={language}>
+      <View testID="andeel-interaction-preferences-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
         {notice === null ? null : <Text style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 12, writingDirection: writing }}>{notice}</Text>}
       </View>
 
       {INTERACTION_PREFERENCE_FIELDS.map((field) => (
-        <View key={field} testID={`qandeel-interaction-preferences-${slug(field)}`}>
+        <View key={field} testID={`andeel-interaction-preferences-${slug(field)}`}>
           <Heading text={words.fields[field]} palette={palette} language={language} />
-          <View accessibilityRole="radiogroup" accessibilityLabel={words.fields[field]} accessibilityLanguage={language} testID={`qandeel-interaction-preferences-${slug(field)}-group`}>
+          <View accessibilityRole="radiogroup" accessibilityLabel={words.fields[field]} accessibilityLanguage={language} testID={`andeel-interaction-preferences-${slug(field)}-group`}>
             {INTERACTION_PREFERENCE_VALUES[field].map((value) => (
               <Option
                 key={value}
@@ -149,7 +149,7 @@ export function InteractionPreferencesPage({ controller, language, palette, busy
                 }}
                 palette={palette}
                 language={language}
-                testID={`qandeel-interaction-preferences-${slug(field)}-${slug(value)}`}
+                testID={`andeel-interaction-preferences-${slug(field)}-${slug(value)}`}
               />
             ))}
           </View>
@@ -159,15 +159,15 @@ export function InteractionPreferencesPage({ controller, language, palette, busy
       <View style={{ paddingTop: 16 }}>
         <ActionRow label={words.review} notice={null} busy={review.status === 'LOADING'} language={language} palette={palette}
           onPress={() => (review.status === 'CLOSED' || review.status === 'UNAVAILABLE' ? controller.openReview() : undefined)}
-          testID="qandeel-interaction-preferences-review" />
+          testID="andeel-interaction-preferences-review" />
       </View>
       {review.status === 'UNAVAILABLE' ? (
-        <Text testID="qandeel-interaction-preferences-review-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
+        <Text testID="andeel-interaction-preferences-review-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {words.loadFailed}
         </Text>
       ) : null}
       {review.status === 'READY' && review.candidates.length === 0 ? (
-        <Text testID="qandeel-interaction-preferences-review-empty" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
+        <Text testID="andeel-interaction-preferences-review-empty" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {words.noCandidates}
         </Text>
       ) : null}
@@ -179,18 +179,18 @@ export function InteractionPreferencesPage({ controller, language, palette, busy
         const separator = language === 'ar' ? '، ' : ', ';
         const pending = pendingMemory === candidate.memoryId;
         return (
-          <View key={candidate.memoryId} testID={`qandeel-interaction-preferences-candidate-${candidate.memoryId}`} style={{ paddingTop: 12 }}>
+          <View key={candidate.memoryId} testID={`andeel-interaction-preferences-candidate-${candidate.memoryId}`} style={{ paddingTop: 12 }}>
             {/* The reader's own words, exactly as remembered, then what applying them would choose. */}
             <Text style={{ ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>{`«${candidate.statement}»`}</Text>
             <Text style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>{proposal}</Text>
             <View style={{ flexDirection: 'row', columnGap: 8, paddingStart: ROW_START - 12, paddingEnd: ROW_END }}>
               <Control palette={palette} language={language} accessibilityLabel={`${act}${separator}${proposal}`} accessibilityState={{ busy: pending, disabled: busy }}
-                onPress={busy ? () => undefined : () => void controller.adopt(candidate.memoryId)} testID={`qandeel-interaction-preferences-apply-${candidate.memoryId}`}
+                onPress={busy ? () => undefined : () => void controller.adopt(candidate.memoryId)} testID={`andeel-interaction-preferences-apply-${candidate.memoryId}`}
                 style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', opacity: pending ? BUSY_OPACITY : 1 }}>
                 <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{act}</Text>
               </Control>
               <Control palette={palette} language={language} accessibilityLabel={`${words.skip}${separator}${proposal}`} accessibilityState={{ disabled: busy }}
-                onPress={busy ? () => undefined : () => controller.skip(candidate.memoryId)} testID={`qandeel-interaction-preferences-skip-${candidate.memoryId}`}
+                onPress={busy ? () => undefined : () => controller.skip(candidate.memoryId)} testID={`andeel-interaction-preferences-skip-${candidate.memoryId}`}
                 style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                 <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{words.skip}</Text>
               </Control>

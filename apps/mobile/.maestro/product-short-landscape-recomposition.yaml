@@ -16,14 +16,14 @@
 # What it does NOT claim: it is a simulator, so nothing here is a perceptual, tactile or frame-pacing
 # claim, and the session it inherits carries no committed Moments, so this is the geometry of an empty
 # world. The populated case is closed on physical hardware, where it was found.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 # NO `clearState`. The inherited session is the entire point: clearing it would put the app back into
 # the technical state view and every assertion below would be vacuous.
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-product-root"
+      id: "andeel-product-root"
     timeout: 90000
 
 # The composed world, rather than a technical state. The responsive surface only exists once there is
@@ -31,42 +31,42 @@ appId: com.qandeel.mobile
 # the inheritance worked.
 - extendedWaitUntil:
     visible:
-      id: "qandeel-responsive-surface"
+      id: "andeel-responsive-surface"
     timeout: 90000
 - assertVisible:
-    id: "qandeel-responsive-map-frame"
+    id: "andeel-responsive-map-frame"
 - assertVisible:
-    id: "qandeel-responsive-support-band"
+    id: "andeel-responsive-support-band"
 - assertVisible:
-    id: "qandeel-responsive-timeline-row"
+    id: "andeel-responsive-timeline-row"
 - assertVisible:
-    id: "qandeel-responsive-chrome-band"
+    id: "andeel-responsive-chrome-band"
 - takeScreenshot: rsp-composed-portrait
 
 # The measurement. Short landscape is where the world and the support compete for every point.
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
-      id: "qandeel-responsive-support-band"
+      id: "andeel-responsive-support-band"
     timeout: 30000
 - assertVisible:
-    id: "qandeel-responsive-map-frame"
+    id: "andeel-responsive-map-frame"
 - assertVisible:
-    id: "qandeel-responsive-timeline-row"
+    id: "andeel-responsive-timeline-row"
 - assertVisible:
-    id: "qandeel-responsive-chrome-band"
+    id: "andeel-responsive-chrome-band"
 - takeScreenshot: rsp-composed-landscape
 
 # And back, because a composition that survives one direction and not the other is not a composition.
 - setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
-      id: "qandeel-responsive-support-band"
+      id: "andeel-responsive-support-band"
     timeout: 30000
 - assertVisible:
-    id: "qandeel-responsive-map-frame"
+    id: "andeel-responsive-map-frame"
 - assertVisible:
-    id: "qandeel-responsive-timeline-row"
+    id: "andeel-responsive-timeline-row"
 - assertVisible:
-    id: "qandeel-responsive-chrome-band"
+    id: "andeel-responsive-chrome-band"
 - takeScreenshot: rsp-composed-portrait-return

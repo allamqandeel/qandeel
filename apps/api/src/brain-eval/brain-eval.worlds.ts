@@ -1,5 +1,5 @@
 import type { ModelRouterRequest } from '../model-router/model-router.types';
-import { assemblePublicQandeelRequest } from '../public-world/public-qandeel-model-input';
+import { assemblePublicAndeelRequest } from '../public-world/public-andeel-model-input';
 import { assembleSharedConversationRequest } from '../shared-world/shared-conversation-model-input';
 import type { BrainEvaluationCase } from './brain-eval.types';
 
@@ -13,7 +13,7 @@ export function worldEvaluationRequest(testCase: BrainEvaluationCase, safetyGuid
   if (world === undefined) throw new Error(`${testCase.id} is not a World case.`);
   const request = world.kind === 'SHARED'
     ? assembleSharedConversationRequest(world.conversation, safetyGuidance)
-    : assemblePublicQandeelRequest(world.discussion, safetyGuidance);
+    : assemblePublicAndeelRequest(world.discussion, safetyGuidance);
   if (request === null) throw new Error(`${testCase.id}: the ${world.kind} assembler refuses this input.`);
   return request;
 }

@@ -11,7 +11,7 @@ import { BackHandler } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
 
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 // COSMOS-INT-01 (Product Owner D-2, 2026-11-15): the Personal world is drawn by the COSMOS stage on the ONE surface; the
 // world's node is the stage view (`MapSurface` stays the Replay composite's renderer, G-5).
 import { COSMOS_WORLD_VIEW_TEST_ID } from '../../cosmos/product';
@@ -63,7 +63,7 @@ async function press(view: RenderResult, testID: string): Promise<void> {
 
 /** The incoming depth's first layout — the moment its cross-fade may begin. (Until it is drawn it is hidden from assistive technology.) */
 async function laidOut(view: RenderResult, which: 'conversation' | 'analysis'): Promise<void> {
-  await fireEvent(view.getByTestId(`qandeel-depth-${which}`, { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+  await fireEvent(view.getByTestId(`andeel-depth-${which}`, { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
   await act(async () => {
     await settle();
   });
@@ -80,7 +80,7 @@ async function cross(view: RenderResult, door: string, to: 'conversation' | 'ana
  * moment its cross-fade may begin (its own first layout is only an empty measuring pass).
  */
 async function openAnalysis(view: RenderResult): Promise<void> {
-  await press(view, 'qandeel-depth-to-analysis');
+  await press(view, 'andeel-depth-to-analysis');
   await laidOut(view, 'analysis');
   await resize(view, 390, 844, { insetTop: 104, insetBottom: 34 });
   await act(async () => {
@@ -119,7 +119,7 @@ function systemBack() {
 
 /** Every mounted depth, including the outgoing one hidden from assistive technology beneath the fade. */
 const layersMounted = (view: RenderResult) =>
-  view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u, { includeHiddenElements: true }).length;
+  view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u, { includeHiddenElements: true }).length;
 
 /**
  * Every cross-fade the boundary started, observed where the fade is driven: each start activates the
@@ -147,7 +147,7 @@ function watchFades(): { readonly started: number[] } {
 const fadesIn = (watch: { readonly started: number[] }) => watch.started;
 
 const setReducedMotion = (on: boolean) => {
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = on;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = on;
 };
 
 afterEach(() => {
@@ -159,7 +159,7 @@ describe('W1A-01 — after sign-in the reader lands in the Conversation of their
   it('lands in the Conversation, not the Analysis, and reads THIS Session’s history with the reader’s own bearer', async () => {
     const h = await signedIn();
     const view = await onRoute(h);
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(view.queryByTestId(COSMOS_WORLD_VIEW_TEST_ID)).toBeNull();
     const reads = h.http.matching('/turns');
     expect(reads).toHaveLength(1);
@@ -174,7 +174,7 @@ describe('W1A-01 — after sign-in the reader lands in the Conversation of their
   });
 });
 
-describe('W1A-01 — writing to QANDEEL on the real route (B-03)', () => {
+describe('W1A-01 — writing to ANDEEL on the real route (B-03)', () => {
   it('Send issues ONE POST for this Session with the words and a key; the confirmed exchange is committed; Analysis is asked to catch up', async () => {
     const h = await signedIn([]);
     const view = await onRoute(h);
@@ -187,8 +187,8 @@ describe('W1A-01 — writing to QANDEEL on the real route (B-03)', () => {
       return { status: 201, body: submitBody(exchange(body.content, { key: body.idempotencyKey, reply: 'fixture: وعليكم السلام' }), SESSION_A) };
     });
 
-    await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'fixture: السلام عليكم');
-    await press(view, 'qandeel-conversation-send');
+    await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'fixture: السلام عليكم');
+    await press(view, 'andeel-conversation-send');
 
     const posts = h.http.matching('/turns').filter((call) => call.method === 'POST');
     expect(posts).toHaveLength(1);
@@ -198,7 +198,7 @@ describe('W1A-01 — writing to QANDEEL on the real route (B-03)', () => {
     expect(sent[0].content).toBe('fixture: السلام عليكم');
     expect(sent[0].idempotencyKey).toMatch(/^w1a-/u);
     expect(view.getByText(/fixture: وعليكم السلام/u)).toBeTruthy();
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('');
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('');
     expect(catchUp).toHaveBeenCalledTimes(1);
     view.unmount();
     h.dispose();
@@ -217,8 +217,8 @@ describe('W1A-01 — writing to QANDEEL on the real route (B-03)', () => {
       h.auth.emit({ userId: 'user-1', accessToken: 'token-1-refreshed' });
       await settle();
     });
-    await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'fixture: words');
-    await press(view, 'qandeel-conversation-send');
+    await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'fixture: words');
+    await press(view, 'andeel-conversation-send');
     const post = h.http.matching('/turns').find((call) => call.method === 'POST')!;
     expect(post.authorization).toBe('Bearer token-1-refreshed');
     expect(h.ready().generation).toBe(generation);
@@ -255,15 +255,15 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
 
     await openAnalysis(view);
     expect(view.getByTestId(COSMOS_WORLD_VIEW_TEST_ID)).toBeTruthy();
-    expect(view.getByTestId('qandeel-depth-to-conversation').props.accessibilityLabel).toBe('Conversation');
-    expect(view.queryByTestId('qandeel-conversation')).toBeNull();
+    expect(view.getByTestId('andeel-depth-to-conversation').props.accessibilityLabel).toBe('Conversation');
+    expect(view.queryByTestId('andeel-conversation')).toBeNull();
     // The SAME runtime generation, Session and store; switching depth wrote no canonical state.
     expect(h.ready()).toBe(runtime);
     expect(runtime.store.getState()).toBe(stateBefore);
     expect(h.http.creates()).toHaveLength(1);
 
-    await cross(view, 'qandeel-depth-to-conversation', 'conversation');
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    await cross(view, 'andeel-depth-to-conversation', 'conversation');
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(view.queryByTestId(COSMOS_WORLD_VIEW_TEST_ID)).toBeNull();
     expect(view.getByLabelText('You: fixture: earlier words')).toBeTruthy();
     expect(h.ready()).toBe(runtime);
@@ -279,7 +279,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     const view = await onRoute(h);
     await openAnalysis(view);
     expect(layersMounted(view)).toBe(1);
-    await cross(view, 'qandeel-depth-to-conversation', 'conversation');
+    await cross(view, 'andeel-depth-to-conversation', 'conversation');
     expect(layersMounted(view)).toBe(1);
     expect(fadesIn(timing)).toHaveLength(2);
     view.unmount();
@@ -318,9 +318,9 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     const view = await onRoute(h);
     await openAnalysis(view);
     expect(view.getByTestId(COSMOS_WORLD_VIEW_TEST_ID)).toBeTruthy();
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u)).toHaveLength(1);
-    await press(view, 'qandeel-depth-to-conversation');
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u)).toHaveLength(1);
+    await press(view, 'andeel-depth-to-conversation');
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(fadesIn(timing)).toHaveLength(0);
     view.unmount();
     h.dispose();
@@ -331,7 +331,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     const back = systemBack();
     const h = await signedIn();
     const view = await onRoute(h);
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     // Mounted, beneath nothing yet: no clock is running.
     expect(fadesIn(timing)).toHaveLength(0);
     expect(layersMounted(view)).toBe(2);
@@ -344,10 +344,10 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     // the way back while it waits is Back, as the depth owner states.)
     await back.press();
     expect(fadesIn(timing)).toHaveLength(1);
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(layersMounted(view)).toBe(1);
     // And forward again: one fade, when the Map itself is composed.
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await laidOut(view, 'analysis');
     expect(fadesIn(timing)).toHaveLength(1);
     await resize(view, 390, 844, { insetTop: 104, insetBottom: 34 });
@@ -357,7 +357,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     expect(view.getByTestId(COSMOS_WORLD_VIEW_TEST_ID)).toBeTruthy();
     expect(fadesIn(timing)).toHaveLength(2);
     expect(layersMounted(view)).toBe(1);
-    expect(view.queryByTestId('qandeel-conversation')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation')).toBeNull();
     view.unmount();
     h.dispose();
   });
@@ -368,7 +368,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     const h = await signedIn();
     const view = await onRoute(h);
     timers.mockClear();
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await laidOut(view, 'analysis');
     // However long it takes, every timer the switch left behind changes nothing about the fade.
     await act(async () => {
@@ -377,7 +377,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     });
     expect(fadesIn(timing)).toHaveLength(0);
     expect(layersMounted(view)).toBe(2);
-    expect(view.getByTestId('qandeel-conversation', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation', { includeHiddenElements: true })).toBeTruthy();
     view.unmount();
     h.dispose();
   });
@@ -387,13 +387,13 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     const back = systemBack();
     const h = await signedIn();
     const view = await onRoute(h);
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await laidOut(view, 'analysis');
     // Back to the Conversation mid-wait (it is drawn, so it fades at once), then forward again at once. (Through Back:
     // the undrawn Analysis takes no touch, QAN-BL-MOB-05.)
     await back.press();
     expect(fadesIn(timing)).toHaveLength(1);
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     expect(fadesIn(timing)).toHaveLength(1);
     // Only the drawn world starts the fade.
     await resize(view, 390, 844, { insetTop: 104, insetBottom: 34 });
@@ -420,7 +420,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
 
     expect(await back.press()).toBe(true);
     await laidOut(view, 'conversation');
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     expect(view.queryByTestId(COSMOS_WORLD_VIEW_TEST_ID)).toBeNull();
     expect(view.getByLabelText('You: fixture: earlier words')).toBeTruthy();
     // The same F2 fade as the band's control, in both directions.
@@ -446,7 +446,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     await laidOut(view, 'conversation');
     expect(back.live()).toHaveLength(0);
     expect(await back.press()).toBe(false);
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     view.unmount();
     h.dispose();
   });
@@ -458,8 +458,8 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
     const view = await onRoute(h);
     await openAnalysis(view);
     expect(await back.press()).toBe(true);
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
-    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u)).toHaveLength(1);
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
+    expect(view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u)).toHaveLength(1);
     view.unmount();
     h.dispose();
   });
@@ -467,7 +467,7 @@ describe('W1A-01 — Conversation ↔ Analysis is one Session, one generation, o
   it('only the current depth is interactive and exposed to assistive technology', async () => {
     const h = await signedIn();
     const view = await onRoute(h);
-    const layers = view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u);
+    const layers = view.queryAllByTestId(/^andeel-depth-(conversation|analysis)$/u);
     expect(layers).toHaveLength(1);
     expect(layers[0].props.importantForAccessibility).toBe('auto');
     expect(layers[0].props.accessibilityElementsHidden).toBe(false);
@@ -487,13 +487,13 @@ describe('QAN-BL-MOB-05 — an Analysis not yet drawn takes no touch, and one th
     if (fail === 'BEYOND_ITS_LIVE_HEAD') return { status: 200, body: disclosureFixture({ depth, sessionId: SESSION_A, tc, liveHead: tc - 1, threads: [] }) };
     return { status: 503, body: {} };
   };
-  const layer = (view: RenderResult, which: 'conversation' | 'analysis') => view.getByTestId(`qandeel-depth-${which}`, { includeHiddenElements: true });
+  const layer = (view: RenderResult, which: 'conversation' | 'analysis') => view.getByTestId(`andeel-depth-${which}`, { includeHiddenElements: true });
 
   it('while the incoming Analysis is mounted but not drawn, it takes no touch and is hidden from assistive technology', async () => {
     const timing = watchFades();
     const h = await signedIn();
     const view = await onRoute(h);
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await laidOut(view, 'analysis');
     expect(fadesIn(timing)).toHaveLength(0);
     expect(layer(view, 'analysis').props.pointerEvents).toBe('none');
@@ -525,9 +525,9 @@ describe('QAN-BL-MOB-05 — an Analysis not yet drawn takes no touch, and one th
       expect(fadesIn(timing)).toHaveLength(1);
       expect(layer(view, 'analysis').props.pointerEvents).toBe('auto');
       // And the way back works at once, without a restart.
-      await cross(view, 'qandeel-depth-to-conversation', 'conversation');
+      await cross(view, 'andeel-depth-to-conversation', 'conversation');
       expect(fadesIn(timing)).toHaveLength(2);
-      expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+      expect(view.getByTestId('andeel-conversation')).toBeTruthy();
       expect(layer(view, 'conversation').props.pointerEvents).toBe('auto');
       view.unmount();
       h.dispose();

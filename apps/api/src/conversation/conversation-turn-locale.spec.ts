@@ -13,7 +13,7 @@ describe('ACE-01 WP2 — the conservative, deterministic conversation locale', (
     ['شو رأيك أعمل بهاد الوضع؟', 'ar'],
     ['أبي أشوف حل بس ما أدري من وين أبدأ', 'ar'],
     ['السَّلامُ عَلَيْكُم، ١٢٣', 'ar'],
-    ['Hey Qandeel, good morning.', 'en'],
+    ['Hey Andeel, good morning.', 'en'],
     ['I made a small mistake at work and feel silly.', 'en'],
   ] as const)('a single reliable script: «%s» → %s', (text, locale) => {
     expect(scriptLocaleOf(text)).toBe(locale);

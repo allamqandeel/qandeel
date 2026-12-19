@@ -24,7 +24,7 @@
  * flight is from an earlier epoch and is dropped when it lands. Nothing is shown again — not the text, not the Map, and not
  * a reason or a layer from the earlier version read — until a fresh pair of reads (the reader's retry) proves consistent.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import type {
   ReplayAnalysisResult,

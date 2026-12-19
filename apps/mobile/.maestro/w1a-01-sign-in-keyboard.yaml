@@ -6,19 +6,19 @@
 # The flow leaves the keyboard open on the password field with the submit scrolled into reach, and
 # scripts/w1a/run-w1a-correction-proof.sh then records the keyboard's window frame and the element
 # bounds, so reachability is measured rather than eyeballed. PREFIX comes from that script.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - stopApp
-- openLink: qandeel://w1a-proof/sign-in
+- openLink: andeel://w1a-proof/sign-in
 - extendedWaitUntil:
     visible:
-      id: "qandeel-sign-in-email"
+      id: "andeel-sign-in-email"
     timeout: 120000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${PREFIX}-01-sign-in
 - tapOn:
-    id: "qandeel-sign-in-email"
+    id: "andeel-sign-in-email"
 - waitForAnimationToEnd:
     timeout: 5000
 - inputText: "reader@w1a-proof.invalid"
@@ -26,14 +26,14 @@ appId: com.qandeel.mobile
     timeout: 5000
 - takeScreenshot: ${PREFIX}-02-email-focused-keyboard-open
 - tapOn:
-    id: "qandeel-sign-in-password"
+    id: "andeel-sign-in-password"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${PREFIX}-03-password-focused-keyboard-open
 # Scrolling works while the keyboard is open, and brings the submit into the space above it.
 - scrollUntilVisible:
     element:
-      id: "qandeel-sign-in-submit"
+      id: "andeel-sign-in-submit"
     direction: DOWN
     timeout: 20000
     centerElement: false

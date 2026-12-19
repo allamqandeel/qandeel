@@ -60,7 +60,7 @@ const plant = (key, from, to) => {
 function rateLimitViolations(w, controllerSources = controllers) {
   const out = [];
   const module = code(w.module);
-  if (!/provide: APP_GUARD, useClass: QandeelThrottlerGuard/u.test(module) || !/ThrottlerModule\.forRoot\(rateLimitModuleOptions\(\)\)/u.test(module)) out.push('no global throttler guard');
+  if (!/provide: APP_GUARD, useClass: AndeelThrottlerGuard/u.test(module) || !/ThrottlerModule\.forRoot\(rateLimitModuleOptions\(\)\)/u.test(module)) out.push('no global throttler guard');
   if (!/imports: \[HttpSecurityModule,/u.test(w.appModule)) out.push('the throttler module is not composed by the application root');
   if (/SkipThrottle|skipIf: \(\) => true/u.test(code(w.policy) + code(w.census))) out.push('a route skips the throttler');
   const census = code(w.census);
@@ -210,7 +210,7 @@ test('0133 is the next migration, forward-only, and the historical migrations an
     ['database/migrations/0131_turn_admission_concurrency_cost_bound_v1.sql', 'e5da1036c62487fd3aae6529f84de9c203c32d6e'],
     ['apps/api/src/account/login-id-sign-in.service.ts', 'acb7e376a14e7d94655511c8679c6584bfa1aa8b'],
     ['apps/api/src/account/account.service.ts', '397840d3db9c7086b153dbd2fe1bf37689f4e4a4'],
-    ['apps/api/src/observability/instrumentation.ts', 'b33772b2718e9661801f966c008c45864312ba5d'],
+    ['apps/api/src/observability/instrumentation.ts', 'ac67c2b5d82b9f26e1db3179cc6de37acfbebb4a'],
   ]) {
     if (blob !== null) assert.equal(gitBlobId(read(path)), blob, `${path} is unchanged (PROD-SEC-02 cost authority, P-7 digest, non-enumeration, telemetry)`);
   }
@@ -223,7 +223,7 @@ test('0133 is the next migration, forward-only, and the historical migrations an
 // ---------------------------------------------------------------------------------------------------------------
 
 const PLANTED = [
-  ['1 no throttler at all', rateLimitViolations, () => plant('module', 'providers: [{ provide: APP_GUARD, useClass: QandeelThrottlerGuard }],', 'providers: [],')],
+  ['1 no throttler at all', rateLimitViolations, () => plant('module', 'providers: [{ provide: APP_GUARD, useClass: AndeelThrottlerGuard }],', 'providers: [],')],
   ['2 one sensitive route left unclassified', rateLimitViolations, () => plant('census', "  'POST /account/login-id-sign-in': 'PRE_AUTH_CREDENTIAL',\n", '')],
   ['3 raw Login ID in a limiter key', keyAndAnswerViolations, () => plant('policy', '  const address = clientAddressOf(request);', '  const address = clientAddressOf(request) + String((request as { body?: { loginId?: string } }).body?.loginId);')],
   ['4 trust proxy = true', proxyViolations, () => plant('http', "app.set('trust proxy', expressTrustProxySetting(proxy));", "app.set('trust proxy', true);")],

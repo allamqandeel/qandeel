@@ -4,7 +4,7 @@
 //
 // It never logs audio, a token, a transcript or a recording id: only kinds, sizes, whether the proof's Authorization
 // header was present, Range, and the CP1 duration prover's verdict on each uploaded file (proveM4aAudioDuration, from the
-// built API: `npm run build --workspace @qandeel/api` first). Uploaded files are kept in S803_OUT with the fault toggles
+// built API: `npm run build --workspace @andeel/api` first). Uploaded files are kept in S803_OUT with the fault toggles
 // (fake-voice-api.cjs); they are the proof's silence or tone recordings, never a person's voice.
 //
 //   S803_OUT=<dir> [S803_LABEL=ios] node scripts/s8b-03/fake-voice-server.cjs
@@ -96,13 +96,13 @@ http.createServer(async (req, res) => {
     if (!file) { res.writeHead(404).end(); return; }
     // A toggle file `s803-short` in S803_OUT lists one byte more than is served: the C-51 proof (folder removed).
     const bytes = fs.statSync(file).size + (fs.existsSync(path.join(OUT, 's803-short')) ? 1 : 0);
-    const files = [{ fileName: 'qandeel-voice-note-20261031T120000000000Z.m4a', bytes }];
-    if (url.searchParams.get('gone') === '1') files.push({ fileName: 'qandeel-voice-note-20261031T120000000000Z-1.m4a', bytes });
+    const files = [{ fileName: 'andeel-voice-note-20261031T120000000000Z.m4a', bytes }];
+    if (url.searchParams.get('gone') === '1') files.push({ fileName: 'andeel-voice-note-20261031T120000000000Z-1.m4a', bytes });
     log({ kind: 'voice-manifest', files: files.length, bytes });
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ format: 'qandeel.personal-data-export.voice.v1', files }));
     return;
   }
-  if (req.method === 'GET' && (m = /^\/account\/privacy\/export\/download\/bundle\/voice\/qandeel-voice-note-\d{8}T\d{12}Z(-\d+)?\.m4a$/.exec(url.pathname))) {
+  if (req.method === 'GET' && (m = /^\/account\/privacy\/export\/download\/bundle\/voice\/andeel-voice-note-\d{8}T\d{12}Z(-\d+)?\.m4a$/.exec(url.pathname))) {
     if (!authed) { log({ kind: 'export-named', auth: false }); res.writeHead(401).end(); return; }
     const file = m[1] ? undefined : [...notes.values()].pop();
     if (!file) {

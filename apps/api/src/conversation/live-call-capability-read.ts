@@ -11,7 +11,7 @@ import { UNREAD_TURN_CAPABILITIES, type CapabilityReadOutcome, type TurnCapabili
  *   - FAILED (transport, server error) or not answered within the bound: the last-known-good reading is used only when it
  *     is VALID (a decoded READ), RECENT (at most `lastKnownGoodMaxAgeMs` old) and SAFE (the same verified person and the
  *     same conversation; the read did not refuse since). Otherwise the turn is UNREAD: every gated capability is UNKNOWN,
- *     never AVAILABLE, and no topic is named - QANDEEL never claims what it could not read;
+ *     never AVAILABLE, and no topic is named - ANDEEL never claims what it could not read;
  *   - REFUSED (401 / 403, or an answer that is not a valid reading): UNREAD, and the kept reading is dropped. The cache
  *     never stands in for a permission: it only ever holds what the person's own token read, and a refusal clears it.
  * A read that missed the bound still completes beside the call and refreshes (or, refused, drops) the kept reading, so

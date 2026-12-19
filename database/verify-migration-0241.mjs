@@ -34,7 +34,7 @@
 //          [foundation scope: merge and retirement do not exist before WP1.1 / WP3.1]
 //   A1-R3  an item deleted by the person after activation, then rollback: deleted in every surface in every mode; owed work
 //          resting on it is discarded, never applied; a consent act persists through every mode change
-//   A1-R4  ACTIVE -> LEGACY for one responsibility: the others keep their mode; the legacy writer of QANDEEL's names writes
+//   A1-R4  ACTIVE -> LEGACY for one responsibility: the others keep their mode; the legacy writer of ANDEEL's names writes
 //          on a topic the person renamed and the person's name stays current [foundation scope: no current projection
 //          before WP1.1]
 //   P5L the deleted fact never returns when a later conversation touches the same subject (§4.6 s.4, A1-P5)
@@ -199,7 +199,7 @@ async function remembered(u, s, turn, m) {
   await replica(() => q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, result_memory_id)
            VALUES (gen_random_uuid(), $1, $2, $3, 'REMEMBER', 'REMEMBERED', $4)`, [u, s, turn, m]));
 }
-/** QANDEEL's understanding of a topic through the present writer (its name), at a unit of the session. */
+/** ANDEEL's understanding of a topic through the present writer (its name), at a unit of the session. */
 const understand = async (u, thread, name, at) =>
   (await server('SELECT public.server_record_thread_semantic_knowledge_v1($1, $2, $3, $4::jsonb, $5, $6, $7) AS o',
     [u, thread, name, '[]', 'probe-understanding-v1', at.s, at.sp]))[0].o;
@@ -722,9 +722,9 @@ async function drills(report) {
     assert.equal((await record(u, item([ref(u2)]))).outcome, 'NOT_ACTIVE', 'LEGACY: the new interpretation writer writes nothing');
     assert.equal((await record(u, item([ref(u2)], { responsibility: 'CONSOLIDATION', itemKind: 'MEMORY_FACT' }))).outcome, 'APPLIED', 'the other responsibility goes on');
     assert.ok((await itemsOf(u)).includes(formed.itemId), 'what was formed under ACTIVE is kept');
-    // The legacy writer of QANDEEL's names acts on the topic the person renamed: the person's name stays current.
+    // The legacy writer of ANDEEL's names acts on the topic the person renamed: the person's name stays current.
     const [n] = await units(u, s, ['USER']);
-    assert.equal(await understand(u, t.id, 'synthetic name qandeel proposed', { s, sp: n.sp }), 'RECORDED', 'the legacy writer writes');
+    assert.equal(await understand(u, t.id, 'synthetic name andeel proposed', { s, sp: n.sp }), 'RECORDED', 'the legacy writer writes');
     assert.equal((await worldNames(u))[t.id], 'USER_ALIAS', 'no conflicting assertion on revised data: the person\'s name is current');
   });
 

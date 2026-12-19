@@ -62,7 +62,7 @@ import { liveSentence, previewSentence, spatialSentence, temporalSentence } from
 import { ReturnControls } from './ReturnControls';
 import type { ChromeLanguage, OrientationModel, ReturnOpportunityId, TemporalPreviewSource } from './types';
 
-export const ORIENTATION_CHROME_TEST_ID = 'qandeel-orientation-chrome';
+export const ORIENTATION_CHROME_TEST_ID = 'andeel-orientation-chrome';
 
 export interface OrientationChromeProps {
   readonly surface: ReturnSurface;

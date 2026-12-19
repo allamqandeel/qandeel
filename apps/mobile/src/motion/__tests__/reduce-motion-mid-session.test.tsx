@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = undefined;
+  (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = undefined;
   resetReduceMotionForTests();
   jest.restoreAllMocks();
 });
@@ -108,7 +108,7 @@ it('the camera and the temporal motion switch to the reduced plan mid-session, a
 });
 
 it('a reader who launched with Reduce Motion ON and turns it OFF mid-session gets motion back', async () => {
-  (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+  (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = true;
   const view = await render(<Probe />);
   expect(latest.camera?.reducedMotion).toBe(true);
   expect(latest.temporal?.plan.cursorMs).toBe(0);

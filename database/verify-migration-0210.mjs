@@ -11,7 +11,7 @@
 //       code, too many codes, a FAILED row without its class or a class on an ESTABLISHED row are refused
 //   The completion round (2026-12-02):
 //   T0d the four name readers are their origin statements plus the declared edits (re-derived here), deployed verbatim
-//   T0e QANDEEL's understanding ledgers: RLS, no grant, no policy, append-only, removed with their Threads
+//   T0e ANDEEL's understanding ledgers: RLS, no grant, no policy, append-only, removed with their Threads
 //   T4  the understanding writer: the caller's own Threads and session only, at a committed position, never before a
 //       topic exists, normalised (a name: the first record wins), an unusable name or relation refused whole
 //   T5  the name of a topic: the person's alias, then QANDEEL's name, then the grounding wording - in COSMOS, in the
@@ -29,7 +29,7 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { readFileSync } from 'node:fs';
 import { SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './intel-recovery-0210-substitutions.mjs';
 import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
@@ -445,13 +445,13 @@ async function verifyBehaviour(report) {
       await rejected(() => q(`UPDATE ${NAMES} SET name_text = 'changed' WHERE thread_id = $1`, [menu]), ['55000'], /append-only/u);
       await rejected(() => q(`UPDATE ${RELATIONS} SET relation = 'RELATED' WHERE user_id = $1`, [user]), ['55000'], /append-only/u);
     });
-    await report.isolated('T5 the name of a topic: alias, then QANDEEL\'s name, then the grounding wording - COSMOS, the evaluator and Replay', async () => {
+    await report.isolated('T5 the name of a topic: alias, then ANDEEL\'s name, then the grounding wording - COSMOS, the evaluator and Replay', async () => {
       const x = await activeCall();
       const [u1, u2, u3] = await units(x.user, x.session, ['USER', 'USER', 'USER']);
       const named = await thread(x.user, x.session, u2, 'المكان ده');
       const unnamed = await thread(x.user, x.session, u1, 'الشغل');
       assert.equal(await understand(x.user, named, 'فكرة فتح الكافيه', [], { session: x.session, sp: u2.sp }), 'RECORDED');
-      // COSMOS: QANDEEL's name over the wording; the wording where QANDEEL named nothing.
+      // COSMOS: ANDEEL's name over the wording; the wording where ANDEEL named nothing.
       let names = await worldNames(x.user);
       assert.deepEqual(names[named], ['فكرة فتح الكافيه', 'QANDEEL_NAME']);
       assert.deepEqual(names[unnamed], ['الشغل', 'GROUNDING_WORDING']);
@@ -460,11 +460,11 @@ async function verifyBehaviour(report) {
         .map((r) => [r.thread_id, r.name]));
       assert.equal((await attention())[named], 'فكرة فتح الكافيه');
       assert.equal((await attention())[unnamed], 'الشغل');
-      // Replay: never before the Thread is established; from its establishing position, QANDEEL's name.
+      // Replay: never before the Thread is established; from its establishing position, ANDEEL's name.
       assert.deepEqual(await nameAt(x.user, named, x.session, u1.sp), [null, 'NONE', 'NONE'], 'no name before the Thread exists');
       assert.deepEqual(await nameAt(x.user, named, x.session, u2.sp), ['فكرة فتح الكافيه', 'QANDEEL_NAME', 'ESTABLISHMENT_JUDGEMENT']);
       assert.deepEqual(await nameAt(x.user, unnamed, x.session, u1.sp), ['الشغل', 'GROUNDING_WORDING', 'GROUNDING_RESOLUTION']);
-      // The person renames it: their name wins everywhere from then on; Replay's past keeps QANDEEL's.
+      // The person renames it: their name wins everywhere from then on; Replay's past keeps ANDEEL's.
       await alias(x.user, named, 'الكافيه بتاعي');
       names = await worldNames(x.user);
       assert.deepEqual(names[named], ['الكافيه بتاعي', 'USER_ALIAS'], 'a rename always wins');

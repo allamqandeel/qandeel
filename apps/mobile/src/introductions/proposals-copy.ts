@@ -9,7 +9,7 @@
  *
  * The Product Owner closed the S6-04 Product Copy Gate on 2026-10-15 (CG-1, CG-3 to CG-7 approved as proposed). M-03 (the
  * LANG-01 / G2.3 controlled amendment) is used verbatim. M-01 is kept exactly as approved but is NOT displayed in S6-04
- * (CG-2): a stored permitted conclusion alone does not prove QANDEEL's genuine understanding of both people, so its future
+ * (CG-2): a stored permitted conclusion alone does not prove ANDEEL's genuine understanding of both people, so its future
  * use is conditional on real Stage 8A evidence, and nothing replaces it with an unproven compatibility claim. M-02
  * («نقاط اتفاق كثيرة») is not used: no genuine permitted conclusion is presented before Mutual Match (CW2-06B-07 / -08).
  */
@@ -58,7 +58,7 @@ const ROWS = {
   MATCH_CONCLUDED: { ar: 'انتقل إلى مرحلة التعارف', en: 'Moved on to an introduction' }, // APPROVED (Product Owner, 2026-10-15)
   // The review
   reviewLead: { ar: 'يمكنك مراجعة المقترح واتخاذ قرارك على مهل.', en: 'Review the proposal and take your time to decide.' }, // APPROVED (Product Owner, 2026-10-15) — MSA replacement of the contract's colloquial line
-  qandeelRole: { ar: 'يقترح أنديل ولا يقرر عنك؛ القرار لك في كل خطوة.', en: 'ANDEEL suggests; it never decides for you. Every step is your choice.' }, // APPROVED (Product Owner, 2026-10-15)
+  andeelRole: { ar: 'يقترح أنديل ولا يقرر عنك؛ القرار لك في كل خطوة.', en: 'ANDEEL suggests; it never decides for you. Every step is your choice.' }, // APPROVED (Product Owner, 2026-10-15)
   privacy: { ar: PROPOSALS_LANG01_APPROVED.M03, en: "Your privacy is protected. Your private data and analysis won't be shown to the other person, and nothing is shared unless you choose. ANDEEL will be with you step by step, for your comfort and peace of mind." }, // APPROVED — LANG-01 M-03 (Arabic, verbatim); context and English approved (CG-3, CG-6)
   // Forward approval (D5): permission for one independent private proposal to the other person, never a Mutual Match
   forwardTitle: { ar: 'ماذا يعني السماح؟', en: 'What does allowing mean?' }, // APPROVED (Product Owner, 2026-10-15)

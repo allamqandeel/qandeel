@@ -116,7 +116,7 @@ export class UnderstandingService {
   }
 
   /**
-   * U2 — "talk to QANDEEL about this" (P1 §11.4). Records the reader's explicit choice of ONE of their own current
+   * U2 — "talk to ANDEEL about this" (P1 §11.4). Records the reader's explicit choice of ONE of their own current
    * items, at the exact revision they saw, as their discussion focus. It edits nothing about the item.
    *   204  the focus now names this item;
    *   409  the item changed since the reader saw it (`UNDERSTANDING_ITEM_CHANGED`): nothing was written — read again;
@@ -130,7 +130,7 @@ export class UnderstandingService {
       const hypothesis = active.find((value) => UNDERSTANDING_SURFACE_STATUSES.includes(value.status) && understandingItemRef(userId, value.id) === ref);
       if (!hypothesis) throw new NotFoundException('Understanding item not found.');
       if (understandingRevision(userId, hypothesis.id, hypothesis.version) !== revision) throw this.changed();
-      // INTEL-TM-01 (CC-2): an item QANDEEL may not rely on cannot become the discussion focus. The reader is told it
+      // INTEL-TM-01 (CC-2): an item ANDEEL may not rely on cannot become the discussion focus. The reader is told it
       // changed — they read it again and see why — and nothing is written. (Even a focus written just before a
       // withdrawal never carries the item to the model: the reasoning context reads reliance itself.)
       if ((await this.hypotheses.readEvidenceReliance(token, [hypothesis])).get(hypothesis.id) !== 'NONE') throw this.changed();
@@ -437,7 +437,7 @@ export class UnderstandingService {
       ref: understandingItemRef(userId, hypothesis.id),
       revision: understandingRevision(userId, hypothesis.id, hypothesis.version),
       theme: THEME_BY_DOMAIN[hypothesis.domain] ?? this.reject(),
-      // INTEL-TM-01 (CC-2): a statement QANDEEL may not rely on is never shown automatically. It stays stored.
+      // INTEL-TM-01 (CC-2): a statement ANDEEL may not rely on is never shown automatically. It stays stored.
       summary: change === 'NONE' ? hypothesis.statement : null,
       evidenceChange: change,
       confidence: projectUnderstandingConfidence({

@@ -21,7 +21,7 @@
  *   step 4    a relation A–B established                 → reveal both, then (after the hold) follow to B;
  *   step 5    a third topic of this conversation (the sixth drawn) → frame every topic.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { createPersonalCosmosOwner, type CosmosWorldOwner } from '../../cosmos/product';
 import { disclosureFixture, inspectionFromQuery, type AppearanceFixture } from '../../map/__fixtures__/disclosure';

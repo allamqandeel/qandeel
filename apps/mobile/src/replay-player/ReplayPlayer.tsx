@@ -51,7 +51,7 @@ import { replayPlayerCopy } from './copy';
 import { replayMomentPaceMs, type ReplayPlayerController, type ReplayPlayerTransportView, type ReplayPlayerView } from './player-controller';
 import { ReplayTimelineBar } from './ReplayTimelineBar';
 
-export const REPLAY_PLAYER_TEST_ID = 'qandeel-replay-player';
+export const REPLAY_PLAYER_TEST_ID = 'andeel-replay-player';
 /** The top band's height under the safe area: the Analysis return band's own (W1A-01). */
 const BAR_MIN_HEIGHT = 48;
 
@@ -233,7 +233,7 @@ function PlayerStage({ view, insets, top }: { readonly view: ReplayPlayerView; r
 
 /** Reading, said only to assistive technology: there is no loading sentence. */
 function Busy() {
-  return <View testID="qandeel-replay-player-busy" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
+  return <View testID="andeel-replay-player-busy" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
 }
 
 // -------------------------------------------------------------------------------------------------- the top band
@@ -256,7 +256,7 @@ function sentenceOf(view: ReplayPlayerView, language: ChromeLanguage): string | 
 /** The one act the band offers itself: Try again, after a read that failed. */
 function actionsOf(view: ReplayPlayerView, controller: ReplayPlayerController, language: ChromeLanguage): readonly Action[] {
   if (view.reading || view.problem !== 'READ_FAILED') return [];
-  return [{ label: replayEntryCopy(language).tryAgain, onPress: () => controller.retry(), testID: 'qandeel-replay-player-retry' }];
+  return [{ label: replayEntryCopy(language).tryAgain, onPress: () => controller.retry(), testID: 'andeel-replay-player-retry' }];
 }
 
 function PlayerBar({ view, controller, language, insets, onHeight, extra = null }: {
@@ -290,7 +290,7 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
   const quiet = sentence !== null || actions.length > 0;
   return (
     <View
-      testID="qandeel-replay-player-bar"
+      testID="andeel-replay-player-bar"
       onLayout={(event: LayoutChangeEvent) => onHeight(event.nativeEvent.layout.height)}
       style={{ backgroundColor: palette.world, paddingTop: insets.top, paddingLeft: insets.left + 10, paddingRight: insets.right + 10, minHeight: insets.top + BAR_MIN_HEIGHT }}
     >
@@ -300,7 +300,7 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
           language={language}
           accessibilityLabel={backName}
           onPress={() => controller.close()}
-          testID="qandeel-replay-player-back"
+          testID="andeel-replay-player-back"
           controlRef={(node) => {
             backRef.current = node;
           }}
@@ -313,7 +313,7 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
         </Control>
         {!quiet ? (
           <Text
-            testID="qandeel-replay-player-title"
+            testID="andeel-replay-player-title"
             accessibilityRole="header"
             numberOfLines={2}
             style={{ ...typeStyle('metadata'), color: palette.secondary, flex: 1, writingDirection: direction, textAlign: readerSide(language) === 'right' ? 'left' : 'right' }}
@@ -324,11 +324,11 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
           <>
             {/* The name stays the passage's header for assistive technology (S7-05 D2), with no visible room of its own
                 (one clipped point in the band's own ink: never transparent, so a screen reader still reaches it). */}
-            <Text testID="qandeel-replay-player-title" accessibilityRole="header" numberOfLines={1}
+            <Text testID="andeel-replay-player-title" accessibilityRole="header" numberOfLines={1}
               style={{ ...typeStyle('metadata'), position: 'absolute', width: 1, height: 1, overflow: 'hidden', color: palette.world }}>
               {replayEntryCopy(language).replayName}
             </Text>
-            <View testID="qandeel-replay-player-status"
+            <View testID="andeel-replay-player-status"
               style={{ flex: 1, direction: 'ltr', flexDirection: start === 'right' ? 'row-reverse' : 'row', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 }}>
               {actions.map((action) => (
                 <Control key={action.testID} palette={palette} language={language} accessibilityLabel={action.label} onPress={action.onPress} testID={action.testID} style={{ paddingHorizontal: 8 }}>
@@ -336,7 +336,7 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
                 </Control>
               ))}
               {sentence === null ? null : (
-                <Text testID="qandeel-replay-player-sentence" accessibilityLiveRegion="polite"
+                <Text testID="andeel-replay-player-sentence" accessibilityLiveRegion="polite"
                   style={{ ...typeStyle('metadata'), color: palette.tertiary, flexShrink: 1, writingDirection: direction, textAlign: start === 'right' ? 'left' : 'right' }}>
                   {sentence}
                 </Text>
@@ -385,7 +385,7 @@ function Transport({ controller, view, transport, language, added }: {
       language={language}
       accessibilityLabel={playLabel}
       onPress={() => (view.playing ? controller.pause() : controller.play())}
-      testID="qandeel-replay-play"
+      testID="andeel-replay-play"
       style={{ width: MIN_TARGET, alignItems: 'center' }}
     >
       <Glyph name={view.playing ? 'pause' : 'play'} color={palette.primary} direction={direction} />
@@ -434,14 +434,14 @@ export function ReplayAnalysisEntry({ player, entry, language }: ReplayAnalysisE
   }, [entry]);
   if (state.status === 'UNKNOWN' || state.status === 'HIDDEN') return null;
   if (state.status === 'RESERVED') {
-    return <View testID="qandeel-replay-analysis-entry-slot" style={{ width: MIN_TARGET, height: MIN_TARGET }} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />;
+    return <View testID="andeel-replay-analysis-entry-slot" style={{ width: MIN_TARGET, height: MIN_TARGET }} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />;
   }
   return (
     <Control palette={palette} language={language} accessibilityLabel={replayEntryCopy(language).replayName} onPress={() => entry.openWhole('ANALYSIS')}
       controlRef={(node) => {
         ref.current = node;
       }}
-      testID="qandeel-replay-analysis-entry" style={{ width: MIN_TARGET, alignItems: 'center' }}>
+      testID="andeel-replay-analysis-entry" style={{ width: MIN_TARGET, alignItems: 'center' }}>
       <Glyph name="replay" color={palette.primary} direction={readerDirection(language)} />
     </Control>
   );

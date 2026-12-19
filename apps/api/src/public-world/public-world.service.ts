@@ -19,7 +19,7 @@ const unavailable = (): never => { throw new ServiceUnavailableException('Public
  *   - entry: "may I enter Public World now?", answered by the database from current truth only (the authenticated
  *     human, the ONE Public World, the CURRENT audience policy). ALLOW, or one neutral UNAVAILABLE that says nothing
  *     about why. It authorizes the Public World ROOT and nothing inside it: no Experience, Draft, publication, search,
- *     placement, discussion, Public QANDEEL or reaction exists behind it in S5-01;
+ *     placement, discussion, Public ANDEEL or reaction exists behind it in S5-01;
  *   - display: the reader's own Public display choice (P1 §6), PSEUDONYM (the current Public ID) or REAL_NAME (the
  *     current Name). The reader sends a MODE and nothing else — never label text; the label is derived by the database.
  *

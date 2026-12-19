@@ -117,7 +117,7 @@ describe('INTEL-LIVE-01 CP2 — the layer', () => {
     expect(l.current.marks).toEqual([]);
   });
 
-  it('keeps the person\'s and QANDEEL\'s subjects apart even under the same key', () => {
+  it('keeps the person\'s and ANDEEL\'s subjects apart even under the same key', () => {
     const l = layer();
     l.event(ev(1, 'SET', subject('k', 'USER')));
     l.event(ev(2, 'SET', subject('k', 'QANDEEL')));

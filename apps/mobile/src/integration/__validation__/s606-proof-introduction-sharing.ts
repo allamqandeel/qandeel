@@ -7,13 +7,13 @@
  * Until it is seeded nothing answers here, so every earlier proof leg meets the proof world exactly as before. It joins the
  * S6-05 stand-in's live Introduction with «ريم» / Reem (seed that first).
  *
- *   qandeel://s401-proof/introductions/seed-sharing    the other person has shared a home town and the first photo stage; the
+ *   andeel://s401-proof/introductions/seed-sharing    the other person has shared a home town and the first photo stage; the
  *                                                       reader's participation is paused after an earlier Introduction
- *   qandeel://s401-proof/introductions/sharing-closed  every later share answers NOT_AVAILABLE_NOW (production's answer today)
- *   qandeel://s401-proof/introductions/sharing-open    shares are answered again (as only a CLEARED CW2-08 seam would)
- *   qandeel://s401-proof/introductions/sharing-more    the other person shares the clear stage and consents to their full name
- *   qandeel://s401-proof/introductions/sharing-success a transition exists (as only Stage 8A would produce one)
- *   qandeel://s401-proof/introductions/sharing-complete the next approval completes it
+ *   andeel://s401-proof/introductions/sharing-closed  every later share answers NOT_AVAILABLE_NOW (production's answer today)
+ *   andeel://s401-proof/introductions/sharing-open    shares are answered again (as only a CLEARED CW2-08 seam would)
+ *   andeel://s401-proof/introductions/sharing-more    the other person shares the clear stage and consents to their full name
+ *   andeel://s401-proof/introductions/sharing-success a transition exists (as only Stage 8A would produce one)
+ *   andeel://s401-proof/introductions/sharing-complete the next approval completes it
  *
  * It answers in the exact shapes of `apps/api/src/introductions-disclosure` and `apps/api/src/introductions-continuation`;
  * a command id answers the same way when it is sent again. A photo's bytes are taken from the picker as the app sends them

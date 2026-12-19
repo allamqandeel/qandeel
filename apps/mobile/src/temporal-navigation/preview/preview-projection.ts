@@ -53,7 +53,7 @@
  * interact with, so presence in it is evidence about what was once fetched and never authority about
  * what may be shown now.
  */
-import type { HistoricalProjectionUnavailableCode } from '@qandeel/runtime';
+import type { HistoricalProjectionUnavailableCode } from '@andeel/runtime';
 
 import type { CanonicalState, SemanticDepth, SessionPosition } from '../../state';
 import type { HistoricalDisclosureEntry } from '../../projection';

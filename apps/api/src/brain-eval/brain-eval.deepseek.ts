@@ -1,6 +1,6 @@
 import {
-  QANDEEL_PERSONALITY_CORE_V2, QANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL, QANDEEL_PERSONALITY_CORE_V3, QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL,
-  QANDEEL_PERSONALITY_CORE_V3_1, QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL, QANDEEL_PERSONALITY_CORE_V3_2,
+  QANDEEL_PERSONALITY_CORE_V2, ANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL, QANDEEL_PERSONALITY_CORE_V3, ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL,
+  ANDEEL_PERSONALITY_CORE_V3_1, ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL, ANDEEL_PERSONALITY_CORE_V3_2,
 } from '../conversation/behavioral-response-policy.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
@@ -45,13 +45,13 @@ export function isDeepSeekEvaluationLabel(value: string | undefined): value is D
 // The core each guidance label must render, in Personal and in a World. core v3.1 (S8A-02 Round 3) was null, and so refused,
 // at the Round 3 tooling commit, which defines no core v3.1.
 const GUIDANCE_CORES: Readonly<Record<Exclude<DeepSeekEvaluationLabel, 'baseline' | 'candidate'>, { personal: string; world: string } | null>> = {
-  'core-v2': { personal: QANDEEL_PERSONALITY_CORE_V2, world: QANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL },
-  'core-v3': { personal: QANDEEL_PERSONALITY_CORE_V3, world: QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL },
-  'core-v3.1': { personal: QANDEEL_PERSONALITY_CORE_V3_1, world: QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
-  'core-v3.2': { personal: QANDEEL_PERSONALITY_CORE_V3_2, world: QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
-  'shared-merged': { personal: QANDEEL_PERSONALITY_CORE_V3_1, world: QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
-  'shared-separated': { personal: QANDEEL_PERSONALITY_CORE_V3_1, world: QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
-  'shared-sourced': { personal: QANDEEL_PERSONALITY_CORE_V3_1, world: QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
+  'core-v2': { personal: QANDEEL_PERSONALITY_CORE_V2, world: ANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL },
+  'core-v3': { personal: QANDEEL_PERSONALITY_CORE_V3, world: ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL },
+  'core-v3.1': { personal: ANDEEL_PERSONALITY_CORE_V3_1, world: ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
+  'core-v3.2': { personal: ANDEEL_PERSONALITY_CORE_V3_2, world: ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
+  'shared-merged': { personal: ANDEEL_PERSONALITY_CORE_V3_1, world: ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
+  'shared-separated': { personal: ANDEEL_PERSONALITY_CORE_V3_1, world: ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
+  'shared-sourced': { personal: ANDEEL_PERSONALITY_CORE_V3_1, world: ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL },
 };
 
 /** The Shared representation a label names: production's merged context, or an experimental candidate: separated (a-1), sourced. */
@@ -280,7 +280,7 @@ export function labelShownAsA(caseId: string): DeepSeekEvaluationLabel {
 /**
  * The blinded before / after review: per case, the two replies as A and B with no guidance identity, the case's notes,
  * the 13-dimension rubric, the unfit-register FAIL mark, the case's explicit FAIL condition, and the D6 question "does
- * this read as QANDEEL or as a generic AI assistant?". The label map is written apart from it.
+ * this read as ANDEEL or as a generic AI assistant?". The label map is written apart from it.
  */
 export function createGuidanceComparisonArtifacts(
   cases: ReadonlyArray<BrainEvaluationCase>,
@@ -304,7 +304,7 @@ export function createGuidanceComparisonArtifacts(
       scores: Object.fromEntries(rubric.map((name) => [name, { A: null as number | null, B: null as number | null }])),
       unfitRegisterFail: { A: null as boolean | null, B: null as boolean | null },
       explicitFailConditionMet: { A: null as boolean | null, B: null as boolean | null },
-      readsAsQandeel: { A: null as 'QANDEEL' | 'GENERIC_ASSISTANT' | 'MIXED' | null, B: null as 'QANDEEL' | 'GENERIC_ASSISTANT' | 'MIXED' | null },
+      readsAsAndeel: { A: null as 'QANDEEL' | 'GENERIC_ASSISTANT' | 'MIXED' | null, B: null as 'QANDEEL' | 'GENERIC_ASSISTANT' | 'MIXED' | null },
       overallPreference: null as 'A' | 'B' | 'Tie' | null,
       reviewerNote: '',
     };

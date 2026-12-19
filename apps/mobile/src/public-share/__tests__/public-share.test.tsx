@@ -1,6 +1,6 @@
 /**
  * S8A-05 CP2 — «شارك في العالم العام» from the conversation: the choice is a REFERENCE proven by the S7-02 anchor proof
- * (two ends, the whole messages left out inside them, QANDEEL's replies in or out — never a text, speaker or order), a
+ * (two ends, the whole messages left out inside them, ANDEEL's replies in or out — never a text, speaker or order), a
  * contiguous part, separate whole messages and the whole conversation alike; an unprovable conversation offers nothing;
  * a refusal is said and nothing is created; a created draft is handed to the composition ONCE; the conversation is read
  * and never written; and the bar speaks Arabic and English from the CP2 copy, with the selection's marks.
@@ -44,19 +44,19 @@ describe('S8A-05 CP2 — the choice is a proven reference', () => {
 
   it('a contiguous part: its two ends, nothing left out, replies in', () => {
     expect(shareChoiceOf(proof, new Set([id(2), id(3), id(4)]), replies)).toEqual({
-      sessionId: SESSION, firstPosition: 5, lastPosition: 10, includeQandeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: [],
+      sessionId: SESSION, firstPosition: 5, lastPosition: 10, includeAndeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: [],
     });
   });
 
   it('separate whole messages: the messages between them that were not chosen are named by their first position', () => {
     expect(shareChoiceOf(proof, new Set([id(0), id(3), id(5)]), replies)).toMatchObject({
-      firstPosition: 1, lastPosition: 12, includeQandeelReplies: true, excludedMessagePositions: [3, 5, 9],
+      firstPosition: 1, lastPosition: 12, includeAndeelReplies: true, excludedMessagePositions: [3, 5, 9],
     });
   });
 
   it('only the reader’s own words: replies are out, and need not be named', () => {
     expect(shareChoiceOf(proof, new Set([id(0), id(4)]), replies)).toEqual({
-      sessionId: SESSION, firstPosition: 1, lastPosition: 10, includeQandeelReplies: false, excludedMessagePositions: [5], emphasizedMessagePositions: [],
+      sessionId: SESSION, firstPosition: 1, lastPosition: 10, includeAndeelReplies: false, excludedMessagePositions: [5], emphasizedMessagePositions: [],
     });
   });
 
@@ -79,7 +79,7 @@ describe('S8A-05 CP2 — the share controller', () => {
     await flush();
     expect(r.create).toHaveBeenCalledTimes(1);
     expect(r.create.mock.calls[0][0]).toEqual({ kind: 'CONVERSATION', choice: {
-      sessionId: SESSION, firstPosition: 1, lastPosition: 12, includeQandeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: [] } });
+      sessionId: SESSION, firstPosition: 1, lastPosition: 12, includeAndeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: [] } });
     expect(r.controller.getState()).toMatchObject({ selecting: false, handoff: DRAFT });
     r.controller.takeHandoff();
     expect(r.controller.getState().handoff).toBeNull();
@@ -99,7 +99,7 @@ describe('S8A-05 CP2 — the share controller', () => {
     expect([...r.controller.getState().chosen]).toEqual([r.history[1].userTurn.id.toLowerCase()]);
     r.controller.proceed();
     await flush();
-    expect(conversationChoice(r.create)).toMatchObject({ firstPosition: 5, lastPosition: 6, includeQandeelReplies: false, excludedMessagePositions: [] });
+    expect(conversationChoice(r.create)).toMatchObject({ firstPosition: 5, lastPosition: 6, includeAndeelReplies: false, excludedMessagePositions: [] });
   });
 
   it('an unprovable conversation offers nothing to choose', async () => {
@@ -193,16 +193,16 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — the selection bar', (lan
     await act(async () => { r.controller.open(); });
     await flush();
     expect(view.getByTestId('title').props.children).toBe(copy.shareTitle);
-    expect(view.getByTestId('qandeel-public-share-hint').props.children).toBe(copy.shareHint);
-    expect(view.getByTestId('qandeel-public-share-continue').props.accessibilityLabel).toBe(copy.shareContinue);
-    expect(view.getByTestId('qandeel-public-share-continue').props.accessibilityState.disabled).toBe(true);
-    expect(view.getByTestId('qandeel-public-share-whole').props.accessibilityLabel).toBe(copy.shareWhole);
-    expect(view.getByTestId('qandeel-public-share-cancel').props.accessibilityLabel).toBe(copy.shareCancel);
+    expect(view.getByTestId('andeel-public-share-hint').props.children).toBe(copy.shareHint);
+    expect(view.getByTestId('andeel-public-share-continue').props.accessibilityLabel).toBe(copy.shareContinue);
+    expect(view.getByTestId('andeel-public-share-continue').props.accessibilityState.disabled).toBe(true);
+    expect(view.getByTestId('andeel-public-share-whole').props.accessibilityLabel).toBe(copy.shareWhole);
+    expect(view.getByTestId('andeel-public-share-cancel').props.accessibilityLabel).toBe(copy.shareCancel);
     expect(view.getByTestId(`mark-${r.history[0].userTurn.id}`).props.children).toBe('OUT');
     await fireEvent.press(view.getByTestId(`mark-${r.history[0].userTurn.id}`));
     expect(view.getByTestId(`mark-${r.history[0].userTurn.id}`).props.children).toBe('IN');
-    expect(view.getByTestId('qandeel-public-share-continue').props.accessibilityState.disabled).toBe(false);
-    await fireEvent.press(view.getByTestId('qandeel-public-share-cancel'));
+    expect(view.getByTestId('andeel-public-share-continue').props.accessibilityState.disabled).toBe(false);
+    await fireEvent.press(view.getByTestId('andeel-public-share-cancel'));
     expect(view.getByTestId('closed')).toBeTruthy();
   });
 
@@ -212,13 +212,13 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — the selection bar', (lan
     const view = await render(<AppearanceProvider authority={appearance()}><Harness controller={r.controller} conversation={r.conversation} language={language} /></AppearanceProvider>);
     await act(async () => { r.controller.open(); });
     await flush();
-    expect(view.getByTestId('qandeel-public-share-problem').props.children).toBe(copy.shareUnprovable);
+    expect(view.getByTestId('andeel-public-share-problem').props.children).toBe(copy.shareUnprovable);
     await act(async () => { r.controller.cancel(); });
     r.transport.head = headOf(r.events);
     await act(async () => { r.controller.open(); });
     await flush();
     await act(async () => { r.controller.chooseWhole(); r.controller.proceed(); });
     await flush();
-    expect(view.getByTestId('qandeel-public-share-problem').props.children).toBe(publicComposeCopy(language).limitReached);
+    expect(view.getByTestId('andeel-public-share-problem').props.children).toBe(publicComposeCopy(language).limitReached);
   });
 });

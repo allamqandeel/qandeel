@@ -27,7 +27,7 @@ const FULL: ReplayScope = { kind: 'FULL' };
 const paceOf = (m: ReplayHistoryMoment): number => readingPaceMs(m.text ?? '');
 const PLAN = planFor(MOMENTS, [{ durationMs: 9_000, spans: RUN0 }, { durationMs: 5_000, spans: RUN1 }], [CROSS])!;
 const CLOCK = replayPresentationClock(PLAN, MOMENTS, paceOf)!;
-// Run 0: USER [R0, R0 + 6000], QANDEEL [R0 + 4000, R0 + 9000]; run 1: USER [R1, R1 + 5000].
+// Run 0: USER [R0, R0 + 6000], ANDEEL [R0 + 4000, R0 + 9000]; run 1: USER [R1, R1 + 5000].
 const R0 = pace('first');
 const R1 = R0 + 9_000 + pace('fifth') + 1_500;
 const BINDING: ReplayEventTrackBinding = { replayId: REPLAY, versionId: VERSION, revision: 1, mapDigest: presentationMapDigest(PLAN.runs, PLAN.boundaries)! };
@@ -154,9 +154,9 @@ describe('Lane B · C4: corrections, withdrawals and settlements in the producer
 });
 
 describe('Lane B · C7: each event on its own track', () => {
-  it('a QANDEEL development whose anchor lies only in a USER window stays out (no leakage into another speaker)', () => {
+  it('an ANDEEL development whose anchor lies only in a USER window stays out (no leakage into another speaker)', () => {
     const user = ev({ subjectKey: 'u', anchorMs: R0 + 1_000 });
-    const misplaced = ev({ subjectKey: 'q', anchorMs: R0 + 1_000, source: 'QANDEEL' }); // QANDEEL speaks from R0 + 4000 only
+    const misplaced = ev({ subjectKey: 'q', anchorMs: R0 + 1_000, source: 'QANDEEL' }); // ANDEEL speaks from R0 + 4000 only
     const own = ev({ subjectKey: 'q', anchorMs: R0 + 4_200, source: 'QANDEEL' });
     const tl = built(track([user, misplaced, own]));
     expect(tl.outside).toEqual([misplaced.eventId]);

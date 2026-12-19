@@ -49,7 +49,7 @@ test('the live side is the S8B-05 CP3 harness, unchanged in what it measures; it
 
 test('the load: a separate Replay pool process, the shipped guard, the Replay role\'s whole connection limit, every path at its bound', () => {
   assert.ok(load.includes("assertReplayPoolProcess('REPLAY_MEDIA', process.env);"), 'the shipped guard first');
-  assert.ok(proof.includes("QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL',"));
+  assert.ok(proof.includes("ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL',"));
   assert.ok(proof.includes('url.username = POOL;'), 'it connects as the Replay role itself');
   assert.ok(load.includes('const dbs = { a: new PgReplayDatabase(url, 3), b: new PgReplayDatabase(url, 2), w1: new PgReplayDatabase(url, 2),'));
   assert.ok(load.includes('w2: new PgReplayDatabase(url, 2), dog: new PgReplayDatabase(url, 1) };'), '3 + 2 + 2 + 2 + 1 = the limit of 10');

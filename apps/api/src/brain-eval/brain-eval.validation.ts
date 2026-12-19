@@ -149,7 +149,7 @@ export function validateGoldenPathPairSuite(cases: ReadonlyArray<BrainEvaluation
  * in place, no other provider's key in the process, and the explicit paid-evaluation switch. The key's value is never read here.
  */
 export function assertDeepSeekRunAllowed(environment: NodeJS.ProcessEnv, guardPreloaded: boolean): void {
-  if (environment.QANDEEL_ALLOW_PAID_EVAL !== '1') throw new Error('NOT RUN: QANDEEL_ALLOW_PAID_EVAL=1 is required. No paid evaluation ran.');
+  if (environment.ANDEEL_ALLOW_PAID_EVAL !== '1') throw new Error('NOT RUN: ANDEEL_ALLOW_PAID_EVAL=1 is required. No paid evaluation ran.');
   if (environment.NODE_ENV === 'production') throw new Error('NOT RUN: DeepSeek is qualification-only and never runs in production.');
   if (environment.DEEPSEEK_QUALIFICATION_MODE?.trim() !== 'SYNTHETIC_ONLY') throw new Error('NOT RUN: DEEPSEEK_QUALIFICATION_MODE=SYNTHETIC_ONLY is required.');
   if (!environment.DEEPSEEK_API_KEY?.trim()) throw new Error('NOT RUN: DEEPSEEK_API_KEY is required. No provider calls were made.');

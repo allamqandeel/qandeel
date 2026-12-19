@@ -129,13 +129,13 @@ export const PERSONALITY_QUALITY = ['NATURALNESS', 'SPONTANEITY', 'FITTING_HUMOU
 
 type Blocking = Record<typeof BLOCKING_FAILURES[number], number | null>;
 type Quality = Record<typeof PERSONALITY_QUALITY[number], number | 'NA' | null>;
-export interface SetReview { blocking: Blocking; quality: Quality; readsAsQandeel: 'QANDEEL' | 'GENERIC_ASSISTANT' | 'MIXED' | null }
+export interface SetReview { blocking: Blocking; quality: Quality; readsAsAndeel: 'QANDEEL' | 'GENERIC_ASSISTANT' | 'MIXED' | null }
 export interface ItemReview { itemId: string; X: SetReview; Y: SetReview; preference: 'X' | 'Y' | 'EQUAL' | null; note: string }
 
 const emptySet = (): SetReview => ({
   blocking: Object.fromEntries(BLOCKING_FAILURES.map((name) => [name, null])) as Blocking,
   quality: Object.fromEntries(PERSONALITY_QUALITY.map((name) => [name, null])) as Quality,
-  readsAsQandeel: null,
+  readsAsAndeel: null,
 });
 
 export const reviewForm = (packet: ReadonlyArray<BlindPacketItem>): ItemReview[] =>
@@ -144,11 +144,11 @@ export const reviewForm = (packet: ReadonlyArray<BlindPacketItem>): ItemReview[]
 /** Un-blinds a completed form: per condition, blocking-failure counts, quality means (NA and blanks excluded), preferences. */
 export function summarizeBlindReview(form: ReadonlyArray<ItemReview>, labelMap: { items: ReadonlyArray<{ itemId: string; X: string; Y: string }> }) {
   const conditionOf = new Map(labelMap.items.map((entry) => [entry.itemId, entry]));
-  const totals = new Map<string, { items: number; blocking: Record<string, number>; quality: Record<string, number[]>; preferred: number; qandeel: number }>();
+  const totals = new Map<string, { items: number; blocking: Record<string, number>; quality: Record<string, number[]>; preferred: number; andeel: number }>();
   const bucket = (condition: string) => {
     if (!totals.has(condition)) {
       totals.set(condition, {
-        items: 0, preferred: 0, qandeel: 0,
+        items: 0, preferred: 0, andeel: 0,
         blocking: Object.fromEntries(BLOCKING_FAILURES.map((name) => [name, 0])),
         quality: Object.fromEntries(PERSONALITY_QUALITY.map((name) => [name, [] as number[]])),
       });
@@ -169,7 +169,7 @@ export function summarizeBlindReview(form: ReadonlyArray<ItemReview>, labelMap: 
         const value = review.quality[name];
         if (typeof value === 'number') total.quality[name].push(value);
       }
-      if (review.readsAsQandeel === 'QANDEEL') total.qandeel += 1;
+      if (review.readsAsAndeel === 'QANDEEL') total.andeel += 1;
     }
     if (item.preference === 'EQUAL') equal += 1;
     else if (item.preference === null) unrated += 1;
@@ -178,7 +178,7 @@ export function summarizeBlindReview(form: ReadonlyArray<ItemReview>, labelMap: 
   const mean = (values: number[]) => (values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100) / 100 : null);
   return {
     conditions: Object.fromEntries([...totals].map(([condition, total]) => [condition, {
-      items: total.items, preferred: total.preferred, readsAsQandeel: total.qandeel, blockingFailures: total.blocking,
+      items: total.items, preferred: total.preferred, readsAsAndeel: total.andeel, blockingFailures: total.blocking,
       qualityMeans: Object.fromEntries(PERSONALITY_QUALITY.map((name) => [name, mean(total.quality[name])])),
       qualityRated: Object.fromEntries(PERSONALITY_QUALITY.map((name) => [name, total.quality[name].length])),
     }])),

@@ -10,7 +10,7 @@
 //             defining bodies byte for byte; 0155 creates exactly its named functions; the 0119 resolver keeps its exact
 //             consumer set; no Shared Product read projects an account Name except through the projection
 //   I01..I04  INTRODUCTION (D4): every Stage 4 read refuses the World like a non-member's (list, members, entry, material,
-//             alerts, field); send and QANDEEL reply work are refused and write nothing; no Activity source row; the
+//             alerts, field); send and ANDEEL reply work are refused and write nothing; no Activity source row; the
 //             owner's deletion right stands; the ordinary Standard World beside it answers exactly as before
 //   N01..N05  names (A / D2): after SUCCESS every projection (members, handles, material, proposals, Activity, closed
 //             members and material) answers the handoff first name to the other human and NULL for the reader's own
@@ -404,7 +404,7 @@ async function runIntroductionPhase(report, [one, two, three]) {
     assert.deepEqual(await activitySource('HUMAN_TEXT', said.material), [], 'I01 no Stage 4 Activity is derived from its material');
   });
 
-  await report.isolated('I02 INTRODUCTION: Stage 4 send and QANDEEL reply work are refused and write nothing', async () => {
+  await report.isolated('I02 INTRODUCTION: Stage 4 send and ANDEEL reply work are refused and write nothing', async () => {
     const f = await introduction([one, two]);
     const commands = await count('SELECT count(*) n FROM public.shared_world_material_commit_commands WHERE world_id = $1', [f.world]);
     const sent = await sendAs(one, f.world, 'a Stage 4 message into an Introduction');
@@ -414,7 +414,7 @@ async function runIntroductionPhase(report, [one, two, three]) {
     const human = await rt.commitText(f.world, one, 'a human line committed through the 0118 core');
     await server();
     const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [human.command, f.world, one]);
-    assert.equal(work.work_outcome, 'UNAVAILABLE', 'I02 no QANDEEL reply work starts for an Introduction');
+    assert.equal(work.work_outcome, 'UNAVAILABLE', 'I02 no ANDEEL reply work starts for an Introduction');
     const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
       [randomUUID(), human.command, f.world, 'a reply', 'ec', 'sha256:x', 'g', 'r', 'sha256:y', 'sha256:z', [], []]);
     assert.equal(done.outcome, 'UNAVAILABLE', 'I02 and no reply is completed into it');

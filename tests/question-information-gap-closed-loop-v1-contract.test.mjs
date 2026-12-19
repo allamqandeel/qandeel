@@ -98,7 +98,7 @@ const REQUIRED_DOC_STATEMENTS = Object.freeze([
   '`database/migrations/0063_question_information_gap_closed_loop_v1.sql` — **migration 0063 is the new terminal migration of this contract\'s baseline.**',
   'A later, separately reviewed migration in any domain remains legal by number and by name: QIR-008 phase closure repaired this contract\'s static guard so it freezes only the durable historical fact that migration 0063 EXISTS and was the terminal migration of the CLOSED QIR v1 historical baseline.',
   // The implementation principle.
-  '**QANDEEL may ask because canonical intelligence says one information need is still open; it may stop asking only because canonical intelligence says that need changed, resolved, or became obsolete — never merely because a user happened to send another message.**',
+  '**ANDEEL may ask because canonical intelligence says one information need is still open; it may stop asking only because canonical intelligence says that need changed, resolved, or became obsolete — never merely because a user happened to send another message.**',
   // Lifecycle.
   '`MISSING_INFORMATION_CODE_ABSENT` for RESOLVED',
   '`HYPOTHESIS_VERSION_ADVANCED` or `HYPOTHESIS_LIFECYCLE_INELIGIBLE` for SUPERSEDED',
@@ -232,8 +232,8 @@ function assertQuestionClosedLoopContract(world) {
   for (const forbidden of ['Id;', 'Id:', 'uuid', 'missingInformationCode', 'statement', 'score', 'epoch', 'session', 'turn']) {
     if (contextShape.includes(forbidden)) violated(`QuestionContextV1 never carries an internal identity: found ${forbidden}`);
   }
-  if (!world.questionContextTypes.includes("export const QUESTION_CONTEXT_SOURCE = 'QANDEEL_QUESTION_ENGINE';"))
-    violated('the QuestionContext source identity is exactly QANDEEL_QUESTION_ENGINE');
+  if (!world.questionContextTypes.includes("export const QUESTION_CONTEXT_SOURCE = 'ANDEEL_QUESTION_ENGINE';"))
+    violated('the QuestionContext source identity is exactly ANDEEL_QUESTION_ENGINE');
   if (!world.questionContextTypes.includes("export const FORMAL_QUESTION_TYPES = ['FACT_FINDING', 'VALIDATION', 'DISCRIMINATING'] as const;"))
     violated('the formal question taxonomy is exactly the three server-owned types');
   // The three fixed server-owned objectives, and the literal internal source
@@ -674,7 +674,7 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
       questionService: shipped.questionService.replace("if (gap.status !== 'OPEN') throw new BadRequestException('Information gap is not open.');", ''),
     }],
     ['the selection metric was removed', {
-      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.question.foreground_selection')", "createCounter('qandeel.question.freeform')"),
+      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.question.foreground_selection')", "createCounter('andeel.question.freeform')"),
     }],
     ['the selection outcome registry was widened', {
       telemetry: shipped.telemetry.replace(

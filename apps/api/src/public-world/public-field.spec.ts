@@ -184,7 +184,7 @@ describe('S5-03B — the semantic field, search and panel over the same World', 
     const served = await fieldService().experience(TOKEN, id(2));
     expect(served).toEqual({ state: 'SERVED', experience: {
       id: id(2), x: '2000', y: '-2000', meaning: 'meaning 2', region: 'region.2', primaryThemes: ['fear'], secondaryThemes: [],
-      publisher: { mode: 'PSEUDONYM', label: 'the publisher' }, publishedAt: '2026-10-06T10:00:00Z', discussionCount: 0, qandeelResponseCount: 0 },
+      publisher: { mode: 'PSEUDONYM', label: 'the publisher' }, publishedAt: '2026-10-06T10:00:00Z', discussionCount: 0, andeelResponseCount: 0 },
     content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the public words' }], contentPages: { itemCount: 1, pageCount: 1 },
     nearby: [{ id: id(5), x: '5000', y: '-5000', meaning: 'meaning 5', region: 'region.5' }], relations: [] });
     expect(JSON.stringify(served)).not.toMatch(/view|rank|score|importance|user_id|public_identity_ref/iu);

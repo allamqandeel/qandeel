@@ -30,7 +30,7 @@
 // It is a POST-FINALIZATION phase: it never marks a completed turn FAILED,
 // never calls failTurn, and regenerates nothing.
 
-import type { ConversationTemporalDelivery, ConversationalUnitsCommittedWireEvent } from '@qandeel/runtime';
+import type { ConversationTemporalDelivery, ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';

@@ -140,7 +140,7 @@ async function turn(u, s, ms, { role = 'USER', replyTo = null, voice = false } =
   });
   return id;
 }
-/** A user message at `ms` and QANDEEL's reply `replyAfter` ms later. Returns [message, reply]. */
+/** A user message at `ms` and ANDEEL's reply `replyAfter` ms later. Returns [message, reply]. */
 async function exchange(u, s, ms, { voice = false, replyAfter = 3000 } = {}) {
   const said = await turn(u, s, ms, { voice });
   const replied = await turn(u, s, ms + replyAfter, { role: 'ASSISTANT', replyTo: said });

@@ -19,10 +19,10 @@ import { cameraAt } from './camera-plan';
 import { replayCosmosFrame, replayCosmosViewFrame, type ReplayCameraView, type ReplayCosmosScene, type ReplayFrameImages } from './frame';
 import { panCamera, pinchCamera, replayFreeView } from './free-camera';
 
-export const REPLAY_COSMOS_TEST_ID = 'qandeel-replay-cosmos';
+export const REPLAY_COSMOS_TEST_ID = 'andeel-replay-cosmos';
 /** The free camera's gestures carry test identifiers so headless tests can drive them (no runtime effect). */
-export const REPLAY_PAN_TEST_ID = 'qandeel-replay-pan';
-export const REPLAY_PINCH_TEST_ID = 'qandeel-replay-pinch';
+export const REPLAY_PAN_TEST_ID = 'andeel-replay-pan';
+export const REPLAY_PINCH_TEST_ID = 'andeel-replay-pinch';
 
 export type ReplayCameraPhase = 'START' | 'MOVE' | 'END';
 

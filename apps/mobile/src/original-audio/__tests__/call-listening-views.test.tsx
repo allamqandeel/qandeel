@@ -65,7 +65,7 @@ function harness(language: 'ar' | 'en') {
   const tree = (view: ConversationFinishedCallView) => (
     <AppearanceProvider authority={appearance()}>
       <CallRecordListening call={view} listening={listening} language={language} onReplayEntry={() => entries.push(view.callId)}
-        record={(showLength) => <Text testID="qandeel-call-record">{showLength ? 'record with length' : 'record'}</Text>} />
+        record={(showLength) => <Text testID="andeel-call-record">{showLength ? 'record with length' : 'record'}</Text>} />
     </AppearanceProvider>
   );
   return {
@@ -119,7 +119,7 @@ describe.each(['ar', 'en'] as const)('the record\'s player (%s)', (language) => 
   it('available: the record without its length, CL-01 / CL-03, CL-04 after 1 s, then CL-02 while it plays', async () => {
     const h = harness(language);
     const view = await render(h.tree(call()));
-    expect(text(view, 'qandeel-call-record')).toBe('record');
+    expect(text(view, 'andeel-call-record')).toBe('record');
     expect(view.getByTestId(`${ID}-play`).props.accessibilityLabel.startsWith(originalAudioText('CL-01', language))).toBe(true);
     await act(async () => { await fireEvent.press(view.getByTestId(`${ID}-play`)); });
     await tick(1_100);
@@ -159,7 +159,7 @@ describe.each(['ar', 'en'] as const)('the record\'s player (%s)', (language) => 
     h.server.deleteSource();
     await tick(12_000);
     expect(text(view, `${ID}-ended`)).toBe(originalAudioText('CL-07', language));
-    expect(text(view, 'qandeel-call-record')).toBe('record with length');
+    expect(text(view, 'andeel-call-record')).toBe('record with length');
     expect(h.players.made.every((p) => p.released)).toBe(true);
   });
 
@@ -173,7 +173,7 @@ describe.each(['ar', 'en'] as const)('the record\'s player (%s)', (language) => 
     await cleanup();
     const other = await render(fresh.tree(call({ recordingStatus: 'UNAVAILABLE', availableUntil: null, unavailableReason: null })));
     expect(other.queryByTestId(`${ID}-ended`)).toBeNull();
-    expect(text(other, 'qandeel-call-record')).toBe('record with length');
+    expect(text(other, 'andeel-call-record')).toBe('record with length');
   });
 
   it('a live call refuses the play with no text, and a call that starts mid-play stops it and releases the audio', async () => {

@@ -42,18 +42,18 @@ const require = createRequire(import.meta.url);
 const read = (file) => readFileSync(file, 'utf8');
 
 const RECORD_AUDIO = 'android.permission.RECORD_AUDIO';
-const BACKUP_EXCLUDED = ['qandeel-voice-drafts/', 'Audio/', 'SQLite/qandeel-voice-drafts.db'];
+const BACKUP_EXCLUDED = ['andeel-voice-drafts/', 'Audio/', 'SQLite/andeel-voice-drafts.db'];
 const PICKER_SOURCE = 'src/introductions/photo-source.ts';
 /** The local module that ships the two backup rule resources (Android merges a library's res/ into the app). */
-const BACKUP_MODULE = 'modules/qandeel-backup-exclusion';
+const BACKUP_MODULE = 'modules/andeel-backup-exclusion';
 const backupRules = (resource) => join(projectDir, BACKUP_MODULE, 'android/src/main/res/xml', `${resource}.xml`);
 /** S8B-06 CP2: the live call's declarations, the only foreground-service / background-audio surface the app may carry. */
 const CALL_FOREGROUND_PERMISSIONS = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_PHONE_CALL'];
-const CALL_SERVICE = 'expo.modules.qandeelvoicecall.CallForegroundService';
+const CALL_SERVICE = 'expo.modules.andeelvoicecall.CallForegroundService';
 const CALL_IOS_BACKGROUND_MODES = ['audio', 'voip'];
 /** Task 11: `voip` is declared for the OUTGOING CallKit call only. None of this may exist (comments are not code). */
 const MODULES_DIR = 'modules';
-const CALLKIT_SOURCE = 'modules/qandeel-voice-call/ios/Core/CallKitBackend.swift';
+const CALLKIT_SOURCE = 'modules/andeel-voice-call/ios/Core/CallKitBackend.swift';
 const VOIP_PUSH_CODE = /\bPushKit\b|\bPKPush[A-Za-z]*|\bpushRegistry\s*\(|reportNewIncomingCall|CXAnswerCallAction/u;
 const VOIP_PUSH_DEPENDENCIES = ['react-native-voip-push-notification', 'react-native-callkeep', 'expo-voip-push-token', '@config-plugins/react-native-callkeep'];
 const CAPTURE_SOURCE = 'src/voice-note/voice-note-capture.ts';
@@ -151,7 +151,7 @@ export function checkAndroid(androidRoot) {
 
 /**
  * The generated iOS project's directory. It is named after expo.name (ANDEEL since the brand migration, 2026-12-19;
- * QANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
+ * ANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
  */
 export function iosProjectDir(iosRoot) {
   const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');
@@ -213,7 +213,7 @@ export function checkVoiceNoteForeground(captureSource, voiceNoteSources) {
     failures.push('voice-note: the capture no longer stops when the app leaves the foreground (C-17)');
   }
   for (const [file, text] of voiceNoteSources) {
-    if (/voice-call|qandeel-voice-call|QandeelVoiceCall/u.test(text)) failures.push(`voice-note: ${file} reaches the live call engine`);
+    if (/voice-call|andeel-voice-call|AndeelVoiceCall/u.test(text)) failures.push(`voice-note: ${file} reaches the live call engine`);
   }
   return failures;
 }
@@ -256,7 +256,7 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     { id: 'android-call-service-microphone-type', file: manifest, check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('android:foregroundServiceType="phoneCall"', 'android:foregroundServiceType="phoneCall|microphone"') },
     { id: 'android-call-service-exported', file: manifest, check: () => checkAndroid(androidRoot),
-      mutate: (text) => text.replace(/(android:name="expo\.modules\.qandeelvoicecall\.CallForegroundService" android:exported=)"false"/u, '$1"true"') },
+      mutate: (text) => text.replace(/(android:name="expo\.modules\.andeelvoicecall\.CallForegroundService" android:exported=)"false"/u, '$1"true"') },
     { id: 'android-second-foreground-service', file: manifest, check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('</application>', '<service android:name="com.example.Recorder" android:exported="false" android:foregroundServiceType="microphone"/>\n  </application>') },
     { id: 'voice-note-keeps-recording-in-background', file: join(projectDir, CAPTURE_SOURCE), check: () => sourceChecks(purpose),

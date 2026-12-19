@@ -1,5 +1,5 @@
 /**
- * A3-02 — the ONE seam between QANDEEL and the device's own notification system.
+ * A3-02 — the ONE seam between ANDEEL and the device's own notification system.
  *
  * Everything platform-specific stays behind this port (AGENTS.md §4: provider logic behind an adapter): reading and
  * requesting the OS permission, the platform device token and its rotation, the Android channels, the foreground
@@ -8,7 +8,7 @@
  * natively — no relay); tests and the validation proof use their own.
  *
  * The OS owns the prompt and its answer, the notification card, the Lock Screen and its preview setting, sound, channel
- * importance and Focus / Do Not Disturb (P3-A platform gate, "ownership split"). QANDEEL owns WHEN to ask, the education
+ * importance and Focus / Do Not Disturb (P3-A platform gate, "ownership split"). ANDEEL owns WHEN to ask, the education
  * before it, which events may interrupt, the words, and the Direct Entry after a tap.
  */
 import type { OsPermission, PushPlatform } from '../runtime-entry';
@@ -25,7 +25,7 @@ export interface ChannelSpec {
   readonly name: string;
 }
 
-/** The opaque payload of a QANDEEL notification: a marker and an Activity item id. Nothing else is ever read from it. */
+/** The opaque payload of an ANDEEL notification: a marker and an Activity item id. Nothing else is ever read from it. */
 export interface NotificationTap {
   readonly itemId: string;
 }
@@ -35,7 +35,7 @@ export interface PushPlatformPort {
   /** Which APNs environment issued this build's token (iOS only). */
   readonly apnsEnvironment: 'PRODUCTION' | 'SANDBOX' | null;
   readPermission(): Promise<OsPermissionState>;
-  /** The REAL OS prompt. Called only after the reader chose to allow in QANDEEL's education (P3 §11). */
+  /** The REAL OS prompt. Called only after the reader chose to allow in ANDEEL's education (P3 §11). */
   requestPermission(): Promise<OsPermissionState>;
   /** The platform device token, or null when the platform cannot give one (e.g. no push service configured). */
   deviceToken(): Promise<string | null>;
@@ -43,7 +43,7 @@ export interface PushPlatformPort {
   /** Android: register the channels (idempotent). iOS: nothing — no category is registered (no quick action, D42). */
   ensureChannels(channels: readonly ChannelSpec[]): Promise<void>;
   /**
-   * While the app is in front, a QANDEEL notification is NOT presented by the OS: the in-app law owns that moment (D51,
+   * While the app is in front, an ANDEEL notification is NOT presented by the OS: the in-app law owns that moment (D51,
    * P3 §15). `onForegroundArrival` lets the in-app attention re-read current truth at once.
    */
   installForegroundPolicy(onForegroundArrival: () => void): () => void;
@@ -56,11 +56,11 @@ export interface PushPlatformPort {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** Reads a tap's payload strictly: the QANDEEL marker and one item id, or nothing. */
+/** Reads a tap's payload strictly: the ANDEEL marker and one item id, or nothing. */
 export function tapFromPayload(data: unknown): NotificationTap | null {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return null;
   const record = data as Record<string, unknown>;
-  return record.qandeel === 'a3' && typeof record.item === 'string' && UUID.test(record.item) ? { itemId: record.item } : null;
+  return record.andeel === 'a3' && typeof record.item === 'string' && UUID.test(record.item) ? { itemId: record.item } : null;
 }
 
 /**

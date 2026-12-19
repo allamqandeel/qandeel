@@ -105,7 +105,7 @@ jest.mock('react-native-reanimated', () => {
     useEvent: () => () => undefined,
     setGestureState: () => undefined,
     makeMutable: (initial) => box(initial),
-    useReducedMotion: () => globalThis.__QANDEEL_TEST_REDUCED_MOTION__ === true,
+    useReducedMotion: () => globalThis.__ANDEEL_TEST_REDUCED_MOTION__ === true,
     // W1A-01 — a frame callback is a stable handle. Activating it runs frames synchronously at a nominal
     // 60 Hz (the first with no previous frame, as on device) until the handle is deactivated or the
     // callback has had 600 frames, so a frame-paced animation settles inside the test's own act().

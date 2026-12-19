@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { EXCHANGE_V1, EXCHANGE_V2, HALF_V1, HALF_V2, MIGRATION_0222, RETIRED_V1_NAMES, V2_NAMES } from './ctkl-01-0222-anchor.mjs';
 
 const evidence = {};

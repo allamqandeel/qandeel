@@ -56,7 +56,7 @@ export function liveNoteStreamBesideRecorder(os: string): boolean {
  * replies now come from the server's history, so the list is retired and its files are removed (ids only, never words
  * or audio). Nothing else uses this name.
  */
-const RETIRED_VOICE_REPLY_MEMORY_DATABASE_NAME = 'qandeel-voice-replies';
+const RETIRED_VOICE_REPLY_MEMORY_DATABASE_NAME = 'andeel-voice-replies';
 export function removeRetiredReplyMemory(): void {
   try {
     for (const file of voiceDraftDatabaseFiles(RETIRED_VOICE_REPLY_MEMORY_DATABASE_NAME)) if (file.exists) file.delete();

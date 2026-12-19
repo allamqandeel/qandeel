@@ -68,7 +68,7 @@ jest.mock('react-native-reanimated', () => {
     useEvent: () => () => undefined,
     setGestureState: () => undefined,
     makeMutable: (initial: unknown) => model().makeValue(initial),
-    useReducedMotion: () => (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ === true,
+    useReducedMotion: () => (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ === true,
     useFrameCallback: () => ({ callbackId: 0, isActive: false, setActive: () => undefined }),
     withTiming: (to: number, config?: { duration?: number }) => model().timing(to, durationOf(config)),
     withSpring: (to: number, config?: { duration?: number }) => model().timing(to, durationOf(config)),
@@ -230,14 +230,14 @@ beforeAll(async () => {
 
 beforeEach(() => {
   ui().reset();
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   resetReduceMotionForTests();
 });
 
 afterEach(async () => {
   await cleanup();
   ui().reset();
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   resetReduceMotionForTests();
 });
 
@@ -312,7 +312,7 @@ describe('SHARED-VIS-01 — a world frame resized around a camera travel', () =>
   });
 
   it('under Reduced Motion the step is a cut, and a resize around it still comes to rest', async () => {
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     resetReduceMotionForTests();
     const { probe, show } = await atNearWithPanel();
     expect(probe.current!.motion.reducedMotion).toBe(true);
