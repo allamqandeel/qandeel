@@ -378,6 +378,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-28` | ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-29` | ISR-01 Stage 2 Interpretation Residue: What Must Be Settled Before `INTERPRETATION` / `CONSOLIDATION` / `RECONCILIATION` Is Switched to `ACTIVE` for Anyone — Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8577,26 +8579,73 @@ requests, USD 0.0286). The capture has no switch of its own (its only stop is `C
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-MATCH-07` — S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker
+
+- **Origin.** API CI run 50490584391 on PR #436's head `def46fec` (2026-12-19), step 391, live PostgREST v12.2.9. Admitted
+  under BG-06 at the Product Owner's conditional integration closure, after the identifier was checked free.
+- **Finding.** `database/prove-0162-introduction-media-store.mjs` stage P04: the removal answered `REMOVED`, every handle
+  was refused at once (404) and the objects existed before the worker ran; after `worker.runOnce()` the first key was
+  still in rclone's data directory (`P04 … is gone from the data directory`, `true !== false`). The physical deletion
+  of a removed Introduction photo is therefore not verified at this head.
+- **Previous evidence.** The same proof passed on all four PostgREST versions (v12.2.9, v13.0.8, v14.18, v16.4) in API
+  CI run 49296051283 on main `87219b70` (2026-12-14).
+- **Diagnosis.** Not established; no production defect has been demonstrated. Stage 2 changes no Introduction, media,
+  storage or erasure-worker file (`git diff origin/main...def46fec`; `0276` names no Introduction media). No rerun was
+  made, by the Product Owner's direction.
+- **Why deferred.** The Product Owner accepted Stage 2 integration conditionally and directed no further CI cycle; the
+  requirement is not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before any production release, and before PR #436 is merged unless the Product Owner decides otherwise.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** P04 (physical absence from storage, HEAD 404, no key, handle or media reference left) passes on
+  all four PostgREST versions on the head to be released, or a diagnosed cause is corrected and so proven.
+
+### `QAN-BL-CI-14` — ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` — Not Passed
+
+- **Origin.** The same run and step as `QAN-BL-MATCH-07`. The PostgREST loop stops at its first failure.
+- **Finding.** Reached and passed on v12.2.9: PROD-SEC-02, PROD-OPS-01, SEC-MATCH-00, PROD-RETRY-01, S6-02, S6-04, S6-05,
+  S6-05 CP3, S6-05 CP4. **Not reached, and not passed:** on v12.2.9, S6-06 CP1 after P04 (P05 onward) and its SUCCESS
+  and reactivation proof, S6-07 CP1 / CP2 / CP4, S8B-02 CP2, S8B-03 CP1, S8B-04 CP1, S8B-05 CP1 / CP2 and CALL-ATTR-01
+  T-2; and every proof on v13.0.8, v14.18 and v16.4. CALL-ATTR-01 as re-anchored to DEC-18 has passed only through the
+  local pg shim (27 / 27), never at real PostgREST.
+- **Why deferred.** As for `QAN-BL-MATCH-07`.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** The next API CI run the Product Owner authorizes on this branch; before PR #436 is merged.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The whole live-PostgREST loop passes on all four versions at the head to be merged.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
+from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 75 |
+| `DEFERRED — OWNED` | 77 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 35 |
 | `CLOSED — TOMBSTONE` | 59 |
-| **Total** | **179** |
+| **Total** | **181** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 83 |
+| `HIGH` | 85 |
 | `MEDIUM` | 79 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 conditional integration closure, 2026-12-19; local, effective from the
+merge of its pull request):* 181 items (179 before).
+- Admitted under BG-06 (2, each `HIGH`, `DEFERRED — OWNED`): `QAN-BL-MATCH-07` (the S6-06 CP1 P04 physical deletion,
+  release-blocking) and `QAN-BL-CI-14` (the live-PostgREST proofs not reached, CALL-ATTR-01 included).
+- None tombstoned or re-owned; no severity changed. `QAN-BL-INTEL-29` stays an activation blocker.
+- Counted mechanically from the §4 index, one row per ID: 77 / 10 / 35 / 59 by status, 2 / 85 / 79 / 15 by severity.
 
 *Note (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 corrective completion, 2026-12-18; local):* 179 items, unchanged; no
 item admitted, tombstoned or re-owned. `QAN-BL-INTEL-29` and `QAN-BL-INTEL-26` are narrowed in place and stay open.

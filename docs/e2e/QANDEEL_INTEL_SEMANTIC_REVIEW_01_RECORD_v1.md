@@ -659,6 +659,21 @@ order, keep-going, fresh PostgreSQL 17 cluster, real Node packages): 281 steps r
 (Redis: 163, 385, 386, 388, 389; the pinned ffmpeg 9.0.2: 383, 384), none failing on code. Not run: provisioning (1–5), the
 ffmpeg download (382) and the live-PostgREST loop (390, which includes CALL-ATTR-01 at real PostgREST). No paid request.
 
+**Cycle 7 (head `def46fec`) and the conditional integration closure (the Product Owner's direction, 2026-12-19).** API CI run
+50490584391: every `verify-api` step before the live-PostgREST loop passed, including those blocked locally (Redis dispatch and the three
+end-to-end smokes, the Replay media proofs with the pinned ffmpeg); step 391, the live-PostgREST loop, failed at S6-06 CP1
+**P04** on v12.2.9: after the erasure worker ran, a removed Introduction photo was still in the storage data directory. The
+same proof passed on all four PostgREST versions in run 49296051283 (main `87219b70`, 2026-12-14). Stage 2 changes no
+Introduction, media, storage or erasure-worker file; the cause is not established and no production defect has been
+demonstrated, and none is waived. Recorded as `QAN-BL-MATCH-07` (`HIGH`, release-blocking). **Not reached and not passed**
+(`QAN-BL-CI-14`): the rest of the v12.2.9 pass (S6-06 CP1 from P05, S6-07, S8B-02 … S8B-05 and CALL-ATTR-01 T-2) and the
+v13.0.8, v14.18 and v16.4 passes. The VAL-01 evidence job failed because `verify-api` did. Mobile CI and the iOS World gate
+passed. **iOS Targeted Gate, this run (recorded apart from the historical exceptions):** ITG-01 and ITG-02 passed; **ITG-03
+failed** (the server refused `/proof/speak`: no open uplink); ITG-04 … 09 and ITG-T9 were not reached. No mobile code
+changed. **Disposition:** Stage 2 integration is accepted conditionally on this evidence; no further CI cycle, push or
+corrective round. The Product Owner's gates for paid evaluation, merge, activation and G3 are unchanged; every person
+stays `LEGACY`; work proceeds toward E1 readiness.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
