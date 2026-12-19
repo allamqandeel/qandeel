@@ -501,6 +501,11 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // re-anchor): the 0274 and 0275 verifiers build the same synthetic Thread fixtures as 0272's and never import this evaluator.
     'database/verify-migration-0274.mjs',
     'database/verify-migration-0275.mjs',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 Final Concurrency Integrity Correction (0278 V2, 2026-12-19; a
+    // declared re-anchor): the 0278 verifier commits one real exchange through 0270's wrapper with the frozen TE-01
+    // provenance, exactly as the 0272 verifier does (to prove the stale identity refusal on a real commit), and never imports
+    // this evaluator.
+    'database/verify-migration-0278.mjs',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (0253, WP1.1, 2026-12-15; declared): the 0253 semantic world copies the
     // frozen T-03D Session 1 history verbatim as a factory and commits it through the FINAL 0071 coordinator with the frozen
     // TE-01 provenance, exactly as replay-composite-proof-world.mjs does, and never imports this evaluator.
