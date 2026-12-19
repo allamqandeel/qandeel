@@ -709,7 +709,9 @@ the USD 1.00 E2 reserve untouched. The two judge lanes are not closed, so the gu
 until they are.
 
 **Merged** as `d98d87c6` (PR #436, squash, 2026-12-19; tree = PR head `71643cce`); everyone `LEGACY`. Migration `0279` is
-reserved provisionally for the identity migration.
+reserved provisionally for the identity migration. *(Reconciled at the combined integration on PR #437, 2026-12-19: the
+identity migration holds `0279` (identifier rename) and `0280` (brand-only consent versions); the next Intelligence migration
+is `0281` or later.)*
 
 **G3 corrective preparation** (2026-12-19, the Product Owner's "Final G3 Corrective Preparation"; local, branch
 `intel/isr-01-g3-prep` from `d98d87c6`). `QAN-BL-INTEL-31` corrected (`59424b03`). Then, each behind a passing free
