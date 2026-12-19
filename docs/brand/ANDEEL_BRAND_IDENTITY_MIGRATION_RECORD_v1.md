@@ -132,6 +132,13 @@ the known text, exactly as before. Brand-only words in the surrounding interface
 version, no grant, no provider permission changed. Whether and when to issue brand-only consent versions is
 `QAN-BL-BRAND-01`.
 
+**Superseded in part by the Product Owner's D-1 (2026-12-19), under ANDEEL FULL IDENTITY MIGRATION-01:** a brand-only version
+re-asks. Migration `0280` installs `VOICE_RECORDING_V6`, `PROVIDER_DISCLOSURE_{REPLY,SHARED_WORLD,PUBLIC_WORLD}_V2` and
+`MATCHING_ONBOARDING_ASSISTANCE_V2`: each is its predecessor with the §4 rule alone applied, installed through the act that
+installed the predecessor, which stays installed as history with every grant and decision. Purpose and providers are the
+predecessor's; disclosure enforcement stays off; the operator-installed catalogues are untouched. The words above stay true
+of every version before `0280`. `database/verify-migration-0280.mjs` is the proof.
+
 ## 8. Remaining former-name references, by category, and why
 
 Counted mechanically on the branch (`git grep -i -E 'qandeel|قنديل'`), files / occurrences:

@@ -419,7 +419,7 @@ as a side effect of another task.
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-31` | ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
 | `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-04` | ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel` (the Database Rule of `0147`); No `@andeel` | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
@@ -8694,9 +8694,17 @@ request). Nothing here authorizes implementation (BG-07).
   still say «قنديل» / QANDEEL / Qandeel. One changed character is a new version, and a new version asks every person again.
 - **Why not current work.** The brand migration may not change a consent semantic or re-ask anyone; whether a brand-only
   re-version is worth asking every person again (or should ride on the next substantive version) is a Product decision.
-- **Owner.** `UNASSIGNED` (BG-02).
+- **Product decision (2026-12-19).** The Product Owner's D-1: a brand-only version re-asks
+  ([plan](brand/ANDEEL_FULL_IDENTITY_MIGRATION_PLAN_v1.md) §7), and the resumption authorization of 2026-12-19 authorizes
+  completing it "without expanding consent scope or changing provider permissions".
+- **Disposition (BG-08, re-owned).** Implemented on PR #437 (local, not pushed) by migration `0280`: `VOICE_RECORDING_V6`,
+  `PROVIDER_DISCLOSURE_{REPLY,SHARED_WORLD,PUBLIC_WORLD}_V2` and `MATCHING_ONBOARDING_ASSISTANCE_V2`, each its
+  predecessor under the brand rule alone (record §4), the predecessor kept as history; disclosure enforcement stays off,
+  providers unchanged; `database/verify-migration-0280.mjs` proves the words, the digests and each catalogue's re-ask.
+  Tombstoned by the change that merges #437 together with the Product Owner's hosted cut-over of `0279` / `0280`.
+- **Owner.** `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` (BG-02; was `UNASSIGNED`).
 - **Severity.** `MEDIUM`.
-- **Status.** `OPEN — UNASSIGNED`.
+- **Status.** `DEFERRED — OWNED` (was `OPEN — UNASSIGNED`).
 - **Exit criterion.** The Product Owner's recorded decision; if re-versioned, each new text approved through the Product
   Copy Gate, installed by its own migration with its SHA-256, and served and shown byte for byte.
 

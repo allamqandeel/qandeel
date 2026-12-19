@@ -137,7 +137,7 @@ async function scenarios(report) {
       assert.equal(await covered(u, 'REPLY', 'OPENAI'), false, 'not asked yet');
       const [reply] = await view(u);
       assert.deepEqual([reply.state, reply.current_version, reply.ask_now], ['NOT_ASKED', version('REPLY'), true]);
-      const [{ text_ar }] = await rows("SELECT text_ar FROM disclosure_private.texts WHERE service = 'REPLY'");
+      const [{ text_ar }] = await rows("SELECT text_ar FROM disclosure_private.texts WHERE service = 'REPLY' AND version = $1", [version('REPLY')]);
       assert.equal(reply.text_ar, text_ar, 'the approved text is served');
       assert.equal(await decide(u, 'REPLY', version('REPLY'), 'AGREED'), 'AGREED');
       for (const provider of PROVIDERS) assert.equal(await covered(u, 'REPLY', provider), true, provider);

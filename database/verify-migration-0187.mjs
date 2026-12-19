@@ -261,7 +261,7 @@ async function verifyCatalogue(report) {
     assert.equal(sha256(sql.split('$consent_ar$')[1]), V2_AR_SHA256, 'C0c the file text is the installed text');
     assert.equal(sha256(sql.split('$consent_en$')[1]), V2_EN_SHA256, 'C0c the file text is the installed text');
     const [{ text_ar: served }] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.equal(sha256(served), v5Applied ? VOICE_CONSENT_V5_AR_SHA256 : permanentApplied ? VOICE_CONSENT_V4_AR_SHA256 : fastApplied ? VOICE_CONSENT_V3_AR_SHA256 : V2_AR_SHA256, v5Applied ? 'C0c the served consent text is V5' : permanentApplied ? 'C0c the served consent text is V4' : fastApplied ? 'C0c the served consent text is V3' : 'C0c the served consent text is V2');
+    assert.equal(sha256(served), v6Applied ? VOICE_CONSENT_V6_AR_SHA256 : v5Applied ? VOICE_CONSENT_V5_AR_SHA256 : permanentApplied ? VOICE_CONSENT_V4_AR_SHA256 : fastApplied ? VOICE_CONSENT_V3_AR_SHA256 : V2_AR_SHA256, v6Applied ? 'C0c the served consent text is V6 (0280)' : v5Applied ? 'C0c the served consent text is V5' : permanentApplied ? 'C0c the served consent text is V4' : fastApplied ? 'C0c the served consent text is V3' : 'C0c the served consent text is V2');
   });
 
   await report.section('C0d four scopes DISABLED; erasure census clean; both relations ACCOUNT_CASCADE', async () => {

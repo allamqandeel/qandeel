@@ -51,6 +51,7 @@ import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-su
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
 import { replayErasure0246Applied, unanchored0246 } from './isr-01-0246-anchor.mjs';
 import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01, voiceInternals0232, serverDefiners0232 } from './replay-rb2-census.mjs';
+import { asLive } from './andeel-identity-0279.mjs';
 
 // S8B-03 re-anchor (migration 0186): the approved consent text 0186 installs, and the one current text after any run.
 const NOTES_CONSENT_VERSION = 'VOICE_RECORDING_V1';
@@ -560,7 +561,9 @@ async function verifyCatalogue(report) {
     for (const substitution of SUBSTITUTIONS) {
       const declared = substitutedStatement(substitution);
       const written = extractStatement(text, substitution.header);
-      assert.equal(written.statement, declared, `S0d ${substitution.key}: the 0183 statement is the derived one`);
+      // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, 2026-12-19; declared): the derived statement is read under the
+      // live names (asLive, voice-foundation-0183-substitutions), so the written one is read under the same map.
+      assert.equal(asLive(written.statement), declared, `S0d ${substitution.key}: the 0183 statement is the derived one`);
       assert.ok(substitution.edits.some(([, to]) => to.includes('S8B-02 (0183')) || substitution.key === 'memory-shape',
         `S0d ${substitution.key}: the edit names its task where a reader of the live body finds it`);
       const name = /FUNCTION ([a-z_]+\.[a-z_0-9]+)\(/u.exec(substitution.header)[1];
