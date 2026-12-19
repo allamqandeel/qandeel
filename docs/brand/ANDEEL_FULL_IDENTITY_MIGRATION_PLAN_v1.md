@@ -91,6 +91,30 @@ history, a compatibility window, or a provider-issued immutable identifier, as �
    occurrence the census cannot justify. That test is the "every remaining reference has a justification" requirement,
    made executable.
 
+### 4.1 First dry-run census (`node scripts/andeel-identity/census.mjs --out <dir>`, head `49c45a06`)
+
+| Measure | Value |
+|---|---|
+| Occurrences (all cases, plus «قنديل») | 40,874 |
+| KEPT by rule (historical docs 19,147; applied migrations 2,383; contract IDs 425; recorded results 215; brand records 190) | 22,360 |
+| **MIGRATING** | **18,514 in 1,796 files** |
+| Largest migrating rules | test IDs 6,465; brand prose in code comments and strings 3,610; active governance docs 2,465 (editorial); env vars 1,872; symbols 1,240; DB-object names in code 709; storage / design-token keys 592; role value 436 |
+| Largest migrating areas | `apps/mobile/src` 6,694; `apps/api/src` 2,659; `apps/mobile/.maestro` 906; the backlog and the three locators about 2,270 (editorial); `scripts/s8a-04` 679; `database/tests` 345; `apps/mobile/modules` 340 |
+| Unclassified | 0 |
+
+The census shows three refinements the apply step needs before it runs:
+
+1. **Tests that pin applied migrations.** 1,454 migrating occurrences are in 185 repository test files. Some of these
+   assertions read *applied* migration text, which keeps the old names (M-20). They must keep them too. The apply
+   step therefore separates "reads a migration file" from "reads live code" per assertion, and a test's change is
+   reviewed, never blind.
+2. **Historical task harnesses.** Scripts under `scripts/<task>/` that no `package.json` script, workflow or active
+   test runs (for example the `scripts/s8a-04/cp3d-v2` fixtures, 400 prose occurrences) are historical evidence, so
+   they are KEPT. A script is *active* only if something live runs it.
+3. **Consent sources.** The consent-source list grows to every file that holds a database-versioned text:
+   `database/matching-consent-texts-v1.mjs` and the AI-01 provider-disclosure source join the three files already
+   listed.
+
 ## 5. Database identity migration (design)
 
 - **Numbering:** first free after #436 → **0279** (and onward if split). If #436's numbering changes before merge, this
