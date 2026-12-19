@@ -328,7 +328,7 @@ async function verifyCatalog() {
     for (const role of ['anon', 'authenticated', 'service_role']) assert.equal(await may(role, `public.${guard}()`), false, `${role} cannot execute ${guard}`);
   }
   const setters = await rows(`SELECT n.nspname || '.' || p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE p.prosrc ~ 'set_config\\(''andeel\\.personal_erasure''' ORDER BY 1`);
+     WHERE p.prosrc ~ 'set_config\\(''qandeel\\.personal_erasure''' ORDER BY 1`);
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (erasure, 2026-12-15; a declared re-anchor): the governed erasure of barred
   // knowledge (0237, cognition_private.erase_run_v1, contract §4.5: 'under the existing erasure gate') is the second function
   // that opens this boundary and writes its authorization, for its own transaction only, and closes it before it returns.
@@ -443,8 +443,8 @@ async function verifyExport(alice, bob) {
   // package's order is its own (created_at, then id).
   const turns = pkg.conversations.flatMap((c) => c.turns);
   assert.deepEqual(turns.map((t) => `${t.speaker}: ${t.text}`).sort(), [
-    'you: alice first message', 'andeel: alice first reply', 'you: alice second message', 'andeel: alice second reply',
-    'you: alice remember this', 'andeel: Got it.',
+    'you: alice first message', 'qandeel: alice first reply', 'you: alice second message', 'qandeel: alice second reply',
+    'you: alice remember this', 'qandeel: Got it.',
   ].sort(), 'both sides of the Personal conversation');
   assert.ok(!turns.some((t) => /failed reply|system text/u.test(t.text)), 'no failed and no system reply');
   const memory = Object.fromEntries(pkg.memory.map((m) => [m.text, m.state]));
