@@ -607,7 +607,7 @@ await runVerifier('0096', async (stage) => {
     const placements = await verifyPlacement(f, x);
     stage('discussion');
     const posts = await verifyDiscussion(f, x);
-    stage('Public ANDEEL');
+    stage('Public QANDEEL');
     const responses = await verifyAndeel(f, x, posts, placements);
     stage('successor version closure');
     await verifySuccessorVersion(f, posts, responses);

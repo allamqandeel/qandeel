@@ -75,7 +75,7 @@ const OWN_TABLES = [COMMIT_COMMANDS, EVIDENCE, AUTHORITY, DELETED_EVENTS, DELETE
 const HUMAN_CORE = 'commit_shared_world_human_material_v1';
 const TEXT_FN = 'commit_shared_world_human_text_v1';
 const VOICE_FN = 'commit_shared_world_human_voice_note_v1';
-const ANDEEL_FN = 'commit_shared_world_qandeel_material_v1';
+const QANDEEL_FN = 'commit_shared_world_qandeel_material_v1';
 const DELETE_FN = 'delete_shared_world_owned_material_v1';
 const GATE_FN = 'shared_world_material_historical_widening_gate_v1';
 const OWN_FUNCTIONS = [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN, DELETE_FN];
@@ -248,7 +248,7 @@ test('the readiness fingerprint is reproduced EXACTLY from the frozen I-03G boun
   assert.match(readiness, /return `sha256:\$\{/u, 'and is rendered as sha256:<hex>');
   assert.match(BODY[ANDEEL_FN], /'sha256:' \|\| encode\(sha256\(convert_to\(/u,
     'migration 0090 uses the same sha256 over UTF-8, rendered the same way');
-  assert.match(BODY[ANDEEL_FN], /'QANDEEL_CWV2_SHARED_PRIVACY_AUTHORITY_DELIVERY_READINESS_V1' \|\| E'\\n'/u,
+  assert.match(BODY[QANDEEL_FN], /'QANDEEL_CWV2_SHARED_PRIVACY_AUTHORITY_DELIVERY_READINESS_V1' \|\| E'\\n'/u,
     'and starts from the same frozen version constant, joined by the same newline');
   assert.match(BODY[ANDEEL_FN], /IF p_readiness_ref <> recomputed_readiness THEN/u,
     'the readiness reference is RECOMPUTED and compared, never trusted');

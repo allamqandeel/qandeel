@@ -69,7 +69,7 @@ const CONFLICT = ['23505'];
 const STALE = ['40001'];
 
 const HUMAN_CORE = 'public.commit_shared_world_human_material_v1';
-const ANDEEL_CORE = 'public.commit_shared_world_qandeel_material_v1';
+const QANDEEL_CORE = 'public.commit_shared_world_qandeel_material_v1';
 const HUMAN_SIG = `${HUMAN_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, integer)`;
 const ANDEEL_SIG = `${ANDEEL_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])`;
 const TEXT_ENTRY = 'public.commit_shared_world_human_text_v1';
@@ -259,7 +259,7 @@ async function runMaterial(report, one, two, third) {
   await report.isolated('M03 ANDEEL commits under the EXISTING I-03 evidence envelope, and bad evidence is still refused', async () => {
     const f = await rt.bringToIntroduction(one, two);
     // ANDEEL welcomes the pair. It is a SYSTEM actor: no session subject at all.
-    const welcome = await rt.commitAndeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
+    const welcome = await rt.commitQandeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
     assert.equal(welcome.outcome, 'MATERIAL_COMMITTED');
     assert.equal(welcome.committed_material_kind, 'QANDEEL_OUTPUT');
     assert.equal(Number(welcome.audience_size), 2, 'M03 delivered to exactly the two humans');
@@ -310,7 +310,7 @@ async function runMaterial(report, one, two, third) {
     const f = await rt.bringToIntroduction(one, two);
     const said = await rt.commitText(f.world, f.lower, 'before the disclosure');
     const disclosed = await rt.discloseAs(f.lower, f.world, 'FULL_NAME', { text: 'Sara Q', fieldKey: null });
-    const analysed = await rt.commitAndeel(f.world, 'after the disclosure', { kind: 'QANDEEL_ANALYSIS' });
+    const analysed = await rt.commitQandeel(f.world, 'after the disclosure', { kind: 'QANDEEL_ANALYSIS' });
 
     const items = await rt.visibleItems(f.world, f.higher);
     assert.equal(items.length, 3, 'M05 the counterpart sees all three in ONE history, not two separate ones');
@@ -446,7 +446,7 @@ async function runTerminal(report, one, two) {
     const f = await rt.bringToIntroduction(one, two);
     const said = await rt.commitText(f.world, f.lower, 'said before it ended');
     const note = await rt.commitVoice(f.world, f.higher, `introduction-audio/${randomUUID()}`, null, 900);
-    const analysed = await rt.commitAndeel(f.world, 'observed before it ended', { kind: 'QANDEEL_OUTPUT' });
+    const analysed = await rt.commitQandeel(f.world, 'observed before it ended', { kind: 'QANDEEL_OUTPUT' });
     const expected = [said.item, note.item, analysed.item];
 
     // What each human could see WHILE the Introduction was live.
@@ -478,7 +478,7 @@ async function runTerminal(report, one, two) {
   await report.isolated('T03 SUCCESS: the SAME material continues into ACTIVE / STANDARD, uncopied', async () => {
     const f = await rt.bringToSuccessApproved(one, two);
     const said = await rt.commitText(f.world, f.lower, 'said during the Introduction');
-    const analysed = await rt.commitAndeel(f.world, 'observed during the Introduction', { kind: 'QANDEEL_ANALYSIS' });
+    const analysed = await rt.commitQandeel(f.world, 'observed during the Introduction', { kind: 'QANDEEL_ANALYSIS' });
     const before = await rows(
       `SELECT m.id, m.history_item_id, m.material_kind, m.established_at, m.author_user_id
          FROM ${D.MATERIALS} m WHERE m.world_id = $1 ORDER BY m.established_at`, [f.world]);

@@ -65,7 +65,7 @@ const prologueOf = (source, name) => {
 /** The git blob id of one file's LF content: what `git rev-parse HEAD:<path>` prints. */
 const blobIdOf = (content) => createHash('sha1').update(`blob ${Buffer.byteLength(content)}\0`).update(content).digest('hex');
 
-const ANDEEL_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(';
+const QANDEEL_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(';
 const GRANT_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_history_access_grant_v1(';
 const ENTRY_POINT = 'CREATE OR REPLACE FUNCTION public.resolve_shared_world_history_visibility_v1(';
 const CLOSED_READER = 'CREATE OR REPLACE FUNCTION public.resolve_shared_world_closed_history_visibility_v1(';

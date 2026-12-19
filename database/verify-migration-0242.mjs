@@ -315,7 +315,7 @@ async function legacyAndEquality(report) {
     assert.deepEqual(await nameAt(u, tRenamed.id, s2, 1), { name_text: 'اسم الشخص', name_source: 'USER_ALIAS', evidence: 'BASELINE' });
     assert.deepEqual(await nameAt(u, tWording.id, s1, 1), { name_text: null, name_source: 'NONE', evidence: 'NONE' }, 'before establishment');
     assert.deepEqual(await nameAt(u, tWording.id, s1, 2), { name_text: 'كلمة أولى', name_source: 'GROUNDING_WORDING', evidence: 'GROUNDING_RESOLUTION' });
-    assert.equal((await nameAt(u, tFirst.id, s2, 1)).name_source, 'QANDEEL_NAME', 'ANDEEL\'s first name precedes the wording');
+    assert.equal((await nameAt(u, tFirst.id, s2, 1)).name_source, 'QANDEEL_NAME', 'QANDEEL\'s first name precedes the wording');
     assert.deepEqual(await nameAt(u, tNone.id, s1, 5), await resolverAt(u, tNone.id, s1, 5));
   });
 }

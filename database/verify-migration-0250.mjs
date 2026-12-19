@@ -16,7 +16,7 @@
 //   V3  grant / pause / resume / withdraw through 0235's routes, and the person's state in the view after each (withdrawn:
 //       the 30-day erasure due date, no erasure yet); a renewal ends the withdrawal
 //   V4  a NEW version: the person who granted V1 and the person who deferred V1 are both asked again
-//   X1  "delete everything ANDEEL understood about me" now, from GRANTED: the WITHDRAW act under this command id, use
+//   X1  "delete everything QANDEEL understood about me" now, from GRANTED: the WITHDRAW act under this command id, use
 //       stops at the commit (read filter empty, an earlier epoch's write discarded), 0237's consent-erasure scope erased in
 //       the same transaction, the account / evidence / explicit Memory kept, the view says ERASED; a repeat is the same run
 //   X2  from WITHDRAWN (30 days pending): the due time is brought forward, the withdrawal's one run is reused, ERASED

@@ -263,7 +263,7 @@ async function verifyContinuingEligibility(f, seam) {
   await actAs(f.mohamed);
   await rt.recordPlacement(randomUUID(), randomUUID(), f.experience, f.version, lensKey, 'the target interpretation');
   await rt.post(randomUUID(), randomUUID(), f.experience, null, 'a public sentence about it');
-  await rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a Public ANDEEL response', NONE);
+  await rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a Public QANDEEL response', NONE);
   await rt.recomputeVitality(f.experience);
   await rt.rebuildProjection(f.experience);
 

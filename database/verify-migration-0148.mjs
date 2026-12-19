@@ -269,7 +269,7 @@ async function verifyBoundary() {
   stage = 'boundary: the frozen ANDEEL core and resolver keep their ACL; shared_private gains no server command';
   for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
     const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])', 'EXECUTE') AS allowed", [role]);
-    assert.equal(allowed, false, `${role} must not execute the frozen ANDEEL core`);
+    assert.equal(allowed, false, `${role} must not execute the frozen QANDEEL core`);
   }
   const [{ resolver }] = await rows("SELECT has_function_privilege('authenticated', 'public.resolve_shared_world_material_v1(uuid,uuid)', 'EXECUTE') AS resolver");
   assert.equal(resolver, false);

@@ -248,7 +248,7 @@ async function verifyRemoval(f, seam) {
   await rt.recordPlacement(randomUUID(), randomUUID(), f.experience, f.version, lensKey, 'the removal interpretation');
   const firstPost = randomUUID();
   await rt.post(randomUUID(), firstPost, f.experience, null, 'a public sentence before the removal');
-  await rt.recordResponse(randomUUID(), randomUUID(), f.experience, firstPost, 'a Public ANDEEL response', [firstPost]);
+  await rt.recordResponse(randomUUID(), randomUUID(), f.experience, firstPost, 'a Public QANDEEL response', [firstPost]);
   await rt.recomputeVitality(f.experience);
   await rt.rebuildProjection(f.experience);
   await rt.recordPlacement(randomUUID(), randomUUID(), other, otherVersion, lensKey, 'the unrelated interpretation');

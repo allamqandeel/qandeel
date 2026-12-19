@@ -394,7 +394,7 @@ async function verifyCatalogue(report) {
       assert.ok(code.includes(`SELECT '${kind}', unnest(`), `the expansion records ${kind} outside any comment`);
     }
     // The boundary is still opened by 0237's erase_run_v1 alone (0130's contract).
-    const openers = await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'set_config\\(''andeel\\.personal_erasure'', pg_catalog\\.txid_current'
+    const openers = await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'set_config\\(''qandeel\\.personal_erasure'', pg_catalog\\.txid_current'
         OR p.prosrc ~ 'INSERT INTO personal_data_private\\.erasure_authorizations' ORDER BY 1`);
     assert.ok(!openers.some((r) => INTERNALS.includes(r.f) || r.f === CMD), 'neither the detach nor the command opens the boundary');
   });

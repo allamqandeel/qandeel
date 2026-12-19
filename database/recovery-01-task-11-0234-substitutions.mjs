@@ -62,7 +62,7 @@ export const SUBSTITUTIONS = [
     edits: [
       [
         '  DELETE FROM public.conversation_turn_voice_sources vs WHERE vs.user_id = p_user;\n',
-        `  -- ${TAG}): the archived audio of ANDEEL's replies to the account's voice notes: queued, tracked, gone.\n`
+        `  -- ${TAG}): the archived audio of QANDEEL's replies to the account's voice notes: queued, tracked, gone.\n`
         + '  INSERT INTO introduction_sharing_private.media_erasure_queue (storage_key, not_before)\n'
         + '  SELECT a.storage_key,\n'
         + "         CASE WHEN a.archive_state = 'PENDING_UPLOAD'\n"

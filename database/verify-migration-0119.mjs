@@ -72,7 +72,7 @@ const UNAVAILABLE = ['P0002'];
 const INCOMPLETE = ['55000'];
 const CONTRADICTORY = ['P0001'];
 
-const ANDEEL_SIG = 'public.commit_shared_world_qandeel_material_v1(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])';
+const QANDEEL_SIG = 'public.commit_shared_world_qandeel_material_v1(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])';
 const GRANT_SIG = 'public.commit_shared_world_history_access_grant_v1(uuid, uuid, uuid, uuid)';
 const ENTRY_SIG = 'public.resolve_shared_world_history_visibility_v1(uuid, uuid)';
 const CLOSED_SIG = 'public.resolve_shared_world_closed_history_visibility_v1(uuid, uuid)';
@@ -382,7 +382,7 @@ async function verifyProducer(report, humans) {
   try {
     await report.isolated('A01-A04 a zero-dependency ANDEEL output commits, and records UNRESOLVED rather than proven-empty', async () => {
       const w = await seedStandardWorld([author, counterpart]);
-      const output = await rt.commitAndeel(w.world, 'an output with no declared source at all', { kind: 'QANDEEL_OUTPUT' });
+      const output = await rt.commitQandeel(w.world, 'an output with no declared source at all', { kind: 'QANDEEL_OUTPUT' });
 
       // A01 IT STILL COMMITS, AND ITS EXACT BASELINE AUDIENCE IS UNCHANGED. This
       // is the requirement, not a side effect: the correction narrows WIDENING,
@@ -1120,7 +1120,7 @@ async function verifyIntroduction(report, humans) {
   try {
     await report.isolated('A05-A07 a zero-dependency Introduction output reaches both humans and is UNRESOLVED', async () => {
       const f = await rt.bringToIntroduction(one, two);
-      const welcome = await rt.commitAndeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
+      const welcome = await rt.commitQandeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
 
       // A05 IT COMMITS TO THE EXACT TWO-HUMAN BASELINE AUDIENCE.
       assert.equal(welcome.outcome, 'MATERIAL_COMMITTED', 'A05 ANDEEL can still speak in an Introduction');

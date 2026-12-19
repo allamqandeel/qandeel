@@ -416,7 +416,7 @@ await runVerifier('0147', async (stage) => {
     const f = await fixture(seam);
     stage('entitlement and discussion');
     await verifyDiscussion(f);
-    stage('ANDEEL work');
+    stage('QANDEEL work');
     await verifyWork(f);
     stage('Activity source');
     await verifySource(f);

@@ -58,7 +58,7 @@ const FENCES = {
   'cognition_private.evidence_references': ['LINEAGE_CU:cu_id'],
 };
 const ONLY_PHI = 'EVIDENCE_ITEM_RESTS_ONLY_ON_PROPOSED_HYPOTHETICAL_INFERRED';
-const IDENTITY_ON_ANDEEL = 'EVIDENCE_IDENTITY_ON_QANDEEL_UNITS_ONLY';
+const IDENTITY_ON_QANDEEL = 'EVIDENCE_IDENTITY_ON_QANDEEL_UNITS_ONLY';
 
 // ------------------------------------------------------------------------------------------------------------ helpers
 async function server(sql, v = [], c = a) {
