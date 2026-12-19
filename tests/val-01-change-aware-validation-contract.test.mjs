@@ -191,6 +191,9 @@ test('1b — a doc that a NON-contract file reads is not "docs-only": it fails s
     'database/tests/replay-distribution-export-public-bridge-v1.test.mjs',
     'database/tests/replay-distribution-reconciliation-closure-v1.test.mjs',
     'database/tests/replay-preview-finalization-runtime-v1.test.mjs',
+    // ANDEEL identity census (2026-12-19): classifies tracked PATHS (a docs/ path is kept as history); a dry-run tool
+    // that no gate runs, reading no doc as an input.
+    'scripts/andeel-identity/rules.mjs',
   ];
   const wholeDocs = new RegExp(`(?:^|['"\`/(\\s])${CONTENT_ROOTS[0]}/?['"\`]`, 'u');
   const found = [...sources]
