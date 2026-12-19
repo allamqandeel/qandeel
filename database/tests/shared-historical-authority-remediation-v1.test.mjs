@@ -65,7 +65,7 @@ const prologueOf = (source, name) => {
 /** The git blob id of one file's LF content: what `git rev-parse HEAD:<path>` prints. */
 const blobIdOf = (content) => createHash('sha1').update(`blob ${Buffer.byteLength(content)}\0`).update(content).digest('hex');
 
-const QANDEEL_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(';
+const ANDEEL_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(';
 const GRANT_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_history_access_grant_v1(';
 const ENTRY_POINT = 'CREATE OR REPLACE FUNCTION public.resolve_shared_world_history_visibility_v1(';
 const CLOSED_READER = 'CREATE OR REPLACE FUNCTION public.resolve_shared_world_closed_history_visibility_v1(';
@@ -659,7 +659,8 @@ test('the 0119 verifier proves live semantics and is wired into the toolchain, C
     assert.ok(VERIFIER.includes(label), `the verifier carries case ${label}`);
   }
   // It drives the REAL boundaries rather than writing the rows it then reads.
-  assert.match(VERIFIER, /commit_shared_world_qandeel_material_v1/u, 'it commits through the real ANDEEL boundary');
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0279, 2026-12-19; a declared re-anchor): the verifier runs on a database that includes 0279 and calls the renamed function.
+  assert.match(VERIFIER, /commit_shared_world_andeel_material_v1/u, 'it commits through the real ANDEEL boundary');
   assert.match(VERIFIER, /prepare_shared_world_history_package_v1/u, 'and packages through the real I-04F boundary');
   assert.match(VERIFIER, /commit_shared_world_history_access_grant_v1/u, 'and grants through the real one');
   assert.match(VERIFIER, /commit_shared_world_standard_end_v1/u, 'and closes a World through the real closure primitive');

@@ -25,6 +25,9 @@
 -- (matching_enrollment_private, cognition_private) are not touched: rebranding activates nothing.
 -- =====================================================================================================================
 
+-- One transaction: every version is installed, or none is.
+BEGIN;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 0. PRECONDITIONS: the exact predecessors are current, and disclosure enforcement is off
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -198,3 +201,5 @@ BEGIN
     RAISE EXCEPTION 'ANDEEL 0280: MATCHING_ONBOARDING_ASSISTANCE_V2 must be the one current text and MATCHING_ONBOARDING_ASSISTANCE_V1 history, unchanged';
   END IF;
 END$$;
+
+COMMIT;

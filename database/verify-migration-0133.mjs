@@ -69,7 +69,9 @@ const DRIFTED_FUNCTIONS = {
   'public.read_account_first_use_v1()': ['anon'],
   'public.complete_first_use_welcome_v1()': ['anon'],
   'public.handle_new_auth_user()': ['anon', 'authenticated'],
-  'public.provision_andeel_account_identity_v1()': ['anon', 'authenticated'],
+  // The historical name: this census is taken on the scratch database BEFORE 0133, long before 0279 renames it (ANDEEL
+  // FULL IDENTITY MIGRATION-01, a declared re-anchor).
+  'public.provision_qandeel_account_identity_v1()': ['anon', 'authenticated'],
 };
 const PUBLIC_TRIGGER_FUNCTIONS = [
   'public.guard_him_assessed_snapshot()',

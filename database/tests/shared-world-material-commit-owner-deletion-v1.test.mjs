@@ -248,7 +248,7 @@ test('the readiness fingerprint is reproduced EXACTLY from the frozen I-03G boun
   assert.match(readiness, /return `sha256:\$\{/u, 'and is rendered as sha256:<hex>');
   assert.match(BODY[ANDEEL_FN], /'sha256:' \|\| encode\(sha256\(convert_to\(/u,
     'migration 0090 uses the same sha256 over UTF-8, rendered the same way');
-  assert.match(BODY[QANDEEL_FN], /'QANDEEL_CWV2_SHARED_PRIVACY_AUTHORITY_DELIVERY_READINESS_V1' \|\| E'\\n'/u,
+  assert.match(BODY[ANDEEL_FN], /'QANDEEL_CWV2_SHARED_PRIVACY_AUTHORITY_DELIVERY_READINESS_V1' \|\| E'\\n'/u,
     'and starts from the same frozen version constant, joined by the same newline');
   assert.match(BODY[ANDEEL_FN], /IF p_readiness_ref <> recomputed_readiness THEN/u,
     'the readiness reference is RECOMPUTED and compared, never trusted');
@@ -938,6 +938,13 @@ const migrations = (() => {
       });
       const end = sql.indexOf('\nEND$$;', opens);
       if (opens > 0 && end > opens) bodies.set(m[1], sql.slice(opens, end));
+    }
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0279, 2026-12-19; a declared re-anchor): a function that
+    // 0279 renames (ALTER FUNCTION ... RENAME TO) keeps its declared signature and body under its current name, so a
+    // verifier that calls it by that name is audited against the same declaration.
+    for (const m of sql.matchAll(/ALTER FUNCTION public\.(\w+)\([^;]*?\) RENAME TO (\w+);/gu)) {
+      if (signatures.has(m[1])) signatures.set(m[2], signatures.get(m[1]));
+      if (bodies.has(m[1])) bodies.set(m[2], bodies.get(m[1]));
     }
   }
   return { bodies, signatures };
