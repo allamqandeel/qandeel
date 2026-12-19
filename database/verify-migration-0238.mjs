@@ -58,7 +58,7 @@ const FENCES = {
   'cognition_private.evidence_references': ['LINEAGE_CU:cu_id'],
 };
 const ONLY_PHI = 'EVIDENCE_ITEM_RESTS_ONLY_ON_PROPOSED_HYPOTHETICAL_INFERRED';
-const IDENTITY_ON_ANDEEL = 'EVIDENCE_IDENTITY_ON_ANDEEL_UNITS_ONLY';
+const IDENTITY_ON_ANDEEL = 'EVIDENCE_IDENTITY_ON_QANDEEL_UNITS_ONLY';
 
 // ------------------------------------------------------------------------------------------------------------ helpers
 async function server(sql, v = [], c = a) {
@@ -517,7 +517,7 @@ async function legacy(report) {
       assert.deepEqual(other.mine, [0, 0], 'the comparison writes no evidence item');
     }
     assert.deepEqual(shadowRun.records, [
-      { mode: 'SHADOW', kind: 'LEGACY_IDENTITY_ESTABLISHMENT', outcome: 'REJECTED', reason: 'IDENTITY_ON_ANDEEL_UNITS_ONLY', subject_ids: [shadowRun.threads[0]] },
+      { mode: 'SHADOW', kind: 'LEGACY_IDENTITY_ESTABLISHMENT', outcome: 'REJECTED', reason: 'IDENTITY_ON_QANDEEL_UNITS_ONLY', subject_ids: [shadowRun.threads[0]] },
       { mode: 'SHADOW', kind: 'LEGACY_IDENTITY_ESTABLISHMENT', outcome: 'SHADOW_ONLY', reason: null, subject_ids: [shadowRun.threads[1]] }],
     'SHADOW: one content-free comparison per decision, A1-G3 refused where only ANDEEL\'s units carry the identity');
     assert.deepEqual(activeRun.records, [], 'ACTIVE: no comparison of the present path');
@@ -534,7 +534,7 @@ async function legacy(report) {
     await legacyIdentityDecision(shadowRun.u, s2, shadowRun.threads[1], [repliedLater], 'SESSION_BINDING');
     const last = (await rows(`SELECT decision_kind AS kind, outcome, reason_code AS reason, session_id FROM cognition_private.decision_records
       WHERE user_id = $1 ORDER BY recorded_at DESC LIMIT 1`, [shadowRun.u]))[0];
-    assert.deepEqual(last, { kind: 'LEGACY_IDENTITY_SESSION_BINDING', outcome: 'REJECTED', reason: 'IDENTITY_ON_ANDEEL_UNITS_ONLY', session_id: s2 });
+    assert.deepEqual(last, { kind: 'LEGACY_IDENTITY_SESSION_BINDING', outcome: 'REJECTED', reason: 'IDENTITY_ON_QANDEEL_UNITS_ONLY', session_id: s2 });
   });
 }
 

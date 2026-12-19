@@ -326,7 +326,7 @@ async function verifyWork(f) {
   assert.equal(done.outcome, 'RESPONSE_RECORDED', 'W05 recorded');
   const [response] = await own(`SELECT * FROM ${T.RESPONSES} WHERE id = $1`, [done.response_id]);
   assert.deepEqual([response.in_reply_to_post_id, response.experience_version_id, response.producer_kind],
-    [f.q1.post_id, f.a.version, 'PUBLIC_ANDEEL'], 'W05 bound to the invoking post and the exact version; no human author');
+    [f.q1.post_id, f.a.version, 'PUBLIC_QANDEEL'], 'W05 bound to the invoking post and the exact version; no human author');
   const row = (await discussion(f.reader, f.a.experience)).find((r) => r.post_id === f.q1.post_id);
   assert.deepEqual([row.qandeel_state, row.qandeel_response_body], ['RESPONDED', 'Here is what this public Experience shows.'], 'W05 served');
   assert.equal((await panel(f.reader, f.a.experience)).qandeel_response_count, 1, 'W05 vitality');

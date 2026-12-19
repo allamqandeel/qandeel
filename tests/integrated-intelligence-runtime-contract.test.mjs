@@ -84,7 +84,7 @@ const REQUIRED_CONTRACT_STATEMENTS = Object.freeze([
   'These are current implementation values, never a final product/provider SLA decision.',
   // Provider / LLM selection deferral.
   'QANDEEL has NOT selected its final Provider or LLM.',
-  'Their existence is **NOT** product approval, procurement approval, performance approval, or a frozen ANDEEL model decision.',
+  'Their existence is **NOT** product approval, procurement approval, performance approval, or a frozen QANDEEL model decision.',
   'Final Provider/LLM comparison and selection is **DEFERRED** to a later explicit decision/evaluation activity',
   'QIR-001 and the rest of this phase are provider-agnostic.',
   'No QIR integration semantic may depend on an Anthropic / OpenAI / Gemini / Kimi / any-vendor model name.',

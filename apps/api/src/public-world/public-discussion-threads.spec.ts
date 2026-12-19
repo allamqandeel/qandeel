@@ -202,7 +202,7 @@ describe('S8A-05 CP4 — the Public reply\'s provider composition (A-5(d))', () 
     await expect(refused.generate(assemblePublicAndeelRequest(context) as ModelRouterRequest)).rejects.toThrow();
   });
 
-  it('the Public World module hands its generator the PUBLIC_ANDEEL_REPLY router; the application router stays the only MODEL_ROUTER', () => {
+  it('the Public World module hands its generator the PUBLIC_QANDEEL_REPLY router; the application router stays the only MODEL_ROUTER', () => {
     const module = readFileSync(join(__dirname, 'public-world.module.ts'), 'utf8');
     expect(module).toContain('{ provide: PublicAndeelGenerator, useFactory: (safety: SafetyResponseGateService) => new PublicAndeelGenerator(createPublicAndeelModelRouter(process.env), safety), inject: [SafetyResponseGateService] }');
     expect(module).not.toMatch(/provide: MODEL_ROUTER/u);
@@ -211,13 +211,13 @@ describe('S8A-05 CP4 — the Public reply\'s provider composition (A-5(d))', () 
     expect(composition).toContain('replyRouterFor(environment).forPublicAndeel(undefined, productionAiProviderCallAccounting())');
     const deepSeek = readFileSync(join(__dirname, '../model-router/providers/deepseek/deepseek-model-router.ts'), 'utf8');
     // S8B-04 CP2: one raw client feeds the accounted create and the accounted stream, both under the router's own family.
-    expect(deepSeek).toContain("accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_ANDEEL_REPLY', accounting)");
-    expect(deepSeek).toContain("accountedDeepSeekStreamingChatCompletions(client, 'PUBLIC_ANDEEL_REPLY', accounting)");
+    expect(deepSeek).toContain("accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
+    expect(deepSeek).toContain("accountedDeepSeekStreamingChatCompletions(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
     expect(deepSeek).toContain("accountedDeepSeekChatCompletionsClient(client, 'CONVERSATION_REPLY', accounting)");
     expect(deepSeek).toContain("accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)");
     const openAI = readFileSync(join(__dirname, '../model-router/providers/openai/openai-model-router.ts'), 'utf8');
-    expect(openAI).toContain("accountedOpenAIResponsesClient(client, 'PUBLIC_ANDEEL_REPLY', accounting)");
-    expect(openAI).toContain("accountedOpenAIResponsesStream(client, 'PUBLIC_ANDEEL_REPLY', accounting)");
+    expect(openAI).toContain("accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
+    expect(openAI).toContain("accountedOpenAIResponsesStream(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
     expect(openAI).toContain("accountedOpenAIResponsesClient(client, 'CONVERSATION_REPLY', accounting)");
     expect(openAI).toContain("accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)");
   });

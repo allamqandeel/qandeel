@@ -56,7 +56,7 @@ test('one v3: the same subprotocol, version and message sets on both sides, all 
     assert.ok(doc.includes(needle), `the document states ${needle}`);
   }
   for (const path of ['apps/api/src/voice/call/live-call.protocol-v3.ts', 'apps/mobile/src/voice-call/live-call-protocol-v3.ts']) {
-    assert.match(read(path), /docs\/voice\/ANDEEL_LIVE_CALL_PROTOCOL_v3\.md/u, `${path} names its document`);
+    assert.match(read(path), /docs\/voice\/QANDEEL_LIVE_CALL_PROTOCOL_v3\.md/u, `${path} names its document`);
   }
 });
 

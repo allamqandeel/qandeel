@@ -88,9 +88,9 @@ export class DeepSeekModelRouter implements ModelRouter {
     const client = createDeepSeekClient(config);
     return new DeepSeekModelRouter(
       config,
-      accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_ANDEEL_REPLY', accounting),
+      accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting),
       telemetry,
-      accountedDeepSeekStreamingChatCompletions(client, 'PUBLIC_ANDEEL_REPLY', accounting),
+      accountedDeepSeekStreamingChatCompletions(client, 'PUBLIC_QANDEEL_REPLY', accounting),
     );
   }
 

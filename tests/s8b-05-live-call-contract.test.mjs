@@ -85,7 +85,7 @@ test('protocol v1 is frozen identically in its document and its code', () => {
   assert.deepEqual(frozen.serverMessages, ['STATE', 'TURN_COMMITTED', 'REPLY_AUDIO', 'REPLY_END', 'REFUSED', 'CALL_ENDING', 'ACK'],
     'the server messages the contract froze (05-CP1 Scope C)');
   assert.match(doc, /^\*\*Status:\*\* FROZEN by S8B-05 CP1/mu);
-  assert.match(code, /docs\/voice\/ANDEEL_LIVE_CALL_PROTOCOL_v1\.md/u, 'the code names its document');
+  assert.match(code, /docs\/voice\/QANDEEL_LIVE_CALL_PROTOCOL_v1\.md/u, 'the code names its document');
 });
 
 // RE-ANCHORED by S8B-05 CP2 (was: CP2 - CP4 refused and never sent). PLAYOUT is applied (ACTIVE only, the highest mark,

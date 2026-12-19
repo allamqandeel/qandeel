@@ -139,7 +139,7 @@ const FILES = {
   publicSemanticConfig: 'apps/api/src/public-world/public-semantic-interpreter-provider.config.ts',
   publicSemanticModule: 'apps/api/src/public-world/public-semantic-interpreter-provider.ts',
   // S8A-05 CP4 (2026-10-27, Controlled Amendment A-5(d)): the Public ANDEEL reply's one composition — the same DeepSeek
-  // router under its own family, PUBLIC_ANDEEL_REPLY (migration 0182).
+  // router under its own family, PUBLIC_QANDEEL_REPLY (migration 0182).
   publicReplyModule: 'apps/api/src/public-world/public-reply-model-router.ts',
   // INTEL-LIVE-01 CP1 (2026-11-25, Product Owner Final Execution Authorization): the live call's provisional attention
   // evaluator and its one composition, under its own 0204 family LIVE_ATTENTION_EVALUATION.
@@ -270,7 +270,7 @@ function censusViolations(world) {
     out.push('the production Model Router is not composed through the one selection with the accounting boundary');
   }
   if (!/replyRouterFor\(environment\)\.forPublicAndeel\(undefined, productionAiProviderCallAccounting\(\)\)/u.test(ts(world.publicReplyModule))
-    || /createDeepSeekClient\(|createOpenAIClient\(|new OpenAI\(|\.fromEnvironment\(/u.test(ts(world.publicReplyModule))) out.push('PUBLIC_ANDEEL_REPLY is not accounted');
+    || /createDeepSeekClient\(|createOpenAIClient\(|new OpenAI\(|\.fromEnvironment\(/u.test(ts(world.publicReplyModule))) out.push('PUBLIC_QANDEEL_REPLY is not accounted');
   if (!/replyRouterFor\(process\.env\)\.forLiveCall\(telemetry, productionAiProviderCallAccounting\(\), liveCallFetch\(\)\)/u.test(ts(world.liveCallRouter))) {
     out.push('the live call reply router is not composed through the one selection with the accounting boundary');
   }
@@ -283,7 +283,7 @@ function censusViolations(world) {
   ];
   for (const [key, create, wrapCreate, wrapStream, label] of ROUTERS) {
     const router = ts(world[key]);
-    for (const [name, family, args] of [['fromEnvironment', 'CONVERSATION_REPLY', 'config'], ['forPublicAndeel', 'PUBLIC_ANDEEL_REPLY', 'config'], ['forLiveCall', 'CONVERSATION_REPLY', 'config, fetchImpl']]) {
+    for (const [name, family, args] of [['fromEnvironment', 'CONVERSATION_REPLY', 'config'], ['forPublicAndeel', 'PUBLIC_QANDEEL_REPLY', 'config'], ['forLiveCall', 'CONVERSATION_REPLY', 'config, fetchImpl']]) {
       const block = between(router, `static ${name}(`, '\n  }\n');
       const accounted = block.includes(`const client = ${create}(${args});`) && (block.match(new RegExp(`${create}\\(`, 'gu')) ?? []).length === 1
         && block.includes(`${wrapCreate}(client, '${family}', accounting)`) && block.includes(`${wrapStream}(client, '${family}', accounting)`)
@@ -943,12 +943,12 @@ const PLANTED = [
   ['STRUCTURED: the OpenAI schema is not strict', 'structuredRequestViolations', () => plant('openaiClient', "strict: true } },\n    store: false,", "strict: false } },\n    store: false,")],
   ['STRUCTURED: an incomplete OpenAI answer is parsed as an answer', 'structuredRequestViolations', () => plant('openaiClient', "return response?.status === 'completed' && typeof content === 'string'", "return typeof content === 'string'")],
   ['census: the DeepSeek reply client is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'CONVERSATION_REPLY', accounting)", 'client')],
-  ['census: the Public ANDEEL reply is composed unaccounted (DeepSeek)', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_ANDEEL_REPLY', accounting)", 'client')],
+  ['census: the Public ANDEEL reply is composed unaccounted (DeepSeek)', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
   // S8B-04 CP2: the streamed reply is accounted exactly as the created one, from the same one raw client.
   ['census: the streamed DeepSeek reply is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", 'client as never')],
   ['census: the DeepSeek reply router builds a second raw client', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", "accountedDeepSeekStreamingChatCompletions(createDeepSeekClient(config), 'CONVERSATION_REPLY', accounting)")],
   ['census: the OpenAI reply client is composed unaccounted', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'CONVERSATION_REPLY', accounting)", 'client')],
-  ['census: the Public ANDEEL reply is composed unaccounted (OpenAI)', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'PUBLIC_ANDEEL_REPLY', accounting)", 'client')],
+  ['census: the Public ANDEEL reply is composed unaccounted (OpenAI)', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
   ['census: the streamed OpenAI reply is composed unaccounted', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)", 'client as never')],
   ['census: the OpenAI reply router builds a second raw client', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)", "accountedOpenAIResponsesStream(createOpenAIClient(config), 'CONVERSATION_REPLY', accounting)")],
   ['census: the Public reply composition drops its family', 'censusViolations', () => plant('publicReplyModule', 'replyRouterFor(environment).forPublicAndeel(undefined, productionAiProviderCallAccounting())', 'replyRouterFor(environment).fromEnvironment(undefined, productionAiProviderCallAccounting())')],

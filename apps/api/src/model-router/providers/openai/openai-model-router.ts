@@ -64,9 +64,9 @@ export class OpenAIModelRouter implements ModelRouter {
     const client = createOpenAIClient(config);
     return new OpenAIModelRouter(
       config,
-      accountedOpenAIResponsesClient(client, 'PUBLIC_ANDEEL_REPLY', accounting),
+      accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting),
       telemetry,
-      accountedOpenAIResponsesStream(client, 'PUBLIC_ANDEEL_REPLY', accounting),
+      accountedOpenAIResponsesStream(client, 'PUBLIC_QANDEEL_REPLY', accounting),
     );
   }
 

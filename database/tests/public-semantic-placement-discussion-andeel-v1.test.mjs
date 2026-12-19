@@ -172,7 +172,7 @@ test('discussion authority is its own authority: the author\'s own identity, a v
 
 test('Public ANDEEL output is machine state: no human, no consent, a visible target, a public-domain context fingerprint', () => {
   const responses = tableBlock('public_qandeel_responses');
-  assert.match(responses, /CHECK \(producer_kind = 'PUBLIC_ANDEEL'\)/u);
+  assert.match(responses, /CHECK \(producer_kind = 'PUBLIC_QANDEEL'\)/u);
   for (const column of columnNames('public_qandeel_responses')) {
     assert.doesNotMatch(column, /user_id|author|approv|control|consent|identity|source_|world_id|shared_|material_id/u,
       `machine output carries no human, no authority and no source: ${column}`);
@@ -183,8 +183,8 @@ test('Public ANDEEL output is machine state: no human, no consent, a visible tar
   assert.match(header, /LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path=''/u);
   assert.ok(!body.includes('auth.uid()'), 'the producer derives no human - machine state is not human authority');
   assert.deepEqual(inputParameters(RESPONSE), ['p_command_id', 'p_response_id', 'p_experience_id', 'p_in_reply_to_post_id', 'p_response_body', 'p_consumed_post_ids']);
-  assert.match(body, /FROM public\.resolve_public_visibility_state_v1\(p_experience_id\) vs\s*\n\s*WHERE vs\.visibility_state = 'PUBLICLY_VISIBLE';\s*\n\s*IF NOT FOUND OR visible_version IS NULL THEN\s*\n\s*RAISE EXCEPTION 'PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE' USING ERRCODE='P0002'/u);
-  assert.equal((body.match(/RAISE EXCEPTION 'PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE' USING ERRCODE='P0002'/gu) ?? []).length, 3,
+  assert.match(body, /FROM public\.resolve_public_visibility_state_v1\(p_experience_id\) vs\s*\n\s*WHERE vs\.visibility_state = 'PUBLICLY_VISIBLE';\s*\n\s*IF NOT FOUND OR visible_version IS NULL THEN\s*\n\s*RAISE EXCEPTION 'PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE' USING ERRCODE='P0002'/u);
+  assert.equal((body.match(/RAISE EXCEPTION 'PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE' USING ERRCODE='P0002'/gu) ?? []).length, 3,
     'invisible target, foreign reply target and foreign consumed post share ONE class');
   // REV-03: the reply target and every consumed post belong to the CURRENTLY VISIBLE
   // version, never merely to the same Experience.
@@ -289,7 +289,7 @@ test('0096 is registered in the toolchain, in the I-05B CI group, and in the dat
 test('the verifier proves immutability of everything a correction must not touch, the fingerprint byte for byte, and the races', () => {
   for (const needle of ['snapshotImmutables', 'SP01', 'SP02', 'SP03', 'SP04', 'SP05', 'DS01', 'DS02', 'DS03', 'DS04', 'DS05', 'DS06', 'DS07',
     'QR01', 'QR02', 'QR03', 'QR04', 'QR05', 'C01', 'C02', 'QANDEEL_CWV2_PUBLIC_QANDEEL_CONTEXT_V1', 'placementRevision=2',
-    'PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE', 'PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE', 'SAVEPOINT forward_safety', 'i05b96_probe_absence_v1',
+    'PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE', 'PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE', 'SAVEPOINT forward_safety', 'i05b96_probe_absence_v1',
     'publishCleared', 'restorePrerequisites',
     // REV-03: real V1 conversation, then a valid successor V2 becomes the visible truth
     // (verifier-only simulation): V1 rows are not served, replied to or consumed as

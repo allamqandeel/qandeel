@@ -193,8 +193,8 @@ for (const [name, detector, world] of PLANTED) {
 
 test('the delegated copy is recorded, verbatim, in the implementation record', () => {
   const record = read('docs/e2e/QANDEEL_W3_MEGA_U_UNDERSTANDING_CONTESTED_IMPLEMENTATION_RECORD_v1.md');
-  for (const word of ['عنك', 'About you', 'طريقة حديثنا', 'How we talk', 'لم يتكوّن لدى قنديل فهمٌ يعرضه بعد.', "ANDEEL hasn't formed an understanding to show yet.",
-    'الحديث مع قنديل عن هذا', 'Talk to ANDEEL about this', 'تعذّر نقل هذا إلى المحادثة.', 'إنهاء الحديث عن هذا']) {
+  for (const word of ['عنك', 'About you', 'طريقة حديثنا', 'How we talk', 'لم يتكوّن لدى قنديل فهمٌ يعرضه بعد.', "QANDEEL hasn't formed an understanding to show yet.",
+    'الحديث مع قنديل عن هذا', 'Talk to QANDEEL about this', 'تعذّر نقل هذا إلى المحادثة.', 'إنهاء الحديث عن هذا']) {
     assert.ok(record.includes(word), `the record does not carry: ${word}`);
   }
   assert.match(record, /TASK-APPROVED DELEGATED COPY/u);

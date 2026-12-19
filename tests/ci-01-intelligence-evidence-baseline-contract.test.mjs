@@ -74,7 +74,7 @@ test('the Conversational Personality record exists as a design-only record under
   assert.match(personality, /^# QANDEEL — Conversational Personality & Interaction Adaptation v1 \(design\)$/mu);
   assert.match(personality, /^\*\*Status:\*\* `[^`\n]*DESIGN ONLY[^`\n]*`/mu);
   assert.doesNotMatch(personality, /^\*\*Phase:\*\*/mu);
-  assert.match(personality, /ONE ANDEEL PERSONALITY — ADAPTIVE NATURAL EXPRESSION/u);
+  assert.match(personality, /ONE QANDEEL PERSONALITY — ADAPTIVE NATURAL EXPRESSION/u);
   assert.match(personality, /OPEN COPY until the Product Copy Gate/u, 'every conversational text is OPEN COPY');
   assert.match(personality, /not evidence that any LLM will reach the required quality/u,
     'design approval is not a quality claim (P9 / decision 5)');
@@ -269,7 +269,7 @@ test('C1-B: the committed results are shareable — no machine-local absolute pa
   const [, baselineSha] = baseline.match(/\*\*Baseline SHA:\*\* `main` `([0-9a-f]{40})`/u);
   const text = await read(`scripts/ci-01/results/${baselineSha}.json`);
   assert.doesNotMatch(text, /(?<![A-Za-z])[A-Za-z]:(?:\\\\|\/)|\/(?:Users|home|tmp|var\/folders)\//u, 'no drive-letter or home/temp path is published');
-  assert.deepEqual(JSON.parse(text).portability.placeholders, ['<ANDEEL_CI01_PG_BIN>', '<harness-temp-root>']);
+  assert.deepEqual(JSON.parse(text).portability.placeholders, ['<QANDEEL_CI01_PG_BIN>', '<harness-temp-root>']);
   const driver = await read('scripts/ci-01/intelligence-reality.ts');
   assert.match(driver, /writeFileSync\(resultsPath, shareable\)/u, 'the results file is written only through the redaction step');
 });

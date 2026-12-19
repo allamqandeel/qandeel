@@ -57,7 +57,7 @@ test('one v2: the same subprotocol, version and message sets on both sides, all 
     'never derives a position by continuing the pre-hold frame index', 'apps/api/src/voice/call/live-call.protocol-v2.ts',
     'apps/mobile/src/voice-call/live-call-protocol-v2.ts', '0203_s8b_07_live_call_clock_marks_v1.sql']) assert.ok(doc.includes(needle), `the document states ${needle}`);
   for (const path of ['apps/api/src/voice/call/live-call.protocol-v2.ts', 'apps/mobile/src/voice-call/live-call-protocol-v2.ts']) {
-    assert.match(read(path), /docs\/voice\/ANDEEL_LIVE_CALL_PROTOCOL_v2\.md/u, `${path} names its document`);
+    assert.match(read(path), /docs\/voice\/QANDEEL_LIVE_CALL_PROTOCOL_v2\.md/u, `${path} names its document`);
   }
 });
 

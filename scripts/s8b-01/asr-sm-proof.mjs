@@ -2,13 +2,13 @@
 // Operator-only; never imported by production code.
 //
 //   node scripts/s8b-01/asr-sm-proof.mjs --plan-check                the plan, the 12 sessions, the endpoints, the cut table
-//   node scripts/s8b-01/asr-sm-proof.mjs --live --confirm <runId>    ONE approved run, under spend-guard.cjs (ANDEEL_S8B_CHECK=asr-sm-proof)
+//   node scripts/s8b-01/asr-sm-proof.mjs --live --confirm <runId>    ONE approved run, under spend-guard.cjs (QANDEEL_S8B_CHECK=asr-sm-proof)
 //
-// Speechmatics Enhanced ar_en only, max_delay 0.7, Speechmatics' own end-of-utterance trigger off: ANDEEL's endpoint is
+// Speechmatics Enhanced ar_en only, max_delay 0.7, Speechmatics' own end-of-utterance trigger off: QANDEEL's endpoint is
 // a causal VAD on the audio as it is sent, which FINALIZES the text (ForceEndOfUtterance) after `finalizeSilenceMs` of
 // silence, at a thinking pause too. COMMITTING the turn is a separate, longer silence, decided by the Orchestrator and
 // computed here locally, so a fast final never cuts the user. 12 sessions on the Product Owner's existing recordings:
-// 6 OVERLAP (two clean lines, each mixed locally with ANDEEL's voice three ways) and 6 LATENCY (lines with pauses, a
+// 6 OVERLAP (two clean lines, each mixed locally with QANDEEL's voice three ways) and 6 LATENCY (lines with pauses, a
 // self-correction, hesitation and numbers). A synthetic mix is not a proof of the phone's echo canceller.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -26,7 +26,7 @@ const bytesSha256 = (p) => createHash('sha256').update(readFileSync(p)).digest('
 const nn = (n) => String(n).padStart(2, '0');
 
 /**
- * ANDEEL's endpoint stand-in: a causal energy VAD on 20 ms frames (it reads only audio already sent). Speech arms it
+ * QANDEEL's endpoint stand-in: a causal energy VAD on 20 ms frames (it reads only audio already sent). Speech arms it
  * after `minSpeechMs`; `silenceMs` of silence then gives an endpoint at that instant, and it re-arms on new speech.
  * Returns [{ atMs, speechEndMs }]: the decision instant and where the silence began.
  */
@@ -54,7 +54,7 @@ export function causalEndpoints(pcm, rate, { frameMs = 20, threshold = 300, minS
   return out;
 }
 
-/** Linear resampling (the ANDEEL file is 24 kHz; the recordings are 16 kHz). */
+/** Linear resampling (the QANDEEL file is 24 kHz; the recordings are 16 kHz). */
 export function resample(pcm, from, to) {
   if (from === to) return Int16Array.from(pcm);
   const n = Math.floor((pcm.length * to) / from);
@@ -75,20 +75,20 @@ export function activeRms(pcm, rate, threshold = 300) {
 }
 
 /**
- * The speech with ANDEEL's voice added `levelDb` relative to the speech's own level (speech RMS between its measured
- * onset and offset; ANDEEL's active RMS), from the first sample, until `untilMs` (then a 10 ms fade; null = to the end).
+ * The speech with QANDEEL's voice added `levelDb` relative to the speech's own level (speech RMS between its measured
+ * onset and offset; QANDEEL's active RMS), from the first sample, until `untilMs` (then a 10 ms fade; null = to the end).
  */
-export function mixOverlap(speech, rate, andeel, { levelDb, untilMs = null }) {
+export function mixOverlap(speech, rate, qandeel, { levelDb, untilMs = null }) {
   const b = speechBounds(speech, rate);
   const target = rmsOver(speech, Math.round((b.onsetMs * rate) / 1000), Math.round((b.offsetMs * rate) / 1000)) * 10 ** (levelDb / 20);
-  const gain = target / activeRms(andeel, rate);
+  const gain = target / activeRms(qandeel, rate);
   const stop = untilMs === null ? speech.length : Math.min(speech.length, Math.round((untilMs * rate) / 1000));
   const fade = Math.round(rate / 100);
   const out = new Int16Array(speech.length);
   let clipped = 0;
   for (let i = 0; i < speech.length; i += 1) {
     const g = i < stop ? 1 : i < stop + fade ? 1 - (i - stop) / fade : 0;
-    const v = speech[i] + (g > 0 ? (andeel[i] ?? 0) * gain * g : 0);
+    const v = speech[i] + (g > 0 ? (qandeel[i] ?? 0) * gain * g : 0);
     if (Math.abs(v) > 32767) clipped += 1;
     out[i] = Math.max(-32768, Math.min(32767, Math.round(v)));
   }
@@ -99,10 +99,10 @@ export function mixOverlap(speech, rate, andeel, { levelDb, untilMs = null }) {
 export function proofSessions(plan, corpusDir = join(REPO, 'artifacts', 'evals', 's8b-01', 'corpus')) {
   const lines = new Map(poLines(loadRecordingScript(HERE)).map((l) => [Number(l.n), l]));
   const wav = (n) => readAnyWav(readFileSync(join(corpusDir, 'PO', 'wav', `${nn(n)}.wav`)));
-  const q24 = readAnyWav(readFileSync(join(REPO, plan.inputs.andeelVoice.file)));
+  const q24 = readAnyWav(readFileSync(join(REPO, plan.inputs.qandeelVoice.file)));
   const out = [];
   // The endpoints are computed on what is sent (the audio and its tail silence) and, for an overlap mix, on the clean
-  // speech: on the phone the VAD runs after the echo canceller, so ANDEEL's own voice never arms it (§2, §4.4).
+  // speech: on the phone the VAD runs after the echo canceller, so QANDEEL's own voice never arms it (§2, §4.4).
   const endpointsOf = (vadPcm, rate) => {
     const padded = new Int16Array(vadPcm.length + Math.round((rate * plan.audio.tailSilenceMs) / 1000));
     padded.set(vadPcm);
@@ -213,7 +213,7 @@ export function proofVerdict(rows, plan) {
 }
 
 /**
- * Every structural rule of the plan (empty = valid). The pinned recordings and ANDEEL's voice file are compared byte for
+ * Every structural rule of the plan (empty = valid). The pinned recordings and QANDEEL's voice file are compared byte for
  * byte wherever the private corpus is present; with `requireInputs` (every --live launch) their absence is a refusal too.
  */
 export function checkProofPlan(plan, here = HERE, corpusDir = join(REPO, 'artifacts', 'evals', 's8b-01', 'corpus'), { requireInputs = false, repoDir = REPO } = {}) {
@@ -228,9 +228,9 @@ export function checkProofPlan(plan, here = HERE, corpusDir = join(REPO, 'artifa
   const c = arms[0]?.transcriptionConfig ?? {};
   if (arms.length !== 1 || c.model !== 'enhanced' || c.language !== 'ar_en') p.push('one arm only: Enhanced ar_en (Product Owner)');
   if (c.max_delay !== 0.7 || c.enable_partials !== true) p.push('max_delay 0.7 with partials (Product Owner)');
-  if (c.conversation_config?.end_of_utterance_silence_trigger !== 0) p.push("Speechmatics' own end-of-utterance trigger is off: ANDEEL's endpoint alone");
+  if (c.conversation_config?.end_of_utterance_silence_trigger !== 0) p.push("Speechmatics' own end-of-utterance trigger is off: QANDEEL's endpoint alone");
   const e = plan.endpoint ?? {};
-  if (e.authority !== 'ANDEEL_VAD_FORCE_END_OF_UTTERANCE' || !(e.finalizeSilenceMs > 0) || !(e.vad?.threshold > 0)) p.push('the VAD + ForceEndOfUtterance endpoint');
+  if (e.authority !== 'QANDEEL_VAD_FORCE_END_OF_UTTERANCE' || !(e.finalizeSilenceMs > 0) || !(e.vad?.threshold > 0)) p.push('the VAD + ForceEndOfUtterance endpoint');
   if (plan.scope?.preliminarySingleSpeaker !== true || plan.scope?.deviceAecProofDeferred !== true) p.push('single speaker, and the device echo-canceller proof deferred to the device phase');
   const sets = plan.sets ?? {};
   if (sets.overlap?.lines?.length * sets.overlap?.variants?.length !== 6 || sets.latency?.lines?.length !== 6) p.push('12 sessions: 6 overlap, 6 latency (Product Owner)');
@@ -242,8 +242,8 @@ export function checkProofPlan(plan, here = HERE, corpusDir = join(REPO, 'artifa
       const f = join(corpusDir, 'PO', 'wav', `${k}.wav`);
       if (!existsSync(f) || bytesSha256(f) !== h) p.push(`recording ${k} differs from the pinned WAV`);
     }
-    const q = join(repoDir, plan.inputs?.andeelVoice?.file ?? '');
-    if (!existsSync(q) || bytesSha256(q) !== plan.inputs.andeelVoice.sha256) p.push("QANDEEL's voice file differs from the pinned one");
+    const q = join(repoDir, plan.inputs?.qandeelVoice?.file ?? '');
+    if (!existsSync(q) || bytesSha256(q) !== plan.inputs.qandeelVoice.sha256) p.push("QANDEEL's voice file differs from the pinned one");
   }
   const used = [...(sets.overlap?.lines ?? []), ...(sets.latency?.lines ?? [])].map(nn);
   if (!used.every((k) => plan.inputs?.recordings?.[k])) p.push('every used recording is pinned');
@@ -272,8 +272,8 @@ function launchLive(plan, args) {
   console.log(`S8B-01 asr-sm-proof run ${approval.runId} at ${head} (cap USD ${plan.guard.costCapUsd}; ${plan.sessions} sessions; no retry).`);
   const child = spawnSync(process.execPath, ['--require', join(HERE, 'spend-guard.cjs'), join(HERE, 'asr-sm-proof-run.mjs'), runDir], {
     cwd: REPO, stdio: 'inherit',
-    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_CHECK: 'asr-sm-proof', ANDEEL_S8B_MODE: 'live',
-      ANDEEL_S8B_RUN_ID: approval.runId, ANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), ANDEEL_S8B_HEAD: head, SPEECHMATICS_API_KEY: key },
+    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_CHECK: 'asr-sm-proof', QANDEEL_S8B_MODE: 'live',
+      QANDEEL_S8B_RUN_ID: approval.runId, QANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), QANDEEL_S8B_HEAD: head, SPEECHMATICS_API_KEY: key },
   });
   console.log(`S8B-01 asr-sm-proof run directory: ${runDir}`);
   return child.status ?? 1;

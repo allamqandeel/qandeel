@@ -272,7 +272,7 @@ test('Privacy & Data: one destination, approved group names, exactly the PO-appr
   const copy = read(`${SETTINGS}/copy.ts`);
   const registry = readJson('docs/design/p4-residual/QANDEEL_P4-C3_RESIDUAL_VISUAL_COPY_PROOF/data/COPY_REGISTRY.json');
   const rows = Array.isArray(registry) ? registry : registry.rows ?? Object.values(registry).find(Array.isArray);
-  for (const key of ['gAndeel', 'gPrivacy']) {
+  for (const key of ['gQandeel', 'gPrivacy']) {
     const row = rows.find((r) => r.k === key);
     const [ar, en] = [rebrandHistoricalCopy(row.ar), rebrandHistoricalCopy(row.en)]; // ANDEEL brand migration (2026-12-19)
     assert.ok(copy.includes(`'${ar}'`) && copy.includes(`'${en}'`), `${key}, byte-for-byte`);

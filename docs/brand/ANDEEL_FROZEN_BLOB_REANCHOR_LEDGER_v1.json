@@ -1,144 +1,293 @@
 {
- "record": "ANDEEL FULL IDENTITY MIGRATION-01: frozen files whose pinning contracts were re-anchored (PO addendum C)",
- "entries": [
-  {
-   "path": "apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts",
-   "historicalPath": "apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts",
-   "historicalBlob": "7593ff28c64b0346c71aa1ec13f3c21eb3fbc2e7",
-   "blob": "2bee7a1553f9e4fa14b24de4e341fe55c95367fb",
-   "contracts": [
-    "database/tests/shared-standing-context-consent-commands-v1.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts",
-   "historicalPath": "apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts",
-   "historicalBlob": "de2633d269552959bfa6666243e15be9ef80ae1c",
-   "blob": "7de1d763e0fcd2eca09af244e410377b3a424fc2",
-   "contracts": [
-    "database/tests/shared-standing-context-consent-commands-v1.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/connected-worlds/kernel/principal.types.ts",
-   "historicalPath": "apps/api/src/connected-worlds/kernel/principal.types.ts",
-   "historicalBlob": "654633ad8b7181c5636d2dd4041bdeb6ec1d3892",
-   "blob": "415cf9513af64ad3ebbe346068b2f2524adccd57",
-   "contracts": [
-    "database/tests/shared-human-audience-snapshot-resolution-v1.test.mjs",
-    "database/tests/shared-pre-model-world-state-resolution-v1.test.mjs",
-    "tests/connected-worlds-i03-authority-closure-contract.test.mjs",
-    "tests/shared-delivery-authority-revalidation-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/connected-worlds/kernel/world.types.ts",
-   "historicalPath": "apps/api/src/connected-worlds/kernel/world.types.ts",
-   "historicalBlob": "597c0e8b736300c911fc542a38bf9c99e308c9cc",
-   "blob": "e6f728598107741c8872327676ece27285f7b9cc",
-   "contracts": [
-    "database/tests/shared-human-audience-snapshot-resolution-v1.test.mjs",
-    "database/tests/shared-pre-model-world-state-resolution-v1.test.mjs",
-    "tests/connected-worlds-i03-authority-closure-contract.test.mjs",
-    "tests/shared-delivery-authority-revalidation-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts",
-   "historicalPath": "apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts",
-   "historicalBlob": "6ddcaf4fcfdaa0c1c437cdad374a134e198b922e",
-   "blob": "97d95e6a49c3e1b5166e7ed9105111d59ba2437d",
-   "contracts": [
-    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
-    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/conversational-focus/conversation-focus-establishment.service.ts",
-   "historicalPath": "apps/api/src/conversational-focus/conversation-focus-establishment.service.ts",
-   "historicalBlob": "88455500c66585b8d40dd4077e185e669a398a89",
-   "blob": "e608fab4bf30e7d7d3f4214ca3f88828cc784328",
-   "contracts": [
-    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
-    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
-    "tests/thread-runtime-integration-readiness-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/observability/instrumentation.ts",
-   "historicalPath": "apps/api/src/observability/instrumentation.ts",
-   "historicalBlob": "b33772b2718e9661801f966c008c45864312ba5d",
-   "blob": "ac67c2b5d82b9f26e1db3179cc6de37acfbebb4a",
-   "contracts": [
-    "tests/prod-sec-01-api-baseline-security-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/thread-establishment/conversation-thread-establishment.service.ts",
-   "historicalPath": "apps/api/src/thread-establishment/conversation-thread-establishment.service.ts",
-   "historicalBlob": "105f5097dc10bcb8e717b2ac1db6aed6618c4015",
-   "blob": "bb509a74c524beb748754f2ae31b2ea70d123105",
-   "contracts": [
-    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
-    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts",
-   "historicalPath": "apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts",
-   "historicalBlob": "ba78fa69f4684b5819db1ffeed256c5bee99275d",
-   "blob": "cf97f3f2e7fbf0bb7ed60d884e569b9818696383",
-   "contracts": [
-    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/mobile/src/map/renderer/MapCanvas.tsx",
-   "historicalPath": "apps/mobile/src/map/renderer/MapCanvas.tsx",
-   "historicalBlob": "a82f761fa4eaede3db08c55f25ceb7da7cff595e",
-   "blob": "2fb3e02617776171afdc0c10f1ab2c0086007591",
-   "contracts": [
-    "tests/vport-02-temporal-orientation-p2-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/mobile/src/map/renderer/MapSurface.tsx",
-   "historicalPath": "apps/mobile/src/map/renderer/MapSurface.tsx",
-   "historicalBlob": "852ac1e21c4b3b192eaee97aaee10fba334ee59f",
-   "blob": "59a61bb375377c668e4668002ab2be2b4ce070a7",
-   "contracts": [
-    "tests/vport-02-temporal-orientation-p2-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "apps/mobile/src/temporal/live-head-sync.ts",
-   "historicalPath": "apps/mobile/src/temporal/live-head-sync.ts",
-   "historicalBlob": "77ec84982d9202c81152907ac6844af1d3e18883",
-   "blob": "98b3b64833dc82e72fb7e097c3493861cf6c5f9e",
-   "contracts": [
-    "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
-    "tests/historical-projection-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "packages/runtime/package.json",
-   "historicalPath": "packages/runtime/package.json",
-   "historicalBlob": "932b837629f23b5cb765eda196fb659418d07916",
-   "blob": "600f904aca716e4d70c3f14eb07d840f67254631",
-   "contracts": [
-    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
-    "tests/thread-runtime-integration-readiness-contract.test.mjs"
-   ]
-  },
-  {
-   "path": "packages/runtime/src/index.d.ts",
-   "historicalPath": "packages/runtime/src/index.d.ts",
-   "historicalBlob": "cc49d7a96acb3ace15f0ef1e9f357d6a5600804c",
-   "blob": "36560a44f33557edee8635e2782aa36077b1a550",
-   "contracts": [
-    "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
-    "tests/thread-runtime-integration-readiness-contract.test.mjs"
-   ]
-  }
- ]
+  "record": "ANDEEL FULL IDENTITY MIGRATION-01: frozen files whose pinning contracts were re-anchored (PO addendum C)",
+  "entries": [
+    {
+      "path": "apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts",
+      "historicalPath": "apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts",
+      "historicalBlob": "7593ff28c64b0346c71aa1ec13f3c21eb3fbc2e7",
+      "blob": "2bee7a1553f9e4fa14b24de4e341fe55c95367fb",
+      "contracts": [
+        "database/tests/shared-standing-context-consent-commands-v1.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts",
+      "historicalPath": "apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts",
+      "historicalBlob": "de2633d269552959bfa6666243e15be9ef80ae1c",
+      "blob": "7de1d763e0fcd2eca09af244e410377b3a424fc2",
+      "contracts": [
+        "database/tests/shared-standing-context-consent-commands-v1.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/connected-worlds/kernel/principal.types.ts",
+      "historicalPath": "apps/api/src/connected-worlds/kernel/principal.types.ts",
+      "historicalBlob": "654633ad8b7181c5636d2dd4041bdeb6ec1d3892",
+      "blob": "415cf9513af64ad3ebbe346068b2f2524adccd57",
+      "contracts": [
+        "database/tests/shared-human-audience-snapshot-resolution-v1.test.mjs",
+        "database/tests/shared-pre-model-world-state-resolution-v1.test.mjs",
+        "tests/connected-worlds-i03-authority-closure-contract.test.mjs",
+        "tests/shared-delivery-authority-revalidation-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/connected-worlds/kernel/world.types.ts",
+      "historicalPath": "apps/api/src/connected-worlds/kernel/world.types.ts",
+      "historicalBlob": "597c0e8b736300c911fc542a38bf9c99e308c9cc",
+      "blob": "e6f728598107741c8872327676ece27285f7b9cc",
+      "contracts": [
+        "database/tests/shared-human-audience-snapshot-resolution-v1.test.mjs",
+        "database/tests/shared-pre-model-world-state-resolution-v1.test.mjs",
+        "tests/connected-worlds-i03-authority-closure-contract.test.mjs",
+        "tests/shared-delivery-authority-revalidation-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts",
+      "historicalPath": "apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts",
+      "historicalBlob": "6ddcaf4fcfdaa0c1c437cdad374a134e198b922e",
+      "blob": "97d95e6a49c3e1b5166e7ed9105111d59ba2437d",
+      "contracts": [
+        "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+        "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/conversational-focus/conversation-focus-establishment.service.ts",
+      "historicalPath": "apps/api/src/conversational-focus/conversation-focus-establishment.service.ts",
+      "historicalBlob": "88455500c66585b8d40dd4077e185e669a398a89",
+      "blob": "e608fab4bf30e7d7d3f4214ca3f88828cc784328",
+      "contracts": [
+        "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+        "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
+        "tests/thread-runtime-integration-readiness-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/observability/instrumentation.ts",
+      "historicalPath": "apps/api/src/observability/instrumentation.ts",
+      "historicalBlob": "b33772b2718e9661801f966c008c45864312ba5d",
+      "blob": "ac67c2b5d82b9f26e1db3179cc6de37acfbebb4a",
+      "contracts": [
+        "tests/prod-sec-01-api-baseline-security-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/thread-establishment/conversation-thread-establishment.service.ts",
+      "historicalPath": "apps/api/src/thread-establishment/conversation-thread-establishment.service.ts",
+      "historicalBlob": "105f5097dc10bcb8e717b2ac1db6aed6618c4015",
+      "blob": "bb509a74c524beb748754f2ae31b2ea70d123105",
+      "contracts": [
+        "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+        "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts",
+      "historicalPath": "apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts",
+      "historicalBlob": "ba78fa69f4684b5819db1ffeed256c5bee99275d",
+      "blob": "cf97f3f2e7fbf0bb7ed60d884e569b9818696383",
+      "contracts": [
+        "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/mobile/src/map/renderer/MapCanvas.tsx",
+      "historicalPath": "apps/mobile/src/map/renderer/MapCanvas.tsx",
+      "historicalBlob": "a82f761fa4eaede3db08c55f25ceb7da7cff595e",
+      "blob": "2fb3e02617776171afdc0c10f1ab2c0086007591",
+      "contracts": [
+        "tests/vport-02-temporal-orientation-p2-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/mobile/src/map/renderer/MapSurface.tsx",
+      "historicalPath": "apps/mobile/src/map/renderer/MapSurface.tsx",
+      "historicalBlob": "852ac1e21c4b3b192eaee97aaee10fba334ee59f",
+      "blob": "59a61bb375377c668e4668002ab2be2b4ce070a7",
+      "contracts": [
+        "tests/vport-02-temporal-orientation-p2-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/mobile/src/temporal/live-head-sync.ts",
+      "historicalPath": "apps/mobile/src/temporal/live-head-sync.ts",
+      "historicalBlob": "77ec84982d9202c81152907ac6844af1d3e18883",
+      "blob": "98b3b64833dc82e72fb7e097c3493861cf6c5f9e",
+      "contracts": [
+        "tests/effective-live-focus-final-semantic-chain-cutover-contract.test.mjs",
+        "tests/historical-projection-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "packages/runtime/package.json",
+      "historicalPath": "packages/runtime/package.json",
+      "historicalBlob": "932b837629f23b5cb765eda196fb659418d07916",
+      "blob": "600f904aca716e4d70c3f14eb07d840f67254631",
+      "contracts": [
+        "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
+        "tests/thread-runtime-integration-readiness-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "packages/runtime/src/index.d.ts",
+      "historicalPath": "packages/runtime/src/index.d.ts",
+      "historicalBlob": "cc49d7a96acb3ace15f0ef1e9f357d6a5600804c",
+      "blob": "36560a44f33557edee8635e2782aa36077b1a550",
+      "contracts": [
+        "tests/thread-lifecycle-cross-session-continuity-contract.test.mjs",
+        "tests/thread-runtime-integration-readiness-contract.test.mjs"
+      ]
+    }
+  ],
+  "contentSha256": [
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/living-analysis/LivingAnalysisSurface.tsx",
+      "after": "apps/mobile/src/living-analysis/LivingAnalysisSurface.tsx",
+      "from": "7f697ab75a8bffba0072875095282864432a95c69e7907941056bb276bf6705e",
+      "to": "d9027f7c6ae3f99d9795f512cf6ded2d6df164f6cc46e6071d26df07ecb1a3e5"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/map/renderer/MapSurface.tsx",
+      "after": "apps/mobile/src/map/renderer/MapSurface.tsx",
+      "from": "fb623eea019299f6756ab0a3e192e9f035f1e757b58884101d319511f274adea",
+      "to": "80f43042d3d06066084d5fb9fbe2623222c7ce2be1fffb2d5448148a4c5aff62"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/map/projection/map-scene.ts",
+      "after": "apps/mobile/src/map/projection/map-scene.ts",
+      "from": "8ef371bdcbaacde1456e98ed58592ab71c3521fe835a097e5b418fd66e67211e",
+      "to": "786ebb669163840421450f388bce887cbc9212389d517fb41d43abb7d0867061"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/map/inspection/map-actions.ts",
+      "after": "apps/mobile/src/map/inspection/map-actions.ts",
+      "from": "d2291a0399ab7389b014dc9daed32e59996311c1f01a52e7b1ba573451814957",
+      "to": "e740b74bbc239024858c6c5bfcbf7365c332f9d49e1f6b8e8fbc67c916f2cd2f"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/map/inspection/entitlement.ts",
+      "after": "apps/mobile/src/map/inspection/entitlement.ts",
+      "from": "3c916840363d088ebe34cf12d501dc5717d25adfb261c3b493a72e165fb0f243",
+      "to": "797a1d7eb934b93c0671a6cd4c1648089840a8662ed61814d5f265b189fc25c1"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/integration/composition/LivingAnalysisMap.tsx",
+      "after": "apps/mobile/src/integration/composition/LivingAnalysisMap.tsx",
+      "from": "d2d89080363edf38f5030badcf1c750e18f1a53977de908d5abdff0fd1c0524e",
+      "to": "9c5fcbf91b5719d0f80db03dc849f80e11d67e2cb04c8da862a529d8118c34ab"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/projection/historical-projection-wire.ts",
+      "after": "apps/mobile/src/projection/historical-projection-wire.ts",
+      "from": "f50806ffc363027a1912bd613efea90b87e27d36129a8c53fede1a850096a8c0",
+      "to": "71af37d640e439b0cb0b5d5b6119e47304d8f3cbb52cbd5050cca40dc6d8c0d1"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "packages/runtime/src/historical-projection.d.ts",
+      "after": "packages/runtime/src/historical-projection.d.ts",
+      "from": "f9c04a8acca16d1333b976bef1ac68147e7e3d055a8610b2a9e471f6369242c0",
+      "to": "00f8c0d650155e2020e47c110c50b8ccb6022676fd7cbd032da531954170ec95"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/api/src/replay/replay.service.ts",
+      "after": "apps/api/src/replay/replay.service.ts",
+      "from": "6ec7c69a9aa4f85e55e2fa898a5538d84412e8e0bf0bb38a749c687f936c3d39",
+      "to": "0a92ed486eacfd94974c716ff6ef8273c2542445c3dce6f4b1c8f7fc38d5096b"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/api/src/replay/replay.types.ts",
+      "after": "apps/api/src/replay/replay.types.ts",
+      "from": "a9c4c8e11a337cf2b85c285082aee99ec89cf336a3929246452e0c9e5ff75a54",
+      "to": "f0e72b7dce9e84d9a33a2ec33e07f3f7e3779347ce6830955ab393685deb376a"
+    },
+    {
+      "contract": "tests/s7-03-replay-composite-visual-proof-contract.test.mjs",
+      "before": "apps/mobile/src/runtime-entry/replay-api.ts",
+      "after": "apps/mobile/src/runtime-entry/replay-api.ts",
+      "from": "f389487656945c97913ec011f7aca26b84623bbb024f98dd9dde784b52f188de",
+      "to": "1e5c5aeddbb55481170155506fcdf8e481a3bf76b31bd1f72d833838d344f1ef"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/api/src/replay/replay.service.ts",
+      "after": "apps/api/src/replay/replay.service.ts",
+      "from": "6ec7c69a9aa4f85e55e2fa898a5538d84412e8e0bf0bb38a749c687f936c3d39",
+      "to": "0a92ed486eacfd94974c716ff6ef8273c2542445c3dce6f4b1c8f7fc38d5096b"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/api/src/replay/replay.types.ts",
+      "after": "apps/api/src/replay/replay.types.ts",
+      "from": "a9c4c8e11a337cf2b85c285082aee99ec89cf336a3929246452e0c9e5ff75a54",
+      "to": "f0e72b7dce9e84d9a33a2ec33e07f3f7e3779347ce6830955ab393685deb376a"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/mobile/src/replay-composite/projection-adapter.ts",
+      "after": "apps/mobile/src/replay-composite/projection-adapter.ts",
+      "from": "79d495a1e881e389ad28d0a6c91ce9aa850ce4576e749d72ba0f5e62d8d64423",
+      "to": "b3b3595f12fc559c15dc51e28e6db69875d7cbe2219cb940279942b5796b645c"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/mobile/src/runtime-entry/replay-history-api.ts",
+      "after": "apps/mobile/src/runtime-entry/replay-history-api.ts",
+      "from": "45288f6b17be20bbce4424d62da30d9bc2129e2153dff38d1ca0f70140423bd4",
+      "to": "68a6748dce7e1a72f6381c282837c899d2c77539a2fc42e3914100c84e56bd13"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/mobile/src/projection/historical-projection-wire.ts",
+      "after": "apps/mobile/src/projection/historical-projection-wire.ts",
+      "from": "f50806ffc363027a1912bd613efea90b87e27d36129a8c53fede1a850096a8c0",
+      "to": "71af37d640e439b0cb0b5d5b6119e47304d8f3cbb52cbd5050cca40dc6d8c0d1"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/mobile/src/living-analysis/LivingAnalysisSurface.tsx",
+      "after": "apps/mobile/src/living-analysis/LivingAnalysisSurface.tsx",
+      "from": "7f697ab75a8bffba0072875095282864432a95c69e7907941056bb276bf6705e",
+      "to": "d9027f7c6ae3f99d9795f512cf6ded2d6df164f6cc46e6071d26df07ecb1a3e5"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/mobile/src/map/renderer/MapSurface.tsx",
+      "after": "apps/mobile/src/map/renderer/MapSurface.tsx",
+      "from": "fb623eea019299f6756ab0a3e192e9f035f1e757b58884101d319511f274adea",
+      "to": "80f43042d3d06066084d5fb9fbe2623222c7ce2be1fffb2d5448148a4c5aff62"
+    },
+    {
+      "contract": "tests/s7-04-replay-player-navigation-contract.test.mjs",
+      "before": "apps/mobile/src/integration/composition/LivingAnalysisMap.tsx",
+      "after": "apps/mobile/src/integration/composition/LivingAnalysisMap.tsx",
+      "from": "d2d89080363edf38f5030badcf1c750e18f1a53977de908d5abdff0fd1c0524e",
+      "to": "9c5fcbf91b5719d0f80db03dc849f80e11d67e2cb04c8da862a529d8118c34ab"
+    },
+    {
+      "contract": "tests/s7-05-replay-final-integration-contract.test.mjs",
+      "before": "packages/runtime/src/historical-projection.d.ts",
+      "after": "packages/runtime/src/historical-projection.d.ts",
+      "from": "f9c04a8acca16d1333b976bef1ac68147e7e3d055a8610b2a9e471f6369242c0",
+      "to": "00f8c0d650155e2020e47c110c50b8ccb6022676fd7cbd032da531954170ec95"
+    },
+    {
+      "contract": "tests/s7-05-replay-final-integration-contract.test.mjs",
+      "before": "apps/mobile/src/projection/historical-projection-wire.ts",
+      "after": "apps/mobile/src/projection/historical-projection-wire.ts",
+      "from": "f50806ffc363027a1912bd613efea90b87e27d36129a8c53fede1a850096a8c0",
+      "to": "71af37d640e439b0cb0b5d5b6119e47304d8f3cbb52cbd5050cca40dc6d8c0d1"
+    }
+  ]
 }

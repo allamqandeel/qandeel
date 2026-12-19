@@ -111,7 +111,7 @@ async function verifyCatalog() {
   }
   const response = await rt.functionPosture(RESPONSE);
   assert.ok(!response.prosrc.includes('auth.uid()'), 'Public ANDEEL derives no human');
-  for (const needle of ['resolve_public_visibility_state_v1', 'PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE', 'QANDEEL_CWV2_PUBLIC_QANDEEL_CONTEXT_V1']) {
+  for (const needle of ['resolve_public_visibility_state_v1', 'PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE', 'QANDEEL_CWV2_PUBLIC_QANDEEL_CONTEXT_V1']) {
     assert.ok(response.prosrc.includes(needle), `Public QANDEEL: ${needle}`);
   }
   for (const forbidden of ['shared_world', 'conversation_unit', 'public_experience_controllers', 'publication_manifest_approvals']) {
@@ -345,7 +345,7 @@ async function verifyAndeel(f, x, posts, placements) {
   assert.equal(recorded.context_fingerprint, expected,
     'QR01 the fingerprint is exactly the hash of the Experience, version, manifest, current placement revision, reply target and consumed posts');
   const [stored] = await rows(`SELECT * FROM ${T.RESPONSES} WHERE id = $1`, [r1]);
-  assert.equal(stored.producer_kind, 'PUBLIC_ANDEEL');
+  assert.equal(stored.producer_kind, 'PUBLIC_QANDEEL');
   assert.equal(stored.in_reply_to_post_id, posts.post1);
   const served = await rt.resolveResponses(f.experience, f.reader);
   assert.equal(served.length, 1);
@@ -357,10 +357,10 @@ async function verifyAndeel(f, x, posts, placements) {
   assert.deepEqual(await rt.resolveResponses(f.experience, null), [], 'signed-out reads nothing');
 
   // QR02 invisible / nonexistent / foreign targets: ONE class.
-  const onDraft = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), x.draft, null, 'x', NONE), ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
-  const onNothing = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), randomUUID(), null, 'x', NONE), ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
-  const badReply = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, randomUUID(), 'x', NONE), ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
-  const badConsumed = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'x', [posts.post1, randomUUID()]), ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+  const onDraft = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), x.draft, null, 'x', NONE), ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
+  const onNothing = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), randomUUID(), null, 'x', NONE), ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
+  const badReply = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, randomUUID(), 'x', NONE), ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
+  const badConsumed = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'x', [posts.post1, randomUUID()]), ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
   assert.equal(onDraft.message, onNothing.message, 'QR02 DRAFT and nonexistent are indistinguishable');
   assert.equal(badReply.message, onNothing.message);
   assert.equal(badConsumed.message, onNothing.message);
@@ -420,11 +420,11 @@ async function verifySuccessorVersion(f, posts, responses) {
     assert.equal(crossReply.message, noParent.message, 'DS07 a superseded-version parent is the same bounded class as a nonexistent one');
     await actAs(null);
     const crossReplyQ = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, posts.post1, 'across versions', NONE),
-      ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+      ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
     const crossConsumeQ = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'across versions', [posts.post2]),
-      ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+      ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
     const noTargetQ = await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, randomUUID(), 'to nothing', NONE),
-      ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+      ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
     assert.equal(crossReplyQ.message, noTargetQ.message, 'QR05 a superseded-version reply target is the same bounded class as a nonexistent one');
     assert.equal(crossConsumeQ.message, noTargetQ.message, 'QR05 and so is a superseded-version consumed post');
     // Anti-vacuity: V2 conversation through the real writers IS served, bound to V2 and M2.

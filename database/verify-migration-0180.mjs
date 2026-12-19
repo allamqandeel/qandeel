@@ -449,7 +449,7 @@ async function verifySource(f) {
   const [{ x }] = await rows('SELECT personal_data_private.build_personal_export_v1($1) x', [f.mohamed]);
   const exportedC = x.publicTopicDrafts.find((d) => d.title === f.titleC);
   assert.deepEqual(exportedC.source, { kind: 'conversation', conversationStartedAt: exportedC.source.conversationStartedAt, firstPosition: 1,
-    lastPosition: c.last, includesAndeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: emphasized },
+    lastPosition: c.last, includesQandeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: emphasized },
   'S08 Export My Data prints the source as a REFERENCE');
   assert.ok(exportedC.source.conversationStartedAt, 'S08 named by when the conversation started');
   assert.deepEqual(x.publicTopicDrafts.find((d) => d.title === f.titleU).source, { kind: 'qandeel understanding', understandingVersion: f.shown.version });

@@ -32,7 +32,7 @@ export class ConfidenceRepository {
     const exactPairs = targets.map(({ id, version }) => `and(target_id.eq.${id},target_version.eq.${version})`).join(',');
     const query = new URLSearchParams({
       select: FIELDS, user_id: `eq.${userId}`, target_type: 'eq.HYPOTHESIS',
-      provenance: 'eq.ANDEEL_CONFIDENCE_RUNTIME', or: `(${exactPairs})`,
+      provenance: 'eq.QANDEEL_CONFIDENCE_RUNTIME', or: `(${exactPairs})`,
       order: 'created_at.desc,id.asc', limit: String(MAX_BULK_CONFIDENCE_ROWS),
     });
     return this.dataApi.request<ConfidenceEvaluationRecord[]>(token, `confidence_evaluations?${query}`);

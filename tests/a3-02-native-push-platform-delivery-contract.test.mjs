@@ -147,7 +147,7 @@ test('8 — the Lock Screen words are the approved registry bytes; L0 is one sen
     return `{ ar: '${row.ar}', en: '${row.en}' }`;
   };
   assert.ok(projection.includes(`l0: ${pair('p3.l0')}`));
-  const generic = { QANDEEL: 'p3.generic.andeel', SHARED: 'p3.generic.shared', PUBLIC: 'p3.generic.public', DISCOVERY: 'p3.generic.discovery', INTRODUCTIONS: 'p3.generic.intro', REMINDERS: 'p3.generic.reminder', ACCOUNT: 'p3.generic.system', SECURITY: 'p3.generic.security' };
+  const generic = { QANDEEL: 'p3.generic.qandeel', SHARED: 'p3.generic.shared', PUBLIC: 'p3.generic.public', DISCOVERY: 'p3.generic.discovery', INTRODUCTIONS: 'p3.generic.intro', REMINDERS: 'p3.generic.reminder', ACCOUNT: 'p3.generic.system', SECURITY: 'p3.generic.security' };
   for (const [subject, key] of Object.entries(generic)) assert.ok(projection.includes(`${subject}: ${pair(key)}`), `${subject} ← ${key}`);
   for (const [subject, key] of [['REMINDERS', 'p3.ctxTitle.reminder'], ['ACCOUNT', 'p3.ctxTitle.system'], ['SECURITY', 'p3.ctxTitle.security']]) {
     assert.ok(projection.includes(`${subject}: ${pair(key)}`), `title ${subject} ← ${key}`);

@@ -348,7 +348,7 @@ async function verifyContinuingEligibility(f, seam) {
   await rejected(() => rt.post(randomUUID(), randomUUID(), f.experience, null, 'a post after the withdrawal'),
     ['P0002'], /PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE/u);
   await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a response after it', NONE),
-    ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+    ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
   assert.equal((await rt.recomputeVitality(f.experience))[0].outcome, 'NOT_PUBLICLY_VISIBLE',
     'CE12 a vitality recompute writes nothing');
   assert.equal((await rt.rebuildProjection(f.experience))[0].outcome, 'PROJECTION_CLEARED',
@@ -860,7 +860,7 @@ async function verifyConcurrency(c, seam) {
     await q('BEGIN');
     try {
       await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), exB.experience, null, 'a response after the loss', NONE),
-        ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+        ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
       await rejected(() => rt.post(randomUUID(), randomUUID(), exB.experience, null, 'a post after the loss'),
         ['P0002'], /PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE/u);
     } finally { await q('ROLLBACK'); }

@@ -288,7 +288,7 @@ describe('S8B-02 CP2 — reads, deletion and export', () => {
     expect(manifest.files).toEqual([expect.objectContaining({ fileName, mimeType: 'audio/mp4', recordingKind: 'VOICE_NOTE', bytes: 10, originalAudio: true })]);
     expect(JSON.stringify(manifest)).not.toMatch(new RegExp(`voice-note/|${RECORDING}`, 'u'));
     expect(VOICE_EXPORT_FILE_NAME.test(fileName)).toBe(true);
-    expect(VOICE_EXPORT_FILE_NAME.test('andeel-voice-call-20261030T100000123456Z-2-andeel-000012.ogg')).toBe(true);
+    expect(VOICE_EXPORT_FILE_NAME.test('qandeel-voice-call-20261030T100000123456Z-2-qandeel-000012.ogg')).toBe(true);
     expect(VOICE_EXPORT_FILE_NAME.test('../voice-note.m4a')).toBe(false);
     await h.store.putStream(NOTE_KEY, 'audio/mp4', Readable.from([Buffer.from('0123456789')]), 10, new AbortController().signal);
     expect((await h.service.openExportFile(USER, fileName, new AbortController().signal)).status).toBe(200);

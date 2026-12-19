@@ -231,7 +231,7 @@ async function verifyCatalog() {
   // thirteen (0176's own verifier pins the full list).
   // RE-ANCHORED by S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): migration 0181 adds PUBLIC_SEMANTIC_INTERPRETATION,
   // so fourteen (0181's own verifier pins the full list).
-  // RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_ANDEEL_REPLY, so fifteen
+  // RE-ANCHORED by S8A-05 CP4 (2026-10-27, Controlled Amendment A-5): migration 0182 adds exactly PUBLIC_QANDEEL_REPLY, so fifteen
   // (0182's own verifier pins the full list).
   // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): 0184 adds exactly the four voice families (0184's own verifier pins the full list), so nineteen.
   const { voice } = await one(VOICE_COST_PROBE);

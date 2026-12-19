@@ -62,7 +62,7 @@ test('ONE personality: the world-neutral core is derived from the approved core 
   // RE-ANCHORED by S8A-02 Round 2 (2026-10-21; the Round 2 Copy Gate): core v3 is a third core block, derived the same way.
   const v3 = coreBlock('QANDEEL_PERSONALITY_CORE_V3');
   const outside = policy.replace(v1, '').replace(v2, '').replace(v3, '');
-  for (const opening of ['Speak naturally as ANDEEL', 'Be concise by default', 'Listen first.', 'Show care through accurate attention',
+  for (const opening of ['Speak naturally as QANDEEL', 'Be concise by default', 'Listen first.', 'Show care through accurate attention',
     'Light humour may arise naturally', 'When genuine evidence supports', 'Keep suggestions proportionate']) {
     assert.equal(count(v1, opening), 1, `exactly one literal of the v1 paragraph opening "${opening}" exists in core v1`);
     assert.equal(count(outside, opening), 0, `no copy of "${opening}" outside the cores`);
@@ -156,7 +156,7 @@ test('BLOCK still returns before the assembler and the ONE provider call in both
 });
 
 test('authority before code: the standalone amendment, registered; CW2-03 / 04 / 08 unchanged', async () => {
-  assert.ok(amendment.startsWith('# ANDEEL — Connected Worlds v2\n## ACE-SP-01 — Shared / Public ANDEEL Personality Core — Controlled Amendment v1.0\n'));
+  assert.ok(amendment.startsWith('# QANDEEL — Connected Worlds v2\n## ACE-SP-01 — Shared / Public QANDEEL Personality Core — Controlled Amendment v1.0\n'));
   assert.match(amendment, /^\*\*Status:\*\* `CANONICAL CONTROLLED AMENDMENT — EFFECTIVE \/ FROZEN ON MERGE`/mu);
   assert.ok(amendment.trimEnd().endsWith('> **ACE-SP-01 — SHARED / PUBLIC PERSONALITY CORE CONTROLLED AMENDMENT — EFFECTIVE / FROZEN ON MERGE**'));
   // Markdown wraps long quotations across lines; a wrap renders as one space, so compare whitespace-normalized text.

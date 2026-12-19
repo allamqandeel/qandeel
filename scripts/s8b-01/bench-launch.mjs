@@ -58,7 +58,7 @@ function launchLive(plan, args) {
   const dirty = spawnSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: REPO, encoding: 'utf8' });
   if (dirty.status !== 0 || dirty.stdout.trim()) return refuse('the tracked tree is not clean (the code under test must be exactly a commit)');
   const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).stdout.trim();
-  const deepseekFile = join(homedir(), '.andeel', 'deepseek-api-key.txt');
+  const deepseekFile = join(homedir(), '.qandeel', 'deepseek-api-key.txt');
   const deepseek = existsSync(deepseekFile) ? readFileSync(deepseekFile, 'ascii').trim() : '';
   // The Gemini key is a Windows user variable set by the Product Owner; read it into memory only.
   let gemini = process.env.GEMINI_API_KEY ?? '';
@@ -72,8 +72,8 @@ function launchLive(plan, args) {
   console.log(`S8B-01 CP2 live run ${approval.runId} at ${head} (cap USD ${plan.guard.costCapUsd}; one run; no retry).`);
   const child = spawnSync(process.execPath, ['--require', join(HERE, 'spend-guard.cjs'), join(HERE, 'cp2-run.mjs'), runDir], {
     cwd: REPO, stdio: 'inherit',
-    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_MODE: 'live', ANDEEL_S8B_RUN_ID: approval.runId,
-      ANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), ANDEEL_S8B_HEAD: head, GEMINI_API_KEY: gemini, DEEPSEEK_API_KEY: deepseek },
+    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_MODE: 'live', QANDEEL_S8B_RUN_ID: approval.runId,
+      QANDEEL_S8B_STATE_FILE: join(runDir, 'spend-state.json'), QANDEEL_S8B_HEAD: head, GEMINI_API_KEY: gemini, DEEPSEEK_API_KEY: deepseek },
   });
   console.log(`S8B-01 CP2 run directory: ${runDir}`);
   return child.status ?? 1;
@@ -99,7 +99,7 @@ if (isMain) {
   }
   const out = join(REPO, 'artifacts', 'evals', 's8b-01', mode === '--simulate' ? 'simulated' : 'live', 'report.json');
   const child = spawnSync(process.execPath, ['--require', join(HERE, 'spend-guard.cjs'), join(HERE, 'bench-run.mjs'), out], {
-    cwd: REPO, stdio: 'inherit', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ANDEEL_S8B_MODE: mode.slice(2) },
+    cwd: REPO, stdio: 'inherit', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, QANDEEL_S8B_MODE: mode.slice(2) },
   });
   if (child.status === 0) console.log(`S8B-01 report: ${out}`);
   process.exit(child.status ?? 1);

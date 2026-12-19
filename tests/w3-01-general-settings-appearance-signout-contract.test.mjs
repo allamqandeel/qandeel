@@ -117,7 +117,7 @@ test('exactly the functional groups that exist (W3-01’s two, W3-02’s Account
   const registry = readJson('docs/design/p4-residual/QANDEEL_P4-C3_RESIDUAL_VISUAL_COPY_PROOF/data/COPY_REGISTRY.json');
   const rows = Array.isArray(registry) ? registry : registry.rows ?? Object.values(registry).find(Array.isArray);
   const byKey = new Map(rows.map((row) => [row.k, { ...row, ar: rebrandHistoricalCopy(row.ar), en: rebrandHistoricalCopy(row.en) }])) /* ANDEEL brand migration: the historical registry, re-anchored */;
-  for (const key of ['gAccount', 'gSecurity', 'gAndeel', 'gAppearance', 'gPrivacy', 'gSupport']) {
+  for (const key of ['gAccount', 'gSecurity', 'gQandeel', 'gAppearance', 'gPrivacy', 'gSupport']) {
     assert.ok(copy.includes(`'${byKey.get(key).ar}'`) && copy.includes(`'${byKey.get(key).en}'`), `${key} is the approved text`);
   }
   const others = ['gPlan'].flatMap((key) => [byKey.get(key).ar, byKey.get(key).en]);

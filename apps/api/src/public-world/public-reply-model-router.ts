@@ -3,7 +3,7 @@
 //   NODE_ENV=test   the Model Router's own deterministic test seam;
 //   otherwise       the selected brain (CROSS-TOPIC-KNOWLEDGE-LINKS-01, 2026-12-04: MODEL_PROVIDER names OPENAI, GPT-6 Luna,
 //                   or DEEPSEEK; no default, no fallback) through its ONE router, behind its SYNTHETIC_ONLY qualification
-//                   gate, and through the ONE AI-COST-01 accounting boundary under its own feature family PUBLIC_ANDEEL_REPLY
+//                   gate, and through the ONE AI-COST-01 accounting boundary under its own feature family PUBLIC_QANDEEL_REPLY
 //                   (migration 0182), paid by the human who invoked @qandeel (the generator's attribution scope). It is built
 //                   on the first attempt, so the API starts without a credential; where the brain may not run (a production
 //                   process, an undeclared mode, no key, no selection) every attempt is refused before any request, and the

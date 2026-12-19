@@ -111,7 +111,7 @@ export function playbackStalls(arrivals, bufferMs) {
 
 // ── adapters ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 function guardOrThrow() {
-  const g = globalThis.__ANDEEL_S8B_01_GUARD__;
+  const g = globalThis.__QANDEEL_S8B_01_GUARD__;
   if (!g || g.mode !== 'live') throw new Error('S8B_01_CP2: the live adapters run only under the live guard');
   return g;
 }

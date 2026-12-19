@@ -42,7 +42,7 @@ export const AI_FEATURE_FAMILIES = [
   // S8A-05 CP3 (migration 0181): the Public semantic interpretation, paid by the publisher who asked.
   'PUBLIC_SEMANTIC_INTERPRETATION',
   // S8A-05 CP4 (migration 0182): the Public ANDEEL reply, paid by the human who invoked @qandeel.
-  'PUBLIC_ANDEEL_REPLY',
+  'PUBLIC_QANDEEL_REPLY',
   // INTEL-LIVE-01 CP1 (migration 0204): the live call's in-speech attention evaluations, paid by the person speaking.
   'LIVE_ATTENTION_EVALUATION',
 ] as const;

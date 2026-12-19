@@ -180,11 +180,11 @@ async function verifyBehaviour(report) {
       const [{ started }] = await rows('SELECT started_at::text AS started FROM voice_private.recordings WHERE id = $1', [call.id]);
       const callStamp = await stampOf(started);
       assert.deepEqual(listed.filter((r) => r.recording_id === call.id).map((r) => r.file_name),
-        [`andeel-voice-call-${callStamp}-andeel-000000.ogg`, `andeel-voice-call-${callStamp}-user-000000.ogg`, `andeel-voice-call-${callStamp}-user-000001.ogg`],
+        [`qandeel-voice-call-${callStamp}-qandeel-000000.ogg`, `qandeel-voice-call-${callStamp}-user-000000.ogg`, `qandeel-voice-call-${callStamp}-user-000001.ogg`],
         `L1 the call file names: anchor instant, track and six-digit index (${JSON.stringify(listed.filter((r) => r.recording_id === call.id).map((r) => r.file_name))} vs ${callStamp})`);
       const twinStamp = await stampOf(at);
       assert.deepEqual(twins.map((t) => listed.find((r) => r.recording_id === t.id).file_name),
-        [`andeel-voice-note-${twinStamp}.m4a`, `andeel-voice-note-${twinStamp}-2.m4a`], 'L1 two notes at one instant are told apart');
+        [`qandeel-voice-note-${twinStamp}.m4a`, `qandeel-voice-note-${twinStamp}-2.m4a`], 'L1 two notes at one instant are told apart');
       assert.equal(new Set(listed.map((r) => r.file_name)).size, listed.length, 'L1 every file name is unique');
       assert.deepEqual((await list(b)).map((r) => r.recording_id).includes(stored.id), false, 'L1 another human lists nothing of A');
       await q("SELECT pg_sleep(2.5)");

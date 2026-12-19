@@ -6,7 +6,7 @@
 //      `public` INVOKER wrapper; `authenticated` executes exactly the v2 post and the v2 read, `service_role` exactly the
 //      v2 context read; the reply-target relation is private, RLS-on, privilege-free, immutable and holds no text; the
 //      context's columns carry no author, display or account; no body reaches private truth; the 0147 schema still holds
-//      exactly its functions; the AI-COST-01 family list is the 0181 list plus exactly PUBLIC_ANDEEL_REPLY and begin
+//      exactly its functions; the AI-COST-01 family list is the 0181 list plus exactly PUBLIC_QANDEEL_REPLY and begin
 //      admits it for the paying human; both CW2-08 seams answer NOT_EVALUATED; still five lifecycle movers;
 //   2. the exact reply target (A-5(a)): a reply keeps the post it answers beside the 0096 thread root, which is unchanged;
 //      a retry, a refusal or a top-level post writes no target; a reply through the older v1 command answers its root;
@@ -50,7 +50,7 @@ const S504 = ['begin_public_qandeel_work_v1', 'complete_public_qandeel_work_v1',
 const FAMILIES = ['CONVERSATION_REPLY', 'CU_SEGMENTATION', 'FOCUS_RESOLUTION', 'THREAD_FORMATION', 'THREAD_CONTINUITY',
   'HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION', 'PERSONAL_UNDERSTANDING_CAPTURE',
   'SHARED_SEMANTIC_READING', 'SHARED_KNOWLEDGE_RECALL', 'SHARED_SPATIAL_PLACEMENT', 'SHARED_DISCLOSURE_JUDGE', 'PUBLIC_SEMANTIC_INTERPRETATION',
-  'PUBLIC_ANDEEL_REPLY'];
+  'PUBLIC_QANDEEL_REPLY'];
 const READ_V1_COLUMNS = ['post_id', 'thread_root_id', 'post_ordinal', 'author_label_mode', 'author_display_label', 'post_body', 'posted_at',
   'is_own', 'qandeel_state', 'qandeel_response_body', 'qandeel_responded_at'];
 
@@ -280,9 +280,9 @@ async function verifyFamily() {
   await q('INSERT INTO auth.users(id) VALUES ($1)', [user]);
   await asRole('service_role');
   await q('SELECT * FROM public.begin_ai_provider_call_v1($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::text,$8::text,$9::text)',
-    [randomUUID(), user, null, null, 'DEEPSEEK', 'deepseek-flash', 'DEEPSEEK_CHAT_COMPLETIONS_CREATE', 'PUBLIC_ANDEEL_REPLY', 'DEEP']);
-  const [call] = await own("SELECT user_id, feature_family FROM public.ai_provider_calls WHERE feature_family = 'PUBLIC_ANDEEL_REPLY'");
-  assert.deepEqual([call.user_id, call.feature_family], [user, 'PUBLIC_ANDEEL_REPLY'], 'B06 begin admits the family for the paying human');
+    [randomUUID(), user, null, null, 'DEEPSEEK', 'deepseek-flash', 'DEEPSEEK_CHAT_COMPLETIONS_CREATE', 'PUBLIC_QANDEEL_REPLY', 'DEEP']);
+  const [call] = await own("SELECT user_id, feature_family FROM public.ai_provider_calls WHERE feature_family = 'PUBLIC_QANDEEL_REPLY'");
+  assert.deepEqual([call.user_id, call.feature_family], [user, 'PUBLIC_QANDEEL_REPLY'], 'B06 begin admits the family for the paying human');
   await q('ROLLBACK TO SAVEPOINT family'); await q('RELEASE SAVEPOINT family');
 }
 
@@ -502,5 +502,5 @@ await runVerifier('0182', async (stage) => {
   const seam = (await rt.functionPosture(SEAM)).prosrc;
   assert.ok(seam.includes('NOT_EVALUATED') && !seam.includes("'CLEARED'"), 'X01 the publication seam still answers NOT_EVALUATED');
   assert.ok((await rt.functionPosture(FREEZE_SEAM)).prosrc.includes('NOT_EVALUATED'), 'X01 the freeze seam is closed');
-  console.log('Verified migration 0182: a Public reply keeps the exact post it answers beside the unchanged 0096 thread root, written only by the unchanged 0147 command and immutable; the read is the 0147 read plus that target and a boolean OP flag derived from the creating Public Identity; REPLY_TO_OWN_POST reaches the exact author answered and never the actor; the @qandeel context is the invoking branch (chain, root, last 8) with OP / ASKER / PARTICIPANT roles and the posts each answers, earlier answers attached to their posts, the topic as one bounded labelled text, public-visible truth only, dark without the lease or once the topic leaves; the 0147 completion is unchanged; PUBLIC_ANDEEL_REPLY is admitted; nothing publishes.');
+  console.log('Verified migration 0182: a Public reply keeps the exact post it answers beside the unchanged 0096 thread root, written only by the unchanged 0147 command and immutable; the read is the 0147 read plus that target and a boolean OP flag derived from the creating Public Identity; REPLY_TO_OWN_POST reaches the exact author answered and never the actor; the @qandeel context is the invoking branch (chain, root, last 8) with OP / ASKER / PARTICIPANT roles and the posts each answers, earlier answers attached to their posts, the topic as one bounded labelled text, public-visible truth only, dark without the lease or once the topic leaves; the 0147 completion is unchanged; PUBLIC_QANDEEL_REPLY is admitted; nothing publishes.');
 }, async () => { await rt.client.end().catch(() => undefined); });

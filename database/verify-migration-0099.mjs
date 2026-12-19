@@ -352,7 +352,7 @@ async function verifyRemoval(f, seam) {
   await rejected(() => rt.post(randomUUID(), randomUUID(), f.experience, firstPost, 'a reply after the removal'),
     ['P0002'], /PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE/u);
   await rejected(() => rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a response after it', NONE),
-    ['P0002'], /PUBLIC_ANDEEL_TARGET_NOT_AVAILABLE/u);
+    ['P0002'], /PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE/u);
   await rejected(() => rt.recordPlacement(randomUUID(), randomUUID(), f.experience, f.version, lensKey, 'a correction after it'),
     ['55000'], /PUBLIC_EXPERIENCE_LIFECYCLE_INVALID/u);
   assert.equal((await rt.recomputeVitality(f.experience))[0].outcome, 'NOT_PUBLICLY_VISIBLE');

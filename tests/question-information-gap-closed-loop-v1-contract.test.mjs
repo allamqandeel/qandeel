@@ -98,7 +98,7 @@ const REQUIRED_DOC_STATEMENTS = Object.freeze([
   '`database/migrations/0063_question_information_gap_closed_loop_v1.sql` — **migration 0063 is the new terminal migration of this contract\'s baseline.**',
   'A later, separately reviewed migration in any domain remains legal by number and by name: QIR-008 phase closure repaired this contract\'s static guard so it freezes only the durable historical fact that migration 0063 EXISTS and was the terminal migration of the CLOSED QIR v1 historical baseline.',
   // The implementation principle.
-  '**ANDEEL may ask because canonical intelligence says one information need is still open; it may stop asking only because canonical intelligence says that need changed, resolved, or became obsolete — never merely because a user happened to send another message.**',
+  '**QANDEEL may ask because canonical intelligence says one information need is still open; it may stop asking only because canonical intelligence says that need changed, resolved, or became obsolete — never merely because a user happened to send another message.**',
   // Lifecycle.
   '`MISSING_INFORMATION_CODE_ABSENT` for RESOLVED',
   '`HYPOTHESIS_VERSION_ADVANCED` or `HYPOTHESIS_LIFECYCLE_INELIGIBLE` for SUPERSEDED',

@@ -84,7 +84,7 @@ const REPLAY_HOLD = Object.freeze(['public.replay_reconciliation_commands', 'pub
 /** Outside the family, every relation that names a Replay, a version or a package: each named by the reach. */
 const OUTSIDE_FAMILY = Object.freeze({
   'cognition_private.replay_version_withdrawals': 'REACH 0246: deleted with the versions',
-  'voice_private.distribution_delivery_evidence': 'REACH 0254: reported (COPIES_OUTSIDE_ANDEEL), then deleted',
+  'voice_private.distribution_delivery_evidence': 'REACH 0254: reported (COPIES_OUTSIDE_QANDEEL), then deleted',
   'voice_private.export_audio_fingerprints': 'REACH 0246: working copy fingerprints',
   'voice_private.export_audio_layouts': 'REACH 0246: export layouts',
   'voice_private.export_delivery_windows': 'REACH 0246: delivery windows',
@@ -402,7 +402,7 @@ async function held(x) {
 }
 const nonZero = (f) => Object.entries(f).filter(([, n]) => n !== 0);
 const outsideRecords = async (u) => rows(`SELECT outcome, reason_code, subject_ids, session_id FROM cognition_private.decision_records
-                                           WHERE user_id = $1 AND responsibility = 'ERASURE' AND reason_code = 'COPIES_OUTSIDE_ANDEEL'`, [u]);
+                                           WHERE user_id = $1 AND responsibility = 'ERASURE' AND reason_code = 'COPIES_OUTSIDE_QANDEEL'`, [u]);
 /** A function's live definition rewritten in place (inside the scenario's transaction; rolled back with it). */
 async function rewrite(fn, from, to) {
   await owner();
@@ -801,7 +801,7 @@ runVerifier('0254', async (setStage) => {
   await report.section('Z after every scenario: nothing was committed', async () => {
     await owner();
     assert.equal(await count("SELECT count(*) FROM cognition_private.erasure_runs WHERE origin = 'OWNER_DELETION' AND subject_kind = 'SESSION'"), 0);
-    assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE reason_code = 'COPIES_OUTSIDE_ANDEEL'"), 0);
+    assert.equal(await count("SELECT count(*) FROM cognition_private.decision_records WHERE reason_code = 'COPIES_OUTSIDE_QANDEEL'"), 0);
     assert.equal(await gates(), gatesBefore, 'the operator gates as they were');
   });
   report.print();
