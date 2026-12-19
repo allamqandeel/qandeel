@@ -1906,6 +1906,61 @@ jobs:
       # the Shared World rule (every current member agreed; a non-agreeing joiner or a withdrawal stops it).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 provider disclosure install (0269) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:provider-disclosure-install
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, WP2.1 / WP2.2 / WP2.5): the interpretation writer (admitted on 0252's
+      # stop only, under ACTIVE only, never past a consent, epoch, suppression or HELD refusal), the statements of evidence
+      # items (fenced on write, barred on read, erased by lineage, by deletion and with the account), the topics the
+      # interpretation reads, unsettled analysis, and the two ledger families.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 interpretation writer (0270) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:interpretation-writer
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0271, WP2.2 / WP2.3): consolidation work (one open row per scope, bounded
+      # attempts, discarded when consent, epoch, suppression or the mode no longer admit it), reconciliation of the live
+      # reading with the durable one (detected in the settlement, decided all-or-none, never over a newer assertion), the
+      # live hints of a call turn, and the marked interpretation write of a person who is no longer ACTIVE refused at the
+      # fence (two connections). LEGACY settlement proven identical to the pre-edit definition.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 consolidation and reconciliation (0271) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:consolidation-reconciliation
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 corrective completion (0272, QAN-BL-INTEL-29): the interpretation's prompt
+      # identity written by the marked interpretation writer of an ACTIVE person only; the hearing preview equal to the
+      # committed summary (one computation), behind the read fence; a unit moved to no topic (from its instant on, never
+      # earlier); an evidence item, its statement and its revision written whole or not at all; the complete stale rule of
+      # the reconciliation decision; automatic HELD driven by consolidation and reconciliation failures, owed once,
+      # resumed on release; and Replay integrity with real Replays present (row for row, zero digest mismatches).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 stage 2 corrective completion (0272) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-corrective
+      # INTEL-SEMANTIC-REVIEW-01 owner-table read bar (0273, QAN-BL-INTEL-26 exit criterion (a)): every table a signed-in
+      # person can read through the Data API is covered by a restrictive read bar or exempt by name with a reason (an
+      # exhaustive census); as `authenticated`, a barred item and every row of a conversation under deletion are not read
+      # by their owner from the command's commit, the kept rows are, the erasure still finishes; the bar is read once per
+      # statement through a governed definer that answers the caller's own ids only; negative controls without the policies.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 owner-table read bar (0273) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:owner-table-bar
+      # INTEL-SEMANTIC-REVIEW-01 stage 2 targeted semantic correction (0274): the interpretation's identity is the family of
+      # versions of its one prompt (still the marked writer of an ACTIVE person only); the server-only read of what a unit
+      # belongs to now (ACTIVE-gated, behind the bar and the pause); an earlier unattributed unit joins its topic from that
+      # instant on, never earlier; negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 stage 2 discovery correction (0274) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-discovery-correction
+      # INTEL-SEMANTIC-REVIEW-01 reconciliation reconsideration (0275): an open or stale reconciliation item is offered again
+      # exactly once per new evidence, re-based, within a bound, to an explicit end (UNRESOLVED / SUPERSEDED, each with its
+      # record); HELD, a pause and LEGACY stop it; the hearing of a unit is answered to the consolidation's scope read;
+      # negative controls.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 reconciliation reconsideration (0275) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:reconciliation-reconsideration
+      # INTEL-SEMANTIC-REVIEW-01 conversation-deletion measurement erasure (0276, QAN-BL-INTEL-26): deleting a conversation
+      # erases the measurement rows and bindings keyed to it in the same run; other conversations, other contexts and other
+      # people are untouched; a deleted conversation accepts no new measurement; the one-time backfill is idempotent.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 conversation-deletion measurement erasure (0276) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:conversation-measurement-erasure
+      # INTEL-SEMANTIC-REVIEW-01 Stage 2 semantic completion (0277, P-4 / P-5): the one read of what a person told before that
+      # is not a topic - open matters written by the existing evidence writers (answered while still open, from any
+      # conversation) and the Memories whose ids retrieval found; modes, consent, bar and deletion respected; one negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 2 semantic completion (0277) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-semantic-completion
+      # INTEL-SEMANTIC-REVIEW-01 Stage 2 focused completion (0278, D-2 / D-3 / D-4 / P-4): a discovered matter becomes a topic
+      # at the consolidation instant with no hindsight in any conversation's history; governed erasure judges it; the earlier
+      # context is supplied by relevance; an ended conversation is offered to consolidation once; one negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 2 focused completion (0278) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage2-focused-completion
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

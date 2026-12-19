@@ -45,6 +45,10 @@ export const AI_FEATURE_FAMILIES = [
   'PUBLIC_QANDEEL_REPLY',
   // INTEL-LIVE-01 CP1 (migration 0204): the live call's in-speech attention evaluations, paid by the person speaking.
   'LIVE_ATTENTION_EVALUATION',
+  // INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270): the interpretation of a person's turn and the consolidation
+  // of what it left unsettled, paid by that person.
+  'INTERPRETATION',
+  'CONSOLIDATION',
 ] as const;
 export type AiFeatureFamily = typeof AI_FEATURE_FAMILIES[number];
 

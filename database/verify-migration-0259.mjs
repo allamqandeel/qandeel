@@ -56,6 +56,21 @@
 //       fail-closed removed, a lineage path dropped - each caught by the equivalence; a STALE CACHED bar caught by the race
 //       check; the RETRIEVAL owed exclusion removed, the responsibility mapped back to INTERPRETATION, the automatic hold
 //       without RETRIEVAL - each caught by its DEC-16 scenario
+//
+// THE ORACLE'S RUN TIME (QAN-BL-INTEL-27). equivalence() compares the SAME universe of (person, kind, id, session) tuples
+// against the SAME re-derived old chain; what changed is only how often each side is evaluated:
+//   - each side is evaluated ONCE per argument tuple into a comparison table (cmp_subject, cmp_reading, cmp_ids, cmp_item,
+//     cmp_lineage, in the scratch schema, rolled back with it) and every count is read from those tables - the earlier
+//     single statement evaluated the old item bar three times and the pure one twice per tuple;
+//   - the OLD chain's derived Readings (readings_resting_on_barred_memories_v1: STABLE, a function of the person alone,
+//     asserted so at install) are computed once per person per oracle call into resting_memo, which the old
+//     reading_barred_v1 / barred_ids_v1 read INSTEAD OF calling the same function again on every row; the memo is filled
+//     by calling that very function and is emptied when the oracle returns, so every other caller of the old chain (the
+//     old readers, the revision fence) computes it directly. The LIVE functions are called per tuple, untouched.
+// Every oracle call asserts that its tables hold the whole cross product and adds its tuple counts to the scenario's
+// coverage line ("0259 coverage ..."), so what was compared is visible in the log. VERIFY_0259_ORACLE=legacy runs the
+// earlier single-statement oracle against the un-memoized old chain (the same counts, the same coverage line); it is kept
+// so that the two can be compared, tuple for tuple, on the same world.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -83,6 +98,9 @@ const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9257';
 const SUBJECT_KINDS = ['MEMORY', 'READING', 'THREAD', 'SESSION', 'UNIT', 'EMERGING_FOCUS', 'KNOWLEDGE_ITEM'];
 const ITEM_KINDS = ['READING', 'MEMORY_ITEM', 'TOPIC_NAME_GIST', 'EPISODE_DIGEST', 'OTHER_KIND'];
 const SEARCH = 'server_unified_retrieval_v1';
+const ORACLES = ['set', 'legacy'];
+let oracle = process.env.VERIFY_0259_ORACLE ?? 'set';
+if (!ORACLES.includes(oracle)) throw new Error(`VERIFY_0259_ORACLE must be one of ${ORACLES.join(' / ')}`);
 const EXPECTED_EDITED = [
   'cognition_private.in_deletion_closure_v1(uuid,text,uuid)', 'cognition_private.subject_barred_v1(uuid,text,uuid)',
   'cognition_private.reading_barred_v1(uuid,uuid)', 'cognition_private.barred_ids_v1(uuid,text)',
@@ -125,6 +143,12 @@ async function installOld() {
     assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0259/u.test(body),
       `${fn}: the re-derived body is the pre-0259 body`);
     for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|qandeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
+    if (oracle === 'set' && MEMO_READERS.includes(fn)) {
+      // The one hoist (QAN-BL-INTEL-27): this old body reads the person's derived Readings from the memo when the oracle
+      // has filled it for that person, and calls the old function exactly as before when it has not.
+      assert.equal(body.split(RESTING_CALL).length - 1, 1, `${fn}: the old body calls the derived Readings once`);
+      body = body.replace(RESTING_CALL, () => RESTING_MEMO);
+    }
     await q(body);
     if (fn === ITEM_BARRED) {
       // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0259's declared rule for
@@ -134,7 +158,16 @@ async function installOld() {
       await q(body.replace(OLD_ITEM_BAR_END, `${OLD_ITEM_BAR_END}      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))\n`));
     }
   }
+  if (oracle === 'set') {
+    const resting = await one(`SELECT p.provolatile v, p.pronargs n FROM pg_proc p WHERE p.oid = '${SCRATCH}.readings_resting_on_barred_memories_v1(uuid)'::regprocedure`);
+    assert.deepEqual([resting.v === 'v', resting.n], [false, 1], 'the old derived Readings are not volatile and depend on the person alone: one value per person per statement');
+    await q(`CREATE TABLE ${SCRATCH}.resting_memo (user_id uuid PRIMARY KEY, ids uuid[])`);
+  }
 }
+const MEMO_READERS = ['cognition_private.reading_barred_v1(uuid,uuid)', 'cognition_private.barred_ids_v1(uuid,text)'];
+const RESTING_CALL = `${SCRATCH}.readings_resting_on_barred_memories_v1(p_user_id)`;
+const RESTING_MEMO = `(CASE WHEN EXISTS (SELECT 1 FROM ${SCRATCH}.resting_memo c WHERE c.user_id = p_user_id)
+                         THEN (SELECT c.ids FROM ${SCRATCH}.resting_memo c WHERE c.user_id = p_user_id) ELSE ${RESTING_CALL} END)`;
 const ITEM_BARRED = 'cognition_private.knowledge_item_barred_v1(uuid,text,uuid,uuid)';
 const OLD_ITEM_BAR_END = '    ELSE true END\n';
 /** Replaces exactly one occurrence of `from` in the live definition of `fn` and installs it (inside the scenario). */
@@ -373,9 +406,114 @@ function randomPlan(seed) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ equivalence
-/** Every comparison of the old and the new bar over (person, kind, id); each `*_diff` must be 0. */
+const ARGS = `WITH u AS (SELECT unnest($1::uuid[]) u), i AS (SELECT unnest($2::uuid[]) i), k AS (SELECT unnest($4::text[]) k),
+         ik AS (SELECT unnest($5::text[]) ik), s AS (SELECT unnest($3::uuid[]) s UNION ALL SELECT NULL::uuid)`;
+const sorted = (array) => `(SELECT array_agg(x ORDER BY x) FROM unnest(${array}) x)`;
+/** The comparison tables: every argument tuple of the oracle's cross products, each side evaluated once on it (arrays as returned). */
+const COMPARED = {
+  cmp_subject: `SELECT u, k, i, cognition_private.subject_barred_v1(u, k, i) live, ${SCRATCH}.subject_barred_v1(u, k, i) old,
+                        cognition_private.in_deletion_closure_v1(u, k, i) live_closure, ${SCRATCH}.in_deletion_closure_v1(u, k, i) old_closure FROM u, k, i`,
+  cmp_reading: `SELECT u, i, cognition_private.reading_barred_v1(u, i) live, ${SCRATCH}.reading_barred_v1(u, i) old,
+                        cognition_private.sensitive_inference_excluded_v1(u, 'READING', i) excluded FROM u, i`,
+  cmp_ids: `SELECT u, k, cognition_private.barred_ids_v1(u, k) live, ${SCRATCH}.barred_ids_v1(u, k) old FROM u, k`,
+  cmp_item: `SELECT u, ik, i, s, cognition_private.knowledge_item_barred_v1(u, ik, i, s) live, ${SCRATCH}.knowledge_item_barred_v1(u, ik, i, s) old,
+                     ${SCRATCH}.knowledge_item_barred_pure_v1(u, ik, i, s) pure FROM u, ik, i, s`,
+  cmp_lineage: `SELECT u, ik, i, cognition_private.knowledge_item_lineage_v1(u, ik, i) live, ${SCRATCH}.knowledge_item_lineage_v1(u, ik, i) old,
+                        cognition_private.knowledge_item_paused_lineage_v1(u, ik, i) live_paused, ${SCRATCH}.knowledge_item_paused_lineage_v1(u, ik, i) old_paused FROM u, ik, i`,
+};
+/** What one oracle call compared: the size of each cross product (the same numbers from either oracle). */
+const TUPLES = ['n_subject', 'n_reading', 'n_ids', 'n_item', 'n_lineage', 'n_person'];
+const coverage = new Map();
+let covering = null;
+function covered(e) {
+  if (covering === null) return;
+  const c = coverage.get(covering) ?? coverage.set(covering, Object.fromEntries([['calls', 0], ...TUPLES.map((t) => [t, 0])])).get(covering);
+  c.calls += 1;
+  for (const t of TUPLES) c[t] += e[t];
+}
+const coverageLine = (name, c) => `${LABEL} coverage ${name}: oracle=${oracle} calls=${c.calls} ${TUPLES.map((t) => `${t.slice(2)}=${c[t]}`).join(' ')}`;
+
+/**
+ * Every comparison of the old and the new bar over (person, kind, id); each `*_diff` must be 0. Each side is evaluated once
+ * per tuple into the comparison tables, and the counts are read from them (see the header: QAN-BL-INTEL-27).
+ */
 async function equivalence(users, ids, sessions) {
   await asOwner();
+  if (oracle === 'legacy') return equivalenceLegacy(users, ids, sessions);
+  const args = [users, ids, sessions, SUBJECT_KINDS, ITEM_KINDS];
+  await q(`DELETE FROM ${SCRATCH}.resting_memo`);
+  await q(`INSERT INTO ${SCRATCH}.resting_memo (user_id, ids) SELECT u, ${SCRATCH}.readings_resting_on_barred_memories_v1(u) FROM unnest($1::uuid[]) u`, [users]);
+  for (const [table, select] of Object.entries(COMPARED)) {
+    await q(`DROP TABLE IF EXISTS ${SCRATCH}.${table}`);
+    await q(`CREATE TABLE ${SCRATCH}.${table} AS ${ARGS} ${select}`, args);
+  }
+  const r = await one(`${ARGS}
+    SELECT
+      (SELECT count(*) FROM ${SCRATCH}.cmp_subject) n_subject,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_reading) n_reading,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_ids) n_ids,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_item) n_item,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_lineage) n_lineage,
+      (SELECT count(*) FROM u) n_person,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_subject c WHERE c.live IS DISTINCT FROM c.old) subject_barred_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_subject c WHERE c.live) subject_barred_true,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_subject c WHERE c.live_closure IS DISTINCT FROM c.old_closure) closure_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_reading c WHERE c.live IS DISTINCT FROM c.old) reading_barred_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_reading c WHERE c.live) reading_barred_true,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_ids c WHERE ${sorted('c.live')} IS DISTINCT FROM ${sorted('c.old')}) barred_ids_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_item c WHERE c.live IS DISTINCT FROM c.old) item_barred_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_item c WHERE c.old IS DISTINCT FROM c.pure) name_rule_delta,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_item c WHERE c.old IS DISTINCT FROM c.pure
+         AND NOT (c.ik = 'TOPIC_NAME_GIST' AND EXISTS (SELECT 1 FROM cognition_private.sensitive_inference_exclusions x
+                                                         WHERE x.user_id = c.u AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = c.i))) name_rule_stray,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_reading c WHERE c.excluded) excluded_readings,
+      (SELECT count(*) FROM u, LATERAL (
+         (SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n
+          EXCEPT ALL SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id))
+         UNION ALL
+         (SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)
+          EXCEPT ALL SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n)) d) topic_names_diff,
+      (SELECT count(*) FROM u, ${SCRATCH}.topic_names_v1(u) o WHERE ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)) topic_names_barred,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_subject c WHERE c.k = 'THREAD' AND c.live AND EXISTS (SELECT 1 FROM cognition_private.erasure_run_subjects s
+         WHERE s.user_id = c.u AND s.id = c.i AND s.kind = 'THREAD_KEPT')) kept_barred,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_lineage c WHERE ${sorted('c.live')} IS DISTINCT FROM ${sorted('c.old')}) lineage_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_lineage c WHERE cardinality(c.live) > 0) lineage_nonempty,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_lineage c WHERE c.live_paused IS DISTINCT FROM c.old_paused) paused_diff,
+      (SELECT count(*) FROM ${SCRATCH}.cmp_lineage c WHERE c.live_paused) paused_true,
+      (SELECT count(*) FROM u, LATERAL (
+         (SELECT x.item_kind, x.item_id FROM cognition_private.unbarred_knowledge_items_v1(u) x
+          EXCEPT ALL SELECT i.item_kind, i.item_id FROM cognition_private.knowledge_items_v1(u, NULL, NULL) i
+                      WHERE NOT ${SCRATCH}.knowledge_item_barred_v1(u, i.item_kind, i.item_id, i.session_id))
+         UNION ALL
+         (SELECT i.item_kind, i.item_id FROM cognition_private.knowledge_items_v1(u, NULL, NULL) i
+           WHERE NOT ${SCRATCH}.knowledge_item_barred_v1(u, i.item_kind, i.item_id, i.session_id)
+          EXCEPT ALL SELECT x.item_kind, x.item_id FROM cognition_private.unbarred_knowledge_items_v1(u) x)) d) unbarred_set_diff,
+      (SELECT count(*) FROM u, cognition_private.unbarred_knowledge_items_v1(u)) unbarred_items,
+      (SELECT count(*) FROM u, cognition_private.knowledge_items_v1(u, NULL, NULL) i) all_items,
+      (SELECT count(*) FROM u, cognition_private.knowledge_items_v1(u, NULL, NULL) i
+        WHERE EXISTS (SELECT 1 FROM cognition_private.paused_lineage_items_v1(u) p WHERE p.item_kind = i.item_kind AND p.item_id = i.item_id)
+              IS DISTINCT FROM ${SCRATCH}.knowledge_item_paused_lineage_v1(u, i.item_kind, i.item_id)) paused_set_diff,
+      (SELECT count(*) FROM u, k WHERE ARRAY(SELECT f.subject_id FROM public.server_cognition_read_filter_v1(u, k, $2) f ORDER BY 1)
+                                    IS DISTINCT FROM ARRAY(SELECT f.subject_id FROM ${SCRATCH}.server_cognition_read_filter_v1(u, k, $2) f ORDER BY 1)) read_filter_diff,
+      (SELECT count(*) FROM u, k WHERE ARRAY(SELECT f.subject_id FROM public.server_cognition_suppression_filter_v1(u, k, $2) f ORDER BY 1)
+                                    IS DISTINCT FROM ARRAY(SELECT f.subject_id FROM ${SCRATCH}.server_cognition_suppression_filter_v1(u, k, $2) f ORDER BY 1)) suppression_filter_diff`,
+  args);
+  await q(`DELETE FROM ${SCRATCH}.resting_memo`);
+  const e = Object.fromEntries(Object.entries(r).map(([key, v]) => [key, Number(v)]));
+  // The tables hold the WHOLE cross products: nothing was sampled, skipped or deduplicated away.
+  const [people, things, places] = [users.length, ids.length, sessions.length + 1];
+  assert.deepEqual(TUPLES.map((t) => e[t]), [people * SUBJECT_KINDS.length * things, people * things, people * SUBJECT_KINDS.length,
+    people * ITEM_KINDS.length * things * places, people * ITEM_KINDS.length * things, people], 'the oracle compared every (person, kind, id, session) tuple');
+  covered(e);
+  return e;
+}
+
+/** The earlier oracle, unchanged: one statement, every function called per row wherever it is named (VERIFY_0259_ORACLE=legacy). */
+async function equivalenceLegacy(users, ids, sessions) {
+  const n = await one(`${ARGS}
+    SELECT (SELECT count(*) FROM u, k, i) n_subject, (SELECT count(*) FROM u, i) n_reading, (SELECT count(*) FROM u, k) n_ids,
+           (SELECT count(*) FROM u, ik, i, s) n_item, (SELECT count(*) FROM u, ik, i) n_lineage, (SELECT count(*) FROM u) n_person`,
+  [users, ids, sessions, SUBJECT_KINDS, ITEM_KINDS]);
   const r = await one(`
     WITH u AS (SELECT unnest($1::uuid[]) u), i AS (SELECT unnest($2::uuid[]) i), k AS (SELECT unnest($4::text[]) k),
          ik AS (SELECT unnest($5::text[]) ik), s AS (SELECT unnest($3::uuid[]) s UNION ALL SELECT NULL::uuid)
@@ -425,7 +563,9 @@ async function equivalence(users, ids, sessions) {
       (SELECT count(*) FROM u, k WHERE ARRAY(SELECT f.subject_id FROM public.server_cognition_suppression_filter_v1(u, k, $2) f ORDER BY 1)
                                     IS DISTINCT FROM ARRAY(SELECT f.subject_id FROM ${SCRATCH}.server_cognition_suppression_filter_v1(u, k, $2) f ORDER BY 1)) suppression_filter_diff`,
   [users, ids, sessions, SUBJECT_KINDS, ITEM_KINDS]);
-  return Object.fromEntries(Object.entries(r).map(([key, v]) => [key, Number(v)]));
+  const e = Object.fromEntries(Object.entries({ ...n, ...r }).map(([key, v]) => [key, Number(v)]));
+  covered(e);
+  return e;
 }
 const DIFFS = ['name_rule_stray', 'topic_names_diff', 'subject_barred_diff', 'closure_diff', 'reading_barred_diff', 'barred_ids_diff', 'item_barred_diff', 'lineage_diff', 'paused_diff',
   'unbarred_set_diff', 'paused_set_diff', 'read_filter_diff', 'suppression_filter_diff'];
@@ -631,10 +771,13 @@ async function verifyBehaviour(report) {
   const scenario = async (name, body) => {
     await asOwner();
     await q('BEGIN');
+    covering = name.split(' ')[0];
     try {
       await report.isolated(name, async () => { await installOld(); await body(); });
     } finally {
       await q('ROLLBACK').catch(() => undefined);
+      if (coverage.has(covering)) console.log(coverageLine(covering, coverage.get(covering)));
+      covering = null;
     }
   };
 
@@ -1025,6 +1168,9 @@ runVerifier(LABEL, async (setStage) => {
       assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.consent_texts')).n), 0, 'the catalogue is empty');
     });
   }
+  const total = Object.fromEntries([['calls', 0], ...TUPLES.map((t) => [t, 0])]);
+  for (const c of coverage.values()) for (const key of Object.keys(total)) total[key] += c[key];
+  console.log(coverageLine(`TOTAL (${coverage.size} scenarios)`, total));
   report.print();
   report.assertAllPassed();
 }, async () => { for (const c of [owner, readerB, writerA]) await c.end().catch(() => undefined); });

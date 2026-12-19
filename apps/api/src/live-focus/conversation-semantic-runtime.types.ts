@@ -58,6 +58,8 @@ export interface CommitFinalizedExchangeWithFullSemanticChainRequest
    * written request path. The fenced commit refuses a token that no longer holds a live claim (CALL_ANALYSIS_NOT_HOLDER).
    */
   readonly claimToken?: string;
+  /** ISR-01 Stage 2 (0270): commit through the interpretation writer (an ACTIVE person's interpretation). */
+  readonly interpretationWriter?: boolean;
 }
 
 /** The single row the FINAL coordinator returns. */
@@ -156,6 +158,8 @@ export interface CommitCallHalfWithFullSemanticChainRequest
   readonly liveFocusUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userLiveFocusUnits'];
   /** CTKL-01 T6-B (0226): the worker's claim token for this half's item; the fenced commit refuses any other. */
   readonly claimToken?: string;
+  /** ISR-01 Stage 2 (0270): commit through the interpretation writer (an ACTIVE person's interpretation). */
+  readonly interpretationWriter?: boolean;
 }
 
 /** The single row the half coordinator returns: COMMITTED now, or REPLAYED from storage (no token check). */

@@ -268,14 +268,63 @@ async function catalogue(report) {
       // RE-ANCHORED by ISR-01 G2 (0262): the reviewed operator repair writes and reads the ledger through the person's own
       // revision path (0262's server_apply_reviewed_operator_repair_v1); declared here once 0262 is applied.
       ...((await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : [])].sort(),
+        ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0270; a declared re-anchor): the topics the interpretation reads take each topic's
+      // current name and status from the ledger's own readers (0270's server_read_interpretation_topics_v1; SHADOW / ACTIVE
+      // only, service_role only). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271; a declared re-anchor): the topics a consolidation judges on take each topic's
+      // current name and status from the ledger's own readers (consolidation_topics_v1, internal, behind a held claim), and
+      // the reconciliation's decision reads the ledger for its stale rule (a newer re-attribution is never overwritten) and
+      // writes only through the ledger's own writer. No present reader is re-pointed by either.
+      ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok ? ['cognition_private.consolidation_topics_v1(uuid)', 'server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0275, 2026-12-18; a declared re-anchor): the evidence of
+      // a reconciliation item COUNTS the ledger revisions of the topics it names (a number, never content; internal, no
+      // application role executes it). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconciliation_evidence_v1(cognition_private.reconciliation_items)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 focused completion (0278, 2026-12-18; a declared re-anchor): the erasure expansion reads
+      // the ledger's re-attributions to JUDGE a topic that has no founding conversation where its units are erased (ids only;
+      // internal). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
     // RE-ANCHORED by ISR-01 G2 (0262): the reviewed operator repair is a second WRITER of the ledger and reads the mode as
     // the person's writer does; still no projection reads one.
     const repair0262 = (await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok;
-    assert.deepEqual(modeReaders, [...(repair0262 ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : []), 'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
+    // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0270; a declared re-anchor): the topics the interpretation reads are the new path's
+    // INPUT, not a projection of the product - supplied only while the interpretation runs (SHADOW / ACTIVE), exactly as
+    // 0239's unit hearing is. The product's projections (current / as-of, Replay, world, reply) still read no mode.
+    const topics0270 = (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok;
+    const establishment0278 = (await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok;
+    if (establishment0278) {
+      const [src] = await rows("SELECT prosrc s FROM pg_proc WHERE oid = 'public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'::regprocedure");
+      assert.match(src.s, /cognition_private\.record_grounded_revision_v1\(/u, '0278 establishment writes the ledger through the grounded revision');
+      assert.match(src.s, /server_activation_mode_v1\(p_user_id, 'CONSOLIDATION'\)/u, '0278 establishment reads the CONSOLIDATION mode (its writer gate)');
+    }
+    assert.deepEqual(modeReaders, [
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0275, 2026-12-18; a declared re-anchor): the
+      // reconsideration of a reconciliation item reads the RECONCILIATION mode (it acts only when ACTIVE) and counts ledger
+      // revisions as evidence; it writes no revision and is no projection.
+      ...((await rows("SELECT to_regprocedure('cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 corrective completion (0272; a declared re-anchor): the grounded revision is a
+      // WRITER of the ledger (an evidence item, its statement and the revision, all or none, through 0242's own writer) and
+      // reads the mode only to record its refusal as that writer does; still no projection reads one.
+      ...((await rows("SELECT to_regprocedure('cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)'] : []),
+      ...(repair0262 ? ['server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271; a declared re-anchor): the reconciliation's decision is a WRITER of the ledger
+      // (through 0242's own writer) and reads the RECONCILIATION mode as that writer does; still no projection reads one.
+      ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok ? ['server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 Final Concurrency Integrity Correction (0278, 2026-12-19; a declared re-anchor):
+      // the consolidated establishment is a WRITER of the ledger (its founding revisions through 0272's grounded revision,
+      // checked below) and reads the CONSOLIDATION mode only to refuse when LEGACY. It always was; the census's textual test
+      // found it once its body named the understanding ledger. Still no projection reads a mode.
+      ...(establishment0278 ? ['server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'] : []),
+      ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []), 'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }
 

@@ -184,8 +184,11 @@ async function outboxFor(turn) {
 // ------------------------------------------------------------------ T0 catalogue
 async function verifyCatalogue(report) {
   await report.section('T0a the call turn order: postgres-owned, RLS on, one owner SELECT policy, SELECT for authenticated only; the three voice_private relations: RLS, no policy, no grant; all four ACCOUNT_CASCADE', async () => {
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of the relations - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy per covered
+    // table (<table>_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pin is unchanged.
     const [p] = await rows(`SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity AS rls,
-        (SELECT array_agg(polname::text) FROM pg_policy WHERE polrelid = c.oid) AS policies FROM pg_class c WHERE c.oid = $1::regclass`, [NEW_PUBLIC]);
+        (SELECT array_agg(polname::text) FROM pg_policy WHERE polrelid = c.oid AND polpermissive) AS policies FROM pg_class c WHERE c.oid = $1::regclass`, [NEW_PUBLIC]);
     assert.deepEqual(p, { owner: 'postgres', rls: true, policies: ['conversation_call_turns_owner_select'] });
     for (const role of ['anon', 'authenticated', 'service_role']) {
       for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
@@ -194,8 +197,11 @@ async function verifyCatalogue(report) {
       }
     }
     for (const relation of PRIVATE) {
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+      // the PERMISSIVE policies of the relations - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy per covered
+      // table (<table>_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pin is unchanged.
       const [r] = await rows(`SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity AS rls,
-          (SELECT count(*)::int FROM pg_policy WHERE polrelid = c.oid) AS policies,
+          (SELECT count(*)::int FROM pg_policy WHERE polrelid = c.oid AND polpermissive) AS policies,
           (SELECT count(*)::int FROM information_schema.role_table_grants g WHERE g.table_schema || '.' || g.table_name = $1
               AND g.grantee IN ('anon', 'authenticated', 'service_role', 'PUBLIC')) AS grants FROM pg_class c WHERE c.oid = $1::regclass`, [relation]);
       assert.deepEqual(r, { owner: 'postgres', rls: true, policies: 0, grants: 0 }, relation);

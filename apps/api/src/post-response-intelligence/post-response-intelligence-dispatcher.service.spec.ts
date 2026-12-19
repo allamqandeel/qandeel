@@ -10,6 +10,7 @@ import { recoverDurableIntentProviderResult } from './durable-intent-provider-re
 import type { ModelAssistedHypothesisAssociationService } from './model-assisted-hypothesis-association.service';
 import { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
 import type { TelemetryService } from '../observability/telemetry.service';
+import { POST_RESPONSE_RETRY_POLICY } from './post-response-intelligence-consumer.service';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME, POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE, POST_RESPONSE_PROVIDER_CALL_BUDGET_V1, POST_RESPONSE_PROVIDER_CALL_BUDGET_V2, POST_RESPONSE_PROVIDER_EFFECTS_V1, POST_RESPONSE_PROVIDER_EFFECTS_V2, PostResponseProviderBudget, reconstructSpentProviderSlots } from './post-response-provider-budget';
 import { PostResponseProviderBudgetService } from './post-response-provider-budget.service';
@@ -1235,6 +1236,51 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.understanding.propose).toHaveBeenCalledTimes(1);
    expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
    expect(s.ledger.finish).not.toHaveBeenCalled();});
+  // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18, corrected): a capture that keeps failing transiently is recovered AUTOMATICALLY
+  // and BOUNDED by the existing 0224 / 0230 machinery - never by a person. The database half (claim, the one re-claim, the
+  // automatic re-drive) is modelled faithfully on one in-memory ledger that lives across the deliveries of ONE execution.
+  const captureLifecycle=(telemetry?:TelemetryService)=>{
+   const base=withCapture(capturePlan,[memoryWriteEffect()]);const s=maximalRun(telemetry?{...setup({understanding:base.understanding,effects:[memoryWriteEffect()],confidence:singleTargetConfidence(),telemetry}),understanding:base.understanding}:base) as ReturnType<typeof withCapture>;
+   type Row={effect_key:string;state:string;result_code:null;result_reference:null;result_payload:null;claim_attempt:number;recovered_from_attempt:number|null;recovery_disposition:string|null};
+   const rows:unknown[]=[memoryWriteEffect()];const capture=()=>rows.find(row=>(row as Row).effect_key==='UNDERSTANDING_CAPTURE_PROVIDER') as Row|undefined;
+   (s.ledger.effects as jest.Mock).mockImplementation(async()=>rows.map(row=>({...(row as object)})));
+   (s.ledger.claim as jest.Mock).mockImplementation(async(_execution:string,effect:string,attempt:number)=>{if(effect!=='UNDERSTANDING_CAPTURE_PROVIDER')return true;if(capture())return false;rows.push({effect_key:effect,state:'CLAIMED',result_code:null,result_reference:null,result_payload:null,claim_attempt:attempt,recovered_from_attempt:null,recovery_disposition:null});return true;});
+   (s.ledger.reclaim as jest.Mock).mockImplementation(async(_execution:string,_effect:string,attempt:number)=>{const row=capture();if(!row||row.state!=='CLAIMED'||row.claim_attempt>=attempt)return'NO_OP';if(row.recovered_from_attempt!==null)return'RECOVERY_EXHAUSTED';row.recovered_from_attempt=row.claim_attempt;row.claim_attempt=attempt;row.recovery_disposition='RECLAIMED';return'RECLAIMED';});
+   (s.ledger.redriveRecoveryAutomatically as jest.Mock).mockImplementation(async(_execution:string,_effect:string,attempt:number)=>{if(attempt>=5)return'DELIVERY_CEILING';const row=capture();if(!row||row.state!=='CLAIMED'||row.recovered_from_attempt===null||row.claim_attempt>=attempt)return'NOT_EXHAUSTED';row.recovered_from_attempt=null;row.recovery_disposition=null;return'REDRIVEN';});
+   (s.ledger.executeConfidenceBatch as jest.Mock).mockImplementation(async()=>{rows.push(singleTargetConfidence());return'COMPLETED';});
+   const deliver=(attempt:number)=>asAttempt(s,attempt).service.dispatch(JSON.stringify(event()));
+   return{s,deliver,capture};};
+  it.each(['TIMEOUT','UNAVAILABLE'] as const)('P-1 - a capture that fails with %s at EVERY delivery is re-sent automatically three times and no more: four requests, then the durable visible quarantine',async code=>{
+   const telemetry={recordOperationalOutcome:jest.fn()} as unknown as TelemetryService;
+   const{s,deliver,capture}=captureLifecycle(telemetry);s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError(code));
+   // Attempts 1 - 3 are NOT acknowledged and finish nothing: the consumer re-delivers each after its fixed retry delay.
+   for(const attempt of [1,2,3]){await expect(deliver(attempt)).resolves.toBe(false);expect(s.understanding.propose).toHaveBeenCalledTimes(attempt);expect(s.ledger.finish).not.toHaveBeenCalled();}
+   // Attempt 4 is the last delivery below 0022's ceiling: its interruption ends the execution, acknowledged, durably.
+   await expect(deliver(4)).resolves.toBe(true);
+   expect(s.understanding.propose).toHaveBeenCalledTimes(4);
+   expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
+   // No person and no operator command: the one recovery (attempt 2), then the database's automatic re-drive at 3 and at 4.
+   expect((s.ledger.reclaim as jest.Mock).mock.calls.map(call=>call[2])).toEqual([2,3,4]);
+   expect((s.ledger.redriveRecoveryAutomatically as jest.Mock).mock.calls).toEqual([[id.execution,'UNDERSTANDING_CAPTURE_PROVIDER',3],[id.execution,'UNDERSTANDING_CAPTURE_PROVIDER',4]]);
+   expect(s.ledger.finish).toHaveBeenCalledTimes(1);
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED',4);
+   // Nothing silent: the effect is still CLAIMED (the operator override of 0224 can reopen it) and the end is counted.
+   expect(capture()).toMatchObject({state:'CLAIMED',claim_attempt:4,recovered_from_attempt:3});
+   expect((telemetry.recordOperationalOutcome as jest.Mock).mock.calls.filter(([domain])=>domain==='POST_RESPONSE_EFFECT_RECOVERY').map(call=>call[2])).toEqual(['reclaimed','redriven','reclaimed','redriven','reclaimed','exhausted']);
+   // Nothing after the capture ran on behalf of an execution that never got past it.
+   expect(providerCalls(s)).toEqual({association:0,intent:0,candidate:0});
+   // Not a retry storm: every re-delivery waits the consumer's fixed delay (no backoff growth: first = max = 30 s).
+   expect(POST_RESPONSE_RETRY_POLICY).toEqual({firstBackoffMs:30_000,maxBackoffMs:30_000});});
+  it.each([2,3,4] as const)('P-1 - a capture that timed out before and answers at delivery %i is recorded then: the execution completes with no human step',async answeredAt=>{
+   const{s,deliver}=captureLifecycle();s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError('TIMEOUT'));
+   for(let attempt=1;attempt<answeredAt;attempt++)await expect(deliver(attempt)).resolves.toBe(false);
+   s.understanding.propose.mockResolvedValue(captureCommand);
+   await expect(deliver(answeredAt)).resolves.toBe(true);
+   expect(s.understanding.propose).toHaveBeenCalledTimes(answeredAt);
+   expect(s.ledger.completeUnderstandingCapture).toHaveBeenCalledTimes(1);
+   expect((s.ledger.completeUnderstandingCapture as jest.Mock).mock.calls[0][2]).toBe(answeredAt);
+   expect(s.ledger.finish).toHaveBeenCalledTimes(1);
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',answeredAt);});
   it.each(['INVALID_STRUCTURED_OUTPUT','PROVIDER_ERROR'] as const)('Task 6 PO-A1 - a typed deterministic Intent failure %s that reaches the dispatcher is never an interruption: quarantined at once',async code=>{
    const s=eligibleRun(setup());s.extraction.extract.mockRejectedValue(new HypothesisIntentExtractionProviderError(code));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);

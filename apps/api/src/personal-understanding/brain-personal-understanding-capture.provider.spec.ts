@@ -174,7 +174,7 @@ describe('PersonalUnderstandingCaptureProviderModule (S8A-03 CP2)', () => {
 
   it('loads the exact bounded defaults and refuses another provider, model or timeout', () => {
     expect(loadPersonalUnderstandingCaptureBrainConfig(QUALIFIED)).toEqual({
-      provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'key', model: 'deepseek-flash', timeoutMs: 8_000, maxOutputTokens: 2_048, maxRetries: 0, schemaVersion: 1,
+      provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'key', model: 'deepseek-flash', timeoutMs: 15_000, maxOutputTokens: 2_048, maxRetries: 0, schemaVersion: 1,
     });
     expect(() => loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER: 'GEMINI' })).toThrow('must be DEEPSEEK');
     expect(() => loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_MODEL: 'deepseek-pro' })).toThrow('must be deepseek-flash');

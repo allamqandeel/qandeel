@@ -6,17 +6,29 @@
  *   - `productionLiveCallAttention` (its evaluator behind `createStructuredBrain('LIVE_ATTENTION', ..., 'LIVE_ATTENTION_EVALUATION')`),
  *     0204's writer and readers, 0191's shared background permits;
  *   - a `CallAnalysisWorker` composed as `CallAnalysisWorkerHost` composes it, over 0191's queue, and the
- *     `ConversationSemanticEstablishmentService` with ConversationModule's four production bindings (each a DeepSeek
- *     adapter behind its cost-ledger decorator and the foreground guard), taken from the module's own provider metadata;
+ *     `ConversationSemanticEstablishmentService` with ConversationModule's four production bindings (each the selected
+ *     provider's adapter behind its cost-ledger decorator and the foreground guard), taken from the module's own provider metadata;
  *   - `productionAiProviderCallAccounting()` -> `SupabaseAiProviderCallLedger` -> `SupabaseServiceRoleApiService`, whose
  *     every request goes to SUPABASE_URL: in the CI PostgREST loop (POSTGREST_URL and POSTGREST_JWT_SECRET set) the real
  *     PostgREST engine of that line, over the WIRE; otherwise a loopback pg shim calling the same functions as
  *     service_role, with PostgREST's error identity (42501 -> HTTP 403).
- * Replaced, and only this: DeepSeek's network transport. `fetch` to api.deepseek.com answers a deterministic completion
- * with reported usage; nothing reaches a real provider. No paid API, no person, no voice: random UUIDs, fixed synthetic
- * Arabic sentences.
+ * Replaced, and only this: the providers' network transport. `fetch` to api.openai.com answers a deterministic Responses
+ * answer with reported usage, and `fetch` to api.deepseek.com is counted and refused, and must never be reached;
+ * nothing reaches a real provider. No paid API, no person, no voice: random UUIDs, fixed synthetic Arabic sentences.
  *
- *   A1  a provisional evaluation is admitted under the call connection's payer and Session with NO source turn, settled
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (the Product Owner's Final Integration Correction, 2026-12-19,
+ * Option 2; a declared re-anchor to Stage 1's B-3 / DEC-18, migration 0257): every cognitive-analysis call asks the consent
+ * in force for its provider first. With no consent text installed (the CI database) the transition covers OPENAI only, so
+ * the DeepSeek composition this proof used is now refused before any request. The attribution scenarios below run
+ * unchanged over the covered provider, OpenAI, through its own adapter, accounted client and usage normaliser; DeepSeek's
+ * refusal is proved first (D). No consent text is installed, nothing about coverage is changed, no check is bypassed.
+ *
+ *   D0  the consent in force covers OPENAI and not DEEPSEEK (0257, as found);
+ *   D1  a live-attention and a call-analysis (segmentation) brain selected as DeepSeek are refused NOT_COVERED by the
+ *       consent binding, attributed to a real person and Session: no DeepSeek request, no ledger row, no 0170 call;
+ *   D2  the production live-attention lane composed under DeepSeek records its evaluation PROVIDER_FAILED with no usage:
+ *       nothing sent, nothing charged;
+ *   A1  (OpenAI, covered) a provisional evaluation is admitted under the call connection's payer and Session with NO source turn, settled
  *       with the reported usage, and recorded by 0204;
  *   A2  a reconnect (connection epoch 2) is attributed by its own channel exactly as the first connection;
  *   A3  two people's calls evaluated concurrently are each charged to their own payer and Session only;
@@ -62,6 +74,7 @@ import { productionLiveCallAttention, signallingAttentionSettlement } from '../s
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { loadBrainRoleConfig } from '../src/model-router/brain-provider';
+import { CognitiveProviderNotCoveredError, isCognitiveProviderNotCovered } from '../src/model-router/cognitive-provider-binding';
 import { createStructuredBrain } from '../src/model-router/structured-brain.factory';
 import { LiveCallConversationBinding } from '../src/voice/call-turn/live-call-conversation.port';
 import { LiveCallAnalysisSignal } from '../src/voice/call-turn/live-call-analysis.signal';
@@ -97,7 +110,22 @@ function signedJwt(claims: Record<string, unknown>): string {
   return `${unsigned}.${createHmac('sha256', POSTGREST_SECRET!).update(unsigned).digest('base64url')}`;
 }
 
-/** A function as service_role, with JSON values (the shim's half of PostgREST): rows, or PostgREST's error identity. */
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (the Product Owner's Final Integration Correction, 2026-12-19; the
+// S8B-05 CP3 / INTEL-04 shim correction of 5385ef11): PostgREST answers a function returning one base, domain or enum value
+// with that value itself, not with a row array. DEC-18's coverage reader (0257) requires a boolean, so a shim answering rows
+// made every coverage question COVERAGE_UNAVAILABLE. The shim now answers as PostgREST does; the wire mode is unchanged.
+const SCALAR_RPC = new Map<string, boolean>();
+async function scalarRpc(client: PgClient, name: string): Promise<boolean> {
+  const known = SCALAR_RPC.get(name);
+  if (known !== undefined) return known;
+  const rows = (await client.query(`SELECT bool_and(NOT p.proretset AND t.typtype IN ('b', 'd', 'e')) AS scalar FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_type t ON t.oid = p.prorettype WHERE p.pronamespace = 'public'::regnamespace AND p.proname = $1`, [name])).rows;
+  const scalar = rows[0]?.scalar === true;
+  SCALAR_RPC.set(name, scalar);
+  return scalar;
+}
+
+/** A function as service_role, with JSON values (the shim's half of PostgREST): rows (a scalar's value), or PostgREST's error identity. */
 async function asServiceRole(pool: PgPool, name: string, body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
   if (!/^[a-z0-9_]+$/u.test(name)) return { status: 404, body: { code: 'PGRST202', message: 'unknown function' } };
   const entries = Object.entries(body);
@@ -109,8 +137,9 @@ async function asServiceRole(pool: PgPool, name: string, body: Record<string, un
     await client.query('BEGIN');
     await client.query('SET LOCAL ROLE service_role');
     const result = await client.query(`SELECT * FROM public.${name}(${args})`, values);
+    const scalar = await scalarRpc(client, name);
     await client.query('COMMIT');
-    return { status: 200, body: result.rows };
+    return { status: 200, body: scalar ? (result.rows[0] as Record<string, unknown> | undefined)?.[name] ?? null : result.rows };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     const e = error as { code?: string; message?: string };
@@ -163,17 +192,25 @@ function startRestGateway(pool: PgPool): Promise<Server> {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-// ------------------------------------------------------------------------------------------------ DeepSeek's transport
-/** The one replaced transport: DeepSeek answers here, deterministically, with reported usage. Nothing else is touched. */
-class DeepSeekTransport {
+// ------------------------------------------------------------------------------------------------ the providers' transport
+/**
+ * The one replaced transport: OpenAI (the covered provider) answers here, deterministically, with reported usage; every
+ * request addressed to DeepSeek is counted in `uncovered` (DEC-18: it must stay empty). Nothing else is touched.
+ */
+class ProviderTransport {
   readonly requests: { readonly system: string; readonly data: string }[] = [];
+  readonly uncovered: string[] = [];
   hold: Promise<void> | null = null;
   private readonly original = globalThis.fetch;
 
   install(): void {
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
-      if (url.startsWith('https://api.deepseek.com')) return this.answer(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      if (url.startsWith('https://api.openai.com/')) return this.answer(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      if (url.startsWith('https://api.deepseek.com')) {
+        this.uncovered.push(url);
+        throw new Error('CALL_ATTR_01_PROOF: a request reached the uncovered provider (DeepSeek)');
+      }
       const host = new URL(url).hostname;
       if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) throw new Error(`CALL_ATTR_01_PROOF: a non-loopback request was attempted (${host})`);
       return this.original(input, init);
@@ -185,32 +222,37 @@ class DeepSeekTransport {
   }
 
   private async answer(body: Record<string, unknown>): Promise<Response> {
-    const messages = body.messages as Array<{ role: string; content: string }>;
-    const system = messages[0]?.content ?? '';
-    const data = messages[1]?.content ?? '';
+    // The Responses request: the role's instructions, its one input item (the untrusted-data envelope) and its strict schema.
+    // The schema is read with the instructions so a role is recognised by the fields it asks for, whichever carries them.
+    const format = (body.text as { format?: { schema?: unknown } } | undefined)?.format;
+    const system = `${String(body.instructions ?? '')}\n${JSON.stringify(format?.schema ?? null)}`;
+    const data = String((body.input as Array<{ content?: unknown }> | undefined)?.[0]?.content ?? '');
     this.requests.push({ system, data });
     if (this.hold) await this.hold;
-    // Attention: no development. Segmentation: the turn as one whole unit. The next layers: the provider reports it ran
-    // out of resources (DeepSeek's `insufficient_system_resource`), which their adapter reads as an outage AFTER the
-    // accounted attempt settled with its usage (the item is then a counted retry: B2 recovers it).
+    // Attention: no development. Segmentation: the turn as one whole unit. The next layers: the provider reports a failed
+    // response (OpenAI's `status: failed`; DeepSeek's `insufficient_system_resource` before DEC-18), which its adapter
+    // reads as an outage AFTER the accounted attempt settled with its usage (the item is then a counted retry: B2 recovers it).
     // INTEL-RECOVERY-01 (R-1/R-2): an UNUSABLE answer (the empty object this proof answered before) is no longer a
     // refusal of the unit - it is asked once more, then recorded as UNCERTAIN, and the item completes. An outage is
     // still the caller's to retry, so the counted retry this proof attributes is now a truthful outage.
-    let content = '{}';
-    let finish = 'insufficient_system_resource';
-    if (system.includes('"developments"')) { content = JSON.stringify({ developments: [], contextCarry: null }); finish = 'stop'; }
-    else if (system.includes('"units"') && data.includes(USER_TEXT)) { content = JSON.stringify({ units: [{ text: USER_TEXT, occurrence: 1 }] }); finish = 'stop'; }
-    // The usage identifies the request it settles: 111 prompt tokens, or 222 for the text marked "marker-two".
+    let content: string | null = null;
+    if (system.includes('"developments"')) content = JSON.stringify({ developments: [], contextCarry: null });
+    else if (system.includes('"units"') && data.includes(USER_TEXT)) content = JSON.stringify({ units: [{ text: USER_TEXT, occurrence: 1 }] });
+    // The usage identifies the request it settles: 111 input tokens, or 222 for the text marked "marker-two".
     const prompt = data.includes('marker-two') ? 222 : 111;
     return new Response(JSON.stringify({
-      id: 'call-attr-01', object: 'chat.completion', created: 0, model: 'deepseek-v4-flash',
-      choices: [{ index: 0, finish_reason: finish, message: { role: 'assistant', content } }],
-      usage: { prompt_tokens: prompt, prompt_cache_hit_tokens: 100, prompt_cache_miss_tokens: prompt - 100, completion_tokens: 7, total_tokens: prompt + 7 },
+      id: 'resp_call_attr_01', object: 'response', created_at: 0, model: String(body.model ?? ''),
+      status: content === null ? 'failed' : 'completed',
+      error: content === null ? { code: 'server_error', message: 'synthetic outage' } : null,
+      output: content === null ? [] : [{ type: 'message', id: 'msg_call_attr_01', status: 'completed', role: 'assistant',
+        content: [{ type: 'output_text', text: content, annotations: [] }] }],
+      usage: { input_tokens: prompt, input_tokens_details: { cached_tokens: 100, cache_write_tokens: 0 }, output_tokens: 7,
+        output_tokens_details: { reasoning_tokens: 0 }, total_tokens: prompt + 7 },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
 }
 
-// How the fake provider's answer settles under F-5: segmentation answers `stop`, every later layer runs out of resources.
+// How the fake provider's answer settles under F-5: segmentation completes, every later layer reports a failed response.
 function settledAs(row: { family: string }): string {
   return row.family === 'CU_SEGMENTATION' ? 'SUCCEEDED_USAGE_REPORTED' : 'FAILED_USAGE_REPORTED';
 }
@@ -289,17 +331,19 @@ async function main(): Promise<void> {
   const gateway = await startRestGateway(pool);
   process.env.SUPABASE_URL = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`;
   process.env.SUPABASE_SERVICE_ROLE_KEY = WIRE ? signedJwt({ role: 'service_role' }) : 'call-attr-01-synthetic-service-role';
-  // Synthetic qualification only: the key below is not a credential, and DeepSeek's transport never leaves this process.
-  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the brain is selected explicitly (no default). This proof replaces DeepSeek's transport, so it
-  // selects DeepSeek; the OpenAI composition goes through the same `createStructuredBrain` and the same accounting boundary.
-  process.env.MODEL_PROVIDER = 'deepseek';
+  // Synthetic qualification only: the keys below are not credentials, and the providers' transport never leaves this process.
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the brain is selected explicitly (no default). DEC-18: OpenAI, the provider the consent
+  // in force covers, for the attribution scenarios; DeepSeek only in D, where it must be refused.
+  process.env.MODEL_PROVIDER = 'openai';
+  process.env.OPENAI_API_KEY = 'call-attr-01-synthetic-key';
+  process.env.OPENAI_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-synthetic-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
   process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
   delete process.env.EMERGENCY_CALL_SPEND_USD;
   if (process.env.NODE_ENV === 'production') throw new Error('CALL_ATTR_01_PROOF_REFUSED: NODE_ENV=production');
-  const deepseek = new DeepSeekTransport();
-  deepseek.install();
+  const provider = new ProviderTransport();
+  provider.install();
   process.stdout.write(`CALL-ATTR-01 T-2 (transport: ${WIRE ? `PostgREST ${process.env.POSTGREST_VERSION ?? ''}`.trim() : 'pg shim as service_role'})\n`);
 
   const serverApi = new SupabaseServiceRoleApiService();
@@ -343,14 +387,6 @@ async function main(): Promise<void> {
   try {
     await sql("SELECT * FROM voice_private.set_voice_launch_capability_v1('PERSONAL_LIVE_CALL', 'ENABLED', 'SATISFIED', 'call-attr-01-proof', 'local synthetic proof')");
 
-    // ======================================================================== A: provisional attention
-    const lane = productionLiveCallAttention(process.env, serverApi, permits)!;
-    assert.ok(lane, 'the lane is ON');
-    const open = (ch: LiveCallAttentionChannel) => {
-      const tracker = lane.open(ch);
-      trackers.push(tracker);
-      return tracker;
-    };
     /** An ACTIVE call with its recording (the fixture shape of the INTEL-LIVE-01 CP1 corpus proof). */
     const attentionCall = async (p: { user: string; session: string }) => {
       const call = randomUUID();
@@ -383,6 +419,54 @@ async function main(): Promise<void> {
     const evaluationsOf = async (call: string) => (await sql(`SELECT connection_epoch, outcome, prompt_tokens FROM voice_private.call_attention_evaluations
       WHERE call_id = $1 ORDER BY eval_seq`, [call])).map((r) => ({ epoch: Number(r.connection_epoch), outcome: String(r.outcome), prompt: r.prompt_tokens === null ? null : Number(r.prompt_tokens) }));
 
+
+    // ======================================================================== D: the uncovered provider (DEC-18)
+    process.stdout.write('D. an uncovered provider: DeepSeek is refused before any request (DEC-18, 0257)\n');
+    const d = await person();
+    const coveredFor = async (name: string) => (await sql('SELECT public.server_cognitive_provider_covered_v1($1, $2) AS c', [d.user, name]))[0]!.c;
+    const coverage = { OPENAI: await coveredFor('OPENAI'), DEEPSEEK: await coveredFor('DEEPSEEK') };
+    check('D0 the consent in force covers OPENAI and not DEEPSEEK (0257, no consent text installed)', coverage.OPENAI === true && coverage.DEEPSEEK === false, coverage);
+    process.env.MODEL_PROVIDER = 'deepseek';
+    const requestsBeforeD = provider.requests.length;
+    const refusalsBeforeD = refusals.length;
+    const refusedAs = async (role: 'LIVE_ATTENTION' | 'CU_SEGMENTATION', family: 'LIVE_ATTENTION_EVALUATION' | 'CU_SEGMENTATION') => {
+      const roleConfig = loadBrainRoleConfig(process.env, role, { timeoutMs: 10_000, maxOutputTokens: 64 });
+      const brain = createStructuredBrain(role, roleConfig, family, productionAiProviderCallAccounting());
+      return runWithAiUsageAttribution({ userId: d.user, sessionId: d.session }, () => brain.complete(
+        { instructions: '"units"', schema: { type: 'object' }, data: USER_TEXT, maxTokens: roleConfig.maxOutputTokens },
+        { timeout: roleConfig.timeoutMs, maxRetries: 0, signal: new AbortController().signal },
+      )).then(() => ({ provider: roleConfig.provider, outcome: 'ADMITTED', classified: false }), (error: unknown) => ({
+        provider: roleConfig.provider, outcome: error instanceof CognitiveProviderNotCoveredError ? `${error.name} ${error.refusal}` : String((error as Error)?.name ?? error),
+        classified: isCognitiveProviderNotCovered(error),
+      }));
+    };
+    const d1 = [await refusedAs('LIVE_ATTENTION', 'LIVE_ATTENTION_EVALUATION'), await refusedAs('CU_SEGMENTATION', 'CU_SEGMENTATION')];
+    check('D1 live attention and call analysis (segmentation) through DEEPSEEK are refused NOT_COVERED by the consent binding, attributed to the person',
+      d1.every((r) => r.provider === 'DEEPSEEK' && r.outcome === 'CognitiveProviderNotCoveredError NOT_COVERED' && r.classified === true), d1);
+    const dLane = productionLiveCallAttention(process.env, serverApi, permits)!;
+    const dCall = await attentionCall(d);
+    const dTracker = dLane.open(channel(d.user, d.session, dCall, 1));
+    trackers.push(dTracker);
+    dTracker.evidence('USER', USER_TEXT, 0, 2_000);
+    await waitFor(async () => (await evaluationsOf(dCall)).length >= 1, 'D2 the refused evaluation\'s record');
+    dTracker.close();
+    const d2 = await evaluationsOf(dCall);
+    check('D2 the production lane composed under DEEPSEEK records PROVIDER_FAILED with no usage (nothing sent, nothing charged)',
+      d2.length >= 1 && d2.every((e) => e.outcome === 'PROVIDER_FAILED' && e.prompt === null), d2);
+    const dLedger = await ledgerOf(d.user);
+    check('D1/D2 no DeepSeek request, no provider request at all, no ledger row, no ledger command reached',
+      provider.uncovered.length === 0 && provider.requests.length === requestsBeforeD && dLedger.length === 0 && refusals.length === refusalsBeforeD,
+      { deepSeekRequests: provider.uncovered.length, providerRequests: provider.requests.length - requestsBeforeD, ledgerRows: dLedger.length, ledgerRefusals: refusals.length - refusalsBeforeD });
+    process.env.MODEL_PROVIDER = 'openai';
+
+    // ======================================================================== A: provisional attention (OpenAI, covered)
+    const lane = productionLiveCallAttention(process.env, serverApi, permits)!;
+    assert.ok(lane, 'the lane is ON');
+    const open = (ch: LiveCallAttentionChannel) => {
+      const tracker = lane.open(ch);
+      trackers.push(tracker);
+      return tracker;
+    };
     process.stdout.write('A. provisional attention (the production lane)\n');
     const a = await person();
     const aCall = await attentionCall(a);
@@ -392,9 +476,10 @@ async function main(): Promise<void> {
     const a1 = await ledgerOf(a.user);
     check('A1 admitted under the connection\'s payer and Session with NO source turn, family LIVE_ATTENTION_EVALUATION',
       a1.length === 1 && a1[0]!.session === a.session && a1[0]!.turn === null && a1[0]!.family === 'LIVE_ATTENTION_EVALUATION', a1.map(({ usage, ...r }) => ({ ...r, user: r.user === a.user })));
-    check('A1 settled once with the reported usage (miss 11, cache read 100, output 7), COMPLETE',
+    const sorted = (usage: Record<string, number>) => JSON.stringify(Object.keys(usage).sort().map((k) => [k, usage[k]]));
+    check('A1 settled once with the reported usage (uncached 11, cache read 100, cache write 0, output 7), COMPLETE',
       a1.length === 1 && a1[0]!.state === 'SUCCEEDED_USAGE_REPORTED' && a1[0]!.completeness === 'COMPLETE'
-        && JSON.stringify(a1[0]!.usage) === JSON.stringify({ INPUT_TOKEN: 11, OUTPUT_TOKEN: 7, CACHE_READ_INPUT_TOKEN: 100 }), a1.map((r) => [r.state, r.completeness, r.usage]));
+        && sorted(a1[0]!.usage) === sorted({ INPUT_TOKEN: 11, OUTPUT_TOKEN: 7, CACHE_READ_INPUT_TOKEN: 100, CACHE_WRITE_INPUT_TOKEN: 0 }), a1.map((r) => [r.state, r.completeness, r.usage]));
     const e1 = await evaluationsOf(aCall);
     check('A1 0204 recorded the evaluation (NONE, epoch 1, 111 prompt tokens)', JSON.stringify(e1) === JSON.stringify([{ epoch: 1, outcome: 'NONE', prompt: 111 }]), e1);
 
@@ -414,15 +499,15 @@ async function main(): Promise<void> {
     const bCall = await attentionCall(b);
     const cCall = await attentionCall(c);
     let release!: () => void;
-    deepseek.hold = new Promise<void>((resolve) => { release = resolve; });
-    const before = deepseek.requests.length;
+    provider.hold = new Promise<void>((resolve) => { release = resolve; });
+    const before = provider.requests.length;
     const one = open(channel(b.user, b.session, bCall, 1));
     const two = open(channel(c.user, c.session, cCall, 1));
     one.evidence('USER', `${USER_TEXT} marker-one`, 0, 2_000);
     two.evidence('USER', `${USER_TEXT} marker-two`, 0, 2_000);
-    await waitFor(async () => deepseek.requests.length - before === 2, 'A3 both provider requests in flight');
+    await waitFor(async () => provider.requests.length - before === 2, 'A3 both provider requests in flight');
     release();
-    deepseek.hold = null;
+    provider.hold = null;
     await waitFor(async () => (await evaluationsOf(bCall)).length >= 1 && (await evaluationsOf(cCall)).length >= 1, 'A3 both records');
     const lb = await ledgerOf(b.user);
     const lc = await ledgerOf(c.user);
@@ -436,7 +521,7 @@ async function main(): Promise<void> {
 
     const x = await person();
     const xCall = await attentionCall(x);
-    const beforeRefusal = deepseek.requests.length;
+    const beforeRefusal = provider.requests.length;
     const refusalsBeforeA4 = refusals.length;
     const refused = open(channel(x.user, c.session, xCall, 1)); // a Session that is not the payer's
     refused.evidence('USER', USER_TEXT, 0, 2_000);
@@ -447,8 +532,8 @@ async function main(): Promise<void> {
     const a4 = refusals.slice(refusalsBeforeA4);
     check('A4 another person\'s Session is refused by 0170 (42501) before any provider request: no ledger row, no request, PROVIDER_FAILED recorded',
       a4.length >= 1 && a4.every((r) => r.rpc === 'begin_ai_provider_call_v1' && r.status === 403 && r.code === '42501')
-        && lx.length === 0 && deepseek.requests.length === beforeRefusal && ex.length >= 1 && ex.every((e) => e.outcome === 'PROVIDER_FAILED'),
-      { refusals: [...new Set(a4.map((r) => `${r.rpc} ${r.status} ${r.code}`))], ledgerRows: lx.length, providerRequests: deepseek.requests.length - beforeRefusal, outcomes: [...new Set(ex.map((e) => e.outcome))] });
+        && lx.length === 0 && provider.requests.length === beforeRefusal && ex.length >= 1 && ex.every((e) => e.outcome === 'PROVIDER_FAILED'),
+      { refusals: [...new Set(a4.map((r) => `${r.rpc} ${r.status} ${r.code}`))], ledgerRows: lx.length, providerRequests: provider.requests.length - beforeRefusal, outcomes: [...new Set(ex.map((e) => e.outcome))] });
     check('A4 nothing was charged to the Session\'s owner either', (await ledgerOf(c.user)).length === 1);
     // The fixture calls end here: an ACTIVE call holds a seat of the live call capacity B's real call needs.
     await sql(`UPDATE voice_private.calls SET state = 'ENDED', end_reason = 'USER_ENDED', ended_at = clock_timestamp(), grace_until = NULL,
@@ -533,7 +618,7 @@ async function main(): Promise<void> {
     // What CALL-ATTR-01 proves is unchanged and is checked on exactly those attempts: payer, Session, source turn, the
     // attempt number and the settlement. That the reused work is neither requested nor charged twice is checked as well.
     const isSegmentation = (r: { readonly system: string }) => !r.system.includes('"developments"') && r.system.includes('"units"');
-    const requestsBeforeRecovery = deepseek.requests.length;
+    const requestsBeforeRecovery = provider.requests.length;
     await sql(`UPDATE voice_private.call_analysis_queue SET next_attempt_at = clock_timestamp() WHERE session_id = $1 AND queue_state = 'RETRY_WAIT'`, [p.session]);
     const w2 = worker();
     signal.bind(w2);
@@ -546,7 +631,7 @@ async function main(): Promise<void> {
     const b2 = afterRecovery.slice(b1.length);
     const reused = b1.filter((r) => r.state === 'SUCCEEDED_USAGE_REPORTED');
     const owed = b1.filter((r) => r.state !== 'SUCCEEDED_USAGE_REPORTED');
-    const recoveryRequests = deepseek.requests.slice(requestsBeforeRecovery);
+    const recoveryRequests = provider.requests.slice(requestsBeforeRecovery);
     check('B2 the first attempt\'s rows are untouched by the recovery (same rows, same order, same settlement and usage)',
       JSON.stringify(afterRecovery.slice(0, b1.length)) === JSON.stringify(b1), { before: b1.length, after: afterRecovery.length });
     check('B2 the recovered item, re-claimed by another worker instance, is attributed exactly as its first attempt (payer, Session, turn) for every layer that still owed an answer',
@@ -566,7 +651,7 @@ async function main(): Promise<void> {
 
     // The boundary itself, as the worker's scope would carry a turn that is not the payer's in that Session.
     const q = await person();
-    const beforeTurnRefusal = deepseek.requests.length;
+    const beforeTurnRefusal = provider.requests.length;
     const refusalsBeforeB3 = refusals.length;
     const ownerLedgerBeforeB3 = JSON.stringify(await ledgerOf(p.user));
     const config = loadBrainRoleConfig(process.env, 'CU_SEGMENTATION', { timeoutMs: 10_000, maxOutputTokens: 64 });
@@ -577,14 +662,15 @@ async function main(): Promise<void> {
     )).then(() => 'ADMITTED', (error: unknown) => (error as { constructor?: { name?: string } }).constructor?.name ?? 'REFUSED');
     check('B3 a turn that is not the payer\'s in that Session is refused by 0170 (42501) before any provider request',
       crossTurn !== 'ADMITTED' && JSON.stringify(refusals.slice(refusalsBeforeB3)) === JSON.stringify([{ rpc: 'begin_ai_provider_call_v1', status: 403, code: '42501' }])
-        && deepseek.requests.length === beforeTurnRefusal && (await ledgerOf(q.user)).length === 0,
-      { outcome: crossTurn, refusals: refusals.slice(refusalsBeforeB3).map((r) => `${r.rpc} ${r.status} ${r.code}`), providerRequests: deepseek.requests.length - beforeTurnRefusal });
+        && provider.requests.length === beforeTurnRefusal && (await ledgerOf(q.user)).length === 0,
+      { outcome: crossTurn, refusals: refusals.slice(refusalsBeforeB3).map((r) => `${r.rpc} ${r.status} ${r.code}`), providerRequests: provider.requests.length - beforeTurnRefusal });
     // Both ledgers, row for row: the refused person has none, and the turn's owner has exactly the rows of B1 and B2.
     const ownerLedgerAfterB3 = await ledgerOf(p.user);
     check('B3 nothing more was charged to the turn\'s owner: their ledger is row for row what it was before the refused attempt',
       JSON.stringify(ownerLedgerAfterB3) === ownerLedgerBeforeB3 && ownerLedgerAfterB3.length === b1.length + b2.length,
       { rows: ownerLedgerAfterB3.length, firstAttempt: b1.length, recovery: b2.length });
     check('B3 the refused person\'s ledger is empty', (await ledgerOf(q.user)).length === 0);
+    check('D3 across the whole proof no request reached the uncovered provider (DeepSeek)', provider.uncovered.length === 0, { deepSeekRequests: provider.uncovered.length });
   } catch (error) {
     failure = error;
   }
@@ -596,7 +682,7 @@ async function main(): Promise<void> {
     for (const tracker of trackers) tracker.close();
     for (const instance of workers) await instance.stop();
     await sleep(1_000); // a closed tracker's last write and a stopped worker's drain settle before anything is removed
-    deepseek.restore();
+    provider.restore();
     // The fixtures' sealed segment keys, read before the teardown removes the objects that name them.
     const mediaKeys = (await sql(`SELECT o.storage_key FROM voice_private.recording_objects o JOIN voice_private.recordings r ON r.id = o.recording_id
       WHERE r.user_id = ANY($1::uuid[])`, [humans])).map((r) => String(r.storage_key));

@@ -42,13 +42,19 @@ import { DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS } from '../conversational-focus/foc
 import { DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS } from '../thread-establishment/thread-establishment-provider.config';
 import { DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS } from '../thread-lifecycle/thread-continuity-provider.config';
 import { brainFocusResolutionBinding, type FocusResolutionBindingFactory } from '../conversational-focus/focus-resolution-binding';
+import { CognitionGateService } from '../cognition/cognition-gate.service';
+import { UnifiedRetrievalService } from '../hypothesis/unified-retrieval.service';
+import { brainInterpretationBinding } from '../interpretation/interpretation-binding';
+import { readInterpretationWorldTopics } from '../interpretation/interpretation-provider.config';
+import { InterpretationRuntime } from '../interpretation/interpretation-runtime';
 import { brainThreadEstablishmentBinding, type ThreadEstablishmentBindingFactory } from '../thread-establishment/thread-establishment-binding';
 import { brainThreadContinuityBinding, type ThreadContinuityBindingFactory } from '../thread-lifecycle/thread-continuity-binding';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { withRetryReplay } from '../model-router/retry-replay-brain-client';
-import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
+import { ConversationSemanticEstablishmentService, interpretationWorstCaseMs } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
 import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost, callAnalysisWorkerEnabled } from '../live-analysis/call-analysis-worker.host';
+import { ConsolidationWorkerHost } from '../live-analysis/consolidation-worker.host';
 import { CALL_ANALYSIS_POLICY, callAnalysisClaimBoundMs, configuredLayerTimeoutMs, type CallAnalysisChainTimeouts } from '../live-analysis/call-analysis.worker';
 import { PostResponseIntelligenceModule } from '../post-response-intelligence/post-response-intelligence.module';
 import { ConversationSemanticRuntimeRepository } from '../live-focus/conversation-semantic-runtime.repository';
@@ -202,10 +208,14 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
         thread: ThreadEstablishmentBindingFactory,
         continuity: ThreadContinuityBindingFactory,
         permits: BackgroundPermitGate,
+        interpretation: InterpretationRuntime,
         // TASK 11: a written exchange's analysis is handed to the durable analysis order only where a worker drains it in
         // this process (the worker's own switch); with no worker the request establishes inline, as before.
+        // ISR-01 Stage 2 (WP2.1): the unified interpretation is composed here and acts only for a person whose
+        // INTERPRETATION activation mode an operator set to SHADOW or ACTIVE (0235); everyone is LEGACY today.
       ) => new ConversationSemanticEstablishmentService(repository, segmentation, focus, thread, continuity, permits,
-        { handOffToAnalysisOrder: callAnalysisWorkerEnabled() }),
+        // ISR-01 Stage 2 (P-2): an interpretation asked inside a request must be able to end inside its foreground deadline.
+        { handOffToAnalysisOrder: callAnalysisWorkerEnabled(), interpretation, interpretationWorstCaseMs: () => interpretationWorstCaseMs(process.env) }),
       inject: [
         ConversationSemanticRuntimeRepository,
         CU_SEGMENTATION_BINDING_FACTORY,
@@ -213,7 +223,20 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
         THREAD_ESTABLISHMENT_BINDING_FACTORY,
         THREAD_CONTINUITY_BINDING_FACTORY,
         BACKGROUND_PERMIT_GATE,
+        InterpretationRuntime,
       ],
+    },
+    // ISR-01 Stage 2 (WP2.1): `interpretation/` is framework-agnostic (no Nest decorator), so its runtime is registered
+    // through an explicit factory. Its binding is lazy: the adapter and its credential are read on the first interpretation
+    // of a SHADOW or ACTIVE person, never at bootstrap. Its provider is reached through the ONE structured-brain factory
+    // (role and feature family INTERPRETATION): accounted, consent-gated, provider-selected like every other role. It runs
+    // only in post-reply analysis, so no foreground deadline guards it and no model call is placed before the reply.
+    {
+      provide: InterpretationRuntime,
+      useFactory: (serviceApi: SupabaseServiceRoleApiService, gate: CognitionGateService, retrieval: UnifiedRetrievalService) =>
+        new InterpretationRuntime(serviceApi, gate, retrieval, brainInterpretationBinding(process.env, productionAiProviderCallAccounting()),
+          readInterpretationWorldTopics(process.env)),
+      inject: [SupabaseServiceRoleApiService, CognitionGateService, UnifiedRetrievalService],
     },
     // S8B-05 CP3 (A1 §3): the PostgreSQL-shared background permits - one per call analysis half, text exchange
     // establishment and post-response execution, across instances. A test process is ungated (no database there).
@@ -254,6 +277,9 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     // CTKL-01 T6-B R3: its claim bound, derived from the chain's configured timeouts.
     { provide: CALL_ANALYSIS_CLAIM_BOUND_MS, useFactory: (): number => callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()) },
     CallAnalysisWorkerHost,
+    // ISR-01 Stage 2 (WP2.2 / WP2.3): the scoped consolidation worker. INERT unless ISR_CONSOLIDATION_WORKER=on (and never in
+    // a test process); its binding is lazy, so nothing is read or asked until a row of a SHADOW / ACTIVE person is claimed.
+    ConsolidationWorkerHost,
     // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test
     // process binds none. The host registers it into VoiceModule's LiveCallAttentionBinding at start.
     {

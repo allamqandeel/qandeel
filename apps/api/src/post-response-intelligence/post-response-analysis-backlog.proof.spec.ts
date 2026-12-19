@@ -608,7 +608,7 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     // A text turn's semantic establishment runs AFTER the orchestrated turn (whose finalization committed the outbox event).
     // D-CTKL-05 passes the person's zone as a spread of options (empty without one); the call order is the pinned fact.
     expect(conversation).toContain('return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn, ...options));');
-    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([8_000, 5_000, 5_000, 10_000]);
+    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([15_000, 5_000, 5_000, 10_000]);
   });
 
   it('1. one post-response execution, stage by stage (measured provider latencies, modelled DB cost), and its dependency-bound critical path', async () => {

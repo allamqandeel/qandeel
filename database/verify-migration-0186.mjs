@@ -345,8 +345,11 @@ const eligible = async (user) => (await rows('SELECT memory_id FROM public.canon
 async function verifyCatalogue(report) {
   await report.section('C0a the transcription relations: postgres-owned, RLS on, no policy, no grant; voice_private unreachable', async () => {
     for (const relation of RELATIONS) {
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+      // the PERMISSIVE policies of the relations - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy per covered
+      // table (<table>_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pin is unchanged.
       const [posture] = await rows(`SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity AS rls,
-          (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname || '.' || p.tablename = $1) AS policies FROM pg_class c WHERE c.oid = $1::regclass`, [relation]);
+          (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname || '.' || p.tablename = $1 AND p.permissive = 'PERMISSIVE') AS policies FROM pg_class c WHERE c.oid = $1::regclass`, [relation]);
       assert.deepEqual(posture, { owner: 'postgres', rls: true, policies: 0 }, `C0a ${relation}`);
       for (const role of ['anon', 'authenticated', 'service_role']) {
         for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
@@ -357,7 +360,10 @@ async function verifyCatalogue(report) {
     }
     const [c] = await rows(`SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity AS rls FROM pg_class c WHERE c.oid = 'public.memory_typed_confirmations'::regclass`);
     assert.deepEqual(c, { owner: 'postgres', rls: true }, 'C0a memory_typed_confirmations posture');
-    const policies = await rows("SELECT polcmd, pg_get_expr(polqual, polrelid) AS qual FROM pg_policy WHERE polrelid = 'public.memory_typed_confirmations'::regclass");
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of the relations - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy per covered
+    // table (<table>_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pin is unchanged.
+    const policies = await rows("SELECT polcmd, pg_get_expr(polqual, polrelid) AS qual FROM pg_policy WHERE polrelid = 'public.memory_typed_confirmations'::regclass AND polpermissive");
     assert.equal(policies.length, 1, 'C0a one policy');
     assert.equal(policies[0].polcmd, 'r', 'C0a SELECT only');
     assert.match(policies[0].qual, /user_id = \( SELECT auth\.uid\(\)/u, 'C0a the owner\'s rows');

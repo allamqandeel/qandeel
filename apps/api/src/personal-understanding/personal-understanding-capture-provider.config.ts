@@ -4,7 +4,9 @@
 // no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
 import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
-export const DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS = 8_000;
+// ISR-01 Stage 2 (P-1, Product Owner 2026-12-18): 15 s. Measured at medium reasoning effort the role answers in 5.0 s median /
+// 7.4 s p90 / 7.8 s max, so the former 8 s deadline cut off ordinary latency. The environment bound (1 000 - 15 000) is unchanged.
+export const DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS = 15_000;
 export const PERSONAL_UNDERSTANDING_CAPTURE_MAX_OUTPUT_TOKENS = 2_048;
 export const PERSONAL_UNDERSTANDING_CAPTURE_MAX_RETRIES = 0 as const;
 

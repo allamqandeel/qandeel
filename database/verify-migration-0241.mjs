@@ -336,7 +336,43 @@ async function catalogue(report) {
       // RE-ANCHORED by ISR-01 G2 (0262; a declared re-anchor): the reviewed operator repair writes through the person's revision
       // path and reads the mode exactly as that writer does.
       ...((await rows("SELECT to_regprocedure('public.server_apply_reviewed_operator_repair_v1(uuid,jsonb,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['public.server_apply_reviewed_operator_repair_v1'] : [])].sort(),
+        ? ['public.server_apply_reviewed_operator_repair_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0270, the interpretation writer; a declared re-anchor): the new path's own three -
+      // the ACTIVE test of the writer's admission and of its wrappers, the statement fence (its item's responsibility must
+      // be ACTIVE), and the topics the interpretation reads (SHADOW / ACTIVE only). The present path still reads no mode.
+      ...((await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.evidence_statement_fence_v1', 'cognition_private.interpretation_active_v1', 'public.server_read_interpretation_topics_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271, consolidation and reconciliation; a declared re-anchor): the new path's own
+      // seven - the consolidation work's enqueue / backstop / claim / settle (CONSOLIDATION, or RECONCILIATION for its rows),
+      // the reconciliation's detection in the settlement and its decision (RECONCILIATION), and the live hints supplied to
+      // the interpretation (INTERPRETATION SHADOW / ACTIVE only). Each does nothing for a LEGACY person; the present path
+      // still reads no mode.
+      ...((await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconcile_settled_subject_v1', 'public.server_claim_consolidation_work_v1', 'public.server_consolidation_backstop_v1',
+          'public.server_decide_reconciliation_v1', 'public.server_enqueue_consolidation_v1', 'public.server_read_call_attention_hints_v1',
+          'public.server_settle_consolidation_work_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 corrective completion (0272; a declared re-anchor): the new path's own three - the
+      // guard of the interpretation's prompt identity (it reads the INTERPRETATION mode ONLY for a row that names that
+      // identity, which no present writer does: a present write never reaches the read), the grounded revision (the mode
+      // of its refusal's record, as 0242's writer) and the hearing preview supplied to the interpretation (SHADOW / ACTIVE
+      // only, as 0239's reader). Each does nothing for a LEGACY person; the present path still reads no mode.
+      ...((await rows("SELECT to_regprocedure('cognition_private.record_grounded_revision_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.guard_interpretation_identity_v1', 'cognition_private.record_grounded_revision_v1', 'public.server_preview_unit_hearing_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 2 targeted semantic correction (0274 / 0275, 2026-12-18; a declared re-anchor): the new
+      // path's own two - the interpretation writer's read of a unit's current topic (answers nothing unless INTERPRETATION is
+      // ACTIVE) and the reconsideration of a reconciliation item (acts only when RECONCILIATION is ACTIVE). The present path
+      // still reads no mode.
+      ...((await rows("SELECT to_regprocedure('public.server_read_unit_attribution_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok ? ['public.server_read_unit_attribution_v1'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 semantic completion (0277, 2026-12-18; declared): the read of what a
+      // person told before that is not a topic answers an ACTIVE interpretation only.
+      ...((await rows("SELECT to_regprocedure('public.server_read_interpretation_earlier_v1(uuid,uuid,uuid[])') IS NOT NULL AS ok"))[0].ok ? ['public.server_read_interpretation_earlier_v1'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (0278, 2026-12-18; declared): the establishment at
+      // the consolidation instant answers NOT_ACTIVE to a LEGACY person before anything, and the ended-conversations read answers
+      // SHADOW / ACTIVE persons only. Both are the new path's.
+      ...((await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['public.server_consolidation_ended_conversations_v1', 'public.server_establish_consolidated_topic_v1'] : []),
+      ...((await rows("SELECT to_regprocedure('cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.reconsider_reconciliation_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

@@ -75,6 +75,11 @@ export const BRAIN_ROLES = {
   SHARED_DISCLOSURE_JUDGE: { purpose: 'the Shared disclosure judge', reasoningEffort: 'low', consent: 'SHARED_WORLD' },
   PUBLIC_SEMANTIC_INTERPRETATION: { purpose: 'the Public semantic interpretation', reasoningEffort: 'medium', consent: 'PUBLIC_WORLD' },
   LIVE_ATTENTION: { purpose: 'live call provisional attention', reasoningEffort: 'none', consent: 'COGNITIVE_ANALYSIS' },
+  // ISR-01 Stage 2 (WP2.1 / WP2.2, contract §5.4.3): the ONE interpretation of an analysed item, which replaces the three
+  // judges above it (focus, establishment, continuity) under the INTERPRETATION activation mode, and the scoped incremental
+  // and episode consolidation. Efforts are the starting configuration (CA-13): measured by the D-9 comparison, not final.
+  INTERPRETATION: { purpose: 'unified semantic interpretation', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  CONSOLIDATION: { purpose: 'incremental and episode consolidation', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
 } as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort; consent: BrainRoleConsent }>;
 export type BrainRole = keyof typeof BRAIN_ROLES;
 

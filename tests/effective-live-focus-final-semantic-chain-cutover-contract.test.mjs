@@ -434,7 +434,16 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
   const diagnosticsOutcomes = [/'ESTABLISHED' \| 'FAILED' \| 'DEFERRED'/gu, /path, 'FAILED', semanticFailureClass\(classified\)/gu, /path, 'FAILED', 'PROVIDER_TIMEOUT'/gu];
   assert.equal(diagnosticsOutcomes.reduce((n, pattern) => n + (productionCode.match(pattern) ?? []).length, 0), 4, 'the diagnostics outcome appears exactly four times');
   const withoutDiagnosticsOutcomes = diagnosticsOutcomes.reduce((code, pattern) => code.replace(pattern, ''), productionCode);
-  assert.doesNotMatch(withoutDiagnosticsOutcomes, /failTurn|FAILED|regenerat|markFailed/u, 'a technical failure never fails or regenerates a completed turn');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.5, 2026-12-17; a declared re-anchor; was: the
+  // diagnostics outcomes alone were set aside): the unified interpretation's integration names three content-free
+  // DECISION-RECORD codes that contain the word - the cognitive outcome FAILED_OWED of an ACTIVE person's failed
+  // interpretation (CA-07: owed to consolidation) and the SHADOW comparison's reason codes SHADOW_FAILED /
+  // SHADOW_FAILED_<provider code>. None is a turn state: no turn is failed, marked or regenerated. Exactly those three
+  // occurrences are set aside; any other 'FAILED' still fails here.
+  const cognitiveCodes = [/outcome: 'FAILED_OWED'/gu, /`SHADOW_FAILED_\$\{error\.code\}`/gu, /'SHADOW_FAILED'/gu];
+  assert.equal(cognitiveCodes.reduce((n, pattern) => n + (withoutDiagnosticsOutcomes.match(pattern) ?? []).length, 0), 3, 'the cognitive decision-record codes appear exactly three times');
+  const withoutCognitiveCodes = cognitiveCodes.reduce((code, pattern) => code.replace(pattern, ''), withoutDiagnosticsOutcomes);
+  assert.doesNotMatch(withoutCognitiveCodes, /failTurn|FAILED|regenerat|markFailed/u, 'a technical failure never fails or regenerates a completed turn');
   // The replay / partial gate precedes the context read; the context precedes any provider; the relation gate is first and outside the try.
   // RE-ANCHORED by S8B-05 CP3 (was: three parameters): an optional fourth, backgroundPermitHeld, lets the call analysis
   // worker establish a pre-call exchange under the permit it already holds; the relation gate is still first and outside the try.
@@ -454,7 +463,12 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
   // The lazy bindings: nothing is constructed at construction, no credential is read in the runtime.
   const constructorEnd = service.indexOf('async establish(');
   assert.doesNotMatch(service.slice(0, constructorEnd), /createContinuityBinding\(\)|createThreadBinding\(\)|createFocusBinding\(\)|createSegmentationBinding\(\)|process\.env/u);
-  for (const lazy of ['this.segmentation ??= this.createSegmentationBinding();', 'this.focus ??= this.createFocusBinding();', 'this.thread ??= this.createThreadBinding();', 'this.continuity ??= this.createContinuityBinding();']) {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1, 2026-12-17; a declared re-anchor; was: the three
+  // judges' lazy assignments were each a whole statement, `this.focus ??= this.createFocusBinding();` and its two
+  // siblings): the same three lazy assignments are now the LEGACY / SHADOW arm of a conditional - for an ACTIVE person
+  // the interpretation's judges answer the frozen evaluators and the three legacy bindings are never constructed at all.
+  // Still lazy, still once, still never at construction (asserted just above); only the statement's end moved.
+  for (const lazy of ['this.segmentation ??= this.createSegmentationBinding();', '(this.focus ??= this.createFocusBinding())', '(this.thread ??= this.createThreadBinding())', '(this.continuity ??= this.createContinuityBinding())']) {
     assert.ok(service.includes(lazy), `lazy: ${lazy}`);
   }
   assert.doesNotMatch(productionCode, /OPENAI_API_KEY|DEEPSEEK_API_KEY|process\.env\./u);

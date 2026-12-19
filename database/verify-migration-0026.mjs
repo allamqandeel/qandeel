@@ -114,7 +114,10 @@ async function verifyEffectiveAcls({ serverGrant = false } = {}) {
   assert.deepEqual(await legacyExecuteGrantees(), ['postgres'],
     'legacy supersede_memory EXECUTE is held by the owner only');
   const policies = (await rows(
-    "SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='memories' ORDER BY policyname",
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of memories - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy
+    // (memories_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pinned list is unchanged.
+    "SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='memories' AND permissive='PERMISSIVE' ORDER BY policyname",
   )).map((r) => r.policyname);
   assert.deepEqual(policies, ['memories_select_own'], 'only the owner read policy survives on memories');
   const [{ rls }] = await rows("SELECT relrowsecurity rls FROM pg_class WHERE oid='public.memories'::regclass");

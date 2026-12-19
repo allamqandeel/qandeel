@@ -27,6 +27,7 @@ import assert from 'node:assert/strict';
 import { VOICE_COST_PROBE, VOICE_FAMILIES } from './voice-cost-families-0184.mjs';
 import { ATTENTION_COST_PROBE, ATTENTION_FAMILIES } from './live-attention-cost-family-0204.mjs';
 import { EMBEDDING_COST_PROBE, EMBEDDING_FAMILIES } from './reading-embedding-cost-family-0214.mjs';
+import { INTERPRETATION_COST_PROBE, INTERPRETATION_FAMILIES } from './interpretation-cost-family-0270.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
@@ -627,7 +628,9 @@ async function verifyLedger(h, w, p, iso) {
     // RE-ANCHORED by INTEL-LIVE-01 CP1 (migration 0204, 2026-11-25): 0204 adds exactly LIVE_ATTENTION_EVALUATION (0204's own verifier proves it admitted); nothing else in this list changes.
     ...((await first(ATTENTION_COST_PROBE)).attention ? ATTENTION_FAMILIES : []),
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 adds exactly READING_RETRIEVAL_EMBEDDING (0214's own verifier proves it admitted); nothing else in this list changes.
-    ...((await first(EMBEDDING_COST_PROBE)).embedding ? EMBEDDING_FAMILIES : [])].sort());
+    ...((await first(EMBEDDING_COST_PROBE)).embedding ? EMBEDDING_FAMILIES : []),
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, 2026-12-17; a declared re-anchor): 0270 adds exactly INTERPRETATION and CONSOLIDATION (0270's own verifier proves them admitted and an unknown family refused); nothing else in this list changes.
+    ...((await first(INTERPRETATION_COST_PROBE)).interpretation ? INTERPRETATION_FAMILIES : [])].sort());
   const begin = async (call, user, world, material, family, path = null) => {
     await actAs('service_role');
     const row = await first(BEGIN_V2, [call, user, world, material, 'DEEPSEEK', 'deepseek-flash', 'DEEPSEEK_CHAT_COMPLETIONS_CREATE', family, path]);

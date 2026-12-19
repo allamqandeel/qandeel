@@ -256,7 +256,10 @@ async function verifySurfaceAndAcls() {
   const { rls } = await one(`SELECT relrowsecurity rls FROM pg_class WHERE oid='${AUDIT_TABLE}'::regclass`);
   assert.equal(rls, true, 'the lifecycle audit has RLS enabled');
   assert.deepEqual(
-    await rows("SELECT policyname, cmd FROM pg_policies WHERE schemaname='public' AND tablename='hypothesis_lifecycle_transitions' ORDER BY policyname"),
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+    // the PERMISSIVE policies of hypothesis_lifecycle_transitions - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy
+    // (hypothesis_lifecycle_transitions_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pinned list is unchanged.
+    await rows("SELECT policyname, cmd FROM pg_policies WHERE schemaname='public' AND tablename='hypothesis_lifecycle_transitions' AND permissive='PERMISSIVE' ORDER BY policyname"),
     [{ policyname: 'hypothesis_lifecycle_transitions_select_own', cmd: 'SELECT' }],
     'only an owner-scoped read policy exists on the lifecycle audit',
   );

@@ -121,6 +121,17 @@ persist();
 if (spend.settledUsd >= CAP_USD) throw new Error(`CTKL01_GUARD: the cap of USD ${CAP_USD} is already reached in this spend state; nothing was sent`);
 
 const run = { label: process.env.CTKL_RUN_LABEL ?? null, attemptsThisRun: 0, blocked: [], scrubbed };
+// THE QUOTA STOP (Product Owner, 2026-12-18). A request the provider REFUSES because the account has no quota left
+// (HTTP 429, insufficient_quota) was not processed: it is recorded with its reservation (refusedReservationUsd) and
+// settles at zero - reserved cost and settled cost are kept apart - and the whole evaluation stops at once: a stop file
+// is written beside every lane (the `spend` directory), this process exits 4, and no guard sends anything while the file
+// exists. The operator removes the file after the account's owner has restored the quota.
+const QUOTA_CODES = new Set(['insufficient_quota', 'credit_balance_exhausted', 'billing_hard_limit_reached']);
+const quotaStopFile = (() => {
+  let d = path.dirname(statePath);
+  for (let i = 0; i < 4; i += 1) { if (path.basename(d) === 'spend') return path.join(d, 'PROVIDER_QUOTA_EXHAUSTED.json'); d = path.dirname(d); }
+  return path.join(path.dirname(statePath), 'PROVIDER_QUOTA_EXHAUSTED.json');
+})();
 const outstanding = new Map(); // attempt n -> reservation (USD), until settled
 const outstandingUsd = () => [...outstanding.values()].reduce((s, v) => s + v, 0);
 
@@ -179,6 +190,7 @@ async function guardedFetch(input, init) {
   const endpoint = typeof url === 'string' ? url : String(url);
   const expectedModel = ENDPOINT_MODEL[endpoint];
   if (expectedModel === undefined) forbid(`fetch:${endpoint.slice(0, 80)}`);
+  if (fs.existsSync(quotaStopFile)) forbid('fetch:provider-quota-exhausted');
   if (String(init?.method ?? 'GET').toUpperCase() !== 'POST') forbid('fetch:method');
   if (transport === null) forbid('fetch:simulated-transport-missing');
   const body = typeof init?.body === 'string' ? init.body : null;
@@ -263,6 +275,16 @@ async function guardedFetch(input, init) {
   try {
     const json = await response.clone().json();
     if (response.status >= 400) attempt.providerError = { type: String(json?.error?.type ?? ''), code: String(json?.error?.code ?? '') };
+    if (response.status === 429 && (QUOTA_CODES.has(attempt.providerError.type) || QUOTA_CODES.has(attempt.providerError.code))) {
+      attempt.usage = null; attempt.usageSource = 'provider-refused-quota'; attempt.refusedReservationUsd = reservationUsd; attempt.actualUsd = 0; attempt.settled = true;
+      attempt.totalMs = Math.round(performance.now() - t0); outstanding.delete(attempt.n);
+      spend.refusedReservedUsd = (spend.refusedReservedUsd ?? 0) + reservationUsd;
+      spend.providerQuotaExhausted = { at: new Date().toISOString(), attempt: attempt.n, code: attempt.providerError.code || attempt.providerError.type };
+      persist();
+      fs.writeFileSync(quotaStopFile, JSON.stringify({ schema: 'ISR01_PROVIDER_QUOTA_STOP_V1', ...spend.providerQuotaExhausted, run: run.label, state: statePath }, null, 2));
+      console.error('[isr-01 guard] PROVIDER QUOTA EXHAUSTED: the evaluation stops; nothing more is sent.');
+      process.exit(4);
+    }
     if (isResponses) { attempt.status = typeof json?.status === 'string' ? json.status : null; settle(responsesUsage(json?.usage)); }
     else settle(embeddingsUsage(json?.usage));
   } catch (error) { attempt.bodyError = error?.name ?? 'Error'; settle(null); }
