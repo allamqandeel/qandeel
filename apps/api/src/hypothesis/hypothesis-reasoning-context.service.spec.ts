@@ -106,6 +106,25 @@ describe('HypothesisReasoningContextService', () => {
     corrupt(target); hypotheses.listActiveForUser.mockResolvedValue([target]);
     await expect(service.build('user', 'token')).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
   });
+  // INTEL-31: a Reading stored before the correction with a surrounding space (the table and the old generator accepted it)
+  // is read as its trimmed text; it no longer refuses every later reply of its person.
+  it('INTEL-31: reads a previously stored Reading with surrounding whitespace as its trimmed text instead of refusing the context', async () => {
+    const stored = { ...hypothesis('h', ' A recurring pattern may sit behind this: the words ', 2), assumptions: ['assumption '], disconfirming_conditions: ['\tcondition'] };
+    hypotheses.listActiveForUser.mockResolvedValue([stored]);
+    const result = await service.build('user', 'token'); if (result.coverageState !== 'AVAILABLE') throw new Error();
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['A recurring pattern may sit behind this: the words']);
+    expect(stored.statement).toBe(' A recurring pattern may sit behind this: the words ');
+  });
+  it.each([
+    ['a statement that is only whitespace', { statement: ' \n ' }],
+    ['an over-long statement', { statement: `${'x'.repeat(2001)} ` }],
+    ['an assumption empty after trimming', { assumptions: ['  '] }],
+    ['assumptions duplicated after trimming', { assumptions: ['same', 'same '] }],
+    ['a non-text statement', { statement: 7 }],
+  ])('INTEL-31: still refuses genuinely malformed Reading text: %s', async (_name, change) => {
+    hypotheses.listActiveForUser.mockResolvedValue([{ ...hypothesis('h'), ...change } as never]);
+    await expect(service.build('user', 'token')).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+  });
 });
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213): given the turn, the context is grounded - the candidates come

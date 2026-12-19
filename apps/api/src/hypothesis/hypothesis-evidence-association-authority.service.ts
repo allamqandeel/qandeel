@@ -7,6 +7,7 @@ import {
   MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisRecord,
 } from './hypothesis.types';
 import { HypothesisService } from './hypothesis.service';
+import { normalizeReadingText } from './reading-text';
 import {
   HYPOTHESIS_EVIDENCE_ASSOCIATION_CONTRACT_VERSION,
   MAX_ASSOCIATION_HYPOTHESIS_CANDIDATES,
@@ -189,7 +190,9 @@ export class HypothesisEvidenceAssociationAuthorityService {
       .reduce((total, text) => total + [...text].length, 0);
   }
 
-  private validActive(value: HypothesisRecord, userId: string): boolean {
+  private validActive(stored: HypothesisRecord, userId: string): boolean {
+    // INTEL-31: judged through the one text rule (reading-text.ts); a surrounding space is not a malformed Reading.
+    const value = normalizeReadingText(stored);
     return value.user_id === userId && UUID.test(value.id) && Number.isSafeInteger(value.version) && value.version > 0 &&
       ACTIVE_STATUSES.has(value.status) && HYPOTHESIS_TYPES.includes(value.type) &&
       HYPOTHESIS_DOMAINS.includes(value.domain) && validText(value.statement, MAX_STATEMENT_LENGTH) &&

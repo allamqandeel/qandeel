@@ -62,6 +62,16 @@ describe('BrainHypothesisCandidateGenerator', () => {
     expect(JSON.stringify(body)).not.toContain(config.apiKey);
   });
 
+  it('INTEL-31: stores the proposal free text without surrounding whitespace, and still refuses text empty after trimming', async () => {
+    const spaced = { ...proposal, statement: ` ${proposal.statement} `, assumptions: ['an assumption '], disconfirmingConditions: [` ${proposal.disconfirmingConditions[0]}`] };
+    const http = jest.fn().mockResolvedValue(completion(generated([spaced])));
+    await expect(new BrainHypothesisCandidateGenerator(config, clientOf(http)).generate(request))
+      .resolves.toEqual([{ ...proposal, assumptions: ['an assumption'] }]);
+    const blank = jest.fn().mockResolvedValue(completion(generated([{ ...proposal, statement: '   ' }])));
+    await expect(new BrainHypothesisCandidateGenerator(config, clientOf(blank)).generate(request))
+      .rejects.toEqual(new HypothesisCandidateGeneratorError('INVALID_STRUCTURED_OUTPUT'));
+  });
+
   it.each([
     ['a bare array', JSON.stringify([proposal])],
     ['an extra envelope key', JSON.stringify({ candidates: [proposal], rationale: 'x' })],

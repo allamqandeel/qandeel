@@ -11,6 +11,7 @@ import { hypothesisContextItemBytes, hypothesisContextItemTokenUnits, hypothesis
 import { INPUT_TOKEN_ESTIMATE_SCALE, tokensFromUnits } from '../model-router/input-token-estimate';
 import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { reliableOnly } from './hypothesis-evidence-reliance';
+import { normalizeReadingText } from './reading-text';
 import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReadingOutcome, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
 import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
@@ -98,7 +99,10 @@ export class HypothesisReasoningContextService {
     // offers, the TASK 6 product-outcome correction; its rank stays in the diagnostics). So relevance evidence decides
     // candidacy (the doors), and the token budget below decides how much of it is sent - no k, no fixed share, no floor.
     // ISR-01 (0251): the unified rows keep the engine's own order (no fusion: one engine, one ranking).
-    const candidates: HypothesisRecord[] = unified ? [...unified] : grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
+    const listed: HypothesisRecord[] = unified ? [...unified] : grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
+    // INTEL-31: a stored Reading is read through the one text rule (reading-text.ts) before the strict checks below, so a
+    // statement stored with a surrounding space is not a malformed item; the stored row is unchanged.
+    const candidates: HypothesisRecord[] = Array.isArray(listed) ? listed.map((value) => normalizeReadingText(value)) : listed;
     if (!Array.isArray(candidates) || candidates.length > (unified ? MAX_UNIFIED_RETRIEVAL_LIMIT : grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
     if (candidates.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     candidates.forEach((value) => this.validateHypothesis(value, userId));
