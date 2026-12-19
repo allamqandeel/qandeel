@@ -31,7 +31,7 @@ const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join
 fs.mkdirSync(OUT, { recursive: true });
 const PORT = 8805;
 const TOKEN = 'Bearer s804-ui-proof-token';
-const CONSENT_VERSION = 'VOICE_RECORDING_V5'; // the version the app pins (RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure, 0261, 2026-12-15; V4 was 0234's, V3 0188's)
+const CONSENT_VERSION = 'VOICE_RECORDING_V6'; // the version the app pins (RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01, 0280, 2026-12-19: V6, V5 under the brand rule alone; RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure, 0261, 2026-12-15; V4 was 0234's, V3 0188's)
 const SESSION_AR = 'd0000000-0000-4000-8000-000000000804';
 const SESSION_EN = 'd0000000-0000-4000-8000-000000000805';
 const SAMPLE_AR = 'E:/s8b01/artifacts/evals/s8b-01/cloud/s8b01-cp2-cloud-r1/audio/C0497.wav';

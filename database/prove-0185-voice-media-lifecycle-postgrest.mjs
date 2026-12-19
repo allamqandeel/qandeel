@@ -864,8 +864,9 @@ async function main() {
       // S8B-04 CP2 re-anchor (migration 0188): once 0188 is applied it is VOICE_RECORDING_V3 (V1 and V2 stay history).
       // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): once 0234 is applied it is VOICE_RECORDING_V4 (V1 ... V3 stay history).
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): once 0261 is applied it is VOICE_RECORDING_V5 (V1 ... V4 stay history).
+      // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19; declared): once 0280 is applied it is VOICE_RECORDING_V6 (V1 ... V5 stay history).
       await rows(`UPDATE voice_private.consent_texts SET is_current = true WHERE version = (SELECT max(version) FROM voice_private.consent_texts
-                    WHERE version IN ('VOICE_RECORDING_V1', 'VOICE_RECORDING_V2', 'VOICE_RECORDING_V3', 'VOICE_RECORDING_V4', 'VOICE_RECORDING_V5')) AND NOT EXISTS
+                    WHERE version IN ('VOICE_RECORDING_V1', 'VOICE_RECORDING_V2', 'VOICE_RECORDING_V3', 'VOICE_RECORDING_V4', 'VOICE_RECORDING_V5', 'VOICE_RECORDING_V6')) AND NOT EXISTS
                     (SELECT 1 FROM voice_private.consent_texts t WHERE t.purpose = 'VOICE_RECORDING' AND t.is_current)`);
       if (gates) {
         await rows('DELETE FROM voice_private.voice_launch_capability_events WHERE id > $1', [gates.lastEvent]);

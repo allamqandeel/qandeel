@@ -1,5 +1,5 @@
 # COSMOS-INT-01 Slice E — iOS World gate: wait (up to T ms) until NO element whose id matches ID is visible and enabled.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - extendedWaitUntil:
     notVisible:

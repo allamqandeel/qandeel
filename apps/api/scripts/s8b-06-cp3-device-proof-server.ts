@@ -147,7 +147,9 @@ export const PROOF_SESSION = 'a8060000-0000-4000-8000-000000000003';
 export const PROOF_BEARER = 's806cp3-proof-bearer';
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const DEEPSEEK_ENV = { NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'synthetic-proof-not-a-key' } as NodeJS.ProcessEnv;
 const EVENTS = process.env.PROOF_EVENTS_FILE ?? null;
 

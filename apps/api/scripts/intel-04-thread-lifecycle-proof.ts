@@ -69,7 +69,9 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const NOT_CANONICAL = 'THREAD_LIFECYCLE_TRANSITIONS_NOT_CANONICAL';
 /** The call's committed CUs: turn 1's USER CU, its cut reply none, turn 2's USER and ASSISTANT, turn 3's two USER and its ASSISTANT. */
 const CALL_CUS = ['1:USER', '2:USER', '3:ASSISTANT', '4:USER', '5:USER', '6:ASSISTANT'];

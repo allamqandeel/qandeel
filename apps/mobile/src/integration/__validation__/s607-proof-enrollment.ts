@@ -23,17 +23,17 @@ export const S607_PROOF_CONSENT_TEXTS = Object.freeze({
   participation: {
     version: 'MATCHING_PARTICIPATION_V1',
     textAr: 'أوافق على المشاركة في مقترحات التعارف التي يقدّمها لي قنديل، ويمكنني إيقاف مشاركتي في أي وقت.',
-    textEn: 'I agree to take part in the introduction proposals ANDEEL offers me, and I can stop taking part at any time.',
+    textEn: 'I agree to take part in the introduction proposals QANDEEL offers me, and I can stop taking part at any time.',
   },
   contextGrant: {
     version: 'MATCHING_CONTEXT_GRANT_V1',
     textAr: 'أوافق على أن يستند قنديل إلى ما كتبته بنفسي في عالمي الخاص، لغرض التعارف وحده. لا يُنقل شيء منه إلى أي عالم آخر، ويمكنني سحب هذه الموافقة في أي وقت.',
-    textEn: 'I agree that ANDEEL may draw on what I wrote myself in My World, for Introductions only. Nothing of it is moved into any other World, and I can withdraw this consent at any time.',
+    textEn: 'I agree that QANDEEL may draw on what I wrote myself in My World, for Introductions only. Nothing of it is moved into any other World, and I can withdraw this consent at any time.',
   },
   disclosureAuthority: {
     version: 'PRE_MATCH_DISCLOSURE_AUTHORITY_V1',
     textAr: 'أوافق على أن يقدّم قنديل للطرف الآخر مقترح تعارف خاصًا ومستقلًا قبل التوافق المتبادل، دون مشاركة أي حقل من ملف التعارف الخاص بي. ويمكنني سحب هذه الموافقة في أي وقت.',
-    textEn: 'I agree that ANDEEL may show the other person a separate, private introduction proposal before a mutual match, without sharing any fields from my introduction profile. I can withdraw this consent at any time.',
+    textEn: 'I agree that QANDEEL may show the other person a separate, private introduction proposal before a mutual match, without sharing any fields from my introduction profile. I can withdraw this consent at any time.',
   },
 });
 

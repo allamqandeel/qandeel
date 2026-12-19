@@ -25,9 +25,9 @@ const AMENDED = {
   'EN-03': ['المشاركة في مقترحات التعارف', 'Taking part in introduction proposals'],
   'RV-06': ['تتوقف مشاركتك في مقترحات التعارف الجديدة، دون إنهاء أي تعارف بدأ بالفعل.', 'You will stop taking part in new introduction proposals. This does not end an introduction that has already begun.'],
   'RV-08': ['لن يُسمح بتمرير مقترحات جديدة إلى الطرف الآخر استنادًا إلى هذه الموافقة.', 'This consent will no longer authorize new proposals to be forwarded to the other person.'],
-  'CT-P': ['أوافق على المشاركة في مقترحات التعارف التي يقدّمها لي قنديل، ويمكنني إيقاف مشاركتي في أي وقت.', 'I agree to take part in the introduction proposals ANDEEL offers me, and I can stop taking part at any time.'],
+  'CT-P': ['أوافق على المشاركة في مقترحات التعارف التي يقدّمها لي قنديل، ويمكنني إيقاف مشاركتي في أي وقت.', 'I agree to take part in the introduction proposals QANDEEL offers me, and I can stop taking part at any time.'],
   'CT-D': ['أوافق على أن يقدّم قنديل للطرف الآخر مقترح تعارف خاصًا ومستقلًا قبل التوافق المتبادل، دون مشاركة أي حقل من ملف التعارف الخاص بي. ويمكنني سحب هذه الموافقة في أي وقت.',
-    'I agree that ANDEEL may show the other person a separate, private introduction proposal before a mutual match, without sharing any fields from my introduction profile. I can withdraw this consent at any time.'],
+    'I agree that QANDEEL may show the other person a separate, private introduction proposal before a mutual match, without sharing any fields from my introduction profile. I can withdraw this consent at any time.'],
 };
 const GROUP_D = ['مقترح تعارف جديد', 'رسالة جديدة في التعارف', 'مشاركة جديدة في التعارف', 'طلب في التعارف بانتظار الرد', 'A new message in your introduction'];
 

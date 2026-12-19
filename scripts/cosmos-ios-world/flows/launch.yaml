@@ -1,6 +1,6 @@
 # COSMOS-INT-01 Slice E iOS World gate (first written for the baseline audit): a cold launch of the proof build into the Personal Conversation.
 # TIMING = launch command issued -> the Conversation thread is visible (Maestro's polling resolution).
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - stopApp
 - evalScript: ${output.t0 = Date.now()}

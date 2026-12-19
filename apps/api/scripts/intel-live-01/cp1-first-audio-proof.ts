@@ -44,7 +44,9 @@ const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/ANDEEL_REPORTS/INTEL-LIVE-01/CP
 const RUN_ID = process.env.INTEL_LIVE_01_RUN_ID ?? `cp1-a4-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const WORKLOAD = Object.freeze({
   rounds: Number(process.env.INTEL_LIVE_01_A4_ROUNDS ?? 4),
   calls: Number(process.env.INTEL_LIVE_01_A4_CALLS ?? 4),
