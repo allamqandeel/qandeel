@@ -21,7 +21,7 @@ for (const path of files) {
     pathRenames.push({ path, rule: p?.keep ? p.id : 'M-PATH', keep: Boolean(p?.keep) });
   }
   const text = readText(path);
-  if (text && /qandeel|قنديل/iu.test(text)) occurrences.push(...occurrencesOf(path, text, active));
+  if (text && /qandeel|قنديل/iu.test(text)) occurrences.push(...occurrencesOf(path, text, active, files));
 }
 
 const tally = (rows, key) => rows.reduce((acc, r) => ((acc[key(r)] = (acc[key(r)] ?? 0) + 1), acc), {});

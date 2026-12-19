@@ -61,14 +61,62 @@ export function classifyToken(token) {
   return { id: 'UNCLASSIFIED', keep: true, why: 'no rule covers it: never changed' };
 }
 
+/**
+ * STORED CODES (rehearsal 2026-12-19): every quoted literal the applied migrations store that carries the former name
+ * ('QANDEEL_OUTPUT', 'QANDEEL_REPLY', 'qandeel_replay_media', ...). They are data in CHECK constraints, rows and
+ * identity-derivation domains, so code and database must change them as ONE unit: the DB layer, never L1. A code is
+ * matched as a whole word wherever it appears; the bare name ('qandeel' / 'QANDEEL') only in its quoted form.
+ */
+let storedCodes = null;
+export function storedCodePattern() {
+  if (storedCodes) return storedCodes;
+  const codes = new Set();
+  for (const p of trackedFiles().filter((f) => /^database\/migrations\/.+\.sql$/u.test(f))) {
+    for (const m of (readText(p) ?? '').matchAll(/'((?:qandeel|QANDEEL)[A-Za-z0-9_]*)'/gu)) codes.add(m[1]);
+  }
+  const words = [...codes].filter((c) => c.includes('_')).sort((a, b) => b.length - a.length);
+  const bare = [...codes].filter((c) => !c.includes('_'));
+  const alt = [
+    ...(words.length ? [`(?<![A-Za-z0-9_])(?:${words.join('|')})(?![A-Za-z0-9_])`] : []),
+    ...(bare.length ? [`['"\`](?:${bare.join('|')})['"\`]`] : []),
+  ];
+  storedCodes = alt.length ? new RegExp(alt.join('|'), 'u') : /$^/u;
+  return storedCodes;
+}
+
+/**
+ * KEPT-PATH REFERENCES (rehearsal 2026-12-19): a kept file keeps its name, so a live file that names it (a test that
+ * reads a frozen canonical record, for example) must keep naming it.
+ */
+let keptNames = null;
+export function keptFileNames(files, active) {
+  if (keptNames) return keptNames;
+  keptNames = [...new Set(files.filter((p) => /qandeel/iu.test(p.split('/').pop()) && classifyPath(p, active)?.keep)
+    .map((p) => p.split('/').pop()))].sort((a, b) => b.length - a.length);
+  return keptNames;
+}
+
+function insideKeptName(line, index, names) {
+  for (const n of names) {
+    for (let at = line.indexOf(n); at !== -1; at = line.indexOf(n, at + 1)) if (index >= at && index < at + n.length) return n;
+  }
+  return null;
+}
+
 /** Every occurrence of the former identity in one file, classified. */
-export function occurrencesOf(path, text, active) {
+export function occurrencesOf(path, text, active, files = null) {
   const byPath = classifyPath(path, active);
+  const names = files ? keptFileNames(files, active) : [];
   const out = [];
   text.split('\n').forEach((line, i) => {
     for (const m of line.matchAll(OCCURRENCE)) {
       const token = tokenAround(line, m.index, m[0].length);
       let c = byPath ?? classifyToken(token);
+      if (!c.keep && c.layer !== 'DB' && storedCodePattern().test(token)) {
+        c = { id: 'M-18B-STORED-CODE', keep: false, layer: 'DB', why: 'a value the applied migrations store: moves with the database, as one unit' };
+      }
+      const kept = !c.keep && insideKeptName(line, m.index, names);
+      if (kept) c = { id: 'K-KEPT-PATH-REF', keep: true, why: `names the kept file ${kept}` };
       const pin = !c.keep && HISTORICAL_PINS.find((p) => p.path === path && p.test(line));
       if (pin) c = { id: 'K-HISTORICAL-PIN', keep: true, why: pin.why };
       out.push({ path, line: i + 1, index: m.index, text: m[0], token: token.slice(0, 120), rule: c.id, keep: c.keep, layer: c.layer, editorial: Boolean(c.editorial) });

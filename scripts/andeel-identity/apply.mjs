@@ -25,7 +25,7 @@ let changedOccurrences = 0;
 for (const path of files) {
   const text = readText(path);
   if (!text || !/qandeel/iu.test(text)) continue;
-  const enabled = occurrencesOf(path, text, active).filter((o) => !o.keep && !o.editorial && layers.has(o.layer) && !/قنديل/u.test(o.text));
+  const enabled = occurrencesOf(path, text, active, files).filter((o) => !o.keep && !o.editorial && layers.has(o.layer) && !/قنديل/u.test(o.text));
   if (!enabled.length) continue;
   const lines = text.split('\n');
   const byLine = new Map();
