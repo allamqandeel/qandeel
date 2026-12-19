@@ -640,6 +640,25 @@ people erased by the governed erasure, every table's count as found): K1 two est
 K3 establishment then reattribution, K4 another person not serialised, V1 the identity version, O1 the lock order. Against
 the previous function K1, K2, V1 and O1 fail; against the corrected one all 16 scenarios pass; 0222, 0226 and 0268 pass on it.
 
+**Cycle 6 (head `4fa9931d`) and the local CI-equivalent run (the Product Owner's "CI Integration Recovery & Execution
+Efficiency").** The cycle failed at 0242's C0 mode-reader census. The census is textual: a function is a mode reader when its
+body names the activation mode and the word "understanding". 0278's corrected function gained a comment containing that word
+and so entered the census, undeclared. Confirmed on the catalogue: the census matches the corrected function and not the
+previous one. **Correction (contract, not wording):** 0278's establishment is declared in `verify-migration-0242.mjs` as the
+ledger writer it is, admitted only while its body writes through `cognition_private.record_grounded_revision_v1` and reads its
+CONSOLIDATION writer gate; the projection prohibition (no projection reads an activation mode) is unchanged. The T-03B2a
+evaluator-reach contract declares `verify-migration-0278.mjs`, which names the frozen TE-01 provenance on one real commit.
+**V1 reconciled:** a new scenario V2 drives a real in-flight live commit (`server_commit_interpreted_exchange_v1`, both modes
+ACTIVE) screened at identity version 0 across a consolidation establishment: refused `PT409 STALE_THREAD_IDENTITY_CONTEXT`
+with no unit written; re-screened at 1 it commits. Against the previous function V2 fails (the stale commit is accepted);
+0278 passes 17 / 17 corrected, 12 / 17 previous; 0242 passes 20 / 20 corrected, 19 / 20 previous (C0).
+**Why the cycles kept failing:** API CI is fail-fast, so each cycle exposed only the next failing step, and local validation
+after each correction was targeted at that step; textual censuses and static contracts react to comment and fixture text in
+steps that were never run locally. **Local CI-equivalent run** on the frozen candidate `ef9f4cb4` (every `verify-api` step in
+order, keep-going, fresh PostgreSQL 17 cluster, real Node packages): 281 steps run, 274 PASS, 7 BLOCKED by missing services
+(Redis: 163, 385, 386, 388, 389; the pinned ffmpeg 9.0.2: 383, 384), none failing on code. Not run: provisioning (1–5), the
+ffmpeg download (382) and the live-PostgREST loop (390, which includes CALL-ATTR-01 at real PostgREST). No paid request.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
