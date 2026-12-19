@@ -191,7 +191,11 @@ function providerPriorityViolations(world) {
   if (code.split(ISR01_SIMILARITY_VALIDATION).length - 1 > 1) out.push('relevance ranking smuggled in (23)');
   const seamFree = code.replace(ISR01_SIMILARITY_VALIDATION, '').replace(/READING_QUERY_EMBEDDING|ReadingQueryEmbedding|ReadingQueryOutcome|queryEmbedding|embedQuery|reading-query-embedding/gu, '');
   if (/embedding|similarity|cosine|relevance|\.sort\(|\brank\w*\(|\bscore\w*\(/iu.test(seamFree)) out.push('relevance ranking smuggled in (23)');
-  if (!/const candidates: HypothesisRecord\[\] = unified \? \[\.\.\.unified\] : grounded \? fusedOrder\(grounded\) : await this\.hypotheses\.listActiveForUser\(userId, token\);/u.test(code)
+  // RE-ANCHORED by QAN-BL-INTEL-31 (59424b03, integrated on PR #437, 2026-12-19; a declared re-anchor): the fused order is
+  // bound to `listed`, and the candidates are exactly `listed` mapped one for one through the Reading text rule (a map keeps
+  // the order; nothing is added, dropped or re-ordered).
+  if (!/const listed: HypothesisRecord\[\] = unified \? \[\.\.\.unified\] : grounded \? fusedOrder\(grounded\) : await this\.hypotheses\.listActiveForUser\(userId, token\);/u.test(code)
+    || !/const candidates: HypothesisRecord\[\] = Array\.isArray\(listed\) \? listed\.map\(\(value\) => normalizeReadingText\(value\)\) : listed;/u.test(code)
     || !/const unified = turn === undefined \|\| mode !== 'ACTIVE' \? null\n/u.test(code)) out.push('the grounded order is not the fused order of the database\'s doors (23)');
   const fusion = ts(world.fusion);
   if (!/export const READING_FUSION_K = 60;/u.test(fusion)
