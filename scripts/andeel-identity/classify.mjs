@@ -65,7 +65,9 @@ export function classifyToken(token) {
  * STORED CODES (rehearsal 2026-12-19): every quoted literal the applied migrations store that carries the former name
  * ('QANDEEL_OUTPUT', 'QANDEEL_REPLY', 'qandeel_replay_media', ...). They are data in CHECK constraints, rows and
  * identity-derivation domains, so code and database must change them as ONE unit: the DB layer, never L1. A code is
- * matched as a whole word wherever it appears; the bare name ('qandeel' / 'QANDEEL') only in its quoted form.
+ * matched as a whole word wherever it appears. The bare name is not a stored code here: 'QANDEEL' is the role value
+ * (M-18, already DB), and the lowercase 'qandeel' is stored only as the personal-export speaker label inside function
+ * bodies, which the DB generator rewrites, while in code it is an ordinary property key (rehearsal r3: 4 type errors).
  */
 let storedCodes = null;
 export function storedCodePattern() {
@@ -75,11 +77,7 @@ export function storedCodePattern() {
     for (const m of (readText(p) ?? '').matchAll(/'((?:qandeel|QANDEEL)[A-Za-z0-9_]*)'/gu)) codes.add(m[1]);
   }
   const words = [...codes].filter((c) => c.includes('_')).sort((a, b) => b.length - a.length);
-  const bare = [...codes].filter((c) => !c.includes('_'));
-  const alt = [
-    ...(words.length ? [`(?<![A-Za-z0-9_])(?:${words.join('|')})(?![A-Za-z0-9_])`] : []),
-    ...(bare.length ? [`['"\`](?:${bare.join('|')})['"\`]`] : []),
-  ];
+  const alt = words.length ? [`(?<![A-Za-z0-9_])(?:${words.join('|')})(?![A-Za-z0-9_])`] : [];
   storedCodes = alt.length ? new RegExp(alt.join('|'), 'u') : /$^/u;
   return storedCodes;
 }
