@@ -130,12 +130,12 @@ export function checkAndroid(androidRoot) {
   }
   if (services.length > 1) failures.push(`android: ${services.length} foreground services are declared`);
   const application = /<application\b[^>]*>/u.exec(manifest)?.[0] ?? '';
-  for (const [attribute, resource] of [['android:fullBackupContent', 'qandeel_backup_rules'], ['android:dataExtractionRules', 'qandeel_data_extraction_rules']]) {
+  for (const [attribute, resource] of [['android:fullBackupContent', 'andeel_backup_rules'], ['android:dataExtractionRules', 'andeel_data_extraction_rules']]) {
     if (!application.includes(`${attribute}="@xml/${resource}"`)) failures.push(`android: <application> does not carry ${attribute}="@xml/${resource}"`);
     const rules = backupRules(resource);
     const text = existsSync(rules) ? read(rules) : '';
     for (const path of BACKUP_EXCLUDED) {
-      const sections = resource === 'qandeel_backup_rules' ? 1 : 2;
+      const sections = resource === 'andeel_backup_rules' ? 1 : 2;
       const found = text.split(`<exclude domain="file" path="${path}" />`).length - 1;
       if (found !== sections) failures.push(`android: ${resource}.xml does not exclude ${path}`);
     }
@@ -270,8 +270,8 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     { id: 'voip-push-dependency', file: join(projectDir, 'package.json'), check: () => sourceChecks(purpose),
       mutate: (text) => text.replace('"dependencies": {', '"dependencies": {\n    "react-native-voip-push-notification": "3.3.3",') },
     { id: 'android-backup-unwired', file: manifest, check: () => checkAndroid(androidRoot),
-      mutate: (text) => text.replace(' android:dataExtractionRules="@xml/qandeel_data_extraction_rules"', '') },
-    { id: 'android-backup-rule-dropped', file: backupRules('qandeel_backup_rules'), check: () => checkAndroid(androidRoot),
+      mutate: (text) => text.replace(' android:dataExtractionRules="@xml/andeel_data_extraction_rules"', '') },
+    { id: 'android-backup-rule-dropped', file: backupRules('andeel_backup_rules'), check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('<exclude domain="file" path="Audio/" />', '') },
     { id: 'android-backup-module-unlinked', file: join(projectDir, BACKUP_MODULE, 'expo-module.config.json'), check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('"platforms": ["apple", "android"]', '"platforms": ["apple"]') },

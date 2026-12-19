@@ -15,8 +15,8 @@
 // permission, no service and no other file.
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
-const FULL_BACKUP_RESOURCE = 'qandeel_backup_rules';
-const DATA_EXTRACTION_RESOURCE = 'qandeel_data_extraction_rules';
+const FULL_BACKUP_RESOURCE = 'andeel_backup_rules';
+const DATA_EXTRACTION_RESOURCE = 'andeel_data_extraction_rules';
 
 function withAndeelVoiceBackup(config) {
   return withAndroidManifest(config, (mod) => {
