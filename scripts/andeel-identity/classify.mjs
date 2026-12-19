@@ -89,8 +89,16 @@ export function storedCodePattern() {
 let keptNames = null;
 export function keptFileNames(files, active) {
   if (keptNames) return keptNames;
-  keptNames = [...new Set(files.filter((p) => /qandeel/iu.test(p.split('/').pop()) && classifyPath(p, active)?.keep)
-    .map((p) => p.split('/').pop()))].sort((a, b) => b.length - a.length);
+  // Every segment (directory or file) of a kept path that carries the former name, unless a migrating path has the
+  // same segment (then the name is ambiguous and the reference is classified by its token, as before).
+  const segs = (p) => p.split('/').filter((s) => /qandeel/iu.test(s));
+  const kept = new Set();
+  const moving = new Set();
+  for (const p of files) {
+    if (!/qandeel/iu.test(p)) continue;
+    for (const s of segs(p)) (classifyPath(p, active)?.keep ? kept : moving).add(s);
+  }
+  keptNames = [...kept].filter((s) => !moving.has(s)).sort((a, b) => b.length - a.length);
   return keptNames;
 }
 
@@ -99,6 +107,48 @@ function insideKeptName(line, index, names) {
     for (let at = line.indexOf(n); at !== -1; at = line.indexOf(n, at + 1)) if (index >= at && index < at + n.length) return n;
   }
   return null;
+}
+
+/**
+ * KEPT-TEXT PINS (rehearsal 2026-12-19): a test or verifier that asserts text a KEPT file holds (a record heading, an
+ * applied migration's body, a frozen proof's source) must keep asserting it. The literal around the occurrence is
+ * looked up verbatim: kept if it exists in kept text and nowhere in text that migrates (then it pins history, not code).
+ */
+export const isTestLike = (p) => /^tests\/|\/__tests__\/|\.(spec|test)\.[cm]?[jt]sx?$|^database\/(tests\/|verify-)/u.test(p);
+let corpora = null;
+function corpusOf(files, active) {
+  if (corpora) return corpora;
+  const kept = [];
+  const moving = [];
+  for (const p of files) {
+    const t = readText(p);
+    if (!t || !/qandeel/iu.test(t)) continue;
+    if (classifyPath(p, active)?.keep) kept.push(t);
+    else if (!isTestLike(p)) moving.push(t); // the assertions themselves are not what they assert about
+  }
+  corpora = { kept: kept.join('\n\u0000\n'), moving: moving.join('\n\u0000\n') };
+  return corpora;
+}
+
+/** The literal fragment around an occurrence: up to the string / regex delimiters, regex escapes undone. */
+export function literalAround(line, index, length) {
+  const stop = /['"`/]/u;
+  let a = index;
+  while (a > 0 && !(stop.test(line[a - 1]) && line[a - 2] !== '\\')) a -= 1;
+  let b = index + length;
+  while (b < line.length && !(stop.test(line[b]) && line[b - 1] !== '\\')) b += 1;
+  let frag = line.slice(a, b);
+  if (/\\[sdwbS]|[*+?]\)|\[\^/u.test(frag)) frag = frag.slice(0, Math.max(0, frag.search(/\\[sdwbS]|\(|\[|[*+?]/u))); // regex: the literal prefix only
+  frag = frag.replace(/\\(.)/gu, '$1').replace(/^\^/u, '');
+  return frag;
+}
+
+function pinsKeptText(path, line, index, length, files, active) {
+  if (!files || !isTestLike(path)) return false;
+  const frag = literalAround(line, index, length);
+  if (frag.length < length + 6) return false; // too little context to say what it pins
+  const { kept, moving } = corpusOf(files, active);
+  return kept.includes(frag) && !moving.includes(frag);
 }
 
 /** Every occurrence of the former identity in one file, classified. */
@@ -115,6 +165,9 @@ export function occurrencesOf(path, text, active, files = null) {
       }
       const kept = !c.keep && insideKeptName(line, m.index, names);
       if (kept) c = { id: 'K-KEPT-PATH-REF', keep: true, why: `names the kept file ${kept}` };
+      if (!c.keep && pinsKeptText(path, line, m.index, m[0].length, files, active)) {
+        c = { id: 'K-KEPT-TEXT-PIN', keep: true, why: 'asserts text only a kept (historical) file holds' };
+      }
       const pin = !c.keep && HISTORICAL_PINS.find((p) => p.path === path && p.test(line));
       if (pin) c = { id: 'K-HISTORICAL-PIN', keep: true, why: pin.why };
       out.push({ path, line: i + 1, index: m.index, text: m[0], token: token.slice(0, 120), rule: c.id, keep: c.keep, layer: c.layer, editorial: Boolean(c.editorial) });
