@@ -340,7 +340,7 @@ export function interpretationJudges(validated: ValidatedInterpretation, request
       }
       if (priorEvidence.size === 0) return decline('EST_DECLINED_NO_SAME_STRAND_EVIDENCE');
       const evidenceCuIds = [...[...priorEvidence].sort((left, right) => (position.get(left) as number) - (position.get(right) as number)), currentCuId];
-      // THR-06 / THR-13: QANDEEL's units never establish alone.
+      // THR-06 / THR-13: ANDEEL's units never establish alone.
       const role = new Map<string, 'USER' | 'ASSISTANT'>(req.priorCus.map((cu) => [cu.cuId, cu.sourceRole]));
       role.set(currentCuId, req.currentCu.sourceRole);
       if (!evidenceCuIds.some((cuId) => role.get(cuId) === 'USER')) return decline('EST_DECLINED_NO_PERSON_EVIDENCE');

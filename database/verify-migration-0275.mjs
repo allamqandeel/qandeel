@@ -7,7 +7,7 @@
 //
 //   C1  catalogue: the backlog reader (the server channel only); the private internals; the three triggers; the columns,
 //       the two terminal states and the bound; every edited server function keeps its identity; 0242's writer is untouched
-//   R1  AN OPEN ITEM: no new evidence - never offered again, however often it is looked at (QANDEEL's own unit is not
+//   R1  AN OPEN ITEM: no new evidence - never offered again, however often it is looked at (ANDEEL's own unit is not
 //       evidence); a new unit of the person in its conversation - offered EXACTLY ONCE, re-based; the reconsidered scope
 //       shows the new unit; left open again with nothing new - nothing
 //   R2  evidence of the item's TOPICS: a unit of another conversation is evidence only once it is attributed to a topic the
@@ -31,7 +31,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './replay-personal-verifier-support.mjs';
-import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ }); // the owner: fixtures, operator acts
@@ -456,9 +456,9 @@ async function openItems(report) {
       assert.equal(await look(d.u, null, [d.thread, d.other]), 0);
       assert.equal(await look(d.u, null, [], true), 0);
     }
-    // QANDEEL's own unit in the conversation is not evidence.
+    // ANDEEL's own unit in the conversation is not evidence.
     await units(d.u, d.s, ['ASSISTANT']);
-    assert.equal(await look(d.u, d.s), 0, 'QANDEEL\'s words are not the person\'s evidence');
+    assert.equal(await look(d.u, d.s), 0, 'ANDEEL\'s words are not the person\'s evidence');
     assert.deepEqual([await waiting(d), await allRecords(d.u)], [['STILL_OPEN', 0, []], records], 'nothing was offered, nothing was recorded');
     // A new unit of the person in the item's conversation: offered once.
     const [later] = await units(d.u, d.s, ['USER']);

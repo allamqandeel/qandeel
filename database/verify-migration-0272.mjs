@@ -50,7 +50,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
-import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
 
 const URL_ = process.env.DATABASE_URL;

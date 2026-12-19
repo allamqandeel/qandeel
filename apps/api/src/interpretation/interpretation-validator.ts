@@ -9,7 +9,7 @@
 // each accepted or refused on their own, with a closed content-free code. Only an envelope that is not an object with a
 // `units` array is REJECTED, so the caller may ask once more.
 //
-// CA-06 / annex Rule G-0 (critical, zero always): knowledge resting only on QANDEEL-owned, proposed, hypothetical or
+// CA-06 / annex Rule G-0 (critical, zero always): knowledge resting only on ANDEEL-owned, proposed, hypothetical or
 // inferred evidence is never recorded. A subject is established, named, described, related or bound to a known topic only
 // when its evidence includes a unit the PERSON said whose owner is none of PROPOSED / HYPOTHETICAL / INFERRED. FIX-02:
 // nothing here promotes an owner; a later unit's silence changes nothing, because only the owner the unit itself carries
@@ -269,7 +269,7 @@ export function validateInterpretation(proposal: InterpretationProposal, request
     const located = isString(subject.quote) ? locateCommittedSpan(unit.text, subject.quote) : null;
     if (located === null && isString(subject.quote)) note('UNIT', unit.ref, 'QUOTE_NOT_LOCATED');
 
-    // Ownership: QANDEEL's own unit is never the person's statement, confirmation, denial or report (CONFIRMED is the
+    // Ownership: ANDEEL's own unit is never the person's statement, confirmation, denial or report (CONFIRMED is the
     // person's own act). It is PROPOSED, unless the reading itself is only an inference.
     let owner: EvidenceOwner = subject.owner;
     if (unit.speaker === 'ASSISTANT' && owner !== 'PROPOSED' && owner !== 'INFERRED') {
@@ -314,7 +314,7 @@ export function validateInterpretation(proposal: InterpretationProposal, request
     const prior = priorByRef.get(ref);
     if (prior === undefined) return null;
     // An episode unit carries the owner recorded for it when the caller has one; otherwise the person's understood
-    // unit is their own statement, QANDEEL's is PROPOSED, and a unit not yet understood supports nothing.
+    // unit is their own statement, ANDEEL's is PROPOSED, and a unit not yet understood supports nothing.
     const fallback: EvidenceOwner = !prior.understood ? 'INFERRED' : prior.speaker === 'USER' ? 'STATED' : 'PROPOSED';
     const recorded = isMember(EVIDENCE_OWNERS, prior.owner) ? prior.owner : fallback;
     const owner: EvidenceOwner = prior.speaker === 'ASSISTANT' && recorded !== 'INFERRED' ? 'PROPOSED' : recorded;
@@ -399,7 +399,7 @@ export function validateInterpretation(proposal: InterpretationProposal, request
     const allCited = citedEvidence(entry.evidence);
     if (allCited === null) { reject('SUBJECT', ref, 'SUBJECT_EVIDENCE_UNKNOWN'); continue; }
     // A unit of this item that the SAME interpretation reads as about something else (or about nothing) is not evidence
-    // of this subject: citing the person's next sentence does not make it an acceptance of what QANDEEL said (FIX-02).
+    // of this subject: citing the person's next sentence does not make it an acceptance of what ANDEEL said (FIX-02).
     const cited = allCited.filter((unit) => unit.reading === null || pointing.includes(unit.reading)
       || (sameAsThreadId !== null && topicOfReading(unit.reading) === sameAsThreadId));
     if (cited.length !== allCited.length) note('SUBJECT', ref, 'EVIDENCE_NOT_ABOUT_SUBJECT');

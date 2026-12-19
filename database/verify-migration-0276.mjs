@@ -248,7 +248,7 @@ async function verifyCatalogue(report) {
       ['him_session_context_bindings', 'him_session_context_bindings_deleted_conversation', 7, 'O']], 'the guard: BEFORE INSERT FOR EACH ROW on both doors, enabled');
     // The governed boundary: 0276 adds no function that opens it (verify-migration-0130's census is unchanged).
     const openers = await rows(`SELECT n.nspname || '.' || p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE p.prosrc ~ 'set_config\\(''qandeel\\.personal_erasure''' OR p.prosrc ~* 'INSERT\\s+INTO\\s+personal_data_private\\.erasure_authorizations' ORDER BY 1`);
+        WHERE p.prosrc ~ 'set_config\\(''andeel\\.personal_erasure''' OR p.prosrc ~* 'INSERT\\s+INTO\\s+personal_data_private\\.erasure_authorizations' ORDER BY 1`);
     assert.deepEqual(openers.map((r) => r.fn), ['cognition_private.erase_run_v1', 'personal_data_private.erase_personal_account_v1'], 'only the governed erasures open the boundary');
     assert.equal((await one("SELECT count(*)::int AS n FROM pg_policy p WHERE p.polname LIKE '%\\_owner\\_read\\_bar' AND NOT p.polpermissive AND p.polcmd = 'r'")).n, 27, '0273\'s 27 read bars are untouched');
     assert.equal(MIGRATION.replace(/--[^\n]*/gu, '').match(/\b(CREATE|ALTER|DROP)\s+(TABLE|POLICY)\b|\bGRANT\b|\bALTER\s+TABLE\b/giu), null, 'the migration creates or alters no table or policy and grants nothing');

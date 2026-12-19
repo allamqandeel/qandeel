@@ -58,7 +58,7 @@ export interface ScopeUnit {
   readonly turnId: string | null;
   /**
    * The unit's COMMITTED hearing is doubtful (0275: rule UNIT_HEARING_V1 of the committed summary, behind its read fence).
-   * A written unit, QANDEEL's unit, or a unit with no usable summary is not doubtful.
+   * A written unit, ANDEEL's unit, or a unit with no usable summary is not doubtful.
    */
   readonly hearingDoubtful: boolean;
 }

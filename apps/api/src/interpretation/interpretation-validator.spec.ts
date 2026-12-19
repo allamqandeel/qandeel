@@ -197,7 +197,7 @@ describe('validateInterpretation', () => {
       expect(attempt({ evidence: ['U1', 'P9'] })).toEqual(['SUBJECT:N1:SUBJECT_EVIDENCE_UNKNOWN']);
       expect(attempt({ path: 'TE-01', selectionQuote: 'عايز أفتح مطعم' })).toEqual(['SUBJECT:N1:SUBJECT_SELECTION_NOT_LOCATED']);
       expect(attempt({ path: 'TE-01', selectionQuote: null })).toEqual(['SUBJECT:N1:SUBJECT_SELECTION_NOT_LOCATED']);
-      // A selection in QANDEEL's unit is not the person's selection.
+      // A selection in ANDEEL's unit is not the person's selection.
       expect(attempt({ path: 'TE-01', evidence: ['U3'], selectionQuote: 'تبدأ الورشة' })).toEqual(['SUBJECT:N1:SUBJECT_SELECTION_NOT_LOCATED']);
       expect(attempt({})).toEqual([]);
     });
@@ -220,7 +220,7 @@ describe('validateInterpretation', () => {
   });
 
   describe('evidence ownership (CA-06, Rule G-0, FIX-02)', () => {
-    it('forces QANDEEL\'s unit to PROPOSED unless it is INFERRED: CONFIRMED is the person\'s own act', () => {
+    it('forces ANDEEL\'s unit to PROPOSED unless it is INFERRED: CONFIRMED is the person\'s own act', () => {
       const owners = (owner: string) => valid({ ...GOOD, units: [WORKSHOP, GARDEN, unit('U3', { ...SUGGESTION.subject, owner: owner as 'STATED' })] }).units[2].owner;
       expect(owners('CONFIRMED')).toBe('PROPOSED');
       expect(owners('STATED')).toBe('PROPOSED');
@@ -229,7 +229,7 @@ describe('validateInterpretation', () => {
       expect(valid({ ...GOOD, units: [unit('U1', { ...WORKSHOP.subject, owner: 'CONFIRMED' }), GARDEN, SUGGESTION] }).units[0].owner).toBe('CONFIRMED');
     });
 
-    it('refuses a subject that rests on QANDEEL\'s units only; its units keep their readings', () => {
+    it('refuses a subject that rests on ANDEEL\'s units only; its units keep their readings', () => {
       const result = valid({
         units: [unit('U1'), unit('U2'), SUGGESTION],
         subjects: [subject('N1', { isTopic: true, path: 'TE-02', evidence: ['U3', 'P2'], name: 'معرض الأثاث' })],
@@ -263,7 +263,7 @@ describe('validateInterpretation', () => {
       expect(codes(result)).toEqual(['SUBJECT:N1:SUBJECT_RESTS_ON_UNOWNED_EVIDENCE']);
     });
 
-    it('silence is not confirmation: QANDEEL\'s proposal followed by a unit that does not take it up establishes nothing', () => {
+    it('silence is not confirmation: ANDEEL\'s proposal followed by a unit that does not take it up establishes nothing', () => {
       const request: InterpretationRequest = {
         ...REQUEST,
         units: [
@@ -282,7 +282,7 @@ describe('validateInterpretation', () => {
         signals: [],
       }, request);
       // The model cited the person's next sentence, but its own reading says that sentence is about nothing of the kind:
-      // it is not evidence of the subject, QANDEEL's unit stays PROPOSED, and nothing is established.
+      // it is not evidence of the subject, ANDEEL's unit stays PROPOSED, and nothing is established.
       expect(result.units[0].owner).toBe('PROPOSED');
       expect(result.subjects).toEqual([]);
       expect(codes(result)).toEqual(['SUBJECT:N1:SUBJECT_RESTS_ON_QANDEEL_ONLY']);
@@ -319,7 +319,7 @@ describe('validateInterpretation', () => {
       expect(returned.rejections).toEqual([]);
     });
 
-    it('reads the episode\'s owners: an understood unit of the person supports, QANDEEL\'s and a not-yet-understood one do not', () => {
+    it('reads the episode\'s owners: an understood unit of the person supports, ANDEEL\'s and a not-yet-understood one do not', () => {
       const strand = (evidence: string[], request: InterpretationRequest = REQUEST) => valid({
         units: [unit('U1'), unit('U2'), unit('U3')],
         subjects: [subject('S1', { sameAs: 'T1', evidence })],

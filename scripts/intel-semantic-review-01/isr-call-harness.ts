@@ -73,7 +73,7 @@ interface Kit {
 /**
  * Stage 2: the controlled interpretation of one call half (a stand-in reading, no criterion of the product): the person's
  * unit attends the call's open strand when there is one, else it opens ONE new subject by explicit selection (its own first
- * words), named and stated by them; QANDEEL's unit has no subject. It counts as a provider call of the claimed half.
+ * words), named and stated by them; ANDEEL's unit has no subject. It counts as a provider call of the claimed half.
  */
 function controlledInterpretation(count: () => void, seen: Json[]) {
   return { interpret: async (request: Json) => {
@@ -130,7 +130,7 @@ function reconcileInterpretation(count: () => void, seen: Json[], lines: readonl
 /**
  * Stage 2 reconciliation: the controlled LIVE reading (the provisional attention lane's evaluator; no model exists behind it).
  * It says nothing until the person's line 3 is heard, then names ONE subject for it, pointing at the FIRST topic of the call
- * when the lane was shown that topic (else at no topic). QANDEEL's own speech develops nothing.
+ * when the lane was shown that topic (else at no topic). ANDEEL's own speech develops nothing.
  */
 function scriptedAttention(script: { line: string; key: string; label: string }, firstTopic: () => string | null, seen: Json[]) {
   const usage = { promptTokens: 0, cacheHitTokens: 0, completionTokens: 0 };

@@ -3,7 +3,7 @@
 // The same posture as `interpretation-validator.ts`, and its helpers: only an answer that is not an envelope at all is
 // REJECTED as a whole; inside an envelope every proposal (a topic's name, its gist, one relation, one reattribution, the
 // verdict) stands or falls alone (CA-07). The ownership rule is the interpretation's (CA-06): nothing rests only on
-// QANDEEL's words, nor only on what is PROPOSED, HYPOTHETICAL or INFERRED; an ASSISTANT unit is never the person's own
+// ANDEEL's words, nor only on what is PROPOSED, HYPOTHETICAL or INFERRED; an ASSISTANT unit is never the person's own
 // statement, whatever owner the model wrote; a doubtfully heard unit of the person supports nothing alone. A unit supports a statement ABOUT A TOPIC only when it is a unit of that
 // topic - attributed to it now, or moved to it by a reattribution this same answer makes and that was itself kept.
 //
@@ -86,7 +86,7 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
   const personWords = request.units.filter((unit) => unit.speaker === 'USER').map((unit) => unit.text);
   let proposalsTotal = 0;
 
-  /** The cited units with their owners, or a rejection code. QANDEEL's unit is PROPOSED unless it is the model's INFERRED. */
+  /** The cited units with their owners, or a rejection code. ANDEEL's unit is PROPOSED unless it is the model's INFERRED. */
   const evidenceOf = (value: unknown): { readonly unit: ConsolidationRequestUnit; readonly owner: EvidenceOwner }[] | ConsolidationRejectionCode => {
     if (!Array.isArray(value) || value.length === 0) return 'WITHOUT_EVIDENCE';
     const cited = new Map<string, { unit: ConsolidationRequestUnit; owner: EvidenceOwner }>();
@@ -125,7 +125,7 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     if ((target?.ref ?? null) === unit.topicRef) { proposalsTotal -= 1; continue; }
     const cited = evidenceOf(entry.evidence);
     if (typeof cited === 'string') { reject('REATTRIBUTION', ref, cited); continue; }
-    // ISR-01 Stage 2 corrective (9.3): a unit is moved to NO topic only on what the PERSON said. QANDEEL's words are not
+    // ISR-01 Stage 2 corrective (9.3): a unit is moved to NO topic only on what the PERSON said. ANDEEL's words are not
     // evidence for it at all (they are dropped, not merely outweighed), and silence - no person unit cited - is none.
     const evidence = target === null ? cited.filter((item) => item.unit.speaker === 'USER') : cited;
     const refused = evidence.length === 0 ? 'RESTS_ON_QANDEEL_ONLY' : owned(evidence);

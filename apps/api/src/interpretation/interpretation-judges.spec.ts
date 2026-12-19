@@ -50,7 +50,7 @@ const topic = (ref: string, threadId: string, name: string, surfaces: string[], 
 const GARDEN = topic('T1', T_GARDEN, 'جنينة البيت', ['الجنينة']);
 const TRIP = topic('T2', T_TRIP, 'رحلة أسوان', ['رحلة أسوان']);
 
-/** Units of ONE item: the person's units (one turn) and then QANDEEL's (one turn). */
+/** Units of ONE item: the person's units (one turn) and then ANDEEL's (one turn). */
 function units(...texts: readonly (string | { readonly assistant: string })[]): InterpretationUnit[] {
   return texts.map((entry, index) => ({
     ref: `U${index + 1}`, cuId: cu(index + 1), speaker: typeof entry === 'string' ? 'USER' as const : 'ASSISTANT' as const,
@@ -210,7 +210,7 @@ describe('interpretationJudges: the focus view against the frozen focus validato
 });
 
 describe('interpretationJudges: whole walks through the real chain', () => {
-  it('a greeting, addressing QANDEEL and QANDEEL\'s own reply are no topic and no focus', async () => {
+  it('a greeting, addressing ANDEEL and ANDEEL\'s own reply are no topic and no focus', async () => {
     const req = request(units('صباح الخير يا قنديل', 'سامعني كويس؟', { assistant: 'صباح النور، سامعك تمام' }));
     const walked = await walkItem(req, answer([reading('U1', {}, { functions: ['ACKNOWLEDGE'] }), reading('U2', {}, { functions: ['ASK'] }), reading('U3', { owner: 'PROPOSED' }, { functions: ['ACKNOWLEDGE'], position: 'RESPONSIVE', replyTo: 'U2' })]));
     expect(walked.attention).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
@@ -218,7 +218,7 @@ describe('interpretationJudges: whole walks through the real chain', () => {
     expect([walked.repairs, walked.holds]).toEqual([[], []]);
   });
 
-  it('TE-01: a new subject the person selects is established at that unit, named, and QANDEEL\'s reply attends it', async () => {
+  it('TE-01: a new subject the person selects is established at that unit, named, and ANDEEL\'s reply attends it', async () => {
     const req = request(units('عايز أتكلم معاك عن ورشة النجارة اللي ناوي أفتحها', { assistant: 'حلو، الورشة هتبقى فين؟' }));
     const walked = await walkItem(req, answer(
       [about('U1', 'NEW', 'N1', 'ورشه النجاره'), about('U2', 'NEW', 'N1', 'الورشة', { functions: ['ASK'], position: 'RESPONSIVE', replyTo: 'U1' })],
@@ -315,7 +315,7 @@ describe('interpretationJudges: whole walks through the real chain', () => {
     expect([walked.repairs, walked.holds]).toEqual([[], []]);
   });
 
-  it('a subject only QANDEEL raised is never established: it stays an open strand', async () => {
+  it('a subject only ANDEEL raised is never established: it stays an open strand', async () => {
     const req = request(units('النهارده كان يوم عادي', { assistant: 'يمكن تحب تبدأ مشروع تربية نحل' }));
     const walked = await walkItem(req, answer(
       [reading('U1'), about('U2', 'NEW', 'N1', 'مشروع تربية نحل', { position: 'RESPONSIVE', replyTo: 'U1' })],

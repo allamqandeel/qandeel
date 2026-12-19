@@ -884,7 +884,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // ONE migration after T-03B2b2 that touches the Thread / Home substrate, and only to make the founding anchors erasable
   // provenance. It establishes no Thread, inserts no Thread or Home row, creates no Thread table and computes no placement.
   // Its exact reach is pinned here: two ALTERs (DROP NOT NULL on the origin columns plus the all-or-none CHECK), the
-  // detach UPDATEs that set those same columns to NULL, and the DELETE of QANDEEL's first name of a kept topic.
+  // detach UPDATEs that set those same columns to NULL, and the DELETE of ANDEEL's first name of a kept topic.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (0278, 2026-12-18; a declared re-anchor, the
   // Product Owner's D-2 / D-3 of the "Stage 2 Focused Completion" directive): consolidation establishes a discovered topic
   // at the consolidation instant, with no further unit of the person. 0278 is the ONE migration after 0256 that WRITES the

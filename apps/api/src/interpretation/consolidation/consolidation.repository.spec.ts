@@ -55,7 +55,7 @@ describe('ConsolidationRepository', () => {
     });
     expect(await repository.readScope({ ...WORK, scopeKind: 'RECONCILIATION' }, TOKEN)).toEqual({
       scopeKind: 'RECONCILIATION', topic: null,
-      // 0275: the unit's turn and its committed hearing; QANDEEL's words are never "heard", whatever the answer says.
+      // 0275: the unit's turn and its committed hearing; ANDEEL's words are never "heard", whatever the answer says.
       units: [{ cuId: 'cu-1', speaker: 'USER', text: 'my manager moved the deadline', sessionId: SESSION, threadId: T1, turnId: TURN, hearingDoubtful: true },
         { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'again?', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false }],
       related: [],

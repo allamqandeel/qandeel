@@ -16,7 +16,7 @@
 //       the 0236 fence (DISCARD_NOT_PERMITTED), nothing interpreted is written, the marker is '' afterwards
 //   P2  ... nor a deletion: work begun before it is DISCARD_CONSENT_CHANGED, new work in the barred conversation DISCARD_SUPPRESSED
 //   P3  ... nor the consent epoch: evidence of an earlier epoch (withdrawn, granted again) - discarded, marker or not
-//   K1  QANDEEL's names: under ACTIVE the present writer answers DISCARDED and the wrapper records; under HELD, LEGACY
+//   K1  ANDEEL's names: under ACTIVE the present writer answers DISCARDED and the wrapper records; under HELD, LEGACY
 //       and SHADOW the wrapper answers DISCARDED; a paused ACTIVE person is still discarded through the wrapper
 //   S1  statements: recorded once, replayed, immutable (no other statement, no UPDATE, no DELETE); NOT_FOUND for an item
 //       that does not exist or is another person's; DISCARDED when the person paused or the responsibility is HELD; the
@@ -460,7 +460,7 @@ async function privacy(report) {
     await refused(() => interpreted(e), 'DISCARD_CONSENT_CHANGED');
     assert.deepEqual(await leftBy(e), NOTHING);
   });
-  await report.section('K1 QANDEEL\'s names: the wrapper records under ACTIVE only; a pause still discards through it', async () => {
+  await report.section('K1 ANDEEL\'s names: the wrapper records under ACTIVE only; a pause still discards through it', async () => {
     const u = await granted('ACTIVE');
     const s = await newSession(u);
     const [cu, cu2] = await units(u, s, ['USER', 'USER']);
