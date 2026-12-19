@@ -101,7 +101,7 @@ export function validatePreferenceChanges(raw: readonly RawPreferenceIntent[]): 
 }
 
 /**
- * The words as 0233 `qandeel_reply_intent_private.norm_v1` compares them (no diacritics or tatweel, one alef / ya / ta
+ * The words as 0233 `andeel_reply_intent_private.norm_v1` compares them (no diacritics or tatweel, one alef / ya / ta
  * marbuta form, punctuation as space, one space, lower case). The SERVER's comparison is the authority; this mirror exists
  * so an evaluation can say what the writer would decide without a database (pinned to the migration's deploy guard G4).
  */

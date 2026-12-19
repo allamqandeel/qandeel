@@ -29,7 +29,7 @@ function item(o: Partial<ActivityItemRow & { created_at: string }> = {}): Activi
 const prefsRow = (o: Record<string, unknown> = {}) => ({
   proactive: 'ALLOW', shared_alerts: true, public_interactions: true, public_discovery: false, introductions_alerts: true,
   account_updates: true, quiet_hours_enabled: false, quiet_hours_start: 1380, quiet_hours_end: 480, snooze_until: null,
-  lock_qandeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
+  lock_andeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
   lock_account: 'L2', lock_security: 'L2', ...o,
 });
 

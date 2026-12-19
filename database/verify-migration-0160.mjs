@@ -116,7 +116,7 @@ async function footprint(world) {
     commands: await count('SELECT count(*) n FROM public.shared_world_material_commit_commands WHERE world_id = $1', [world]),
     materials: await count('SELECT count(*) n FROM public.shared_world_materials WHERE world_id = $1', [world]),
     items: await count('SELECT count(*) n FROM public.shared_world_history_items WHERE world_id = $1', [world]),
-    leases: await count('SELECT count(*) n FROM shared_private.shared_qandeel_reply_work_leases WHERE world_id = $1', [world]),
+    leases: await count('SELECT count(*) n FROM shared_private.shared_andeel_reply_work_leases WHERE world_id = $1', [world]),
   };
 }
 async function introduction(first, candidate) {
@@ -342,7 +342,7 @@ async function verifyBehaviour(report, H) {
       assert.deepEqual(await rows('SELECT * FROM public.list_own_shared_world_material_v1($1, NULL, NULL, 50)', [f.world]), [], 'D04 the Stage 4 read is still empty');
       assert.equal((await rows('SELECT * FROM public.resolve_own_shared_world_entry_v1($1)', [f.world]))[0].outcome, 'UNAVAILABLE', 'D04 no Stage 4 entry');
       await asRole('service_role');
-      const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [sent.command, f.world, first]);
+      const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [sent.command, f.world, first]);
       assert.equal(work.work_outcome, 'UNAVAILABLE', 'D04 no ANDEEL reply work starts for an Introduction message');
       await owner();
       assert.deepEqual(await footprint(f.world), { commands: 1, materials: 1, items: 1, leases: 0 });

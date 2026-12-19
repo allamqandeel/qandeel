@@ -62,9 +62,9 @@ import {
 
 /** The frozen 0089 material read boundary (service_role only) and the 0139 server-owned reply work. */
 export const SHARED_MATERIAL_VISIBILITY_RPC = 'resolve_shared_world_material_v1' as const;
-export const SHARED_ANDEEL_REPLY_WORK_BEGIN_RPC = 'begin_shared_qandeel_reply_work_v1' as const;
-export const SHARED_ANDEEL_REPLY_WORK_END_RPC = 'end_shared_qandeel_reply_work_v1' as const;
-export const SHARED_ANDEEL_REPLY_COMMIT_RPC = 'complete_shared_world_qandeel_reply_v1' as const;
+export const SHARED_ANDEEL_REPLY_WORK_BEGIN_RPC = 'begin_shared_andeel_reply_work_v1' as const;
+export const SHARED_ANDEEL_REPLY_WORK_END_RPC = 'end_shared_andeel_reply_work_v1' as const;
+export const SHARED_ANDEEL_REPLY_COMMIT_RPC = 'complete_shared_world_andeel_reply_v1' as const;
 /** S8A-04 CP2 (0175): the World's saved positions every current recipient may see (service_role only). */
 export const SHARED_WORLD_KNOWLEDGE_RPC = 'list_shared_world_knowledge_v1' as const;
 

@@ -59,7 +59,7 @@ test('1 — 0155 directly follows 0154, is forward-only and leaves the frozen au
   assert.doesNotMatch(body, /\b(ALTER|CREATE|DROP) TABLE\b|\bDROP FUNCTION\b|\bALTER DEFAULT PRIVILEGES\b|\bON ALL FUNCTIONS\b/u,
     'no relation is created, altered or dropped (no Replay phase / birth_basis column), nothing is dropped or blanket-granted');
   for (const frozen of ['commit_introduction_end_v1', 'commit_introduction_success_v1', 'commit_shared_world_human_material_v1',
-    'commit_shared_world_qandeel_material_v1', 'resolve_shared_world_history_visibility_v1', 'resolve_shared_world_material_v1',
+    'commit_shared_world_andeel_material_v1', 'resolve_shared_world_history_visibility_v1', 'resolve_shared_world_material_v1',
     'delete_shared_world_owned_material_v1', 'resolve_matching_canonical_first_name_v1', 'commit_shared_world_direct_acceptance_birth_v1']) {
     assert.doesNotMatch(body, new RegExp(String.raw`FUNCTION public\.${frozen}\(`, 'u'), `0155 does not redefine the frozen ${frozen}`);
   }
@@ -103,11 +103,11 @@ test('3 — D4: Stage 4 reads, sends and ANDEEL reply work refuse an Introductio
   const text = read(MIGRATION);
   for (const fn of ['shared_private.list_own_shared_worlds_v1', 'shared_private.list_own_shared_world_members_v1',
     'shared_private.resolve_own_shared_world_entry_v1', 'shared_private.list_own_shared_world_material_v1',
-    'shared_private.begin_shared_qandeel_reply_work_v1', 'shared_private.list_own_shared_world_alerts_v1',
+    'shared_private.begin_shared_andeel_reply_work_v1', 'shared_private.list_own_shared_world_alerts_v1',
     'shared_private.set_own_shared_world_alerts_v1', 'shared_semantic_private.is_current_member_v1']) {
     assert.match(sql(statementOf(text, fn)), /w\.lifecycle = 'ACTIVE' AND w\.phase = 'STANDARD'/u, `${fn} reads only a Standard World`);
   }
-  for (const fn of ['shared_private.send_shared_world_human_text_v1', 'shared_private.complete_shared_world_qandeel_reply_v1']) {
+  for (const fn of ['shared_private.send_shared_world_human_text_v1', 'shared_private.complete_shared_world_andeel_reply_v1']) {
     assert.match(sql(statementOf(text, fn)), /IF NOT EXISTS \(SELECT 1 FROM public\.shared_worlds w WHERE w\.id = p_world_id AND w\.phase = 'STANDARD'\) THEN/u,
       `${fn} refuses an Introduction-phase World before the Introduction-capable 0118 core`);
   }

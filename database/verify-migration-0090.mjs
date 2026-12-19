@@ -140,7 +140,7 @@ const TEXT_BODIES = 'public.shared_world_text_material_bodies';
 const VOICE_BODIES = 'public.shared_world_voice_note_material_bodies';
 const DEPENDENCIES = 'public.shared_world_material_dependencies';
 const COMMIT_COMMANDS = 'public.shared_world_material_commit_commands';
-const EVIDENCE = 'public.shared_world_qandeel_material_evidence';
+const EVIDENCE = 'public.shared_world_andeel_material_evidence';
 const AUTHORITY = 'public.shared_world_material_historical_authority';
 const DELETED_EVENTS = 'public.shared_world_material_deleted_events';
 const DELETE_COMMANDS = 'public.shared_world_material_delete_commands';
@@ -151,7 +151,7 @@ const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 const HUMAN_CORE = 'public.commit_shared_world_human_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,integer)';
 const TEXT_FN = 'public.commit_shared_world_human_text_v1(uuid,uuid,uuid,uuid,text)';
 const VOICE_FN = 'public.commit_shared_world_human_voice_note_v1(uuid,uuid,uuid,uuid,text,text,integer)';
-const QANDEEL_FN = 'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])';
+const QANDEEL_FN = 'public.commit_shared_world_andeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])';
 const DELETE_FN = 'public.delete_shared_world_owned_material_v1(uuid,uuid,uuid,uuid)';
 const OWN_FUNCTIONS = [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN, DELETE_FN];
 const MATERIAL_RESOLVER = 'public.resolve_shared_world_material_v1(uuid,uuid)';
@@ -191,7 +191,7 @@ const VOICE_COMMIT_SQL = `SELECT outcome, committed_material_id, committed_histo
   FROM public.commit_shared_world_human_voice_note_v1($1,$2,$3,$4,$5,$6,$7)`;
 const ANDEEL_COMMIT_SQL = `SELECT outcome, committed_material_id, committed_history_item_id, committed_material_kind,
   audience_size, authority_size, material_dependency_edges, reasoning_dependency_edges, material_established_at
-  FROM public.commit_shared_world_qandeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`;
+  FROM public.commit_shared_world_andeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`;
 const DELETE_SQL = `SELECT outcome, command_id, deleted_world_id, deleted_material_id, deleted_history_item_id,
   deleted_event_id, invalidated_targets, deleted_at
   FROM public.delete_shared_world_owned_material_v1($1,$2,$3,$4)`;
@@ -294,7 +294,7 @@ const OWNED_FOREIGN_KEYS = {
   shared_world_material_commit_commands_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
   shared_world_material_commit_commands_history_item_fk: 'FOREIGN KEY (history_item_id, world_id) REFERENCES shared_world_history_items(id, world_id) ON DELETE RESTRICT',
   shared_world_material_commit_commands_actor_fk: 'FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT',
-  shared_world_qandeel_material_evidence_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
+  shared_world_andeel_material_evidence_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
   shared_world_material_historical_authority_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
   shared_world_material_historical_authority_item_fk: 'FOREIGN KEY (history_item_id, world_id) REFERENCES shared_world_history_items(id, world_id) ON DELETE RESTRICT',
   shared_world_material_deleted_events_world_fk: 'FOREIGN KEY (world_id) REFERENCES shared_worlds(id) ON DELETE RESTRICT',
@@ -316,11 +316,11 @@ const OWNED_BINDINGS = [
   [AUTHORITY, 'shared_world_material_historical_authority_item_key', /UNIQUE \(history_item_id\)/u],
   [AUTHORITY, 'shared_world_material_historical_authority_state_check', /UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT/u],
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_viewers_check', /baseline_viewer_count > 0/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_pk', /PRIMARY KEY \(material_id\)/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_readiness_key', /UNIQUE \(readiness_ref\)/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_state_check', /READY_FOR_LATER_DELIVERY_GATES/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_digest_check', /sha256/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_opaque_refs_check', /audience_snapshot_ref/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_pk', /PRIMARY KEY \(material_id\)/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_readiness_key', /UNIQUE \(readiness_ref\)/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_state_check', /READY_FOR_LATER_DELIVERY_GATES/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_digest_check', /sha256/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_opaque_refs_check', /audience_snapshot_ref/u],
   [DELETED_EVENTS, 'shared_world_material_deleted_events_pk', /PRIMARY KEY \(id\)/u],
   [DELETED_EVENTS, 'shared_world_material_deleted_events_material_key', /UNIQUE \(material_id\)/u],
   [DELETED_EVENTS, 'shared_world_material_deleted_events_history_item_key', /UNIQUE \(history_item_id\)/u],
@@ -577,7 +577,7 @@ async function verifyCatalog() {
   assert.deepEqual(producers.map((r) => r.proname),
     ['commit_introduction_progressive_disclosure_v1',
       'commit_shared_world_human_material_v1',
-      'commit_shared_world_qandeel_material_v1'],
+      'commit_shared_world_andeel_material_v1'],
     'exactly three reviewed producers write a Shared material: the two extended cores and the one disclosure producer');
 
   stage = 'catalog: the historical widening gate is installed, sealed and on the exact frozen relation';
@@ -1116,7 +1116,7 @@ async function verifyAndeelBoundary(f) {
     'the only state this slice records is the exact frozen I-03G state');
   const columns = (await rows(
     `SELECT column_name c FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'shared_world_qandeel_material_evidence'
+      WHERE table_schema = 'public' AND table_name = 'shared_world_andeel_material_evidence'
         AND column_name ~* '(safety|launch|clearance|approved|allowed|permission|entitlement|moderation)'`))
     .map((row) => row.c);
   assert.deepEqual(columns, [], 'and no column in the evidence relation claims otherwise');
@@ -1519,11 +1519,11 @@ async function verifyForwardSafety(f) {
         `ALTER TABLE ${COMMIT_COMMANDS} DROP CONSTRAINT shared_world_material_commit_commands_producer_check`,
         /shared_world_material_commit_commands_producer_check/u],
       ['one I-03 readiness could commit many materials',
-        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_qandeel_material_evidence_readiness_key`,
-        /shared_world_qandeel_material_evidence_readiness_key/u],
+        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_andeel_material_evidence_readiness_key`,
+        /shared_world_andeel_material_evidence_readiness_key/u],
       ['the bound readiness state stops being the exact frozen I-03G state',
-        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_qandeel_material_evidence_state_check`,
-        /shared_world_qandeel_material_evidence_state_check/u],
+        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_andeel_material_evidence_state_check`,
+        /shared_world_andeel_material_evidence_state_check/u],
       ['a material could be deleted twice',
         `ALTER TABLE ${DELETE_COMMANDS} DROP CONSTRAINT shared_world_material_delete_commands_material_key`,
         /shared_world_material_delete_commands_material_key/u],
@@ -1563,7 +1563,7 @@ async function verifyForwardSafety(f) {
         `REVOKE ALL ON FUNCTION ${MATERIAL_RESOLVER} FROM service_role`,
         /service_role must still execute the ONE narrow material resolver/u],
       ['the ANDEEL commit core starts deriving a human principal',
-        `CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(
+        `CREATE OR REPLACE FUNCTION public.commit_shared_world_andeel_material_v1(
            p_command_id uuid, p_world_id uuid, p_material_id uuid, p_history_item_id uuid,
            p_material_kind text, p_body_text text,
            p_effective_context_ref text, p_output_digest text, p_source_disclosure_gate_ref text,

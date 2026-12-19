@@ -57,7 +57,7 @@ const RELATIONS = ['semantic_work', 'semantic_work_outcomes', 'semantic_interpre
 const FROZEN = ['public.record_public_experience_semantic_placement_v1(uuid, uuid, uuid, uuid, text, text)',
   'public.derive_public_experience_current_placement_v1(uuid)', 'public.publish_public_experience_v1(uuid, uuid, uuid)', SEAM,
   'public.commit_public_experience_ready_for_review_v1(uuid, uuid, uuid)', 'public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)',
-  'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])'];
+  'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])'];
 
 // ---- the S5-02 path to READY_FOR_REVIEW, as the human's own application role
 const as = async (uid) => asRole('authenticated', uid);

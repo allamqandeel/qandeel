@@ -61,7 +61,7 @@ const barredIds = async (u) => (await rows(`SELECT unnest(${BARRED_IDS.replace(/
 const readFilter = async (u, ids) => (await server('SELECT subject_id FROM public.server_cognition_read_filter_v1($1, $2, $3)', [u, 'READING', ids]))
   .map((r) => r.subject_id).sort();
 const currentName = async (u, t) => (await one('SELECT name_text FROM cognition_private.current_thread_names_v1() WHERE user_id = $1 AND thread_id = $2', [u, t]))?.name_text ?? null;
-const topicNames = async (u) => Object.fromEntries((await rows('SELECT thread_id, name FROM qandeel_reply_intent_private.topic_names_v1($1)', [u])).map((r) => [r.thread_id, r.name]));
+const topicNames = async (u) => Object.fromEntries((await rows('SELECT thread_id, name FROM andeel_reply_intent_private.topic_names_v1($1)', [u])).map((r) => [r.thread_id, r.name]));
 /** A function rewritten from its live definition inside the caller's open transaction (rolled back by the caller). */
 async function rewrite(fn, mutate) {
   const def = (await one('SELECT pg_get_functiondef($1::regprocedure) AS d', [fn])).d.replace(/\r\n/gu, '\n');

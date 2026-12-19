@@ -191,7 +191,7 @@ describe('A3-01 ActivityService — preferences persistence', () => {
   const stored: ActivityPreferencesRow = {
     proactive: 'REDUCE', shared_alerts: false, public_interactions: true, public_discovery: true, introductions_alerts: true,
     account_updates: false, quiet_hours_enabled: true, quiet_hours_start: 22 * 60 + 30, quiet_hours_end: 7 * 60,
-    snooze_until: null, lock_qandeel: 'L1', lock_shared: 'L3', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0',
+    snooze_until: null, lock_andeel: 'L1', lock_shared: 'L3', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0',
     lock_reminders: 'L2', lock_account: 'L2', lock_security: 'L2',
   };
   const body = {

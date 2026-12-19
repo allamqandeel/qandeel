@@ -40,8 +40,8 @@ export const T = Object.freeze({
   PLACEMENT_COMMANDS: 'public.public_experience_semantic_placement_commands',
   POSTS: 'public.public_discussion_posts',
   POST_COMMANDS: 'public.public_discussion_post_commands',
-  RESPONSES: 'public.public_qandeel_responses',
-  RESPONSE_COMMANDS: 'public.public_qandeel_response_commands',
+  RESPONSES: 'public.public_andeel_responses',
+  RESPONSE_COMMANDS: 'public.public_andeel_response_commands',
   VITALITY: 'public.public_experience_vitality_state',
   PROJECTION: 'public.public_experience_search_projection',
   DISAPPEARANCE_COMMANDS: 'public.public_experience_disappearance_commands',
@@ -74,7 +74,7 @@ export const IMMUTABLE_RELATIONS = [
   [T.PUBLICATION_STATE, 'public_experience_publication_state_immutable'],
   [T.PLACEMENTS, 'public_experience_semantic_placements_immutable'],
   [T.POSTS, 'public_discussion_posts_immutable'],
-  [T.RESPONSES, 'public_qandeel_responses_immutable'],
+  [T.RESPONSES, 'public_andeel_responses_immutable'],
   [T.DISAPPEARANCE_STATE, 'public_experience_disappearance_state_immutable'],
   // QAN-CW-REM-03 / REM03-HIST-02: the two command histories that carry an
   // exact committed answer are append-only for every role from 0121 onward, so
@@ -182,10 +182,10 @@ export function createRuntime(databaseUrl) {
   const resolveDiscussion = (experience, viewer) =>
     rows('SELECT * FROM public.resolve_public_discussion_v1($1, $2)', [experience, viewer]);
   const recordResponse = (command, response, experience, replyTo, body, consumed) =>
-    rows('SELECT * FROM public.record_public_qandeel_response_v1($1, $2, $3, $4, $5, $6::uuid[])',
+    rows('SELECT * FROM public.record_public_andeel_response_v1($1, $2, $3, $4, $5, $6::uuid[])',
       [command, response, experience, replyTo, body, consumed]);
   const resolveResponses = (experience, viewer) =>
-    rows('SELECT * FROM public.resolve_public_qandeel_responses_v1($1, $2)', [experience, viewer]);
+    rows('SELECT * FROM public.resolve_public_andeel_responses_v1($1, $2)', [experience, viewer]);
 
   // ---- 0097
   const recomputeVitality = (experience) =>

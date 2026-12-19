@@ -321,7 +321,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           DECLARE
-            keepalive_oid oid := 'public.qandeel_keepalive()'::regprocedure::oid;
+            keepalive_oid oid := 'public.andeel_keepalive()'::regprocedure::oid;
           BEGIN
             IF NOT EXISTS (
               SELECT 1
@@ -336,7 +336,7 @@ jobs:
                 AND language.lanname = 'sql'
                 AND trim(regexp_replace(p.prosrc, '\s+', ' ', 'g')) = 'SELECT true;'
             ) THEN
-              RAISE EXCEPTION 'qandeel_keepalive function posture is invalid';
+              RAISE EXCEPTION 'andeel_keepalive function posture is invalid';
             END IF;
 
             IF EXISTS (
@@ -347,19 +347,19 @@ jobs:
                 AND privilege.grantee = 0
                 AND privilege.privilege_type = 'EXECUTE'
             ) THEN
-              RAISE EXCEPTION 'PUBLIC can execute qandeel_keepalive';
+              RAISE EXCEPTION 'PUBLIC can execute andeel_keepalive';
             END IF;
 
             IF NOT has_function_privilege('anon', keepalive_oid, 'EXECUTE')
               OR has_function_privilege('authenticated', keepalive_oid, 'EXECUTE')
               OR has_function_privilege('service_role', keepalive_oid, 'EXECUTE') THEN
-              RAISE EXCEPTION 'qandeel_keepalive role grants are invalid';
+              RAISE EXCEPTION 'andeel_keepalive role grants are invalid';
             END IF;
           END
           $$;
 
           SET ROLE anon;
-          SELECT 1 / CASE WHEN public.qandeel_keepalive() IS TRUE THEN 1 ELSE 0 END;
+          SELECT 1 / CASE WHEN public.andeel_keepalive() IS TRUE THEN 1 ELSE 0 END;
           RESET ROLE;
           SQL
       - {name: Verify authenticated database foundation, run: npm run verify:database:integration}

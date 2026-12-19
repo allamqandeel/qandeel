@@ -54,9 +54,9 @@ const COMMANDS = {
   read_public_topic_items_v1: 'uuid, integer',
 };
 const INTERNAL = ['reject_presentation_mutation_v1', 'reject_search_document_mutation_v1', 'envelope_units_v1',
-  'envelope_bytes_v1', 'page_size_v1', 'search_document_bytes_v1', 'interpreter_input_bytes_v1', 'qandeel_context_bytes_v1',
+  'envelope_bytes_v1', 'page_size_v1', 'search_document_bytes_v1', 'interpreter_input_bytes_v1', 'andeel_context_bytes_v1',
   'bounded_text_v1', 'understanding_state_v1', 'draft_source_items_v1', 'draft_source_outcome_v1', 'sourced_readiness_v1',
-  'prepare_sourced_package_v1', 'bounded_package_input_v1', 'interpreter_input_v1', 'qandeel_context_v1'];
+  'prepare_sourced_package_v1', 'bounded_package_input_v1', 'interpreter_input_v1', 'andeel_context_v1'];
 const UNREACHABLE = [
   `${SCHEMA}.prepare_sourced_package_v1(uuid, uuid, uuid, uuid, uuid, ${COMPOSE}.topic_drafts, text, integer)`,
   `${SCHEMA}.draft_source_items_v1(uuid, ${COMPOSE}.topic_drafts)`,
@@ -64,7 +64,7 @@ const UNREACHABLE = [
   `${SCHEMA}.understanding_state_v1(uuid, uuid, integer)`,
   `${SCHEMA}.bounded_package_input_v1(uuid, integer)`,
   `${SCHEMA}.interpreter_input_v1(uuid)`,
-  `${SCHEMA}.qandeel_context_v1(uuid)`,
+  `${SCHEMA}.andeel_context_v1(uuid)`,
 ];
 const RELATIONS = ['item_presentation', 'version_search_documents'];
 const WORLD = ['-4611686018427387904', '-4611686018427387904', '4611686018427387903', '4611686018427387903'];
@@ -303,7 +303,7 @@ async function verifyBoundary() {
     && freezeBody.indexOf('resolve_topic_freeze_clearance_v1') < freezeBody.indexOf('draft_source_outcome_v1'),
   'B06 the freeze asks the seam before it locks, reads or resolves anything');
   const [limits] = await rows(`SELECT ${SCHEMA}.envelope_units_v1() u, ${SCHEMA}.envelope_bytes_v1() b, ${SCHEMA}.page_size_v1() p,
-    ${SCHEMA}.search_document_bytes_v1() s, ${SCHEMA}.interpreter_input_bytes_v1() i, ${SCHEMA}.qandeel_context_bytes_v1() c`);
+    ${SCHEMA}.search_document_bytes_v1() s, ${SCHEMA}.interpreter_input_bytes_v1() i, ${SCHEMA}.andeel_context_bytes_v1() c`);
   assert.deepEqual(limits, { u: 10000, b: 8388608, p: 50, s: 8192, i: 24576, c: 6144 }, 'B06 the declared limits');
   // B07 nothing CP2 owns reaches publication, the CW2-08 seam, placement or a semantic request.
   for (const b of await rows(`SELECT p.proname, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [SCHEMA])) {
@@ -570,7 +570,7 @@ async function verifyControlled(f, cw208) {
     const dm = randomUUID();
     await asRole('postgres');
     await q(`INSERT INTO ${COMPOSE}.topic_drafts (id, user_id, draft_revision, title, body, section_key, source_kind, source_session_id,
-        source_first_sp, source_last_sp, source_include_qandeel, source_excluded_sps, source_emphasized_sps)
+        source_first_sp, source_last_sp, source_include_andeel, source_excluded_sps, source_emphasized_sps)
       VALUES ($1, $2, 1, $3, '', 'family', 'CONVERSATION', $4, 1, $5, false, '{}', '{}')`, [dm, f.mohamed, f.titleC, f.chat.session, f.chat.last + 3]);
     assert.equal((await freeze(f.mohamed, dm, 1)).outcome, 'SOURCE_UNAVAILABLE', 'F04 a missing source: refused, never a partial topic');
     assert.deepEqual(await counts(), was, 'F04 nothing was written by any refused freeze');
@@ -582,7 +582,7 @@ async function verifyControlled(f, cw208) {
       'F05 the selection is refused when it is chosen');
     await asRole('postgres');
     await q(`INSERT INTO ${COMPOSE}.topic_drafts (id, user_id, draft_revision, title, body, section_key, source_kind, source_session_id,
-        source_first_sp, source_last_sp, source_include_qandeel, source_excluded_sps, source_emphasized_sps, source_acknowledged_revision)
+        source_first_sp, source_last_sp, source_include_andeel, source_excluded_sps, source_emphasized_sps, source_acknowledged_revision)
       VALUES ($1, $2, 1, $3, '', 'family', 'CONVERSATION', $4, 1, $5, true, '{}', '{}', 1)`, [dh, f.mohamed, f.titleC, huge.session, huge.last]);
     const tooLarge = await itemsPage(f.mohamed, dh);
     assert.deepEqual([tooLarge.outcome, tooLarge.item_count, tooLarge.items], ['TOO_LARGE', 10001, []], 'F05 the size is told, nothing is listed');
@@ -606,7 +606,7 @@ async function verifyControlled(f, cw208) {
     assert.deepEqual((await allPages((page) => itemsPage(f.mohamed, dl, page))).map((s) => s.items), preLong.map((s) => s.items), 'F06 sealed as previewed');
     const lm = (await experienceOf(pl.experience_id)).m;
     await asRole('postgres');
-    const [inputs] = await rows(`SELECT ${SCHEMA}.interpreter_input_v1($1) i, ${SCHEMA}.qandeel_context_v1($1) c`, [lm]);
+    const [inputs] = await rows(`SELECT ${SCHEMA}.interpreter_input_v1($1) i, ${SCHEMA}.andeel_context_v1($1) c`, [lm]);
     assert.ok(Buffer.byteLength(inputs.i) <= 24576 && Buffer.byteLength(inputs.c) <= 6144, 'F06 the inputs never exceed 24 KB / 6 KB');
     assert.ok(Buffer.byteLength(inputs.i) > 20000, 'F06 the interpreter budget is used, not wasted');
     assert.ok(inputs.i.startsWith(`TITLE: ${f.titleL}\nAUTHOR_TEXT: ${f.writtenL}`), 'F06 the title and the written text first');
@@ -712,7 +712,7 @@ async function verifyConcurrency() {
   await asRole('postgres');
   await q('INSERT INTO auth.users(id) VALUES ($1)', [human]);
   await q(`INSERT INTO ${COMPOSE}.topic_drafts (id, user_id, draft_revision, title, body, source_kind, source_session_id, source_first_sp,
-      source_last_sp, source_include_qandeel, source_excluded_sps, source_emphasized_sps)
+      source_last_sp, source_include_andeel, source_excluded_sps, source_emphasized_sps)
     VALUES ($1, $2, 1, '', '', 'CONVERSATION', $3, 1, 2, true, '{}', '{}')`, [draft, human, randomUUID()]);
   const second = new pg.Client({ connectionString: process.env.DATABASE_URL });
   try {

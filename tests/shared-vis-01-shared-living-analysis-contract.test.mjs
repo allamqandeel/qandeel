@@ -37,7 +37,7 @@ test('1 — registered in the toolchain and both CI workflows; one forward migra
 
 test('2 — the place is the frozen I-04G vocabulary: QANDEEL_ANALYSIS through the frozen core, MATERIAL_DEPENDENCY on human text, erased with its meaning', () => {
   const sql = sqlCode(read(MIGRATION));
-  assert.match(sql, /public\.commit_shared_world_qandeel_material_v1\(\s*v_command, p_world_id, v_material, v_item, 'QANDEEL_ANALYSIS'/u);
+  assert.match(sql, /public\.commit_shared_world_andeel_material_v1\(\s*v_command, p_world_id, v_material, v_item, 'QANDEEL_ANALYSIS'/u);
   assert.match(sql, /m\.material_kind = 'HUMAN_TEXT'/u, 'sources are the World\'s human text only');
   assert.match(sql, /FOREIGN KEY \(material_id\) REFERENCES public\.shared_world_text_material_bodies \(material_id\) ON DELETE CASCADE/u);
   // No second material, history, audience or provenance model; nothing frozen replaced.

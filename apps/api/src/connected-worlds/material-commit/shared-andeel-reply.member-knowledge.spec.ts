@@ -112,8 +112,8 @@ function harness(options: {
     async rpc(name: string, body: Record<string, unknown>) {
       rpcs.push({ name, body });
       switch (name) {
-        case 'begin_shared_qandeel_reply_work_v1': return [{ work_outcome: 'GRANTED', work_lease_id: LEASE, reply_material_id: null }];
-        case 'end_shared_qandeel_reply_work_v1': return true;
+        case 'begin_shared_andeel_reply_work_v1': return [{ work_outcome: 'GRANTED', work_lease_id: LEASE, reply_material_id: null }];
+        case 'end_shared_andeel_reply_work_v1': return true;
         case 'resolve_shared_world_material_v1': return [{ world_id: body.p_world_id, material_id: M_NOW, author_user_id: HALA }];
         case 'list_shared_world_knowledge_v1': return [];
         case 'list_shared_knowledge_for_reply_v1': return options.collector ?? (options.sara ? [collectorRow(), saraRow()] : [collectorRow()]);
@@ -168,10 +168,10 @@ describe('S8A-04 CP3 — a Shared reply using an item its owner allowed here', (
     expect(judge.calls[0].request.binding.outputDigest).toBe(digestProviderOutput(RENDERED));
     expect(JSON.stringify(judge.calls[0].request)).not.toMatch(/Mohamed|Hala|Sara|F1·/u);
     // The commit with consent, exactly the admitted pair, disclosed, of the RENDERED text; never v1.
-    const [commit] = named(h.rpcs, 'complete_shared_world_qandeel_reply_v2');
+    const [commit] = named(h.rpcs, 'complete_shared_world_andeel_reply_v2');
     expect(commit.body).toMatchObject({ p_body_text: RENDERED, p_output_digest: digestProviderOutput(RENDERED), p_reasoning_grant_ids: [RG], p_disclosed: [true],
       p_reasoning_source_refs: [`shared-knowledge:${RG}`], p_material_source_ids: [] });
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v1')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v1')).toHaveLength(0);
     // After the commit, and only then: the local relevance read (no model).
     await flush();
     const [propose] = named(h.rpcs, 'propose_shared_knowledge_request_v1');
@@ -183,21 +183,21 @@ describe('S8A-04 CP3 — a Shared reply using an item its owner allowed here', (
   it('used, not mentioned: committed with the edge and disclosed = false', async () => {
     const h = harness({ judge: new Judge(MENTION), output: 'القطار ممكن يكون أنسب للمجموعة.' });
     expect((await h.service.reply(request())).state).toBe('COMMITTED');
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')[0].body).toMatchObject({ p_body_text: 'القطار ممكن يكون أنسب للمجموعة.', p_reasoning_grant_ids: [RG], p_disclosed: [false] });
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')[0].body).toMatchObject({ p_body_text: 'القطار ممكن يكون أنسب للمجموعة.', p_reasoning_grant_ids: [RG], p_disclosed: [false] });
   });
 
   it('a blocked reply is withheld like any failure: no commit, no use, no regeneration, the item cooled down, no request', async () => {
     const h = harness({ judge: new Judge(QUOTE) });
     const outcome = await h.service.reply(request());
     expect(outcome).toEqual({ state: 'UNAVAILABLE', reason: 'DELIVERY_NOT_READY' });
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')).toHaveLength(0);
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v1')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v1')).toHaveLength(0);
     expect(named(h.rpcs, 'cool_down_shared_knowledge_v1')[0].body).toEqual({ p_world_id: WORLD, p_owner_user_ids: [MOHAMED], p_memory_ids: [MEMORY], p_seconds: 3600 });
     expect(h.requests).toHaveLength(1);
     await flush();
     expect(named(h.rpcs, 'propose_shared_knowledge_request_v1')).toHaveLength(0);
     // The lease is returned however the request ends.
-    expect(named(h.rpcs, 'end_shared_qandeel_reply_work_v1')).toHaveLength(1);
+    expect(named(h.rpcs, 'end_shared_andeel_reply_work_v1')).toHaveLength(1);
   });
 
   it.each([
@@ -208,7 +208,7 @@ describe('S8A-04 CP3 — a Shared reply using an item its owner allowed here', (
     const h = harness({ judge: judge() });
     expect(await h.service.reply(request())).toEqual({ state: 'UNAVAILABLE', reason: 'DELIVERY_NOT_READY' });
     expect(named(h.rpcs, 'cool_down_shared_knowledge_v1')).toHaveLength(0);
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')).toHaveLength(0);
     expect(h.requests).toHaveLength(1);
   });
 
@@ -231,7 +231,7 @@ describe('S8A-04 CP3 — a Shared reply using an item its owner allowed here', (
     expect(judge.calls[0].request.items.map((entry) => entry.item).sort()).toEqual([ITEM, SARA_SECRET].sort());
     expect(named(h.rpcs, 'cool_down_shared_knowledge_v1')).toHaveLength(1);
     expect(named(h.rpcs, 'cool_down_shared_knowledge_v1')[0].body).toMatchObject({ p_owner_user_ids: [SARA], p_memory_ids: [SARA_MEMORY] });
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')).toHaveLength(0);
   });
 
   it('two owners, both stated in their own spans: ONE check, each under its OWN owner\'s Name, both disclosed', async () => {
@@ -239,7 +239,7 @@ describe('S8A-04 CP3 — a Shared reply using an item its owner allowed here', (
     const h = harness({ judge, sara: true, outputFrom: (text) => `⟦${refBefore(text, ITEM)}: ${ITEM}⟧، و⟦${refBefore(text, SARA_SECRET)}: ${SARA_SECRET}⟧.` });
     expect((await h.service.reply(request())).state).toBe('COMMITTED');
     expect(judge.calls).toHaveLength(1);
-    const [commit] = named(h.rpcs, 'complete_shared_world_qandeel_reply_v2');
+    const [commit] = named(h.rpcs, 'complete_shared_world_andeel_reply_v2');
     expect(commit.body.p_body_text).toBe(`Mohamed ${ITEM}، وSara ${SARA_SECRET}.`);
     expect(commit.body.p_disclosed).toEqual([true, true]);
     expect(named(h.rpcs, 'cool_down_shared_knowledge_v1')).toHaveLength(0);
@@ -255,11 +255,11 @@ describe('S8A-04 CP3 — a Shared reply using an item its owner allowed here', (
     });
     expect(await h.service.reply(request())).toEqual({ state: 'UNAVAILABLE', reason: 'DELIVERY_NOT_READY' });
     expect(named(h.rpcs, 'cool_down_shared_knowledge_v1')).toHaveLength(0);
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')).toHaveLength(0);
   });
 
   it('revoked after readiness, before the commit: the 0176 commit answers STALE and nothing is written', async () => {
-    const h = harness({ commit: (name) => (name === 'complete_shared_world_qandeel_reply_v2' ? { outcome: 'STALE', material_id: null, established_at: null } : null) });
+    const h = harness({ commit: (name) => (name === 'complete_shared_world_andeel_reply_v2' ? { outcome: 'STALE', material_id: null, established_at: null } : null) });
     expect(await h.service.reply(request())).toEqual({ state: 'UNAVAILABLE', reason: 'COMMIT_STALE' });
     await flush();
     expect(named(h.rpcs, 'propose_shared_knowledge_request_v1')).toHaveLength(0);
@@ -285,7 +285,7 @@ describe('S8A-04 CP3 — R4: who can be stated, and what never reaches the model
     // Used without being stated, the same reply commits with disclosed = false.
     const used = harness({ judge: new Judge(MENTION), names, output: 'القطار ممكن يكون أنسب.' });
     expect((await used.service.reply(request())).state).toBe('COMMITTED');
-    expect(named(used.rpcs, 'complete_shared_world_qandeel_reply_v2')[0].body).toMatchObject({ p_disclosed: [false] });
+    expect(named(used.rpcs, 'complete_shared_world_andeel_reply_v2')[0].body).toMatchObject({ p_disclosed: [false] });
   });
 
   it('a reasoning grant still ACTIVE but its disclosure grant not covering this audience: the item never reaches the model (the plain path)', async () => {
@@ -295,8 +295,8 @@ describe('S8A-04 CP3 — R4: who can be stated, and what never reaches the model
     expect((await h.service.reply(request())).state).toBe('COMMITTED');
     expect(JSON.stringify(h.requests)).not.toContain(ITEM);
     expect(judge.calls).toHaveLength(0);
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v1')).toHaveLength(1);
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v1')).toHaveLength(1);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')).toHaveLength(0);
   });
 
   it('a span copied from another request (a forged ref) is withheld before any check', async () => {
@@ -318,8 +318,8 @@ describe('S8A-04 CP3 — without consented knowledge the reply is exactly what i
     const judge = new Judge(MENTION);
     const h = harness({ ...options, judge: 'judge' in options ? (options.judge as null) : judge, output: 'تمام، نشوف الاختيارين.' });
     expect(await h.service.reply(request())).toEqual({ state: 'COMMITTED', materialId: REPLY });
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v1')[0].body).toMatchObject({ p_reasoning_source_refs: [] });
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v2')).toHaveLength(0);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v1')[0].body).toMatchObject({ p_reasoning_source_refs: [] });
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v2')).toHaveLength(0);
     expect(judge.calls).toHaveLength(0);
     expect(JSON.stringify(h.requests)).not.toContain('MEMBER KNOWLEDGE');
     expect(JSON.stringify(h.requests)).not.toContain(ITEM);
@@ -330,7 +330,7 @@ describe('S8A-04 CP3 — without consented knowledge the reply is exactly what i
   it('a collector that fails is no knowledge, never a refused reply', async () => {
     const broken = harness({ collector: [{ unexpected: true }], output: 'تمام.' });
     expect((await broken.service.reply(request())).state).toBe('COMMITTED');
-    expect(named(broken.rpcs, 'complete_shared_world_qandeel_reply_v1')).toHaveLength(1);
+    expect(named(broken.rpcs, 'complete_shared_world_andeel_reply_v1')).toHaveLength(1);
   });
 
   it('the item\'s ceiling no longer covers the audience: not admitted, so not used', async () => {
@@ -339,6 +339,6 @@ describe('S8A-04 CP3 — without consented knowledge the reply is exactly what i
         membership_episode_id: EPISODE, grant_content_digest: digestReasoningContent(ITEM), ceiling_user_ids: [HALA, MOHAMED], grant_state: 'NEEDS_RECONFIRMATION', disclosure_status: 'ACTIVE' }) });
     expect((await h.service.reply(request())).state).toBe('COMMITTED');
     expect(JSON.stringify(h.requests)).not.toContain(ITEM);
-    expect(named(h.rpcs, 'complete_shared_world_qandeel_reply_v1')).toHaveLength(1);
+    expect(named(h.rpcs, 'complete_shared_world_andeel_reply_v1')).toHaveLength(1);
   });
 });

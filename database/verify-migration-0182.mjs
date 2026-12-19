@@ -42,11 +42,11 @@ const HUMAN = {
   post_own_public_discussion_v2: ['p_command_id uuid', 'p_experience_id uuid', 'p_reply_to_post_id uuid', 'p_body text'],
   read_public_discussion_posts_v2: ['p_experience_id uuid', 'p_after_ordinal bigint'],
 };
-const SERVER = { read_public_qandeel_context_v2: ['p_post_id uuid', 'p_lease_id uuid'] };
+const SERVER = { read_public_andeel_context_v2: ['p_post_id uuid', 'p_lease_id uuid'] };
 const INTERNAL = ['reject_reply_target_mutation_v1'];
-const S504 = ['begin_public_qandeel_work_v1', 'complete_public_qandeel_work_v1', 'end_public_qandeel_work_v1', 'guard_invocation_v1',
-  'invokes_qandeel_v1', 'is_admitted_v1', 'is_entitled_v1', 'post_own_public_discussion_v1', 'qandeel_work_policy_v1',
-  'read_public_discussion_capability_v1', 'read_public_discussion_posts_v1', 'read_public_qandeel_context_v1',
+const S504 = ['begin_public_andeel_work_v1', 'complete_public_andeel_work_v1', 'end_public_andeel_work_v1', 'guard_invocation_v1',
+  'invokes_andeel_v1', 'is_admitted_v1', 'is_entitled_v1', 'post_own_public_discussion_v1', 'andeel_work_policy_v1',
+  'read_public_discussion_capability_v1', 'read_public_discussion_posts_v1', 'read_public_andeel_context_v1',
   'resolve_public_discussion_entitlement_v1', 'served_version_v1', 'server_read_public_activity_source_v1'];
 const FAMILIES = ['CONVERSATION_REPLY', 'CU_SEGMENTATION', 'FOCUS_RESOLUTION', 'THREAD_FORMATION', 'THREAD_CONTINUITY',
   'HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION', 'PERSONAL_UNDERSTANDING_CAPTURE',
@@ -66,10 +66,10 @@ const readV2 = async (uid, experience, after = null) => {
   await as(uid); return rows('SELECT * FROM public.read_public_discussion_posts_v2($1, $2)', [experience, after]);
 };
 const server = async (text, values) => { await asRole('service_role'); return rows(text, values); };
-const begin = async (postId, uid) => (await server('SELECT * FROM public.begin_public_qandeel_work_v1($1, $2)', [postId, uid]))[0];
-const contextV2 = (postId, lease) => server('SELECT * FROM public.read_public_qandeel_context_v2($1, $2)', [postId, lease]);
+const begin = async (postId, uid) => (await server('SELECT * FROM public.begin_public_andeel_work_v1($1, $2)', [postId, uid]))[0];
+const contextV2 = (postId, lease) => server('SELECT * FROM public.read_public_andeel_context_v2($1, $2)', [postId, lease]);
 const complete = async (postId, lease, version, body, consumed) =>
-  (await server('SELECT * FROM public.complete_public_qandeel_work_v1($1, $2, $3, $4, $5::uuid[])', [postId, lease, version, body, consumed]))[0];
+  (await server('SELECT * FROM public.complete_public_andeel_work_v1($1, $2, $3, $4, $5::uuid[])', [postId, lease, version, body, consumed]))[0];
 const source = (kind, id) => server('SELECT * FROM public.server_read_public_activity_source_v1($1, $2)', [kind, id]);
 const targetsOf = (postId) => own(`SELECT reply_to_post_id FROM ${SCHEMA}.reply_targets WHERE post_id = $1`, [postId]);
 async function entitle() {
@@ -246,10 +246,10 @@ async function verifyBoundary() {
     assert.doesNotMatch(f.prosrc, /provenance|shared_world|shared_private|conversation_|memor|human_model|(^|[^a-z])him_|hypothes|matching|introduction|standing_context|login_id|email|public\.users|derivative_bodies/iu,
       `B05 ${f.proname} reaches no private or Shared truth`);
   }
-  const contextBody = fns.find((f) => f.proname === 'read_public_qandeel_context_v2').prosrc;
+  const contextBody = fns.find((f) => f.proname === 'read_public_andeel_context_v2').prosrc;
   assert.doesNotMatch(contextBody, /display_label|label_mode|author_user_id|controller|explicit_relations|RELATED/u,
     'B05 the context reads no display, account, controller or related topic');
-  assert.deepEqual(await rt.resultColumns(`${SCHEMA}.read_public_qandeel_context_v2(uuid, uuid)`),
+  assert.deepEqual(await rt.resultColumns(`${SCHEMA}.read_public_andeel_context_v2(uuid, uuid)`),
     ['context_kind', 'context_role', 'context_ordinal', 'context_ref', 'context_text', 'speaker', 'answers_ref'], 'B05 the context columns');
   assert.deepEqual(await rt.resultColumns(`${SCHEMA}.read_public_discussion_posts_v2(uuid, bigint)`), [...READ_V1_COLUMNS, 'reply_to_post_id', 'is_op'],
     'B05 the read is the 0147 read plus the target and the OP flag');
@@ -357,7 +357,7 @@ async function verifyThreads(f) {
   await asRole('anon');
   await rejected(() => q('SELECT * FROM public.read_public_discussion_posts_v2($1, $2)', [f.a.experience, null]), ['42501']);
   await as(f.reader);
-  await rejected(() => q('SELECT * FROM public.read_public_qandeel_context_v2($1, $2)', [p1.post_id, randomUUID()]), ['42501']);
+  await rejected(() => q('SELECT * FROM public.read_public_andeel_context_v2($1, $2)', [p1.post_id, randomUUID()]), ['42501']);
 
   // O01 the read: exactly the 0147 read, plus the exact target and the OP flag.
   const v1 = await (async () => { await as(f.reader); return rows('SELECT * FROM public.read_public_discussion_posts_v1($1, $2)', [f.a.experience, null]); })();
@@ -452,13 +452,13 @@ async function verifyContext(f) {
   const p2 = Object.fromEntries(ctx2.filter((c) => c.context_kind === 'POST').map((c) => [c.context_ref, c]));
   assert.deepEqual([p2[follow.post_id].speaker, p2[invoking.post_id].speaker, p2[f.r2.post_id].speaker], ['ASKER', 'PARTICIPANT', 'OP'],
     'C09 roles are relative to the asker');
-  await server('SELECT public.end_public_qandeel_work_v1($1, $2, $3)', [follow.post_id, lease2, true]);
+  await server('SELECT public.end_public_andeel_work_v1($1, $2, $3)', [follow.post_id, lease2, true]);
 
   // C10 a sourced topic: 0180's labelled input with its title, bounded to 6 KB; a long one is cut at the bound.
   const ask = await postV2(f.reader, f.t.experience, '@qandeel what is this topic about?');
   const tl = (await begin(ask.post_id, f.reader)).work_lease_id;
   const topic = (await contextV2(ask.post_id, tl)).find((c) => c.context_kind === 'TOPIC').context_text;
-  const [{ expected }] = await own('SELECT public_compose_source_private.qandeel_context_v1($1) expected', [f.t.manifest]);
+  const [{ expected }] = await own('SELECT public_compose_source_private.andeel_context_v1($1) expected', [f.t.manifest]);
   assert.equal(topic, expected, 'C10 exactly 0180\'s bounded @qandeel input');
   assert.ok(topic.startsWith(`TITLE: عنوان الموضوع ${f.titleWord}\n`) && topic.includes(f.messageWord), 'C10 the title and the author\'s words, labelled');
   assert.ok(!/family/u.test(topic), 'C10 no section key');
@@ -466,7 +466,7 @@ async function verifyContext(f) {
   const ll = (await begin(askLong.post_id, f.reader)).work_lease_id;
   const longTopic = (await contextV2(askLong.post_id, ll)).find((c) => c.context_kind === 'TOPIC').context_text;
   assert.ok(Buffer.byteLength(longTopic, 'utf8') <= 6144 && Buffer.byteLength(longTopic, 'utf8') > 5000, 'C10 bounded to 6 KB, the budget used');
-  await server('SELECT public.end_public_qandeel_work_v1($1, $2, $3)', [ask.post_id, tl, true]);
+  await server('SELECT public.end_public_andeel_work_v1($1, $2, $3)', [ask.post_id, tl, true]);
 
   // C11 once the Experience leaves the Public World, the context, the read and the source go dark under a live lease.
   await q('SAVEPOINT gone');

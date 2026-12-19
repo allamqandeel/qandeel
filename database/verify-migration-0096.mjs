@@ -57,12 +57,12 @@ const { q, rows, count, actAs, asRole, rejected } = rt;
 const CURRENT = 'public.derive_public_experience_current_placement_v1(uuid)';
 const PLACEMENT = 'public.record_public_experience_semantic_placement_v1(uuid, uuid, uuid, uuid, text, text)';
 const POST = 'public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)';
-const RESPONSE = 'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])';
+const RESPONSE = 'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])';
 const TRIGGER_FN = 'public.reject_public_semantic_presence_mutation_v1()';
 const RESOLVERS = [
   'public.resolve_public_experience_semantic_placement_v1(uuid, uuid)',
   'public.resolve_public_discussion_v1(uuid, uuid)',
-  'public.resolve_public_qandeel_responses_v1(uuid, uuid)',
+  'public.resolve_public_andeel_responses_v1(uuid, uuid)',
 ];
 const OWN_TABLES = [T.PLACEMENTS, T.PLACEMENT_COMMANDS, T.POSTS, T.POST_COMMANDS, T.RESPONSES, T.RESPONSE_COMMANDS];
 const sha256 = (text) => `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`;
@@ -77,7 +77,7 @@ async function verifyCatalog() {
     tables: OWN_TABLES,
     immutable: [[T.PLACEMENTS, 'public_experience_semantic_placements_immutable'],
       [T.POSTS, 'public_discussion_posts_immutable'],
-      [T.RESPONSES, 'public_qandeel_responses_immutable']],
+      [T.RESPONSES, 'public_andeel_responses_immutable']],
   });
   for (const fn of [PLACEMENT, POST, RESPONSE]) {
     const p = await rt.functionPosture(fn);

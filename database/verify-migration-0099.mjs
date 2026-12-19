@@ -64,7 +64,7 @@ const OWN_TABLES = [T.DISAPPEARANCE_COMMANDS, T.DISAPPEARANCE_STATE];
 /** Every write path that may only act on a canonically public target. */
 const PUBLIC_WRITERS = [
   'public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)',
-  'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])',
+  'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])',
   'public.recompute_public_experience_vitality_v1(uuid)',
   'public.rebuild_public_experience_projection_v1(uuid)',
 ];
@@ -104,7 +104,7 @@ async function verifyCatalog() {
       assert.ok(!p.prosrc.includes(forbidden), `${fn} may not reactivate an absent Experience`);
     }
     assert.doesNotMatch(p.prosrc,
-      /(INSERT INTO|UPDATE|DELETE FROM) public\.(shared_world|conversation_|users|publication_manifest_approvals|publication_manifest_required_approvers|publication_approval_withdrawal|public_experience_controllers|publication_package|public_experience_publication_state|public_experience_versions|public_identities|public_discussion_posts|public_qandeel_responses|public_experience_semantic_placements)/u,
+      /(INSERT INTO|UPDATE|DELETE FROM) public\.(shared_world|conversation_|users|publication_manifest_approvals|publication_manifest_required_approvers|publication_approval_withdrawal|public_experience_controllers|publication_package|public_experience_publication_state|public_experience_versions|public_identities|public_discussion_posts|public_andeel_responses|public_experience_semantic_placements)/u,
       `${fn} erases no immutable evidence and mutates no source, package, approval, control, presence or identity`);
     for (const name of await rt.inputParameters(fn)) {
       assert.doesNotMatch(name, /approver|authority|rightsholder|owner|audience|viewer|visib|publish|lifecycle|instant|timestamp|clear|launch|safety|entitle|allow|effective|eligib|absent|cause|reason|force|fingerprint/u,

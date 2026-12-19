@@ -251,12 +251,12 @@ const tally = async () => ({
   replies: await count("SELECT count(*) n FROM public.shared_world_materials WHERE material_kind = 'QANDEEL_OUTPUT'"),
 });
 
-const COMPLETE_V2 = `SELECT * FROM public.complete_shared_world_qandeel_reply_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`;
+const COMPLETE_V2 = `SELECT * FROM public.complete_shared_world_andeel_reply_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`;
 /** Begin ANDEEL's reply to `on`; returns the lease and the evidence computed NOW (as the API does before generating). */
 async function beginReply(on, body) {
   const e = evidenceFor(body, await audienceRef(on.world));
   await actAs('service_role');
-  const work = await first('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [on.command, on.world, on.sender]);
+  const work = await first('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [on.command, on.world, on.sender]);
   await asOwner();
   assert.equal(work.work_outcome, 'GRANTED');
   return { lease: work.work_lease_id, body, e };
@@ -279,7 +279,7 @@ const OWNER_FUNCTIONS = ['list_own_shared_knowledge_v1', 'answer_own_shared_know
 const OWNER_V2 = ['list_own_shared_knowledge_v2', 'answer_own_shared_knowledge_request_v2', 'allow_own_shared_knowledge_v2'];
 const RETIRED_V1 = ['list_own_shared_knowledge_v1', 'answer_own_shared_knowledge_request_v1', 'allow_own_shared_knowledge_v1'];
 const SERVER_FUNCTIONS = ['propose_shared_knowledge_request_v1', 'list_shared_knowledge_for_reply_v1', 'resolve_shared_knowledge_item_v1',
-  'cool_down_shared_knowledge_v1', 'complete_shared_world_qandeel_reply_v2'];
+  'cool_down_shared_knowledge_v1', 'complete_shared_world_andeel_reply_v2'];
 // RE-ANCHORED by S8A-04 CP3-D V2 (migration 0178, 2026-10-26; Controlled Amendment R4): the audience Names read is one more
 // server read in this schema (service_role only; a pinned STABLE definer that writes nothing); 0178's own verifier pins it.
 const SERVER_V2 = ['list_shared_audience_names_v1'];

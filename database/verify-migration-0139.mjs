@@ -112,11 +112,11 @@ const deleteOwn = async (commandId, worldId, materialId) =>
   (await rows('SELECT * FROM public.delete_own_shared_world_material_v1($1, $2, $3)', [commandId, worldId, materialId]))[0];
 const capability = async () => (await rows('SELECT * FROM public.read_shared_conversation_capability_v1()'))[0];
 const beginWork = async (humanCommandId, worldId, requester, on = client) =>
-  (await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester], on))[0];
+  (await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester], on))[0];
 const endWork = async (humanCommandId, leaseId, on = client) =>
-  (await rows('SELECT public.end_shared_qandeel_reply_work_v1($1, $2) AS returned', [humanCommandId, leaseId], on))[0].returned;
+  (await rows('SELECT public.end_shared_andeel_reply_work_v1($1, $2) AS returned', [humanCommandId, leaseId], on))[0].returned;
 const complete = async (leaseId, humanCommandId, worldId, body, e, sources = [], reasoning = [], on = client) =>
-  (await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  (await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [leaseId, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, sources, reasoning], on))[0];
 /**
@@ -163,15 +163,15 @@ async function bornWorld(inviter, target) {
   return worldId;
 }
 
-const SERVER_COMMANDS = ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1'];
+const SERVER_COMMANDS = ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1'];
 const HUMAN_COMMANDS = ['read_shared_conversation_capability_v1', 'list_own_shared_world_material_v1', 'send_shared_world_human_text_v1', 'delete_own_shared_world_material_v1'];
 const S402_DEFINERS = ['derive_shared_conversation_identity_v1', ...HUMAN_COMMANDS, ...SERVER_COMMANDS];
-const WORK_TABLES = ['shared_qandeel_reply_work_leases', 'shared_qandeel_reply_work_grants'];
+const WORK_TABLES = ['shared_andeel_reply_work_leases', 'shared_andeel_reply_work_grants'];
 const FROZEN_PRIMITIVES = [
   'public.commit_shared_world_human_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,integer)',
   'public.commit_shared_world_human_text_v1(uuid,uuid,uuid,uuid,text)',
   'public.commit_shared_world_human_voice_note_v1(uuid,uuid,uuid,uuid,text,text,integer)',
-  'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])',
+  'public.commit_shared_world_andeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])',
   'public.delete_shared_world_owned_material_v1(uuid,uuid,uuid,uuid)',
   'shared_private.set_shared_launch_capability_v1(text,text,text,text,text)',
   'shared_private.bind_shared_launch_gate_v1(text)',
@@ -213,7 +213,7 @@ async function verifyBoundary() {
     ...SERVER_COMMANDS.map((proname) => key({ rolname: 'service_role', nspname: 'shared_private', proname })),
   ].sort(), 'the human commands are the human\'s; the ANDEEL reply work is the server\'s; the identity derivation is nobody\'s');
   for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
-    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'shared_private.shared_qandeel_reply_work_policy_v1()', 'EXECUTE') AS allowed", [role]);
+    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'shared_private.shared_andeel_reply_work_policy_v1()', 'EXECUTE') AS allowed", [role]);
     assert.equal(allowed, false, `${role} must not execute the internal work policy`);
   }
   // The T-03D single-committing-authority census (verify-migration-0071) is untouched: S4-02 adds no public `commit_%`
@@ -424,7 +424,7 @@ async function verifyAndeelReply({ a, b }, worldId, otherWorldId, { firstCommand
       (SELECT count(*)::int FROM public.shared_world_history_item_baseline_viewers v WHERE v.history_item_id = m.history_item_id) AS viewers,
       (SELECT count(*)::int FROM public.shared_world_history_item_required_approvers ra WHERE ra.history_item_id = m.history_item_id) AS approvers,
       (SELECT array_agg(d.dependency_kind) FROM public.shared_world_material_dependencies d WHERE d.target_material_id = m.id) AS provenance
-    FROM public.shared_world_materials m JOIN public.shared_world_qandeel_material_evidence ev ON ev.material_id = m.id WHERE m.id = $1`, [committed.material_id]);
+    FROM public.shared_world_materials m JOIN public.shared_world_andeel_material_evidence ev ON ev.material_id = m.id WHERE m.id = $1`, [committed.material_id]);
   assert.deepEqual(material, { material_kind: 'QANDEEL_OUTPUT', producer_kind: 'QANDEEL', author_user_id: null, readiness_state: 'READY_FOR_LATER_DELIVERY_GATES',
     output_digest: digest(body), viewers: 2, approvers: 0, provenance: ['INDEPENDENT_TARGET_TRUTH'] });
 
@@ -500,7 +500,7 @@ async function verifyWorkLease({ a, b }, worldId) {
     assert.equal((await send(command, worldId, text)).outcome, 'COMMITTED');
   }
   await asOwner();
-  const [{ grantsBefore }] = await rows('SELECT count(*)::int AS "grantsBefore" FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = $1', [a]);
+  const [{ grantsBefore }] = await rows('SELECT count(*)::int AS "grantsBefore" FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = $1', [a]);
   await actAs('service_role');
   const first = await beginWork(c1, worldId, a);
   assert.equal(first.work_outcome, 'GRANTED');
@@ -520,7 +520,7 @@ async function verifyWorkLease({ a, b }, worldId) {
 
   stage = 'work lease: an expired lease frees its slot by itself; a superseded lease commits and returns nothing';
   await asOwner();
-  await client.query(`UPDATE shared_private.shared_qandeel_reply_work_leases SET acquired_at = CURRENT_TIMESTAMP - interval '200 seconds',
+  await client.query(`UPDATE shared_private.shared_andeel_reply_work_leases SET acquired_at = CURRENT_TIMESTAMP - interval '200 seconds',
     expires_at = CURRENT_TIMESTAMP - interval '80 seconds' WHERE human_command_id = $1`, [c1]);
   await actAs('service_role');
   const renewed = await beginWork(c1, worldId, a);
@@ -537,29 +537,29 @@ async function verifyWorkLease({ a, b }, worldId) {
     'a committed reply starts no provider work again');
   assert.equal(await endWork(c3, third.work_lease_id), true);
   await asOwner();
-  const [{ live }] = await rows('SELECT count(*)::int AS live FROM shared_private.shared_qandeel_reply_work_leases WHERE requester_user_id = $1', [a]);
+  const [{ live }] = await rows('SELECT count(*)::int AS live FROM shared_private.shared_andeel_reply_work_leases WHERE requester_user_id = $1', [a]);
   assert.equal(live, 0, 'completing and returning leave no lease behind');
-  const [{ granted }] = await rows('SELECT count(*)::int AS granted FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = $1', [a]);
+  const [{ granted }] = await rows('SELECT count(*)::int AS granted FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = $1', [a]);
   assert.equal(granted, grantsBefore + 4, 'every GRANTED lease is charged exactly once; refusals are never charged');
 
   stage = 'work lease: the work-start budget — the rolling 10-minute and 24-hour windows';
-  await client.query(`INSERT INTO shared_private.shared_qandeel_reply_work_grants (requester_user_id, granted_at)
+  await client.query(`INSERT INTO shared_private.shared_andeel_reply_work_grants (requester_user_id, granted_at)
     SELECT $1, CURRENT_TIMESTAMP - interval '1 minute' FROM generate_series(1, 40 - $2::int)`, [a, granted]);
   await actAs('service_role');
   assert.equal((await beginWork(c4, worldId, a)).work_outcome, 'LIMITED', 'the 10-minute work-start budget is spent');
   await asOwner();
-  await client.query(`UPDATE shared_private.shared_qandeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '11 minutes' WHERE requester_user_id = $1`, [a]);
-  await client.query(`INSERT INTO shared_private.shared_qandeel_reply_work_grants (requester_user_id, granted_at)
+  await client.query(`UPDATE shared_private.shared_andeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '11 minutes' WHERE requester_user_id = $1`, [a]);
+  await client.query(`INSERT INTO shared_private.shared_andeel_reply_work_grants (requester_user_id, granted_at)
     SELECT $1, CURRENT_TIMESTAMP - interval '1 hour' FROM generate_series(1, 560)`, [a]);
   await actAs('service_role');
   assert.equal((await beginWork(c4, worldId, a)).work_outcome, 'LIMITED', 'the 24-hour work-start budget is spent');
   await asOwner();
-  await client.query(`UPDATE shared_private.shared_qandeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '25 hours' WHERE requester_user_id = $1`, [a]);
+  await client.query(`UPDATE shared_private.shared_andeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '25 hours' WHERE requester_user_id = $1`, [a]);
   await actAs('service_role');
   const after = await beginWork(c4, worldId, a);
   assert.equal(after.work_outcome, 'GRANTED', 'the windows roll: grants older than the longest window no longer count');
   await asOwner();
-  const [{ pruned }] = await rows(`SELECT count(*)::int AS pruned FROM shared_private.shared_qandeel_reply_work_grants
+  const [{ pruned }] = await rows(`SELECT count(*)::int AS pruned FROM shared_private.shared_andeel_reply_work_grants
     WHERE requester_user_id = $1 AND granted_at <= CURRENT_TIMESTAMP - interval '24 hours'`, [a]);
   assert.equal(pruned, 0, 'this requester\'s expired grants were pruned (bounded housekeeping)');
   await actAs('service_role');
@@ -578,14 +578,14 @@ async function verifyWorkLease({ a, b }, worldId) {
     await actAs(role, user);
     await rejected(() => beginWork(c4, worldId, a), ['42501']);
     await rejected(() => endWork(c4, randomUUID()), ['42501']);
-    await rejected(() => rows('SELECT * FROM shared_private.shared_qandeel_reply_work_leases'), ['42501']);
-    await rejected(() => rows('SELECT * FROM shared_private.shared_qandeel_reply_work_grants'), ['42501']);
+    await rejected(() => rows('SELECT * FROM shared_private.shared_andeel_reply_work_leases'), ['42501']);
+    await rejected(() => rows('SELECT * FROM shared_private.shared_andeel_reply_work_grants'), ['42501']);
   }
   await actAs('service_role');
-  await rejected(() => rows('SELECT * FROM shared_private.shared_qandeel_reply_work_leases'), ['42501']);
+  await rejected(() => rows('SELECT * FROM shared_private.shared_andeel_reply_work_leases'), ['42501']);
   await asOwner();
   // Later stages start from a clean budget for this requester.
-  await client.query('DELETE FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = $1', [a]);
+  await client.query('DELETE FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = $1', [a]);
 }
 
 async function verifyDeletion({ a, b }, worldId, { firstMaterial, secondMaterial, replyMaterial, thirdCommand }) {
@@ -792,7 +792,7 @@ async function verifyConcurrency() {
     assert.deepEqual(await racing, { work_outcome: 'IN_PROGRESS', work_lease_id: null, reply_material_id: null });
     await two.query('COMMIT');
     await client.query('RESET ROLE');
-    const [{ leases }] = await rows('SELECT count(*)::int AS leases FROM shared_private.shared_qandeel_reply_work_leases WHERE human_command_id = $1', [leaseCommand]);
+    const [{ leases }] = await rows('SELECT count(*)::int AS leases FROM shared_private.shared_andeel_reply_work_leases WHERE human_command_id = $1', [leaseCommand]);
     assert.equal(leases, 1, 'one live lease, whichever instance asked');
   } catch (error) {
     failed = true;
@@ -810,7 +810,7 @@ async function verifyConcurrency() {
     await scoped('shared_world_material_deleted_events');
     await scoped('shared_world_material_commit_commands');
     await scoped('shared_world_material_historical_authority');
-    await scoped('shared_world_qandeel_material_evidence');
+    await scoped('shared_world_andeel_material_evidence');
     await scoped('shared_world_material_dependencies');
     await client.query('DELETE FROM public.shared_world_text_material_bodies WHERE material_id IN (SELECT id FROM public.shared_world_materials WHERE world_id = ANY($1::uuid[]))', [worldIds]);
     await scoped('shared_world_materials');
@@ -836,8 +836,8 @@ async function verifyConcurrency() {
       + (SELECT count(*) FROM public.shared_world_membership_episodes WHERE user_id = ANY($1::uuid[]))
       + (SELECT count(*) FROM public.shared_worlds WHERE id = ANY($2::uuid[]))
       + (SELECT count(*) FROM public.shared_world_materials WHERE world_id = ANY($2::uuid[]))
-      + (SELECT count(*) FROM shared_private.shared_qandeel_reply_work_leases WHERE requester_user_id = ANY($1::uuid[]))
-      + (SELECT count(*) FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = ANY($1::uuid[])) AS residue`, [humans, worldIds]);
+      + (SELECT count(*) FROM shared_private.shared_andeel_reply_work_leases WHERE requester_user_id = ANY($1::uuid[]))
+      + (SELECT count(*) FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = ANY($1::uuid[])) AS residue`, [humans, worldIds]);
     assert.equal(Number(residue), 0, 'the committed fixtures are gone');
     const [{ gateRows }] = await rows('SELECT count(*)::int AS "gateRows" FROM shared_private.shared_launch_capability_states');
     assert.equal(gateRows, priorGateRows, 'the gate is restored');

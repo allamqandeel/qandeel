@@ -173,13 +173,17 @@ export const INTRODUCTIONS_COPY_DELTA = Object.freeze({
 /** Every row, both languages — for the Product Copy Gate package and its tests. */
 export const INTRODUCTIONS_COPY_ROWS: Readonly<Record<keyof typeof ROWS, Pair>> = ROWS;
 
-/** The consent text exactly as migration 0154 stores it for MATCHING_ONBOARDING_ASSISTANCE_V1 (proved equal by a test). It keeps the former name: a
- * consent text is versioned by the database and the ANDEEL brand migration (2026-12-19) does not re-version it
- * (QAN-BL-BRAND-01). */
+/** The consent text exactly as the database stores it: MATCHING_ONBOARDING_ASSISTANCE_V1 (migration 0154, history from 0280)
+ * and its brand-only successor MATCHING_ONBOARDING_ASSISTANCE_V2 (migration 0280, ANDEEL FULL IDENTITY MIGRATION-01, decision
+ * D-1: V1's words with the brand rule applied and nothing else changed), each proved equal by a test. */
 export const ASSISTANCE_CONSENT_TEXT: Readonly<Record<string, Pair>> = Object.freeze({
   MATCHING_ONBOARDING_ASSISTANCE_V1: {
     ar: 'يعرض قنديل ما يعرفه عنك من محادثاتك السابقة، معلومةً تلو الأخرى، لتأكيدها أو تصحيحها أو رفضها أثناء التحضير للتعارف. لا يُستخدم ذلك لتقييم أي شخص، ولا يُعرض على أحد، ويمكن إلغاء هذا الإذن في أي وقت.',
     en: 'QANDEEL shows what it knows about you from your past conversations, one item at a time, for you to confirm, correct or reject while you prepare for Introductions. It is not used to evaluate anyone and is not shown to anyone. You can withdraw this permission at any time.',
+  },
+  MATCHING_ONBOARDING_ASSISTANCE_V2: {
+    ar: 'يعرض أنديل ما يعرفه عنك من محادثاتك السابقة، معلومةً تلو الأخرى، لتأكيدها أو تصحيحها أو رفضها أثناء التحضير للتعارف. لا يُستخدم ذلك لتقييم أي شخص، ولا يُعرض على أحد، ويمكن إلغاء هذا الإذن في أي وقت.',
+    en: 'ANDEEL shows what it knows about you from your past conversations, one item at a time, for you to confirm, correct or reject while you prepare for Introductions. It is not used to evaluate anyone and is not shown to anyone. You can withdraw this permission at any time.',
   },
 });
 

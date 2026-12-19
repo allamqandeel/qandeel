@@ -7,8 +7,12 @@
  * S8B-04 (CP1): VOICE_RECORDING_V1 is HISTORY from migration 0187 on - installed, unchanged, no longer current.
  * S8B-04 (CP2): VOICE_RECORDING_V2 is HISTORY from migration 0188 on.
  * RECOVERY-01 Task 11: VOICE_RECORDING_V3 is HISTORY from migration 0234 on.
- * ISR-01 ARC 1 G2 Closure: VOICE_RECORDING_V4 is HISTORY from migration 0261 on. The current version is VOICE_RECORDING_V5.
+ * ISR-01 ARC 1 G2 Closure: VOICE_RECORDING_V4 is HISTORY from migration 0261 on.
+ * ANDEEL FULL IDENTITY MIGRATION-01 (D-1): VOICE_RECORDING_V5 is HISTORY from migration 0280 on. The current version is
+ * VOICE_RECORDING_V6, V5's rows with the brand rule applied and nothing else changed.
  */
+import { brandOnlyText } from '../capabilities/brand-identity';
+
 export const VOICE_CONSENT_V1_VERSION = 'VOICE_RECORDING_V1';
 
 export interface VoiceConsentRow { readonly id: string; readonly ar: string; readonly en: string }
@@ -188,7 +192,7 @@ export const VOICE_CONSENT_V4_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSE
  * Migration 0261 installs exactly these rows (each on its own line, in order) as the one current version; a person who
  * agreed to V4 is asked again before the next voice message and before the next call.
  */
-export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';
+export const VOICE_CONSENT_V5_VERSION = 'VOICE_RECORDING_V5';
 
 export const VOICE_CONSENT_V5_ADDED_ROW: VoiceConsentRow = {
   id: 'K-16',
@@ -199,8 +203,19 @@ export const VOICE_CONSENT_V5_ADDED_ROW: VoiceConsentRow = {
 /** The V4 row K-16 follows. */
 export const VOICE_CONSENT_V5_ADDED_AFTER = 'K-07';
 
-/** K-01 … K-07, K-16, K-08 … K-15 of V5 (current): V4's rows in order, K-16 after K-07. */
-export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V4_ROWS.flatMap((row) => (row.id === VOICE_CONSENT_V5_ADDED_AFTER ? [row, VOICE_CONSENT_V5_ADDED_ROW] : [row]));
+/** K-01 … K-07, K-16, K-08 … K-15 of V5 (history from 0280): V4's rows in order, K-16 after K-07. */
+export const VOICE_CONSENT_V5_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V4_ROWS.flatMap((row) => (row.id === VOICE_CONSENT_V5_ADDED_AFTER ? [row, VOICE_CONSENT_V5_ADDED_ROW] : [row]));
+
+/**
+ * ANDEEL FULL IDENTITY MIGRATION-01 (decision D-1, a brand-only version re-asks) — the CURRENT voice recording consent text,
+ * version VOICE_RECORDING_V6: V5's sixteen rows, in order, with the brand rule applied and no other character changed.
+ * Migration 0280 installs exactly these rows (each on its own line, in order) and pins their SHA-256; a person who agreed
+ * to V5 is asked again before the next voice act.
+ */
+export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V6';
+
+/** K-01 … K-07, K-16, K-08 … K-15 of V6 (current): V5's rows, the brand rule applied. */
+export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V5_ROWS.map((row) => ({ id: row.id, ar: brandOnlyText(row.ar), en: brandOnlyText(row.en) }));
 
 /** The installed text of one language of the CURRENT version: its rows, in order, one per line. */
 export function consentText(language: 'ar' | 'en'): string {

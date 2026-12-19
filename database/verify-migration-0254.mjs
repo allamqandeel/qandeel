@@ -95,7 +95,7 @@ const OUTSIDE_FAMILY = Object.freeze({
   // Found by a CHECK naming REPLAY: none holds a Personal Replay's content.
   'public.activity_items': 'NOTIFICATION: a REPLAY entry exists only from a Shared World and is not executable (C5)',
   'public.publication_package_item_provenance': 'PUBLIC: deleted by the bridge erasure (C4)',
-  'public.qandeel_reply_intents': 'OFFER: names the conversation and its turns, no Replay; cascades with the conversation',
+  'public.andeel_reply_intents': 'OFFER: names the conversation and its turns, no Replay; cascades with the conversation',
   'cognition_private.erasure_runs': 'BOOKKEEPING: residue class codes only',
   'account_erasure_private.coverage_registry': 'BOOKKEEPING: the account erasure\'s class codes only',
   'account_erasure_private.deletion_progress': 'BOOKKEEPING: the account erasure\'s class codes only',

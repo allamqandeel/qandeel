@@ -69,7 +69,7 @@ const CONFLICT = ['23505'];
 const STALE = ['40001'];
 
 const HUMAN_CORE = 'public.commit_shared_world_human_material_v1';
-const QANDEEL_CORE = 'public.commit_shared_world_qandeel_material_v1';
+const QANDEEL_CORE = 'public.commit_shared_world_andeel_material_v1';
 const HUMAN_SIG = `${HUMAN_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, integer)`;
 const ANDEEL_SIG = `${ANDEEL_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])`;
 const TEXT_ENTRY = 'public.commit_shared_world_human_text_v1';
@@ -731,7 +731,7 @@ await runVerifier('0118', async (setStage) => {
   const [{ residue }] = await rows(
     `SELECT (SELECT count(*) FROM ${D.MATERIALS}) + (SELECT count(*) FROM ${D.ITEMS})
           + (SELECT count(*) FROM public.shared_world_material_commit_commands)
-          + (SELECT count(*) FROM public.shared_world_qandeel_material_evidence)
+          + (SELECT count(*) FROM public.shared_world_andeel_material_evidence)
           + (SELECT count(*) FROM ${D.ENTITLEMENTS})
           + (SELECT count(*) FROM public.users WHERE id = ANY($1::uuid[])) AS residue`, [humans]);
   assert.equal(Number(residue), 0,

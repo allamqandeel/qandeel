@@ -244,9 +244,9 @@ async function addMember(worldId, newcomer, current, on = client) {
 async function andeelReply(requester, humanCommandId, worldId, body) {
   const e = evidenceFor(body, await audienceRef(worldId));
   await actAs('service_role');
-  const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
+  const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
   assert.equal(work.work_outcome, 'GRANTED');
-  const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [work.work_lease_id, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, [], []]);
   assert.equal(done.outcome, 'MATERIAL_COMMITTED');
@@ -351,7 +351,7 @@ async function verifyBoundary() {
   const serverReach = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'shared_private' AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY 1`);
   assert.deepEqual(serverReach.map((r) => r.proname),
-    ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1']);
+    ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1']);
 
   stage = 'boundary: the one S4-03 table is RLS-on, policy-free, unreachable and keeps no Shared ID';
   const [origins] = await rows(`SELECT c.relrowsecurity, (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)::int AS policies

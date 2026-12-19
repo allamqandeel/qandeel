@@ -60,7 +60,7 @@ const FROZEN = {
   commit_introduction_success_v1: 'public.commit_introduction_success_v1(uuid, uuid, uuid, uuid)',
   commit_introduction_progressive_disclosure_v1: null,
   commit_shared_world_human_material_v1: null,
-  commit_shared_world_qandeel_material_v1: null,
+  commit_shared_world_andeel_material_v1: null,
   resolve_shared_world_history_visibility_v1: null,
   resolve_shared_world_material_v1: null,
   delete_shared_world_owned_material_v1: null,
@@ -80,7 +80,7 @@ const CREATED = [
   'public.derive_replay_source_manifest_currency_v1', 'public.replay_capture_source_manifest_v1', 'public.server_read_shared_activity_source_v1',
   'public_authoring_private.list_own_public_authoring_sources_v1', 'public_authoring_private.prepare_own_public_experience_package_v1',
   'shared_private.accept_shared_membership_request_v1', 'shared_private.approve_shared_world_proposal_v1',
-  'shared_private.begin_shared_qandeel_reply_work_v1', 'shared_private.complete_shared_world_qandeel_reply_v1',
+  'shared_private.begin_shared_andeel_reply_work_v1', 'shared_private.complete_shared_world_andeel_reply_v1',
   'shared_private.list_own_closed_shared_world_material_v1', 'shared_private.list_own_closed_shared_world_members_v1',
   'shared_private.list_own_shared_history_share_candidates_v1', 'shared_private.list_own_shared_history_share_requests_v1',
   'shared_private.list_own_shared_membership_requests_v1', 'shared_private.list_own_shared_world_alerts_v1',
@@ -413,9 +413,9 @@ async function runIntroductionPhase(report, [one, two, three]) {
       'I02 nothing was committed');
     const human = await rt.commitText(f.world, one, 'a human line committed through the 0118 core');
     await server();
-    const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [human.command, f.world, one]);
+    const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [human.command, f.world, one]);
     assert.equal(work.work_outcome, 'UNAVAILABLE', 'I02 no ANDEEL reply work starts for an Introduction');
-    const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+    const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
       [randomUUID(), human.command, f.world, 'a reply', 'ec', 'sha256:x', 'g', 'r', 'sha256:y', 'sha256:z', [], []]);
     assert.equal(done.outcome, 'UNAVAILABLE', 'I02 and no reply is completed into it');
     assert.equal(await count(`SELECT count(*) n FROM public.shared_world_materials WHERE world_id = $1 AND producer_kind = 'QANDEEL'`, [f.world]), 0);

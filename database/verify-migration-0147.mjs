@@ -33,17 +33,17 @@ const HUMAN = {
   read_public_discussion_capability_v1: ['p_experience_id uuid'],
 };
 const SERVER = {
-  begin_public_qandeel_work_v1: ['p_post_id uuid', 'p_requester_user_id uuid'],
-  read_public_qandeel_context_v1: ['p_post_id uuid', 'p_lease_id uuid'],
-  complete_public_qandeel_work_v1: ['p_post_id uuid', 'p_lease_id uuid', 'p_experience_version_id uuid', 'p_response_body text', 'p_consumed_post_ids uuid[]'],
-  end_public_qandeel_work_v1: ['p_post_id uuid', 'p_lease_id uuid', 'p_unanswered boolean'],
+  begin_public_andeel_work_v1: ['p_post_id uuid', 'p_requester_user_id uuid'],
+  read_public_andeel_context_v1: ['p_post_id uuid', 'p_lease_id uuid'],
+  complete_public_andeel_work_v1: ['p_post_id uuid', 'p_lease_id uuid', 'p_experience_version_id uuid', 'p_response_body text', 'p_consumed_post_ids uuid[]'],
+  end_public_andeel_work_v1: ['p_post_id uuid', 'p_lease_id uuid', 'p_unanswered boolean'],
   server_read_public_activity_source_v1: ['p_source_kind text', 'p_source_id uuid'],
 };
-const INTERNAL = ['resolve_public_discussion_entitlement_v1', 'guard_invocation_v1', 'qandeel_work_policy_v1', 'invokes_qandeel_v1',
+const INTERNAL = ['resolve_public_discussion_entitlement_v1', 'guard_invocation_v1', 'andeel_work_policy_v1', 'invokes_andeel_v1',
   'is_entitled_v1', 'is_admitted_v1', 'served_version_v1'];
-const TABLES = ['qandeel_invocations', 'qandeel_work_grants', 'qandeel_work_leases'];
+const TABLES = ['andeel_invocations', 'andeel_work_grants', 'andeel_work_leases'];
 const FROZEN = ['public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)',
-  'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])', 'public.recompute_public_experience_vitality_v1(uuid)'];
+  'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])', 'public.recompute_public_experience_vitality_v1(uuid)'];
 
 // ---- the S5-02 / S5-03A / S5-03B Product paths (as in verify-migration-0146), each as the human's own role
 const as = async (uid) => asRole('authenticated', uid);
@@ -103,15 +103,15 @@ const discussion = async (uid, experience, after = null) => {
 };
 const capability = async (uid, experience) => { await as(uid); return rows('SELECT * FROM public.read_public_discussion_capability_v1($1)', [experience]); };
 const server = async (text, values) => { await asRole('service_role'); return rows(text, values); };
-const begin = async (postId, uid) => (await server('SELECT * FROM public.begin_public_qandeel_work_v1($1, $2)', [postId, uid]))[0];
-const context = (postId, lease) => server('SELECT * FROM public.read_public_qandeel_context_v1($1, $2)', [postId, lease]);
+const begin = async (postId, uid) => (await server('SELECT * FROM public.begin_public_andeel_work_v1($1, $2)', [postId, uid]))[0];
+const context = (postId, lease) => server('SELECT * FROM public.read_public_andeel_context_v1($1, $2)', [postId, lease]);
 const complete = async (postId, lease, version, body, consumed) =>
-  (await server('SELECT * FROM public.complete_public_qandeel_work_v1($1, $2, $3, $4, $5::uuid[])', [postId, lease, version, body, consumed]))[0];
+  (await server('SELECT * FROM public.complete_public_andeel_work_v1($1, $2, $3, $4, $5::uuid[])', [postId, lease, version, body, consumed]))[0];
 const end = async (postId, lease, unanswered) =>
-  (await server('SELECT public.end_public_qandeel_work_v1($1, $2, $3) AS held', [postId, lease, unanswered]))[0].held;
+  (await server('SELECT public.end_public_andeel_work_v1($1, $2, $3) AS held', [postId, lease, unanswered]))[0].held;
 const source = (kind, id) => server('SELECT * FROM public.server_read_public_activity_source_v1($1, $2)', [kind, id]);
 const panel = async (uid, experience) => { await as(uid); return first('SELECT * FROM public.read_public_semantic_experience_v1($1)', [experience]); };
-const invocations = (postId) => own(`SELECT * FROM ${SCHEMA}.qandeel_invocations WHERE post_id = $1`, [postId]);
+const invocations = (postId) => own(`SELECT * FROM ${SCHEMA}.andeel_invocations WHERE post_id = $1`, [postId]);
 async function entitle() {
   await asRole('postgres');
   await q(`CREATE OR REPLACE FUNCTION ${SCHEMA}.resolve_public_discussion_entitlement_v1(p_user_id uuid)
@@ -167,7 +167,7 @@ async function verifyBoundary() {
     }
   }
   for (const role of ['anon', 'authenticated']) {
-    for (const fn of ['public.resolve_public_discussion_v1(uuid, uuid)', 'public.resolve_public_qandeel_responses_v1(uuid, uuid)']) {
+    for (const fn of ['public.resolve_public_discussion_v1(uuid, uuid)', 'public.resolve_public_andeel_responses_v1(uuid, uuid)']) {
       const [{ allowed }] = await rows('SELECT has_function_privilege($1, $2, $3) AS allowed', [role, fn, 'EXECUTE']);
       assert.equal(allowed, false, `B04 ${role} still cannot pass a viewer id to ${fn}`);
     }
@@ -193,7 +193,7 @@ async function verifyBoundary() {
     assert.doesNotMatch(b.prosrc, /provenance|shared_world|shared_private|conversation_|memor|human_model|(^|[^a-z])him_|hypothes|matching|introduction|standing_context|login_id|email|public\.users|derivative_bodies/iu,
       `B06 ${b.proname} reaches no private or Shared truth`);
   }
-  const contextBody = bodies.find((b) => b.proname === 'read_public_qandeel_context_v1').prosrc;
+  const contextBody = bodies.find((b) => b.proname === 'read_public_andeel_context_v1').prosrc;
   assert.doesNotMatch(contextBody, /display_label|label_mode|author_user_id|public_identit|controller/u,
     'B06 the ANDEEL context carries no author, display or controller');
   assert.ok((await rt.functionPosture(SEAM)).prosrc.includes('NOT_EVALUATED'), 'B07 the CW2-08 publication seam answers NOT_EVALUATED');
@@ -278,10 +278,10 @@ async function verifyDiscussion(f) {
   // Q02b ordinary punctuation around the standalone token still invokes (the regex is a pure function: no post needed).
   for (const body of ['@qandeel, what is this?', 'tell me, @qandeel.', '(@qandeel)', 'ما رأيك @qandeel؟', 'يا @qandeel، انظر',
     '@qandeel.\nnext line', 'hi @qandeel!', '@qandeel']) {
-    assert.equal((await own('SELECT public_discussion_private.invokes_qandeel_v1($1) AS v', [body]))[0].v, true, `Q02b "${body}" invokes`);
+    assert.equal((await own('SELECT public_discussion_private.invokes_andeel_v1($1) AS v', [body]))[0].v, true, `Q02b "${body}" invokes`);
   }
   for (const body of ['visit @qandeel.com', 'mail@andeel.com', '@andeelish', '@@qandeel', 'andeel.com']) {
-    assert.equal((await own('SELECT public_discussion_private.invokes_qandeel_v1($1) AS v', [body]))[0].v, false, `Q02b "${body}" does not invoke`);
+    assert.equal((await own('SELECT public_discussion_private.invokes_andeel_v1($1) AS v', [body]))[0].v, false, `Q02b "${body}" does not invoke`);
   }
   const q2 = await post(f.stranger, f.a.experience, '@qandeel what does this reply mean?', p1.post_id);
   assert.deepEqual([q2.outcome, q2.qandeel_invoked], ['REPLIED', true], 'Q03 a reply may invoke too');
@@ -346,8 +346,8 @@ async function verifyWork(f) {
   assert.equal((await begin(more[2], f.reader)).work_outcome, 'LIMITED', 'W08 bounded');
   // W09 the invocation guard: a linked response is never re-linked; nothing is deleted.
   await asRole('postgres');
-  await rejected(() => q(`UPDATE ${SCHEMA}.qandeel_invocations SET response_id = NULL WHERE post_id = $1`, [f.q1.post_id]), ['55000']);
-  await rejected(() => q(`DELETE FROM ${SCHEMA}.qandeel_invocations WHERE post_id = $1`, [f.q1.post_id]), ['55000']);
+  await rejected(() => q(`UPDATE ${SCHEMA}.andeel_invocations SET response_id = NULL WHERE post_id = $1`, [f.q1.post_id]), ['55000']);
+  await rejected(() => q(`DELETE FROM ${SCHEMA}.andeel_invocations WHERE post_id = $1`, [f.q1.post_id]), ['55000']);
 }
 
 // ---------------------------------------------------------------------------------------------- 6. Activity source
@@ -374,7 +374,7 @@ async function verifySource(f) {
   for (const uid of [f.reader, f.mohamed]) {
     await as(uid);
     await rejected(() => q('SELECT * FROM public.server_read_public_activity_source_v1($1, $2)', ['DISCUSSION_POST', f.p1.post_id]), ['42501']);
-    await rejected(() => q('SELECT * FROM public.begin_public_qandeel_work_v1($1, $2)', [f.q2.post_id, uid]), ['42501']);
+    await rejected(() => q('SELECT * FROM public.begin_public_andeel_work_v1($1, $2)', [f.q2.post_id, uid]), ['42501']);
   }
   await asRole('service_role');
   await rejected(() => q('SELECT * FROM public.post_own_public_discussion_v1($1, $2, $3, $4)', [randomUUID(), f.a.experience, null, 'x']), ['42501']);
@@ -386,7 +386,7 @@ async function verifyDisappearance(f) {
   await q('SAVEPOINT gone');
   const pending = (await post(f.reader, f.a.experience, '@qandeel before it goes')).post_id;
   await asRole('postgres');
-  await q(`DELETE FROM ${SCHEMA}.qandeel_work_leases`);
+  await q(`DELETE FROM ${SCHEMA}.andeel_work_leases`);
   const lease = (await begin(pending, f.reader)).work_lease_id;
   await asRole('postgres'); await actAs(f.mohamed);
   const [removed] = await rt.removeFromPublicWorld(randomUUID(), f.a.experience, f.a.version);

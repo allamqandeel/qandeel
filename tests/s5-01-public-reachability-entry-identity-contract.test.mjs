@@ -60,7 +60,7 @@ test('2 — 0142 is forward-only and leaves the frozen I-05 runtime exactly as i
   assert.doesNotMatch(text, /resolve_public_publication_prerequisites_v1\s*\(\s*p_/u, 'the CW2-08 seam is not redefined');
   for (const forbidden of ['create_public_experience_draft_v1', 'prepare_public_experience_manifest_v1', 'approve_public_experience_manifest_v1',
     'commit_public_experience_ready_for_review_v1', 'publish_public_experience_v1', 'resolve_public_experience_serving_v1', 'resolve_public_experience_review_v1',
-    'post_public_discussion_v1', 'record_public_qandeel_response_v1', 'search_public_experiences_v1', 'resolve_public_lens_v1', 'resolve_public_panel_v1',
+    'post_public_discussion_v1', 'record_public_andeel_response_v1', 'search_public_experiences_v1', 'resolve_public_lens_v1', 'resolve_public_panel_v1',
     'record_public_experience_semantic_placement_v1', 'publication_package_item_provenance', 'public_experience_text_derivative_bodies']) {
     const uses = text.split(forbidden).length - 1;
     const asserted = ['publish_public_experience_v1', 'create_public_experience_draft_v1'].includes(forbidden) ? 1 : 0;

@@ -154,7 +154,7 @@ export const S504_PROOF_LINES = Object.freeze({
   andeel: { ar: 'رد اختباري ثابت من قنديل في النقاش العام', en: 'Fixture deterministic Public ANDEEL response' },
   activity: { ar: 'عنصر نشاط اختباري: رد على مشاركتك', en: 'Fixture Activity item: a reply to your post' },
 });
-/** 0147's `invokes_qandeel_v1`, mirrored: the standalone token, case-insensitive; `@qandeel.com` is an address. */
+/** 0147's `invokes_andeel_v1`, mirrored: the standalone token, case-insensitive; `@qandeel.com` is an address. */
 const INVOKES_ANDEEL = /(^|[^\p{L}\p{N}_@.])@qandeel($|[^\p{L}\p{N}_@.]|\.($|[^\p{L}\p{N}_@]))/iu;
 
 interface ProofPublicPost {

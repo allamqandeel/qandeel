@@ -10,7 +10,7 @@ const TEXT = readFileSync(new URL(`./migrations/${MIGRATION_0263}`, import.meta.
 
 export const RESTING_0263 = 'cognition_private.readings_resting_on_barred_memories_v1(uuid)';
 export const ATTENTION_0263 = 'public.server_read_call_attention_threads_v1(uuid,uuid,integer)';
-export const RESOLVE_TOPIC_0263 = 'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)';
+export const RESOLVE_TOPIC_0263 = 'andeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)';
 export const SESSION_MAP_0263 = 'public.get_session_historical_projection_v2(uuid,integer)';
 export const CONVERSATIONS_0263 = 'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)';
 

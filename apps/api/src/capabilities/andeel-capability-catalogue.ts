@@ -33,7 +33,7 @@ export type AndeelCapabilityId = typeof ANDEEL_CAPABILITY_IDS[number];
  */
 export type CapabilityState = 'AVAILABLE' | 'NOT_AVAILABLE' | 'NOT_RELEASED' | 'UNKNOWN';
 
-/** The per-turn availability read (0233 `read_my_qandeel_capability_availability_v1`), one boolean per existing gate. */
+/** The per-turn availability read (0233 `read_my_andeel_capability_availability_v1`), one boolean per existing gate. */
 export interface CapabilityGateReading {
   readonly sharedInvitation: boolean;
   readonly sharedBirth: boolean;

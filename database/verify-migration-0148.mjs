@@ -176,9 +176,9 @@ async function addMember(worldId, newcomer, current) {
 async function andeelReply(requester, humanCommandId, worldId, body) {
   const e = evidenceFor(body, await audienceRef(worldId));
   await actAs('service_role');
-  const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
+  const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
   assert.equal(work.work_outcome, 'GRANTED');
-  const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [work.work_lease_id, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, [], []]);
   assert.equal(done.outcome, 'MATERIAL_COMMITTED');
@@ -268,7 +268,7 @@ async function verifyBoundary() {
 
   stage = 'boundary: the frozen ANDEEL core and resolver keep their ACL; shared_private gains no server command';
   for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
-    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])', 'EXECUTE') AS allowed", [role]);
+    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'public.commit_shared_world_andeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])', 'EXECUTE') AS allowed", [role]);
     assert.equal(allowed, false, `${role} must not execute the frozen QANDEEL core`);
   }
   const [{ resolver }] = await rows("SELECT has_function_privilege('authenticated', 'public.resolve_shared_world_material_v1(uuid,uuid)', 'EXECUTE') AS resolver");
@@ -276,7 +276,7 @@ async function verifyBoundary() {
   const serverReach = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'shared_private' AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY 1`);
   assert.deepEqual(serverReach.map((r) => r.proname),
-    ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1']);
+    ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1']);
   const committing = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname LIKE 'commit\\_%' AND p.prosrc ~ 'shared_semantic_private'`);
   assert.deepEqual(committing, [], 'no `commit_%` endpoint joins the T-03D census');

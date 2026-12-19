@@ -21,7 +21,7 @@ const NOW = Date.parse('2026-10-04T12:00:00.000Z'); // 15:00 in Africa/Cairo: ou
 const prefs = (lockAccount: string) => ({
   proactive: 'ALLOW', shared_alerts: true, public_interactions: true, public_discovery: false, introductions_alerts: true,
   account_updates: true, quiet_hours_enabled: true, quiet_hours_start: 1380, quiet_hours_end: 480, snooze_until: null,
-  lock_qandeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
+  lock_andeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
   lock_account: lockAccount, lock_security: 'L2',
 });
 

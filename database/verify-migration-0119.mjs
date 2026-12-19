@@ -72,7 +72,7 @@ const UNAVAILABLE = ['P0002'];
 const INCOMPLETE = ['55000'];
 const CONTRADICTORY = ['P0001'];
 
-const QANDEEL_SIG = 'public.commit_shared_world_qandeel_material_v1(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])';
+const QANDEEL_SIG = 'public.commit_shared_world_andeel_material_v1(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])';
 const GRANT_SIG = 'public.commit_shared_world_history_access_grant_v1(uuid, uuid, uuid, uuid)';
 const ENTRY_SIG = 'public.resolve_shared_world_history_visibility_v1(uuid, uuid)';
 const CLOSED_SIG = 'public.resolve_shared_world_closed_history_visibility_v1(uuid, uuid)';
@@ -241,7 +241,7 @@ async function verifyPosture() {
   assert.equal(results.length, 11, 'P01 and its exact 11 result columns');
   const [{ n: overloads }] = await rows(
     `SELECT count(*) n FROM pg_proc pr JOIN pg_namespace n ON n.oid = pr.pronamespace
-      WHERE n.nspname = 'public' AND pr.proname = 'commit_shared_world_qandeel_material_v1'`);
+      WHERE n.nspname = 'public' AND pr.proname = 'commit_shared_world_andeel_material_v1'`);
   assert.equal(Number(overloads), 1, 'P01 the producer is still ONE function: no overload was created beside it');
 
   // THE CORRECTION ITSELF, read from the real stored body with its prose removed.
@@ -1449,7 +1449,7 @@ async function provisionCycleFixture(author, publisher) {
   const body = 'an analysis that reproduces the statement';
   const evidence = evidenceFor(body, 'rem01-cycle', await rt.audienceSnapshotRef(w.world));
   const [derived] = await rows(
-    `SELECT outcome FROM public.commit_shared_world_qandeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    `SELECT outcome FROM public.commit_shared_world_andeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [randomUUID(), w.world, target, randomUUID(), 'QANDEEL_ANALYSIS', body,
       evidence.effectiveContextRef, evidence.outputDigest, evidence.sourceDisclosureGateRef,
       evidence.authorityRevalidationRef, evidence.readiness, evidence.audienceSnapshotRef,
@@ -1517,7 +1517,7 @@ async function removeCycleRows(fixture, humans, worlds) {
   await q(`DELETE FROM ${DEPENDENCIES} WHERE world_id = ANY($1::uuid[])`, [worlds]);
   await q(`DELETE FROM public.shared_world_text_material_bodies WHERE material_id IN ${materials}`, [worlds]);
   await q(`DELETE FROM public.shared_world_voice_note_material_bodies WHERE material_id IN ${materials}`, [worlds]);
-  await q(`DELETE FROM public.shared_world_qandeel_material_evidence WHERE world_id = ANY($1::uuid[])`, [worlds]);
+  await q(`DELETE FROM public.shared_world_andeel_material_evidence WHERE world_id = ANY($1::uuid[])`, [worlds]);
   await q(`DELETE FROM public.shared_world_material_commit_commands WHERE world_id = ANY($1::uuid[])`, [worlds]);
   await q(`DELETE FROM ${D.MATERIALS} WHERE world_id = ANY($1::uuid[])`, [worlds]);
   const items = `(SELECT i.id FROM ${D.ITEMS} i WHERE i.world_id = ANY($1::uuid[]))`;

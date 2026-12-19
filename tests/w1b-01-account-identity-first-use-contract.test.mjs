@@ -206,7 +206,7 @@ test('§5 — migration 0123 is additive, leaves 0001/0002 untouched, and valida
   assert.match(migration, /ADD COLUMN name text,\n\s*ADD COLUMN login_id text,\n\s*ADD COLUMN first_use_completed_at timestamptz;/u, 'three nullable columns, so every existing row stays valid');
   assert.match(migration, /CREATE UNIQUE INDEX users_login_id_key ON public\.users \(login_id\);/u);
   assert.match(migration, /login_id ~ '\^\[a-z0-9\]\+\(\[\._-\]\[a-z0-9\]\+\)\*\$'/u, 'the grammar is enforced in the database');
-  assert.match(migration, /CREATE TRIGGER provision_qandeel_user_identity\n\s*AFTER INSERT ON auth\.users/u);
+  assert.match(migration, /CREATE TRIGGER provision_andeel_user_identity\n\s*AFTER INSERT ON auth\.users/u);
   assert.match(migration, /v_meta \? 'qandeel_name' OR v_meta \? 'qandeel_login_id'/u, 'only the two namespaced keys are read');
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.login_id_is_available_v1\(text\) TO service_role;/u);
   assert.doesNotMatch(migration, /GRANT [^;]*login_id_is_available_v1[^;]*TO [^;]*(anon|authenticated)/u, 'no client role may ask');

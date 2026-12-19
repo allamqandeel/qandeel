@@ -62,19 +62,19 @@ export class PublicDiscussionRepository {
 
   /** Server channel only. */
   async begin(postId: string, requesterUserId: string): Promise<PublicAndeelWorkRow[]> {
-    const rows = await this.server.rpc<PublicAndeelWorkRow[]>('begin_public_qandeel_work_v1', { p_post_id: postId, p_requester_user_id: requesterUserId });
+    const rows = await this.server.rpc<PublicAndeelWorkRow[]>('begin_public_andeel_work_v1', { p_post_id: postId, p_requester_user_id: requesterUserId });
     return Array.isArray(rows) ? rows : [];
   }
 
   /** Server channel only. */
   async context(postId: string, leaseId: string): Promise<PublicAndeelContextRow[]> {
-    const rows = await this.server.rpc<PublicAndeelContextRow[]>('read_public_qandeel_context_v2', { p_post_id: postId, p_lease_id: leaseId });
+    const rows = await this.server.rpc<PublicAndeelContextRow[]>('read_public_andeel_context_v2', { p_post_id: postId, p_lease_id: leaseId });
     return Array.isArray(rows) ? rows : [];
   }
 
   /** Server channel only. */
   async complete(postId: string, leaseId: string, versionId: string, text: string, consumedPostIds: readonly string[]): Promise<PublicAndeelCompleteRow[]> {
-    const rows = await this.server.rpc<PublicAndeelCompleteRow[]>('complete_public_qandeel_work_v1', {
+    const rows = await this.server.rpc<PublicAndeelCompleteRow[]>('complete_public_andeel_work_v1', {
       p_post_id: postId, p_lease_id: leaseId, p_experience_version_id: versionId, p_response_body: text, p_consumed_post_ids: consumedPostIds,
     });
     return Array.isArray(rows) ? rows : [];
@@ -82,6 +82,6 @@ export class PublicDiscussionRepository {
 
   /** Server channel only. */
   end(postId: string, leaseId: string, unanswered: boolean): Promise<unknown> {
-    return this.server.rpc<unknown>('end_public_qandeel_work_v1', { p_post_id: postId, p_lease_id: leaseId, p_unanswered: unanswered });
+    return this.server.rpc<unknown>('end_public_andeel_work_v1', { p_post_id: postId, p_lease_id: leaseId, p_unanswered: unanswered });
   }
 }

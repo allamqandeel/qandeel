@@ -125,7 +125,7 @@ async function footprint(world, humans) {
     items: await count('SELECT count(*) n FROM public.shared_world_history_items WHERE world_id = $1', [world]),
     standardEntitlements: await count('SELECT count(*) n FROM public.shared_world_standard_closed_view_entitlements WHERE world_id = $1', [world]),
     historyGrants: await count('SELECT count(*) n FROM public.shared_world_history_access_grants WHERE world_id = $1', [world]),
-    leases: await count('SELECT count(*) n FROM shared_private.shared_qandeel_reply_work_leases WHERE world_id = $1', [world]),
+    leases: await count('SELECT count(*) n FROM shared_private.shared_andeel_reply_work_leases WHERE world_id = $1', [world]),
     activity: await count('SELECT count(*) n FROM public.activity_items WHERE user_id = ANY($1::uuid[])', [humans]),
     push: await count('SELECT count(*) n FROM public.push_delivery_attempts WHERE user_id = ANY($1::uuid[])', [humans]),
   };

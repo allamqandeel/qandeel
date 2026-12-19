@@ -67,7 +67,7 @@ const FROZEN_CONSEQUENTIAL = [
   'ensure_public_identity_v1', 'update_public_display_label_v1', 'create_public_experience_draft_v1',
   'prepare_public_experience_manifest_v1', 'approve_public_experience_manifest_v1', 'commit_public_experience_ready_for_review_v1',
   'withdraw_publication_approval_v1', 'publish_public_experience_v1', 'record_public_experience_semantic_placement_v1',
-  'post_public_discussion_v1', 'record_public_qandeel_response_v1', 'recompute_public_experience_vitality_v1',
+  'post_public_discussion_v1', 'record_public_andeel_response_v1', 'recompute_public_experience_vitality_v1',
   'rebuild_public_experience_projection_v1', 'apply_public_experience_disappearance_v1',
   'remove_public_experience_from_public_world_v1', 'reconcile_public_experience_disappearance_v1',
   'resolve_public_publication_prerequisites_v1', 'resolve_public_audience_admission_v1',

@@ -24,7 +24,7 @@ export interface ActivityPreferencesRow {
   readonly quiet_hours_start: number;
   readonly quiet_hours_end: number;
   readonly snooze_until: string | null;
-  readonly lock_qandeel: string;
+  readonly lock_andeel: string;
   readonly lock_shared: string;
   readonly lock_public: string;
   readonly lock_discovery: string;
@@ -121,7 +121,7 @@ export class ActivityRepository {
         p_proactive: row.proactive, p_shared_alerts: row.shared_alerts, p_public_interactions: row.public_interactions,
         p_public_discovery: row.public_discovery, p_introductions_alerts: row.introductions_alerts,
         p_account_updates: row.account_updates, p_quiet_hours_enabled: row.quiet_hours_enabled,
-        p_quiet_hours_start: row.quiet_hours_start, p_quiet_hours_end: row.quiet_hours_end, p_lock_qandeel: row.lock_qandeel,
+        p_quiet_hours_start: row.quiet_hours_start, p_quiet_hours_end: row.quiet_hours_end, p_lock_qandeel: row.lock_andeel,
         p_lock_shared: row.lock_shared, p_lock_public: row.lock_public, p_lock_discovery: row.lock_discovery,
         p_lock_introductions: row.lock_introductions, p_lock_reminders: row.lock_reminders, p_lock_account: row.lock_account,
         p_lock_security: row.lock_security,

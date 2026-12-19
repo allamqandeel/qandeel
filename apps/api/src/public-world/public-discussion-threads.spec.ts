@@ -104,7 +104,7 @@ describe('S8A-05 CP4 — exact reply targets and the topic\'s author (A-5(a) / (
     expect((request.mock.calls as unknown as [string, string][]).map((call) => call[1]))
       .toEqual(['rpc/post_own_public_discussion_v2', 'rpc/read_public_discussion_posts_v2']);
     expect((rpc.mock.calls as unknown as [string][]).map((call) => call[0]))
-      .toEqual(['begin_public_qandeel_work_v1', 'read_public_qandeel_context_v2', 'complete_public_qandeel_work_v1']);
+      .toEqual(['begin_public_andeel_work_v1', 'read_public_andeel_context_v2', 'complete_public_andeel_work_v1']);
   });
 });
 

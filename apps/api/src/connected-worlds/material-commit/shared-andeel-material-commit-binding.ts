@@ -73,7 +73,7 @@ export type SharedAndeelCommitBindingRefusal = (typeof SHARED_ANDEEL_COMMIT_BIND
 
 /**
  * Exactly the arguments migration 0090's
- * `commit_shared_world_qandeel_material_v1` takes, in its own vocabulary. No
+ * `commit_shared_world_andeel_material_v1` takes, in its own vocabulary. No
  * actor, no viewer list, no approver, no count, no instant and no gate state is
  * representable here, because none of those is a caller input.
  */

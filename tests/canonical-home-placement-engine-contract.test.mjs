@@ -758,14 +758,14 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // a declared re-anchor): 0233 grounds a topic the brain named in a reply (a Replay part, a conversation, a topic) on the
   // server, so its private resolver reads the person's OWN Threads - their names, and where each was established - by owner
   // (`th.user_id = p_user_id` / `t.user_id = p_user_id`): exactly three mentions of the Thread table, every one such a read.
-  // It CREATEs and ALTERs only its own ledger (qandeel_reply_intents), whose REFERENCES name the person, the Session and the
+  // It CREATEs and ALTERs only its own ledger (andeel_reply_intents), whose REFERENCES name the person, the Session and the
   // turn; it creates, alters, writes or deletes no Thread / Home row, references no Thread, names no Home and defines no
   // placement. Exempt on exactly those terms; pinned by database/verify-migration-0233.mjs.
   const TOPICS_MIGRATION = '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql';
   const topicsSql = read(`database/migrations/${TOPICS_MIGRATION}`);
   assert.doesNotMatch(topicsSql, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.conversation_thread|conversation_thread_homes|thread_home|thread_establish|osdap|home_placement|home_anchor|canonical_spatial/iu,
     `${TOPICS_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread, names no Home and computes no placement`);
-  assert.deepEqual([...new Set(topicsSql.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu))], ['CREATE TABLE public.qandeel_reply_intents', 'ALTER TABLE public.qandeel_reply_intents'],
+  assert.deepEqual([...new Set(topicsSql.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu))], ['CREATE TABLE public.andeel_reply_intents', 'ALTER TABLE public.andeel_reply_intents'],
     `${TOPICS_MIGRATION} creates and alters only its own ledger`);
   assert.equal((topicsSql.match(/conversation_threads\b/gu) ?? []).length, 3, `${TOPICS_MIGRATION} names the Thread table exactly three times`);
   assert.equal((topicsSql.match(/FROM public\.conversation_threads (th|t)\b[\s\S]{0,200}?\b\1\.user_id = p_user_id|JOIN public\.conversation_threads th ON th\.id = sn\.thread_id AND th\.user_id = p_user_id/gu) ?? []).length, 3,

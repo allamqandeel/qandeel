@@ -73,7 +73,7 @@ const PUBLIC_SURFACES = [
   'public.resolve_public_experience_serving_v1(uuid, uuid)',
   'public.resolve_public_experience_semantic_placement_v1(uuid, uuid)',
   'public.resolve_public_discussion_v1(uuid, uuid)',
-  'public.resolve_public_qandeel_responses_v1(uuid, uuid)',
+  'public.resolve_public_andeel_responses_v1(uuid, uuid)',
   'public.resolve_public_experience_vitality_v1(uuid, uuid)',
   'public.search_public_experiences_v1(uuid, text)',
   'public.resolve_public_lens_v1(uuid, text)',
@@ -97,7 +97,7 @@ const PUBLIC_SURFACES = [
 /** Every write path that may only act on a canonically public target. */
 const PUBLIC_WRITERS = [
   'public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)',
-  'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])',
+  'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])',
   'public.recompute_public_experience_vitality_v1(uuid)',
   'public.rebuild_public_experience_projection_v1(uuid)',
 ];

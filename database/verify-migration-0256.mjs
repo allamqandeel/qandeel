@@ -250,7 +250,7 @@ const kinds = async (run, id) => (await rows('SELECT kind FROM cognition_private
 const as = (u, fn, args = []) => rt.call(u, fn, args);
 const worldThreads = async (u) => (await as(u, 'public.get_user_current_personal_world_v1()'))[0].threads;
 const worldOf = async (u, t) => (await worldThreads(u)).find((x) => x.id === t) ?? null;
-const topicNames = async (u) => Object.fromEntries((await rows('SELECT thread_id, name FROM qandeel_reply_intent_private.topic_names_v1($1)', [u])).map((r) => [r.thread_id, r.name]));
+const topicNames = async (u) => Object.fromEntries((await rows('SELECT thread_id, name FROM andeel_reply_intent_private.topic_names_v1($1)', [u])).map((r) => [r.thread_id, r.name]));
 const conversations = async (u, t) => (await as(u, 'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)', [t, null, null, 50]))
   .map((r) => r.session_id).sort();
 const knowledgeThread = async (u, t) => (await as(u, 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', [t, 32, null, null]))[0].thread;

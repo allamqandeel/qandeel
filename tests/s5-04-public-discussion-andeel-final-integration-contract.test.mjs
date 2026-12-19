@@ -49,23 +49,23 @@ test('1 — registered in the toolchain and both CI workflows; one forward migra
 test('2 — no second discussion runtime: 0147 consumes the frozen 0096 writers / resolvers and the 0097 recompute', () => {
   const sql = sqlCode(read(MIGRATION));
   const tables = [...sql.matchAll(/CREATE TABLE (\S+)/gu)].map((m) => m[1]).sort();
-  assert.deepEqual(tables, ['public_discussion_private.qandeel_invocations', 'public_discussion_private.qandeel_work_grants',
-    'public_discussion_private.qandeel_work_leases'], 'no discussion, reply, response or vitality table of its own');
+  assert.deepEqual(tables, ['public_discussion_private.andeel_invocations', 'public_discussion_private.andeel_work_grants',
+    'public_discussion_private.andeel_work_leases'], 'no discussion, reply, response or vitality table of its own');
   assert.match(fn(sql, 'post_own_public_discussion_v1'), /public\.post_public_discussion_v1\(/u, 'posts through the frozen writer');
-  assert.match(fn(sql, 'complete_public_qandeel_work_v1'), /public\.record_public_qandeel_response_v1\(/u, 'responses through the frozen writer');
+  assert.match(fn(sql, 'complete_public_andeel_work_v1'), /public\.record_public_andeel_response_v1\(/u, 'responses through the frozen writer');
   assert.match(fn(sql, 'read_public_discussion_posts_v1'), /public\.resolve_public_discussion_v1\(p_experience_id, v_viewer\)/u);
-  assert.match(fn(sql, 'read_public_discussion_posts_v1'), /public\.resolve_public_qandeel_responses_v1\(p_experience_id, v_viewer\)/u);
+  assert.match(fn(sql, 'read_public_discussion_posts_v1'), /public\.resolve_public_andeel_responses_v1\(p_experience_id, v_viewer\)/u);
   assert.match(fn(sql, 'post_own_public_discussion_v1'), /public\.recompute_public_experience_vitality_v1\(p_experience_id\)/u, 'the frozen vitality');
-  assert.doesNotMatch(sql, /INSERT INTO public\.public_discussion_posts|INSERT INTO public\.public_qandeel_responses|UPDATE public\.public_experience_vitality_state/u);
-  for (const frozen of ['post_public_discussion_v1', 'record_public_qandeel_response_v1', 'recompute_public_experience_vitality_v1',
-    'resolve_public_discussion_v1', 'resolve_public_qandeel_responses_v1']) {
+  assert.doesNotMatch(sql, /INSERT INTO public\.public_discussion_posts|INSERT INTO public\.public_andeel_responses|UPDATE public\.public_experience_vitality_state/u);
+  for (const frozen of ['post_public_discussion_v1', 'record_public_andeel_response_v1', 'recompute_public_experience_vitality_v1',
+    'resolve_public_discussion_v1', 'resolve_public_andeel_responses_v1']) {
     assert.doesNotMatch(sql, new RegExp(`GRANT[^;]*${frozen}`, 'u'), `${frozen} gains no grant`);
   }
   // The human command derives everything: the caller supplies only words, the Experience and the post it answers.
   assert.match(sql, /CREATE FUNCTION public\.post_own_public_discussion_v1\(p_command_id uuid, p_experience_id uuid, p_reply_to_post_id uuid, p_body text\)/u);
   assert.match(fn(sql, 'post_own_public_discussion_v1'), /v_root := coalesce\(v_parent\.parent_post_id, v_parent\.id\);/u, 'one visible depth (D2)');
-  assert.match(fn(sql, 'invokes_qandeel_v1'), /~\* '\(\^\|\[\^\[:alnum:\]_@\.\]\)@qandeel\(\$\|\[\^\[:alnum:\]_@\.\]\|\[\.\]\(\$\|\[\^\[:alnum:\]_@\]\)\)'/u, 'standalone, case-insensitive (D1)');
-  assert.match(sql, /CONSTRAINT qandeel_invocations_one_response UNIQUE \(response_id\)/u, 'at most one response per invoking post (D1)');
+  assert.match(fn(sql, 'invokes_andeel_v1'), /~\* '\(\^\|\[\^\[:alnum:\]_@\.\]\)@qandeel\(\$\|\[\^\[:alnum:\]_@\.\]\|\[\.\]\(\$\|\[\^\[:alnum:\]_@\]\)\)'/u, 'standalone, case-insensitive (D1)');
+  assert.match(sql, /CONSTRAINT andeel_invocations_one_response UNIQUE \(response_id\)/u, 'at most one response per invoking post (D1)');
 });
 
 test('3 — entitlement fails closed (D22 / CW2-08); publication stays closed', () => {
@@ -74,7 +74,7 @@ test('3 — entitlement fails closed (D22 / CW2-08); publication stays closed', 
   assert.match(seam, /'NOT_EVALUATED'::text/u);
   assert.doesNotMatch(seam, /'ENTITLED'|premium *= *true|price|credit/iu, 'no permissive constant, plan, price or Credit');
   assert.match(fn(sql, 'is_entitled_v1'), /e\.entitlement_state = 'ENTITLED'/u, 'only an exact ENTITLED opens contribution');
-  for (const name of ['post_own_public_discussion_v1', 'begin_public_qandeel_work_v1', 'complete_public_qandeel_work_v1']) {
+  for (const name of ['post_own_public_discussion_v1', 'begin_public_andeel_work_v1', 'complete_public_andeel_work_v1']) {
     assert.match(fn(sql, name), /public_discussion_private\.is_entitled_v1\(/u, `${name} asks the seam (an @qandeel post bypasses nothing)`);
   }
   assert.match(sql, /the CW2-08 publication seam must still answer NOT_EVALUATED/u);
@@ -83,7 +83,7 @@ test('3 — entitlement fails closed (D22 / CW2-08); publication stays closed', 
 
 test('4 — the Public ANDEEL context firewall, structurally', () => {
   const sql = sqlCode(read(MIGRATION));
-  const context = fn(sql, 'read_public_qandeel_context_v1');
+  const context = fn(sql, 'read_public_andeel_context_v1');
   assert.doesNotMatch(context, /provenance|shared_|conversation_|memor|human_model|him_|hypothes|matching|introduction|standing|personal|users|display_label|label_mode|author_user_id|public_identit|controller|email|login/iu,
     'public-visible truth only: no private context, no account, no identity, no author');
   assert.match(context, /resolve_public_experience_serving_v1\(v_post\.experience_id, v_lease\.requester_user_id\)/u, 'the 0095 serving resolver');

@@ -50,7 +50,7 @@ test('2 — the human\'s commands are 0139\'s owner wrappers on the caller\'s ow
   assert.match(census, /'POST \/shared\/worlds\/:worldId\/messages': 'SECURITY_SENSITIVE'/u);
   assert.match(census, /'POST \/shared\/worlds\/:worldId\/materials\/:materialId\/delete': 'AUTHENTICATED'/u);
   for (const file of readdirSync(new URL(`${API}/`, root)).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))) {
-    assert.doesNotMatch(code(`${API}/${file}`), /commit_shared_world_human_text_v1|commit_shared_world_qandeel_material_v1|delete_shared_world_owned_material_v1/u,
+    assert.doesNotMatch(code(`${API}/${file}`), /commit_shared_world_human_text_v1|commit_shared_world_andeel_material_v1|delete_shared_world_owned_material_v1/u,
       `${file} reaches no frozen 0090 primitive`);
   }
 });
@@ -61,9 +61,9 @@ test('3 — ANDEEL\'s reply is the server\'s act over the frozen chain: one comp
   assert.match(service, /bindSharedAndeelMaterialCommit\(\{/u, 'the frozen commit binder assembles the commit inputs');
   assert.match(service, /materialKind: 'QANDEEL_OUTPUT'/u);
   assert.doesNotMatch(service, /QANDEEL_ANALYSIS/u);
-  assert.match(service, /'begin_shared_qandeel_reply_work_v1'/u);
-  assert.match(service, /'complete_shared_world_qandeel_reply_v1'/u);
-  assert.match(service, /'end_shared_qandeel_reply_work_v1'/u);
+  assert.match(service, /'begin_shared_andeel_reply_work_v1'/u);
+  assert.match(service, /'complete_shared_world_andeel_reply_v1'/u);
+  assert.match(service, /'end_shared_andeel_reply_work_v1'/u);
   assert.doesNotMatch(service, /'commit_shared_world_qandeel_reply_v1'/u);
   assert.match(service, /'resolve_shared_world_material_v1'/u, 'the model context is what every recipient may see, through the frozen resolver');
   const order = ['this.server.rpc<unknown>(SHARED_ANDEEL_REPLY_WORK_BEGIN_RPC', 'this.effectiveContext.resolve(', 'this.generator.generate(', 'this.readiness.evaluate(',

@@ -1091,7 +1091,7 @@ async function main(): Promise<void> {
           r.preference_version AS "preferenceVersion",
           coalesce((SELECT jsonb_agg(jsonb_build_object('field', x.e ->> 'field', 'value', x.e ->> 'value', 'outcome', x.e ->> 'outcome') ORDER BY x.n)
                       FROM jsonb_array_elements(r.preference_outcomes) WITH ORDINALITY x(e, n)), '[]'::jsonb) AS preferences
-          FROM public.qandeel_reply_intents r LEFT JOIN public.conversation_call_turns ct ON ct.turn_id = r.source_turn_id
+          FROM public.andeel_reply_intents r LEFT JOIN public.conversation_call_turns ct ON ct.turn_id = r.source_turn_id
           WHERE r.user_id = $1 ORDER BY r.created_at, r.source_turn_id`, [PROOF_USER]);
       const record = (await sql(`SELECT reply_length AS "replyLength", reply_language AS "replyLanguage", humour, explanation_style AS "explanationStyle",
           version FROM public.interaction_preferences WHERE user_id = $1`, [PROOF_USER]))[0] ?? null;
