@@ -31,6 +31,7 @@ export const CONSENT_SOURCES = new Set([
  * `token` is the maximal identifier-ish run around the occurrence ([A-Za-z0-9_@./:-] and the Arabic word).
  */
 export const TOKEN_RULES = [
+  { id: 'K-IDENTITY-SEED', keep: true, why: 'persisted identity seed: a UUIDv5 namespace URI, digest domain, Redis stream / consumer group or codec vendor tag; existing rows, digests and consumer groups were derived from it, so renaming it would silently change identity (rehearsal 2026-12-19)', re: /qandeel\.app\/[a-z0-9/-]+\/v\d+|qandeel(?:[-:][a-z0-9-]+)*[-:]v\d+(?![A-Za-z0-9])/u },
   { id: 'K-CONTRACT-ID', keep: true, why: 'stable historical decision / contract version ID (M-19); new versions use ANDEEL_', re: /(?:^|[^A-Za-z0-9_])(?:[A-Z0-9_]*_)?QANDEEL_[A-Z0-9_]*_V\d+(?![A-Za-z0-9_])/u },
   { id: 'M-1/2-APP-ID', layer: 'L1', row: 'M-1, M-2', re: /com\.qandeel\.mobile/u },
   { id: 'M-3-SCHEME', layer: 'L1', row: 'M-3', re: /qandeel:\/\//u },
