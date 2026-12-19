@@ -175,7 +175,10 @@ async function verifyCatalog() {
   stage = 'catalog: row-level security and grants';
   const [{ rls }] = await rows("SELECT relrowsecurity AS rls FROM pg_class WHERE oid = 'public.memory_control_commands'::regclass");
   assert.equal(rls, true);
-  const policies = await rows("SELECT policyname, cmd, roles::text AS roles FROM pg_policies WHERE schemaname = 'public' AND tablename = 'memory_control_commands'");
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+  // the PERMISSIVE policies of memory_control_commands - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy
+  // (memory_control_commands_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pinned list is unchanged.
+  const policies = await rows("SELECT policyname, cmd, roles::text AS roles FROM pg_policies WHERE schemaname = 'public' AND tablename = 'memory_control_commands' AND permissive = 'PERMISSIVE'");
   assert.deepEqual(policies.map((p) => [p.policyname, p.cmd, p.roles]), [['memory_control_commands_select_own', 'SELECT', '{authenticated}']]);
   const grants = await rows(`SELECT grantee, privilege_type FROM information_schema.role_table_grants
     WHERE table_schema = 'public' AND table_name = 'memory_control_commands' AND grantee IN ('anon', 'authenticated', 'service_role', 'PUBLIC') ORDER BY 1, 2`);

@@ -446,7 +446,14 @@ export class PostResponseIntelligenceDispatcherService{
   let opened:ProviderEffectOpening;if(interrupted==='UNDERSTANDING_CAPTURE_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'UNDERSTANDING_CAPTURE_PROVIDER');else if(budget.authorize('UNDERSTANDING_CAPTURE_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'UNDERSTANDING_CAPTURE_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('UNDERSTANDING_CAPTURE_PROVIDER');opened='OPEN';}if(opened!=='OPEN')return opened;
   // S8B-03 (E11): capture v4 refuses a person label of a HIGH voice turn that holds a word heard below T_HIGH (words this
   // server never sees); the same command is then completed once more without facts about someone else.
-  try{const command=await this.understanding.propose(plan);let answer:'COMPLETED'|'NO_OP';try{answer=await this.ledger.completeUnderstandingCapture(execution.id,command,execution.attempt_count);}catch(error){if(plan.voiceBand!=='HIGH'||!command.items.some(item=>item.subject==='OTHER'))throw error;answer=await this.ledger.completeUnderstandingCapture(execution.id,this.understanding.withoutOtherPeople(command),execution.attempt_count);}if(answer!=='COMPLETED')return'LOST';}catch(error){return isRecoverableInterruption(error)?'INTERRUPTED':'QUARANTINED';}
+  try{const command=await this.understanding.propose(plan);let answer:'COMPLETED'|'NO_OP';try{answer=await this.ledger.completeUnderstandingCapture(execution.id,command,execution.attempt_count);}catch(error){if(plan.voiceBand!=='HIGH'||!command.items.some(item=>item.subject==='OTHER'))throw error;answer=await this.ledger.completeUnderstandingCapture(execution.id,this.understanding.withoutOtherPeople(command),execution.attempt_count);}if(answer!=='COMPLETED')return'LOST';}catch(error){
+   // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18, corrected the same day): a capture TIMEOUT is an ordinary interruption at
+   // every attempt, recovered AUTOMATICALLY by the unchanged 0224 / 0230 machinery - no person has to re-drive it. The bound
+   // is the existing one: the first request, its one recovery (attempt 2) and the two automatic re-drives (attempts 3 and 4),
+   // so at most FOUR requests, each after a non-ACK delivery the consumer retries after POST_RESPONSE_RETRY_POLICY (a fixed
+   // 30 s), never an immediate identical retry. A fourth interruption ends the execution durably and visibly (interrupted():
+   // QUARANTINED at UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED, the effect still CLAIMED, the exhausted counter).
+   return isRecoverableInterruption(error)?'INTERRUPTED':'QUARANTINED';}
   completed.add('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
  private providerBudgetExhausted(execution:IntelligenceExecution):Promise<true>{
   return this.terminal(execution,'QUARANTINED',POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE);}

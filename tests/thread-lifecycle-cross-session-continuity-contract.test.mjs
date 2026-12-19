@@ -231,8 +231,20 @@ test('AC-B3-01 resolved by T-03D: the B3-ONLY runtime is still never registered 
   // declared re-anchor): the API in-process cache census spec (cognition/in-process-cache.census.spec.ts) NAMES the T-03B3
   // establishment service's class-level Maps by their path, as strings, so that a new cache fails the census until reviewed.
   // It imports nothing of the directory, constructs nothing of it and calls no 0070 RPC, which is asserted below.
-  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1, 2026-12-17; a declared re-anchor; was: ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/conversation/conversation.module.ts']):
+  // the unified interpretation's judges implement the frozen continuity provider INTERFACE (types only, and the pure Thread-id comparison), read-only: the frozen Thread layer still decides and the ONE final coordinator still writes. The judges spec walks the frozen Thread layer in memory (a test file); neither calls a 0070 RPC.
+  // The files are named exactly, so a further referencer still fails here; what they may reach is asserted just below.
+  const ISR01_STAGE2_REFERENCERS = ['apps/api/src/interpretation/interpretation-judges.spec.ts', 'apps/api/src/interpretation/interpretation-judges.ts'];
+  assert.deepEqual(referencing, ['apps/api/src/cognition/in-process-cache.census.spec.ts', 'apps/api/src/conversation/conversation.module.ts', ...ISR01_STAGE2_REFERENCERS].sort(),
     'only the FINAL-chain wiring in ConversationModule (and the 0249 cache census that names a path) references the directory');
+  for (const file of ISR01_STAGE2_REFERENCERS.filter((file) => !file.endsWith('.spec.ts'))) {
+    const imported = [...stripComments(read(file)).matchAll(/from\s+'(?:\.\.\/)+thread-lifecycle\/([^']+)'/gu)].map((match) => match[1]);
+    assert.ok(imported.every((module) => ['thread-continuity-provider.types', 'thread-continuity.types'].includes(module)), `${file} imports only the pure type / interface / mapper modules of the directory`);
+    assert.doesNotMatch(stripComments(read(file)), /ConversationThreadLifecycle|thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier/u, `${file} never names the frozen runtime, evaluator, validator, canonicalizer or writer`);
+  }
+  for (const file of ISR01_STAGE2_REFERENCERS) {
+    assert.doesNotMatch(stripComments(read(file)), /with_focus_thread_lifecycle_v1|thread_lifecycle_runtime_context|thread_lifecycle_integrated_batch_snapshot|thread_lifecycle_cutover_ready/u, `${file} (specs included) never names the writer or its RPCs`);
+  }
   assert.doesNotMatch(stripComments(read('apps/api/src/cognition/in-process-cache.census.spec.ts')), /from\s+'[^']*thread-lifecycle[^']*'|require\([^)]*thread-lifecycle|ConversationThreadLifecycle|ThreadContinuity|thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier/u,
     'the 0249 cache census names a path only: it imports nothing of the directory and calls no 0070 RPC');
   assert.doesNotMatch(stripComments(conversationModule), /thread_lifecycle|with_focus_thread_lifecycle_v1|thread_identity_dossier|thread_lifecycle_runtime_context|thread_lifecycle_integrated_batch_snapshot|thread_lifecycle_cutover_ready/u,

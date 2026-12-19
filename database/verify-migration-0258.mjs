@@ -525,7 +525,13 @@ async function mapping(report) {
 // ----------------------------------------------------------------------------------------------- B-6.3 attention settlement
 async function attention(report) {
   await report.section('A1 the attention settlement: LEGACY / SHADOW confirm; ACTIVE / HELD of RECONCILIATION expire; the half still settles', async () => {
-    for (const [mode, expected] of [[null, ['SETTLED', 1, 0]], ['SHADOW', ['SETTLED', 1, 0]], ['ACTIVE', ['SETTLED', 0, 1]], ['HELD', ['SETTLED', 0, 1]]]) {
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 stage 2 (0271, WP2.3; a declared re-anchor): once reconciliation exists,
+    // RECONCILIATION ACTIVE no longer stops the live reading - an AGREEING subject is confirmed exactly as under LEGACY (a
+    // disagreement becomes a reconciliation item, verify-migration-0271.mjs). HELD still expires it. Nothing is loosened:
+    // each mode's answer is still exact, before and after 0271.
+    const reconciles = (await one("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS x")).x;
+    for (const [mode, expected] of [[null, ['SETTLED', 1, 0]], ['SHADOW', ['SETTLED', 1, 0]], ['ACTIVE', reconciles ? ['SETTLED', 1, 0] : ['SETTLED', 0, 1]],
+      ['HELD', ['SETTLED', 0, 1]]]) {
       const { x, t } = await settleable(mode);
       assert.deepEqual(await settleHalf(x, t.idx), expected, `${mode ?? 'LEGACY'}`);
       assert.equal(await confirmedEvents(x.call), expected[1], `${mode ?? 'LEGACY'}: topic knowledge written only by the running legacy writer`);

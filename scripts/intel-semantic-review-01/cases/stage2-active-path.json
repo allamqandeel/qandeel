@@ -1,0 +1,19 @@
+{
+  "schema": "ISR01_CASE_V1",
+  "id": "stage2-active-path",
+  "note": "Authored, synthetic (no private data): the free Stage 2 ACTIVE path. One conversation of four turns on one subject (the third a voice message with one doubtful word), then a second conversation on another subject.",
+  "timeZone": "Africa/Cairo",
+  "conversations": [
+    { "id": "C1", "turns": [
+      { "id": "t1", "text": "بقالي أسبوع بتمشى على النيل كل يوم الصبح بدري قبل الشغل." },
+      { "id": "t2", "text": "المشي ده بيخليني أبدأ اليوم وأنا رايق." },
+      { "id": "t3", "modality": "SPOKEN_NOTE", "text": "امبارح مشيت ساعة كاملة لحد الكوبري",
+        "asr": { "words": [ { "w": "امبارح", "c": 0.97 }, { "w": "مشيت", "c": 0.96 }, { "w": "ساعة", "c": 0.95 }, { "w": "كاملة", "c": 0.94 }, { "w": "لحد", "c": 0.93 }, { "w": "الكوبري", "c": 0.41 } ] } },
+      { "id": "t4", "text": "على فكرة العربية محتاجة تغيير زيت الأسبوع ده." }
+    ] },
+    { "id": "C2", "turns": [
+      { "id": "t5", "text": "بنتي عندها امتحان رياضة يوم الحد وبذاكر معاها كل ليلة." },
+      { "id": "t6", "text": "هي شاطرة بس بتتوتر قبل الامتحانات." }
+    ] }
+  ]
+}

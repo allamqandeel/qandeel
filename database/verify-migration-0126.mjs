@@ -96,7 +96,10 @@ async function verifyCatalog() {
   stage = 'catalog: row-level security and grants';
   const [{ rls }] = await rows("SELECT relrowsecurity AS rls FROM pg_class WHERE oid = 'public.understanding_discussion_focus'::regclass");
   assert.equal(rls, true);
-  const policies = await rows("SELECT policyname, cmd, roles::text AS roles, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'understanding_discussion_focus'");
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+  // the PERMISSIVE policies of understanding_discussion_focus - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy
+  // (understanding_discussion_focus_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pinned list is unchanged.
+  const policies = await rows("SELECT policyname, cmd, roles::text AS roles, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'understanding_discussion_focus' AND permissive = 'PERMISSIVE'");
   assert.deepEqual(policies.map((p) => [p.policyname, p.cmd, p.roles]), [['understanding_discussion_focus_select_own', 'SELECT', '{authenticated}']]);
   assert.match(policies[0].qual, /user_id = \( SELECT auth\.uid\(\)/u);
   const tablePrivileges = await rows(`SELECT grantee, privilege_type FROM information_schema.role_table_grants

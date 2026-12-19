@@ -195,7 +195,10 @@ async function verifyCatalog() {
       assert.equal(allowed, role === 'authenticated' && privilege === 'SELECT', `${role} ${privilege} on the record table`);
     }
   }
-  const policies = await rows(`SELECT policyname, cmd, roles::text, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'hypothesis_evidence_withdrawal_reevaluations'`);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0273, the owner-table read bar, 2026-12-18; a declared re-anchor): this census pins
+  // the PERMISSIVE policies of hypothesis_evidence_withdrawal_reevaluations - what GRANTS a read or a write. 0273 adds one RESTRICTIVE SELECT policy
+  // (hypothesis_evidence_withdrawal_reevaluations_owner_read_bar), which can only take rows away and is verified by verify-migration-0273; the pinned list is unchanged.
+  const policies = await rows(`SELECT policyname, cmd, roles::text, qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'hypothesis_evidence_withdrawal_reevaluations' AND permissive = 'PERMISSIVE'`);
   assert.equal(policies.length, 1, 'exactly one policy');
   assert.deepEqual([policies[0].cmd, policies[0].roles], ['SELECT', '{authenticated}']);
   assert.match(policies[0].qual, /user_id = \( SELECT auth\.uid\(\)/u);

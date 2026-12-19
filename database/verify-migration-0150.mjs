@@ -258,6 +258,20 @@ const V2_PT409 = { names: V2_NAMES.map((name) => `public.${name}`), messages: ['
  */
 const FENCE_PT409 = { name: 'cognition_private.knowledge_write_fence_v1', message: 'COGNITION_KNOWLEDGE_DISCARDED' };
 const FENCE_ESCAPE = { code: 'PT409', message: FENCE_PT409.message, origin: `${FENCE_PT409.name}()` };
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0270, the interpretation writer, 2026-12-17; a declared
+ * re-anchor): 0270 raises the SAME controlled refusal - PT409, COGNITION_KNOWLEDGE_DISCARDED, terminal, never retried - at
+ * three further origins, and no other PT409: the write fence of the statements of evidence items (two sites: 0236's
+ * fence's own verdict, and a responsibility that is not ACTIVE) and the two interpreted commit wrappers (one site each:
+ * the INTERPRETATION responsibility is not ACTIVE for the person). They are fence refusals, counted apart exactly as
+ * 0268's two are: not stale-state sites (the 23 stay 23). verify-migration-0270 proves the text and the outcomes.
+ */
+const WRITER_PT409 = { sites: { 'cognition_private.evidence_statement_fence_v1': 2, 'public.server_commit_interpreted_call_half_v1': 1,
+  'public.server_commit_interpreted_exchange_v1': 1 } };
+const WRITER_PT409_NAMES = Object.keys(WRITER_PT409.sites);
+const interpretationWriterApplied = async () => (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS applied"))[0].applied;
+/** The origin of a fence refusal: 0268's write fence, or (0270 applied) one of 0270's three. */
+const isFenceOrigin = (origin, writer) => origin === FENCE_ESCAPE.origin || (writer && WRITER_PT409_NAMES.some((name) => origin.startsWith(`${name}(`)));
 const discardControlledOutcomeApplied = async () => (await rows(`SELECT EXISTS (SELECT 1 FROM pg_proc p
   WHERE p.oid = to_regprocedure('public.server_record_evidence_item_v1(uuid,jsonb)')
     AND p.prosrc LIKE '%WHEN object_not_in_prerequisite_state OR SQLSTATE ''PT409'' THEN%') AS applied`))[0].applied;
@@ -385,8 +399,9 @@ async function verifyCatalog(report) {
     const halves = await liveCallHalvesApplied(rows);
     const revalidation = await exactInputRevalidationApplied(rows);
     const fence = await discardControlledOutcomeApplied();
+    const writer = await interpretationWriterApplied();
     const expected = [...prior, ...(voice ? [VOICE_PT409.name] : []), ...(fast ? FAST_VOICE_PT409 : []), ...(liveCall ? LIVE_CALL_PT409 : []),
-      ...(halves ? [HALF_PT409.name] : []), ...(revalidation ? V2_PT409.names : []), ...(fence ? [FENCE_PT409.name] : []),
+      ...(halves ? [HALF_PT409.name] : []), ...(revalidation ? V2_PT409.names : []), ...(fence ? [FENCE_PT409.name] : []), ...(writer ? WRITER_PT409_NAMES : []),
       ...TARGETS.filter((t) => t.sites !== 'CATCHER').map((t) => `public.${t.live}`)].sort();
     assert.deepEqual(raisers, expected);
     const voiceSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${VOICE_PT409.name}(`));
@@ -406,8 +421,17 @@ async function verifyCatalog(report) {
       assert.deepEqual(sites.map((r) => r.message).sort(), revalidation ? V2_PT409.messages : [], `0222: exactly the two stale-token sites of ${name}`);
     }
     const fenceSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${FENCE_PT409.name}(`));
-    assert.deepEqual(fenceSites.map((r) => r.message), fence ? [FENCE_PT409.message, FENCE_PT409.message] : [], '0268: exactly the two fence sites');
-    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names, FENCE_PT409.name];
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (migration 0271, 2026-12-17; a declared re-anchor): 0271 adds ONE
+    // site of the SAME controlled refusal to the same fence (a marked interpretation write of a person who is not ACTIVE:
+    // DISCARD_INTERPRETATION_NOT_ACTIVE). Still the fence's one message, still counted apart; the 23 stay 23.
+    const fence0271 = (await rows("SELECT to_regclass('cognition_private.reconciliation_items') IS NOT NULL AS applied"))[0].applied;
+    assert.deepEqual(fenceSites.map((r) => r.message), fence ? Array.from({ length: fence0271 ? 3 : 2 }, () => FENCE_PT409.message) : [],
+      '0268: exactly the two fence sites (three once 0271 is applied)');
+    for (const [name, sites] of Object.entries(WRITER_PT409.sites)) {
+      const found = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${name}(`));
+      assert.deepEqual(found.map((r) => r.message), writer ? Array.from({ length: sites }, () => FENCE_PT409.message) : [], `0270: exactly the fence refusal in ${name}`);
+    }
+    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names, FENCE_PT409.name, ...WRITER_PT409_NAMES];
     assert.equal(raiseCensus(analysis).filter((r) => r.code === 'PT409' && !ledgerOrVoice.some((p) => r.signature.startsWith(`${p}(`))).length, 23, '23 stale-state sites');
   });
 }
@@ -589,7 +613,9 @@ async function proveIsr01ErasureDynamicSql(analysis) {
   // message and origin - stays outside this proof of retry hazards, as it did before 0268 when it was untracked 55000.
   // Every other tracked escape (40001, 40P01, any other PT409) is checked exactly as before.
   const fence = await discardControlledOutcomeApplied();
-  const isFenceRefusal = (e) => fence && e.code === FENCE_ESCAPE.code && e.message === FENCE_ESCAPE.message && e.origin === FENCE_ESCAPE.origin;
+  // RE-ANCHORED by ISR-01 0270 (see WRITER_PT409; declared): the same refusal from 0270's statement fence, set apart the same way.
+  const writer = await interpretationWriterApplied();
+  const isFenceRefusal = (e) => fence && e.code === FENCE_ESCAPE.code && e.message === FENCE_ESCAPE.message && isFenceOrigin(e.origin, writer);
   const hazards = (oid) => [...(analysis.escapes.get(oid)?.values() ?? [])].filter((e) => !isFenceRefusal(e));
   for (const signature of present) {
     const f = fnOf(analysis, signature);
@@ -628,6 +654,7 @@ async function verifyGuard(analysis = null) {
   // changes): nothing is silently turned into a failed transaction. Discharged for exactly that message, with the
   // handler proved from the live body.
   const fence = await discardControlledOutcomeApplied();
+  const writer = await interpretationWriterApplied(); // RE-ANCHORED by ISR-01 0270 (see WRITER_PT409; declared)
   const ACCOUNT_ERASURE = 'account_erasure_private.erase_account_v1(uuid)';
   const isFenceTrap = (x) => fence && x.kind === 'CATCH_TRAP' && x.signature === ACCOUNT_ERASURE && x.message === FENCE_PT409.message;
   if (a.findings.some(isFenceTrap)) {
@@ -648,7 +675,7 @@ async function verifyGuard(analysis = null) {
     assert.deepEqual(e.retryable, [], `${name} lets no 40001 / 40P01 escape`);
     // RE-ANCHORED by ISR-01 0268: an entry point that writes knowledge may also answer the fence's own terminal refusal
     // (the purpose of 0268: HTTP 409, not 500); it is not a stale refusal and is set apart by its exact message and origin.
-    const stale = e.stale.filter((s) => !(fence && s.message === FENCE_ESCAPE.message && s.origin === FENCE_ESCAPE.origin));
+    const stale = e.stale.filter((s) => !(fence && s.message === FENCE_ESCAPE.message && isFenceOrigin(s.origin, writer)));
     assert.deepEqual([...new Set(stale.map((s) => s.message))].sort(), [...messages].sort(), `${name} answers exactly its stale refusal with PT409`);
   }
   const retained = [...entries.values()].filter((e) => e.retryable.length > 0);

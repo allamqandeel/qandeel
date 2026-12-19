@@ -1,0 +1,463 @@
+// ISR-01 Stage 2 (WP2.1 / WP2.4 / WP2.5) - the interpretation's one port to the world outside the frozen chain: the
+// person's activation mode, the topics an interpretation is shown, the ONE model call (with its single bounded re-ask),
+// and what is recorded afterwards (the cognitive outcome, the shadow comparison, names / gists / relations as revisions
+// resting on evidence items, and the consolidation triggers).
+//
+// Framework-agnostic by design (no Nest decorator), like `live-focus/`: the composition root registers it through an
+// explicit factory. Nothing here is on the reply's path: the establishment service calls it after the reply exists.
+//
+// CONTENT-FREE RECORDS. A decision record carries codes, ids, versions and numbers only. Statements (a name, a gist) go
+// only to their own fenced, erasable stores, through the database's own writers, which apply consent, the epoch, the bar,
+// the activation mode and the resurrection guard in the committing transaction. Nothing here logs content.
+import { randomUUID } from 'node:crypto';
+import type { ActivationMode, CognitiveDecision, CognitiveFailure, DecisionOutcome } from '../cognition/cognition.types';
+import type { CurrentCuInput, PriorContext } from '../conversational-focus/conversational-focus.types';
+import type { FocusAttentionHistoryEntry } from '../thread-establishment/thread-establishment.types';
+import type { InterpretationBinding, InterpretationBindingFactory } from './interpretation-binding';
+import {
+  buildInterpretationRequest,
+  type InterpretationEarlierItem,
+  type InterpretationLiveHint,
+  type InterpretationWorldTopic,
+} from './interpretation-request-builder';
+import { decisionOfOutcome } from './interpretation-outcome';
+import type { InterpretationKnowledge } from './interpretation-shadow';
+import { validateInterpretation, type ValidatedEvidenceRef, type ValidatedInterpretation } from './interpretation-validator';
+import {
+  InterpretationProviderError,
+  type CognitiveOutcome,
+  type EvidenceOwner,
+  type InterpretationRequest,
+  type KnowledgeSignal,
+  type TopicFoundBy,
+} from './interpretation.types';
+
+export type ValidInterpretation = Extract<ValidatedInterpretation, { outcome: 'VALID' }>;
+
+/** One analysed item as the ONE interpretation read it. */
+export interface InterpretedItem {
+  readonly request: InterpretationRequest;
+  readonly validated: ValidInterpretation;
+  readonly binding: InterpretationBinding;
+  readonly durationMs: number;
+  /** The answer needed the one bounded re-ask. */
+  readonly reasked: boolean;
+  /** The ledger head of each topic shown, as read with the topics (0242: a revision must be based on the head). */
+  readonly headRevisionIds: ReadonlyMap<string, string | null>;
+}
+
+export interface ConsolidationTrigger {
+  readonly scopeKind: 'TOPIC' | 'ITEM';
+  readonly scopeId: string;
+  readonly trigger: 'SIGNAL' | 'OWED';
+  readonly signals: readonly KnowledgeSignal[];
+}
+
+export interface InterpretationRpc {
+  rpc<T>(name: string, body: Record<string, unknown>): Promise<T>;
+}
+export interface InterpretationGate {
+  mode(userId: string, responsibility: 'INTERPRETATION'): Promise<ActivationMode>;
+  recordDecision(userId: string, decision: CognitiveDecision): Promise<string>;
+  recordFailure(userId: string, failure: CognitiveFailure, cause?: unknown): Promise<unknown>;
+}
+export interface InterpretationRetrieval {
+  search(request: { userId: string; turnId: string; responsibility: string; text: string; limit: number; kinds?: readonly ('TOPIC_NAME_GIST' | 'MEMORY_ITEM')[]; anchorSessionId?: string | null }): Promise<{
+    readonly state: string;
+    readonly candidates: readonly { readonly kind: string; readonly itemId: string; readonly stages: readonly string[] }[];
+  }>;
+}
+
+export interface InterpretationContextInput {
+  readonly userId: string;
+  readonly sessionId: string;
+  /** The item's source turn (a written exchange's USER turn, or the call half's turn). */
+  readonly sourceTurnId: string;
+  readonly sequence: readonly CurrentCuInput[];
+  readonly priorContext: PriorContext;
+  readonly focusAttentionHistory: readonly FocusAttentionHistoryEntry[];
+  readonly focusThreadBindings: readonly { readonly emergingFocusId: string; readonly threadId: string }[];
+  /** A call half: the numbered call turn it belongs to, so the provisional live reading of THAT turn can be shown. */
+  readonly callHalf?: { readonly callId: string; readonly callTurnIndex: number; readonly half: 'USER' | 'ASSISTANT' };
+  /**
+   * ISR-01 Stage 2 corrective (9.2): where each of the item's PERSON units lies in its source turn (code-point span), so
+   * its hearing can be read BEFORE the unit is committed. Absent or empty: nothing is asked and no unit is doubtful.
+   */
+  readonly unitSpans?: readonly { readonly cuId: string; readonly turnId: string; readonly spanStart: number; readonly spanEnd: number }[];
+}
+
+interface TopicRow { thread_id: string; name_text: string | null; gist: string | null; last_alive_at: string | null; in_session: boolean; head_revision_id?: string | null }
+
+const STAGE_FOUND_BY: Readonly<Record<string, TopicFoundBy>> = { WORDS: 'WORDS', MEANING: 'MEANING', STRUCTURE: 'STRUCTURE', TIME: 'TIME' };
+const RETRIEVAL_LIMIT = 32;
+const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
+
+export class InterpretationRuntime {
+  private held: InterpretationBinding | undefined;
+
+  constructor(
+    private readonly serviceApi: InterpretationRpc,
+    private readonly gate: InterpretationGate,
+    private readonly retrieval: InterpretationRetrieval | null,
+    private readonly createBinding: InterpretationBindingFactory,
+    /** The work bound on world topics shown beside the conversation's own (configuration; never a criterion). */
+    private readonly worldTopicBudget: number,
+  ) {}
+
+  /** The person's INTERPRETATION mode. Unreadable answers HELD (the gate's rule): no new writer acts on a guess. */
+  mode(userId: string): Promise<ActivationMode> {
+    return this.gate.mode(userId, 'INTERPRETATION');
+  }
+
+  /**
+   * The person's topics for one interpretation: every topic of this conversation, then the wider world - what the unified
+   * retrieval FOUND for the item's own words (words, meaning, structure, time), then the most recently alive - up to the
+   * configured work bound. The database applies consent, the bar and the activation mode; a read that does not land shows
+   * the interpretation the conversation's own topics only (a strand then stays a strand; nothing is invented).
+   */
+  async worldTopics(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<{ topics: InterpretationWorldTopic[]; heads: Map<string, string | null> }> {
+    let rows: TopicRow[] = [];
+    try {
+      const read = await this.serviceApi.rpc<TopicRow[]>('server_read_interpretation_topics_v1', { p_user_id: input.userId, p_session_id: input.sessionId });
+      rows = Array.isArray(read) ? read : [];
+    } catch {
+      rows = [];
+    }
+    const found = new Map<string, Set<TopicFoundBy>>();
+    if (this.retrieval !== null && input.text.trim() !== '' && rows.some((row) => !row.in_session)) {
+      try {
+        const result = await this.retrieval.search({
+          userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
+          kinds: ['TOPIC_NAME_GIST'], anchorSessionId: input.sessionId,
+        });
+        for (const candidate of result.candidates) {
+          if (candidate.kind !== 'TOPIC_NAME_GIST') continue;
+          const stages = found.get(candidate.itemId) ?? new Set<TopicFoundBy>();
+          for (const stage of candidate.stages) if (STAGE_FOUND_BY[stage] !== undefined) stages.add(STAGE_FOUND_BY[stage]);
+          found.set(candidate.itemId, stages);
+        }
+      } catch {
+        // Retrieval is a finder, never a gate: without it the interpretation still sees the recently alive topics.
+      }
+    }
+    const heads = new Map(rows.map((row) => [row.thread_id, row.head_revision_id ?? null]));
+    const inSession = rows.filter((row) => row.in_session);
+    const world = rows.filter((row) => !row.in_session);
+    const byRecency = (a: TopicRow, b: TopicRow): number => (b.last_alive_at ?? '').localeCompare(a.last_alive_at ?? '');
+    const chosen = [
+      ...world.filter((row) => found.has(row.thread_id)).sort(byRecency),
+      ...world.filter((row) => !found.has(row.thread_id)).sort(byRecency),
+    ].slice(0, this.worldTopicBudget);
+    const toTopic = (row: TopicRow): InterpretationWorldTopic => ({
+      threadId: row.thread_id, name: row.name_text, gist: row.gist, lastAliveAt: row.last_alive_at, inSession: row.in_session,
+      foundBy: [...(found.get(row.thread_id) ?? []), ...(!row.in_session && !found.has(row.thread_id) ? (['TIME'] as const) : [])],
+    });
+    return { topics: [...inSession, ...chosen].map(toTopic), heads };
+  }
+
+  /**
+   * Stage 2 semantic completion (P-4 / P-5): what the person told QANDEEL before that is not a topic. The open matters
+   * consolidation recognised that are RELEVANT here (0278: every one of this conversation, and one of another conversation
+   * when the retrieval found a Memory of a turn it was told in; no age cutoff, no count), and the Memories
+   * the unified retrieval FOUND for the item's own words (its own relevance cut decides; retrieval finds, it never
+   * establishes). The database applies consent, the bar and the activation mode. A read that does not land shows the
+   * interpretation nothing earlier - never an error of the item.
+   */
+  async earlier(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<InterpretationEarlierItem[]> {
+    const memoryIds: string[] = [];
+    if (this.retrieval !== null && input.text.trim() !== '') {
+      try {
+        const result = await this.retrieval.search({
+          userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
+          kinds: ['MEMORY_ITEM'], anchorSessionId: input.sessionId,
+        });
+        for (const candidate of result.candidates) if (candidate.kind === 'MEMORY_ITEM' && !memoryIds.includes(candidate.itemId)) memoryIds.push(candidate.itemId);
+      } catch {
+        // Retrieval is a finder, never a gate.
+      }
+    }
+    try {
+      const rows = await this.serviceApi.rpc<{ kind: string; item_id: string; focus_id: string | null; content: string; item_at: string | null; unit_ids: string[] | null }[]>(
+        'server_read_interpretation_earlier_v1', { p_user_id: input.userId, p_session_id: input.sessionId, p_memory_ids: memoryIds });
+      return (Array.isArray(rows) ? rows : [])
+        .filter((row) => (row.kind === 'OPEN_MATTER' || row.kind === 'MEMORY') && typeof row.content === 'string')
+        .map((row) => ({
+          kind: row.kind as 'OPEN_MATTER' | 'MEMORY', itemId: row.item_id, focusId: row.focus_id ?? null, text: row.content,
+          at: row.item_at ?? null, unitIds: Array.isArray(row.unit_ids) ? row.unit_ids : [],
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * WP2.1 / WP2.3: the provisional live reading of the call turn under interpretation - what the live attention held
+   * open or settled up to that turn, never anything heard after it (the database bounds it by the turn; 0271). A hint,
+   * never a fact: the interpretation may agree, refine or ignore it. No call, or a read that does not land: no hint.
+   */
+  private async liveHints(input: InterpretationContextInput): Promise<InterpretationLiveHint[]> {
+    if (input.callHalf === undefined) return [];
+    try {
+      const rows = await this.serviceApi.rpc<{ label: string; thread_ref: string | null }[]>('server_read_call_attention_hints_v1', {
+        p_user_id: input.userId, p_call_id: input.callHalf.callId, p_call_turn_index: input.callHalf.callTurnIndex, p_half: input.callHalf.half,
+      });
+      return (Array.isArray(rows) ? rows : []).filter((row) => typeof row.label === 'string' && row.label !== '')
+        .map((row) => ({ label: row.label, threadId: row.thread_ref ?? null }));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * ISR-01 Stage 2 corrective (9.2, CA-04): which of the item's person units were DOUBTFULLY HEARD. The units are not yet
+   * committed, so their per-unit summary (0239) does not exist; the database previews it from the turn's hearing map by
+   * the SAME rule and thresholds the commit will apply (0272 `server_preview_unit_hearing_v1`), behind the same read fence
+   * (nothing when not permitted, barred, or the recording is gone). The database also decides WHICH units have hearing at
+   * all: a written unit has no hearing map and is never answered as doubtful, so every person unit is offered and no
+   * modality is guessed here. A read that does not land, or an answer that cannot be read, means NOT doubtful and
+   * nothing is thrown: hearing doubt only ever withholds a statement or an establishment (`ownershipOf`), so its absence
+   * leaves the interpretation exactly as it was before this read existed - it is never a reason to lose the item.
+   */
+  private async doubtfullyHeard(input: InterpretationContextInput): Promise<Set<string>> {
+    const person = new Set(input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.cuId));
+    const spans = (input.unitSpans ?? []).filter((span) => person.has(span.cuId));
+    const doubtful = new Set<string>();
+    if (spans.length === 0) return doubtful;
+    // The reader's `ref` is a short label of the request ([A-Za-z0-9_.:-]{1,32}; a unit id is longer), so each span is
+    // numbered here and its answer mapped back to the unit it names.
+    const cuIdOf = new Map<string, string>(spans.map((span, index) => [`U${index + 1}`, span.cuId]));
+    try {
+      const rows = await this.serviceApi.rpc<{ ref: string; doubtful: boolean; source_modality: string | null }[]>('server_preview_unit_hearing_v1', {
+        p_user_id: input.userId,
+        p_units: spans.map((span, index) => ({ ref: `U${index + 1}`, turnId: span.turnId, spanStart: span.spanStart, spanEnd: span.spanEnd })),
+      });
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const cuId = row !== null && typeof row === 'object' && row.doubtful === true ? cuIdOf.get(row.ref) : undefined;
+        if (cuId !== undefined) doubtful.add(cuId);
+      }
+    } catch {
+      // Not doubtful (see above).
+    }
+    return doubtful;
+  }
+
+  /**
+   * The ONE interpretation of one item: one model call; an answer that is not a usable envelope earns ONE re-ask and no
+   * more (CA-07: bounded; never a loop). A provider failure, or two unusable envelopes, is thrown as an
+   * `InterpretationProviderError`: the caller's existing failure classes, paid-attempt bound and durable order apply
+   * unchanged, so the item is owed, never lost and never retried without end.
+   */
+  async interpret(input: InterpretationContextInput): Promise<InterpretedItem> {
+    const binding = (this.held ??= this.createBinding());
+    const liveSubjects = await this.liveHints(input);
+    const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
+    const { topics, heads } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
+    const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
+    const request = buildInterpretationRequest({
+      sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
+      focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
+      earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text }),
+    });
+    const started = Date.now();
+    let validated = validateInterpretation(await binding.provider.interpret(request), request);
+    let reasked = false;
+    if (validated.outcome === 'REJECTED') {
+      reasked = true;
+      validated = validateInterpretation(await binding.provider.interpret({ ...request, reask: true }), request);
+    }
+    if (validated.outcome === 'REJECTED') throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
+    return { request, validated, binding, durationMs: Date.now() - started, reasked, headRevisionIds: heads };
+  }
+
+  /**
+   * CA-07: the cognitive outcome of one analysed item, as ONE content-free decision record (kind ANALYSIS_OUTCOME; the
+   * outcome is its reason code; its first subject is the item's source turn). Never fails the analysis it describes.
+   */
+  async recordOutcome(input: { userId: string; sessionId: string; sourceTurnId: string; mode: ActivationMode; outcome: CognitiveOutcome;
+    item?: InterpretedItem | null }): Promise<void> {
+    const decision: CognitiveDecision = {
+      responsibility: 'INTERPRETATION', mode: input.mode, decisionKind: 'ANALYSIS_OUTCOME', outcome: decisionOfOutcome(input.outcome), reasonCode: input.outcome,
+      subjectIds: [input.sourceTurnId], sessionId: input.sessionId,
+      ...(input.item ? provenanceOf(input.item) : {}),
+    };
+    await this.gate.recordDecision(input.userId, decision).catch(() => undefined);
+  }
+
+  /** SHADOW: what the interpretation WOULD have decided beside what the present path decided, as counts in a code. */
+  async recordShadow(input: { userId: string; sessionId: string; sourceTurnId: string; reasonCode: string; item?: InterpretedItem | null;
+    outcome?: DecisionOutcome }): Promise<void> {
+    if (!CODE.test(input.reasonCode)) return;
+    const decision: CognitiveDecision = {
+      responsibility: 'INTERPRETATION', mode: 'SHADOW', decisionKind: 'INTERPRETATION_SHADOW', outcome: input.outcome ?? 'SHADOW_ONLY', reasonCode: input.reasonCode,
+      subjectIds: [input.sourceTurnId], sessionId: input.sessionId,
+      ...(input.item ? provenanceOf(input.item) : {}),
+    };
+    await this.gate.recordDecision(input.userId, decision).catch(() => undefined);
+  }
+
+  /**
+   * ACTIVE, after the commit: every name, gist and relation the interpretation understood becomes a revision resting on an
+   * evidence item whose references carry their owners (CA-01, CA-06). Each is its own proposal: one that the database
+   * refuses (ownership, consent, the bar, a stale basis) costs itself only (CA-07). Answers how many were applied and the
+   * refusal codes of the others.
+   */
+  async recordKnowledge(input: { userId: string; sessionId: string; item: InterpretedItem; knowledge: readonly InterpretationKnowledge[];
+    /** A unit of THIS item attributed to the topic: the revision's source and anchor. */
+    sourceCuIdOf: (threadId: string) => string | null;
+    /** Topics this item established: their first name is the frozen chain's own name record (0210, first wins). */
+    established: ReadonlySet<string> }): Promise<{ applied: number; refused: string[] }> {
+    let applied = 0;
+    const refused: string[] = [];
+    const heads = new Map(input.item.headRevisionIds);
+    const provenance = { promptVersion: input.item.binding.promptVersion, model: input.item.binding.providerModel, reasoningEffort: input.item.binding.reasoningEffort };
+    // An earlier unit is attributed only when it belongs to NO topic now (0274's read; unavailable: nothing is attributed).
+    const offeredUnits = input.knowledge.flatMap((entry) => (entry.kind === 'ATTRIBUTION' ? [entry.cuId] : []));
+    const unattributed = offeredUnits.length === 0 ? new Set<string>() : await this.unattributedUnits(input.userId, offeredUnits);
+    for (const entry of input.knowledge) {
+      if (entry.kind === 'ATTRIBUTION') {
+        if (!unattributed.has(entry.cuId)) continue;
+        const references = referencesOf(entry.evidenceRefs);
+        // The revision is made AT this item (its source unit, the conversation's committed head): never at the earlier unit.
+        const sourceCuId = input.sourceCuIdOf(entry.threadId);
+        if (references.length === 0 || sourceCuId === null) { refused.push('KNOWLEDGE_WITHOUT_EVIDENCE'); continue; }
+        try {
+          const itemId = randomUUID();
+          const revisionId = randomUUID();
+          const answer = first(await this.serviceApi.rpc<{ outcome: string; reason_code: string | null }[]>('server_record_grounded_revision_v1', {
+            p_user_id: input.userId,
+            p_item: { itemId, responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: 'UNIT_ATTRIBUTION', subjectId: entry.threadId,
+              sessionId: input.sessionId, sourceCuId, promptVersion: provenance.promptVersion, references },
+            p_statement: null,
+            p_revision: { revisionId, kind: 'REATTRIBUTION', author: 'INTERPRETATION', reasonCode: 'EVIDENCE_OF_TOPIC', threadId: entry.threadId,
+              subjectCuId: entry.cuId, basisRevisionId: heads.get(entry.threadId) ?? null, evidenceItemId: itemId, sessionId: input.sessionId,
+              sourceCuId, ...provenance },
+          }));
+          if (answer?.outcome !== 'APPLIED') { refused.push(codeOf(answer?.reason_code ?? answer?.outcome, 'REVISION_NOT_APPLIED')); continue; }
+          heads.set(entry.threadId, revisionId);
+          applied += 1;
+        } catch {
+          refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+        }
+        continue;
+      }
+      const fresh = input.established.has(entry.threadId);
+      // A newly established topic's first name and relations are written by the frozen chain's name writer with the
+      // commit; the ledger records a NAME / RELATION only when an existing topic's understanding changes.
+      if (fresh && entry.kind !== 'GIST') continue;
+      const references = referencesOf(entry.evidenceRefs);
+      const sourceCuId = input.sourceCuIdOf(entry.threadId);
+      if (references.length === 0 || sourceCuId === null) { refused.push('KNOWLEDGE_WITHOUT_EVIDENCE'); continue; }
+      const body: Record<string, unknown> = entry.kind === 'NAME' ? { nameText: entry.text }
+        : entry.kind === 'RELATION' ? { relatedThreadId: entry.relatedThreadId, relation: entry.relation } : {};
+      try {
+        // ISR-01 Stage 2 corrective (9.4): the evidence item, the gist's statement and the revision are ONE grounded
+        // revision, written by ONE call in ONE transaction (0272). A refusal of any of the three leaves none of them:
+        // no item without its revision, no statement nothing points at.
+        const itemId = randomUUID();
+        const revisionId = randomUUID();
+        const answer = first(await this.serviceApi.rpc<{ outcome: string; reason_code: string | null }[]>('server_record_grounded_revision_v1', {
+          p_user_id: input.userId,
+          p_item: { itemId, responsibility: 'INTERPRETATION', itemClass: 'KNOWLEDGE', itemKind: `TOPIC_${entry.kind}`, subjectId: entry.threadId,
+            sessionId: input.sessionId, sourceCuId, promptVersion: provenance.promptVersion, references },
+          p_statement: entry.kind === 'GIST' ? entry.text : null,
+          p_revision: { revisionId, kind: entry.kind, author: 'INTERPRETATION', reasonCode: 'INTERPRETED', threadId: entry.threadId, ...body,
+            basisRevisionId: heads.get(entry.threadId) ?? null, evidenceItemId: itemId, sessionId: input.sessionId, sourceCuId, ...provenance },
+        }));
+        if (answer?.outcome !== 'APPLIED') { refused.push(codeOf(answer?.reason_code ?? answer?.outcome, 'REVISION_NOT_APPLIED')); continue; }
+        heads.set(entry.threadId, revisionId);
+        applied += 1;
+      } catch {
+        refused.push('KNOWLEDGE_WRITE_UNAVAILABLE');
+      }
+    }
+    return { applied, refused };
+  }
+
+  /** The units, of those given, that belong to no topic in the person's CURRENT understanding (0274). Fail-closed: none. */
+  private async unattributedUnits(userId: string, cuIds: readonly string[]): Promise<Set<string>> {
+    try {
+      const rows = await this.serviceApi.rpc<{ cu_id: string; thread_id: string | null }[]>('server_read_unit_attribution_v1', {
+        p_user_id: userId, p_unit_ids: [...new Set(cuIds)],
+      });
+      return new Set((Array.isArray(rows) ? rows : []).filter((row) => row.thread_id === null).map((row) => row.cu_id));
+    } catch {
+      return new Set();
+    }
+  }
+
+  /**
+   * A provider failure of an ACTIVE person's interpretation: recorded as failed and owed, and counted by the database's
+   * automatic-hold rule (0241: repeated failure puts the responsibility in HELD; a consent refusal never counts, 0260).
+   */
+  async recordFailure(input: { userId: string; sessionId: string; sourceTurnId: string; reasonCode: string }, cause?: unknown): Promise<void> {
+    if (!CODE.test(input.reasonCode)) return;
+    await this.gate.recordFailure(input.userId, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'INTERPRETATION', reasonCode: input.reasonCode,
+      subjectIds: [input.sourceTurnId], sessionId: input.sessionId }, cause).catch(() => undefined);
+  }
+
+  /**
+   * WP2.2: the deterministic trigger. Only a signal (or owed work) enqueues consolidation, for the affected scope only;
+   * the database merges a second trigger of an open scope and decides by the person's CONSOLIDATION mode (LEGACY: nothing).
+   * Never fails the analysis: work that cannot be enqueued is offered again by the backstop.
+   */
+  async enqueueConsolidation(userId: string, sessionId: string, triggers: readonly ConsolidationTrigger[]): Promise<void> {
+    for (const trigger of triggers) {
+      await this.serviceApi.rpc<unknown>('server_enqueue_consolidation_v1', {
+        p_user_id: userId, p_work: { scopeKind: trigger.scopeKind, scopeId: trigger.scopeId, sessionId, trigger: trigger.trigger, signals: [...trigger.signals] },
+      }).catch(() => undefined);
+    }
+    await this.serviceApi.rpc<unknown>('server_consolidation_backstop_v1', { p_user_id: userId, p_session_id: sessionId }).catch(() => undefined);    await this.enqueueClosedEpisodes(userId, sessionId);
+  }
+
+  /**
+   * WP2.2 (episode consolidation): every CLOSED episode of the conversation (0240: a call, or a run of messages ended by
+   * silence) is offered once for review - what the episode as a whole makes clear that its items alone did not. The
+   * database derives the episodes by its own rule, answers only under the person's CONSOLIDATION mode, and makes the
+   * offer idempotent (a closed episode already offered is not offered again; one that grew is). Never fails the analysis.
+   */
+  private async enqueueClosedEpisodes(userId: string, sessionId: string): Promise<void> {
+    try {
+      const rows = await this.serviceApi.rpc<{ first_turn_id: string | null; last_turn_id: string | null; is_open: boolean; user_turn_count: number }[]>(
+        'server_read_conversation_episodes_v1', { p_user_id: userId, p_session_id: sessionId });
+      for (const episode of Array.isArray(rows) ? rows : []) {
+        if (episode.is_open || episode.first_turn_id === null || episode.last_turn_id === null || !(episode.user_turn_count > 0)) continue;
+        await this.serviceApi.rpc<unknown>('server_enqueue_consolidation_v1', {
+          p_user_id: userId,
+          p_work: { scopeKind: 'EPISODE', scopeId: episode.first_turn_id, sessionId, trigger: 'EPISODE_BOUNDARY', signals: [],
+            firstTurnId: episode.first_turn_id, lastTurnId: episode.last_turn_id },
+        }).catch(() => undefined);
+      }
+    } catch {
+      // No episodes answered (LEGACY / HELD / not permitted / unavailable): nothing is offered.
+    }
+  }
+}
+
+function provenanceOf(item: InterpretedItem): Pick<CognitiveDecision, 'promptVersion' | 'model' | 'reasoningEffort' | 'durationMs'> {
+  const effort = item.binding.reasoningEffort as CognitiveDecision['reasoningEffort'];
+  return { promptVersion: item.binding.promptVersion, model: item.binding.providerModel, reasoningEffort: effort, durationMs: item.durationMs };
+}
+
+/**
+ * The references of an evidence item: the whole unit (the support is its meaning), with its owner. CONFIRMED needs a
+ * route and the earlier reference it confirms (0238); an interpretation names neither, so the person's own words are
+ * recorded as what they are at that unit - STATED - and nothing is promoted (CA-06 "reuse does not promote").
+ */
+function referencesOf(refs: readonly ValidatedEvidenceRef[]): { cuId: string; owner: EvidenceOwner }[] {
+  const seen = new Set<string>();
+  const out: { cuId: string; owner: EvidenceOwner }[] = [];
+  for (const ref of refs) {
+    if (seen.has(ref.cuId)) continue;
+    seen.add(ref.cuId);
+    out.push({ cuId: ref.cuId, owner: ref.owner === 'CONFIRMED' ? 'STATED' : ref.owner });
+  }
+  return out;
+}
+
+function first<T>(rows: T[] | T | null | undefined): T | undefined {
+  return Array.isArray(rows) ? rows[0] : rows ?? undefined;
+}
+
+function codeOf(value: unknown, fallback: string): string {
+  return typeof value === 'string' && CODE.test(value) ? value : fallback;
+}

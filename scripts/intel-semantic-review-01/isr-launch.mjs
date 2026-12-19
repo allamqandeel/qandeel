@@ -15,6 +15,19 @@
 //    OUTSIDE the repository and is never reset by this launcher.
 // 3. Each run gets a FRESH database cloned from the migrated template (isr-db.mjs) and its own output directory, outside the
 //    repository: E:\QANDEEL_REPORTS\INTEL-SEMANTIC-REVIEW-01\runs\<mode>\<stamp>-<case id>\.
+// 5. --stage2=active (ISR-01 ARC 1 Stage 2): the SAME replay with the person set ACTIVE for INTERPRETATION + CONSOLIDATION +
+//    RECONCILIATION and the application's consolidation worker ON (isr-replay.ts, ISR_STAGE2). Without it the person is
+//    LEGACY, exactly as baseline B-0 ran. --fixtures=<abs module> (with --simulated ONLY) replaces stand-in answers with
+//    controlled ones; a paid run refuses it.
+// 6. --profile=topic-only (with --stage2=active): the low-cost TOPIC-ONLY evaluation profile (isr-profile.cjs). It never
+//    substitutes for an integrated run; every artefact is stamped. Default: integrated.
+// 7. --episode-close=silence (with --stage2=active): after each conversation the runner waits the REAL episode silence and
+//    then the PRODUCT's own offer of the closed episode (D-4: the consolidation worker's scan; the runner calls nothing of
+//    the application and writes nothing), so episode consolidation is exercised by the product's trigger. --episode-silence-ms=<60000..>
+//    sets the application's own tunable on the disposable database (absent: its configured value, 300 000 ms, is waited).
+// 8. THE PREFLIGHT RULE. --paid refuses unless --preflight=<abs record> names a PASSING isr-preflight.mjs record whose
+//    command, head and options are this launch's (isr-profile.cjs admitPaidLaunch / admitPaid), BEFORE the key is read.
+//    Every argument is read strictly: an unreadable, unknown or repeated option is refused.
 // 4. --ceiling-usd bounds this run beneath the cap (the runner refuses further requests once reached; production meets that as
 //    a provider failure, recorded as such).
 import { spawnSync } from 'node:child_process';
@@ -23,6 +36,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } fr
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import profileLib from './isr-profile.cjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
@@ -33,13 +47,21 @@ const KEY_FILE = join(homedir(), '.qandeel', 'openai-api-key.txt');
 const log = (line) => console.log(`[isr-01 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const args = process.argv.slice(2);
-const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const JUDGE = args.includes('--judge');
-const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.includes(m));
-if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x>');
-const mode = modes[0].slice(2);
-for (const a of args) if (!['--guard-test', '--simulated', '--paid', '--judge'].includes(a) && !/^--(?:case|ceiling-usd|confirm-cap-usd|state-dir|template|out-root|lane-cap-usd|score|cases|judge-out|db-port)=/u.test(a)) refuse(`unknown argument ${a}`);
+// STRICT: every argument is --flag or --name=value with a known name, once. Nothing is ever kept as a stray key.
+const FLAGS = ['guard-test', 'simulated', 'paid', 'judge'];
+const VALUED = ['case', 'ceiling-usd', 'confirm-cap-usd', 'state-dir', 'template', 'out-root', 'lane-cap-usd', 'score', 'cases', 'judge-out', 'db-port', 'stage2', 'fixtures', 'drain',
+  'profile', 'episode-close', 'episode-silence-ms', 'preflight'];
+const read = profileLib.readOptions(process.argv.slice(2), [...FLAGS, ...VALUED]);
+if (read.error) refuse(read.error);
+for (const [k, v] of Object.entries(read.args)) {
+  if (FLAGS.includes(k) && v !== true) refuse(`--${k} takes no value`);
+  if (VALUED.includes(k) && (v === true || v === '')) refuse(`--${k}=<value> needs a value`);
+}
+const opt = (name) => (typeof read.args[name] === 'string' ? read.args[name] : undefined);
+const JUDGE = read.args.judge === true;
+const modes = ['guard-test', 'simulated', 'paid'].filter((m) => read.args[m] === true);
+if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x> --preflight=<abs record>');
+const mode = modes[0];
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
@@ -68,6 +90,22 @@ if (mode === 'guard-test') {
   process.exit(failed ? 1 : 0);
 }
 
+const stage2 = opt('stage2');
+if (stage2 !== undefined && (stage2 !== 'active' || JUDGE)) refuse('--stage2=active is the only Stage 2 option, and it is not a judge option');
+const fixtures = opt('fixtures');
+if (fixtures !== undefined && (mode !== 'simulated' || !isAbsolute(fixtures) || !existsSync(fixtures))) refuse('--fixtures=<absolute module> is for --simulated only');
+// ISR-01 Stage 2: --drain=consolidation boots the application (its consolidation worker ON) over a COPY of a database a
+// call harness left, replays nothing new and waits until the worker has taken every work row. Free runs only.
+const drain = opt('drain');
+if (drain !== undefined && (drain !== 'consolidation' || mode !== 'simulated' || stage2 !== 'active')) refuse('--drain=consolidation needs --simulated --stage2=active');
+const profile = opt('profile') ?? 'integrated';
+if (!profileLib.profileNames.includes(profile)) refuse(`--profile is one of ${profileLib.profileNames.join(' | ')}`);
+if (profile === 'topic-only' && (stage2 !== 'active' || JUDGE || drain !== undefined)) refuse('--profile=topic-only needs --stage2=active (and is neither a judge nor a drain option)');
+const episodeClose = opt('episode-close');
+if (episodeClose !== undefined && (episodeClose !== 'silence' || stage2 !== 'active' || JUDGE || drain !== undefined)) refuse('--episode-close=silence needs --stage2=active');
+const episodeSilenceMs = opt('episode-silence-ms');
+if (episodeSilenceMs !== undefined && (episodeClose === undefined || !/^\d{5,8}$/u.test(episodeSilenceMs) || Number(episodeSilenceMs) < 60000 || Number(episodeSilenceMs) > 86400000)) refuse('--episode-silence-ms=<60000..86400000> needs --episode-close=silence');
+if (opt('preflight') !== undefined && mode !== 'paid') refuse('--preflight=<record> is for --paid only');
 const casePath = JUDGE ? (opt('score') ?? '') : opt('case');
 if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse(JUDGE ? '--score=<absolute isr-score output>' : '--case=<absolute path of an ISR01_CASE_V1 file> is required');
 const theCase = JUDGE ? { schema: 'ISR01_CASE_V1', id: 'judge' } : JSON.parse(readFileSync(casePath, 'utf8'));
@@ -88,16 +126,42 @@ const paidStates = () => {
   return found.map((q) => ({ q, s: JSON.parse(readFileSync(q, 'utf8')) })).filter((x) => x.s.mode === 'paid');
 };
 if (laneCap !== undefined) {
-  if (mode !== 'paid' || !opt('state-dir') || !/^\d{1,2}\.\d{1,4}$/u.test(laneCap) || !(Number(laneCap) > 0)) refuse('--lane-cap-usd=<USD> needs --paid and its own --state-dir');
+  // A lane cap needs its own state. In simulated mode (the preflight) it arms the SAME guard with the SAME cap on a
+  // SIMULATED state outside spend\lanes; more decimals are read there so a deliberately tiny cap can prove the refusal.
+  if (!opt('state-dir') || !(mode === 'paid' ? /^\d{1,2}\.\d{1,4}$/u : /^\d{1,2}\.\d{1,8}$/u).test(laneCap) || !(Number(laneCap) > 0)) refuse('--lane-cap-usd=<USD> needs its own --state-dir');
+  if (mode !== 'paid' && resolve(opt('state-dir')).toLowerCase().startsWith(join(SPEND_ROOT, 'lanes').toLowerCase())) refuse('a simulated lane cap keeps its state outside spend\\lanes');
   // Another OPEN lane counts at its whole cap (it may still spend it); a closed lane and the main state at what they settled.
   const others = paidStates().filter((x) => x.q !== spendState).reduce((a, x) => a + (x.q.includes(`${join('spend', 'lanes')}`) && !x.s.closed ? Number(x.s.capUsd) : Number(x.s.settledUsd ?? 0)), 0);
-  if (others + Number(laneCap) > CAP_USD + 1e-9) refuse(`the lane cap USD ${laneCap} + USD ${others.toFixed(6)} settled elsewhere would exceed the task cap of USD ${CAP_USD}`);
+  if (mode === 'paid' && others + Number(laneCap) > CAP_USD + 1e-9) refuse(`the lane cap USD ${laneCap} + USD ${others.toFixed(6)} settled elsewhere would exceed the task cap of USD ${CAP_USD}`);
   log(`lane: cap USD ${laneCap}; settled in the other paid states USD ${others.toFixed(6)}`);
 }
 let key = '';
 if (mode === 'simulated') { rmSync(spendState, { force: true }); key = 'sk-simulated'; }
 else {
   if (opt('confirm-cap-usd') !== CAP_USD.toFixed(2)) refuse(`--paid requires the explicit --confirm-cap-usd=${CAP_USD.toFixed(2)}`);
+  // THE PREFLIGHT RULE (Product Owner, 2026-12-18): nothing is sent unless a PASSING free preflight of THIS command exists.
+  // Checked here, before the key file is read, from the record's content - never from the fact that a path was given.
+  const recordPath = opt('preflight');
+  if (!recordPath || !isAbsolute(recordPath) || !existsSync(recordPath)) refuse('--paid requires --preflight=<absolute path of a passing isr-preflight.mjs record of this command>');
+  let record = null;
+  try { record = JSON.parse(readFileSync(recordPath, 'utf8')); } catch { refuse('the preflight record cannot be read'); }
+  const git = (a) => spawnSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).stdout.trim();
+  const headNow = git(['rev-parse', 'HEAD']);
+  const cleanNow = git(['status', '--porcelain', '--untracked-files=no', '--', 'apps', 'packages', 'database', 'scripts']) === '';
+  const admitted = JUDGE
+    ? (resolve(recordPath) === resolve(profileLib.preflightRecordPath(SPEND_ROOT, record?.command?.label ?? '', 'JUDGE'))
+      ? profileLib.admitPaid({ record, head: headNow, clean: cleanNow,
+        command: profileLib.normaliseJudgeCommand({ label: record?.command?.label, score: casePath, cases: opt('cases'), 'judge-out': opt('judge-out'), 'lane-cap-usd': laneCap }) })
+      : { ok: false, why: 'the judge preflight record is not the one kept beside the lanes' })
+    : (resolve(recordPath) === resolve(profileLib.preflightRecordPath(SPEND_ROOT, record?.command?.label ?? ''))
+      ? profileLib.admitPaidLaunch({ record, head: headNow, clean: cleanNow,
+        launch: { template: opt('template') ?? 'isr_tpl', dbPort: opt('db-port') ?? '55630', ceilingUsd: ceiling, laneCapUsd: laneCap ?? null, architecture: stage2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
+          profile, episodeClose: episodeClose ?? null, episodeSilenceMs: episodeSilenceMs === undefined ? null : Number(episodeSilenceMs), outRoot: opt('out-root') ?? join(REPORTS, 'runs', mode),
+          casePath, caseId: theCase.id, spendRoot: SPEND_ROOT, stateDir } })
+      : { ok: false, why: 'the preflight record is not the one kept beside the lanes' });
+  if (!admitted.ok) refuse(`PREFLIGHT: ${admitted.why}`);
+  log(`preflight ${String(record.commandHash).slice(0, 12)} of ${record.at} admits this launch`);
+  if (JUDGE && resolve(stateDir) !== resolve(join(SPEND_ROOT, 'lanes', `${record.command.label}-L1`))) refuse('PREFLIGHT: the judge spend state is not the lane of the preflighted label');
   if (existsSync(spendState)) {
     const state = JSON.parse(readFileSync(spendState, 'utf8'));
     if (state.schema !== 'ISR01_SPEND_STATE_V1' || state.mode !== 'paid' || (laneCap !== undefined ? state.capUsd !== Number(laneCap) : (state.capUsd !== CAP_USD && !PRIOR_CAPS.includes(state.capUsd)))) refuse('the paid spend state does not belong to this cap');
@@ -117,13 +181,15 @@ else {
   if (key.length < 20) refuse('the OpenAI key file is empty or too short');
 }
 if (JUDGE) {
-  if (mode !== 'paid' || laneCap === undefined) { key = ''; refuse('--judge runs paid, in a lane (--state-dir, --lane-cap-usd)'); }
+  // Paid in a lane; or --simulated (the judge's free preflight: the same judge under the same guard and cap, stand-in answers).
+  if (laneCap === undefined) { key = ''; refuse('--judge runs in a lane (--state-dir, --lane-cap-usd)'); }
   const judgeOut = opt('judge-out'); const judgeCases = opt('cases');
   if (!judgeOut || !isAbsolute(judgeOut) || !judgeCases) { key = ''; refuse('--judge-out=<abs> and --cases=<dirs> are required'); }
   const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: 'isr01-judge', CTKL_CAP_USD: laneCap,
-    ISR_JUDGE_SCORE: casePath, ISR_JUDGE_CASES: judgeCases, ISR_JUDGE_OUT: judgeOut };
+    ISR_JUDGE_SCORE: casePath, ISR_JUDGE_CASES: judgeCases, ISR_JUDGE_OUT: judgeOut, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}) };
   key = '';
-  const code = node([GUARD], [join(HERE, 'isr-judge.mjs')], env).status ?? 1;
+  mkdirSync(dirname(spendState), { recursive: true });
+  const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], [join(HERE, 'isr-judge.mjs')], env).status ?? 1;
   env.OPENAI_API_KEY = '';
   const state = JSON.parse(readFileSync(spendState, 'utf8'));
   log(`judge exited ${code}; lane settled USD ${state.settledUsd.toFixed(6)} of ${state.capUsd}`);
@@ -144,9 +210,11 @@ const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', d
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const sealed = /validation[\\/]holdout/iu.test(casePath);
-log(`${mode.toUpperCase()} replay; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
+log(`${mode.toUpperCase()} replay${stage2 ? ' [STAGE 2 ACTIVE]' : ' [LEGACY]'} [profile ${profile}]${episodeClose ? ' [episode close]' : ''}; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
 const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${dbPort}`,
-  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}) };
+  ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}),
+  ...(stage2 ? { ISR_STAGE2: stage2 } : {}), ...(fixtures ? { ISR_STAGE2_FIXTURES: fixtures } : {}), ...(drain ? { ISR_STAGE2_DRAIN: drain } : {}),
+  ISR_PROFILE: profile, ...(episodeClose ? { ISR_EPISODE_CLOSE: episodeClose } : {}), ...(episodeSilenceMs ? { ISR_EPISODE_SILENCE_MS: episodeSilenceMs } : {}) };
 key = '';
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];
 const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], driver, env).status ?? 1;

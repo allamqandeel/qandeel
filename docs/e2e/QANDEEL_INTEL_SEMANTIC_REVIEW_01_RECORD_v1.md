@@ -1,9 +1,11 @@
 # QANDEEL — INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review — Execution Record v1
 
 **Task:** `INTEL-SEMANTIC-REVIEW-01` (owner of `QAN-BL-INTEL-07`, CRITICAL, mandatory production-release blocker).
-**Status:** `ARC 1 STAGE 1 CLOSED / READY FOR PO MERGE DECISION (2026-12-17) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0270`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 only after the merge and an explicit authorization). No production release.
-**Branch:** `intel/intel-semantic-review-01-arc1` (from `153d906f`, which carries the four local RECOVERY-01 closure
-documentation commits; `main` = `87219b70`). No pull request yet.
+**Status:** `ARC 1 STAGE 2 IN INTEGRATION (2026-12-18; §2i; local engineering completion conditionally accepted; one Draft PR and one integration CI cycle; G3 readiness assessed, G3 NOT ready to be judged: shadow and development-set evidence at the candidate head owed; no merge, no activation) — ARC 1 STAGE 2 FOCUSED RE-EVALUATION COMPLETED (2026-12-18; §2h; ad-067 3 of 3 topics, attribution 13 of 13, no duplicate; ld-01 discovery 4 of 4, attribution 100 %, 3 duplicate pairs diagnosed as decision variability; USD 0.1463 this round, cumulative 21.5673 of 30; semantic acceptance and Stage 2 closure pending with the Product Owner; not pushed) — ARC 1 STAGE 2 BLOCKING DEFECT CORRECTED LOCALLY (2026-12-18; §2h; a consolidation-established topic bound later in its own conversation no longer blocks analysis; ld-01 duplication diagnosed as decision variability; runner deadline and order fixed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 FOCUSED COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2g; consolidation establishes a discovered topic without hindsight, automatic episode consolidation, capture and inline recovery, relevance-bounded earlier context; migration 0278; D-2 / D-3 / D-4 delivered, D-5 backfill verified present, D-7 preserved; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 SEMANTIC COMPLETION IMPLEMENTED LOCALLY (2026-12-18; §2f; P-1 … P-6, migration 0277, USD 0.00; free proofs only, effect unproven until a paid re-evaluation; D-3 / D-4 / D-5 / D-7 owed; Stage 2 NOT closed; not pushed) — ARC 1 STAGE 2 TARGETED RE-EVALUATION COMPLETED (2026-12-18; §2e; integrated discovery 9 of 10, one duplicate, longitudinal 3 of 4; semantic acceptance pending with the Product Owner) — TARGETED SEMANTIC CORRECTION DONE LOCALLY (2026-12-18; §2d; USD 0.00; discovery correction unproven until a paid re-evaluation; not pushed) — CORRECTIVE COMPLETION DONE LOCALLY, STEP A REPORTED (2026-12-18; §2c; not semantically accepted, not pushed) — implemented locally and inert (2026-12-17; §2b) — ARC 1 STAGE 1 CLOSED / MERGED via PR #435 as f312ceb6 (2026-12-17, the Product Owner's «ادمج» on head d7526988, with documented exceptions: H4, iOS, INTEL-27 deferred on its diagnosis) — G2 ACCEPTED by the Product Owner (conditionally at `030cd40d` on 2026-12-15, finally on 2026-12-17 with the device round CLOSED and its results ACCEPTED, USD 0.5686 of the 2.00 allowance; cumulative USD 19.1224 of 30.00); AI-01 texts APPROVED and installed by `0269` with enforcement OFF; Baseline B-0 (development) fixed`. The next free migration is `0278`. Consent text `COGNITIVE_ANALYSIS_V1` approved and saved, NOT installed. PRODUCTION ACTIVATION NOT AUTHORIZED. Stage 2, ARC 2 and ARC 3 are not authorized (Stage 2 not started; it waits for the Product Owner's explicit direction). No production release.
+**Branch:** `intel/intel-semantic-review-01-arc1` (local, preserved, with the isr-local history). It was carried to `main`
+by PR #435 (branch `intel/isr-01-arc1-stage1`, squash-merged as `f312ceb6` on `87219b70`; tree identical to head
+`d7526988`). This post-merge record is local on `docs/isr01-stage1-post-merge-closure`. By the Product Owner's order it
+has no separate pull request and no CI run; it lands with the next suitable change.
 
 ## 1. Authority
 
@@ -122,6 +124,541 @@ evidence as 0208's baseline is - the re-pointing PR should add a revision high-w
 edit of `provision_session_semantic_clock_v1`); (4) a `SPLIT` revision records the relation only: creating the split
 Thread with its Home at the revision's instant (item 4) is WP3.x.
 
+## 2b. Stage 2 — Topic Intelligence: what is implemented (2026-12-17)
+
+**Stage:** `ARC 1 STAGE 2 — IMPLEMENTED LOCALLY, INERT / READY FOR PO G3 REVIEW` on `intel/isr-01-arc1-stage2` (local,
+**not pushed, no PR**). The Product Owner's "Stage 2: Topic Intelligence — Authorized Implementation Directive"
+(2026-12-17). **Implementation completion is not semantic acceptance and not production readiness:** no paid request was
+authorized, so the interpretation has never answered a real provider request and nothing is scored against B-0. Every
+person stays `LEGACY`; `ACTIVE` needs a separate authorization. `QAN-BL-INTEL-26` remains an activation blocker.
+
+| WP | Change | Proof (local) |
+|---|---|---|
+| WP2.1 Unified interpretation | `apps/api/src/interpretation/`: ONE `INTERPRETATION` request per analysed item replaces the three separate requests (focus resolution, thread continuity, thread establishment). It reads the current words, the conversation so far, open strands, the live call's provisional hints (bounded by the call turn, no hindsight), the person's historical topics with names and gists, and hybrid retrieval, which proposes candidates only. Its validated answer is handed to the frozen validators, reducers and the one atomic commit through the three existing provider interfaces. Modes: `LEGACY` unchanged; `SHADOW` = legacy writes, then a detached interpretation records one content-free comparison; `ACTIVE` = the interpretation writes through `0270`'s wrappers. Migration `0270`: the interpretation writer (admitted past `0252`'s legacy stop only for an `ACTIVE` person), evidence statements, the topics reader, unsettled-analysis reader. No model call is added in front of the reply. | `verify-migration-0270` 23/23; interpretation and service specs (see below) |
+| WP2.2 Consolidation | Value-triggered, affected scope only: a topic (signals from the interpretation, or a backstop policy `0271` holds as configuration), an item owed, or a closed episode (`0240`), each offered once. A worker (`ConsolidationWorker`, off unless `ISR_CONSOLIDATION_WORKER=on`) claims the work, reads only its scope, and writes NAME / GIST / RELATION / re-attribution revisions resting on evidence. Migration `0271`. | `verify-migration-0271` 25/25; worker, validator, repository specs |
+| WP2.3 Live and durable reconciliation | `0271`: when a call half settles and the live understanding differs from the durable one, an `ACTIVE` person gets a reconciliation item; the decision is one of durable stands / live adopted / both refined / still open, refused as stale when newer knowledge exists, never rewriting an earlier instant. `LEGACY` behaviour of the edited settlement is identical (proven against the pre-edit body in one transaction). | `verify-migration-0271` (R scenarios) |
+| WP2.4 Semantic grounding | Arabic normalization and whole-unit span location; every name, gist and relation is a self-contained statement resting on cited units with an owner; QANDEEL's words and silence never confirm; negation and uncertainty keep a proposal from becoming a stated fact; a proposal is refused alone, not the whole answer. | `arabic-span-locator`, `interpretation-validator` specs |
+| WP2.5 Outcomes and owed work | Every analysed item ends in one recorded outcome: knowledge changed / understood nothing new / partly understood / not yet clear / failed owed. Failed work is owed, retried a bounded number of times (three), then held for the operator; nothing retries without end. | `interpretation-outcome` spec; `0270` unsettled-analysis, `0271` settle scenarios |
+
+**Replaced responsibilities.** Under `ACTIVE`: Focus Resolution, Thread Continuity and Thread Establishment (three
+provider requests) become one interpretation; the legacy code stays as the `LEGACY` path until activation is complete.
+
+**Closed in the same round.** The `0270` wrappers checked `ACTIVE` before the person's lock; `0271` makes both fences
+refuse an interpretation-marked write when the mode is no longer `ACTIVE` (two-connection proof).
+
+**Known limits** are admitted as `QAN-BL-INTEL-29` (nine points, an activation blocker): no semantic evidence, stored
+provenance, hearing doubt at interpretation time, segmentation still a separate request, "moved to no topic" not
+expressible, an orphan statement, the partial staleness rule, Replay after a reconciliation, and what was not exercised.
+
+**Verification (one local pass, 2026-12-17).** API type-check clean. API jest: all 471 suites pass (the touched modules 118 suites, of which two failed on the first run - a broken test title and a source census owed a declared re-anchor - and pass after the fix, 80 of 80; the other 353 suites 7,655 passed, 1 skipped). Contract suite `tests/*.test.mjs` 1,979 of 1,979. `test:database` 1,358 of 1,358 (hazard contract 33 of 33, no exemption added). Closure governance contract 25 of 25. Real-PostgreSQL verifiers on fresh clones of a template built from all 271 migrations (pgvector): `0270` 23/23, `0271` 25/25, `0266` 10/10, and every verifier whose function or census `0270` / `0271` edits (`0150`, `0171`, `0174` – `0176`, `0181`, `0182`, `0194` – `0196`, `0204`, `0207`, `0222`, `0226`, `0231`, `0236` – `0238`, `0241`, `0242`, `0245`, `0247`, `0252`, `0253`, `0258`, `0268`). **Not run and not counted as passed:** `verify-migration-0259` (`QAN-BL-INTEL-27`), the other verifiers on the final text, mobile tests, any device, any CI run, any paid or end-to-end provider run.
+
+**Spend.** USD 0.00 in Stage 2. Cumulative USD 19.1224 of 30.00; USD 10.8776 unspent and not authorized for use. The
+holdout was not opened. No device was used. Nothing pushed; no CI run.
+
+## 2c. Stage 2 — corrective completion and Step A (2026-12-18)
+
+The Product Owner's "Corrective Completion & Controlled Validation" (2026-12-18). Commits `daba124f` and its two successors on
+`intel/isr-01-arc1-stage2`, local, **not pushed**. Migrations `0272` (Stage 2 corrective) and `0273` (owner-table
+bar, `QAN-BL-INTEL-26`); **the next free migration is `0274`**. Everyone stays `LEGACY`.
+
+**Corrections.** Listed with their proofs under `QAN-BL-INTEL-29`, `-26` and `-27` in the backlog.
+
+**Free verification (targeted, once).** `verify-migration-0272` 18/18 and 5/5 controls; `0273` 7/7; `0259` 35/35 in
+5 min 47 s; 59 affected verifiers pass (after the declared `0245` re-anchor for the WP2.2 episode consumer); contract
+and database suites 3,337 of 3,337; API type-check clean; touched jest suites 82 suites, 1,645 tests; the end-to-end
+`ACTIVE` path 43 of 43 (34 path checks, 9 reconciliation checks). **Not tested:** `verify-migration-0133` (needs
+`psql`), mobile, any device, any CI run.
+
+**Step A (paid, development cases only; holdout unopened).** Five AD cases (`ad-014`, `-018`, `-067`, `-060`,
+`-043`). The longitudinal case was **not run**: the first lane ran `LEGACY` by an operator-tool defect (the batch
+runner could not read `--stage2`; fixed and now refused loudly), which consumed USD 0.6906 of the cap.
+
+| Measure, five cases | B-0 | `LEGACY`, same day and database | `ACTIVE` |
+|---|---:|---:|---:|
+| Reference topics found (of 10) | 8 | 8 | 7 |
+| Topics created | 12 | 9 | 7 |
+| False topics | 0 | 0 | 0 |
+| Duplicates | 4 | 1 | 0 |
+| Return in other words | 0 of 2 | 0 of 2 | 2 of 2 |
+| Attribution | 25 of 43 | 33 of 49 | 32 of 48 |
+| Names, rubric judge | — | — | 7 of 7 |
+| Same-conversation knowledge, judge | — | — | 12 of 13 |
+| Reply p50 / p95 | 2.04 / 9.06 s | 2.35 / 4.75 s | 2.23 / 4.15 s |
+| Cost | USD 0.474 | USD 0.691 | USD 0.701 |
+
+`ACTIVE` cost by responsibility (39 turns): interpretation 39 requests, USD 0.0324, p50 7.5 s / p95 18.1 s (after the
+reply); consolidation 37 requests, USD 0.0074; segmentation 78 requests, USD 0.0089; reply USD 0.0189; the rest (USD
+0.634, 90 %) is the present personal-understanding capture and Reading path, unchanged by Stage 2. The three legacy
+judges cost USD 0.188 on the same cases. One case reached its per-case ceiling and lost one turn.
+
+**Reading of it.** Better: no duplicates, both returns recognised. Not better: discovery (one case finds 1 of 3
+subjects, another 2 of 3) and attribution. Five cases are a small sample; none of this is acceptance evidence.
+
+**Spend.** Step A USD 1.4011 of the 1.50 cap (0.6906 + 0.7014 + judge 0.0091). Cumulative USD 20.5235 of 30.00; USD
+9.4765 unspent and not authorized. Paid execution stopped.
+
+## 2d. Stage 2 — targeted semantic correction (2026-12-18)
+
+The Product Owner's "Targeted Semantic Correction" (2026-12-18): Stage 2 is **not semantically accepted**; free local
+investigation and correction only. **USD 0.00 spent in this round** (no provider request). Local on
+`intel/isr-01-arc1-stage2`, **not pushed**. Migrations `0274`, `0275`, `0276`; **the next free migration is `0277`**.
+Everyone stays `LEGACY`.
+
+**Root cause of the discovery failures (`ad-014`, `ad-067`), traced on the stored Step A runs.** Both lose their
+subjects at the reading, not after it: segmentation was correct, nothing was rejected by the validator or held by the
+chain, and the commit wrote exactly what was read. Three general causes: a strand could not be recognised as several
+matters (a new subject was defined as "none of the strands"); an opening remark could start a strand that then
+absorbed what followed; the topic test was judged only where talk currently stood. Nothing downstream can recover
+such a loss: consolidation cannot establish a topic or divide a strand, and episode consolidation never ran in Step A.
+A second defect: units that spoke about a subject before it became a topic, including its cited evidence, were never
+placed in it - the reason attribution did not improve.
+
+**Corrections.**
+
+| Area | What changed | Proof (free) |
+|---|---|---|
+| Discovery | Interpretation instructions revision 2 (`isr-01-interpretation-v2`): one strand, topic or new subject is one matter; an opening remark is no subject; open strands are judged again on the whole conversation; sustained attention counts earlier units. General rules only. | The real chain establishes three topics from three matters in one turn when read as three (jest). **The effect on the model's reading is not proven: it needs a paid run.** |
+| Attribution | The earlier units a subject's evidence cites join its topic by a ledger re-attribution, in force from that instant, never earlier, and only for a unit that belongs to no topic. | `verify-migration-0274` 8/8; jest. |
+| Traceability | Every establishment the reading asked for that the chain was not offered, and every validator rejection, is recorded by a closed content-free code (diagnostics, not holds). | jest. |
+| `0274` | The interpretation's identity is the family of versions of its one prompt; a server-only read of a unit's current topic. | `verify-migration-0274` 8/8. |
+| Reconciliation (`0275`) | An open or stale item is offered again only on new evidence, exactly once per evidence, re-based, within a bound (default 3), to an explicit end (`UNRESOLVED` / `SUPERSEDED`, each with its record). No timer, no scan; `HELD`, a pause and `LEGACY` stop it. | `verify-migration-0275` 13/13. |
+| Hearing (`0275`) | Consolidation sees each unit's hearing doubt and refuses a name, gist, relation or re-attribution resting only on doubtfully heard units (`isr-01-consolidation-v2`). | `0275` H1; jest. |
+| Deletion (`0276`) | Deleting a conversation erases its measurement rows and bindings in the same run; a conversation under deletion accepts no new measurement; a one-time backfill erases what earlier deletions left. No aggregate table exists, so none is kept. | `verify-migration-0276` 8/8. |
+| Memory clarification | A numeric answer resolves against the list as asked; if that option was deleted the question is asked again. | 23 jest tests (10 fail without the fix). |
+
+**Outcome records (39 requests, "20 records").** A counting error in the Step A report: the stored decisions are
+grouped rows with a count; they sum to 39. No record is missing; nothing was corrected.
+
+**Temporal integrity.** The Stage 1 anchoring contract is unchanged (`0242` is not edited; `0275` C1 asserts it). A
+revision is never visible before its anchor (`0242` T1 / N2; `0274` A2), and a Replay bound before a revision keeps its
+digest (`0253` H1; `0272`). **One conflict is reported for a Product Owner decision, not changed:** a revision written
+after a conversation has closed is anchored at that conversation's last position, so a Replay opened afterwards shows
+it there, though it became known later (probe on a closed conversation: visible at the last position, not before).
+
+**Contract gaps declared (Phase C CA-02, FIX-01 step 4), not implemented:** establishment at consolidation, and
+evidence of one subject carried by more than one strand. Both need the machinery of the Stage 3 split.
+
+**Evaluation efficiency.** Kept: the three legacy judges cost USD 0.188 on the five cases; interpretation plus
+consolidation USD 0.040. Finding for Stage 4 and the AI COST & COMPUTE EFFICIENCY AUDIT: about 90 % of `ACTIVE`
+evaluation spend (USD 0.634 of 0.701) is the unchanged personal-understanding capture (72 requests, USD 0.6052) and
+Reading path (25 requests, USD 0.0286). A **topic-only profile** exists for cheap iteration (Reading formation held by
+its own mode; capture switched off by a harness composition, which production cannot be configured into); every
+artefact carries its limitations and it never substitutes for an integrated run. A **free preflight** is now mandatory:
+a paid batch, launch or judge is refused unless a simulated end-to-end run of the same command, at the same commit and
+template, proved the executed architecture, modes, provider roles, worker, spending guard and caps. It catches the Step
+A lane-1 failure (negative control).
+
+**Product gap found.** Nothing offers the last episode of a conversation to consolidation unless the person writes in
+it again (no trigger exists); the evaluation harness stands in for it with a real silence wait.
+
+**Free verification (targeted, once).** `verify-migration-0274` 8/8, `0275` 13/13, `0276` 8/8; the 39 earlier ISR verifiers (`0235`–`0273`) pass on one template carrying all 276 migrations, after declared re-anchors of the `0241` / `0242` censuses (two new mode readers, one new ledger reader) and of the migration-window pins (`0194`, `0195`, `0196`, `0207`, four contract tests); API type-check clean; interpretation, consolidation and Memory-control jest 17 suites / 407 tests, the establishment service 128; the end-to-end `ACTIVE` path 43 of 43 at level 275 (a stale item is now re-based, offered once and decided); preflight tests 13/13. **Known, not caused by this round:** `verify-migration-0130` fails on its 7-day grace assertion, identically on the previous template. **Not tested:** the full contract suite, `verify-migration-0133` (needs `psql`), mobile, any device, any CI run, any paid request.
+
+## 2e. Stage 2 targeted re-evaluation (2026-12-18; the Product Owner's "Stage 2 Targeted Re-evaluation")
+
+**Decisions recorded (none implemented in this round; no broad corrective round before the evaluation).** The work at
+`ada62053` is accepted for engineering review; semantic acceptance stays pending. D-1 / D-2 (cross-strand evidence and
+strand division; establishment at consolidation) remain BINDING contractual requirements, their scope to be set by this
+evaluation, never deferred or waived silently. D-3 APPROVED: knowledge acquired after a conversation closed must not
+appear inside that conversation's historical Replay. D-4 APPROVED: episode consolidation happens automatically at the
+episode boundary, without another message. D-5 APPROVED: measurement evidence lineage and governed erasure, preserving
+independently supported knowledge. D-6 APPROVED for development iteration only, never integrated acceptance. D-7
+APPROVED under the existing governed-erasure protections. All of D-1 … D-5 are owed work held in `QAN-BL-INTEL-29` /
+`QAN-BL-INTEL-26`.
+
+**Ledger reconciliation.** The guard's lane states sum to USD 19.9049; the reported cumulative was 20.5235. Of the USD
+0.6186 difference, 0.5686 is the G2 device round, spent under that round's own guard (`device-g2logsspend-guard.log`)
+and never inside a lane state. USD 0.0500 has no source that could be found; it entered with the figure 19.1224. The
+higher figure is retained. The two empty baseline lanes (`b0-ld-L1`, `b0-ld-L3`) sent nothing.
+
+**Paid re-evaluation (cap USD 1.50; each command admitted by its own free preflight, 16 of 16).**
+
+| Step | Result |
+|---|---|
+| 1. `ad-014`, `ad-067`, topic-only, `ACTIVE` (NOT an acceptance) | Discovery 6 of 6 topics (Step A: 3 of 6); false topics 0; duplicates 0; return 1 of 1; attribution 19 of 21 units (Step A: 9 of 23); reply p50 2.7 s, p95 4.7 s; USD 0.0478 |
+| 2. Five Step A cases, integrated, `ACTIVE` | **NOT COMPLETED - provider refusal.** `ad-018` complete: 2 of 2 topics, 9 of 9 units, return 1 of 1, duplicates 0, USD 0.0650 (Step A: 0.0937). From the third turn of `ad-014` every request was refused by the provider with HTTP 429 `insufficient_quota` (70 refusals); `ad-060`, `ad-067`, `ad-043` replayed no turn. No integrated conclusion can be drawn |
+| 3 – 4. `ld-01`, rubric judge | NOT RUN |
+
+**Spend.** The guard counts a refused request at its full reservation: the integrated lane is counted at USD 0.8366, of
+which about 0.068 was answered and 0.7686 is 70 refused requests the provider most probably did not charge. Counted
+under the cap: USD 0.8844 of 1.50. Cumulative (counted, conservative) USD 21.4079 of 30.00. The provider account's quota
+must be restored by its owner before any further paid request; whether refused requests count against the cap is the
+Product Owner's call. Holdout not opened; nothing pushed; no CI; everyone stays `LEGACY`.
+
+**Resumption and completion (same day; the Product Owner's quota decisions and the restored provider balance).** The guard
+now treats a provider quota refusal (HTTP 429 `insufficient_quota`) as refused, not spent: the attempt keeps its
+reservation (`refusedReservationUsd`), settles at zero, a stop file is written beside the lanes, the process exits and no
+lane sends anything while the file exists (proved free with a stand-in transport; commit `51f605f8`, scripts only). The
+70 refusals of the interrupted lane were reclassified on their own evidence (429, provider code
+`credit_balance_exhausted`, no usage, median 0.3 s); the original state file is kept beside it. The provider's billing
+page was not readable from here: the account owner can confirm it there. `ad-018` was reused (application code
+unchanged since its run); the four incomplete cases, `ld-01` and the judge were run, each behind its own preflight.
+
+| Measure | Step A `ACTIVE` (5 cases) | Now, integrated `ACTIVE` (5 cases) | `ld-01` now (legacy baseline) |
+|---|---|---|---|
+| Discovery | 7 of 10 topics | 9 of 10 (`ad-014` 3 of 3; `ad-067` 2 of 3) | 3 of 4 (4 of 4) |
+| False topics / duplicates | 0 / 0 | 0 / **1** (`ad-060`, the call case) | 0 / 0 (1 / 6; 11 topics created for 4) |
+| Attribution | 32 of 48 units | 45 of 50 | 25 of 34 (24 of 35) |
+| Topic return | 2 of 2 | 2 of 2 | 3 of 3 (1 of 3) |
+| Names (judge) | 100 % | 9 of 10 | 2 of 3 (56.9 %) |
+| Same-conversation knowledge (judge) | 92.3 % | 12 of 13 | 11 of 11 (100 %) |
+| Reply latency p50 / p95 | 2.2 s / 4.1 s | 2.2 s / 4.7 s | 2.5 s / 3.9 s |
+
+Episode consolidation ran at every conversation's close (harness offer); no reconciliation item arose. **Not closed by this
+evaluation:** one subject still missed in `ad-067` (found in the topic-only run: the result is not stable) and one in
+`ld-01`; the duplicate in `ad-060`; D-1 / D-2 therefore stay open and binding.
+
+**Latency and cost finding (corrects §2d's "about 90 % is Memory capture").** The interpretation request takes 8 – 17 s at
+the median per case and 3 of 43 hit its 20 s limit (two of them in `ad-060`). The Memory capture hits its 8 s limit on 26
+of 60 requests (Step A: 40 of 72). An aborted request is counted at its full reservation, because it may have been
+billed: of the USD 0.544 counted for the five cases, about 0.45 is aborted requests and about 0.09 answered ones. The
+capture's cost is therefore mostly timeouts, not answered work; the true provider charge lies between the two figures.
+
+**Final spend of this round.** USD 0.8975 of the 1.50 cap (topic-only 0.0478; interrupted lane 0.0680; four cases 0.4791;
+`ld-01` 0.2858; judge 0.0168), of which 0.6936 is aborted requests at reservation; USD 0.7686 of refused requests is
+recorded as reserved, not settled. Cumulative USD 21.4210 of 30.00. Holdout not opened; nothing pushed; no CI.
+
+## 2f. Stage 2 semantic completion (2026-12-18; the Product Owner's "Stage 2 Semantic Completion")
+
+**State: IMPLEMENTED LOCALLY, FREE PROOFS ONLY — EFFECT UNPROVEN UNTIL A PAID RE-EVALUATION — STAGE 2 NOT CLOSED.**
+USD 0.00; cumulative unchanged at USD 21.4210 of 30.00. Nothing pushed, no pull request, no CI, nobody activated
+(every person `LEGACY`), holdout not opened. One migration: `0277` (one read function). The next free migration is `0278`.
+
+The root-cause investigation was accepted and P-1 … P-6 were approved as one round. D-1 and D-2 are answered here in
+part (below, with their limit). D-3, D-4, D-5 and D-7 stay approved and **owed**; none is implemented by this round.
+
+### Controlled amendment (authorized by the directive, within its scope)
+
+Amends Phase C CA-02 and FIX-01 step 4, and resolves gaps (g) and (h) of `QAN-BL-INTEL-29` as far as stated.
+
+1. **Evidence sufficiency is a judgement of meaning, never a count of units.** A subject deserves to be a topic when
+   the person's own words show genuine independent attention and significance the person would recognise as a matter
+   of their own life. One sufficiently meaningful statement may justify a topic; any number of passing or incidental
+   remarks may not. TE-01 therefore reads: one unit in which the person themself raises or tells the matter as a
+   subject in its own right, by explicit selection **or** by a statement sufficient in that sense. TE-02 and TE-03 are
+   unchanged. The frozen establishment validator is unchanged: TE-01 was already "the person's unit alone, located in
+   its text"; what changed is what the reading may offer on that path. Nothing counts units.
+2. **Strands that are one matter are read together (D-1, within a conversation).** A subject the reading says is the
+   same matter as an open strand (`continues`), or whose opening unit the reading itself reads as an elaboration or a
+   correction of a unit on an open strand, attends that strand; the strand's earlier units of the person count with
+   it. Matters that are merely alike, or share a person or a place, are different matters and are not joined.
+3. **Continuity across conversations (D-1).** The reading is shown, beside the person's topics, what the person told
+   before that is not a topic: every still-open matter consolidation recognised (no age cutoff, no count) and the
+   Memories the existing unified retrieval finds for the item's words (its own relevance cut; hybrid words / meaning /
+   structure / time). It is context only: never evidence, never an identity the model sees. A matter raised before and
+   spoken of again has shown it is not passing.
+4. **Consolidation may recognise a matter outside every topic (D-2).** It records it as an ordinary evidence item
+   (`CONSOLIDATION` / `KNOWLEDGE` / `OPEN_MATTER`) with its statement, through the two existing writers (`0238`,
+   `0270`); every fence, bar, pause and erasure applies unchanged. It establishes nothing. The topic is established by
+   the existing establishment authority and writer, at the next unit the person says about the matter, in the same or
+   a later conversation; the matter's earlier units are then attributed to the topic from that instant on (the `0274`
+   rule: only units that belong to no topic, never earlier).
+
+**Stated limit of 4 (not worked around).** A matter the person never mentions again does not become a topic. The
+frozen writer creates a Thread only at a unit being committed, and establishing at an earlier unit after the fact
+would change what historical Replay shows for that conversation (D-3). Lifting the limit needs the Product Owner's
+decision on D-3 together with an establishment at the consolidation instant; it is not Stage 2 work as authorized.
+
+### What changed
+
+| Item | Change | Where |
+|---|---|---|
+| P-1 | Memory capture limit 8 s → 15 s. A timeout in a run that is itself the recovery of that effect ends the execution durably after two requests (was four identical requests); other failures keep the full recovery. The quarantined execution stays recorded and is reopened by the existing audited re-drive (before, an execution that ended at the fourth attempt could not be reopened at all). | `personal-understanding-capture-provider.config.ts`, `post-response-intelligence-dispatcher.service.ts` |
+| P-2 | Interpretation limit 20 s → 30 s (one re-ask stays). | `interpretation-provider.config.ts` |
+| P-3 | `continues` on a subject; the focus view plans such units onto the continued strand; TE-02 counts the strand's own earlier units. | `interpretation.types.ts`, `interpretation-validator.ts`, `interpretation-judges.ts`, instructions revision 3 |
+| P-4 | `earlier` context: open matters and retrieval-found Memories, read by `server_read_interpretation_earlier_v1` (service role only, `ACTIVE` only, consent, bar and deletion respected). Units of an earlier conversation's matter are attributed when its subject becomes a topic. | `0277`, `interpretation-runtime.ts`, `interpretation-request-builder.ts`, `interpretation-shadow.ts` |
+| P-5 | Consolidation returns `openMatters`; validated (the person's own, clearly heard, no unit of a topic, one matter per unit); written by the existing writers with a stable item identity per matter. Consolidation instructions revision 3. | `consolidation/*` |
+| P-6 | The evaluation replay delivers a call turn that carries the recogniser's own word confidences through the product's heard-speech entry (voice message), so the product's own hearing map and doubt rule apply. No threshold, case id or word list in the harness; a turn without usable confidences goes as written and says why. | `scripts/intel-semantic-review-01/isr-replay.ts`, `isr-score.mjs`, `isr-excerpt.mjs` |
+
+Instruction identities: `isr-01-interpretation-v3`, `isr-01-consolidation-v3`.
+
+### Findings to keep in view
+
+- **P-1, not automatic.** After the second timeout the capture is quarantined, visibly and durably; nothing re-drives
+  it without the operator's audited command. That turn's deterministic Memory write has already happened; the
+  capture's own facts are not re-offered by a later turn. No sweeper was added (it would be a new mechanism).
+- **P-1, queue invariant re-stated.** One execution's provider limits now sum to 35 s, above the 30 s reclaim idle
+  time. The proof now rests on the 10 s heartbeat (twice the heartbeat is below the idle time) and the `0224` attempt
+  fence, which is what actually protects a live owner.
+- **P-2, reply responsiveness.** In the default deployment the interpretation runs after the reply is committed and
+  off the request (the analysis worker), so the reply is not delayed. Leases fit: item and permit leases are 120 s
+  with renewal every 30 s. Exposure, unchanged in kind and larger in size: when the hand-off does not land the written
+  exchange is analysed inside the request, and that path has no foreground deadline around the interpretation (worst
+  case 60 s with a re-ask, was 40 s). Not changed in this round.
+- **P-2, live map.** No documented bound names the interpretation itself; A1-L3 measures display after the revision
+  exists. A slow item holds a session's serial order up to 10 s longer per request.
+- **P-6, not the live-call path.** Call turns travel as voice messages (reply guidance and band are a voice
+  message's). Word timings are synthesised from text length; they affect only the note-level band, not per-unit doubt.
+  Runs of call cases before and after this change are not like-for-like. Simulated proof on `ad-060`: 8 of 8 call
+  turns carry confidence, 8 hearing maps, 2 units doubtful (the two turns holding a word below the product's threshold),
+  both shown as doubtful to the interpretation; a text-only case and a `LEGACY` run are unchanged.
+- **Duplicate from a mis-heard name (`ad-060`).** Addressed only as far as P-6 (the doubt now reaches the reading) and
+  one sentence in the instructions (a doubtfully heard name is not by itself a new subject). Merging two existing
+  topics is Stage 3 and was not built.
+
+### Verification (free, one consolidated checkpoint)
+
+All free, on the local PostgreSQL 17 (template `isr_tpl_s3y` = `isr_tpl_s3x` + `0277`), each run once on the final code.
+
+| Check | Result |
+|---|---|
+| `verify-migration-0277` (catalogue, open matter by the existing writers, no cutoff, no longer open, deletion, other person, Memory ids, modes and pause, one negative control, request validation) | 8 of 8 |
+| Earlier verifiers the migration can touch: `0194` (98 assertions), `0195` 16/16, `0196` 33/33, `0207` 13/13, `0241` 23/23 (declared re-anchor: the new reader joins the list of functions that read a mode), `0242` 20/20, `0274` 8/8, `0276` 8/8 | pass |
+| Type-check (`tsconfig.isr-local.json`) | clean |
+| Targeted jest (interpretation, consolidation, personal understanding, post-response intelligence, thread establishment, live focus, conversational focus, call analysis) | 68 suites, 1 625 tests, all pass |
+| Contract tests pinning the migration list (`s8b-05-live-call`, `w3-mega-s-personal-controls-settings`) | 27 of 27 |
+| Free end-to-end Stage 2 active path (real application, `ACTIVE` / `LEGACY` / failure / consolidation failure / call / reconciliation) | 43 of 43 |
+| Contract tests that read any file this round changed (102 files, 1 397 tests) | 1 386 passed on the first run; the 11 failures were one census (`thread-establishment-evaluator`: `0277` reads the focus-to-Thread bindings, now a declared re-anchor) and the ten forward-safety mirror tests that replay it; after the re-anchor: census file 24 of 24 (with `canonical-home-placement-engine`), forward-safety 35 of 35 |
+| Evaluation preflight tests | 13 of 13 |
+| P-1 negative proof (the new line disabled in place: the two "times out again" cases fail; restored) | as expected |
+| P-6 simulated replay (`ad-060`, a text-only case, a `LEGACY` run) | as stated above |
+
+Not run: the full API suite and the full verifier set (by direction: targeted tests only). Not exercised end to end
+with a real provider: any of P-3, P-4, P-5 (no paid request was authorized) — the new reading rules are proven by
+unit tests over the real validator, judges and frozen chain, and by the database verifier; whether the model uses
+them well is what the paid re-evaluation measures. The active-path fixtures carry no open matter, so the
+consolidation → open matter → next reading path is proven in its parts (worker and validator tests; `0277` O1 with the
+application's own payload), not as one simulated run.
+
+### Owed, unchanged
+
+D-3 (knowledge acquired after a conversation closed must not appear inside its historical Replay), D-4 (episode
+consolidation at the episode boundary without another message; the harness still stands in for it), D-5 (measurement
+evidence lineage and governed erasure), D-7. `QAN-BL-INTEL-29` points still open stay open. No Stage 2 closure is
+claimed.
+
+### Readiness for a paid re-evaluation
+
+Ready after one commit and a fresh free preflight of the exact command (head and clean-tree binding). Template
+`isr_tpl_s3y` (277 migrations). Remaining authorized budget: USD 0.6025 of the 1.50 evaluation cap, USD 8.5790 of the
+30.00 cumulative cap. Call cases should be compared only with runs made after P-6.
+
+## 2g. Stage 2 focused completion (2026-12-18; the Product Owner's "Stage 2 Focused Completion")
+
+**Authority.** The Product Owner's directive "Stage 2 Focused Completion": the work at `85c57612` accepted for engineering
+review, not semantic acceptance; five narrowly scoped deficiencies to address before a paid re-evaluation inside the
+remaining USD 0.6025; no Step B, holdout, push, CI, merge, activation or Stage 3. Everyone stays `LEGACY`.
+
+### What changed (migration `0278`; next free `0279`)
+
+| Item | What | Where |
+|---|---|---|
+| 1 · P-5 / D-2 / D-3 | **Consolidation establishes a discovered topic without another mention.** A matter the consolidation judges a topic (`establish`, a name; prompt `isr-01-consolidation-v4`) is created by `server_establish_consolidated_topic_v1` through the canonical identity and the one placement engine of 0068, in the **origin-detached** state 0256 made lawful: no founding conversation, no establishment event, a Home, an identity dossier from the person's own references (0070 requires one of every topic), and its name, gist and attributions as **unanchored** ledger revisions. So the current understanding evolves after the conversation closed, and no position that conversation had reached shows the topic (D-3). Consolidation's own revisions are unanchored for the same reason. All-or-none; a refusal leaves the matter open. Governed erasure judges such a topic by the conversations its units belong to. | `0278` §1–2; `consolidation.worker.ts`, `consolidation.repository.ts`, `consolidation-validator.ts`, `brain-consolidation.provider.ts` |
+| 2 · P-1 | A capture timeout is an ordinary interruption recovered by the existing owed-work path (0224 / 0230): at most four requests, fixed 30 s spacing, then quarantine at `UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED`. No human step, no endless retry, nothing lost silently. | `post-response-intelligence-dispatcher.service.ts` |
+| 3 · P-2 | The exceptional inline analysis reserves its own time inside the foreground deadline; when the reserve is not there it does not start: the evidence is kept and the analysis is recovered durably (`FOREGROUND_DEADLINE_EXHAUSTED` → deferred → pending). | `foreground-turn-work.ts`, `conversation-semantic-establishment.service.ts` |
+| 4 · P-4 | The reading is shown an open matter of **this** conversation always, and one of another conversation only when the unified retrieval found a Memory resting on a turn it was told in. No age cutoff, no count. | `0278` §3 |
+| 5 · D-4 | The product offers an ended episode by itself: the consolidation worker's scan asks `server_consolidation_ended_conversations_v1` at most every 30 s and enqueues each closed episode once. The harness no longer stands in for it. | `0278` §4; `episode-boundary-offer.ts`, `consolidation-worker.host.ts` |
+
+### End-to-end proof (free)
+
+`scripts/intel-semantic-review-01/isr-stage2-discovery.mjs` (synthetic case and fixture of the same name): one run of the
+real composition in which the live reading misses a matter, the person never writes again, the product's scan offers the
+episode after the real silence, the consolidation establishes the topic, and a later conversation is analysed with it as
+an existing topic. **8 of 8**: the topic exists with Home and dossier, is origin-detached with only unanchored revisions,
+both units are on it now, and at the last position the closed conversation reached they are on no topic and it has no
+name. The first attempt of this run found a real defect the component tests had not: without an identity dossier the
+frozen chain refused every later analysis of the person (`INCOMPLETE_PRIOR_THREAD_HISTORY`); corrected in `0278` and
+asserted by its verifier.
+
+### Verification (free, targeted, once)
+
+`verify-migration-0278` 10 of 10 (establishment, no hindsight, all-or-none, modes, erasure, relevance, episode boundary,
+negative control, validation); the affected earlier verifiers pass at level 278 with declared re-anchors (0194, 0195,
+0196, 0207, 0241, 0242, 0245, 0270, 0277; the Thread-substrate contract test pins 0278's exact reach: three INSERTs, no
+table change, no update or delete, no establishment event); interpretation, dispatcher and establishment suites pass;
+type check clean. D-5: the `0276` backfill exists, is idempotent and is verified (8 of 8); nothing was duplicated. D-7
+untouched.
+
+### Limits and open decisions
+
+- P-2 residual: an inline analysis that starts in time can still hold the reply for up to its own limit; it is the rare
+  path (worker absent, or work already in progress).
+- P-4: open matters are not an indexed retrieval kind; relevance across conversations rests on a found Memory of the same
+  turn. A matter with no Memory is found only in its own conversation, or by consolidation.
+- D-4 offers only conversations whose last unit is at or after the person's activation (no backfill of older ones): a
+  conservative choice for the Product Owner to confirm. The scan's cost grows with activated persons.
+- Erasure now re-judges an origin-detached topic kept by an earlier deletion when a later deletion removes a conversation
+  that still tells it: an extension of behaviour, stated.
+- A consolidated topic needs at least one resolved reference of the person in its units for its dossier; without one it
+  is refused and the matter stays open.
+
+## 2h. Stage 2 blocking defect and the paid re-evaluation (2026-12-18; the Product Owner's "Stage 2 Blocking Defect Only")
+
+**Authority.** The Product Owner's directive "Stage 2 Blocking Defect Only": fix the blocking runtime defect the paid run
+found, diagnose the `ld-01` duplication from existing records, fix the runner's ineffective deadline and case order,
+rerun `ad-067` only inside the remaining USD 0.4796, then stop. No further corrective round is opened by this record.
+
+### First paid lane (`s2f-pri`, head `e671b3aa`, preflight 16 of 16; USD 0.1229)
+
+`ld-01` completed (integrated, Stage 2 active; USD 0.1074). Deterministic score against the previous round (§2e):
+discovery 75 % → 100 %, attribution 73.5 % → 100 %, returns 100 % → 100 %, false topics 0 % → 0 %, duplicates 0 % →
+42.9 % (7 topics for 4 reference topics). `ad-067` did not complete (USD 0.0155 before the stop): see the defect.
+
+### The blocking defect (corrected in `0278`)
+
+A topic established by consolidation **while its conversation was still going on** was then bound by the person's next
+turn (`ACTIVATE_EXISTING_IN_SESSION`). 0070's completeness judged that unit's batch `PARTIAL` for ever, so the analysis
+was abandoned (`INCOMPLETE_FULL_SEMANTIC_CAPTURE`) and every later analysis of the person was refused
+(`INCOMPLETE_PRIOR_THREAD_HISTORY`). Three conditions written for a topic that always has a founding unit:
+
+- the binding episode's identity evidence was read as every dossier row of the topic in the conversation; it now reads
+  the rows of the episode's own kind (the consolidation's `ESTABLISHMENT` rows are not the binding's);
+- "established at another unit" compared with a NULL origin (`<>`), which is unknown; now `IS DISTINCT FROM`. This also
+  held for a topic kept after its founding conversation was deleted (0256);
+- the same unknown in the decision validator for an ambiguity candidate (`UNKNOWN_THREAD_IDENTITY_CANDIDATE`).
+
+No state lawful before `0278` changes its answer. Proof: on a copy of the failed paid run's database the blocked batch
+becomes `COMPLETE` and the chain reads; the free end-to-end regression `isr-stage2-discovery.mjs --live` (the reading's
+proposal refused, the item owed, the topic established mid-conversation, the next turn bound to it and the one after
+attending it) passes 5 of 5; `verify-migration-0278` 10 of 10, 0070 / 0194 / 0256 verifiers and the two Thread contract
+tests pass.
+
+### `ld-01` duplication (diagnosed from the stored records; nothing implemented)
+
+Three pairs. In each, the earlier topic was already **in the same conversation** when the second was established (4, 3
+and 2 positions earlier; in the third pair it had been bound in that very conversation two units before). Continuity and
+retrieval worked throughout: every topic but two single-unit ones was found again in later conversations (12
+cross-conversation bindings), returns 3 of 3, attribution 37 of 37, no unit without analysis. In one pair both topics
+are reused separately in a later conversation, i.e. the reading consistently holds them to be two matters. **Finding:
+semantic decision variability in topic granularity (the reading splits where the reference joins), not a continuity or
+retrieval defect.** The previous run of the same case made 3 topics with lower discovery. Consolidation opened no
+reconciliation for the pairs; joining topics is Stage 3 and was not implemented.
+
+### Runner corrections (`isr-replay.ts`, `isr-batch.mjs`)
+
+- A failed run now ends: the 15-minute ceiling had fired, but the composed application's timers kept the process alive
+  and only an exit code was set (the lane waited about 85 minutes; no paid request was sent in that time).
+- With `--only` the cases run in the order written there (the batch ran the longer `ld-01` before the priority case).
+
+### Paid rerun of `ad-067` only (`s2f-ad067`, head `84bdacbd`, preflight 16 of 16; USD 0.0234)
+
+Integrated, Stage 2 active, real silence then the product's own episode offer (both conversations offered by the
+product). 8 of 8 turns, no failed turn, every batch `COMPLETE`, no analysis abandoned or parked.
+
+| `ad-067` | §2e (best earlier integrated run) | now |
+|---|---|---|
+| Discovery | 2 of 3 | **3 of 3** |
+| Duplicates / false topics | 0 / 0 | 0 / 0 |
+| Attribution | 8 of 10 | **13 of 13** |
+| Return in other words | 1 of 1 | 1 of 1 |
+| Cost | USD 0.0783 | USD 0.0234 |
+
+**Limits of this evidence.** One case, one run. All three topics were established by the live reading; the consolidation
+changed knowledge of existing topics but established none, so the corrected path (a consolidation-established topic bound
+later) ran under the real provider only in the failed first lane; its correction is proven on that run's data and by the
+free regression, not by this rerun. The case has no call turn, so the changed call-replay transport (call turns delivered
+as voice messages with recogniser confidence) does not bear on the comparison. `ad-060` (hearing uncertainty, duplicate
+prevention) was not run: the directive limited the rerun to `ad-067`.
+
+**Consumption.** This round USD 0.1463 (first lane 0.1229, rerun 0.0234) of the 0.6025 hard cap; evaluation USD 1.0438
+of 1.50; cumulative USD 21.5673 of 30.00. Stopped here by the directive: no further corrective round is opened.
+
+## 2i. Stage 2 integration and G3 preparation (2026-12-18; the Product Owner's "Stage 2 Integration & G3 Closure Preparation")
+
+**Authority and state.** The local engineering completion at `e0039f41` is **accepted conditionally**. Final semantic
+acceptance and the G3 activation decision stay pending. The iterative corrective cycle is stopped. One consolidated Draft
+PR and one integration CI cycle are authorized for Stage 2; no merge, no activation, no further corrective round, no
+Stage 3 work, no holdout, no paid request.
+
+**Decisions recorded (binding; none is a waiver).**
+
+1. The `ld-01` duplicate regression (three pairs in one run, A1-T3 42.9 % against ≤ 5 %) is an **explicit open issue**.
+   Correction, merging and splitting belong to Stage 3 stewardship. The contractual duplicate threshold is unchanged.
+2. **No automatic bulk analysis of historical conversations on activation.** The episode offer keeps its rule: only
+   conversations whose last unit is at or after the person's activation.
+3. Outstanding **real-provider evidence is preserved as owed**: a topic established by consolidation (so far proven on a
+   failed run's data and free regressions only), and `ad-060` (hearing uncertainty, duplicate prevention).
+4. Two limitations stay **explicit unresolved obligations**: the exceptional inline analysis can hold a reply up to its
+   own limit when it starts in time; an open matter is shown across conversations only through a found Memory of the same
+   turn.
+5. D-5 and D-7 are confirmed without reopening them: D-5's erasure of a deleted conversation's measurements and its
+   one-time backfill are implemented and verified (`0276`, 8 of 8); what remains of D-5 (measurement evidence lineage)
+   and D-7 stay owed under `QAN-BL-INTEL-26` / `QAN-BL-INTEL-29` and the existing governed-erasure protections.
+
+**G3 readiness.** The assessment against the Phase C contract (§6.3, §10.4 – 10.7) and the Approval Annex (§3.3, §5) is
+written outside the repository (`QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE2_G3_READINESS_ASSESSMENT_v1.md`). In short: G3
+asks for shadow decision records on real use, summarised, and harness scores on development cases at the candidate head.
+Neither exists yet at this head beyond two cases, so **G3 is not ready to be judged**; nothing measured is claimed as
+passed and no threshold is lowered.
+
+### Targeted CI correction (PR #436; the Product Owner's "PR #436 Targeted CI Correction")
+
+The first CI cycle on `f2571a98` failed in API CI (`canonical-home-placement-engine-contract`, subtests 7 and 8, on
+`0278`); the job stopped there, so the later contracts did not run. One local run of every source contract
+(`tests/*.test.mjs`) then found two more failures of this stage's own changes, corrected in the same push:
+
+- **Placement contract (re-anchored, narrowly).** `0278` writes a Home exactly as 0068's canonical writer does:
+  canonical identity first, the world authority created-if-absent and locked `FOR UPDATE`, the world read under the
+  lock, ONE call of the ONE database engine, ONE Home insert with the engine's values, the frozen scheme and engine
+  version and a NULL founding provenance. No update or delete of a Thread, Home or authority row, no table or trigger
+  change, no function of its own that places, no coordinate arithmetic. 0278 leaves the blanket ban only under a pin of
+  that exact reach, statement by statement and in order; it is not exempt from any guarantee.
+- **`ai-cost-01` (re-anchored).** The foreground-deadline file's pinned blob changes for P-2's one optional argument
+  (`reserveMs`, default 0): with 0 the check is byte-for-byte the same; with more it only refuses earlier.
+- **Live-focus cutover contract (code corrected, no exemption).** P-2's helper defaulted to `process.env` inside the
+  semantic runtime, which the contract forbids (no configuration read in the runtime). The default is removed; the
+  module, the composition root, already passes the environment. No behaviour changes.
+
+**iOS Targeted Gate:** cancelled after 15 minutes without a single step: GitHub reported that the job "was not acquired by
+Runner of type hosted" (macOS arm64 capacity). Not a functional result; no mobile code changed.
+
+**Later cycles (heads `6f7de548`, `5385ef11`, then a local forward-validation round).** H1 in the 0278 verifier's fixture
+(a turn aged from its stored instant). The S8B-05 CP3 R1a and INTEL-04 proofs: their service_role shims answered a scalar
+function with its row array, so since 0258 (Stage 1) the cognition precheck was never a string and every analysis completed
+provider-free; reproduced identically on the Stage 1 merged baseline `f312ceb6`; the shims now answer as PostgREST does.
+Run 50433105529 (`5385ef11`): the 0222 writer census (X8) did not list 0278's `server_establish_consolidated_topic_v1`.
+Declared re-anchors, migration-aware, in `verify-migration-0222.mjs` and `verify-migration-0226.mjs` (the writer is admitted
+only while it is postgres-owned, a definer with an empty search_path, service_role only, inserts exactly one topic, its Home
+and its identity dossier and updates or deletes no analysis-context row, and no function calls it; every planted-writer,
+planted-caller and retired-v1 control still refuses) and in `verify-migration-0268.mjs` (the same function absorbs the
+fence refusal under PT409 only). Every remaining verify-api verifier step (0223 – 0278, AEA integrity) then passed locally
+on the full chain. Not runnable locally: the Replay media proofs (pinned ffmpeg), Redis dispatch and the three end-to-end
+smokes (Redis), and the live-PostgREST loop (Docker / PostgREST / rclone). In that loop **CALL-ATTR-01 fails under Stage 1's
+DEC-18** (0257): with no consent text installed only `{OPENAI}` is covered, and its fixture drives live attention and call
+analysis through DEEPSEEK, refused before any request (`NOT_COVERED`); with DEEPSEEK covered in a throwaway database it
+passes 23 / 23. Its correction depends on DEC-18 and is reported to the Product Owner, not made here.
+
+**CALL-ATTR-01 re-anchored to DEC-18** (the Product Owner's Final Integration Correction, Option 2). The attribution
+scenarios run unchanged over the covered provider, OpenAI (simulated Responses transport, synthetic key, no request leaves
+the process); a new section D proves DeepSeek refused before any request: coverage as found (OPENAI yes, DEEPSEEK no),
+`CognitiveProviderNotCoveredError NOT_COVERED` for live attention and segmentation, the production lane recording
+PROVIDER_FAILED with no usage, and no DeepSeek request, ledger row or 0170 call anywhere in the proof. Its pg shim now
+answers a scalar function as PostgREST does (the 5385ef11 correction; DEC-18's coverage reader requires a boolean). No
+consent text is installed and no coverage is changed. Local, pg shim: 27 / 27. Real PostgREST (CI step 391) not run locally.
+
+**0278 concurrency and identity version (corrected; the Product Owner's Final Concurrency Integrity Correction).** Found by a
+two-connection probe: an establishment started while a consolidation reattribution of one of its units into another topic was
+uncommitted passed its "no unit of a topic" check (the person's lock it held is the SHARED one, which writers do not hold
+against each other), waited on the person's naming lock (taken by every revision insert, after that check), then established
+the topic and moved the unit out of the other topic. Two further defects of the same function: it locked the world authority
+and only then the identity clock, the reverse of the live chain's order (identity clock, then authority); and it advanced the
+clock only where the person had a row, so a person's first topic established by consolidation changed no version and an
+analysis screened at 0 still matched. **Correction** (0278's function only, before merge): the identity clock (created and
+locked as the live chain does), the world authority, then the naming lock, all keyed by the person, are taken before the
+replay check and the evidence checks, which now read under them. No writer takes these in another order (verified in the
+catalogue and pinned by O1). **Permanent regressions** in `verify-migration-0278.mjs` (two connections, committed synthetic
+people erased by the governed erasure, every table's count as found): K1 two establishments at once, K2 the reproduced race,
+K3 establishment then reattribution, K4 another person not serialised, V1 the identity version, O1 the lock order. Against
+the previous function K1, K2, V1 and O1 fail; against the corrected one all 16 scenarios pass; 0222, 0226 and 0268 pass on it.
+
+**Cycle 6 (head `4fa9931d`) and the local CI-equivalent run (the Product Owner's "CI Integration Recovery & Execution
+Efficiency").** The cycle failed at 0242's C0 mode-reader census. The census is textual: a function is a mode reader when its
+body names the activation mode and the word "understanding". 0278's corrected function gained a comment containing that word
+and so entered the census, undeclared. Confirmed on the catalogue: the census matches the corrected function and not the
+previous one. **Correction (contract, not wording):** 0278's establishment is declared in `verify-migration-0242.mjs` as the
+ledger writer it is, admitted only while its body writes through `cognition_private.record_grounded_revision_v1` and reads its
+CONSOLIDATION writer gate; the projection prohibition (no projection reads an activation mode) is unchanged. The T-03B2a
+evaluator-reach contract declares `verify-migration-0278.mjs`, which names the frozen TE-01 provenance on one real commit.
+**V1 reconciled:** a new scenario V2 drives a real in-flight live commit (`server_commit_interpreted_exchange_v1`, both modes
+ACTIVE) screened at identity version 0 across a consolidation establishment: refused `PT409 STALE_THREAD_IDENTITY_CONTEXT`
+with no unit written; re-screened at 1 it commits. Against the previous function V2 fails (the stale commit is accepted);
+0278 passes 17 / 17 corrected, 12 / 17 previous; 0242 passes 20 / 20 corrected, 19 / 20 previous (C0).
+**Why the cycles kept failing:** API CI is fail-fast, so each cycle exposed only the next failing step, and local validation
+after each correction was targeted at that step; textual censuses and static contracts react to comment and fixture text in
+steps that were never run locally. **Local CI-equivalent run** on the frozen candidate `ef9f4cb4` (every `verify-api` step in
+order, keep-going, fresh PostgreSQL 17 cluster, real Node packages): 281 steps run, 274 PASS, 7 BLOCKED by missing services
+(Redis: 163, 385, 386, 388, 389; the pinned ffmpeg 9.0.2: 383, 384), none failing on code. Not run: provisioning (1–5), the
+ffmpeg download (382) and the live-PostgREST loop (390, which includes CALL-ATTR-01 at real PostgREST). No paid request.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
@@ -167,6 +704,24 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
 - **Holdout B-0:** sealed by hash, not opened, pinned (code `153d906f`, template `0001`–`0234` on pgvector), run later.
 
 ## 4. Change log
+
+- 2026-12-18 — **Stage 2 integration and G3 preparation** (§2i): the Product Owner's decisions recorded (the `ld-01` duplicates an open issue for Stage 3, threshold unchanged; no bulk historical analysis on activation; owed real-provider evidence and the two limitations preserved; D-5 / D-7 confirmed); one Draft PR and one integration CI cycle; G3 readiness assessment written.
+- 2026-12-18 — **Stage 2 focused re-evaluation** (§2h): paid rerun of `ad-067` only: 3 of 3 topics, attribution 13 of 13, no duplicate, USD 0.0234; round total USD 0.1463, cumulative 21.5673 of 30.00. Stopped by directive.
+- 2026-12-18 — **Stage 2 blocking defect** (§2h; the Product Owner's "Stage 2 Blocking Defect Only"): first paid lane (`ld-01` complete, `ad-067` blocked); the completeness and validator conditions corrected for a topic with no founding unit (`0278`); free live-conversation regression 5 of 5; `ld-01` duplication diagnosed; runner exit and order fixed.
+- 2026-12-18 — **Stage 2 focused completion** (§2g; the Product Owner's "Stage 2 Focused Completion"): consolidation establishes a discovered topic through the establishment authority with no further mention and no hindsight (`0278`, origin-detached, unanchored revisions, identity dossier); automatic episode consolidation by the product's own scan (D-4); capture timeouts recovered by the existing owed-work path; the inline analysis never starts without its reserve; earlier open matters shown by relevance. Free end-to-end proof 8 of 8. Next free migration `0279`.
+- 2026-12-18 — **Stage 2 semantic completion** (§2f; the Product Owner's "Stage 2 Semantic Completion"; USD 0.00): P-1 capture limit 15 s and no futile identical retries; P-2 interpretation limit 30 s; P-3 strands that are one matter read together; P-4 open matters and retrieval-found Memories shown to the reading (`0277`, one read function); P-5 consolidation recognises matters outside every topic through the existing evidence writers, the topic being established by the existing authority at the person's next unit about it; P-6 genuine word confidence reaches the product in the evaluation replay. Controlled amendment: evidence sufficiency is a judgement of meaning, not a count of units. Limit stated: a matter never mentioned again does not become a topic. D-3 / D-4 / D-5 / D-7 owed. Effect unproven until a paid re-evaluation; Stage 2 not closed; nothing pushed.
+
+- 2026-12-18 — **Stage 2 remaining failures, free root-cause investigation** (existing records only; USD 0.00; no code): the misses in `ad-067` and `ld-01` are evidence split across strands and conversations (D-1), unrecovered because of D-2; the `ad-060` duplicate is a mis-heard name read without a hearing-doubt mark (call turns are replayed as text); none was caused by a timeout. The Memory capture's 8 s limit cuts off its normal latency (5.0 s median, 7.4 s at the 90th percentile) and identical requests are re-sent up to four times. Proposals P-1 … P-6 are with the Product Owner; nothing implemented.
+
+- 2026-12-18 — **Stage 2 targeted re-evaluation completed** (§2e): guard quota stop (`51f605f8`, scripts only); 70 refused requests recorded as reserved, not settled; five integrated cases, `ld-01` and the judge run; USD 0.8975 of the 1.50 cap, cumulative 21.4210 of 30.00; the capture cost finding of §2d corrected (mostly timeouts counted at reservation).
+
+- 2026-12-18 — **Stage 2 targeted re-evaluation** (§2e): the Product Owner's decisions D-1 … D-7 recorded; ledger difference reconciled to USD 0.0500 unexplained (higher figure kept); topic-only step: `ad-014` and `ad-067` find 6 of 6 topics (not an acceptance); integrated step interrupted by the provider's `insufficient_quota` after one complete case; counted spend USD 0.8844 of the 1.50 cap, cumulative 21.4079 of 30.00. No code changed.
+
+- 2026-12-18 — **Stage 2 targeted semantic correction** (§2d; the Product Owner's "Targeted Semantic Correction"; USD 0.00): root cause of the discovery failures confirmed at the reading; interpretation instructions revision 2, founding-unit attribution and loss diagnostics (`0274`); evidence-triggered, bounded reconsideration of reconciliation items and hearing doubt in consolidation (`0275`); conversation-deletion measurement erasure (`0276`) and the numeric Memory clarification; topic-only evaluation profile and a mandatory free preflight for every paid command; **the next free migration is `0277`**. `verify-migration-0274` 8/8, `0275` 13/13, `0276` 8/8; the 39 earlier ISR verifiers (`0235`–`0273`) pass on one template carrying all 276 migrations, after declared re-anchors of the `0241` / `0242` censuses (two new mode readers, one new ledger reader) and of the migration-window pins (`0194`, `0195`, `0196`, `0207`, four contract tests); API type-check clean; interpretation, consolidation and Memory-control jest 17 suites / 407 tests, the establishment service 128; the end-to-end `ACTIVE` path 43 of 43 at level 275 (a stale item is now re-based, offered once and decided); preflight tests 13/13. **Known, not caused by this round:** `verify-migration-0130` fails on its 7-day grace assertion, identically on the previous template. **Not tested:** the full contract suite, `verify-migration-0133` (needs `psql`), mobile, any device, any CI run, any paid request. Paid re-evaluation, Step B, push, CI, activation, merge and Stage 3 NOT AUTHORIZED.
+
+- 2026-12-18 — **Stage 2 corrective completion and Step A** (§2c): `0272`, `0273`; `verify-migration-0259` optimized with demonstrated equivalence; end-to-end `ACTIVE` path and reconciliation proven locally; Step A on five AD cases (USD 1.4011; the longitudinal case not run); Step B, push, CI, activation, merge and Stage 3 not authorized.
+
+- 2026-12-17 — **Stage 2: Topic Intelligence** (the Product Owner's authorized implementation directive). WP2.1 – WP2.5 implemented locally and inert on `intel/isr-01-arc1-stage2`: migrations `0270` (interpretation writer) and `0271` (consolidation, reconciliation, live hints); **the next free migration is `0272`**; `QAN-BL-INTEL-28` fixed (`9461f08f`) and tombstoned on local evidence; `QAN-BL-INTEL-27` unchanged and open; `QAN-BL-INTEL-29` / `-30` admitted; USD 0.00 spent; no paid request, no holdout, no device, no push (§2b).
 
 - 2026-12-15 — **Stage 1 Foundation Completion** (the Product Owner's "Stage 1 Completion Authorization"). Integrated s1a … s1i: migrations `0245`–`0253`; DEC-11 / A1-P4 closed (a stale call capability reading names no topic); every contract test and every database verifier green on one fresh clone except the three environmental ones that fail identically at the base (0133, 0134 `npm.cmd`, 0135). **All eight drills PASS** (`runs/STAGE1_DRILLS_v1.json`, outside the repository). DEC-12 dry run: 0 tombstones, nothing executed. Consent promises verified: provider binding (OpenAI) and the sensitive-inference rule for hypothesis generation are NOT yet enforced, so the consent stays NOT installed. G2 blockers and PO decisions are in the Stage 1 report. Device / Maestro NOT TESTED; no CI run. The next free migration is `0254`.
 
@@ -218,3 +773,55 @@ USD 0.063 per turn, the focus request growing from 18.6 KB to 92 KB); they are l
   iOS in this cycle, compared with history: the live call again ITG-01 - ITG-09 PASS with the known `FAIL ITG-T9` (exception above); World gate SE / 16e en: everything PASS but `X-PAN-ZOOMED` NOT TESTED (no rigid three-node shift matched) - the same case on `main` after PR #434 merged (run 49296051448) and on PR #434 (run 49234942734); `iOS engine + coordinator` was again never given a runner (passed in the second cycle). Documented exceptions, all pre-existing or environmental. One push.
 - 2026-12-17 — **PR #435, its fourth CI cycle (head `47c62e29`)** and the Product Owner's review of it. API Jest 437 / 439 suites, 9,488 tests passed, 3 failed, 1 skipped; the three failures are Jest's 5 s default timeout, nothing else: `live-call.call-silence-dec20.spec.ts` lines 129 and 197 and `live-call.call-recognizer-recovery.spec.ts` line 141. Each walks about 6,000 manual-clock probes of 50 ms, each awaiting 30 `setImmediate` turns (about 180,000 event-loop turns). Locally they take 392, 404 and 299 ms; in CI the silence file took 27.5 s (about 15 - 20 times slower on the loaded runner), and its one scenario that already had a 60 s timeout passed in the same run. Harness cost, not behaviour: each of the three now carries the same bounded 60 s per-test timeout, with its reason in a comment; the global Jest timeout, the manual clock, the five-minute silence rule, the one-second tolerance, the recovery guarantees and every assertion are unchanged; no product code. Local: the two suites 11 / 11; under `--detectOpenHandles` (about ten times slower) the three scenarios finish in 13 - 18 s with no open handle. The iOS exceptions above stand, and `QAN-BL-INTEL-27` stays open and unresolved: 0259's stall, and the lock a killed run leaves, are not established as harmless by a timeout. One push.
 - 2026-12-17 — **PR #435, its fifth CI cycle (head `0f81b83f`)** and the Product Owner's review of it. The three cycle-4 timeouts are resolved. API Jest 438 / 439 suites, 9,490 tests passed, 1 failed, 1 skipped: `conversation-orchestrator.service.spec.ts` (the S8A-01 DeepSeek reply scenario) expected the request timeout 10,000 ms and received 9,999. The DeepSeek router reads the clock twice (`deadline = now + budget`, then `timeout = deadline - now`), so a millisecond tick between the two reads lowers the remaining budget by one; the same value is the provider span's budget, asserted at the scenario's end. Corrected in the test only: the scenario holds `Date.now` still (restored in `finally`), so no time passes before dispatch and the remaining budget is exactly the 10 s FAST budget; both assertions keep exactly 10,000, and every accounting, privacy and functional assertion, `maxRetries: 0`, the budget and the router's calculation are unchanged; no product code. Local: the suite 193 / 193; in-place negative control - a clock ticking 1 ms per read reproduces CI's `timeout: 9999` exactly, then restored. The iOS exceptions and `QAN-BL-INTEL-27` (open) stand. One push.
+- 2026-12-17 — **PR #435, its sixth CI cycle (head `d7526988`)**:
+  - The cycle-5 failure is resolved.
+  - API Jest: 439 / 439 suites; 9,491 tests passed, 1 skipped.
+  - `test:database`: 1,357 / 1,358. The one failure is the static hazard H4 in `verify-migration-0266.mjs:402`, a literal
+    4. That 4 is the session's own 4 units, created by the scenario's `world()`. `verify-0266` passes 10 / 10 on a fresh
+    database, D1 and N1 – N4 included.
+  - `verify:him-measurement-preflight` therefore stopped before tsc and `build:api`. Steps 110 – 383 (fresh bootstrap,
+    all migrations, the real-PostgreSQL verifiers) and the VAL-01 contracts job were skipped. They were skipped in every
+    cycle of the PR.
+  - Mobile CI: PASS. Android JUnit and iOS xcodebuild: PASS. World gate iPhone 17 en and ar: PASS.
+  - iOS swift test, the live-call gate and World gate SE / 16e: cancelled with 0 steps, runner not acquired (macOS
+    arm64 capacity).
+  - The Product Owner refused a seventh cycle.
+- 2026-12-17 — **INTEL-27 diagnosis** (the Product Owner's option B: one run of `verify-migration-0259`, fresh clone of
+  all 269 migrations, `pg_stat_activity` / `pg_locks` / `pg_blocking_pids` every 5 s, 22 samples, stopped at 125 s):
+  - No ungranted lock and no blocked backend.
+  - The whole time: one CPU-bound statement of the verifier's own oracle `equivalence()`, with cross products of per-row
+    non-inlinable bar calls. About 114 s for one E1 statement.
+  - The "lock after a kill" is the server finishing the abandoned oracle statement.
+  - No product query appeared.
+  - Verdict: the verifier's design, not the product; not a privacy or data-safety defect.
+  - The clone was dropped and the cluster stopped.
+- 2026-12-17 — **MERGED: PR #435 squash-merged as `f312ceb6` on `87219b70`** (the Product Owner's «ادمج» on head
+  `d7526988`; tree identical). **ARC 1 Stage 1 CLOSED.**
+  - Documented exceptions approved by the Product Owner:
+    - (1) H4 → `QAN-BL-INTEL-28` (LOW, `DEFERRED — OWNED`).
+    - (2) iOS: live call ITG-T9 / UT-1 (as #432 run 48082076824, #433 run 48602566464); World gate 17 en Personal door
+      (as main 49296051448); SE / 16e and the cycle-6 jobs never acquired a runner.
+    - (3) `QAN-BL-INTEL-27` deferred on its diagnosis; its due point is re-dated to main's first API CI run.
+  - **Verification NOT COMPLETED in CI on the merged head, recorded as not passed:**
+    - tsc (API, scripts) and `build:api` inside step 109.
+    - `verify:foundation-integration-gate`.
+    - The fresh bootstrap and all-migrations step.
+    - Every real-PostgreSQL verifier step (110 – 383), `verify-0259` included.
+    - The VAL-01 contracts job.
+    - iOS swift test, the iOS live-call gate, World gate SE / 16e.
+  - Their local evidence is limited, and is not presented as a CI pass:
+    - 249 / 252 verifiers on 2026-12-15 (through `0259`).
+    - On all 269 migrations: `verify-0150` 30 / 30 and 28 / 29 edited verifiers; `0259` = INTEL-27.
+    - The unchanged verifiers were not re-run after `0260` – `0269`.
+  - Main's own CI will run them for the first time. While `QAN-BL-INTEL-28` stands, `test:database` stops `verify-api`
+    there too.
+  - Unchanged:
+    - PRODUCTION ACTIVATION NOT AUTHORIZED.
+    - `QAN-BL-INTEL-07` (CRITICAL) and every release and activation blocker (`QAN-BL-INTEL-26` HIGH privacy activation
+      blocker among them).
+    - The consent catalogue: `COGNITIVE_ANALYSIS_V1` not installed. The AI-01 enforcement register is empty, and
+      `start_enforcement_v1` has not been started.
+    - Every person is `LEGACY`.
+  - Not started: Stage 2, ARC 2 and ARC 3. Stage 2 waits for the Product Owner's explicit direction.
+  - Spend: USD 19.1224 of 30.00 (unchanged; no paid request since the device round).
+  - The next free migration is `0270`.

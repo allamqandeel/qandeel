@@ -58,11 +58,12 @@
 // after its reply asks for ONE shared background permit before it reads its
 // context (A1 §3); its semantics and its reply are unchanged.
 
+import { createHash } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
 import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
-import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
+import { assertForegroundProviderBudget, enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { CommitmentRejectedError, type CommitConversationUnitsRequest, type CommittedConversationUnitEventRow } from '../conversation-unit/conversation-unit.types';
@@ -132,6 +133,17 @@ import { LIVE_FOCUS_REDUCER_VERSION, LiveFocusRejectedError, type EffectiveLiveF
 import { toLiveFocusTransitionWireEvent, toLiveFocusWireValue } from './live-focus-wire';
 import type { FocusEvaluationMode } from '../conversational-focus/conversational-focus-evaluator.service';
 import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, diagnosticCodes, semanticFailureClass, type SemanticFailureClass } from './semantic-failure-class';
+// ISR-01 Stage 2 (WP2.1): the ONE interpretation that, for a person whose INTERPRETATION responsibility is ACTIVE, answers
+// what the three judges above answer - through their own three provider interfaces, so every frozen validator, reducer
+// and the atomic commit keep their guarantees.
+import { interpretationJudges } from '../interpretation/interpretation-judges';
+import { cognitiveOutcomeOf, isOwed } from '../interpretation/interpretation-outcome';
+import { loadInterpretationBrainConfig } from '../interpretation/interpretation-provider.config';
+import type { InterpretationContextInput, InterpretationRuntime, InterpretedItem } from '../interpretation/interpretation-runtime';
+import { compareWithLegacy, interpretationKnowledge, type LegacyUnitDecision } from '../interpretation/interpretation-shadow';
+import type { ValidatedSignalSubject } from '../interpretation/interpretation-validator';
+import { consolidationTriggers } from '../interpretation/interpretation-signals';
+import { InterpretationProviderError } from '../interpretation/interpretation.types';
 
 /** The prepared, provider-independent segmentation of one half of the exchange. */
 interface SegmentedHalf {
@@ -196,7 +208,42 @@ class DiagnosticNotes {
    * its own.
    */
   understood: readonly PositionedUnderstanding[] = [];
+  /**
+   * ISR-01 Stage 2 (WP2.1): who judges this item. LEGACY - the three present judges, exactly as before (every person
+   * today). SHADOW - the present judges write; the ONE interpretation then reads the same item and only its comparison is
+   * recorded. ACTIVE - the ONE interpretation judges and the interpretation writer commits. Decided once per establishment
+   * from the person's activation mode (0235); a provider-free completion is always LEGACY (nothing judges).
+   */
+  use: InterpretationUse = 'LEGACY';
+  /** ACTIVE: what the LAST evaluation's interpretation read and what the frozen chain made of it. Replaced by every evaluation. */
+  interpreted: InterpretedEvaluation | null = null;
+  /**
+   * ISR-01 Stage 2 (WP2.1): the interpretation this establishment already PAID for, and the digest of the input it read.
+   * A stale-context re-evaluation whose rebuilt input is identical reuses it (the model's own answer to this exact
+   * input); any difference in the input asks again. Lives only as long as this one establishment.
+   */
+  paidInterpretation: { readonly inputDigest: string; readonly item: InterpretedItem } | null = null;
+  /** SHADOW: the exact input the present judges saw, and what they decided, for the comparison after the commit. */
+  shadow: ShadowEvaluation | null = null;
+  /** A call half under establishment: the numbered call turn whose provisional live reading the interpretation may see. */
+  callHalf: CallHalfItem | null = null;
   add(code: string): void { this.codes.push(code); }
+}
+
+export type InterpretationUse = 'LEGACY' | 'SHADOW' | 'ACTIVE';
+
+/** ISR-01 Stage 2: one ACTIVE evaluation - the interpretation, and the Thread each unit ended on in the frozen chain. */
+interface InterpretedEvaluation {
+  readonly item: InterpretedItem;
+  readonly sourceTurnId: string;
+  readonly unitThreads: readonly LegacyUnitDecision[];
+  readonly heldCodes: readonly string[];
+}
+
+/** ISR-01 Stage 2: one SHADOW evaluation - the interpretation's input, and what the present judges decided per unit. */
+interface ShadowEvaluation {
+  readonly input: InterpretationContextInput;
+  readonly legacy: readonly LegacyUnitDecision[];
 }
 
 /** INTEL-RECOVERY-01 (D1): one understanding about a Thread and the committed unit whose words made it clear. */
@@ -226,6 +273,33 @@ type QueuedStatement = Pick<OrchestratedTurnResult, 'semanticEstablishment' | 't
  */
 export interface SemanticEstablishmentWiring {
   readonly handOffToAnalysisOrder?: boolean;
+  /**
+   * ISR-01 Stage 2 (WP2.1): the unified interpretation. Absent (unit tests, a process that does not compose it): every
+   * person is judged by the present three judges, exactly as before. Present: the person's INTERPRETATION activation mode
+   * (0235; LEGACY for everyone until an operator changes it) decides - see `DiagnosticNotes.use`.
+   */
+  readonly interpretation?: InterpretationRuntime;
+  /**
+   * ISR-01 Stage 2 (P-2): the longest ONE interpretation can take (its provider timeout, asked at most twice). Inside a
+   * request (the exceptional inline path of `establish`) an interpretation is asked only while that much of the request's
+   * foreground deadline is left; otherwise it is not asked at all and the exchange is handed to the durable order, owed.
+   * Absent (unit tests): only a deadline that has already passed refuses. Inert outside a request (the analysis worker).
+   */
+  readonly interpretationWorstCaseMs?: () => number;
+}
+
+/**
+ * ISR-01 Stage 2 (P-2): one interpretation is ONE model call with ONE possible re-ask (InterpretationRuntime.interpret) and
+ * no transport retry, so it ends within twice its configured timeout. Configuration that cannot be read answers the
+ * longest the configuration allows (60 s per call), never a shorter guess. The environment is the caller's (the module,
+ * the composition root): the runtime reads no credential or configuration of its own.
+ */
+export function interpretationWorstCaseMs(environment: NodeJS.ProcessEnv): number {
+  try {
+    return 2 * loadInterpretationBrainConfig(environment).timeoutMs;
+  } catch {
+    return 2 * 60_000;
+  }
 }
 
 /** S8B-05 CP3 (A1 §3): how long a text exchange's establishment waits for a shared background permit before deferring. */
@@ -286,6 +360,12 @@ export class ConversationSemanticEstablishmentService {
       // reply, PENDING. Anything else (already stored, not owned, refused, unavailable, OFF) continues inline below.
       const handedOff = await this.handOff(userId, userTurn, assistantTurn);
       if (handedOff) return { ...result, ...handedOff };
+      // ISR-01 Stage 2 (P-2): from here the request itself is the executor - the EXCEPTIONAL path (no worker in this
+      // process, or the order did not take the exchange). It is bounded by the request's foreground deadline for every
+      // judge: the four present ones through their guarded bindings (PROD-SEC-02), the unified interpretation through
+      // `interpret`, which is not even started unless it can END inside the deadline. Refused, nothing is asked and
+      // nothing is committed: the catch below hands this exchange, with every earlier unestablished one, oldest first, to
+      // the durable order (PENDING) - owed, never lost, never out of order, never with hindsight.
       // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
       // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
       // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
@@ -424,7 +504,20 @@ export class ConversationSemanticEstablishmentService {
     const read = this.repository.readCognitionEvidence?.bind(this.repository);
     if (mode === 'PROVIDER_FREE' || !read) return mode;
     const outcome = await read({ userId, evidenceIds }).catch(() => 'UNAVAILABLE');
-    if (outcome === 'PROCEED') return mode;
+    // ISR-01 Stage 2 (WP2.1): who judges. The precheck answered for the PRESENT writer; the person's INTERPRETATION mode
+    // (0235) says whether the ONE interpretation only watches (SHADOW: the present writer still writes) or judges and
+    // writes (ACTIVE: the present writer is stopped - 0252 - and the precheck says exactly that, every consent, epoch and
+    // suppression check having passed before it). HELD, an unreadable mode, or no interpretation composed: as before.
+    const interpretation = this.wiring.interpretation;
+    if (outcome === 'PROCEED') {
+      if (interpretation && (await interpretation.mode(userId).catch(() => 'HELD')) === 'SHADOW') notes.use = 'SHADOW';
+      return mode;
+    }
+    if (outcome === 'DISCARD_LEGACY_WRITER_STOPPED' && interpretation && this.repository.interpretationWriter === true
+      && (await interpretation.mode(userId).catch(() => 'HELD')) === 'ACTIVE') {
+      notes.use = 'ACTIVE';
+      return mode;
+    }
     notes.add('COGNITION_NOT_PERMITTED');
     return 'PROVIDER_FREE';
   }
@@ -491,7 +584,10 @@ export class ConversationSemanticEstablishmentService {
   /** INTEL-RECOVERY-01: content-free diagnostics of an established analysis, written only when there is something to say. */
   private async recordEstablished(userId: string, turn: ConversationTurn, path: NonNullable<SemanticEstablishmentOptions['analysisPath']>,
     options: SemanticEstablishmentOptions, notes: DiagnosticNotes): Promise<void> {
-    if (options.mode === 'PROVIDER_FREE') notes.add('PROVIDER_FREE_COMPLETION');
+    if (options.mode === 'PROVIDER_FREE') {
+      notes.add('PROVIDER_FREE_COMPLETION');
+      await this.recordOwedInterpretation(userId, turn);
+    }
     if (notes.codes.length === 0) return;
     await this.record(userId, turn, path, 'ESTABLISHED', null, notes.codes, options.attempt ?? null);
   }
@@ -507,6 +603,12 @@ export class ConversationSemanticEstablishmentService {
     }
     if (!(classified instanceof CallHalfOrderError)) {
       await this.record(userId, turn, path, 'FAILED', semanticFailureClass(classified), notes.codes, options.attempt ?? null);
+      // ISR-01 Stage 2 (WP2.5): an ACTIVE person's interpretation that a provider failed is recorded as failed and owed,
+      // and the database's automatic-hold rule counts it (0241); a consent refusal is its own outcome and never counts.
+      if (notes.use === 'ACTIVE' && error instanceof FocusResolutionProviderError && error.code !== 'PROVIDER_NOT_COVERED') {
+        await this.wiring.interpretation?.recordFailure({ userId, sessionId: turn.session_id, sourceTurnId: turn.id, reasonCode: `INTERPRETATION_${error.code}`.slice(0, 64) },
+          error);
+      }
     } else if (classified.reason === 'NOT_HOLDER' && options.claimToken !== undefined && (options.mode ?? 'PROVIDER') === 'PROVIDER') {
       // CTKL-01 T6-B R3 (review item 7): the worker's claim was lost while this attempt asked the provider - a paid attempt
       // that ran out of time, recorded as such so the paid bound (provider-free completion) applies to it. An ORDER refusal
@@ -515,6 +617,24 @@ export class ConversationSemanticEstablishmentService {
       await this.record(userId, turn, path, 'FAILED', 'PROVIDER_TIMEOUT', notes.codes, options.attempt ?? null);
     }
     throw classified;
+  }
+
+  /**
+   * ISR-01 Stage 2 (WP2.5, CA-07): an item of an ACTIVE person completed provider-free - its units are kept whole and
+   * uncertain because the paid-attempt bound was reached (or its place in the order was lost). That is not "understood
+   * nothing": the outcome is FAILED_OWED and the item is offered to consolidation, which may still understand it from its
+   * own words within its own bounded attempts. Never an endless retry; never fails the completion it follows.
+   */
+  private async recordOwedInterpretation(userId: string, turn: ConversationTurn): Promise<void> {
+    const interpretation = this.wiring.interpretation;
+    if (!interpretation || this.repository.interpretationWriter !== true) return;
+    try {
+      if ((await interpretation.mode(userId)) !== 'ACTIVE') return;
+      await interpretation.recordOutcome({ userId, sessionId: turn.session_id, sourceTurnId: turn.id, mode: 'ACTIVE', outcome: 'FAILED_OWED' });
+      await interpretation.enqueueConsolidation(userId, turn.session_id, [{ scopeKind: 'ITEM', scopeId: turn.id, trigger: 'OWED', signals: [] }]);
+    } catch {
+      // The completion stands; the owed record is offered again by the unsettled-analysis reader's next pass.
+    }
   }
 
   /**
@@ -532,7 +652,7 @@ export class ConversationSemanticEstablishmentService {
       const sp = positions.get(cuId);
       try {
         if (sp === undefined) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
-        await write({ userId, ...understanding, sessionId, sp });
+        await write({ userId, ...understanding, sessionId, sp, ...(notes.interpreted === null ? {} : { interpretationWriter: true }) });
       } catch {
         notes.add('THREAD_UNDERSTANDING_NOT_RECORDED');
       }
@@ -638,9 +758,13 @@ export class ConversationSemanticEstablishmentService {
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
           // CTKL-01 T6-B (0226): the worker's claim fences its commit; the written request path has none.
           ...(claimToken === undefined ? {} : { claimToken }),
+          // ISR-01 Stage 2 (0270): an ACTIVE person's interpretation commits through the interpretation writer.
+          ...(notes.interpreted === null ? {} : { interpretationWriter: true }),
         });
         await this.recordUnderstandings(userId, userTurn.session_id, notes,
           new Map([...committed.user_units, ...committed.assistant_units].map((unit) => [unit.id, unit.session_position])));
+        await this.afterInterpretedCommit(userId, userTurn.session_id, notes);
+        this.shadowAfterCommit(userId, userTurn.session_id, notes);
         // L. The additive live delivery.
         return this.deliveryFromCommit(userTurn.session_id, committed);
       } catch (error) {
@@ -655,6 +779,7 @@ export class ConversationSemanticEstablishmentService {
         if (error instanceof CognitionKnowledgeDiscardedError) {
           if (evaluationMode === 'PROVIDER_FREE') throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
           evaluationMode = 'PROVIDER_FREE';
+          notes.use = 'LEGACY';
           notes.add('COGNITION_KNOWLEDGE_DISCARDED');
           continue;
         }
@@ -711,6 +836,7 @@ export class ConversationSemanticEstablishmentService {
     if (halfState(snapshot) === 'COMPLETE') return replay();
     // ISR-01 WP1.0 (0236): analysis the write fence would refuse asks no provider (completed provider-free).
     const cognitionMode = await this.cognitionMode(userId, [turn.id], mode, notes);
+    notes.callHalf = item;
 
     // D. One authoritative context, read outside any database lock, and E. the half's segmentation (the zero-unit batch
     // for an empty reply), concurrently: the segmentation reads no context and the context read waits on no provider, so
@@ -743,11 +869,17 @@ export class ConversationSemanticEstablishmentService {
           ...provenance.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
+          // ISR-01 Stage 2 (0270): an ACTIVE person's interpretation commits through the interpretation writer.
+          ...(notes.interpreted === null ? {} : { interpretationWriter: true }),
         });
         // A half's units take consecutive positions from its event's first SP, in unit order (0065's allocator).
         const firstSp = committed.outcome === 'COMMITTED' ? committed.unit_event?.first_sp ?? null : null;
         await this.recordUnderstandings(userId, turn.session_id, notes,
           new Map(firstSp === null ? [] : half.batch.units.map((unit, index) => [unit.unitId, firstSp + index])));
+        if (committed.outcome === 'COMMITTED') {
+          await this.afterInterpretedCommit(userId, turn.session_id, notes);
+          this.shadowAfterCommit(userId, turn.session_id, notes);
+        }
         // L. The additive live delivery.
         return this.halfFrom(turn.session_id, committed);
       } catch (error) {
@@ -758,6 +890,7 @@ export class ConversationSemanticEstablishmentService {
         if (error instanceof CognitionKnowledgeDiscardedError) {
           if (evaluationMode === 'PROVIDER_FREE') throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
           evaluationMode = 'PROVIDER_FREE';
+          notes.use = 'LEGACY';
           notes.add('COGNITION_KNOWLEDGE_DISCARDED');
           continue;
         }
@@ -965,6 +1098,104 @@ export class ConversationSemanticEstablishmentService {
   }
 
   /**
+   * ISR-01 Stage 2 (WP2.1): the ONE interpretation of an ACTIVE person's item. A provider failure (or two unusable
+   * envelopes) surfaces in the focus judge's own failure class: retryable unavailability, counted by the existing paid
+   * bound, owned by the durable order - never a semantic answer, never an endless retry (CA-07).
+   *
+   * A stale-context re-evaluation (the ONE bounded retry) does not pay for a second interpretation when the input the
+   * interpretation reads did not change: the answer already paid for is the model's answer to that exact input.
+   */
+  private async interpretOnce(input: InterpretationContextInput, notes: DiagnosticNotes): Promise<InterpretedItem> {
+    // The WHOLE input, byte for byte: the units, the prior context, the attention history, the bindings, the call half.
+    const inputDigest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    if (notes.paidInterpretation?.inputDigest === inputDigest) return notes.paidInterpretation.item;
+    const item = await this.interpret(input);
+    notes.paidInterpretation = { inputDigest, item };
+    return item;
+  }
+
+  private async interpret(input: InterpretationContextInput): Promise<InterpretedItem> {
+    const interpretation = this.wiring.interpretation;
+    if (!interpretation) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+    // ISR-01 Stage 2 (P-2): inside a request, never past its foreground deadline (FOREGROUND_DEADLINE_EXHAUSTED: class
+    // DEFERRED - not a provider failure, not a paid attempt, not counted by the automatic hold). Inert in the worker.
+    assertForegroundProviderBudget(this.wiring.interpretationWorstCaseMs?.() ?? 0);
+    try {
+      return await interpretation.interpret(input);
+    } catch (error) {
+      if (error instanceof InterpretationProviderError) throw new FocusResolutionProviderError(error.code);
+      throw error;
+    }
+  }
+
+  /**
+   * ISR-01 Stage 2 (WP2.2 / WP2.4 / WP2.5), ACTIVE, after the canonical commit: the names, gists and relations the
+   * interpretation understood are recorded as revisions resting on owned evidence (each its own proposal); the item's
+   * cognitive outcome is recorded; and only a knowledge-bearing signal - or an owed outcome - asks for consolidation, for
+   * the affected topics only. It never fails the analysis it follows: the units and their attribution are committed.
+   */
+  private async afterInterpretedCommit(userId: string, sessionId: string, notes: DiagnosticNotes): Promise<void> {
+    const interpretation = this.wiring.interpretation;
+    const evaluated = notes.interpreted;
+    if (!interpretation || evaluated === null) return;
+    try {
+      const { item, unitThreads } = evaluated;
+      const threadOfUnit = new Map(unitThreads.map((unit) => [unit.cuId, unit.threadId]));
+      const established = new Set(unitThreads.filter((unit) => unit.established && unit.threadId !== null).map((unit) => unit.threadId as string));
+      const knowledge = interpretationKnowledge(item.validated, item.request, (cuId) => threadOfUnit.get(cuId) ?? null);
+      const written = await interpretation.recordKnowledge({
+        userId, sessionId, item, knowledge, established,
+        sourceCuIdOf: (threadId) => unitThreads.find((unit) => unit.threadId === threadId)?.cuId ?? unitThreads[0]?.cuId ?? null,
+      });
+      for (const code of new Set(written.refused)) notes.add(`INTERPRETATION_${code}`.slice(0, 64));
+      const changed = written.applied > 0 || unitThreads.some((unit) => unit.threadId !== null);
+      const outcome = cognitiveOutcomeOf({ validated: item.validated, failed: false, changed, heldCodes: [...evaluated.heldCodes, ...written.refused] });
+      await interpretation.recordOutcome({ userId, sessionId, sourceTurnId: evaluated.sourceTurnId, mode: 'ACTIVE', outcome, item });
+      // The Thread a signal's subject is after the commit: the Thread of a unit of this item that points at it.
+      const subjectThread = (subject: ValidatedSignalSubject): string | null => {
+        if (subject.kind === 'TOPIC') return subject.threadId;
+        const reading = item.validated.units.find((unit) => (subject.kind === 'NEW' ? unit.subject.kind === 'NEW' && unit.subject.subjectRef === subject.subjectRef
+          : unit.subject.kind === 'STRAND' && unit.subject.focusCandidateId === subject.focusCandidateId) && (threadOfUnit.get(unit.cuId) ?? null) !== null);
+        return reading === undefined ? null : threadOfUnit.get(reading.cuId) ?? null;
+      };
+      await interpretation.enqueueConsolidation(userId, sessionId, [
+        ...consolidationTriggers(item.validated, subjectThread).map((trigger) => ({ ...trigger, trigger: 'SIGNAL' as const })),
+        ...(isOwed(outcome) ? [{ scopeKind: 'ITEM' as const, scopeId: evaluated.sourceTurnId, trigger: 'OWED' as const, signals: [] }] : []),
+      ]);
+    } catch {
+      notes.add('INTERPRETATION_AFTER_COMMIT_NOT_RECORDED');
+    }
+  }
+
+  /**
+   * ISR-01 Stage 2 (WP2.1), SHADOW, after the present path committed: the ONE interpretation reads the very input the
+   * present judges read and ONE content-free comparison is recorded (counts in a code; never a name, a text or a topic).
+   * DETACHED: it delays neither the delivery nor the session's order, holds no lease, writes no knowledge, and its failure
+   * is a recorded code. It runs under its own background permit and never inside the reply's critical window; no permit
+   * in time means no comparison for this item, recorded as such.
+   */
+  private shadowAfterCommit(userId: string, sessionId: string, notes: DiagnosticNotes): void {
+    const interpretation = this.wiring.interpretation;
+    const shadow = notes.shadow;
+    if (!interpretation || shadow === null) return;
+    const sourceTurnId = shadow.input.sourceTurnId;
+    void (async () => {
+      const permit = await this.permits.acquire(userId, 'TEXT_SEMANTIC_ANALYSIS', { respectCriticalWindow: true, maxWaitMs: TEXT_SEMANTIC_PERMIT_WAIT_MS });
+      if (permit === null) return interpretation.recordShadow({ userId, sessionId, sourceTurnId, reasonCode: 'SHADOW_NO_CAPACITY', outcome: 'NO_CHANGE' });
+      try {
+        const item = await interpretation.interpret(shadow.input);
+        const compared = compareWithLegacy(item.validated, item.request, shadow.legacy);
+        await interpretation.recordShadow({ userId, sessionId, sourceTurnId, reasonCode: compared.reasonCode, item });
+      } catch (error) {
+        const code = error instanceof InterpretationProviderError ? `SHADOW_FAILED_${error.code}`.slice(0, 64) : 'SHADOW_FAILED';
+        await interpretation.recordShadow({ userId, sessionId, sourceTurnId, reasonCode: code, outcome: 'NO_CHANGE' });
+      } finally {
+        await permit.release();
+      }
+    })().catch(() => undefined);
+  }
+
+  /**
    * F -> J over the given halves IN ORDER (the whole exchange, or S8B-05 CP3's ONE call half) against ONE context, then
    * the exact split by each half's CU count. A USER half precedes an ASSISTANT half; nothing later is visible to either.
    */
@@ -979,46 +1210,63 @@ export class ConversationSemanticEstablishmentService {
     if (segmented.length === 0 || segmented.length > 2 || (segmented.length === 2 && (segmented[0].turn.role !== 'USER' || segmented[1].turn.role !== 'ASSISTANT'))) {
       throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
     }
-    this.focus ??= this.createFocusBinding();
-    this.thread ??= this.createThreadBinding();
-    this.continuity ??= this.createContinuityBinding();
-    const focusProvenance: CanonicalFocusBatchProvenance = {
-      focusEvaluatorVersion: FOCUS_EVALUATOR_VERSION,
-      focusPolicyVersion: FOCUS_POLICY_VERSION,
-      focusProvider: this.focus.providerName,
-      focusModel: this.focus.providerModel,
-      focusPromptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
-      focusSchemaVersion: FOCUS_RESOLUTION_SCHEMA_VERSION,
-    };
-    const threadProvenance: CanonicalThreadBatchProvenance = {
-      threadEvaluatorVersion: THREAD_ESTABLISHMENT_EVALUATOR_VERSION,
-      threadPolicyVersion: THREAD_ESTABLISHMENT_POLICY_VERSION,
-      threadProvider: this.thread.providerName,
-      threadModel: this.thread.providerModel,
-      threadPromptVersion: THREAD_ESTABLISHMENT_PROMPT_VERSION,
-      threadSchemaVersion: THREAD_ESTABLISHMENT_SCHEMA_VERSION,
-    };
-    const lifecycleProvenance: CanonicalThreadLifecycleBatchProvenance = {
-      continuityEvaluatorVersion: THREAD_CONTINUITY_EVALUATOR_VERSION,
-      continuityPolicyVersion: THREAD_LIFECYCLE_POLICY_VERSION,
-      continuityProvider: this.continuity.providerName,
-      continuityModel: this.continuity.providerModel,
-      continuityPromptVersion: THREAD_CONTINUITY_PROMPT_VERSION,
-      continuitySchemaVersion: THREAD_CONTINUITY_SCHEMA_VERSION,
-      lifecycleReducerVersion: THREAD_LIFECYCLE_REDUCER_VERSION,
-    };
-    const liveFocusProvenance: CanonicalLiveFocusBatchProvenance = { lfReducerVersion: LIVE_FOCUS_REDUCER_VERSION };
-
     // F. Exact prepared CurrentCu inputs from the proposed spans (T-03B2b3's derivation, reused).
     const cusByHalf = segmented.map((half) => buildPreparedThreadCuInputs(half.turn, half.batch.units, context.priorContext));
     const userCus = segmented.flatMap((half, index) => (half.turn.role === 'USER' ? cusByHalf[index] : []));
     const assistantCus = segmented.flatMap((half, index) => (half.turn.role === 'ASSISTANT' ? cusByHalf[index] : []));
     const sequence = orderFinalizedExchange(userCus, assistantCus);
 
+    // ISR-01 Stage 2 (WP2.1): for an ACTIVE person the ONE interpretation reads the whole item once, here, and answers
+    // through the three judges' own interfaces; the three present adapters are then never constructed. A provider failure
+    // keeps the focus judge's failure class, so the paid-attempt bound and the durable order apply unchanged (CA-07).
+    notes.interpreted = null;
+    notes.shadow = null;
+    const interpretationInput: InterpretationContextInput = {
+      userId, sessionId, sourceTurnId: segmented[0].turn.id, sequence, priorContext: context.priorContext,
+      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
+      ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
+      // ISR-01 Stage 2 corrective (9.2): where each person unit lies in its turn, so the interpretation can be told
+      // which units were doubtfully heard before any of them is committed.
+      unitSpans: segmented.flatMap((half) => (half.turn.role === 'USER'
+        ? half.batch.units.map((unit) => ({ cuId: unit.unitId, turnId: half.turn.id, spanStart: unit.spanStart, spanEnd: unit.spanEnd })) : [])),
+    };
+    const item = mode === 'PROVIDER' && notes.use === 'ACTIVE' && sequence.length > 0 ? await this.interpretOnce(interpretationInput, notes) : null;
+    const judges = item === null ? null : interpretationJudges(item.validated, item.request);
+    const judgedBy = item === null ? null : { providerName: item.binding.providerName, providerModel: item.binding.providerModel };
+    const focusBinding: FocusResolutionBinding = judges && judgedBy ? { provider: judges.focus, ...judgedBy } : (this.focus ??= this.createFocusBinding());
+    const threadBinding: ThreadEstablishmentBinding = judges && judgedBy ? { provider: judges.establishment, ...judgedBy } : (this.thread ??= this.createThreadBinding());
+    const continuityBinding: ThreadContinuityBinding = judges && judgedBy ? { provider: judges.continuity, ...judgedBy } : (this.continuity ??= this.createContinuityBinding());
+    const focusProvenance: CanonicalFocusBatchProvenance = {
+      focusEvaluatorVersion: FOCUS_EVALUATOR_VERSION,
+      focusPolicyVersion: FOCUS_POLICY_VERSION,
+      focusProvider: focusBinding.providerName,
+      focusModel: focusBinding.providerModel,
+      focusPromptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+      focusSchemaVersion: FOCUS_RESOLUTION_SCHEMA_VERSION,
+    };
+    const threadProvenance: CanonicalThreadBatchProvenance = {
+      threadEvaluatorVersion: THREAD_ESTABLISHMENT_EVALUATOR_VERSION,
+      threadPolicyVersion: THREAD_ESTABLISHMENT_POLICY_VERSION,
+      threadProvider: threadBinding.providerName,
+      threadModel: threadBinding.providerModel,
+      threadPromptVersion: THREAD_ESTABLISHMENT_PROMPT_VERSION,
+      threadSchemaVersion: THREAD_ESTABLISHMENT_SCHEMA_VERSION,
+    };
+    const lifecycleProvenance: CanonicalThreadLifecycleBatchProvenance = {
+      continuityEvaluatorVersion: THREAD_CONTINUITY_EVALUATOR_VERSION,
+      continuityPolicyVersion: THREAD_LIFECYCLE_POLICY_VERSION,
+      continuityProvider: continuityBinding.providerName,
+      continuityModel: continuityBinding.providerModel,
+      continuityPromptVersion: THREAD_CONTINUITY_PROMPT_VERSION,
+      continuitySchemaVersion: THREAD_CONTINUITY_SCHEMA_VERSION,
+      lifecycleReducerVersion: THREAD_LIFECYCLE_REDUCER_VERSION,
+    };
+    const liveFocusProvenance: CanonicalLiveFocusBatchProvenance = { lfReducerVersion: LIVE_FOCUS_REDUCER_VERSION };
+
     // G. USER CUs in source order, then ASSISTANT CUs; strictly sequential.
     let focusResults: readonly PreparedConversationalFocusResult[] = [];
     if (sequence.length > 0) {
-      const evaluator = new ConversationalFocusEvaluatorService(this.focus.provider, this.focus.providerName, this.focus.providerModel);
+      const evaluator = new ConversationalFocusEvaluatorService(focusBinding.provider, focusBinding.providerName, focusBinding.providerModel);
       // D1: the focus judgement also sees how the session's known topics are currently understood to relate. In
       // PROVIDER_FREE mode no judgement reads them, so they are not read.
       const history = mode === 'PROVIDER_FREE' ? context.priorContext : await this.withTopicRelations(userId, context, notes);
@@ -1038,7 +1286,7 @@ export class ConversationSemanticEstablishmentService {
     // T-03B3 walk), then the LF reduction AFTER each CU's final Thread-layer
     // result. The LF of CU i is the prior LF of CU i+1; no later CU can alter
     // an earlier LF.
-    const walk = new ThreadLayerWalk(sessionId, userId, context, this.thread, this.continuity, this.repository);
+    const walk = new ThreadLayerWalk(sessionId, userId, context, threadBinding, continuityBinding, this.repository);
     const understood: PositionedUnderstanding[] = [];
     const threadResults: PreparedThreadEstablishmentResult[] = [];
     const decisions: PreparedThreadLayerDecision[] = [];
@@ -1059,7 +1307,7 @@ export class ConversationSemanticEstablishmentService {
       threadResults.push(step.threadResult);
       decisions.push(step.decision);
       if (step.origin !== null) originsByCuId.set(cu.cuId, step.origin);
-      if (step.understanding !== null) understood.push({ ...step.understanding, cuId: cu.cuId, promptVersion: THREAD_ESTABLISHMENT_PROMPT_VERSION });
+      if (step.understanding !== null) understood.push({ ...step.understanding, cuId: cu.cuId, promptVersion: item?.binding.promptVersion ?? THREAD_ESTABLISHMENT_PROMPT_VERSION });
       // A binding created at this CU is visible to this CU's own LF (the same-Moment promotion rule) and to every later CU.
       if ((step.decision.outcome === 'ESTABLISH_NEW' || step.decision.outcome === 'ACTIVATE_EXISTING_IN_SESSION')
         && step.decision.emergingFocusId !== null && step.decision.threadId !== null) {
@@ -1078,7 +1326,7 @@ export class ConversationSemanticEstablishmentService {
           continue;
         }
         understood.push({
-          cuId: cu.cuId, threadId, topicName: null, relations: [{ relatedThreadId, relation: statement.relation }], promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+          cuId: cu.cuId, threadId, topicName: null, relations: [{ relatedThreadId, relation: statement.relation }], promptVersion: item?.binding.promptVersion ?? FOCUS_RESOLUTION_PROMPT_VERSION,
         });
       }
       const reduction = reduceLiveFocus({
@@ -1095,6 +1343,26 @@ export class ConversationSemanticEstablishmentService {
     }
     for (const hold of walk.holds) notes.add(hold);
     notes.understood = understood;
+    // ISR-01 Stage 2: what each unit ended on in the frozen chain - the interpretation's result (ACTIVE), or the present
+    // judges' decisions the interpretation is compared with after the commit (SHADOW). Ids and flags only.
+    const unitThreads: LegacyUnitDecision[] = sequence.map((cu, index) => {
+      const decision = decisions[index];
+      const focusId = canonicalFocus.units[index].attention.emerging_focus_id ?? null;
+      return { cuId: cu.cuId, threadId: decision.threadId ?? (focusId === null ? null : focusThreadBindings.get(focusId) ?? null), established: decision.outcome === 'ESTABLISH_NEW' };
+    });
+    // Stage 2 targeted correction: an establishment the interpretation read that the chain was never offered is NOTED with
+    // its content-free reason, and what the validator refused by its closed code, so a lost subject is always traceable to
+    // its stage. They are diagnostics, not holds: consolidation cannot establish a topic today, so owing the item to it
+    // would buy a call that cannot act (the gap is reported for a Product Owner decision, not worked around here).
+    const declines = judges?.establishmentDeclines() ?? [];
+    for (const code of declines) notes.add(code);
+    if (item !== null && item.validated.outcome === 'VALID') {
+      for (const code of new Set(item.validated.rejections.map((rejection) => rejection.code))) notes.add(`INTERPRETATION_REJ_${code}`.slice(0, 64));
+      const read = item.validated.subjects.filter((subject) => subject.establish).length;
+      if (read > 0) notes.add(`INTERPRETATION_TOPICS_READ_${Math.min(read, 99)}`);
+    }
+    if (item !== null) notes.interpreted = { item, sourceTurnId: interpretationInput.sourceTurnId, unitThreads, heldCodes: [...walk.holds] };
+    else if (mode === 'PROVIDER' && notes.use === 'SHADOW' && sequence.length > 0) notes.shadow = { input: interpretationInput, legacy: unitThreads };
     assertThreadProvenanceAgreement(threadResults, threadProvenance);
     assertContinuityProvenanceAgreement(walk.continuityResults, lifecycleProvenance);
 
@@ -1117,7 +1385,23 @@ export class ConversationSemanticEstablishmentService {
         liveFocusUnits: canonicalLiveFocus.units.slice(...range),
       };
     });
-    return { halves, provenance: { focusProvenance, threadProvenance, lifecycleProvenance, liveFocusProvenance } };
+    // ISR-01 Stage 2 corrective (9.1): WHO JUDGED is recorded truthfully. The agreement checks above ran against what the
+    // frozen evaluators stamped (they did run: they validated, reduced and canonicalized the interpretation's answer).
+    // What is COMMITTED for an ACTIVE person names the judge that actually answered: the ONE interpretation - its prompt
+    // version, its schema version and (already above) its binding's provider and model - on the focus, Thread and
+    // continuity provenance alike. The evaluator / policy / reducer versions stay the frozen chain's own, because that
+    // deterministic code is exactly what ran. LEGACY and SHADOW: `item` is null and nothing here changes.
+    if (item === null) return { halves, provenance: { focusProvenance, threadProvenance, lifecycleProvenance, liveFocusProvenance } };
+    const judged = { promptVersion: item.binding.promptVersion, schemaVersion: item.request.schemaVersion };
+    return {
+      halves,
+      provenance: {
+        focusProvenance: { ...focusProvenance, focusPromptVersion: judged.promptVersion, focusSchemaVersion: judged.schemaVersion },
+        threadProvenance: { ...threadProvenance, threadPromptVersion: judged.promptVersion, threadSchemaVersion: judged.schemaVersion },
+        lifecycleProvenance: { ...lifecycleProvenance, continuityPromptVersion: judged.promptVersion, continuitySchemaVersion: judged.schemaVersion },
+        liveFocusProvenance,
+      },
+    };
   }
 }
 

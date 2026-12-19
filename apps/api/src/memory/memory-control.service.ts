@@ -448,10 +448,15 @@ export class MemoryControlService {
         if (options.length > 1) return askAgain();
         chosen = options[0];
         break;
-      case 'OPTION':
-        if (answer.index >= options.length) return askAgain();
-        chosen = options[answer.index];
+      case 'OPTION': {
+        // ISR-01 (QAN-BL-INTEL-26, PO 2026-12-18): a number or an ordinal names the option AS IT WAS ASKED - the identity
+        // the question showed at that place - never a place in the list that remains. When that Memory is gone (deleted or
+        // suppressed since the question) no neighbour is picked: the question is asked again with the Memories that remain.
+        const asked = pending.candidateMemoryIds[answer.index];
+        chosen = asked === undefined ? undefined : byId.get(asked);
+        if (!chosen) return askAgain();
         break;
+      }
       case 'WORDS': {
         const resolution = resolveMemoryTarget(answer.text, options);
         if (resolution.state !== 'RESOLVED') return null;

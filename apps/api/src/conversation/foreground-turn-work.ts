@@ -94,10 +94,17 @@ export async function runForegroundTurnWork<T>(
   }
 }
 
-/** Called by every foreground provider immediately before it opens a provider request. */
-export function assertForegroundProviderBudget(): void {
+/**
+ * Called by every foreground provider immediately before it opens a provider request.
+ *
+ * ISR-01 Stage 2 (P-2): `reserveMs` is the longest the work about to start can take. Work that could not END inside the
+ * request's deadline is refused before it starts - the same refusal, raised earlier - so a long call (the unified
+ * interpretation: tens of seconds, with one re-ask) can never carry the request past its deadline. Zero (every caller
+ * before P-2): unchanged, only a deadline that has already passed refuses.
+ */
+export function assertForegroundProviderBudget(reserveMs = 0): void {
   const scope = scopes.getStore();
-  if (scope && scope.now() >= scope.deadlineAt) throw new ForegroundTurnDeadlineExceededError();
+  if (scope && scope.now() + Math.max(0, reserveMs) >= scope.deadlineAt) throw new ForegroundTurnDeadlineExceededError();
 }
 
 /**

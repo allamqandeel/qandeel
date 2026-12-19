@@ -88,7 +88,26 @@ test('only the governed erasure opens the boundary, in every migration', () => {
   // migration that opens it, and it does so exactly once, inside cognition_private.erase_run_v1 alone: one authorization row
   // for its own transaction (keyed by the erasure run), the transaction-local setting, and both cleared before the run ends.
   const ISR01_ERASURE = '0237_intel_semantic_review_01_erasure_v1.sql';
-  const all = migrations.filter((name) => name !== ISR01_ERASURE).map((name) => sql(read(`database/migrations/${name}`)));
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 targeted semantic correction (migration 0276, 2026-12-18; a declared
+  // re-anchor): the measurement rows of a deleted conversation are erased THROUGH this same boundary. 0276 opens it in one
+  // place only - its one-time DO $backfill$ block (rows left by deletions made before 0276): one authorization row for its
+  // own transaction, the transaction-local setting, and both cleared in the same block. Its eraser opens nothing itself.
+  const ISR01_MEASUREMENT_BACKFILL = '0276_intel_semantic_review_01_conversation_deletion_measurement_erasure_v1.sql';
+  const all = migrations.filter((name) => name !== ISR01_ERASURE && name !== ISR01_MEASUREMENT_BACKFILL).map((name) => sql(read(`database/migrations/${name}`)));
+  {
+    const text = read(`database/migrations/${ISR01_MEASUREMENT_BACKFILL}`);
+    const count = (text_, needle) => text_.split(needle).length - 1;
+    const start = text.indexOf('DO $backfill$');
+    const end = text.indexOf('$backfill$;', start);
+    assert.ok(start >= 0 && end > start && count(text, 'DO $backfill$') === 1, '0276 has one backfill block');
+    const block = text.slice(start, end + '$backfill$;'.length);
+    assert.equal(opens([sql(text.replace(block, ''))]).length, 0, '0276 opens the boundary only inside its backfill block');
+    assert.equal(count(block, 'INSERT INTO personal_data_private.erasure_authorizations'), 1, 'one authorization');
+    assert.equal(count(block, 'DELETE FROM personal_data_private.erasure_authorizations a WHERE a.transaction_id = pg_catalog.txid_current();'), 1, 'cleared');
+    assert.equal(count(block, "set_config('qandeel.personal_erasure', pg_catalog.txid_current()::text, true)"), 1, 'set for the transaction');
+    assert.equal(count(block, "set_config('qandeel.personal_erasure', '', true)"), 1, 'then cleared');
+    assert.ok(block.lastIndexOf("set_config('qandeel.personal_erasure', '', true)") > block.indexOf('erase_conversation_measurements_v1'), 'cleared after the erasure');
+  }
   assert.equal(opens(all).length, 1, 'one migration besides the ISR-01 governed cognition erasure');
   const isrErasure = sql(read(`database/migrations/${ISR01_ERASURE}`));
   const eraseRun = body(isrErasure, 'CREATE FUNCTION cognition_private.erase_run_v1(p_run_id uuid, p_step_budget integer)');
