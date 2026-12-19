@@ -21,6 +21,13 @@ export const HISTORICAL_PINS = [
   // JSON. It moves with M-18 (DB layer), and the verbatim copy in CA-S2 then needs a successor amendment.
   { path: 'apps/api/src/shared-world/shared-attribution-reading.ts', test: (line) => /a speaker token, or QANDEEL/u.test(line),
     why: 'role value inside a model instruction recorded verbatim by CA-S2: moves with M-18, never in L1 (rehearsal 2026-12-19)' },
+  // The S8A-02 CP2 evidence-linked protocol names the role value as a speaker token: the constant, the speaker regex,
+  // the model-visible protocol text and the test's model outputs move together, with M-18, never in L1 (rehearsal r5).
+  { path: 'apps/api/src/shared-world/shared-conversation-evidence-linked.prototype.ts', test: (line) => /(?<![A-Za-z])QANDEEL(?![A-Za-z_])/u.test(line) && !/Qandeel|qandeel/u.test(line),
+    why: 'role value as the evidence protocol\'s speaker token: moves with M-18 (rehearsal r5)' },
+  { path: 'apps/api/src/connected-worlds/material-commit/shared-qandeel-reply.evidence-linked-prototype.spec.ts',
+    test: (line) => /CLAIM |CONFLICT |holder: |source: 'QANDEEL'/u.test(line),
+    why: 'model outputs in the evidence protocol carry the role value as a speaker token (rehearsal r5)' },
   // The Brain Bake-off suite is frozen and SHA-256 pinned by brain-eval.golden.spec.ts (ACE-01 WP3).
   { path: 'apps/api/src/brain-eval/brain-eval.suite.ts', test: everyLine,
     why: 'frozen evaluation suite, SHA-256 pinned (rehearsal 2026-12-19)' },

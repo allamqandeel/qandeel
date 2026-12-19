@@ -139,6 +139,7 @@ export function literalAround(line, index, length) {
   while (a > 0 && !(stop.test(line[a - 1]) && line[a - 2] !== '\\')) a -= 1;
   let b = index + length;
   while (b < line.length && !(stop.test(line[b]) && line[b - 1] !== '\\')) b += 1;
+  if (a === 0 || b === line.length) return ''; // not inside a literal: code, not an asserted text (rehearsal r5)
   let frag = line.slice(a, b);
   if (/\\[sdwbS]|[*+?]\)|\[\^/u.test(frag)) frag = frag.slice(0, Math.max(0, frag.search(/\\[sdwbS]|\(|\[|[*+?]/u))); // regex: the literal prefix only
   frag = frag.replace(/\\(.)/gu, '$1').replace(/^\^/u, '');
@@ -153,6 +154,24 @@ function pinsKeptText(path, line, index, length, files, active) {
   return kept.includes(frag) && !moving.includes(frag);
 }
 
+/**
+ * FROZEN BLOBS (rehearsal r5): a file whose current git blob a contract pins ("byte-identical to its merged blob") is a
+ * frozen artifact. Its PROSE (comments) keeps the former name; a functional occurrence still migrates, and the pinning
+ * contract then fails visibly, to be re-anchored by an explicit decision, never silently.
+ */
+let frozen = null;
+export function frozenFiles(files) {
+  if (frozen) return frozen;
+  const pinText = files.filter((p) => /^tests\/.+\.test\.mjs$|^database\/tests\//u.test(p)).map((p) => readText(p) ?? '').join('\n');
+  frozen = new Set();
+  for (const row of execFileSync('git', ['ls-files', '-s', '-z'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0').filter(Boolean)) {
+    const [meta, path] = row.split('\t');
+    const sha = meta.split(' ')[1];
+    if (/qandeel/iu.test(readText(path) ?? '') && pinText.includes(sha)) frozen.add(path);
+  }
+  return frozen;
+}
+
 /** Every occurrence of the former identity in one file, classified. */
 export function occurrencesOf(path, text, active, files = null) {
   const byPath = classifyPath(path, active);
@@ -164,6 +183,19 @@ export function occurrencesOf(path, text, active, files = null) {
       let c = byPath ?? classifyToken(token);
       if (!c.keep && c.layer !== 'DB' && storedCodePattern().test(token)) {
         c = { id: 'M-18B-STORED-CODE', keep: false, layer: 'DB', why: 'a value the applied migrations store: moves with the database, as one unit' };
+      }
+      if (!c.keep && c.id === 'M-PROSE' && files && frozenFiles(files).has(path)) {
+        c = { id: 'K-FROZEN-BLOB-PROSE', keep: true, why: 'prose in a file a contract pins byte for byte' };
+      }
+      // The role value lowercased inside a test ID (`qandeel-lock-${subject.toLowerCase()}`) is M-18, not the prefix.
+      if (!c.keep && line.slice(Math.max(0, m.index - 5), m.index) === 'lock-') {
+        c = { id: 'M-18-ROLE-VALUE', keep: false, layer: 'DB', why: 'the role value, lowercased into a test ID suffix (rehearsal r5)' };
+      }
+      // FORMER-NAME ALIAS (rehearsal r5): written as an alternative next to its own new name (qandeel|andeel), the
+      // former name is recognised on purpose; renaming it would leave andeel|andeel and stop recognising it.
+      const mapped = mapName(m[0]);
+      if (!c.keep && (line.includes(`${m[0]}|${mapped}`) || line.includes(`${mapped}|${m[0]}`))) {
+        c = { id: 'K-FORMER-ALIAS', keep: true, why: 'the former name recognised beside the new one' };
       }
       const kept = !c.keep && insideKeptName(line, m.index, names);
       if (kept) c = { id: 'K-KEPT-PATH-REF', keep: true, why: `names the kept file ${kept}` };

@@ -36,7 +36,7 @@ export const TOKEN_RULES = [
   { id: 'M-1/2-APP-ID', layer: 'L1', row: 'M-1, M-2', re: /com\.qandeel\.mobile/u },
   { id: 'M-3-SCHEME', layer: 'L1', row: 'M-3', re: /qandeel:\/\//u },
   { id: 'M-4-PACKAGE', layer: 'L1', row: 'M-4', re: /@qandeel\/|^qandeel@|"name": "qandeel"/u },
-  { id: 'M-10-HANDLE', layer: 'DB', row: 'M-10', re: /(?:^|[^A-Za-z0-9_/])@qandeel(?![A-Za-z0-9_/-])/u },
+  { id: 'M-10-HANDLE', layer: 'DB', row: 'M-10', re: /(?:^|[^A-Za-z0-9_/])@(?:qandeel|Qandeel|QANDEEL)(?![A-Za-z0-9_/-])/u }, // the handle in any case (the invocation is case-insensitive; rehearsal r5)
   { id: 'M-5-NATIVE', layer: 'L1', row: 'M-5', re: /expo\.modules\.qandeel|Qandeel[A-Za-z]*(?:Module|Opus|Export|VoiceCall|Appearance|BackupExclusion)\b|modules\/qandeel-|qandeel-(?:voice-call|replay-export|app-appearance|backup-exclusion)/u },
   { id: 'M-6-PLUGIN', layer: 'L1', row: 'M-6', re: /with-qandeel-/u },
   { id: 'M-7-ENV', layer: 'L1', row: 'M-7', re: /(?:^|[^A-Za-z0-9_])(?:EXPO_PUBLIC_)?QANDEEL_[A-Z0-9_]+/u },

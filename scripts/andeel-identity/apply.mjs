@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { activeScripts, classifyPath, mapName, mapPath, occurrencesOf, readText, trackedFiles } from './classify.mjs';
+import { activeScripts, classifyPath, frozenFiles, mapName, mapPath, occurrencesOf, readText, trackedFiles } from './classify.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
@@ -19,6 +19,10 @@ const reportDir = option('--report');
 
 const files = trackedFiles();
 const active = activeScripts(files);
+// Frozen blobs (requirement C): the blob each pinning contract holds, read before any edit.
+const frozen = frozenFiles(files);
+const blobBefore = new Map(execFileSync('git', ['ls-files', '-s', '-z'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0').filter(Boolean)
+  .map((row) => [row.split('\t')[1], row.split('\t')[0].split(' ')[1]]).filter(([path]) => frozen.has(path)));
 const changedFiles = [];
 let changedOccurrences = 0;
 
@@ -52,6 +56,33 @@ for (const path of files) {
   changedFiles.push(path);
 }
 
+// Re-anchor frozen blobs (requirement C: the historical assertion is recorded, the current one stays byte-exact).
+// A pinning contract held the file's pre-migration blob; it now holds the migrated file's blob, and the ledger keeps
+// the historical blob, the new one and every contract that pinned it. Nothing is relaxed: still one exact blob.
+const reanchored = [];
+const pinFiles = files.filter((p) => /^tests\/.+\.test\.mjs$|^database\/tests\//u.test(p));
+for (const path of changedFiles.filter((p) => blobBefore.has(p))) {
+  const before = blobBefore.get(path);
+  const after = execFileSync('git', ['hash-object', path], { encoding: 'utf8' }).trim();
+  const contracts = [];
+  for (const pin of pinFiles) {
+    const text = readText(pin);
+    if (!text?.includes(before)) continue;
+    writeFileSync(pin, text.split(before).join(after));
+    contracts.push(pin);
+  }
+  reanchored.push({ path: mapPath(path), historicalPath: path, historicalBlob: before, blob: after, contracts });
+}
+if (reanchored.length) {
+  const ledger = 'docs/brand/ANDEEL_FROZEN_BLOB_REANCHOR_LEDGER_v1.json';
+  const previous = JSON.parse(readText(ledger) ?? '{"entries":[]}');
+  writeFileSync(ledger, `${JSON.stringify({
+    record: 'ANDEEL FULL IDENTITY MIGRATION-01: frozen files whose pinning contracts were re-anchored (PO addendum C)',
+    entries: [...previous.entries.filter((e) => !reanchored.some((r) => r.historicalPath === e.historicalPath)), ...reanchored],
+  }, null, 1)}\n`);
+  execFileSync('git', ['add', ledger]);
+}
+
 // Paths last, so the content edits above were made under the old paths that `git ls-files` listed.
 const moves = [];
 if (layers.has('L1')) {
@@ -67,7 +98,7 @@ if (layers.has('L1')) {
   }
 }
 
-const summary = { layers: [...layers], changedFiles: changedFiles.length, changedOccurrences, pathMoves: moves.length };
+const summary = { layers: [...layers], changedFiles: changedFiles.length, changedOccurrences, pathMoves: moves.length, reanchoredBlobs: reanchored.length };
 if (reportDir) {
   mkdirSync(reportDir, { recursive: true });
   writeFileSync(join(reportDir, 'apply.json'), JSON.stringify({ summary, changedFiles, moves }, null, 1));
