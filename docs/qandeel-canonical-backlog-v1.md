@@ -8683,6 +8683,12 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** Writer and reader agree (the reviewed correction), the stand-in emits trimmed text, and both C-20
   cases run.
+- **Correction (local, 2026-12-19, the Product Owner's G3 corrective preparation).** `59424b03`: the generator stores
+  trimmed Reading text; the reply-context reader and the evidence-association authority read a stored row through the same
+  rule (`reading-text.ts`; the row is unchanged); empty, over-long, duplicated or non-text values are still refused; the
+  stand-in emits trimmed text. Regression: unit tests for new and previously stored Readings (failing without the fix),
+  the 22-turn reproduction 22 / 22. Both C-20 cases then ran (59 / 59 and 68 / 68 turns). The exit criterion is met
+  locally; this item is tombstoned when the correction is integrated.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the E1 evaluation (2026-12-19; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
