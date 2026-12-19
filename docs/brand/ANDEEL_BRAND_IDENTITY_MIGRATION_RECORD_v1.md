@@ -166,12 +166,20 @@ Plus 1,284 tracked file paths containing `qandeel` (file and folder names: stabl
 
 ## 9. Verification (free, deterministic; no paid provider call, no device build)
 
-See the pull request description for the exact commands and results. In summary: the API specs of every changed
-identity / copy file and the new `brand-identity.spec.ts`; the mobile Jest suites related to every changed file; the
-repository contract tests (`node --test tests/*.test.mjs`); `npm run test:task-closure-governance-contract`; type
-checking. A paid check of real-model self-identification and of the TTS pronunciation of «أنديل» was **not** run
-(`QAN-BL-BRAND-02`, for the Product Owner to authorise or waive). Native code changed by three string literals
-(CallKit caller name, the export file name and the Android folder); it was not rebuilt on a device here.
+Every check below ran on this branch's final tree, on 19 December 2026.
+
+| Check | Result |
+|---|---|
+| Repository contract tests, `node --test tests/*.test.mjs` (includes forward-safety) | **1,979 / 1,979 pass**, exit 0 |
+| `npm run test:task-closure-governance-contract` | **25 / 25 pass** |
+| Mobile Jest, full suite | **399 / 399 suites pass**: 4,879 tests pass, 3 skipped |
+| API Jest, full suite | 427 / 440 suites pass, 9,244 tests pass. 13 suites fail to compile locally: TS2322 in `historical-projection-mapper.ts` against the stale junctioned `@qandeel/runtime` (`E:/t8voice`), in files this change does not touch. CI is authoritative. |
+| `apps/api/src/capabilities/brand-identity.spec.ts` (new) | 15 / 15 pass |
+| Type check, API and mobile, with `@qandeel/runtime` mapped to this worktree's `packages/runtime` | 0 errors |
+| Mobile ESLint | 0 errors (6 warnings, already on main) |
+| Consent integrity | every SHA-256-pinned consent / disclosure text is byte-identical to its migration (V1–V5, 0154, 0269) |
+
+Not run, by design: any paid provider call (real-model self-identification, TTS pronunciation of «أنديل»; `QAN-BL-BRAND-02`), any device build or simulator run. The native string literals (CallKit caller name, export file name, Android folder) are verified by the CI native gates.
 
 ## 10. Open Product Owner decisions
 
