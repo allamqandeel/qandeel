@@ -202,7 +202,7 @@ export function occurrencesOf(path, text, active, files = null) {
       if (!c.keep && pinsKeptText(path, line, m.index, m[0].length, files, active)) {
         c = { id: 'K-KEPT-TEXT-PIN', keep: true, why: 'asserts text only a kept (historical) file holds' };
       }
-      const pin = !c.keep && HISTORICAL_PINS.find((p) => p.path === path && p.test(line));
+      const pin = !c.keep && HISTORICAL_PINS.find((p) => (p.path === path || mapPath(p.path) === path) && p.test(line)); // also after its move (idempotence)
       if (pin) c = { id: 'K-HISTORICAL-PIN', keep: true, why: pin.why };
       out.push({ path, line: i + 1, index: m.index, text: m[0], token: token.slice(0, 120), rule: c.id, keep: c.keep, layer: c.layer, editorial: Boolean(c.editorial) });
     }
