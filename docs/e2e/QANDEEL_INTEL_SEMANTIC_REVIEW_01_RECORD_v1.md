@@ -617,6 +617,22 @@ DEC-18** (0257): with no consent text installed only `{OPENAI}` is covered, and 
 analysis through DEEPSEEK, refused before any request (`NOT_COVERED`); with DEEPSEEK covered in a throwaway database it
 passes 23 / 23. Its correction depends on DEC-18 and is reported to the Product Owner, not made here.
 
+**CALL-ATTR-01 re-anchored to DEC-18** (the Product Owner's Final Integration Correction, Option 2). The attribution
+scenarios run unchanged over the covered provider, OpenAI (simulated Responses transport, synthetic key, no request leaves
+the process); a new section D proves DeepSeek refused before any request: coverage as found (OPENAI yes, DEEPSEEK no),
+`CognitiveProviderNotCoveredError NOT_COVERED` for live attention and segmentation, the production lane recording
+PROVIDER_FAILED with no usage, and no DeepSeek request, ledger row or 0170 call anywhere in the proof. Its pg shim now
+answers a scalar function as PostgREST does (the 5385ef11 correction; DEC-18's coverage reader requires a boolean). No
+consent text is installed and no coverage is changed. Local, pg shim: 27 / 27. Real PostgREST (CI step 391) not run locally.
+
+**0278 concurrency (reported, not corrected).** A two-connection probe on a throwaway full-chain database: an establishment
+started while a consolidation reattribution of one of its units into another topic is uncommitted passes its "no unit of a
+topic" check, waits on the person's naming lock (taken by every revision insert, after that check), and then establishes the
+topic and moves the unit out of the other topic. Two establishments over the same units are serialised (the second is refused,
+by the identity-surface check); a reattribution after an establishment is the serial order. Reachable only with CONSOLIDATION
+and INTERPRETATION ACTIVE (everyone is LEGACY). Proposed correction, awaiting the Product Owner: take the world authority and
+the naming lock, in the order the other writers take them, before the evidence check.
+
 ## 3. Calibration
 
 Measured within the USD 3.00 cap on 2026-12-14; the figures and the re-forecast are in the "Calibration & Initial
