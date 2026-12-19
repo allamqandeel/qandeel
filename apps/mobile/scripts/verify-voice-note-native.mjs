@@ -149,13 +149,19 @@ export function checkAndroid(androidRoot) {
   return failures;
 }
 
+/**
+ * The generated iOS project's directory. It is named after expo.name (ANDEEL since the brand migration, 2026-12-19;
+ * QANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
+ */
+export function iosProjectDir(iosRoot) {
+  const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');
+  return projectName ? join(iosRoot, projectName) : null;
+}
+
 export function checkIos(iosRoot, purpose) {
   const failures = [];
-  // The generated project is named after expo.name (ANDEEL since the brand migration, 2026-12-19; QANDEEL before):
-  // find it rather than assume it, as verify-launch-identity-native.mjs does.
-  const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');
-  if (!projectName) return ['ios: no .xcodeproj was generated'];
-  const project = join(iosRoot, projectName);
+  const project = iosProjectDir(iosRoot);
+  if (!project) return ['ios: no .xcodeproj was generated'];
   const plistFile = join(project, 'Info.plist');
   if (!existsSync(plistFile)) return ['ios: Info.plist was not generated'];
   const plist = read(plistFile);
@@ -270,19 +276,19 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     { id: 'android-backup-module-unlinked', file: join(projectDir, BACKUP_MODULE, 'expo-module.config.json'), check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('"platforms": ["apple", "android"]', '"platforms": ["apple"]') },
     ...(iosRoot === null ? [] : [
-      { id: 'ios-purpose-changed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-purpose-changed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>NSMicrophoneUsageDescription<\/key>\s*<string>)[^<]*/u, '$1Allow $(PRODUCT_NAME) to access your microphone') },
-      { id: 'ios-background-voip-removed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-voip-removed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)\s*<string>voip<\/string>/u, '$1') },
-      { id: 'ios-background-audio-removed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-audio-removed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)\s*<string>audio<\/string>/u, '$1') },
-      { id: 'ios-background-remote-notification', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-remote-notification', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)(\s*<\/array>)/u, '$1\n      <string>remote-notification</string>$2') },
-      { id: 'ios-background-other-mode', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-other-mode', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>)/u, '$1\n      <string>fetch</string>') },
-      { id: 'ios-background-modes-twice', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-modes-twice', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace('<dict>', '<dict>\n    <key>UIBackgroundModes</key>\n    <array><string>audio</string></array>') },
-      { id: 'ios-arabic-missing', file: join(iosRoot, 'QANDEEL/Supporting/ar.lproj/InfoPlist.strings'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-arabic-missing', file: join(iosProjectDir(iosRoot), 'Supporting/ar.lproj/InfoPlist.strings'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/NSMicrophoneUsageDescription = .*;\n?/u, '') },
     ]),
   ];
