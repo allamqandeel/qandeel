@@ -1961,6 +1961,15 @@ jobs:
       # context is supplied by relevance; an ended conversation is offered to consolidation once; one negative control.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 2 focused completion (0278) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:stage2-focused-completion
+      # ANDEEL FULL IDENTITY MIGRATION-01 (0279): the database identifiers renamed QANDEEL -> ANDEEL; rename only (the generated
+      # inverse restores every former name and each re-created body is the live body under the name map alone), reproducible
+      # (the forward migration returns the catalogue byte for byte), the erasure registry renamed with its relations.
+      - name: Verify ANDEEL identity database rename (0279) against real PostgreSQL
+        run: npm run verify:andeel-identity-01:db-rename
+      # ANDEEL FULL IDENTITY MIGRATION-01 (0280, D-1): each brand-only consent and disclosure version is its predecessor under
+      # the brand rule alone; nothing widened or activated (enforcement OFF, providers unchanged); each catalogue re-asks.
+      - name: Verify ANDEEL brand-only consent versions (0280) against real PostgreSQL
+        run: npm run verify:andeel-identity-01:brand-consent-versions
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

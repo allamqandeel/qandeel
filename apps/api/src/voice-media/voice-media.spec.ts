@@ -279,7 +279,8 @@ describe('S8B-02 CP2 — reads, deletion and export', () => {
   });
 
   it('the export manifest names files only; a file no longer listed is NO_LONGER_AVAILABLE', async () => {
-    const fileName = 'andeel-voice-note-20261030T100000123456Z.m4a';
+    // The export file name is the database's own (0185, kept by 0279: a data format, not an identifier).
+    const fileName = 'qandeel-voice-note-20261030T100000123456Z.m4a';
     const listed = { recording_id: RECORDING, recording_kind: 'VOICE_NOTE', recorded_at: '2026-10-30T10:00:00.123456+00:00', retention_expires_at: '2099-11-29T10:00:00.123456+00:00',
       track: 'NOTE', segment_index: 0, content_type: 'audio/mp4', byte_size: '10', clock_start_ms: null, clock_end_ms: null, file_name: fileName };
     const h = harness({ listRecordings: jest.fn().mockResolvedValue([listed]), readObjects: jest.fn().mockResolvedValue([object]) });

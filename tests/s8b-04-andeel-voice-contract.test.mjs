@@ -224,7 +224,9 @@ test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 repl
   assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(read(M0188))[1], v3ar, '0188 is not edited');
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the phone carries V5, which is V4 with K-16 after K-07 (asserted in the V5 test below).
   const mobile = read(MOBILE_COPY);
-  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')).filter((r) => r.id !== 'K-16'), v4, 'the phone\'s K-01 … K-15 are V4\'s, word for word');
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): the current
+  // version is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 stays the API's VOICE_CONSENT_V5_* history).
+  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')).filter((r) => r.id !== 'K-16'), rebrandApproved(v4), 'the phone\'s K-01 … K-15 are V4\'s under the brand rule alone');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['verify:recovery-01:permanent-voice-messages'], 'node --env-file-if-exists=.env database/verify-migration-0234.mjs');
   assert.match(read('.github/workflows/api-ci.yml'), /run: npm run verify:recovery-01:permanent-voice-messages/u);
@@ -237,11 +239,13 @@ test('V4 (RECOVERY-01 Task 11): VOICE_RECORDING_V4 is V3 with K-03 and K-08 repl
 const M0261 = 'database/migrations/0261_intel_semantic_review_01_voice_consent_v5_v1.sql';
 test('V5 (ISR-01 G2 Closure): VOICE_RECORDING_V5 is V4 with K-16 after K-07; 0261 installs exactly it under the guarded digests; V4 history; the phone carries the same rows', () => {
   const code = read(CONSENT);
-  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): the current
+  // version is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 stays the API's VOICE_CONSENT_V5_* history).
+  assert.match(code, /export const VOICE_CONSENT_V5_VERSION = 'VOICE_RECORDING_V5';/u);
   assert.ok(code.includes("  id: 'K-16',\n  ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', // APPROVED (Arabic)"), 'K-16 Arabic is the approved sentence, verbatim');
   assert.ok(code.includes("  en: 'During calls, your voice is sent to Speechmatics to be converted to text.', // APPROVED (English) — DEC-22 row 31, 2026-12-15"), 'K-16 English is marked APPROVED (the PO, 2026-12-15)');
   assert.match(code, /export const VOICE_CONSENT_V5_ADDED_AFTER = 'K-07';/u);
-  assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V4_ROWS\.flatMap\(\(row\) => \(row\.id === VOICE_CONSENT_V5_ADDED_AFTER \? \[row, VOICE_CONSENT_V5_ADDED_ROW\] : \[row\]\)\);/u);
+  assert.match(code, /export const VOICE_CONSENT_V5_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V4_ROWS\.flatMap\(\(row\) => \(row\.id === VOICE_CONSENT_V5_ADDED_AFTER \? \[row, VOICE_CONSENT_V5_ADDED_ROW\] : \[row\]\)\);/u);
   const v2Rows = approvedRows();
   const v3ById = new Map(kRows(between(code, 'export const VOICE_CONSENT_V3_CHANGED_ROWS', 'const V3_CHANGES')).map((r) => [r.id, r]));
   const v4ById = new Map(kRows(between(code, 'export const VOICE_CONSENT_V4_CHANGED_ROWS', 'const V4_CHANGES')).map((r) => [r.id, r]));
@@ -262,8 +266,21 @@ test('V5 (ISR-01 G2 Closure): VOICE_RECORDING_V5 is V4 with K-16 after K-07; 026
   assert.ok(migration.includes(`t.text_ar_sha256 = '${sha256(v4ar)}'`), 'V4 unchanged under 0261');
   assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(read(M0234))[1], v4ar, '0234 is not edited');
   const mobile = read(MOBILE_COPY);
-  assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
-  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')), v5, 'the phone\'s sixteen rows are the server\'s');
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): the current
+  // version is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 stays the API's VOICE_CONSENT_V5_* history).
+  assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V6';/u);
+  assert.deepEqual(kRows(between(mobile, 'export const VOICE_CONSENT_COPY_ROWS', '];')), rebrandApproved(v5), 'the phone\'s sixteen rows are V5\'s under the brand rule alone');
+  // 0280 installs exactly that text as VOICE_RECORDING_V6, under the digests the verifiers' anchor pins; the API derives it.
+  const v6 = rebrandApproved(v5);
+  const m0280 = read('database/migrations/0280_andeel_identity_brand_consent_versions_v1.sql');
+  assert.match(m0280, /install_consent_text_v1\(\n  'VOICE_RECORDING_V6',/u);
+  assert.equal(/\$consent_ar\$([\s\S]*?)\$consent_ar\$/u.exec(m0280)[1], v6.map((r) => r.ar).join('\n'), 'the Arabic text 0280 installs is V6');
+  assert.equal(/\$consent_en\$([\s\S]*?)\$consent_en\$/u.exec(m0280)[1], v6.map((r) => r.en).join('\n'), 'the English text 0280 installs is V6');
+  for (const digest of [sha256(v6.map((r) => r.ar).join('\n')), sha256(v6.map((r) => r.en).join('\n'))]) {
+    assert.ok(read('database/andeel-voice-0188-anchor.mjs').includes(digest), 'the verifiers\' anchor pins the V6 digest');
+  }
+  assert.match(code, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V6';/u);
+  assert.match(code, /export const VOICE_CONSENT_ROWS: ReadonlyArray<VoiceConsentRow> = VOICE_CONSENT_V5_ROWS\.map\(/u, 'the API derives V6 from V5');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['verify:intel-semantic-review-01:voice-consent-v5'], 'node --env-file-if-exists=.env database/verify-migration-0261.mjs');
   assert.match(read('.github/workflows/api-ci.yml'), /run: npm run verify:intel-semantic-review-01:voice-consent-v5/u);

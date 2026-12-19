@@ -29,6 +29,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import {
   VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256,
   VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256,
+  VOICE_CONSENT_V6, VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256, voiceConsentV6Applied,
 } from './andeel-voice-0188-anchor.mjs';
 import { VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256 } from './andeel-voice-0187-anchor.mjs';
 
@@ -96,6 +97,21 @@ const begin = async (user, session, call = randomUUID()) =>
 const activate = (user, call, epoch = 1) => one('SELECT * FROM public.server_activate_call_v1($1, $2, $3)', [user, call, epoch]);
 const recordingOfCall = async (call) => (await rows('SELECT id FROM voice_private.recordings WHERE call_id = $1', [call]))[0] ?? null;
 /** Runs 0261's deploy guard as written in the migration; returns the error message, or null when it passes. */
+/**
+ * RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor):
+ * 0280 installs VOICE_RECORDING_V6 - V5 with the product name alone changed - as the one current text and keeps V5 as history,
+ * word for word. Once 0280 is applied the catalogue holds V6 current after V5, and the behaviour below - which is 0261's own
+ * (the re-ask from V4 to V5) - runs on 0261's state, restored inside its rolled-back transaction: V6 removed, V5 current
+ * again. verify-migration-0280 proves V6 and its own re-ask. Without 0280 nothing here changes.
+ */
+async function restore0261State() {
+  await owner();
+  await q("SET LOCAL session_replication_role = 'replica'");
+  await q("DELETE FROM voice_private.consent_texts WHERE version = 'VOICE_RECORDING_V6'");
+  await q("UPDATE voice_private.consent_texts SET is_current = true WHERE version = 'VOICE_RECORDING_V5'");
+  await q("SET LOCAL session_replication_role = 'origin'");
+}
+
 async function guardRefusal() {
   await owner();
   await q('SAVEPOINT guard_0261');
@@ -121,12 +137,15 @@ async function verifyCatalogue(report) {
   await report.section('C1 V5 current under the guarded digests; V1 - V4 history, byte-unchanged; V5 = V4 + exactly K-16 after K-07', async () => {
     await owner();
     const texts = await rows('SELECT version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version');
+    const v6Applied = await voiceConsentV6Applied(rows);
     assert.deepEqual(texts.map((t) => [t.version, t.is_current]),
-      [[VOICE_CONSENT_V1, false], [VOICE_CONSENT_V2, false], [VOICE_CONSENT_V3, false], [VOICE_CONSENT_V4, false], [VOICE_CONSENT_V5, true]]);
+      [[VOICE_CONSENT_V1, false], [VOICE_CONSENT_V2, false], [VOICE_CONSENT_V3, false], [VOICE_CONSENT_V4, false], [VOICE_CONSENT_V5, !v6Applied],
+        ...(v6Applied ? [[VOICE_CONSENT_V6, true]] : [])]);
     const pinned = {
       [VOICE_CONSENT_V1]: [V1_AR_SHA256, V1_EN_SHA256], [VOICE_CONSENT_V2]: [VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256],
       [VOICE_CONSENT_V3]: [VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256], [VOICE_CONSENT_V4]: [VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256],
       [VOICE_CONSENT_V5]: [VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256],
+      [VOICE_CONSENT_V6]: [VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256],
     };
     for (const t of texts) {
       assert.deepEqual([sha256(t.text_ar), sha256(t.text_en)], pinned[t.version], `C1 ${t.version}: the text's own digests are the pinned ones`);
@@ -142,9 +161,12 @@ async function verifyCatalogue(report) {
       assert.deepEqual(now.slice(-2), before.slice(-2), `C1 ${language}: the two decisions stay the last two lines`);
     }
     const [served] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.deepEqual([served.consent_version, served.text_ar_sha256, served.text_en_sha256], [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256], 'C1 the served text is V5');
+    assert.deepEqual([served.consent_version, served.text_ar_sha256, served.text_en_sha256],
+      v6Applied ? [VOICE_CONSENT_V6, VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256] : [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256],
+      v6Applied ? 'C1 the served text is V6 (0280)' : 'C1 the served text is V5');
     await q('BEGIN');
     try {
+      if (v6Applied) await restore0261State();
       assert.equal(await guardRefusal(), null, 'C1 0261\'s deploy guard passes on the installed state');
     } finally {
       await q('ROLLBACK');
@@ -154,10 +176,17 @@ async function verifyCatalogue(report) {
   await report.section('C2 the API and the phone carry exactly V5\'s rows, K-16 after K-07', async () => {
     const api = read('../apps/api/src/voice-media/voice-consent-text.ts');
     const mobile = read('../apps/mobile/src/voice-note/voice-note-copy.ts');
-    assert.match(api, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, declared): once 0280 is applied the current version is V6, and V5
+    // stays in the API as VOICE_CONSENT_V5_ROWS, from which V6 is derived by the brand rule alone (verify-migration-0280).
+    const v6Applied = await voiceConsentV6Applied(rows);
+    const currentVersion = v6Applied ? 'VOICE_RECORDING_V6' : 'VOICE_RECORDING_V5';
+    assert.ok(api.includes(`export const VOICE_CONSENT_VERSION = '${currentVersion}';`));
     assert.match(api, /export const VOICE_CONSENT_V4_VERSION = 'VOICE_RECORDING_V4';/u);
-    assert.match(mobile, /export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';/u);
+    if (v6Applied) assert.match(api, /export const VOICE_CONSENT_V5_VERSION = 'VOICE_RECORDING_V5';/u);
+    assert.ok(mobile.includes(`export const VOICE_CONSENT_VERSION = '${currentVersion}';`));
     const [served] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
+    await owner();
+    const [v5Stored] = await rows("SELECT text_ar, text_en FROM voice_private.consent_texts WHERE version = 'VOICE_RECORDING_V5'");
     const phone = kRows(mobile.slice(mobile.indexOf('export const VOICE_CONSENT_COPY_ROWS'), mobile.indexOf('];', mobile.indexOf('export const VOICE_CONSENT_COPY_ROWS'))));
     assert.deepEqual(phone.map((r) => r.id), ['K-01', 'K-02', 'K-03', 'K-04', 'K-05', 'K-06', 'K-07', 'K-16', 'K-08', 'K-09', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15']);
     assert.equal(phone.map((r) => r.ar).join('\n'), served.text_ar, 'C2 the phone\'s Arabic rows are the installed V5');
@@ -165,8 +194,8 @@ async function verifyCatalogue(report) {
     const added = kRows(api.slice(api.indexOf('export const VOICE_CONSENT_V5_ADDED_ROW'), api.indexOf('export const VOICE_CONSENT_V5_ADDED_AFTER')));
     assert.deepEqual(added, [{ id: 'K-16', ...K16 }], 'C2 the API adds exactly K-16');
     assert.match(api, /export const VOICE_CONSENT_V5_ADDED_AFTER = 'K-07';/u);
-    for (const line of [...served.text_ar.split('\n'), ...served.text_en.split('\n')]) {
-      assert.ok(api.includes(line.replace(/'/gu, "\\'")), `C2 the API carries "${line.slice(0, 40)}"`);
+    for (const line of [...v5Stored.text_ar.split('\n'), ...v5Stored.text_en.split('\n')]) {
+      assert.ok(api.includes(line.replace(/'/gu, "\\'")), `C2 the API carries V5's "${line.slice(0, 40)}"`);
     }
   });
 
@@ -187,6 +216,7 @@ async function verifyCatalogue(report) {
 async function verifyBehaviour(report) {
   await q('BEGIN');
   try {
+    if (await voiceConsentV6Applied(rows)) await restore0261State();
     await openGates();
 
     await report.isolated('R1 a V4-only person is asked again before the next voice message; V5 accepted, it is accepted', async () => {

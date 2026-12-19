@@ -6,6 +6,9 @@
 // verifiers that pin one of these bodies byte for byte read `substitutedBody` once 0190 is applied.
 import { readFileSync } from 'node:fs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const MIGRATIONS = new URL('./migrations/', import.meta.url);
 
@@ -56,7 +59,7 @@ const occurrences = (text, needle) => text.split(needle).length - 1;
 
 // The 0190 statement for one substitution: the origin statement as CREATE OR REPLACE, each edit applied exactly once.
 export function substitutedStatement(substitution) {
-  const origin = readFileSync(new URL(substitution.origin, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n');
+  const origin = asLive(readFileSync(new URL(substitution.origin, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n'));
   let { statement } = extractStatement(origin, substitution.header);
   statement = statement.replace(/^CREATE (?:OR REPLACE )?FUNCTION /u, 'CREATE OR REPLACE FUNCTION ');
   for (const [from, to] of substitution.edits) {
@@ -77,7 +80,7 @@ export function substitutedBody(key) {
 
 /** The voice_private functions 0190's ACL block names (six; no role executes them; verify-migration-0190 proves their shape). */
 export function voiceInternals0190() {
-  const text = readFileSync(new URL(MIGRATION_0190, MIGRATIONS), 'utf8');
+  const text = asLive(readFileSync(new URL(MIGRATION_0190, MIGRATIONS), 'utf8'));
   const acl = text.indexOf('  FOREACH fn IN ARRAY ARRAY[');
   return [...text.slice(acl, text.indexOf('] LOOP', acl)).matchAll(/'(voice_private\.[a-z_0-9]+\([^']*\))'/gu)].map((m) => m[1]);
 }

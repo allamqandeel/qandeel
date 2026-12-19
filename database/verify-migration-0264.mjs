@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V4, VOICE_CONSENT_V5 } from './andeel-voice-0188-anchor.mjs';
+import { currentVoiceConsentVersion, VOICE_CONSENT_V4, VOICE_CONSENT_V5 } from './andeel-voice-0188-anchor.mjs';
 
 export const MIGRATION_0264 = '0264_intel_semantic_review_01_resume_consent_v1.sql';
 const RESUME = 'public.server_resume_call_v1(uuid,uuid,uuid)';
@@ -168,7 +168,10 @@ async function verifyBehaviour(report) {
   await scenario('R4 a person with consent to the current text resumes as before', async () => {
     const user = await human();
     const session = await newSession(user);
-    assert.equal(await grant(user, VOICE_CONSENT_V5), 'GRANTED');
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor):
+    // the current text is VOICE_RECORDING_V6 once 0280 is applied (V5 before); the person agrees to the current one.
+    await owner();
+    assert.equal(await grant(user, await currentVoiceConsentVersion(rows)), 'GRANTED');
     const c = await activeCall(user, session);
     assert.equal(await activate(user, c), 'ACTIVE');
     assert.equal(await suspend(user, c), 'SUSPENDED');

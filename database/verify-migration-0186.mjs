@@ -38,7 +38,7 @@ import { captureSourceOrderApplied, SUCCESSOR_OF_0186, substitutedBody0223 } fro
 import {
   andeelVoiceApplied, VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256,
 } from './andeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, voiceConsentV5Applied } from './andeel-voice-0188-anchor.mjs';
+import { fastVoiceApplied, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, voiceConsentV5Applied, VOICE_CONSENT_V6, VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256, voiceConsentV6Applied } from './andeel-voice-0188-anchor.mjs';
 import { liveCallApplied } from './live-call-0189-anchor.mjs';
 import { bodyHolderOf, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
@@ -443,8 +443,10 @@ async function verifyCatalogue(report) {
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0261 installs VOICE_RECORDING_V5 as current; V4 stays, word for word, as history (verify-migration-0261 and
     // 0261's deploy guard pin every digest).
     const v5Applied = await voiceConsentV5Applied(rows);
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): 0280 installs VOICE_RECORDING_V6 (V5 with the product name alone changed) as current; V5 is history, word for word (verify-migration-0280 pins V6).
+    const v6Applied = await voiceConsentV6Applied(rows);
     const texts = await rows('SELECT purpose, version, is_current, text_ar, text_en, text_ar_sha256, text_en_sha256 FROM voice_private.consent_texts ORDER BY version');
-    assert.equal(texts.length, v5Applied ? 5 : permanentApplied ? 4 : fastApplied ? 3 : voiceApplied ? 2 : 1, permanentApplied ? 'C0d four consent texts (V1, V2 and V3 history, V4 current)' : fastApplied ? 'C0d three consent texts (V1 and V2 history, V3 current)' : voiceApplied ? 'C0d two consent texts (V1 history, V2 current)' : 'C0d one consent text');
+    assert.equal(texts.length, v6Applied ? 6 : v5Applied ? 5 : permanentApplied ? 4 : fastApplied ? 3 : voiceApplied ? 2 : 1, permanentApplied ? 'C0d four consent texts (V1, V2 and V3 history, V4 current)' : fastApplied ? 'C0d three consent texts (V1 and V2 history, V3 current)' : voiceApplied ? 'C0d two consent texts (V1 history, V2 current)' : 'C0d one consent text');
     const [t] = texts;
     assert.deepEqual([t.purpose, t.version, t.is_current], ['VOICE_RECORDING', VOICE_CONSENT_V1, !voiceApplied]);
     if (voiceApplied) {
@@ -461,13 +463,17 @@ async function verifyCatalogue(report) {
     }
     if (v5Applied) {
       assert.deepEqual([texts[4].version, texts[4].is_current, texts[4].text_ar_sha256, texts[4].text_en_sha256],
-        [VOICE_CONSENT_V5, true, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256], 'C0d V5 is the current approved text');
+        [VOICE_CONSENT_V5, !v6Applied, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256], v6Applied ? 'C0d V5 is history, unchanged' : 'C0d V5 is the current approved text');
+    }
+    if (v6Applied) {
+      assert.deepEqual([texts[5].version, texts[5].is_current, texts[5].text_ar_sha256, texts[5].text_en_sha256],
+        [VOICE_CONSENT_V6, true, VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256], 'C0d V6 is the current approved text');
     }
     assert.deepEqual([t.text_ar_sha256, t.text_en_sha256], [CONSENT_AR_SHA256, CONSENT_EN_SHA256], 'C0d the approved digests');
     assert.deepEqual([sha256(t.text_ar), sha256(t.text_en)], [CONSENT_AR_SHA256, CONSENT_EN_SHA256], 'C0d the stored words are the approved words');
     assert.deepEqual([t.text_ar.split('\n').length, t.text_en.split('\n').length], [11, 11], 'C0d eleven rows, one per line');
     const [read] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.deepEqual([read.consent_version, read.text_ar_sha256], v5Applied ? [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256] : permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : fastApplied ? [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256] : voiceApplied ? [VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256] : [VOICE_CONSENT_V1, CONSENT_AR_SHA256], 'C0d the read returns the current text');
+    assert.deepEqual([read.consent_version, read.text_ar_sha256], v6Applied ? [VOICE_CONSENT_V6, VOICE_CONSENT_V6_AR_SHA256] : v5Applied ? [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256] : permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : fastApplied ? [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256] : voiceApplied ? [VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256] : [VOICE_CONSENT_V1, CONSENT_AR_SHA256], 'C0d the read returns the current text');
     const [constants] = await server('SELECT * FROM public.server_read_machine_asr_memory_confidence_v1()');
     assert.deepEqual([constants.high, constants.medium], [0.9, 0.75], 'C0d E13 the startup read returns the P-1 constants');
   });
@@ -1339,6 +1345,8 @@ runVerifier('0186', async (setStage) => {
   if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the teardown restores VOICE_RECORDING_V5 as current.
   if (await voiceConsentV5Applied(rows)) currentConsentVersion = VOICE_CONSENT_V5;
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): 0280 installs VOICE_RECORDING_V6 (V5 with the product name alone changed) as current; V5 is history, word for word (verify-migration-0280 pins V6).
+  if (await voiceConsentV6Applied(rows)) currentConsentVersion = VOICE_CONSENT_V6;
   const humans = [randomUUID()];
   setStage('catalogue');
   await verifyCatalogue(report);

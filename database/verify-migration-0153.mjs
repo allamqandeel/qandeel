@@ -32,6 +32,9 @@ import pg from 'pg';
 import { cleanupVerifierUsers } from './verifier-fixture-cleanup.mjs';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
 import { liveCallTurnsApplied, substitutedBody as liveCallBody } from './live-call-0190-substitutions.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -39,7 +42,7 @@ if (!databaseUrl) throw new Error('DATABASE_URL is required. Add it to the ignor
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS = join(root, 'database/migrations');
-const migrationText = (name) => readFileSync(join(MIGRATIONS, name), 'utf8').replace(/\r\n/gu, '\n');
+const migrationText = (name) => asLive(readFileSync(join(MIGRATIONS, name), 'utf8').replace(/\r\n/gu, '\n'));
 const client = new Client({ connectionString: databaseUrl });
 let stage = 'connect';
 

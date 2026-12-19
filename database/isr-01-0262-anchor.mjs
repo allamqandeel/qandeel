@@ -4,9 +4,12 @@
 // re-anchor (the pinned body plus exactly 0262's counted edits, nothing else).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 export const MIGRATION_0262 = '0262_intel_semantic_review_01_derived_bar_held_repair_v1.sql';
-const TEXT = readFileSync(new URL(`./migrations/${MIGRATION_0262}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+const TEXT = asLive(readFileSync(new URL(`./migrations/${MIGRATION_0262}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'));
 
 export const RESTING_0262 = 'cognition_private.readings_resting_on_barred_memories_v1(uuid)';
 export const STEP_0262 = 'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)';

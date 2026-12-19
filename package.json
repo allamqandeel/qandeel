@@ -398,6 +398,8 @@
     "verify:intel-semantic-review-01:conversation-measurement-erasure": "node --env-file-if-exists=.env database/verify-migration-0276.mjs",
     "verify:intel-semantic-review-01:stage2-semantic-completion": "node --env-file-if-exists=.env database/verify-migration-0277.mjs",
     "verify:intel-semantic-review-01:stage2-focused-completion": "node --env-file-if-exists=.env database/verify-migration-0278.mjs",
+    "verify:andeel-identity-01:db-rename": "node --env-file-if-exists=.env database/verify-migration-0279.mjs",
+    "verify:andeel-identity-01:brand-consent-versions": "node --env-file-if-exists=.env database/verify-migration-0280.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",

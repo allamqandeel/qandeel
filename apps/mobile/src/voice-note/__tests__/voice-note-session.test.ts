@@ -186,7 +186,10 @@ describe('voice note session', () => {
   // ISR-01 ARC 1 G2 Closure (migration 0261): the phone shows VOICE_RECORDING_V5 only - V4's fifteen rows, unchanged, with
   // K-16 (the approved Speechmatics disclosure of calls) after K-07; V4's own rows (no K-16) are not asked for any more.
   it('V5: the sixteen rows with K-16 after K-07; V4\'s rows, under either version, are refused', () => {
-    expect(VOICE_CONSENT_VERSION).toBe('VOICE_RECORDING_V5');
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the
+    // phone shows VOICE_RECORDING_V6, V5's sixteen rows with the brand rule alone applied (s8b-04 contract V5 test pins the words).
+    expect(VOICE_CONSENT_VERSION).toBe('VOICE_RECORDING_V6');
+    expect(VOICE_CONSENT_COPY_ROWS.map((r) => r.ar + r.en).join('\n')).not.toMatch(/قنديل|QANDEEL|Qandeel/u);
     expect(VOICE_CONSENT_COPY_ROWS.map((r) => r.id)).toEqual(['K-01', 'K-02', 'K-03', 'K-04', 'K-05', 'K-06', 'K-07', 'K-16', 'K-08', 'K-09', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15']);
     expect(VOICE_CONSENT_COPY_ROWS[7].ar).toBe('أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.');
     const v4Rows = VOICE_CONSENT_COPY_ROWS.filter((r) => r.id !== 'K-16');

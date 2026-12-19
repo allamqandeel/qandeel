@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUBSTITUTIONS, substitutedStatement } from '../database/voice-foundation-0183-substitutions.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS as LIVE_CALL_SUBSTITUTIONS, substitutedStatement as liveCallStatement } from '../database/live-call-0191-substitutions.mjs';
+import { MIGRATION_0279, without0279Recreations } from './andeel-identity-0279-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const rootPath = fileURLToPath(root);
@@ -932,7 +933,11 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
         : name === MIGRATION_0222 ? without0222Restatements(read(`database/migrations/${name}`))
           // RE-ANCHORED by CTKL-01 (0226; declared): see without0226Wrappers.
           : name === MIGRATION_0226 ? without0226Wrappers(read(`database/migrations/${name}`))
-            : read(`database/migrations/${name}`);
+            // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, 2026-12-19; declared): 0279 is read without its 65 generated
+            // re-creations (tests/andeel-identity-0279-migration.mjs proves the rest is renames and registry rows only, and
+            // database/verify-migration-0279.mjs proves each re-creation is the body it replaces under the name map alone).
+            : name === MIGRATION_0279 ? without0279Recreations(read(`database/migrations/${name}`))
+              : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /thread_id|thread_establish|home_anchor|canonical_spatial|ThreadEstablished|conversation_threads|thread_home/iu, `${name} carries no Thread / Home substrate`);
   }
   assert.ok(!existsSync(new URL('database/verify-thread-establishment.mjs', root)));

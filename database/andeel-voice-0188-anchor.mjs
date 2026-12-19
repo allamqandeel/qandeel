@@ -23,7 +23,20 @@ export const VOICE_CONSENT_V5_EN_SHA256 = '09d0abfe18dc0d583e1eb4ec9ac77be601dcc
  * ask as the owner or as service_role. `rows(sql)` returns the rows.
  */
 export async function voiceConsentV5Applied(rows) {
-  const [{ applied }] = await rows("SELECT EXISTS (SELECT 1 FROM public.server_read_voice_consent_text_v1() t WHERE t.consent_version = 'VOICE_RECORDING_V5') AS applied");
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, declared): V5 stays installed as history once 0280 makes V6 current.
+  const [{ applied }] = await rows("SELECT EXISTS (SELECT 1 FROM public.server_read_voice_consent_text_v1() t WHERE t.consent_version IN ('VOICE_RECORDING_V5', 'VOICE_RECORDING_V6')) AS applied");
+  return applied;
+}
+
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19; a declared re-anchor, the Product Owner's D-1):
+// 0280 installs VOICE_RECORDING_V6, V5 with the product name alone changed (QANDEEL -> ANDEEL, «قنديل» -> «أنديل»), as the one
+// current text and keeps V5 as history, unchanged; a consent to V5 is asked again. A fixture grants V6 once 0280 is applied.
+export const VOICE_CONSENT_V6 = 'VOICE_RECORDING_V6';
+export const VOICE_CONSENT_V6_AR_SHA256 = '8d5d32031239a09e181fca1d73ec98c2c9d8458ed9274e3febd8c418be50ae17';
+export const VOICE_CONSENT_V6_EN_SHA256 = 'b73da40bd05bc5842d25575aa166e9732b062cc714a2181027bebe5549c19c1e';
+/** 0280 is applied: VOICE_RECORDING_V6 is the current text (read as voiceConsentV5Applied reads). */
+export async function voiceConsentV6Applied(rows) {
+  const [{ applied }] = await rows("SELECT EXISTS (SELECT 1 FROM public.server_read_voice_consent_text_v1() t WHERE t.consent_version = 'VOICE_RECORDING_V6') AS applied");
   return applied;
 }
 
@@ -46,6 +59,7 @@ export function voiceInternals0188() {
 
 /** The consent version a fixture grants: the current one (V3 once 0188 is applied, V2 once 0187 is, V1 before). */
 export async function currentVoiceConsentVersion(rows) {
+  if (await voiceConsentV6Applied(rows)) return VOICE_CONSENT_V6;
   if (await voiceConsentV5Applied(rows)) return VOICE_CONSENT_V5;
   if (await permanentVoiceApplied(rows)) return VOICE_CONSENT_V4;
   if (await fastVoiceApplied(rows)) return VOICE_CONSENT_V3;
@@ -55,6 +69,7 @@ export async function currentVoiceConsentVersion(rows) {
 /** The approved versions kept as history beside the current one (unchanged, never current again). */
 export function historicalVoiceConsentVersions(current) {
   return {
+    [VOICE_CONSENT_V6]: [VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5],
     [VOICE_CONSENT_V5]: [VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V3, VOICE_CONSENT_V4],
     [VOICE_CONSENT_V4]: [VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V3],
     [VOICE_CONSENT_V3]: [VOICE_CONSENT_V1, VOICE_CONSENT_V2],
@@ -68,6 +83,8 @@ export function historicalVoiceConsentVersions(current) {
  */
 export async function grantableVoiceConsent(one) {
   // RE-ANCHORED by ISR-01 ARC 1 G2 Closure (0261): VOICE_RECORDING_V5 once 0261 is applied.
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280): VOICE_RECORDING_V6 once 0280 is applied.
+  if (await voiceConsentV6Applied(async (sql) => [await one(sql)])) return VOICE_CONSENT_V6;
   if (await voiceConsentV5Applied(async (sql) => [await one(sql)])) return VOICE_CONSENT_V5;
   return await permanentVoiceApplied(async (sql) => [await one(sql)]) ? VOICE_CONSENT_V4 : VOICE_CONSENT_V3;
 }

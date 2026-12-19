@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUBSTITUTIONS, substitutedStatement } from '../database/voice-foundation-0183-substitutions.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS as LIVE_CALL_SUBSTITUTIONS, substitutedStatement as liveCallStatement } from '../database/live-call-0191-substitutions.mjs';
+import { MIGRATION_0279, without0279Recreations } from './andeel-identity-0279-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const rootPath = fileURLToPath(root);
@@ -758,14 +759,14 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // a declared re-anchor): 0233 grounds a topic the brain named in a reply (a Replay part, a conversation, a topic) on the
   // server, so its private resolver reads the person's OWN Threads - their names, and where each was established - by owner
   // (`th.user_id = p_user_id` / `t.user_id = p_user_id`): exactly three mentions of the Thread table, every one such a read.
-  // It CREATEs and ALTERs only its own ledger (andeel_reply_intents), whose REFERENCES name the person, the Session and the
+  // It CREATEs and ALTERs only its own ledger (qandeel_reply_intents), whose REFERENCES name the person, the Session and the
   // turn; it creates, alters, writes or deletes no Thread / Home row, references no Thread, names no Home and defines no
   // placement. Exempt on exactly those terms; pinned by database/verify-migration-0233.mjs.
   const TOPICS_MIGRATION = '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql';
   const topicsSql = read(`database/migrations/${TOPICS_MIGRATION}`);
   assert.doesNotMatch(topicsSql, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.conversation_thread|conversation_thread_homes|thread_home|thread_establish|osdap|home_placement|home_anchor|canonical_spatial/iu,
     `${TOPICS_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread, names no Home and computes no placement`);
-  assert.deepEqual([...new Set(topicsSql.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu))], ['CREATE TABLE public.andeel_reply_intents', 'ALTER TABLE public.andeel_reply_intents'],
+  assert.deepEqual([...new Set(topicsSql.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu))], ['CREATE TABLE public.qandeel_reply_intents', 'ALTER TABLE public.qandeel_reply_intents'],
     `${TOPICS_MIGRATION} creates and alters only its own ledger`);
   assert.equal((topicsSql.match(/conversation_threads\b/gu) ?? []).length, 3, `${TOPICS_MIGRATION} names the Thread table exactly three times`);
   assert.equal((topicsSql.match(/FROM public\.conversation_threads (th|t)\b[\s\S]{0,200}?\b\1\.user_id = p_user_id|JOIN public\.conversation_threads th ON th\.id = sn\.thread_id AND th\.user_id = p_user_id/gu) ?? []).length, 3,
@@ -1002,7 +1003,11 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   }
   for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== TOPICS_MIGRATION && candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
-      : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
+      : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`))
+        // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, 2026-12-19; declared): 0279 is read without its 65 generated
+        // re-creations (tests/andeel-identity-0279-migration.mjs proves the rest is renames and registry rows only, and
+        // database/verify-migration-0279.mjs proves each re-creation is the body it replaces under the name map alone).
+        : name === MIGRATION_0279 ? without0279Recreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);
   }
   assert.deepEqual(readdirSync(join(rootPath, 'database')).filter((name) => SUBSTRATE_VERIFIER_NAME.test(name)), [],

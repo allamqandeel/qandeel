@@ -575,9 +575,10 @@ async function verifyCatalog() {
   // Bare `proname`, because that is what the catalog returns: the constants
   // above are full signatures for `regprocedure` lookups and are not names.
   assert.deepEqual(producers.map((r) => r.proname),
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): the renamed core sorts before the human core.
     ['commit_introduction_progressive_disclosure_v1',
-      'commit_shared_world_human_material_v1',
-      'commit_shared_world_andeel_material_v1'],
+      'commit_shared_world_andeel_material_v1',
+      'commit_shared_world_human_material_v1'],
     'exactly three reviewed producers write a Shared material: the two extended cores and the one disclosure producer');
 
   stage = 'catalog: the historical widening gate is installed, sealed and on the exact frozen relation';

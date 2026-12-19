@@ -40,6 +40,9 @@ import {
   APP_ROLES, D, DFN, PFN, createIntroductionRuntime, disclosureIds, runVerifier, terminalIds,
 } from './introduction-lifecycle-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createIntroductionRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole, actAs, rejected } = rt;
@@ -93,7 +96,7 @@ const CREATED = [
 ].sort();
 
 // ------------------------------------------------------------------ small helpers
-const source = (file) => readFileSync(new URL(file, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n');
+const source = (file) => asLive(readFileSync(new URL(file, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n'));
 const migrationFiles = () => readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*\.sql$/u.test(f)).sort();
 /**
  * RE-ANCHORED by S6-03: a frozen core a REVIEWED later migration redefines forward, with that migration. S6-02 did not

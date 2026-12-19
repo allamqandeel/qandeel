@@ -4,8 +4,9 @@
 // Those records keep the former name «قنديل» / QANDEEL / Qandeel as written (they are evidence). The words the product
 // shows today are the approved words with the official identity substituted and nothing else changed, so a test
 // compares against rebrandHistoricalCopy(record). The same rule as apps/mobile/src/brand/rebrand-historical-copy.ts and as
-// docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md §4. Consent texts the database versions are NOT rebranded
-// (QAN-BL-BRAND-01): never pass one through this function.
+// docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md §4. A consent or disclosure text the database versions keeps its
+// installed words: its rebranded words are a NEW version (0280, decision D-1), which a test compares with this rule applied to
+// the predecessor's rows.
 export function rebrandHistoricalCopy(text) {
   return text
     .replace(/قنديل/gu, 'أنديل')

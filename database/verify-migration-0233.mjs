@@ -59,11 +59,14 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
 const owner = () => asRole('postgres');
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+const read = (path) => { const text = readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'); return path.includes('migrations/') ? asLive(text) : text; };
 const M0233 = read('./migrations/0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql');
 const CATALOGUE = read('../apps/api/src/capabilities/andeel-capability-catalogue.ts');
 

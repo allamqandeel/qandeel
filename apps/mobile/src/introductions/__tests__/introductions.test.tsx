@@ -29,6 +29,8 @@ const MEMORY = '11111111-1111-4111-8111-111111111111';
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 const MIGRATION = readFileSync(join(__dirname, '../../../../../database/migrations/0154_matching_onboarding_preparation_v1.sql'), 'utf8');
+// ANDEEL FULL IDENTITY MIGRATION-01 (0280, D-1): the brand-only MATCHING_ONBOARDING_ASSISTANCE_V2 is installed by 0280.
+const MIGRATION_0280 = readFileSync(join(__dirname, '../../../../../database/migrations/0280_andeel_identity_brand_consent_versions_v1.sql'), 'utf8');
 
 const emptyDraft = (over: Partial<IntroductionsDraft> = {}): IntroductionsDraft => ({
   version: 2,
@@ -311,11 +313,17 @@ describe('the transport decodes strictly', () => {
 
 describe('parity with migration 0154 and the copy gate', () => {
   it('the consent text shown is byte-for-byte the text the database records the grant against', () => {
-    for (const [version, pair] of Object.entries(ASSISTANCE_CONSENT_TEXT)) {
-      expect(MIGRATION).toContain(`'${version}'`);
-      expect(MIGRATION).toContain(`'${pair.ar}'`);
-      expect(MIGRATION).toContain(`'${pair.en}'`);
-    }
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, 2026-12-19, D-1; declared): V1 is held word for word as 0154
+    // installed it; V2, its brand-only successor, word for word as 0280 installs it.
+    expect(Object.keys(ASSISTANCE_CONSENT_TEXT)).toEqual(['MATCHING_ONBOARDING_ASSISTANCE_V1', 'MATCHING_ONBOARDING_ASSISTANCE_V2']);
+    const v1 = ASSISTANCE_CONSENT_TEXT.MATCHING_ONBOARDING_ASSISTANCE_V1;
+    expect(MIGRATION).toContain("'MATCHING_ONBOARDING_ASSISTANCE_V1'");
+    expect(MIGRATION).toContain(`'${v1.ar}'`);
+    expect(MIGRATION).toContain(`'${v1.en}'`);
+    const v2 = ASSISTANCE_CONSENT_TEXT.MATCHING_ONBOARDING_ASSISTANCE_V2;
+    expect(MIGRATION_0280).toContain("'MATCHING_ONBOARDING_ASSISTANCE_V2'");
+    expect(MIGRATION_0280).toContain(`$onboarding_ar$${v2.ar}$onboarding_ar$`);
+    expect(MIGRATION_0280).toContain(`$onboarding_en$${v2.en}$onboarding_en$`);
   });
 
   it('the area names cover exactly the catalogue codes the database validates', () => {

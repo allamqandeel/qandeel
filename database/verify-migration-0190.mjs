@@ -36,6 +36,9 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
 import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { MIGRATION_0190, SUBSTITUTIONS, substitutedStatement, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -247,7 +250,7 @@ async function verifyCatalogue(report) {
     }
   });
   await report.section('T0d every forward-replaced function is its origin statement plus exactly the declared edits, in 0190 and live; the coordinator and finalize v2 untouched', async () => {
-    const text = readFileSync(new URL(`./migrations/${MIGRATION_0190}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+    const text = asLive(readFileSync(new URL(`./migrations/${MIGRATION_0190}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'));
     for (const substitution of SUBSTITUTIONS) {
       const declared = substitutedStatement(substitution);
       const written = extractStatement(text, substitution.header);

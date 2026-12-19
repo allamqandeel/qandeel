@@ -26,7 +26,7 @@ import process from 'node:process';
 import { readFileSync } from 'node:fs';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { MIGRATION_0188, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, grantableVoiceConsent, permanentVoiceApplied, voiceConsentV5Applied } from './andeel-voice-0188-anchor.mjs';
+import { MIGRATION_0188, VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256, VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256, VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256, grantableVoiceConsent, permanentVoiceApplied, voiceConsentV5Applied, VOICE_CONSENT_V6, VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256, voiceConsentV6Applied } from './andeel-voice-0188-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -203,11 +203,14 @@ async function verifyCatalogue(report) {
     const permanentApplied = await permanentVoiceApplied(rows);
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): V4 is history, word for word, and V5 the one current text.
     const v5Applied = await voiceConsentV5Applied(rows);
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): 0280 installs VOICE_RECORDING_V6 (V5 with the product name alone changed) as current; V5 is history, word for word (verify-migration-0280 pins V6).
+    const v6Applied = await voiceConsentV6Applied(rows);
     assert.deepEqual(texts.map((t) => [t.version, t.is_current, t.ar, t.en]), [
       ['VOICE_RECORDING_V1', false, V1_AR_SHA256, V1_EN_SHA256], ['VOICE_RECORDING_V2', false, V2_AR_SHA256, V2_EN_SHA256],
       [VOICE_CONSENT_V3, !permanentApplied, VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256],
       ...(permanentApplied ? [[VOICE_CONSENT_V4, !v5Applied, VOICE_CONSENT_V4_AR_SHA256, VOICE_CONSENT_V4_EN_SHA256]] : []),
-      ...(v5Applied ? [[VOICE_CONSENT_V5, true, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256]] : [])]);
+      ...(v5Applied ? [[VOICE_CONSENT_V5, !v6Applied, VOICE_CONSENT_V5_AR_SHA256, VOICE_CONSENT_V5_EN_SHA256]] : []),
+      ...(v6Applied ? [[VOICE_CONSENT_V6, true, VOICE_CONSENT_V6_AR_SHA256, VOICE_CONSENT_V6_EN_SHA256]] : [])]);
     assert.ok(texts.every((t) => t.ar === t.text_ar_sha256 && t.en === t.text_en_sha256), 'the recorded digests are the stored words');
     const v3 = await rows('SELECT text_ar, text_en FROM voice_private.consent_texts WHERE version = $1', [VOICE_CONSENT_V3]);
     assert.deepEqual([v3[0].text_ar.split('\n').length, v3[0].text_en.split('\n').length], [15, 15], 'K-01 ... K-15, one row per line');
@@ -215,7 +218,7 @@ async function verifyCatalogue(report) {
     assert.deepEqual([sha256(sql.split('$consent_ar$')[1]), sha256(sql.split('$consent_en$')[1])], [VOICE_CONSENT_V3_AR_SHA256, VOICE_CONSENT_V3_EN_SHA256],
       'the file text is the installed text');
     const [served] = await server('SELECT * FROM public.server_read_voice_consent_text_v1()');
-    assert.deepEqual([served.consent_version, sha256(served.text_ar)], v5Applied ? [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256] : permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256], 'the served text is the current one (V4 once 0234 is applied, V5 once 0261 is)');
+    assert.deepEqual([served.consent_version, sha256(served.text_ar)], v6Applied ? [VOICE_CONSENT_V6, VOICE_CONSENT_V6_AR_SHA256] : v5Applied ? [VOICE_CONSENT_V5, VOICE_CONSENT_V5_AR_SHA256] : permanentApplied ? [VOICE_CONSENT_V4, VOICE_CONSENT_V4_AR_SHA256] : [VOICE_CONSENT_V3, VOICE_CONSENT_V3_AR_SHA256], 'the served text is the current one (V4 once 0234 is applied, V5 once 0261 is)');
     const scopes = await rows('SELECT feature_flag_state AS f, launch_requirements_state AS r FROM voice_private.voice_launch_capability_states');
     assert.equal(scopes.length, 4);
     assert.ok(scopes.every((s) => s.f === 'DISABLED' && s.r === 'UNSATISFIED'));
