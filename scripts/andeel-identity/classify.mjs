@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { ACTIVE_DOCS, CONSENT_SOURCES, KEEP_PATHS, OCCURRENCE, TOKEN_RULES } from './rules.mjs';
 import { HISTORICAL_PINS } from './historical-pins.mjs';
+import { classifyPath as proseKind } from '../validation/change-planner.mjs';
 
 export const trackedFiles = () => execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
 
@@ -23,7 +24,8 @@ export function readText(path) {
  */
 export function activeScripts(files) {
   const scripts = files.filter((p) => p.startsWith('scripts/') && !p.startsWith('scripts/andeel-identity/'));
-  const live = files.filter((p) => !p.startsWith('scripts/') && !p.startsWith('docs/') && !/^(QANDEEL|ANDEEL)_[A-Z_]+\.md$/u.test(p));
+  // Live = not a script and not prose (VAL-01's own classification of prose: docs and Markdown).
+  const live = files.filter((p) => !p.startsWith('scripts/') && proseKind(p).kind !== 'DOC');
   const haystack = live.map((p) => readText(p) ?? '').join('\n');
   const active = new Set();
   let frontier = scripts.filter((s) => haystack.includes(s) || haystack.includes(s.replace(/^scripts\//u, '')));
