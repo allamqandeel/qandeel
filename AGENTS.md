@@ -86,6 +86,24 @@ shared dependency can be affected, or on any doubt; only the relevant COSMOS cas
 surface its own targeted gate proves; targeted validation is recorded separately, and an unexecuted suite is never
 reported as passed.
 
+### 7.1 Validation economy and evidence reuse (backlog BG-11, PO 2026-12-19; binding)
+Before executing any task, its plan states:
+1. the change-impact analysis;
+2. the minimum sufficient validation plan;
+3. the existing evidence that stays valid and is reused;
+4. the targeted local tests;
+5. each required CI job, with its justification;
+6. the estimated verification duration and cost;
+7. the conditions that would justify broader testing.
+
+Then:
+- Prefer deterministic, targeted local verification. Do not rerun unaffected successful checks.
+- Consolidate corrections before pushing. Investigate a failed check against the baseline before any rerun, and
+  prefer selective job reruns.
+- Never cancel a running CI job. Run no comprehensive CI cycle without PO authorisation.
+- Never weaken an assertion or hide a regression. BG-10 and the release-validation obligations keep their force;
+  BG-11 sets their scope.
+
 ## 8. Git / PR discipline
 - Work on a dedicated branch.
 - Keep each PR focused on one implementation objective.

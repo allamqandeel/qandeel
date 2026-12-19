@@ -197,6 +197,40 @@ proportional to the change's impact:
 This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSMOS-INT-01 contract
 §21.2 / §29.7, a closed record kept as written). It relaxes nothing else in BG-10.
 
+**BG-11 — Validation economy and evidence reuse (PO directive, 2026-12-19; permanent; binding on every
+ANDEEL task).** The objective is the maximum sufficient confidence for the minimum necessary verification
+time, compute and cost.
+
+Every task proposal and execution plan states, **before execution**:
+1. the change-impact analysis;
+2. the minimum sufficient validation plan;
+3. the existing evidence that remains valid and is reused (its inputs and dependencies unchanged);
+4. the targeted local tests;
+5. the CI jobs required, each with its justification;
+6. the estimated verification duration and cost;
+7. the explicit conditions that would justify broader testing.
+
+Mandatory principles:
+- **Scope:**
+  - A code change is not a full product requalification.
+  - An unaffected successful check is not rerun without a written justification.
+  - Deterministic, targeted local verification comes first.
+  - Valid historical evidence is reused when its relevant inputs are unchanged.
+  - Device, locale and simulator matrices run only where the change can affect them.
+- **CI discipline:**
+  - Corrections are consolidated before a push.
+  - A failed check is investigated and compared with the established baseline **before** any rerun.
+    Selective job reruns are preferred where they are technically supported.
+  - A running CI job is never cancelled to save time (its evidence is kept).
+  - No comprehensive CI cycle runs without PO authorisation.
+- **What never changes:** assertions are never weakened, a regression is never concealed, and no genuine safety
+  or correctness requirement is bypassed. BG-10's iOS obligation and the broader release-validation obligations
+  stay. BG-11 governs their *scope* (as BG-10's clarification of 2026-11-25 already does for iOS), never their
+  existence.
+
+CI-optimisation work (for example changes to VAL-01's selection) is proposed for PO authorisation, never started
+as a side effect of another task.
+
 ---
 
 ## 4. Index
