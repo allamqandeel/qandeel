@@ -1,5 +1,5 @@
-/* S8B-06 CP2 (iOS) — see include/qandeel_opus_shim.h. Not part of libopus. */
-#include "qandeel_opus_shim.h"
+/* S8B-06 CP2 (iOS) — see include/andeel_opus_shim.h. Not part of libopus. */
+#include "andeel_opus_shim.h"
 
 int qandeel_opus_encoder_configure(OpusEncoder *enc, int bitrate, int complexity, int inband_fec, int loss_percent, int dtx) {
   int err;

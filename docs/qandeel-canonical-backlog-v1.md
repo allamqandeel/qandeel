@@ -1358,8 +1358,8 @@ only in a task record. Neither authorizes implementation (BG-07).
 ### `QAN-BL-LAUNCH-03` — Shared ID Sealing Key: Production Custody, Provisioning and Rotation
 
 - **Title / Finding:** S4-01 (migration `0138`) keeps each owner's CURRENT Shared ID only as an AES-256-GCM ciphertext
-  the database cannot open, sealed and opened by the API under `QANDEEL_SHARED_ID_SEALING_KEYS` /
-  `QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION`. The key must live outside the repository, the database and its backups.
+  the database cannot open, sealed and opened by the API under `ANDEEL_SHARED_ID_SEALING_KEYS` /
+  `ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION` (formerly `QANDEEL_…`, still read through the D-6 fallback until commercial release). The key must live outside the repository, the database and its backups.
   The repository holds the mechanism, the fail-closed behaviour and the versioned dual-read (older versions keep opening
   stored values); it cannot hold the production secret, its custody, its provisioning or a rotation runbook.
 - **Source:** the [S4-01 implementation record](e2e/QANDEEL_S4_01_SHARED_WORLD_REACHABILITY_INVITATION_BIRTH_IMPLEMENTATION_RECORD_v1.md)

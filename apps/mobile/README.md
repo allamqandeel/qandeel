@@ -21,8 +21,8 @@ Do not implement product screens before the core text runtime path and its contr
   state / action foundation lives in `src/state/` (T-02, below) and is not mounted in the
   shell.
 - The display label is the official Product name `ANDEEL` in the frozen casing (`expo.name`, the launcher /
-  home-screen label; P4-C2 §5, set by W2-02 as `QANDEEL`, renamed by the ANDEEL brand migration of 2026-12-19). The slug `qandeel`, the `qandeel` URL scheme, the iOS bundle id and the
-  Android package `com.qandeel.mobile` remain technical identifiers, unchanged. No store registration and no
+  home-screen label; P4-C2 §5, set by W2-02 as `QANDEEL`, renamed by the ANDEEL brand migration of 2026-12-19). FULL IDENTITY MIGRATION-01 (2026-12-19) renamed the technical identity: slug and URL scheme `andeel`, iOS bundle id
+  and Android package `com.andeel.mobile` (a new application ID: a new install, beside any former build). No store registration and no
   production build credentials exist for them.
 
 ## Canonical state kernel (T-02)
@@ -87,7 +87,7 @@ no credential, and it is deliberately **not mounted** in the technical shell.
   authoritative `LF` through its own seam. The T-02 meaning of `live = { LH, LF }` is
   unchanged, and no LF value is ever invented on the client.
 
-Types come from the repository-owned, type-only `@qandeel/runtime` workspace package,
+Types come from the repository-owned, type-only `@andeel/runtime` workspace package,
 imported with `import type`, so it ships no JavaScript into the bundle.
 
 Contract: `npm run test:session-semantic-clock-sp-lh-delivery-contract` (repository root)
@@ -632,7 +632,7 @@ the frozen hierarchy:
 
 **W2-02 Level-4 exception — APPROVED (bounded).** The independent Engineering Architecture review of W2-02
 (R1) recorded: *APPROVED — bounded W2-02 Level-4 exception*. The approval covers only
-`plugins/with-qandeel-launch-identity.js`, only its two current dangerous-mod file-install steps, and only
+`plugins/with-andeel-launch-identity.js`, only its two current dangerous-mod file-install steps, and only
 the canonical icon / launch resource installation W2-02 requires. Those steps copy the vendored canonical
 bytes (`assets/brand/i-08b2.5/`), delete the named Expo template icon / splash-logo files, and write the World
 colour asset; since R2 the iOS step also deletes the template launch storyboard, because the Launch Screen is the
@@ -643,7 +643,7 @@ beyond the W2-02 resources needs its own Engineering Architecture review. No oth
 mod; the mobile foundation contract enforces that, and `npm run prebuild:launch-identity:mobile` proves the generated result with planted defects
 ([record](../../docs/e2e/QANDEEL_W2_02_PRODUCTION_LAUNCH_IDENTITY_IMPLEMENTATION_RECORD_v1.md)).
 
-**W3-01 — one Level-3 local Expo module.** `modules/qandeel-app-appearance/` (Android only, autolinked from the
+**W3-01 — one Level-3 local Expo module.** `modules/andeel-app-appearance/` (Android only, autolinked from the
 default `./modules` directory) exposes one function, `setApplicationNightMode`, so the reader's Dark / Light / System
 preference (P1 §12) becomes the platform's persisted application night mode (`UiModeManager.setApplicationNightMode`,
 API 31+) and the next cold launch's system splash does not contradict it. It is the "small native bridge" the W2-02
