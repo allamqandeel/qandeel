@@ -12,7 +12,7 @@
       android:grantUriPermissions="true">
       <meta-data
         android:name="android.support.FILE_PROVIDER_PATHS"
-        android:resource="@xml/qandeel_replay_export_paths" />
+        android:resource="@xml/andeel_replay_export_paths" />
     </provider>
   </application>
 </manifest>
