@@ -7,6 +7,6 @@ appId: com.qandeel.mobile
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 180000
 - evalScript: ${console.log('TIMING ' + NAME + ' ' + (Date.now() - output.t0))}

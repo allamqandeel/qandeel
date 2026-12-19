@@ -207,8 +207,8 @@ test('the scheme id, engine version, digest domain and every v1 constant are pin
   assert.match(types, /export const CANDIDATES_PER_SHELL = 32 as const;/u);
   assert.match(types, /export const MAX_ATTEMPTS = 8192 as const;/u);
   assert.match(types, /export const CANONICAL_IDENTITY_PATTERN = \/\^\[A-Za-z0-9\]\[A-Za-z0-9\._:-\]\{0,127\}\$\/u;/u);
-  assert.equal((allCode.match(/'ANDEEL_OSDAP_V/gu) ?? []).length, 1, 'exactly one scheme literal exists; every other use goes through the constant');
-  assert.equal((allCode.match(/'andeel-osdap-v/gu) ?? []).length, 1, 'exactly one digest domain literal exists');
+  assert.equal((allCode.match(/'QANDEEL_OSDAP_V/gu) ?? []).length, 1, 'exactly one scheme literal exists; every other use goes through the constant');
+  assert.equal((allCode.match(/'qandeel-osdap-v/gu) ?? []).length, 1, 'exactly one digest domain literal exists');
   assert.equal((engineCode.match(/MIN_COORD|MAX_COORD|HOME_STEP|MIN_HOME_SEPARATION|CANDIDATES_PER_SHELL|MAX_ATTEMPTS/gu) ?? []).length > 6, true, 'the constants are consumed by name');
   assert.doesNotMatch(engine, /\b(?:1_000_000|1000000|250_000|250000|8192|8_192|62)n?\b/u, 'the engine never restates a constant as a literal');
   assert.match(engine, /export const SEPARATION_CELL_SHIFT = 18n;/u);

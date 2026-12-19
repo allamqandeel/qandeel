@@ -20,6 +20,15 @@
 // file is never committed and never read here; Expo copies it into the generated project. Without it the build has no
 // FCM token, so it registers no address and receives no Push — it fails closed, and every other part works. No APNs or
 // FCM SERVER credential is a mobile input at all: those live only in the API's deployment secrets.
+// ANDEEL FULL IDENTITY MIGRATION-01, D-6 (TEMPORARY, remove before commercial release): a build environment that still
+// sets QANDEEL_* / EXPO_PUBLIC_QANDEEL_* keeps working; the ANDEEL_* name wins when both are set. Names only are logged.
+for (const name of Object.keys(process.env)) {
+  const m = /^(EXPO_PUBLIC_)?QANDEEL_(.+)$/u.exec(name);
+  if (m === null) continue;
+  const current = `${m[1] ?? ''}ANDEEL_${m[2]}`;
+  if (process.env[current] === undefined) { process.env[current] = process.env[name]; console.warn(`[env] D-6 legacy fallback: ${current} taken from ${name}`); }
+}
+
 module.exports = ({ config }) => ({
   ...config,
   android: {

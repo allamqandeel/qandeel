@@ -7,7 +7,7 @@ appId: com.qandeel.mobile
 - tapOn:
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 500
-    id: "qandeel-replay-play"
+    id: "andeel-replay-play"
 - extendedWaitUntil:
     visible:
       id: "irg-readout"
@@ -16,7 +16,7 @@ appId: com.qandeel.mobile
 - tapOn:
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 500
-    id: "qandeel-replay-play"
+    id: "andeel-replay-play"
 - extendedWaitUntil:
     visible:
       id: "irg-readout"
