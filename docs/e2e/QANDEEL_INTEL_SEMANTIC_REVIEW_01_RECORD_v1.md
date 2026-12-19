@@ -625,13 +625,20 @@ PROVIDER_FAILED with no usage, and no DeepSeek request, ledger row or 0170 call 
 answers a scalar function as PostgREST does (the 5385ef11 correction; DEC-18's coverage reader requires a boolean). No
 consent text is installed and no coverage is changed. Local, pg shim: 27 / 27. Real PostgREST (CI step 391) not run locally.
 
-**0278 concurrency (reported, not corrected).** A two-connection probe on a throwaway full-chain database: an establishment
-started while a consolidation reattribution of one of its units into another topic is uncommitted passes its "no unit of a
-topic" check, waits on the person's naming lock (taken by every revision insert, after that check), and then establishes the
-topic and moves the unit out of the other topic. Two establishments over the same units are serialised (the second is refused,
-by the identity-surface check); a reattribution after an establishment is the serial order. Reachable only with CONSOLIDATION
-and INTERPRETATION ACTIVE (everyone is LEGACY). Proposed correction, awaiting the Product Owner: take the world authority and
-the naming lock, in the order the other writers take them, before the evidence check.
+**0278 concurrency and identity version (corrected; the Product Owner's Final Concurrency Integrity Correction).** Found by a
+two-connection probe: an establishment started while a consolidation reattribution of one of its units into another topic was
+uncommitted passed its "no unit of a topic" check (the person's lock it held is the SHARED one, which writers do not hold
+against each other), waited on the person's naming lock (taken by every revision insert, after that check), then established
+the topic and moved the unit out of the other topic. Two further defects of the same function: it locked the world authority
+and only then the identity clock, the reverse of the live chain's order (identity clock, then authority); and it advanced the
+clock only where the person had a row, so a person's first topic established by consolidation changed no version and an
+analysis screened at 0 still matched. **Correction** (0278's function only, before merge): the identity clock (created and
+locked as the live chain does), the world authority, then the naming lock, all keyed by the person, are taken before the
+replay check and the evidence checks, which now read under them. No writer takes these in another order (verified in the
+catalogue and pinned by O1). **Permanent regressions** in `verify-migration-0278.mjs` (two connections, committed synthetic
+people erased by the governed erasure, every table's count as found): K1 two establishments at once, K2 the reproduced race,
+K3 establishment then reattribution, K4 another person not serialised, V1 the identity version, O1 the lock order. Against
+the previous function K1, K2, V1 and O1 fail; against the corrected one all 16 scenarios pass; 0222, 0226 and 0268 pass on it.
 
 ## 3. Calibration
 

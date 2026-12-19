@@ -97,12 +97,33 @@ BEGIN
   PERFORM cognition_private.lock_person_v1(p_user_id, false);
   -- The canonical identities (0068), from the founding item: the same item names the same topic, whenever it is replayed.
   SELECT c.thread_id, c.home_anchor_id INTO v_thread, v_home FROM public.canonical_thread_identities_v1(p_user_id, v_item_id) c;
-  IF EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = v_thread AND t.user_id = p_user_id) THEN
-    RETURN QUERY SELECT 'NO_CHANGE'::text, 'TOPIC_ALREADY_ESTABLISHED'::text, v_thread;
-    RETURN;
-  END IF;
   BEGIN
-    -- The evidence: the person's own units, this person's, none of them of a topic now.
+    -- SERIALISATION BEFORE ANY CHECK (the Product Owner's Stage 2 Final Concurrency Integrity Correction, 2026-12-19). The
+    -- person's shared lock above does not serialise writers with one another, so every decision below is taken under the
+    -- three locks the other writers of these rows hold, in the order they take them, all keyed by this person only:
+    --   1. the person's Thread identity clock, created and locked as the live chain creates and locks it (its own order:
+    --      the identity clock, then the world spatial authority). A person's first topic may be this one: without the row
+    --      the version bump below changed nothing and an analysis in flight, screened at version 0, still matched;
+    --   2. the world spatial authority (0068): the topic's placement, and another establishment of this person;
+    --   3. the person's naming lock, which every understanding revision takes (0242's bounds, exclusive): a reattribution
+    --      of these units in another transaction is either committed and seen below, or waits for this one.
+    -- No writer takes the naming lock and then the clock or the authority, nor the authority and then the clock.
+    INSERT INTO public.conversation_world_thread_identity_clocks (user_id) VALUES (p_user_id) ON CONFLICT (user_id) DO NOTHING;
+    PERFORM 1 FROM public.conversation_world_thread_identity_clocks c WHERE c.user_id = p_user_id FOR UPDATE;
+    -- The world spatial authority, locked (the world as it stands is read under it, below).
+    INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme) VALUES (p_user_id, 'QANDEEL_OSDAP_V1')
+    ON CONFLICT (user_id) DO NOTHING;
+    SELECT * INTO v_authority FROM public.conversation_world_spatial_authorities w WHERE w.user_id = p_user_id FOR UPDATE;
+    IF NOT FOUND OR v_authority.address_scheme <> 'QANDEEL_OSDAP_V1' THEN
+      RAISE EXCEPTION 'CANONICAL_WORLD_AUTHORITY_MISSING' USING ERRCODE = '55000';
+    END IF;
+    PERFORM pg_catalog.pg_advisory_xact_lock(public.conversation_naming_lock_key_v1(p_user_id));
+    -- Replayed (or established meanwhile by the same item): nothing to do. Read under the locks.
+    IF EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = v_thread AND t.user_id = p_user_id) THEN
+      RETURN QUERY SELECT 'NO_CHANGE'::text, 'TOPIC_ALREADY_ESTABLISHED'::text, v_thread;
+      RETURN;
+    END IF;
+    -- The evidence: the person's own units, this person's, none of them of a topic now (read under the locks).
     v_units := ARRAY(SELECT DISTINCT (r ->> 'cuId')::uuid FROM jsonb_array_elements(p_item -> 'references') r);
     SELECT count(*) FILTER (WHERE cu.source_role = 'USER') INTO v_told
       FROM public.conversation_units cu WHERE cu.id = ANY (v_units) AND cu.user_id = p_user_id;
@@ -114,13 +135,7 @@ BEGIN
       RAISE EXCEPTION 'CONSOLIDATED_ESTABLISHMENT_REFUSED' USING ERRCODE = 'P0001', DETAIL = 'REJECTED', HINT = 'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC';
     END IF;
 
-    -- The world spatial authority, locked; the world as it stands; the one placement engine (0068).
-    INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme) VALUES (p_user_id, 'QANDEEL_OSDAP_V1')
-    ON CONFLICT (user_id) DO NOTHING;
-    SELECT * INTO v_authority FROM public.conversation_world_spatial_authorities w WHERE w.user_id = p_user_id FOR UPDATE;
-    IF NOT FOUND OR v_authority.address_scheme <> 'QANDEEL_OSDAP_V1' THEN
-      RAISE EXCEPTION 'CANONICAL_WORLD_AUTHORITY_MISSING' USING ERRCODE = '55000';
-    END IF;
+    -- The world as it stands, under the authority's lock; the one placement engine (0068).
     SELECT COALESCE(array_agg(h.thread_id::text ORDER BY h.thread_id), ARRAY[]::text[]),
            COALESCE(array_agg(h.placement_x ORDER BY h.thread_id), ARRAY[]::numeric[]),
            COALESCE(array_agg(h.placement_y ORDER BY h.thread_id), ARRAY[]::numeric[])
@@ -170,7 +185,7 @@ BEGIN
                                WHEN 'DISCARD_SUPPRESSED' THEN 'DISCARDED_SUPPRESSED' ELSE 'SKIPPED_NOT_PERMITTED' END,
         HINT = COALESCE(v_detail, '');
     END;
-    -- The person's topics changed: analyses in flight read again (0070's version, where the person has one).
+    -- The person's topics changed: analyses in flight read again (0070's version; its row exists and is locked, above).
     UPDATE public.conversation_world_thread_identity_clocks c SET current_version = c.current_version + 1 WHERE c.user_id = p_user_id;
 
     -- The founding item and what the topic is.

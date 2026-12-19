@@ -1,6 +1,7 @@
 // Real-PostgreSQL verifier for migration 0278 (INTEL-SEMANTIC-REVIEW-01, ARC 1 stage 2, focused completion: D-2 / D-3,
 // P-4, D-4, with D-7's governed erasure). Synthetic data only: no provider is called, every text is placeholder text.
-// Every scenario runs inside one transaction that is ROLLED BACK, so nothing is left to erase.
+// Every scenario runs inside one transaction that is ROLLED BACK, except K1 - K4 (below), which need two connections: their
+// synthetic people are committed and then erased by the governed account erasure, leaving every table as it was found.
 //
 //   C1  catalogue: the new server-channel functions (service_role only); no table, column or trigger is added
 //   E1  ESTABLISHMENT AT THE CONSOLIDATION INSTANT (D-2): a matter told in two units becomes a topic with a Home, a name,
@@ -20,6 +21,18 @@
 //       deleted conversation are not answered
 //   N1  NEGATIVE CONTROL: with the relevance rule removed, the other conversation's matter is supplied again
 //   L1  the requests are validated; anon and a signed-in person cannot call
+// The Product Owner's Stage 2 Final Concurrency Integrity Correction (2026-12-19): two real connections, committed synthetic
+// people, every one erased by the governed account erasure afterwards (0272's pattern), nothing left behind.
+//   K1  TWO ESTABLISHMENTS over the same evidence at once: the second waits, then finds the units of the first topic and is
+//       refused; the same item twice at once: the second answers NO_CHANGE. One topic either way.
+//   K2  A REATTRIBUTION OPEN, THEN AN ESTABLISHMENT (the reproduced race, C2): the establishment waits BEFORE its evidence
+//       check, then finds the unit of the other topic and is refused; nothing of it remains, the unit stays where it was
+//   K3  AN ESTABLISHMENT OPEN, THEN A REATTRIBUTION: the reattribution waits and applies after it (the serial order)
+//   K4  ANOTHER PERSON is not serialised: their establishment completes while the first person's is held open
+//   V1  THE IDENTITY VERSION: a person's first topic established by consolidation creates the canonical clock row and
+//       advances it (an analysis screened at 0 is stale); an existing clock advances by one; a refusal changes nothing
+//   O1  THE LOCK ORDER: the identity clock, the world authority, the naming lock, then every check; no other writer takes
+//       the naming lock (or a revision writer) together with the clock or the authority, nor the authority before the clock
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -28,6 +41,9 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 
 
 const a = new pg.Client({ connectionString: process.env.DATABASE_URL });
+// K1 - K4: a transaction held open on one connection while another acts (both the server channel).
+const holder = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const racer = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const q = (sql, v = []) => a.query(sql, v).catch((e) => { if (process.env.VERIFY_DEBUG) console.error('SQLERR', e.code, e.message, e.detail ?? '', e.hint ?? '', String(sql).slice(0, 110)); throw e; });
 const rows = async (sql, v = []) => (await a.query(sql, v)).rows;
 const one = async (sql, v = []) => (await rows(sql, v))[0];
@@ -213,9 +229,100 @@ async function told(modes = ALL) {
   return { u, s1, ua, uq, ub };
 }
 
+// ---------------------------------------------------------------------------------------------------- concurrency (K1 - K4)
+const committedUsers = [];
+let textCommitted = false;
+/** told() and an existing topic T at a further unit of the person, COMMITTED so another connection sees them. */
+async function committedWorld() {
+  await q('BEGIN');
+  try {
+    if ((await one('SELECT count(*)::int n FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION])).n === 0) textCommitted = true;
+    const w = await told();
+    committedUsers.push(w.u);
+    const [uc] = await units(w.u, w.s1, ['USER']);
+    const t = await topic(w.u, w.s1, uc);
+    await result(w.u, uc, t);
+    await q('COMMIT');
+    return { ...w, uc, t };
+  } catch (e) { await q('ROLLBACK'); throw e; }
+}
+const establishOn = async (client, u, f) => (await client.query(`SELECT * FROM ${ESTABLISH.split('(')[0]}($1, $2::jsonb, $3, $4::jsonb)`,
+  [u, JSON.stringify(f.item), 'synthetic statement', JSON.stringify(f.writes)])).rows[0];
+/** A consolidation reattribution of `unit` into the existing topic `t` (0272's grounded revision channel). */
+async function reattributeOn(client, u, unit, t) {
+  const itemId = randomUUID();
+  return (await client.query('SELECT * FROM public.server_record_grounded_revision_v1($1, $2::jsonb, NULL, $3::jsonb)', [u,
+    JSON.stringify({ itemId, responsibility: 'CONSOLIDATION', itemClass: 'KNOWLEDGE', itemKind: 'UNIT_ATTRIBUTION', sessionId: unit.s, sourceCuId: unit.id,
+      promptVersion: PROVENANCE.promptVersion, references: [{ cuId: unit.id, owner: 'STATED' }] }),
+    JSON.stringify({ revisionId: randomUUID(), kind: 'REATTRIBUTION', author: 'CONSOLIDATION', reasonCode: 'CONSOLIDATED', threadId: t, subjectCuId: unit.id,
+      basisRevisionId: null, evidenceItemId: itemId, ...PROVENANCE })])).rows[0];
+}
+/** The backend's lock wait, once it waits (null if it never does within `ms`). */
+async function waitingOn(pid, ms = 15_000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const row = await one('SELECT wait_event_type t, wait_event e FROM pg_stat_activity WHERE pid = $1', [pid]);
+    if (row?.t === 'Lock') return `${row.t}/${row.e}`;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return null;
+}
+/** `first` runs in a transaction held open on `holder`; `second` starts on `racer`; then the first commits. */
+async function race(first, second) {
+  await holder.query('BEGIN');
+  try {
+    const firstAnswer = await first(holder);
+    const pid = (await racer.query('SELECT pg_backend_pid() AS p')).rows[0].p;
+    let settled = false;
+    const pending = second(racer).then((r) => { settled = true; return r; }, (e) => { settled = true; return { error: `${e.code} ${e.message}` }; });
+    const waited = await waitingOn(pid);
+    const settledWhileOpen = settled;
+    await holder.query('COMMIT');
+    return { firstAnswer, waited, settledWhileOpen, secondAnswer: await pending };
+  } catch (e) { await holder.query('ROLLBACK').catch(() => undefined); throw e; }
+}
+/** Every committed person goes by the governed account erasure; the synthetic consent text around its guard. */
+async function eraseCommitted(label) {
+  for (const u of committedUsers.splice(0)) {
+    if (Number((await one('SELECT count(*) n FROM public.users WHERE id = $1', [u])).n) === 0) { await q('DELETE FROM auth.users WHERE id = $1', [u]).catch(() => undefined); continue; }
+    const [del] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
+        VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [u]);
+    const retiredBefore = (await rows('SELECT digest FROM personal_data_private.retired_account_identifiers')).map((r) => r.digest);
+    const [{ outcome }] = await server('SELECT public.server_erase_account_v1($1) AS outcome', [del.id]);
+    assert.equal(outcome, 'ERASED', `${label}: the account is erased`);
+    const left = await one(`SELECT (SELECT count(*) FROM public.conversation_threads WHERE user_id = $1)::int t, (SELECT count(*) FROM cognition_private.understanding_revisions WHERE user_id = $1)::int r,
+      (SELECT count(*) FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1)::int c`, [u]);
+    assert.deepEqual(left, { t: 0, r: 0, c: 0 }, `${label}: nothing of the person remains`);
+    await q('BEGIN');
+    await q("SET LOCAL session_replication_role = 'replica'");
+    // The erasure's own bookkeeping of this synthetic account (its progress row, its retired identifier): nothing is left.
+    await q('DELETE FROM account_erasure_private.deletion_progress WHERE deletion_id = $1', [del.id]);
+    await q('DELETE FROM personal_data_private.retired_account_identifiers WHERE NOT (digest = ANY($1::text[]))', [retiredBefore]);
+    await q('DELETE FROM personal_data_private.account_deletions WHERE user_id = $1', [u]);
+    await q('DELETE FROM auth.users WHERE id = $1', [u]);
+    await q('COMMIT');
+  }
+  if (textCommitted) {
+    // Test-only cleanup: a consent text is immutable for every role; the synthetic one is removed around its guard.
+    await q('BEGIN');
+    await q("SET LOCAL session_replication_role = 'replica'");
+    await q('DELETE FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION]);
+    await q('COMMIT');
+    textCommitted = false;
+  }
+}
+/** A K-scenario: committed fixtures, always erased afterwards (whether or not it passed). */
+async function concurrently(label, work) {
+  try { await work(); } finally { await eraseCommitted(label); }
+}
+
 // ----------------------------------------------------------------------------------------------------------- scenarios
 async function main() {
   await a.connect();
+  await holder.connect();
+  await racer.connect();
+  await holder.query('SET ROLE service_role');
+  await racer.query('SET ROLE service_role');
   const report = createScenarioReport('0278', { query: q, restore: () => q('RESET ROLE').catch(() => undefined) });
 
   await report.section('C1 catalogue: the server-channel functions; no table, column or trigger', async () => {
@@ -424,8 +531,118 @@ async function main() {
     });
   });
 
+  await report.section('K1 two establishments over the same evidence at once: the second waits, then is refused (or, the same item, answers NO_CHANGE); one topic', async () => {
+    await concurrently('K1', async () => {
+      const w = await committedWorld();
+      const other = await race((c) => establishOn(c, w.u, founding([w.ua, w.ub])), (c) => establishOn(c, w.u, founding([w.ua, w.ub])));
+      assert.equal(other.firstAnswer.outcome, 'APPLIED');
+      assert.ok(other.waited !== null && !other.settledWhileOpen, `the second establishment waits for the first (${other.waited})`);
+      assert.deepEqual([other.secondAnswer.outcome, other.secondAnswer.reason_code, other.secondAnswer.thread_id], ['REJECTED', 'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC', null]);
+      assert.equal(await topicOf(w.ua.id), other.firstAnswer.thread_id);
+      assert.equal(await topicOf(w.ub.id), other.firstAnswer.thread_id);
+      const v = await committedWorld();
+      const f = founding([v.ua, v.ub]);
+      const same = await race((c) => establishOn(c, v.u, f), (c) => establishOn(c, v.u, f));
+      assert.ok(same.waited !== null && !same.settledWhileOpen, 'the replay waits for the establishment');
+      assert.deepEqual([same.secondAnswer.outcome, same.secondAnswer.reason_code, same.secondAnswer.thread_id], ['NO_CHANGE', 'TOPIC_ALREADY_ESTABLISHED', same.firstAnswer.thread_id]);
+      for (const x of [w, v]) assert.equal((await one('SELECT count(*)::int n FROM public.conversation_threads WHERE user_id = $1', [x.u])).n, 2, 'T and exactly one new topic');
+    });
+  });
+
+  await report.section('K2 a reattribution open, then an establishment over its unit: the establishment waits BEFORE its check, is refused, leaves nothing; the unit stays (C2)', async () => {
+    await concurrently('K2', async () => {
+      const w = await committedWorld();
+      const before = await counts(w.u);
+      const clock = async () => (await one('SELECT current_version v FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1', [w.u]))?.v ?? null;
+      const clockBefore = await clock();
+      const r = await race((c) => reattributeOn(c, w.u, w.ua, w.t), (c) => establishOn(c, w.u, founding([w.ua, w.ub])));
+      assert.equal(r.firstAnswer.outcome, 'APPLIED');
+      assert.ok(r.waited !== null && !r.settledWhileOpen, `the establishment waits for the reattribution (${r.waited})`);
+      assert.deepEqual([r.secondAnswer.outcome, r.secondAnswer.reason_code, r.secondAnswer.thread_id], ['REJECTED', 'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC', null],
+        'the establishment decides on the evidence as it stands once the reattribution committed');
+      assert.equal(await topicOf(w.ua.id), w.t, 'the unit stays in the topic it was reattributed to: nothing moved it on stale evidence');
+      assert.equal(await topicOf(w.ub.id), null);
+      const after = await counts(w.u);
+      assert.deepEqual(after, { ...before, items: before.items + 1, revisions: before.revisions + 1 }, 'only the reattribution remains: the refused establishment left no topic, Home, item or revision');
+      assert.equal(await clock(), clockBefore, 'the refusal left the identity clock as it was');
+    });
+  });
+
+  await report.section('K3 an establishment open, then a reattribution of its unit: the reattribution waits and applies after it (the serial order)', async () => {
+    await concurrently('K3', async () => {
+      const w = await committedWorld();
+      const r = await race((c) => establishOn(c, w.u, founding([w.ua, w.ub])), (c) => reattributeOn(c, w.u, w.ua, w.t));
+      assert.equal(r.firstAnswer.outcome, 'APPLIED');
+      assert.ok(r.waited !== null && !r.settledWhileOpen, `the reattribution waits for the establishment (${r.waited})`);
+      assert.equal(r.secondAnswer.outcome, 'APPLIED');
+      assert.equal(await topicOf(w.ua.id), w.t, 'the later decision stands');
+      assert.equal(await topicOf(w.ub.id), r.firstAnswer.thread_id);
+    });
+  });
+
+  await report.section('K4 another person is not serialised: their establishment completes while the first person\'s is held open', async () => {
+    await concurrently('K4', async () => {
+      const w = await committedWorld();
+      const x = await committedWorld();
+      const r = await race((c) => establishOn(c, w.u, founding([w.ua, w.ub])), (c) => establishOn(c, x.u, founding([x.ua, x.ub])));
+      assert.equal(r.firstAnswer.outcome, 'APPLIED');
+      assert.equal(r.waited, null, 'the other person never waits');
+      assert.ok(r.settledWhileOpen, 'the other person\'s establishment completed while the first was open');
+      assert.equal(r.secondAnswer.outcome, 'APPLIED');
+    });
+  });
+
+  await report.section('V1 the identity version: a first topic by consolidation creates and advances the canonical clock; an existing one advances by one; a refusal changes nothing', async () => {
+    await rolledBack(async () => {
+      const versionOf = async (u) => (await one('SELECT current_version v FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1', [u]))?.v ?? null;
+      const screened = async (u) => String((await one('SELECT world_thread_identity_version v FROM public.get_conversation_thread_lifecycle_runtime_context_v1($1, $2)', [await newSession(u), u])).v);
+      const w = await told();
+      assert.equal(await versionOf(w.u), null, 'a person without a topic has no clock row');
+      assert.equal(await screened(w.u), '0', 'an analysis is screened at version 0');
+      assert.equal((await establish(w.u, founding([w.ua, w.ub]))).outcome, 'APPLIED');
+      assert.equal(String(await versionOf(w.u)), '1', 'the canonical row is created and advanced');
+      assert.equal(await screened(w.u), '1', 'the analysis screened at 0 is stale (the commit compares the locked version with the screened one)');
+      const x = await told();
+      await replica(() => q('INSERT INTO public.conversation_world_thread_identity_clocks (user_id, current_version) VALUES ($1, 4)', [x.u]));
+      assert.equal((await establish(x.u, founding([x.ua, x.ub]))).outcome, 'APPLIED');
+      assert.equal(String(await versionOf(x.u)), '5', 'an existing clock advances by exactly one');
+      const y = await told();
+      const [ux] = await units(y.u, y.s1, ['USER']);
+      await result(y.u, ux, await topic(y.u, y.s1, ux));
+      assert.equal((await establish(y.u, founding([y.ua, ux]))).reason_code, 'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC');
+      assert.equal(await versionOf(y.u), null, 'a refusal creates and advances nothing');
+    });
+  });
+
+  await report.section('O1 the lock order: clock, authority, naming lock, then every check; no writer takes them in another order', async () => {
+    const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [ESTABLISH])).d.replace(/\s+/gu, ' ');
+    const at = (needle) => { const i = def.indexOf(needle); assert.ok(i >= 0 && def.indexOf(needle, i + 1) < 0, `once: ${needle}`); return i; };
+    const order = [
+      at('FROM public.conversation_world_thread_identity_clocks c WHERE c.user_id = p_user_id FOR UPDATE'),
+      at('FROM public.conversation_world_spatial_authorities w WHERE w.user_id = p_user_id FOR UPDATE'),
+      at('pg_advisory_xact_lock(public.conversation_naming_lock_key_v1(p_user_id))'),
+      at("'TOPIC_ALREADY_ESTABLISHED'"),
+      at("'ESTABLISHMENT_WITHOUT_PERSON_EVIDENCE'"),
+      at("'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC'"),
+    ];
+    assert.deepEqual(order, [...order].sort((x, y) => x - y), 'clock, authority, naming lock, then the replay and evidence checks');
+    // Every other writer, in its own body: the authority after the clock; never the naming lock (or a revision writer)
+    // together with the clock or the authority.
+    const others = await rows(`SELECT p.oid::regprocedure::text fn, lower(regexp_replace(p.prosrc, '\\s+', ' ', 'g')) s FROM pg_proc p
+      WHERE p.oid <> $1::regprocedure AND p.prosrc ~* '(spatial_authorities|identity_clocks|naming_lock_key|record_grounded_revision_v1|server_record_understanding_revision_v1|insert\\s+into\\s+cognition_private\\.understanding_revisions)'`, [ESTABLISH]);
+    assert.ok(others.length > 0);
+    for (const { fn, s } of others) {
+      const authority = s.search(/spatial_authorities w where w\.user_id = [a-z_.]+ for update/u);
+      const clock = s.search(/identity_clocks w where w\.user_id = [a-z_.]+ for update/u);
+      const naming = /naming_lock_key|record_grounded_revision_v1\(|server_record_understanding_revision_v1\(|insert into cognition_private\.understanding_revisions/u.test(s);
+      if (authority >= 0 && clock >= 0) assert.ok(clock < authority, `${fn}: the identity clock before the authority`);
+      if (naming) assert.ok(authority < 0 && clock < 0 && !/update public\.conversation_world_thread_identity_clocks/u.test(s), `${fn}: the naming lock without the clock or the authority`);
+    }
+  });
+
   report.print();
   report.assertAllPassed();
 }
 
-main().then(() => a.end(), async (error) => { console.error(error); await a.end().catch(() => undefined); process.exit(1); });
+const closeAll = () => Promise.all([a, holder, racer].map((client) => client.end().catch(() => undefined)));
+main().then(closeAll, async (error) => { console.error(error); await closeAll(); process.exit(1); });
