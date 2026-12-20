@@ -418,7 +418,8 @@ as a side effect of another task.
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-INTEL-32` | ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
 | `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -8590,6 +8591,13 @@ Completion"; [record](e2e/QANDEEL_INTEL_SEMANTIC_REVIEW_01_RECORD_v1.md) §2g; m
 - **Owed real-provider evidence:** a topic established by consolidation; `ad-060`.
 - **Unresolved obligations:** the exceptional inline analysis latency; Memory-dependent retrieval of open matters.
 - **D-5 / D-7:** the `0276` erasure and backfill are done; measurement evidence lineage (D-5) and D-7 stay owed.
+
+*The Product Owner's "ANDEEL — Intelligence Development Roadmap" (2026-12-20; local; proposed disposition, for his
+decision):* points 1 and 9 now have development evidence (E1, C-20, B-5: real providers, `ACTIVE` persons through the
+application's service path in disposable databases); the automatic `HELD` is still not exercised. Point 5 (re-attribution
+to no topic), strand division and the duplicates go to Stage 3. The other points stay here and must be closed or accepted
+before any activation, which now happens only in the Final Integrated Real Experience (`QAN-BL-INTEL-32`). Status
+unchanged.
 - **G3:** not ready to be judged; shadow decision records and development-set scores at the candidate head are owed.
 
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
@@ -8699,7 +8707,7 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before G3 judges calls, and before any person is switched to `ACTIVE`.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** Writer and reader agree (the reviewed correction), the stand-in emits trimmed text, and both C-20
   cases run.
 - **Correction (local, 2026-12-19, the Product Owner's G3 corrective preparation).** `59424b03`: the generator stores
@@ -8711,6 +8719,35 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the E1 evaluation (2026-12-19; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
+
+*Tombstoned (`INTEL-SEMANTIC-REVIEW-01`, the Product Owner's "ANDEEL — Intelligence Development Roadmap", 2026-12-20;
+local):* the correction and both C-20 runs are on `main` through PR #438 (`30afe0b6`; the correction `376f86df`, the B-5
+harness `80f6d18c`, the record `5c2bf4e5`, the integration's declared re-anchors `0bd09152`). The Product Owner accepted
+the INTEL-31, C-20 and B-5 results on 2026-12-19. Exit criterion met.
+
+---
+
+### `QAN-BL-INTEL-32` — ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed
+
+- **Origin.** The Product Owner's "ANDEEL — Intelligence Development Roadmap" (2026-12-20): personal real-experience
+  acceptance is no longer taken after each stage; it is consolidated into one FINAL INTEGRATED REAL EXPERIENCE (FIE)
+  after Stage 7. Engineering acceptance stays at every stage. Admitted under BG-06 after the identifier was checked free,
+  so that no deferred personal acceptance survives only in a report.
+- **What is held.** (1) the E2 shadow on the Product Owner's account (Phase C §6.3 G3; USD 1.00 kept for it); (2) his
+  decision to switch Stage 2 (and every later responsibility) to `ACTIVE`; (3) A1-NH, A2-NH, A3-NH (§10.4); (4) A2-C5,
+  the voice and dialect device verdict (critical); (5) A3-I8, real delivery on physical Android and iOS devices; (6) W's
+  repair applied to his real world (A1-C4 / C5 are measured on dry runs before that).
+- **Rule.** Each is recorded `DEFERRED TO FIE — NOT PASSED` in every stage and arc record until the FIE verdict; no
+  engineering gate claims it. Holdouts and thresholds are unchanged.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** The FIE, after Stage 7 and ARC 3's engineering acceptance (proposal §2, outside the repository: `E:QANDEEL_REPORTSINTEL-SEMANTIC-REVIEW-01ANDEEL_INTEL_SEMANTIC_REVIEW_01_ROADMAP_AND_STAGE3_PROPOSAL_v1.md`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Each of (1)–(6) has the Product Owner's recorded verdict, PASS or FAIL; a FAIL is corrected and
+  judged again. `QAN-BL-INTEL-07` cannot close before this item.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Intelligence Development Roadmap directive (2026-12-20; local, effective
+from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
 ---
 
@@ -8791,20 +8828,28 @@ Nothing here authorizes implementation (BG-07).
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 79 |
+| `DEFERRED — OWNED` | 80 |
 | `VALIDATION — OPEN` | 11 |
-| `OPEN — UNASSIGNED` | 37 |
-| `CLOSED — TOMBSTONE` | 59 |
-| **Total** | **186** |
+| `OPEN — UNASSIGNED` | 36 |
+| `CLOSED — TOMBSTONE` | 60 |
+| **Total** | **187** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 86 |
+| `HIGH` | 87 |
 | `MEDIUM` | 83 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01`, the Product Owner's "ANDEEL — Intelligence Development Roadmap", 2026-12-20; local,
+effective from the merge of its pull request):* 187 items (186 before). Admitted under BG-06 (1): `QAN-BL-INTEL-32`
+(`HIGH`, `DEFERRED — OWNED`, the personal acceptances deferred to the final integrated experience). Tombstoned (1):
+`QAN-BL-INTEL-31` (integrated through PR #438). No severity changed. Counted mechanically from the §4 index, one row per
+ID: 80 / 11 / 36 / 60 by status, 2 / 87 / 83 / 15 by severity. The identity recount's 79 / 37 counted `QAN-BL-BRAND-01` as
+`OPEN — UNASSIGNED`; its index row and entry say `DEFERRED — OWNED`, and the index is what is counted (the row is not
+changed here; it is the identity task's item).
 
 *Recount (`ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, 2026-12-19; effective from the merge of its pull request):*
 186 items (182 before). Admitted under BG-06 (4): `QAN-BL-BRAND-01` (`MEDIUM`, `OPEN — UNASSIGNED`, database-versioned
