@@ -409,3 +409,51 @@ Work stops before the cap.
    - *The creation-time duplicate guard (§3.4) had no owner.* §5 assigned it to no lane, so it was never built. The
      pre-correction development replay measured A1-T3c = 24.1 % (threshold ≤ 5 %; E1 17.5 % / 25.9 %). It is now assigned
      to the integration owner and is designed and recorded here before its code.
+7. **2026-12-20, F-3: false-topic discovery, and the consideration memory it needs (recorded before its code).**
+   - *What the development data says.* The 36 E1 development copies hold 3 false topics against 64 true ones, and the
+     79-case pre-correction replay has A1-T2 = 1.9 %. That is too few to calibrate anything.
+     - The isolated W copy (diagnosis only) holds 15 false topics against 19 true ones. Its topics carry no evidence items
+       (W predates the evidence ledger), and person-unit counts overlap: "≤ 2 person units in one conversation" nominates 8
+       false and 6 true topics, and 7 false topics are well populated.
+     - So no structural threshold separates an incorrectly established topic from a legitimate sparse, dormant or
+       single-conversation one. Only a judgement of what the topic is about can. F-3 therefore uses a judgement inside
+       the existing stewardship architecture, never a threshold fitted to these few examples or to W.
+   - *The consideration memory (migration `0286`).* Stewardship remembered nothing it had asked. A signal answered "no
+     change" was asked again after every later episode while its topics stood unchanged, and each repetition was a fresh
+     chance of a wrong merge or retirement. That contradicts amendment C ("a reversal needs new evidence").
+     - Each answered signal is recorded content-free: person, signal kind, subject ids, the revision heads of its topics,
+       outcome NONE or the refusal code, episode, instant.
+     - A signal whose kind and subjects match a record at the same heads is not asked again
+       (STEWARDSHIP_ALREADY_CONSIDERED). Any revision of one of its topics re-opens it.
+     - Records are erased with the person, the consent and the topics they name.
+     - This applies to every signal kind.
+   - *GROUNDING_REVIEW (a new signal kind).* Every topic in force is reviewed once per revision, and only when ALL of these
+     hold:
+     - it is stable (§2.3);
+     - not named by the person;
+     - holds no person-placed unit;
+     - has no person-CONFIRMED evidence;
+     - has not been returned to by the person in a later conversation (a return is independent support);
+     - has not been considered at its current head.
+
+     It is ordered after every other signal, so it never displaces them under the per-episode ask bound.
+   - *Its question.*
+     - The model is shown the topic's units (the person's and ANDEEL's), its name and gist, and the three nearest topics
+       in force by vector (so a unit can be moved where it belongs).
+     - It answers a categorical judgement: INCORRECTLY_ESTABLISHED (incidental talk, logistics, small talk, a passing
+       mention, or something ANDEEL raised that the person did not take up), LEGITIMATE_SPARSE, DORMANT, MIXED, DISTINCT
+       or LEGITIMATE.
+     - It may propose an act only with INCORRECTLY_ESTABLISHED. The only kind is RETIRE, with every unit moved (to the
+       topic it belongs to, or to none), under the existing rule that nothing the person said is left behind.
+     - MIXED is TWO_MATTERS' subject and DISTINCT is the duplicate signal's: neither leads to an act here.
+   - *The validator.* It refuses a GROUNDING_REVIEW RETIRE that:
+     - lacks the INCORRECTLY_ESTABLISHED judgement;
+     - lacks grounded references to the topic's own person units;
+     - concerns a topic failing any nomination condition at the moment of the act;
+     - would be decided on sparseness, inactivity or similarity alone (the judgement and its grounding are required).
+
+     Retirement stays reversible (REINSTATE), and every unit and memory survives it.
+   - *Measured.* False-topic resolution (wRepair FALSE_TOPIC) on the development copies and, diagnostically, on the W
+     copy. A1-C2 wrongful removals must be 0 on both. Also reported: asks, cost, NONE answers and repeat asks avoided by
+     the memory.
+   - Prompt `isr-01-stewardship-v3`.
