@@ -154,7 +154,45 @@ timestamps, the topics in force, the current attribution and the reconciling rev
 - A1-K2: first-half topics visible during the call.
 - A1-L4 stays `INVARIANT_TEST`.
 
-`--paid` is refused: there is no paid composition in this lane.
+The report is stamped `composition: CONTROLLED`, `mode: provider-free`. `--paid` is refused by the harness in every
+composition: a paid call is the guard's mode, launched only by `isr-call-live.mjs`.
+
+**The real composition (`--composition=real`, Stage 3 WP3.5 live-call composition).** The same call with the call's
+understanding on the real Model Router bindings, composed by the application itself (AppModule, as `isr-replay.ts` composes
+it):
+
+- the durable establishment: the application's `ConversationSemanticEstablishmentService` (segmentation, the unified
+  interpretation with its retrieval), its `DatabaseBackgroundPermitGate` and claim bound, in a `CallAnalysisWorker` composed
+  as `call-analysis-worker.host.ts` composes it (the application's own host is off, `LIVE_CALL_ANALYSIS_WORKER=off`);
+- the live attention lane: the application's `LIVE_CALL_ATTENTION` (`LIVE_CALL_PROVISIONAL_ATTENTION=ON`) and its settlement;
+- consolidation and reconciliation: a `ConsolidationWorker` composed as its host composes it (`brainConsolidationBinding`),
+  drained on the sampler's tick.
+
+Stand-ins, by design: the recogniser (each segment's timed final with the case's own word confidences), ANDEEL's reply,
+the Safety of an ended call, synthesis, the socket and the object store. The application's post-response lanes (capture,
+Reading formation, index embeddings) run on the call's turns as production composes them. Nothing of the product changes.
+
+It runs only under `isr-guard.cjs` and writes, beside the report, `calls.json` (every request with its role, the structured
+format's name: CU_SEGMENTATION, INTERPRETATION, LIVE_ATTENTION, CONSOLIDATION, ...) and `summary.json`. Its segments carry no
+controlled reading. The measures are read from what the product recorded: a disputed unit is a person unit of a USER-track
+reconciliation item, its reference the label of its segment, a topic's reference key the one most of its evidence carries.
+What a run cannot determine reads `NOT_RECORDED`, never zero. The report is stamped `composition: REAL_MODELS` and the
+guard's mode.
+
+- `isr-call-segments.mjs --case=<abs> --out=<abs outside the repo>` converts the SPOKEN_CALL turns of an ISR01_CASE_V1 case:
+  `ref` from the expected labels (lower-cased; `labels` when a turn has several), `words` from `asr.words` with their
+  confidences on the replay's word clock, no `durable` / `live` / `answer`, no topic name or gist. A holdout case is refused
+  before it is opened unless `--holdout`; then it is written only under the holdout and only counts are printed.
+- `isr-call-live.mjs --simulated|--paid --label --segments --template --out-root [--lane-cap-usd --state-dir] --ceiling-usd`
+  clones the template (`${ISR_CLONE_PREFIX:-isr_cl}{s|p}<stamp>_<hex>`), runs the harness under the guard (simulated: the
+  stand-in transport, the acceptance stand-ins and the harness's own `live_attention` / `interpretation` / `consolidation`
+  stand-ins) and drops the clone.
+- `--paid` needs `isr-preflight.mjs --tool=call-live` with the same options (profile `call-live-real`, record
+  `<label>.call-live-preflight.json`): the command simulated under a tiny lane cap, a tiny ceiling and as it is. Its
+  assertions (`evaluateCallLivePreflight`) include ARCHITECTURE_EXECUTED (application-composed parts), RESPONSIBILITY_MODES,
+  PROVIDER_ROLES (the four call roles present; no reply, legacy judge or stewardship request), both refusals, the cumulative
+  cap, the segments' content hash, the head, a clean tree and the template's fingerprint. The paid launcher refuses before
+  the key without a passing record. A holdout call cannot be preflighted (it is never opened): the record fails.
 
 `isr-launch.mjs` / `isr-batch.mjs --stewardship=active` (needs `--stage2=active`) sets STEWARDSHIP ACTIVE for the replayed
 person and adds it to the command only when given, so every existing command hash is unchanged.

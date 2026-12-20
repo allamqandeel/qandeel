@@ -20,6 +20,14 @@
 //        (isr-profile.cjs evaluateToolPreflight) the architecture and lane A's entry as the adapter, STEWARDSHIP ACTIVE in the
 //        copy only, the source untouched, STEWARDSHIP as the only role, the guard and its refusal, the cumulative cap, the
 //        paid states, no holdout, the head and a clean tree. The batch preflight's sixteen assertions are unchanged.
+//   node scripts/intel-semantic-review-01/isr-preflight.mjs --tool=call-live --label=<lane label> --segments=<abs> --template=<isr_* db>
+//        --out-root=<abs> --lane-cap-usd=<x> --ceiling-usd=<x> [--db-port=55640] [--preflight-* as above]
+//        Stage 3 WP3.5 live-call composition: the same for a paid isr-call-live.mjs (one call, the call's understanding on the
+//        real Model Router bindings): the command simulated three times - under a tiny lane cap (the guard must refuse), under
+//        a tiny ceiling (the harness must refuse) and as it is; profile call-live-real; record
+//        spend\lanes\<label>.call-live-preflight.json. It asserts (isr-profile.cjs evaluateCallLivePreflight) the composition
+//        executed, the modes, the provider roles, the guard and both refusals, the cumulative cap, the paid states, no holdout,
+//        the head, a clean tree and the template (name, migrations, probe, schema fingerprint).
 //
 // WHAT IT DOES. It never sends a paid request and never reads a key: every run below is `--simulated` (the stand-in
 // transport under the SAME guard). It runs the SAME runner code path the paid command will take (isr-batch.mjs ->
@@ -62,25 +70,30 @@ const argv = process.argv.slice(2);
 const JUDGE = argv.includes('--judge');
 // ISR-01 Stage 3: --tool=w-dryrun preflights a paid isr-w-dryrun.mjs command (STEWARDSHIP only, on a byte copy).
 const W_OPTIONS = ['tool', 'label', 'source-run', 'reference', 'out-root', 'db-port', 'lane-cap-usd', 'ceiling-usd', 'interpretation-active'];
+// Stage 3 WP3.5 live-call composition: --tool=call-live preflights a paid isr-call-live.mjs command.
+const CALL_OPTIONS = ['tool', 'label', 'segments', 'template', 'out-root', 'db-port', 'lane-cap-usd', 'ceiling-usd'];
 const TOOL = argv.find((a) => a.startsWith('--tool='))?.slice(7) ?? null;
-if (TOOL !== null && (TOOL !== 'w-dryrun' || JUDGE)) stop('--tool=w-dryrun is the only tool preflight (and it is not a judge preflight)');
+const CALL = TOOL === 'call-live';
+if (TOOL !== null && ((TOOL !== 'w-dryrun' && !CALL) || JUDGE)) stop('--tool=w-dryrun and --tool=call-live are the only tool preflights (and neither is a judge preflight)');
 if (argv.some((a) => /^--(?:paid|simulated|confirm-cap-usd)(?:=|$)/u.test(a))) stop('write the command WITHOUT --paid / --simulated / --confirm-cap-usd: the preflight is always simulated');
-const read = profileLib.readOptions(argv, [...(JUDGE ? JUDGE_OPTIONS : TOOL ? W_OPTIONS : BATCH), ...OWN]);
+const read = profileLib.readOptions(argv, [...(JUDGE ? JUDGE_OPTIONS : CALL ? CALL_OPTIONS : TOOL ? W_OPTIONS : BATCH), ...OWN]);
 if (read.error) stop(read.error);
 const args = read.args;
 for (const [k, v] of Object.entries(args)) if ((k === 'judge' || k === 'preflight-keep-db' || k === 'interpretation-active') ? v !== true : (v === true || v === '')) stop(`--${k}: ${k === 'judge' || k === 'preflight-keep-db' || k === 'interpretation-active' ? 'takes no value' : 'needs a value'}`);
 if (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(args.label ?? '')) stop('--label: [a-z0-9-]');
 if (!args['lane-cap-usd'] || !/^\d{1,2}\.\d{1,4}$/u.test(args['lane-cap-usd'])) stop('--lane-cap-usd=<N.NN> is required: a paid command always runs in lanes');
-for (const k of JUDGE ? ['score', 'cases', 'judge-out'] : TOOL ? ['source-run', 'reference', 'out-root', 'ceiling-usd'] : ['cases', 'out-root', 'template', 'case-ceiling-usd']) if (!args[k]) stop(`--${k} is required`);
+for (const k of JUDGE ? ['score', 'cases', 'judge-out'] : CALL ? ['segments', 'template', 'out-root', 'ceiling-usd'] : TOOL ? ['source-run', 'reference', 'out-root', 'ceiling-usd'] : ['cases', 'out-root', 'template', 'case-ceiling-usd']) if (!args[k]) stop(`--${k} is required`);
 
-const command = JUDGE ? profileLib.normaliseJudgeCommand(args) : TOOL ? profileLib.normaliseWDryrunCommand({ ...args, 'db-port': args['db-port'] ?? '55640' }) : profileLib.normaliseBatchCommand(args);
+// A call's segments are bound by content too; a holdout path is never opened (its hash stays empty and the record fails).
+const segmentsSha256 = CALL && !profileLib.isHoldoutPath(args.segments) && isAbsolute(args.segments) && existsSync(args.segments) ? createHash('sha256').update(readFileSync(args.segments)).digest('hex') : '';
+const command = JUDGE ? profileLib.normaliseJudgeCommand(args) : CALL ? profileLib.normaliseCallLiveCommand({ ...args, segmentsSha256, 'db-port': args['db-port'] ?? '55640' }) : TOOL ? profileLib.normaliseWDryrunCommand({ ...args, 'db-port': args['db-port'] ?? '55640' }) : profileLib.normaliseBatchCommand(args);
 const hash = profileLib.commandHash(command);
 const stampNow = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
 const pfOut = resolve(args['preflight-out-root'] ?? join(REPORTS, 'runs', 'PREFLIGHT', `${args.label}-${hash.slice(0, 8)}-${stampNow}`));
 if (!pfOut.toLowerCase().startsWith(REPORTS.toLowerCase()) || profileLib.isHoldoutPath(pfOut)) stop('--preflight-out-root must be under the ISR-01 reports folder and outside the holdout');
 const stateRoot = resolve(args['preflight-state-root'] ?? join(SPEND_ROOT, 'preflight-sim', `${args.label}-${hash.slice(0, 8)}-${stampNow}`));
 if (stateRoot.toLowerCase().startsWith(join(SPEND_ROOT, 'lanes').toLowerCase())) stop('--preflight-state-root must be outside spend\\lanes');
-const recordPath = args['preflight-record-dir'] ? join(resolve(args['preflight-record-dir']), `${args.label}.${JUDGE ? 'judge-preflight' : TOOL ? 'w-dryrun-preflight' : 'preflight'}.json`) : profileLib.preflightRecordPath(SPEND_ROOT, args.label, command.kind);
+const recordPath = args['preflight-record-dir'] ? join(resolve(args['preflight-record-dir']), `${args.label}.${JUDGE ? 'judge-preflight' : CALL ? 'call-live-preflight' : TOOL ? 'w-dryrun-preflight' : 'preflight'}.json`) : profileLib.preflightRecordPath(SPEND_ROOT, args.label, command.kind);
 const admits = resolve(recordPath) === resolve(profileLib.preflightRecordPath(SPEND_ROOT, args.label, command.kind));
 
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; } };
@@ -149,6 +162,45 @@ if (JUDGE) {
   add('HEAD_RECORDED', /^[0-9a-f]{40}$/u.test(r.head), 'a head', { head: r.head });
   add('WORKING_TREE_CLEAN', r.clean === true, 'no uncommitted change under apps, packages, database, scripts', { clean: r.clean });
   await finish({ ...base(), runs: { out: pfOut }, assertions: out, pass: out.every((a) => a.pass) }, []);
+}
+
+// ------------------------------------------------------------------------------------------------ a live-call command
+// Stage 3 WP3.5 live-call composition. The launcher drops every clone it made; nothing is kept.
+if (CALL) {
+  const ownLanes = [join(SPEND_ROOT, 'lanes', `${args.label}-L1`)];
+  const before = paidStates(ownLanes);
+  const holdout = [command.segments, command.outRoot].some(profileLib.isHoldoutPath);
+  let main = null; let tinyCap = null; let tinyCeiling = null; let template = { name: args.template };
+  if (!holdout) {
+    mkdirSync(pfOut, { recursive: true });
+    /** The command as written, simulated, writing under the preflight's own folders; only the cap or the ceiling may differ. */
+    const run = (name, { cap = args['lane-cap-usd'], ceiling = args['ceiling-usd'] } = {}) => {
+      const root = join(pfOut, name); const stateDir = join(stateRoot, name);
+      const r = node('isr-call-live.mjs', ['--simulated', `--label=${args.label}`, `--segments=${args.segments}`, `--template=${args.template}`, `--out-root=${root}`,
+        `--db-port=${command.dbPort}`, `--ceiling-usd=${ceiling}`, `--lane-cap-usd=${cap}`, `--state-dir=${stateDir}`]);
+      writeFileSync(join(pfOut, `${name}.log`), `${r.stdout ?? ''}\n${r.stderr ?? ''}`);
+      const dirs = existsSync(root) ? readdirSync(root).map((d) => join(root, d)).filter((d) => existsSync(join(d, 'launch.json'))) : [];
+      const dir = dirs.length === 1 ? dirs[0] : null;
+      return { code: r.status, launch: dir && readJson(join(dir, 'launch.json')), report: dir && readJson(join(dir, 'report.json')), summary: dir && readJson(join(dir, 'summary.json')),
+        calls: dir && readJson(join(dir, 'calls.json')), spendState: readJson(join(stateDir, 'simulated', 'spend-state.json')), capUsd: Number(cap), ceilingUsd: Number(ceiling) };
+    };
+    say(`call-live preflight ${hash.slice(0, 12)}: 1/3 tiny lane cap (the guard must refuse) ...`);
+    tinyCap = run('tiny-cap', { cap: TINY_CAP_USD });
+    say('2/3 tiny ceiling (the harness must refuse) ...');
+    tinyCeiling = run('tiny-ceiling', { ceiling: TINY_CEILING_USD });
+    say('3/3 the command itself, simulated ...');
+    main = run('main');
+    const files = migrationFiles();
+    const inspected = await inspectDatabase(args.template, command.dbPort).catch((e) => ({ error: e.message }));
+    template = { name: args.template, port: command.dbPort, migrationFiles: { count: files.count, last: files.last }, probe: inspected.probe ?? null, fingerprint: inspected.fingerprint ?? null, ...(inspected.error ? { error: inspected.error } : {}) };
+  }
+  const after = paidStates(ownLanes);
+  const assertions = profileLib.evaluateCallLivePreflight({ command, main, tinyCap, tinyCeiling, spend: { paidStates: after.states, paidStateDigestBefore: before.digest, paidStateDigestAfter: after.digest }, repo: repo(), template });
+  const stamp = profileLib.TOOL_PROFILES['call-live-real'];
+  await finish({ ...base(), template, profile: stamp.profile, composition: stamp.composition, acceptanceGrade: stamp.acceptanceGrade, limitations: stamp.limitations, ...(holdout ? { note: 'HOLDOUT_NOT_OPENED' } : {}),
+    runs: { out: pfOut, exit: { main: main?.code ?? null, tinyCap: tinyCap?.code ?? null, tinyCeiling: tinyCeiling?.code ?? null } },
+    requests: main?.summary ? Object.fromEntries(Object.entries(main.summary.byRole ?? {}).map(([k, v]) => [k, v.requests])) : null,
+    assertions, pass: !holdout && assertions.length > 0 && assertions.every((a) => a.pass) }, []);
 }
 
 // ------------------------------------------------------------------------------------------------ a W dry-run command
