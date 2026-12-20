@@ -287,12 +287,26 @@ try {
       const hit = decisions.find((d) => d.signal === 'LIKELY_DUPLICATE' && d.threadIds.filter((t) => ts.includes(t)).length >= 2);
       const own = pairs.filter((p) => ts.includes(p.a) && ts.includes(p.b));
       return { topics: ts.length, signalled: hit !== undefined, outcome: hit ? `${hit.outcome}${hit.code ? `:${hit.code}` : ''}` : null,
-        pairs: own.map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct })) };
+        pairs: own.map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct,
+          cosine: p.cosine ?? null, longitudinal: p.longitudinal ?? null, candidateRule: p.candidateRule ?? null })) };
     });
     // The pairs of topics that map to DIFFERENT reference topics (true distinct pairs), the same ingredients: what a looser
     // candidate rule would also put to the model.
     report.measures.distinctPairs = pairs.filter((p) => mapped(p) && !inGroup(p) && before.state.mapCreated.get(p.a) !== before.state.mapCreated.get(p.b))
-      .map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct }));
+      .map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct,
+          cosine: p.cosine ?? null, longitudinal: p.longitudinal ?? null, candidateRule: p.candidateRule ?? null }));
+  }
+  // F-2: the per-topic features of every topic in force BEFORE the run, split by whether it maps to a reference topic: a FALSE
+  // topic is one the reference does not know (mapCreated has nothing for it). Features only - ids are not reported.
+  {
+    const topics = Array.isArray(report.stewardship?.summary?.topics) ? report.stewardship.summary.topics : [];
+    const before0 = topics.filter((t) => before.state.inForce.has(t.threadId));
+    const features = ({ threadId, ...rest }) => rest;
+    report.measures.topicFeatures = {
+      falseTopics: before0.filter((t) => !before.state.mapCreated.get(t.threadId)).map(features),
+      trueTopics: before0.filter((t) => before.state.mapCreated.get(t.threadId)).map(features),
+    };
+    report.measures.topicVectors = Array.isArray(report.stewardship?.summary?.topicVectors) ? report.stewardship.summary.topicVectors : [];
   }
   report.measures.stewardship = {
     'A1-C1C2': (({ rows, ...x }) => x)(stewardshipRemovals({ revisions: after.dump.revisions, mapCreated: after.state.mapCreated, mapCurrent: after.state.mapCurrent, inForce: after.state.inForce,

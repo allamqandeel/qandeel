@@ -3,12 +3,16 @@
 // Pure functions over the world as the database released it. A signal is never a decision: it only selects what the
 // STEWARDSHIP role is asked about (one request per signal), and it returns ids only - no text leaves a signal.
 //
-//   LIKELY_DUPLICATE    two topics near by name / gist (the ONE Arabic comparison normaliser, light stem and stop list of
-//                       the Memory index - `memory/memory-retrieval-terms.ts`), or by embedding cosine when both vectors
-//                       are supplied, AND resting on shared or adjacent evidence (an evidence item citing units of both,
-//                       or units of the two said close together in one conversation). Nearness alone is never a signal
-//                       (amendment C: "semantic similarity alone never merges"), and a pair the world relates as PART_OF,
-//                       CONTAINS or NOT_RELATED is never signalled (§2.3).
+//   LIKELY_DUPLICATE    a CANDIDATE pair (F-2, the Product Owner's decision of 2026-12-20; `duplicatePairEvidence`): (a) the
+//                       two topic vectors (0284: the grounded name and gist, text-embedding-3-small) are very near; or (b)
+//                       near AND resting on shared or adjacent evidence (an evidence item citing units of both, or units
+//                       said close together in one conversation) or on longitudinal continuity (the person came back to it
+//                       in a later conversation); or (c) near by name / gist terms (the ONE Arabic comparison normaliser,
+//                       light stem and stop list of the Memory index - `memory/memory-retrieval-terms.ts`) or the same name,
+//                       AND resting on shared or adjacent evidence. Nearest meaning first. A pair the world relates as
+//                       PART_OF, CONTAINS or NOT_RELATED, or the person kept apart, is never signalled (§2.3). Similarity
+//                       only selects what is ASKED: the model, the validator and the stability rule (amendment C: "semantic
+//                       similarity alone never merges") are unchanged.
 //   THIN_TOPIC          at most one unit of the person, and no person-owned evidence beyond its establishment.
 //   NAME_DRIFT          the name matched the topic's first units of the person and matches none of its recent ones; a
 //                       name the person gave is never signalled.
@@ -26,10 +30,16 @@ import type { EvidenceOwner } from '../interpretation.types';
 import type { StewardshipSignal, StewardshipTopic, StewardshipUnit, StewardshipWorld } from './stewardship.types';
 
 export const STEWARDSHIP_SIGNAL_POLICY = Object.freeze({
-  /** Jaccard of the two topics' name + gist terms at or above which they are near. */
+  /** Rule (c): Jaccard of the two topics' name + gist terms at or above which they are near. */
   termNearness: 0.5,
-  /** Cosine of the two topics' vectors at or above which they are near (only when both are supplied). */
-  cosineNearness: 0.86,
+  // The three LIKELY_DUPLICATE meaning thresholds (F-2) are PROVISIONAL PLACEHOLDERS awaiting the development calibration:
+  // the integration owner sets their final values from the development measurement (never from holdout data).
+  /** Rule (a), PROVISIONAL: cosine of the two topic vectors at or above which meaning ALONE nominates the pair. */
+  cosineStrong: 0.8,
+  /** Rule (b), PROVISIONAL: cosine at or above which a pair with shared / adjacent evidence or longitudinal continuity is nominated. */
+  cosineSupported: 0.65,
+  /** Rule (b), PROVISIONAL: units of the person in different conversations at least this far apart are a return to the subject. */
+  longitudinalGapMs: 7 * 24 * 60 * 60 * 1000,
   /** Units of one conversation at most this many positions apart are adjacent. */
   adjacentPositions: 6,
   /** NAME_DRIFT looks at this many of the person's first and most recent units... */
@@ -86,16 +96,30 @@ export function relatedAsDistinct(world: Pick<StewardshipWorld, 'relations'>, a:
     && ((relation.threadId === a && relation.relatedThreadId === b) || (relation.threadId === b && relation.relatedThreadId === a)));
 }
 
-/** Two topics are near by name / gist terms, or by embedding when both vectors are supplied. */
-export function nearByNameOrMeaning(a: StewardshipTopic, b: StewardshipTopic, policy = STEWARDSHIP_SIGNAL_POLICY): boolean {
-  const termsA = comparisonTerms([a.name ?? '', a.gist ?? ''].join(' '));
-  const termsB = comparisonTerms([b.name ?? '', b.gist ?? ''].join(' '));
-  if (jaccard(termsA, termsB) >= policy.termNearness) return true;
+/**
+ * The person kept the two topics apart by an act of their own: a separation (SPLIT) or a reinstatement naming both (the
+ * undoing of a merge). Such a pair is never a candidate; the database would refuse its merge anyway (ACT_OVERRULES_PERSON).
+ */
+export function personKeptApart(world: Pick<StewardshipWorld, 'acts'>, a: string, b: string): boolean {
+  return world.acts.some((act) => act.author === 'PERSON' && (act.kind === 'SPLIT' || act.kind === 'REINSTATE')
+    && act.threadIds.includes(a) && act.threadIds.includes(b));
+}
+
+/** Rule (c)'s nearness: the name + gist terms (Jaccard >= termNearness) or the same name. Never the vectors. */
+export function nearByName(a: StewardshipTopic, b: StewardshipTopic, policy = STEWARDSHIP_SIGNAL_POLICY): boolean {
+  return nameGistJaccard(a, b) >= policy.termNearness || sameName(a, b);
+}
+
+/** Jaccard of the two topics' name + gist comparison terms. */
+export function nameGistJaccard(a: StewardshipTopic, b: StewardshipTopic): number {
+  return jaccard(comparisonTerms([a.name ?? '', a.gist ?? ''].join(' ')), comparisonTerms([b.name ?? '', b.gist ?? ''].join(' ')));
+}
+
+/** The two names have the same comparison terms (and have some). */
+export function sameName(a: StewardshipTopic, b: StewardshipTopic): boolean {
   const nameA = comparisonTerms(a.name);
   const nameB = comparisonTerms(b.name);
-  if (nameA.size > 0 && nameA.size === nameB.size && [...nameA].every((term) => nameB.has(term))) return true;
-  const similarity = cosine(a.embedding, b.embedding);
-  return similarity !== null && similarity >= policy.cosineNearness;
+  return nameA.size > 0 && nameA.size === nameB.size && [...nameA].every((term) => nameB.has(term));
 }
 
 /** The two topics rest on shared evidence (one item cites units of both) or adjacent evidence (close in one conversation). */
@@ -106,18 +130,70 @@ export function sharedOrAdjacentEvidence(a: StewardshipTopic, b: StewardshipTopi
     && Math.abs(unitA.ordinal - unitB.ordinal) <= policy.adjacentPositions));
 }
 
+/**
+ * Longitudinal continuity: the person came back to it later - a unit of the person in one topic and a unit of the person in
+ * the other lie in DIFFERENT conversations at least `longitudinalGapMs` apart.
+ */
+export function longitudinalContinuity(a: StewardshipTopic, b: StewardshipTopic, policy = STEWARDSHIP_SIGNAL_POLICY): boolean {
+  const at = (unit: StewardshipUnit): number => Date.parse(unit.committedAt);
+  return personUnits(a).some((unitA) => personUnits(b).some((unitB) => unitA.sessionId !== unitB.sessionId
+    && Number.isFinite(at(unitA)) && Number.isFinite(at(unitB)) && Math.abs(at(unitA) - at(unitB)) >= policy.longitudinalGapMs));
+}
+
+/** Which candidate rule nominated a pair (contract §4 as amended for F-2): (a) meaning alone, (b) meaning + support, (c) words + evidence. */
+export type DuplicateCandidateRule = 'a' | 'b' | 'c';
+
+/** The LIKELY_DUPLICATE ingredients of one pair. Ids and numbers only. */
+export interface DuplicatePairEvidence {
+  /** Cosine of the two topic vectors; null when either is absent. */
+  readonly cosine: number | null;
+  readonly terms: number;
+  readonly sameName: boolean;
+  readonly sharedOrAdjacent: boolean;
+  readonly longitudinal: boolean;
+  /** Related PART_OF / CONTAINS / NOT_RELATED, or kept apart by the person. */
+  readonly keptDistinct: boolean;
+  readonly rule: DuplicateCandidateRule | null;
+}
+
+/**
+ * THE CANDIDATE RULE. A pair the world does not keep distinct is a candidate when ANY of:
+ *   (a) cosine >= cosineStrong - meaning alone may nominate (the person returns to a subject in other words);
+ *   (b) cosine >= cosineSupported AND (shared / adjacent evidence OR longitudinal continuity);
+ *   (c) near by name / gist terms or the same name AND shared / adjacent evidence (the lexical rule, unchanged).
+ * A candidate is only what the model is ASKED about: nothing merges on similarity (the validator, the stability rule -
+ * "no merge from similarity alone", an IDENTITY item on the person's own words - and the act writer still decide).
+ */
+export function duplicatePairEvidence(world: Pick<StewardshipWorld, 'relations' | 'acts'>, a: StewardshipTopic, b: StewardshipTopic,
+  policy = STEWARDSHIP_SIGNAL_POLICY): DuplicatePairEvidence {
+  const similarity = cosine(a.embedding, b.embedding);
+  const terms = nameGistJaccard(a, b);
+  const same = sameName(a, b);
+  const shared = sharedOrAdjacentEvidence(a, b, policy);
+  const longitudinal = longitudinalContinuity(a, b, policy);
+  const keptDistinct = relatedAsDistinct(world, a.threadId, b.threadId) || personKeptApart(world, a.threadId, b.threadId);
+  let rule: DuplicateCandidateRule | null = null;
+  if (!keptDistinct) {
+    if (similarity !== null && similarity >= policy.cosineStrong) rule = 'a';
+    else if (similarity !== null && similarity >= policy.cosineSupported && (shared || longitudinal)) rule = 'b';
+    else if ((terms >= policy.termNearness || same) && shared) rule = 'c';
+  }
+  return { cosine: similarity, terms, sameName: same, sharedOrAdjacent: shared, longitudinal, keptDistinct, rule };
+}
+
+/** Every candidate pair, the strongest meaning first (the per-episode ask bound is spent on the nearest); ties by ids. */
 export function likelyDuplicates(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY): StewardshipSignal[] {
-  const signals: StewardshipSignal[] = [];
+  const candidates: { a: string; b: string; cosine: number | null }[] = [];
   const topics = [...world.topics].sort((x, y) => x.threadId.localeCompare(y.threadId));
   for (let i = 0; i < topics.length; i += 1) {
     for (let j = i + 1; j < topics.length; j += 1) {
       const [a, b] = [topics[i], topics[j]];
-      if (relatedAsDistinct(world, a.threadId, b.threadId)) continue;
-      if (!nearByNameOrMeaning(a, b, policy) || !sharedOrAdjacentEvidence(a, b, policy)) continue;
-      signals.push({ kind: 'LIKELY_DUPLICATE', threadIds: [a.threadId, b.threadId], cuIds: [] });
+      const evidence = duplicatePairEvidence(world, a, b, policy);
+      if (evidence.rule !== null) candidates.push({ a: a.threadId, b: b.threadId, cosine: evidence.cosine });
     }
   }
-  return signals;
+  candidates.sort((x, y) => (y.cosine ?? Number.NEGATIVE_INFINITY) - (x.cosine ?? Number.NEGATIVE_INFINITY) || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+  return candidates.map((pair) => ({ kind: 'LIKELY_DUPLICATE' as const, threadIds: [pair.a, pair.b], cuIds: [] }));
 }
 
 export function thinTopics(world: StewardshipWorld): StewardshipSignal[] {

@@ -22,6 +22,7 @@ import { brainStewardshipBinding } from '../interpretation/stewardship/stewardsh
 import { loadStewardshipMaxAsks } from '../interpretation/stewardship/stewardship-provider.config';
 import { StewardshipRepository } from '../interpretation/stewardship/stewardship.repository';
 import { loadStewardshipStabilityPolicy } from '../interpretation/stewardship/stewardship-stability';
+import { stewardshipTopicVectorDeps } from '../interpretation/stewardship/stewardship-topic-vectors';
 import { StewardshipWorker, withEpisodeSettledHook } from '../interpretation/stewardship/stewardship.worker';
 
 /** ON only where it is explicitly switched on, and never in a test process. */
@@ -53,15 +54,18 @@ export class ConsolidationWorkerHost implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (!consolidationWorkerEnabled()) return;
     // Stage 3: a configuration error of stewardship's bounds stops the API here, at bootstrap, never on a person's work.
+    const stewardshipStore = new StewardshipRepository(this.serviceApi);
     const stewardship = stewardshipWorkerEnabled()
       ? new StewardshipWorker({
-          store: new StewardshipRepository(this.serviceApi),
+          store: stewardshipStore,
           gate: this.gate,
           permits: this.permits,
           // Lazy: the adapter and its credential are read on the first signal asked, never here.
           createBinding: brainStewardshipBinding(process.env, productionAiProviderCallAccounting()),
           stability: loadStewardshipStabilityPolicy(process.env),
           maxAsksPerEpisode: loadStewardshipMaxAsks(process.env),
+          // F-2 (0284): topic vectors through the Reading embedder seam (READING_EMBEDDINGS; off: read only, never computed).
+          topicVectors: stewardshipTopicVectorDeps(stewardshipStore, process.env, productionAiProviderCallAccounting()),
         })
       : null;
     this.stewardship = stewardship;

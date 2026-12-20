@@ -35,6 +35,8 @@ import { stewardshipSignals } from './stewardship-signals';
 import { DEFAULT_STEWARDSHIP_STABILITY, signalAskable, stabilityVerdict, topicsOf, unitsOf, type StewardshipStabilityPolicy } from './stewardship-stability';
 import { validateStewardship } from './stewardship-validator';
 import type { StewardshipStore, StewardshipTrigger } from './stewardship.repository';
+import { refreshTopicVectors, type StewardshipTopicVectorDeps, type TopicVectorStats } from './stewardship-topic-vectors';
+import type { ReadingEmbedder } from '../../model-router/embeddings/reading-embedder';
 import { StewardshipProviderError, type StewardshipActOutcome, type StewardshipAnswer, type StewardshipResult, type StewardshipSignal, type StewardshipSignalDecision, type StewardshipWorld } from './stewardship.types';
 
 export const STEWARDSHIP_WORKER_POLICY = Object.freeze({
@@ -64,6 +66,13 @@ export interface StewardshipWorkerDeps {
   readonly stability?: StewardshipStabilityPolicy;
   readonly maxAsksPerEpisode?: number;
   readonly observe?: (result: StewardshipResult) => void;
+  /**
+   * F-2 (0284): the topic vectors. Absent: the world's topics carry no vector (the lexical rule alone). Present: each run
+   * reads them and embeds the missing or stale ones INSIDE the run (after its mode, consent and permit), before the signals.
+   */
+  readonly topicVectors?: StewardshipTopicVectorDeps;
+  /** Evaluation only: the world each run judged (with its vectors), before any act. Never called with a world not read. */
+  readonly observeWorld?: (trigger: StewardshipTrigger, world: StewardshipWorld) => void;
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -74,6 +83,8 @@ export class StewardshipWorker {
   private readonly pending = new Map<string, { trigger: StewardshipTrigger; tries: number }>();
   private readonly ran = new Set<string>();
   private binding: StewardshipBinding | null = null;
+  /** The topic embedder: undefined until first needed; null when none is configured or it could not be built. */
+  private embedder: ReadingEmbedder | null | undefined = undefined;
   private timer: NodeJS.Timeout | null = null;
   private draining: Promise<void> | null = null;
   private stopped = false;
@@ -168,7 +179,9 @@ export class StewardshipWorker {
     const decide = (signal: { kind: StewardshipSignalDecision['signal']; threadIds: readonly string[] }, outcome: StewardshipSignalDecision['outcome'], code: string | null = null): void => {
       decisions.push({ signal: signal.kind, threadIds: [...signal.threadIds], outcome, code });
     };
-    const result = (ran: StewardshipResult['ran']): StewardshipResult => ({ userId: trigger.userId, episodeId: trigger.episodeId, ran, signals: signalsFound, asked, acts, refused, decisions });
+    let topicVectors: TopicVectorStats | undefined;
+    const result = (ran: StewardshipResult['ran']): StewardshipResult => ({ userId: trigger.userId, episodeId: trigger.episodeId, ran, signals: signalsFound, asked, acts, refused, decisions,
+      ...(topicVectors === undefined ? {} : { topicVectors }) });
 
     const mode = await this.deps.gate.mode(trigger.userId, 'STEWARDSHIP');
     if (mode === 'LEGACY') return result('NOT_ACTIVE');
@@ -181,6 +194,20 @@ export class StewardshipWorker {
     try {
       let world = await this.deps.store.readWorld(trigger);
       if (world === null) return result('NOTHING_TO_READ');
+      // F-2 (0284): the topic vectors, read and - only for what is missing or stale - embedded HERE, under this run's mode,
+      // consent epoch and permit, inside the person's attribution scope. Fail-soft: the run goes on without them.
+      const vectorDeps = this.deps.topicVectors;
+      if (vectorDeps !== undefined) {
+        const refreshed = await runWithAiUsageAttribution({ userId: trigger.userId, sessionId: trigger.sessionId },
+          () => refreshTopicVectors(vectorDeps, { userId: trigger.userId, epoch: trigger.consentEpoch }, world as StewardshipWorld, () => this.topicEmbedder(vectorDeps)));
+        world = refreshed.world;
+        topicVectors = refreshed.stats;
+      }
+      try {
+        this.deps.observeWorld?.(trigger, world);
+      } catch {
+        // An observer never changes the work.
+      }
       const policy = this.deps.stability ?? DEFAULT_STEWARDSHIP_STABILITY;
       const maxAsks = this.deps.maxAsksPerEpisode ?? DEFAULT_STEWARDSHIP_MAX_ASKS_PER_EPISODE;
       // The episode's bound counts what it had already decided when this run began, and what this run decides.
@@ -271,6 +298,18 @@ export class StewardshipWorker {
     } finally {
       await permit.release().catch(() => undefined);
     }
+  }
+
+  /** Built once, on the first run with something to embed; a factory that throws (a production process) means none. */
+  private topicEmbedder(deps: StewardshipTopicVectorDeps): ReadingEmbedder | null {
+    if (this.embedder === undefined) {
+      try {
+        this.embedder = deps.createEmbedder();
+      } catch {
+        this.embedder = null;
+      }
+    }
+    return this.embedder;
   }
 
   private async offer(userId: string, act: StewardshipActJson): Promise<{ outcome: string; reasonCode: string | null }> {

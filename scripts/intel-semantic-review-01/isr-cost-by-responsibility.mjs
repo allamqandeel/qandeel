@@ -13,6 +13,8 @@
 //                                                         ledger files it under the CONSOLIDATION family, the request names its role)
 //   LEGACY_JUDGES    FOCUS_RESOLUTION, THREAD_ESTABLISHMENT, THREAD_CONTINUITY   (what the interpretation replaces)
 //   REPLY            LUNA_REPLY
+//   TOPIC_EMBEDDINGS STEWARDSHIP_TOPIC_EMBEDDING         (F-2, 0284: stewardship's topic vectors, apart from every other embedding;
+//                                                         the product ledger files them under READING_RETRIEVAL_EMBEDDING)
 //   EMBEDDINGS       QUERY_EMBEDDING, INDEX_EMBEDDING
 //   OTHER            every other role, listed by name
 //
@@ -28,8 +30,9 @@ import { join, resolve } from 'node:path';
 import profileLib from './isr-profile.cjs';
 
 const RESPONSIBILITY = { CU_SEGMENTATION: 'SEGMENTATION', INTERPRETATION: 'INTERPRETATION', CONSOLIDATION: 'CONSOLIDATION', STEWARDSHIP: 'STEWARDSHIP', FOCUS_RESOLUTION: 'LEGACY_JUDGES',
-  THREAD_ESTABLISHMENT: 'LEGACY_JUDGES', THREAD_CONTINUITY: 'LEGACY_JUDGES', LUNA_REPLY: 'REPLY', QUERY_EMBEDDING: 'EMBEDDINGS', INDEX_EMBEDDING: 'EMBEDDINGS' };
-const ORDER = ['SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', 'STEWARDSHIP', 'LEGACY_JUDGES', 'REPLY', 'EMBEDDINGS', 'OTHER'];
+  THREAD_ESTABLISHMENT: 'LEGACY_JUDGES', THREAD_CONTINUITY: 'LEGACY_JUDGES', LUNA_REPLY: 'REPLY', QUERY_EMBEDDING: 'EMBEDDINGS', INDEX_EMBEDDING: 'EMBEDDINGS',
+  STEWARDSHIP_TOPIC_EMBEDDING: 'TOPIC_EMBEDDINGS' };
+const ORDER = ['SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', 'STEWARDSHIP', 'TOPIC_EMBEDDINGS', 'LEGACY_JUDGES', 'REPLY', 'EMBEDDINGS', 'OTHER'];
 const args = process.argv.slice(2);
 const bad = args.find((a) => a.startsWith('--') && !/^--out=.+$/su.test(a) && a !== '--allow-mixed-profiles');
 if (bad) { console.error(`NOT RUN: unknown or unreadable option ${bad}`); process.exit(2); }

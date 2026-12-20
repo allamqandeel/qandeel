@@ -331,6 +331,10 @@ test('Stage 3: stewardship is keyed only when asked (existing command hashes unc
   assert.equal(lib.expectedRoles(steward).absent.includes(lib.STEWARDSHIP_ROLE), false);
   assert.ok(lib.expectedRoles(plain).absent.includes(lib.STEWARDSHIP_ROLE));
   assert.ok(lib.KNOWN_ROLES.includes('STEWARDSHIP'));
+  // F-2 (0284): the topic vectors' embeddings are a role of their own, forbidden wherever stewardship is.
+  assert.ok(lib.KNOWN_ROLES.includes(lib.STEWARDSHIP_TOPIC_EMBEDDING_ROLE));
+  assert.ok(lib.expectedRoles(plain).absent.includes(lib.STEWARDSHIP_TOPIC_EMBEDDING_ROLE));
+  assert.equal(lib.expectedRoles(steward).absent.includes(lib.STEWARDSHIP_TOPIC_EMBEDDING_ROLE), false);
 });
 
 test('Stage 3: with stewardship ACTIVE the worker the application composed must have been observed running and idle; its request is allowed, never required', () => {
@@ -371,6 +375,13 @@ test('Stage 3: the W dry-run preflight passes on what was asked, and fails on th
   assert.deepEqual(wFailed(touched), ['SOURCE_UNTOUCHED']);
   const other = wArtefacts(command); other.main.summary.byRole.LUNA_REPLY = { requests: 1 }; other.main.calls.push({ n: 3, role: 'LUNA_REPLY' });
   assert.deepEqual(wFailed(other), ['PROVIDER_ROLES']);
+  // F-2: the run's own topic-vector embeddings are allowed (tagged apart), but must agree with calls.json like every role.
+  const vectors = wArtefacts(command); vectors.main.summary.byRole.STEWARDSHIP_TOPIC_EMBEDDING = { requests: 1 }; vectors.main.calls.push({ n: 3, role: 'STEWARDSHIP_TOPIC_EMBEDDING' });
+  assert.deepEqual(wFailed(vectors), []);
+  const untold = wArtefacts(command); untold.main.calls.push({ n: 3, role: 'STEWARDSHIP_TOPIC_EMBEDDING' });
+  assert.deepEqual(wFailed(untold), ['PROVIDER_ROLES']);
+  const index = wArtefacts(command); index.main.summary.byRole.INDEX_EMBEDDING = { requests: 1 }; index.main.calls.push({ n: 3, role: 'INDEX_EMBEDDING' });
+  assert.deepEqual(wFailed(index), ['PROVIDER_ROLES']);
   const changed = wArtefacts(command); changed.main.report.modes.copy.RECONCILIATION = 'ACTIVE';
   assert.deepEqual(wFailed(changed), ['RESPONSIBILITY_MODES']);
   const noRefusal = wArtefacts(command); noRefusal.tinyCap.summary.guard.blocked = {};

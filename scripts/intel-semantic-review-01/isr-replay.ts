@@ -131,6 +131,16 @@ const spentUsd = (): number => {
   const attempts = new Map(guard.spend().attempts.map((a) => [a.n, a]));
   return calls.reduce((s, c) => { const a = c.n === null ? undefined : attempts.get(c.n); return s + (a ? Number(a.actualUsd ?? a.reservationUsd) : 0); }, 0);
 };
+// F-2 (0284): the stewardship topic vectors' embeddings carry one constant purpose header (apps/api reading-embedder.ts).
+const EMBEDDING_PURPOSE_HEADER = 'x-andeel-embedding-purpose';
+function embeddingPurposeOf(init: Json): string | null {
+  const headers = init?.headers;
+  if (!headers) return null;
+  if (typeof headers.get === 'function') return headers.get(EMBEDDING_PURPOSE_HEADER);
+  const entries: [string, unknown][] = Array.isArray(headers) ? headers : Object.entries(headers);
+  const hit = entries.find(([k]) => String(k).toLowerCase() === EMBEDDING_PURPOSE_HEADER);
+  return hit ? String(hit[1]) : null;
+}
 function installProviderTagger(): void {
   const below = globalThis.fetch;
   globalThis.fetch = (async (input: Json, init: Json = {}) => {
@@ -141,7 +151,7 @@ function installProviderTagger(): void {
     const scope = turnScope.getStore();
     // The brief QANDEEL replied from, per turn (outside the repository): the baseline of same-conversation knowledge (A1-K1).
     if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, input: body?.input ?? null, instructions: body?.instructions ?? null }) + '\n');
-    const role = url.endsWith('/v1/embeddings') ? (scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
+    const role = url.endsWith('/v1/embeddings') ? (embeddingPurposeOf(init) === 'stewardship-topic-v1' ? 'STEWARDSHIP_TOPIC_EMBEDDING' : scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
     const doubtfulShown = (String(init.body ?? '').match(/hearingDoubtful\\*"\s*:\s*true/gu) ?? []).length;
     if (doubtfulShown > 0) shownDoubtful[role] = (shownDoubtful[role] ?? 0) + doubtfulShown;
     if (spentUsd() >= CEILING_USD) {

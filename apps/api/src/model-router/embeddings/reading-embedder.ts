@@ -42,10 +42,20 @@ export class ReadingEmbeddingUnavailableError extends Error {
   }
 }
 
+/**
+ * ISR-01 Stage 3 (0284, finding F-2): what an embedding request is FOR, when its caller is not the Reading index or the
+ * turn's query. It travels as one constant request header (`EMBEDDING_PURPOSE_HEADER`), content-free, so an evaluation
+ * harness can tell the stewardship topic vectors' cost from every other embedding's; the provider ignores it. The product
+ * ledger files every embedding under READING_RETRIEVAL_EMBEDDING (its family CHECK has no other embedding family).
+ */
+export const EMBEDDING_PURPOSES = ['stewardship-topic-v1'] as const;
+export type EmbeddingPurpose = typeof EMBEDDING_PURPOSES[number];
+export const EMBEDDING_PURPOSE_HEADER = 'x-andeel-embedding-purpose';
+
 export interface ReadingEmbedder {
   readonly configuration: ReadingEmbeddingConfiguration;
   /** One vector per text, in order, each of exactly `configuration.dimensions` finite numbers, never the zero vector. */
-  embed(texts: readonly string[], options: { readonly timeoutMs: number; readonly signal?: AbortSignal }): Promise<number[][]>;
+  embed(texts: readonly string[], options: { readonly timeoutMs: number; readonly signal?: AbortSignal; readonly purpose?: EmbeddingPurpose }): Promise<number[][]>;
 }
 
 /**

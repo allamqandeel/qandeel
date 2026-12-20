@@ -402,6 +402,7 @@
     "verify:intel-semantic-review-01:stewardship-acts": "node --env-file-if-exists=.env database/verify-migration-0281.mjs",
     "verify:andeel-identity-01:brand-consent-versions": "node --env-file-if-exists=.env database/verify-migration-0280.mjs",
     "verify:intel-semantic-review-01:person-corrections": "node --env-file-if-exists=.env database/verify-migration-0282.mjs",
+    "verify:intel-semantic-review-01:topic-vectors": "node --env-file-if-exists=.env database/verify-migration-0284.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",

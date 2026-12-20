@@ -62,6 +62,16 @@ const spentUsd = (): number => {
   const attempts = new Map(guard.spend().attempts.map((a: Json) => [a.n, a]));
   return calls.reduce((s, c) => { const a: Json = c.n === null ? undefined : attempts.get(c.n); return s + (a ? Number(a.actualUsd ?? a.reservationUsd) : 0); }, 0);
 };
+// F-2 (0284): the stewardship topic vectors' embeddings carry one constant purpose header (apps/api reading-embedder.ts).
+const EMBEDDING_PURPOSE_HEADER = 'x-andeel-embedding-purpose';
+function embeddingPurposeOf(init: Json): string | null {
+  const headers = init?.headers;
+  if (!headers) return null;
+  if (typeof headers.get === 'function') return headers.get(EMBEDDING_PURPOSE_HEADER);
+  const entries: [string, unknown][] = Array.isArray(headers) ? headers : Object.entries(headers);
+  const hit = entries.find(([k]) => String(k).toLowerCase() === EMBEDDING_PURPOSE_HEADER);
+  return hit ? String(hit[1]) : null;
+}
 function installProviderTagger(): void {
   const below = globalThis.fetch;
   globalThis.fetch = (async (input: Json, init: Json = {}) => {
@@ -69,7 +79,7 @@ function installProviderTagger(): void {
     if (!url.startsWith('https://api.openai.com/')) return below(input, init);
     let body: Json = {};
     try { body = JSON.parse(String(init.body ?? '{}')); } catch { /* the guard refuses it */ }
-    const role = url.endsWith('/v1/embeddings') ? 'INDEX_EMBEDDING' : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
+    const role = url.endsWith('/v1/embeddings') ? (embeddingPurposeOf(init) === 'stewardship-topic-v1' ? 'STEWARDSHIP_TOPIC_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
     if (spentUsd() >= CEILING_USD) { calls.push({ n: null, role, at: Date.now(), bytes: 0, refusedByCeiling: true }); throw new Error('ISR01_STEWARDSHIP_CEILING_REACHED'); }
     const before = guard.spend().attempts.length;
     const pending = below(input, init);
@@ -112,6 +122,9 @@ async function laneAEntry(emu: PostgrestEmulator, user: string): Promise<Json> {
       acts: (Array.isArray(result?.acts) ? result.acts : []).map((a: Json) => ({ kind: String(a.kind), outcome: String(a.outcome), reasonCode: a.reasonCode ?? null })),
       // the world before the run, pair by pair (the duplicate signal's ingredients; ids and numbers)
       pairs: Array.isArray(result?.pairs) ? result.pairs : [],
+      // F-2: every topic in force before the run (ids and numbers) and each run's topic-vector step (counts and codes)
+      topics: Array.isArray(result?.topics) ? result.topics : [],
+      topicVectors: Array.isArray(result?.topicVectors) ? result.topicVectors : [],
       // what became of each signal (ids and codes only; the entry's `decisions`, absent before it existed)
       decisions: (Array.isArray(result?.decisions) ? result.decisions : []).map((d: Json) => ({ signal: String(d.signal),
         threadIds: (Array.isArray(d.threadIds) ? d.threadIds : []).map(String), outcome: String(d.outcome), code: d.code ?? null })) };
@@ -191,7 +204,7 @@ async function main(): Promise<void> {
     refused: result.refused ? Object.fromEntries([...new Set(result.refused as string[])].map((code) => [code, (result.refused as string[]).filter((x) => x === code).length])) : null,
     signals: result.signals, proposals: result.proposals, acts: result.acts.length, outcomes,
     bySignal: (result.decisions ?? []).reduce((m: Json, d: Json) => { const k = `${d.signal}:${d.outcome}${d.code ? `:${d.code}` : ''}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}),
-    decisions: result.decisions ?? [], pairs: result.pairs ?? [], byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
+    decisions: result.decisions ?? [], pairs: result.pairs ?? [], topics: result.topics ?? [], topicVectors: result.topicVectors ?? [], byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
     guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`${adapter}: ${result.acts.length} act(s); ${JSON.stringify(outcomes)}; USD ${spentUsd().toFixed(6)}`);
   await emu.close();
