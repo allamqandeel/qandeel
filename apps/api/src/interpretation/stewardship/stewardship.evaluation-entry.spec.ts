@@ -36,6 +36,7 @@ describe('evaluation diagnostics (F-2)', () => {
       unnamed: false, personNamed: false, personPlacedUnits: 1, unitsWhoseOwnEvidenceIsAboutAnotherTopic: 0,
       maxCosineToOtherTopic: 0.7, nearestOtherTopicSharesEvidence: false, gistPresent: true, ageMs: Date.parse(NOW) - Date.parse(OLD),
       signals: ['LIKELY_DUPLICATE', 'MISATTRIBUTED_UNIT'], // the second: named as where T(3)'s unit's evidence points
+      grounding: { nominated: false, failing: 'PERSON_PLACED_UNIT' }, // amendment 7: the person placed U(3) in it
     });
     expect(topics[2]).toMatchObject({ unnamed: true, gistPresent: false, maxCosineToOtherTopic: null, nearestOtherTopicSharesEvidence: null,
       unitsWhoseOwnEvidenceIsAboutAnotherTopic: 1, spanMs: 0 });
@@ -43,5 +44,17 @@ describe('evaluation diagnostics (F-2)', () => {
     // No text of the world in any diagnostic.
     const serialised = JSON.stringify({ topics, pairs: pairDiagnostics(W) });
     for (const word of ['moving', 'relocation', 'leaving']) expect(serialised).not.toContain(word);
+  });
+
+  it('amendment 7: each topic says whether GROUNDING_REVIEW nominates it, and if not the first condition it fails', () => {
+    const topics = topicDiagnostics(W);
+    expect(topics.map((t) => t.grounding)).toEqual([
+      { nominated: false, failing: 'PERSON_PLACED_UNIT' }, // T(1): the person placed U(3)
+      { nominated: true, failing: null }, // T(2): one conversation, nothing of the person confirms it
+      { nominated: true, failing: null }, // T(3): likewise (a STATED item is no confirmation)
+    ]);
+    expect(topicDiagnostics(world([{ ...B, revisedAt: new Date(Date.parse(NOW) - 60_000).toISOString() }]))[0].grounding).toEqual({ nominated: false, failing: 'UNSTABLE' });
+    const remembered = world([C, B, A], { considerations: [{ signal: 'GROUNDING_REVIEW', threadIds: [T(3)], heads: [null], cuIds: [], outcome: 'NONE', consideredAt: NOW }] });
+    expect(topicDiagnostics(remembered)[2].grounding).toEqual({ nominated: false, failing: 'ALREADY_CONSIDERED' });
   });
 });

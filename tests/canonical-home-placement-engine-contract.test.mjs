@@ -969,6 +969,12 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // with its topic). It writes only cognition_private.knowledge_embeddings; it creates, alters or drops no Thread / Home
     // table, names no Home, places nothing and establishes nothing.
     '0284_intel_semantic_review_01_topic_vectors_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, stewardship's consideration memory, contract amendment 7,
+    // 2026-12-20; a declared re-anchor): 0286 READS the person's own Threads (each recorded topic must be the person's and in
+    // force) and its records carry thread_ids (content-free ids of the topics a signal named, erased with them). It writes
+    // only cognition_private.stewardship_considerations; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

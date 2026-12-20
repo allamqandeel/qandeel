@@ -1993,6 +1993,13 @@ jobs:
       # service_role only, default-deny.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 topic vectors (0284) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:topic-vectors
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, contract amendment 7): stewardship's consideration memory - one
+      # content-free record per answered signal (kind, topics, their heads, units, an outcome code), its fenced writer (mode,
+      # consent, epoch, the bar) and its read at the topics' present heads only (a new head re-opens the signal); erased with
+      # the topics and conversations it names and with the consent, the account cascading; service_role only, default-deny;
+      # in-place negative controls of the head filter and the erasure predicate.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship considerations (0286) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-considerations
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

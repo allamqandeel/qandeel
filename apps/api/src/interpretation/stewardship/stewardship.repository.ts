@@ -15,7 +15,9 @@ import type { StewardshipActJson } from './stewardship-act-binding';
 import type { TopicVectorRow, TopicVectorState, TopicVectorStore } from './stewardship-topic-vectors';
 import {
   STEWARDSHIP_ACT_KINDS,
+  STEWARDSHIP_SIGNAL_KINDS,
   type RevisionAuthor,
+  type StewardshipConsideration,
   type StewardshipActKind,
   type StewardshipActRecord,
   type StewardshipRelation,
@@ -44,10 +46,29 @@ export interface StewardshipTrigger {
   readonly consentEpoch: number;
 }
 
+/** Amendment 7 (0286): one answered signal to remember. Content-free. */
+export interface ConsiderationWrite {
+  readonly userId: string;
+  readonly epoch: number;
+  readonly episodeId: string;
+  readonly signal: StewardshipConsideration['signal'];
+  readonly threadIds: readonly string[];
+  readonly heads: readonly (string | null)[];
+  readonly cuIds: readonly string[];
+  readonly outcome: string;
+}
+
 /** What the worker needs of the database; the worker's specs give it a fake. */
 export interface StewardshipStore {
   readWorld(trigger: StewardshipTrigger): Promise<StewardshipWorld | null>;
   recordAct(userId: string, act: StewardshipActJson): Promise<ActWriteAnswer>;
+  /**
+   * Amendment 7 (0286): the records of the given topics at their present heads (null: unreadable or not released). Optional:
+   * a store without it gives the worker no memory (the run then asks as before 0286).
+   */
+  readConsiderations?(userId: string, threadIds: readonly string[]): Promise<StewardshipConsideration[] | null>;
+  /** Amendment 7 (0286): remember one answered signal; the writer's outcome code, or UNREADABLE. */
+  recordConsideration?(write: ConsiderationWrite): Promise<string>;
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -90,6 +111,23 @@ export class StewardshipRepository implements StewardshipStore, TopicVectorStore
     return outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE';
   }
 
+  /** 0286's read: what stewardship already considered about these topics at their present heads; null when unreadable. */
+  async readConsiderations(userId: string, threadIds: readonly string[]): Promise<StewardshipConsideration[] | null> {
+    const rows = await this.serviceApi.rpc<unknown>('server_read_stewardship_considerations_v1', { p_user_id: userId, p_thread_ids: [...threadIds] });
+    return readConsiderationRows(rows);
+  }
+
+  /** 0286's fenced writer: one answered signal (content-free). Its outcome code, or UNREADABLE. */
+  async recordConsideration(write: ConsiderationWrite): Promise<string> {
+    const rows = await this.serviceApi.rpc<unknown>('server_record_stewardship_consideration_v1', {
+      p_user_id: write.userId, p_epoch: write.epoch, p_episode_id: write.episodeId, p_signal_kind: write.signal,
+      p_thread_ids: [...write.threadIds], p_head_revision_ids: [...write.heads], p_cu_ids: [...write.cuIds], p_outcome: write.outcome,
+    });
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    const outcome = isRecord(row) ? text(row.outcome) : null;
+    return outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE';
+  }
+
   async recordAct(userId: string, act: StewardshipActJson): Promise<ActWriteAnswer> {
     const rows = await this.serviceApi.rpc<unknown>('server_record_understanding_act_v1', { p_user_id: userId, p_act: act });
     const row = Array.isArray(rows) ? rows[0] : rows;
@@ -97,6 +135,25 @@ export class StewardshipRepository implements StewardshipStore, TopicVectorStore
     const reason = isRecord(row) ? text(row.reason_code) : null;
     return { outcome: outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE', reasonCode: reason !== null && CODE.test(reason) ? reason : null };
   }
+}
+
+/**
+ * Defensive reader of 0286's rows: a malformed row is dropped (that signal is simply not remembered: it is asked); an answer
+ * that is no list is null (unreadable: the run remembers nothing).
+ */
+export function readConsiderationRows(value: unknown): StewardshipConsideration[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((row): StewardshipConsideration[] => {
+    if (!isRecord(row) || !member(STEWARDSHIP_SIGNAL_KINDS, row.signal_kind) || !Array.isArray(row.thread_ids) || !Array.isArray(row.head_revision_ids)) return [];
+    const threadIds = ids(row.thread_ids);
+    const heads = (row.head_revision_ids as unknown[]).map((head) => (head === null ? null : text(head)));
+    const outcome = text(row.outcome);
+    const consideredAt = instantOf(row.considered_at);
+    if (threadIds.length === 0 || threadIds.length !== row.thread_ids.length || heads.length !== threadIds.length
+      || heads.some((head, index) => head === null && (row.head_revision_ids as unknown[])[index] !== null)
+      || outcome === null || !CODE.test(outcome) || consideredAt === null) return [];
+    return [{ signal: row.signal_kind, threadIds, heads, cuIds: ids(row.cu_ids), outcome, consideredAt }];
+  });
 }
 
 const SHA256 = /^[0-9a-f]{64}$/u;

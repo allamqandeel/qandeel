@@ -12,11 +12,14 @@
 //      consolidated -> DISCARDED: nothing is read, nothing is asked;
 //   3. ONE shared background permit, asked WITHOUT waiting and never inside the reply's critical window. No permit -> the
 //      run is queued again (bounded tries);
-//   4. the world, as the database releases it (mode, consent, the bar and suppression applied there);
+//   4. the world, as the database releases it (mode, consent, the bar and suppression applied there), with the topic
+//      vectors (0284) and what stewardship already considered about its topics at their present heads (0286);
 //   5. the deterministic signals; for each, in order, until the asks or the episode's act bound are used: the stability
-//      rule decides whether ANY act could stand (if not, nothing is asked); ONE call of the STEWARDSHIP role inside the
-//      person's AI-COST-01 attribution scope; strict validation; the stability rule again on the validated act; ONE act
-//      offered to the act writer, which decides (and writes one decision record per act, CA-11);
+//      rule decides whether ANY act could stand (if not, nothing is asked) and the consideration memory whether it was
+//      already answered at these heads (STEWARDSHIP_ALREADY_CONSIDERED: not asked); ONE call of the STEWARDSHIP role inside
+//      the person's AI-COST-01 attribution scope; strict validation; the stability rule again on the validated act; ONE act
+//      offered to the act writer, which decides (and writes one decision record per act, CA-11). Each ANSWERED signal is
+//      remembered, content-free, through 0286's fenced writer (what is remembered: `considerationOutcome`);
 //   6. a provider failure, or an answer that is no envelope, is recorded FAILED_OWED for STEWARDSHIP (0241: repeated
 //      failure puts the responsibility in HELD automatically) and ends the run. A consent refusal of the provider
 //      (PROVIDER_NOT_COVERED) sent nothing and ends the run, discarded.
@@ -32,12 +35,15 @@ import { buildStewardshipAct, type StewardshipActJson } from './stewardship-act-
 import type { StewardshipBinding, StewardshipBindingFactory } from './stewardship-binding';
 import { DEFAULT_STEWARDSHIP_MAX_ASKS_PER_EPISODE } from './stewardship-provider.config';
 import { stewardshipSignals } from './stewardship-signals';
-import { DEFAULT_STEWARDSHIP_STABILITY, signalAskable, stabilityVerdict, topicsOf, unitsOf, type StewardshipStabilityPolicy } from './stewardship-stability';
-import { validateStewardship } from './stewardship-validator';
+import { considerationOutcome, DEFAULT_STEWARDSHIP_STABILITY, signalAskable, stabilityVerdict, topicsOf, unitsOf, type StewardshipStabilityPolicy } from './stewardship-stability';
+import { groundingJudgementOf, validateStewardship } from './stewardship-validator';
 import type { StewardshipStore, StewardshipTrigger } from './stewardship.repository';
 import { refreshTopicVectors, type StewardshipTopicVectorDeps, type TopicVectorStats } from './stewardship-topic-vectors';
 import type { ReadingEmbedder } from '../../model-router/embeddings/reading-embedder';
-import { StewardshipProviderError, type StewardshipActOutcome, type StewardshipAnswer, type StewardshipResult, type StewardshipSignal, type StewardshipSignalDecision, type StewardshipWorld } from './stewardship.types';
+import {
+  StewardshipProviderError, type ConsiderationStats, type StewardshipActOutcome, type StewardshipAnswer, type StewardshipConsideration, type StewardshipResult,
+  type StewardshipSignal, type StewardshipSignalDecision, type StewardshipWorld,
+} from './stewardship.types';
 
 export const STEWARDSHIP_WORKER_POLICY = Object.freeze({
   /** The scan that drains the queue. */
@@ -176,12 +182,16 @@ export class StewardshipWorker {
     let signalsFound = 0;
     let asked = 0;
     const decisions: StewardshipSignalDecision[] = [];
-    const decide = (signal: { kind: StewardshipSignalDecision['signal']; threadIds: readonly string[] }, outcome: StewardshipSignalDecision['outcome'], code: string | null = null): void => {
-      decisions.push({ signal: signal.kind, threadIds: [...signal.threadIds], outcome, code });
+    const decide = (signal: { kind: StewardshipSignalDecision['signal']; threadIds: readonly string[] }, outcome: StewardshipSignalDecision['outcome'], code: string | null = null,
+      judgement?: StewardshipSignalDecision['judgement']): StewardshipSignalDecision => {
+      const decision: StewardshipSignalDecision = { signal: signal.kind, threadIds: [...signal.threadIds], outcome, code, ...(judgement === undefined ? {} : { judgement }) };
+      decisions.push(decision);
+      return decision;
     };
     let topicVectors: TopicVectorStats | undefined;
+    let considered: { known: number | null; written: Record<string, number> } | undefined;
     const result = (ran: StewardshipResult['ran']): StewardshipResult => ({ userId: trigger.userId, episodeId: trigger.episodeId, ran, signals: signalsFound, asked, acts, refused, decisions,
-      ...(topicVectors === undefined ? {} : { topicVectors }) });
+      ...(topicVectors === undefined ? {} : { topicVectors }), ...(considered === undefined ? {} : { considerations: considered as ConsiderationStats }) });
 
     const mode = await this.deps.gate.mode(trigger.userId, 'STEWARDSHIP');
     if (mode === 'LEGACY') return result('NOT_ACTIVE');
@@ -203,8 +213,20 @@ export class StewardshipWorker {
         world = refreshed.world;
         topicVectors = refreshed.stats;
       }
+      // Amendment 7 (0286): what was already considered about these topics at their present heads. Fail-soft: unreadable
+      // means no memory (the run asks as before 0286). A SHADOW verdict is remembered only while the person stays in SHADOW:
+      // once ACTIVE, the act it stood for may be applied.
+      const memory = this.deps.store.readConsiderations === undefined || this.deps.store.recordConsideration === undefined ? undefined
+        : await this.deps.store.readConsiderations(trigger.userId, world.topics.map((topic) => topic.threadId).slice(0, 200)).catch(() => null);
+      let known: StewardshipConsideration[] = [];
+      if (memory !== undefined) {
+        known = (memory ?? []).filter((record) => mode === 'SHADOW' || record.outcome !== 'SHADOW_ONLY');
+        considered = { known: memory === null ? null : known.length, written: {} };
+        world = { ...world, considerations: known };
+      }
       try {
-        this.deps.observeWorld?.(trigger, world);
+        // The world as read: the memory as it stood before this run (the run's own records are added to `known` as it goes).
+        this.deps.observeWorld?.(trigger, world.considerations === undefined ? world : { ...world, considerations: [...world.considerations] });
       } catch {
         // An observer never changes the work.
       }
@@ -213,7 +235,7 @@ export class StewardshipWorker {
       // The episode's bound counts what it had already decided when this run began, and what this run decides.
       const decidedBefore = world.actsThisEpisode;
       let decided = 0;
-      const signals = stewardshipSignals(world);
+      const signals = stewardshipSignals(world, undefined, policy);
       signalsFound = signals.length;
       // What an act of this run already touched is not acted on again in the same run (an applied act also makes it
       // unstable in the world read again; a SHADOW verdict changes nothing, so this is what keeps a shadow run honest).
@@ -228,7 +250,29 @@ export class StewardshipWorker {
         if (askable === 'STEWARDSHIP_EPISODE_ACT_BOUND') { decide(signal, 'NOT_ASKABLE', askable); break; }
         if (askable !== null) { decide(signal, 'NOT_ASKABLE', askable); continue; }
         const request = buildStewardshipRequest(world, signal);
-        if (request.units.length === 0) { decide(signal, 'NO_UNITS'); continue; }
+        // A GROUNDING_REVIEW of a topic with nothing of the person's in it could never be acted on (a retirement is grounded
+        // in the person's own units): nothing to show, nothing asked.
+        if (request.units.length === 0 || (signal.kind === 'GROUNDING_REVIEW' && !request.units.some((unit) => unit.speaker === 'USER'))) {
+          decide(signal, 'NO_UNITS'); continue;
+        }
+        // The heads this signal is judged at (what a remembered answer names).
+        const judgedWorld: StewardshipWorld = world;
+        const heads = signal.threadIds.map((threadId) => judgedWorld.topics.find((topic) => topic.threadId === threadId)?.headRevisionId ?? null);
+        const remember = async (decision: StewardshipSignalDecision, written?: { outcome: string; reasonCode: string | null }): Promise<void> => {
+          const outcome = considered === undefined ? null : considerationOutcome(decision, written);
+          if (outcome === null || considered === undefined || this.deps.store.recordConsideration === undefined) return;
+          let answer: string;
+          try {
+            answer = await this.deps.store.recordConsideration({ userId: trigger.userId, epoch: trigger.consentEpoch, episodeId: trigger.episodeId,
+              signal: signal.kind, threadIds: signal.threadIds, heads, cuIds: [...signal.cuIds].sort(), outcome });
+          } catch {
+            answer = 'UNAVAILABLE';
+          }
+          considered.written[answer] = (considered.written[answer] ?? 0) + 1;
+          if (answer === 'RECORDED' || answer === 'DUPLICATE') {
+            known.push({ signal: signal.kind, threadIds: [...signal.threadIds], heads, cuIds: [...signal.cuIds].sort(), outcome, consideredAt: judgedWorld.now });
+          }
+        };
 
         let binding: StewardshipBinding;
         let answer: StewardshipAnswer;
@@ -246,17 +290,18 @@ export class StewardshipWorker {
           await this.recordFailure(trigger, mode, `STEWARDSHIP_${error instanceof StewardshipProviderError ? error.code : 'PROVIDER_ERROR'}`, binding, error);
           return result('FAILED');
         }
-        const validated = validateStewardship(answer, request, signal, world);
+        const judgement = signal.kind === 'GROUNDING_REVIEW' ? groundingJudgementOf(answer) : undefined;
+        const validated = validateStewardship(answer, request, signal, world, policy);
         if (validated.outcome === 'REJECTED') {
-          decide(signal, 'FAILED', 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT');
+          decide(signal, 'FAILED', 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT', judgement);
           await this.recordFailure(trigger, mode, 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT', binding, undefined);
           return result('FAILED');
         }
-        if (validated.outcome === 'NONE') { decide(signal, 'NONE'); continue; }
-        if (validated.outcome === 'REFUSED') { refused.push(validated.code); decide(signal, 'REFUSED', validated.code); continue; }
+        if (validated.outcome === 'NONE') { await remember(decide(signal, 'NONE', null, judgement)); continue; }
+        if (validated.outcome === 'REFUSED') { refused.push(validated.code); await remember(decide(signal, 'REFUSED', validated.code, judgement)); continue; }
 
         const verdict = stabilityVerdict(bounded, validated.proposal, policy, decided);
-        if (verdict !== null) { refused.push(verdict); decide(signal, 'NOT_STABLE', verdict); continue; }
+        if (verdict !== null) { refused.push(verdict); await remember(decide(signal, 'NOT_STABLE', verdict, judgement)); continue; }
         const act = buildStewardshipAct({
           proposal: validated.proposal, signal: signal.kind,
           heads: new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId])),
@@ -266,7 +311,7 @@ export class StewardshipWorker {
         });
         const written = await this.offer(trigger.userId, act);
         acts.push({ kind: act.kind, signal: signal.kind, outcome: written.outcome, reasonCode: written.reasonCode });
-        decide(signal, 'ACT', `${act.kind}:${written.outcome}${written.reasonCode ? `:${written.reasonCode}` : ''}`);
+        await remember(decide(signal, 'ACT', `${act.kind}:${written.outcome}${written.reasonCode ? `:${written.reasonCode}` : ''}`, judgement), written);
         if (written.outcome === 'NOT_ACTIVE') return result('NOT_ACTIVE');
         if (written.outcome === 'HELD_OWED') return result('HELD');
         // A fence refusal (consent paused or withdrawn, a deletion): nothing more of this person's world is acted on now.
@@ -280,7 +325,7 @@ export class StewardshipWorker {
           if (written.reasonCode === 'REVISION_BASIS_STALE') {
             const reread = await this.deps.store.readWorld(trigger);
             if (reread === null) break;
-            world = reread;
+            world = carried(world, reread, known);
           }
           continue;
         }
@@ -291,7 +336,7 @@ export class StewardshipWorker {
           // The world moved (heads, attributions): every later act of this run is judged on it as it now stands.
           const reread = await this.deps.store.readWorld(trigger);
           if (reread === null) break;
-          world = reread;
+          world = carried(world, reread, known);
         }
       }
       return result('DONE');
@@ -332,6 +377,21 @@ export class StewardshipWorker {
       // A failure that cannot be recorded never blocks anything (the gate already answers null for it).
     }
   }
+}
+
+/**
+ * A world read again inside a run keeps what the run already holds for it: a topic's vector while its name and gist are
+ * unchanged (its text is the same, so its vector is; 0284), and the run's consideration memory (matched on the NEW heads,
+ * so a revised topic is open again). Pure.
+ */
+function carried(previous: StewardshipWorld, reread: StewardshipWorld, known: readonly StewardshipConsideration[] | undefined): StewardshipWorld {
+  const before = new Map(previous.topics.map((topic) => [topic.threadId, topic]));
+  const topics = reread.topics.map((topic) => {
+    const earlier = before.get(topic.threadId);
+    return topic.embedding === null && earlier !== undefined && earlier.embedding !== null && earlier.name === topic.name && earlier.gist === topic.gist
+      ? { ...topic, embedding: earlier.embedding } : topic;
+  });
+  return { ...reread, topics, ...(previous.considerations === undefined ? {} : { considerations: known ?? previous.considerations }) };
 }
 
 /**
