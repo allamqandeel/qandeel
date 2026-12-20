@@ -314,7 +314,14 @@ async function catalogue(report) {
       // offers no parts) and returns the person's own units attributed to it now (ids and their existing text; SHADOW /
       // ACTIVE only, service_role only). It writes nothing. No present reader is re-pointed by it.
       ...((await rows("SELECT to_regprocedure('public.server_read_topic_parts_v1(uuid,uuid)') IS NOT NULL AS ok"))[0].ok
-        ? ['server_read_topic_parts_v1(uuid,uuid)'] : [])].sort(),
+        ? ['server_read_topic_parts_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0284, finding F-2, with 0285's edit; 2026-12-20; a declared re-anchor, lane G;
+      // previous pin: the list ended at 0282's topic parts read): TOPIC TEXT FORMAT 1 is the stewardship world read's topics,
+      // names and gists exactly as that read (listed above with 0281) releases them, so it takes each topic's current status
+      // and name from the ledger's own readers (understanding_status_at_v1 / understanding_name_at_v1; internal, behind the
+      // service_role topic vector read and writer, SHADOW / ACTIVE only). It writes nothing. No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('cognition_private.stewardship_topic_texts_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.stewardship_topic_texts_v1(uuid,uuid[])'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
