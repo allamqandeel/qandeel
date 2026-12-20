@@ -42,7 +42,7 @@ test('ISR-01 live call reconciliation: every scenario runs through the real call
     const held = report.scenarios.find((s) => s.id === 'C7');
     assert.equal(held.counts.providerCalls, 0, 'C7: no provider call under HELD');
     assert.equal(held.counts.owedRecords, held.counts.durableUserTurns, 'C7: each person turn committed while HELD is owed');
-    assert.equal(held.counts.durableQandeelTurns, held.counts.said, 'C7: every turn answered (the conversation is not disrupted)');
+    assert.equal(held.counts.durableAndeelTurns, held.counts.said, 'C7: every turn answered (the conversation is not disrupted)');
     const barge = report.scenarios.find((s) => s.id === 'C2');
     assert.equal(barge.counts.interruptedDurable, 1, 'the barge-in is durable');
     const pause = report.scenarios.find((s) => s.id === 'C5');
@@ -61,4 +61,30 @@ test('ISR-01 B-6.7 NEGATIVE CONTROL: with the worker precheck answering PROCEED,
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('ISR-01 Stage 3 live-call evaluation: timed segments, reconciliation during the call, A1-L1 / L2 / L3 / K2 measured', { skip: !DB && 'ISR_CALL_HARNESS_DB is not set' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'isr-call-s3-'));
+  try {
+    const { run, report } = harness(dir, ['--stage3=live', `--segments=${join(HERE, 'cases', 'stage3-call-segments.json')}`]);
+    assert.equal(run.status, 0, 'the Stage 3 call ran');
+    const [s] = report.scenarios;
+    assert.equal(s.error, undefined);
+    const m = s.stage3;
+    assert.equal(m['A1-L1_disputed'], 2);
+    assert.equal(m['A1-L1_reconciled_agrees_with_reference_pct'], 100);
+    assert.deepEqual(m['A1-L2_late_corrections_applied_during_call'], { needed: 1, duringCall: 1, afterCall: 0, pct: 100 });
+    assert.equal(m['A1-L3_visible_latency_ms'].n, 1);
+    assert.equal(m['A1-K2_first_half_topics_visible_pct'], 100);
+    assert.equal(m['A1-L4'], 'INVARIANT_TEST');
+    assert.deepEqual(m.consolidation.verdicts, { LIVE_ADOPTED: 1, DURABLE_STANDS: 1 });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('ISR-01 Stage 3 live-call evaluation refuses a paid run (no paid composition in this lane)', { skip: !DB && 'ISR_CALL_HARNESS_DB is not set' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'isr-call-s3p-'));
+  try {
+    const { run } = harness(dir, ['--stage3=live', `--segments=${join(HERE, 'cases', 'stage3-call-segments.json')}`, '--paid']);
+    assert.notEqual(run.status, 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

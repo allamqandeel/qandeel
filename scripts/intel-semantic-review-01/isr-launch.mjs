@@ -50,7 +50,7 @@ const refuse = (why) => { console.error(`[isr-01 launch] NOT RUN: ${why}; nothin
 // STRICT: every argument is --flag or --name=value with a known name, once. Nothing is ever kept as a stray key.
 const FLAGS = ['guard-test', 'simulated', 'paid', 'judge'];
 const VALUED = ['case', 'ceiling-usd', 'confirm-cap-usd', 'state-dir', 'template', 'out-root', 'lane-cap-usd', 'score', 'cases', 'judge-out', 'db-port', 'stage2', 'fixtures', 'drain',
-  'profile', 'episode-close', 'episode-silence-ms', 'preflight'];
+  'profile', 'episode-close', 'episode-silence-ms', 'preflight', 'stewardship'];
 const read = profileLib.readOptions(process.argv.slice(2), [...FLAGS, ...VALUED]);
 if (read.error) refuse(read.error);
 for (const [k, v] of Object.entries(read.args)) {
@@ -92,6 +92,10 @@ if (mode === 'guard-test') {
 
 const stage2 = opt('stage2');
 if (stage2 !== undefined && (stage2 !== 'active' || JUDGE)) refuse('--stage2=active is the only Stage 2 option, and it is not a judge option');
+// ISR-01 Stage 3: --stewardship=active (with --stage2=active) - the person is also ACTIVE for STEWARDSHIP and the application's
+// stewardship worker host is switched on (isr-replay.ts ISR_STEWARDSHIP).
+const stewardship = opt('stewardship');
+if (stewardship !== undefined && (stewardship !== 'active' || stage2 !== 'active' || JUDGE || opt('drain') !== undefined)) refuse('--stewardship=active needs --stage2=active (and is neither a judge nor a drain option)');
 const fixtures = opt('fixtures');
 if (fixtures !== undefined && (mode !== 'simulated' || !isAbsolute(fixtures) || !existsSync(fixtures))) refuse('--fixtures=<absolute module> is for --simulated only');
 // ISR-01 Stage 2: --drain=consolidation boots the application (its consolidation worker ON) over a COPY of a database a
@@ -156,7 +160,7 @@ else {
     : (resolve(recordPath) === resolve(profileLib.preflightRecordPath(SPEND_ROOT, record?.command?.label ?? ''))
       ? profileLib.admitPaidLaunch({ record, head: headNow, clean: cleanNow,
         launch: { template: opt('template') ?? 'isr_tpl', dbPort: opt('db-port') ?? '55630', ceilingUsd: ceiling, laneCapUsd: laneCap ?? null, architecture: stage2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
-          profile, episodeClose: episodeClose ?? null, episodeSilenceMs: episodeSilenceMs === undefined ? null : Number(episodeSilenceMs), outRoot: opt('out-root') ?? join(REPORTS, 'runs', mode),
+          profile, stewardship: stewardship === 'active' ? 'ACTIVE' : null, episodeClose: episodeClose ?? null, episodeSilenceMs: episodeSilenceMs === undefined ? null : Number(episodeSilenceMs), outRoot: opt('out-root') ?? join(REPORTS, 'runs', mode),
           casePath, caseId: theCase.id, spendRoot: SPEND_ROOT, stateDir } })
       : { ok: false, why: 'the preflight record is not the one kept beside the lanes' });
   if (!admitted.ok) refuse(`PREFLIGHT: ${admitted.why}`);
@@ -210,11 +214,11 @@ const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', d
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const sealed = /validation[\\/]holdout/iu.test(casePath);
-log(`${mode.toUpperCase()} replay${stage2 ? ' [STAGE 2 ACTIVE]' : ' [LEGACY]'} [profile ${profile}]${episodeClose ? ' [episode close]' : ''}; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
+log(`${mode.toUpperCase()} replay${stage2 ? ' [STAGE 2 ACTIVE]' : ' [LEGACY]'}${stewardship ? ' [STEWARDSHIP ACTIVE]' : ''} [profile ${profile}]${episodeClose ? ' [episode close]' : ''}; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
 const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${dbPort}`,
   ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}),
   ...(stage2 ? { ISR_STAGE2: stage2 } : {}), ...(fixtures ? { ISR_STAGE2_FIXTURES: fixtures } : {}), ...(drain ? { ISR_STAGE2_DRAIN: drain } : {}),
-  ISR_PROFILE: profile, ...(episodeClose ? { ISR_EPISODE_CLOSE: episodeClose } : {}), ...(episodeSilenceMs ? { ISR_EPISODE_SILENCE_MS: episodeSilenceMs } : {}) };
+  ISR_PROFILE: profile, ...(stewardship ? { ISR_STEWARDSHIP: stewardship } : {}), ...(episodeClose ? { ISR_EPISODE_CLOSE: episodeClose } : {}), ...(episodeSilenceMs ? { ISR_EPISODE_SILENCE_MS: episodeSilenceMs } : {}) };
 key = '';
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];
 const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], driver, env).status ?? 1;

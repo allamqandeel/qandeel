@@ -20,9 +20,11 @@ const PREFLIGHT_SCHEMA = 'ISR01_PREFLIGHT_V1';
 const LEGACY_JUDGE_ROLES = ['FOCUS_RESOLUTION', 'THREAD_ESTABLISHMENT', 'THREAD_CONTINUITY'];
 const READING_FORMATION_ROLES = ['HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_CANDIDATE_GENERATION'];
 const CAPTURE_ROLES = ['PERSONAL_UNDERSTANDING_CAPTURE'];
+// ISR-01 Stage 3: the STEWARDSHIP role (lane A, behind the Model Router; its structured format is tagged STEWARDSHIP).
+const STEWARDSHIP_ROLE = 'STEWARDSHIP';
 // Every role a replay can tag (isr-replay.ts: the structured format's name, LUNA_REPLY, the two embedding roles).
 const KNOWN_ROLES = ['CU_SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', ...LEGACY_JUDGE_ROLES, 'LUNA_REPLY', 'QUERY_EMBEDDING', 'INDEX_EMBEDDING',
-  ...CAPTURE_ROLES, ...READING_FORMATION_ROLES];
+  ...CAPTURE_ROLES, ...READING_FORMATION_ROLES, STEWARDSHIP_ROLE];
 
 const TOPIC_ONLY_DISABLED = Object.freeze([
   Object.freeze({
@@ -100,6 +102,8 @@ function normaliseBatchCommand(args) {
     profile: String(args.profile ?? 'integrated'),
     episodeClose: args['episode-close'] === undefined ? null : String(args['episode-close']),
     episodeSilenceMs: args['episode-silence-ms'] === undefined ? null : Number(args['episode-silence-ms']),
+    // ISR-01 Stage 3: present ONLY when asked, so the hash of every earlier command (and its preflight record) is unchanged.
+    ...(args.stewardship === 'active' ? { stewardship: 'ACTIVE' } : {}),
   };
 }
 function normaliseJudgeCommand(args) {
@@ -109,19 +113,25 @@ function normaliseJudgeCommand(args) {
 const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v));
 const commandHash = (command) => createHash('sha256').update(stable(command)).digest('hex');
 const isHoldoutPath = (p) => /validation[\\/]holdout/iu.test(String(p));
-const preflightRecordPath = (spendRoot, label, kind = 'BATCH') => path.join(spendRoot, 'lanes', `${label}.${kind === 'JUDGE' ? 'judge-preflight' : 'preflight'}.json`);
+const RECORD_SUFFIX = { BATCH: 'preflight', JUDGE: 'judge-preflight', W_DRYRUN: 'w-dryrun-preflight' };
+const preflightRecordPath = (spendRoot, label, kind = 'BATCH') => path.join(spendRoot, 'lanes', `${label}.${RECORD_SUFFIX[kind] ?? 'preflight'}.json`);
 
 // ------------------------------------------------------------------------------------------------ what a run must show
 /** The responsibility modes the run database must hold for the person (understanding.json: stage2.modes / activationModes). */
 function expectedModes(command) {
   if (command.architecture !== 'STAGE2_ACTIVE') return {};
-  return { CONSOLIDATION: 'ACTIVE', INTERPRETATION: 'ACTIVE', RECONCILIATION: 'ACTIVE', ...(command.profile === 'topic-only' ? { READING_FORMATION: 'HELD' } : {}) };
+  return { CONSOLIDATION: 'ACTIVE', INTERPRETATION: 'ACTIVE', RECONCILIATION: 'ACTIVE', ...(command.profile === 'topic-only' ? { READING_FORMATION: 'HELD' } : {}),
+    ...(command.stewardship === 'ACTIVE' ? { STEWARDSHIP: 'ACTIVE' } : {}) };
 }
 /** The provider roles that must / must not have issued a request. */
 function expectedRoles(command) {
   const active = command.architecture === 'STAGE2_ACTIVE';
-  const present = ['CU_SEGMENTATION', 'LUNA_REPLY', ...(active ? ['INTERPRETATION', 'CONSOLIDATION'] : []), ...(command.profile === 'integrated' ? CAPTURE_ROLES : [])];
-  const absent = [...(active ? LEGACY_JUDGE_ROLES : ['INTERPRETATION', 'CONSOLIDATION']), ...disabledRoles(command.profile)];
+  // Stage 3: stewardship runs after an episode's consolidation settles (contract §4), so it must have issued a request when the
+  // command crosses the episode boundary; without it a request is allowed, not required. A command without stewardship forbids it.
+  const steward = command.stewardship === 'ACTIVE';
+  const present = ['CU_SEGMENTATION', 'LUNA_REPLY', ...(active ? ['INTERPRETATION', 'CONSOLIDATION'] : []), ...(command.profile === 'integrated' ? CAPTURE_ROLES : []),
+    ...(steward && command.episodeClose !== null && command.episodeClose !== undefined ? [STEWARDSHIP_ROLE] : [])];
+  const absent = [...(active ? LEGACY_JUDGE_ROLES : ['INTERPRETATION', 'CONSOLIDATION']), ...disabledRoles(command.profile), ...(steward ? [] : [STEWARDSHIP_ROLE])];
   return { present, absent };
 }
 const requestsByRole = (calls) => { const by = {}; for (const c of Array.isArray(calls) ? calls : []) { if (c.refusedByCeiling || c.n === null) continue; by[c.role] = (by[c.role] ?? 0) + 1; } return by; };
@@ -143,8 +153,13 @@ function evaluatePreflight({ command, main, tinyCap, tinyCeiling, spend, repo, t
 
   add('RUN_COMPLETED_SIMULATED', summary.mode === 'simulated' && started.mode === 'simulated' && main?.spendState?.mode === 'simulated' && Number(summary.replayed) > 0 && Number(summary.failedTurns) === 0,
     { mode: 'simulated', failedTurns: 0 }, { summaryMode: summary.mode ?? null, stateMode: main?.spendState?.mode ?? null, replayed: summary.replayed ?? null, failedTurns: summary.failedTurns ?? null });
-  add('ARCHITECTURE_EXECUTED', summary.architecture === command.architecture && (main?.batchLog?.architecture ?? command.architecture) === command.architecture,
-    command.architecture, { summary: summary.architecture ?? null, batchLog: main?.batchLog?.architecture ?? null });
+  // Stage 3: with --stewardship=active the run must say it ran with STEWARDSHIP ACTIVE and its worker switched on; without it,
+  // it must not (same assertion id: the sixteen assertions are unchanged in number).
+  const stewardshipRan = summary.stewardship?.mode === 'ACTIVE' && summary.stewardship?.workerSwitch === 'on';
+  add('ARCHITECTURE_EXECUTED', summary.architecture === command.architecture && (main?.batchLog?.architecture ?? command.architecture) === command.architecture
+    && (command.stewardship === 'ACTIVE' ? stewardshipRan : summary.stewardship === undefined),
+    { architecture: command.architecture, ...(command.stewardship ? { stewardship: command.stewardship } : {}) },
+    { summary: summary.architecture ?? null, batchLog: main?.batchLog?.architecture ?? null, stewardship: summary.stewardship ?? null });
   add('PROFILE_EXECUTED', profileOfSummary(summary) === command.profile && stable((summary.disabled ?? []).map((d) => d.path)) === stable(stampOf(command.profile).disabled.map((d) => d.path))
     && (command.profile === 'integrated' || (summary.profileEnforcement?.captureComposed === false && summary.profileEnforcement?.violations?.length === 0)),
     { profile: command.profile, disabled: stampOf(command.profile).disabled.map((d) => d.path) },
@@ -221,6 +236,72 @@ function evaluatePreflight({ command, main, tinyCap, tinyCeiling, spend, repo, t
   return out;
 }
 
+// ------------------------------------------------------------------------------------------------ Stage 3 tools
+// THE TOOL PROFILES (ISR-01 Stage 3). They stamp the artefacts of the evaluation TOOLS, never a replay (a replay's --profile
+// stays integrated | topic-only):
+//   stewardship-only   isr-w-dryrun.mjs: STEWARDSHIP alone, on a BYTE COPY of a kept run database (W, or an E1 run); no reply,
+//                      no interpretation, no consolidation. Its A1-C4 / A1-C5 are the W acceptance of §9.5 (scored on the copy).
+//   call-live          isr-call-harness.ts --stage3=live: the live call path with timed recogniser segments (A1-L1 ... L3,
+//                      A1-K2). Simulated only in this lane: its paid composition is not built (the harness refuses --paid).
+const TOOL_PROFILES = Object.freeze({
+  'stewardship-only': Object.freeze({ profile: 'stewardship-only', architecture: 'STEWARDSHIP_ONLY', roles: Object.freeze([STEWARDSHIP_ROLE]), acceptanceGrade: true,
+    limitations: Object.freeze(['Runs on a byte copy: the source database is never written (its digest is compared before and after).',
+      'Only STEWARDSHIP runs: interpretation, consolidation, reconciliation and the reply are not exercised.',
+      'Names are counted where there was none; whether a name is IMPROVED is the judge\'s (A1-C4 NAME items).']) }),
+  'call-live': Object.freeze({ profile: 'call-live', architecture: 'STAGE2_ACTIVE_CALL', roles: Object.freeze([]), acceptanceGrade: false,
+    limitations: Object.freeze(['Simulated: controlled durable and live readings and a controlled consolidation verdict; it proves the measurement path, not quality.',
+      'The recogniser stands in (timed text segments, no audio); the reply is a fixed stand-in.']) }),
+});
+/** The W dry-run command a paid run is bound to (simulated-only options - --plan, --fixtures, --keep-copy - are not part of it). */
+function normaliseWDryrunCommand(args) {
+  return { kind: 'W_DRYRUN', label: String(args.label ?? ''), sourceRun: norm(args['source-run'] ?? ''), reference: norm(args.reference ?? ''),
+    dbPort: String(args['db-port'] ?? '55640'), outRoot: norm(args['out-root'] ?? ''), laneCapUsd: args['lane-cap-usd'] === undefined ? null : String(args['lane-cap-usd']),
+    ceilingUsd: String(args['ceiling-usd'] ?? ''), profile: 'stewardship-only',
+    // Contract amendment 2: a SPLIT runs on the marked path only with INTERPRETATION ACTIVE too (in the copy only). Keyed only when set.
+    ...(args['interpretation-active'] === true ? { interpretationActive: true } : {}) };
+}
+/**
+ * The verdict of a W dry-run preflight, FROM ARTEFACTS ONLY. Pure. main / tinyCap: { code, summary, report, calls, spendState }.
+ * The paid path is lane A's stewardship entry: a run on the harness's plan writer (lane A absent) does NOT pass.
+ */
+function evaluateToolPreflight({ command, main, tinyCap, spend, repo }) {
+  const out = [];
+  const add = (id, pass, expected, observed) => out.push({ id, pass: pass === true, expected, observed });
+  const s = main?.summary ?? {}; const r = main?.report ?? {};
+  add('TOOL_RAN_SIMULATED', main?.code === 0 && s.mode === 'simulated' && main?.spendState?.mode === 'simulated' && r.schema === 'ISR01_W_DRYRUN_V1',
+    { exit: 0, mode: 'simulated' }, { exit: main?.code ?? null, mode: s.mode ?? null, stateMode: main?.spendState?.mode ?? null, report: r.schema ?? null });
+  add('ARCHITECTURE_EXECUTED', s.architecture === 'STEWARDSHIP_ONLY' && s.profile === 'stewardship-only' && s.adapter === 'LANE_A_ENTRY',
+    { architecture: 'STEWARDSHIP_ONLY', profile: 'stewardship-only', adapter: 'LANE_A_ENTRY' }, { architecture: s.architecture ?? null, profile: s.profile ?? null, adapter: s.adapter ?? null });
+  const src = r.modes?.source ?? {}; const cp = r.modes?.copy ?? {};
+  const asked = command?.interpretationActive === true ? ['STEWARDSHIP', 'INTERPRETATION'] : ['STEWARDSHIP'];
+  const others = [...new Set([...Object.keys(src), ...Object.keys(cp)])].filter((k) => !asked.includes(k) && (src[k] ?? 'LEGACY') !== (cp[k] ?? 'LEGACY'));
+  add('RESPONSIBILITY_MODES', asked.every((k) => cp[k] === 'ACTIVE') && others.length === 0, { copy: Object.fromEntries(asked.map((k) => [k, 'ACTIVE'])), othersAsInSource: true }, { copy: cp, changedOthers: others });
+  add('SOURCE_UNTOUCHED', typeof r.source?.digestBefore === 'string' && r.source.digestBefore === r.source.digestAfter && r.source?.db && r.copy?.db && r.source.db !== r.copy.db,
+    'the source database digest is identical before and after; the copy is another database', { before: r.source?.digestBefore ?? null, after: r.source?.digestAfter ?? null });
+  const byRole = s.byRole ?? {}; const fromCalls = requestsByRole(main?.calls);
+  const roles = [...new Set([...Object.keys(byRole), ...Object.keys(fromCalls)])];
+  add('PROVIDER_ROLES', roles.every((x) => x === STEWARDSHIP_ROLE) && Number(byRole[STEWARDSHIP_ROLE]?.requests ?? 0) > 0 && Number(byRole[STEWARDSHIP_ROLE]?.requests ?? 0) === (fromCalls[STEWARDSHIP_ROLE] ?? 0),
+    { present: [STEWARDSHIP_ROLE], absent: 'every other role' }, { requests: Object.fromEntries(Object.entries(byRole).map(([k, v]) => [k, v.requests])) });
+  const laneCap = command.laneCapUsd === null ? null : Number(command.laneCapUsd);
+  add('GUARD_ARMED', main?.spendState?.schema === 'ISR01_SPEND_STATE_V1' && laneCap !== null && main.spendState.capUsd === laneCap && s.guard?.capUsd === laneCap
+    && s.guard?.ceilingUsd === Number(command.ceilingUsd) && s.guard?.selfTestAllBlocked === true,
+    { laneCapUsd: laneCap, ceilingUsd: Number(command.ceilingUsd), selfTestAllBlocked: true }, { stateCapUsd: main?.spendState?.capUsd ?? null, guard: s.guard ?? null });
+  const capBlocked = Number(tinyCap?.summary?.guard?.blocked?.['fetch:cost-cap'] ?? 0);
+  add('GUARD_REFUSES_OVER_LANE_CAP', capBlocked > 0 && tinyCap?.spendState?.capUsd === tinyCap?.capUsd && Number(tinyCap?.spendState?.settledUsd) <= Number(tinyCap?.capUsd) + 1e-12,
+    { capUsd: tinyCap?.capUsd ?? null, refusals: '>0' }, { stateCapUsd: tinyCap?.spendState?.capUsd ?? null, refusals: capBlocked });
+  const states = Array.isArray(spend?.paidStates) ? spend.paidStates : [];
+  const elsewhere = states.filter((x) => !x.own).reduce((a, x) => a + (x.lane && !x.closed ? Number(x.capUsd) : Number(x.settledUsd ?? 0)), 0);
+  add('TOTAL_CAP_RESPECTED', laneCap !== null && elsewhere + laneCap <= TOTAL_CAP_USD + 1e-9 && states.filter((x) => x.own).every((x) => !x.closed && x.capUsd === laneCap),
+    { totalCapUsd: TOTAL_CAP_USD }, { settledElsewhereUsd: Number(elsewhere.toFixed(6)), laneCapUsd: laneCap });
+  add('PAID_STATE_UNTOUCHED', typeof spend?.paidStateDigestBefore === 'string' && spend.paidStateDigestBefore === spend.paidStateDigestAfter, 'unchanged',
+    { before: spend?.paidStateDigestBefore ?? null, after: spend?.paidStateDigestAfter ?? null });
+  const holdout = [command.sourceRun, command.reference, command.outRoot].some(isHoldoutPath);
+  add('REFERENCE_NOT_HOLDOUT', !holdout, 'nothing names validation\\holdout', { holdoutNamed: holdout });
+  add('HEAD_RECORDED', /^[0-9a-f]{40}$/u.test(repo?.head ?? '') && s.head === repo.head, 'the run names the head the preflight read', { head: repo?.head ?? null, runHead: s.head ?? null });
+  add('WORKING_TREE_CLEAN', repo?.clean === true && s.clean === true, 'no uncommitted change under apps, packages, database, scripts', { preflight: repo?.clean ?? null, run: s.clean ?? null });
+  return out;
+}
+
 // ------------------------------------------------------------------------------------------------ the paid admission
 /**
  * May this paid command send anything? Pure: { ok } or { ok: false, why }. `record` is the parsed preflight record (or null
@@ -257,7 +338,7 @@ function admitPaidLaunch({ record, launch, head, clean }) {
   const c = record.command;
   const same = [
     ['template', c.template, launch.template], ['db-port', c.dbPort, launch.dbPort], ['ceiling-usd', c.caseCeilingUsd, launch.ceilingUsd], ['lane-cap-usd', c.laneCapUsd, launch.laneCapUsd],
-    ['stage2', c.architecture, launch.architecture], ['profile', c.profile, launch.profile], ['episode-close', c.episodeClose, launch.episodeClose], ['episode-silence-ms', c.episodeSilenceMs, launch.episodeSilenceMs],
+    ['stage2', c.architecture, launch.architecture], ['profile', c.profile, launch.profile], ['stewardship', c.stewardship ?? null, launch.stewardship ?? null], ['episode-close', c.episodeClose, launch.episodeClose], ['episode-silence-ms', c.episodeSilenceMs, launch.episodeSilenceMs],
     ['out-root', c.outRoot, norm(launch.outRoot)],
   ].filter(([, a, b]) => a !== b).map(([k]) => `--${k}`);
   if (same.length) return no(`this launch differs from the preflighted command in ${same.join(', ')}`);
@@ -278,6 +359,6 @@ const SCHEMA_FINGERPRINT_SQL = `SELECT md5(string_agg(x, '|' ORDER BY x)) AS fin
     FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_') s`;
 
-module.exports = { TOTAL_CAP_USD, NOT_MEASURED_TOPIC_ONLY, PREFLIGHT_SCHEMA, PROFILES, profileNames, stampOf, profileOfSummary, disabledRoles, KNOWN_ROLES, LEGACY_JUDGE_ROLES,
+module.exports = { STEWARDSHIP_ROLE, TOOL_PROFILES, normaliseWDryrunCommand, evaluateToolPreflight, TOTAL_CAP_USD, NOT_MEASURED_TOPIC_ONLY, PREFLIGHT_SCHEMA, PROFILES, profileNames, stampOf, profileOfSummary, disabledRoles, KNOWN_ROLES, LEGACY_JUDGE_ROLES,
   readOptions, normaliseBatchCommand, normaliseJudgeCommand, commandHash, isHoldoutPath, preflightRecordPath, expectedModes, expectedRoles, requestsByRole,
   evaluatePreflight, admitPaid, admitPaidLaunch, SCHEMA_FINGERPRINT_SQL };

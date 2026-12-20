@@ -9,6 +9,13 @@
 //   resting only on QANDEEL's units, A1-O1 analyses without a terminal outcome, A1-K3 reply latency, cost.
 // Rubric measures (A1-N1 names, A1-K1 same-conversation knowledge) need a judge: isr-judge.mjs.
 //
+// STAGE 3 (contract §3.1, ADDED - nothing above changes): A1-T3c (the original A1-T3, over created topics), A1-T3p (over the
+// topics in force after stewardship), A1-T3v / T3l (transient duplicates), A1-C1 / C2 / C3 (run half), A1-S1 / S2, A1-NC1 / NC2,
+// A1-K3 by modality, stewardship USD per episode - computed by isr-score-stage3.mjs from understanding.json's `stage3` block
+// (isr-stage3-dump.cjs). A run made before that block reports them NOT_RECORDED, never zero.
+//   --drills=<isr-drills.mjs report>   A1-C3's drill half (drill A1-C3)
+//   --baseline=<isr-score.mjs output>  A1-K3 p50 / p95 against that score (B-0), text and call
+//
 // PROFILES (isr-profile.cjs). Every run names its evaluation profile in summary.json (none: integrated). Runs of DIFFERENT
 // profiles are never aggregated or compared in one table: the scorer refuses unless --allow-mixed-profiles is given, and
 // then reports each profile apart (byProfile) and marks the common table NOT comparable. Under topic-only the measures that
@@ -23,25 +30,18 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import profileLib from './isr-profile.cjs';
+import { mapCase, pct } from './isr-stage3-measures.mjs';
+import { stage3OfCase, stage3Aggregate, drillsC3, latencyAgainstBaseline } from './isr-score-stage3.mjs';
 
-const parsed = profileLib.readOptions(process.argv.slice(2), ['runs', 'cases', 'out', 'holdout', 'allow-mixed-profiles']);
+const parsed = profileLib.readOptions(process.argv.slice(2), ['runs', 'cases', 'out', 'holdout', 'allow-mixed-profiles', 'drills', 'baseline']);
 if (parsed.error) { console.error(`[isr-01 score] NOT RUN: ${parsed.error}`); process.exit(2); }
 const args = parsed.args;
 for (const k of ['holdout', 'allow-mixed-profiles']) if (args[k] !== undefined && args[k] !== true) { console.error(`[isr-01 score] NOT RUN: --${k} takes no value`); process.exit(2); }
-for (const k of ['runs', 'cases', 'out']) if (args[k] === true) { console.error(`[isr-01 score] NOT RUN: --${k}=<value> needs a value`); process.exit(2); }
+for (const k of ['runs', 'cases', 'out', 'drills', 'baseline']) if (args[k] === true) { console.error(`[isr-01 score] NOT RUN: --${k}=<value> needs a value`); process.exit(2); }
 const HOLDOUT = args.holdout === true;
 const NOT_MEASURED = profileLib.NOT_MEASURED_TOPIC_ONLY;
 if (!args.runs || !args.cases || !args.out) { console.error('usage: --runs=<dir> --cases=<dir>[,<dir>] --out=<file> [--holdout] [--allow-mixed-profiles]'); process.exit(2); }
 if (HOLDOUT && !/validation[\\/]holdout[\\/]results[\\/]/iu.test(args.out)) { console.error('--holdout: --out must be under validation\\holdout\\results\\'); process.exit(2); }
-
-// ------------------------------------------------------------------------------------------------ Arabic comparison
-const norm = (s) => String(s ?? '').normalize('NFKC')
-  .replace(/[ً-ٰٟـ]/gu, '')               // tashkeel, superscript alef, tatweel
-  .replace(/[آأإٱ]/gu, 'ا')           // alef forms
-  .replace(/ى/gu, 'ي').replace(/ة/gu, 'ه') // alef maqsura -> ya, ta marbuta -> ha
-  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
-const tokens = (s) => new Set(norm(s).split(' ').filter(Boolean));
-const overlap = (a, b) => { const A = tokens(a); const B = tokens(b); let n = 0; for (const t of A) if (B.has(t)) n += 1; return A.size ? n / A.size : 0; };
 
 // ------------------------------------------------------------------------------------------------ inputs
 const cases = new Map();
@@ -51,50 +51,13 @@ for (const dir of String(args.cases).split(',')) {
 }
 const runDirs = readdirSync(args.runs).map((d) => join(args.runs, d)).filter((d) => existsSync(join(d, 'summary.json')) && existsSync(join(d, 'understanding.json')));
 const read = (d, f) => JSON.parse(readFileSync(join(d, f), 'utf8'));
-const pct = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : null);
 const quant = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null; };
 
 // ------------------------------------------------------------------------------------------------ one case
 function scoreCase(c, dir) {
   const started = read(dir, 'started.json'); const summary = read(dir, 'summary.json'); const u = read(dir, 'understanding.json'); const turns = read(dir, 'turns.json');
-  const e = c.expected ?? {};
-  const turnByUserTurnId = new Map(turns.filter((t) => t.userTurnId).map((t) => [t.userTurnId, t.turn]));
-  const caseTurn = new Map(c.conversations.flatMap((cv) => cv.turns.map((t) => [t.id, t])));
-  const labels = new Map((e.units ?? []).map((x) => [x.turn, x.segments]));
-  const placement = new Map((Array.isArray(u.unitResults) ? u.unitResults : []).filter((r) => r.cu_id).map((r) => [r.cu_id, r.thread_id ?? null]));
-  // Each USER unit gets the expected label of the segment it carries (exact quote first, then word overlap).
-  const units = [];
-  for (const unit of u.units ?? []) {
-    if (unit.source_role !== 'USER') continue;
-    const turnId = turnByUserTurnId.get(unit.source_turn_id); if (!turnId) continue;
-    const segs = labels.get(turnId) ?? [];
-    let seg = segs.length === 1 ? segs[0] : null;
-    if (!seg && segs.length) {
-      const text = norm(unit.committed_text);
-      seg = segs.find((s) => s.quote && text.includes(norm(s.quote))) ?? segs.map((s) => [s, overlap(s.quote ?? '', unit.committed_text)]).sort((a, b) => b[1] - a[1])[0][0];
-    }
-    units.push({ cu: unit.id, turn: turnId, expected: seg ? seg.topic ?? null : null, labelled: !!seg, thread: placement.has(unit.id) ? placement.get(unit.id) : undefined, sp: unit.session_position, session: unit.session_id });
-  }
-  // Each created Thread maps to the reference topic most of its PERSON EVIDENCE belongs to (none: a false topic). Its person
-  // evidence = the person-units placed in it (unit results) + the person-units its establishment evidence cites: a Thread
-  // the present architecture established from the person's words and then left holding only QANDEEL's replies (the
-  // person's units placed elsewhere) is a discovered topic with misattributed units, not a false topic. Misplacement still
-  // counts against attribution (A1-A1) and absorption (A1-T5), which read the placements only.
-  const threads = (u.threads ?? []).map((t) => t.id);
-  const unitById = new Map(units.map((x) => [x.cu, x]));
-  const evidenceOf = new Map();
-  for (const ev of Array.isArray(u.establishmentEvidence) ? u.establishmentEvidence : []) {
-    if (ev.thread_id && ev.source_role === 'USER' && unitById.has(ev.cu_id)) evidenceOf.set(ev.thread_id, new Set([...(evidenceOf.get(ev.thread_id) ?? []), ev.cu_id]));
-  }
-  const mapOf = new Map();
-  for (const t of threads) {
-    const voters = new Map(); for (const x of units) if (x.thread === t) voters.set(x.cu, x);
-    for (const cu of evidenceOf.get(t) ?? []) voters.set(cu, unitById.get(cu));
-    const counts = {}; for (const x of voters.values()) if (x.expected) counts[x.expected] = (counts[x.expected] ?? 0) + 1;
-    const nullCount = [...voters.values()].filter((x) => x.expected === null).length;
-    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-    mapOf.set(t, best && best[1] >= nullCount ? best[0] : null);
-  }
+  // The mapping of created topics onto the reference (isr-stage3-measures.mjs mapCase: moved there unchanged).
+  const { e, caseTurn, units, threads, mapOf } = mapCase(c, u, turns);
   const refs = (e.topics ?? []); const must = refs.filter((r) => r.mustExist);
   const mappedRefs = new Map(); for (const [t, r] of mapOf) if (r) mappedRefs.set(r, [...(mappedRefs.get(r) ?? []), t]);
   const discovered = must.filter((r) => mappedRefs.has(r.ref)).length;
@@ -144,6 +107,8 @@ function scoreCase(c, dir) {
     readings: topicOnly ? NOT_MEASURED : (u.readings ?? []).length, memories: topicOnly ? NOT_MEASURED : (Array.isArray(u.memories) ? u.memories.length : null),
     'A1-K1_same_conversation_knowledge': topicOnly ? NOT_MEASURED : 'JUDGE (isr-judge.mjs)',
     names: (u.threads ?? []).map((t) => ({ thread: t.id, name: t.name_text ?? null, ref: mapOf.get(t.id) ?? null })),
+    // ISR-01 Stage 3 (contract §3.1): ADDED measures; every measure above is unchanged (isr-score-stage3.mjs).
+    stage3: stage3OfCase({ c, u, turns, summary, created: { threads, mapOf, units, duplicates } }),
   };
 }
 
@@ -180,6 +145,7 @@ const agg = (rs) => {
     hearingDoubtfulUnits: rs.some((r) => r.hearingDoubtfulUnits === null) ? 'NOT_RECORDED_BY_EVERY_RUN' : s((r) => r.hearingDoubtfulUnits),
     'A1-K1_same_conversation_knowledge': dependent(() => 'JUDGE (isr-judge.mjs)'),
     memoriesFormed: dependent(() => s((r) => r.memories ?? 0)), readings: dependent(() => s((r) => r.readings)),
+    ...stage3Aggregate(rs),
   };
 };
 const profiles = profilesOf(rows);
@@ -199,6 +165,9 @@ const result = {
   disabled: stamps.flatMap((p) => p.disabled.map((d) => ({ profile: p.profile, path: d.path, roles: d.roles, switch: d.switch }))),
   notMeasured: stamps.flatMap((p) => p.notMeasured ?? []), limitations: stamps.flatMap((p) => p.limitations),
   ...(profiles.length > 1 ? { byProfile: Object.fromEntries(Object.entries(byProfile).sort().map(([k, v]) => [k, agg(v)])) } : {}),
+  // ISR-01 Stage 3: A1-C3's drill half (an isr-drills.mjs report) and A1-K3 against a baseline score (B-0), when given.
+  ...(args.drills ? { 'A1-C3_drills': drillsC3(JSON.parse(readFileSync(args.drills, 'utf8'))) } : {}),
+  ...(args.baseline ? { 'A1-K3_against_baseline': latencyAgainstBaseline(agg(rows), JSON.parse(readFileSync(args.baseline, 'utf8'))) } : {}),
   all: agg(rows), bySet: Object.fromEntries(Object.entries(bySet).map(([k, v]) => [k, agg(v)])),
   byCategory: Object.fromEntries(Object.entries(byCategory).sort().map(([k, v]) => [k, agg(v)])),
   missing: HOLDOUT ? missing.length : missing,
