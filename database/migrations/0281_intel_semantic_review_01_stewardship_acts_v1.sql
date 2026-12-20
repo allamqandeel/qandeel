@@ -297,7 +297,7 @@ BEGIN
   IF p_user_id IS NULL OR p_act IS NULL OR jsonb_typeof(p_act) <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_act) k WHERE k NOT IN ('actId', 'kind', 'author', 'reasonCode', 'basis', 'threadId',
           'intoThreadId', 'fromThreadId', 'toThreadId', 'relatedThreadId', 'relation', 'name', 'subjects', 'moves', 'evidence',
-          'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId'))
+          'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId', 'nameSource'))
      OR p_act ->> 'actId' IS NULL
      OR p_act ->> 'kind' IS NULL OR p_act ->> 'kind' NOT IN ('MERGE', 'REINSTATE', 'RETIRE', 'SPLIT', 'MOVE', 'DETACH', 'RENAME', 'REDESCRIBE', 'RELATE')
      OR p_act ->> 'author' IS NULL OR p_act ->> 'author' NOT IN ('STEWARDSHIP', 'PERSON', 'OPERATOR')
@@ -335,6 +335,9 @@ BEGIN
                                OR jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array'))
      OR (v_kind = 'MOVE' AND (v_to IS NULL OR NOT (p_act -> 'basis' ? v_to::text) OR jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array'))
      OR (v_kind = 'DETACH' AND jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array')
+     -- amendment 4: who named a split's new topic (a name ANDEEL proposed and the person confirmed stays refinable)
+     OR (p_act ? 'nameSource' AND (v_kind <> 'SPLIT' OR coalesce(p_act ->> 'nameSource', '') NOT IN ('PERSON', 'ANDEEL')
+                                   OR (v_author <> 'PERSON' AND p_act ->> 'nameSource' <> 'ANDEEL')))
      OR (v_kind = 'RENAME' AND p_act ->> 'name' IS NULL)
      OR (v_kind = 'REDESCRIBE' AND (NOT (p_act ? 'evidence') OR coalesce(p_act -> 'evidence' ->> 'statement', '') = ''))
      OR (v_kind <> 'RETIRE' AND p_act ? 'moves')
@@ -539,7 +542,8 @@ BEGIN
           END IF;
           v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'SPLIT', v_new, v_from, NULL, NULL, NULL,
                      NULL, NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
-          v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, 'SPLIT_NAME', 'NAME', v_new, NULL, NULL, NULL, NULL,
+          v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author,
+                     CASE WHEN v_author = 'PERSON' AND p_act ->> 'nameSource' = 'ANDEEL' THEN 'SPLIT_NAME_PROPOSED' ELSE 'SPLIT_NAME' END, 'NAME', v_new, NULL, NULL, NULL, NULL,
                      p_act ->> 'name', NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
           FOR v_x IN SELECT f FROM unnest(v_focuses) f LOOP
             v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, 'SPLIT_MEMBER', 'REATTRIBUTION', v_new, NULL, NULL, NULL, v_x.f,
@@ -555,7 +559,12 @@ BEGIN
       ELSIF v_kind = 'RENAME' THEN
         IF NOT cognition_private.thread_in_force_v1(p_user_id, v_thread, NULL, NULL) THEN PERFORM cognition_private.act_refuse_v1('ACT_TOPIC_NOT_IN_FORCE'); END IF;
         -- The person's own name (0198's alias) is the person's decision: stewardship does not rename over it.
-        IF v_overrule AND EXISTS (SELECT 1 FROM public.conversation_thread_aliases a WHERE a.thread_id = v_thread AND a.user_id = p_user_id) THEN
+        IF v_overrule AND (EXISTS (SELECT 1 FROM public.conversation_thread_aliases a WHERE a.thread_id = v_thread AND a.user_id = p_user_id)
+                           -- ... and so is the name in force when the person gave it (amendment 4; a proposed name stays refinable)
+                           OR coalesce((SELECT nr.author = 'PERSON' AND nr.reason_code IS DISTINCT FROM 'SPLIT_NAME_PROPOSED'
+                                          FROM cognition_private.understanding_revisions nr
+                                         WHERE nr.user_id = p_user_id AND nr.thread_id = v_thread AND nr.revision_kind = 'NAME'
+                                           AND cognition_private.revision_readable_v1(nr.id) ORDER BY nr.seq DESC LIMIT 1), false)) THEN
           PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
         END IF;
         v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'NAME', v_thread, NULL, NULL, NULL, NULL,
@@ -784,7 +793,7 @@ BEGIN
                                     THEN cognition_private.stewardship_episode_open_v1(p_user_id, r.established_session_id, r.created_at)
                                     ELSE cognition_private.stewardship_episode_open_v1(p_user_id, r.revised_session, r.revised_at) END,
         'personNamed', EXISTS (SELECT 1 FROM public.conversation_thread_aliases a WHERE a.thread_id = r.id AND a.user_id = p_user_id)
-                       OR coalesce((SELECT nr.author = 'PERSON' FROM cognition_private.understanding_revisions nr
+                       OR coalesce((SELECT nr.author = 'PERSON' AND nr.reason_code IS DISTINCT FROM 'SPLIT_NAME_PROPOSED' FROM cognition_private.understanding_revisions nr
                                      WHERE nr.user_id = p_user_id AND nr.thread_id = r.id AND nr.revision_kind = 'NAME'
                                        AND cognition_private.revision_readable_v1(nr.id) ORDER BY nr.seq DESC LIMIT 1), false),
         'personReinstated', coalesce((SELECT sr.author = 'PERSON' AND sr.revision_kind = 'REINSTATEMENT'

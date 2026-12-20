@@ -21,6 +21,8 @@
 //   K2  rule M byte identity with nothing merged; NEGATIVE CONTROL: without the edit the absorbed Reading is lost
 //   W1  the stewardship world read: nothing under LEGACY, while the episode is open or for another person; the topics in force
 //       with their units, the acts and this episode's acts; a merged topic leaves it; NOT_RELATED is released
+//   N1  amendment 4: a split name the person gave is theirs (stewardship cannot rename it); a name ANDEEL proposed and the
+//       person confirmed stays refinable; nameSource only on a SPLIT, and only ANDEEL's for an act not by the person
 //   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
 //       the current view changed (merge, split, retirement with a detachment)
 import assert from 'node:assert/strict';
@@ -351,6 +353,36 @@ async function scenarios(report) {
     assert.deepEqual([await topicOf(w.x[3].id), await topicOf(w.x[2].id)], [t, w.B.id], 'the subject left; the source kept the rest');
     assert.equal((await tone("SELECT name FROM andeel_reply_intent_private.topic_names_v1($1) WHERE thread_id = $2", [w.u, t])).name, 'جانب');
     assert.equal((await counts(w.u)).topics, before.topics + 1);
+  });
+
+  await scenario('N1 amendment 4: the person\u2019s split name outranks a stewardship rename; a confirmed proposed name stays refinable; nameSource is bounded', async () => {
+    const rename = async (w, t) => act(w.u, { kind: 'RENAME', author: 'STEWARDSHIP', threadId: t, name: 'اسم أدق', basis: await basisOf(t), evidence: item([w.x[3].id], 'KNOWLEDGE') });
+    const reasonOf = async (t) => { await owner(); return (await tone("SELECT reason_code r FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'NAME' ORDER BY seq DESC LIMIT 1", [t])).r; };
+    const given = await world();
+    const g = await act(given.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: given.B.id, name: 'جانب', nameSource: 'PERSON', subjects: [{ cuId: given.x[3].id }], basis: await basisOf(given.B.id) });
+    assert.equal(g.outcome, 'APPLIED', JSON.stringify(g));
+    assert.equal(await reasonOf(g.established_thread_id), 'SPLIT_NAME');
+    const over = await rename(given, g.established_thread_id);
+    assert.deepEqual([over.outcome, over.reason_code], ['REJECTED', 'ACT_OVERRULES_PERSON'], 'the person\u2019s own name is theirs');
+    const proposed = await world();
+    const pr = await act(proposed.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: proposed.B.id, name: 'جانب', nameSource: 'ANDEEL', subjects: [{ cuId: proposed.x[3].id }], basis: await basisOf(proposed.B.id) });
+    assert.equal(pr.outcome, 'APPLIED', JSON.stringify(pr));
+    assert.equal(await reasonOf(pr.established_thread_id), 'SPLIT_NAME_PROPOSED');
+    const refined = await rename(proposed, pr.established_thread_id);
+    assert.equal(refined.outcome, 'APPLIED', JSON.stringify(refined));
+    // NEGATIVE CONTROL: without the nameSource the person's split name is SPLIT_NAME (the default stays the person's).
+    const plain = await world();
+    const pl = await act(plain.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: plain.B.id, name: 'جانب', subjects: [{ cuId: plain.x[3].id }], basis: await basisOf(plain.B.id) });
+    assert.equal(await reasonOf(pl.established_thread_id), 'SPLIT_NAME');
+    for (const bad of [{ kind: 'RENAME', author: 'PERSON', threadId: plain.B.id, name: 'x', nameSource: 'PERSON', basis: await basisOf(plain.B.id) },
+                       { kind: 'SPLIT', author: 'STEWARDSHIP', fromThreadId: plain.B.id, name: 'x', nameSource: 'PERSON', subjects: [{ cuId: plain.x[2].id }], basis: await basisOf(plain.B.id), evidence: item([plain.x[2].id]) },
+                       { kind: 'SPLIT', author: 'PERSON', fromThreadId: plain.B.id, name: 'x', nameSource: 'SOMEONE', subjects: [{ cuId: plain.x[2].id }], basis: await basisOf(plain.B.id) }]) {
+      await owner();
+      await tq('SAVEPOINT n1');
+      await assert.rejects(act(plain.u, bad), (e) => e.code === '22023', JSON.stringify(bad.nameSource));
+      await tq('ROLLBACK TO SAVEPOINT n1');
+      await owner();
+    }
   });
 
   await scenario('X2 SPLIT for a person whose INTERPRETATION is ACTIVE (the marked writer; the marker restored) and HELD (refused by the fence, nothing written)', async () => {
