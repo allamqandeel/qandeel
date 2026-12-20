@@ -7,7 +7,7 @@ final wording needs the Product Owner's approval.
 - the person's corrections of their topics and the quiet notes (contract §2.5, WP3.2, lane B);
 - the World correction controls: split and move chosen from a topic's parts, and the stale answer (contract §7
   amendment 4, lane D);
-- natural separation (contract §7 amendment 4, lane B2): see the placeholder section below.
+- natural separation (contract §7 amendment 4, lane B2): the confirmation and clarification examples, rows 24–26.
 
 The words are shown only behind the server flag `ANDEEL_KNOWLEDGE_CORRECTIONS`, which is off by default (D-S3-5). No
 person sees a provisional word before this gate closes.

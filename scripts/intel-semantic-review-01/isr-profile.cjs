@@ -14,7 +14,7 @@
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 
-const TOTAL_CAP_USD = 30.0;
+const TOTAL_CAP_USD = 35.5; // PO 2026-12-20 Stage 3 D-S3-8 (was 30.00)
 const NOT_MEASURED_TOPIC_ONLY = 'NOT_MEASURED_TOPIC_ONLY';
 const PREFLIGHT_SCHEMA = 'ISR01_PREFLIGHT_V1';
 const LEGACY_JUDGE_ROLES = ['FOCUS_RESOLUTION', 'THREAD_ESTABLISHMENT', 'THREAD_CONTINUITY'];
@@ -155,7 +155,10 @@ function evaluatePreflight({ command, main, tinyCap, tinyCeiling, spend, repo, t
     { mode: 'simulated', failedTurns: 0 }, { summaryMode: summary.mode ?? null, stateMode: main?.spendState?.mode ?? null, replayed: summary.replayed ?? null, failedTurns: summary.failedTurns ?? null });
   // Stage 3: with --stewardship=active the run must say it ran with STEWARDSHIP ACTIVE and its worker switched on; without it,
   // it must not (same assertion id: the sixteen assertions are unchanged in number).
-  const stewardshipRan = summary.stewardship?.mode === 'ACTIVE' && summary.stewardship?.workerSwitch === 'on';
+  // The worker the APPLICATION composed must have been observed (isr-replay.ts), and its queue idle at the end: a switch alone
+  // proves nothing ran.
+  const stewardshipRan = summary.stewardship?.mode === 'ACTIVE' && summary.stewardship?.workerSwitch === 'on'
+    && summary.stewardship?.workerComposed === true && summary.stewardship?.endIdle === true;
   add('ARCHITECTURE_EXECUTED', summary.architecture === command.architecture && (main?.batchLog?.architecture ?? command.architecture) === command.architecture
     && (command.stewardship === 'ACTIVE' ? stewardshipRan : summary.stewardship === undefined),
     { architecture: command.architecture, ...(command.stewardship ? { stewardship: command.stewardship } : {}) },

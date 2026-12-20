@@ -137,11 +137,11 @@ test('the spend guard: armed with the stated cap and ceiling, and its REFUSAL is
   assert.deepEqual(failed(missing), ['GUARD_REFUSES_OVER_LANE_CAP', 'RUN_REFUSES_OVER_CASE_CEILING']);
 });
 
-test('the cumulative USD 30.00 cap, the paid states, the development set, the head, the tree and the template', () => {
+test('the cumulative USD 35.50 cap, the paid states, the development set, the head, the tree and the template', () => {
   const command = lib.normaliseBatchCommand(paidArgs());
-  const full = artefacts(command); full.spend.paidStates[1].settledUsd = 28.9; // 0.7 + 28.9 + 1.00 > 30
+  const full = artefacts(command); full.spend.paidStates[1].settledUsd = 34.4; // 0.7 + 34.4 + 1.00 > 35.50
   assert.deepEqual(failed(full), ['TOTAL_CAP_RESPECTED']);
-  const openLane = artefacts(command); openLane.spend.paidStates.push({ lane: true, closed: false, capUsd: 9, settledUsd: 0, own: false }); // an open lane counts at its cap
+  const openLane = artefacts(command); openLane.spend.paidStates.push({ lane: true, closed: false, capUsd: 34, settledUsd: 0, own: false }); // an open lane counts at its cap (USD 34 crosses the 35.50 cap)
   assert.deepEqual(failed(openLane), ['TOTAL_CAP_RESPECTED']);
   const closedOwn = artefacts(command); closedOwn.spend.paidStates.push({ lane: true, closed: true, capUsd: 1, settledUsd: 0.2, own: true });
   assert.deepEqual(failed(closedOwn), ['TOTAL_CAP_RESPECTED']);

@@ -5,13 +5,13 @@
 //        zero cost: the guard's refusal proof (open / tiny cap / concurrent reservation), on ISR-01's own state files
 //   node scripts/intel-semantic-review-01/isr-launch.mjs --simulated --case=<abs case.json> [--ceiling-usd=0.50]
 //        zero cost: no key; the local stand-in answers every request below the guard
-//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=30.00 --case=<abs case.json> --ceiling-usd=<x>
+//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=35.50 --case=<abs case.json> --ceiling-usd=<x>
 //        PAID, inside the Product Owner's USD 30.00 TOTAL hard cap (2026-12-15; USD 3.00 before, OD-6), cumulative across every paid run
 //
 // 1. The child's environment is built from an allow-list (OS basics, MODEL_PROVIDER=openai, the declared qualification mode
 //    as the mechanism the evaluation runs under, hybrid retrieval ON, operator `*_REASONING_EFFORT` overrides). --paid reads
 //    the per-user key FILE into the child's environment only (never printed, logged or written).
-// 2. --paid refuses unless --confirm-cap-usd=30.00 is given and the cumulative state has not reached the cap. The state lives
+// 2. --paid refuses unless --confirm-cap-usd=35.50 is given and the cumulative state has not reached the cap. The state lives
 //    OUTSIDE the repository and is never reset by this launcher.
 // 3. Each run gets a FRESH database cloned from the migrated template (isr-db.mjs) and its own output directory, outside the
 //    repository: E:\QANDEEL_REPORTS\INTEL-SEMANTIC-REVIEW-01\runs\<mode>\<stamp>-<case id>\.
@@ -40,8 +40,8 @@ import profileLib from './isr-profile.cjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-const CAP_USD = 30.0; // PO 2026-12-15, raised from 3.00 (cumulative; the guard's CAP_RAISES records the raise in the state)
-const PRIOR_CAPS = [3.0];
+const CAP_USD = 35.5; // PO 2026-12-20 (Stage 3, D-S3-8), raised from 30.00; 2026-12-15 from 3.00 (cumulative; the guard's CAP_RAISES records each raise in the state)
+const PRIOR_CAPS = [3.0, 30.0];
 const REPORTS = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
 const KEY_FILE = join(homedir(), '.qandeel', 'openai-api-key.txt');
 const log = (line) => console.log(`[isr-01 launch] ${line}`);
@@ -60,7 +60,7 @@ for (const [k, v] of Object.entries(read.args)) {
 const opt = (name) => (typeof read.args[name] === 'string' ? read.args[name] : undefined);
 const JUDGE = read.args.judge === true;
 const modes = ['guard-test', 'simulated', 'paid'].filter((m) => read.args[m] === true);
-if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x> --preflight=<abs record>');
+if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=35.50 --case=<abs> --ceiling-usd=<x> --preflight=<abs record>');
 const mode = modes[0];
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
@@ -120,7 +120,7 @@ if (!ceiling || !/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 &&
 const spendState = join(stateDir, mode, 'spend-state.json');
 // LANES (parallel paid runs). Each parallel lane has its OWN spend state (a guard state is written by one process only)
 // with a LOWER cap (CTKL_CAP_USD): the lane's share. The task's cap holds across every paid state: before a lane runs,
-// the settled amount of every OTHER paid state plus this lane's whole cap must stay within USD 30.00.
+// the settled amount of every OTHER paid state plus this lane's whole cap must stay within the hard cap (CAP_USD).
 const laneCap = opt('lane-cap-usd');
 const SPEND_ROOT = join(REPORTS, 'spend');
 const paidStates = () => {

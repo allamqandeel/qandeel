@@ -164,6 +164,29 @@ function persistCalls(): Json[] {
 }
 
 // ------------------------------------------------------------------------------------------------ the composition
+// ISR-01 Stage 3: what the application's OWN stewardship worker did. A run that finds no signal writes nothing to the
+// ledger, so without this record a replay could not tell "stewardship ran and had nothing to do" from "it never ran". The
+// harness attaches an observer to the worker that ConsolidationWorkerHost composed (the dependency the worker already
+// declares, `observe`) and records each run content-free: ids, outcome, counts and reason codes. Nothing is called from here:
+// the worker drains its own queue on its own timer; the harness only waits for it to be idle.
+const stewardshipRuns: Json[] = [];
+let stewardshipWorker: Json = null;
+const STEWARDSHIP_IDLE_CEILING_MS = 180_000;
+const stewardshipRecord = (r: Json): Json => ({ episodeId: r.episodeId ?? null, ran: r.ran, signals: r.signals ?? 0, asked: r.asked ?? 0,
+  acts: (r.acts ?? []).map((a: Json) => ({ kind: a.kind ?? null, outcome: a.outcome ?? null, reasonCode: a.reasonCode ?? null })), refused: r.refused ?? [],
+  at: new Date().toISOString() });
+/** Waits until the application's stewardship worker holds nothing queued and is not draining (bounded; recorded, never hidden). */
+async function stewardshipIdle(label: string): Promise<Json> {
+  if (stewardshipWorker === null) return null;
+  const t0 = Date.now();
+  const before = stewardshipRuns.length;
+  const busy = () => stewardshipWorker.queued > 0 || stewardshipWorker.draining !== null;
+  while (busy() && Date.now() - t0 < STEWARDSHIP_IDLE_CEILING_MS) await new Promise((r) => setTimeout(r, 500));
+  const idle = !busy();
+  if (!idle) log(`${label}: the stewardship worker was still busy after ${STEWARDSHIP_IDLE_CEILING_MS} ms`);
+  return { waitedMs: Date.now() - t0, idle, runs: stewardshipRuns.slice(before) };
+}
+
 async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json; captureComposed: boolean; interpretation: Json }> {
   installProviderTagger();
   if (guard.mode === 'simulated') {
@@ -200,6 +223,14 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
   const dispatcher: Json = app.get(PostResponseIntelligenceDispatcherService, { strict: false });
   const captureComposed = dispatcher.understanding !== undefined && dispatcher.understanding !== null;
   if (captureComposed !== (PROFILE !== 'topic-only')) throw new Error(`NOT RUN: the capture service is ${captureComposed ? '' : 'not '}composed under profile ${PROFILE}`);
+  if (STEWARDSHIP === 'active') {
+    const { ConsolidationWorkerHost } = await import('../../apps/api/src/live-analysis/consolidation-worker.host');
+    stewardshipWorker = (app.get(ConsolidationWorkerHost, { strict: false }) as Json)?.stewardship ?? null;
+    if (stewardshipWorker === null || typeof stewardshipWorker.enqueue !== 'function') throw new Error('NOT RUN: STEWARDSHIP is ACTIVE but the application composed no stewardship worker');
+    const deps: Json = stewardshipWorker.deps;
+    const prior = deps.observe;
+    deps.observe = (r: Json) => { stewardshipRuns.push(stewardshipRecord(r)); prior?.(r); };
+  }
   return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation: app.get(InterpretationRuntime, { strict: false }) };
 }
 
@@ -544,10 +575,16 @@ async function main(): Promise<void> {
       writeFileSync(join(OUT, 'turns.json'), JSON.stringify(turns, null, 1));
       persistCalls();
     }
-    if (silence !== null) { episodeCloses.push(await closeEpisodes(c, user, session.id, conversation.id, silence.silenceMs)); persistCalls(); }
+    if (silence !== null) {
+      const closed: Json = await closeEpisodes(c, user, session.id, conversation.id, silence.silenceMs);
+      const stewardship = await stewardshipIdle(`${conversation.id}/stewardship`);
+      episodeCloses.push(stewardship === null ? closed : { ...closed, stewardship });
+      persistCalls();
+    }
   }
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
+  const finalStewardship = await stewardshipIdle('end/stewardship');
   writeFileSync(join(OUT, 'replies.json'), JSON.stringify(replies, null, 1));
   const rows = persistCalls();
   const understood = await understanding(c.emu, user);
@@ -591,7 +628,11 @@ async function main(): Promise<void> {
   for (const b of guard!.run.blocked.slice(selfTestBlocked)) blocked[b] = (blocked[b] ?? 0) + 1;
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
     profile: STAMP.profile, acceptanceGrade: STAMP.acceptanceGrade, disabled: STAMP.disabled, limitations: STAMP.limitations,
-    ...(STEWARDSHIP === 'active' ? { stewardship: { mode: 'ACTIVE', workerSwitch: process.env.ISR_STEWARDSHIP_WORKER ?? 'off' } } : {}),
+    ...(STEWARDSHIP === 'active' ? { stewardship: { mode: 'ACTIVE', workerSwitch: process.env.ISR_STEWARDSHIP_WORKER ?? 'off',
+      workerComposed: stewardshipWorker !== null, observed: stewardshipRuns.length,
+      byOutcome: stewardshipRuns.reduce((m: Json, r: Json) => ({ ...m, [r.ran]: (m[r.ran] ?? 0) + 1 }), {}),
+      signals: stewardshipRuns.reduce((n: number, r: Json) => n + r.signals, 0), asked: stewardshipRuns.reduce((n: number, r: Json) => n + r.asked, 0),
+      acts: stewardshipRuns.flatMap((r: Json) => r.acts), endIdle: finalStewardship?.idle ?? null, runs: stewardshipRuns } } : {}),
     profileEnforcement: { captureComposed: c.captureComposed, violations },
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
