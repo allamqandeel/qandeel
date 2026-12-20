@@ -32,12 +32,12 @@ export function openAIReadingEmbedder(client: OpenAIEmbeddingsClient, configurat
       if (texts.length < 1 || texts.length > MAX_READING_EMBEDDING_BATCH || texts.some((text) => typeof text !== 'string' || text.trim().length === 0)) {
         throw new ReadingEmbeddingUnavailableError('An embedding batch is one to sixty-four non-empty texts.');
       }
+      const bounded = { timeout: options.timeoutMs, maxRetries: 0, ...(options.signal ? { signal: options.signal } : {}) } as const;
+      // ISR-01 (0284): a known purpose only, as one constant content-free header (never anything of the texts).
+      const purpose = options.purpose !== undefined && (EMBEDDING_PURPOSES as readonly string[]).includes(options.purpose) ? options.purpose : null;
       const response = await client.embeddings.create(
         { model: configuration.model, input: [...texts], dimensions: configuration.dimensions, encoding_format: 'float' },
-        { timeout: options.timeoutMs, maxRetries: 0, ...(options.signal ? { signal: options.signal } : {}),
-          // ISR-01 (0284): a known purpose only, as one constant content-free header (never anything of the texts).
-          ...(options.purpose !== undefined && (EMBEDDING_PURPOSES as readonly string[]).includes(options.purpose)
-            ? { headers: { [EMBEDDING_PURPOSE_HEADER]: options.purpose } } : {}) },
+        purpose === null ? bounded : { ...bounded, headers: { [EMBEDDING_PURPOSE_HEADER]: purpose } },
       );
       return readVectors(response, texts.length, configuration.dimensions);
     },
