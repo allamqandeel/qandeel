@@ -1987,6 +1987,12 @@ jobs:
       # consent command no longer discards every later act; every other writer fenced exactly as before; real concurrency.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship consent lineage (0283) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:stewardship-consent-lineage
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0284, finding F-2): stewardship's topic vectors - item kind TOPIC in the one
+      # knowledge index (thread_id = the topic), its fenced writer (mode, consent, epoch, the bar) and narrow read (a stale or a
+      # suppressed topic's vector never returned), once per digest, erased with the topic, a kept topic and the consent;
+      # service_role only, default-deny.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 topic vectors (0284) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:topic-vectors
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

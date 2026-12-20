@@ -880,6 +880,12 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // act writer (0281), never by a statement of its own; it creates, alters or drops no Thread / Home table, names no Home,
     // places nothing and establishes nothing.
     '0282_intel_semantic_review_01_person_corrections_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0284, stewardship's topic vectors, finding F-2, 2026-12-20; a
+    // declared re-anchor): 0284 READS the person's own Threads (the topics in force whose name and gist it embeds, as 0281's
+    // world read releases them) and its TOPIC rows of the knowledge index carry thread_id (0243's foreign key: the vector goes
+    // with its topic). It writes only cognition_private.knowledge_embeddings; it creates, alters or drops no Thread / Home
+    // table, names no Home, places nothing and establishes nothing.
+    '0284_intel_semantic_review_01_topic_vectors_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

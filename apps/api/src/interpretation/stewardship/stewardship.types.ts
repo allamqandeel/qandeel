@@ -12,6 +12,7 @@
 import type { FocusTopicRelationKind } from '../../conversational-focus/conversational-focus.types';
 import type { FocusResolutionProviderErrorCode } from '../../conversational-focus/focus-resolution-provider.types';
 import type { EvidenceOwner } from '../interpretation.types';
+import type { TopicVectorStats } from './stewardship-topic-vectors';
 
 export const STEWARDSHIP_SCHEMA_VERSION = 1 as const;
 /** The STEWARDSHIP role's own prompt identity (contract §4: "its own prompt version"). */
@@ -277,6 +278,8 @@ export interface StewardshipResult {
    * ACT an act was offered to the writer (code = its outcome); FAILED the run stopped on it.
    */
   readonly decisions?: readonly StewardshipSignalDecision[];
+  /** F-2 (0284): what the run's topic-vector step did (counts and codes only); absent when the worker has no topic vectors. */
+  readonly topicVectors?: TopicVectorStats;
 }
 
 export interface StewardshipSignalDecision {

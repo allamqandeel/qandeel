@@ -22,9 +22,11 @@ const READING_FORMATION_ROLES = ['HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_
 const CAPTURE_ROLES = ['PERSONAL_UNDERSTANDING_CAPTURE'];
 // ISR-01 Stage 3: the STEWARDSHIP role (lane A, behind the Model Router; its structured format is tagged STEWARDSHIP).
 const STEWARDSHIP_ROLE = 'STEWARDSHIP';
+// F-2 (0284): the stewardship topic vectors' embeddings, computed inside a stewardship run only (tagged by their purpose header).
+const STEWARDSHIP_TOPIC_EMBEDDING_ROLE = 'STEWARDSHIP_TOPIC_EMBEDDING';
 // Every role a replay can tag (isr-replay.ts: the structured format's name, LUNA_REPLY, the two embedding roles).
 const KNOWN_ROLES = ['CU_SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', ...LEGACY_JUDGE_ROLES, 'LUNA_REPLY', 'QUERY_EMBEDDING', 'INDEX_EMBEDDING',
-  ...CAPTURE_ROLES, ...READING_FORMATION_ROLES, STEWARDSHIP_ROLE];
+  ...CAPTURE_ROLES, ...READING_FORMATION_ROLES, STEWARDSHIP_ROLE, STEWARDSHIP_TOPIC_EMBEDDING_ROLE];
 
 const TOPIC_ONLY_DISABLED = Object.freeze([
   Object.freeze({
@@ -132,7 +134,7 @@ function expectedRoles(command) {
   // (the application's worker observed after the episodes closed). A command without stewardship forbids the role.
   const steward = command.stewardship === 'ACTIVE';
   const present = ['CU_SEGMENTATION', 'LUNA_REPLY', ...(active ? ['INTERPRETATION', 'CONSOLIDATION'] : []), ...(command.profile === 'integrated' ? CAPTURE_ROLES : [])];
-  const absent = [...(active ? LEGACY_JUDGE_ROLES : ['INTERPRETATION', 'CONSOLIDATION']), ...disabledRoles(command.profile), ...(steward ? [] : [STEWARDSHIP_ROLE])];
+  const absent = [...(active ? LEGACY_JUDGE_ROLES : ['INTERPRETATION', 'CONSOLIDATION']), ...disabledRoles(command.profile), ...(steward ? [] : [STEWARDSHIP_ROLE, STEWARDSHIP_TOPIC_EMBEDDING_ROLE])];
   return { present, absent };
 }
 const requestsByRole = (calls) => { const by = {}; for (const c of Array.isArray(calls) ? calls : []) { if (c.refusedByCeiling || c.n === null) continue; by[c.role] = (by[c.role] ?? 0) + 1; } return by; };
@@ -286,8 +288,10 @@ function evaluateToolPreflight({ command, main, tinyCap, spend, repo }) {
     'the source database digest is identical before and after; the copy is another database', { before: r.source?.digestBefore ?? null, after: r.source?.digestAfter ?? null });
   const byRole = s.byRole ?? {}; const fromCalls = requestsByRole(main?.calls);
   const roles = [...new Set([...Object.keys(byRole), ...Object.keys(fromCalls)])];
-  add('PROVIDER_ROLES', roles.every((x) => x === STEWARDSHIP_ROLE) && Number(byRole[STEWARDSHIP_ROLE]?.requests ?? 0) > 0 && Number(byRole[STEWARDSHIP_ROLE]?.requests ?? 0) === (fromCalls[STEWARDSHIP_ROLE] ?? 0),
-    { present: [STEWARDSHIP_ROLE], absent: 'every other role' }, { requests: Object.fromEntries(Object.entries(byRole).map(([k, v]) => [k, v.requests])) });
+  // F-2: the run's own topic-vector embeddings (STEWARDSHIP_TOPIC_EMBEDDING) are allowed, never required (none when every vector is current).
+  add('PROVIDER_ROLES', roles.every((x) => x === STEWARDSHIP_ROLE || x === STEWARDSHIP_TOPIC_EMBEDDING_ROLE) && Number(byRole[STEWARDSHIP_ROLE]?.requests ?? 0) > 0
+    && [STEWARDSHIP_ROLE, STEWARDSHIP_TOPIC_EMBEDDING_ROLE].every((x) => Number(byRole[x]?.requests ?? 0) === (fromCalls[x] ?? 0)),
+    { present: [STEWARDSHIP_ROLE], allowed: [STEWARDSHIP_TOPIC_EMBEDDING_ROLE], absent: 'every other role' }, { requests: Object.fromEntries(Object.entries(byRole).map(([k, v]) => [k, v.requests])) });
   const laneCap = command.laneCapUsd === null ? null : Number(command.laneCapUsd);
   add('GUARD_ARMED', main?.spendState?.schema === 'ISR01_SPEND_STATE_V1' && laneCap !== null && main.spendState.capUsd === laneCap && s.guard?.capUsd === laneCap
     && s.guard?.ceilingUsd === Number(command.ceilingUsd) && s.guard?.selfTestAllBlocked === true,
@@ -365,6 +369,6 @@ const SCHEMA_FINGERPRINT_SQL = `SELECT md5(string_agg(x, '|' ORDER BY x)) AS fin
     FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_') s`;
 
-module.exports = { STEWARDSHIP_ROLE, TOOL_PROFILES, normaliseWDryrunCommand, evaluateToolPreflight, TOTAL_CAP_USD, NOT_MEASURED_TOPIC_ONLY, PREFLIGHT_SCHEMA, PROFILES, profileNames, stampOf, profileOfSummary, disabledRoles, KNOWN_ROLES, LEGACY_JUDGE_ROLES,
+module.exports = { STEWARDSHIP_ROLE, STEWARDSHIP_TOPIC_EMBEDDING_ROLE, TOOL_PROFILES, normaliseWDryrunCommand, evaluateToolPreflight, TOTAL_CAP_USD, NOT_MEASURED_TOPIC_ONLY, PREFLIGHT_SCHEMA, PROFILES, profileNames, stampOf, profileOfSummary, disabledRoles, KNOWN_ROLES, LEGACY_JUDGE_ROLES,
   readOptions, normaliseBatchCommand, normaliseJudgeCommand, commandHash, isHoldoutPath, preflightRecordPath, expectedModes, expectedRoles, requestsByRole,
   evaluatePreflight, admitPaid, admitPaidLaunch, SCHEMA_FINGERPRINT_SQL };

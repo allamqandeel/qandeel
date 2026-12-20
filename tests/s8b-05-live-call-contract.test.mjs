@@ -285,9 +285,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (2026-12-19; declared): 0279 and 0280 follow 0278 (90 -> 92).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (2026-12-20; declared): 0281 (the act writer) and 0282 (the person's
   // corrections) follow 0280 (92 -> 94).
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0283, PO finding F-1, 2026-12-20; declared): 0283 (STEWARDSHIP's
-  // consent lineage) follows 0282 (94 -> 95).
-  assert.deepEqual(migrations.slice(-95), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (PO findings F-1 / F-2, 2026-12-20; declared): 0283 (STEWARDSHIP's
+  // consent lineage) and 0284 (stewardship's topic vectors) follow 0282 (94 -> 96).
+  assert.deepEqual(migrations.slice(-96), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -340,8 +340,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       // and 0282 (the person's corrections) follows 0281.
       '0281_intel_semantic_review_01_stewardship_acts_v1.sql', '0282_intel_semantic_review_01_person_corrections_v1.sql',
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (2026-12-20; declared): exactly 0283 (STEWARDSHIP's consent
-      // lineage, PO finding F-1) follows 0282.
-      '0283_intel_semantic_review_01_stewardship_consent_lineage_v1.sql'],
+      // lineage, PO finding F-1) and 0284 (the topic vectors, PO finding F-2) follow 0282.
+      '0283_intel_semantic_review_01_stewardship_consent_lineage_v1.sql',
+      '0284_intel_semantic_review_01_topic_vectors_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

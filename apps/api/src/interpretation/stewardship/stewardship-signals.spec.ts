@@ -1,12 +1,12 @@
 import {
-  comparisonTerms, cosine, jaccard, likelyDuplicates, misattributedUnits, nameDrift, stewardshipSignals, thinTopics, twoMatters, unitClusters, unnamedTopics,
+  comparisonTerms, cosine, duplicatePairEvidence, jaccard, likelyDuplicates, longitudinalContinuity, STEWARDSHIP_SIGNAL_POLICY, misattributedUnits, nameDrift, stewardshipSignals, thinTopics, twoMatters, unitClusters, unnamedTopics,
 } from './stewardship-signals';
 import { buildStewardshipRequest, STEWARDSHIP_INSTRUCTIONS } from './brain-stewardship.provider';
 import { readStewardshipWorld } from './stewardship.repository';
 import { overrulesPerson } from './stewardship-stability';
 import { validateStewardship } from './stewardship-validator';
 import { KINDS_FOR_SIGNAL, REASON_FOR_SIGNAL } from './stewardship.types';
-import { NOW, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { NOW, SESSION_A, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
 
 // Every sentence is synthetic.
 
@@ -51,6 +51,88 @@ describe('LIKELY_DUPLICATE', () => {
     const b2 = topic(T(2), 'relocation plan', null, [unit(U(2), 'y')], { embedding: [1, 0.12, 0] });
     expect(likelyDuplicates(world([a2, b2]))).toHaveLength(1);
     expect(likelyDuplicates(world([{ ...a2, embedding: null }, b2]))).toEqual([]);
+  });
+
+  describe('candidate rule (F-2: (a) meaning alone, (b) meaning + support, (c) words + evidence)', () => {
+    const P = STEWARDSHIP_SIGNAL_POLICY;
+    /** A unit vector whose cosine to [1, 0] is exactly c. */
+    const at = (c: number): number[] => [c, Math.sqrt(1 - c * c)];
+    const DAY = 24 * 60 * 60 * 1000;
+    const iso = (ms: number): string => new Date(Date.parse(NOW) - ms).toISOString();
+    // Unlike names, different conversations far apart in position, no shared item: no support and no lexical nearness.
+    const far = (n: number, c: number | null, over: Parameters<typeof unit>[2] = {}) =>
+      topic(T(n), n === 1 ? 'moving abroad' : 'relocation plan', null, [unit(U(n), 'z', { sessionId: n === 1 ? SESSION_A : SESSION_B, ordinal: n * 9_000, ...over })],
+        { embedding: n === 1 ? [1, 0] : c === null ? null : at(c) });
+
+    it('the provisional thresholds are the Product Owner\'s placeholders (cosineStrong 0.80, cosineSupported 0.65, seven days)', () => {
+      expect(P.cosineStrong).toBe(0.8);
+      expect(P.cosineSupported).toBe(0.65);
+      expect(P.longitudinalGapMs).toBe(7 * DAY);
+      expect(P.cosineSupported).toBeLessThan(P.cosineStrong);
+    });
+
+    it('(a) cosine >= cosineStrong nominates the pair on meaning alone, with no evidence in common', () => {
+      const w = world([far(1, null), far(2, 0.81)]);
+      expect(duplicatePairEvidence(w, w.topics[0], w.topics[1]).rule).toBe('a');
+      expect(likelyDuplicates(w)).toHaveLength(1);
+      const below = world([far(1, null), far(2, 0.79)]);
+      expect(duplicatePairEvidence(below, below.topics[0], below.topics[1])).toMatchObject({ rule: null, sharedOrAdjacent: false, longitudinal: false });
+    });
+
+    it('(b) cosine >= cosineSupported with shared / adjacent evidence', () => {
+      const near = topic(T(2), 'relocation plan', null, [unit(U(2), 'y')], { embedding: at(0.7) });
+      const a1 = topic(T(1), 'moving abroad', null, [unit(U(1), 'x')], { embedding: [1, 0] });
+      const w = world([a1, near]);
+      expect(duplicatePairEvidence(w, a1, near)).toMatchObject({ rule: 'b', sharedOrAdjacent: true });
+      const weak = { ...near, embedding: at(0.6) };
+      expect(duplicatePairEvidence(world([a1, weak]), a1, weak).rule).toBeNull();
+    });
+
+    it('(b) cosine >= cosineSupported with longitudinal continuity: the person\'s units in different conversations >= 7 days apart', () => {
+      const a1 = far(1, null, { committedAt: iso(10 * DAY) });
+      const b1 = far(2, 0.7, { committedAt: iso(1 * DAY) });
+      expect(longitudinalContinuity(a1, b1)).toBe(true);
+      expect(duplicatePairEvidence(world([a1, b1]), a1, b1)).toMatchObject({ rule: 'b', longitudinal: true, sharedOrAdjacent: false });
+      // Six days apart is not a return to the subject; the same conversation never is; an assistant unit never is.
+      const b6 = far(2, 0.7, { committedAt: iso(4 * DAY) });
+      expect(duplicatePairEvidence(world([a1, b6]), a1, b6).rule).toBeNull();
+      const sameSession = far(2, 0.7, { committedAt: iso(1 * DAY), sessionId: SESSION_A });
+      expect(longitudinalContinuity(a1, sameSession)).toBe(false);
+      const assistant = far(2, 0.7, { committedAt: iso(1 * DAY), speaker: 'ASSISTANT' });
+      expect(longitudinalContinuity(a1, assistant)).toBe(false);
+    });
+
+    it('(c) the lexical rule is unchanged and needs no vector; a missing vector is never a candidate by meaning', () => {
+      const a1 = topic(T(1), 'German course', 'learning German for the move', [unit(U(1), 'I started the German course')]);
+      const b1 = topic(T(2), 'German courses', 'learning German', [unit(U(2), 'the German class was hard today')]);
+      expect(duplicatePairEvidence(world([a1, b1]), a1, b1)).toMatchObject({ rule: 'c', cosine: null });
+      const w = world([far(1, null), { ...far(2, 0.99), embedding: null }]);
+      expect(likelyDuplicates(w)).toEqual([]);
+    });
+
+    it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED'] as const)('a pair related %s is never a candidate, however near', (relation) => {
+      const w = world([far(1, null), far(2, 0.99)], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation, author: 'CONSOLIDATION' }] });
+      expect(duplicatePairEvidence(w, w.topics[0], w.topics[1])).toMatchObject({ rule: null, keptDistinct: true });
+      expect(likelyDuplicates(w)).toEqual([]);
+    });
+
+    it.each(['SPLIT', 'REINSTATE'] as const)('a pair the person kept apart (their own %s naming both) is never a candidate', (kind) => {
+      const act = { actId: 'act-1', author: 'PERSON' as const, kind, committedAt: NOW, threadIds: [T(1), T(2)], cuIds: [] };
+      const w = world([far(1, null), far(2, 0.99)], { acts: [act] });
+      expect(likelyDuplicates(w)).toEqual([]);
+      // The same act by stewardship keeps nothing apart (the stability rule governs its reversal).
+      expect(likelyDuplicates(world([far(1, null), far(2, 0.99)], { acts: [{ ...act, author: 'STEWARDSHIP' as const }] }))).toHaveLength(1);
+    });
+
+    it('candidates are ordered by cosine, nearest first; a pair without one comes last', () => {
+      const base = topic(T(1), 'moving abroad', null, [unit(U(1), 'x', { sessionId: SESSION_B, ordinal: 1 })], { embedding: [1, 0] });
+      const t2 = topic(T(2), 'relocation plan', null, [unit(U(2), 'y', { sessionId: SESSION_A, ordinal: 10_000 })], { embedding: at(0.82) });
+      const t3 = topic(T(3), 'new country', null, [unit(U(3), 'w', { sessionId: SESSION_A, ordinal: 20_000 })], { embedding: at(0.95) });
+      const g1 = topic(T(4), 'German course', 'learning German for the move', [unit(U(4), 'I started the German course', { sessionId: SESSION_A, ordinal: 30_000 })]);
+      const g2 = topic(T(5), 'German courses', 'learning German', [unit(U(5), 'the German class', { sessionId: SESSION_A, ordinal: 30_001 })]);
+      const signals = likelyDuplicates(world([g2, t2, base, g1, t3]));
+      expect(signals.map((signal) => signal.threadIds)).toEqual([[T(2), T(3)], [T(1), T(3)], [T(1), T(2)], [T(4), T(5)]]); // 0.958, 0.95, 0.82, none
+    });
   });
 
   it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED'] as const)('a pair related %s stays distinct: no signal', (relation) => {

@@ -10,7 +10,9 @@
 
 import { FOCUS_TOPIC_RELATIONS } from '../../conversational-focus/conversational-focus.types';
 import { EVIDENCE_OWNERS, type EvidenceOwner } from '../interpretation.types';
+import type { ReadingEmbeddingConfiguration } from '../../model-router/embeddings/reading-embedder';
 import type { StewardshipActJson } from './stewardship-act-binding';
+import type { TopicVectorRow, TopicVectorState, TopicVectorStore } from './stewardship-topic-vectors';
 import {
   STEWARDSHIP_ACT_KINDS,
   type RevisionAuthor,
@@ -57,7 +59,7 @@ const instantOf = (value: unknown): string | null => { const at = text(value); r
 const member = <T extends string>(vocabulary: readonly T[], value: unknown): value is T => typeof value === 'string' && (vocabulary as readonly string[]).includes(value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-export class StewardshipRepository implements StewardshipStore {
+export class StewardshipRepository implements StewardshipStore, TopicVectorStore {
   constructor(private readonly serviceApi: StewardshipRpc) {}
 
   /** The world of one run, as the database released it; null when it released nothing (mode, consent) or is unreadable. */
@@ -68,6 +70,26 @@ export class StewardshipRepository implements StewardshipStore {
     return readStewardshipWorld(world);
   }
 
+  /** 0284's read: the current, non-stale TOPIC vector of each of the world's topics in force; null when unreadable. */
+  async readTopicVectors(userId: string, threadIds: readonly string[], configuration: ReadingEmbeddingConfiguration): Promise<TopicVectorRow[] | null> {
+    const rows = await this.serviceApi.rpc<unknown>('server_read_stewardship_topic_vectors_v1', {
+      p_user_id: userId, p_thread_ids: [...threadIds], p_embedding_model: configuration.model, p_dimensions: configuration.dimensions,
+    });
+    return readTopicVectorRows(rows, configuration.dimensions);
+  }
+
+  /** 0284's fenced writer: one topic's vector (null: reuse a stored vector of the digest). Its outcome code, or UNREADABLE. */
+  async recordTopicVector(userId: string, epoch: number, threadId: string, configuration: ReadingEmbeddingConfiguration, contentSha256: string,
+    embedding: readonly number[] | null): Promise<string> {
+    const rows = await this.serviceApi.rpc<unknown>('server_record_stewardship_topic_vector_v1', {
+      p_user_id: userId, p_epoch: epoch, p_thread_id: threadId, p_embedding_model: configuration.model, p_dimensions: configuration.dimensions,
+      p_content_sha256: contentSha256, p_embedding: embedding === null ? null : [...embedding],
+    });
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    const outcome = isRecord(row) ? text(row.outcome) : null;
+    return outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE';
+  }
+
   async recordAct(userId: string, act: StewardshipActJson): Promise<ActWriteAnswer> {
     const rows = await this.serviceApi.rpc<unknown>('server_record_understanding_act_v1', { p_user_id: userId, p_act: act });
     const row = Array.isArray(rows) ? rows[0] : rows;
@@ -75,6 +97,27 @@ export class StewardshipRepository implements StewardshipStore {
     const reason = isRecord(row) ? text(row.reason_code) : null;
     return { outcome: outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE', reasonCode: reason !== null && CODE.test(reason) ? reason : null };
   }
+}
+
+const SHA256 = /^[0-9a-f]{64}$/u;
+const VECTOR_STATES: readonly TopicVectorState[] = ['CURRENT', 'STALE', 'MISSING'];
+
+/**
+ * Defensive reader of 0284's rows: a row that is not well formed is dropped (its topic simply has no vector); a vector is
+ * kept only on a CURRENT row, of exactly the configured length, finite. An answer that is no list is null (unreadable).
+ */
+export function readTopicVectorRows(value: unknown, dimensions: number): TopicVectorRow[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((row): TopicVectorRow[] => {
+    if (!isRecord(row)) return [];
+    const threadId = text(row.thread_id);
+    const rawSha = row.content_sha256;
+    const sha = rawSha === null || rawSha === undefined ? null : text(rawSha);
+    if (threadId === null || (rawSha !== null && rawSha !== undefined && (sha === null || !SHA256.test(sha))) || !member(VECTOR_STATES, row.vector_state)) return [];
+    const vector = Array.isArray(row.embedding) && row.embedding.length === dimensions && row.embedding.every((x) => typeof x === 'number' && Number.isFinite(x))
+      ? (row.embedding as number[]) : null;
+    return [{ threadId, contentSha256: sha, state: row.vector_state, embedding: row.vector_state === 'CURRENT' ? vector : null, vectorKnown: row.vector_known === true }];
+  });
 }
 
 /** Defensive reader of read 1's jsonb. Anything malformed is dropped (a unit, a topic); a malformed envelope is null. */
