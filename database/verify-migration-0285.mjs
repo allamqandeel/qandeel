@@ -20,9 +20,12 @@
 //                       0284's TOPIC TEXT FORMAT 1 (the topic vector read's digest is of the name alone); the name present
 //   B6  ACTS            an act's cuIds without a unit of a suppressed strand, its threadIds without a topic founded in a
 //                       suppressed conversation; the act and its live topic present
+//   B7  PAUSE           (DEC-08) a unit told while analysis was paused absent (id and text); a permitted one present
+//   B8  WITHDRAW        (0283's lineage rule, PO finding F-1) a unit told before a withdrawal absent after the re-grant;
+//                       a unit told after the re-grant present
 //   F1  THE ACT FENCE (regression): a STEWARDSHIP act citing a suppressed unit is still DISCARDED_SUPPRESSED, nothing written
-//   NC  NEGATIVE CONTROL: with 0285's predicates removed from the live world read (inside a rolled-back transaction) B1, B2,
-//       B4, B5 and B6 leak again - the rows above fail without the fix
+//   NC  NEGATIVE CONTROL: with 0285's predicates removed from the live world read and the helper (inside a rolled-back
+//       transaction) B1, B2 and B4 - B8 leak again - the rows above fail without the fix
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -156,6 +159,10 @@ async function episodeOf(u) {
   await q(EPISODE_SQL, [unit.turn, u, s]);
   return { id: unit.turn, s };
 }
+const pause = async (u) => (await server('SELECT * FROM public.server_pause_cognitive_analysis_v1($1, $2)', [u, randomUUID()]))[0].outcome;
+const resume = async (u) => (await server('SELECT * FROM public.server_resume_cognitive_analysis_v1($1, $2)', [u, randomUUID()]))[0].outcome;
+const withdraw = async (u) => (await server('SELECT * FROM public.server_withdraw_cognitive_consent_v1($1, $2)', [u, randomUUID()]))[0].outcome;
+const grant = async (u) => (await server('SELECT * FROM public.server_grant_cognitive_consent_v1($1, $2, $3)', [u, randomUUID(), TEXT_VERSION]))[0].outcome;
 const suppress = async (u, kind, ids) => (await server('SELECT * FROM public.server_suppress_cognitive_subjects_v1($1, $2, $3, $4)', [u, randomUUID(), kind, ids]))[0].outcome;
 const readWorld = async (u, ep) => (await server(`SELECT ${WORLD.replace(/\(.*/u, '')}($1, $2, $3) AS w`, [u, ep.s, ep.id]))[0].w;
 const head = async (t) => (await one('SELECT cognition_private.revision_head_v1($1) h', [t])).h;
@@ -240,6 +247,27 @@ const LEAK_ROWS = {
     const after = topicOf(await readWorld(w.u, ep), w.A.id);
     assert.deepEqual([after.name, after.gist, await text(), await digest()], ['اسم أ', null, 'اسم أ', sha('اسم أ')],
       'a gist resting on a suppressed strand’s unit: absent from the world and from TOPIC TEXT FORMAT 1; the name released');
+  },
+  async B7(w, ep) {
+    await pause(w.u);
+    const [during] = await units(w.u, w.s, 1);
+    await resume(w.u);
+    await unitResult(w.u, during, 'ATTEND_EXISTING', w.A.focus, w.A.id);
+    assert.equal((await one('SELECT analysis_permitted p FROM cognition_private.evidence_epochs WHERE evidence_id = $1', [during.turn])).p, false, 'told during the pause');
+    const after = await readWorld(w.u, ep);
+    assert.deepEqual(released(after, during), [false, false], 'a unit told while analysis was paused: neither its id nor its text');
+    assert.deepEqual(released(after, w.x[0]), [true, true], 'a unit told while permitted is released');
+  },
+  async B8(w) {
+    assert.deepEqual(released(await readWorld(w.u, await episodeOf(w.u)), w.x[0]), [true, true], 'before: released');
+    assert.equal(await withdraw(w.u), 'WITHDRAWN');
+    assert.equal(await grant(w.u), 'GRANTED');
+    const [later] = await units(w.u, w.s, 1);
+    await unitResult(w.u, later, 'ATTEND_EXISTING', w.A.focus, w.A.id);
+    const after = await readWorld(w.u, await episodeOf(w.u));
+    assert.ok(after, 'the world is read again after the re-grant');
+    assert.deepEqual(released(after, w.x[0]), [false, false], 'a unit told before a withdrawal: neither its id nor its text, a re-grant notwithstanding');
+    assert.deepEqual(released(after, later), [true, true], 'a unit told after the re-grant is released');
   },
   async B6(w, ep) {
     const s2 = await newSession(w.u);
@@ -330,6 +358,13 @@ async function main() {
     const w = await world(); await LEAK_ROWS.B6(w, await episodeOf(w.u));
   }));
 
+  await report.section('B7 PAUSE (DEC-08): a unit told while analysis was paused is absent (id and text); a unit told while permitted present', () => rolledBack(async () => {
+    const w = await world(); await LEAK_ROWS.B7(w, await episodeOf(w.u));
+  }));
+  await report.section('B8 WITHDRAW (0283’s lineage rule): a unit told before a withdrawal is absent after the re-grant; a unit told after it present', () => rolledBack(async () => {
+    const w = await world(); await LEAK_ROWS.B8(w);
+  }));
+
   await report.section('F1 the act fence (regression): a STEWARDSHIP act citing a suppressed unit is DISCARDED_SUPPRESSED, nothing written', () => rolledBack(async () => {
     const w = await world();
     assert.equal(await suppress(w.u, 'UNIT', [w.x[1].id]), 'SUPPRESSED');
@@ -342,7 +377,7 @@ async function main() {
     assert.equal(await count(), before, 'nothing of the act written');
   }));
 
-  await report.section('NC negative control: without 0285’s predicates (live world read and helper, rolled back) B1, B2, B4, B5 and B6 leak again', () => rolledBack(async () => {
+  await report.section('NC negative control: without 0285’s predicates (live world read and helper, rolled back) B1, B2, B4 - B8 leak again', () => rolledBack(async () => {
     const strip = (def) => def.replace(/\n\s*AND NOT EXISTS \(SELECT 1 FROM withheld_\w+ \w+ WHERE \w+\.id = [\w.]+\) \/\* ISR-01 \(0285\): [^*]*\*\//gu, '');
     for (const fn of [WORLD, TEXTS]) {
       const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;

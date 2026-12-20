@@ -15,11 +15,16 @@
 --     (0253's revision_readable_v1 already removes every revision naming a barred THREAD / UNIT / SESSION / focus);
 --   * the topic's gist when its evidence statement rests on a unit of a barred strand (0270's
 --     evidence_statement_readable_v1 already refuses a barred UNIT / SESSION / THREAD and a paused-period unit).
+-- The same audit found the units' consent lineage unread: a unit told while analysis was not permitted (a pause, before a
+-- grant; DEC-08) and a unit told before a withdrawal (a re-grant notwithstanding) were released, while 0283's lineage fence
+-- refuses to let a STEWARDSHIP act cite either (PO finding F-1) and 0271's unit read for a judge withholds the first.
 -- A write citing such a unit was still refused by the write fences; but the text must never leave.
 --
 -- THE RULE (one definition, inserted verbatim into both readers that release topic or unit text to STEWARDSHIP):
 --   withheld_unit   barred itself (UNIT), by its conversation (SESSION), or by its strand (EMERGING_FOCUS: the
---                   emerging_focus_id of its unit result);
+--                   emerging_focus_id of its unit result); or not in STEWARDSHIP's lineage: told while analysis was not
+--                   permitted (its turn's stamp, 0236) or at an epoch a WITHDRAW followed (0283's rule; unstamped = the
+--                   permitted epoch-1 era);
 --   withheld_topic  barred itself (THREAD) or founded in a barred conversation (SESSION) - exactly the topics 0281 already
 --                   left out of the world, so the topic list itself is unchanged;
 --   withheld_item   an evidence item of the person about a barred subject of any kind or a withheld topic, of a barred
@@ -44,7 +49,7 @@
 --                  topic's ledger (an id for the writer's optimistic basis, no subject's id or text; unchanged);
 --                  revisedAt / revisingEpisodeOpen / personNamed / personReinstated: readable revisions only (unchanged);
 --                  personEvidenceItems: withheld items no longer counted (0285)*; embedding: NULL.
---   units          withheld_unit (0285: UNIT*, EMERGING_FOCUS*; SESSION 0281*); the window of 40 is taken over the released
+--   units          withheld_unit (0285: UNIT*, EMERGING_FOCUS*, paused*, before a withdrawal*; SESSION 0281*); the window of 40 is taken over the released
 --                  units; hearingDoubtful (the unit's own); attribution: revision_in_view_v1 (readable) (unchanged);
 --                  evidence: withheld items absent (0285)*.
 --   relations      both ends among the released topics; the ledger's relations readable (unchanged)*.
@@ -85,7 +90,14 @@ LANGUAGE sql IMMUTABLE AS $$
     SELECT w.id FROM bar w WHERE w.kind = 'UNIT'
     UNION SELECT wu.id FROM public.conversation_units wu JOIN bar w ON w.kind = 'SESSION' AND w.id = wu.session_id WHERE wu.user_id = p_user_id
     UNION SELECT wr.cu_id FROM public.conversation_thread_semantic_unit_results wr JOIN bar w ON w.kind = 'EMERGING_FOCUS' AND w.id = wr.emerging_focus_id
-           WHERE wr.user_id = p_user_id),
+           WHERE wr.user_id = p_user_id
+    -- told while analysis was not permitted (DEC-08: a pause, before a grant), or before a withdrawal (0283's lineage rule,
+    -- PO finding F-1: a re-grant notwithstanding); unstamped = the permitted epoch-1 era.
+    UNION SELECT wu.id FROM public.conversation_units wu LEFT JOIN cognition_private.evidence_epochs we ON we.evidence_id = wu.source_turn_id
+           WHERE wu.user_id = p_user_id
+             AND (NOT coalesce(we.analysis_permitted, true)
+                  OR coalesce(we.epoch, 1) < (SELECT max(wc.epoch_after) FROM cognition_private.consent_events wc
+                                               WHERE wc.user_id = p_user_id AND wc.act = 'WITHDRAW'))),
   withheld_topic AS MATERIALIZED (
     SELECT w.id FROM bar w WHERE w.kind = 'THREAD'
     UNION SELECT wt.id FROM public.conversation_threads wt JOIN bar w ON w.kind = 'SESSION' AND w.id = wt.established_session_id WHERE wt.user_id = p_user_id),
