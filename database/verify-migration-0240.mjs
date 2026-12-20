@@ -224,9 +224,25 @@ async function catalogue(report) {
     // any other table reaches them.
     const readers = (await rows(`SELECT n.nspname || '.' || p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                               WHERE p.prosrc LIKE '%conversation_episodes%' ORDER BY 1`)).map((r) => r.f);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281 / 0283, 2026-12-20; a declared re-anchor, lane G; previous
+    // pin: the four of 0240 / 0237 only). The Stage 3 STEWARDSHIP path is the episodes' consumer the contract §4 names - a
+    // stewardship run is triggered by an ENDED episode and acts for it - and is off the hot path and never a gate of the
+    // conversation: 0281's world read (the triggering episode must be the person's and ended; revisingEpisodeOpen through
+    // 0281's cognition_private.stewardship_episode_open_v1), 0281's server_stewardship_episodes_v1 (the ended episodes a
+    // scan recovers, ids and times only), and - since 0283 (PO finding F-1) - the act writer (0281's, as 0283 edits it) and
+    // 0283's lineage fence: a STEWARDSHIP act names its triggering episode, which must be the person's, and its last turn is
+    // the act's in-flight source. Each answers
+    // nothing or NOT_ACTIVE unless STEWARDSHIP is SHADOW / ACTIVE (the act writer reads the episode for STEWARDSHIP acts
+    // only), and none forms, names, ends or splits a topic from an episode boundary. Nothing else was added.
     assert.deepEqual(readers, [
-      'cognition_private.erasure_remaining_v1', 'cognition_private.erasure_step_v1', 'cognition_private.materialise_episodes_v1',
+      'cognition_private.erasure_remaining_v1', 'cognition_private.erasure_step_v1',
+      'cognition_private.historical_lineage_fence_v1', // 0283
+      'cognition_private.materialise_episodes_v1',
+      'cognition_private.stewardship_episode_open_v1', // 0281
       'public.server_read_conversation_episodes_v1',
+      'public.server_read_stewardship_world_v1', // 0281
+      'public.server_record_understanding_act_v1', // 0283's edit of 0281's act writer (the act's episode, F-1)
+      'public.server_stewardship_episodes_v1', // 0281
     ], 'nothing else reads or waits on an episode');
     const foreign = await rows(`SELECT t.tgrelid::regclass::text r, p.oid::regprocedure::text f FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
                                  WHERE NOT t.tgisinternal AND t.tgrelid <> ALL ($1::regclass[]) AND (p.prosrc ~ 'conversation_episodes|episode_policy|derive_episodes_v1|materialise_episodes_v1')`, [TABLES]);

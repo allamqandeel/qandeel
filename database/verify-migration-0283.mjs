@@ -542,10 +542,16 @@ async function scenarios(report) {
     await notRevived(w, 'UNIT', w.x[3].id, 'N12h');
     see('N12h (REINSTATE of a merge whose member was then suppressed)', `${back.outcome}; the member stays barred, no revision or reference names it`);
     // i. MOVE a suppressed focus (strand).
+    //    RE-ANCHORED by ISR-01 Stage 3 lane G (0285, declared): 0285 makes the lineage fence bar a cited unit whose strand is
+    //    barred, and x0 is A's founding unit, of the strand A.focus itself - so citing x0 here would now be refused one step
+    //    earlier, by the evidence fence (DISCARDED_SUPPRESSED / ACT_EVIDENCE_REFUSED), and 0242's revision fence on the focus
+    //    would go unexercised. The evidence now rests on x4 (same conversation, of no strand), so this row still proves the
+    //    REVISION fence refuses the MOVE of a suppressed focus, with the same answer S and nothing written. The evidence-side
+    //    refusal is proven by verify-migration-0285.mjs F2 / NC-F2.
     w = await world();
     await suppress(w.u, 'EMERGING_FOCUS', [w.A.focus]);
     await refused(w, 'N12i (MOVE of a suppressed focus)', 'EMERGING_FOCUS', w.A.focus, async () => st(w, { kind: 'MOVE', toThreadId: w.B.id,
-      subjects: [{ focusId: w.A.focus }], basis: await basis(w.B.id), evidence: ev(w.A.id, w.x[0], { kind: 'UNIT_ATTRIBUTION' }) }));
+      subjects: [{ focusId: w.A.focus }], basis: await basis(w.B.id), evidence: ev(w.A.id, w.x[4], { kind: 'UNIT_ATTRIBUTION' }) }));
   }));
 
   await report.section('NC NEGATIVE CONTROL OF THE FIX: with 0283’s routing reverted, P2 - P4 are DISCARDED_CONSENT_CHANGED again (P1 APPLIED either way)', () => rolledBack(async () => {

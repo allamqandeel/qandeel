@@ -1993,6 +1993,13 @@ jobs:
       # service_role only, default-deny.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 topic vectors (0284) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:topic-vectors
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, lane G): the stewardship world read withholds every barred subject - a
+      # suppressed unit, the units of a suppressed strand or conversation (id and text), evidence items about a barred subject
+      # or resting on a withheld unit (listed and counted), a gist resting on one (in the world and TOPIC TEXT FORMAT 1), and
+      # withheld topics and units named by the acts; the act fence and the grants unchanged; the predicates removed as the
+      # negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship world bar (0285) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-world-bar
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
