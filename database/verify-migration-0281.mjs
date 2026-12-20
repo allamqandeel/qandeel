@@ -24,6 +24,12 @@
 //   P2  PO proof A (indirect precedence): an autonomous merge, retirement, split or detachment whose bulk member moves would
 //       carry a unit or strand the person placed is refused whole with nothing written; a reinstatement keeps the person's
 //       later corrections
+//   C1..C4  PO proof B, on separate connections with COMMITTED fixtures (each person erased by the governed account
+//       erasure afterwards): C1 the per-episode act bound under a burst of concurrent stewardship acts and in a held race
+//       (the second waits, then is refused); C2 one act executed at once on several connections answers APPLIED once,
+//       with one set of revisions; C3 two acts on one basis at once: one applies, the other is refused stale, nothing of it
+//       remains; C4 mixed acts over overlapping topics, repeated: no deadlock or lock timeout, every revision belongs to one
+//       applied act, every unit's topic is in force
 //   N1  amendment 4: a split name the person gave is theirs (stewardship cannot rename it); a name ANDEEL proposed and the
 //       person confirmed stays refinable; nameSource only on a SPLIT, and only ANDEEL's for an act not by the person
 //   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
@@ -31,6 +37,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
+import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 
@@ -603,6 +610,220 @@ async function scenarios(report) {
   });
 }
 
+// ---------------------------------------------------------------------------------------------- PO proof B (C1 - C4)
+const committedUsers = [];
+let textCommitted = false;
+const clients = [];
+const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+async function connections(n) {
+  while (clients.length < n) {
+    const c = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await c.connect();
+    await c.query("SET lock_timeout = '20s'"); await c.query("SET statement_timeout = '120s'");
+    await c.query('SET ROLE service_role');
+    clients.push(c);
+  }
+  return clients.slice(0, n);
+}
+/** world() and three further topics D, E, F (each on a unit of a second conversation), COMMITTED. */
+async function committedWorld() {
+  await owner();
+  const hadText = (await tone('SELECT count(*)::int n FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION])).n > 0;
+  await tq('BEGIN');
+  try {
+    const w = await world();
+    const s2 = await tsession(w.u);
+    const y = await tunits(w.u, s2, 3);
+    w.D = await ttopic(w.u, y[0], 'اسم د'); w.E = await ttopic(w.u, y[1], 'اسم ه'); w.F = await ttopic(w.u, y[2], 'اسم و');
+    w.y = y;
+    await owner();
+    await tq('COMMIT');
+    committedUsers.push(w.u);
+    if (!hadText) textCommitted = true;
+    return w;
+  } catch (e) { await tq('ROLLBACK').catch(() => undefined); throw e; }
+}
+const actOn = async (c, u, body) => {
+  try {
+    return (await c.query(`SELECT * FROM ${ACT}($1, $2::jsonb)`, [u, JSON.stringify({ actId: randomUUID(), reasonCode: 'VERIFY_0281', ...body })])).rows[0];
+  } catch (e) { return { error: e.code, message: e.message }; }
+};
+const headOn = async (t) => (await admin.query('SELECT cognition_private.revision_head_v1($1) h', [t])).rows[0].h;
+const renameOf = async (w, topic, unit, episodeId, extra = {}) => ({ kind: 'RENAME', author: 'STEWARDSHIP', threadId: topic.id, name: 'اسم أدق',
+  basis: { [topic.id]: await headOn(topic.id) }, evidence: item([unit.id], 'KNOWLEDGE'), episodeId, ...extra });
+const episodeActs = async (u, e) => (await admin.query(`SELECT count(*)::int n FROM cognition_private.decision_records d WHERE d.user_id = $1
+    AND d.decision_kind = 'UNDERSTANDING_ACT' AND d.outcome IN ('APPLIED', 'SHADOW_ONLY') AND $2 = ANY (d.subject_ids)`, [u, e])).rows[0].n;
+/** No partial act: every revision of the person belongs to exactly one act, and every unit's topic is in force. */
+async function consistent(w, label) {
+  const r = (await admin.query(`SELECT (SELECT count(*) FROM cognition_private.understanding_revisions WHERE user_id = $1)::int AS revisions,
+      (SELECT count(*) FROM cognition_private.understanding_act_revisions WHERE user_id = $1)::int AS members,
+      (SELECT count(*) FROM cognition_private.projected_unit_results_v1(NULL, NULL) u WHERE u.user_id = $1 AND u.thread_id IS NOT NULL
+          AND NOT cognition_private.thread_in_force_v1($1, u.thread_id, NULL, NULL))::int AS stray`, [w.u])).rows[0];
+  assert.equal(r.revisions, r.members, `${label}: every revision is an act's`);
+  assert.equal(r.stray, 0, `${label}: every unit's topic is in force`);
+}
+async function waitingOn(pid, ms = 15_000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const row = (await admin.query('SELECT wait_event_type t, wait_event e FROM pg_stat_activity WHERE pid = $1', [pid])).rows[0];
+    if (row?.t === 'Lock') return `${row.t}/${row.e}`;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return null;
+}
+/** `first` in a transaction held open on one connection; `second` starts on another; then the first commits. */
+async function race(first, second) {
+  const [holder, racer] = await connections(2);
+  await holder.query('BEGIN');
+  try {
+    const firstAnswer = await first(holder);
+    const pid = (await racer.query('SELECT pg_backend_pid() AS p')).rows[0].p;
+    let settled = false;
+    const pending = second(racer).then((r) => { settled = true; return r; });
+    const waited = await waitingOn(pid);
+    const settledWhileOpen = settled;
+    await holder.query('COMMIT');
+    return { firstAnswer, waited, settledWhileOpen, secondAnswer: await pending };
+  } catch (e) { await holder.query('ROLLBACK').catch(() => undefined); throw e; }
+}
+async function eraseCommitted(label) {
+  const q = (sql, v = []) => admin.query(sql, v);
+  for (const u of committedUsers.splice(0)) {
+    const del = (await q(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
+        VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [u])).rows[0];
+    const retiredBefore = (await q('SELECT digest FROM personal_data_private.retired_account_identifiers')).rows.map((r) => r.digest);
+    await q('SET ROLE service_role');
+    const outcome = (await q('SELECT public.server_erase_account_v1($1) AS outcome', [del.id])).rows[0].outcome;
+    await q('RESET ROLE');
+    assert.equal(outcome, 'ERASED', `${label}: the account is erased`);
+    const left = (await q(`SELECT (SELECT count(*) FROM public.conversation_threads WHERE user_id = $1)::int t,
+        (SELECT count(*) FROM cognition_private.understanding_revisions WHERE user_id = $1)::int r,
+        (SELECT count(*) FROM cognition_private.understanding_act_revisions WHERE user_id = $1)::int a`, [u])).rows[0];
+    assert.deepEqual(left, { t: 0, r: 0, a: 0 }, `${label}: nothing of the person remains`);
+    await q('BEGIN');
+    await q("SET LOCAL session_replication_role = 'replica'");
+    await q('DELETE FROM account_erasure_private.deletion_progress WHERE deletion_id = $1', [del.id]);
+    await q('DELETE FROM personal_data_private.retired_account_identifiers WHERE NOT (digest = ANY($1::text[]))', [retiredBefore]);
+    await q('DELETE FROM personal_data_private.account_deletions WHERE user_id = $1', [u]);
+    await q('DELETE FROM auth.users WHERE id = $1', [u]);
+    await q('COMMIT');
+  }
+  if (textCommitted) {
+    await q('BEGIN');
+    await q("SET LOCAL session_replication_role = 'replica'");
+    await q('DELETE FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION]);
+    await q('COMMIT');
+    textCommitted = false;
+  }
+}
+async function concurrently(label, work) {
+  try { await work(); } finally { await eraseCommitted(label); }
+}
+
+async function concurrency(report) {
+  await admin.connect();
+  const topicsOf = (w) => [[w.A, w.x[0]], [w.B, w.x[2]], [w.C, w.x[4]], [w.D, w.y[0]], [w.E, w.y[1]], [w.F, w.y[2]]];
+
+  await report.section('C1 the per-episode act bound holds under concurrency: a burst of six stewardship acts of one episode on six connections applies exactly three; a held race waits and is refused', async () => {
+    await concurrently('C1', async () => {
+      const w = await committedWorld();
+      const e = randomUUID();
+      const bodies = [];
+      for (const [t, unit] of topicsOf(w)) bodies.push(await renameOf(w, t, unit, e));
+      const cs = await connections(6);
+      const answers = await Promise.all(bodies.map((b, i) => actOn(cs[i], w.u, b)));
+      const applied = answers.filter((a) => a.outcome === 'APPLIED').length;
+      assert.equal(applied, 3, 'exactly the bound applies: ' + JSON.stringify(answers.map((a) => a.outcome ?? a.error)));
+      assert.deepEqual(answers.filter((a) => a.outcome !== 'APPLIED').map((a) => [a.outcome, a.reason_code]),
+        [['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND']]);
+      assert.equal(await episodeActs(w.u, e), 3);
+      await consistent(w, 'C1 burst');
+      // A held race on a fresh episode with the bound at 1: the second act waits for the first, then is refused.
+      const e2 = randomUUID();
+      const fresh = async (t, unit, ep, extra = {}) => ({ ...(await renameOf(w, t, unit, ep)), name: 'اسم ' + randomUUID().slice(0, 4), ...extra });
+      const r = await race(async (c) => actOn(c, w.u, await fresh(w.D, w.y[0], e2, { episodeActBound: 1 })),
+        async (c) => actOn(c, w.u, await fresh(w.E, w.y[1], e2, { episodeActBound: 1 })));
+      assert.equal(r.firstAnswer.outcome, 'APPLIED', JSON.stringify(r.firstAnswer));
+      assert.ok(r.waited !== null && !r.settledWhileOpen, `the second act of the episode waits for the first (${r.waited})`);
+      assert.deepEqual([r.secondAnswer.outcome, r.secondAnswer.reason_code], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], JSON.stringify(r.secondAnswer));
+      assert.equal(await episodeActs(w.u, e2), 1);
+      // NEGATIVE CONTROL: another episode's acts are not counted against it.
+      const other = await actOn((await connections(1))[0], w.u, await fresh(w.E, w.y[1], randomUUID(), { episodeActBound: 1 }));
+      assert.equal(other.outcome, 'APPLIED', JSON.stringify(other));
+      await consistent(w, 'C1 race');
+    });
+  });
+
+  await report.section('C2 duplicate execution is idempotent: one act on four connections at once, and in a held race, answers APPLIED with one set of revisions', async () => {
+    await concurrently('C2', async () => {
+      const w = await committedWorld();
+      // Acts with no episode (the person's own; stewardship outside an episode): only the act's own lock serialises them.
+      const body = { kind: 'MOVE', author: 'PERSON', toThreadId: w.A.id, subjects: [{ cuId: w.x[6].id }], basis: { [w.A.id]: await headOn(w.A.id) }, actId: randomUUID() };
+      const cs = await connections(4);
+      const answers = await Promise.all(cs.map((c) => actOn(c, w.u, body)));
+      assert.deepEqual(answers.map((a) => a.outcome ?? a.error), ['APPLIED', 'APPLIED', 'APPLIED', 'APPLIED'], JSON.stringify(answers));
+      assert.ok(answers.every((a) => JSON.stringify(a.revision_ids) === JSON.stringify(answers[0].revision_ids)), 'the same revisions for every execution');
+      const members = (await admin.query('SELECT count(*)::int n FROM cognition_private.understanding_act_revisions WHERE act_id = $1', [body.actId])).rows[0].n;
+      assert.equal(members, answers[0].revision_ids.length, 'one set of revisions');
+      const decisions = (await admin.query("SELECT count(*)::int n FROM cognition_private.decision_records WHERE user_id = $1 AND decision_kind = 'UNDERSTANDING_ACT' AND $2 = ANY (subject_ids)", [w.u, body.actId])).rows[0].n;
+      assert.equal(decisions, 1, 'one decision record');
+      const again = { ...(await renameOf(w, w.B, w.x[2], undefined)), actId: randomUUID() };
+      const r = await race((c) => actOn(c, w.u, again), (c) => actOn(c, w.u, again));
+      assert.ok(r.waited !== null && !r.settledWhileOpen, `the replay waits for the act (${r.waited})`);
+      assert.deepEqual([r.secondAnswer.outcome, JSON.stringify(r.secondAnswer.revision_ids)], ['APPLIED', JSON.stringify(r.firstAnswer.revision_ids)], JSON.stringify(r.secondAnswer));
+      await consistent(w, 'C2');
+    });
+  });
+
+  await report.section('C3 a stale proposal fails safely: two acts on one basis at once, and in a held race - one applies, the other is refused stale and leaves nothing', async () => {
+    await concurrently('C3', async () => {
+      const w = await committedWorld();
+      const cs = await connections(2);
+      const before = (await admin.query('SELECT count(*)::int n FROM cognition_private.understanding_revisions WHERE user_id = $1', [w.u])).rows[0].n;
+      const first = await renameOf(w, w.A, w.x[0], randomUUID());
+      const answers = await Promise.all([actOn(cs[0], w.u, first), actOn(cs[1], w.u, { ...first, name: 'اسم آخر', episodeId: randomUUID() })]);
+      assert.deepEqual(answers.map((a) => a.outcome ?? a.error).sort(), ['APPLIED', 'REJECTED'], JSON.stringify(answers));
+      assert.equal(answers.find((a) => a.outcome === 'REJECTED').reason_code, 'REVISION_BASIS_STALE');
+      const won = answers.find((a) => a.outcome === 'APPLIED');
+      const after = (await admin.query('SELECT count(*)::int n FROM cognition_private.understanding_revisions WHERE user_id = $1', [w.u])).rows[0].n;
+      assert.equal(after - before, won.revision_ids.length, 'only the applied act wrote');
+      const stale = await renameOf(w, w.B, w.x[2], randomUUID());
+      const r = await race((c) => actOn(c, w.u, stale), (c) => actOn(c, w.u, { ...stale, name: 'اسم آخر', episodeId: randomUUID() }));
+      assert.equal(r.firstAnswer.outcome, 'APPLIED');
+      assert.deepEqual([r.secondAnswer.outcome, r.secondAnswer.reason_code], ['REJECTED', 'REVISION_BASIS_STALE'], JSON.stringify(r.secondAnswer));
+      await consistent(w, 'C3');
+    });
+  });
+
+  await report.section('C4 lock order: mixed acts of the person and of stewardship over overlapping topics, at once on seven connections, three rounds - no deadlock, no lock timeout, no error; nothing partial', async () => {
+    for (let round = 1; round <= 3; round += 1) {
+      await concurrently(`C4.${round}`, async () => {
+        const w = await committedWorld();
+        const h = async (...ts) => Object.fromEntries(await Promise.all(ts.map(async (t) => [t.id, await headOn(t.id)])));
+        const e = randomUUID();
+        const bodies = [
+          { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.A.id, intoThreadId: w.B.id, basis: await h(w.A, w.B), evidence: item([w.x[0].id, w.x[2].id]), episodeId: e },
+          { kind: 'MOVE', author: 'PERSON', toThreadId: w.A.id, subjects: [{ cuId: w.x[6].id }], basis: await h(w.A) },
+          { kind: 'MOVE', author: 'PERSON', toThreadId: w.C.id, subjects: [{ cuId: w.x[7].id }], basis: await h(w.C) },
+          { kind: 'RENAME', author: 'STEWARDSHIP', threadId: w.D.id, name: 'اسم أدق', basis: await h(w.D), evidence: item([w.y[0].id], 'KNOWLEDGE'), episodeId: e },
+          { kind: 'RETIRE', author: 'PERSON', threadId: w.E.id, moves: [{ cuId: w.y[1].id, toThreadId: w.F.id }], basis: await h(w.E) },
+          { kind: 'RELATE', author: 'STEWARDSHIP', threadId: w.D.id, relatedThreadId: w.F.id, relation: 'RELATED', basis: await h(w.D), evidence: item([w.y[0].id], 'KNOWLEDGE'), episodeId: e },
+          { kind: 'MERGE', author: 'PERSON', threadId: w.F.id, intoThreadId: w.D.id, basis: await h(w.F, w.D) },
+        ];
+        const cs = await connections(7);
+        const answers = await Promise.all(bodies.map((b, i) => actOn(cs[i], w.u, b)));
+        for (const [i, a] of answers.entries()) {
+          assert.ok(a.outcome === 'APPLIED' || a.outcome === 'REJECTED', `round ${round}, act ${i} (${bodies[i].kind}): ${a.error ?? a.outcome} ${a.message ?? a.reason_code ?? ''}`);
+        }
+        if (process.env.VERIFY_DEBUG) console.error(`C4.${round}`, JSON.stringify(answers.map((a, i) => `${bodies[i].kind}:${a.outcome}:${a.reason_code ?? ''}`)));
+        assert.ok(answers.some((a) => a.outcome === 'APPLIED'), 'something applied');
+        assert.ok(await episodeActs(w.u, e) <= 3);
+        await consistent(w, `C4.${round}`);
+      });
+    }
+  });
+}
+
 runVerifier('0281', async (setStage) => {
   await rt.client.connect();
   await tq("SET lock_timeout = '20s'"); await tq("SET statement_timeout = '120s'");
@@ -615,9 +836,12 @@ runVerifier('0281', async (setStage) => {
     });
   }
   await scenarios(report);
+  setStage('concurrency');
+  await concurrency(report);
   report.print();
   report.assertAllPassed();
 }, async () => {
   await tq('ROLLBACK').catch(() => undefined);
   await rt.client.end().catch(() => undefined);
+  for (const c of [admin, ...clients]) await c.end().catch(() => undefined);
 });

@@ -9,6 +9,8 @@
 //   SEGMENTATION     CU_SEGMENTATION
 //   INTERPRETATION   INTERPRETATION                      (Stage 2 ACTIVE / SHADOW)
 //   CONSOLIDATION    CONSOLIDATION                       (consolidation and reconciliation work)
+//   STEWARDSHIP      STEWARDSHIP                         (Stage 3: reported apart from consolidation, PO 2026-12-20; the product
+//                                                         ledger files it under the CONSOLIDATION family, the request names its role)
 //   LEGACY_JUDGES    FOCUS_RESOLUTION, THREAD_ESTABLISHMENT, THREAD_CONTINUITY   (what the interpretation replaces)
 //   REPLY            LUNA_REPLY
 //   EMBEDDINGS       QUERY_EMBEDDING, INDEX_EMBEDDING
@@ -25,9 +27,9 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join, resolve } from 'node:path';
 import profileLib from './isr-profile.cjs';
 
-const RESPONSIBILITY = { CU_SEGMENTATION: 'SEGMENTATION', INTERPRETATION: 'INTERPRETATION', CONSOLIDATION: 'CONSOLIDATION', FOCUS_RESOLUTION: 'LEGACY_JUDGES',
+const RESPONSIBILITY = { CU_SEGMENTATION: 'SEGMENTATION', INTERPRETATION: 'INTERPRETATION', CONSOLIDATION: 'CONSOLIDATION', STEWARDSHIP: 'STEWARDSHIP', FOCUS_RESOLUTION: 'LEGACY_JUDGES',
   THREAD_ESTABLISHMENT: 'LEGACY_JUDGES', THREAD_CONTINUITY: 'LEGACY_JUDGES', LUNA_REPLY: 'REPLY', QUERY_EMBEDDING: 'EMBEDDINGS', INDEX_EMBEDDING: 'EMBEDDINGS' };
-const ORDER = ['SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', 'LEGACY_JUDGES', 'REPLY', 'EMBEDDINGS', 'OTHER'];
+const ORDER = ['SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', 'STEWARDSHIP', 'LEGACY_JUDGES', 'REPLY', 'EMBEDDINGS', 'OTHER'];
 const args = process.argv.slice(2);
 const bad = args.find((a) => a.startsWith('--') && !/^--out=.+$/su.test(a) && a !== '--allow-mixed-profiles');
 if (bad) { console.error(`NOT RUN: unknown or unreadable option ${bad}`); process.exit(2); }
@@ -75,7 +77,8 @@ for (const dir of runDirs) {
 }
 const profiles = [...new Set(runs.map((r) => r.profile))].sort();
 if (profiles.length > 1 && !args.includes('--allow-mixed-profiles')) { console.error(`NOT RUN: the runs are of different evaluation profiles (${profiles.join(', ')}); their costs are not summed in one table. Pass the runs of one profile, or --allow-mixed-profiles.`); process.exit(2); }
-const stamps = profiles.map((p) => profileLib.stampOf(p));
+// A Stage 3 tool run (stewardship-only, call-live) carries its tool profile; a replay keeps the strict replay profiles.
+const stamps = profiles.map((p) => { const t = profileLib.TOOL_PROFILES[p]; return t ? { disabled: [], ...t } : profileLib.stampOf(p); });
 const report = { report: 'ISR-01 cost by responsibility', generatedAt: new Date().toISOString(),
   profile: profiles.length === 1 ? profiles[0] : 'MIXED', profiles, ...(profiles.length > 1 ? { comparable: false } : {}), acceptanceGrade: stamps.every((p) => p.acceptanceGrade),
   disabled: stamps.flatMap((p) => p.disabled.map((d) => ({ profile: p.profile, path: d.path, roles: d.roles, switch: d.switch }))), limitations: stamps.flatMap((p) => p.limitations),

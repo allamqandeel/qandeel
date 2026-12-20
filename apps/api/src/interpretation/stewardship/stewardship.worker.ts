@@ -230,6 +230,7 @@ export class StewardshipWorker {
           heads: new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId])),
           provenance: { promptVersion: binding.promptVersion, model: binding.providerModel, reasoningEffort: binding.reasoningEffort },
           episodeId: trigger.episodeId,
+          episodeActBound: policy.maxActsPerEpisode,
         });
         const written = await this.offer(trigger.userId, act);
         acts.push({ kind: act.kind, signal: signal.kind, outcome: written.outcome, reasonCode: written.reasonCode });
@@ -239,6 +240,8 @@ export class StewardshipWorker {
         if (written.outcome === 'SKIPPED_NOT_PERMITTED' || written.outcome.startsWith('DISCARDED')) return result('DISCARDED');
         if (written.outcome !== 'APPLIED' && written.outcome !== 'SHADOW_ONLY') {
           refused.push(codeOf(written.reasonCode ?? written.outcome, 'ACT_NOT_APPLIED'));
+          // The episode's bound, reached by another run of the same episode (another process): nothing more is asked.
+          if (written.reasonCode === 'STEWARDSHIP_EPISODE_ACT_BOUND') break;
           // A stale basis: the world moved under this run. It is read again and every LATER signal is judged on it; the
           // refused act itself is never retried blindly (its signal, if it still holds, comes back with a later episode).
           if (written.reasonCode === 'REVISION_BASIS_STALE') {

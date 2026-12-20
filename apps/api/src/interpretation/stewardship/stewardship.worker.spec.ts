@@ -146,6 +146,15 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
     const h = harness({ worlds: [world([A, B, C])], answer: { act: null }, maxAsks: 2 });
     await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ signals: 3, asked: 2 });
   });
+
+  it('PO proof B: every act carries the configured episode bound; the writer refusing on it (another process reached it) ends the asks', async () => {
+    const C = topic(T(3), 'German lessons', 'learning German', [unit(U(3), 'German lessons')]);
+    const h = harness({ worlds: [world([A, B, C])], written: [{ outcome: 'REJECTED', reasonCode: 'STEWARDSHIP_EPISODE_ACT_BOUND' }] });
+    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', signals: 3, asked: 1, refused: ['STEWARDSHIP_EPISODE_ACT_BOUND'] });
+    expect(h.store.recordAct).toHaveBeenCalledTimes(1);
+    const [, act] = h.store.recordAct.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(act).toMatchObject({ episodeId: EPISODE, episodeActBound: 3 });
+  });
 });
 
 describe('the run: failures', () => {

@@ -340,3 +340,26 @@ Work stops before the cap.
      retirement or reinstatement, including bulk member moves. A reinstatement keeps a later authoritative correction. Both
      are shown with negative controls. (B) Stewardship on genuinely concurrent connections: the per-episode bound, idempotent
      replay, stale refusal, no partial writes, and the lock order kept.
+5. **2026-12-20, what the two PO proofs found and corrected in 0281's act writer** (verify-0281 P2 and C1–C4; each fix
+   has an in-place negative control that fails without it).
+   - **Proof A, indirect precedence.** Four indirect overrides were possible: a stewardship merge carrying a unit the person
+     had moved into the absorbed topic; a merge or move of a strand carrying a unit of it that the person had placed
+     elsewhere (the strand's newer revision wins, 0253); a retirement leaving a unit the person placed under a retired
+     topic; and a reinstatement re-taking, with the strand it restores, a unit the person moved after the merge.
+     - Any such autonomous act (STEWARDSHIP, or OPERATOR not on the person's order) is now refused whole with
+       ACT_OVERRULES_PERSON. Nothing is written except the refusal's own decision record.
+     - The person's own reinstatement re-states that unit's placement inside the same act (REINSTATE_KEPT_PERSON).
+     - The precedence rule of 0253 is unchanged.
+   - **Proof B, concurrency.** On separate connections, the bound did not hold: six of six acts of one episode applied
+     against a bound of 3. A duplicate execution was refused ACT_MALFORMED. A stale proposal was refused ACT_MALFORMED. Mixed
+     acts deadlocked (40P01): an act of several topics took the later topic locks under the naming lock, in its own writing
+     order.
+     - The writer now takes, before anything else, the act id's lock (a duplicate waits, then replays) and, for a
+       stewardship act of an episode, the episode's lock.
+     - Under the episode's lock it counts the episode's applied and shadow acts against the new act key `episodeActBound`
+       (1..3, the worker's configured bound, default 3), and refuses STEWARDSHIP_EPISODE_ACT_BOUND past it. The worker
+       sends the bound and stops asking once it is refused.
+     - After the person's lock it takes every topic lock the act can touch, in one ascending order, before its first
+       revision. This restores 0242's order (a topic, then the naming lock) and lets the act's own basis check report
+       REVISION_BASIS_STALE.
+     - The order clock → spatial authority → naming (0278) is unchanged.

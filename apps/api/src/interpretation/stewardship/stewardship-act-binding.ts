@@ -51,6 +51,8 @@ interface ActCommonJson {
   readonly reasoningEffort: string;
   /** The episode whose end began this run (0281 records it on the act's decision, so the per-episode bound holds across processes). */
   readonly episodeId?: string;
+  /** The episode's act bound (1..3), enforced by the writer under the episode's lock (PO proof B). */
+  readonly episodeActBound?: number;
   readonly evidence: { readonly item: StewardshipEvidenceItemJson; readonly statement: string | null };
 }
 
@@ -95,6 +97,8 @@ export interface StewardshipActInput {
   readonly itemId?: string;
   /** The triggering episode; absent only in a proof that builds an act outside a run. */
   readonly episodeId?: string;
+  /** The run's configured per-episode act bound (sent with an episode's act; the writer enforces it across processes). */
+  readonly episodeActBound?: number;
 }
 
 /** The topics the writer requires the basis to name (0281), exactly. */
@@ -143,6 +147,7 @@ export function buildStewardshipAct(input: StewardshipActInput): StewardshipActJ
     model: provenance.model,
     reasoningEffort: provenance.reasoningEffort,
     ...(input.episodeId === undefined ? {} : { episodeId: input.episodeId }),
+    ...(input.episodeId === undefined || input.episodeActBound === undefined ? {} : { episodeActBound: input.episodeActBound }),
     evidence: {
       item: {
         itemId: input.itemId ?? randomUUID(), responsibility: 'STEWARDSHIP', itemClass: proposal.kind === 'MERGE' ? 'IDENTITY' : 'KNOWLEDGE',

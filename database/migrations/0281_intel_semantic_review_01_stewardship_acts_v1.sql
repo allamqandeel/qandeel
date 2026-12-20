@@ -297,7 +297,7 @@ BEGIN
   IF p_user_id IS NULL OR p_act IS NULL OR jsonb_typeof(p_act) <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_act) k WHERE k NOT IN ('actId', 'kind', 'author', 'reasonCode', 'basis', 'threadId',
           'intoThreadId', 'fromThreadId', 'toThreadId', 'relatedThreadId', 'relation', 'name', 'subjects', 'moves', 'evidence',
-          'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId', 'nameSource'))
+          'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId', 'nameSource', 'episodeActBound'))
      OR p_act ->> 'actId' IS NULL
      OR p_act ->> 'kind' IS NULL OR p_act ->> 'kind' NOT IN ('MERGE', 'REINSTATE', 'RETIRE', 'SPLIT', 'MOVE', 'DETACH', 'RENAME', 'REDESCRIBE', 'RELATE')
      OR p_act ->> 'author' IS NULL OR p_act ->> 'author' NOT IN ('STEWARDSHIP', 'PERSON', 'OPERATOR')
@@ -336,6 +336,9 @@ BEGIN
                                OR jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array'))
      OR (v_kind = 'MOVE' AND (v_to IS NULL OR NOT (p_act -> 'basis' ? v_to::text) OR jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array'))
      OR (v_kind = 'DETACH' AND jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array')
+     -- PO proof B: the episode's act bound travels with a stewardship act of an episode (the worker's configured bound, 1..3)
+     OR (p_act ? 'episodeActBound' AND (v_author <> 'STEWARDSHIP' OR v_episode IS NULL OR jsonb_typeof(p_act -> 'episodeActBound') <> 'number'
+                                        OR (p_act ->> 'episodeActBound') NOT IN ('1', '2', '3')))
      -- amendment 4: who named a split's new topic (a name ANDEEL proposed and the person confirmed stays refinable)
      OR (p_act ? 'nameSource' AND (v_kind <> 'SPLIT' OR coalesce(p_act ->> 'nameSource', '') NOT IN ('PERSON', 'ANDEEL')
                                    OR (v_author <> 'PERSON' AND coalesce(p_act ->> 'nameSource', '') <> 'ANDEEL')))
@@ -356,6 +359,13 @@ BEGIN
     RETURN QUERY SELECT 'NOT_ACTIVE'::text, NULL::text, NULL::uuid[], NULL::uuid;
     RETURN;
   END IF;
+  -- PO proof B. One act id executes once at a time: a second execution waits, then answers as the first was applied (the
+  -- replay below). A stewardship act of an episode is serialised with the episode's other acts, so its bound is exact
+  -- across processes. Both locks are this writer's own and are taken before every other lock it takes.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('understanding-act:' || v_act::text, 0));
+  IF v_author = 'STEWARDSHIP' AND v_episode IS NOT NULL THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('stewardship-episode:' || v_episode::text, 0));
+  END IF;
   -- A replayed act answers as it was applied; another person's act id is refused.
   SELECT a.user_id INTO v_owner FROM cognition_private.understanding_act_revisions a WHERE a.act_id = v_act LIMIT 1;
   IF FOUND THEN
@@ -370,8 +380,38 @@ BEGIN
     v_outcome := 'HELD_OWED';
   ELSE
     PERFORM cognition_private.lock_person_v1(p_user_id, false);
+    -- PO proof B, lock order: every topic this act can write a revision on (a superset), locked in one ascending order
+    -- before its first revision. 0242 takes a topic's lock and then the person's naming lock with each revision, so an act
+    -- of several topics otherwise took the later ones under the naming lock, in its own writing order (a deadlock between
+    -- two acts). A split's new topic is not locked here: no other transaction can know it.
+    FOR v_k IN SELECT DISTINCT z.t::text FROM (
+        SELECT (p_act ->> k)::uuid AS t FROM unnest(ARRAY['threadId', 'intoThreadId', 'fromThreadId', 'toThreadId', 'relatedThreadId']) k
+        UNION SELECT k::uuid FROM jsonb_object_keys(coalesce(p_act -> 'basis', '{}'::jsonb)) k
+        UNION SELECT (m ->> 'toThreadId')::uuid FROM jsonb_array_elements(coalesce(p_act -> 'moves', '[]'::jsonb)) m
+        UNION SELECT u.thread_id FROM cognition_private.projected_unit_results_v1(NULL, NULL) u
+               WHERE u.user_id = p_user_id
+                 AND (u.cu_id IN (SELECT (x ->> 'cuId')::uuid FROM jsonb_array_elements(coalesce(p_act -> 'subjects', '[]'::jsonb) || coalesce(p_act -> 'moves', '[]'::jsonb)) x)
+                      OR u.emerging_focus_id IN (SELECT (x ->> 'focusId')::uuid FROM jsonb_array_elements(coalesce(p_act -> 'subjects', '[]'::jsonb) || coalesce(p_act -> 'moves', '[]'::jsonb)) x)
+                      OR (v_kind = 'REINSTATE' AND (u.cu_id, u.emerging_focus_id) IN (
+                            SELECT coalesce(rr.subject_cu_id, u.cu_id), coalesce(rr.subject_focus_id, u.emerging_focus_id)
+                              FROM cognition_private.understanding_act_revisions ra
+                              JOIN cognition_private.understanding_revisions rr ON rr.id = ra.revision_id
+                             WHERE ra.act_id = cognition_private.revision_act_v1((SELECT st.status_revision_id
+                                     FROM cognition_private.understanding_status_at_v1(p_user_id, v_thread, NULL, NULL) st))
+                               AND rr.revision_kind = 'REATTRIBUTION')))) z
+      WHERE z.t IS NOT NULL ORDER BY 1 LOOP
+      PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('understanding-thread:' || v_k, 0));
+    END LOOP;
     v_overrule := v_author = 'STEWARDSHIP' OR (v_author = 'OPERATOR' AND v_reason <> 'OPERATOR_PERSON_ORDER');
     BEGIN
+      -- PO proof B: the episode's act bound, counted under the episode's lock (what the world read counts as actsThisEpisode).
+      IF v_author = 'STEWARDSHIP' AND v_episode IS NOT NULL
+         AND (SELECT count(*) FROM cognition_private.decision_records d
+               WHERE d.user_id = p_user_id AND d.responsibility = 'STEWARDSHIP' AND d.decision_kind = 'UNDERSTANDING_ACT'
+                 AND d.outcome IN ('APPLIED', 'SHADOW_ONLY') AND v_episode = ANY (d.subject_ids))
+             >= coalesce((p_act ->> 'episodeActBound')::integer, 3) THEN
+        PERFORM cognition_private.act_refuse_v1('STEWARDSHIP_EPISODE_ACT_BOUND');
+      END IF;
       -- The basis: every named topic's head is the one the act was computed against (CA-01 item 8).
       FOR v_k IN SELECT k FROM jsonb_object_keys(p_act -> 'basis') k LOOP
         IF cognition_private.revision_head_v1(v_k::uuid) IS DISTINCT FROM (p_act -> 'basis' ->> v_k)::uuid THEN
