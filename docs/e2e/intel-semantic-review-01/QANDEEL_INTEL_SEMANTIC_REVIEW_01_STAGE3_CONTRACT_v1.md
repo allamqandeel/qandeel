@@ -29,11 +29,11 @@ This contract interprets those texts where they leave the means open. It changes
 
 ### 2.1 Ledger forms added by `0281` (additive)
 
-1. **DETACHMENT** — a new revision kind: a unit or an emerging focus re-attributed to **no topic** (`QAN-BL-INTEL-29` point 5; "not part of that topic").
-   - Shape: `subject_cu_id` xor `subject_focus_id`. `thread_id` is the topic it leaves, which must be its current attribution.
-   - The attribution primitives (`focus_revision_at_v1`, `unit_revision_at_v1`, `understanding_attribution_at_v1`) treat REATTRIBUTION and DETACHMENT as one family: the newest in view is in force.
-   - In the projected relations, a detached focus has no binding row. A detached unit keeps its result row with `thread_id` NULL, so it is never taken for unanalysed.
-   - With no DETACHMENT in the ledger, every reader answers byte for byte what it answered before. The verifier proves it against the pre-`0281` bodies.
+1. **Re-attribution to no topic reuses `0272`'s form** (amendment 1, §7): a REATTRIBUTION of ONE unit marked
+   `detached`, recorded in the ledger of the topic the unit leaves and accepted only while the unit is attributed to it
+   (`REVISION_DETACH_NOT_ATTRIBUTED`); `projected_unit_results_v1` and `understanding_attribution_at_v1` already read it
+   as no topic, and a later re-attribution wins. No new revision kind is added. A strand (emerging focus) is detached by
+   detaching each of its units (the act writer expands it).
 2. **The act identity** — a nullable column `act_id uuid` on the ledger. Every revision written by one act carries the same id (§2.2). Earlier rows keep NULL (no backfill; rows are never edited).
 3. **A PERSON merge rests on the person's act** (CA-01 item 4: "the same subject on the person's own words" — the person's own command is those words).
    - MERGE still needs IDENTITY evidence for every other author, OPERATOR included.
@@ -47,10 +47,10 @@ One act, all or none, expanded by the server (the caller never lists member revi
 |---|---|---|
 | `MERGE` | `threadId` (absorbed), `intoThreadId` (survivor), `evidence` | MERGE on the absorbed topic, plus a REATTRIBUTION to the survivor of every focus binding and unit result currently attributed to the absorbed topic |
 | `REINSTATE` | `threadId` | REINSTATEMENT of the MERGE / RETIREMENT in force. For a merge: a REATTRIBUTION back to `threadId` of every member re-attributed by that merge act whose newest attribution is still that act's (a member moved since, by the person or by evidence, stays where it is) |
-| `RETIRE` | `threadId`, optional `moves[]` (`{subject, toThreadId | null}`) | RETIREMENT. Each move is a REATTRIBUTION, or a DETACHMENT for `null` |
+| `RETIRE` | `threadId`, optional `moves[]` (`{subject, toThreadId | null}`) | RETIREMENT. Each move is a REATTRIBUTION, or a `detached` one for `null` |
 | `SPLIT` | `fromThreadId`, `subjects[]` (units / focuses of it), `name`, `statement`, `evidence` | A topic established at the act's instant (`0278`'s rules: origin-detached, its own Home, no Home borrowed backward, at least one unit spoken by the person, an identity dossier from the person's references not already another topic's), then SPLIT (`thread_id` new, `related_thread_id` the source), the subjects' REATTRIBUTIONs, and the first NAME |
 | `MOVE` | `subjects[]`, `toThreadId` | REATTRIBUTION of each |
-| `DETACH` | `subjects[]` | DETACHMENT of each |
+| `DETACH` | `subjects[]` (units, or a focus = its units) | A `detached` REATTRIBUTION of each unit (`0272`) |
 | `RENAME` | `threadId`, `name` | NAME (STEWARDSHIP / OPERATOR). The person's own rename stays the alias ledger, which already outranks every ANDEEL name |
 | `REDESCRIBE` | `threadId`, `evidence`, `statement` | GIST, through the grounded writer |
 | `RELATE` | `threadId`, `relatedThreadId`, `relation` | RELATION (`PART_OF`, `CONTAINS`, `RELATED`, `NOT_RELATED`) |
@@ -249,3 +249,10 @@ Each paid batch:
 - a stated objective.
 
 Work stops before the cap.
+
+## 7. Amendments
+
+1. **2026-12-20, before any code (integration owner):** §2.1 item 1 first froze a new DETACHMENT revision kind. Migration
+   `0272` (INTEL-29 #5) already records a unit moved to no topic as a `detached` REATTRIBUTION, read by the projections.
+   One form is kept (supersession discipline): DETACH acts write `0272`'s form; no kind is added. Measures and drills are
+   unchanged ("detach" means that form).

@@ -776,7 +776,7 @@ the iOS gates pass the nine functional live-call scenarios with conditional exce
 Next free migration `0281`.
 
 **Frozen before code:** [the Stage 3 contract](intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_CONTRACT_v1.md):
-the act writer and its refusals (`0281`: DETACHMENT, the act identity, the person's merge resting on the act), the
+the act writer and its refusals (`0281`: the act identity, the person's merge resting on the act), the
 precedence and stability rules, the merge closure of current readers, the person's corrections and quiet notes (`0282`,
 behind a server flag), natural correction through interpretation with confirmation of consequential acts, the measures
 (A1-T3c / T3p / T3v / T3l, A1-C1 … C5, A1-S1 / S2, A1-NC1 / NC2), the drills and verifiers, the lanes and the spend plan.
