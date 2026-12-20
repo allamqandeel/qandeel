@@ -400,7 +400,17 @@ BEGIN
                                        WHERE r.user_id = p_user_id AND r.author = 'PERSON' AND r.revision_kind IN ('SPLIT', 'RELATION')
                                          AND ((r.thread_id = v_thread AND r.related_thread_id = v_into) OR (r.thread_id = v_into AND r.related_thread_id = v_thread))
                                          AND (r.revision_kind = 'SPLIT' OR r.relation = 'NOT_RELATED')
-                                         AND cognition_private.revision_readable_v1(r.id))) THEN
+                                         AND cognition_private.revision_readable_v1(r.id))
+                           -- PO proof A: a member the person placed is the person's decision; a bulk member move never carries it.
+                           OR EXISTS (SELECT 1 FROM cognition_private.projected_unit_results_v1(NULL, NULL) pu
+                                       WHERE pu.user_id = p_user_id
+                                         AND (pu.thread_id = v_thread
+                                              OR pu.emerging_focus_id IN (SELECT mb.emerging_focus_id FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) mb
+                                                                           WHERE mb.user_id = p_user_id AND mb.thread_id = v_thread))
+                                         AND cognition_private.act_person_decided_v1(cognition_private.act_unit_revision_v1(p_user_id, pu.cu_id)))
+                           OR EXISTS (SELECT 1 FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) pb
+                                       WHERE pb.user_id = p_user_id AND pb.thread_id = v_thread
+                                         AND cognition_private.act_person_decided_v1(cognition_private.focus_revision_at_v1(p_user_id, pb.emerging_focus_id, NULL, NULL)))) THEN
           PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
         END IF;
         v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'MERGE', v_thread, v_into, NULL, NULL, NULL,
@@ -423,6 +433,21 @@ BEGIN
         IF v_overrule AND cognition_private.act_person_decided_v1(v_status.status_revision_id) THEN
           PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
         END IF;
+        -- PO proof A: a strand the reinstatement brings back carries its units, and the newer revision wins (0253). A unit of
+        -- it whose attribution in force is a later decision of the person's keeps that decision: a stewardship reinstatement
+        -- is refused whole; the person's own is followed by that unit's placement, re-stated inside the same act.
+        v_units := ARRAY(SELECT DISTINCT cognition_private.act_unit_revision_v1(p_user_id, fu.cu_id)
+                           FROM cognition_private.understanding_act_revisions ka
+                           JOIN cognition_private.understanding_revisions kr ON kr.id = ka.revision_id
+                           JOIN cognition_private.projected_unit_results_v1(NULL, NULL) fu
+                             ON fu.user_id = p_user_id AND fu.emerging_focus_id = kr.subject_focus_id
+                          WHERE ka.act_id = cognition_private.revision_act_v1(v_status.status_revision_id)
+                            AND kr.revision_kind = 'REATTRIBUTION' AND kr.subject_focus_id IS NOT NULL
+                            AND cognition_private.focus_revision_at_v1(p_user_id, kr.subject_focus_id, NULL, NULL) = kr.id
+                            AND cognition_private.act_person_decided_v1(cognition_private.act_unit_revision_v1(p_user_id, fu.cu_id)));
+        IF v_overrule AND cardinality(v_units) > 0 THEN
+          PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
+        END IF;
         v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'REINSTATEMENT', v_thread, NULL, NULL, NULL, NULL,
                    NULL, v_status.status_revision_id, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
         -- The members the merge (or the retirement's moves) took, whose attribution in force is still that act's, come back.
@@ -438,10 +463,22 @@ BEGIN
                        v_x.c, v_x.f, NULL, NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
           END IF;
         END LOOP;
+        FOR v_x IN SELECT k.subject_cu_id AS c, k.thread_id AS t, k.detached AS d FROM cognition_private.understanding_revisions k
+                    WHERE k.id = ANY (v_units) AND k.subject_cu_id IS NOT NULL ORDER BY k.seq LOOP
+          v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, 'REINSTATE_KEPT_PERSON', 'REATTRIBUTION', v_x.t, NULL, NULL,
+                     v_x.c, NULL, NULL, NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, v_x.d);
+        END LOOP;
 
       ELSIF v_kind = 'RETIRE' THEN
         IF NOT cognition_private.thread_in_force_v1(p_user_id, v_thread, NULL, NULL) THEN PERFORM cognition_private.act_refuse_v1('ACT_TOPIC_NOT_IN_FORCE'); END IF;
-        IF v_overrule AND cognition_private.act_person_decided_v1((SELECT s.status_revision_id FROM cognition_private.understanding_status_at_v1(p_user_id, v_thread, NULL, NULL) s)) THEN
+        IF v_overrule AND (cognition_private.act_person_decided_v1((SELECT s.status_revision_id FROM cognition_private.understanding_status_at_v1(p_user_id, v_thread, NULL, NULL) s))
+                           -- PO proof A: a member the person placed is the person's decision; a bulk member move never carries it.
+                           OR EXISTS (SELECT 1 FROM cognition_private.projected_unit_results_v1(NULL, NULL) pu
+                                       WHERE pu.user_id = p_user_id AND pu.thread_id = v_thread
+                                         AND cognition_private.act_person_decided_v1(cognition_private.act_unit_revision_v1(p_user_id, pu.cu_id)))
+                           OR EXISTS (SELECT 1 FROM cognition_private.projected_focus_bindings_v1(NULL, NULL) pb
+                                       WHERE pb.user_id = p_user_id AND pb.thread_id = v_thread
+                                         AND cognition_private.act_person_decided_v1(cognition_private.focus_revision_at_v1(p_user_id, pb.emerging_focus_id, NULL, NULL)))) THEN
           PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
         END IF;
         v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'RETIREMENT', v_thread, NULL, NULL, NULL, NULL,
@@ -457,6 +494,13 @@ BEGIN
           END IF;
           IF v_overrule AND cognition_private.act_person_decided_v1(CASE WHEN v_x.c IS NOT NULL THEN cognition_private.act_unit_revision_v1(p_user_id, v_x.c)
                                                                          ELSE cognition_private.focus_revision_at_v1(p_user_id, v_x.f, NULL, NULL) END) THEN
+            PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
+          END IF;
+          -- PO proof A: a strand carries its units; one the person placed is the person's decision, wherever it now is.
+          IF v_overrule AND v_x.f IS NOT NULL
+             AND EXISTS (SELECT 1 FROM cognition_private.projected_unit_results_v1(NULL, NULL) fu
+                          WHERE fu.user_id = p_user_id AND fu.emerging_focus_id = v_x.f
+                            AND cognition_private.act_person_decided_v1(cognition_private.act_unit_revision_v1(p_user_id, fu.cu_id))) THEN
             PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
           END IF;
           IF v_x.t IS NOT NULL THEN
@@ -489,6 +533,13 @@ BEGIN
           END IF;
           IF v_overrule AND cognition_private.act_person_decided_v1(CASE WHEN v_x.c IS NOT NULL THEN cognition_private.act_unit_revision_v1(p_user_id, v_x.c)
                                                                          ELSE cognition_private.focus_revision_at_v1(p_user_id, v_x.f, NULL, NULL) END) THEN
+            PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
+          END IF;
+          -- PO proof A: a strand carries its units; one the person placed is the person's decision, wherever it now is.
+          IF v_overrule AND v_x.f IS NOT NULL
+             AND EXISTS (SELECT 1 FROM cognition_private.projected_unit_results_v1(NULL, NULL) fu
+                          WHERE fu.user_id = p_user_id AND fu.emerging_focus_id = v_x.f
+                            AND cognition_private.act_person_decided_v1(cognition_private.act_unit_revision_v1(p_user_id, fu.cu_id))) THEN
             PERFORM cognition_private.act_refuse_v1('ACT_OVERRULES_PERSON');
           END IF;
           IF v_x.c IS NOT NULL THEN v_units := v_units || v_x.c; ELSE v_focuses := v_focuses || v_x.f; END IF;

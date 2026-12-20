@@ -21,6 +21,9 @@
 //   K2  rule M byte identity with nothing merged; NEGATIVE CONTROL: without the edit the absorbed Reading is lost
 //   W1  the stewardship world read: nothing under LEGACY, while the episode is open or for another person; the topics in force
 //       with their units, the acts and this episode's acts; a merged topic leaves it; NOT_RELATED is released
+//   P2  PO proof A (indirect precedence): an autonomous merge, retirement, split or detachment whose bulk member moves would
+//       carry a unit or strand the person placed is refused whole with nothing written; a reinstatement keeps the person's
+//       later corrections
 //   N1  amendment 4: a split name the person gave is theirs (stewardship cannot rename it); a name ANDEEL proposed and the
 //       person confirmed stays refinable; nameSource only on a SPLIT, and only ANDEEL's for an act not by the person
 //   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
@@ -353,6 +356,59 @@ async function scenarios(report) {
     assert.deepEqual([await topicOf(w.x[3].id), await topicOf(w.x[2].id)], [t, w.B.id], 'the subject left; the source kept the rest');
     assert.equal((await tone("SELECT name FROM andeel_reply_intent_private.topic_names_v1($1) WHERE thread_id = $2", [w.u, t])).name, 'جانب');
     assert.equal((await counts(w.u)).topics, before.topics + 1);
+  });
+
+  await scenario('P2 PO proof A: no autonomous act overrides a person’s placement indirectly (merge / retire / split / detach members); refused whole; reinstatement keeps later corrections', async () => {
+    const S = (u) => item(u, 'IDENTITY');
+    const refusedWhole = async (w, body, label) => {
+      const before = await counts(w.u);
+      const units = await currentUnits(w);
+      const r = await act(w.u, body);
+      assert.deepEqual([r.outcome, r.reason_code], ['REJECTED', 'ACT_OVERRULES_PERSON'], label + ' ' + JSON.stringify(r));
+      const after = await counts(w.u);
+      assert.deepEqual({ ...after, items: before.items }, { ...before, decisions: before.decisions + 1 }, label + ': nothing written but one refusal decision record');
+      assert.deepEqual(await currentUnits(w), units, label + ': attribution unchanged');
+    };
+    // (a) MERGE: the person took x3 out of B into A; merging A into B would carry it back.
+    const a = await world();
+    assert.equal((await act(a.u, { kind: 'MOVE', author: 'PERSON', toThreadId: a.A.id, subjects: [{ cuId: a.x[3].id }], basis: await basisOf(a.A.id) })).outcome, 'APPLIED');
+    await refusedWhole(a, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: a.A.id, intoThreadId: a.B.id, basis: await basisOf(a.A.id, a.B.id), evidence: S([a.x[0].id, a.x[2].id]) }, 'merge');
+    // NEGATIVE CONTROL: with no person placement among A's members the same merge applies.
+    const a2 = await world();
+    assert.equal((await act(a2.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: a2.A.id, intoThreadId: a2.B.id, basis: await basisOf(a2.A.id, a2.B.id), evidence: S([a2.x[0].id, a2.x[2].id]) })).outcome, 'APPLIED');
+    // (b) RETIRE: the person put x3 in A; retiring A (moving only its own units) would leave the person's unit under a retired topic.
+    const b = await world();
+    assert.equal((await act(b.u, { kind: 'MOVE', author: 'PERSON', toThreadId: b.A.id, subjects: [{ cuId: b.x[3].id }], basis: await basisOf(b.A.id) })).outcome, 'APPLIED');
+    await refusedWhole(b, { kind: 'RETIRE', author: 'STEWARDSHIP', threadId: b.A.id, moves: [{ cuId: b.x[0].id, toThreadId: b.C.id }, { cuId: b.x[1].id, toThreadId: b.C.id }], basis: await basisOf(b.A.id), evidence: item([b.x[0].id], 'KNOWLEDGE') }, 'retire');
+    // (c) DETACH of a strand: the person moved x1 (A's strand) to C; detaching the strand would take x1 out of C.
+    const c = await world();
+    assert.equal((await act(c.u, { kind: 'MOVE', author: 'PERSON', toThreadId: c.C.id, subjects: [{ cuId: c.x[1].id }], basis: await basisOf(c.C.id) })).outcome, 'APPLIED');
+    await refusedWhole(c, { kind: 'DETACH', author: 'STEWARDSHIP', subjects: [{ focusId: c.A.focus }], basis: {}, evidence: item([c.x[0].id], 'KNOWLEDGE') }, 'detach strand');
+    // (d) SPLIT of a strand: the person moved x1 out of A and back; x6 joined A by the person; a split of A's strand would carry x1.
+    const d = await world();
+    for (const [t, cu] of [[d.C.id, d.x[1].id], [d.A.id, d.x[1].id], [d.A.id, d.x[6].id]]) {
+      assert.equal((await act(d.u, { kind: 'MOVE', author: 'PERSON', toThreadId: t, subjects: [{ cuId: cu }], basis: await basisOf(t) })).outcome, 'APPLIED');
+    }
+    await refusedWhole(d, { kind: 'SPLIT', author: 'STEWARDSHIP', fromThreadId: d.A.id, name: 'جانب', subjects: [{ focusId: d.A.focus }], basis: await basisOf(d.A.id), evidence: S([d.x[0].id]) }, 'split strand');
+    // (e) MERGE / MOVE of a strand one of whose units the person moved elsewhere: the strand would carry the unit with it.
+    const e = await world();
+    assert.equal((await act(e.u, { kind: 'MOVE', author: 'PERSON', toThreadId: e.C.id, subjects: [{ cuId: e.x[1].id }], basis: await basisOf(e.C.id) })).outcome, 'APPLIED');
+    await refusedWhole(e, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: e.A.id, intoThreadId: e.B.id, basis: await basisOf(e.A.id, e.B.id), evidence: S([e.x[0].id, e.x[2].id]) }, 'merge strand');
+    await refusedWhole(e, { kind: 'MOVE', author: 'STEWARDSHIP', toThreadId: e.B.id, subjects: [{ focusId: e.A.focus }], basis: await basisOf(e.B.id), evidence: item([e.x[0].id], 'KNOWLEDGE') }, 'move strand');
+    assert.deepEqual([await topicOf(e.x[0].id), await topicOf(e.x[1].id)], [e.A.id, e.C.id]);
+    // (f) REINSTATE keeps the person's later correction: after a stewardship merge of A into B the person moved x0 to C;
+    //     reinstating A brings back what the merge took and is still the merge's (x1), never x0.
+    const f = await world();
+    assert.equal((await act(f.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: f.A.id, intoThreadId: f.B.id, basis: await basisOf(f.A.id, f.B.id), evidence: S([f.x[0].id, f.x[2].id]) })).outcome, 'APPLIED');
+    assert.deepEqual([await topicOf(f.x[0].id), await topicOf(f.x[1].id)], [f.B.id, f.B.id]);
+    assert.equal((await act(f.u, { kind: 'MOVE', author: 'PERSON', toThreadId: f.C.id, subjects: [{ cuId: f.x[0].id }], basis: await basisOf(f.C.id) })).outcome, 'APPLIED');
+    assert.equal((await act(f.u, { kind: 'REINSTATE', author: 'PERSON', threadId: f.A.id, basis: await basisOf(f.A.id) })).outcome, 'APPLIED');
+    assert.deepEqual([await topicOf(f.x[0].id), await topicOf(f.x[1].id)], [f.C.id, f.A.id], 'the person’s later move stands; the rest comes back');
+    // (g) the same, but stewardship reinstates: refused whole (the strand would carry the person's unit back).
+    const g = await world();
+    assert.equal((await act(g.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: g.A.id, intoThreadId: g.B.id, basis: await basisOf(g.A.id, g.B.id), evidence: S([g.x[0].id, g.x[2].id]) })).outcome, 'APPLIED');
+    assert.equal((await act(g.u, { kind: 'MOVE', author: 'PERSON', toThreadId: g.C.id, subjects: [{ cuId: g.x[0].id }], basis: await basisOf(g.C.id) })).outcome, 'APPLIED');
+    await refusedWhole(g, { kind: 'REINSTATE', author: 'STEWARDSHIP', threadId: g.A.id, basis: await basisOf(g.A.id), evidence: item([g.x[1].id], 'KNOWLEDGE') }, 'stewardship reinstatement');
   });
 
   await scenario('N1 amendment 4: the person\u2019s split name outranks a stewardship rename; a confirmed proposed name stays refinable; nameSource is bounded', async () => {
