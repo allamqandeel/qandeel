@@ -106,6 +106,18 @@ const queues = Array.from({ length: lanes }, () => []); const load = Array(lanes
 for (const c of todo) { const i = load.indexOf(Math.min(...load)); queues[i].push(c); load[i] += c.turns; }
 
 const results = [];
+// What the run itself recorded (ISR-01 Stage 3, 2026-12-20): a lane cap can refuse a request's reservation inside a case
+// without failing the launcher (the reply fails, the replay goes on, the launcher exits 0). s3d-dev1 reported three such
+// cases as finished. A case is INCOMPLETE when its run recorded a failed turn or a request the guard never sent.
+const recordedOutcome = (id, since) => {
+  const runs = readdirSync(outRoot).map((d) => join(outRoot, d)).filter((p) => existsSync(join(p, 'started.json')) && existsSync(join(p, 'summary.json'))
+    && statSync(join(p, 'started.json')).mtimeMs >= since && JSON.parse(readFileSync(join(p, 'started.json'), 'utf8')).caseId === id);
+  if (runs.length !== 1) return { recorded: false, failedTurns: null, unsentRequests: null };
+  const summary = JSON.parse(readFileSync(join(runs[0], 'summary.json'), 'utf8'));
+  const raw = existsSync(join(runs[0], 'calls.json')) ? JSON.parse(readFileSync(join(runs[0], 'calls.json'), 'utf8')) : [];
+  const calls = Array.isArray(raw) ? raw : (raw.calls ?? []);
+  return { recorded: true, failedTurns: Number(summary.failedTurns ?? 0), unsentRequests: calls.filter((x) => x.refusedByCeiling || (x.n === null && x.settled !== true)).length };
+};
 const QUOTA_STOP = join(REPORTS, 'spend', 'PROVIDER_QUOTA_EXHAUSTED.json');
 if (paid && existsSync(QUOTA_STOP)) stop('the provider quota stop is set (spend\PROVIDER_QUOTA_EXHAUSTED.json); remove it once the quota is restored');
 const runOne = (lane, c) => new Promise((res) => {
@@ -123,9 +135,12 @@ const runOne = (lane, c) => new Promise((res) => {
   p.stdout.on('data', take); p.stderr.on('data', take);
   p.on('close', (code) => {
     const usd = /done: \d+\/\d+ turns, USD ([\d.]+)/u.exec(tail)?.[1];
-    const capHit = /CEILING|cost-cap|cap of USD .* is reached|would exceed the task cap/u.test(tail);
-    results.push({ lane, id: c.id, code, usd: usd ? Number(usd) : null, minutes: Math.round((Date.now() - t0) / 600) / 100, capHit });
-    say(sealed ? `lane ${lane}: a case finished (exit ${code}); ${results.length}/${todo.length}` : `lane ${lane}: ${c.id} exit ${code} USD ${usd ?? '?'} (${results.length}/${todo.length})`);
+    const seen = recordedOutcome(c.id, t0 - 1000);
+    const capHit = /CEILING|cost-cap|cap of USD .* is reached|would exceed the task cap/u.test(tail) || (seen.unsentRequests ?? 0) > 0;
+    const incomplete = code === 0 && (!seen.recorded || seen.failedTurns > 0 || seen.unsentRequests > 0);
+    results.push({ lane, id: c.id, code, usd: usd ? Number(usd) : null, minutes: Math.round((Date.now() - t0) / 600) / 100, capHit,
+      incomplete, failedTurns: seen.failedTurns, unsentRequests: seen.unsentRequests });
+    say(sealed ? `lane ${lane}: a case finished (exit ${code}); ${results.length}/${todo.length}` : `lane ${lane}: ${c.id} exit ${code} USD ${usd ?? '?'}${results.at(-1).incomplete ? ` INCOMPLETE (failed turns ${results.at(-1).failedTurns}, unsent requests ${results.at(-1).unsentRequests})` : ''} (${results.length}/${todo.length})`);
     res(code);
   });
 });
@@ -148,7 +163,9 @@ const total = results.reduce((s, r) => s + (r.usd ?? 0), 0);
 const stamp = profileLib.stampOf(profile);
 const log = { label: args.label, architecture: command.architecture, profile: stamp.profile, acceptanceGrade: stamp.acceptanceGrade, disabled: stamp.disabled.map((d) => d.path), mode: paid ? 'paid' : 'simulated',
   ...(sealed ? {} : { command }), commandHash: profileLib.commandHash(command), at: new Date().toISOString(), cases: all.length, kept: all.length - todo.length, ran: results.length,
-  failed: results.filter((r) => r.code !== 0).length, capHits: results.filter((r) => r.capHit).length, usd: Math.round(total * 1e6) / 1e6,
+  failed: results.filter((r) => r.code !== 0).length, capHits: results.filter((r) => r.capHit).length,
+  incomplete: results.filter((r) => r.incomplete).length, incompleteCases: sealed ? undefined : results.filter((r) => r.incomplete).map((r) => r.id), usd: Math.round(total * 1e6) / 1e6,
   ...(sealed ? {} : { results }) };
 writeFileSync(join(outRoot, `batch-${args.label}-${Date.now()}.json`), JSON.stringify(log, null, 1));
 say(JSON.stringify({ ...log, results: undefined }));
+if (log.incomplete > 0) say(`INCOMPLETE: ${log.incomplete} case(s) recorded failed turns or requests the guard never sent; they are NOT a complete evaluation${sealed ? '' : `: ${log.incompleteCases.join(', ')}`}. Re-run them under a new label and its own preflight.`);

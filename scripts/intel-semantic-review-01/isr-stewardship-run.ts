@@ -138,6 +138,10 @@ async function planWriter(emu: PostgrestEmulator, user: string): Promise<Json> {
   const [{ present }] = await emu.owner("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS present");
   const writer = present ? 'ACT_WRITER_0281' : 'GROUNDED_WRITER_0272_KIND_REVISION_ONLY';
   const head = async (thread: string) => (await emu.owner('SELECT cognition_private.revision_head_v1($1) AS h', [thread]))[0]?.h ?? null;
+  // 0283 (F-1): a STEWARDSHIP act is the work of the episode whose end triggered its run, and must name it. The plan is
+  // written as the work of the person's latest ended episode (the dry run's episodes are derived and ended in step 4b).
+  const [{ episode }] = await emu.owner("SELECT (SELECT e.id FROM cognition_private.conversation_episodes e WHERE e.user_id = $1 AND e.boundary_at IS NOT NULL ORDER BY e.boundary_at DESC, e.id DESC LIMIT 1) AS episode", [user]);
+  if (present && !episode) throw new Error('NOT RUN: the copy holds no ended episode of the person, and a STEWARDSHIP act must name one (0283)');
   const acts: Json[] = [];
   for (const act of plan.acts) {
     const item = { itemId: randomUUID(), responsibility: 'STEWARDSHIP', itemClass: act.kind === 'MERGE' ? 'IDENTITY' : 'KNOWLEDGE', itemKind: act.kind === 'MERGE' ? 'TOPIC_IDENTITY' : 'TOPIC_RETIREMENT',
@@ -148,7 +152,7 @@ async function planWriter(emu: PostgrestEmulator, user: string): Promise<Json> {
         const basis: Record<string, string | null> = {}; for (const t of threads) basis[t] = await head(t);
         const [r] = await emu.asService('SELECT * FROM public.server_record_understanding_act_v1($1, $2::jsonb)', [user, JSON.stringify({
           actId: randomUUID(), kind: act.kind === 'RETIRE' ? 'RETIRE' : act.kind, author: 'STEWARDSHIP', reasonCode: act.reasonCode ?? 'ISR_W_DRYRUN_PLAN', basis,
-          threadId: act.threadId, ...(act.intoThreadId ? { intoThreadId: act.intoThreadId } : {}), evidence: { item, statement: null },
+          threadId: act.threadId, ...(act.intoThreadId ? { intoThreadId: act.intoThreadId } : {}), evidence: { item, statement: null }, episodeId: episode,
           promptVersion: 'isr-01-stewardship-plan-v1', model: 'harness-plan', reasoningEffort: 'none' })]);
         acts.push({ kind: act.kind, outcome: String(r?.outcome ?? 'UNKNOWN'), reasonCode: r?.reason_code ?? null });
       } else {
