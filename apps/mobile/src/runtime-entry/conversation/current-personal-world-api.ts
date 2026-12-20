@@ -13,6 +13,10 @@ import type {
 } from '@andeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 import { decodeTopicKnowledgePage, TOPIC_KNOWLEDGE_PAGE_SIZE, topicKnowledgeQuery, type TopicKnowledgePage, type TopicKnowledgePageRequest } from './topic-knowledge-wire';
+import {
+  requestTopicCorrection, requestUnderstandingNotes, requestUnderstandingNoteSeen, requestUnitsMove,
+  type KnowledgeCorrectionOutcome, type TopicCorrectionAct, type UnderstandingNotesOutcome,
+} from './knowledge-corrections-wire';
 import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
 export type CurrentPersonalWorldOutcome =
@@ -240,5 +244,25 @@ export class CurrentPersonalWorldApiClient {
   /** ISR-01 S1-D: delete one of the caller's own Readings (`POST /understanding/deletions/readings/:readingId`), by command. */
   async deleteReading(readingId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {
     return requestUnderstandingDeletion(this.config, 'readings', readingId, commandId);
+  }
+
+  /** ISR-01 Stage 3 (§2.5): the quiet notes, and whether the person's corrections exist at all (OFF: no act is shown). */
+  async understandingNotes(): Promise<UnderstandingNotesOutcome> {
+    return requestUnderstandingNotes(this.config);
+  }
+
+  /** ISR-01 Stage 3 (§2.5): the person saw a note. */
+  async seeUnderstandingNote(noteId: string): Promise<boolean> {
+    return requestUnderstandingNoteSeen(this.config, noteId);
+  }
+
+  /** ISR-01 Stage 3 (§2.5): one correction of one of the caller's topics, by command. */
+  async correctTopic(threadId: string, act: TopicCorrectionAct, commandId: string): Promise<KnowledgeCorrectionOutcome> {
+    return requestTopicCorrection(this.config, threadId, act, commandId);
+  }
+
+  /** ISR-01 Stage 3 (§2.5): the caller's units to another topic, or to none (`null`), by command. */
+  async moveUnits(subjects: readonly ({ readonly cuId: string } | { readonly focusId: string })[], toThreadId: string | null, commandId: string): Promise<KnowledgeCorrectionOutcome> {
+    return requestUnitsMove(this.config, subjects, toThreadId, commandId);
   }
 }
