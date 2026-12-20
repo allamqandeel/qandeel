@@ -21,6 +21,8 @@
 //   4. STEWARDSHIP ACTIVE IN THE COPY ONLY: cognitive consent on a synthetic text of the copy (when not already given) and
 //      operator_set_activation_mode_v1(person, 'STEWARDSHIP', 'ACTIVE'). Every other responsibility keeps its source mode, except
 //      INTERPRETATION with --interpretation-active (contract amendment 2: a SPLIT runs on the marked path only then).
+//   4b. EPISODES IN THE COPY ONLY: each conversation's episodes materialised by the product's own derivation (0240), so a world
+//      made before 0240 has the ended episodes stewardship is triggered by.
 //   5. BEFORE snapshot of the copy; the ORACLE plan, when asked, is derived from it and the reference (simulated only).
 //   6. STEWARDSHIP ONLY: isr-stewardship-run.ts under isr-guard.cjs (simulated: + the stand-in transport), its adapter lane A's
 //      entry (the paid path) or, simulated only, the controlled plan writer.
@@ -223,6 +225,14 @@ try {
     await c.query("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'STEWARDSHIP', 'ACTIVE', 'ISR_W_DRYRUN')", [u]);
     if (args['interpretation-active']) await c.query("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'INTERPRETATION', 'ACTIVE', 'ISR_W_DRYRUN')", [u]);
     report.modes.copy = Object.fromEntries((await c.query('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1', [u])).rows.map((m) => [m.responsibility, m.mode]));
+    // 4b. A world made before 0240 has no episodes, and stewardship is triggered by an ended episode: each conversation's
+    // episodes are materialised IN THE COPY by the product's own derivation (0240; deterministic from the turns, independent
+    // of any mode or consent), exactly as the product would have recorded them. Counts only are reported.
+    const sessions = (await c.query('SELECT id FROM public.conversation_sessions WHERE user_id = $1 ORDER BY created_at, id', [u])).rows;
+    let inserted = 0;
+    for (const { id } of sessions) inserted += Number((await c.query('SELECT inserted FROM public.server_derive_conversation_episodes_v1($1, $2)', [u, id])).rows[0]?.inserted ?? 0);
+    report.copy.episodes = { sessions: sessions.length, inserted, ended: Number((await c.query('SELECT count(*) n FROM cognition_private.conversation_episodes WHERE user_id = $1 AND boundary_at IS NOT NULL', [u])).rows[0].n) };
+    say(`copy episodes: ${report.copy.episodes.inserted} derived over ${sessions.length} conversation(s), ${report.copy.episodes.ended} ended`);
     return u;
   });
   const before = await snapshot(COPY, user);

@@ -107,6 +107,8 @@ async function laneAEntry(emu: PostgrestEmulator, user: string): Promise<Json> {
     if (typeof entry.runStewardshipForEvaluation !== 'function') throw new Error(`NOT RUN: ${ENTRY} does not export runStewardshipForEvaluation`);
     const result: Json = await entry.runStewardshipForEvaluation({ app, userId: user, trigger: 'EVALUATION_DRY_RUN' });
     return { signals: Number(result?.signals ?? 0), proposals: Number(result?.proposals ?? 0),
+      // content-free: how many episodes were replayed, each run's outcome, and the refusal codes
+      episodes: Number(result?.episodes ?? 0), runs: result?.runs ?? {}, refused: (Array.isArray(result?.refused) ? result.refused : []).map(String),
       acts: (Array.isArray(result?.acts) ? result.acts : []).map((a: Json) => ({ kind: String(a.kind), outcome: String(a.outcome), reasonCode: a.reasonCode ?? null })) };
   } finally { await app.close(); void emu; }
 }
@@ -180,6 +182,8 @@ async function main(): Promise<void> {
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ tool: 'W_DRYRUN', mode: guard!.mode, architecture: 'STEWARDSHIP_ONLY', profile: 'stewardship-only', adapter,
     ...(result.writer ? { writer: result.writer } : {}), head: git(['rev-parse', 'HEAD']), clean, db: DB,
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
+    episodes: result.episodes ?? null, runs: result.runs ?? null,
+    refused: result.refused ? Object.fromEntries([...new Set(result.refused as string[])].map((code) => [code, (result.refused as string[]).filter((x) => x === code).length])) : null,
     signals: result.signals, proposals: result.proposals, acts: result.acts.length, outcomes, byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
     guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`${adapter}: ${result.acts.length} act(s); ${JSON.stringify(outcomes)}; USD ${spentUsd().toFixed(6)}`);
