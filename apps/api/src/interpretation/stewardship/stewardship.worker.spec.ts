@@ -83,7 +83,8 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
   it('ACTIVE: one duplicate signal, one call inside the person\'s attribution, one MERGE act offered, the world read again after it', async () => {
     const h = harness();
     const result = await h.worker.run(TRIGGER);
-    expect(result).toEqual({ userId: USER, episodeId: EPISODE, ran: 'DONE', signals: 1, asked: 1, acts: [{ kind: 'MERGE', signal: 'LIKELY_DUPLICATE', outcome: 'APPLIED', reasonCode: null }], refused: [] });
+    expect(result).toEqual({ userId: USER, episodeId: EPISODE, ran: 'DONE', signals: 1, asked: 1, acts: [{ kind: 'MERGE', signal: 'LIKELY_DUPLICATE', outcome: 'APPLIED', reasonCode: null }], refused: [],
+      decisions: [{ signal: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], outcome: 'ACT', code: 'MERGE:APPLIED' }] });
     expect(h.attributions).toEqual([{ userId: USER, sessionId: SESSION_A }]);
     expect(h.store.recordAct).toHaveBeenCalledTimes(1);
     const [userId, act] = h.store.recordAct.mock.calls[0] as unknown as [string, Record<string, unknown>];

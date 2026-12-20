@@ -109,7 +109,12 @@ async function laneAEntry(emu: PostgrestEmulator, user: string): Promise<Json> {
     return { signals: Number(result?.signals ?? 0), proposals: Number(result?.proposals ?? 0),
       // content-free: how many episodes were replayed, each run's outcome, and the refusal codes
       episodes: Number(result?.episodes ?? 0), runs: result?.runs ?? {}, refused: (Array.isArray(result?.refused) ? result.refused : []).map(String),
-      acts: (Array.isArray(result?.acts) ? result.acts : []).map((a: Json) => ({ kind: String(a.kind), outcome: String(a.outcome), reasonCode: a.reasonCode ?? null })) };
+      acts: (Array.isArray(result?.acts) ? result.acts : []).map((a: Json) => ({ kind: String(a.kind), outcome: String(a.outcome), reasonCode: a.reasonCode ?? null })),
+      // the world before the run, pair by pair (the duplicate signal's ingredients; ids and numbers)
+      pairs: Array.isArray(result?.pairs) ? result.pairs : [],
+      // what became of each signal (ids and codes only; the entry's `decisions`, absent before it existed)
+      decisions: (Array.isArray(result?.decisions) ? result.decisions : []).map((d: Json) => ({ signal: String(d.signal),
+        threadIds: (Array.isArray(d.threadIds) ? d.threadIds : []).map(String), outcome: String(d.outcome), code: d.code ?? null })) };
   } finally { await app.close(); void emu; }
 }
 
@@ -184,7 +189,9 @@ async function main(): Promise<void> {
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
     episodes: result.episodes ?? null, runs: result.runs ?? null,
     refused: result.refused ? Object.fromEntries([...new Set(result.refused as string[])].map((code) => [code, (result.refused as string[]).filter((x) => x === code).length])) : null,
-    signals: result.signals, proposals: result.proposals, acts: result.acts.length, outcomes, byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
+    signals: result.signals, proposals: result.proposals, acts: result.acts.length, outcomes,
+    bySignal: (result.decisions ?? []).reduce((m: Json, d: Json) => { const k = `${d.signal}:${d.outcome}${d.code ? `:${d.code}` : ''}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}),
+    decisions: result.decisions ?? [], pairs: result.pairs ?? [], byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
     guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`${adapter}: ${result.acts.length} act(s); ${JSON.stringify(outcomes)}; USD ${spentUsd().toFixed(6)}`);
   await emu.close();

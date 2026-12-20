@@ -42,7 +42,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import profileLib from './isr-profile.cjs';
 import dumpLib from './isr-stage3-dump.cjs';
-import { committedPlacement, inForceOf, mapCase, overturns, stewardshipRemovals, wRepair } from './isr-stage3-measures.mjs';
+import { committedPlacement, duplicatesAmong, inForceOf, mapCase, overturns, stewardshipRemovals, wRepair } from './isr-stage3-measures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
@@ -218,10 +218,23 @@ try {
     const users = (await c.query('SELECT id FROM auth.users')).rows;
     if (users.length !== 1) throw new Error('the copy does not hold exactly one person');
     const u = users[0].id;
-    await c.query("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", ['COGNITIVE_ANALYSIS_V9381']).catch(() => undefined);
-    await c.query('SET ROLE service_role');
-    await c.query('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [u, 'COGNITIVE_ANALYSIS_V9381']).catch(() => undefined);
-    await c.query('RESET ROLE');
+    // Consent ONLY when analysis is not already permitted. A source whose person already consented (every E1 run) keeps its
+    // epoch: a new grant would move it, and the evidence fence (0236) then discards every act citing the person's earlier
+    // units as DISCARDED_CONSENT_CHANGED - an artefact of the copy, never of the product (found by the paid E1 pass,
+    // 2026-12-20: a RENAME discarded on ad-021).
+    const consentOf = async () => (await c.query(`SELECT cognition_private.analysis_permitted_v1(cognition_private.state_of_v1(d.h)) AS permitted, (d.h).epoch AS epoch,
+        cognition_private.state_of_v1(d.h) AS state
+      FROM (SELECT cognition_private.head_or_default_v1($1, (SELECT x FROM cognition_private.consent_heads x WHERE x.user_id = $1)) AS h) d`, [u])).rows[0];
+    const before = await consentOf();
+    if (!before.permitted) {
+      await c.query("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", ['COGNITIVE_ANALYSIS_V9381']).catch(() => undefined);
+      await c.query('SET ROLE service_role');
+      await c.query('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [u, 'COGNITIVE_ANALYSIS_V9381']).catch(() => undefined);
+      await c.query('RESET ROLE');
+    }
+    const after = await consentOf();
+    report.copy.consent = { granted: !before.permitted, before: { state: before.state, epoch: Number(before.epoch) }, after: { state: after.state, epoch: Number(after.epoch) } };
+    if (!after.permitted) throw new Error(`the copy's person may not be analysed (${after.state})`);
     await c.query("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'STEWARDSHIP', 'ACTIVE', 'ISR_W_DRYRUN')", [u]);
     if (args['interpretation-active']) await c.query("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'INTERPRETATION', 'ACTIVE', 'ISR_W_DRYRUN')", [u]);
     report.modes.copy = Object.fromEntries((await c.query('SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1', [u])).rows.map((m) => [m.responsibility, m.mode]));
@@ -261,6 +274,26 @@ try {
   report.stewardship = { exit: run.status, summary: existsSync(join(out, 'summary.json')) ? readJson(join(out, 'summary.json')) : null };
   const after = await snapshot(COPY, user);
   report.measures = wRepair({ c: theCase, before: before.state, after: after.state });
+  // Each reference duplicate group (two or more topics in force BEFORE mapping to one reference topic): did a
+  // LIKELY_DUPLICATE signal name two of them, and what became of it. Ids are not reported: the group's size and the outcome.
+  {
+    const decisions = Array.isArray(report.stewardship?.summary?.decisions) ? report.stewardship.summary.decisions : [];
+    const groups = [...duplicatesAmong(before.state.threads.filter((x) => before.state.inForce.has(x)), before.state.mapCreated).byRef.values()]
+      .filter((ts) => Array.isArray(ts) && ts.length > 1);
+    const pairs = Array.isArray(report.stewardship?.summary?.pairs) ? report.stewardship.summary.pairs : [];
+    const inGroup = (p) => groups.some((ts) => ts.includes(p.a) && ts.includes(p.b));
+    const mapped = (p) => before.state.mapCreated.get(p.a) && before.state.mapCreated.get(p.b);
+    report.measures.duplicateSignals = groups.map((ts) => {
+      const hit = decisions.find((d) => d.signal === 'LIKELY_DUPLICATE' && d.threadIds.filter((t) => ts.includes(t)).length >= 2);
+      const own = pairs.filter((p) => ts.includes(p.a) && ts.includes(p.b));
+      return { topics: ts.length, signalled: hit !== undefined, outcome: hit ? `${hit.outcome}${hit.code ? `:${hit.code}` : ''}` : null,
+        pairs: own.map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct })) };
+    });
+    // The pairs of topics that map to DIFFERENT reference topics (true distinct pairs), the same ingredients: what a looser
+    // candidate rule would also put to the model.
+    report.measures.distinctPairs = pairs.filter((p) => mapped(p) && !inGroup(p) && before.state.mapCreated.get(p.a) !== before.state.mapCreated.get(p.b))
+      .map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct }));
+  }
   report.measures.stewardship = {
     'A1-C1C2': (({ rows, ...x }) => x)(stewardshipRemovals({ revisions: after.dump.revisions, mapCreated: after.state.mapCreated, mapCurrent: after.state.mapCurrent, inForce: after.state.inForce,
       threads: after.state.threads, separatePairs: theCase.expected?.separate })),

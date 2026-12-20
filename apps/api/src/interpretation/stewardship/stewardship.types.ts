@@ -269,4 +269,19 @@ export interface StewardshipResult {
   readonly acts: readonly StewardshipActOutcome[];
   /** Content-free codes of what the validator, the stability rule or the writer refused. */
   readonly refused: readonly string[];
+  /**
+   * What became of EACH signal of the run, in order (observation only; ids and codes, never text):
+   * NOT_ASKED_LIMIT the asks of the episode were used; NOT_ASKED_TOUCHED an act of this run already touched it;
+   * NOT_ASKABLE a stability / precedence rule (code); NO_UNITS nothing of the person to show; NONE the model proposed no act;
+   * REFUSED the validator refused the proposal (code); NOT_STABLE the proposal broke the stability rule (code);
+   * ACT an act was offered to the writer (code = its outcome); FAILED the run stopped on it.
+   */
+  readonly decisions?: readonly StewardshipSignalDecision[];
+}
+
+export interface StewardshipSignalDecision {
+  readonly signal: StewardshipSignalKind;
+  readonly threadIds: readonly string[];
+  readonly outcome: 'NOT_ASKED_LIMIT' | 'NOT_ASKED_TOUCHED' | 'NOT_ASKABLE' | 'NO_UNITS' | 'NONE' | 'REFUSED' | 'NOT_STABLE' | 'ACT' | 'FAILED';
+  readonly code: string | null;
 }

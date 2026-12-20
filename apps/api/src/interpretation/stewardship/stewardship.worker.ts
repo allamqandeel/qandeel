@@ -35,7 +35,7 @@ import { stewardshipSignals } from './stewardship-signals';
 import { DEFAULT_STEWARDSHIP_STABILITY, signalAskable, stabilityVerdict, topicsOf, unitsOf, type StewardshipStabilityPolicy } from './stewardship-stability';
 import { validateStewardship } from './stewardship-validator';
 import type { StewardshipStore, StewardshipTrigger } from './stewardship.repository';
-import { StewardshipProviderError, type StewardshipActOutcome, type StewardshipAnswer, type StewardshipResult, type StewardshipSignal, type StewardshipWorld } from './stewardship.types';
+import { StewardshipProviderError, type StewardshipActOutcome, type StewardshipAnswer, type StewardshipResult, type StewardshipSignal, type StewardshipSignalDecision, type StewardshipWorld } from './stewardship.types';
 
 export const STEWARDSHIP_WORKER_POLICY = Object.freeze({
   /** The scan that drains the queue. */
@@ -164,7 +164,11 @@ export class StewardshipWorker {
     const refused: string[] = [];
     let signalsFound = 0;
     let asked = 0;
-    const result = (ran: StewardshipResult['ran']): StewardshipResult => ({ userId: trigger.userId, episodeId: trigger.episodeId, ran, signals: signalsFound, asked, acts, refused });
+    const decisions: StewardshipSignalDecision[] = [];
+    const decide = (signal: { kind: StewardshipSignalDecision['signal']; threadIds: readonly string[] }, outcome: StewardshipSignalDecision['outcome'], code: string | null = null): void => {
+      decisions.push({ signal: signal.kind, threadIds: [...signal.threadIds], outcome, code });
+    };
+    const result = (ran: StewardshipResult['ran']): StewardshipResult => ({ userId: trigger.userId, episodeId: trigger.episodeId, ran, signals: signalsFound, asked, acts, refused, decisions });
 
     const mode = await this.deps.gate.mode(trigger.userId, 'STEWARDSHIP');
     if (mode === 'LEGACY') return result('NOT_ACTIVE');
@@ -190,14 +194,14 @@ export class StewardshipWorker {
       const touchedUnits = new Set<string>();
 
       for (const signal of signals) {
-        if (asked >= maxAsks) break;
-        if (signal.threadIds.some((id) => touchedTopics.has(id)) || signal.cuIds.some((id) => touchedUnits.has(id))) continue;
+        if (asked >= maxAsks) { decide(signal, 'NOT_ASKED_LIMIT'); break; }
+        if (signal.threadIds.some((id) => touchedTopics.has(id)) || signal.cuIds.some((id) => touchedUnits.has(id))) { decide(signal, 'NOT_ASKED_TOUCHED'); continue; }
         const bounded: StewardshipWorld = { ...world, actsThisEpisode: decidedBefore };
         const askable = signalAskable(bounded, signal, policy, decided);
-        if (askable === 'STEWARDSHIP_EPISODE_ACT_BOUND') break;
-        if (askable !== null) continue;
+        if (askable === 'STEWARDSHIP_EPISODE_ACT_BOUND') { decide(signal, 'NOT_ASKABLE', askable); break; }
+        if (askable !== null) { decide(signal, 'NOT_ASKABLE', askable); continue; }
         const request = buildStewardshipRequest(world, signal);
-        if (request.units.length === 0) continue;
+        if (request.units.length === 0) { decide(signal, 'NO_UNITS'); continue; }
 
         let binding: StewardshipBinding;
         let answer: StewardshipAnswer;
@@ -217,14 +221,15 @@ export class StewardshipWorker {
         }
         const validated = validateStewardship(answer, request, signal, world);
         if (validated.outcome === 'REJECTED') {
+          decide(signal, 'FAILED', 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT');
           await this.recordFailure(trigger, mode, 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT', binding, undefined);
           return result('FAILED');
         }
-        if (validated.outcome === 'NONE') continue;
-        if (validated.outcome === 'REFUSED') { refused.push(validated.code); continue; }
+        if (validated.outcome === 'NONE') { decide(signal, 'NONE'); continue; }
+        if (validated.outcome === 'REFUSED') { refused.push(validated.code); decide(signal, 'REFUSED', validated.code); continue; }
 
         const verdict = stabilityVerdict(bounded, validated.proposal, policy, decided);
-        if (verdict !== null) { refused.push(verdict); continue; }
+        if (verdict !== null) { refused.push(verdict); decide(signal, 'NOT_STABLE', verdict); continue; }
         const act = buildStewardshipAct({
           proposal: validated.proposal, signal: signal.kind,
           heads: new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId])),
@@ -234,6 +239,7 @@ export class StewardshipWorker {
         });
         const written = await this.offer(trigger.userId, act);
         acts.push({ kind: act.kind, signal: signal.kind, outcome: written.outcome, reasonCode: written.reasonCode });
+        decide(signal, 'ACT', `${act.kind}:${written.outcome}${written.reasonCode ? `:${written.reasonCode}` : ''}`);
         if (written.outcome === 'NOT_ACTIVE') return result('NOT_ACTIVE');
         if (written.outcome === 'HELD_OWED') return result('HELD');
         // A fence refusal (consent paused or withdrawn, a deletion): nothing more of this person's world is acted on now.
