@@ -175,3 +175,35 @@ misunderstanding could stay hidden across stages 3 – 7. Mitigations:
 | E2 shadow; the `ACTIVE` switch; A1-NH | `DEFERRED TO FIE — NOT PASSED` (`QAN-BL-INTEL-32`) |
 
 **Hosted:** nothing activated; every person `LEGACY`; the hosted database behind (`QAN-BL-PROD-15`).
+
+## 4. PO decisions F-1, F-2, F-3 (2026-12-20, "Controlled Continuation Directive")
+
+The Product Owner approved three findings of the evaluation that followed the integration checkpoint. They are corrected
+under the existing Stage 3 authorization, with no new budget. The directive is the authority; this is its summary.
+
+| Finding | Decision | Binding terms |
+|---|---|---|
+| **F-1** Consent epoch and historical evidence | Correct now | Keep current-epoch fencing for new and in-flight operations. Validate current analysis permission and the historical eligibility of evidence. Exclude suppressed, erased, withdrawn or otherwise unauthorized evidence. Never resurrect forgotten knowledge (merge, split, reinstatement, retrieval, derived knowledge). Preserve atomicity, ownership, provenance and lock order. Lineage never bypasses consent. Positive and negative controls for GRANT, PAUSE, RESUME, WITHDRAW, SUPPRESS and concurrent changes. Never weaken the fence globally. |
+| **F-2** Semantic duplicate discovery | Topic-level embeddings (`text-embedding-3-small`, existing infrastructure and permissions) | Vectors of grounded topic names and descriptions, read by the stewardship world read and updated when that content changes, never per turn. Reuse caching, dedupe and cost controls. Missing, stale, suppressed and erased vectors are handled safely; no unauthorized dispatch. Shared or adjacent evidence is **not** an unconditional requirement: similarity, evidence, longitudinal continuity, identity and context, distinct-topic relations and meaningful differences are combined. Similarity nominates, never merges. Calibration on development data only; the holdouts stay closed. Report candidate recall, volume, merge precision, false merges, residual duplicates, latency and incremental cost. A1-T3c ≤ 5 % stays binding; prevention at creation and repair afterwards are measured separately, and repair never conceals creation behaviour. |
+| **F-3** False-topic discovery and repair | Independent finding, corrected within Stage 3 | Grounded false-topic candidate discovery inside the existing stewardship architecture. It distinguishes incorrectly established topics, sparse legitimate topics, dormant topics, mixed topics and related-but-distinct topics. Sparseness, inactivity or similarity alone never authorize retirement. Preserve independently supported knowledge, person precedence, Replay integrity, reinstatement, lineage and projection consistency. A1-C2 wrongful removals = 0. No parallel architecture; no W answers in production logic. |
+
+**Sequence (binding).**
+1. Targeted correction.
+2. Free deterministic verification and negative controls.
+3. Development-only calibration.
+4. Integration verification.
+5. Targeted paid evaluation of affected behaviour.
+6. Comprehensive W repair dry runs on isolated copies, only once all three findings are corrected. A narrow split-only W
+   evaluation may come earlier.
+7. Readiness assessment.
+8. G4-E, only after every readiness condition.
+
+**Evidence already running.**
+- The 79-case paid development replay `s3d-dev1` (head 293ab561, command cfa57d8f9c53, cap USD 3.50) and lane E
+  continued unchanged. Their evidence is **pre-correction**: the baseline, and the evidence for unaffected behaviour.
+- The guard refused the replies of three cases on lane caps (ad-059, ad-072, nc-synthetic-01). Those cases were re-run
+  under their own free preflight (`s3d-dev1r`, command e348a0806c30, same head). Settled: 2.604530 + 0.044381 USD.
+- Corrected-candidate evidence is recorded separately, with its own head.
+
+**Budget.** Unchanged: hard cap USD 35.50; tranche 10.35; E2 reserve 1.00; the replay cap 3.50. Topic-embedding cost is
+booked in the evaluation ledger as its own role. If the allocation becomes insufficient: stop, then ask.

@@ -363,3 +363,49 @@ Work stops before the cap.
        revision. This restores 0242's order (a topic, then the naming lock) and lets the act's own basis check report
        REVISION_BASIS_STALE.
      - The order clock → spatial authority → naming (0278) is unchanged.
+6. **2026-12-20, PO decisions F-1 / F-2 / F-3 and an unassigned obligation (recorded before the code that depends on them
+   is integrated; authorization record §4).**
+   - *F-1, the consent epoch (`0283`, `verify-migration-0283.mjs`).* A STEWARDSHIP act is the work of the episode whose end
+     triggered its run.
+     - It must name that episode, an episode of the person. Otherwise it is refused before anything is written
+       (STEWARDSHIP_ACT_WITHOUT_EPISODE / STEWARDSHIP_EPISODE_NOT_THE_PERSONS).
+     - **In flight:** the episode's last turn (or its call) is the work's SOURCE under 0236's unchanged fence. Its stamp
+       must be of the current epoch, so a consent command after the episode discards the act; the next episode triggers
+       a fresh run.
+     - Analysis must be permitted at the moment of the act.
+     - **Historical lineage:** every earlier unit the act cites (the evidence item's unit and each reference) is LINEAGE,
+       not a source. It must have been told while analysis was permitted, with no WITHDRAW since. Neither the unit, its
+       conversation, the item's conversation, the episode's conversation nor the subject topic may be barred. An erased
+       unit no longer exists.
+     - The act takes the same person lock as every fenced writer, so a consent command either commits first (the act is
+       then discarded) or waits for it.
+     - Every other writer keeps strict current-epoch fencing of its source. The existing fence triggers keep their names
+       and arguments under a complementary `WHEN`; the act writer is edited by counted, anchored replacements.
+     - A merge or reinstatement that carries a suppressed member leaves the member suppressed and uncited. Every act on a
+       suppressed unit, topic or strand is refused.
+   - *F-2, topic vectors (`0284`, `verify-migration-0284.mjs`).*
+     - **Storage:** item kind TOPIC in 0243's knowledge index, one vector per topic per configuration
+       (`text-embedding-3-small`, 768) per text format. Format 1 is the grounded name and gist exactly as the stewardship
+       world read releases them, joined by a line feed.
+     - **Writer:** service_role only. It carries the stewardship mode, the evidence fence (consent, bar, founding
+       lineage), the run's consent epoch and a digest re-check. A vector is reused by digest with no call and replaced
+       when the text changes.
+     - **Read:** a narrow service_role read returns a vector only for a topic in force, unbarred, whose stored digest
+       equals its current text's digest. Erasure removes deleted and kept topics' vectors, and all of them under consent
+       erasure.
+     - **Compute:** only inside a stewardship run (after its mode, consent and permit checks, under its attribution), only
+       for missing or stale topics, batched. Requests carry a content-free purpose tag, so the evaluation books them under
+       their own role (STEWARDSHIP_TOPIC_EMBEDDING).
+     - **§4's LIKELY_DUPLICATE**, for pairs not kept distinct (PART_OF, CONTAINS, NOT_RELATED, or separated by the person),
+       becomes any of:
+       - (a) cosine ≥ `cosineStrong`;
+       - (b) cosine ≥ `cosineSupported` with shared or adjacent evidence or longitudinal return (the person's units in
+         different conversations at least `longitudinalGapMs` apart);
+       - (c) the original lexical rule.
+
+       Candidates are ordered by cosine. The thresholds are provisional until the development calibration, which is
+       recorded here with its data. Nomination decides nothing: the validator and the stability rule are unchanged.
+   - *F-3, false topics.* Designed from the development topic-feature measurement and recorded here before its code.
+   - *The creation-time duplicate guard (§3.4) had no owner.* §5 assigned it to no lane, so it was never built. The
+     pre-correction development replay measured A1-T3c = 24.1 % (threshold ≤ 5 %; E1 17.5 % / 25.9 %). It is now assigned
+     to the integration owner and is designed and recorded here before its code.
