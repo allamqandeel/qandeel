@@ -24,8 +24,23 @@ export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
  * v2 (Stage 2 targeted semantic correction): how subjects are told apart (one matter each; a unit that only frames what
  * is about to be told has none yet; matters told together stay several), the frozen meaning of TE-02 (two or more units,
  * not "several"), and an open strand judged again on the whole conversation. The schema is unchanged.
+ * v4 (ISR-01 Stage 3, amendment B, contract §2.6 / §3.4): the person's natural correction of the world - ONE optional
+ * `topicCorrection` and, only when a confirmation was asked, ONE optional `correctionAnswer` (both nullable fields of the
+ * fixed answer object; the request gains `pendingCorrection` only when a confirmation is open). Every other rule, field and
+ * wording is unchanged. Measured on the development cases before it is relied on (§3.4: A1-NC1 / NC2 and no regression
+ * beyond §10.6 on A1-T1, T2, T6, A1-A1, K1, K3).
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v3';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v4';
+
+/** §2.6: the six kinds of a natural correction of the person's world. */
+export const TOPIC_CORRECTION_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'CALL_IT', 'SEPARATE'] as const);
+export type TopicCorrectionKind = (typeof TOPIC_CORRECTION_KINDS)[number];
+/** §2.6: EXPLICIT - the person plainly corrects; TENTATIVE - they seem to, but it is not plain (it is confirmed first). */
+export const TOPIC_CORRECTION_CERTAINTIES = Object.freeze(['EXPLICIT', 'TENTATIVE'] as const);
+export type TopicCorrectionCertainty = (typeof TOPIC_CORRECTION_CERTAINTIES)[number];
+/** The person's answer to the one confirmation question. */
+export const CORRECTION_ANSWERS = Object.freeze(['CONFIRMS', 'DECLINES'] as const);
+export type CorrectionAnswer = (typeof CORRECTION_ANSWERS)[number];
 
 /** CA-06 - who owns a piece of evidence. The eight owners of migration 0238, in its order. */
 export const EVIDENCE_OWNERS = Object.freeze(['STATED', 'IMPLIED', 'CONFIRMED', 'DENIED', 'PROPOSED', 'HYPOTHETICAL', 'REPORTED', 'INFERRED'] as const);
@@ -142,8 +157,22 @@ export interface InterpretationRequest {
   readonly topics: readonly InterpretationTopic[];
   readonly liveSubjects: readonly InterpretationLiveSubject[];
   readonly earlier?: readonly InterpretationEarlier[];
+  /**
+   * ISR-01 Stage 3 (§2.6): the ONE confirmation question ANDEEL asked about a correction it understood earlier in this
+   * conversation, still open. Present only then; the person's units may answer it (`correctionAnswer`).
+   */
+  readonly pendingCorrection?: InterpretationPendingCorrection;
   /** Set on the ONE bounded re-ask after an answer that was not a usable envelope. */
   readonly reask?: true;
+}
+
+/** The open confirmation as the interpretation is shown it: the correction's kind and the topics (T#) it names. */
+export interface InterpretationPendingCorrection {
+  /** Server side only (never shown): the pending correction it answers. */
+  readonly pendingId: string;
+  readonly kind: Exclude<TopicCorrectionKind, 'CALL_IT'>;
+  /** The topics it names, as refs of this request (a topic not shown here is omitted). */
+  readonly topicRefs: readonly string[];
 }
 
 // ---- proposal (the model's answer; refs only, never ids). UNTRUSTED until validated. ----
@@ -213,6 +242,32 @@ export interface InterpretationProposal {
   readonly subjects: readonly SubjectReadingProposal[];
   readonly topicUpdates: readonly TopicUpdateProposal[];
   readonly signals: readonly SignalProposal[];
+  /** v4 (§2.6): the person's correction of their world in these units, or null (the normal answer). */
+  readonly topicCorrection?: TopicCorrectionProposal | null;
+  /** v4 (§2.6): only with a `pendingCorrection` - the person's answer to it in these units, or null. */
+  readonly correctionAnswer?: CorrectionAnswerProposal | null;
+}
+
+/** v4 (§2.6). Refs only: T# topics, U# / P# units. UNTRUSTED until validated. */
+export interface TopicCorrectionProposal {
+  readonly kind: TopicCorrectionKind;
+  /** The topic corrected (SAME_AS: the one that is the same as `otherTopic`; BELONGS_TO: the one units leave, or null). */
+  readonly topic: string | null;
+  /** SAME_AS: the topic it is the same as; BELONGS_TO: the topic the units belong to. Otherwise null. */
+  readonly otherTopic: string | null;
+  /** NOT_PART_OF / BELONGS_TO / SEPARATE: the person's units the correction moves (U# / P#). Otherwise []. */
+  readonly units: readonly string[];
+  /** CALL_IT: the person's name for the topic; SEPARATE: a short name for the separate matter, or null. */
+  readonly name: string | null;
+  readonly certainty: TopicCorrectionCertainty;
+  /** The person's units of THIS item in which they make the correction (U#). */
+  readonly basis: readonly string[];
+}
+
+export interface CorrectionAnswerProposal {
+  readonly answer: CorrectionAnswer;
+  /** The person's unit of this item that answers (U#). */
+  readonly unit: string;
 }
 
 export interface InterpretationProvider {

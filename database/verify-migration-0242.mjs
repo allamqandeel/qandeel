@@ -300,7 +300,14 @@ async function catalogue(report) {
           'cognition_private.merge_closure_v1(uuid,uuid[])', 'cognition_private.merge_survivor_v1(uuid,uuid)',
           // the stewardship world read (contract §4): the topics in force, their attribution and the acts, for the STEWARDSHIP
           // role only (service_role; SHADOW / ACTIVE only). No present reader is re-pointed by it.
-          'server_read_stewardship_world_v1(uuid,uuid,uuid)'] : [])].sort(),
+          'server_read_stewardship_world_v1(uuid,uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0282, 2026-12-20; a declared re-anchor; Stage 3 contract §2.5): the person's
+      // corrections read the ledger for ids and heads only - the basis an API act is computed against (the heads read), that a
+      // proposed correction names the person's own topics in force, that a quiet note describes its act's own revision, and
+      // the append-only guard's refusal. Every write goes through 0281's act writer. No present reader is re-pointed by them.
+      ...((await rows("SELECT to_regprocedure('public.server_read_understanding_heads_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.guard_person_correction_record_v1()', 'cognition_private.record_understanding_note_v1(uuid,uuid,uuid,text,text,uuid,uuid)',
+          'server_propose_pending_correction_v1(uuid,jsonb)', 'server_read_understanding_heads_v1(uuid,uuid[])'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);

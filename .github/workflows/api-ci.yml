@@ -1976,6 +1976,11 @@ jobs:
       # a split established at the act's instant (origin-detached); Replays bound before the acts unchanged row for row.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship acts (0281) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:stewardship-acts
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0282): the person's corrections - quiet notes (one per stewardship / operator
+      # merge, split, retirement, reinstatement, written by the act writer), pending corrections confirmed by the person
+      # through the act writer, the CALL_IT alias route; content-free, default-deny, append-only, erased with their subjects.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 person corrections (0282) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:person-corrections
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

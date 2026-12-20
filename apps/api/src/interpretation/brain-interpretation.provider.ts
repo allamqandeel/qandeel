@@ -31,6 +31,9 @@ import {
   MAX_INTERPRETATION_GIST_CHARS,
   MAX_INTERPRETATION_NAME_CHARS,
   SUBJECT_KINDS,
+  CORRECTION_ANSWERS,
+  TOPIC_CORRECTION_CERTAINTIES,
+  TOPIC_CORRECTION_KINDS,
   type InterpretationProposal,
   type InterpretationProvider,
   type InterpretationRequest,
@@ -93,13 +96,21 @@ export function interpretationData(request: InterpretationRequest): string {
     ...(request.liveSubjects.length > 0
       ? { liveSubjects: request.liveSubjects.map((live) => ({ ref: live.ref, label: live.label, topic: live.topicRef, provisional: true })) }
       : {}),
+    // v4 (§2.6): only while a confirmation is open; otherwise the envelope is byte-identical to v3's.
+    ...(request.pendingCorrection ? { pendingCorrection: { kind: request.pendingCorrection.kind, topics: request.pendingCorrection.topicRefs } } : {}),
     ...(request.reask ? { note: 'The previous answer was not one usable JSON object. Return exactly one JSON object in the given schema.' } : {}),
     units: request.units.map((unit) => ({ ref: unit.ref, speaker: unit.speaker, text: unit.text, hearingDoubtful: unit.hearingDoubtful })),
   })}</interpretation_source>`;
 }
 
 /**
- * Prompt `isr-01-interpretation-v3` (INTERPRETATION_PROMPT_VERSION). Static: identical for every item. Each rule is stated
+ * v4 (ISR-01 Stage 3, amendment B, contract §2.6): the person's natural correction of their world, told apart from
+ * disagreement, uncertainty and questions (which are never corrections), and the answer to the one confirmation asked.
+ */
+export const TOPIC_CORRECTION_INSTRUCTION = 'topicCorrection is null unless, in these units, the PERSON themself corrects how QANDEEL has organised their topics. SAME_AS: topic and otherTopic are one and the same matter. NOT_A_TOPIC: topic is not a matter of their life at all (QANDEEL misunderstood). NOT_PART_OF: the units do not belong to topic. BELONGS_TO: the units belong to otherTopic (topic: the one they leave, or null). CALL_IT: the person wants topic called name. SEPARATE: the units are a matter of their own, separate from topic (name: a short title for it, or null). units: the U# / P# of the person that the correction moves, otherwise []. basis: the U# of the person in which they make the correction. certainty: EXPLICIT when they plainly say it, TENTATIVE when it seems meant but is not plain. A question ("is this the same as ...?"), doubt, a wish, disagreeing with what QANDEEL concluded about them, or correcting a fact of their life is NOT a correction of their topics: topicCorrection is null for it. Name only topics T# you were shown. correctionAnswer is null unless pendingCorrection is present (the one confirmation QANDEEL asked about such a correction, with the topics it names): CONFIRMS when the person clearly accepts it, DECLINES when they clearly reject it, with the U# that says so; going on talking about something else is no answer (null).';
+
+/**
+ * Prompt `isr-01-interpretation-v4` (INTERPRETATION_PROMPT_VERSION; v4 adds only the topicCorrection / correctionAnswer rule). Static: identical for every item. Each rule is stated
  * once. The three evidence paths are the frozen Stage 6.5 §7 definitions, in the wording of the establishment judge they
  * replace (thread-establishment/brain-thread-establishment.provider.ts); the test itself is CA-02's.
  */
@@ -120,6 +131,7 @@ export const INTERPRETATION_INSTRUCTIONS = [
   'related: a known topic T# that the subject is PART_OF, CONTAINS or is RELATED to, when the relation is real and evident from the conversation, and NOT_RELATED when the person says an understood connection is wrong. Most subjects relate to none: [] is the normal answer, and similar words are never a relation.',
   'topicUpdates: only when what the person said in these units changes what a known topic T# should be called or how it is described: the new name and/or gist (null for the one that stands) and the U# / P# evidence. Usually [].',
   'signals: what these units added, each with its unit and, when it concerns one, the subject ref. SUBJECT_CLEAR: a subject became clear. STATED_FACT: the person stated a fact of their life. TIME_ANCHORED: something tied to a date or a time. CORRECTION_OR_NEGATION: the person corrected or negated something. STRAND_RESOLVED: an open strand became clear or closed. TOPIC_MOVED: the understanding of a topic moved enough to rename or re-describe it. BEARS_ON_READING: material that bears on how the person is understood. [] when nothing was added.',
+  TOPIC_CORRECTION_INSTRUCTION,
   SENSITIVE_INFERENCE_INSTRUCTION,
   'When unsure, say so with the uncertain values (subject NONE with UNRESOLVED_ATTENTION, FUNCTION_UNRESOLVED, unsureBetween, isTopic false, null) rather than guessing, and always return the whole JSON object.',
 ].join(' ');
@@ -135,7 +147,7 @@ const REFS: object = Object.freeze({ type: 'array', items: REF });
 export const INTERPRETATION_SCHEMA: object = Object.freeze({
   type: 'object',
   additionalProperties: false,
-  required: ['units', 'subjects', 'topicUpdates', 'signals'],
+  required: ['units', 'subjects', 'topicUpdates', 'signals', 'topicCorrection', 'correctionAnswer'],
   properties: {
     units: {
       type: 'array',
@@ -209,6 +221,31 @@ export const INTERPRETATION_SCHEMA: object = Object.freeze({
         required: ['kind', 'unit', 'subject'],
         properties: { kind: { type: 'string', enum: [...KNOWLEDGE_SIGNALS] }, unit: REF, subject: NULLABLE_REF },
       },
+    },
+    // v4 (§2.6): nullable, so the normal answer is null and the fixed object stays one shape for every item.
+    topicCorrection: {
+      anyOf: [{
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'topic', 'otherTopic', 'units', 'name', 'certainty', 'basis'],
+        properties: {
+          kind: { type: 'string', enum: [...TOPIC_CORRECTION_KINDS] },
+          topic: NULLABLE_REF,
+          otherTopic: NULLABLE_REF,
+          units: REFS,
+          name: NULLABLE_NAME,
+          certainty: { type: 'string', enum: [...TOPIC_CORRECTION_CERTAINTIES] },
+          basis: REFS,
+        },
+      }, { type: 'null' }],
+    },
+    correctionAnswer: {
+      anyOf: [{
+        type: 'object',
+        additionalProperties: false,
+        required: ['answer', 'unit'],
+        properties: { answer: { type: 'string', enum: [...CORRECTION_ANSWERS] }, unit: REF },
+      }, { type: 'null' }],
     },
   },
 });

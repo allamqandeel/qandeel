@@ -14,6 +14,7 @@ import {
   INTERPRETATION_SCHEMA_VERSION,
   type InterpretationEarlier,
   type InterpretationLiveSubject,
+  type InterpretationPendingCorrection,
   type InterpretationPrior,
   type InterpretationRequest,
   type InterpretationStrand,
@@ -60,6 +61,8 @@ export interface InterpretationRequestInput {
   readonly earlier?: readonly InterpretationEarlierItem[];
   /** Units of the item whose hearing is known to be uncertain (CA-04). */
   readonly hearingDoubtfulCuIds?: ReadonlySet<string>;
+  /** ISR-01 Stage 3 (§2.6): the open confirmation of this conversation, when one was asked. Absent: nothing is shown. */
+  readonly pendingCorrection?: { readonly pendingId: string; readonly kind: InterpretationPendingCorrection['kind']; readonly threadIds: readonly string[] } | null;
 }
 
 export function buildInterpretationRequest(input: InterpretationRequestInput): InterpretationRequest {
@@ -141,7 +144,14 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
       strandRef: item.focusId === null ? null : strandRef.get(item.focusId) ?? null, unitIds: item.unitIds,
     }));
 
-  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier };
+  // ISR-01 Stage 3 (§2.6): the open confirmation, its topics as refs of THIS request (one not shown is omitted).
+  const pending = input.pendingCorrection ?? null;
+  const pendingCorrection: InterpretationPendingCorrection | null = pending === null ? null : {
+    pendingId: pending.pendingId, kind: pending.kind,
+    topicRefs: pending.threadIds.flatMap((threadId) => (topicRef.has(threadId) ? [topicRef.get(threadId) as string] : [])),
+  };
+
+  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier, ...(pendingCorrection ? { pendingCorrection } : {}) };
 }
 
 function unique<T>(values: readonly T[]): T[] {

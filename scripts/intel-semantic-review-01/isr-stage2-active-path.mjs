@@ -45,7 +45,7 @@ const stamp = new Date().toISOString().replace(/[-:TZ.]/gu, '').slice(0, 14);
 const ROOT = join('E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\simulated\\stage2-active-path', stamp);
 mkdirSync(ROOT, { recursive: true });
 const CASE = join(HERE, 'cases', 'stage2-active-path.json');
-const INTERPRETATION_PROMPT = 'isr-01-interpretation-v3';
+const INTERPRETATION_PROMPT = 'isr-01-interpretation-v4'; // Stage 3 (lane B): v4 adds only the topicCorrection / correctionAnswer rule
 const log = (m) => console.error(`[stage2-active-path] ${m}`);
 
 const db = async (name, fn) => { const c = new Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: 'postgres', database: name }); await c.connect(); try { return await fn((sql, p = []) => c.query(sql, p).then((r) => r.rows)); } finally { await c.end(); } };

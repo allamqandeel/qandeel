@@ -1,3 +1,4 @@
+import { CorrectionConfirmationService } from '../knowledge-corrections/correction-confirmation.service';
 import { VoiceModule } from '../voice/voice.module';
 import { VOICE_NOTE_TURN_RUNNER, type VoiceNoteTurnRunner } from '../voice-media/voice-note-turn.port';
 import { CognitionModule } from '../cognition/cognition.module';
@@ -136,6 +137,8 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     SupabaseAuthGuard,
     SupabaseDataApiService,
     SupabaseServiceRoleApiService,
+    // ISR-01 Stage 3 (§2.6): the reply intent CONFIRM_CORRECTION (behind ANDEEL_KNOWLEDGE_CORRECTIONS).
+    CorrectionConfirmationService,
     ConversationRepository,
     ConversationTurnWorkRepository,
     // ISR-01 WP1.2 (0240): the episode repository - derived records, read only by the episode consolidation (WP2.2). Nothing

@@ -1165,6 +1165,14 @@ export class ConversationSemanticEstablishmentService {
     } catch {
       notes.add('INTERPRETATION_AFTER_COMMIT_NOT_RECORDED');
     }
+    // ISR-01 Stage 3 (§2.6): the person's natural correction and their answer to an open confirmation, after everything
+    // above (its own step: it never costs the outcome or the consolidation). Content-free codes only.
+    try {
+      const routed = typeof interpretation.routeCorrection === 'function' ? await interpretation.routeCorrection({ userId, sessionId, item: evaluated.item }) : [];
+      for (const code of new Set(routed)) notes.add(code.slice(0, 64));
+    } catch {
+      notes.add('CORRECTION_NOT_RECORDED');
+    }
   }
 
   /**
