@@ -316,6 +316,10 @@ Work stops before the cap.
      - **Ambiguous.** The units are not clear, or no name is supported. The pending SPLIT holds no name. The next reply asks
        one short clarification, and the answer's interpretation supplies the units or name through the completion (`name`,
        `subjects`). If the answer still leaves it unclear, it is declined; nothing is guessed.
+     - **Clear matter, no grounded name.** When the units are clear but the person's words support no name, a bare "yes"
+       still completes the split: the new topic is established unnamed (no NAME revision; the World already shows an unnamed
+       topic quietly, never with an invented name), and stewardship names it later from the person's own words through the
+       ordinary RENAME path, which the person's own later name always outranks.
      - **Data minimisation.** `pending_corrections` gains one bounded content column, `proposed_name` (≤ 60 characters,
        SPLIT only), and `name_source`. The name is set to NULL when the correction closes, whatever the outcome
        (confirmed, declined, expired, refused). The row is erased on every existing path: silence expiry, conversation
