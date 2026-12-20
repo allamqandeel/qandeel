@@ -1,12 +1,12 @@
 import {
-  comparisonTerms, cosine, duplicatePairEvidence, jaccard, likelyDuplicates, longitudinalContinuity, STEWARDSHIP_SIGNAL_POLICY, misattributedUnits, nameDrift, stewardshipSignals, thinTopics, twoMatters, unitClusters, unnamedTopics,
+  comparisonTerms, cosine, duplicatePairEvidence, groundingNomination, groundingTargets, jaccard, type GroundingCondition, likelyDuplicates, longitudinalContinuity, STEWARDSHIP_SIGNAL_POLICY, misattributedUnits, nameDrift, stewardshipSignals, thinTopics, twoMatters, unitClusters, unnamedTopics,
 } from './stewardship-signals';
 import { buildStewardshipRequest, STEWARDSHIP_INSTRUCTIONS } from './brain-stewardship.provider';
 import { readStewardshipWorld } from './stewardship.repository';
 import { overrulesPerson } from './stewardship-stability';
 import { validateStewardship } from './stewardship-validator';
 import { KINDS_FOR_SIGNAL, REASON_FOR_SIGNAL } from './stewardship.types';
-import { NOW, SESSION_A, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { NOW, OLD, RECENT, SESSION_A, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
 
 // Every sentence is synthetic.
 
@@ -218,7 +218,8 @@ describe('stewardshipSignals', () => {
     const a = topic(T(1), 'German course', null, [unit(U(1), 'German')], { personEvidenceItems: 0 });
     const b = topic(T(2), 'German course', null, [unit(U(2), 'German')]);
     const signals = stewardshipSignals(world([a, b]));
-    expect(signals.map((signal) => signal.kind)).toEqual(['LIKELY_DUPLICATE', 'THIN_TOPIC']);
+    // Amendment 7: GROUNDING_REVIEW always after every other signal (both topics are nominated: stable, nothing of the person confirms them).
+    expect(signals.map((signal) => signal.kind)).toEqual(['LIKELY_DUPLICATE', 'THIN_TOPIC', 'GROUNDING_REVIEW', 'GROUNDING_REVIEW']);
     expect(JSON.stringify(signals)).not.toContain('German');
   });
 });
@@ -273,5 +274,62 @@ describe('UNNAMED_TOPIC (amendment 4)', () => {
     expect(read(true)).toBe(true);
     expect(read('true')).toBe(false);
     expect(read(undefined)).toBe(false);
+  });
+});
+
+describe('GROUNDING_REVIEW (amendment 7): nominated only when nothing of the person confirms the topic', () => {
+  const plain = (over: Parameters<typeof topic>[4] = {}, units = [unit(U(70), 'we spoke about the parking'), unit(U(71), 'ok', { speaker: 'ASSISTANT' })]) =>
+    topic(T(70), 'parking', null, units, over);
+  const kinds = (w: ReturnType<typeof world>) => stewardshipSignals(w).filter((signal) => signal.kind === 'GROUNDING_REVIEW').map((signal) => signal.threadIds);
+
+  it('a stable topic the person did not name, place, confirm or return to is nominated; ids only', () => {
+    const W = world([plain()]);
+    expect(groundingNomination(W, W.topics[0])).toBeNull();
+    expect(kinds(W)).toEqual([[T(70)]]);
+    expect(JSON.stringify(stewardshipSignals(W))).not.toContain('parking');
+  });
+
+  it('each nomination condition excludes it on its own, and is the one reported', () => {
+    const cases: [GroundingCondition, ReturnType<typeof plain>][] = [
+      ['UNSTABLE', plain({ revisedAt: RECENT })],
+      ['UNSTABLE', plain({ establishedAt: RECENT })],
+      ['UNSTABLE', plain({ revisingEpisodeOpen: true })],
+      ['PERSON_NAMED', plain({ personNamed: true })],
+      ['PERSON_PLACED_UNIT', plain({}, [unit(U(72), 'this belongs here', { attributionAuthor: 'PERSON', attributionRevisedAt: OLD })])],
+      ['PERSON_CONFIRMED_EVIDENCE', plain({}, [unit(U(73), 'yes, exactly that', { evidence: [{ itemId: 'i1', itemKind: 'TOPIC_GIST', subjectThreadId: T(70), owner: 'CONFIRMED' }] })])],
+      ['PERSON_CONFIRMED_EVIDENCE', plain({}, [unit(U(74), 'yes', { evidence: [{ itemId: 'i2', itemKind: 'MEMORY', subjectThreadId: null, owner: 'CONFIRMED' }] })])],
+      ['PERSON_RETURNED', plain({}, [unit(U(75), 'first time'), unit(U(76), 'back to it', { sessionId: SESSION_B })])],
+      // ANDEEL raised it in one conversation; the person spoke of it only in a later one: that is a return too.
+      ['PERSON_RETURNED', plain({}, [unit(U(77), 'shall we?', { speaker: 'ASSISTANT', committedAt: OLD }),
+        unit(U(78), 'about that', { sessionId: SESSION_B, committedAt: '2026-12-12T10:00:00.000Z' })])],
+    ];
+    for (const [condition, candidate] of cases) {
+      const W = world([candidate]);
+      expect(groundingNomination(W, candidate)).toBe(condition);
+      expect(kinds(W)).toEqual([]);
+    }
+    // A CONFIRMED item about ANOTHER topic does not confirm this one; a STATED one about this one is no confirmation either.
+    const other = plain({}, [unit(U(79), 'yes', { evidence: [{ itemId: 'i3', itemKind: 'TOPIC_GIST', subjectThreadId: T(71), owner: 'CONFIRMED' },
+      { itemId: 'i4', itemKind: 'TOPIC_GIST', subjectThreadId: T(70), owner: 'STATED' }] })]);
+    expect(groundingNomination(world([other]), other)).toBeNull();
+  });
+
+  it('is ordered after EVERY other signal kind', () => {
+    const dupA = topic(T(80), 'German course', null, [unit(U(80), 'German')]);
+    const dupB = topic(T(81), 'German course', null, [unit(U(81), 'German')]);
+    const signals = stewardshipSignals(world([dupA, dupB, plain({ personEvidenceItems: 0 })]));
+    const first = signals.findIndex((signal) => signal.kind === 'GROUNDING_REVIEW');
+    expect(first).toBeGreaterThan(0);
+    expect(signals.slice(first).every((signal) => signal.kind === 'GROUNDING_REVIEW')).toBe(true);
+    expect(signals.slice(0, first).map((signal) => signal.kind)).toEqual(expect.arrayContaining(['LIKELY_DUPLICATE', 'THIN_TOPIC']));
+  });
+
+  it('move targets: the 3 nearest topics by vector; lexical nearness when vectors are missing', () => {
+    const at = (c: number): number[] => [c, Math.sqrt(1 - c * c)];
+    const reviewed = topic(T(90), 'gym', 'going to the gym', [unit(U(90), 'gym membership')], { embedding: [1, 0] });
+    const others = [0.2, 0.9, 0.5, 0.7].map((c, i) => topic(T(91 + i), `t${i}`, null, [unit(U(91 + i), 'x')], { embedding: at(c) }));
+    expect(groundingTargets(world([reviewed, ...others]), reviewed, 3)).toEqual([T(92), T(94), T(93)]);
+    const lexical = [topic(T(95), 'gym membership', null, [unit(U(95), 'y')]), topic(T(96), 'cooking', null, [unit(U(96), 'z')])];
+    expect(groundingTargets(world([{ ...reviewed, embedding: null }, ...lexical]), { ...reviewed, embedding: null }, 3)).toEqual([T(95)]);
   });
 });

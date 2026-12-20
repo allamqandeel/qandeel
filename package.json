@@ -404,6 +404,8 @@
     "verify:intel-semantic-review-01:person-corrections": "node --env-file-if-exists=.env database/verify-migration-0282.mjs",
     "verify:intel-semantic-review-01:stewardship-consent-lineage": "node --env-file-if-exists=.env database/verify-migration-0283.mjs",
     "verify:intel-semantic-review-01:topic-vectors": "node --env-file-if-exists=.env database/verify-migration-0284.mjs",
+    "verify:intel-semantic-review-01:stewardship-world-bar": "node --env-file-if-exists=.env database/verify-migration-0285.mjs",
+    "verify:intel-semantic-review-01:stewardship-considerations": "node --env-file-if-exists=.env database/verify-migration-0286.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",

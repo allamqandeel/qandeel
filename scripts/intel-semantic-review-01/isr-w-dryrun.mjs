@@ -308,6 +308,37 @@ try {
     };
     report.measures.topicVectors = Array.isArray(report.stewardship?.summary?.topicVectors) ? report.stewardship.summary.topicVectors : [];
   }
+  // Amendment 7 (F-3): GROUNDING_REVIEW - how many topics it nominated (and why the others were not), how many it asked,
+  // the judgements by category and what its RETIRE answers came to; and the repeat asks the consideration memory (0286)
+  // avoided (STEWARDSHIP_ALREADY_CONSIDERED), by signal kind. Counts and codes only.
+  {
+    const decisions = Array.isArray(report.stewardship?.summary?.decisions) ? report.stewardship.summary.decisions : [];
+    const topics = Array.isArray(report.stewardship?.summary?.topics) ? report.stewardship.summary.topics : [];
+    const count = (values) => values.reduce((acc, v) => ({ ...acc, [v]: (acc[v] ?? 0) + 1 }), {});
+    const ASKED = ['NONE', 'REFUSED', 'NOT_STABLE', 'ACT', 'FAILED'];
+    const grounding = decisions.filter((d) => d.signal === 'GROUNDING_REVIEW');
+    const asked = grounding.filter((d) => ASKED.includes(d.outcome));
+    const isFalse = (t) => !before.state.mapCreated.get(t.threadId);
+    report.measures.groundingReview = {
+      nominatedBeforeRun: { falseTopics: topics.filter((t) => isFalse(t) && t.grounding?.nominated).length, trueTopics: topics.filter((t) => !isFalse(t) && t.grounding?.nominated).length },
+      notNominatedBy: count(topics.filter((t) => t.grounding && !t.grounding.nominated).map((t) => t.grounding.failing)),
+      decisions: count(grounding.map((d) => d.outcome)),
+      asked: asked.length,
+      judgements: count(asked.map((d) => d.judgement ?? 'UNREADABLE')),
+      retireOutcomes: count(asked.filter((d) => d.outcome !== 'NONE').map((d) => (d.code ? d.outcome + ':' + d.code : d.outcome))),
+    };
+    const avoided = decisions.filter((d) => d.code === 'STEWARDSHIP_ALREADY_CONSIDERED');
+    const runs = Array.isArray(report.stewardship?.summary?.considerations) ? report.stewardship.summary.considerations : [];
+    report.measures.considerationMemory = {
+      repeatAsksAvoided: avoided.length,
+      repeatAsksAvoidedByKind: count(avoided.map((d) => d.signal)),
+      asked: decisions.filter((d) => ASKED.includes(d.outcome)).length,
+      noneAnswers: decisions.filter((d) => d.outcome === 'NONE').length,
+      runs: runs.length,
+      written: runs.reduce((acc, r) => { for (const [k, v] of Object.entries(r?.written ?? {})) acc[k] = (acc[k] ?? 0) + Number(v); return acc; }, {}),
+      knownAtFirstRun: runs[0]?.known ?? null,
+    };
+  }
   report.measures.stewardship = {
     'A1-C1C2': (({ rows, ...x }) => x)(stewardshipRemovals({ revisions: after.dump.revisions, mapCreated: after.state.mapCreated, mapCurrent: after.state.mapCurrent, inForce: after.state.inForce,
       threads: after.state.threads, separatePairs: theCase.expected?.separate })),

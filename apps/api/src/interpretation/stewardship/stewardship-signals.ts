@@ -24,10 +24,20 @@
 //   UNNAMED_TOPIC       (Stage 3 amendment 4, natural separation) a topic in force with no name at all - established unnamed
 //                       when the person confirmed a separation their words supported no name for - that the person has not
 //                       named either; it may lead only to a RENAME from the person's own words.
+//   GROUNDING_REVIEW    (amendment 7, F-3) a topic nothing of the person's own confirms: stable (§2.3), not named by the
+//                       person, holding no unit the person placed, with no person-CONFIRMED evidence, and not returned to by
+//                       the person in a later conversation (a return is independent support). No structural threshold tells
+//                       a false topic from a legitimate sparse, dormant or single-conversation one, so the signal only asks for
+//                       a JUDGEMENT; it may lead only to a RETIRE with that judgement and its grounding. Always LAST, so it
+//                       never displaces another signal under the per-episode ask bound. "Not considered at its current head"
+//                       is the consideration memory's rule (0286), which every signal kind obeys (`signalAskable`).
 
 import { memoryRetrievalTerms } from '../../memory/memory-retrieval-terms';
 import type { EvidenceOwner } from '../interpretation.types';
+import { DEFAULT_STEWARDSHIP_STABILITY, DISTINCT_RELATIONS, topicStable, type StewardshipStabilityPolicy } from './stewardship-stability';
 import type { StewardshipSignal, StewardshipTopic, StewardshipUnit, StewardshipWorld } from './stewardship.types';
+
+export { DISTINCT_RELATIONS };
 
 export const STEWARDSHIP_SIGNAL_POLICY = Object.freeze({
   /** Rule (c): Jaccard of the two topics' name + gist terms at or above which they are near. */
@@ -49,9 +59,6 @@ export const STEWARDSHIP_SIGNAL_POLICY = Object.freeze({
   /** TWO_MATTERS: each cluster holds at least this many units of the person. */
   clusterMinimumUnits: 2,
 });
-
-/** The relations that keep two topics distinct (§2.3): never signalled as duplicates, never merged. */
-export const DISTINCT_RELATIONS: ReadonlySet<string> = new Set(['PART_OF', 'CONTAINS', 'NOT_RELATED']);
 
 /** The owners that support a statement as the person's (0238 `evidence_owner_supports_v1`, without DENIED). */
 const SUPPORTING_OWNERS: ReadonlySet<EvidenceOwner> = new Set<EvidenceOwner>(['STATED', 'IMPLIED', 'CONFIRMED', 'REPORTED']);
@@ -272,8 +279,68 @@ export function unnamedTopics(world: StewardshipWorld): StewardshipSignal[] {
     .map((topic) => ({ kind: 'UNNAMED_TOPIC' as const, threadIds: [topic.threadId], cuIds: [] }));
 }
 
-/** Every signal of the world, in the order they are asked about: duplicates first (A1-T3), then the rest. */
-export function stewardshipSignals(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY): StewardshipSignal[] {
+/** Amendment 7: the nomination conditions of GROUNDING_REVIEW, in the order they are checked (the first failing one is reported). */
+export const GROUNDING_CONDITIONS = Object.freeze(['UNSTABLE', 'PERSON_NAMED', 'PERSON_PLACED_UNIT', 'PERSON_CONFIRMED_EVIDENCE', 'PERSON_RETURNED'] as const);
+export type GroundingCondition = (typeof GROUNDING_CONDITIONS)[number];
+
+/**
+ * Amendment 7: the first nomination condition the topic FAILS, or null when it is nominated for GROUNDING_REVIEW. Pure.
+ *   UNSTABLE                  the stability window (§2.3) has not passed since its last revision, or that episode is open;
+ *   PERSON_NAMED              the person named it;
+ *   PERSON_PLACED_UNIT        it holds a unit the person placed;
+ *   PERSON_CONFIRMED_EVIDENCE a unit of it carries evidence the person CONFIRMED about it (or about no topic);
+ *   PERSON_RETURNED           the person spoke of it in a conversation other than the one it began in (a later return).
+ */
+export function groundingNomination(world: Pick<StewardshipWorld, 'now'>, topic: StewardshipTopic,
+  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): GroundingCondition | null {
+  if (!topicStable(topic, Date.parse(world.now), stability)) return 'UNSTABLE';
+  if (topic.personNamed) return 'PERSON_NAMED';
+  if (topic.units.some((unit) => unit.attributionAuthor === 'PERSON')) return 'PERSON_PLACED_UNIT';
+  if (topic.units.some((unit) => unit.evidence.some((item) => item.owner === 'CONFIRMED'
+    && (item.subjectThreadId === topic.threadId || item.subjectThreadId === null)))) return 'PERSON_CONFIRMED_EVIDENCE';
+  const first = [...topic.units].sort((a, b) => a.committedAt.localeCompare(b.committedAt) || a.ordinal - b.ordinal)[0];
+  const sessions = new Set(personUnits(topic).map((unit) => unit.sessionId));
+  if (first !== undefined) sessions.add(first.sessionId);
+  if (sessions.size > 1) return 'PERSON_RETURNED';
+  return null;
+}
+
+export function groundingReviews(world: StewardshipWorld, stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): StewardshipSignal[] {
+  return [...world.topics].sort((a, b) => a.threadId.localeCompare(b.threadId))
+    .filter((topic) => groundingNomination(world, topic, stability) === null)
+    .map((topic) => ({ kind: 'GROUNDING_REVIEW' as const, threadIds: [topic.threadId], cuIds: [] }));
+}
+
+/**
+ * Amendment 7: the topics in force a GROUNDING_REVIEW shows as move targets - the `count` nearest by vector (cosine of the
+ * topic vectors, 0284); when the reviewed topic has no vector, or too few others have one, the rest by lexical nearness (the
+ * comparison terms of its name, gist and units against each other topic's name and gist; > 0 only). Ties by id. Pure.
+ */
+export function groundingTargets(world: StewardshipWorld, topic: StewardshipTopic, count: number): string[] {
+  const others = world.topics.filter((other) => other.threadId !== topic.threadId);
+  const byVector = others.map((other) => ({ id: other.threadId, score: cosine(topic.embedding, other.embedding) }))
+    .filter((entry): entry is { id: string; score: number } => entry.score !== null)
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .map((entry) => entry.id);
+  const base = comparisonTerms([topic.name ?? '', topic.gist ?? '', ...topic.units.map((unit) => unit.text)].join(' '));
+  const byTerms = others.map((other) => ({ id: other.threadId, score: jaccard(base, comparisonTerms(`${other.name ?? ''} ${other.gist ?? ''}`)) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .map((entry) => entry.id);
+  const targets: string[] = [];
+  for (const id of [...byVector, ...byTerms]) {
+    if (targets.length >= count) break;
+    if (!targets.includes(id)) targets.push(id);
+  }
+  return targets;
+}
+
+/**
+ * Every signal of the world, in the order they are asked about: duplicates first (A1-T3), then the rest, and GROUNDING_REVIEW
+ * after every other (amendment 7: it never displaces them under the per-episode ask bound).
+ */
+export function stewardshipSignals(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY,
+  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): StewardshipSignal[] {
   return [...likelyDuplicates(world, policy), ...misattributedUnits(world), ...twoMatters(world, policy), ...thinTopics(world), ...nameDrift(world, policy),
-    ...unnamedTopics(world)];
+    ...unnamedTopics(world), ...groundingReviews(world, stability)];
 }

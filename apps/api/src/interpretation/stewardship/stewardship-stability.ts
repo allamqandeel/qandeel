@@ -18,9 +18,14 @@
 //      is not renamed; a relation the person set is not changed; what the person merged or retired is not reinstated.
 //   6. BOUNDED. At most `maxActsPerEpisode` stewardship acts per episode (default 3), counting what this episode already
 //      decided.
+//   7. CONSIDERED ONCE PER REVISION (amendment 7, 0286). A signal whose kind and subjects (its topics and pointed units) match
+//      a remembered answer at the same ledger heads is not asked again (STEWARDSHIP_ALREADY_CONSIDERED); any revision of one
+//      of its topics re-opens it. Every signal kind.
 
-import { DISTINCT_RELATIONS } from './stewardship-signals';
 import type { StewardshipActRecord, StewardshipProposal, StewardshipSignal, StewardshipTopic, StewardshipUnit, StewardshipWorld } from './stewardship.types';
+
+/** The relations that keep two topics distinct (§2.3): never signalled as duplicates, never merged. (Re-exported by the signals.) */
+export const DISTINCT_RELATIONS: ReadonlySet<string> = new Set(['PART_OF', 'CONTAINS', 'NOT_RELATED']);
 
 export interface StewardshipStabilityPolicy {
   readonly windowMs: number;
@@ -40,6 +45,7 @@ export function loadStewardshipStabilityPolicy(environment: NodeJS.ProcessEnv = 
 export const STABILITY_REFUSALS = Object.freeze([
   'STEWARDSHIP_EPISODE_ACT_BOUND', 'STEWARDSHIP_TOPIC_NOT_IN_FORCE', 'STEWARDSHIP_UNIT_NOT_OF_TOPIC', 'STEWARDSHIP_STABILITY_WINDOW',
   'STEWARDSHIP_REVERSAL_WITHOUT_NEW_EVIDENCE', 'STEWARDSHIP_MERGE_WITHOUT_IDENTITY', 'STEWARDSHIP_KEEPS_DISTINCT', 'STEWARDSHIP_OVERRULES_PERSON',
+  'STEWARDSHIP_ALREADY_CONSIDERED',
 ] as const);
 export type StabilityRefusal = (typeof STABILITY_REFUSALS)[number];
 
@@ -184,12 +190,69 @@ export function stabilityVerdict(
   return null;
 }
 
+const sortedKey = (ids: readonly string[]): string => [...ids].sort().join(',');
+/** The identity of a signal for the memory: its kind and subjects (topics and pointed units, as sets). */
+const considerationKey = (kind: string, threadIds: readonly string[], cuIds: readonly string[]): string => `${kind}|${sortedKey(threadIds)}|${sortedKey(cuIds)}`;
+
+/**
+ * Amendment 7 (0286): whether this signal was already answered with its topics at the heads they have now. A record matches
+ * on kind and subjects, and every head it names is the world's present head of that topic (a topic the world no longer
+ * holds matches nothing). Pure.
+ */
+export function alreadyConsidered(world: Pick<StewardshipWorld, 'topics' | 'considerations'>, signal: StewardshipSignal): boolean {
+  const records = world.considerations ?? [];
+  if (records.length === 0) return false;
+  const heads = new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId]));
+  const key = considerationKey(signal.kind, signal.threadIds, signal.cuIds);
+  return records.some((record) => considerationKey(record.signal, record.threadIds, record.cuIds) === key
+    && record.threadIds.length === record.heads.length
+    && record.threadIds.every((threadId, index) => heads.has(threadId) && heads.get(threadId) === record.heads[index]));
+}
+
+/**
+ * Amendment 7 (0286): the refusals that depend on time, on this run or on a world that moved - not on the signal's topics as
+ * they stand at their heads. They are never remembered (the same signal may stand later without any revision).
+ */
+export const UNREMEMBERED_CODES: ReadonlySet<string> = new Set([
+  'STEWARDSHIP_STABILITY_WINDOW', 'STEWARDSHIP_EPISODE_ACT_BOUND', 'STEWARDSHIP_TOPIC_NOT_IN_FORCE', 'STEWARDSHIP_REVERSAL_WITHOUT_NEW_EVIDENCE',
+  'STEWARDSHIP_ALREADY_CONSIDERED', 'REVISION_BASIS_STALE', 'ACT_CONFLICT',
+]);
+
+/**
+ * Amendment 7 (0286): what an ANSWERED signal is remembered as, or null when it is not remembered. Remembered: NONE (the
+ * model proposed nothing); a validator refusal (its code); a stability refusal of the validated act that does not depend on
+ * time (its code); the writer's SHADOW_ONLY verdict (nothing changed, so the same act would be proposed again); the
+ * writer's refusal (its reason, else ACT_REJECTED). Never: what was not asked, a provider failure, an APPLIED act (its heads
+ * moved, which re-opens it anyway), a fence / mode / hold outcome (the run stops), a transient refusal (UNREMEMBERED_CODES).
+ */
+export function considerationOutcome(decision: { readonly outcome: string; readonly code: string | null },
+  written?: { readonly outcome: string; readonly reasonCode: string | null }): string | null {
+  switch (decision.outcome) {
+    case 'NONE':
+      return 'NONE';
+    case 'REFUSED':
+    case 'NOT_STABLE':
+      return decision.code !== null && !UNREMEMBERED_CODES.has(decision.code) ? decision.code : null;
+    case 'ACT': {
+      if (written === undefined) return null;
+      if (written.outcome === 'SHADOW_ONLY') return 'SHADOW_ONLY';
+      if (written.outcome !== 'REJECTED') return null;
+      const code = written.reasonCode ?? 'ACT_REJECTED';
+      return UNREMEMBERED_CODES.has(code) ? null : code;
+    }
+    default:
+      return null;
+  }
+}
+
 /**
  * Before the model is asked: whether ANY act about this signal could stand now (its topics in force and stable, its
  * pointed units stable and not placed by the person, the episode's bound not reached). A signal that fails is not asked.
  */
 export function signalAskable(world: StewardshipWorld, signal: StewardshipSignal, policy: StewardshipStabilityPolicy, decidedThisRun = 0): StabilityRefusal | null {
   if (world.actsThisEpisode + decidedThisRun >= policy.maxActsPerEpisode) return 'STEWARDSHIP_EPISODE_ACT_BOUND';
+  // Amendment 7 (0286): answered at these heads already - not asked again until one of its topics is revised.
+  if (alreadyConsidered(world, signal)) return 'STEWARDSHIP_ALREADY_CONSIDERED';
   const now = instant(world.now) ?? Number.NaN;
   for (const threadId of signal.threadIds) {
     const topic = world.topics.find((candidate) => candidate.threadId === threadId);
