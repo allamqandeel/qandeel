@@ -126,11 +126,12 @@ function expectedModes(command) {
 /** The provider roles that must / must not have issued a request. */
 function expectedRoles(command) {
   const active = command.architecture === 'STAGE2_ACTIVE';
-  // Stage 3: stewardship runs after an episode's consolidation settles (contract §4), so it must have issued a request when the
-  // command crosses the episode boundary; without it a request is allowed, not required. A command without stewardship forbids it.
+  // Stage 3: stewardship runs after an episode's consolidation settles (contract §4), but it asks nothing about a topic revised
+  // less than STEWARDSHIP_STABILITY_WINDOW ago (contract §2, default 24 h). Every topic of a replay is minutes old, so a replay
+  // with stewardship ACTIVE ALLOWS its request and never requires it; that the worker RAN is asserted by ARCHITECTURE_EXECUTED
+  // (the application's worker observed after the episodes closed). A command without stewardship forbids the role.
   const steward = command.stewardship === 'ACTIVE';
-  const present = ['CU_SEGMENTATION', 'LUNA_REPLY', ...(active ? ['INTERPRETATION', 'CONSOLIDATION'] : []), ...(command.profile === 'integrated' ? CAPTURE_ROLES : []),
-    ...(steward && command.episodeClose !== null && command.episodeClose !== undefined ? [STEWARDSHIP_ROLE] : [])];
+  const present = ['CU_SEGMENTATION', 'LUNA_REPLY', ...(active ? ['INTERPRETATION', 'CONSOLIDATION'] : []), ...(command.profile === 'integrated' ? CAPTURE_ROLES : [])];
   const absent = [...(active ? LEGACY_JUDGE_ROLES : ['INTERPRETATION', 'CONSOLIDATION']), ...disabledRoles(command.profile), ...(steward ? [] : [STEWARDSHIP_ROLE])];
   return { present, absent };
 }
@@ -158,7 +159,9 @@ function evaluatePreflight({ command, main, tinyCap, tinyCeiling, spend, repo, t
   // The worker the APPLICATION composed must have been observed (isr-replay.ts), and its queue idle at the end: a switch alone
   // proves nothing ran.
   const stewardshipRan = summary.stewardship?.mode === 'ACTIVE' && summary.stewardship?.workerSwitch === 'on'
-    && summary.stewardship?.workerComposed === true && summary.stewardship?.endIdle === true;
+    && summary.stewardship?.workerComposed === true && summary.stewardship?.endIdle === true
+    // across the episode boundary it must have run at least once (one run per settled episode)
+    && (command.episodeClose === null || command.episodeClose === undefined || (summary.stewardship?.observed ?? 0) > 0);
   add('ARCHITECTURE_EXECUTED', summary.architecture === command.architecture && (main?.batchLog?.architecture ?? command.architecture) === command.architecture
     && (command.stewardship === 'ACTIVE' ? stewardshipRan : summary.stewardship === undefined),
     { architecture: command.architecture, ...(command.stewardship ? { stewardship: command.stewardship } : {}) },

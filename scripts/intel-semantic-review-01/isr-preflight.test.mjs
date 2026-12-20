@@ -325,9 +325,23 @@ test('Stage 3: stewardship is keyed only when asked (existing command hashes unc
   assert.notEqual(lib.commandHash(steward), lib.commandHash(plain));
   assert.equal(lib.expectedModes(steward).STEWARDSHIP, 'ACTIVE');
   assert.equal(lib.expectedModes(plain).STEWARDSHIP, undefined);
-  assert.ok(lib.expectedRoles(steward).present.includes(lib.STEWARDSHIP_ROLE));
+  // The stability window (24 h) means a replay never has to ask: the role is allowed, not required (ARCHITECTURE_EXECUTED
+  // asserts that the application's worker ran).
+  assert.equal(lib.expectedRoles(steward).present.includes(lib.STEWARDSHIP_ROLE), false);
+  assert.equal(lib.expectedRoles(steward).absent.includes(lib.STEWARDSHIP_ROLE), false);
   assert.ok(lib.expectedRoles(plain).absent.includes(lib.STEWARDSHIP_ROLE));
   assert.ok(lib.KNOWN_ROLES.includes('STEWARDSHIP'));
+});
+
+test('Stage 3: with stewardship ACTIVE the worker the application composed must have been observed running and idle; its request is allowed, never required', () => {
+  const steward = lib.normaliseBatchCommand(paidArgs({ stewardship: 'active', 'episode-close': 'silence' }));
+  const ran = { mode: 'ACTIVE', workerSwitch: 'on', workerComposed: true, observed: 1, byOutcome: { DONE: 1 }, signals: 1, asked: 0, acts: [], endIdle: true, runs: [] };
+  const withSummary = (stewardship) => { const a = artefacts(steward); a.main.summary.stewardship = stewardship; return a; };
+  assert.deepEqual(failed(withSummary(ran)), [], 'observed, idle, no STEWARDSHIP request (the 24 h window): passes');
+  assert.deepEqual(failed(withSummary({ mode: 'ACTIVE', workerSwitch: 'on' })), ['ARCHITECTURE_EXECUTED'], 'a switch alone proves nothing ran');
+  assert.deepEqual(failed(withSummary({ ...ran, workerComposed: false })), ['ARCHITECTURE_EXECUTED']);
+  assert.deepEqual(failed(withSummary({ ...ran, observed: 0 })), ['ARCHITECTURE_EXECUTED'], 'no run after the episodes closed');
+  assert.deepEqual(failed(withSummary({ ...ran, endIdle: false })), ['ARCHITECTURE_EXECUTED'], 'still busy at the end');
 });
 
 const W_ARGS = { label: 's3-w', 'source-run': 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\B0v\\W\\x', reference: 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\validation\\private\\W',
