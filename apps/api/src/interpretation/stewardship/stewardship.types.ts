@@ -19,7 +19,8 @@ export const STEWARDSHIP_PROMPT_VERSION = 'isr-01-stewardship-v1';
 
 // ------------------------------------------------------------------------------------------------ signals
 
-export const STEWARDSHIP_SIGNAL_KINDS = Object.freeze(['LIKELY_DUPLICATE', 'THIN_TOPIC', 'NAME_DRIFT', 'TWO_MATTERS', 'MISATTRIBUTED_UNIT'] as const);
+/** UNNAMED_TOPIC (Stage 3 amendment 4, natural separation): a topic the person separated that has no name yet. */
+export const STEWARDSHIP_SIGNAL_KINDS = Object.freeze(['LIKELY_DUPLICATE', 'THIN_TOPIC', 'NAME_DRIFT', 'TWO_MATTERS', 'MISATTRIBUTED_UNIT', 'UNNAMED_TOPIC'] as const);
 export type StewardshipSignalKind = (typeof STEWARDSHIP_SIGNAL_KINDS)[number];
 
 /** One deterministic signal. Ids only: no text leaves a signal except through the model request built from it. */
@@ -52,6 +53,8 @@ export const KINDS_FOR_SIGNAL: Readonly<Record<StewardshipSignalKind, readonly S
   NAME_DRIFT: Object.freeze(['RENAME', 'REDESCRIBE'] as const),
   TWO_MATTERS: Object.freeze(['SPLIT', 'MOVE', 'DETACH'] as const),
   MISATTRIBUTED_UNIT: Object.freeze(['MOVE', 'DETACH'] as const),
+  // Amendment 4: an unnamed topic may only be named (RENAME, from the person's own words); nothing else is decided on it.
+  UNNAMED_TOPIC: Object.freeze(['RENAME'] as const),
 });
 
 /** The reason code an act carries: the signal that led to it (^[A-Z][A-Z0-9_]{2,63}$). */
@@ -61,6 +64,7 @@ export const REASON_FOR_SIGNAL: Readonly<Record<StewardshipSignalKind, string>> 
   NAME_DRIFT: 'STEWARDSHIP_NAME_DRIFT',
   TWO_MATTERS: 'STEWARDSHIP_TWO_MATTERS',
   MISATTRIBUTED_UNIT: 'STEWARDSHIP_MISATTRIBUTED_UNIT',
+  UNNAMED_TOPIC: 'STEWARDSHIP_UNNAMED_TOPIC',
 });
 
 // ------------------------------------------------------------------------------------------------ the world as read
@@ -101,6 +105,11 @@ export interface StewardshipTopic {
   readonly threadId: string;
   readonly name: string | null;
   readonly gist: string | null;
+  /**
+   * Amendment 4: the topic has no name at all (a separation the person confirmed with no name their words supported; the
+   * world read's `unnamed`). Not the same as `name` null, which a withheld sensitive name also is.
+   */
+  readonly unnamed: boolean;
   /** The ledger head (the act's basis for this topic); null = no revision yet. */
   readonly headRevisionId: string | null;
   /** ISO instant the topic was established. */

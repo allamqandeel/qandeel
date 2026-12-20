@@ -26,7 +26,7 @@ export function unit(cuId: string, text: string, over: Partial<StewardshipUnit> 
 export function topic(threadId: string, name: string | null, gist: string | null, units: readonly StewardshipUnit[], over: Partial<StewardshipTopic> = {}): StewardshipTopic {
   return {
     threadId, name, gist, headRevisionId: null, establishedAt: OLD, revisedAt: null, revisingEpisodeOpen: false,
-    personNamed: false, personReinstated: false, personEvidenceItems: 1, embedding: null, units, ...over,
+    unnamed: false, personNamed: false, personReinstated: false, personEvidenceItems: 1, embedding: null, units, ...over,
   };
 }
 

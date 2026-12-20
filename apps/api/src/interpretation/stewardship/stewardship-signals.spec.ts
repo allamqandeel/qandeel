@@ -1,7 +1,12 @@
 import {
-  comparisonTerms, cosine, jaccard, likelyDuplicates, misattributedUnits, nameDrift, stewardshipSignals, thinTopics, twoMatters, unitClusters,
+  comparisonTerms, cosine, jaccard, likelyDuplicates, misattributedUnits, nameDrift, stewardshipSignals, thinTopics, twoMatters, unitClusters, unnamedTopics,
 } from './stewardship-signals';
-import { SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { buildStewardshipRequest, STEWARDSHIP_INSTRUCTIONS } from './brain-stewardship.provider';
+import { readStewardshipWorld } from './stewardship.repository';
+import { overrulesPerson } from './stewardship-stability';
+import { validateStewardship } from './stewardship-validator';
+import { KINDS_FOR_SIGNAL, REASON_FOR_SIGNAL } from './stewardship.types';
+import { NOW, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
 
 // Every sentence is synthetic.
 
@@ -133,5 +138,58 @@ describe('stewardshipSignals', () => {
     const signals = stewardshipSignals(world([a, b]));
     expect(signals.map((signal) => signal.kind)).toEqual(['LIKELY_DUPLICATE', 'THIN_TOPIC']);
     expect(JSON.stringify(signals)).not.toContain('German');
+  });
+});
+
+// ISR-01 Stage 3 amendment 4 (natural separation, GAP-B1): a topic established unnamed is named later by stewardship,
+// only through RENAME and only from the person's own words; a name the person gave is never touched.
+describe('UNNAMED_TOPIC (amendment 4)', () => {
+  const unnamed = topic(T(1), null, null, [unit(U(1), 'my brother moved to Alexandria for a new job'), unit(U(2), 'noted', { speaker: 'ASSISTANT' })], { unnamed: true });
+
+  it('signals a topic with no name that the person has not named', () => {
+    expect(unnamedTopics(world([unnamed]))).toEqual([{ kind: 'UNNAMED_TOPIC', threadIds: [T(1)], cuIds: [] }]);
+    expect(stewardshipSignals(world([unnamed])).filter((signal) => signal.kind === 'UNNAMED_TOPIC')).toHaveLength(1);
+  });
+
+  it('never when the person named it, never for a name merely withheld (sensitive), never without the person\'s words', () => {
+    expect(unnamedTopics(world([{ ...unnamed, personNamed: true }]))).toEqual([]);
+    expect(unnamedTopics(world([{ ...unnamed, unnamed: false }]))).toEqual([]);
+    expect(unnamedTopics(world([{ ...unnamed, units: [unit(U(3), 'noted', { speaker: 'ASSISTANT' })] }]))).toEqual([]);
+  });
+
+  it('may lead only to RENAME, with its own reason code', () => {
+    expect(KINDS_FOR_SIGNAL.UNNAMED_TOPIC).toEqual(['RENAME']);
+    expect(REASON_FOR_SIGNAL.UNNAMED_TOPIC).toBe('STEWARDSHIP_UNNAMED_TOPIC');
+  });
+
+  it('the request shows the topic alone (no destinations); the instruction asks for a name from the person\'s own words or none', () => {
+    const others = topic(T(2), 'Alexandria trip', 'a trip to Alexandria', [unit(U(4), 'the Alexandria trip')]);
+    const signal = { kind: 'UNNAMED_TOPIC' as const, threadIds: [T(1)], cuIds: [] };
+    const request = buildStewardshipRequest(world([unnamed, others]), signal);
+    expect(request.topics.map((t) => t.threadId)).toEqual([T(1)]);
+    expect(STEWARDSHIP_INSTRUCTIONS).toContain('signal UNNAMED_TOPIC');
+    expect(STEWARDSHIP_INSTRUCTIONS).toContain('from the person\'s own words in its units');
+  });
+
+  it('the validator keeps a RENAME resting on the person\'s words, refuses any other kind and a name on ANDEEL\'s words alone', () => {
+    const w = world([unnamed]);
+    const signal = { kind: 'UNNAMED_TOPIC' as const, threadIds: [T(1)], cuIds: [] };
+    const request = buildStewardshipRequest(w, signal);
+    const answer = (over: Record<string, unknown>) => ({ act: { kind: 'RENAME', topic: 'T1', otherTopic: null, units: [], moves: [], relation: null,
+      name: 'شغل أخويا في إسكندرية', statement: null, evidence: [{ unit: 'U1', owner: 'STATED' }], ...over } }) as never;
+    expect(validateStewardship(answer({}), request, signal, w)).toMatchObject({ outcome: 'ACT', proposal: { kind: 'RENAME', threadId: T(1), name: 'شغل أخويا في إسكندرية' } });
+    expect(validateStewardship(answer({ kind: 'RETIRE' }), request, signal, w)).toEqual({ outcome: 'REFUSED', code: 'SIGNAL_KIND_MISMATCH' });
+    expect(validateStewardship(answer({ evidence: [{ unit: 'U2', owner: 'STATED' }] }), request, signal, w)).toEqual({ outcome: 'REFUSED', code: 'RESTS_ON_QANDEEL_ONLY' });
+    // A name the person gave is theirs: stewardship's rename would overrule them (not even proposed).
+    expect(overrulesPerson(world([{ ...unnamed, personNamed: true }]), { kind: 'RENAME', threadId: T(1), name: 'x', evidence: [] })).toBe(true);
+    expect(overrulesPerson(w, { kind: 'RENAME', threadId: T(1), name: 'x', evidence: [] })).toBe(false);
+  });
+
+  it('the world read marks a topic unnamed only on the database\'s explicit true', () => {
+    const read = (flag: unknown) => readStewardshipWorld({ now: NOW, episode: { episodeId: 'e', sessionId: 's', endedAt: NOW }, relations: [], acts: [], actsThisEpisode: 0,
+      topics: [{ threadId: T(1), name: null, establishedAt: NOW, unnamed: flag, units: [] }] })?.topics[0]?.unnamed;
+    expect(read(true)).toBe(true);
+    expect(read('true')).toBe(false);
+    expect(read(undefined)).toBe(false);
   });
 });

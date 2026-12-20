@@ -17,6 +17,9 @@
 //   MISATTRIBUTED_UNIT  a unit of the person whose own person-owned evidence is about another topic in force (and none about
 //                       the topic it is in), or that the person DENIED belongs to the topic it is in. A unit the person
 //                       placed is never signalled.
+//   UNNAMED_TOPIC       (Stage 3 amendment 4, natural separation) a topic in force with no name at all - established unnamed
+//                       when the person confirmed a separation their words supported no name for - that the person has not
+//                       named either; it may lead only to a RENAME from the person's own words.
 
 import { memoryRetrievalTerms } from '../../memory/memory-retrieval-terms';
 import type { EvidenceOwner } from '../interpretation.types';
@@ -186,7 +189,15 @@ export function misattributedUnits(world: StewardshipWorld): StewardshipSignal[]
   return signals;
 }
 
+/** Amendment 4: a topic with no name that the person has not named (their own name always outranks ANDEEL's). */
+export function unnamedTopics(world: StewardshipWorld): StewardshipSignal[] {
+  return world.topics
+    .filter((topic) => topic.unnamed && !topic.personNamed && personUnits(topic).length > 0)
+    .map((topic) => ({ kind: 'UNNAMED_TOPIC' as const, threadIds: [topic.threadId], cuIds: [] }));
+}
+
 /** Every signal of the world, in the order they are asked about: duplicates first (A1-T3), then the rest. */
 export function stewardshipSignals(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY): StewardshipSignal[] {
-  return [...likelyDuplicates(world, policy), ...misattributedUnits(world), ...twoMatters(world, policy), ...thinTopics(world), ...nameDrift(world, policy)];
+  return [...likelyDuplicates(world, policy), ...misattributedUnits(world), ...twoMatters(world, policy), ...thinTopics(world), ...nameDrift(world, policy),
+    ...unnamedTopics(world)];
 }
