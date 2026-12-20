@@ -41,6 +41,7 @@ import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-
 import { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
+import { CorrectionConfirmationService } from '../knowledge-corrections/correction-confirmation.service';
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
@@ -176,6 +177,8 @@ export class ConversationOrchestratorService {
     @Optional() private readonly replyIntents?: ReplyIntentsService,
     // ISR-01 AI-01 (0265): the Personal reply's disclosure gate; absent (tests), nothing is asked.
     @Optional() private readonly providerDisclosure?: ProviderDisclosureGateService,
+    // ISR-01 Stage 3 (§2.6): the reply intent CONFIRM_CORRECTION; absent (tests) or its flag off, the guidance is unchanged.
+    @Optional() private readonly correctionConfirmation?: CorrectionConfirmationService,
   ) {}
 
   async orchestrate(accessToken: string, userId: string, userTurn: ConversationTurn, options: OrchestrateOptions = {}): Promise<OrchestratedTurnResult> {
@@ -303,6 +306,9 @@ export class ConversationOrchestratorService {
       // RECOVERY-01 Task 9: the person's capability availability NOW (0233, the existing gates composed), launched beside the
       // preference read. Fail-soft by construction: an unreadable answer is UNKNOWN for every gated capability, never
       // AVAILABLE, and never the turn's failure.
+      // ISR-01 Stage 3 (§2.6 item 4): the one open, not yet asked correction of this conversation, launched beside the reads
+      // above. Fail-soft (null); its flag off, no read at all.
+      const confirmationPromise = this.correctionConfirmation ? this.correctionConfirmation.prepare(userId, userTurn.session_id).catch(() => null) : Promise.resolve(null);
       const capabilitiesPromise: Promise<TurnCapabilities> = this.replyIntents
         ? this.replyIntents.capabilities(accessToken, userTurn.session_id) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
       // QIR-003: the frozen Human Intelligence foreground lane is LAUNCHED
@@ -601,9 +607,15 @@ export class ConversationOrchestratorService {
       // server); the reply's intents are recorded against the preference version THIS turn read (the closed grammar's rule).
       const turnCapabilities = await capabilitiesPromise;
       const capabilities: ReplyIntentTurn = { states: turnCapabilities.states, preferenceVersion: interactionPreferences.version };
-      const textGuidance = withAndeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
+      const selfKnowledgeGuidance = withAndeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
       }), { capabilities: turnCapabilities.states, topics: replyKnowledgeTopics(turnCapabilities.topics, replyKnowledge), surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
+      // ISR-01 Stage 3 (§2.6 item 4): reply intent CONFIRM_CORRECTION - ONE short confirmation question, never on a Safety
+      // GUIDED turn. Without an open correction the guidance is byte for byte what it was.
+      const confirmation = safety.disposition === 'GUIDED' ? null : await confirmationPromise;
+      const textGuidance = confirmation ? `${selfKnowledgeGuidance}
+
+${confirmation.guidance}` : selfKnowledgeGuidance;
       // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
       // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';
@@ -673,6 +685,8 @@ export class ConversationOrchestratorService {
       // existing failure path below (existing copy, no new words) and nothing is recorded as a cognitive failure (no HELD).
       // Independent of the cognitive-analysis consent. Until a text is installed: covered, unchanged.
       await replyDisclosure?.require();
+      // The question travels in this final request: the person's answer can only come from a later turn (0282).
+      if (confirmation) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
         assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined, hypothesisResult, capabilities);

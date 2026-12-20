@@ -6,7 +6,7 @@
 -- ANDEEL_KNOWLEDGE_CORRECTIONS), §2.6 (natural correction: CALL_IT -> the alias route; a materially consequential or
 -- tentative correction is held until the person's next unit confirms, declines or ignores it), §2.2 (the act writer,
 -- public.server_record_understanding_act_v1, written by 0281 - called here, never redefined), §2.3 (an applied PERSON act
--- outranks stewardship), amendment 1 (no DETACHMENT kind: a DETACH act writes 0272's detached re-attribution); the
+-- outranks stewardship), amendment 1 (no new revision kind: a DETACH act writes 0272's detached re-attribution); the
 -- authorization decisions D-S3-5 (inactive on hosted: STEWARDSHIP stays LEGACY for every hosted person, so every function
 -- here answers NOT_ACTIVE there) and amendment B.
 --
@@ -584,14 +584,24 @@ BEGIN
     RETURN QUERY SELECT 'EXPIRED'::text, 'EXPIRED'::text, 'PERSON_MOVED_ON'::text; RETURN;
   END IF;
   -- CONFIRM: the person's act, through the one act writer.
+  -- GAP-B1: a SPLIT needs its new topic's name, which a content-free pending correction cannot keep; without one the
+  -- confirmation cannot become the act (refused, said so - never a silent success).
+  IF v_row.act_kind = 'SPLIT' AND coalesce(btrim(p_completion ->> 'name'), '') = '' THEN
+    PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'REFUSED', 'PENDING_SPLIT_NAME_REQUIRED', p_resolving_cu_id);
+    RETURN QUERY SELECT 'REFUSED'::text, 'REFUSED'::text, 'PENDING_SPLIT_NAME_REQUIRED'::text; RETURN;
+  END IF;
   SELECT coalesce(jsonb_object_agg(t::text, cognition_private.revision_head_v1(t)), '{}'::jsonb) INTO v_basis FROM unnest(v_row.thread_ids) t;
   v_act := v_row.act || jsonb_build_object('actId', v_row.id, 'author', 'PERSON', 'reasonCode', 'PERSON_CONFIRMED_CORRECTION',
              'basis', v_basis, 'sessionId', v_row.session_id, 'sourceCuId', p_resolving_cu_id)
            || CASE WHEN v_row.act_kind = 'SPLIT' THEN coalesce(p_completion, '{}'::jsonb) ELSE '{}'::jsonb END;
   BEGIN
     SELECT a.outcome, a.reason_code INTO v_outcome, v_reason FROM public.server_record_understanding_act_v1(p_user_id, v_act) a;
-  EXCEPTION WHEN undefined_function THEN
-    RETURN QUERY SELECT 'UNAVAILABLE'::text, 'PENDING'::text, 'ACT_WRITER_NOT_INSTALLED'::text; RETURN;
+  EXCEPTION
+    WHEN undefined_function THEN
+      RETURN QUERY SELECT 'UNAVAILABLE'::text, 'PENDING'::text, 'ACT_WRITER_NOT_INSTALLED'::text; RETURN;
+    WHEN invalid_parameter_value THEN
+      -- The writer refused the act's shape: nothing was written; the question is closed, never left to be asked again.
+      v_outcome := 'REJECTED'; v_reason := 'ACT_MALFORMED';
   END;
   IF v_outcome IN ('APPLIED', 'HELD_OWED') THEN
     -- HELD_OWED never answers a PERSON act (0258 B-6.4); recorded as confirmed all the same, the writer owns it.

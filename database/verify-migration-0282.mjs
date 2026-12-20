@@ -274,6 +274,13 @@ async function main() {
       assert.equal((await propose(w.u, p5)).outcome, 'PROPOSED');
       await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [p5.pendingId]));
       assert.equal((await server('SELECT * FROM public.server_expire_pending_corrections_v1($1)', [w.u]))[0].expired, 1);
+      // GAP-B1: a SPLIT confirmed without its new topic's name cannot become the act - refused and said so.
+      const p6 = { ...sameAs(w), correctionKind: 'SEPARATE', act: { kind: 'SPLIT', fromThreadId: w.t1, subjects: [{ cuId: w.ua.id }] } };
+      assert.equal((await propose(w.u, p6)).outcome, 'PROPOSED');
+      const [ui] = await units(w.u, w.s, ['USER']);
+      assert.equal(await ask(w.u, p6.pendingId, ui.turn), 'ASKED');
+      const [uj] = await units(w.u, w.s, ['USER']);
+      assert.deepEqual(await resolve(w.u, p6.pendingId, 'CONFIRM', uj.id), { outcome: 'REFUSED', state: 'REFUSED', reason_code: 'PENDING_SPLIT_NAME_REQUIRED' });
     });
   });
 

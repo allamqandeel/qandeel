@@ -38,6 +38,12 @@ import {
   MAX_INTERPRETATION_NAME_CHARS,
   NON_SUPPORTING_OWNERS,
   SUBJECT_KINDS,
+  CORRECTION_ANSWERS,
+  TOPIC_CORRECTION_CERTAINTIES,
+  TOPIC_CORRECTION_KINDS,
+  type CorrectionAnswer,
+  type TopicCorrectionCertainty,
+  type TopicCorrectionKind,
   type EvidenceOwner,
   type InterpretationProposal,
   type InterpretationRequest,
@@ -59,16 +65,20 @@ export const INTERPRETATION_REJECTION_CODES = Object.freeze([
   'TOPIC_UPDATE_MALFORMED', 'TOPIC_UPDATE_UNKNOWN_TOPIC', 'TOPIC_UPDATE_DUPLICATE', 'TOPIC_UPDATE_EVIDENCE_UNKNOWN', 'TOPIC_UPDATE_WITHOUT_EVIDENCE', 'TOPIC_UPDATE_EMPTY',
   // signals
   'SIGNAL_DROPPED',
+  // v4 (§2.6): the person's natural correction, and the answer to a confirmation
+  'CORRECTION_MALFORMED', 'CORRECTION_TOPIC_UNKNOWN', 'CORRECTION_UNIT_UNKNOWN', 'CORRECTION_NOT_THE_PERSONS', 'CORRECTION_NOT_A_STATEMENT',
+  'CORRECTION_NAME_UNUSABLE', 'CORRECTION_ANSWER_DROPPED',
 ] as const);
 export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES)[number];
 
 /** What was repaired or decided without refusing anything. Content-free; never counted as a rejection. */
 export const INTERPRETATION_NOTE_CODES = Object.freeze([
   'QUOTE_NOT_LOCATED', 'OWNER_FORCED_PROPOSED', 'REPLY_TO_DROPPED', 'SAME_AS_WINS', 'CONTINUES_DROPPED', 'EVIDENCE_NOT_ABOUT_SUBJECT',
+  'CORRECTION_HEARD_DOUBTFULLY',
 ] as const);
 export type InterpretationNoteCode = (typeof INTERPRETATION_NOTE_CODES)[number];
 
-export type ProposalKind = 'UNIT' | 'SUBJECT' | 'TOPIC_UPDATE' | 'SIGNAL';
+export type ProposalKind = 'UNIT' | 'SUBJECT' | 'TOPIC_UPDATE' | 'SIGNAL' | 'CORRECTION';
 export interface ProposalRejection { readonly proposal: ProposalKind; readonly ref: string; readonly code: InterpretationRejectionCode }
 export interface ProposalNote { readonly proposal: ProposalKind; readonly ref: string; readonly code: InterpretationNoteCode }
 
@@ -132,6 +142,30 @@ export type ValidatedSignalSubject =
 
 export interface ValidatedSignal { readonly kind: KnowledgeSignal; readonly cuId: string; readonly subject: ValidatedSignalSubject | null }
 
+/**
+ * v4 (§2.6): a natural correction that passed the deterministic checks: on the person's own units, naming only topics of
+ * the person's current world (the request's), never resting on a question, a doubt, a wish or ANDEEL's words.
+ */
+export interface ValidatedTopicCorrection {
+  readonly kind: TopicCorrectionKind;
+  readonly certainty: TopicCorrectionCertainty;
+  readonly threadId: string | null;
+  readonly otherThreadId: string | null;
+  /** The person's units the correction moves (NOT_PART_OF / BELONGS_TO / SEPARATE). */
+  readonly subjectCuIds: readonly string[];
+  readonly name: string | null;
+  /** The person's units of this item that make it. */
+  readonly basisCuIds: readonly string[];
+  /** Every unit it moves is a unit of THIS item (the "current unit" of §2.6 item 3). */
+  readonly currentItemOnly: boolean;
+}
+
+export interface ValidatedCorrectionAnswer {
+  readonly pendingId: string;
+  readonly answer: CorrectionAnswer;
+  readonly cuId: string;
+}
+
 export type ValidatedInterpretation =
   | {
       readonly outcome: 'VALID';
@@ -144,6 +178,10 @@ export type ValidatedInterpretation =
       readonly notes: readonly ProposalNote[];
       /** How many proposals the answer carried (readings + subjects + topic updates + signals). */
       readonly proposalsTotal: number;
+      /** v4 (§2.6): present only when a correction passed validation. */
+      readonly topicCorrection?: ValidatedTopicCorrection;
+      /** v4 (§2.6): present only when the person answered the open confirmation. */
+      readonly correctionAnswer?: ValidatedCorrectionAnswer;
     }
   | { readonly outcome: 'REJECTED'; readonly reason: 'INVALID_PROVIDER_PAYLOAD' };
 
@@ -530,6 +568,11 @@ export function validateInterpretation(proposal: InterpretationProposal, request
     signals.push({ kind: entry.kind, cuId: unit.unit.cuId, subject });
   }
 
+  // ---- 5. v4 (§2.6): the person's natural correction, and the answer to the open confirmation. Not counted in
+  //         proposalsTotal (the Stage 2 measures stay comparable). ----
+  const topicCorrection = validateTopicCorrection(proposal.topicCorrection, { request, validatedByRef, priorByRef, unitByRef, topicByRef, personWords, reject, note });
+  const correctionAnswer = validateCorrectionAnswer(proposal.correctionAnswer, { request, validatedByRef, unitByRef, reject });
+
   return {
     outcome: 'VALID',
     units,
@@ -539,5 +582,117 @@ export function validateInterpretation(proposal: InterpretationProposal, request
     rejections,
     notes,
     proposalsTotal: proposal.units.length + subjectEntries.length + updateEntries.length + signalEntries.length,
+    ...(topicCorrection ? { topicCorrection } : {}),
+    ...(correctionAnswer ? { correctionAnswer } : {}),
   };
+}
+
+interface CorrectionContext {
+  readonly request: InterpretationRequest;
+  readonly validatedByRef: ReadonlyMap<string, ValidatedUnitReading>;
+  readonly unitByRef: ReadonlyMap<string, { readonly unit: InterpretationRequest['units'][number]; readonly index: number }>;
+  readonly reject: (kind: ProposalKind, ref: string, code: InterpretationRejectionCode) => void;
+}
+
+/**
+ * Whether a person's unit, as the SAME interpretation read it, can carry a correction: the person states, clarifies,
+ * corrects or asks for something (never a question, a wish, a doubt or ANDEEL's proposal - the owner says which), and a
+ * question is one only when it also corrects. No word is read here: only the judged vocabulary of the unit's own reading.
+ */
+function carriesCorrection(reading: ValidatedUnitReading): boolean {
+  if (NON_SUPPORTING_OWNERS.includes(reading.owner)) return false;
+  const functions = reading.functions;
+  if (functions.includes('ASK') && !functions.includes('CORRECT')) return false;
+  return functions.some((fn) => fn === 'CORRECT' || fn === 'CLARIFY' || fn === 'INFORM_REPORT' || fn === 'REQUEST');
+}
+
+function validateTopicCorrection(
+  value: unknown,
+  context: CorrectionContext & {
+    readonly priorByRef: ReadonlyMap<string, InterpretationRequest['episode'][number]>;
+    readonly topicByRef: ReadonlyMap<string, InterpretationRequest['topics'][number]>;
+    readonly personWords: readonly string[];
+    readonly note: (kind: ProposalKind, ref: string, code: InterpretationNoteCode) => void;
+  },
+): ValidatedTopicCorrection | null {
+  if (value === null || value === undefined) return null;
+  const { reject } = context;
+  if (!isRecord(value) || !isMember(TOPIC_CORRECTION_KINDS, value.kind) || !isMember(TOPIC_CORRECTION_CERTAINTIES, value.certainty)
+    || !Array.isArray(value.basis) || value.basis.length === 0 || (value.units !== undefined && !Array.isArray(value.units))) {
+    reject('CORRECTION', '?', 'CORRECTION_MALFORMED');
+    return null;
+  }
+  const kind = value.kind;
+  // 1. The basis: the PERSON's own units of this item, each carrying a correction (§2.6 item 1).
+  const basis: ValidatedUnitReading[] = [];
+  for (const ref of value.basis) {
+    const known = isString(ref) ? context.unitByRef.get(ref) : undefined;
+    if (known === undefined || known.unit.speaker !== 'USER') { reject('CORRECTION', kind, 'CORRECTION_NOT_THE_PERSONS'); return null; }
+    const reading = context.validatedByRef.get(known.unit.ref);
+    if (reading === undefined || !carriesCorrection(reading)) { reject('CORRECTION', kind, 'CORRECTION_NOT_A_STATEMENT'); return null; }
+    if (!basis.includes(reading)) basis.push(reading);
+  }
+  // 2. Topics: only those of the person's current world this request showed.
+  const topicOf = (ref: unknown): string | null | undefined => {
+    if (ref === null || ref === undefined) return null;
+    const topic = isString(ref) ? context.topicByRef.get(ref) : undefined;
+    return topic === undefined ? undefined : topic.threadId;
+  };
+  const threadId = topicOf(value.topic);
+  const otherThreadId = topicOf(value.otherTopic);
+  if (threadId === undefined || otherThreadId === undefined) { reject('CORRECTION', kind, 'CORRECTION_TOPIC_UNKNOWN'); return null; }
+  // 3. Units it moves: the person's own (of this item or of the episode).
+  const subjectCuIds: string[] = [];
+  let currentItemOnly = true;
+  for (const ref of listOf(value.units)) {
+    const known = isString(ref) ? context.unitByRef.get(ref) : undefined;
+    const prior = isString(ref) ? context.priorByRef.get(ref) : undefined;
+    const speaker = known?.unit.speaker ?? prior?.speaker;
+    const cuId = known?.unit.cuId ?? prior?.cuId;
+    if (cuId === undefined) { reject('CORRECTION', kind, 'CORRECTION_UNIT_UNKNOWN'); return null; }
+    if (speaker !== 'USER') { reject('CORRECTION', kind, 'CORRECTION_NOT_THE_PERSONS'); return null; }
+    if (known === undefined) currentItemOnly = false;
+    if (!subjectCuIds.includes(cuId)) subjectCuIds.push(cuId);
+  }
+  // 4. What each kind needs, exactly.
+  const needs: Record<TopicCorrectionKind, { topic: boolean | null; other: boolean; units: boolean; name: boolean | null }> = {
+    SAME_AS: { topic: true, other: true, units: false, name: false },
+    NOT_A_TOPIC: { topic: true, other: false, units: false, name: false },
+    NOT_PART_OF: { topic: true, other: false, units: true, name: false },
+    BELONGS_TO: { topic: null, other: true, units: true, name: false },
+    CALL_IT: { topic: true, other: false, units: false, name: true },
+    SEPARATE: { topic: true, other: false, units: true, name: null },
+  };
+  const need = needs[kind];
+  if ((need.topic !== null && (threadId !== null) !== need.topic) || (otherThreadId !== null) !== need.other
+    || (subjectCuIds.length > 0) !== need.units || (threadId !== null && threadId === otherThreadId)) {
+    reject('CORRECTION', kind, 'CORRECTION_MALFORMED');
+    return null;
+  }
+  let name: string | null = null;
+  if (need.name !== false && value.name !== null && value.name !== undefined) {
+    name = statementOf(value.name, MAX_INTERPRETATION_NAME_CHARS);
+    if (name === null || checkSensitiveInference([name], context.personWords).outcome === 'REJECTED') { reject('CORRECTION', kind, 'CORRECTION_NAME_UNUSABLE'); return null; }
+  }
+  if (need.name === true && name === null) { reject('CORRECTION', kind, 'CORRECTION_NAME_UNUSABLE'); return null; }
+  // 5. A correction heard doubtfully is never applied as said: it is confirmed first (§2.6 item 4, CA-04).
+  let certainty: TopicCorrectionCertainty = value.certainty;
+  const doubtful = basis.every((reading) => context.unitByRef.get(reading.unitRef)?.unit.hearingDoubtful === true);
+  if (doubtful && certainty === 'EXPLICIT') { certainty = 'TENTATIVE'; context.note('CORRECTION', kind, 'CORRECTION_HEARD_DOUBTFULLY'); }
+  return { kind, certainty, threadId, otherThreadId, subjectCuIds, name, basisCuIds: basis.map((reading) => reading.cuId), currentItemOnly };
+}
+
+function validateCorrectionAnswer(value: unknown, context: CorrectionContext): ValidatedCorrectionAnswer | null {
+  if (value === null || value === undefined) return null;
+  const pending = context.request.pendingCorrection;
+  const known = isRecord(value) && isString(value.unit) ? context.unitByRef.get(value.unit) : undefined;
+  const reading = known === undefined ? undefined : context.validatedByRef.get(known.unit.ref);
+  // Only an open question is answered; only by the person's own unit, never by a question, a doubt or a wish of theirs.
+  if (pending === undefined || !isRecord(value) || !isMember(CORRECTION_ANSWERS, value.answer) || known === undefined
+    || known.unit.speaker !== 'USER' || reading === undefined || NON_SUPPORTING_OWNERS.includes(reading.owner)
+    || (reading.functions.includes('ASK') && !reading.functions.includes('AGREE') && !reading.functions.includes('CORRECT'))) {
+    context.reject('CORRECTION', 'ANSWER', 'CORRECTION_ANSWER_DROPPED');
+    return null;
+  }
+  return { pendingId: pending.pendingId, answer: value.answer, cuId: known.unit.cuId };
 }
