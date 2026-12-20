@@ -300,3 +300,39 @@ Work stops before the cap.
      "who may reference this substrate" censuses: committed-CU activation boundary, conversation-focus readiness, the
      durable-reference substrate, and the reference-attention evaluator. They fall under the same purity assertions. Lane
      A's database-read note moved out of the source tree into `QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md`.
+4. **2026-12-20, after the integration checkpoint (PO continuation directive; recorded before any code).**
+   - **Natural separation (GAP-B1).** Naming the new topic is ANDEEL's job. The person is never asked for a name only so
+     that a split can be confirmed.
+     - **One authority.** The one interpretation (prompt v5) reads a SEPARATE correction. It names the units that form the
+       other matter and gives one name, which is either:
+       - the person's own explicit name (`nameSource` PERSON); or
+       - a short name ANDEEL proposes, grounded in the person's own words in those units (`nameSource` ANDEEL).
+
+       Its validator rejects a name or a distinction that the person's units do not support (sensitive-inference check
+       included). No second interpretation or establishment authority is added: the split is still established only by
+       0281's act writer, under 0278's rules.
+     - **Clear.** The units and the name are grounded. The pending SPLIT holds the proposed name, and the confirmation
+       question names both matters. A bare "yes" completes it. A name the person gives in the answer replaces ANDEEL's.
+     - **Ambiguous.** The units are not clear, or no name is supported. The pending SPLIT holds no name. The next reply asks
+       one short clarification, and the answer's interpretation supplies the units or name through the completion (`name`,
+       `subjects`). If the answer still leaves it unclear, it is declined; nothing is guessed.
+     - **Data minimisation.** `pending_corrections` gains one bounded content column, `proposed_name` (≤ 60 characters,
+       SPLIT only), and `name_source`. The name is set to NULL when the correction closes, whatever the outcome
+       (confirmed, declined, expired, refused). The row is erased on every existing path: silence expiry, conversation
+       deletion, consent withdrawal, account cascade and subject erasure. `verify-migration-0282`'s content-free census is
+       re-anchored, by declaration, to exactly this column.
+     - **Refinable names.** 0281 takes an optional act key `nameSource`. A confirmed split whose name ANDEEL proposed
+       records its NAME revision with reason `SPLIT_NAME_PROPOSED`. Such a name does not count as one the person chose
+       (`personNamed` false), so stewardship may refine it later. A name the person gave (`SPLIT_NAME`) stays theirs.
+   - **World correction controls.** This is the minimum functional UI: choosing units or parts for "split" and "move" from a
+     topic's sheet in the World. It adds a service_role read of a topic's own selectable parts (ids and their existing
+     displayed text only). It is not a visual redesign: layout, camera, navigation, semantic zoom and Replay are unchanged.
+     It sits behind `ANDEEL_KNOWLEDGE_CORRECTIONS`, which is off on hosted. A stale answer (`REVISION_BASIS_STALE`) gets its
+     own natural message. "You can undo this" is shown only where the operation can be reinstated.
+   - **Cost reporting.** STEWARDSHIP and CONSOLIDATION costs are reported apart using the existing provider-call accounting
+     (role / prompt version), with no migration, if that attribution can be verified independently. Otherwise this
+     amendment is revised first.
+   - **Proofs before paid evaluation.** (A) A PERSON correction outranks any indirect effect of an autonomous merge, split,
+     retirement or reinstatement, including bulk member moves. A reinstatement keeps a later authoritative correction. Both
+     are shown with negative controls. (B) Stewardship on genuinely concurrent connections: the per-episode bound, idempotent
+     replay, stale refusal, no partial writes, and the lock order kept.
