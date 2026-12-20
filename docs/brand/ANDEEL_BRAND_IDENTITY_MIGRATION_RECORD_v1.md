@@ -188,6 +188,27 @@ Every check below ran on this branch's final tree, on 19 December 2026.
 
 Not run, by design: any paid provider call (real-model self-identification, TTS pronunciation of «أنديل»; `QAN-BL-BRAND-02`), any device build or simulator run. The native string literals (CallKit caller name, export file name, Android folder) are verified by the CI native gates.
 
+## 9A. PR #437 final CI dispositions (the Product Owner's final bounded corrective closure, 2026-12-20)
+
+Candidate: `400d31ce` (local) = pushed head `7e399c96` + one Android manifest line. CI cycle 2 ran on `7e399c96`.
+No engine was changed. The Intelligence, conversation, call, audio, attention, World, Replay, export-writer, camera and
+timeline code is unchanged by the corrections (the corrections touch test fixtures, Maestro app IDs, one immutable consent
+source restored to its approved bytes, Android resource names, and this manifest line).
+
+| Workflow / job | Result at `7e399c96` | Disposition |
+|---|---|---|
+| Focused DB verification; S8B-06 native call tests | pass | — |
+| Mobile CI — Android Release APK | fail: AAPT `resource xml/qandeel_replay_export_paths … not found` | **Rename defect, corrected** in `400d31ce` (`@xml/andeel_replay_export_paths`). Proven locally: `prebuild:android` + `:app:assembleRelease -PreactNativeArchitectures=x86_64` BUILD SUCCESSFUL, APK produced; the merged manifest's seven `@xml` references all resolve and none names `qandeel_`. The Android emulator boot smoke was skipped in CI and is **outstanding** |
+| Mobile CI — iOS Release app, iOS boot smoke, fast contracts | pass | — |
+| API CI — `verify-api` step 393 (live PostgREST) | fail at S6-06 CP1 P04 | **Inherited** (identical at `def46fec`, before the rename); undiagnosed, not classified environmental; conditional engineering exception for integration only; `QAN-BL-MATCH-07` (HIGH, release blocker) and `QAN-BL-CI-14` (proofs not reached) updated |
+| iOS Targeted Gate (live call) | ITG-01 – ITG-09 **PASS** (the nine functional scenarios); ITG-T9 FAIL; UI touch UT-1 FAIL (Maestro timeout), UT-2 / UT-3 NOT TESTED | Conditional exceptions (PO, 2026-12-20): ITG-T9 presentation and UT-1; the in-call line after the door back and UT-1..3 stay **outstanding** UI obligations |
+| iOS Replay gate | iPhone 17 ar and SE / 16e en pass; iPhone 17 en: C-SEEK-PLAYING NOT TESTED (Maestro delivered the touches too late), C-SEEK-HELD / C-SEEK-BEFORE-PLAY pass | Conditional exception (PO); C-SEEK-PLAYING on iPhone 17 en **outstanding** |
+| S8B-07 native Replay export | Kotlin JUnit and macOS `swift test` pass; iOS simulator `xcodebuild test` 26 tests, 3 failures (1 unexpected): the VideoToolbox STALL | Recurrent simulator timing failure, present before the rename; conditional exception (PO) |
+| iOS World gate | iPhone 17 ar and iPhone 17 en pass; SE / 16e en: P-PAN and P-LAND NOT TESTED (the Personal Analysis door did not open in time; the same door opened in the job's other scenarios), X-PAN-ZOOMED NOT TESTED | **Not a new defect**: X-PAN-ZOOMED NOT TESTED identically (same coordinates) on main `f312ceb6` and `87219b70`; door-timing NOT TESTED likewise recurs on main baselines. P-PAN / P-LAND / X-PAN-ZOOMED on SE / 16e stay **outstanding** |
+
+External configuration: the Supabase redirect URL `andeel://**` is configured by the Product Owner; Apple Developer and
+Firebase remain deferred; `QAN-BL-BRAND-01` stays open until the complete authorized cut-over is verified.
+
 ## 10. Open Product Owner decisions
 
 1. `QAN-BL-BRAND-01` — issue brand-only consent / disclosure versions (re-asks every person) or keep the current texts.

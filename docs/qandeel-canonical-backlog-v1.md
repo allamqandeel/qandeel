@@ -8635,11 +8635,22 @@ request). Nothing here authorizes implementation (BG-07).
 - **Diagnosis.** Not established; no production defect has been demonstrated. Stage 2 changes no Introduction, media,
   storage or erasure-worker file (`git diff origin/main...def46fec`; `0276` names no Introduction media). No rerun was
   made, by the Product Owner's direction.
+- **Re-observed on PR #437 (2026-12-20).** API CI run 50545154943 on the combined identity + Intelligence head
+  `7e399c96`, step 393, v12.2.9: the identical failure (`P04 intro-media/2299a34b-… is gone from the data directory`,
+  `true !== false`); rclone's DEBUG log shows the reconciliation LIST but no DELETE OBJECT, so the worker erased nothing
+  in that cycle. It is not caused by the identity migration: the same failure occurred at `def46fec` before it. Two free
+  local probes on a scratch clone of main + `0279` + `0280` excluded two hypotheses only: the claim RPC
+  `server_claim_introduction_media_erasures_v1` claims a due key as `service_role`, and the Intelligence verifiers that
+  touch the queue (`0246`, `0248`, `0254`, `0256`) leave no queue row. The cause stays undiagnosed and is **not**
+  classified as environmental. By the Product Owner's final bounded corrective closure of #437 the erasure engine was
+  neither investigated further nor changed.
 - **Why deferred.** The Product Owner accepted Stage 2 integration conditionally and directed no further CI cycle; the
-  requirement is not waived.
+  requirement is not waived. On 2026-12-20 the Product Owner accepted a conditional engineering exception for the
+  integration of PR #437 and continued development only; it does not waive this item or weaken any deletion guarantee.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
-- **Due point.** Before any production release, and before PR #436 is merged unless the Product Owner decides otherwise.
+- **Due point.** Before any production release (a release blocker). Integration of #436 / #437 proceeds under the
+  Product Owner's conditional engineering exception of 2026-12-20.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** P04 (physical absence from storage, HEAD 404, no key, handle or media reference left) passes on
   all four PostgREST versions on the head to be released, or a diagnosed cause is corrected and so proven.
@@ -8652,6 +8663,14 @@ request). Nothing here authorizes implementation (BG-07).
   and reactivation proof, S6-07 CP1 / CP2 / CP4, S8B-02 CP2, S8B-03 CP1, S8B-04 CP1, S8B-05 CP1 / CP2 and CALL-ATTR-01
   T-2; and every proof on v13.0.8, v14.18 and v16.4. CALL-ATTR-01 as re-anchored to DEC-18 has passed only through the
   local pg shim (27 / 27), never at real PostgREST.
+- **Re-observed on PR #437 (2026-12-20), API CI run 50545154943 at `7e399c96`, step 393.** Reached and passed on
+  v12.2.9: `prove-0196` media worker, media service and first-audio isolation (6 + 15 + 23 scenarios), PROD-SEC-02,
+  PROD-OPS-01, SEC-MATCH-00, PROD-RETRY-01, S6-02, S6-04, S6-05, S6-05 CP3, S6-05 CP4, and S6-06 CP1 P01–P03. Failed:
+  S6-06 CP1 P04 (`QAN-BL-MATCH-07`). **Not reached, and not passed:** the same list as at `def46fec` (S6-06 CP1 P05
+  onward and its SUCCESS / reactivation proof, S6-07 CP1 / CP2 / CP4, S8B-02 CP2, S8B-03 CP1, S8B-04 CP1, S8B-05 CP1 /
+  CP2, CALL-ATTR-01 T-2) and every proof on v13.0.8, v14.18 and v16.4; the step after it, "API contracts that read
+  the changed paths (VAL-01)", was skipped and "Validation evidence (VAL-01)" failed as a consequence. Every `verify-api`
+  step before 393 passed at this head.
 - **Why deferred.** As for `QAN-BL-MATCH-07`.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
@@ -8713,6 +8732,11 @@ request). Nothing here authorizes implementation (BG-07).
   predecessor under the brand rule alone (record §4), the predecessor kept as history; disclosure enforcement stays off,
   providers unchanged; `database/verify-migration-0280.mjs` proves the words, the digests and each catalogue's re-ask.
   Tombstoned by the change that merges #437 together with the Product Owner's hosted cut-over of `0279` / `0280`.
+- **External configuration (2026-12-20).** The Product Owner has configured the Supabase redirect URL `andeel://**`.
+  Apple Developer (App ID / bundle, APNs, VoIP) and Firebase (`com.andeel.mobile` Android app, FCM) remain deferred.
+  The existing QANDEEL external configurations stay in place until their ANDEEL replacements are verified. This item
+  stays open until the complete authorized cut-over (hosted `0279` / `0280` and the external configuration) is
+  verified.
 - **Owner.** `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` (BG-02; was `UNASSIGNED`).
 - **Severity.** `MEDIUM`.
 - **Status.** `DEFERRED — OWNED` (was `OPEN — UNASSIGNED`).
