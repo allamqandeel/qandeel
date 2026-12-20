@@ -24,6 +24,9 @@
 //       default-deny; a note never describes another act's revision
 //   A1  CALL_IT: the alias route, exactly the person's own (the alias ledger row), default-deny, bounds
 //   H1  the ledger heads reader: the person's own topics, the current head and status
+//   D1  WORLD CORRECTION CONTROLS (lane D, contract §7 amendment 4; section 13): the topic parts read - service_role only, the
+//       gates (SHADOW / ACTIVE, knowledge usable), the shape (the person's own units of the topic: id, existing text excerpted to
+//       120, clipped), the bound (newest 64), another person nothing, a moved part follows, a merged / retired / barred topic none
 //
 // INTEGRATED (0282 section 10-3, the integration owner's counted edit of 0281's act writer):
 //   X2  a STEWARDSHIP / OPERATOR MERGE, SPLIT, RETIREMENT, REINSTATEMENT act writes exactly one note (the act writer calls
@@ -496,6 +499,103 @@ async function main() {
       assert.deepEqual((await heads()).map((r) => [r.thread_id, r.head_revision_id, r.status]), [[w.t1, null, 'ACTIVE']]);
       const retirement = await operatorRevision(w.u, w.t1, 'RETIREMENT');
       assert.deepEqual((await heads()).map((r) => [r.head_revision_id, r.status]), [[retirement, 'RETIRED']]);
+    });
+  });
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // D1 WORLD CORRECTION CONTROLS (lane D, Stage 3 contract §7 amendment 4; 0282 section 13): the topic parts read.
+  // ------------------------------------------------------------------------------------------------------------------
+  await report.section('D1 the topic parts read (amendment 4): gates, shape, bounds, another person nothing, a moved / merged / retired topic', async () => {
+    const PARTS = 'public.server_read_topic_parts_v1(uuid,uuid)';
+    const parts = async (u, t) => server('SELECT * FROM public.server_read_topic_parts_v1($1, $2)', [u, t]);
+    /** The unit is attributed to `thread` now (an analysed result, written around the triggers like the topics above). */
+    const attribute = (u, unit, thread) => replica(() => q(`INSERT INTO public.conversation_thread_semantic_unit_results (cu_id, commit_batch_id, user_id,
+        session_id, session_position, outcome, emerging_focus_id, thread_id, candidate_thread_ids, thread_layer_event_sequence)
+        VALUES ($1, gen_random_uuid(), $2, $3, $4, 'ATTEND_EXISTING', (SELECT grounding_emerging_focus_id FROM public.conversation_threads WHERE id = $5),
+          $5, ARRAY[]::uuid[], 2)`, [unit.id, u, unit.s, unit.sp, thread]));
+    const say = (unit, text) => replica(() => q('UPDATE public.conversation_units SET committed_text = $2, source_span_end = char_length($2) WHERE id = $1', [unit.id, text]));
+    const act = async (u, body) => (await server('SELECT * FROM public.server_record_understanding_act_v1($1, $2::jsonb)',
+      [u, JSON.stringify({ actId: randomUUID(), author: 'PERSON', reasonCode: 'VERIFY_0282', ...body })]))[0];
+    const head = async (t) => (await one('SELECT cognition_private.revision_head_v1($1) h', [t])).h;
+    /** A world whose t1 holds the person's ua, uc, ud and ANDEEL's qa; t2 holds ub. */
+    async function partsWorld(modes = ACTIVE) {
+      const w = await world(modes);
+      const [uc, ud] = await units(w.u, w.s, ['USER', 'USER']);
+      for (const unit of [w.ua, w.qa, uc, ud]) await attribute(w.u, unit, w.t1);
+      await attribute(w.u, w.ub, w.t2);
+      await say(w.ua, 'نص اصطناعي أول');
+      await say(uc, 'ب'.repeat(130));
+      return { ...w, uc, ud };
+    }
+
+    // The catalogue: service_role only; STABLE SECURITY DEFINER of postgres, empty search_path.
+    const p = await one(`SELECT has_function_privilege('service_role', $1, 'EXECUTE') s, has_function_privilege('authenticated', $1, 'EXECUTE') au,
+        has_function_privilege('anon', $1, 'EXECUTE') an, pg_get_userbyid(proowner) owner, prosecdef d, provolatile v, proconfig c FROM pg_proc WHERE oid = $1::regprocedure`, [PARTS]);
+    assert.deepEqual(p, { s: true, au: false, an: false, owner: 'postgres', d: true, v: 's', c: ['search_path=""'] });
+
+    await rolledBack(async () => {
+      const w = await partsWorld();
+      const other = await partsWorld();
+      // SHAPE: the person's own units of the topic, ids and their existing text only, oldest first; ANDEEL's unit is no part.
+      const read = await parts(w.u, w.t1);
+      assert.deepEqual(read.map((r) => Object.keys(r).sort()), [0, 1, 2].map(() => ['clipped', 'cu_id', 'part_text']));
+      assert.deepEqual(read.map((r) => r.cu_id), [w.ua.id, w.uc.id, w.ud.id]);
+      assert.deepEqual(read.map((r) => [r.part_text, r.clipped]), [['نص اصطناعي أول', false], ['ب'.repeat(120), true], ['x', false]]);
+      assert.deepEqual((await parts(w.u, w.t2)).map((r) => r.cu_id), [w.ub.id]);
+      // ANOTHER PERSON: nothing, either way (one answer: no existence oracle).
+      assert.deepEqual(await parts(other.u, w.t1), []);
+      assert.deepEqual(await parts(w.u, other.t1), []);
+      assert.deepEqual(await parts(w.u, randomUUID()), []);
+      assert.ok(await errorOf(() => parts(w.u, null)), 'a missing topic is an invalid request');
+      // A MOVE (the person's act) takes a part to the other topic: the read follows the current attribution.
+      const moved = await act(w.u, { kind: 'MOVE', subjects: [{ cuId: w.ud.id }], toThreadId: w.t2, basis: { [w.t2]: await head(w.t2) } });
+      assert.equal(moved.outcome, 'APPLIED', JSON.stringify(moved));
+      assert.deepEqual((await parts(w.u, w.t1)).map((r) => r.cu_id), [w.ua.id, w.uc.id]);
+      assert.deepEqual((await parts(w.u, w.t2)).map((r) => r.cu_id), [w.ub.id, w.ud.id]);
+      // MERGED: the absorbed topic has no parts; the survivor holds them all (its members were re-attributed by the merge).
+      const merged = await act(w.u, { kind: 'MERGE', threadId: w.t1, intoThreadId: w.t2, basis: { [w.t1]: await head(w.t1), [w.t2]: await head(w.t2) } });
+      assert.equal(merged.outcome, 'APPLIED', JSON.stringify(merged));
+      assert.deepEqual(await parts(w.u, w.t1), []);
+      assert.deepEqual((await parts(w.u, w.t2)).map((r) => r.cu_id).sort(), [w.ua.id, w.ub.id, w.uc.id, w.ud.id].sort());
+      // RETIRED: nothing.
+      await operatorRevision(other.u, other.t1, 'RETIREMENT');
+      assert.deepEqual(await parts(other.u, other.t1), []);
+      assert.equal((await parts(other.u, other.t2)).length, 1, 'the other topic keeps its part');
+    });
+
+    await rolledBack(async () => {
+      // THE GATES: LEGACY and HELD nothing; SHADOW reads; knowledge not usable (a withdrawal) nothing.
+      for (const [modes, want] of [[{}, 0], [{ STEWARDSHIP: 'HELD' }, 0], [{ STEWARDSHIP: 'SHADOW' }, 3], [ACTIVE, 3]]) {
+        const w = await partsWorld(modes);
+        assert.equal((await parts(w.u, w.t1)).length, want, JSON.stringify(modes));
+      }
+      const w = await partsWorld();
+      const [answer] = await server('SELECT * FROM public.server_withdraw_cognitive_consent_v1($1, $2)', [w.u, randomUUID()]);
+      assert.equal(answer.outcome, 'WITHDRAWN');
+      assert.deepEqual(await parts(w.u, w.t1), []);
+    });
+
+    await rolledBack(async () => {
+      // BARRED: a deleted conversation's units are no part (and its topic, barred, has none).
+      const w = await partsWorld();
+      const s2 = await newSession(w.u);
+      const [elsewhere] = await units(w.u, s2, ['USER']);
+      await attribute(w.u, elsewhere, w.t1);
+      assert.equal((await parts(w.u, w.t1)).length, 4);
+      assert.equal(await del(w.u, 'SESSION', s2), 'DELETED');
+      assert.deepEqual((await parts(w.u, w.t1)).map((r) => r.cu_id), [w.ua.id, w.uc.id, w.ud.id]);
+      assert.equal(await del(w.u, 'THREAD', w.t2), 'DELETED');
+      assert.deepEqual(await parts(w.u, w.t2), []);
+    });
+
+    await rolledBack(async () => {
+      // BOUNDS: the newest 64 parts, oldest first.
+      const w = await world();
+      const many = await units(w.u, w.s, Array.from({ length: 70 }, () => 'USER'));
+      for (const unit of many) await attribute(w.u, unit, w.t1);
+      const read = await parts(w.u, w.t1);
+      assert.equal(read.length, 64);
+      assert.deepEqual(read.map((r) => r.cu_id), many.slice(6).map((unit) => unit.id));
     });
   });
 
