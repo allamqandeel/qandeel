@@ -391,3 +391,99 @@ test('Stage 3: the W dry run refuses what it cannot read or may not open, before
   assert.ok(refused(['--paid', '--label=x', `--source-run=${R}\\runs\\B0v\\W\\x`, `--reference=${R}\\validation\\private\\W`, `--out-root=${R}\\runs\\x`, '--plan=oracle']));
   assert.ok(refused(['--simulated', '--label=x', '--unknown=1']));
 });
+
+// ------------------------------------------------------------------------------------------------ Stage 3 WP3.5 live-call composition
+const SEG = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\S3E\\segments\\synthetic.segments.json';
+const CALL_ARGS = { label: 's3-call', segments: SEG, segmentsSha256: 'c'.repeat(64), template: 'isr_tpl_s3', 'out-root': 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\S3E\\call',
+  'lane-cap-usd': '1.00', 'ceiling-usd': '0.75' };
+const CALL_ROLES = ['CU_SEGMENTATION', 'INTERPRETATION', 'LIVE_ATTENTION', 'CONSOLIDATION', 'INDEX_EMBEDDING', 'PERSONAL_UNDERSTANDING_CAPTURE'];
+function callArtefacts(command) {
+  const calls = CALL_ROLES.map((role, i) => ({ n: i + 1, role, usd: 0.001 }));
+  const byRole = Object.fromEntries(CALL_ROLES.map((role) => [role, { requests: 1 }]));
+  const summary = { tool: 'CALL_LIVE', mode: 'simulated', composition: 'REAL_MODELS', architecture: 'STAGE2_ACTIVE_CALL', profile: 'call-live-real', head: HEAD, clean: true,
+    compositionFacts: { semantic: 'APPLICATION_COMPOSED', interpretationRetrieval: true, attention: 'APPLICATION_COMPOSED', consolidationBinding: 'BRAIN_CONSOLIDATION_BINDING', permits: 'APPLICATION_COMPOSED' },
+    segments: { id: 'synthetic', count: 3, sha256: command.segmentsSha256 }, replayed: 3, turns: 3,
+    modes: [{ responsibility: 'CONSOLIDATION', mode: 'ACTIVE' }, { responsibility: 'INTERPRETATION', mode: 'ACTIVE' }, { responsibility: 'RECONCILIATION', mode: 'ACTIVE' }],
+    guard: { mode: 'simulated', capUsd: 1, ceilingUsd: 0.75, selfTestAllBlocked: true, blocked: {} }, byRole };
+  return { command,
+    main: { code: 0, calls, summary, report: { composition: 'REAL_MODELS', mode: 'simulated', scenarios: [{ id: 'S3L-synthetic' }] }, launch: { template: command.template },
+      spendState: { schema: 'ISR01_SPEND_STATE_V1', mode: 'simulated', capUsd: 1, settledUsd: 0.006 } },
+    tinyCap: { capUsd: 0.000001, summary: { guard: { blocked: { 'fetch:cost-cap': 1 } } }, spendState: { capUsd: 0.000001, settledUsd: 0 } },
+    tinyCeiling: { ceilingUsd: 0.0001, summary: { guard: { ceilingUsd: 0.0001 }, usd: 0.0002 }, calls: [{ n: 1, role: 'CU_SEGMENTATION' }, { n: null, role: 'CU_SEGMENTATION', refusedByCeiling: true }] },
+    spend: { paidStates: [], paidStateDigestBefore: 'd', paidStateDigestAfter: 'd' }, repo: { head: HEAD, clean: true },
+    template: { name: command.template, migrationFiles: { count: 290, last: '0290_x.sql' }, probe: { objects: 3, missing: [] }, fingerprint: FP } };
+}
+const callFailed = (a) => lib.evaluateCallLivePreflight(a).filter((x) => !x.pass).map((x) => x.id).sort();
+const callRecordOf = (command, a = callArtefacts(command)) => { const assertions = lib.evaluateCallLivePreflight(a); return { schema: lib.PREFLIGHT_SCHEMA, kind: 'CALL_LIVE', at: '2026-12-20T00:00:00.000Z', mode: 'simulated', command, commandHash: lib.commandHash(command), head: HEAD, clean: true, template: a.template, assertions, pass: assertions.every((x) => x.pass) }; };
+
+test('Stage 3 WP3.5: the call-live preflight passes on what was asked, and fails on a controlled composition, a missing or forbidden role, no refusal, a changed mode or a holdout', () => {
+  const command = lib.normaliseCallLiveCommand(CALL_ARGS);
+  assert.equal(command.kind, 'CALL_LIVE');
+  assert.equal(lib.preflightRecordPath('E:\\s', 's3-call', 'CALL_LIVE'), join('E:\\s', 'lanes', 's3-call.call-live-preflight.json'));
+  assert.deepEqual(callFailed(callArtefacts(command)), []);
+  const controlled = callArtefacts(command); controlled.main.summary.composition = 'CONTROLLED'; controlled.main.report.composition = 'CONTROLLED';
+  assert.deepEqual(callFailed(controlled), ['ARCHITECTURE_EXECUTED']);
+  const noLive = callArtefacts(command); delete noLive.main.summary.byRole.LIVE_ATTENTION; noLive.main.calls = noLive.main.calls.filter((c) => c.role !== 'LIVE_ATTENTION');
+  assert.deepEqual(callFailed(noLive), ['PROVIDER_ROLES']);
+  for (const role of ['LUNA_REPLY', 'FOCUS_RESOLUTION', 'STEWARDSHIP']) {
+    const stray = callArtefacts(command); stray.main.summary.byRole[role] = { requests: 1 }; stray.main.calls.push({ n: 99, role });
+    assert.deepEqual(callFailed(stray), ['PROVIDER_ROLES'], role);
+  }
+  const noCap = callArtefacts(command); noCap.tinyCap.summary.guard.blocked = {};
+  assert.deepEqual(callFailed(noCap), ['GUARD_REFUSES_OVER_LANE_CAP']);
+  const noCeiling = callArtefacts(command); noCeiling.tinyCeiling.calls = [{ n: 1, role: 'CU_SEGMENTATION' }];
+  assert.deepEqual(callFailed(noCeiling), ['RUN_REFUSES_OVER_CEILING']);
+  const legacy = callArtefacts(command); legacy.main.summary.modes[1].mode = 'LEGACY';
+  assert.deepEqual(callFailed(legacy), ['RESPONSIBILITY_MODES']);
+  const partial = callArtefacts(command); partial.main.summary.replayed = 2;
+  assert.deepEqual(callFailed(partial), ['TOOL_RAN_SIMULATED']);
+  const otherFile = callArtefacts(command); otherFile.main.summary.segments.sha256 = 'd'.repeat(64);
+  assert.deepEqual(callFailed(otherFile), ['SEGMENTS_NOT_HOLDOUT']);
+  const sealed = lib.normaliseCallLiveCommand({ ...CALL_ARGS, segments: 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\validation\\holdout\\x.json' });
+  assert.ok(callFailed(callArtefacts(sealed)).includes('SEGMENTS_NOT_HOLDOUT'));
+  // The segments are bound by content: the same path with other content is another command.
+  assert.notEqual(lib.commandHash(lib.normaliseCallLiveCommand({ ...CALL_ARGS, segmentsSha256: 'e'.repeat(64) })), lib.commandHash(command));
+});
+
+test('Stage 3 WP3.5: a FAILING call-live record refuses a paid run; so do another command, head, tree or template', () => {
+  const command = lib.normaliseCallLiveCommand(CALL_ARGS);
+  const record = callRecordOf(command);
+  assert.equal(record.pass, true);
+  const admit = (over = {}) => lib.admitPaid({ record, command, head: HEAD, clean: true, templateFingerprint: FP, ...over });
+  assert.equal(admit().ok, true);
+  const bad = callArtefacts(command); bad.main.summary.byRole.LUNA_REPLY = { requests: 1 }; bad.main.calls.push({ n: 99, role: 'LUNA_REPLY' });
+  const failing = callRecordOf(command, bad);
+  assert.equal(failing.pass, false);
+  const refused = admit({ record: failing });
+  assert.equal(refused.ok, false);
+  assert.match(refused.why, /did not pass \(PROVIDER_ROLES\)/u);
+  assert.equal(admit({ record: null }).ok, false);
+  assert.equal(admit({ command: lib.normaliseCallLiveCommand({ ...CALL_ARGS, 'ceiling-usd': '1.50' }) }).ok, false);
+  assert.equal(admit({ head: 'b'.repeat(40) }).ok, false);
+  assert.equal(admit({ clean: false }).ok, false);
+  assert.match(admit({ templateFingerprint: 'e'.repeat(32) }).why, /template database changed/u);
+  assert.match(admit({ command: lib.normaliseCallLiveCommand({ ...CALL_ARGS, template: 'isr_other' }) }).why, /different command|different template/u);
+  // A W dry-run record never admits a call, and the reverse.
+  assert.equal(admit({ record: { ...record, kind: 'W_DRYRUN' } }).ok, false);
+});
+
+test('Stage 3 WP3.5: the live-call launcher refuses before any key, clone or run: no preflight, a holdout, a bad option (free invocations only)', () => {
+  const R = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
+  const dir = mkdtempSync(join(tmpdir(), 'isr-call-live-'));
+  try {
+    const seg = join(dir, 'x.segments.json'); writeFileSync(seg, '{}');
+    const refused = (a, re = /NOT RUN/u) => { const r = run('isr-call-live.mjs', a); return r.status === 2 && re.test(r.stderr) && /nothing was sent/u.test(r.stderr); };
+    assert.ok(refused([]));
+    assert.ok(refused(['--simulated', '--paid', '--label=x']));
+    assert.ok(refused(['--simulated', '--label=x', `--segments=${R}\\validation\\holdout\\h.json`, '--template=isr_t', `--out-root=${R}\\runs\\x`], /holdout/u));
+    assert.ok(refused(['--paid', '--label=x', `--segments=${seg}`, '--template=isr_t', `--out-root=${R}\\runs\\x`, '--lane-cap-usd=1.00', `--state-dir=${R}\\spend\\lanes\\x-L1`, '--ceiling-usd=0.50', '--confirm-cap-usd=30.00'], /--preflight/u));
+    assert.ok(refused(['--simulated', '--label=x', '--unknown=1']));
+    // The harness itself takes no --paid: a paid run is the guard's mode, never an option of the harness.
+    const src = readFileSync(join(HERE, 'isr-call-harness.ts'), 'utf8');
+    assert.match(src, /if \(args\.includes\('--paid'\)\) throw new Error\('NOT RUN: --paid/u);
+    // The key is read only after the admission (the source order of the paid branch).
+    const launcher = readFileSync(join(HERE, 'isr-call-live.mjs'), 'utf8');
+    const at = (s) => launcher.indexOf(s);
+    assert.ok(at('profileLib.admitPaid(') > 0 && at('profileLib.admitPaid(') < at("readFileSync(KEY_FILE") && at("readFileSync(KEY_FILE") < at('await admin(`CREATE DATABASE'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

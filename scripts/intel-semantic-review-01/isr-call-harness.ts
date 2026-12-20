@@ -55,13 +55,39 @@
 //   A1-L3  median / p95 from a reconciling revision's committed_at to the first sample that shows it
 //   A1-K2  the topics opened in the first half of the call visible (in force) in a sample taken during the call
 //   A1-L4  INVARIANT_TEST: a property of the live path proven by its invariant test, not measured here.
-// `--paid` is refused: the paid composition (real recogniser, real providers) is not built in this lane.
+// The report is stamped `composition: CONTROLLED` and `mode: provider-free`.
+//
+// Stage 3 WP3.5 live-call composition: `--stage3=live --composition=real --segments=<file>` drives the SAME call with the call's
+// UNDERSTANDING on the REAL Model Router bindings, composed by the APPLICATION itself (AppModule, as isr-replay.ts composes it:
+// in-process stream for Redis, the PostgREST emulator, every unrelated worker off by its own switch, NODE_ENV development):
+//   - the durable establishment: the application's ConversationSemanticEstablishmentService (segmentation, the unified
+//     interpretation with its retrieval, and the three legacy judges a LEGACY person would use), its shared background permits
+//     (DatabaseBackgroundPermitGate) and its claim bound, in a CallAnalysisWorker composed as call-analysis-worker.host.ts
+//     composes it (the application's own host is switched off, LIVE_CALL_ANALYSIS_WORKER=off, so exactly one worker claims);
+//   - the provisional live attention lane: the application's LIVE_CALL_ATTENTION (productionLiveCallAttention, switched ON by
+//     LIVE_CALL_PROVISIONAL_ATTENTION=ON) - the brain evaluator, 0204's writer, the mode-aware stop - and its settlement;
+//   - consolidation / reconciliation: a ConsolidationWorker composed as consolidation-worker.host.ts composes it
+//     (brainConsolidationBinding over the production accounting, the application's gate and permits, the ended-episode offer),
+//     drained on the sampler's tick as in the controlled run (the application's own host stays off).
+// What still stands in, by design: the recogniser (each segment's timed FINAL with the case's OWN word confidences - never
+// invented - placed on the call clock where its sound was sent), ANDEEL's reply (the fixed stand-in above), the Safety of an
+// ended call (ALLOW), synthesis, the socket and the object store. Nothing of the product is changed: this is composition only.
+// It runs ONLY under isr-guard.cjs (launched by isr-call-live.mjs; simulated: + the stand-in transport, the acceptance
+// stand-ins and this file's call-live stand-ins below), never reads a key, and writes under ISR_OUT: calls.json (every
+// provider request with its ROLE - the structured format's name - for isr-cost-by-responsibility.mjs) and summary.json
+// (content-free). The segments carry NO controlled reading (isr-call-segments.mjs converts a case); the measures are read
+// from what the product recorded (see stage3MeasuresReal), and what a run cannot determine reads NOT_RECORDED, never zero.
+// The report is stamped `composition: REAL_MODELS` and the guard's mode (simulated | paid).
+// `--paid` on this command line is refused: a paid live-call run goes through isr-call-live.mjs (the guard, the free preflight
+// isr-preflight.mjs --tool=call-live, the lane, the key) and is the guard's mode, never an option of the harness.
 // Long calls with a REAL recorder (cases ad-013, ad-065): `--recorder=<module>` loads a module exporting
 // `createRecognizer(script)` returning a RealtimeRecognition; nothing else changes. Not used here: no provider is called.
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { PostgrestEmulator } from '../ctkl-01/memory/postgrest-emulator';
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -71,6 +97,10 @@ if (!/^isr_[a-z0-9_]+$/u.test(DB)) throw new Error('ISR_DB must name a disposabl
 if (PORT !== 55640 && PORT !== 55630) throw new Error('ISR_PORT is 55640 or 55630');
 const args = process.argv.slice(2);
 const opt = (n: string) => args.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3);
+// Stage 3 WP3.5 live-call composition: `--composition=real` (with --stage3=live) composes the call's understanding on the real
+// Model Router bindings (see the header); absent (or `controlled`), every run is exactly what it was.
+const COMPOSITION = opt('composition') ?? 'controlled';
+const REAL = COMPOSITION === 'real';
 const CONSENT_TEXT = 'COGNITIVE_ANALYSIS_V9253'; // a synthetic version, installed for the run and removed after it
 
 // The pieces this harness drives (imported after the emulator is installed: the Data API clients read the environment).
@@ -86,6 +116,8 @@ interface Kit {
 }
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const STAGE3_DUMP = require('./isr-stage3-dump.cjs');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PROFILE_LIB = require('./isr-profile.cjs');
 
 /**
  * Stage 2: the controlled interpretation of one call half (a stand-in reading, no criterion of the product): the person's
@@ -181,6 +213,8 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(what: string, condition: () => boolean | Promise<boolean>, ms = 15_000): Promise<void> {
   const deadline = Date.now() + ms;
   while (!(await condition())) {
+    // Stage 3 WP3.5 live-call composition: a refused ceiling or cap ends the run at once (nothing more is waited for or sent).
+    if (stopReason !== null) throw new Error(`HARNESS_STOPPED: ${stopReason} (${what})`);
     if (Date.now() > deadline) throw new Error(`HARNESS_TIMEOUT: ${what}`);
     await pause(10);
   }
@@ -201,6 +235,30 @@ interface Scenario { id: string; title: string; steps: Step[]; hold?: string; st
 interface Segment { id: string; text: string; startMs: number; endMs: number; ref: string; durable: string; live: string | null; answer?: string }
 interface Segments { schema: 'ISR01_CALL_SEGMENTS_V1'; id: string; topics: Array<{ key: string; label: string }>; segments: Segment[] }
 const ANSWERS = ['REFERENCE', 'LIVE_ADOPTED', 'DURABLE_STANDS', 'STILL_OPEN'];
+/**
+ * Stage 3 WP3.5 live-call composition: a segment of a REAL_MODELS run (isr-call-segments.mjs): NO controlled reading; `ref` may
+ * be null (the reference says no topic); `labels` when the turn was labelled in several segments; `words` the recogniser's
+ * words with the case's own confidences, timed from the segment's start.
+ */
+interface RealSegment { id: string; text: string; startMs: number; endMs: number; ref: string | null; labels?: Array<{ quote: string; ref: string | null }>; words?: Array<{ w: string; c: number; startMs: number; endMs: number }> }
+function readRealSegments(file: string): Segments & { sha256: string } {
+  const raw = readFileSync(resolve(file));
+  const s = JSON.parse(raw.toString('utf8')) as Json;
+  const keys = new Set((s.topics ?? []).map((t: Json) => t.key));
+  const segs = (Array.isArray(s.segments) ? s.segments : []) as RealSegment[];
+  const okRef = (r: Json) => r === null || keys.has(r);
+  const bad = s.schema !== 'ISR01_CALL_SEGMENTS_V1' || !/^[a-z0-9][a-z0-9-]{0,40}$/u.test(String(s.id)) || keys.size === 0 || keys.size !== s.topics.length
+    || [...keys].some((k) => !/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(String(k))) || segs.length < 2 || segs.length > 400
+    || new Set(segs.map((x) => x.text)).size !== segs.length
+    || segs.some((x, i) => typeof x.text !== 'string' || x.text.trim() === '' || !okRef(x.ref) || !(x.endMs > x.startMs) || (i > 0 && x.startMs < segs[i - 1].endMs)
+      || (x.labels !== undefined && (!Array.isArray(x.labels) || x.labels.some((l) => !okRef(l.ref))))
+      || (x.words !== undefined && (!Array.isArray(x.words) || x.words.length === 0 || x.words.map((w) => w.w).join(' ') !== x.text
+        || x.words.some((w) => typeof w.c !== 'number' || !(w.c >= 0 && w.c <= 1) || !(w.endMs >= w.startMs) || w.endMs > x.endMs - x.startMs))));
+  if (bad) throw new Error('--segments: not a valid ISR01_CALL_SEGMENTS_V1 file for a real composition');
+  // No controlled reading enters a real composition: the models produce the readings.
+  if (segs.some((x) => 'durable' in x || 'live' in x || 'answer' in x)) throw new Error('--segments: a REAL_MODELS run takes no controlled reading (durable / live / answer); convert the case with isr-call-segments.mjs');
+  return { ...(s as Segments), sha256: createHash('sha256').update(raw).digest('hex') };
+}
 function readSegments(file: string): Segments {
   const s = JSON.parse(readFileSync(resolve(file), 'utf8')) as Segments;
   const keys = new Set((s.topics ?? []).map((t) => t.key));
@@ -268,7 +326,8 @@ function segmentConsolidation(s: Segments, seen: Json) {
   } };
 }
 const stage3Scenario = (s: Segments): Scenario => {
-  const first = s.segments.find((x) => x.live !== null);
+  // A real composition's segments carry no live reading: the reconcile block then only says which responsibilities are ACTIVE.
+  const first = REAL ? undefined : s.segments.find((x) => x.live !== null);
   return { id: `S3L-${s.id}`, title: 'Stage 3 live-call evaluation: timed segments, reconciliation during the call', stage2: true, stage3: s,
     reconcile: { label: first ? s.topics.find((t) => t.key === first.live)!.label : '-', key: first?.live ?? '-', modes: ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION'] },
     steps: s.segments.map((x) => ({ kind: 'SAY' as const, text: x.text })) };
@@ -305,6 +364,92 @@ async function stage3Measures(emu: PostgrestEmulator, s: Segments, x: { user: st
     'A1-L2_late_corrections_applied_during_call': { needed: needed.length, duringCall: during.length, afterCall: after.length, pct: pctOf(during.length, needed.length) },
     'A1-L3_visible_latency_ms': { n: latencies.length, unseen: reconciling.length - latencies.length, p50: quantile(latencies, 0.5), p95: quantile(latencies, 0.95) },
     'A1-K2_first_half_topics_visible_pct': pctOf(visible.length, firstHalf.length), 'A1-K2_first_half_topics': firstHalf.length,
+    'A1-L4': 'INVARIANT_TEST',
+  };
+}
+/**
+ * Stage 3 WP3.5 live-call composition: A1-L1 / L2 / L3 / K2 of a REAL_MODELS call, from what the PRODUCT recorded (content-free:
+ * ids, counts, milliseconds). The formulas are the controlled run's (stage3Measures); only where the readings come from differs:
+ *   - each person unit's SEGMENT is the one whose text its turn carries (the recogniser's final is the turn's text), and its
+ *     REFERENCE is the segment's `ref`, or - for a turn labelled in several segments - the label of the segment the unit carries
+ *     (exact quote first, then word overlap: the scorer's rule, isr-stage3-measures.mjs mapCase);
+ *   - each topic's reference key is the one most of its person evidence carries (its units AS COMMITTED and its establishment
+ *     evidence), none when units of no topic outnumber it (mapCase's rule);
+ *   - "live != durable" is the product's own detection: a reconciliation item (0271) of the person's half; its disputed units are
+ *     the half's units committed to one of the item's durable topics (all of them when the item names none);
+ *   - the durable reading is the committed attribution; the reconciled one is the current projection (currentPlacementOf).
+ * What a run cannot determine reads NOT_RECORDED (never zero): a share over nothing, a latency nothing was seen to need.
+ */
+const NOT_RECORDED = 'NOT_RECORDED';
+const nr = <T>(v: T | null) => (v === null ? NOT_RECORDED : v);
+const normText = (t: string) => String(t ?? '').normalize('NFKC').replace(/[ً-ٰـ]/gu, '').replace(/[آأإٱ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+const overlapOf = (a: string, b: string) => { const A = new Set(normText(a).split(' ').filter(Boolean)); const B = new Set(normText(b).split(' ').filter(Boolean)); let n = 0; for (const t of A) if (B.has(t)) n += 1; return A.size ? n / A.size : 0; };
+function referenceOf(seg: RealSegment, unitText: string): string | null {
+  if (!seg.labels || seg.labels.length === 0) return seg.ref;
+  const text = normText(unitText);
+  const exact = seg.labels.find((l) => l.quote && text.includes(normText(l.quote)));
+  return (exact ?? [...seg.labels].map((l) => [l, overlapOf(l.quote ?? '', unitText)] as const).sort((a, b) => b[1] - a[1])[0][0]).ref;
+}
+async function stage3MeasuresReal(emu: PostgrestEmulator, s: Segments, x: { user: string; session: string; callId: string; callStartAt: number; callEndAt: number; samples: Json[]; firstVisible: Map<string, number>; workerResults: Json[] }): Promise<Json> {
+  const q = (sql: string, params: Json[] = []) => emu.owner(sql, params);
+  const segs = s.segments as unknown as RealSegment[];
+  const units = await q(`SELECT u.id, u.committed_text, u.source_turn_id, t.content AS turn_text, r.thread_id FROM public.conversation_units u JOIN public.conversation_turns t ON t.id = u.source_turn_id
+    LEFT JOIN public.conversation_thread_semantic_unit_results r ON r.cu_id = u.id WHERE u.session_id = $1 AND u.source_role = 'USER' ORDER BY u.session_position`, [x.session]);
+  const segOf = new Map<string, RealSegment>(); const refOf = new Map<string, string | null>(); const committed = new Map<string, string | null>(); const turnOf = new Map<string, string>();
+  for (const u of units) {
+    const seg = segs.find((y) => y.text === String(u.turn_text)); if (!seg) continue;
+    segOf.set(u.id, seg); refOf.set(u.id, referenceOf(seg, String(u.committed_text))); committed.set(u.id, u.thread_id ?? null); turnOf.set(u.id, u.source_turn_id);
+  }
+  // Each topic's reference key (mapCase's rule over the committed attribution and the establishment evidence).
+  const evidence = await q("SELECT e.thread_id, e.cu_id FROM public.conversation_thread_establishment_evidence e JOIN public.conversation_units u ON u.id = e.cu_id WHERE e.user_id = $1 AND u.source_role = 'USER'", [x.user]);
+  const threads = (await q('SELECT id FROM public.conversation_threads WHERE user_id = $1 ORDER BY created_at, id', [x.user])).map((t: Json) => t.id as string);
+  const keyOfThread = new Map<string, string | null>();
+  for (const t of threads) {
+    const voters = new Set<string>([...committed.entries()].filter(([, th]) => th === t).map(([cu]) => cu));
+    for (const e of evidence) if (e.thread_id === t && segOf.has(e.cu_id)) voters.add(e.cu_id);
+    const counts: Record<string, number> = {}; let nulls = 0;
+    for (const cu of voters) { const r = refOf.get(cu) ?? null; if (r === null) nulls += 1; else counts[r] = (counts[r] ?? 0) + 1; }
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    keyOfThread.set(t, best && best[1] >= nulls ? best[0] : null);
+  }
+  const keyOf = (thread: string | null | undefined) => (thread ? keyOfThread.get(thread) ?? null : null);
+  const current = new Map<string, string | null>((await STAGE3_DUMP.currentPlacementOf(q, x.user)).map((r: Json) => [r.cu, r.thread]));
+  const dump = await STAGE3_DUMP.stage3Dump(q, x.user);
+  const reconciling = dump.revisions.filter((r: Json) => r.author === 'RECONCILIATION');
+  const items = await q('SELECT id, state, track, call_turn_index, turn_id, live_thread_ref, durable_thread_ids FROM cognition_private.reconciliation_items WHERE user_id = $1 ORDER BY detected_at', [x.user]);
+  const disputedSet = new Set<string>();
+  for (const item of items.filter((i: Json) => i.track === 'USER')) {
+    const ofTurn = [...turnOf.entries()].filter(([, turn]) => turn === item.turn_id).map(([cu]) => cu);
+    const durable = new Set((Array.isArray(item.durable_thread_ids) ? item.durable_thread_ids : []) as string[]);
+    const chosen = durable.size === 0 ? ofTurn : ofTurn.filter((cu) => durable.has(String(committed.get(cu))));
+    for (const cu of chosen.length ? chosen : ofTurn) disputedSet.add(cu);
+  }
+  const disputed = [...disputedSet];
+  const agree = disputed.filter((cu) => keyOf(current.has(cu) ? current.get(cu) : committed.get(cu)) === (refOf.get(cu) ?? null));
+  const needed = disputed.filter((cu) => keyOf(committed.get(cu)) !== (refOf.get(cu) ?? null));
+  const movedAt = (cu: string) => reconciling.filter((r: Json) => r.kind === 'REATTRIBUTION' && r.cu === cu).map((r: Json) => Date.parse(r.at)).sort((a: number, b: number) => a - b)[0];
+  const during = needed.filter((cu) => movedAt(cu) !== undefined && movedAt(cu) <= x.callEndAt);
+  const after = needed.filter((cu) => movedAt(cu) !== undefined && movedAt(cu) > x.callEndAt);
+  const latencies = reconciling.filter((r: Json) => x.firstVisible.has(r.id)).map((r: Json) => Math.max(0, x.firstVisible.get(r.id)! - Date.parse(r.at)));
+  const half = (segs.at(-1)!.endMs + segs[0].startMs) / 2;
+  const firstHalfTopics = [...new Set([...segOf.entries()].filter(([, seg]) => seg.startMs < half).map(([cu]) => committed.get(cu)).filter((t): t is string => typeof t === 'string'))];
+  const callSamples = x.samples.filter((m) => m.at <= x.callEndAt);
+  const visible = firstHalfTopics.filter((t) => callSamples.some((m) => m.inForce.includes(t)));
+  const live = await q("SELECT count(*) FILTER (WHERE track = 'USER' AND op = 'SET')::int AS sets, count(*) FILTER (WHERE track = 'USER' AND op = 'SET' AND thread_ref IS NOT NULL)::int AS pointed FROM voice_private.call_attention_events WHERE call_id = $1", [x.callId]);
+  const work = await q('SELECT scope_kind, state, cognitive_outcome, count(*)::int AS n FROM cognition_private.consolidation_work WHERE user_id = $1 GROUP BY 1, 2, 3 ORDER BY 1, 2, 3', [x.user]);
+  return {
+    segments: s.id, composition: 'REAL_MODELS', samples: { total: x.samples.length, duringCall: callSamples.length }, callMs: x.callEndAt - x.callStartAt,
+    units: { person: units.length, mappedToSegment: segOf.size, ofNoReferenceTopic: [...refOf.values()].filter((r) => r === null).length },
+    topics: { created: threads.length, mappedToReference: [...keyOfThread.values()].filter((k) => k !== null).length },
+    live: { userSets: Number(live[0]?.sets ?? 0), pointingAtATopic: Number(live[0]?.pointed ?? 0) },
+    reconciliationItems: { total: items.length, byState: items.reduce((a: Json, i: Json) => ({ ...a, [i.state]: (a[i.state] ?? 0) + 1 }), {}), personHalves: items.filter((i: Json) => i.track === 'USER').length },
+    consolidation: { work, settled: x.workerResults.reduce((a: Json, r: Json) => ({ ...a, [r.settled]: (a[r.settled] ?? 0) + 1 }), {}) },
+    reconcilingRevisions: reconciling.length,
+    'A1-L1_reconciled_agrees_with_reference_pct': nr(pctOf(agree.length, disputed.length)), 'A1-L1_disputed': disputed.length,
+    'A1-L2_late_corrections_applied_during_call': { needed: needed.length, duringCall: during.length, afterCall: after.length, pct: nr(pctOf(during.length, needed.length)) },
+    'A1-L3_visible_latency_ms': { n: latencies.length, unseen: reconciling.length - latencies.length, p50: nr(quantile(latencies, 0.5)), p95: nr(quantile(latencies, 0.95)) },
+    'A1-K2_first_half_topics_visible_pct': nr(pctOf(visible.length, firstHalfTopics.length)), 'A1-K2_first_half_topics': firstHalfTopics.length,
     'A1-L4': 'INVARIANT_TEST',
   };
 }
@@ -347,23 +492,218 @@ export const SCENARIOS: Scenario[] = [
   { id: 'C7', title: 'INTERPRETATION HELD by the operator before the call (B-6.7)', hold: 'INTERPRETATION', steps: [{ kind: 'SAY', text: L(1) }, { kind: 'SAY', text: L(2) }] },
 ];
 
+// ------------------------------------------------------------------------------------------------ Stage 3 WP3.5: the real composition
+// Everything below is used ONLY with --composition=real, under the guard (isr-call-live.mjs launches it).
+interface GuardApi { mode: 'paid' | 'simulated'; disposableDb: Json; capUsd: number; spend: () => { attempts: Json[]; settledUsd: number }; selfTest: () => Promise<Json>; run: { blocked: string[] } }
+const guardOf = (): GuardApi | null => ((globalThis as Json).__ISR01_GUARD__ ? (globalThis as Json).__CTKL01_OPENAI_GUARD__ ?? null : null);
+const OUT_DIR = process.env.ISR_OUT ?? '';
+const CEILING_USD = Number(process.env.ISR_CEILING_USD ?? 'NaN');
+/** Every provider request of the run: its role (the structured format's name), numbers only. */
+interface Call { n: number | null; role: string; at: number; bytes: number; refusedByCeiling?: true }
+const calls: Call[] = [];
+/** Analysis work started from here (the call worker, its kicks, the consolidation drain): an embedding inside it is a QUERY. */
+const analysisScope = new AsyncLocalStorage<true>();
+/** Why the run must stop at once (a refusal of the per-run ceiling or of the guard's cap): every wait then gives up. */
+let stopReason: string | null = null;
+/** The guard's self-test (its own refusals are not the run's). */
+const SELF_TEST = { blocked: 0, allBlocked: false };
+const spentUsd = (guard: GuardApi): number => {
+  const attempts = new Map(guard.spend().attempts.map((a: Json) => [a.n, a]));
+  return calls.reduce((s, c) => { const a: Json = c.n === null ? undefined : attempts.get(c.n); return s + (a ? Number(a.actualUsd ?? a.reservationUsd) : 0); }, 0);
+};
+/** isr-replay.ts's tagger: the role, the per-run ceiling (refused before the guard is asked), the attempt the guard counted. */
+function installProviderTagger(guard: GuardApi): void {
+  const below = globalThis.fetch;
+  globalThis.fetch = (async (input: Json, init: Json = {}) => {
+    const url = typeof input === 'string' ? input : String(input?.url ?? input);
+    if (!url.startsWith('https://api.openai.com/')) return below(input, init);
+    let body: Json = {};
+    try { body = JSON.parse(String(init.body ?? '{}')); } catch { /* the guard refuses it */ }
+    const role = url.endsWith('/v1/embeddings') ? (analysisScope.getStore() ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
+    if (spentUsd(guard) >= CEILING_USD) {
+      calls.push({ n: null, role, at: Date.now(), bytes: 0, refusedByCeiling: true });
+      stopReason ??= 'ISR01_CALL_CEILING_REACHED';
+      throw new Error('ISR01_CALL_CEILING_REACHED');
+    }
+    const before = guard.spend().attempts.length;
+    const pending = below(input, init);
+    calls.push({ n: guard.spend().attempts[before]?.n ?? null, role, at: Date.now(), bytes: Buffer.byteLength(String(init.body ?? ''), 'utf8') });
+    return pending.catch((error: Json) => { if (String(error?.message ?? '').includes('fetch:cost-cap')) stopReason ??= 'GUARD_COST_CAP'; throw error; });
+  }) as typeof fetch;
+}
+function persistCalls(guard: GuardApi): Json[] {
+  const attempts = new Map(guard.spend().attempts.map((a: Json) => [a.n, a]));
+  const rows = calls.map((c) => { const a: Json = c.n === null ? undefined : attempts.get(c.n); return { ...c, usd: a ? (a.actualUsd ?? a.reservationUsd) : null, settled: a?.settled ?? false, usage: a?.usage ?? null, httpStatus: a?.httpStatus ?? null, ms: a?.totalMs ?? null }; });
+  if (OUT_DIR) writeFileSync(join(OUT_DIR, 'calls.json'), JSON.stringify(rows, null, 1));
+  return rows;
+}
+
+/**
+ * SIMULATED MODE ONLY (never registered under a paid guard): stand-in answers for the call's roles, on top of the acceptance
+ * stand-ins (scripts/ctkl-01/acceptance/simulated-builders.ts), so a free run exercises the whole real path - a disagreement
+ * of the live and durable readings, its reconciliation item, the RECONCILIATION consolidation and a reconciling revision.
+ * They read only the request the product built (never the segments' reference) and prove the path, not any quality:
+ *   interpretation    a person's CLEARLY HEARD unit opens a new subject (its own first words) when the conversation has no
+ *                     strand yet or when a hash of its words says so (about one in two), else attends the latest strand;
+ *   live_attention    once at least two topics are shown, the person's newest evidence points at one of them chosen by a hash
+ *                     of its words (so the live and durable readings sometimes disagree, as the path needs);
+ *   consolidation     a reconciliation with a live topic adopts it for the disputed person unit (LIVE_ADOPTED); any other
+ *                     scope changes nothing.
+ */
+function registerCallLiveSimulatedBuilders(): string[] {
+  const table = (globalThis as Json).__CTKL01_SIMULATED_BUILDERS__ as Record<string, (schema: Json, body: Json, data: string) => Json> | undefined;
+  if (!table) throw new Error('simulated: scripts/ctkl-01/simulated-openai.cjs is not loaded');
+  const tagged = (data: string, tag: string): Json => { const inner = new RegExp(`<${tag}>([\\s\\S]*)</${tag}>`, 'u').exec(data)?.[1]; if (!inner) throw new Error(`simulated: no <${tag}>`); return JSON.parse(inner); };
+  const hash = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
+  table.interpretation = (_schema, _body, data) => {
+    const source = tagged(data, 'interpretation_source');
+    const strands = (source.strands ?? []) as Json[];
+    const latest = strands.length > 0 ? String(strands[strands.length - 1].ref) : null;
+    const units: Json[] = []; const subjects: Json[] = []; const signals: Json[] = [];
+    let opened: string | null = null; let lastUser: string | null = null;
+    for (const unit of (source.units ?? []) as Json[]) {
+      const text = String(unit.text);
+      if (unit.speaker !== 'USER') {
+        units.push({ unit: unit.ref, functions: ['ACKNOWLEDGE'], position: 'RESPONSIVE', replyTo: lastUser, subject: { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'PROPOSED' } });
+        continue;
+      }
+      lastUser = String(unit.ref);
+      const words = text.split(/\s+/u);
+      if (opened === null && unit.hearingDoubtful !== true && (latest === null || hash(text) % 2 === 0)) {
+        opened = `N${subjects.length + 1}`;
+        const quote = words.slice(0, 4).join(' ');
+        units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: opened, reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
+        subjects.push({ ref: opened, sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote,
+          name: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), gist: text.replace(/\s+/gu, ' ').trim().slice(0, 400), related: [] });
+        signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: opened });
+        continue;
+      }
+      if (opened === null && latest === null) { units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NONE', ref: null, reason: 'INCIDENTAL_OR_SUBORDINATE', quote: null, owner: 'STATED' } }); continue; }
+      units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'FOLLOW_UP', replyTo: null,
+        subject: { kind: opened !== null ? 'NEW' : 'STRAND', ref: opened ?? latest, reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' } });
+    }
+    return { units, subjects, topicUpdates: [], signals };
+  };
+  table.live_attention = (_schema, _body, data) => {
+    const source = tagged(data, 'call_evidence');
+    const threads = (source.threads ?? []) as Json[]; const evidence = (source.newEvidence ?? []) as Json[];
+    if (source.speaker !== 'USER' || threads.length < 2 || evidence.length === 0) return { developments: [], contextCarry: null };
+    const newest = evidence[evidence.length - 1];
+    const pick = threads[hash(String(newest.text)) % threads.length];
+    return { developments: [{ op: 'SET', subjectKey: `sim-${String(pick.id).slice(0, 8)}`, label: 'synthetic', kind: 'TOPIC', confidence: 'HIGH', threadRef: String(pick.id), dependsOnSeq: Number(newest.seq) }], contextCarry: null };
+  };
+  table.consolidation = (_schema, _body, data) => {
+    const source = tagged(data, 'consolidation_source');
+    const none = { verdict: null, topics: [], reattributions: [], openMatters: [] };
+    if (source.scope !== 'RECONCILIATION') return none;
+    const unit = ((source.units ?? []) as Json[]).find((u) => u.speaker === 'USER' && u.later !== true);
+    const live = source.live?.topic ?? null;
+    if (!unit || !live || unit.topic === live) return { ...none, verdict: 'STILL_OPEN' };
+    return { ...none, verdict: 'LIVE_ADOPTED', reattributions: [{ unit: unit.ref, to: live, evidence: [{ unit: unit.ref, owner: 'STATED' }] }] };
+  };
+  return ['interpretation', 'live_attention', 'consolidation'];
+}
+
+/** The application, composed as isr-replay.ts composes it, and the production parts the call's understanding is built from. */
+interface RealApp {
+  app: Json; semantic: Json; permits: Json; attention: Json; claimBoundMs: number; gate: Json; consolidationBinding: Json; offerEndedEpisodes: (serviceApi: Json) => Promise<unknown>;
+  callAnalysisStart: () => string; signallingAttentionSettlement: Json; CallAttentionRepository: Json; facts: Json;
+  frontierSettled: Json; answeredRecovery: (worker: Json) => () => void;
+}
+let REAL_APP: RealApp | null = null;
+async function composeReal(guard: GuardApi): Promise<RealApp> {
+  const api = '../../apps/api/src';
+  if (guard.mode === 'simulated') {
+    const { registerAcceptanceSimulatedBuilders } = await import('../ctkl-01/acceptance/simulated-builders');
+    console.error(`[isr-call] simulated: stand-in answers for ${registerAcceptanceSimulatedBuilders().join(', ')}; call-live stand-ins for ${registerCallLiveSimulatedBuilders().join(', ')}`);
+  }
+  const { Test } = await import('@nestjs/testing');
+  const { AppModule } = await import(`${api}/app.module`);
+  const { RedisStreamsTransport } = await import(`${api}/runtime-events/redis-streams.transport`);
+  const { RedisPostResponseConsumer } = await import(`${api}/post-response-intelligence/redis-post-response-consumer`);
+  const { InProcessStream } = await import('../ctkl-01/acceptance/in-process-stream');
+  const stream = new InProcessStream(join(OUT_DIR, 'stream-journal.json'), `call-live-${process.pid}-${randomUUID().slice(0, 8)}`);
+  const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(RedisStreamsTransport).useValue(stream).overrideProvider(RedisPostResponseConsumer).useValue(stream).compile();
+  const app = ref.createNestApplication({ logger: ['error', 'warn'] });
+  await app.init();
+  const { ConversationSemanticEstablishmentService } = await import(`${api}/live-focus/conversation-semantic-establishment.service`);
+  const { InterpretationRuntime } = await import(`${api}/interpretation/interpretation-runtime`);
+  const { CognitionGateService } = await import(`${api}/cognition/cognition-gate.service`);
+  const host = await import(`${api}/live-analysis/call-analysis-worker.host`);
+  const attentionModule = await import(`${api}/live-attention/live-attention.provider`);
+  const { brainConsolidationBinding } = await import(`${api}/interpretation/consolidation/consolidation-binding`);
+  const { productionAiProviderCallAccounting } = await import(`${api}/ai-usage/production-ai-provider-call-accounting`);
+  const { offerEndedEpisodes } = await import(`${api}/interpretation/consolidation/episode-boundary-offer`);
+  const { callAnalysisStart } = await import(`${api}/live-analysis/call-analysis.worker`);
+  const { CallAttentionRepository } = await import(`${api}/live-attention/call-attention.repository`);
+  const semantic = app.get(ConversationSemanticEstablishmentService, { strict: false });
+  const interpretation = app.get(InterpretationRuntime, { strict: false });
+  const permits = app.get(host.BACKGROUND_PERMIT_GATE, { strict: false });
+  const attention = app.get(attentionModule.LIVE_CALL_ATTENTION, { strict: false });
+  const claimBoundMs = app.get(host.CALL_ANALYSIS_CLAIM_BOUND_MS, { strict: false });
+  const { POST_RESPONSE_REDIS_CONSUMER } = await import(`${api}/post-response-intelligence/post-response-intelligence.types`);
+  let laneDone: Json = null;
+  try { laneDone = app.get(POST_RESPONSE_REDIS_CONSUMER, { strict: false }); } catch { laneDone = null; }
+  if (!attention) throw new Error('NOT RUN: the application composed no live attention lane (LIVE_CALL_PROVISIONAL_ATTENTION)');
+  if ((semantic as Json).wiring?.interpretation !== interpretation) throw new Error('NOT RUN: the establishment does not carry the application\'s interpretation runtime');
+  const facts = { semantic: 'APPLICATION_COMPOSED', interpretationRetrieval: (interpretation as Json).retrieval !== null && (interpretation as Json).retrieval !== undefined,
+    attention: 'APPLICATION_COMPOSED', consolidationBinding: 'BRAIN_CONSOLIDATION_BINDING', permits: 'APPLICATION_COMPOSED', permitsKind: (permits as Json)?.constructor?.name ?? null,
+    callAnalysisStart: callAnalysisStart(), claimBoundMs, frontierWake: laneDone ? 'APPLICATION_STREAM' : 'NONE', writtenHandOff: 'OFF (written exchanges only; not the call path)', applicationCallWorker: process.env.LIVE_CALL_ANALYSIS_WORKER === 'off' ? 'OFF' : 'ON', applicationConsolidationWorker: process.env.ISR_CONSOLIDATION_WORKER === 'on' ? 'ON' : 'OFF',
+    recogniser: 'SEGMENT_FINALS_WITH_CASE_WORD_CONFIDENCES', reply: 'FIXED_STAND_IN', endedCallSafety: 'ALLOW_STAND_IN', synthesis: 'FAKE', objectStore: 'IN_MEMORY' };
+  return { app, semantic, permits, attention, claimBoundMs: Number(claimBoundMs), gate: app.get(CognitionGateService, { strict: false }),
+    consolidationBinding: brainConsolidationBinding(process.env, productionAiProviderCallAccounting()), offerEndedEpisodes, callAnalysisStart,
+    signallingAttentionSettlement: attentionModule.signallingAttentionSettlement, CallAttentionRepository, facts,
+    frontierSettled: host.laneDoneFrontierWake(laneDone), answeredRecovery: (worker: Json) => host.providerAnsweredRecovery(worker, host.analysisProvider()) };
+}
+
 // ------------------------------------------------------------------------------------------------ the run
 async function main(): Promise<void> {
-  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, { prefixes: ['isr_'], poolMax: 8 });
+  // Stage 3 WP3.5 live-call composition: refused before anything is opened unless it is the real composition under the guard.
+  if (args.includes('--paid')) throw new Error('NOT RUN: --paid - a paid live-call run goes through isr-call-live.mjs (guard, preflight, lane); the harness takes no --paid');
+  if (COMPOSITION !== 'controlled' && COMPOSITION !== 'real') throw new Error('--composition is controlled or real');
+  const guard = REAL ? guardOf() : null;
+  if (REAL) {
+    if (opt('stage3') !== 'live') throw new Error('--composition=real needs --stage3=live');
+    if (!guard) throw new Error('NOT RUN: --composition=real runs only under scripts/intel-semantic-review-01/isr-guard.cjs (isr-call-live.mjs)');
+    if (!guard.disposableDb || guard.disposableDb.port !== PORT) throw new Error('NOT RUN: the guard was not given the ISR-01 disposable database');
+    if (!OUT_DIR || !(CEILING_USD > 0 && CEILING_USD <= 30)) throw new Error('NOT RUN: ISR_OUT and ISR_CEILING_USD (0, 30] are required');
+    const self = await guard.selfTest();
+    if (!self.allBlocked) throw new Error('NOT RUN: the guard self-test let a forbidden destination through');
+    SELF_TEST.blocked = guard.run.blocked.length; SELF_TEST.allBlocked = self.allBlocked === true;
+    installProviderTagger(guard);
+    // The application's switches, as isr-replay.ts sets them; the attention lane ON; both application-hosted workers OFF (the
+    // harness composes each worker as its host does, so exactly one of each runs).
+    Object.assign(process.env, {
+      REDIS_URL: 'redis://in-process-stand-in.invalid', RUNTIME_EVENT_POLL_MS: '250', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: process.env.READING_MEANING_DOOR ?? 'open',
+      AI_USAGE_OPERATIONS_DISABLED: 'true', PRIVACY_MAINTENANCE_DISABLED: 'true', INTRODUCTIONS_FORWARD_DISPATCH_DISABLED: 'true',
+      INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true',
+      LIVE_CALL_PROVISIONAL_ATTENTION: 'ON', LIVE_CALL_ANALYSIS_WORKER: 'off',
+    });
+    delete process.env.ISR_CONSOLIDATION_WORKER; delete process.env.ISR_STEWARDSHIP_WORKER;
+  }
+  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, REAL ? { passThrough: true, prefixes: ['isr_'], poolMax: 24 } : { prefixes: ['isr_'], poolMax: 8 });
   emu.install();
-  process.env.NODE_ENV = 'test';
+  if (!REAL) process.env.NODE_ENV = 'test';
   const kit = await load();
   await prepareDatabase(emu);
   const wanted = opt('scenario')?.split(',');
-  const report: Json = { report: 'ISR-01 live call reconciliation (synthetic, provider-free)', version: 1, generatedAt: new Date().toISOString(),
+  const report: Json = { report: REAL ? 'ISR-01 live call evaluation (real model composition)' : 'ISR-01 live call reconciliation (synthetic, provider-free)', version: 1, generatedAt: new Date().toISOString(),
+    ...(opt('stage3') !== undefined ? { composition: REAL ? 'REAL_MODELS' : 'CONTROLLED', mode: REAL ? guard!.mode : 'provider-free' } : {}),
     database: { host: 'loopback', name: DB }, scenarios: [] as Json[] };
+  let realSegments: (Segments & { sha256: string }) | null = null;
+  const git = (a: string[]) => execFileSync('git', ['-C', resolve(__dirname, '..', '..'), ...a], { encoding: 'utf8' }).trim();
+  const clean = REAL ? git(['status', '--porcelain', '--untracked-files=no', '--', 'apps', 'packages', 'database', 'scripts']) === '' : null;
   try {
     const stage2 = opt('stage2');
     if (stage2 !== undefined && stage2 !== 'active' && stage2 !== 'reconcile') throw new Error('--stage2 is active or reconcile');
     const stage3 = opt('stage3');
-    if (args.includes('--paid')) throw new Error('NOT RUN: --paid - the paid live-call composition is not built in this lane (simulated only)');
     if (stage3 !== undefined && (stage3 !== 'live' || stage2 !== undefined || !opt('segments'))) throw new Error('--stage3=live needs --segments=<file> and no --stage2');
-    for (const scenario of stage3 ? [stage3Scenario(readSegments(opt('segments')!))] : stage2 === 'reconcile' ? RECONCILE_SCENARIOS.filter((s) => !wanted || wanted.includes(s.id)) : stage2 ? [STAGE2_SCENARIO] : SCENARIOS.filter((s) => !wanted || wanted.includes(s.id))) {
+    if (REAL) {
+      if (guard!.mode === 'paid' && !clean) throw new Error('REFUSED: uncommitted changes; a paid run must name a committed head');
+      realSegments = readRealSegments(opt('segments')!);
+      REAL_APP = await composeReal(guard!);
+    }
+    for (const scenario of stage3 ? [stage3Scenario(realSegments ?? readSegments(opt('segments')!))] : stage2 === 'reconcile' ? RECONCILE_SCENARIOS.filter((s) => !wanted || wanted.includes(s.id)) : stage2 ? [STAGE2_SCENARIO] : SCENARIOS.filter((s) => !wanted || wanted.includes(s.id))) {
       const t0 = Date.now();
       let result: Json;
       try { result = await runScenario(kit, emu, scenario); } catch (error) {
@@ -372,17 +712,49 @@ async function main(): Promise<void> {
       report.scenarios.push({ id: scenario.id, title: scenario.title, durationMs: Date.now() - t0, ...result });
       console.error(`[isr-call] ${scenario.id} ${result.error ? `ERROR ${result.error}` : `mismatches: ${result.mismatches.map((m: Json) => m.class).join(', ') || 'none'}`}`);
     }
+  } catch (error) {
+    if (!REAL) throw error;
+    report.error = String((error as Error).message ?? error).split('\n')[0];
   } finally {
     if (opt('stage2') !== 'reconcile') await emu.owner('DELETE FROM cognition_private.consent_texts WHERE version = $1', [CONSENT_TEXT]).catch(async () => {
       await emu.owner(`BEGIN; SET LOCAL session_replication_role = 'replica'; DELETE FROM cognition_private.consent_texts WHERE version = '${CONSENT_TEXT}'; COMMIT;`).catch(() => undefined);
     });
+    if (REAL) {
+      // What was recorded is persisted first; the application then closes (bounded: a worker's timer never holds the run open).
+      writeRealSummary(guard!, report, realSegments, clean, git);
+      await Promise.race([REAL_APP?.app.close(), pause(15_000)]).catch(() => undefined);
+    }
     await emu.close();
   }
   const json = `${JSON.stringify(report, null, 1)}\n`;
   const out = opt('out');
   if (out) writeFileSync(resolve(out), json, 'utf8'); else process.stdout.write(json);
-  const failed = report.scenarios.some((s: Json) => s.error);
+  const failed = report.error !== undefined || report.scenarios.some((s: Json) => s.error);
   setTimeout(() => process.exit(failed ? 1 : 0), 200).unref();
+}
+
+/** summary.json of a real composition (content-free: codes, counts, numbers, the guard's own state). */
+function writeRealSummary(guard: GuardApi, report: Json, segments: (Segments & { sha256: string }) | null, clean: boolean | null, git: (a: string[]) => string): void {
+  const rows = persistCalls(guard);
+  const byRole: Record<string, Json> = {};
+  for (const r of rows) {
+    const b = (byRole[r.role] ??= { requests: 0, refused: 0, usd: 0, input: 0, cached: 0, output: 0, ms: 0 });
+    if (r.refusedByCeiling || r.n === null) { b.refused += 1; continue; }
+    b.requests += 1; b.usd += Number(r.usd ?? 0); b.ms += Number(r.ms ?? 0);
+    const u = r.usage ?? {}; b.input += Number(u.input ?? u.promptTokens ?? 0); b.cached += Number(u.cached ?? 0); b.output += Number(u.output ?? 0);
+  }
+  const blocked: Record<string, number> = {};
+  for (const b of guard.run.blocked.slice(SELF_TEST.blocked)) blocked[b] = (blocked[b] ?? 0) + 1;
+  const scenario = report.scenarios[0];
+  const stamp = PROFILE_LIB.TOOL_PROFILES['call-live-real'];
+  writeFileSync(join(OUT_DIR, 'summary.json'), JSON.stringify({ tool: 'CALL_LIVE', mode: guard.mode, composition: 'REAL_MODELS', architecture: stamp.architecture, profile: stamp.profile,
+    acceptanceGrade: stamp.acceptanceGrade, limitations: stamp.limitations, compositionFacts: REAL_APP?.facts ?? null, head: git(['rev-parse', 'HEAD']), clean, db: DB,
+    segments: segments ? { id: segments.id, count: segments.segments.length, sha256: segments.sha256 } : null,
+    guard: { mode: guard.mode, capUsd: guard.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: SELF_TEST.allBlocked, blocked },
+    stopped: stopReason, error: report.error ?? scenario?.error ?? null,
+    turns: segments?.segments.length ?? 0, replayed: Number(scenario?.counts?.durableUserTurns ?? 0), failedTurns: (segments?.segments.length ?? 0) - Number(scenario?.counts?.durableUserTurns ?? 0),
+    modes: Array.isArray(scenario?.reconciliation?.modes) ? scenario.reconciliation.modes : [],
+    stage3: scenario?.stage3 ?? null, byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0), guardSettledUsd: guard.spend().settledUsd }, null, 1));
 }
 
 async function load(): Promise<Kit> {
@@ -509,8 +881,18 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   let spoke = { startMs: 0, endMs: 0 };
   const recorder = opt('recorder');
   // A real recorder (long calls, ad-013 / ad-065) replaces only the recognizer: `createRecognizer(lines)` of the given module.
+  // Stage 3 WP3.5 live-call composition: the FINAL carries the segment's OWN recogniser words and confidences (none when the
+  // case had none), each word placed on the call clock inside the span where the segment's sound was sent.
+  const realWords = (index: number) => {
+    const seg = scenario.stage3?.segments[index] as unknown as RealSegment | undefined;
+    if (!seg?.words) return undefined;
+    const scale = (spoke.endMs - spoke.startMs) / (seg.endMs - seg.startMs);
+    return seg.words.map((w) => ({ text: w.w, confidence: w.c, startMs: spoke.startMs + Math.round(w.startMs * scale), endMs: spoke.startMs + Math.round(w.endMs * scale) }));
+  };
   const recognizer = recorder ? (await import(resolve(recorder))).createRecognizer(lines) : new kit.FakeCallRecognizer(() => {
-    const line = lines[Math.min(nextLine++, lines.length - 1)];
+    const index = Math.min(nextLine++, lines.length - 1);
+    const line = lines[index];
+    if (REAL) { const words = realWords(index); return { text: line.text, words: words ?? [], startMs: spoke.startMs, endMs: spoke.endMs }; }
     // Stage 2 reconciliation: the FINAL is placed on the call clock (where its sound was sent), so it is evidence for the lane.
     return scenario.reconcile ? { ...line, startMs: spoke.startMs, endMs: spoke.endMs } : line;
   }, { finalDelayMs: 5 });
@@ -525,7 +907,8 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     serverApi.rpc = (name: string, body: Json, ...rest: Json[]) => { rpcNames[name] = (rpcNames[name] ?? 0) + 1; return rpc(name, body, ...rest); };
   }
   // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §7 amendment 4): the harness interpreter carries prompt v5 (previous pin: v4).
-  const interpretation = interpreting
+  // A real composition: the application's establishment carries the application's interpretation runtime (none built here).
+  const interpretation = interpreting && !REAL
     ? new kit.InterpretationRuntime(serverApi, new kit.CognitionGateService(serverApi), null,
       () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v5', reasoningEffort: 'medium' }), 0)
     : undefined;
@@ -538,7 +921,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   // Stage 3: the durable topic of each segment key (refreshed after each analysed turn), the in-process consolidation, the sampler.
   const topicOf = new Map<string, string>();
   const refreshTopics = async () => {
-    if (!scenario.stage3) return;
+    if (!scenario.stage3 || REAL) return;
     for (const r of await emu.owner(`SELECT u.committed_text, r.thread_id FROM public.conversation_units u JOIN public.conversation_thread_semantic_unit_results r ON r.cu_id = u.id
       WHERE u.session_id = $1 AND u.source_role = 'USER' AND r.thread_id IS NOT NULL ORDER BY u.session_position`, [session])) {
       const seg = scenario.stage3.segments.find((x) => x.text === String(r.committed_text));
@@ -546,7 +929,10 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     }
   };
   const consolidated: Json = { reconciliations: 0, verdicts: {}, otherScopes: 0 }; const workerResults: Json[] = [];
-  const consolidation = scenario.stage3 ? new kit.ConsolidationWorker({ store: new kit.ConsolidationRepository(serverApi), gate: new kit.CognitionGateService(serverApi), permits: kit.UNGATED_BACKGROUND_PERMITS,
+  // A real composition: the worker composed as consolidation-worker.host.ts composes it (stewardship off), on the sampler's tick.
+  const consolidation = REAL ? new kit.ConsolidationWorker({ store: new kit.ConsolidationRepository(serverApi), gate: REAL_APP!.gate, permits: REAL_APP!.permits,
+    createBinding: REAL_APP!.consolidationBinding, offerEndedEpisodes: () => REAL_APP!.offerEndedEpisodes(serverApi), observe: (r: Json) => workerResults.push({ settled: r.settled }) })
+    : scenario.stage3 ? new kit.ConsolidationWorker({ store: new kit.ConsolidationRepository(serverApi), gate: new kit.CognitionGateService(serverApi), permits: kit.UNGATED_BACKGROUND_PERMITS,
     createBinding: () => ({ provider: segmentConsolidation(scenario.stage3!, consolidated), providerName: 'HARNESS_FAKE', providerModel: 'harness-consolidation', promptVersion: 'isr-01-consolidation-harness-v1', reasoningEffort: 'medium' }),
     observe: (r: Json) => workerResults.push({ settled: r.settled }) }) : null;
   const samples: Json[] = []; const firstVisible = new Map<string, number>(); let sampling = false;
@@ -554,7 +940,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     if (sampling || !scenario.stage3) return;
     sampling = true;
     try {
-      await consolidation!.drain();
+      await analysisScope.run(true, () => consolidation!.drain());
       const q = (sql: string, params: Json[] = []) => emu.owner(sql, params);
       const at = Date.now();
       const status = await STAGE3_DUMP.statusOf(q, user);
@@ -570,13 +956,20 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   };
   const sampler = scenario.stage3 ? setInterval(() => { void sampleOnce(); }, 300) : null;
   let callStartAt = Date.now(); let callEndAt = 0;
-  const lane = scenario.reconcile ? kit.liveCallAttentionOf({
+  const lane = REAL ? REAL_APP!.attention : scenario.reconcile ? kit.liveCallAttentionOf({
     evaluator: scenario.stage3 ? segmentAttention(scenario.stage3, (key) => topicOf.get(key) ?? null, attended) : scriptedAttention({ line: said[2].text, key: scenario.reconcile.key, label: scenario.reconcile.label }, () => firstTopic, attended),
     store: new kit.CallAttentionRepository(serverApi), permits: kit.UNGATED_BACKGROUND_PERMITS, legacyWriterStopped: kit.legacyAttentionWriterStopped(serverApi) }) : null;
   const attentionBinding = new kit.LiveCallAttentionBinding();
   if (lane) attentionBinding.bind(lane);
   const signal = new kit.LiveCallAnalysisSignal();
-  const worker = new kit.CallAnalysisWorker({
+  // A real composition: the worker composed as call-analysis-worker.host.ts composes it, over the application's own parts.
+  const worker = REAL ? new kit.CallAnalysisWorker({
+    store: new kit.CallAnalysisRepository(serverApi), semantic: REAL_APP!.semantic, permits: REAL_APP!.permits,
+    safety: { settleEndedCallSafety: async (request: Json) => { await request.storeSafety('ALLOW'); } },
+    start: REAL_APP!.callAnalysisStart(), maxClaimHoldMs: REAL_APP!.claimBoundMs,
+    attentionSettlement: REAL_APP!.signallingAttentionSettlement(new REAL_APP!.CallAttentionRepository(serverApi), lane),
+    frontierSettled: REAL_APP!.frontierSettled, observe: fakes.observe,
+  }) : new kit.CallAnalysisWorker({
     store: new kit.CallAnalysisRepository(serverApi),
     semantic: new kit.ConversationSemanticEstablishmentService(runtime, fakes.segmentation, fakes.focus,
       fakes.thread, fakes.continuity, kit.UNGATED_BACKGROUND_PERMITS, ...(interpretation ? [{ interpretation }] : [])),
@@ -587,8 +980,10 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     observe: fakes.observe,
     ...(lane ? { attentionSettlement: kit.signallingAttentionSettlement(new kit.CallAttentionRepository(serverApi), lane) } : {}),
   });
-  signal.bind(worker);
-  worker.start();
+  // A real composition: every kick reaches the worker inside the analysis scope (its embeddings are then tagged QUERY_EMBEDDING).
+  signal.bind(REAL ? { kick: (s: string, reason: Json) => analysisScope.run(true, () => worker.kick(s, reason)) } : worker);
+  if (REAL) analysisScope.run(true, () => worker.start()); else worker.start();
+  const stopRecovery = REAL ? REAL_APP!.answeredRecovery(worker) : () => undefined;
   const engine = new kit.LiveCallTurnEngine(new kit.CallTurnRepository(serverApi), binding, recognizer, kit.fakeCallSynthesisRoute(new kit.FakeCallSynthesis()), undefined, signal, null, attentionBinding);
   const committed: number[] = [];
   const observations: string[] = [];
@@ -601,7 +996,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     const connection = new kit.LiveCallConnection(transport, user, Date.now() + 3_600_000, {
       store: callStore, media, speech: engine, authenticate: async () => ({ userId: user }), registry,
       clock: { now: () => Date.now(), setTimeout: (fn: () => void, ms: number) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimeout: (h: Json) => clearTimeout(h) },
-      signal: (op: string, outcome: string) => void signals.push(`${op}:${outcome}`), analysisKick: (s: string) => { kicks.push(s); signal.kick(s, 'CALL_ACTIVATED'); },
+      signal: (op: string, outcome: string) => void signals.push(`${op}:${outcome}`), analysisKick: (s: string) => { kicks.push(s); analysisScope.run(true, () => signal.kick(s, 'CALL_ACTIVATED')); },
     }, 'synthetic-token', 'Africa/Cairo');
     return { transport, connection };
   };
@@ -617,7 +1012,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   let seq = 1;
   let live = connect();
   expose(() => ({ messages: live.transport.sent.map((m) => (m.type === 'STATE' ? `STATE:${m.state}` : m.type)), replyFrames: live.transport.reply.length,
-    acked: live.transport.reply.filter((f) => f.acked).length, replied, observations: [...new Set(observations)], signals: [...new Set(signals)] }));
+    acked: live.transport.reply.filter((f) => f.acked).length, replied, observations: [...new Set(observations)], signals: [...new Set(signals)], ...(REAL ? { lastObservations: observations.slice(-24), lastSignals: signals.slice(-12), committedTurns: committed.length } : {}) }));
   let msgId = 100;
   const withheld = new Set<number>(); // reply turns the person talked over: the phone stops playing them
   /** The phone plays what it received and says so (PLAYOUT), as a real phone does, except a reply it was barged into. */
@@ -668,8 +1063,8 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
       await send(speech(seg ? Math.min(6_000, Math.max(200, r20(seg.endMs - seg.startMs))) : 700));
       spoke = { startMs: spokeFrom, endMs: captureMs };
       await send(quiet(seg && next ? Math.min(5_000, Math.max(1_200, r20(next.startMs - seg.endMs))) : 1_200));
-      await until(`turn ${turnsBefore + 1} committed`, async () => { playOut(); if (committed.length > turnsBefore) return true; await send(quiet(40)); return false; });
-      await until(`reply ${turnsBefore + 1} played`, async () => { playOut(); await send(quiet(100)); return live.transport.sent.some((m) => m.type === 'REPLY_END' && m.callTurnIndex === replied.at(-1)) || withheld.has(replied.at(-1) ?? -1); }, 20_000);
+      await until(`turn ${turnsBefore + 1} committed`, async () => { playOut(); if (committed.length > turnsBefore) return true; await send(quiet(40)); return false; }, REAL ? 60_000 : 15_000);
+      await until(`reply ${turnsBefore + 1} played`, async () => { playOut(); await send(quiet(100)); return live.transport.sent.some((m) => m.type === 'REPLY_END' && m.callTurnIndex === replied.at(-1)) || withheld.has(replied.at(-1) ?? -1); }, REAL ? 60_000 : 20_000);
     } else if (step.kind === 'RECONNECT') {
       live.connection.onTransportClosed();
       await until('the call is RECONNECTING', async () => (await emu.owner('SELECT state FROM voice_private.calls WHERE id = $1', [callId]))[0]?.state === 'RECONNECTING');
@@ -693,10 +1088,13 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
       // The durable reading of this turn is committed (and its halves' attention settled) before the person speaks again, so
       // the lane is shown the first topic at the next committed turn - the order of a person who pauses between sentences.
       await until(`turn ${turnsBefore + 1} analysed`, async () => {
-        worker.kick(session, 'SCAN');
+        analysisScope.run(true, () => worker.kick(session, 'SCAN'));
+        // A real composition's analysis outlasts the connection's 3 s inbound-silence limit: the phone goes on streaming silence
+        // while the person waits, as a real phone does (the controlled analysis settles well inside it, so it sends none).
+        if (REAL) { playOut(); await send(quiet(100)); }
         const [open] = await emu.owner("SELECT (SELECT count(*) FROM voice_private.call_analysis_queue WHERE call_id = $1 AND half <> 'EXCHANGE' AND queue_state NOT IN ('COMPLETE', 'ABANDONED_INTEGRITY')) + (SELECT 2 - count(*) FROM voice_private.call_analysis_queue WHERE call_id = $1 AND call_turn_index = $2 AND half <> 'EXCHANGE') AS n", [callId, turnsBefore + 1]);
         return Number(open.n) === 0;
-      }, 60_000);
+      }, REAL ? 180_000 : 60_000);
       await refreshTopics();
       firstTopic ??= (await emu.owner('SELECT id FROM public.conversation_threads WHERE user_id = $1 ORDER BY created_at, id LIMIT 1', [user]))[0]?.id ?? null;
     }
@@ -710,22 +1108,40 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   encoder.close();
   // B-6.7: the worker drains the call's analysis order (every half terminal), then stops.
   const settled = await until('the call\'s analysis settled', async () => {
-    worker.kick(session, 'SCAN');
+    analysisScope.run(true, () => worker.kick(session, 'SCAN'));
     const [open] = await emu.owner("SELECT count(*)::int n FROM voice_private.call_analysis_queue WHERE call_id = $1 AND queue_state NOT IN ('COMPLETE', 'ABANDONED_INTEGRITY')", [callId]);
     return open.n === 0;
-  }, 60_000).then(() => true, () => false);
+  }, REAL ? 300_000 : 60_000).then(() => true, () => false);
+  stopRecovery();
   await worker.stop();
   signal.bind(null);
   await pause(300);
   if (scenario.reconcile) {
     // The settlement of the last halves is not awaited by the queue: wait for 0204's marker of every spoken half.
-    await until('every half\'s attention settled', async () => Number((await emu.owner('SELECT count(*)::int n FROM voice_private.call_attention_settlements WHERE call_id = $1', [callId]))[0].n) >= 2 * said.length, 30_000).catch(() => undefined);
+    await until('every half\'s attention settled', async () => Number((await emu.owner('SELECT count(*)::int n FROM voice_private.call_attention_settlements WHERE call_id = $1', [callId]))[0].n) >= 2 * said.length, REAL ? 120_000 : 30_000).catch(() => undefined);
     if (scenario.stage3) {
       // The consolidation goes on after END until no reconciliation is open (bounded); the sampler keeps sampling meanwhile.
-      await until('the reconciliations decided', async () => { await sampleOnce(); return Number((await emu.owner("SELECT count(*)::int n FROM cognition_private.reconciliation_items WHERE user_id = $1 AND state = 'OPEN'", [user]))[0].n) === 0; }, 45_000).catch(() => undefined);
+      await until('the reconciliations decided', async () => { await sampleOnce(); return Number((await emu.owner("SELECT count(*)::int n FROM cognition_private.reconciliation_items WHERE user_id = $1 AND state = 'OPEN'", [user]))[0].n) === 0; }, REAL ? 300_000 : 45_000).catch(() => undefined);
       await sampleOnce();
       clearInterval(sampler!);
       await consolidation!.stop();
+      if (REAL) {
+        if (stopReason !== null) throw new Error(`HARNESS_STOPPED: ${stopReason}`);
+        const facts = await reconcileFacts(emu, user, session, callId);
+        const userTurns = Number((await emu.owner("SELECT count(*)::int n FROM public.conversation_turns WHERE session_id = $1 AND role = 'USER'", [session]))[0].n);
+        // Content-free: a real model's live label / subject key is not written into the report.
+        facts.events = Array.isArray(facts.events) ? facts.events.map(({ label: _l, subject_key: _k, ...rest }: Json) => rest) : facts.events;
+        const dq = (sql: string) => emu.owner(sql, [user]).catch((e: Error) => [{ error: e.message.split(/\r?\n/u)[0] }]);
+        const decisions = await dq('SELECT responsibility, mode, decision_kind, outcome, reason_code, count(*)::int AS n FROM cognition_private.decision_records WHERE user_id = $1 GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 3, 5');
+        // The product's own hearing of the person's units (doubtful or not; content-free counts), as the runtime reads it.
+        const hearing = await emu.owner(`SELECT COALESCE(jsonb_agg(jsonb_build_object('ref', 'U' || u.session_position, 'turnId', u.source_turn_id, 'spanStart', u.source_span_start, 'spanEnd', u.source_span_end)), '[]'::jsonb) AS units
+            FROM public.conversation_units u WHERE u.session_id = $1 AND u.source_role = 'USER'`, [session])
+          .then((rows: Json[]) => emu.asService('SELECT doubtful, source_modality, count(*)::int AS n FROM public.server_preview_unit_hearing_v1($1, $2::jsonb) GROUP BY 1, 2 ORDER BY 1', [user, JSON.stringify(rows[0].units)]))
+          .catch((e: Error) => [{ error: e.message.split(/\r?\n/u)[0] }]);
+        const halves = tally.items.reduce((a: Json, i: Json) => ({ ...a, [`${i.half}:${i.outcome}${i.failure ? `:${i.failure}` : ''}`]: (a[`${i.half}:${i.outcome}${i.failure ? `:${i.failure}` : ''}`] ?? 0) + 1 }), {});
+        return { mismatches: [], drained: settled, person: { user, session, callId }, counts: { durableUserTurns: userTurns, said: said.length, analysedHalves: tally.items.length, halves }, decisions, hearing,
+          stage3: await stage3MeasuresReal(emu, scenario.stage3, { user, session, callId, callStartAt, callEndAt, samples, firstVisible, workerResults }), reconciliation: facts };
+      }
       return { mismatches: [], drained: settled, person: { user, session, callId }, stage3: await stage3Measures(emu, scenario.stage3, { user, session, callStartAt, callEndAt, samples, firstVisible, consolidated, workerResults }),
         reconciliation: await reconcileFacts(emu, user, session, callId) };
     }
