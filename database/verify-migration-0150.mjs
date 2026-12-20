@@ -270,8 +270,22 @@ const WRITER_PT409 = { sites: { 'cognition_private.evidence_statement_fence_v1':
   'public.server_commit_interpreted_exchange_v1': 1 } };
 const WRITER_PT409_NAMES = Object.keys(WRITER_PT409.sites);
 const interpretationWriterApplied = async () => (await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS applied"))[0].applied;
-/** The origin of a fence refusal: 0268's write fence, or (0270 applied) one of 0270's three. */
-const isFenceOrigin = (origin, writer) => origin === FENCE_ESCAPE.origin || (writer && WRITER_PT409_NAMES.some((name) => origin.startsWith(`${name}(`)));
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (migration 0283, STEWARDSHIP's consent lineage, Product Owner finding
+ * F-1, 2026-12-20; a declared re-anchor): 0283 fences the evidence a STEWARDSHIP act writes with three trigger functions of
+ * its own (the item, its references, its statement) that raise the SAME controlled refusal - PT409,
+ * COGNITION_KNOWLEDGE_DISCARDED, DETAIL the fence's outcome, terminal, never retried - and no other PT409: one site in the
+ * item fence, one in the reference fence, two in the statement fence (the lineage verdict; a responsibility that is not
+ * ACTIVE, as 0270's statement fence). They are fence refusals, counted apart exactly as 0268's and 0270's are: not
+ * stale-state sites (the 23 stay 23). verify-migration-0283 proves the outcomes.
+ */
+const LINEAGE_PT409 = { sites: { 'cognition_private.stewardship_item_fence_v1': 1, 'cognition_private.stewardship_reference_fence_v1': 1,
+  'cognition_private.stewardship_statement_fence_v1': 2 } };
+const LINEAGE_PT409_NAMES = Object.keys(LINEAGE_PT409.sites);
+const stewardshipLineageApplied = async () => (await rows("SELECT to_regprocedure('cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)') IS NOT NULL AS applied"))[0].applied;
+/** The origin of a fence refusal: 0268's write fence, or (0270 applied) one of 0270's three, or (0283 applied) one of 0283's three. */
+const isFenceOrigin = (origin, writer, lineage = false) => origin === FENCE_ESCAPE.origin || (writer && WRITER_PT409_NAMES.some((name) => origin.startsWith(`${name}(`)))
+  || (lineage && LINEAGE_PT409_NAMES.some((name) => origin.startsWith(`${name}(`)));
 const discardControlledOutcomeApplied = async () => (await rows(`SELECT EXISTS (SELECT 1 FROM pg_proc p
   WHERE p.oid = to_regprocedure('public.server_record_evidence_item_v1(uuid,jsonb)')
     AND p.prosrc LIKE '%WHEN object_not_in_prerequisite_state OR SQLSTATE ''PT409'' THEN%') AS applied`))[0].applied;
@@ -400,8 +414,10 @@ async function verifyCatalog(report) {
     const revalidation = await exactInputRevalidationApplied(rows);
     const fence = await discardControlledOutcomeApplied();
     const writer = await interpretationWriterApplied();
+    const lineage = await stewardshipLineageApplied(); // RE-ANCHORED by ISR-01 0283 (see LINEAGE_PT409; declared)
     const expected = [...prior, ...(voice ? [VOICE_PT409.name] : []), ...(fast ? FAST_VOICE_PT409 : []), ...(liveCall ? LIVE_CALL_PT409 : []),
       ...(halves ? [HALF_PT409.name] : []), ...(revalidation ? V2_PT409.names : []), ...(fence ? [FENCE_PT409.name] : []), ...(writer ? WRITER_PT409_NAMES : []),
+      ...(lineage ? LINEAGE_PT409_NAMES : []),
       ...TARGETS.filter((t) => t.sites !== 'CATCHER').map((t) => `public.${t.live}`)].sort();
     assert.deepEqual(raisers, expected);
     const voiceSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${VOICE_PT409.name}(`));
@@ -431,7 +447,12 @@ async function verifyCatalog(report) {
       const found = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${name}(`));
       assert.deepEqual(found.map((r) => r.message), writer ? Array.from({ length: sites }, () => FENCE_PT409.message) : [], `0270: exactly the fence refusal in ${name}`);
     }
-    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names, FENCE_PT409.name, ...WRITER_PT409_NAMES];
+    for (const [name, sites] of Object.entries(LINEAGE_PT409.sites)) {
+      const found = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${name}(`));
+      assert.deepEqual(found.map((r) => r.message), lineage ? Array.from({ length: sites }, () => FENCE_PT409.message) : [], `0283: exactly the fence refusal in ${name}`);
+    }
+    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names, FENCE_PT409.name, ...WRITER_PT409_NAMES,
+      ...LINEAGE_PT409_NAMES];
     assert.equal(raiseCensus(analysis).filter((r) => r.code === 'PT409' && !ledgerOrVoice.some((p) => r.signature.startsWith(`${p}(`))).length, 23, '23 stale-state sites');
   });
 }
@@ -615,7 +636,8 @@ async function proveIsr01ErasureDynamicSql(analysis) {
   const fence = await discardControlledOutcomeApplied();
   // RE-ANCHORED by ISR-01 0270 (see WRITER_PT409; declared): the same refusal from 0270's statement fence, set apart the same way.
   const writer = await interpretationWriterApplied();
-  const isFenceRefusal = (e) => fence && e.code === FENCE_ESCAPE.code && e.message === FENCE_ESCAPE.message && isFenceOrigin(e.origin, writer);
+  const lineage = await stewardshipLineageApplied(); // RE-ANCHORED by ISR-01 0283 (see LINEAGE_PT409; declared): 0283's fences, set apart the same way.
+  const isFenceRefusal = (e) => fence && e.code === FENCE_ESCAPE.code && e.message === FENCE_ESCAPE.message && isFenceOrigin(e.origin, writer, lineage);
   const hazards = (oid) => [...(analysis.escapes.get(oid)?.values() ?? [])].filter((e) => !isFenceRefusal(e));
   for (const signature of present) {
     const f = fnOf(analysis, signature);
@@ -655,6 +677,7 @@ async function verifyGuard(analysis = null) {
   // handler proved from the live body.
   const fence = await discardControlledOutcomeApplied();
   const writer = await interpretationWriterApplied(); // RE-ANCHORED by ISR-01 0270 (see WRITER_PT409; declared)
+  const lineage = await stewardshipLineageApplied(); // RE-ANCHORED by ISR-01 0283 (see LINEAGE_PT409; declared)
   const ACCOUNT_ERASURE = 'account_erasure_private.erase_account_v1(uuid)';
   const isFenceTrap = (x) => fence && x.kind === 'CATCH_TRAP' && x.signature === ACCOUNT_ERASURE && x.message === FENCE_PT409.message;
   if (a.findings.some(isFenceTrap)) {
@@ -675,7 +698,7 @@ async function verifyGuard(analysis = null) {
     assert.deepEqual(e.retryable, [], `${name} lets no 40001 / 40P01 escape`);
     // RE-ANCHORED by ISR-01 0268: an entry point that writes knowledge may also answer the fence's own terminal refusal
     // (the purpose of 0268: HTTP 409, not 500); it is not a stale refusal and is set apart by its exact message and origin.
-    const stale = e.stale.filter((s) => !(fence && s.message === FENCE_ESCAPE.message && isFenceOrigin(s.origin, writer)));
+    const stale = e.stale.filter((s) => !(fence && s.message === FENCE_ESCAPE.message && isFenceOrigin(s.origin, writer, lineage)));
     assert.deepEqual([...new Set(stale.map((s) => s.message))].sort(), [...messages].sort(), `${name} answers exactly its stale refusal with PT409`);
   }
   const retained = [...entries.values()].filter((e) => e.retryable.length > 0);

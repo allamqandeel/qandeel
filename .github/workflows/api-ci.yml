@@ -1981,6 +1981,12 @@ jobs:
       # through the act writer, the CALL_IT alias route; content-free, default-deny, append-only, erased with their subjects.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 person corrections (0282) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:person-corrections
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0283, PO finding F-1): STEWARDSHIP's consent lineage - a STEWARDSHIP act carries
+      # the person's triggering episode, whose last turn must be of the current consent epoch (strict, in flight); the units it
+      # cites are historical lineage (permitted when told, no withdrawal since, nothing barred) instead of strict sources, so a
+      # consent command no longer discards every later act; every other writer fenced exactly as before; real concurrency.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship consent lineage (0283) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-consent-lineage
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
