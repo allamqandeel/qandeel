@@ -88,7 +88,7 @@ export type { TopicKnowledgeName, TopicKnowledgePage, TopicKnowledgePageRequest,
 // ISR-01 S1-D: the person's own deletion of a topic, a Reading or a conversation.
 export type { UnderstandingDeletionOutcome, UnderstandingDeletionTarget, UnderstandingDeletionWireConfig } from './conversation/understanding-deletion-wire';
 export type {
-  KnowledgeCorrectionOutcome, KnowledgeCorrectionsWireConfig, TopicCorrectionAct, UnderstandingNote, UnderstandingNotesOutcome,
+  KnowledgeCorrectionOutcome, KnowledgeCorrectionsWireConfig, TopicCorrectionAct, TopicPart, TopicPartsOutcome, UnderstandingNote, UnderstandingNotesOutcome,
 } from './conversation/knowledge-corrections-wire';
 export type {
   ConversationExchangeView,

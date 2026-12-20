@@ -5,7 +5,8 @@
  *   GET  /understanding/corrections/notes                        → {active, notes}
  *   POST /understanding/corrections/notes/:noteId/seen
  *   POST /understanding/corrections/topics/:threadId/merge        {commandId, intoThreadId}
- *   POST /understanding/corrections/topics/:threadId/split        {commandId, subjects, name}
+ *   GET  /understanding/corrections/topics/:threadId/parts        → {parts: [{cuId, text, clipped}]} (amendment 4)
+ *   POST /understanding/corrections/topics/:threadId/split        {commandId, subjects, name?} (no name: established unnamed)
  *   POST /understanding/corrections/topics/:threadId/not-a-topic  {commandId, moves?}
  *   POST /understanding/corrections/topics/:threadId/reinstate    {commandId}
  *   POST /understanding/corrections/units/move                    {commandId, subjects, toThreadId | null}
@@ -24,7 +25,8 @@ export interface KnowledgeCorrectionsWireConfig {
 
 export type TopicCorrectionAct =
   | { readonly kind: 'MERGE'; readonly intoThreadId: string }
-  | { readonly kind: 'SPLIT'; readonly subjects: readonly ({ readonly cuId: string } | { readonly focusId: string })[]; readonly name: string }
+  /** Stage 3 amendment 4: `name` null - the person kept the parts apart without naming them; ANDEEL names the topic later. */
+  | { readonly kind: 'SPLIT'; readonly subjects: readonly ({ readonly cuId: string } | { readonly focusId: string })[]; readonly name: string | null }
   | { readonly kind: 'NOT_A_TOPIC'; readonly moves?: readonly ({ readonly cuId?: string; readonly focusId?: string; readonly toThreadId: string | null })[] }
   | { readonly kind: 'REINSTATE' };
 
@@ -47,6 +49,22 @@ export interface UnderstandingNote {
   readonly createdAt: string;
   readonly seen: boolean;
 }
+
+/**
+ * Stage 3 contract §7 amendment 4 (World correction controls): one selectable part of a topic - one of the person's own
+ * units attributed to it now, by its id and its existing displayed text (excerpted; `clipped` says so).
+ */
+export interface TopicPart {
+  readonly cuId: string;
+  readonly text: string;
+  readonly clipped: boolean;
+}
+
+/** The parts of one topic, or why there are none to show (OFF: the flag is off or the corrections are not active). */
+export type TopicPartsOutcome =
+  | { readonly kind: 'READ'; readonly parts: readonly TopicPart[] }
+  | { readonly kind: 'OFF' }
+  | { readonly kind: 'UNAVAILABLE'; readonly detail: string };
 
 /** OFF: the flag is off, the route is not served, or the person's corrections are not active - no act is shown. */
 export type UnderstandingNotesOutcome =
@@ -75,7 +93,7 @@ function pathOf(threadId: string, act: TopicCorrectionAct): string {
 function bodyFor(act: TopicCorrectionAct, commandId: string): Record<string, unknown> {
   switch (act.kind) {
     case 'MERGE': return { commandId, intoThreadId: act.intoThreadId };
-    case 'SPLIT': return { commandId, subjects: act.subjects, name: act.name };
+    case 'SPLIT': return act.name === null ? { commandId, subjects: act.subjects } : { commandId, subjects: act.subjects, name: act.name };
     case 'NOT_A_TOPIC': return act.moves === undefined ? { commandId } : { commandId, moves: act.moves };
     case 'REINSTATE': return { commandId };
   }
@@ -145,6 +163,29 @@ export async function requestUnderstandingNotes(config: KnowledgeCorrectionsWire
   const notes = body.notes.map(noteOf);
   if (notes.some((note) => note === null)) return { kind: 'UNAVAILABLE', detail: 'a note is malformed' };
   return { kind: 'READ', notes: notes as UnderstandingNote[] };
+}
+
+/** Amendment 4: the parts of one of the person's topics they may split off or move. Read strictly: a malformed part fails the read. */
+export async function requestTopicParts(config: KnowledgeCorrectionsWireConfig, threadId: string): Promise<TopicPartsOutcome> {
+  let response: Awaited<ReturnType<RuntimeHttpFetch>>;
+  try {
+    response = await config.fetch(`${config.baseUrl}/understanding/corrections/topics/${encodeURIComponent(threadId)}/parts`, { method: 'GET', headers: { Accept: 'application/json' } });
+  } catch (cause) {
+    return { kind: 'UNAVAILABLE', detail: detailOf(cause, 'the request did not complete') };
+  }
+  if (response.status === 404 || response.status === 409) return { kind: 'OFF' };
+  if (response.status !== 200) return { kind: 'UNAVAILABLE', detail: `server responded ${response.status}` };
+  const body = await bodyOf(response);
+  if (body === null || !Array.isArray(body.parts)) return { kind: 'UNAVAILABLE', detail: 'the parts answer is malformed' };
+  const parts: TopicPart[] = [];
+  for (const value of body.parts) {
+    const part = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+    if (part === null || typeof part.cuId !== 'string' || !UUID.test(part.cuId) || typeof part.text !== 'string' || typeof part.clipped !== 'boolean') {
+      return { kind: 'UNAVAILABLE', detail: 'a part is malformed' };
+    }
+    parts.push({ cuId: part.cuId, text: part.text, clipped: part.clipped });
+  }
+  return { kind: 'READ', parts };
 }
 
 /** The person saw a note («تم»). */

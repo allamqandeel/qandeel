@@ -17,11 +17,14 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const KNOWLEDGE_CORRECTIONS_COPY_GATE = {
-  status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW (ISR-01 Stage 3, D-S3-6): 15 new rows, Arabic and English both proposed; 3 rows REUSE approved wording',
+  status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW (ISR-01 Stage 3, D-S3-6): 23 new rows (8 NEW in amendment 4), Arabic and English both proposed; 3 rows REUSE approved wording',
   arabicApproved: [],
   englishApproved: [],
   proposed: ['notATopic', 'notATopicConfirm', 'sameAs', 'sameAsChoose', 'sameAsConfirm', 'confirm', 'undo', 'notNow', 'noteMerged', 'noteSplit',
-    'noteRetired', 'noteReinstated', 'noteSeen', 'removedByYou', 'unnamedTopic'],
+    'noteRetired', 'noteReinstated', 'noteSeen', 'removedByYou', 'unnamedTopic', 'split', 'move', 'chooseParts', 'splitName', 'splitConfirm',
+    'moveChoose', 'moveConfirm', 'stale'],
+  /** Stage 3 contract §7 amendment 4 (World correction controls, lane D): the rows added for split, move and the stale answer. */
+  newInAmendment4: ['split', 'move', 'chooseParts', 'splitName', 'splitConfirm', 'moveChoose', 'moveConfirm', 'stale'],
   reused: ['cancel', 'failed', 'tryAgain'],
 } as const;
 
@@ -50,6 +53,22 @@ export interface KnowledgeCorrectionsCopy {
   readonly removedByYou: (topic: string) => string;
   /** A topic named in a note that has no name now. */
   readonly unnamedTopic: string;
+  /**
+   * Amendment 4 (World correction controls). The acts on a topic's PEEK that choose some of its parts: keep them apart as a
+   * topic of their own (split), or take them to another of the person's topics (move). Neither promises an undo: neither
+   * can be reinstated (an undo is offered only where the operation can be: not-a-topic and merge).
+   */
+  readonly split: string;
+  readonly move: string;
+  /** Above the topic's parts (the person's own words in it), chosen one or more. */
+  readonly chooseParts: string;
+  /** The optional name field of a split (its label and placeholder): left empty, ANDEEL names the new topic later. */
+  readonly splitName: string;
+  readonly splitConfirm: string;
+  readonly moveChoose: string;
+  readonly moveConfirm: (other: string) => string;
+  /** The topic changed since it was shown (REVISION_BASIS_STALE): nothing changed; it is shown again. */
+  readonly stale: string;
   readonly cancel: string;
   readonly failed: string;
   readonly tryAgain: string;
@@ -73,6 +92,14 @@ const AR: ProposedRows = Object.freeze({
   noteSeen: 'تم', // PROVISIONAL
   removedByYou: (topic: string) => `أزلت «${topic}» من مواضيعك.`, // PROVISIONAL
   unnamedTopic: 'موضوع بلا اسم', // PROVISIONAL
+  split: 'افصل جزء', // PROVISIONAL — NEW in amendment 4
+  move: 'انقل جزء', // PROVISIONAL — NEW in amendment 4
+  chooseParts: 'اختار الأجزاء', // PROVISIONAL — NEW in amendment 4
+  splitName: 'اسم للموضوع الجديد (مش لازم)', // PROVISIONAL — NEW in amendment 4
+  splitConfirm: 'الأجزاء اللي اخترتها هتبقى موضوع لوحدها.', // PROVISIONAL — NEW in amendment 4
+  moveChoose: 'تروح لأنهي موضوع؟', // PROVISIONAL — NEW in amendment 4
+  moveConfirm: (other: string) => `الأجزاء اللي اخترتها هتتنقل لـ«${other}».`, // PROVISIONAL — NEW in amendment 4
+  stale: 'الموضوع ده اتغيّر من شوية. بص عليه تاني.', // PROVISIONAL — NEW in amendment 4
 });
 
 const EN: ProposedRows = Object.freeze({
@@ -91,6 +118,14 @@ const EN: ProposedRows = Object.freeze({
   noteSeen: 'OK', // PROVISIONAL
   removedByYou: (topic: string) => `You removed “${topic}” from your topics.`, // PROVISIONAL
   unnamedTopic: 'an unnamed topic', // PROVISIONAL
+  split: 'Separate a part', // PROVISIONAL — NEW in amendment 4
+  move: 'Move a part', // PROVISIONAL — NEW in amendment 4
+  chooseParts: 'Choose the parts', // PROVISIONAL — NEW in amendment 4
+  splitName: 'A name for the new topic (optional)', // PROVISIONAL — NEW in amendment 4
+  splitConfirm: 'The parts you chose will become a topic of their own.', // PROVISIONAL — NEW in amendment 4
+  moveChoose: 'Which topic do they go to?', // PROVISIONAL — NEW in amendment 4
+  moveConfirm: (other: string) => `The parts you chose will move to “${other}”.`, // PROVISIONAL — NEW in amendment 4
+  stale: 'This topic just changed. Take another look.', // PROVISIONAL — NEW in amendment 4
 });
 
 /** The copy for one Product language. There is no default language. */
