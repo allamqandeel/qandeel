@@ -307,7 +307,14 @@ async function catalogue(report) {
       // the append-only guard's refusal. Every write goes through 0281's act writer. No present reader is re-pointed by them.
       ...((await rows("SELECT to_regprocedure('public.server_read_understanding_heads_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok
         ? ['cognition_private.guard_person_correction_record_v1()', 'cognition_private.record_understanding_note_v1(uuid,uuid,uuid,text,text,uuid,uuid)',
-          'server_propose_pending_correction_v1(uuid,jsonb)', 'server_read_understanding_heads_v1(uuid,uuid[])'] : [])].sort(),
+          'server_propose_pending_correction_v1(uuid,jsonb)', 'server_read_understanding_heads_v1(uuid,uuid[])'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 contract §7 amendment 4 (0282 section 13, "World correction controls", lane D,
+      // 2026-12-20; a declared re-anchor; previous pin: the 0282 list just above, ending at server_read_understanding_heads_v1):
+      // the topic parts read takes the topic's current status from the ledger's own status reader (a merged or retired topic
+      // offers no parts) and returns the person's own units attributed to it now (ids and their existing text; SHADOW /
+      // ACTIVE only, service_role only). It writes nothing. No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('public.server_read_topic_parts_v1(uuid,uuid)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_read_topic_parts_v1(uuid,uuid)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);

@@ -14,8 +14,8 @@ import type {
 import type { RuntimeHttpFetch } from './conversation-session-api';
 import { decodeTopicKnowledgePage, TOPIC_KNOWLEDGE_PAGE_SIZE, topicKnowledgeQuery, type TopicKnowledgePage, type TopicKnowledgePageRequest } from './topic-knowledge-wire';
 import {
-  requestTopicCorrection, requestUnderstandingNotes, requestUnderstandingNoteSeen, requestUnitsMove,
-  type KnowledgeCorrectionOutcome, type TopicCorrectionAct, type UnderstandingNotesOutcome,
+  requestTopicCorrection, requestTopicParts, requestUnderstandingNotes, requestUnderstandingNoteSeen, requestUnitsMove,
+  type KnowledgeCorrectionOutcome, type TopicCorrectionAct, type TopicPartsOutcome, type UnderstandingNotesOutcome,
 } from './knowledge-corrections-wire';
 import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
@@ -259,6 +259,11 @@ export class CurrentPersonalWorldApiClient {
   /** ISR-01 Stage 3 (§2.5): one correction of one of the caller's topics, by command. */
   async correctTopic(threadId: string, act: TopicCorrectionAct, commandId: string): Promise<KnowledgeCorrectionOutcome> {
     return requestTopicCorrection(this.config, threadId, act, commandId);
+  }
+
+  /** ISR-01 Stage 3 amendment 4 (World correction controls): the parts of one of the caller's topics. */
+  async topicParts(threadId: string): Promise<TopicPartsOutcome> {
+    return requestTopicParts(this.config, threadId);
   }
 
   /** ISR-01 Stage 3 (§2.5): the caller's units to another topic, or to none (`null`), by command. */

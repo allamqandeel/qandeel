@@ -32,6 +32,16 @@ export interface CorrectionNote {
 interface HeadRow { thread_id: string; head_revision_id: string | null; status: string }
 
 /**
+ * Stage 3 contract §7 amendment 4 (World correction controls): one selectable part of a topic - one of the person's own
+ * units attributed to it now - as its id and its existing displayed text (excerpted; `clipped` says so). 0282 section 13.
+ */
+export interface TopicPart {
+  readonly cuId: string;
+  readonly text: string;
+  readonly clipped: boolean;
+}
+
+/**
  * ISR-01 Stage 3 (contract §2.5, WP3.2) - the person's own corrections of their topics: merge, split, not-a-topic,
  * reinstate, move / detach units, and the quiet notes of what ANDEEL changed on its own. Each act is ONE call of the act
  * writer (0281) with author PERSON; the rename stays the alias route (unchanged).
@@ -116,6 +126,29 @@ export class KnowledgeCorrectionsService {
     }
   }
 
+  /**
+   * Amendment 4: the parts of one of the person's topics they may split off or move (0282's server_read_topic_parts_v1).
+   * Default-deny in the database: a topic that is not the caller's, unknown, barred, merged or retired has no parts (one
+   * answer, no existence oracle). OFF: 404. LEGACY: 409 NOT_ACTIVE, nothing read. Nothing about a part is logged.
+   */
+  async parts(userId: string, threadId: string): Promise<{ parts: TopicPart[] }> {
+    this.requireOn();
+    if (!UUID.test(threadId)) throw notFound();
+    if ((await this.gate.mode(userId, 'STEWARDSHIP')) === 'LEGACY') throw new ConflictException({ outcome: 'NOT_ACTIVE' });
+    let rows: unknown;
+    try {
+      rows = await this.serverApi.rpc<unknown>('server_read_topic_parts_v1', { p_user_id: userId, p_thread_id: threadId });
+    } catch {
+      this.logger.warn('topic parts unavailable');
+      throw unavailable();
+    }
+    const list = Array.isArray(rows) ? rows as { cu_id?: unknown; part_text?: unknown; clipped?: unknown }[] : [];
+    return {
+      parts: list.filter((row) => typeof row?.cu_id === 'string' && UUID.test(row.cu_id) && typeof row.part_text === 'string' && typeof row.clipped === 'boolean')
+        .map((row) => ({ cuId: row.cu_id as string, text: row.part_text as string, clipped: row.clipped as boolean })),
+    };
+  }
+
   async seeNote(userId: string, noteId: string): Promise<{ outcome: 'SEEN' | 'ALREADY_SEEN' }> {
     this.requireOn();
     if (!UUID.test(noteId)) throw notFound();
@@ -172,6 +205,12 @@ function nameOf(value: unknown): string {
   return name;
 }
 
+/** Amendment 4: a split's name is optional - absent, null or blank, and the new topic is established unnamed. */
+function optionalNameOf(value: unknown): string | null {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) return null;
+  return nameOf(value);
+}
+
 /** The five bodies, each exactly its fields (anything else is 400 before the database). */
 export const CORRECTION_REQUESTS = {
   merge: (threadId: string) => (body: Record<string, unknown>): PersonCorrection => {
@@ -182,7 +221,7 @@ export const CORRECTION_REQUESTS = {
   },
   split: (threadId: string) => (body: Record<string, unknown>): PersonCorrection => {
     onlyKeys(body, ['subjects', 'name']);
-    return { kind: 'SPLIT', fromThreadId: threadId, subjects: subjectsOf(body.subjects), name: nameOf(body.name) };
+    return { kind: 'SPLIT', fromThreadId: threadId, subjects: subjectsOf(body.subjects), name: optionalNameOf(body.name) };
   },
   notATopic: (threadId: string) => (body: Record<string, unknown>): PersonCorrection => {
     onlyKeys(body, ['moves']);

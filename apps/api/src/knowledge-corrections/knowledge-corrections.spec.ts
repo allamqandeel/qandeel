@@ -69,8 +69,9 @@ describe('ISR-01 Stage 3 knowledge corrections - the routes (§2.5)', () => {
       const handler = (KnowledgeCorrectionsController.prototype as unknown as Record<string, object>)[m];
       return `${RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)]} ${Reflect.getMetadata(PATH_METADATA, handler)}`;
     });
-    expect(routes.sort()).toEqual(['GET notes', 'POST notes/:noteId/seen', 'POST topics/:threadId/merge', 'POST topics/:threadId/not-a-topic',
-      'POST topics/:threadId/reinstate', 'POST topics/:threadId/split', 'POST units/move']);
+    // RE-ANCHORED by Stage 3 contract §7 amendment 4 (World correction controls, lane D; a declared re-anchor): + GET topics/:threadId/parts.
+    expect(routes.sort()).toEqual(['GET notes', 'GET topics/:threadId/parts', 'POST notes/:noteId/seen', 'POST topics/:threadId/merge',
+      'POST topics/:threadId/not-a-topic', 'POST topics/:threadId/reinstate', 'POST topics/:threadId/split', 'POST units/move']);
   });
 
   it('merge: ONE act of the person, the basis each named topic\'s head read now, the commandId its act id', async () => {
@@ -125,7 +126,8 @@ describe('ISR-01 Stage 3 knowledge corrections - the routes (§2.5)', () => {
       [T1, CORRECTION_REQUESTS.merge(T1), { commandId: 'x', intoThreadId: T2 }],
       [T1, CORRECTION_REQUESTS.merge(T1), { commandId: C, intoThreadId: T1 }],
       [T1, CORRECTION_REQUESTS.merge(T1), { commandId: C, intoThreadId: T2, evidence: {} }],
-      [T1, CORRECTION_REQUESTS.split(T1), { commandId: C, subjects: [{ cuId: CU }] }],
+      // (amendment 4: a split without a name is no longer malformed - it is established unnamed; knowledge-corrections.parts.spec.ts)
+      [T1, CORRECTION_REQUESTS.split(T1), { commandId: C, subjects: [{ cuId: CU }], name: 42 }],
       [T1, CORRECTION_REQUESTS.split(T1), { commandId: C, subjects: [], name: 'x' }],
       [T1, CORRECTION_REQUESTS.split(T1), { commandId: C, subjects: [{ cuId: CU, focusId: CU }], name: 'x' }],
       [T1, CORRECTION_REQUESTS.split(T1), { commandId: C, subjects: [{ cuId: CU }], name: 'x'.repeat(61) }],

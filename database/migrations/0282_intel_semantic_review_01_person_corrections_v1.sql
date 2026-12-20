@@ -907,3 +907,79 @@ BEGIN
     RAISE EXCEPTION 'ISR-01 0282: erasure_remaining_v1 lacks this migration''s edit or lost an earlier one';
   END IF;
 END$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 13. WORLD CORRECTION CONTROLS (lane D, amendment 4)
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Stage 3 contract §7 amendment 4, "World correction controls": the minimum functional UI that lets the person choose the
+-- parts of one of their topics to split off or to move, from the topic's sheet in the World. This is its one read: a topic's
+-- own selectable parts, for the knowledge-corrections API (service_role; behind ANDEEL_KNOWLEDGE_CORRECTIONS).
+--
+-- WHAT IT RELEASES. The person's OWN units (source_role USER) attributed to the topic NOW (the current projection, 0253 /
+-- 0272: exactly what the act writer's ACT_SUBJECT_NOT_OF_TOPIC judges), each as its id and its existing displayed text:
+-- the unit's committed text (the Moment's `committedText`, which the person already sees in that conversation and in its
+-- Replay), excerpted to 120 characters (0197's excerpt bound) with `clipped` saying so. Nothing new is derived: no name,
+-- gist, Reading, focus surface or evidence. Focuses (strands) are not offered: they have no displayed text of their own.
+-- BOUNDED: the newest 64 units (the pending correction's subject bound), returned oldest first.
+-- GATED like the other Stage 3 reads (0281 section 5): nothing unless STEWARDSHIP is SHADOW or ACTIVE and knowledge is
+-- usable; nothing for a topic that is not the person's, is barred, or is not in force (merged or retired); a unit of a barred
+-- conversation, or a barred unit, is left out. One answer (no rows) for every refusal: no existence oracle.
+CREATE FUNCTION public.server_read_topic_parts_v1(p_user_id uuid, p_thread_id uuid)
+RETURNS TABLE (cu_id uuid, part_text text, clipped boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_mode text;
+BEGIN
+  IF p_user_id IS NULL OR p_thread_id IS NULL THEN RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023'; END IF;
+  v_mode := cognition_private.stewardship_mode_v1(p_user_id);
+  IF v_mode IS NULL OR v_mode NOT IN ('SHADOW', 'ACTIVE') OR NOT cognition_private.knowledge_usable_for_v1(p_user_id) THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = p_thread_id AND t.user_id = p_user_id)
+     OR cognition_private.subject_barred_v1(p_user_id, 'THREAD', p_thread_id)
+     OR (SELECT s.status FROM cognition_private.understanding_status_at_v1(p_user_id, p_thread_id, NULL, NULL) s) IS DISTINCT FROM 'ACTIVE' THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+    SELECT z.id, z.part_text, z.clipped FROM (
+      SELECT u.id, left(u.committed_text, 120) AS part_text, char_length(u.committed_text) > 120 AS clipped, u.created_at, u.session_position
+        FROM cognition_private.projected_unit_results_v1(NULL, NULL) x
+        JOIN public.conversation_units u ON u.id = x.cu_id AND u.user_id = p_user_id AND u.source_role = 'USER'
+       WHERE x.user_id = p_user_id AND x.thread_id = p_thread_id
+         AND NOT cognition_private.subject_barred_v1(p_user_id, 'SESSION', u.session_id)
+         AND NOT cognition_private.subject_barred_v1(p_user_id, 'UNIT', u.id)
+       ORDER BY u.created_at DESC, u.session_position DESC, u.id DESC
+       LIMIT 64) z
+    ORDER BY z.created_at, z.session_position, z.id;
+END$$;
+
+ALTER FUNCTION public.server_read_topic_parts_v1(uuid, uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.server_read_topic_parts_v1(uuid, uuid) FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.server_read_topic_parts_v1(uuid, uuid) FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.server_read_topic_parts_v1(uuid, uuid) FROM authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.server_read_topic_parts_v1(uuid, uuid) TO service_role';
+  END IF;
+END$$;
+
+-- Its own deploy guard (section 12's checks still hold: it is a public server-channel function, not an internal).
+DO $$
+BEGIN
+  IF (SELECT pg_get_userbyid(p.proowner) <> 'postgres' OR NOT p.prosecdef OR p.provolatile <> 's'
+             OR NOT coalesce(p.proconfig @> ARRAY['search_path=""'], false)
+        FROM pg_proc p WHERE p.oid = 'public.server_read_topic_parts_v1(uuid,uuid)'::regprocedure) THEN
+    RAISE EXCEPTION 'ISR-01 0282: the topic parts read is not a STABLE SECURITY DEFINER of postgres with an empty search_path';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated')
+               AND has_function_privilege(r.rolname, 'public.server_read_topic_parts_v1(uuid,uuid)'::regprocedure, 'EXECUTE')) THEN
+    RAISE EXCEPTION 'ISR-01 0282: anon or a signed-in person executes the topic parts read';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role')
+     AND NOT has_function_privilege('service_role', 'public.server_read_topic_parts_v1(uuid,uuid)'::regprocedure, 'EXECUTE') THEN
+    RAISE EXCEPTION 'ISR-01 0282: the server channel cannot execute the topic parts read';
+  END IF;
+END$$;
