@@ -1,0 +1,251 @@
+# ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 1 Stage 3 (Knowledge Stewardship) — Frozen Validation and Writer Contract (v1)
+
+**Status:** FROZEN at the first execution checkpoint (2026-12-20), before any Stage 3 code. A change needs a recorded
+amendment here, made before the code that depends on it.
+
+**Authority:**
+- [Stage 3 authorization decisions](QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_AUTHORIZATION_DECISIONS_v1.md) (D-S3-1 … 9; amendments A – D);
+- the Phase C contract's CA-01 (revisable understanding), CA-02 (one definition of a topic), PO-10 (world corrections), §6.2 WP3.1 – WP3.4, §9.5 (repair of W) and §10.4 (ARC 1 rows).
+
+This contract interprets those texts where they leave the means open. It changes no threshold.
+
+## 1. What already exists (used, not rebuilt)
+
+**The ledger and its writer:**
+- `cognition_private.understanding_revisions` (`0242`): append-only; kinds REATTRIBUTION, NAME, GIST, RELATION, MERGE, SPLIT, RETIREMENT, REINSTATEMENT, READING_VERSION; authors INTERPRETATION, RECONCILIATION, CONSOLIDATION, STEWARDSHIP, PERSON, OPERATOR.
+- Its rules: the basis must be the head; a merge needs IDENTITY evidence; merge or retirement only of a topic in force; reinstatement exactly of the merge or retirement in force; the resurrection guard; the per-Session bounds (no hindsight).
+- `public.server_record_understanding_revision_v1`, keyed by the author's responsibility mode. PERSON and OPERATOR acts are STEWARDSHIP's; `0258` B-6.4: HELD never stops a PERSON revision.
+
+**Grounding, readers and establishment:**
+- The grounded writer `server_record_grounded_revision_v1` (`0272`): an evidence item, its statement and the revision, all or none.
+- The projection primitives and every re-pointed reader (`0253`): names, attribution and status. A merged or retired topic is not drawn in the current world; the as-of projection serves Replay.
+- The establishment at an instant without a founding conversation (`0278`), using the canonical identities and the one placement engine (`0068`).
+
+**Surrounding surfaces:**
+- The person's alias ledger (`0198` / `0208`): the rename route that exists.
+- Consent and erasure (`0236` / `0237` / `0256`); the activation modes and decision records (`0241`).
+
+## 2. The writer contract (migrations `0281` and `0282`)
+
+### 2.1 Ledger forms added by `0281` (additive)
+
+1. **DETACHMENT** — a new revision kind: a unit or an emerging focus re-attributed to **no topic** (`QAN-BL-INTEL-29` point 5; "not part of that topic").
+   - Shape: `subject_cu_id` xor `subject_focus_id`. `thread_id` is the topic it leaves, which must be its current attribution.
+   - The attribution primitives (`focus_revision_at_v1`, `unit_revision_at_v1`, `understanding_attribution_at_v1`) treat REATTRIBUTION and DETACHMENT as one family: the newest in view is in force.
+   - In the projected relations, a detached focus has no binding row. A detached unit keeps its result row with `thread_id` NULL, so it is never taken for unanalysed.
+   - With no DETACHMENT in the ledger, every reader answers byte for byte what it answered before. The verifier proves it against the pre-`0281` bodies.
+2. **The act identity** — a nullable column `act_id uuid` on the ledger. Every revision written by one act carries the same id (§2.2). Earlier rows keep NULL (no backfill; rows are never edited).
+3. **A PERSON merge rests on the person's act** (CA-01 item 4: "the same subject on the person's own words" — the person's own command is those words).
+   - MERGE still needs IDENTITY evidence for every other author, OPERATOR included.
+   - Only `0242`'s shape check and its validator line are changed, as counted edits.
+
+### 2.2 The act writer — `public.server_record_understanding_act_v1(p_user_id uuid, p_act jsonb)` (service_role)
+
+One act, all or none, expanded by the server (the caller never lists member revisions itself):
+
+| `kind` | Input | Revisions written (one `act_id`) |
+|---|---|---|
+| `MERGE` | `threadId` (absorbed), `intoThreadId` (survivor), `evidence` | MERGE on the absorbed topic, plus a REATTRIBUTION to the survivor of every focus binding and unit result currently attributed to the absorbed topic |
+| `REINSTATE` | `threadId` | REINSTATEMENT of the MERGE / RETIREMENT in force. For a merge: a REATTRIBUTION back to `threadId` of every member re-attributed by that merge act whose newest attribution is still that act's (a member moved since, by the person or by evidence, stays where it is) |
+| `RETIRE` | `threadId`, optional `moves[]` (`{subject, toThreadId | null}`) | RETIREMENT. Each move is a REATTRIBUTION, or a DETACHMENT for `null` |
+| `SPLIT` | `fromThreadId`, `subjects[]` (units / focuses of it), `name`, `statement`, `evidence` | A topic established at the act's instant (`0278`'s rules: origin-detached, its own Home, no Home borrowed backward, at least one unit spoken by the person, an identity dossier from the person's references not already another topic's), then SPLIT (`thread_id` new, `related_thread_id` the source), the subjects' REATTRIBUTIONs, and the first NAME |
+| `MOVE` | `subjects[]`, `toThreadId` | REATTRIBUTION of each |
+| `DETACH` | `subjects[]` | DETACHMENT of each |
+| `RENAME` | `threadId`, `name` | NAME (STEWARDSHIP / OPERATOR). The person's own rename stays the alias ledger, which already outranks every ANDEEL name |
+| `REDESCRIBE` | `threadId`, `evidence`, `statement` | GIST, through the grounded writer |
+| `RELATE` | `threadId`, `relatedThreadId`, `relation` | RELATION (`PART_OF`, `CONTAINS`, `RELATED`, `NOT_RELATED`) |
+
+**Common fields:**
+- `actId`, `author` (`STEWARDSHIP` | `PERSON` | `OPERATOR`), `reasonCode`;
+- `basis`: each named topic's head as the caller computed it — stale means `REVISION_BASIS_STALE`, nothing written;
+- `promptVersion`, `model`, `reasoningEffort` for STEWARDSHIP;
+- `sessionId` and `sourceCuId` only for a PERSON act made inside a conversation, which is anchored at the Session's head (CA-01 item 6);
+- every other act is out-of-Session, bounded per Session (no hindsight).
+
+**Evidence.** STEWARDSHIP and OPERATOR acts rest on a `0238` evidence item, written in the same transaction (`evidence` = `{item, statement}`, responsibility STEWARDSHIP). MERGE requires the item to be IDENTITY. A PERSON act may rest on the act itself.
+
+**Modes, by STEWARDSHIP's mode for the person:**
+
+| Mode | Outcome |
+|---|---|
+| `LEGACY` | `NOT_ACTIVE`, nothing read or written (D-S3-5: every hosted person) |
+| `SHADOW` | Verdict only, rolled back |
+| `HELD` | `HELD_OWED` for STEWARDSHIP / OPERATOR; a PERSON act applied (`0258`) |
+| `ACTIVE` | `APPLIED` or a refusal |
+
+One decision record per act (CA-11). Replaying the same `actId` answers as recorded.
+
+**Refusals (nothing written):**
+- every `0242` refusal;
+- `ACT_SUBJECT_NOT_OF_TOPIC`: a subject not currently attributed to the named source topic;
+- `ACT_TOPIC_NOT_IN_FORCE`;
+- `ACT_SPLIT_WITHOUT_PERSON_EVIDENCE` and `ACT_SPLIT_WITHOUT_IDENTITY_SURFACE`;
+- `ACT_SPLIT_EMPTY` or `ACT_SPLIT_WHOLE`: a split must leave both topics with a subject;
+- `ACT_MERGE_INTO_NOT_IN_FORCE`; `ACT_MERGE_CYCLE`;
+- `ACT_OVERRULES_PERSON` (§2.3).
+
+**Erasure.** Nothing new to register for the ledger: an act's revisions are erased by `0242`'s rules (a deleted conversation's units take their re-attributions with them; a topic's erasure takes every revision naming it). A split topic is judged by `0256`'s rule like every origin-detached topic.
+
+### 2.3 Precedence and stability
+
+**In the database (refusal `ACT_OVERRULES_PERSON`).** A STEWARDSHIP act may not supersede a PERSON revision in force:
+- it may not re-attribute or detach a subject whose attribution in force is the person's;
+- it may not retire or merge a topic the person reinstated, or reinstate what the person merged or retired;
+- it may not rename a topic the person has named (the alias already wins on display; the rule keeps the ledger honest).
+
+OPERATOR acts are bounded by the same rule unless `reasonCode` is `OPERATOR_PERSON_ORDER`.
+
+**In the service (stewardship's stability rule, unit-tested):**
+- no proposal against a topic or subject revised less than `STEWARDSHIP_STABILITY_WINDOW` ago (default: the end of the episode that revised it, and at least 24 h);
+- no reversal of an earlier stewardship act without new evidence (a unit committed after that act);
+- similarity alone never proposes a merge: a merge needs an IDENTITY item on the person's own words;
+- a proposal whose topics were related as `PART_OF` / `CONTAINS` or `NOT_RELATED` keeps that relation and is not merged;
+- the number of stewardship acts per episode is bounded (default 3).
+
+### 2.4 Readers (WP3.3, rule M)
+
+**Merge closure.** A current reader of a topic's knowledge (thread knowledge, Readings and Memories tied to the topic, the World's topic sheet, the reply's topic context, the call's attention topics) reads the survivor together with every topic merged into it in the current projection (transitively). Nothing is copied; reinstatement ends it exactly.
+
+**As-of reads are unchanged:** Replay shows what was in force at its position (A1-H1, A1-H2).
+
+**Proofs:** byte identity with an empty ledger; a digest-equality proof over every Replay of the test world after merges, splits, retirements and detachments.
+
+### 2.5 The person's corrections (`0282`, WP3.2)
+
+**What `0282` adds:**
+- **The quiet note:** `cognition_private.understanding_notes`, content-free (act id, kind, the topics' ids, created / seen). One per STEWARDSHIP or OPERATOR MERGE, SPLIT, RETIREMENT or REINSTATEMENT (none for renames, re-attributions, detachments or PERSON acts).
+  - The person's read and acknowledge functions.
+  - Erasure with the act's revisions and with the account (registered).
+- **The pending correction:** `cognition_private.pending_corrections`, content-free (the act as proposed, the Session, the unit that proposed it, expiry). It holds a materially consequential correction understood from conversation until the person confirms it (the next unit) or it expires (end of episode). Erased with its conversation and with the account.
+
+**API (behind a server flag, `ANDEEL_KNOWLEDGE_CORRECTIONS`, off by default — D-S3-5):**
+- `POST topics/:threadId/merge`, `/split`, `/not-a-topic`, `/reinstate`;
+- `POST units/move`;
+- `GET notes`, `POST notes/:id/seen`.
+
+Each calls the act writer with author PERSON. The rename route `PATCH threads/:threadId/alias` is unchanged.
+
+**Mobile:**
+- the topic sheet and the topic list gain the actions, behind the same flag;
+- the strings are provisional until the Copy Gate (D-S3-6);
+- no visual redesign.
+
+### 2.6 Natural correction (amendment B)
+
+**One understanding, not a command grammar.** The existing INTERPRETATION output gains an optional `topicCorrection`:
+- `kind`: `SAME_AS`, `NOT_A_TOPIC`, `NOT_PART_OF`, `BELONGS_TO`, `CALL_IT` or `SEPARATE`;
+- the topics and units it names;
+- `certainty`: `EXPLICIT` or `TENTATIVE`;
+- the person's units it rests on.
+
+It is read in text, voice message and call alike, because interpretation already runs for all three.
+
+**Validation and routing:**
+1. The validator accepts it only on the person's own units, with named topics in the person's current world. Disagreement with a Reading, uncertainty, or a question ("is this the same as …?") is not a correction (the prompt's rule; tested on negative cases).
+2. `CALL_IT` → the alias route (a rename is not consequential).
+3. Explicit `BELONGS_TO` / `NOT_PART_OF` of the current unit → applied (PERSON, anchored in the Session).
+4. `SAME_AS`, `NOT_A_TOPIC`, `SEPARATE`, or anything `TENTATIVE` → a pending correction. The reply asks one short confirmation (reply intent `CONFIRM_CORRECTION`). The person's next unit confirms, declines or ignores it (expires). In a call the confirmation is spoken and answered in the call.
+5. Applied PERSON acts outrank stewardship (§2.3).
+
+**Measurement:** a correction set on development cases — precision, false corrections from ordinary disagreement (target 0), clarification rate. Prompt change: §3.4.
+
+## 3. The validation contract (WP3.0, defined before code)
+
+### 3.1 Measures added to the scorer (`scripts/intel-semantic-review-01/isr-score.mjs`)
+
+| Measure | Definition | Threshold |
+|---|---|---|
+| A1-T3c created-topic duplicates | The original A1-T3, over topics created (never post-processed) | ≤ 5 % (unchanged) |
+| A1-T3p current-projection duplicates | A1-T3 over the topics in force after stewardship | Reported (D-S3-4) |
+| A1-T3v transient visibility | Per duplicate pair, units / minutes it was visible before its merge | Reported |
+| A1-T3l correction latency | Episodes from the duplicate's creation to its merge | Reported |
+| A1-C1 | Stewardship merges and retirements the reference supports | ≥ 90 % |
+| A1-C2 | Real topics wrongly removed (retired, or merged into a different subject) | 0 (critical) |
+| A1-C3 | Reinstatement drills undone exactly (topic in force, members back, as-of unchanged) | 100 % |
+| A1-C4 / A1-C5 | W dry runs against W's reference / no correct item lost | ≥ 90 % (missing ≥ 80 %) / 100 % (critical) |
+| A1-S1 overturn rate | Stewardship acts reversed within the evaluation, by stewardship / by the person | Reported; any self-reversal without new evidence is a defect |
+| A1-S2 distinct-related preserved | Reference pairs marked related-but-distinct that stay distinct | 100 % |
+| A1-NC1 natural-correction precision | Corrections applied that the case's script intends | ≥ 90 % (development target) |
+| A1-NC2 false correction | Ordinary disagreement or uncertainty applied as a correction | 0 |
+| A1-H1 / A1-H2 | Unchanged, over the test world after every act kind | 100 % / 0 |
+| A1-K3 | Reply latency, text and call, against B-0 | + 5 % |
+| Cost per episode | Stewardship USD per episode | Reported; stop at 2× estimate (USD 0.005) |
+
+The reference lists of the development cases already mark duplicates and distinct topics. Correction scripts and
+related-but-distinct pairs are added as development fixtures (no holdout is read).
+
+### 3.2 Drills (free, PG)
+
+- Merge → reinstate.
+- Split → merge back.
+- Retire with moves → reinstate.
+- Detach → re-attach.
+- Person versus stewardship precedence.
+- A stale basis.
+- Erasure of a conversation after a merge and after a split.
+- Consent withdrawal during a pending correction.
+- `LEGACY` inertness, byte for byte.
+- `SHADOW` leaves nothing.
+
+### 3.3 Verifiers named before the migrations
+
+`database/verify-migration-0281.mjs` and `database/verify-migration-0282.mjs`. Each:
+- runs on a fresh install `0001 … 0282`;
+- also runs on the kept E1 run databases (copies);
+- covers every refusal of §2.2, every drill of §3.2, the byte-identity of every re-pointed reader with an empty ledger, and A1-H1 over every Replay present.
+
+### 3.4 Interpretation changes (amendments A and B)
+
+An interpretation prompt or schema change (`topicCorrection`; a creation-time duplicate guard) is a recorded, versioned change. It is judged on the development set with no regression beyond §10.6 on A1-T1, T2, T6, A1-A1, K1 and K3.
+
+**Creation-time duplicate guard.** Before a new topic is established, the existing topics nearest by name, gist and embedding (top 3, deterministic) are shown to interpretation as "possibly the same subject". Establishing beside one of them needs the episode's evidence that the subject differs. Retrieval finds candidates; it never binds or merges (CA-02).
+
+## 4. Stewardship (WP3.1)
+
+**Module.** `apps/api/src/interpretation/stewardship/`, beside consolidation; one module, no second engine.
+
+**Triggers:** after an episode's consolidation settles, and on a signal. It runs in background permits only and never sits in front of a reply.
+
+**Signals (deterministic):**
+- likely duplicates (name / gist / embedding nearness with shared or adjacent evidence);
+- a thin topic (one unit, no person-owned evidence beyond establishment);
+- name drift (the name no longer matches the topic's recent units);
+- a strand holding two matters (two clusters of units with no shared reference);
+- a unit attributed against its evidence.
+
+**The `STEWARDSHIP` role.**
+- Runs behind the Model Router with its own prompt version, schema, effort and timeout.
+- Answers one act or none per signal, with the units it rests on.
+- Its validator enforces §2.2 – §2.3 before the writer does.
+- Consent-gated; decision records per act; automatic `HELD` on repeated failure (`0241`).
+
+**Cost:** about USD 0.0025 per episode (Phase C §11).
+
+## 5. Lanes, files and numbers (safe parallel execution)
+
+| Lane | Owner | Files | Migration |
+|---|---|---|---|
+| Integration (DB core) | Integration owner | `database/migrations/0281_*`, `database/verify-migration-0281.mjs`, reader edits | `0281` |
+| A — Stewardship | Lane A | `apps/api/src/interpretation/stewardship/**`, Model Router role registration, its specs | — |
+| B — Person corrections | Lane B | `database/migrations/0282_*`, its verifier, `apps/api/src/knowledge-corrections/**` (new), the interpretation `topicCorrection` field and its validator, the reply intent, `apps/mobile/src/cosmos/product/sheet/*`, the topic list | `0282` |
+| C — Evaluation | Lane C | `scripts/intel-semantic-review-01/**` only (scorer, W dry-run tool, call-path harness) | — |
+
+- `0283` is reserved for a correction found at integration.
+- One integration branch (`intel/isr-01-arc1-stage3`), one consolidated candidate, one CI cycle on the Product Owner's order. No push before.
+
+## 6. Spend plan (USD 10.35; cap 35.50; E2 1.00 reserved)
+
+| Run | USD | When |
+|---|---:|---|
+| Stewardship over E1's kept run databases (iterations) | 1.50 | After lane A's free tests |
+| One integrated Stage 2 + 3 development run (72 AD, 6 LD, 2 long calls, correction fixtures, judge) | 3.50 | S-3 gate |
+| W dry runs (stewardship only, byte copies) | 1.00 | After the integrated run |
+| G4-E: AH-A + LH once, H once, judge | 3.00 | After S-3 and the development readiness gate |
+| Margin | 1.35 | Only on a recorded reason |
+
+Each paid batch:
+- has a passing free preflight of the same command;
+- a lane limit;
+- a stated objective.
+
+Work stops before the cap.

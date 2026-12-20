@@ -8600,6 +8600,12 @@ before any activation, which now happens only in the Final Integrated Real Exper
 unchanged.
 - **G3:** not ready to be judged; shadow decision records and development-set scores at the candidate head are owed.
 
+*The Product Owner's Stage 3 authorization (2026-12-20; local):* the disposition above is approved. Stage 2 is CLOSED
+(CONDITIONAL) at G3-E (CA-15: the G3 shadow and switch are `DEFERRED TO FIE — NOT PASSED`, `QAN-BL-INTEL-32`). Point 5
+(re-attribution to no topic) and strand division are Stage 3 work under the frozen
+[Stage 3 contract](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_CONTRACT_v1.md) (`0281`'s
+DETACHMENT and SPLIT). The other points stay open and must be closed or accepted before the FIE. Status unchanged.
+
 ### `QAN-BL-INTEL-30` — ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking
 
 - **Origin.** The Product Owner's Stage 2 directive (2026-12-17): record a future engineering review; it does not block
