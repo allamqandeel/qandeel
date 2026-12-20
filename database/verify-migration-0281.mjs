@@ -84,6 +84,22 @@ async function tunits(u, s, n) {
            ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
   return out;
 }
+// DECLARED RE-ANCHOR (ISR-01 Stage 3, F-1, migration 0283): a STEWARDSHIP act is an episode's - it carries the person's
+// episode whose end began its run (else REJECTED STEWARDSHIP_ACT_WITHOUT_EPISODE / STEWARDSHIP_EPISODE_NOT_THE_PERSONS), and
+// that episode's last turn must be of the current consent epoch. Every STEWARDSHIP act below therefore carries a real ended
+// episode of the person (one turn, in a conversation of its own, said now); before 0283 it carried none, or a random id.
+// The rule itself is proven by verify-migration-0283.mjs.
+const EPISODE_SQL = `INSERT INTO cognition_private.conversation_episodes (id, user_id, session_id, episode_kind, call_id, ordinal, first_turn_id,
+    last_turn_id, turn_count, user_turn_count, written_count, voice_note_count, started_at, last_activity_at, boundary_at, boundary_kind, silence_ms, rule_version)
+    VALUES ($1, $2, $3, 'MESSAGE_RUN', NULL, 1, $1, $1, 1, 1, 1, 0, now() - interval '2 hours', now() - interval '90 minutes',
+            now() - interval '80 minutes', 'SILENCE', 300000, 'EPISODE_V1')`;
+async function tepisode(u) {
+  const s = await tsession(u);
+  const [unit] = await tunits(u, s, 1);
+  await owner();
+  await tq(EPISODE_SQL, [unit.turn, u, s]);
+  return unit.turn;
+}
 async function tfocus(u, unit) {
   const [id, handle] = [randomUUID(), randomUUID()];
   await treplica(() => tq(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp,
@@ -160,6 +176,8 @@ async function basisOf(...threads) {
   return out;
 }
 async function act(u, body) {
+  // 0283: a STEWARDSHIP act that names no episode is given one of the person's (the declared re-anchor above).
+  if (body.author === 'STEWARDSHIP' && !('episodeId' in body)) body = { ...body, episodeId: await tepisode(u) };
   await rt.asRole('service_role');
   const r = await tone(`SELECT * FROM ${ACT}($1, $2::jsonb)`, [u, JSON.stringify({ actId: randomUUID(), reasonCode: 'VERIFY_0281', ...body })]);
   await owner();
@@ -648,6 +666,14 @@ const actOn = async (c, u, body) => {
     return (await c.query(`SELECT * FROM ${ACT}($1, $2::jsonb)`, [u, JSON.stringify({ actId: randomUUID(), reasonCode: 'VERIFY_0281', ...body })])).rows[0];
   } catch (e) { return { error: e.code, message: e.message }; }
 };
+/** 0283 (the declared re-anchor above): a real ended episode of the committed person, COMMITTED. */
+async function committedEpisode(w) {
+  const [s, turn] = [randomUUID(), randomUUID()];
+  await admin.query("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [s, w.u]);
+  await admin.query("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, 'USER', 'COMPLETED', 'نص اصطناعي')", [turn, s, w.u]);
+  await admin.query(EPISODE_SQL, [turn, w.u, s]);
+  return turn;
+}
 const headOn = async (t) => (await admin.query('SELECT cognition_private.revision_head_v1($1) h', [t])).rows[0].h;
 const renameOf = async (w, topic, unit, episodeId, extra = {}) => ({ kind: 'RENAME', author: 'STEWARDSHIP', threadId: topic.id, name: 'اسم أدق',
   basis: { [topic.id]: await headOn(topic.id) }, evidence: item([unit.id], 'KNOWLEDGE'), episodeId, ...extra });
@@ -727,7 +753,7 @@ async function concurrency(report) {
   await report.section('C1 the per-episode act bound holds under concurrency: a burst of six stewardship acts of one episode on six connections applies exactly three; a held race waits and is refused', async () => {
     await concurrently('C1', async () => {
       const w = await committedWorld();
-      const e = randomUUID();
+      const e = await committedEpisode(w);
       const bodies = [];
       for (const [t, unit] of topicsOf(w)) bodies.push(await renameOf(w, t, unit, e));
       const cs = await connections(6);
@@ -739,7 +765,7 @@ async function concurrency(report) {
       assert.equal(await episodeActs(w.u, e), 3);
       await consistent(w, 'C1 burst');
       // A held race on a fresh episode with the bound at 1: the second act waits for the first, then is refused.
-      const e2 = randomUUID();
+      const e2 = await committedEpisode(w);
       const fresh = async (t, unit, ep, extra = {}) => ({ ...(await renameOf(w, t, unit, ep)), name: 'اسم ' + randomUUID().slice(0, 4), ...extra });
       const r = await race(async (c) => actOn(c, w.u, await fresh(w.D, w.y[0], e2, { episodeActBound: 1 })),
         async (c) => actOn(c, w.u, await fresh(w.E, w.y[1], e2, { episodeActBound: 1 })));
@@ -748,7 +774,7 @@ async function concurrency(report) {
       assert.deepEqual([r.secondAnswer.outcome, r.secondAnswer.reason_code], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], JSON.stringify(r.secondAnswer));
       assert.equal(await episodeActs(w.u, e2), 1);
       // NEGATIVE CONTROL: another episode's acts are not counted against it.
-      const other = await actOn((await connections(1))[0], w.u, await fresh(w.E, w.y[1], randomUUID(), { episodeActBound: 1 }));
+      const other = await actOn((await connections(1))[0], w.u, await fresh(w.E, w.y[1], await committedEpisode(w), { episodeActBound: 1 }));
       assert.equal(other.outcome, 'APPLIED', JSON.stringify(other));
       await consistent(w, 'C1 race');
     });
@@ -757,7 +783,7 @@ async function concurrency(report) {
   await report.section('C2 duplicate execution is idempotent: one act on four connections at once, and in a held race, answers APPLIED with one set of revisions', async () => {
     await concurrently('C2', async () => {
       const w = await committedWorld();
-      // Acts with no episode (the person's own; stewardship outside an episode): only the act's own lock serialises them.
+      // A person's act has no episode: only the act's own lock serialises it (a stewardship act's episode is its own, 0283).
       const body = { kind: 'MOVE', author: 'PERSON', toThreadId: w.A.id, subjects: [{ cuId: w.x[6].id }], basis: { [w.A.id]: await headOn(w.A.id) }, actId: randomUUID() };
       const cs = await connections(4);
       const answers = await Promise.all(cs.map((c) => actOn(c, w.u, body)));
@@ -767,7 +793,7 @@ async function concurrency(report) {
       assert.equal(members, answers[0].revision_ids.length, 'one set of revisions');
       const decisions = (await admin.query("SELECT count(*)::int n FROM cognition_private.decision_records WHERE user_id = $1 AND decision_kind = 'UNDERSTANDING_ACT' AND $2 = ANY (subject_ids)", [w.u, body.actId])).rows[0].n;
       assert.equal(decisions, 1, 'one decision record');
-      const again = { ...(await renameOf(w, w.B, w.x[2], undefined)), actId: randomUUID() };
+      const again = { ...(await renameOf(w, w.B, w.x[2], await committedEpisode(w))), actId: randomUUID() };
       const r = await race((c) => actOn(c, w.u, again), (c) => actOn(c, w.u, again));
       assert.ok(r.waited !== null && !r.settledWhileOpen, `the replay waits for the act (${r.waited})`);
       assert.deepEqual([r.secondAnswer.outcome, JSON.stringify(r.secondAnswer.revision_ids)], ['APPLIED', JSON.stringify(r.firstAnswer.revision_ids)], JSON.stringify(r.secondAnswer));
@@ -780,15 +806,17 @@ async function concurrency(report) {
       const w = await committedWorld();
       const cs = await connections(2);
       const before = (await admin.query('SELECT count(*)::int n FROM cognition_private.understanding_revisions WHERE user_id = $1', [w.u])).rows[0].n;
-      const first = await renameOf(w, w.A, w.x[0], randomUUID());
-      const answers = await Promise.all([actOn(cs[0], w.u, first), actOn(cs[1], w.u, { ...first, name: 'اسم آخر', episodeId: randomUUID() })]);
+      const first = await renameOf(w, w.A, w.x[0], await committedEpisode(w));
+      const second = { ...first, name: 'اسم آخر', episodeId: await committedEpisode(w) };
+      const answers = await Promise.all([actOn(cs[0], w.u, first), actOn(cs[1], w.u, second)]);
       assert.deepEqual(answers.map((a) => a.outcome ?? a.error).sort(), ['APPLIED', 'REJECTED'], JSON.stringify(answers));
       assert.equal(answers.find((a) => a.outcome === 'REJECTED').reason_code, 'REVISION_BASIS_STALE');
       const won = answers.find((a) => a.outcome === 'APPLIED');
       const after = (await admin.query('SELECT count(*)::int n FROM cognition_private.understanding_revisions WHERE user_id = $1', [w.u])).rows[0].n;
       assert.equal(after - before, won.revision_ids.length, 'only the applied act wrote');
-      const stale = await renameOf(w, w.B, w.x[2], randomUUID());
-      const r = await race((c) => actOn(c, w.u, stale), (c) => actOn(c, w.u, { ...stale, name: 'اسم آخر', episodeId: randomUUID() }));
+      const stale = await renameOf(w, w.B, w.x[2], await committedEpisode(w));
+      const staleOther = { ...stale, name: 'اسم آخر', episodeId: await committedEpisode(w) };
+      const r = await race((c) => actOn(c, w.u, stale), (c) => actOn(c, w.u, staleOther));
       assert.equal(r.firstAnswer.outcome, 'APPLIED');
       assert.deepEqual([r.secondAnswer.outcome, r.secondAnswer.reason_code], ['REJECTED', 'REVISION_BASIS_STALE'], JSON.stringify(r.secondAnswer));
       await consistent(w, 'C3');
@@ -800,7 +828,7 @@ async function concurrency(report) {
       await concurrently(`C4.${round}`, async () => {
         const w = await committedWorld();
         const h = async (...ts) => Object.fromEntries(await Promise.all(ts.map(async (t) => [t.id, await headOn(t.id)])));
-        const e = randomUUID();
+        const e = await committedEpisode(w);
         const bodies = [
           { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.A.id, intoThreadId: w.B.id, basis: await h(w.A, w.B), evidence: item([w.x[0].id, w.x[2].id]), episodeId: e },
           { kind: 'MOVE', author: 'PERSON', toThreadId: w.A.id, subjects: [{ cuId: w.x[6].id }], basis: await h(w.A) },

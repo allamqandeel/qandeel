@@ -109,6 +109,19 @@ async function units(u, s, roles) {
            ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
   return out;
 }
+// DECLARED RE-ANCHOR (ISR-01 Stage 3, F-1, migration 0283): a STEWARDSHIP act is an episode's - it carries the person's
+// episode whose end began its run (else REJECTED STEWARDSHIP_ACT_WITHOUT_EPISODE), and that episode's last turn must be of
+// the current consent epoch. X2's STEWARDSHIP acts therefore carry a real ended episode of the person (one turn, in a
+// conversation of its own, said now); before 0283 they carried none. The rule itself is proven by verify-migration-0283.mjs.
+async function episodeOf(u) {
+  const s = await newSession(u);
+  const [unit] = await units(u, s, ['USER']);
+  await q(`INSERT INTO cognition_private.conversation_episodes (id, user_id, session_id, episode_kind, call_id, ordinal, first_turn_id, last_turn_id,
+      turn_count, user_turn_count, written_count, voice_note_count, started_at, last_activity_at, boundary_at, boundary_kind, silence_ms, rule_version)
+      VALUES ($1, $2, $3, 'MESSAGE_RUN', NULL, 1, $1, $1, 1, 1, 1, 0, now() - interval '2 hours', now() - interval '90 minutes',
+              now() - interval '80 minutes', 'SILENCE', 300000, 'EPISODE_V1')`, [unit.turn, u, s]);
+  return unit.turn;
+}
 /** A topic established at `unit` (written around the triggers: an earlier understanding). */
 async function topic(u, s, unit) {
   const [id, focus, handle] = [randomUUID(), randomUUID(), randomUUID()];
@@ -267,7 +280,8 @@ async function main() {
   await report.section('X2 the act writer writes the quiet note: one per STEWARDSHIP / OPERATOR merge, retirement, reinstatement; none for a PERSON act, a rename or a SHADOW verdict', () => rolledBack(async () => {
     assert.ok(actWriter, '0281 precedes 0282');
     const act = async (u, body) => (await server('SELECT * FROM public.server_record_understanding_act_v1($1, $2::jsonb)',
-      [u, JSON.stringify({ actId: randomUUID(), reasonCode: 'VERIFY_0282', ...body })]))[0];
+      [u, JSON.stringify({ actId: randomUUID(), reasonCode: 'VERIFY_0282',
+        ...(body.author === 'STEWARDSHIP' ? { episodeId: await episodeOf(u) } : {}), ...body })]))[0]; // 0283: the declared re-anchor
     const head = async (t) => (await one('SELECT cognition_private.revision_head_v1($1) h', [t])).h;
     const basis = async (...ts) => Object.fromEntries(await Promise.all(ts.map(async (t) => [t, await head(t)])));
     const ev = (w, itemKind, itemClass = 'KNOWLEDGE') => ({ item: { itemId: randomUUID(), responsibility: 'STEWARDSHIP', itemClass, itemKind,
