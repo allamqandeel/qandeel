@@ -515,7 +515,12 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
       // a declared re-anchor; previous pin: the list ended at verify-migration-0282.mjs): the 0283 verifier carries 0281's one
       // literal fixture Home under the same pinned shape, so a stewardship act can really be applied to a topic, and never
       // defines, mirrors or calls an engine.
-      || file === 'database/verify-migration-0283.mjs') {
+      || file === 'database/verify-migration-0283.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, the stewardship world read's bar, lane G, 2026-12-20; a
+      // declared re-anchor; previous pin: the list ended at verify-migration-0283.mjs): the 0285 verifier carries 0283's one
+      // literal fixture Home under the same pinned shape, so a stewardship act can really be applied to a topic the world read
+      // releases, and never defines, mirrors or calls an engine.
+      || file === 'database/verify-migration-0285.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
@@ -969,6 +974,11 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // with its topic). It writes only cognition_private.knowledge_embeddings; it creates, alters or drops no Thread / Home
     // table, names no Home, places nothing and establishes nothing.
     '0284_intel_semantic_review_01_topic_vectors_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, the stewardship world read's bar, lane G, 2026-12-20; a
+    // declared re-anchor): 0285 READS the person's own Threads (the topics founded in a barred conversation, which the
+    // stewardship world read and 0284's topic text helper withhold). It redefines those two readers only; it writes nothing,
+    // creates, alters or drops no Thread / Home table, names no Home, places nothing and establishes nothing.
+    '0285_intel_semantic_review_01_stewardship_world_bar_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
