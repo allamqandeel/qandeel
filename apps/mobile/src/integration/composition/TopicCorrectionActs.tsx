@@ -110,7 +110,7 @@ export function TopicCorrectionActs({ world, threadId, language, testID, onAppli
 }
 
 /** The rail's strip: the person's own removals (with «تراجع») and ANDEEL's unseen notes (with «تم», and «تراجع» where it undoes). */
-export function UnderstandingNotesStrip({ world, language, testID, notes, onChanged }: {
+export function QuietNotesStrip({ world, language, testID, notes, onChanged }: {
   readonly world: CurrentPersonalWorldController; readonly language: Language; readonly testID: string;
   readonly notes: readonly UnderstandingNote[];
   /** After a reinstatement or a seen note (the caller re-reads the notes and what it draws). */

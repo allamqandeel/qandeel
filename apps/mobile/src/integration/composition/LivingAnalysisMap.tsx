@@ -110,7 +110,7 @@ import {
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
 import { PeekDeleteAct } from './PeekDeleteAct';
-import { TopicCorrectionActs, UnderstandingNotesStrip, useKnowledgeCorrections } from './TopicCorrectionActs';
+import { TopicCorrectionActs, QuietNotesStrip, useKnowledgeCorrections } from './TopicCorrectionActs';
 import { TopicKnowledgeList } from './TopicKnowledgeList';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
@@ -1000,7 +1000,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
         <CosmosWorldView owner={owner} world="PERSONAL" language={language} glass={glass} drift={!driftPaused}
           worldLabel={copy.worldModeAllTopics} zoomInLabel={copy.moreDetail} zoomOutLabel={copy.lessDetail} accessibleMarks={false}
           home={home} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text>
-            {corrections.on ? <UnderstandingNotesStrip world={world} language={language} testID={PERSONAL_WORLD_NOTES_TEST_ID} notes={corrections.notes} onChanged={corrections.reread} /> : null}
+            {corrections.on ? <QuietNotesStrip world={world} language={language} testID={PERSONAL_WORLD_NOTES_TEST_ID} notes={corrections.notes} onChanged={corrections.reread} /> : null}
           </View>} />
       </CosmosSheetStage>
       <CosmosDetailSheet phase={sheet.phase} onSettle={sheet.settle} glass={glass} language={language} allowExpanded={false}

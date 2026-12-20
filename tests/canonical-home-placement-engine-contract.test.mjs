@@ -941,7 +941,14 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // results (new evidence offers an open item again). Neither writes a Thread / Home table by statement, creates, alters
     // or drops one, names a Home, places or establishes anything.
     '0274_intel_semantic_review_01_stage2_discovery_correction_v1.sql',
-    '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql'];
+    '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0282, the person's corrections, 2026-12-20; a declared re-anchor):
+    // 0282 READS the person's own Threads (that a corrected topic is theirs, its current name for a quiet note) and its notes
+    // table references the Thread table by foreign key (a note goes with its topic). It changes topics only through the ONE
+    // act writer (0281), never by a statement of its own; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0282_intel_semantic_review_01_person_corrections_v1.sql',
+  ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,

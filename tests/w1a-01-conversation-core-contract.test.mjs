@@ -114,8 +114,32 @@ test('§2 — no other production module of the layer, and no W1A composition, w
     }
     return rest;
   };
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (contract §2.5, D-S3-6, 2026-12-20; a declared re-anchor): the
+  // person's corrections of their topics and the quiet notes have new user-facing copy that is PROVISIONAL, for the Product
+  // Owner's review, kept in ONE place (knowledge-corrections-copy.ts) on the same terms as deletion-copy.ts: its PROVISIONAL
+  // rows live in exactly one Arabic table and one English table, each frozen and keyed by exactly the gate's `proposed`
+  // list, and its other rows REUSE approved wording by reference. Those two tables alone are removed before the scan.
+  const ISR01_S3_CORRECTIONS_COPY = `${LAYER}/knowledge-corrections-copy.ts`;
+  const withoutIsr01S3ProvisionalTables = (text) => {
+    const gate = text.match(/proposed: \[([^\]]*)\]/u);
+    assert.ok(gate, `${ISR01_S3_CORRECTIONS_COPY} lists its PROVISIONAL rows`);
+    assert.match(text, /status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW/u, `${ISR01_S3_CORRECTIONS_COPY} is marked PROVISIONAL`);
+    const proposed = [...gate[1].matchAll(/'(\w+)'/gu)].map((m) => m[1]);
+    let rest = text;
+    for (const table of ['AR', 'EN']) {
+      const head = `const ${table}: ProposedRows = Object.freeze({`;
+      const start = rest.indexOf(head);
+      assert.ok(start >= 0 && rest.indexOf(head, start + 1) < 0, `${ISR01_S3_CORRECTIONS_COPY} has exactly one ${table} table`);
+      const end = rest.indexOf('});', start);
+      const keys = [...rest.slice(start + head.length, end).matchAll(/^\s*(\w+): /gmu)].map((m) => m[1]);
+      assert.deepEqual(keys, proposed, `${ISR01_S3_CORRECTIONS_COPY} ${table} holds exactly the PROVISIONAL rows`);
+      rest = rest.slice(0, start) + rest.slice(end + '});'.length);
+    }
+    return rest;
+  };
   for (const file of [...LAYER_PRODUCTION.filter((f) => !f.endsWith('/copy.ts')), 'apps/mobile/src/integration/composition/DepthComposition.tsx']) {
-    const text = file === ISR01_DELETION_COPY ? withoutIsr01ProposedTables(code(read(file))) : code(read(file));
+    const text = file === ISR01_DELETION_COPY ? withoutIsr01ProposedTables(code(read(file)))
+      : file === ISR01_S3_CORRECTIONS_COPY ? withoutIsr01S3ProvisionalTables(code(read(file))) : code(read(file));
     assert.doesNotMatch(text, arabicLetter, `${file} writes Arabic outside the copy module`);
     // A quoted English sentence (two or more words) is Product copy by shape.
     assert.doesNotMatch(text, /(['"])[A-Z][a-z]+ [a-z]+[^'"]*\1/u, `${file} writes an English sentence outside the copy module`);
@@ -359,7 +383,13 @@ test('§7 — no Voice, Replay, Activity, Settings, Understanding, Global Shell,
   // conversation's deletion confirmation also says that the video copies saved or shared outside ANDEEL are not deleted. That
   // one PROPOSED English sentence (deletion-copy.ts) alone is removed before the scan as well.
   const ISR01_S1D_DELETION = /"Videos you saved to your phone or shared outside ANDEEL can't be deleted by ANDEEL\."|UNDERSTANDING_DELETION_COPY_GATE|\b(?:create)?UnderstandingDeletion(?:Commands|Result|Send|Outcome|Target|Copy)?\b|\bunderstandingDeletionCopy\b|'\.\/understanding-deletion'|import \{ sharedCopy \} from '\.\.\/shared-world\/copy';|\bsharedCopy\(language\)\.actionUnavailable/gu;
-  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '')).join('\n').toLowerCase();
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (contract §2.5, 2026-12-20; a declared re-anchor): the current-world
+  // controller also carries the person's corrections of their topics (one retried command per confirmed act) and reads the
+  // quiet notes of what ANDEEL changed on its own, both behind the server flag; their PROVISIONAL copy reuses the approved
+  // Shared-world failure row by reference (the S1-D reuse above). Only these named Stage 3 identifiers are removed before the
+  // scan, so any other Understanding or Shared code in this layer is still caught.
+  const ISR01_S3_CORRECTIONS = /\bUnderstandingNotesOutcome\b|\bunderstandingNotes\b|\bseeUnderstandingNote\b/gu;
+  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '').replace(ISR01_S3_CORRECTIONS, '')).join('\n').toLowerCase();
   for (const outside of ['replay', 'voice', 'microphone', 'activity', 'settings', 'understanding', 'switcher', 'shared', 'public', 'cancelturn', '/cancel']) {
     assert.equal(layer.includes(outside), false, `W1A-01 does not implement ${outside}`);
   }

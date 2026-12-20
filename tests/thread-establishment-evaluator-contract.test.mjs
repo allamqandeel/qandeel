@@ -874,6 +874,12 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // read function READS the focus-to-Thread bindings and the current unit attribution, to answer an open matter only while
     // it is still no topic. It writes nothing, creates, alters or drops no table, names no Home, places or establishes nothing.
     '0277_intel_semantic_review_01_stage2_semantic_completion_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0282, the person's corrections, 2026-12-20; a declared re-anchor):
+    // 0282 READS the person's own Threads (that a corrected topic is theirs, its current name for a quiet note) and its notes
+    // table references the Thread table by foreign key (a note goes with its topic). It changes topics only through the ONE
+    // act writer (0281), never by a statement of its own; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0282_intel_semantic_review_01_person_corrections_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
