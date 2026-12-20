@@ -125,9 +125,12 @@ async function laneAEntry(emu: PostgrestEmulator, user: string): Promise<Json> {
       // F-2: every topic in force before the run (ids and numbers) and each run's topic-vector step (counts and codes)
       topics: Array.isArray(result?.topics) ? result.topics : [],
       topicVectors: Array.isArray(result?.topicVectors) ? result.topicVectors : [],
+      // amendment 7 (0286): each run's consideration memory (counts and codes)
+      considerations: Array.isArray(result?.considerations) ? result.considerations : [],
       // what became of each signal (ids and codes only; the entry's `decisions`, absent before it existed)
       decisions: (Array.isArray(result?.decisions) ? result.decisions : []).map((d: Json) => ({ signal: String(d.signal),
-        threadIds: (Array.isArray(d.threadIds) ? d.threadIds : []).map(String), outcome: String(d.outcome), code: d.code ?? null })) };
+        threadIds: (Array.isArray(d.threadIds) ? d.threadIds : []).map(String), outcome: String(d.outcome), code: d.code ?? null,
+        ...(d.judgement === undefined ? {} : { judgement: d.judgement ?? null }) })) };
   } finally { await app.close(); void emu; }
 }
 
@@ -208,7 +211,7 @@ async function main(): Promise<void> {
     refused: result.refused ? Object.fromEntries([...new Set(result.refused as string[])].map((code) => [code, (result.refused as string[]).filter((x) => x === code).length])) : null,
     signals: result.signals, proposals: result.proposals, acts: result.acts.length, outcomes,
     bySignal: (result.decisions ?? []).reduce((m: Json, d: Json) => { const k = `${d.signal}:${d.outcome}${d.code ? `:${d.code}` : ''}`; m[k] = (m[k] ?? 0) + 1; return m; }, {}),
-    decisions: result.decisions ?? [], pairs: result.pairs ?? [], topics: result.topics ?? [], topicVectors: result.topicVectors ?? [], byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
+    decisions: result.decisions ?? [], pairs: result.pairs ?? [], topics: result.topics ?? [], topicVectors: result.topicVectors ?? [], considerations: result.considerations ?? [], byRole, usd: rows.reduce((s, r) => s + Number(r.usd ?? 0), 0),
     guardSettledUsd: guard!.spend().settledUsd }, null, 1));
   log(`${adapter}: ${result.acts.length} act(s); ${JSON.stringify(outcomes)}; USD ${spentUsd().toFixed(6)}`);
   await emu.close();

@@ -16,11 +16,12 @@ import { BACKGROUND_PERMIT_GATE } from '../../live-analysis/call-analysis-worker
 import { brainStewardshipBinding } from './stewardship-binding';
 import { loadStewardshipMaxAsks } from './stewardship-provider.config';
 import { StewardshipRepository } from './stewardship.repository';
-import { loadStewardshipStabilityPolicy } from './stewardship-stability';
-import type { StewardshipActOutcome, StewardshipResult, StewardshipSignalDecision, StewardshipSignalKind, StewardshipWorld } from './stewardship.types';
+import { alreadyConsidered, DEFAULT_STEWARDSHIP_STABILITY, loadStewardshipStabilityPolicy, type StewardshipStabilityPolicy } from './stewardship-stability';
+import type { ConsiderationStats, StewardshipActOutcome, StewardshipResult, StewardshipSignalDecision, StewardshipSignalKind, StewardshipWorld } from './stewardship.types';
 import { StewardshipWorker } from './stewardship.worker';
 import {
-  cosine, duplicatePairEvidence, relatedAsDistinct, stewardshipSignals, STEWARDSHIP_SIGNAL_POLICY, type DuplicateCandidateRule,
+  cosine, duplicatePairEvidence, groundingNomination, relatedAsDistinct, stewardshipSignals, STEWARDSHIP_SIGNAL_POLICY, type DuplicateCandidateRule,
+  type GroundingCondition,
 } from './stewardship-signals';
 import { attachTopicVectors, stewardshipTopicVectorDeps, type TopicVectorStats } from './stewardship-topic-vectors';
 
@@ -51,6 +52,8 @@ export interface StewardshipEvaluationResult {
   readonly topics: readonly StewardshipTopicDiagnostic[];
   /** F-2: each run's topic-vector step (counts and codes only), in run order. */
   readonly topicVectors: readonly TopicVectorStats[];
+  /** Amendment 7 (0286): each run's consideration memory (counts and codes only), in run order. */
+  readonly considerations: readonly ConsiderationStats[];
 }
 
 export interface StewardshipPairDiagnostic {
@@ -99,6 +102,12 @@ export interface StewardshipTopicDiagnostic {
   readonly ageMs: number;
   /** The signals of the world that name it (kinds, sorted, distinct). */
   readonly signals: readonly StewardshipSignalKind[];
+  /**
+   * Amendment 7: GROUNDING_REVIEW for this topic in the judged world - `nominated` when it meets every nomination condition
+   * and was not already considered at its head; otherwise `failing` names the first condition it fails (ALREADY_CONSIDERED:
+   * the consideration memory holds its review at the present head).
+   */
+  readonly grounding: { readonly nominated: boolean; readonly failing: GroundingCondition | 'ALREADY_CONSIDERED' | null };
 }
 
 const round = (value: number | null, digits: number): number | null => (value === null ? null : Number(value.toFixed(digits)));
@@ -123,11 +132,12 @@ export function pairDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SI
 }
 
 /** F-2: the per-topic features of every topic of the world. Pure. */
-export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY): StewardshipTopicDiagnostic[] {
+export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY,
+  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): StewardshipTopicDiagnostic[] {
   const now = Date.parse(world.now);
   const inForce = new Set(world.topics.map((topic) => topic.threadId));
   const named = new Map<string, Set<StewardshipSignalKind>>();
-  for (const signal of stewardshipSignals(world, policy)) {
+  for (const signal of stewardshipSignals(world, policy, stability)) {
     for (const threadId of signal.threadIds) named.set(threadId, (named.get(threadId) ?? new Set()).add(signal.kind));
   }
   return [...world.topics].sort((x, y) => x.threadId.localeCompare(y.threadId)).map((topic) => {
@@ -147,6 +157,8 @@ export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_S
         && !supporting.some((item) => item.subjectThreadId === topic.threadId);
     }).length;
     const established = Date.parse(topic.establishedAt);
+    const failing: GroundingCondition | 'ALREADY_CONSIDERED' | null = groundingNomination(world, topic, stability)
+      ?? (alreadyConsidered(world, { kind: 'GROUNDING_REVIEW', threadIds: [topic.threadId], cuIds: [] }) ? 'ALREADY_CONSIDERED' : null);
     return {
       threadId: topic.threadId,
       personUnits: person.length,
@@ -164,6 +176,7 @@ export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_S
       gistPresent: typeof topic.gist === 'string' && topic.gist.length > 0,
       ageMs: Number.isFinite(now) && Number.isFinite(established) ? Math.max(0, now - established) : 0,
       signals: [...(named.get(topic.threadId) ?? [])].sort(),
+      grounding: { nominated: failing === null, failing },
     };
   });
 }
@@ -202,6 +215,7 @@ export async function runStewardshipForEvaluation(request: StewardshipEvaluation
   let signals = 0;
   let proposals = 0;
   const topicVectors: TopicVectorStats[] = [];
+  const considerations: ConsiderationStats[] = [];
   for (const episode of Array.isArray(episodes) ? episodes : []) {
     // The epoch the episode's consolidation would have carried: the person's present one (a moved epoch discards the run).
     const consent = await gate.begin(request.userId);
@@ -214,6 +228,7 @@ export async function runStewardshipForEvaluation(request: StewardshipEvaluation
     refused.push(...result.refused);
     decisions.push(...(result.decisions ?? []));
     if (result.topicVectors !== undefined) topicVectors.push(result.topicVectors);
+    if (result.considerations !== undefined) considerations.push(result.considerations);
     if (result.ran === 'FAILED' || result.ran === 'NOT_ACTIVE' || result.ran === 'HELD' || result.ran === 'DISCARDED') break;
   }
   await worker.stop();
@@ -231,7 +246,7 @@ export async function runStewardshipForEvaluation(request: StewardshipEvaluation
     }
   }
   const pairs = judged === null ? [] : pairDiagnostics(judged);
-  const topics = judged === null ? [] : topicDiagnostics(judged);
+  const topics = judged === null ? [] : topicDiagnostics(judged, STEWARDSHIP_SIGNAL_POLICY, loadStewardshipStabilityPolicy(process.env));
   return { episodes: Array.isArray(episodes) ? episodes.length : 0, runs: runs as StewardshipEvaluationResult['runs'], signals, proposals, acts, refused, decisions,
-    pairs, topics, topicVectors };
+    pairs, topics, topicVectors, considerations };
 }

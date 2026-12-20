@@ -1,7 +1,7 @@
 import { buildStewardshipRequest } from './brain-stewardship.provider';
 import { validateStewardship } from './stewardship-validator';
-import { T, U, topic, unit, world } from './stewardship-world.fixture';
-import type { StewardshipAnswer, StewardshipSignal } from './stewardship.types';
+import { OLD, RECENT, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { KINDS_FOR_SIGNAL, type StewardshipAnswer, type StewardshipSignal } from './stewardship.types';
 
 // Every sentence is synthetic.
 
@@ -130,5 +130,74 @@ describe('NAME_DRIFT: RENAME / REDESCRIBE', () => {
     expect(run(act({ kind: 'RENAME', topic: 'T1', otherTopic: null, name: 'language learning' }))).toMatchObject({ outcome: 'ACT', proposal: { kind: 'RENAME', threadId: T(1), name: 'language learning' } });
     expect(run(act({ kind: 'RENAME', topic: 'T1', otherTopic: null, name: 'German course' }))).toEqual({ outcome: 'REFUSED', code: 'NAME_UNCHANGED' });
     expect(run(act({ kind: 'REDESCRIBE', topic: 'T1', otherTopic: null, statement: 'The person studies German.' }))).toMatchObject({ outcome: 'ACT', proposal: { kind: 'REDESCRIBE' } });
+  });
+});
+
+describe('GROUNDING_REVIEW (amendment 7): RETIRE only on an INCORRECTLY_ESTABLISHED judgement, grounded in the topic\'s own person units', () => {
+  const F = topic(T(60), 'parking', null, [
+    unit(U(60), 'I parked outside, anyway'),
+    unit(U(61), 'shall we talk about where you park?', { speaker: 'ASSISTANT' }),
+  ], { embedding: [1, 0] });
+  const HOME = topic(T(61), 'commute', 'how I get to work', [unit(U(62), 'I drive to work')], { personNamed: true, embedding: [0.8, 0.6] });
+  const GW = world([F, HOME]);
+  const GR: StewardshipSignal = { kind: 'GROUNDING_REVIEW', threadIds: [T(60)], cuIds: [] };
+  const GREQ = buildStewardshipRequest(GW, GR);
+  const retire = (over: Partial<NonNullable<StewardshipAnswer['act']>> = {}, judgement: string | null = 'INCORRECTLY_ESTABLISHED'): StewardshipAnswer => ({
+    judgement,
+    act: { kind: 'RETIRE', topic: 'T1', otherTopic: null, units: [], moves: [{ unit: 'U1', to: 'T2' }, { unit: 'U2', to: 'NONE' }], relation: null, name: null,
+      statement: null, evidence: [{ unit: 'U1', owner: 'STATED' }], ...over },
+  });
+  const check = (answer: StewardshipAnswer, w = GW) => validateStewardship(answer, buildStewardshipRequest(w, GR), GR, w);
+
+  it('the request shows ALL the topic\'s units (person and ANDEEL) and the nearest other topics as move targets', () => {
+    expect(GREQ.topics.map((t) => t.threadId)).toEqual([T(60), T(61)]);
+    expect(GREQ.units.map((u) => [u.cuId, u.speaker])).toEqual([[U(60), 'USER'], [U(61), 'ASSISTANT']]);
+  });
+
+  it('keeps a RETIRE with the judgement, every unit moved and the person\'s own unit as evidence', () => {
+    expect(check(retire())).toEqual({ outcome: 'ACT', proposal: {
+      kind: 'RETIRE', threadId: T(60), moves: [{ cuId: U(60), toThreadId: T(61) }, { cuId: U(61), toThreadId: null }],
+      evidence: [{ cuId: U(60), speaker: 'USER', owner: 'STATED', sessionId: F.units[0].sessionId, committedAt: F.units[0].committedAt }],
+    } });
+  });
+
+  it('refuses it without the INCORRECTLY_ESTABLISHED judgement (every other category, none, or an unknown word)', () => {
+    for (const judgement of ['LEGITIMATE_SPARSE', 'DORMANT', 'MIXED', 'DISTINCT', 'LEGITIMATE', null, 'FALSE']) {
+      expect(check(retire({}, judgement))).toEqual({ outcome: 'REFUSED', code: 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED' });
+    }
+    // A null act with any judgement is NONE (no act); RETIRE is the only kind.
+    expect(check({ judgement: 'LEGITIMATE', act: null })).toEqual({ outcome: 'NONE' });
+    expect(check(retire({ kind: 'DETACH', units: ['U1'] }))).toEqual({ outcome: 'REFUSED', code: 'SIGNAL_KIND_MISMATCH' });
+    expect(check(retire({ kind: 'MERGE', otherTopic: 'T2' }))).toEqual({ outcome: 'REFUSED', code: 'SIGNAL_KIND_MISMATCH' });
+    expect(KINDS_FOR_SIGNAL.GROUNDING_REVIEW).toEqual(['RETIRE']);
+  });
+
+  it('refuses it without grounded refs to the topic\'s own units of the person', () => {
+    // Only ANDEEL's unit cited: the ownership rule already refuses it.
+    expect(check(retire({ evidence: [{ unit: 'U2', owner: 'PROPOSED' }] }))).toEqual({ outcome: 'REFUSED', code: 'RESTS_ON_QANDEEL_ONLY' });
+    // The person's unit of ANOTHER topic (a move target) is no grounding of this one.
+    expect(check(retire({ evidence: [{ unit: 'U9', owner: 'STATED' }] }))).toEqual({ outcome: 'REFUSED', code: 'EVIDENCE_UNKNOWN' });
+    // A topic whose person units were never cited, with ANDEEL's unit read as the model's own inference: still refused.
+    expect(check(retire({ evidence: [{ unit: 'U2', owner: 'INFERRED' }] }))).toMatchObject({ outcome: 'REFUSED' });
+    expect(check(retire({ evidence: [] }))).toEqual({ outcome: 'REFUSED', code: 'WITHOUT_EVIDENCE' });
+  });
+
+  it('refuses it when any nomination condition fails at the moment of the act', () => {
+    const changed: [string, typeof F][] = [
+      ['revised', { ...F, revisedAt: RECENT }],
+      ['named', { ...F, personNamed: true }],
+      ['placed', { ...F, units: [{ ...F.units[0], attributionAuthor: 'PERSON', attributionRevisedAt: OLD }, F.units[1]] }],
+      ['confirmed', { ...F, units: [{ ...F.units[0], evidence: [{ itemId: 'i', itemKind: 'TOPIC_GIST', subjectThreadId: T(60), owner: 'CONFIRMED' }] }, F.units[1]] }],
+      ['returned', { ...F, units: [...F.units, unit(U(63), 'about the parking again', { sessionId: SESSION_B })] }],
+    ];
+    for (const [, now] of changed) {
+      const w = world([now, HOME]);
+      // The request is the one the model was asked on; the world is the one the act would be decided on.
+      expect(validateStewardship(retire(), GREQ, GR, w)).toEqual({ outcome: 'REFUSED', code: 'GROUNDING_NOT_NOMINATED' });
+    }
+  });
+
+  it('keeps MOVES_INCOMPLETE: nothing the person said is left behind', () => {
+    expect(check(retire({ moves: [{ unit: 'U2', to: 'NONE' }] }))).toEqual({ outcome: 'REFUSED', code: 'MOVES_INCOMPLETE' });
   });
 });

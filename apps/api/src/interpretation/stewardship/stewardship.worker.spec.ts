@@ -4,17 +4,18 @@ import type { BackgroundPermitGate } from '../../live-analysis/background-permit
 import type { ConsolidationStore } from '../consolidation/consolidation.repository';
 import type { ConsolidationWork } from '../consolidation/consolidation.types';
 import type { StewardshipBinding } from './stewardship-binding';
-import type { StewardshipStore, StewardshipTrigger } from './stewardship.repository';
+import type { ConsiderationWrite, StewardshipStore, StewardshipTrigger } from './stewardship.repository';
 import { StewardshipWorker, withEpisodeSettledHook, type StewardshipGate } from './stewardship.worker';
-import { EPISODE, RECENT, SESSION_A, T, U, topic, unit, world } from './stewardship-world.fixture';
-import { StewardshipProviderError, type StewardshipAnswer, type StewardshipWorld } from './stewardship.types';
+import { EPISODE, NOW, RECENT, SESSION_A, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { StewardshipProviderError, type StewardshipAnswer, type StewardshipConsideration, type StewardshipWorld } from './stewardship.types';
 
 // Every sentence is synthetic. No provider and no database is reached: every port is a jest function.
 
 const USER = 'dddddddd-dddd-5ddd-8ddd-ddddddddddd1';
 const TRIGGER: StewardshipTrigger = { userId: USER, sessionId: SESSION_A, episodeId: EPISODE, consentEpoch: 4 };
-const A = topic(T(1), 'German course', 'learning German', [unit(U(1), 'the German course is the same as my language class')], { headRevisionId: 'rev-a' });
-const B = topic(T(2), 'German courses', 'learning German', [unit(U(2), 'German class on monday')], { headRevisionId: 'rev-b' });
+// Both named by the person, so neither is up for GROUNDING_REVIEW (amendment 7): these proofs are about the duplicate signal.
+const A = topic(T(1), 'German course', 'learning German', [unit(U(1), 'the German course is the same as my language class')], { headRevisionId: 'rev-a', personNamed: true });
+const B = topic(T(2), 'German courses', 'learning German', [unit(U(2), 'German class on monday')], { headRevisionId: 'rev-b', personNamed: true });
 const WORLD = world([A, B]);
 const MERGE: StewardshipAnswer = {
   act: { kind: 'MERGE', topic: 'T2', otherTopic: 'T1', units: [], moves: [], relation: null, name: null, statement: null, evidence: [{ unit: 'U1', owner: 'STATED' }] },
@@ -41,7 +42,7 @@ function harness(options: { mode?: ActivationMode; worlds?: (StewardshipWorld | 
     recordFailure: jest.fn(async () => null),
   } satisfies StewardshipGate;
   const permits: BackgroundPermitGate = { acquire: jest.fn(async () => (options.permit === false ? null : { waitedMs: 0, release })) };
-  const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v2', reasoningEffort: 'medium' };
+  const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v3', reasoningEffort: 'medium' };
   const createBinding = jest.fn(() => binding);
   const observe = jest.fn();
   const worker = new StewardshipWorker({ store, gate, permits, createBinding, observe, ...(options.maxAsks === undefined ? {} : { maxAsksPerEpisode: options.maxAsks }) });
@@ -90,7 +91,7 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
     const [userId, act] = h.store.recordAct.mock.calls[0] as unknown as [string, Record<string, unknown>];
     expect(userId).toBe(USER);
     expect(act).toMatchObject({ kind: 'MERGE', author: 'STEWARDSHIP', reasonCode: 'STEWARDSHIP_LIKELY_DUPLICATE', threadId: T(2), intoThreadId: T(1),
-      basis: { [T(2)]: 'rev-b', [T(1)]: 'rev-a' }, promptVersion: 'isr-01-stewardship-v2', model: 'gpt-6-luna', reasoningEffort: 'medium',
+      basis: { [T(2)]: 'rev-b', [T(1)]: 'rev-a' }, promptVersion: 'isr-01-stewardship-v3', model: 'gpt-6-luna', reasoningEffort: 'medium',
       evidence: { item: { responsibility: 'STEWARDSHIP', itemClass: 'IDENTITY', references: [{ cuId: U(1), owner: 'STATED' }] }, statement: null } });
     expect(h.store.readWorld).toHaveBeenCalledTimes(2);
     expect(h.release).toHaveBeenCalledTimes(1);
@@ -143,13 +144,13 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
   });
 
   it('bounds the calls per episode', async () => {
-    const C = topic(T(3), 'German lessons', 'learning German', [unit(U(3), 'German lessons')]);
+    const C = topic(T(3), 'German lessons', 'learning German', [unit(U(3), 'German lessons')], { personNamed: true });
     const h = harness({ worlds: [world([A, B, C])], answer: { act: null }, maxAsks: 2 });
     await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ signals: 3, asked: 2 });
   });
 
   it('PO proof B: every act carries the configured episode bound; the writer refusing on it (another process reached it) ends the asks', async () => {
-    const C = topic(T(3), 'German lessons', 'learning German', [unit(U(3), 'German lessons')]);
+    const C = topic(T(3), 'German lessons', 'learning German', [unit(U(3), 'German lessons')], { personNamed: true });
     const h = harness({ worlds: [world([A, B, C])], written: [{ outcome: 'REJECTED', reasonCode: 'STEWARDSHIP_EPISODE_ACT_BOUND' }] });
     await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', signals: 3, asked: 1, refused: ['STEWARDSHIP_EPISODE_ACT_BOUND'] });
     expect(h.store.recordAct).toHaveBeenCalledTimes(1);
@@ -164,7 +165,7 @@ describe('the run: failures', () => {
     await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'FAILED', asked: 1 });
     expect(h.gate.recordFailure).toHaveBeenCalledWith(USER, {
       responsibility: 'STEWARDSHIP', mode: 'ACTIVE', decisionKind: 'STEWARDSHIP_RUN', reasonCode: 'STEWARDSHIP_TIMEOUT', subjectIds: [EPISODE], sessionId: SESSION_A,
-      consentEpoch: 4, promptVersion: 'isr-01-stewardship-v2', model: 'gpt-6-luna', reasoningEffort: 'medium',
+      consentEpoch: 4, promptVersion: 'isr-01-stewardship-v3', model: 'gpt-6-luna', reasoningEffort: 'medium',
     }, expect.any(StewardshipProviderError));
     expect(h.release).toHaveBeenCalled();
   });
@@ -246,5 +247,116 @@ describe('withEpisodeSettledHook (the trigger seam)', () => {
     await wrapped.readHeads(USER, null);
     expect(store.claim).toHaveBeenCalledWith('t');
     expect(store.readHeads).toHaveBeenCalledWith(USER, null);
+  });
+});
+
+describe('the consideration memory (amendment 7, 0286) and GROUNDING_REVIEW', () => {
+  // A remembering store: what is recorded is read back (the database's read also keeps only records at present heads; the
+  // worker matches the heads itself, which these proofs rely on).
+  function memoryHarness(options: { mode?: ActivationMode; worlds: StewardshipWorld[]; answers: StewardshipAnswer[]; written?: { outcome: string; reasonCode: string | null }[];
+    records?: StewardshipConsideration[]; readFails?: boolean }) {
+    const records: StewardshipConsideration[] = [...(options.records ?? [])];
+    const answers = [...options.answers];
+    const written = [...(options.written ?? [])];
+    const steward = jest.fn(async () => answers.shift() ?? { act: null });
+    const store = {
+      readWorld: jest.fn(async () => options.worlds[0]),
+      recordAct: jest.fn(async () => written.shift() ?? { outcome: 'APPLIED', reasonCode: null }),
+      readConsiderations: jest.fn(async () => { if (options.readFails) throw new Error('unreachable'); return records.map((r) => ({ ...r })); }),
+      recordConsideration: jest.fn(async (write: ConsiderationWrite) => {
+        records.push({ signal: write.signal, threadIds: [...write.threadIds], heads: [...write.heads], cuIds: [...write.cuIds], outcome: write.outcome, consideredAt: NOW });
+        return 'RECORDED';
+      }),
+    } satisfies StewardshipStore;
+    const gate = {
+      mode: jest.fn(async () => options.mode ?? 'ACTIVE'),
+      begin: jest.fn(async () => ({ permitted: true, consentState: 'GRANTED_CURRENT' as const, epoch: 4 })),
+      recordFailure: jest.fn(async () => null),
+    } satisfies StewardshipGate;
+    const permits: BackgroundPermitGate = { acquire: jest.fn(async () => ({ waitedMs: 0, release: jest.fn().mockResolvedValue(undefined) })) };
+    const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v3', reasoningEffort: 'medium' };
+    const worker = new StewardshipWorker({ store, gate, permits, createBinding: () => binding });
+    return { worker, store, steward, records };
+  }
+  const DUPS = world([A, B].map((t) => ({ ...t })));
+
+  it('an answered signal is remembered content-free; the next run does not ask it again at the same heads (NOT_ASKABLE)', async () => {
+    const h = memoryHarness({ worlds: [DUPS], answers: [{ act: null }] });
+    const first = await h.worker.run(TRIGGER);
+    expect(first).toMatchObject({ asked: 1, considerations: { known: 0, written: { RECORDED: 1 } } });
+    expect(h.store.recordConsideration).toHaveBeenCalledWith({ userId: USER, epoch: 4, episodeId: EPISODE, signal: 'LIKELY_DUPLICATE',
+      threadIds: [T(1), T(2)], heads: ['rev-a', 'rev-b'], cuIds: [], outcome: 'NONE' });
+    expect(JSON.stringify(h.store.recordConsideration.mock.calls)).not.toContain('German');
+    const second = await h.worker.run({ ...TRIGGER, episodeId: 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeeee2' });
+    expect(second).toMatchObject({ asked: 0, considerations: { known: 1, written: {} } });
+    expect(second.decisions).toEqual([{ signal: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], outcome: 'NOT_ASKABLE', code: 'STEWARDSHIP_ALREADY_CONSIDERED' }]);
+    expect(h.steward).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new head of one of its topics re-opens it', async () => {
+    const h = memoryHarness({ worlds: [world([A, { ...B, headRevisionId: 'rev-b2' }])], answers: [{ act: null }],
+      records: [{ signal: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], heads: ['rev-a', 'rev-b'], cuIds: [], outcome: 'NONE', consideredAt: NOW }] });
+    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ asked: 1 });
+    expect(h.store.recordConsideration).toHaveBeenLastCalledWith(expect.objectContaining({ heads: ['rev-a', 'rev-b2'], outcome: 'NONE' }));
+  });
+
+  it('refusals are remembered by code; an APPLIED act is not; a SHADOW verdict only while the person stays in SHADOW', async () => {
+    const refused = memoryHarness({ worlds: [DUPS], answers: [{ act: { ...MERGE.act!, evidence: [{ unit: 'U1', owner: 'REPORTED' }] } }] });
+    await refused.worker.run(TRIGGER);
+    expect(refused.records.map((r) => r.outcome)).toEqual(['MERGE_WITHOUT_IDENTITY']);
+    const writerRefused = memoryHarness({ worlds: [DUPS], answers: [MERGE], written: [{ outcome: 'REJECTED', reasonCode: 'ACT_OVERRULES_PERSON' }] });
+    await writerRefused.worker.run(TRIGGER);
+    expect(writerRefused.records.map((r) => r.outcome)).toEqual(['ACT_OVERRULES_PERSON']);
+    const stale = memoryHarness({ worlds: [DUPS], answers: [MERGE], written: [{ outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' }] });
+    await stale.worker.run(TRIGGER);
+    expect(stale.records).toEqual([]);
+    const applied = memoryHarness({ worlds: [DUPS], answers: [MERGE] });
+    await applied.worker.run(TRIGGER);
+    expect(applied.records).toEqual([]);
+    const shadow = memoryHarness({ mode: 'SHADOW', worlds: [DUPS], answers: [MERGE], written: [{ outcome: 'SHADOW_ONLY', reasonCode: null }] });
+    await shadow.worker.run(TRIGGER);
+    expect(shadow.records.map((r) => r.outcome)).toEqual(['SHADOW_ONLY']);
+    await expect(shadow.worker.run({ ...TRIGGER, episodeId: 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeeee2' })).resolves.toMatchObject({ asked: 0 });
+    // The same remembered SHADOW verdict, once the person is ACTIVE: asked again (the act may now be applied).
+    const nowActive = memoryHarness({ worlds: [DUPS], answers: [{ act: null }], records: shadow.records });
+    await expect(nowActive.worker.run(TRIGGER)).resolves.toMatchObject({ asked: 1, considerations: { known: 0 } });
+  });
+
+  it('an unreadable memory is no memory (the run asks as before); a failed write never stops the run', async () => {
+    const h = memoryHarness({ worlds: [DUPS], answers: [{ act: null }], readFails: true });
+    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', asked: 1, considerations: { known: null } });
+    h.store.recordConsideration.mockRejectedValueOnce(new Error('down'));
+    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', considerations: { written: { UNAVAILABLE: 1 } } });
+  });
+
+  it('GROUNDING_REVIEW: asked after every other signal, its judgement decided, remembered, not asked again at the same head', async () => {
+    const G = topic(T(5), 'parking', null, [unit(U(5), 'I parked outside, anyway'), unit(U(6), 'where do you park?', { speaker: 'ASSISTANT' })], { headRevisionId: 'rev-g' });
+    const W = world([A, B, G]);
+    const h = memoryHarness({ worlds: [W], answers: [{ act: null }, { judgement: 'LEGITIMATE_SPARSE', act: null }] });
+    const first = await h.worker.run(TRIGGER);
+    expect(first.decisions).toEqual([
+      { signal: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], outcome: 'NONE', code: null },
+      { signal: 'GROUNDING_REVIEW', threadIds: [T(5)], outcome: 'NONE', code: null, judgement: 'LEGITIMATE_SPARSE' },
+    ]);
+    const second = await h.worker.run(TRIGGER);
+    expect(second.asked).toBe(0);
+    expect(second.decisions?.map((d) => d.code)).toEqual(['STEWARDSHIP_ALREADY_CONSIDERED', 'STEWARDSHIP_ALREADY_CONSIDERED']);
+    // A topic with nothing of the person's in it is not asked about (no act could be grounded): NO_UNITS.
+    const silent = topic(T(6), 'raised', null, [unit(U(7), 'shall we plan the trip?', { speaker: 'ASSISTANT' })]);
+    const none = memoryHarness({ worlds: [world([silent])], answers: [] });
+    const run = await none.worker.run(TRIGGER);
+    expect(run.decisions).toEqual([{ signal: 'GROUNDING_REVIEW', threadIds: [T(6)], outcome: 'NO_UNITS', code: null }]);
+    expect(none.steward).not.toHaveBeenCalled();
+  });
+
+  it('GROUNDING_REVIEW never displaces another signal under the ask bound', async () => {
+    const G = topic(T(5), 'parking', null, [unit(U(5), 'I parked outside, anyway')], { headRevisionId: 'rev-g' });
+    const h = memoryHarness({ worlds: [world([A, B, G])], answers: [{ act: null }] });
+    const worker = new StewardshipWorker({ store: h.store, gate: { mode: async () => 'ACTIVE', begin: async () => ({ permitted: true, consentState: 'GRANTED_CURRENT' as const, epoch: 4 }),
+      recordFailure: async () => null }, permits: { acquire: async () => ({ waitedMs: 0, release: async () => undefined }) },
+      createBinding: () => ({ provider: { steward: h.steward }, providerName: 'OPENAI', providerModel: 'm', promptVersion: 'isr-01-stewardship-v3', reasoningEffort: 'medium' }),
+      maxAsksPerEpisode: 1 });
+    const run = await worker.run(TRIGGER);
+    expect(run.decisions?.map((d) => [d.signal, d.outcome])).toEqual([['LIKELY_DUPLICATE', 'NONE'], ['GROUNDING_REVIEW', 'NOT_ASKED_LIMIT']]);
   });
 });

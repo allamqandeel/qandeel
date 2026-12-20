@@ -8,15 +8,25 @@
 // item on the person's own words: the person's units only, at least one STATED / IMPLIED / CONFIRMED and clearly heard
 // (amendment C: similarity alone never merges). A DETACH rests on the person's units only (0272's 9.3 rule).
 //
+// GROUNDING_REVIEW (amendment 7, F-3): its only act is a RETIRE, and that only with the categorical judgement
+// INCORRECTLY_ESTABLISHED, grounded in the topic's OWN units of the person, on a topic that still meets every nomination
+// condition now (stable, not person-named, no person-placed unit, no person-CONFIRMED evidence, no later return). Sparseness,
+// inactivity or similarity alone never retire a topic: the judgement and its grounding are both required. MOVES_INCOMPLETE
+// (nothing the person said is left behind) applies as to every RETIRE.
+//
 // Pure: no I/O. Every identity in the result is one the request (or the world it was built from) carried.
 
 import { FOCUS_TOPIC_RELATIONS, type FocusTopicRelationKind } from '../../conversational-focus/conversational-focus.types';
 import { checkSensitiveInference } from '../../cognition/sensitive-inference';
 import { ownershipOf, statementOf } from '../interpretation-validator';
 import { EVIDENCE_OWNERS, MAX_INTERPRETATION_GIST_CHARS, MAX_INTERPRETATION_NAME_CHARS, type EvidenceOwner } from '../interpretation.types';
+import { groundingNomination } from './stewardship-signals';
+import { DEFAULT_STEWARDSHIP_STABILITY, type StewardshipStabilityPolicy } from './stewardship-stability';
 import {
+  GROUNDING_JUDGEMENTS,
   KINDS_FOR_SIGNAL,
   STEWARDSHIP_PROPOSABLE_KINDS,
+  type GroundingJudgement,
   type StewardshipAnswer,
   type StewardshipEvidenceRef,
   type StewardshipProposableKind,
@@ -33,7 +43,7 @@ export const STEWARDSHIP_REFUSAL_CODES = Object.freeze([
   'UNITS_EMPTY', 'MOVES_INCOMPLETE', 'MOVE_TARGET_UNKNOWN', 'RELATION_UNKNOWN', 'RELATION_UNCHANGED', 'NAME_UNUSABLE', 'NAME_UNCHANGED',
   'NAME_SENSITIVE_NOT_STATED', 'STATEMENT_UNUSABLE', 'STATEMENT_UNCHANGED', 'STATEMENT_SENSITIVE_NOT_STATED', 'SPLIT_WHOLE', 'SPLIT_WITHOUT_PERSON_UNIT',
   'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'EVIDENCE_NOT_OF_TOPIC', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING',
-  'MERGE_WITHOUT_IDENTITY',
+  'MERGE_WITHOUT_IDENTITY', 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED', 'GROUNDING_NOT_NOMINATED', 'GROUNDING_WITHOUT_PERSON_UNIT',
 ] as const);
 export type StewardshipRefusalCode = (typeof STEWARDSHIP_REFUSAL_CODES)[number];
 
@@ -51,23 +61,38 @@ class Refused extends Error {
   constructor(readonly code: StewardshipRefusalCode) { super(code); }
 }
 
-export function validateStewardship(answer: StewardshipAnswer, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld): ValidatedStewardship {
+/** Amendment 7: the answer's GROUNDING_REVIEW judgement when it is one of the categories; null otherwise (untrusted input). */
+export function groundingJudgementOf(answer: unknown): GroundingJudgement | null {
+  const judgement = isRecord(answer) ? answer.judgement : undefined;
+  return (GROUNDING_JUDGEMENTS as readonly unknown[]).includes(judgement) ? (judgement as GroundingJudgement) : null;
+}
+
+export function validateStewardship(answer: StewardshipAnswer, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld,
+  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): ValidatedStewardship {
   if (!isRecord(answer) || !('act' in answer)) return { outcome: 'REJECTED', reason: 'INVALID_PROVIDER_PAYLOAD' };
   const act: unknown = answer.act;
   if (act === null) return { outcome: 'NONE' };
   if (!isRecord(act)) return { outcome: 'REJECTED', reason: 'INVALID_PROVIDER_PAYLOAD' };
   try {
-    return { outcome: 'ACT', proposal: validateAct(act, request, signal, world) };
+    return { outcome: 'ACT', proposal: validateAct(act, request, signal, world, groundingJudgementOf(answer), stability) };
   } catch (error) {
     if (error instanceof Refused) return { outcome: 'REFUSED', code: error.code };
     throw error;
   }
 }
 
-function validateAct(act: Record<string, unknown>, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld): StewardshipProposal {
+function validateAct(act: Record<string, unknown>, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld,
+  judgement: GroundingJudgement | null, stability: StewardshipStabilityPolicy): StewardshipProposal {
   if (!(STEWARDSHIP_PROPOSABLE_KINDS as readonly unknown[]).includes(act.kind)) throw new Refused('KIND_UNKNOWN');
   const kind = act.kind as StewardshipProposableKind;
   if (!KINDS_FOR_SIGNAL[signal.kind].includes(kind)) throw new Refused('SIGNAL_KIND_MISMATCH');
+  const grounding = signal.kind === 'GROUNDING_REVIEW';
+  if (grounding) {
+    // Amendment 7: only an INCORRECTLY_ESTABLISHED judgement may carry an act, on a topic that is still nominated NOW.
+    if (judgement !== 'INCORRECTLY_ESTABLISHED') throw new Refused('GROUNDING_NOT_INCORRECTLY_ESTABLISHED');
+    const reviewed = world.topics.find((topic) => topic.threadId === signal.threadIds[0]);
+    if (reviewed === undefined || groundingNomination(world, reviewed, stability) !== null) throw new Refused('GROUNDING_NOT_NOMINATED');
+  }
 
   const topicByRef = new Map(request.topics.map((topic) => [topic.ref, topic]));
   const unitByRef = new Map(request.units.map((unit) => [unit.ref, unit]));
@@ -161,7 +186,10 @@ function validateAct(act: Record<string, unknown>, request: StewardshipRequest, 
       });
       // Nothing the person said is left behind in a retired topic (amendment D): every unit of it is moved.
       if ((worldTopic(topic.threadId)?.units ?? []).some((unit) => !seen.has(unit.cuId))) throw new Refused('MOVES_INCOMPLETE');
-      return { kind, threadId: topic.threadId, moves: resolved, evidence: refsOf(evidenceOf([topic], false)) };
+      const evidence = evidenceOf([topic], false);
+      // Amendment 7: the judgement is grounded in the topic's OWN units of the person (never decided on its shape alone).
+      if (grounding && !evidence.some((item) => item.unit.speaker === 'USER' && item.unit.topicRef === topic.ref)) throw new Refused('GROUNDING_WITHOUT_PERSON_UNIT');
+      return { kind, threadId: topic.threadId, moves: resolved, evidence: refsOf(evidence) };
     }
     case 'SPLIT': {
       const source = topicOf(act.topic, true);
