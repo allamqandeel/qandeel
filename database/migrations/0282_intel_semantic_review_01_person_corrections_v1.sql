@@ -20,8 +20,11 @@
 --                                                THAT CALL INTO 0281; this migration does not edit 0281. Seen is set once.
 --   cognition_private.pending_corrections        a correction understood from conversation and held until the person
 --                                                confirms it: the act as proposed (validated content-free: kinds and ids
---                                                only - see GAP-B1 for the SPLIT name), the Session, the unit that proposed
---                                                it, when it was asked, and its one terminal state.
+--                                                only), the Session, the unit that proposed it, when it was asked, and its
+--                                                one terminal state. ONE bounded content column (Stage 3 amendment 4,
+--                                                GAP-B1 natural separation): a SPLIT's `proposed_name` (<= 60 characters)
+--                                                and its `name_source` (PERSON | ANDEEL), held only while it is open and set
+--                                                to NULL in the very statement that closes it, whatever the outcome.
 --
 -- THE MODE (§2.2, D-S3-5). Every function here reads the person's STEWARDSHIP mode (public.server_activation_mode_v1;
 -- PERSON acts are STEWARDSHIP's): LEGACY - NOT_ACTIVE, nothing read or written; SHADOW - a proposal is judged and nothing is
@@ -85,7 +88,9 @@ CREATE INDEX cognition_understanding_notes_related_idx ON cognition_private.unde
 -- 2. THE PENDING CORRECTION
 -- ---------------------------------------------------------------------------------------------------------------------
 -- The act as proposed, content-free: kinds and ids only. A pending act names units only (natural correction speaks of the
--- person's units); its basis, actId, author and anchor are added at confirmation, never stored.
+-- person's units); its basis, actId, author and anchor are added at confirmation, never stored. Stage 3 amendment 4
+-- (GAP-B1): a SPLIT whose units are not yet clear is held without `subjects` (the answer's completion supplies them, or it
+-- is declined - nothing is guessed); the new topic's name never rides in the act (it is the bounded `proposed_name`).
 CREATE FUNCTION cognition_private.pending_act_shape_v1(p_act jsonb) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   WITH uuid_re AS (SELECT '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text AS re)
@@ -105,7 +110,7 @@ LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
                         AND p_act ->> 'threadId' <> p_act ->> 'intoThreadId'
       WHEN 'RETIRE' THEN (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_act) k) = ARRAY['kind', 'threadId']
       WHEN 'REINSTATE' THEN (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_act) k) = ARRAY['kind', 'threadId']
-      WHEN 'SPLIT' THEN (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_act) k) = ARRAY['fromThreadId', 'kind', 'subjects']
+      WHEN 'SPLIT' THEN (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_act) k) IN (ARRAY['fromThreadId', 'kind', 'subjects'], ARRAY['fromThreadId', 'kind'])
       WHEN 'MOVE' THEN (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_act) k) = ARRAY['kind', 'subjects', 'toThreadId']
       WHEN 'DETACH' THEN (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_act) k) = ARRAY['kind', 'subjects']
       ELSE false END), false)
@@ -130,6 +135,10 @@ CREATE TABLE cognition_private.pending_corrections (
     resolved_cu_id uuid,
     resolved_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- Stage 3 amendment 4 (GAP-B1): the one bounded content column - a SPLIT's proposed name for the new topic, and who
+    -- gave it (PERSON: the person's own explicit name; ANDEEL: proposed from the person's own words). Open rows only.
+    proposed_name text,
+    name_source text,
     CONSTRAINT cognition_pending_corrections_pk PRIMARY KEY (id),
     CONSTRAINT cognition_pending_corrections_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
     CONSTRAINT cognition_pending_corrections_session_fk FOREIGN KEY (session_id, user_id)
@@ -147,7 +156,14 @@ CREATE TABLE cognition_private.pending_corrections (
         AND (state = 'PENDING') = (resolved_at IS NULL)
         AND (outcome_code IS NULL OR outcome_code ~ '^[A-Z][A-Z0-9_]{2,63}$')
         AND (state <> 'CONFIRMED' OR resolved_cu_id IS NOT NULL)),
-    CONSTRAINT cognition_pending_corrections_asked_check CHECK ((asked_turn_id IS NULL) = (asked_at IS NULL))
+    CONSTRAINT cognition_pending_corrections_asked_check CHECK ((asked_turn_id IS NULL) = (asked_at IS NULL)),
+    -- Stage 3 amendment 4: SPLIT only, 1..60 characters of one line, with its source; NULL whenever the row is closed.
+    CONSTRAINT cognition_pending_corrections_name_check CHECK (
+        (proposed_name IS NULL) = (name_source IS NULL)
+        AND (proposed_name IS NULL OR (act_kind = 'SPLIT' AND char_length(proposed_name) BETWEEN 1 AND 60
+             AND proposed_name = btrim(proposed_name) AND proposed_name !~ '[[:cntrl:]]'))
+        AND (name_source IS NULL OR name_source IN ('PERSON', 'ANDEEL'))
+        AND (state = 'PENDING' OR proposed_name IS NULL))
 );
 CREATE UNIQUE INDEX cognition_pending_corrections_open_key ON cognition_private.pending_corrections (session_id) WHERE state = 'PENDING';
 CREATE INDEX cognition_pending_corrections_user_idx ON cognition_private.pending_corrections (user_id, created_at);
@@ -194,7 +210,9 @@ BEGIN
             NEW.subject_cu_ids, NEW.created_at)
            IS NOT DISTINCT FROM (OLD.id, OLD.user_id, OLD.session_id, OLD.source_cu_id, OLD.correction_kind, OLD.certainty, OLD.act, OLD.act_kind,
             OLD.thread_ids, OLD.subject_cu_ids, OLD.created_at)
-       AND (OLD.asked_at IS NULL OR (NEW.asked_turn_id, NEW.asked_at) IS NOT DISTINCT FROM (OLD.asked_turn_id, OLD.asked_at)) THEN
+       AND (OLD.asked_at IS NULL OR (NEW.asked_turn_id, NEW.asked_at) IS NOT DISTINCT FROM (OLD.asked_turn_id, OLD.asked_at))
+       -- Stage 3 amendment 4: the proposed name is never edited while open; closing nulls it (the name check).
+       AND (NEW.state <> 'PENDING' OR (NEW.proposed_name, NEW.name_source) IS NOT DISTINCT FROM (OLD.proposed_name, OLD.name_source)) THEN
       -- An open correction is asked once and resolved once.
       RETURN NEW;
     END IF;
@@ -221,13 +239,15 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT make_interval(secs => coalesce((SELECT p.silence_ms FROM cognition_private.episode_policy p LIMIT 1), 300000) / 1000.0)
 $$;
 
--- Resolve one open correction (state, code, unit); the only UPDATE path besides the ask.
+-- Resolve one open correction (state, code, unit); the only UPDATE path besides the ask. Stage 3 amendment 4: the proposed
+-- name and its source go to NULL in this same statement, whatever the outcome (confirmed, declined, expired, refused).
 CREATE FUNCTION cognition_private.close_pending_correction_v1(p_id uuid, p_state text, p_code text, p_cu_id uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   PERFORM pg_catalog.set_config('cognition.person_correction_definer', pg_catalog.txid_current()::text, true);
   UPDATE cognition_private.pending_corrections p
-     SET state = p_state, outcome_code = p_code, resolved_cu_id = p_cu_id, resolved_at = clock_timestamp()
+     SET state = p_state, outcome_code = p_code, resolved_cu_id = p_cu_id, resolved_at = clock_timestamp(),
+         proposed_name = NULL, name_source = NULL
    WHERE p.id = p_id AND p.state = 'PENDING';
   PERFORM pg_catalog.set_config('cognition.person_correction_definer', '', true);
 END$$;
@@ -388,11 +408,12 @@ END$$;
 -- 8. THE PENDING CORRECTION'S LIFE (service_role)
 -- ---------------------------------------------------------------------------------------------------------------------
 -- p_proposal: {"pendingId", "sessionId", "sourceCuId" (the person's unit that proposed it), "correctionKind", "certainty",
--- "act" (content-free, cognition_private.pending_act_shape_v1)}. Outcomes: PROPOSED | ALREADY_RECORDED | NOT_ACTIVE |
--- SHADOW_ONLY | NOT_FOUND (an id that is not the person's) | NOT_PERMITTED (knowledge not usable, the conversation barred) |
--- REFUSED (reason_code: PENDING_ACT_MALFORMED | PENDING_TOPIC_NOT_IN_FORCE | PENDING_SOURCE_NOT_THE_PERSONS_UNIT) |
--- REQUEST_CONFLICT (the id is another proposal's). A newer proposal supersedes the conversation's open one (EXPIRED,
--- SUPERSEDED).
+-- "act" (content-free, cognition_private.pending_act_shape_v1), and - a SPLIT only, Stage 3 amendment 4 - optional
+-- "proposedName" (1..60 characters, one line) with its "nameSource" (PERSON | ANDEEL), both or neither}. Outcomes:
+-- PROPOSED | ALREADY_RECORDED | NOT_ACTIVE | SHADOW_ONLY | NOT_FOUND (an id that is not the person's) | NOT_PERMITTED
+-- (knowledge not usable, the conversation barred) | REFUSED (reason_code: PENDING_ACT_MALFORMED | PENDING_NAME_MALFORMED |
+-- PENDING_TOPIC_NOT_IN_FORCE | PENDING_SOURCE_NOT_THE_PERSONS_UNIT) | REQUEST_CONFLICT (the id is another proposal's). A
+-- newer proposal supersedes the conversation's open one (EXPIRED, SUPERSEDED).
 CREATE FUNCTION public.server_propose_pending_correction_v1(p_user_id uuid, p_proposal jsonb)
 RETURNS TABLE (outcome text, reason_code text, pending_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' SET lock_timeout = '2s' AS $$
@@ -406,9 +427,12 @@ DECLARE
   v_units uuid[];
   v_existing cognition_private.pending_corrections;
   v_open uuid;
+  v_name text;
+  v_name_source text;
 BEGIN
   IF p_user_id IS NULL OR p_proposal IS NULL OR jsonb_typeof(p_proposal) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_proposal) k WHERE k NOT IN ('pendingId', 'sessionId', 'sourceCuId', 'correctionKind', 'certainty', 'act')) THEN
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_proposal) k WHERE k NOT IN ('pendingId', 'sessionId', 'sourceCuId', 'correctionKind', 'certainty', 'act',
+                                                                              'proposedName', 'nameSource')) THEN
     RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
   BEGIN
@@ -434,6 +458,15 @@ BEGIN
   END IF;
   IF NOT cognition_private.pending_act_shape_v1(v_act) THEN
     RETURN QUERY SELECT 'REFUSED'::text, 'PENDING_ACT_MALFORMED'::text, NULL::uuid; RETURN;
+  END IF;
+  -- Stage 3 amendment 4: a SPLIT's proposed name, bounded (the table's check is the last word), with its source.
+  IF p_proposal ? 'proposedName' OR p_proposal ? 'nameSource' THEN
+    v_name := CASE WHEN jsonb_typeof(p_proposal -> 'proposedName') = 'string' THEN btrim(regexp_replace(p_proposal ->> 'proposedName', '\s+', ' ', 'g')) END;
+    v_name_source := CASE WHEN jsonb_typeof(p_proposal -> 'nameSource') = 'string' THEN p_proposal ->> 'nameSource' END;
+    IF v_act ->> 'kind' <> 'SPLIT' OR v_name IS NULL OR char_length(v_name) NOT BETWEEN 1 AND 60 OR v_name ~ '[[:cntrl:]]'
+       OR v_name_source IS NULL OR v_name_source NOT IN ('PERSON', 'ANDEEL') THEN
+      RETURN QUERY SELECT 'REFUSED'::text, 'PENDING_NAME_MALFORMED'::text, NULL::uuid; RETURN;
+    END IF;
   END IF;
   -- 0236's lock order: the person's lock (shared) first, then the rows; a conversation deletion holds it exclusive.
   PERFORM cognition_private.lock_person_v1(p_user_id, false);
@@ -466,15 +499,18 @@ BEGIN
   -- One open question per conversation: a newer correction supersedes the open one.
   SELECT p.id INTO v_open FROM cognition_private.pending_corrections p WHERE p.session_id = v_session AND p.state = 'PENDING' FOR UPDATE;
   IF FOUND THEN PERFORM cognition_private.close_pending_correction_v1(v_open, 'EXPIRED', 'SUPERSEDED', NULL); END IF;
-  INSERT INTO cognition_private.pending_corrections (id, user_id, session_id, source_cu_id, correction_kind, certainty, act, act_kind, thread_ids, subject_cu_ids)
-  VALUES (v_id, p_user_id, v_session, v_source, p_proposal ->> 'correctionKind', p_proposal ->> 'certainty', v_act, v_act ->> 'kind', v_threads, v_units);
+  INSERT INTO cognition_private.pending_corrections (id, user_id, session_id, source_cu_id, correction_kind, certainty, act, act_kind, thread_ids,
+      subject_cu_ids, proposed_name, name_source)
+  VALUES (v_id, p_user_id, v_session, v_source, p_proposal ->> 'correctionKind', p_proposal ->> 'certainty', v_act, v_act ->> 'kind', v_threads, v_units,
+      v_name, v_name_source);
   RETURN QUERY SELECT 'PROPOSED'::text, NULL::text, v_id;
 END$$;
 
--- The conversation's open correction (at most one), content-free; elapsed ones are expired first. LEGACY / not usable: none.
+-- The conversation's open correction (at most one), content-free but for a SPLIT's proposed name and its source (Stage 3
+-- amendment 4: the reply names both matters in its question); elapsed ones are expired first. LEGACY / not usable: none.
 CREATE FUNCTION public.server_read_pending_correction_v1(p_user_id uuid, p_session_id uuid)
 RETURNS TABLE (pending_id uuid, correction_kind text, certainty text, act_kind text, act jsonb, thread_ids uuid[], subject_cu_ids uuid[],
-    source_cu_id uuid, asked boolean, created_at timestamptz)
+    source_cu_id uuid, asked boolean, created_at timestamptz, proposed_name text, name_source text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF p_user_id IS NULL OR p_session_id IS NULL THEN RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023'; END IF;
@@ -484,7 +520,8 @@ BEGIN
   END IF;
   PERFORM cognition_private.expire_elapsed_corrections_v1(p_user_id, p_session_id);
   RETURN QUERY
-    SELECT p.id, p.correction_kind, p.certainty, p.act_kind, p.act, p.thread_ids, p.subject_cu_ids, p.source_cu_id, p.asked_at IS NOT NULL, p.created_at
+    SELECT p.id, p.correction_kind, p.certainty, p.act_kind, p.act, p.thread_ids, p.subject_cu_ids, p.source_cu_id, p.asked_at IS NOT NULL, p.created_at,
+           p.proposed_name, p.name_source
       FROM cognition_private.pending_corrections p
      WHERE p.user_id = p_user_id AND p.session_id = p_session_id AND p.state = 'PENDING'
        AND NOT EXISTS (SELECT 1 FROM unnest(p.thread_ids) t WHERE cognition_private.subject_barred_v1(p_user_id, 'THREAD', t));
@@ -519,12 +556,18 @@ END$$;
 -- THE PERSON'S ANSWER (§2.6 item 4): p_resolution CONFIRM | DECLINE | IGNORE, p_resolving_cu_id the person's unit of a turn
 -- LATER than the one whose reply asked (an earlier unit is no answer: NOT_ASKED, nothing changes). A unit after the episode's
 -- silence finds it EXPIRED. CONFIRM calls the act writer (0281) with author PERSON, anchored in the Session at that unit,
--- the basis read now; p_completion may add only `name` to a SPLIT (GAP-B1). The act id is the pending id, so a
--- repeat answers as the act writer recorded it.
+-- the basis read now. The act id is the pending id, so a repeat answers as the act writer recorded it.
+-- A SPLIT (Stage 3 amendment 4, natural separation - naming the new topic is ANDEEL's job; the person is never asked for a
+-- name only so that a split can be confirmed). p_completion may carry `name` (the person's own name, given in the answer)
+-- and `subjects` (the person's units that form the other matter, as the answer made them clear); nothing else:
+--   - the units: the completion's, else the held ones; none at all -> DECLINED, PENDING_SPLIT_UNCLEAR (nothing guessed);
+--   - the name: the completion's (nameSource PERSON: it replaces ANDEEL's), else the held proposed name with its source,
+--     else none - the topic is established unnamed (nameSource ANDEEL, no NAME revision; stewardship names it later from
+--     the person's own words, and the person's own later name always outranks it).
 -- Outcomes: CONFIRMED (act APPLIED) | REFUSED (reason_code = the writer's) | NOT_NOW (a fence refused it, e.g. a SPLIT while
 -- INTERPRETATION is HELD: DISCARD_LEGACY_WRITER_STOPPED - never a silent success; the question is closed EXPIRED with that
--- code) | DECLINED | EXPIRED | NOT_ASKED | NOT_FOUND | ALREADY_RESOLVED | NOT_ACTIVE | UNAVAILABLE (the act writer is not
--- installed: nothing changes).
+-- code) | DECLINED | EXPIRED | NOT_ASKED | NOT_FOUND (also: a completion unit that is not the person's) | ALREADY_RESOLVED |
+-- NOT_ACTIVE | UNAVAILABLE (the act writer is not installed: nothing changes).
 CREATE FUNCTION public.server_resolve_pending_correction_v1(p_user_id uuid, p_pending_id uuid, p_resolution text, p_resolving_cu_id uuid,
     p_completion jsonb)
 RETURNS TABLE (outcome text, state text, reason_code text)
@@ -538,11 +581,19 @@ DECLARE
   v_basis jsonb;
   v_outcome text;
   v_reason text;
+  v_subjects jsonb;
+  v_name text;
+  v_name_source text;
 BEGIN
   IF p_user_id IS NULL OR p_pending_id IS NULL OR p_resolution NOT IN ('CONFIRM', 'DECLINE', 'IGNORE')
      OR (p_resolution <> 'IGNORE' AND p_resolving_cu_id IS NULL)
      OR (p_completion IS NOT NULL AND (jsonb_typeof(p_completion) <> 'object'
-         OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_completion) k WHERE k <> 'name'))) THEN
+         OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_completion) k WHERE k NOT IN ('name', 'subjects'))
+         -- Stage 3 amendment 4: a name of one line, 1..60 characters; units as the pending act names them.
+         OR (p_completion ? 'name' AND (jsonb_typeof(p_completion -> 'name') <> 'string'
+             OR char_length(btrim(regexp_replace(p_completion ->> 'name', '\s+', ' ', 'g'))) NOT BETWEEN 1 AND 60 OR (p_completion ->> 'name') ~ '[[:cntrl:]]'))
+         OR (p_completion ? 'subjects' AND NOT cognition_private.pending_act_shape_v1(
+             jsonb_build_object('kind', 'SPLIT', 'fromThreadId', '00000000-0000-0000-0000-000000000000', 'subjects', p_completion -> 'subjects'))))) THEN
     RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
   IF cognition_private.stewardship_mode_v1(p_user_id) = 'LEGACY' THEN
@@ -584,16 +635,36 @@ BEGIN
     RETURN QUERY SELECT 'EXPIRED'::text, 'EXPIRED'::text, 'PERSON_MOVED_ON'::text; RETURN;
   END IF;
   -- CONFIRM: the person's act, through the one act writer.
-  -- GAP-B1: a SPLIT needs its new topic's name, which a content-free pending correction cannot keep; without one the
-  -- confirmation cannot become the act (refused, said so - never a silent success).
-  IF v_row.act_kind = 'SPLIT' AND coalesce(btrim(p_completion ->> 'name'), '') = '' THEN
-    PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'REFUSED', 'PENDING_SPLIT_NAME_REQUIRED', p_resolving_cu_id);
-    RETURN QUERY SELECT 'REFUSED'::text, 'REFUSED'::text, 'PENDING_SPLIT_NAME_REQUIRED'::text; RETURN;
-  END IF;
   SELECT coalesce(jsonb_object_agg(t::text, cognition_private.revision_head_v1(t)), '{}'::jsonb) INTO v_basis FROM unnest(v_row.thread_ids) t;
   v_act := v_row.act || jsonb_build_object('actId', v_row.id, 'author', 'PERSON', 'reasonCode', 'PERSON_CONFIRMED_CORRECTION',
-             'basis', v_basis, 'sessionId', v_row.session_id, 'sourceCuId', p_resolving_cu_id)
-           || CASE WHEN v_row.act_kind = 'SPLIT' THEN coalesce(p_completion, '{}'::jsonb) ELSE '{}'::jsonb END;
+             'basis', v_basis, 'sessionId', v_row.session_id, 'sourceCuId', p_resolving_cu_id);
+  IF v_row.act_kind = 'SPLIT' THEN
+    -- Stage 3 amendment 4 (natural separation). The units: the answer's, else the held ones; still none -> declined.
+    v_subjects := coalesce(p_completion -> 'subjects', v_row.act -> 'subjects');
+    IF v_subjects IS NULL THEN
+      PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'DECLINED', 'PENDING_SPLIT_UNCLEAR', p_resolving_cu_id);
+      RETURN QUERY SELECT 'DECLINED'::text, 'DECLINED'::text, 'PENDING_SPLIT_UNCLEAR'::text; RETURN;
+    END IF;
+    -- Default-deny: a unit the answer names is the person's own and not barred (one answer: NOT_FOUND, nothing changes).
+    IF p_completion ? 'subjects' AND EXISTS (SELECT 1 FROM jsonb_array_elements(v_subjects) s
+         WHERE NOT EXISTS (SELECT 1 FROM public.conversation_units u WHERE u.id = (s ->> 'cuId')::uuid AND u.user_id = p_user_id)
+            OR cognition_private.subject_barred_v1(p_user_id, 'UNIT', (s ->> 'cuId')::uuid)) THEN
+      RETURN QUERY SELECT 'NOT_FOUND'::text, NULL::text, NULL::text; RETURN;
+    END IF;
+    -- The name: the person's own in the answer (PERSON) replaces ANDEEL's; else the held one with its source; else none.
+    IF p_completion ? 'name' THEN
+      v_name := btrim(regexp_replace(p_completion ->> 'name', '\s+', ' ', 'g'));
+      v_name_source := 'PERSON';
+    ELSIF v_row.proposed_name IS NOT NULL THEN
+      v_name := v_row.proposed_name;
+      v_name_source := v_row.name_source;
+    ELSE
+      v_name := NULL;
+      v_name_source := 'ANDEEL';
+    END IF;
+    v_act := (v_act - 'subjects') || jsonb_build_object('subjects', v_subjects, 'nameSource', v_name_source)
+             || CASE WHEN v_name IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('name', v_name) END;
+  END IF;
   BEGIN
     SELECT a.outcome, a.reason_code INTO v_outcome, v_reason FROM public.server_record_understanding_act_v1(p_user_id, v_act) a;
   EXCEPTION

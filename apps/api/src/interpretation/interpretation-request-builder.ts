@@ -62,7 +62,11 @@ export interface InterpretationRequestInput {
   /** Units of the item whose hearing is known to be uncertain (CA-04). */
   readonly hearingDoubtfulCuIds?: ReadonlySet<string>;
   /** ISR-01 Stage 3 (§2.6): the open confirmation of this conversation, when one was asked. Absent: nothing is shown. */
-  readonly pendingCorrection?: { readonly pendingId: string; readonly kind: InterpretationPendingCorrection['kind']; readonly threadIds: readonly string[] } | null;
+  readonly pendingCorrection?: {
+    readonly pendingId: string; readonly kind: InterpretationPendingCorrection['kind']; readonly threadIds: readonly string[];
+    /** v5 (amendment 4): what an open separation's question left to make clear (absent / empty: nothing). */
+    readonly asks?: InterpretationPendingCorrection['asks'];
+  } | null;
 }
 
 export function buildInterpretationRequest(input: InterpretationRequestInput): InterpretationRequest {
@@ -149,6 +153,7 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
   const pendingCorrection: InterpretationPendingCorrection | null = pending === null ? null : {
     pendingId: pending.pendingId, kind: pending.kind,
     topicRefs: pending.threadIds.flatMap((threadId) => (topicRef.has(threadId) ? [topicRef.get(threadId) as string] : [])),
+    ...((pending.asks ?? []).length > 0 ? { asks: pending.asks } : {}),
   };
 
   return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier, ...(pendingCorrection ? { pendingCorrection } : {}) };

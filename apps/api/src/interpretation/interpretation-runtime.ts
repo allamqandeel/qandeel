@@ -21,7 +21,7 @@ import {
   type InterpretationWorldTopic,
 } from './interpretation-request-builder';
 import { answerOf, personAct, threadsOf, type ActAnswerRow } from '../knowledge-corrections/person-act';
-import { pendingActJson, routeCorrectionAnswer, routeTopicCorrection } from '../knowledge-corrections/natural-correction.router';
+import { pendingActJson, routeCorrectionAnswer, routeTopicCorrection, separationAsks } from '../knowledge-corrections/natural-correction.router';
 import { decisionOfOutcome } from './interpretation-outcome';
 import type { InterpretationKnowledge } from './interpretation-shadow';
 import { validateInterpretation, type ValidatedEvidenceRef, type ValidatedInterpretation } from './interpretation-validator';
@@ -31,6 +31,7 @@ import {
   type EvidenceOwner,
   type InterpretationRequest,
   type KnowledgeSignal,
+  type PendingCorrectionAsk,
   type TopicFoundBy,
 } from './interpretation.types';
 
@@ -279,12 +280,14 @@ export class InterpretationRuntime {
    * the person's next unit can answer it. Only an ASKED one (an unasked one is not yet a question). One read; a read that
    * does not land (or a LEGACY STEWARDSHIP person: the database answers nothing) shows none.
    */
-  private async askedCorrection(userId: string, sessionId: string): Promise<{ pendingId: string; kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE'; threadIds: string[] } | null> {
+  private async askedCorrection(userId: string, sessionId: string): Promise<{ pendingId: string; kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE'; threadIds: string[];
+    asks?: PendingCorrectionAsk[] } | null> {
     try {
-      const row = first(await this.serviceApi.rpc<{ pending_id: string; correction_kind: string; thread_ids: string[] | null; asked: boolean }[]>(
-        'server_read_pending_correction_v1', { p_user_id: userId, p_session_id: sessionId }));
+      const row = first(await this.serviceApi.rpc<{ pending_id: string; correction_kind: string; thread_ids: string[] | null; asked: boolean;
+        subject_cu_ids?: string[] | null; proposed_name?: string | null }[]>('server_read_pending_correction_v1', { p_user_id: userId, p_session_id: sessionId }));
       if (row === undefined || row.asked !== true || !PENDING_KINDS.includes(row.correction_kind as never)) return null;
-      return { pendingId: row.pending_id, kind: row.correction_kind as 'SAME_AS', threadIds: Array.isArray(row.thread_ids) ? row.thread_ids : [] };
+      return { pendingId: row.pending_id, kind: row.correction_kind as 'SAME_AS', threadIds: Array.isArray(row.thread_ids) ? row.thread_ids : [],
+        ...(row.correction_kind === 'SEPARATE' ? { asks: separationAsks(row) } : {}) };
     } catch {
       return null;
     }
@@ -312,8 +315,9 @@ export class InterpretationRuntime {
     const firstPersonCuId = request.units.find((unit) => unit.speaker === 'USER')?.cuId ?? null;
     const answer = routeCorrectionAnswer(request.pendingCorrection?.pendingId ?? null, validated.correctionAnswer, firstPersonCuId);
     if (answer !== null) {
+      // v5 (amendment 4): a confirmed separation may carry what the answer made clear (the units, the person's own name).
       const resolved = await step('server_resolve_pending_correction_v1', {
-        p_user_id: input.userId, p_pending_id: answer.pendingId, p_resolution: answer.resolution, p_resolving_cu_id: answer.cuId, p_completion: null,
+        p_user_id: input.userId, p_pending_id: answer.pendingId, p_resolution: answer.resolution, p_resolving_cu_id: answer.cuId, p_completion: answer.completion,
       });
       if (resolved && typeof resolved.outcome === 'string') codes.push(`CORRECTION_ANSWER_${resolved.outcome}`);
     }
@@ -331,7 +335,9 @@ export class InterpretationRuntime {
     if (route.route === 'PENDING') {
       const proposed = await step('server_propose_pending_correction_v1', { p_user_id: input.userId, p_proposal: {
         pendingId: route.pendingId, sessionId: input.sessionId, sourceCuId: route.sourceCuId, correctionKind: route.kind, certainty: route.certainty,
-        act: pendingActJson(route.act) } });
+        act: pendingActJson(route.act),
+        // v5 (amendment 4): a separation's grounded name, held only while it is open (0282 nulls it when it closes).
+        ...(route.proposedName ? { proposedName: route.proposedName.name, nameSource: route.proposedName.nameSource } : {}) } });
       if (proposed && typeof proposed.outcome === 'string') codes.push(`CORRECTION_PENDING_${proposed.outcome}`);
       return codes;
     }

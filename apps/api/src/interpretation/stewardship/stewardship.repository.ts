@@ -121,6 +121,8 @@ function topicOf(value: unknown): StewardshipTopic | null {
     threadId,
     name: text(value.name),
     gist: text(value.gist),
+    // Amendment 4: only the database's explicit `true` (an unreadable flag is "named": no naming is asked on a guess).
+    unnamed: value.unnamed === true,
     headRevisionId: text(value.headRevisionId),
     establishedAt,
     revisedAt: instantOf(value.revisedAt),

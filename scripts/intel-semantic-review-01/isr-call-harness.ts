@@ -524,9 +524,10 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     const rpc = serverApi.rpc.bind(serverApi);
     serverApi.rpc = (name: string, body: Json, ...rest: Json[]) => { rpcNames[name] = (rpcNames[name] ?? 0) + 1; return rpc(name, body, ...rest); };
   }
+  // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §7 amendment 4): the harness interpreter carries prompt v5 (previous pin: v4).
   const interpretation = interpreting
     ? new kit.InterpretationRuntime(serverApi, new kit.CognitionGateService(serverApi), null,
-      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v4', reasoningEffort: 'medium' }), 0)
+      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v5', reasoningEffort: 'medium' }), 0)
     : undefined;
   // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
   // before 0236 / 0258. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).

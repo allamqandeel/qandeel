@@ -29,8 +29,14 @@ export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
  * fixed answer object; the request gains `pendingCorrection` only when a confirmation is open). Every other rule, field and
  * wording is unchanged. Measured on the development cases before it is relied on (§3.4: A1-NC1 / NC2 and no regression
  * beyond §10.6 on A1-T1, T2, T6, A1-A1, K1, K3).
+ * v5 (ISR-01 Stage 3, contract §7 amendment 4, natural separation - GAP-B1): a SEPARATE correction names the units that form
+ * the other matter ([] only when that is not clear) and gives one name with its `nameSource` - PERSON when the person
+ * themself says what to call it, ANDEEL when proposed from the person's own words in those units, null when none is
+ * supported; the answer to an open separation question may supply the units and the person's own name. Naming the new
+ * topic is ANDEEL's job: the person is never asked for a name only so that a split can be confirmed. Every other rule,
+ * field and wording is unchanged.
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v4';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v5';
 
 /** §2.6: the six kinds of a natural correction of the person's world. */
 export const TOPIC_CORRECTION_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'CALL_IT', 'SEPARATE'] as const);
@@ -38,6 +44,11 @@ export type TopicCorrectionKind = (typeof TOPIC_CORRECTION_KINDS)[number];
 /** §2.6: EXPLICIT - the person plainly corrects; TENTATIVE - they seem to, but it is not plain (it is confirmed first). */
 export const TOPIC_CORRECTION_CERTAINTIES = Object.freeze(['EXPLICIT', 'TENTATIVE'] as const);
 export type TopicCorrectionCertainty = (typeof TOPIC_CORRECTION_CERTAINTIES)[number];
+/** v5 (amendment 4): who gave a SEPARATE correction's name - the person's own explicit words, or ANDEEL from them. */
+export const TOPIC_CORRECTION_NAME_SOURCES = Object.freeze(['PERSON', 'ANDEEL'] as const);
+export type TopicCorrectionNameSource = (typeof TOPIC_CORRECTION_NAME_SOURCES)[number];
+/** v5 (amendment 4): what the one clarification of a held separation asks the person to make clear. */
+export type PendingCorrectionAsk = 'UNITS' | 'NAME';
 /** The person's answer to the one confirmation question. */
 export const CORRECTION_ANSWERS = Object.freeze(['CONFIRMS', 'DECLINES'] as const);
 export type CorrectionAnswer = (typeof CORRECTION_ANSWERS)[number];
@@ -173,6 +184,11 @@ export interface InterpretationPendingCorrection {
   readonly kind: Exclude<TopicCorrectionKind, 'CALL_IT'>;
   /** The topics it names, as refs of this request (a topic not shown here is omitted). */
   readonly topicRefs: readonly string[];
+  /**
+   * v5 (amendment 4), a held SEPARATE only: what its question left open - UNITS (which of the person's words form the other
+   * matter) and / or NAME (what it is). Absent or empty: the question named both matters and a bare "yes" completes it.
+   */
+  readonly asks?: readonly PendingCorrectionAsk[];
 }
 
 // ---- proposal (the model's answer; refs only, never ids). UNTRUSTED until validated. ----
@@ -259,6 +275,8 @@ export interface TopicCorrectionProposal {
   readonly units: readonly string[];
   /** CALL_IT: the person's name for the topic; SEPARATE: a short name for the separate matter, or null. */
   readonly name: string | null;
+  /** v5 (amendment 4), SEPARATE: PERSON - the person said the name; ANDEEL - proposed from the person's words; null - no name. */
+  readonly nameSource?: TopicCorrectionNameSource | null;
   readonly certainty: TopicCorrectionCertainty;
   /** The person's units of THIS item in which they make the correction (U#). */
   readonly basis: readonly string[];
@@ -268,6 +286,10 @@ export interface CorrectionAnswerProposal {
   readonly answer: CorrectionAnswer;
   /** The person's unit of this item that answers (U#). */
   readonly unit: string;
+  /** v5 (amendment 4), only when the question asks UNITS: the person's U# / P# that form the separate matter; otherwise []. */
+  readonly units?: readonly string[];
+  /** v5 (amendment 4), only when the question asks NAME: what the person says to call it, in their own words; otherwise null. */
+  readonly name?: string | null;
 }
 
 export interface InterpretationProvider {

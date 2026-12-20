@@ -505,7 +505,12 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
       || file === 'database/verify-migration-0272.mjs'
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor): the 0281 verifier
       // carries 0272's one literal fixture Home under the same pinned shape, and never defines, mirrors or calls an engine.
-      || file === 'database/verify-migration-0281.mjs') {
+      || file === 'database/verify-migration-0281.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 contract §7 amendment 4 (natural separation, 0282, 2026-12-20;
+      // a declared re-anchor; previous pin: the list ended at verify-migration-0281.mjs): the 0282 verifier carries 0281's one
+      // literal fixture Home under the same pinned shape, so a confirmed separation can really be applied, and never defines,
+      // mirrors or calls an engine.
+      || file === 'database/verify-migration-0282.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
