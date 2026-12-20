@@ -41,11 +41,12 @@
 -- and with the account (ON DELETE CASCADE, registered ACCOUNT_CASCADE). Two declared, counted edits of erasure_step_v1 and
 -- one of erasure_remaining_v1, as 0240 / 0242 made theirs; every earlier edit is kept (deploy guard).
 --
--- THE ACT WRITER'S JSON (assumed from contract §2.2; the integration owner confirms against 0281): the act object carries
--- `actId`, `kind`, `author`, `reasonCode`, `basis` (an object: topic id -> that topic's ledger head, null = none),
--- `sessionId`, `sourceCuId`, and per kind `threadId`, `intoThreadId`, `fromThreadId`, `toThreadId`, `subjects`
--- ([{"cuId": uuid} | {"focusId": uuid}]), `moves` ([{"subject": {...}, "toThreadId": uuid | null}]), `name`, `statement`;
--- its answer has the columns `outcome` and `reason_code`.
+-- THE ACT WRITER'S JSON (contract §2.2 and §7 item 2, as 0281 settles it): the act object carries `actId`, `kind`,
+-- `author`, `reasonCode`, `basis` (an object: topic id -> that topic's ledger head, null = none; every topic the kind names),
+-- `sessionId`, `sourceCuId` (a PERSON act inside a conversation), and per kind `threadId`, `intoThreadId`, `fromThreadId`,
+-- `toThreadId`, `subjects` ([{"cuId": uuid} | {"focusId": uuid}]), `moves` ([{"cuId" | "focusId", "toThreadId": uuid | null}]),
+-- `name`; its answer is (outcome, reason_code, revision_ids, established_thread_id). A PERSON act needs no evidence (and so
+-- carries no statement: a statement rides only on an evidence item).
 -- =====================================================================================================================
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -518,10 +519,12 @@ END$$;
 -- THE PERSON'S ANSWER (§2.6 item 4): p_resolution CONFIRM | DECLINE | IGNORE, p_resolving_cu_id the person's unit of a turn
 -- LATER than the one whose reply asked (an earlier unit is no answer: NOT_ASKED, nothing changes). A unit after the episode's
 -- silence finds it EXPIRED. CONFIRM calls the act writer (0281) with author PERSON, anchored in the Session at that unit,
--- the basis read now; p_completion may add only `name` / `statement` to a SPLIT (GAP-B1). The act id is the pending id, so a
+-- the basis read now; p_completion may add only `name` to a SPLIT (GAP-B1). The act id is the pending id, so a
 -- repeat answers as the act writer recorded it.
--- Outcomes: CONFIRMED (act APPLIED) | REFUSED (reason_code = the writer's) | DECLINED | EXPIRED | NOT_ASKED | NOT_FOUND |
--- ALREADY_RESOLVED | NOT_ACTIVE | UNAVAILABLE (the act writer is not installed: nothing changes).
+-- Outcomes: CONFIRMED (act APPLIED) | REFUSED (reason_code = the writer's) | NOT_NOW (a fence refused it, e.g. a SPLIT while
+-- INTERPRETATION is HELD: DISCARD_LEGACY_WRITER_STOPPED - never a silent success; the question is closed EXPIRED with that
+-- code) | DECLINED | EXPIRED | NOT_ASKED | NOT_FOUND | ALREADY_RESOLVED | NOT_ACTIVE | UNAVAILABLE (the act writer is not
+-- installed: nothing changes).
 CREATE FUNCTION public.server_resolve_pending_correction_v1(p_user_id uuid, p_pending_id uuid, p_resolution text, p_resolving_cu_id uuid,
     p_completion jsonb)
 RETURNS TABLE (outcome text, state text, reason_code text)
@@ -539,7 +542,7 @@ BEGIN
   IF p_user_id IS NULL OR p_pending_id IS NULL OR p_resolution NOT IN ('CONFIRM', 'DECLINE', 'IGNORE')
      OR (p_resolution <> 'IGNORE' AND p_resolving_cu_id IS NULL)
      OR (p_completion IS NOT NULL AND (jsonb_typeof(p_completion) <> 'object'
-         OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_completion) k WHERE k NOT IN ('name', 'statement')))) THEN
+         OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_completion) k WHERE k <> 'name'))) THEN
     RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
   IF cognition_private.stewardship_mode_v1(p_user_id) = 'LEGACY' THEN
@@ -595,9 +598,14 @@ BEGIN
     PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'CONFIRMED', v_outcome, p_resolving_cu_id);
     RETURN QUERY SELECT 'CONFIRMED'::text, 'CONFIRMED'::text, v_outcome; RETURN;
   END IF;
-  IF v_outcome = 'NOT_ACTIVE' THEN
+  IF v_outcome IN ('NOT_ACTIVE', 'SHADOW_ONLY') THEN
     PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'EXPIRED', 'NOT_ACTIVE', NULL);
     RETURN QUERY SELECT 'EXPIRED'::text, 'EXPIRED'::text, 'NOT_ACTIVE'::text; RETURN;
+  END IF;
+  IF v_outcome IN ('SKIPPED_NOT_PERMITTED', 'DISCARDED_CONSENT_CHANGED', 'DISCARDED_SUPPRESSED') THEN
+    v_reason := CASE WHEN coalesce(v_reason, v_outcome) ~ '^[A-Z][A-Z0-9_]{2,63}$' THEN coalesce(v_reason, v_outcome) ELSE 'NOT_PERMITTED' END;
+    PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'EXPIRED', v_reason, p_resolving_cu_id);
+    RETURN QUERY SELECT 'NOT_NOW'::text, 'EXPIRED'::text, v_reason; RETURN;
   END IF;
   v_reason := CASE WHEN coalesce(v_reason, v_outcome) ~ '^[A-Z][A-Z0-9_]{2,63}$' THEN coalesce(v_reason, v_outcome) ELSE 'ACT_NOT_APPLIED' END;
   PERFORM cognition_private.close_pending_correction_v1(v_row.id, 'REFUSED', v_reason, p_resolving_cu_id);

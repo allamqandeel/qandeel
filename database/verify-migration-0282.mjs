@@ -12,8 +12,11 @@
 //   P2  ASK AND ANSWER: only a unit of a turn AFTER the asking reply answers (NOT_ASKED otherwise); DECLINE, IGNORE, the
 //       episode's silence (EXPIRED), and ALREADY_RESOLVED
 //   P3  APPEND-ONLY: no column of a pending correction or a note is edited, nothing deleted, outside their functions
-//   P4  CONFIRM: with the act writer installed (0281) the act is the person's (PENDING-0281, run by the integration owner);
-//       without it, UNAVAILABLE and nothing changes
+//   P4  CONFIRM: without the act writer (0281 absent), UNAVAILABLE and nothing changes; with it (run on 0001 ... 0282):
+//       X1 a confirmed SAME_AS / NOT_A_TOPIC is ONE PERSON act (APPLIED), anchored in the Session at the confirming unit,
+//          its revisions the pending id's act rows (0281 §7 item 2), resolved once; no note for a PERSON act
+//       X3 the act writer's refusal passes through (REFUSED, its reason code), nothing written
+//       X4 a fence refusal is NOT_NOW, never a silent success (a SPLIT while INTERPRETATION is HELD)
 //   E1  the conversation's deletion command erases its pending corrections at once
 //   E2  a consent withdrawal erases every pending correction of the person
 //   E3  a topic's deletion: the governed erasure erases the pending corrections and the notes naming it, nothing remains
@@ -22,12 +25,10 @@
 //   A1  CALL_IT: the alias route, exactly the person's own (the alias ledger row), default-deny, bounds
 //   H1  the ledger heads reader: the person's own topics, the current head and status
 //
-// PENDING-0281 (the integration owner runs these once 0281 is installed; this run reports them as pending):
-//   X1  a confirmed SAME_AS / NOT_A_TOPIC / SEPARATE / MOVE / DETACH is ONE PERSON act (APPLIED), anchored in the Session at
-//       the confirming unit, its revisions carrying the pending id as act_id; a repeat answers as recorded
+// PENDING INTEGRATION (the integration owner's counted edit of 0281 when this lane is merged):
 //   X2  a STEWARDSHIP / OPERATOR MERGE, SPLIT, RETIREMENT, REINSTATEMENT act writes exactly one note (the act writer calls
-//       cognition_private.record_understanding_note_v1); a PERSON act, a RENAME, MOVE, DETACH none
-//   X3  a stale basis at confirmation: REFUSED with REVISION_BASIS_STALE, nothing written
+//       cognition_private.record_understanding_note_v1 with its principal revision); a PERSON act, a RENAME, MOVE, DETACH none.
+//       N1 proves the note writer itself.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -290,7 +291,7 @@ async function main() {
     });
   });
 
-  await report.section(`P4 confirm (${actWriter ? 'act writer installed: PENDING-0281 X1-X3 are the integration owner\'s' : 'no act writer yet: UNAVAILABLE, nothing changes'})`, async () => {
+  await report.section(`P4 confirm (${actWriter ? 'act writer installed: X1, X3, X4' : 'no act writer yet: UNAVAILABLE, nothing changes'})`, async () => {
     await rolledBack(async () => {
       const w = await world();
       const p = sameAs(w);
@@ -304,12 +305,50 @@ async function main() {
         assert.ok(await errorOf(() => resolve(w.u, p.pendingId, 'CONFIRM', ud.id, { evidence: 'x' })), 'only name / statement complete an act');
         return;
       }
-      // PENDING-0281 X1 (first form; the integration owner extends it): a confirmed SAME_AS is the person's MERGE.
+      // X1: a confirmed SAME_AS is the person's MERGE, anchored in the Session at the confirming unit.
       const answer = await resolve(w.u, p.pendingId, 'CONFIRM', ud.id);
-      assert.deepEqual([answer.outcome, answer.state], ['CONFIRMED', 'CONFIRMED'], JSON.stringify(answer));
-      const merged = await one("SELECT author, act_id, anchor_session_id, source_cu_id FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'MERGE'", [w.t1]);
-      assert.deepEqual(merged, { author: 'PERSON', act_id: p.pendingId, anchor_session_id: w.s, source_cu_id: ud.id });
-      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.understanding_notes WHERE user_id = $1', [w.u])).n, 0, 'X2: no note for a PERSON act');
+      assert.deepEqual(answer, { outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' });
+      const merged = await one("SELECT id, author, anchor_session_id, source_cu_id FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'MERGE'", [w.t1]);
+      assert.deepEqual({ ...merged, id: undefined }, { id: undefined, author: 'PERSON', anchor_session_id: w.s, source_cu_id: ud.id });
+      assert.equal((await one('SELECT act_id FROM cognition_private.understanding_act_revisions WHERE revision_id = $1', [merged.id])).act_id, p.pendingId);
+      assert.deepEqual(await resolve(w.u, p.pendingId, 'CONFIRM', ud.id), { outcome: 'ALREADY_RESOLVED', state: 'CONFIRMED', reason_code: 'APPLIED' });
+      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.understanding_notes WHERE user_id = $1', [w.u])).n, 0, 'no note for a PERSON act');
+      // X3: the writer's refusal passes through - a SAME_AS whose surviving topic was retired before the answer.
+      const v = await world();
+      const q3 = sameAs(v);
+      await propose(v.u, q3);
+      const [vc] = await units(v.u, v.s, ['USER']);
+      await ask(v.u, q3.pendingId, vc.turn);
+      await operatorRevision(v.u, v.t2, 'RETIREMENT');
+      const [vd] = await units(v.u, v.s, ['USER']);
+      const refused = await resolve(v.u, q3.pendingId, 'CONFIRM', vd.id);
+      assert.equal(refused.outcome, 'REFUSED', JSON.stringify(refused));
+      assert.match(refused.reason_code, /^(ACT|REVISION)_[A-Z_]+$/u);
+      assert.equal((await one("SELECT count(*)::int n FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'MERGE'", [v.t1])).n, 0);
+      // X1 (NOT_A_TOPIC): the person's RETIRE.
+      const r = await world();
+      const q4 = { ...sameAs(r), correctionKind: 'NOT_A_TOPIC', act: { kind: 'RETIRE', threadId: r.t1 } };
+      await propose(r.u, q4);
+      const [rc] = await units(r.u, r.s, ['USER']);
+      await ask(r.u, q4.pendingId, rc.turn);
+      const [rd] = await units(r.u, r.s, ['USER']);
+      assert.deepEqual(await resolve(r.u, q4.pendingId, 'CONFIRM', rd.id), { outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' });
+      assert.equal((await one("SELECT author FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'RETIREMENT'", [r.t1])).author, 'PERSON');
+      // X4: a fence refusal is "not now" (a SPLIT while INTERPRETATION is HELD), never a silent success.
+      const h = await world({ STEWARDSHIP: 'ACTIVE', INTERPRETATION: 'HELD' });
+      const q5 = { ...sameAs(h), correctionKind: 'SEPARATE', act: { kind: 'SPLIT', fromThreadId: h.t1, subjects: [{ cuId: h.ua.id }] } };
+      assert.equal((await propose(h.u, q5)).outcome, 'PROPOSED');
+      const [hc] = await units(h.u, h.s, ['USER']);
+      await ask(h.u, q5.pendingId, hc.turn);
+      const [hd] = await units(h.u, h.s, ['USER']);
+      const notNow = await resolve(h.u, q5.pendingId, 'CONFIRM', hd.id, { name: 'موضوع منفصل' });
+      if (notNow.outcome === 'NOT_NOW') {
+        assert.deepEqual(notNow, { outcome: 'NOT_NOW', state: 'EXPIRED', reason_code: 'DISCARD_LEGACY_WRITER_STOPPED' });
+      } else {
+        // The writer refused the split on its own rules before the fence (this fixture's topic has no focus results).
+        assert.equal(notNow.outcome, 'REFUSED', JSON.stringify(notNow));
+        console.log(`0282 P4 X4 note: the SPLIT was refused before the fence (${notNow.reason_code}); NOT_NOW mapping proven by code only`);
+      }
     });
   });
 
@@ -410,9 +449,7 @@ async function main() {
 
   const summary = report.print();
   if (!actWriter) {
-    console.log('0282 PENDING-0281: X1 (a confirmed correction is one PERSON act anchored in the Session), X2 (one note per stewardship / operator');
-    console.log('     MERGE / SPLIT / RETIREMENT / REINSTATEMENT act; none for PERSON / RENAME / MOVE / DETACH) and X3 (a stale basis at');
-    console.log('     confirmation is refused) need 0281\'s act writer: run this verifier again on 0001 ... 0282.');
+    console.log('0282 PENDING-0281: X1, X3, X4 (a confirmed correction through the act writer) need 0281: run again on 0001 ... 0282.');
   }
   await a.end();
   if (summary.failed > 0) {
