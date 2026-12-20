@@ -72,10 +72,10 @@ function call(role: BrainRole, provider: BrainProvider, userId: string | null, c
 
 describe('ISR-01 B-3 / DEC-18: cognitive analysis bound to the provider of the consent in force', () => {
   it('classifies every brain role; the analysis roles are exactly the person-knowledge-forming ones', () => {
-    // ISR-01 Stage 2: nine, and the unified INTERPRETATION and the CONSOLIDATION - both form knowledge about the person.
-    expect(ANALYSIS_ROLES).toHaveLength(11);
+    // ISR-01 Stage 2: nine, and the unified INTERPRETATION and the CONSOLIDATION; Stage 3: the STEWARDSHIP - all form knowledge about the person.
+    expect(ANALYSIS_ROLES).toHaveLength(12);
     expect(ANALYSIS_ROLES).toEqual(expect.arrayContaining(['CU_SEGMENTATION', 'FOCUS_RESOLUTION', 'THREAD_CONTINUITY', 'HYPOTHESIS_INTENT_EXTRACTION',
-      'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION', 'PERSONAL_UNDERSTANDING_CAPTURE', 'LIVE_ATTENTION', 'INTERPRETATION', 'CONSOLIDATION']));
+      'HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_CANDIDATE_GENERATION', 'PERSONAL_UNDERSTANDING_CAPTURE', 'LIVE_ATTENTION', 'INTERPRETATION', 'CONSOLIDATION', 'STEWARDSHIP']));
     expect(Object.entries(BRAIN_ROLES).filter(([, r]) => r.consent !== 'COGNITIVE_ANALYSIS').map(([k, r]) => [k, r.consent])).toEqual([
       ['SHARED_SEMANTIC_READING', 'SHARED_WORLD'], ['SHARED_KNOWLEDGE_RECALL', 'SHARED_WORLD'], ['SHARED_SPATIAL_PLACEMENT', 'SHARED_WORLD'],
       ['SHARED_DISCLOSURE_JUDGE', 'SHARED_WORLD'], ['PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_WORLD'],

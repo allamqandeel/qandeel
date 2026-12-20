@@ -80,6 +80,9 @@ export const BRAIN_ROLES = {
   // and episode consolidation. Efforts are the starting configuration (CA-13): measured by the D-9 comparison, not final.
   INTERPRETATION: { purpose: 'unified semantic interpretation', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
   CONSOLIDATION: { purpose: 'incremental and episode consolidation', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  // ISR-01 ARC 1 Stage 3 (WP3.1, contract §4): knowledge stewardship - one act or none per deterministic signal over the
+  // person's topics in force, offered to the one act writer. It forms knowledge about the person: cognitive analysis.
+  STEWARDSHIP: { purpose: 'knowledge stewardship', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
 } as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort; consent: BrainRoleConsent }>;
 export type BrainRole = keyof typeof BRAIN_ROLES;
 

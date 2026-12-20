@@ -18,15 +18,31 @@ import { brainConsolidationBinding } from '../interpretation/consolidation/conso
 import { ConsolidationRepository } from '../interpretation/consolidation/consolidation.repository';
 import { ConsolidationWorker } from '../interpretation/consolidation/consolidation.worker';
 import { offerEndedEpisodes } from '../interpretation/consolidation/episode-boundary-offer';
+import { brainStewardshipBinding } from '../interpretation/stewardship/stewardship-binding';
+import { loadStewardshipMaxAsks } from '../interpretation/stewardship/stewardship-provider.config';
+import { StewardshipRepository } from '../interpretation/stewardship/stewardship.repository';
+import { loadStewardshipStabilityPolicy } from '../interpretation/stewardship/stewardship-stability';
+import { StewardshipWorker, withEpisodeSettledHook } from '../interpretation/stewardship/stewardship.worker';
 
 /** ON only where it is explicitly switched on, and never in a test process. */
 export function consolidationWorkerEnabled(environment: NodeJS.ProcessEnv = process.env): boolean {
   return environment.NODE_ENV !== 'test' && environment.ISR_CONSOLIDATION_WORKER === 'on';
 }
 
+/**
+ * ISR-01 Stage 3 (WP3.1): knowledge stewardship runs after an episode's consolidation settles, so it is hosted here, beside
+ * the worker that settles it. Inert by default like it: ON only where BOTH are switched on (`ISR_STEWARDSHIP_WORKER=on`),
+ * never in a test process. Even ON it does nothing for a person whose STEWARDSHIP responsibility is LEGACY (every hosted
+ * person, D-S3-5) or HELD.
+ */
+export function stewardshipWorkerEnabled(environment: NodeJS.ProcessEnv = process.env): boolean {
+  return consolidationWorkerEnabled(environment) && environment.ISR_STEWARDSHIP_WORKER === 'on';
+}
+
 @Injectable()
 export class ConsolidationWorkerHost implements OnModuleInit, OnModuleDestroy {
   private worker: ConsolidationWorker | null = null;
+  private stewardship: StewardshipWorker | null = null;
 
   constructor(
     private readonly serviceApi: SupabaseServiceRoleApiService,
@@ -36,8 +52,23 @@ export class ConsolidationWorkerHost implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (!consolidationWorkerEnabled()) return;
+    // Stage 3: a configuration error of stewardship's bounds stops the API here, at bootstrap, never on a person's work.
+    const stewardship = stewardshipWorkerEnabled()
+      ? new StewardshipWorker({
+          store: new StewardshipRepository(this.serviceApi),
+          gate: this.gate,
+          permits: this.permits,
+          // Lazy: the adapter and its credential are read on the first signal asked, never here.
+          createBinding: brainStewardshipBinding(process.env, productionAiProviderCallAccounting()),
+          stability: loadStewardshipStabilityPolicy(process.env),
+          maxAsksPerEpisode: loadStewardshipMaxAsks(process.env),
+        })
+      : null;
+    this.stewardship = stewardship;
+    const store = new ConsolidationRepository(this.serviceApi);
     this.worker = new ConsolidationWorker({
-      store: new ConsolidationRepository(this.serviceApi),
+      // An EPISODE row the database settled DONE is handed to stewardship's own queue (never run in this worker's path).
+      store: stewardship === null ? store : withEpisodeSettledHook(store, (trigger) => stewardship.enqueue(trigger)),
       gate: this.gate,
       permits: this.permits,
       // Lazy: the adapter and its credential are read on the first claimed row, never here.
@@ -46,11 +77,15 @@ export class ConsolidationWorkerHost implements OnModuleInit, OnModuleDestroy {
       offerEndedEpisodes: () => offerEndedEpisodes(this.serviceApi),
     });
     this.worker.start();
+    stewardship?.start();
   }
 
   async onModuleDestroy(): Promise<void> {
     const worker = this.worker;
+    const stewardship = this.stewardship;
     this.worker = null;
+    this.stewardship = null;
     await worker?.stop();
+    await stewardship?.stop();
   }
 }
