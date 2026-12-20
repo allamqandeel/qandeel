@@ -1,0 +1,431 @@
+// Real-PostgreSQL verifier for migration 0282 (INTEL-SEMANTIC-REVIEW-01, ARC 1 Stage 3, WP3.2, lane B): the quiet note, the
+// pending correction, the API's server-channel functions and the natural CALL_IT alias route. Synthetic data only: no
+// provider is called, every text is placeholder text. Every scenario runs inside one transaction that is ROLLED BACK.
+//
+//   C1  catalogue: two content-free cognition tables, RLS on, owner postgres, no grant to anon / authenticated / service_role;
+//       the server-channel functions are service_role only; both tables registered ACCOUNT_CASCADE; the triggers installed
+//   M1  THE MODE (D-S3-5): LEGACY answers NOT_ACTIVE / nothing for every function and writes nothing; SHADOW judges a
+//       proposal and writes nothing (SHADOW_ONLY), and the alias route writes nothing
+//   P1  PROPOSE: default-deny (another person's topic or unit: NOT_FOUND), the person's own USER unit only, content-free act
+//       only (a name or any other key: REFUSED), a topic not in force refused, replay ALREADY_RECORDED, another person's id
+//       REQUEST_CONFLICT, a newer proposal supersedes the open one
+//   P2  ASK AND ANSWER: only a unit of a turn AFTER the asking reply answers (NOT_ASKED otherwise); DECLINE, IGNORE, the
+//       episode's silence (EXPIRED), and ALREADY_RESOLVED
+//   P3  APPEND-ONLY: no column of a pending correction or a note is edited, nothing deleted, outside their functions
+//   P4  CONFIRM: with the act writer installed (0281) the act is the person's (PENDING-0281, run by the integration owner);
+//       without it, UNAVAILABLE and nothing changes
+//   E1  the conversation's deletion command erases its pending corrections at once
+//   E2  a consent withdrawal erases every pending correction of the person
+//   E3  a topic's deletion: the governed erasure erases the pending corrections and the notes naming it, nothing remains
+//   N1  NOTES: only STEWARDSHIP / OPERATOR MERGE / SPLIT / RETIREMENT / REINSTATEMENT; idempotent by act; read, seen once,
+//       default-deny; a note never describes another act's revision
+//   A1  CALL_IT: the alias route, exactly the person's own (the alias ledger row), default-deny, bounds
+//   H1  the ledger heads reader: the person's own topics, the current head and status
+//
+// PENDING-0281 (the integration owner runs these once 0281 is installed; this run reports them as pending):
+//   X1  a confirmed SAME_AS / NOT_A_TOPIC / SEPARATE / MOVE / DETACH is ONE PERSON act (APPLIED), anchored in the Session at
+//       the confirming unit, its revisions carrying the pending id as act_id; a repeat answers as recorded
+//   X2  a STEWARDSHIP / OPERATOR MERGE, SPLIT, RETIREMENT, REINSTATEMENT act writes exactly one note (the act writer calls
+//       cognition_private.record_understanding_note_v1); a PERSON act, a RENAME, MOVE, DETACH none
+//   X3  a stale basis at confirmation: REFUSED with REVISION_BASIS_STALE, nothing written
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import pg from 'pg';
+import { createScenarioReport } from './verifier-scenarios.mjs';
+
+const a = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const q = (sql, v = []) => a.query(sql, v).catch((e) => { if (process.env.VERIFY_DEBUG) console.error('SQLERR', e.code, e.message, e.detail ?? '', String(sql).slice(0, 110)); throw e; });
+const rows = async (sql, v = []) => (await q(sql, v)).rows;
+const one = async (sql, v = []) => (await rows(sql, v))[0];
+const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9282';
+
+async function server(sql, v = []) {
+  await q('SET ROLE service_role');
+  try { return await rows(sql, v); } finally { await q('RESET ROLE').catch(() => undefined); }
+}
+async function rolledBack(work) {
+  await q('BEGIN');
+  try { return await work(); } finally { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); }
+}
+async function errorOf(work) {
+  await q('SAVEPOINT probe');
+  try { await work(); await q('RELEASE SAVEPOINT probe'); return null; } catch (e) { await q('ROLLBACK TO SAVEPOINT probe'); await q('RESET ROLE').catch(() => undefined); return e; }
+}
+async function replica(work) {
+  await q("SET LOCAL session_replication_role = 'replica'");
+  try { await work(); } finally { await q("SET LOCAL session_replication_role = 'origin'"); }
+}
+
+// ----------------------------------------------------------------------------------------------------------- fixtures
+const setMode = (u, responsibility, mode) => q('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [u, responsibility, mode, 'VERIFY_0282']);
+async function person(modes = {}) {
+  const u = randomUUID();
+  await q('INSERT INTO auth.users(id) VALUES ($1)', [u]);
+  if ((await one('SELECT count(*)::int n FROM cognition_private.consent_texts WHERE version = $1', [TEXT_VERSION])).n === 0) {
+    await q("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي للاختبار', 'synthetic test consent text')", [TEXT_VERSION]);
+  }
+  assert.equal((await rows('SELECT * FROM public.server_grant_cognitive_consent_v1($1, $2, $3)', [u, randomUUID(), TEXT_VERSION]))[0].outcome, 'GRANTED');
+  for (const [r, m] of Object.entries(modes)) await setMode(u, r, m);
+  return u;
+}
+async function newSession(u) {
+  const id = randomUUID();
+  await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [id, u]);
+  return id;
+}
+/** One turn per role, each with one unit; turns are spaced one second apart so "a later turn" is a fact of the data. */
+async function units(u, s, roles) {
+  let sp = Number((await one('SELECT coalesce((SELECT current_sp FROM public.session_semantic_clocks WHERE session_id = $1), 0) AS sp', [s])).sp);
+  const out = [];
+  for (const role of roles) {
+    const [turn, batch, unit] = [randomUUID(), randomUUID(), randomUUID()];
+    sp += 1;
+    await q(`INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content, created_at)
+             VALUES ($1, $2, $3, $4, 'COMPLETED', 'x', clock_timestamp() + make_interval(secs => $5))`, [turn, s, u, role, sp]);
+    await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256,
+               unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version)
+             VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`, [batch, u, s, turn, Buffer.from(`${s}:${turn}`)]);
+    await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality,
+               ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             VALUES ($1, $2, $3, $4, $5, $6, 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256(convert_to('x', 'UTF8')), $7)`, [unit, u, s, turn, batch, role, sp]);
+    out.push({ id: unit, sp, turn, s, role });
+  }
+  await q(`INSERT INTO public.session_semantic_clocks (session_id, user_id, current_sp) VALUES ($1, $2, $3)
+           ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
+  return out;
+}
+/** A topic established at `unit` (written around the triggers: an earlier understanding). */
+async function topic(u, s, unit) {
+  const [id, focus, handle] = [randomUUID(), randomUUID(), randomUUID()];
+  await replica(async () => {
+    await q(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp, started_event_sequence)
+             VALUES ($1, $2, $3, $4, $5, $6, 1)`, [focus, u, s, handle, unit.id, unit.sp]);
+    await q(`INSERT INTO public.conversation_threads (id, user_id, grounding_emerging_focus_id, established_session_id, established_cu_id, established_sp,
+               established_event_sequence, establishment_path) VALUES ($1, $2, $3, $4, $5, $6, 2, 'TE-01')`, [id, u, focus, s, unit.id, unit.sp]);
+    await q(`INSERT INTO public.conversation_thread_focus_bindings (emerging_focus_id, binding_id, thread_id, user_id, session_id, bound_cu_id, bound_sp,
+               same_sp_event_sequence, binding_kind) VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, 2, 'ESTABLISHMENT')`, [focus, id, u, s, unit.id, unit.sp]);
+  });
+  return id;
+}
+const ACTIVE = { STEWARDSHIP: 'ACTIVE' };
+/** A person in `modes` with one conversation: a USER unit, ANDEEL's unit, two topics. */
+async function world(modes = ACTIVE) {
+  const u = await person(modes);
+  const s = await newSession(u);
+  const [ua, qa, ub] = await units(u, s, ['USER', 'ASSISTANT', 'USER']);
+  const t1 = await topic(u, s, ua);
+  const t2 = await topic(u, s, ub);
+  return { u, s, ua, qa, ub, t1, t2 };
+}
+const propose = async (u, proposal) => (await server('SELECT * FROM public.server_propose_pending_correction_v1($1, $2)', [u, JSON.stringify(proposal)]))[0];
+const sameAs = (w, extra = {}) => ({ pendingId: randomUUID(), sessionId: w.s, sourceCuId: w.ub.id, correctionKind: 'SAME_AS', certainty: 'EXPLICIT',
+  act: { kind: 'MERGE', threadId: w.t1, intoThreadId: w.t2 }, ...extra });
+const readPending = async (u, s) => server('SELECT * FROM public.server_read_pending_correction_v1($1, $2)', [u, s]);
+const ask = async (u, id, turn) => (await server('SELECT * FROM public.server_mark_pending_correction_asked_v1($1, $2, $3)', [u, id, turn]))[0].outcome;
+const resolve = async (u, id, resolution, cu, completion = null) =>
+  (await server('SELECT * FROM public.server_resolve_pending_correction_v1($1, $2, $3, $4, $5)', [u, id, resolution, cu, completion === null ? null : JSON.stringify(completion)]))[0];
+const pendingRow = (id) => one('SELECT * FROM cognition_private.pending_corrections WHERE id = $1', [id]);
+const del = async (u, kind, id) => (await rows('SELECT outcome FROM public.server_delete_my_cognitive_subject_v1($1, $2, $3, $4)', [u, randomUUID(), kind, id]))[0].outcome;
+const runOf = async (u, kind, id) => one('SELECT id, state FROM cognition_private.erasure_runs WHERE user_id = $1 AND subject_kind = $2 AND subject_id = $3', [u, kind, id]);
+/** An OPERATOR revision of one kind on a topic, through the 0242 writer (author OPERATOR rests on the act itself). */
+async function operatorRevision(u, thread, kind, extra = {}) {
+  const head = (await one('SELECT cognition_private.revision_head_v1($1) h', [thread])).h;
+  const revisionId = randomUUID();
+  const [answer] = await server('SELECT * FROM public.server_record_understanding_revision_v1($1, $2)', [u, JSON.stringify({
+    revisionId, kind, author: 'OPERATOR', reasonCode: 'VERIFY_0282', threadId: thread, basisRevisionId: head, ...extra })]);
+  assert.equal(answer.outcome, 'APPLIED', `operator ${kind}: ${answer.reason_code}`);
+  return revisionId;
+}
+const note = (u, act, revision, kind, author, thread, related = null) =>
+  one('SELECT cognition_private.record_understanding_note_v1($1, $2, $3, $4, $5, $6, $7) id', [u, act, revision, kind, author, thread, related]);
+const SERVER_FUNCTIONS = ['public.server_read_understanding_notes_v1(uuid,integer)', 'public.server_acknowledge_understanding_note_v1(uuid,uuid)',
+  'public.server_read_understanding_heads_v1(uuid,uuid[])', 'public.server_propose_pending_correction_v1(uuid,jsonb)',
+  'public.server_read_pending_correction_v1(uuid,uuid)', 'public.server_mark_pending_correction_asked_v1(uuid,uuid,uuid)',
+  'public.server_resolve_pending_correction_v1(uuid,uuid,text,uuid,jsonb)', 'public.server_expire_pending_corrections_v1(uuid)',
+  'public.server_set_person_thread_alias_v1(uuid,uuid,text)'];
+
+async function main() {
+  await a.connect();
+  const report = createScenarioReport('0282', { restore: () => q('RESET ROLE').catch(() => undefined) });
+  const actWriter = (await one("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS present")).present;
+
+  await report.section('C1 catalogue: content-free default-deny tables, service_role-only functions, registered, triggers installed', async () => {
+    for (const rel of ['cognition_private.understanding_notes', 'cognition_private.pending_corrections']) {
+      const c = await one("SELECT c.relrowsecurity rls, pg_get_userbyid(c.relowner) owner FROM pg_class c WHERE c.oid = $1::regclass", [rel]);
+      assert.deepEqual(c, { rls: true, owner: 'postgres' }, rel);
+      for (const role of ['anon', 'authenticated', 'service_role']) {
+        assert.equal((await one('SELECT has_table_privilege($1, $2, \'SELECT,INSERT,UPDATE,DELETE\') p', [role, rel])).p, false, `${role} ${rel}`);
+      }
+      assert.equal((await one('SELECT coverage FROM account_erasure_private.coverage_registry WHERE relation = $1', [rel]))?.coverage, 'ACCOUNT_CASCADE', rel);
+    }
+    // Content-free: no text column but the codes.
+    const textColumns = (await rows(`SELECT table_name || '.' || column_name c FROM information_schema.columns WHERE table_schema = 'cognition_private'
+        AND table_name IN ('understanding_notes', 'pending_corrections') AND data_type IN ('text', 'character varying') ORDER BY 1`)).map((r) => r.c);
+    assert.deepEqual(textColumns, ['pending_corrections.act_kind', 'pending_corrections.certainty', 'pending_corrections.correction_kind',
+      'pending_corrections.outcome_code', 'pending_corrections.state', 'understanding_notes.author', 'understanding_notes.note_kind']);
+    for (const fn of SERVER_FUNCTIONS) {
+      const p = await one(`SELECT has_function_privilege('service_role', $1, 'EXECUTE') s, has_function_privilege('authenticated', $1, 'EXECUTE') au,
+          has_function_privilege('anon', $1, 'EXECUTE') an`, [fn]);
+      assert.deepEqual(p, { s: true, au: false, an: false }, fn);
+    }
+    assert.equal((await one("SELECT has_function_privilege('service_role', 'cognition_private.record_understanding_note_v1(uuid,uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') p")).p, false);
+    assert.equal((await one(`SELECT count(*)::int n FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled = 'O'
+        AND t.tgfoid IN ('cognition_private.guard_person_correction_record_v1()'::regprocedure,
+          'cognition_private.erase_pending_corrections_of_deleted_conversation_v1()'::regprocedure,
+          'cognition_private.erase_pending_corrections_at_withdrawal_v1()'::regprocedure)`)).n, 4);
+  });
+
+  await report.section('M1 the mode: LEGACY answers NOT_ACTIVE / nothing and writes nothing; SHADOW judges and writes nothing', async () => {
+    await rolledBack(async () => {
+      const w = await world({});
+      assert.deepEqual(await propose(w.u, sameAs(w)), { outcome: 'NOT_ACTIVE', reason_code: null, pending_id: null });
+      assert.equal((await readPending(w.u, w.s)).length, 0);
+      assert.equal((await server('SELECT * FROM public.server_read_understanding_notes_v1($1, 50)', [w.u])).length, 0);
+      assert.equal((await server('SELECT * FROM public.server_acknowledge_understanding_note_v1($1, $2)', [w.u, randomUUID()]))[0].outcome, 'NOT_ACTIVE');
+      assert.equal((await server('SELECT * FROM public.server_read_understanding_heads_v1($1, $2)', [w.u, [w.t1]])).length, 0);
+      assert.equal(await ask(w.u, randomUUID(), w.ub.turn), 'NOT_ACTIVE');
+      assert.equal((await resolve(w.u, randomUUID(), 'DECLINE', w.ub.id)).outcome, 'NOT_ACTIVE');
+      assert.equal((await server('SELECT * FROM public.server_set_person_thread_alias_v1($1, $2, $3)', [w.u, w.t1, 'اسم']))[0].outcome, 'NOT_ACTIVE');
+      // A note is never written for a LEGACY person (the act writer answers NOT_ACTIVE before anything anyway).
+      assert.equal((await note(w.u, randomUUID(), randomUUID(), 'MERGE', 'STEWARDSHIP', w.t1, w.t2)).id, null);
+      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.pending_corrections WHERE user_id = $1', [w.u])).n, 0);
+      assert.equal((await one('SELECT count(*)::int n FROM public.conversation_thread_aliases WHERE user_id = $1', [w.u])).n, 0);
+    });
+    await rolledBack(async () => {
+      const w = await world({ STEWARDSHIP: 'SHADOW' });
+      assert.equal((await propose(w.u, sameAs(w))).outcome, 'SHADOW_ONLY');
+      assert.equal((await server('SELECT * FROM public.server_set_person_thread_alias_v1($1, $2, $3)', [w.u, w.t1, 'اسم']))[0].outcome, 'SHADOW_ONLY');
+      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.pending_corrections WHERE user_id = $1', [w.u])).n, 0);
+      assert.equal((await one('SELECT count(*)::int n FROM public.conversation_thread_aliases WHERE user_id = $1', [w.u])).n, 0);
+    });
+  });
+
+  await report.section('P1 propose: default-deny, the person\'s own unit, content-free act, topics in force, replay, supersession', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const other = await world();
+      const first = sameAs(w);
+      assert.equal((await propose(w.u, first)).outcome, 'PROPOSED');
+      assert.equal((await propose(w.u, first)).outcome, 'ALREADY_RECORDED', 'a replay answers as recorded');
+      assert.equal((await propose(other.u, { ...sameAs(other), pendingId: first.pendingId })).outcome, 'REQUEST_CONFLICT');
+      assert.equal((await propose(w.u, sameAs(w, { act: { kind: 'MERGE', threadId: w.t1, intoThreadId: other.t1 } }))).outcome, 'NOT_FOUND', 'another person\'s topic');
+      assert.equal((await propose(w.u, sameAs(w, { sessionId: other.s }))).outcome, 'NOT_FOUND', 'another person\'s conversation');
+      assert.equal((await propose(w.u, { ...sameAs(w), correctionKind: 'NOT_PART_OF', act: { kind: 'DETACH', subjects: [{ cuId: other.ua.id }] } })).outcome, 'NOT_FOUND', 'another person\'s unit');
+      assert.deepEqual(await propose(w.u, sameAs(w, { sourceCuId: w.qa.id })), { outcome: 'REFUSED', reason_code: 'PENDING_SOURCE_NOT_THE_PERSONS_UNIT', pending_id: null });
+      for (const act of [{ kind: 'MERGE', threadId: w.t1, intoThreadId: w.t2, name: 'نص' }, { kind: 'SPLIT', fromThreadId: w.t1, subjects: [{ cuId: w.ub.id }], name: 'x' },
+        { kind: 'MERGE', threadId: w.t1, intoThreadId: w.t1 }, { kind: 'MOVE', subjects: [{ focusId: w.ub.id }], toThreadId: w.t2 }, { kind: 'RENAME', threadId: w.t1 }]) {
+        assert.deepEqual(await propose(w.u, sameAs(w, { act })), { outcome: 'REFUSED', reason_code: 'PENDING_ACT_MALFORMED', pending_id: null }, JSON.stringify(Object.keys(act)));
+      }
+      assert.ok(await errorOf(() => propose(w.u, { ...sameAs(w), note: 'x' })), 'an unknown key is an invalid request');
+      // One open question per conversation: the newer supersedes.
+      const second = { ...sameAs(w), correctionKind: 'NOT_A_TOPIC', certainty: 'TENTATIVE', act: { kind: 'RETIRE', threadId: w.t2 } };
+      assert.equal((await propose(w.u, second)).outcome, 'PROPOSED');
+      assert.deepEqual([(await pendingRow(first.pendingId)).state, (await pendingRow(first.pendingId)).outcome_code], ['EXPIRED', 'SUPERSEDED']);
+      const open = await readPending(w.u, w.s);
+      assert.deepEqual(open.map((r) => [r.pending_id, r.act_kind, r.certainty, r.asked]), [[second.pendingId, 'RETIRE', 'TENTATIVE', false]]);
+      assert.deepEqual(open[0].thread_ids, [w.t2]);
+      // A retired topic is not in force: a correction naming it is refused (operator retirement written through 0242).
+      await operatorRevision(w.u, w.t2, 'RETIREMENT');
+      assert.deepEqual(await propose(w.u, sameAs(w)), { outcome: 'REFUSED', reason_code: 'PENDING_TOPIC_NOT_IN_FORCE', pending_id: null });
+      assert.equal((await propose(w.u, { ...sameAs(w), correctionKind: 'SEPARATE', act: { kind: 'REINSTATE', threadId: w.t2 } })).outcome, 'PROPOSED', 'a reinstatement names the retired topic');
+    });
+  });
+
+  await report.section('P2 ask and answer: a later turn only; decline, ignore, the episode\'s silence, resolved once', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const p = sameAs(w);
+      assert.equal((await propose(w.u, p)).outcome, 'PROPOSED');
+      assert.equal((await resolve(w.u, p.pendingId, 'DECLINE', w.ub.id)).outcome, 'NOT_ASKED', 'not asked yet: no answer');
+      const [uc] = await units(w.u, w.s, ['USER']);
+      assert.equal(await ask(w.u, p.pendingId, uc.turn), 'ASKED', 'the reply to uc asked');
+      assert.equal(await ask(w.u, p.pendingId, uc.turn), 'ALREADY_ASKED');
+      assert.equal((await resolve(w.u, p.pendingId, 'DECLINE', uc.id)).outcome, 'NOT_ASKED', 'the unit the asking reply answered is no answer');
+      assert.equal((await resolve(w.u, p.pendingId, 'DECLINE', w.qa.id)).outcome, 'NOT_FOUND', 'ANDEEL\'s unit is no answer');
+      const [ud] = await units(w.u, w.s, ['USER']);
+      assert.deepEqual(await resolve(w.u, p.pendingId, 'DECLINE', ud.id), { outcome: 'DECLINED', state: 'DECLINED', reason_code: 'PERSON_DECLINED' });
+      assert.deepEqual(await resolve(w.u, p.pendingId, 'CONFIRM', ud.id), { outcome: 'ALREADY_RESOLVED', state: 'DECLINED', reason_code: 'PERSON_DECLINED' });
+      assert.equal((await readPending(w.u, w.s)).length, 0);
+      // IGNORE: the person moved on.
+      const p2 = sameAs(w);
+      assert.equal((await propose(w.u, p2)).outcome, 'PROPOSED');
+      const [ue] = await units(w.u, w.s, ['USER']);
+      assert.equal(await ask(w.u, p2.pendingId, ue.turn), 'ASKED');
+      const [uf] = await units(w.u, w.s, ['USER']);
+      assert.deepEqual(await resolve(w.u, p2.pendingId, 'IGNORE', uf.id), { outcome: 'EXPIRED', state: 'EXPIRED', reason_code: 'PERSON_MOVED_ON' });
+      // The episode's silence: an answer after it finds the question gone; the read expires it too.
+      const p3 = sameAs(w);
+      assert.equal((await propose(w.u, p3)).outcome, 'PROPOSED');
+      const [ug] = await units(w.u, w.s, ['USER']);
+      assert.equal(await ask(w.u, p3.pendingId, ug.turn), 'ASKED');
+      const [uh] = await units(w.u, w.s, ['USER']);
+      await replica(() => q("UPDATE public.conversation_turns SET created_at = created_at + interval '6 minutes' WHERE id = $1", [uh.turn]));
+      assert.deepEqual(await resolve(w.u, p3.pendingId, 'CONFIRM', uh.id), { outcome: 'EXPIRED', state: 'EXPIRED', reason_code: 'EPISODE_ENDED' });
+      const p4 = sameAs(w);
+      assert.equal((await propose(w.u, p4)).outcome, 'PROPOSED');
+      await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [p4.pendingId]));
+      assert.equal((await readPending(w.u, w.s)).length, 0, 'an elapsed question is not read');
+      assert.deepEqual([(await pendingRow(p4.pendingId)).state, (await pendingRow(p4.pendingId)).outcome_code], ['EXPIRED', 'EPISODE_ENDED']);
+      assert.equal(await ask(w.u, p4.pendingId, uh.turn), 'EXPIRED');
+      // The sweep.
+      const p5 = sameAs(w);
+      assert.equal((await propose(w.u, p5)).outcome, 'PROPOSED');
+      await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [p5.pendingId]));
+      assert.equal((await server('SELECT * FROM public.server_expire_pending_corrections_v1($1)', [w.u]))[0].expired, 1);
+    });
+  });
+
+  await report.section('P3 append-only: nothing is edited or deleted outside the functions', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const p = sameAs(w);
+      await propose(w.u, p);
+      for (const sql of ["UPDATE cognition_private.pending_corrections SET certainty = 'TENTATIVE' WHERE id = $1",
+        "UPDATE cognition_private.pending_corrections SET state = 'CONFIRMED', resolved_at = now(), resolved_cu_id = source_cu_id WHERE id = $1",
+        'DELETE FROM cognition_private.pending_corrections WHERE id = $1']) {
+        const e = await errorOf(() => q(sql, [p.pendingId]));
+        assert.match(String(e?.message), /COGNITION_PERSON_CORRECTION_RECORD_IS_APPEND_ONLY/u, sql);
+      }
+    });
+  });
+
+  await report.section(`P4 confirm (${actWriter ? 'act writer installed: PENDING-0281 X1-X3 are the integration owner\'s' : 'no act writer yet: UNAVAILABLE, nothing changes'})`, async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const p = sameAs(w);
+      await propose(w.u, p);
+      const [uc] = await units(w.u, w.s, ['USER']);
+      await ask(w.u, p.pendingId, uc.turn);
+      const [ud] = await units(w.u, w.s, ['USER']);
+      if (!actWriter) {
+        assert.deepEqual(await resolve(w.u, p.pendingId, 'CONFIRM', ud.id), { outcome: 'UNAVAILABLE', state: 'PENDING', reason_code: 'ACT_WRITER_NOT_INSTALLED' });
+        assert.equal((await pendingRow(p.pendingId)).state, 'PENDING');
+        assert.ok(await errorOf(() => resolve(w.u, p.pendingId, 'CONFIRM', ud.id, { evidence: 'x' })), 'only name / statement complete an act');
+        return;
+      }
+      // PENDING-0281 X1 (first form; the integration owner extends it): a confirmed SAME_AS is the person's MERGE.
+      const answer = await resolve(w.u, p.pendingId, 'CONFIRM', ud.id);
+      assert.deepEqual([answer.outcome, answer.state], ['CONFIRMED', 'CONFIRMED'], JSON.stringify(answer));
+      const merged = await one("SELECT author, act_id, anchor_session_id, source_cu_id FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'MERGE'", [w.t1]);
+      assert.deepEqual(merged, { author: 'PERSON', act_id: p.pendingId, anchor_session_id: w.s, source_cu_id: ud.id });
+      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.understanding_notes WHERE user_id = $1', [w.u])).n, 0, 'X2: no note for a PERSON act');
+    });
+  });
+
+  await report.section('E1 the conversation\'s deletion command erases its pending corrections at once', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const p = sameAs(w);
+      await propose(w.u, p);
+      assert.equal(await del(w.u, 'SESSION', w.s), 'DELETED');
+      assert.equal(await pendingRow(p.pendingId), undefined);
+    });
+  });
+
+  await report.section('E2 a consent withdrawal erases every pending correction of the person', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const p = sameAs(w);
+      await propose(w.u, p);
+      const [answer] = await server('SELECT * FROM public.server_withdraw_cognitive_consent_v1($1, $2)', [w.u, randomUUID()]);
+      assert.equal(answer.outcome, 'WITHDRAWN');
+      assert.equal(await pendingRow(p.pendingId), undefined);
+      assert.deepEqual(await propose(w.u, sameAs(w)), { outcome: 'NOT_PERMITTED', reason_code: null, pending_id: null }, 'nothing new while withdrawn');
+    });
+  });
+
+  await report.section('E3 a topic\'s governed erasure takes the pending corrections and notes naming it; nothing remains', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const p = sameAs(w);
+      await propose(w.u, p);
+      const retirement = await operatorRevision(w.u, w.t2, 'RETIREMENT');
+      const act = randomUUID();
+      const noteId = (await note(w.u, act, retirement, 'RETIREMENT', 'OPERATOR', w.t2)).id;
+      assert.ok(noteId);
+      assert.equal(await del(w.u, 'THREAD', w.t2), 'DELETED');
+      const run = await runOf(w.u, 'THREAD', w.t2);
+      for (let pass = 0; pass < 4; pass += 1) {
+        const [r] = await rows('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run.id]);
+        if (r.run_state === 'ERASED' || r.outcome === 'ALREADY_FINISHED') break;
+      }
+      assert.equal((await runOf(w.u, 'THREAD', w.t2)).state, 'ERASED');
+      assert.equal(await pendingRow(p.pendingId), undefined, 'the pending correction naming the topic');
+      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.understanding_notes WHERE id = $1', [noteId])).n, 0, 'the note of its act');
+    });
+  });
+
+  await report.section('N1 notes: the four act kinds of stewardship / operator only, once per act, read, seen once, default-deny', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const other = await world();
+      const retirement = await operatorRevision(w.u, w.t1, 'RETIREMENT');
+      const act = randomUUID();
+      assert.equal((await note(w.u, act, retirement, 'RETIREMENT', 'PERSON', w.t1)).id, null, 'a PERSON act has no note');
+      assert.equal((await note(w.u, act, retirement, 'NAME', 'OPERATOR', w.t1)).id, null, 'a rename has no note');
+      assert.equal((await note(w.u, act, retirement, 'REATTRIBUTION', 'STEWARDSHIP', w.t1)).id, null, 'a re-attribution has no note');
+      const e = await errorOf(() => note(w.u, act, retirement, 'RETIREMENT', 'OPERATOR', w.t2));
+      assert.match(String(e?.message), /COGNITION_NOTE_NOT_OF_THE_ACT/u, 'a note never describes another act');
+      const id = (await note(w.u, act, retirement, 'RETIREMENT', 'OPERATOR', w.t1)).id;
+      assert.equal((await note(w.u, act, retirement, 'RETIREMENT', 'OPERATOR', w.t1)).id, id, 'once per act');
+      const reinstatement = await operatorRevision(w.u, w.t1, 'REINSTATEMENT', { reinstatesRevisionId: retirement });
+      await note(w.u, randomUUID(), reinstatement, 'REINSTATEMENT', 'OPERATOR', w.t1);
+      const read = await server('SELECT * FROM public.server_read_understanding_notes_v1($1, 50)', [w.u]);
+      assert.deepEqual(read.map((n) => [n.note_kind, n.thread_id, n.seen_at]), [['REINSTATEMENT', w.t1, null], ['RETIREMENT', w.t1, null]]);
+      const ack = async (u, n) => (await server('SELECT * FROM public.server_acknowledge_understanding_note_v1($1, $2)', [u, n]))[0].outcome;
+      assert.equal(await ack(other.u, id), 'NOT_FOUND', 'another person\'s note');
+      assert.equal(await ack(w.u, id), 'SEEN');
+      assert.equal(await ack(w.u, id), 'ALREADY_SEEN');
+      assert.ok((await one('SELECT seen_at FROM cognition_private.understanding_notes WHERE id = $1', [id])).seen_at);
+      const edit = await errorOf(() => q("UPDATE cognition_private.understanding_notes SET note_kind = 'MERGE' WHERE id = $1", [id]));
+      assert.match(String(edit?.message), /APPEND_ONLY/u);
+      assert.equal((await server('SELECT * FROM public.server_read_understanding_notes_v1($1, 50)', [other.u])).length, 0);
+    });
+  });
+
+  await report.section('A1 CALL_IT: the person\'s own alias route, default-deny and bounded', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const other = await world();
+      const alias = async (u, t, text) => (await server('SELECT * FROM public.server_set_person_thread_alias_v1($1, $2, $3)', [u, t, text]))[0];
+      assert.deepEqual(await alias(w.u, w.t1, '  رحلة   الصيف '), { outcome: 'APPLIED', thread_id: w.t1 });
+      assert.deepEqual((await rows('SELECT alias FROM public.conversation_thread_aliases WHERE thread_id = $1', [w.t1])).map((r) => r.alias), ['رحلة الصيف']);
+      assert.equal((await alias(w.u, other.t1, 'x')).outcome, 'NOT_FOUND');
+      assert.equal((await alias(w.u, w.t1, 'x'.repeat(61))).outcome, 'INVALID_ALIAS');
+      assert.equal((await one("SELECT nullif(current_setting('request.jwt.claims', true), '') c")).c, null, 'the claims are restored');
+    });
+  });
+
+  await report.section('H1 the heads reader: the person\'s own topics, head and status', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const other = await world();
+      const heads = async () => server('SELECT * FROM public.server_read_understanding_heads_v1($1, $2)', [w.u, [w.t1, other.t1]]);
+      assert.deepEqual((await heads()).map((r) => [r.thread_id, r.head_revision_id, r.status]), [[w.t1, null, 'ACTIVE']]);
+      const retirement = await operatorRevision(w.u, w.t1, 'RETIREMENT');
+      assert.deepEqual((await heads()).map((r) => [r.head_revision_id, r.status]), [[retirement, 'RETIRED']]);
+    });
+  });
+
+  const summary = report.print();
+  if (!actWriter) {
+    console.log('0282 PENDING-0281: X1 (a confirmed correction is one PERSON act anchored in the Session), X2 (one note per stewardship / operator');
+    console.log('     MERGE / SPLIT / RETIREMENT / REINSTATEMENT act; none for PERSON / RENAME / MOVE / DETACH) and X3 (a stale basis at');
+    console.log('     confirmation is refused) need 0281\'s act writer: run this verifier again on 0001 ... 0282.');
+  }
+  await a.end();
+  if (summary.failed > 0) {
+    console.error(`verify-migration-0282 FAILED: ${summary.failed} of ${summary.total}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`verify-migration-0282: every check passed (${summary.total})${actWriter ? '' : ' - PENDING-0281 items not run'}`);
+  }
+}
+
+main().catch(async (error) => {
+  console.error('verify-migration-0282 FAILED');
+  console.error(error);
+  await a.end().catch(() => undefined);
+  process.exitCode = 1;
+});
