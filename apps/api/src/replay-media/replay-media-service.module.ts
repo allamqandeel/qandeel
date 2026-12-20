@@ -18,7 +18,7 @@ import { streamTimingFrom } from './transient-stream';
 
 /**
  * S8B-07 CP1-B step 3 (INFRA-07 P-1, contract §17.1) — the Replay Media Service: the HTTP half of the Replay pool, loaded
- * only by `replay-media-service.main.ts` under `QANDEEL_COMPUTE_ROLE = REPLAY_MEDIA`. It imports no API module: no Voice
+ * only by `replay-media-service.main.ts` under `ANDEEL_COMPUTE_ROLE = REPLAY_MEDIA`. It imports no API module: no Voice
  * Gateway, no Redis, no PostgREST service-role channel, no provider, no ffmpeg. It reaches PostgreSQL only as the Replay
  * role, and the store only through the Replay pool's own client. The API's AppModule never imports it (V-33, proven
  * statically by replay-module-graph.spec.ts).

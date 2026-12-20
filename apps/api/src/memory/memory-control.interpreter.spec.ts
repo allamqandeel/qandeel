@@ -11,7 +11,7 @@ describe('W3-MEGA-M conversational Memory command interpretation', () => {
     'What do you remember about me?',
     "what's in your memory about me",
     'Can you tell me what you remember about me?',
-  ])('asks what QANDEEL remembers: %s', (content) => {
+  ])('asks what ANDEEL remembers: %s', (content) => {
     expect(interpretMemoryControl(content)).toEqual({ kind: 'INSPECT' });
   });
 

@@ -19,7 +19,7 @@
  *     .setApplicationNightMode`, which the system reads for the NEXT cold launch's splash. The platform service
  *     maps the app-level modes as YES → night, NO → not night, and AUTO → `UI_MODE_NIGHT_UNDEFINED`, i.e. no
  *     per-app override, so the app follows the system (AOSP `UiModeManagerService.setApplicationNightMode`).
- *     That call lives in the local Expo module `modules/qandeel-app-appearance`; this file only hands it the
+ *     That call lives in the local Expo module `modules/andeel-app-appearance`; this file only hands it the
  *     preference word, so no Product code ever names a native constant.
  *
  * Nothing here logs.
@@ -30,13 +30,13 @@ import { Appearance, Platform } from 'react-native';
 import type { AppearancePreference, EffectiveAppearance, NativeAppearanceSink, SystemAppearanceSource } from './appearance-authority';
 
 /** The local Android module's JS surface: one function, taking the preference word. */
-interface QandeelAppAppearanceModule {
+interface AndeelAppAppearanceModule {
   setApplicationNightMode(preference: AppearancePreference): boolean;
 }
 
 /** `null` off Android, under Jest, and on any host where the module is not linked. */
 const androidAppAppearance =
-  Platform.OS === 'android' ? requireOptionalNativeModule<QandeelAppAppearanceModule>('QandeelAppAppearance') : null;
+  Platform.OS === 'android' ? requireOptionalNativeModule<AndeelAppAppearanceModule>('AndeelAppAppearance') : null;
 
 const toEffective = (scheme: string | null | undefined): EffectiveAppearance => (scheme === 'light' ? 'LIGHT' : 'DARK');
 

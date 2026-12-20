@@ -35,13 +35,13 @@ export interface PublicCopy {
 
 const AR = {
   publicWorld: 'العالم العام', // CANON — I-08A4 §8
-  switcherLabel: 'التنقل بين قنديل والعالم المشترك والعالم العام', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06) — accessible name only
+  switcherLabel: 'التنقل بين أنديل والعالم المشترك والعالم العام', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06) — accessible name only
   displayHeading: 'الظهور في العالم العام', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06)
 } as const;
 
 const EN = {
   publicWorld: 'Public World', // CANON — I-08A4 §9
-  switcherLabel: 'Switch between QANDEEL, Shared World and Public World', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06) — accessible name only
+  switcherLabel: 'Switch between ANDEEL, Shared World and Public World', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06) — accessible name only
   displayHeading: 'Shown in Public World as', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06)
 } as const;
 

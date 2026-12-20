@@ -1,5 +1,5 @@
 /**
- * S6-04 — «مقترحات التعارف» / Introduction proposals: the private space where a human reviews the proposals QANDEEL
+ * S6-04 — «مقترحات التعارف» / Introduction proposals: the private space where a human reviews the proposals ANDEEL
  * delivered to them, and takes the decisions the server offers (D1–D12).
  *
  * It is a quiet page inside «التعارف مع قنديل», never a feed, a search or a ranking: each card says only that a private
@@ -30,7 +30,7 @@ import { Action, BUSY_OPACITY, Heading, LOCAL_TYPE, Para, Question, ROW_END, ROW
 import { proposalsCopy, type ProposalsCopy } from './proposals-copy';
 import { awaitsDecision, type ProposalsController, type ProposalsNotice } from './proposals-controller';
 
-export const PROPOSALS_SURFACE_TEST_ID = 'qandeel-proposals';
+export const PROPOSALS_SURFACE_TEST_ID = 'andeel-proposals';
 const HEADER_MIN_HEIGHT = 56;
 const SHEET_RADIUS = 24;
 const CARD_RADIUS = 16;
@@ -135,7 +135,7 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
   const notice = noticeText(state.notice, copy);
 
   const sheet = (children: ReactNode) => (
-    <View testID="qandeel-proposals-sheet"
+    <View testID="andeel-proposals-sheet"
       style={{ backgroundColor: palette.field, borderTopStartRadius: SHEET_RADIUS, borderTopEndRadius: SHEET_RADIUS, paddingTop: 14, paddingBottom: insets.bottom + 16, marginTop: 16 }}>
       {children}
     </View>
@@ -151,14 +151,14 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
     body = <Begun ctx={ctx} iw={iw} />;
     const worldId = screen.worldId;
     act = worlds === undefined ? null : sheet(
-      <Action ctx={sheetCtx} primary label={iw.enter} onPress={() => enter(worldId, { kind: 'REVIEW', id: screen.id })} testID="qandeel-proposals-enter-world" />,
+      <Action ctx={sheetCtx} primary label={iw.enter} onPress={() => enter(worldId, { kind: 'REVIEW', id: screen.id })} testID="andeel-proposals-enter-world" />,
     );
   } else if (selected === null || screen.kind === 'WORLD') {
     // The proposal is no longer among this human's own (it cannot be vouched for): one neutral line.
     body = (
-      <View testID="qandeel-proposals-review">
-        <Question ctx={ctx} text={copy.cardTitle} testID="qandeel-proposals-heading" />
-        <Para ctx={ctx} text={copy.unavailableBody} color={palette.secondary} testID="qandeel-proposals-status-body" />
+      <View testID="andeel-proposals-review">
+        <Question ctx={ctx} text={copy.cardTitle} testID="andeel-proposals-heading" />
+        <Para ctx={ctx} text={copy.unavailableBody} color={palette.secondary} testID="andeel-proposals-status-body" />
       </View>
     );
   } else if (screen.kind === 'REVIEW') {
@@ -169,19 +169,19 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
         {offered.includes('ACCEPT') ? (
           // IW-01: only because the server offers ACCEPT now (S6-05).
           <Action ctx={sheetCtx} primary label={iw.acceptAction} onPress={() => setScreen({ kind: 'ACCEPT', id: selected.proposalId })}
-            testID="qandeel-proposals-accept" />
+            testID="andeel-proposals-accept" />
         ) : null}
         {offered.includes('APPROVE_FORWARD') ? (
           <Action ctx={sheetCtx} primary label={copy.allowAction} onPress={() => setScreen({ kind: 'CONFIRM', id: selected.proposalId, action: 'APPROVE_FORWARD' })}
-            testID="qandeel-proposals-allow" />
+            testID="andeel-proposals-allow" />
         ) : null}
         {offered.includes('DECLINE') ? (
           <Action ctx={sheetCtx} label={copy.declineAction} onPress={() => setScreen({ kind: 'CONFIRM', id: selected.proposalId, action: 'DECLINE' })}
-            testID="qandeel-proposals-decline" />
+            testID="andeel-proposals-decline" />
         ) : null}
         {offered.includes('WITHDRAW') ? (
           <Action ctx={sheetCtx} label={copy.withdrawAction} onPress={() => setScreen({ kind: 'CONFIRM', id: selected.proposalId, action: 'WITHDRAW' })}
-            testID="qandeel-proposals-withdraw" />
+            testID="andeel-proposals-withdraw" />
         ) : null}
       </>);
     }
@@ -199,9 +199,9 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
       };
       act = sheet(<>
         <View style={{ opacity: state.busy ? BUSY_OPACITY : 1 }}>
-          <Action ctx={sheetCtx} primary label={state.busy ? iw.accepting : iw.acceptConfirm} onPress={() => void agree()} testID="qandeel-proposals-accept-confirm" />
+          <Action ctx={sheetCtx} primary label={state.busy ? iw.accepting : iw.acceptConfirm} onPress={() => void agree()} testID="andeel-proposals-accept-confirm" />
         </View>
-        <Action ctx={sheetCtx} label={copy.back} onPress={() => { if (!state.busy) setScreen({ kind: 'REVIEW', id: selected.proposalId }); }} testID="qandeel-proposals-accept-cancel" />
+        <Action ctx={sheetCtx} label={copy.back} onPress={() => { if (!state.busy) setScreen({ kind: 'REVIEW', id: selected.proposalId }); }} testID="andeel-proposals-accept-cancel" />
       </>);
     }
   } else {
@@ -211,11 +211,11 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
       body = <Review ctx={ctx} copy={copy} proposal={selected} />;
     } else {
       body = (
-        <View testID={`qandeel-proposals-confirm-${action}`}>
-          <Question ctx={ctx} text={copy.confirmTitle} testID="qandeel-proposals-heading" />
+        <View testID={`andeel-proposals-confirm-${action}`}>
+          <Question ctx={ctx} text={copy.confirmTitle} testID="andeel-proposals-heading" />
           {action === 'APPROVE_FORWARD' ? (<>
             <Para ctx={ctx} text={copy.forwardMeaning} />
-            <Para ctx={ctx} text={copy.forwardNotYet} testID="qandeel-proposals-not-yet" />
+            <Para ctx={ctx} text={copy.forwardNotYet} testID="andeel-proposals-not-yet" />
             <Para ctx={ctx} text={copy.forwardMutual} />
             <Para ctx={ctx} text={copy.forwardWithdrawNote} role="supporting" color={palette.secondary} />
           </>) : (
@@ -228,8 +228,8 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
       };
       act = sheet(<>
         <Action ctx={sheetCtx} primary label={action === 'APPROVE_FORWARD' ? copy.confirmAllow : copy.confirm}
-          onPress={() => void controller.decide(selected.proposalId, action).then(done)} testID="qandeel-proposals-confirm" />
-        <Action ctx={sheetCtx} label={copy.back} onPress={() => setScreen({ kind: 'REVIEW', id: selected.proposalId })} testID="qandeel-proposals-cancel" />
+          onPress={() => void controller.decide(selected.proposalId, action).then(done)} testID="andeel-proposals-confirm" />
+        <Action ctx={sheetCtx} label={copy.back} onPress={() => setScreen({ kind: 'REVIEW', id: selected.proposalId })} testID="andeel-proposals-cancel" />
       </>);
     }
   }
@@ -248,12 +248,12 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
           columnGap: 2,
         }}
       >
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={back} testID="qandeel-proposals-back"
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={back} testID="andeel-proposals-back"
           style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
         <Text
-          testID="qandeel-proposals-title"
+          testID="andeel-proposals-title"
           accessibilityRole={screen.kind === 'SPACE' ? undefined : 'header'}
           accessibilityLanguage={language}
           style={{ ...LOCAL_TYPE.header, color: palette.primary, flexShrink: 1, paddingHorizontal: 2, writingDirection: writing }}
@@ -261,13 +261,13 @@ export function ProposalsSurface({ controller, language, insets, onBack, worlds,
           {copy.spaceTitle}
         </Text>
       </View>
-      <View testID="qandeel-proposals-notice" accessibilityLiveRegion="polite">
+      <View testID="andeel-proposals-notice" accessibilityLiveRegion="polite">
         {notice === null ? null : (
           <Para ctx={ctx} text={notice} role="supporting"
-            color={state.notice === 'FAILED' || state.notice === 'INVALID' ? palette.error : palette.secondary} testID="qandeel-proposals-notice-text" />
+            color={state.notice === 'FAILED' || state.notice === 'INVALID' ? palette.error : palette.secondary} testID="andeel-proposals-notice-text" />
         )}
       </View>
-      <ScrollView ref={scrollRef} testID="qandeel-proposals-body" style={{ flex: 1 }}
+      <ScrollView ref={scrollRef} testID="andeel-proposals-body" style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: act === null ? insets.bottom + 16 : 0 }}>
         <View style={{ flexGrow: 1 }}>
           {body}
@@ -287,10 +287,10 @@ function Space({ ctx, copy, controller, onOpen, worlds, iw, onEnter }: {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const worldsState = useSyncExternalStore(worlds?.subscribe ?? noSubscription, worlds?.getState ?? noWorlds);
   const { palette } = ctx;
-  const heading = <Question ctx={ctx} text={copy.spaceTitle} testID="qandeel-proposals-heading" />;
+  const heading = <Question ctx={ctx} text={copy.spaceTitle} testID="andeel-proposals-heading" />;
   if (state.status === 'IDLE' || state.status === 'LOADING') {
     return (
-      <View testID="qandeel-proposals-loading" accessibilityState={{ busy: true }}>
+      <View testID="andeel-proposals-loading" accessibilityState={{ busy: true }}>
         {heading}
         <Para ctx={ctx} text={copy.loading} role="supporting" color={palette.secondary} />
       </View>
@@ -298,23 +298,23 @@ function Space({ ctx, copy, controller, onOpen, worlds, iw, onEnter }: {
   }
   if (state.status === 'UNAVAILABLE' || state.status === 'OFFLINE') {
     return (
-      <View testID={state.status === 'OFFLINE' ? 'qandeel-proposals-offline' : 'qandeel-proposals-unavailable'}>
+      <View testID={state.status === 'OFFLINE' ? 'andeel-proposals-offline' : 'andeel-proposals-unavailable'}>
         {heading}
         <Para ctx={ctx} text={state.status === 'OFFLINE' ? copy.offline : copy.unavailable} color={palette.error} />
-        <Action ctx={ctx} label={copy.tryAgain} onPress={() => controller.refresh()} testID="qandeel-proposals-retry" />
+        <Action ctx={ctx} label={copy.tryAgain} onPress={() => controller.refresh()} testID="andeel-proposals-retry" />
       </View>
     );
   }
   if (state.proposals.length === 0) {
     return (
-      <View testID="qandeel-proposals-empty">
+      <View testID="andeel-proposals-empty">
         {heading}
         <Para ctx={ctx} text={copy.empty} color={palette.secondary} />
       </View>
     );
   }
   return (
-    <View testID="qandeel-proposals-space">
+    <View testID="andeel-proposals-space">
       {heading}
       <Para ctx={ctx} text={copy.spaceIntro} role="supporting" color={palette.secondary} />
       <View style={{ rowGap: 10, paddingTop: 8 }}>
@@ -327,7 +327,7 @@ function Space({ ctx, copy, controller, onOpen, worlds, iw, onEnter }: {
             <View key={p.proposalId} style={{ marginStart: ROW_START - 8, marginEnd: ROW_END - 8, borderRadius: CARD_RADIUS, backgroundColor: ctx.palette.field }}>
               <Card ctx={ctx} copy={copy} proposal={p} onOpen={() => onOpen(p.proposalId)} joined />
               <Control palette={ctx.palette} language={ctx.language} accessibilityLabel={iw.enter} onPress={() => onEnter(world.worldId)}
-                testID={`qandeel-proposals-enter-${p.proposalId}`}
+                testID={`andeel-proposals-enter-${p.proposalId}`}
                 style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, marginStart: 26, marginEnd: 16, marginBottom: 6, paddingHorizontal: 8, justifyContent: 'center' }}>
                 <Text style={{ ...typeStyle('action'), color: ctx.palette.primary, writingDirection: ctx.writing }}>{iw.enter}</Text>
               </Control>
@@ -336,7 +336,7 @@ function Space({ ctx, copy, controller, onOpen, worlds, iw, onEnter }: {
         })}
       </View>
       {state.next === null ? null : (
-        <Action ctx={{ ...ctx, busy: ctx.busy || state.loadingMore }} label={copy.more} onPress={() => controller.more()} testID="qandeel-proposals-more" />
+        <Action ctx={{ ...ctx, busy: ctx.busy || state.loadingMore }} label={copy.more} onPress={() => controller.more()} testID="andeel-proposals-more" />
       )}
     </View>
   );
@@ -357,7 +357,7 @@ function Card({ ctx, copy, proposal, onOpen, joined: inCard = false }: {
       language={language}
       accessibilityLabel={joined(language, copy.cardTitle, status)}
       onPress={onOpen}
-      testID={`qandeel-proposals-card-${proposal.proposalId}`}
+      testID={`andeel-proposals-card-${proposal.proposalId}`}
       style={{ marginStart: inCard ? 0 : ROW_START - 8, marginEnd: inCard ? 0 : ROW_END - 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS,
         backgroundColor: palette.field, alignItems: 'stretch', minHeight: MIN_TARGET }}
     >
@@ -367,19 +367,19 @@ function Card({ ctx, copy, proposal, onOpen, joined: inCard = false }: {
           style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: waiting ? palette.primary : 'transparent', borderWidth: 1, borderColor: palette.tertiary }} />
         <View style={{ flexShrink: 1 }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.cardTitle}</Text>
-          <Text testID={`qandeel-proposals-card-status-${proposal.proposalId}`} style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{status}</Text>
+          <Text testID={`andeel-proposals-card-status-${proposal.proposalId}`} style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{status}</Text>
         </View>
       </View>
     </Control>
   );
 }
 
-/** One proposal's review: what it means, QANDEEL's role, the privacy promise, and what each decision would do. */
+/** One proposal's review: what it means, ANDEEL's role, the privacy promise, and what each decision would do. */
 function Review({ ctx, copy, proposal }: { readonly ctx: PartContext; readonly copy: ProposalsCopy; readonly proposal: PrivateProposal }) {
   const { palette } = ctx;
   const head = (<>
-    <Question ctx={ctx} text={copy.cardTitle} testID="qandeel-proposals-heading" />
-    <Para ctx={ctx} text={copy[proposal.status]} role="supporting" color={palette.secondary} testID="qandeel-proposals-status" />
+    <Question ctx={ctx} text={copy.cardTitle} testID="andeel-proposals-heading" />
+    <Para ctx={ctx} text={copy[proposal.status]} role="supporting" color={palette.secondary} testID="andeel-proposals-status" />
   </>);
   if (proposal.status === 'AWAITING_YOU') {
     const forward = proposal.actions.includes('APPROVE_FORWARD');
@@ -387,12 +387,12 @@ function Review({ ctx, copy, proposal }: { readonly ctx: PartContext; readonly c
     const accept = proposal.actions.includes('ACCEPT');
     const declineOnly = !forward && !accept && proposal.actions.includes('DECLINE');
     return (
-      <View testID="qandeel-proposals-review">
+      <View testID="andeel-proposals-review">
         {head}
         <Para ctx={ctx} text={copy.reviewLead} />
-        <Para ctx={ctx} text={copy.qandeelRole} role="supporting" color={palette.secondary} />
+        <Para ctx={ctx} text={copy.andeelRole} role="supporting" color={palette.secondary} />
         {forward ? (
-          <View testID="qandeel-proposals-forward-meaning" style={{ paddingTop: 8 }}>
+          <View testID="andeel-proposals-forward-meaning" style={{ paddingTop: 8 }}>
             <Heading ctx={ctx} text={copy.forwardTitle} />
             <Para ctx={ctx} text={copy.forwardMeaning} />
             <Para ctx={ctx} text={copy.forwardNotYet} />
@@ -400,12 +400,12 @@ function Review({ ctx, copy, proposal }: { readonly ctx: PartContext; readonly c
             <Para ctx={ctx} text={copy.forwardWithdrawNote} role="supporting" color={palette.secondary} />
           </View>
         ) : accept ? null : declineOnly ? (
-          <Para ctx={ctx} text={copy.acceptNotYet} role="supporting" color={palette.secondary} testID="qandeel-proposals-accept-not-yet" />
+          <Para ctx={ctx} text={copy.acceptNotYet} role="supporting" color={palette.secondary} testID="andeel-proposals-accept-not-yet" />
         ) : (
-          <Para ctx={ctx} text={copy.decisionsPaused} role="supporting" color={palette.secondary} testID="qandeel-proposals-paused" />
+          <Para ctx={ctx} text={copy.decisionsPaused} role="supporting" color={palette.secondary} testID="andeel-proposals-paused" />
         )}
         <View style={{ paddingTop: 8 }}>
-          <Para ctx={ctx} text={copy.privacy} testID="qandeel-proposals-privacy" />
+          <Para ctx={ctx} text={copy.privacy} testID="andeel-proposals-privacy" />
         </View>
       </View>
     );
@@ -415,9 +415,9 @@ function Review({ ctx, copy, proposal }: { readonly ctx: PartContext; readonly c
       : proposal.status === 'MATCH_CONCLUDED' ? copy.concludedBody
         : copy.unavailableBody;
   return (
-    <View testID="qandeel-proposals-review">
+    <View testID="andeel-proposals-review">
       {head}
-      <Para ctx={ctx} text={line} testID="qandeel-proposals-status-body" />
+      <Para ctx={ctx} text={line} testID="andeel-proposals-status-body" />
       {proposal.actions.includes('WITHDRAW') ? (
         <Para ctx={ctx} text={copy.forwardWithdrawNote} role="supporting" color={palette.secondary} />
       ) : null}
@@ -433,11 +433,11 @@ function AcceptConfirmation({ ctx, iw }: { readonly ctx: PartContext; readonly i
   const { palette, writing } = ctx;
   const points = [iw.acceptBegins, iw.acceptNameOnly, iw.acceptProtected, iw.acceptEitherEnds];
   return (
-    <View testID="qandeel-proposals-accept-confirmation">
-      <Question ctx={ctx} text={iw.acceptTitle} testID="qandeel-proposals-heading" />
+    <View testID="andeel-proposals-accept-confirmation">
+      <Question ctx={ctx} text={iw.acceptTitle} testID="andeel-proposals-heading" />
       <View style={{ rowGap: 6, paddingTop: 4 }}>
         {points.map((point, index) => (
-          <View key={index} testID={`qandeel-proposals-accept-point-${index}`} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingStart: ROW_START, paddingEnd: ROW_END, columnGap: 10 }}>
+          <View key={index} testID={`andeel-proposals-accept-point-${index}`} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingStart: ROW_START, paddingEnd: ROW_END, columnGap: 10 }}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
               style={{ width: 5, height: 5, borderRadius: 2.5, marginTop: 12, backgroundColor: palette.secondary }} />
             <Text style={{ ...typeStyle('body'), color: palette.primary, flexShrink: 1, writingDirection: writing }}>{point}</Text>
@@ -452,14 +452,14 @@ function AcceptConfirmation({ ctx, iw }: { readonly ctx: PartContext; readonly i
 function Begun({ ctx, iw }: { readonly ctx: PartContext; readonly iw: IntroductionWorldCopy }) {
   const { palette, language, writing, onHeading } = ctx;
   return (
-    <View testID="qandeel-proposals-begun">
-      <View testID="qandeel-proposals-begun-seam"
+    <View testID="andeel-proposals-begun">
+      <View testID="andeel-proposals-begun-seam"
         style={{ marginStart: ROW_START, marginEnd: ROW_END, marginTop: 34, marginBottom: 10, paddingVertical: 10, paddingStart: 14,
           borderStartWidth: palette.markerThickness, borderStartColor: palette.selectedMarker }}>
-        <Text ref={onHeading} accessibilityRole="header" accessibilityLanguage={language} testID="qandeel-proposals-heading"
+        <Text ref={onHeading} accessibilityRole="header" accessibilityLanguage={language} testID="andeel-proposals-heading"
           style={{ ...typeStyle('statement'), color: palette.primary, writingDirection: writing }}>{iw.begunTitle}</Text>
       </View>
-      <Para ctx={ctx} text={iw.begunBody} testID="qandeel-proposals-begun-body" />
+      <Para ctx={ctx} text={iw.begunBody} testID="andeel-proposals-begun-body" />
     </View>
   );
 }
@@ -490,9 +490,9 @@ export function ProposalsCue({ controller, language, onOpen, focus = false }: {
   const waiting = awaitsDecision(state);
   const label = waiting ? copy.openSpace : copy.spaceTitle;
   return (
-    <View testID="qandeel-proposals-cue" style={{ paddingTop: 4, paddingBottom: 4 }}>
-      {waiting ? <Para ctx={ctx} text={copy.arrival} testID="qandeel-proposals-arrival" /> : null}
-      <Control palette={palette} language={language} accessibilityLabel={label} onPress={onOpen} testID="qandeel-proposals-open"
+    <View testID="andeel-proposals-cue" style={{ paddingTop: 4, paddingBottom: 4 }}>
+      {waiting ? <Para ctx={ctx} text={copy.arrival} testID="andeel-proposals-arrival" /> : null}
+      <Control palette={palette} language={language} accessibilityLabel={label} onPress={onOpen} testID="andeel-proposals-open"
         controlRef={(value) => { node.current = value; }}
         style={{ alignSelf: 'flex-start', marginStart: ROW_START - 8, paddingHorizontal: 8, minHeight: MIN_TARGET, justifyContent: 'center' }}>
         <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{label}</Text>

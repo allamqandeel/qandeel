@@ -1,7 +1,7 @@
 /**
  * S8B-07 CP1-B (INFRA-07, contract §17.1) — the deployment roles of the one codebase.
  *
- * The Replay Media Compute Pool runs this monolith under `QANDEEL_COMPUTE_ROLE = REPLAY_MEDIA` (the media worker and,
+ * The Replay Media Compute Pool runs this monolith under `ANDEEL_COMPUTE_ROLE = REPLAY_MEDIA` (the media worker and,
  * from step 3, the Replay Media Service); the independent watchdog runs under `REPLAY_WATCHDOG`. The API (the process
  * that carries the Voice Gateway) runs with no role, or `API`. Each entry point refuses every role but its own, so no
  * Replay work can start on a Live Voice host and no Voice Gateway can start on the Replay pool (V-33).
@@ -22,12 +22,12 @@ export class ComputeRoleRefusal extends Error {
   }
 }
 
-/** The process's role: `QANDEEL_COMPUTE_ROLE`, absent meaning `API`. Any other value refuses. */
+/** The process's role: `ANDEEL_COMPUTE_ROLE`, absent meaning `API`. Any other value refuses. */
 export function computeRoleOf(env: NodeJS.ProcessEnv): ComputeRole {
-  const raw = env.QANDEEL_COMPUTE_ROLE;
+  const raw = env.ANDEEL_COMPUTE_ROLE;
   if (raw === undefined || raw === '') return 'API';
   if ((COMPUTE_ROLES as readonly string[]).includes(raw)) return raw as ComputeRole;
-  throw new ComputeRoleRefusal('QANDEEL_COMPUTE_ROLE names no known role');
+  throw new ComputeRoleRefusal('ANDEEL_COMPUTE_ROLE names no known role');
 }
 
 /** Refuses to start unless the process runs exactly `expected`. */
@@ -37,21 +37,21 @@ export function assertComputeRole(expected: ComputeRole, env: NodeJS.ProcessEnv)
 }
 
 /**
- * `QANDEEL_REPLAY_PLACEMENT`: `REPLAY_POOL` (the Replay pool exists) or `NONE` (it does not: listening and Replay
+ * `ANDEEL_REPLAY_PLACEMENT`: `REPLAY_POOL` (the Replay pool exists) or `NONE` (it does not: listening and Replay
  * answer BUSY). Absent means `NONE`. DEDICATED, SHARED or any other value refuses (INFRA-07-03; A-5 superseded).
  */
 export function replayPlacementOf(env: NodeJS.ProcessEnv): ReplayPlacement {
-  const raw = env.QANDEEL_REPLAY_PLACEMENT;
+  const raw = env.ANDEEL_REPLAY_PLACEMENT;
   if (raw === undefined || raw === '') return 'NONE';
   if ((REPLAY_PLACEMENTS as readonly string[]).includes(raw)) return raw as ReplayPlacement;
-  throw new ComputeRoleRefusal('QANDEEL_REPLAY_PLACEMENT allows REPLAY_POOL or NONE only; no same-host placement exists');
+  throw new ComputeRoleRefusal('ANDEEL_REPLAY_PLACEMENT allows REPLAY_POOL or NONE only; no same-host placement exists');
 }
 
 /** The Replay pool's own entry points: the role, and a placement that names the pool. */
 export function assertReplayPoolProcess(expected: 'REPLAY_MEDIA' | 'REPLAY_WATCHDOG', env: NodeJS.ProcessEnv): void {
   assertComputeRole(expected, env);
   if (replayPlacementOf(env) !== 'REPLAY_POOL') {
-    throw new ComputeRoleRefusal('a Replay pool process starts only with QANDEEL_REPLAY_PLACEMENT=REPLAY_POOL');
+    throw new ComputeRoleRefusal('a Replay pool process starts only with ANDEEL_REPLAY_PLACEMENT=REPLAY_POOL');
   }
 }
 

@@ -206,7 +206,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     expect(h.log.slice(0, 2)).toEqual(['prepare DOWNLOAD cmd-1', `audio ${P}`]);
     // HONOR H-3: the working copy's id is its shared file name; opaque, nothing of the package (nor any of its parts).
     const exported = /^export (.+)$/u.exec(h.log[2] ?? '')?.[1] ?? '';
-    expect(exported).toMatch(/^QANDEEL-[0-9a-f]{8}$/u);
+    expect(exported).toMatch(/^ANDEEL-[0-9a-f]{8}$/u);
     expect(exported).toMatch(/^[A-Za-z0-9-]{1,64}$/u);
     expect(exported).not.toContain(P.slice(0, 8));
     expect(exported).not.toContain('video');
@@ -316,7 +316,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     expect(h.cancel).toHaveBeenCalled();
   });
 
-  // REPLAY-RECOVERY-01 (HONOR, call 2 of QANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a video made from one Replay,
+  // REPLAY-RECOVERY-01 (HONOR, call 2 of ANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a video made from one Replay,
   // its sheet left open when Back closed the player, was drawn over the next Replay opened, and its controls took that
   // player's taps. A video belongs to the version it is made from: closing keeps it, another version ends it.
   it('a video belongs to its version: closing the player keeps it; showing another version ends it, silently', async () => {

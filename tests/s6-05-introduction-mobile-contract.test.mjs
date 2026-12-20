@@ -5,10 +5,11 @@
 // existing CP3 / CP4 / S6-02 routes and the existing Shared owner deletion, with no server, migration or API change; the
 // acceptance is offered only when the server offers ACCEPT; IW-35 is drawn only on the server's own ended answer; V-1 is
 // structural (the existing selectedMarker at its markerThickness, no new colour); and nothing in the Introduction
-// surfaces reaches QANDEEL's reply, Living Analysis, Manage World, Activity or Push. Live behaviour is proven by the
+// surfaces reaches ANDEEL's reply, Living Analysis, Manage World, Activity or Push. Live behaviour is proven by the
 // jest-expo suite apps/mobile/src/introductions/__tests__/introduction-world.test.tsx and, on the server, by
 // verify-migration-0159 / 0160 / 0161 and their PostgREST proofs.
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -29,7 +30,7 @@ test('1 — the copy is the Copy Gate record\'s 30 APPROVED rows word for word; 
   for (const line of GATE.split(/\r?\n/u)) {
     if (!/^\| (IW|M)-/u.test(line)) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    approved.set(cells[0].split(' ')[0], { ar: cells[2], en: cells[3], status: cells[4] });
+    approved.set(cells[0].split(' ')[0], { ar: rebrandHistoricalCopy(cells[2]), en: rebrandHistoricalCopy(cells[3]), status: cells[4] }); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
   }
   const copy = read(`${INTRO}/introduction-world-copy.ts`);
   const rows = [...copy.matchAll(/^ {2}(\w+): \{ id: '([^']+)', ar: ("(?:[^"\\]|\\.)*"), en: ("(?:[^"\\]|\\.)*") \}, \/\/ APPROVED — S6-05 Copy Gate/gmu)];
@@ -114,7 +115,7 @@ test('5 — V-1 is structural: the existing selectedMarker at its markerThicknes
 test('6 — an Introduction is never a Standard Shared World: no reply, Living Analysis, Manage World, Activity, Push or AI', () => {
   for (const file of CP5_FILES) {
     const text = code(file);
-    assert.doesNotMatch(text, /from '\.\.\/(?:activity|push|living-analysis|map|understanding)'|SharedLivingAnalysis|SharedManagePage|shared-world-controller'|model-router|qandeelTurnName|waitingForReply|replyFailed|Activity|Push/u,
+    assert.doesNotMatch(text, /from '\.\.\/(?:activity|push|living-analysis|map|understanding)'|SharedLivingAnalysis|SharedManagePage|shared-world-controller'|model-router|andeelTurnName|waitingForReply|replyFailed|Activity|Push/u,
       `${file} reaches no reply, analysis, management, Activity or Push`);
   }
   const area = code(`${MOBILE}/shared-world/SharedWorldArea.tsx`);

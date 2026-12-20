@@ -12,7 +12,7 @@
 //  - Lines exist for exactly three facts: a Thread hosting a Reading, an explicit served relation of the focused
 //    Experience, and the instrument rings of the ONE focused entity. Nearness never draws a line.
 //  - AMENDED (MAP-RECOVERY-01 FIX-2, the Product Owner's D1, 2026-12-02): in the Personal world, a served ESTABLISHED
-//    relation of two of the person's topics (0211: QANDEEL's latest understanding of the pair at that position, never a
+//    relation of two of the person's topics (0211: ANDEEL's latest understanding of the pair at that position, never a
 //    withdrawn one) is drawn with the same strand, wherever both topics are drawn - with or without a focus. Nothing else
 //    of the Personal world draws a line between topics.
 //  - Motes around a focused entity are counted from a served detail (sources, content items); absent until served.
@@ -80,7 +80,7 @@ export interface StageWords {
   readonly fromRung: number;
   /**
    * The Session rung (directive 2026-12-04, §10; R1 §3.1): each Reading mark blooms into the person's own words that
-   * grounded it and, beneath them, the Formal Question QANDEEL asked about it here. No statement is said at this rung.
+   * grounded it and, beneath them, the Formal Question ANDEEL asked about it here. No statement is said at this rung.
    */
   readonly sessionRung: number;
   /** The Source Provenance rung: the selected Reading's evidence is drawn here, and the rest of the world recedes. */
@@ -310,7 +310,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
   };
   // Directive 2026-12-04 §10 (R1 §3.1): at the Session rung, ONE bloom per Reading mark - the person's own words that grounded
   // it (quoted, in the quote colour, whole in at most two lines or not shown: a cut inside a quotation would misquote) and, directly beneath in the same block, the
-  // Formal Question QANDEEL asked about it in this conversation («سأل قنديل: …», whole or not shown). A withheld Reading has
+  // Formal Question ANDEEL asked about it in this conversation («سأل قنديل: …», whole or not shown). A withheld Reading has
   // neither (sceneWordsOf). No statement, no number, no connective is added.
   const bloom = (e: Entity, x: number, y: number, angle: number) => {
     if (sw === undefined) return;

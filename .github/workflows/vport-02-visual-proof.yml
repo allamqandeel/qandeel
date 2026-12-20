@@ -53,7 +53,7 @@ jobs:
         run: |
           node apps/mobile/scripts/select-vport02-proof-entry.mjs --apply
           echo "### VPORT-02 proof build — main: \`$(node -p "require('./apps/mobile/package.json').main")\`, commit \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
-      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @qandeel/mobile}
+      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @andeel/mobile}
       - name: Build the Release APK (x86_64 for the emulator)
         working-directory: apps/mobile/android
         run: |

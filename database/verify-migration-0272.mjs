@@ -50,7 +50,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
-import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
 
 const URL_ = process.env.DATABASE_URL;
@@ -719,8 +719,8 @@ async function detached(report) {
       // the newest re-attribution in view, if any: [] none, [null] detached, [topic] moved
       attribution: (await rows("SELECT x.thread_id FROM cognition_private.understanding_attribution_at_v1($1, 'UNIT', $2, NULL, NULL) x", [u, u3.id])).map((r) => r.thread_id),
       judgeReads: (await one('SELECT cognition_private.consolidation_units_v1($1, $2::uuid[]) AS j', [u, [u3.id]])).j[0].threadId ?? null,
-      positionsOfA: (await rows('SELECT sp FROM qandeel_reply_intent_private.topic_positions_v1($1, $2) ORDER BY sp', [u, A])).map((r) => Number(r.sp)).includes(u3.sp),
-      positionsOfB: (await rows('SELECT sp FROM qandeel_reply_intent_private.topic_positions_v1($1, $2) ORDER BY sp', [u, B])).map((r) => Number(r.sp)).includes(u3.sp),
+      positionsOfA: (await rows('SELECT sp FROM andeel_reply_intent_private.topic_positions_v1($1, $2) ORDER BY sp', [u, A])).map((r) => Number(r.sp)).includes(u3.sp),
+      positionsOfB: (await rows('SELECT sp FROM andeel_reply_intent_private.topic_positions_v1($1, $2) ORDER BY sp', [u, B])).map((r) => Number(r.sp)).includes(u3.sp),
     });
     assert.deepEqual(await readers(), { now: A, atItsOwnPosition: A, atTheHeadThen: A, attribution: [], judgeReads: A, positionsOfA: true, positionsOfB: false });
     // Detached from its topic.
@@ -1330,7 +1330,7 @@ const currentView = async (w) => {
   await owner();
   return {
     units: await trows('SELECT cu_id, thread_id FROM cognition_private.projected_unit_results_v1(NULL, NULL) WHERE user_id = $1 ORDER BY session_id, session_position', [w.u]),
-    names: await trows('SELECT thread_id, name FROM qandeel_reply_intent_private.topic_names_v1($1) ORDER BY 1', [w.u]),
+    names: await trows('SELECT thread_id, name FROM andeel_reply_intent_private.topic_names_v1($1) ORDER BY 1', [w.u]),
   };
 };
 /** The revisions of the proof, recorded AFTER the Replays: a rename, a unit moved, a strand moved, two units detached. */

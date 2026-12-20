@@ -8,7 +8,7 @@
  *
  * There is no player in S7-03 (S7-04 owns it), so a proof link stands in for the caller's choice of moment:
  *
- *   qandeel://s703-proof/show/<scene>/<ordinal>/<ar|en>[/<depth>]   one moment of one captured scene
+ *   andeel://s703-proof/show/<scene>/<ordinal>/<ar|en>[/<depth>]   one moment of one captured scene
  *   (the preview link that showed a preview limit is retired with it, REPLAY-RECOVERY-01)
  *
  *   <scene>  main · part · notViewable · analysisMoved · derivedGap (DERIVED SPECIMEN — said on screen)
@@ -36,7 +36,7 @@ import type { SemanticDepth } from '../../state';
 
 const SCENES: readonly ReplayProofSceneName[] = ['main', 'part', 'notViewable', 'analysisMoved', 'derivedGap'];
 const DEPTHS: readonly SemanticDepth[] = ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'];
-const LINK = /^qandeel:\/\/s703-proof\/show\/([A-Za-z]+)\/(\d+)\/(ar|en)(?:\/([A-Z_]+))?$/u;
+const LINK = /^andeel:\/\/s703-proof\/show\/([A-Za-z]+)\/(\d+)\/(ar|en)(?:\/([A-Z_]+))?$/u;
 
 // REPLAY-RECOVERY-01: the `preview` verb (the retired preview refusals) is removed with the component it showed.
 type Shown = { readonly kind: 'MOMENT'; readonly scene: ReplayProofSceneName; readonly ordinal: number; readonly language: ChromeLanguage; readonly depth: SemanticDepth };

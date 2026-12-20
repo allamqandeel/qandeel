@@ -32,20 +32,28 @@ jobs:
             exit 1
           fi
 
-          response="$(curl \
-            --fail-with-body \
-            --silent \
-            --show-error \
-            --connect-timeout 10 \
-            --max-time 45 \
-            --retry 2 \
-            --retry-delay 2 \
-            --retry-max-time 30 \
-            --request POST \
-            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
-            --header "Content-Type: application/json" \
-            --data '{}' \
-            "${SUPABASE_URL%/}/rest/v1/rpc/qandeel_keepalive")"
+          # ANDEEL identity migration 0279 renames the function. Until the hosted database is cut over it still answers
+          # under its former name, so the former name is tried only when the current one does not answer.
+          response=''
+          for keepalive in andeel_keepalive qandeel_keepalive; do
+            if response="$(curl \
+              --fail-with-body \
+              --silent \
+              --show-error \
+              --connect-timeout 10 \
+              --max-time 45 \
+              --retry 2 \
+              --retry-delay 2 \
+              --retry-max-time 30 \
+              --request POST \
+              --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+              --header "Content-Type: application/json" \
+              --data '{}' \
+              "${SUPABASE_URL%/}/rest/v1/rpc/${keepalive}")"; then
+              break
+            fi
+            response=''
+          done
 
           if [[ "${response}" != 'true' ]]; then
             echo "Supabase database keep-alive returned an unexpected response." >&2

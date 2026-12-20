@@ -7,9 +7,9 @@ import { Injectable } from '@nestjs/common';
  * The database stores the CURRENT Shared ID only as an AES-256-GCM ciphertext it cannot open (migration 0138). The key
  * material is server configuration — never the repository, never the database or its backups:
  *
- *   QANDEEL_SHARED_ID_SEALING_KEYS            `1:<base64 32 bytes>[,2:<base64 32 bytes>…]` — every version still able
+ *   ANDEEL_SHARED_ID_SEALING_KEYS            `1:<base64 32 bytes>[,2:<base64 32 bytes>…]` — every version still able
  *                                              to open a stored value;
- *   QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION  the version new values are sealed under.
+ *   ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION  the version new values are sealed under.
  *
  * Missing, malformed or partial configuration fails CLOSED: nothing is sealed, nothing is opened, and no clear value is
  * ever stored or returned instead. The additional authenticated data binds a ciphertext to the account, the credential
@@ -57,8 +57,8 @@ interface SealingKeys {
 
 /** Parses the configuration, or null when it is absent or wrong in any way. Never logs a key. */
 export function parseSealingKeys(env: NodeJS.ProcessEnv): SealingKeys | null {
-  const raw = env.QANDEEL_SHARED_ID_SEALING_KEYS;
-  const activeRaw = env.QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION;
+  const raw = env.ANDEEL_SHARED_ID_SEALING_KEYS;
+  const activeRaw = env.ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION;
   if (typeof raw !== 'string' || typeof activeRaw !== 'string' || !/^[1-9][0-9]{0,4}$/u.test(activeRaw.trim())) return null;
   const keys = new Map<number, Buffer>();
   for (const entry of raw.split(',')) {

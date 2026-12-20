@@ -104,12 +104,12 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-01 surfaces — %s
         <GlobalSwitcher area="MY_WORLD" language={language} bottomInset={34} onSelect={onSelect} />
       </AppearanceProvider>,
     );
-    const root = view.getByTestId('qandeel-global-switcher');
+    const root = view.getByTestId('andeel-global-switcher');
     expect(root.props.accessibilityLabel).toBe(publicCopy(language).switcherLabel);
     expect(flat(root).direction).toBe(writing);
-    const personal = view.getByTestId('qandeel-switcher-my_world');
-    const shared = view.getByTestId('qandeel-switcher-shared_world');
-    const publicArea = view.getByTestId('qandeel-switcher-public_world');
+    const personal = view.getByTestId('andeel-switcher-my_world');
+    const shared = view.getByTestId('andeel-switcher-shared_world');
+    const publicArea = view.getByTestId('andeel-switcher-public_world');
     expect([personal.props.accessibilityLabel, shared.props.accessibilityLabel, publicArea.props.accessibilityLabel])
       .toEqual([copy.personalWorld, copy.sharedWorld, publicCopy(language).publicWorld]);
     expect(personal.props.accessibilityState).toMatchObject({ selected: true });
@@ -118,12 +118,12 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-01 surfaces — %s
     expect(flat(publicArea).minHeight).toBeGreaterThanOrEqual(44);
     expect(flat(personal).minHeight).toBeGreaterThanOrEqual(44);
     // SW-3: the selected cell's seam is the E1R marker; the other cell has none.
-    expect(flat(view.getByTestId('qandeel-switcher-seam-my_world'))).toMatchObject({ height: palette.markerThickness, backgroundColor: palette.selectedMarker });
-    expect(flat(view.getByTestId('qandeel-switcher-seam-shared_world')).height).toBe(0);
-    expect(flat(view.getByTestId('qandeel-switcher-seam-public_world')).height).toBe(0);
+    expect(flat(view.getByTestId('andeel-switcher-seam-my_world'))).toMatchObject({ height: palette.markerThickness, backgroundColor: palette.selectedMarker });
+    expect(flat(view.getByTestId('andeel-switcher-seam-shared_world')).height).toBe(0);
+    expect(flat(view.getByTestId('andeel-switcher-seam-public_world')).height).toBe(0);
     // Brass never carries state: both glyphs are drawn in the same ink.
-    const glyphs = [view.getByTestId('qandeel-nav-glyph-navMine', { includeHiddenElements: true }), view.getByTestId('qandeel-nav-glyph-navShared', { includeHiddenElements: true }),
-      view.getByTestId('qandeel-nav-glyph-navPublic', { includeHiddenElements: true })];
+    const glyphs = [view.getByTestId('andeel-nav-glyph-navMine', { includeHiddenElements: true }), view.getByTestId('andeel-nav-glyph-navShared', { includeHiddenElements: true }),
+      view.getByTestId('andeel-nav-glyph-navPublic', { includeHiddenElements: true })];
     for (const glyph of glyphs) expect(glyph.props.accessibilityElementsHidden).toBe(true);
     await fireEvent.press(shared);
     expect(onSelect).toHaveBeenCalledWith('SHARED_WORLD');
@@ -141,16 +141,16 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-01 surfaces — %s
       </AppearanceProvider>,
     );
     await flush();
-    expect(view.getByTestId('qandeel-shared-title').props.children).toBe(copy.sharedWorld);
+    expect(view.getByTestId('andeel-shared-title').props.children).toBe(copy.sharedWorld);
     expect(view.getByText(fill(copy.invitation, 'Chadi Fixture'))).toBeTruthy();
-    for (const id of ['qandeel-shared-accept', 'qandeel-shared-decline', 'qandeel-shared-create']) expect(flat(view.getByTestId(id)).minHeight).toBeGreaterThanOrEqual(44);
-    expect(view.getByTestId(`qandeel-shared-world-${WORLD}`).props.accessibilityLabel).toBe('Bassem Fixture');
-    expect(flat(view.getByTestId('qandeel-shared-area')).direction).toBe(writing);
+    for (const id of ['andeel-shared-accept', 'andeel-shared-decline', 'andeel-shared-create']) expect(flat(view.getByTestId(id)).minHeight).toBeGreaterThanOrEqual(44);
+    expect(view.getByTestId(`andeel-shared-world-${WORLD}`).props.accessibilityLabel).toBe('Bassem Fixture');
+    expect(flat(view.getByTestId('andeel-shared-area')).direction).toBe(writing);
     // No ranking, score or activity number anywhere.
     expect(view.queryByText(/\d+%|\bscore\b|closest|most important/iu)).toBeNull();
   });
 
-  it('the World shell: nothing before ALLOW; then members and QANDEEL\'s welcome, no composer', async () => {
+  it('the World shell: nothing before ALLOW; then members and ANDEEL\'s welcome, no composer', async () => {
     let release: () => void = () => undefined;
     const controller = areaController(() => new Promise((resolve) => { release = () => resolve(ALLOW); }));
     const view = await render(
@@ -160,19 +160,19 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-01 surfaces — %s
     );
     await flush();
     await act(async () => controller.openWorld(WORLD));
-    expect(view.getByTestId('qandeel-shared-transition').props.accessibilityLabel).toBe(copy.opening);
+    expect(view.getByTestId('andeel-shared-transition').props.accessibilityLabel).toBe(copy.opening);
     expect(view.queryByText('Bassem Fixture')).toBeNull();
     await act(async () => {
       release();
       await new Promise((resolve) => setImmediate(resolve));
     });
-    expect(view.getByTestId('qandeel-shared-welcome').props.accessibilityLabel).toBe(`${copy.personalWorld}: ${copy.welcome}`);
+    expect(view.getByTestId('andeel-shared-welcome').props.accessibilityLabel).toBe(`${copy.personalWorld}: ${copy.welcome}`);
     // The title names the other member; the member list names everyone, the reader as You.
-    expect(view.getByTestId('qandeel-shared-title').props.children).toBe('Bassem Fixture');
-    expect(within(view.getByTestId('qandeel-shared-members')).getByText(copy.you)).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-shared-members')).getByText('Bassem Fixture')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-composer')).toBeNull();
-    expect(view.getByTestId('qandeel-shared-back').props.accessibilityLabel).toBe(copy.back);
+    expect(view.getByTestId('andeel-shared-title').props.children).toBe('Bassem Fixture');
+    expect(within(view.getByTestId('andeel-shared-members')).getByText(copy.you)).toBeTruthy();
+    expect(within(view.getByTestId('andeel-shared-members')).getByText('Bassem Fixture')).toBeTruthy();
+    expect(view.queryByTestId('andeel-composer')).toBeNull();
+    expect(view.getByTestId('andeel-shared-back').props.accessibilityLabel).toBe(copy.back);
   });
 
   it('the Shared ID page: the value as one LTR run, Copy, and Regenerate only after the confirmation', async () => {
@@ -184,20 +184,20 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('S4-01 surfaces — %s
       </AppearanceProvider>,
     );
     await flush();
-    expect(view.getByTestId('qandeel-shared-id-value').props.children).toBe(`${String.fromCodePoint(0x2066)}K7QM-4XWD-P9TR${String.fromCodePoint(0x2069)}`);
+    expect(view.getByTestId('andeel-shared-id-value').props.children).toBe(`${String.fromCodePoint(0x2066)}K7QM-4XWD-P9TR${String.fromCodePoint(0x2069)}`);
     expect(view.getByText(copy.sharedIdPrivacy)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-shared-id-copy'));
+    await fireEvent.press(view.getByTestId('andeel-shared-id-copy'));
     await flush();
     const { setStringAsync } = jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard');
     expect(setStringAsync).toHaveBeenCalledWith('K7QM-4XWD-P9TR');
-    await fireEvent.press(view.getByTestId('qandeel-shared-id-regenerate'));
+    await fireEvent.press(view.getByTestId('andeel-shared-id-regenerate'));
     expect(regenerate).not.toHaveBeenCalled();
     expect(view.getByText(copy.regenerateWarning)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-shared-id-regenerate-confirm'));
+    await fireEvent.press(view.getByTestId('andeel-shared-id-regenerate-confirm'));
     await flush();
     expect(regenerate).toHaveBeenCalledTimes(1);
     expect(view.queryByText(/K7QM/u)).toBeNull();
-    expect(view.getByTestId('qandeel-shared-id-value').props.children).toContain('AB12-CD34-EF56');
+    expect(view.getByTestId('andeel-shared-id-value').props.children).toContain('AB12-CD34-EF56');
   });
 });
 
@@ -209,14 +209,14 @@ describe('S4-01 copy', () => {
     expect(sharedCopy('ar').declined).toBe('تم رفض الدعوة.');
     expect(sharedCopy('ar').invalidSharedId).toBe('يُرجى التأكد من المعرّف المشترك والمحاولة مرة أخرى.');
     expect(sharedCopy('en').invalidSharedId).toBe('Check the Shared ID and try again.');
-    expect(sharedCopy('ar').switcherLabel).toBe('التنقل بين قنديل والعالم المشترك');
-    expect(sharedCopy('en').switcherLabel).toBe('Switch between QANDEEL and Shared World');
+    expect(sharedCopy('ar').switcherLabel).toBe('التنقل بين أنديل والعالم المشترك');
+    expect(sharedCopy('en').switcherLabel).toBe('Switch between ANDEEL and Shared World');
     expect(sharedCopy('ar').sharedWorld).toBe('العالم المشترك');
     expect(sharedCopy('en').sharedWorld).toBe('Shared World');
-    expect(sharedCopy('ar').personalWorld).toBe('قنديل');
-    expect(sharedCopy('en').personalWorld).toBe('QANDEEL');
-    expect(fill(sharedCopy('ar').invitation, 'محمد')).toBe('دعوة من محمد لإنشاء عالم مشترك بينكما ومع قنديل.');
-    expect(fill(sharedCopy('en').invitation, 'Mohamed')).toBe('Mohamed invites you to create a Shared World together with QANDEEL.');
+    expect(sharedCopy('ar').personalWorld).toBe('أنديل');
+    expect(sharedCopy('en').personalWorld).toBe('ANDEEL');
+    expect(fill(sharedCopy('ar').invitation, 'محمد')).toBe('دعوة من محمد لإنشاء عالم مشترك بينكما ومع أنديل.');
+    expect(fill(sharedCopy('en').invitation, 'Mohamed')).toBe('Mohamed invites you to create a Shared World together with ANDEEL.');
     expect(sharedCopy('ar').welcome).toBe('أهلًا بكما. هذا عالمكما المشترك معي.');
     expect(sharedCopy('en').welcome).toBe('Welcome. This is your Shared World with me.');
   });

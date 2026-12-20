@@ -1,6 +1,6 @@
 /**
  * REPLAY-RECOVERY-01 (the HONOR proof of call 2, 2026-12-01) — overlapping speech on the Replay's ONE presentation clock:
- * a short USER turn committed while QANDEEL's reply was already speaking has a window that starts INSIDE the reply's, so
+ * a short USER turn committed while ANDEEL's reply was already speaking has a window that starts INSIDE the reply's, so
  * in the Replay's order (2 before 3) the windows do not start in order. The stage and the video were refused whole for
  * it ("out of order"). Now: accepted, every window kept, the guards unchanged (no analysis before speech, in order).
  * Synthetic history only (the CP1-B step-5 world with the nested window). No customer content, no recording.

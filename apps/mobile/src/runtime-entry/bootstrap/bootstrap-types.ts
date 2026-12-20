@@ -60,7 +60,7 @@ export interface CanonicalRuntimeBundle {
   readonly runtimeGeneration: number;
   readonly authGeneration: number;
   readonly userId: string;
-  /** The QANDEEL conversation Session. A different identity from the Supabase auth session. */
+  /** The ANDEEL conversation Session. A different identity from the Supabase auth session. */
   readonly sessionId: string;
   readonly store: CanonicalStore;
   readonly projection: HistoricalDisclosureCache;

@@ -2,12 +2,12 @@
 # out; A signs in again and RESUMES A's own record, with the viewpoint A left.
 #
 # Both identities are supplied here and nowhere else; both emails are erased before the screenshot.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 # Typing is retried until the WHOLE value has arrived — the harness prints character counts, never a

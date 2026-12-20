@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TIME = /^([01][0-9]|2[0-3]):([0-5][0-9])$/u;
 const PROACTIVE: readonly ProactiveChoice[] = ['ALLOW', 'REDUCE', 'OFF'];
 const LOCK_COLUMN: Readonly<Record<LockSubject, keyof ActivityPreferencesRow>> = {
-  QANDEEL: 'lock_qandeel', SHARED: 'lock_shared', PUBLIC: 'lock_public', DISCOVERY: 'lock_discovery',
+  QANDEEL: 'lock_andeel', SHARED: 'lock_shared', PUBLIC: 'lock_public', DISCOVERY: 'lock_discovery',
   INTRODUCTIONS: 'lock_introductions', REMINDERS: 'lock_reminders', ACCOUNT: 'lock_account', SECURITY: 'lock_security',
 };
 
@@ -265,7 +265,7 @@ export class ActivityService {
       public_discovery: pub.discovery as boolean, introductions_alerts: flag(value.introductions, 'alerts'),
       account_updates: flag(value.account, 'updates'), quiet_hours_enabled: quiet.enabled as boolean,
       quiet_hours_start: minute(start), quiet_hours_end: minute(end),
-      lock_qandeel: lock.QANDEEL, lock_shared: lock.SHARED, lock_public: lock.PUBLIC, lock_discovery: lock.DISCOVERY,
+      lock_andeel: lock.QANDEEL, lock_shared: lock.SHARED, lock_public: lock.PUBLIC, lock_discovery: lock.DISCOVERY,
       lock_introductions: lock.INTRODUCTIONS, lock_reminders: lock.REMINDERS, lock_account: lock.ACCOUNT, lock_security: lock.SECURITY,
     } as Omit<ActivityPreferencesRow, 'snooze_until'>;
     return this.guard(async () => {

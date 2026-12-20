@@ -52,7 +52,7 @@ name: Mobile CI
 # rerun) and a bounded driver-readiness probe, so a dead simulator fails in minutes, classified.
 on:
   pull_request:
-    paths: ['scripts/validation/**', 'tests/val-01-change-aware-validation-contract.test.mjs', 'apps/mobile/**', 'packages/runtime/**', 'tests/mobile-foundation-toolchain-contract.test.mjs', 'tests/mobile-canonical-state-contract.test.mjs', 'tests/living-analysis-map-runtime-contract.test.mjs', 'tests/temporal-navigation-layer-contract.test.mjs', 'tests/return-navigation-layer-contract.test.mjs', 'tests/inspection-orientation-return-chrome-contract.test.mjs', 'tests/t10-motion-contract.test.mjs', 'tests/t11-responsive-contract.test.mjs', 'tests/t12-integration-contract.test.mjs', 'tests/t12p-mobile-runtime-entry-contract.test.mjs', 'tests/t13-recovery-persistence-contract.test.mjs', 'tests/t14-mobile-product-sign-in-gateway-contract.test.mjs', 'tests/w1a-01-conversation-core-contract.test.mjs', 'tests/w1b-01-account-identity-first-use-contract.test.mjs', 'tests/w2-01-final-account-access-contract.test.mjs', 'tests/w2-02-production-launch-identity-contract.test.mjs', 'tests/w3-01-general-settings-appearance-signout-contract.test.mjs', 'tests/w3-02-account-identity-public-id-contract.test.mjs', 'tests/w3-mega-a-account-identity-security-contract.test.mjs', 'tests/w3-mega-s-personal-controls-settings-contract.test.mjs', 'tests/w3-mega-u2-understanding-surface-contract.test.mjs', 'tests/w3-mega-u3-contested-runtime-contract.test.mjs', 'tests/session-semantic-clock-sp-lh-delivery-contract.test.mjs', 'tests/mobile-native-impact-classifier.test.mjs', 'tests/qan-inf-03-deterministic-expo-dependency-validation-contract.test.mjs', 'tests/qan-inf-04-native-ci-artifact-reuse-contract.test.mjs', 'tests/a3-02-native-push-platform-delivery-contract.test.mjs', 'tests/s4-01-shared-world-reachability-contract.test.mjs', 'tests/s4-02-shared-conversation-material-contract.test.mjs', 'tests/s4-03-shared-lifecycle-governance-contract.test.mjs', 'tests/s4-04-shared-activity-notifications-direct-entry-contract.test.mjs', 'tests/s5-01-public-reachability-entry-identity-contract.test.mjs', 'tests/s5-02-public-authoring-rights-privacy-contract.test.mjs', 'tests/s5-03a-public-semantic-review-contract.test.mjs', 'tests/s5-03b-public-semantic-field-viewer-contract.test.mjs', 'tests/s5-03c-public-explicit-relations-integrity-contract.test.mjs', 'tests/s5-04-public-discussion-qandeel-final-integration-contract.test.mjs', 'tests/shared-vis-01-shared-living-analysis-contract.test.mjs', 'tests/s8b-06-native-audio-engine-contract.test.mjs', 'tests/s8b-06-native-call-lifecycle-contract.test.mjs', 'tests/s8b-06-cp3-call-ui-contract.test.mjs', 'tests/s8b-07-cp1b-mobile-playback-contract.test.mjs', 'tests/s8b-07-cp2a1-continuous-replay-contract.test.mjs', 'tests/s8b-07-cp2a2-continuous-video-contract.test.mjs', '.github/workflows/s8b-06-native-call-tests.yml', 'scripts/s8b-06/**', 'tests/a3-proof-leg-isolation-contract.test.mjs', '.github/workflows/a3-proof.yml', 'scripts/a3/**', 'scripts/classify-mobile-native-impact.mjs', 'scripts/phase-m/native-build-fingerprint.mjs', 'scripts/phase-m/native-artifact-manifest.mjs', 'scripts/phase-m/verify-native-artifact-manifest.mjs', 'package.json', 'package-lock.json', 'scripts/preflight.mjs', '.github/workflows/mobile-ci.yml', '.github/workflows/api-ci.yml', '.github/workflows/t12-phase-m-cloud-validation.yml', '.github/workflows/mobile-expo-dependency-drift-advisory.yml']
+    paths: ['scripts/validation/**', 'tests/val-01-change-aware-validation-contract.test.mjs', 'apps/mobile/**', 'packages/runtime/**', 'tests/mobile-foundation-toolchain-contract.test.mjs', 'tests/mobile-canonical-state-contract.test.mjs', 'tests/living-analysis-map-runtime-contract.test.mjs', 'tests/temporal-navigation-layer-contract.test.mjs', 'tests/return-navigation-layer-contract.test.mjs', 'tests/inspection-orientation-return-chrome-contract.test.mjs', 'tests/t10-motion-contract.test.mjs', 'tests/t11-responsive-contract.test.mjs', 'tests/t12-integration-contract.test.mjs', 'tests/t12p-mobile-runtime-entry-contract.test.mjs', 'tests/t13-recovery-persistence-contract.test.mjs', 'tests/t14-mobile-product-sign-in-gateway-contract.test.mjs', 'tests/w1a-01-conversation-core-contract.test.mjs', 'tests/w1b-01-account-identity-first-use-contract.test.mjs', 'tests/w2-01-final-account-access-contract.test.mjs', 'tests/w2-02-production-launch-identity-contract.test.mjs', 'tests/w3-01-general-settings-appearance-signout-contract.test.mjs', 'tests/w3-02-account-identity-public-id-contract.test.mjs', 'tests/w3-mega-a-account-identity-security-contract.test.mjs', 'tests/w3-mega-s-personal-controls-settings-contract.test.mjs', 'tests/w3-mega-u2-understanding-surface-contract.test.mjs', 'tests/w3-mega-u3-contested-runtime-contract.test.mjs', 'tests/session-semantic-clock-sp-lh-delivery-contract.test.mjs', 'tests/mobile-native-impact-classifier.test.mjs', 'tests/qan-inf-03-deterministic-expo-dependency-validation-contract.test.mjs', 'tests/qan-inf-04-native-ci-artifact-reuse-contract.test.mjs', 'tests/a3-02-native-push-platform-delivery-contract.test.mjs', 'tests/s4-01-shared-world-reachability-contract.test.mjs', 'tests/s4-02-shared-conversation-material-contract.test.mjs', 'tests/s4-03-shared-lifecycle-governance-contract.test.mjs', 'tests/s4-04-shared-activity-notifications-direct-entry-contract.test.mjs', 'tests/s5-01-public-reachability-entry-identity-contract.test.mjs', 'tests/s5-02-public-authoring-rights-privacy-contract.test.mjs', 'tests/s5-03a-public-semantic-review-contract.test.mjs', 'tests/s5-03b-public-semantic-field-viewer-contract.test.mjs', 'tests/s5-03c-public-explicit-relations-integrity-contract.test.mjs', 'tests/s5-04-public-discussion-andeel-final-integration-contract.test.mjs', 'tests/shared-vis-01-shared-living-analysis-contract.test.mjs', 'tests/s8b-06-native-audio-engine-contract.test.mjs', 'tests/s8b-06-native-call-lifecycle-contract.test.mjs', 'tests/s8b-06-cp3-call-ui-contract.test.mjs', 'tests/s8b-07-cp1b-mobile-playback-contract.test.mjs', 'tests/s8b-07-cp2a1-continuous-replay-contract.test.mjs', 'tests/s8b-07-cp2a2-continuous-video-contract.test.mjs', '.github/workflows/s8b-06-native-call-tests.yml', 'scripts/s8b-06/**', 'tests/a3-proof-leg-isolation-contract.test.mjs', '.github/workflows/a3-proof.yml', 'scripts/a3/**', 'scripts/classify-mobile-native-impact.mjs', 'scripts/phase-m/native-build-fingerprint.mjs', 'scripts/phase-m/native-artifact-manifest.mjs', 'scripts/phase-m/verify-native-artifact-manifest.mjs', 'package.json', 'package-lock.json', 'scripts/preflight.mjs', '.github/workflows/mobile-ci.yml', '.github/workflows/api-ci.yml', '.github/workflows/t12-phase-m-cloud-validation.yml', '.github/workflows/mobile-expo-dependency-drift-advisory.yml']
   push:
     branches: [main]
 concurrency:
@@ -144,7 +144,7 @@ jobs:
       - {name: "Verify S5-03A Public Semantic Interpretation & Publisher Review static contract", run: npm run test:s5-03a-public-semantic-review-contract}
       - {name: "Verify S5-03B Public Semantic Field, Stable Spatial Placement & Viewer Runtime static contract", run: npm run test:s5-03b-public-semantic-field-viewer-contract}
       - {name: "Verify S5-03C Public Explicit Relations + Integrity Closure static contract", run: npm run test:s5-03c-public-explicit-relations-integrity-contract}
-      - {name: "Verify S5-04 Public Discussion + @qandeel + Final Public Integration static contract", run: npm run test:s5-04-public-discussion-qandeel-final-integration-contract}
+      - {name: "Verify S5-04 Public Discussion + @qandeel + Final Public Integration static contract", run: npm run test:s5-04-public-discussion-andeel-final-integration-contract}
       - {name: "Verify SHARED-VIS-01 Shared World Living Analysis static contract", run: npm run test:shared-vis-01-shared-living-analysis-contract}
       - {name: "Verify S8B-06 CP1 native audio engine contract (the phone and the fake gateway speak the frozen live-call protocol v1 byte for byte, the gateway e2e on a real socket with libopus FEC uplink, one socket in src/voice-call, ws:// and the forced cut proof-only, the Android-only module with a pinned codec, no call lifecycle, no logging, VAD after AEC at 200 ms, no provider)", run: npm run test:s8b-06-native-audio-engine-contract}
       - {name: "Verify S8B-06 CP2 native call lifecycle contract (Core-Telecom 1.0.1 outgoing, routes via requestEndpointChange only, the one phoneCall service with a CallStyle End; CallKit outgoing only with includesCallsInRecents=false and UIBackgroundModes exactly audio + voip with no PushKit; the complete iOS engine with vendored libopus FEC, onset rules, presented-position PLAYOUT; typed plugin mods; Voice Notes foreground-only; copy rows PROPOSED, no audio file, no provider; the native tests wired)", run: npm run test:s8b-06-native-call-lifecycle-contract}
@@ -153,8 +153,8 @@ jobs:
       - {name: "Verify S8B-07 CP2-A.1 continuous Replay contract (RS-02 / RS-03 / RS-04 APPROVED verbatim, RS-01 and RS-05 reused verbatim; the saved line stays and opens the saved Replay; one timeline drawn and stepped by the presentation clock alone; the iOS Replay gate's proof entry behind its flag, its three BG-10 cells and pinned Maestro)", run: npm run test:s8b-07-cp2a1-continuous-replay-contract}
       - {name: "Verify S8B-07 CP2-A.2 continuous Replay video contract (option (a): RN Skia 2.7.0 fontVariations patch applied by the root postinstall, pinned, fail-closed, idempotent and native build input; live COSMOS typography untouched; the in-app Replay draws K1V + READ-01 F2; frozen-hold drift and the two-second closing are the export's alone)", run: npm run test:s8b-07-cp2a2-continuous-video-contract}
       - {name: Verify the Stage-3 proof LEG-isolation contract (A3-02), run: npm run test:a3-proof-leg-isolation-contract}
-      - {name: Verify QANDEEL Understanding surface contract (W3-MEGA-U U2), run: npm run test:w3-mega-u2-understanding-surface-contract}
-      - {name: Verify QANDEEL Understanding Contested / Under Review contract (W3-MEGA-U U3), run: npm run test:w3-mega-u3-contested-runtime-contract}
+      - {name: Verify ANDEEL Understanding surface contract (W3-MEGA-U U2), run: npm run test:w3-mega-u2-understanding-surface-contract}
+      - {name: Verify ANDEEL Understanding Contested / Under Review contract (W3-MEGA-U U3), run: npm run test:w3-mega-u3-contested-runtime-contract}
       - {name: Verify Session Semantic Clock / SP / LH delivery contract (T-03A2), run: npm run test:session-semantic-clock-sp-lh-delivery-contract}
       - {name: Verify the native-impact classifier, run: npm run test:mobile-native-impact-classifier}
       - {name: Verify change-aware validation + cross-run native reuse contract (VAL-01), run: npm run test:val-01-change-aware-validation-contract}
@@ -239,7 +239,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/native-build
-          key: qandeel-native-android-x86_64-PRODUCT-mobile-ci-boot-smoke-v1-${{ steps.fingerprint.outputs.value }}
+          key: andeel-native-android-x86_64-PRODUCT-mobile-ci-boot-smoke-v1-${{ steps.fingerprint.outputs.value }}
       # Everything from here to the provenance gate is the BUILD, and it is skipped wholesale on a hit.
       # `npm ci` is part of it: nothing after the gate needs `node_modules`, because the gate and the
       # evidence use Node builtins alone. VAL-01: so is the build JDK.
@@ -251,7 +251,7 @@ jobs:
       # The fast gate already proved contracts, typecheck, lint, Jest, Expo
       # dependency validation, Expo Doctor and prebuild idempotency. This job
       # exists to prove native generation and build; the consumer proves install and boot.
-      - {name: Generate the Android project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:android --workspace @qandeel/mobile}
+      - {name: Generate the Android project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:android --workspace @andeel/mobile}
       # S6-01 CI-R2 — the NDK is PROVISIONED and VERIFIED here, before Gradle, instead of being downloaded implicitly
       # inside it. `ubuntu-24.04` (image 20261004.327.1) does not ship NDK 27.1.12297006, so every build fetched it
       # through Gradle's SDK installer, which has no retry. That normally takes about 20 s. On run 38585872503 it
@@ -351,7 +351,7 @@ jobs:
       - name: Publish the verified Release APK and its identity for the validation consumer
         uses: actions/upload-artifact@v4
         with:
-          name: qandeel-mobile-android-release-apk
+          name: andeel-mobile-android-release-apk
           path: ${{ runner.temp }}/native-build
           if-no-files-found: error
           overwrite: true
@@ -389,7 +389,7 @@ jobs:
       - name: Download the verified Release APK produced by this run
         uses: actions/download-artifact@v4
         with:
-          name: qandeel-mobile-android-release-apk
+          name: andeel-mobile-android-release-apk
           path: ${{ runner.temp }}/native-build
           run-id: ${{ github.run_id }}
           github-token: ${{ github.token }}
@@ -572,9 +572,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/native-build
-          key: qandeel-native-ios-simulator-PRODUCT-mobile-ci-boot-smoke-v1-${{ steps.fingerprint.outputs.value }}
+          key: andeel-native-ios-simulator-PRODUCT-mobile-ci-boot-smoke-v1-${{ steps.fingerprint.outputs.value }}
       - {name: Install dependencies from the root lockfile, if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm ci}
-      - {name: Generate the iOS project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Install CocoaPods dependencies
         if: steps.native-build-cache.outputs.cache-hit != 'true'
         working-directory: apps/mobile/ios
@@ -596,10 +596,10 @@ jobs:
           mkdir -p "$out"
           app="$(find apps/mobile/ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
-          ditto -c -k --keepParent "$app" "$out/qandeel-ios-simulator.app.zip"
+          ditto -c -k --keepParent "$app" "$out/andeel-ios-simulator.app.zip"
           node scripts/phase-m/native-artifact-manifest.mjs \
             --platform ios --role PRODUCT --recipe mobile-ci-boot-smoke \
-            --artifact "$out/qandeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
+            --artifact "$out/andeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
       - name: Verify the artifact provenance BEFORE it is published
         id: provenance
         env:
@@ -609,7 +609,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           node scripts/phase-m/verify-native-artifact-manifest.mjs \
             --manifest "$RUNNER_TEMP/native-build/native-artifact-manifest.json" \
-            --artifact "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" \
+            --artifact "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" \
             --mode "$MODE" --platform ios --role PRODUCT \
             --recipe mobile-ci-boot-smoke --commit "${{ github.sha }}" \
             | tee "$RUNNER_TEMP/provenance.txt"
@@ -623,7 +623,7 @@ jobs:
       - name: Publish the verified simulator app and its identity for the validation consumer
         uses: actions/upload-artifact@v4
         with:
-          name: qandeel-mobile-ios-simulator-app
+          name: andeel-mobile-ios-simulator-app
           path: ${{ runner.temp }}/native-build
           if-no-files-found: error
           overwrite: true
@@ -686,7 +686,7 @@ jobs:
       - name: Download the verified simulator app produced by this run
         uses: actions/download-artifact@v4
         with:
-          name: qandeel-mobile-ios-simulator-app
+          name: andeel-mobile-ios-simulator-app
           path: ${{ runner.temp }}/native-build
           run-id: ${{ github.run_id }}
           github-token: ${{ github.token }}
@@ -697,7 +697,7 @@ jobs:
           set -o pipefail
           node scripts/phase-m/verify-native-artifact-manifest.mjs \
             --manifest "$RUNNER_TEMP/native-build/native-artifact-manifest.json" \
-            --artifact "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" \
+            --artifact "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" \
             --mode "$MODE" --platform ios --role PRODUCT \
             --recipe mobile-ci-boot-smoke --commit "${{ github.sha }}" \
             | tee "$RUNNER_TEMP/provenance.txt"
@@ -712,7 +712,7 @@ jobs:
         run: |
           xcrun simctl boot "$IOS_SIM_UDID" || true
           node scripts/validation/bounded-run.mjs --seconds 300 --label ios-simulator-boot -- xcrun simctl bootstatus "$IOS_SIM_UDID" -b
-          ditto -x -k "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
+          ditto -x -k "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
           app="$(find "$RUNNER_TEMP/native-app" -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
           xcrun simctl install "$IOS_SIM_UDID" "$app"

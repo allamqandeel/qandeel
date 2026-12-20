@@ -19,7 +19,7 @@ import type { ChromeLanguage } from '../../orientation-chrome';
 import type { AccountController } from '../account-controller';
 import { WelcomeSurface } from './WelcomeSurface';
 
-export const FIRST_USE_WAITING_TEST_ID = 'qandeel-first-use-waiting';
+export const FIRST_USE_WAITING_TEST_ID = 'andeel-first-use-waiting';
 
 export interface FirstUseGateProps {
   readonly account: AccountController;

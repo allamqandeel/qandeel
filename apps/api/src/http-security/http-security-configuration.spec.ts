@@ -29,7 +29,7 @@ const PRODUCTION_OK = Object.freeze({
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture',
   SUPABASE_SERVICE_ROLE_KEY: legacyJwt('service_role'),
   SUPABASE_SECRET_KEY: 'sb_secret_fixture_value',
-  QANDEEL_API_PROXY_MODE: 'direct',
+  ANDEEL_API_PROXY_MODE: 'direct',
 });
 
 describe('SEC-B — the proxy topology is parsed once, strictly, and never becomes trust-everything', () => {
@@ -46,13 +46,13 @@ describe('SEC-B — the proxy topology is parsed once, strictly, and never becom
 
   it('requires an explicit mode in production', () => {
     expect(() => parseProxyConfiguration({ NODE_ENV: 'production' })).toThrow(ProxyConfigurationError);
-    expect(parseProxyConfiguration({ NODE_ENV: 'production', QANDEEL_API_PROXY_MODE: 'direct' }).mode).toBe('direct');
+    expect(parseProxyConfiguration({ NODE_ENV: 'production', ANDEEL_API_PROXY_MODE: 'direct' }).mode).toBe('direct');
   });
 
   it('refuses trusted_proxy with an empty or invalid list, in every environment', () => {
     for (const NODE_ENV of ['production', 'development']) {
-      expect(() => parseProxyConfiguration({ NODE_ENV, QANDEEL_API_PROXY_MODE: 'trusted_proxy' })).toThrow(ProxyConfigurationError);
-      expect(() => parseProxyConfiguration({ NODE_ENV, QANDEEL_API_PROXY_MODE: 'trusted_proxy', QANDEEL_API_TRUSTED_PROXIES: ' , ' })).toThrow(ProxyConfigurationError);
+      expect(() => parseProxyConfiguration({ NODE_ENV, ANDEEL_API_PROXY_MODE: 'trusted_proxy' })).toThrow(ProxyConfigurationError);
+      expect(() => parseProxyConfiguration({ NODE_ENV, ANDEEL_API_PROXY_MODE: 'trusted_proxy', ANDEEL_API_TRUSTED_PROXIES: ' , ' })).toThrow(ProxyConfigurationError);
     }
   });
 
@@ -62,24 +62,24 @@ describe('SEC-B — the proxy topology is parsed once, strictly, and never becom
     ['::ffff:0.0.0.0/96'], ['::FFFF:10.0.0.1'], ['0:0:0:0:0:ffff:0:0/96'], ['::ffff:a00:1'],
   ])('refuses %s as a trusted proxy entry: only literal addresses / non-zero-prefix CIDRs name a proxy', (entry) => {
     expect(isTrustableProxyEntry(entry)).toBe(false);
-    expect(() => parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'trusted_proxy', QANDEEL_API_TRUSTED_PROXIES: entry })).toThrow(ProxyConfigurationError);
+    expect(() => parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'trusted_proxy', ANDEEL_API_TRUSTED_PROXIES: entry })).toThrow(ProxyConfigurationError);
   });
 
   it('accepts literal IPv4 / IPv6 addresses and CIDR ranges and hands Express exactly that list', () => {
     const configuration = parseProxyConfiguration({
       NODE_ENV: 'production',
-      QANDEEL_API_PROXY_MODE: 'trusted_proxy',
-      QANDEEL_API_TRUSTED_PROXIES: '10.0.0.0/8, 192.0.2.10, 2001:db8::/32, 10.0.0.0/8',
+      ANDEEL_API_PROXY_MODE: 'trusted_proxy',
+      ANDEEL_API_TRUSTED_PROXIES: '10.0.0.0/8, 192.0.2.10, 2001:db8::/32, 10.0.0.0/8',
     });
     expect(configuration).toEqual({ mode: 'trusted_proxy', trustedProxies: ['10.0.0.0/8', '192.0.2.10', '2001:db8::/32'] });
     expect(expressTrustProxySetting(configuration)).toEqual(['10.0.0.0/8', '192.0.2.10', '2001:db8::/32']);
   });
 
   it('refuses an unknown mode and a trusted list without trusted_proxy mode', () => {
-    expect(() => parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'true' })).toThrow(ProxyConfigurationError);
-    expect(() => parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'hops' })).toThrow(ProxyConfigurationError);
-    expect(() => parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'direct', QANDEEL_API_TRUSTED_PROXIES: '10.0.0.1' })).toThrow(ProxyConfigurationError);
-    expect(() => parseProxyConfiguration({ QANDEEL_API_TRUSTED_PROXIES: '10.0.0.1' })).toThrow(ProxyConfigurationError);
+    expect(() => parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'true' })).toThrow(ProxyConfigurationError);
+    expect(() => parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'hops' })).toThrow(ProxyConfigurationError);
+    expect(() => parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'direct', ANDEEL_API_TRUSTED_PROXIES: '10.0.0.1' })).toThrow(ProxyConfigurationError);
+    expect(() => parseProxyConfiguration({ ANDEEL_API_TRUSTED_PROXIES: '10.0.0.1' })).toThrow(ProxyConfigurationError);
   });
 
   it('never produces trust proxy = true or a hop count', () => {
@@ -90,7 +90,7 @@ describe('SEC-B — the proxy topology is parsed once, strictly, and never becom
 
   it('errors name the variable and the rule, never the configured value', () => {
     try {
-      parseProxyConfiguration({ QANDEEL_API_PROXY_MODE: 'trusted_proxy', QANDEEL_API_TRUSTED_PROXIES: 'secret-looking-value-xyz' });
+      parseProxyConfiguration({ ANDEEL_API_PROXY_MODE: 'trusted_proxy', ANDEEL_API_TRUSTED_PROXIES: 'secret-looking-value-xyz' });
       throw new Error('expected a refusal');
     } catch (error) {
       expect((error as Error).message).not.toContain('secret-looking-value-xyz');
@@ -133,7 +133,7 @@ describe('SEC-D — the production security preflight', () => {
     expect(() => runSecurityPreflight({ ...PRODUCTION_OK, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_shared_fixture', SUPABASE_SECRET_KEY: 'sb_secret_shared_fixture' })).not.toThrow();
   });
 
-  it.each(['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'QANDEEL_API_PROXY_MODE'])(
+  it.each(['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'ANDEEL_API_PROXY_MODE'])(
     'refuses production without %s',
     (name) => {
       expect(() => runSecurityPreflight({ ...PRODUCTION_OK, [name]: undefined })).toThrow(ProductionSecurityConfigurationError);
@@ -179,7 +179,7 @@ describe('SEC-D — the production security preflight', () => {
   });
 
   it('reports a bad proxy configuration through the same refusal', () => {
-    expect(() => runSecurityPreflight({ ...PRODUCTION_OK, QANDEEL_API_PROXY_MODE: 'trusted_proxy' })).toThrow(ProductionSecurityConfigurationError);
+    expect(() => runSecurityPreflight({ ...PRODUCTION_OK, ANDEEL_API_PROXY_MODE: 'trusted_proxy' })).toThrow(ProductionSecurityConfigurationError);
   });
 });
 

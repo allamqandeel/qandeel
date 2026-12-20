@@ -1,45 +1,45 @@
 # S4-01 Journey A — invitation → accept → birth → immediate entry, on the production route. VALIDATION ONLY
 # (S401ProofRoot.tsx). The invitation shows the inviter's Name in the approved meaning; Accept enters the new World at
-# once: its members and QANDEEL's short welcome, no setup, no conversation, no composer.
+# once: its members and ANDEEL's short welcome, no setup, no conversation, no composer.
 # Driven by scripts/phase-m/run-s401-proof-leg.sh, which passes PREFIX and INVITATION (the approved sentence).
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
-- openLink: "qandeel://s401-proof/invite/arrive"
+- openLink: "andeel://s401-proof/invite/arrive"
 - tapOn:
-    id: "qandeel-switcher-shared_world"
+    id: "andeel-switcher-shared_world"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-invitation-54010001-0000-4000-8000-000000000000"
+      id: "andeel-shared-invitation-54010001-0000-4000-8000-000000000000"
     timeout: 30000
 - assertVisible:
     text: "${INVITATION}"
 - assertVisible:
-    id: "qandeel-shared-no-worlds"
+    id: "andeel-shared-no-worlds"
 - takeScreenshot: ${PREFIX}-01-invitation
 - tapOn:
-    id: "qandeel-shared-accept"
+    id: "andeel-shared-accept"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-welcome"
+      id: "andeel-shared-welcome"
     timeout: 30000
 - assertVisible:
-    id: "qandeel-shared-member-0"
+    id: "andeel-shared-member-0"
 - assertVisible:
-    id: "qandeel-shared-member-1"
+    id: "andeel-shared-member-1"
 - assertNotVisible:
-    id: "qandeel-composer"
+    id: "andeel-composer"
 - takeScreenshot: ${PREFIX}-02-born-world
 - tapOn:
-    id: "qandeel-shared-back"
+    id: "andeel-shared-back"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-world-54010002-0000-4000-8000-000000000000"
+      id: "andeel-shared-world-54010002-0000-4000-8000-000000000000"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-shared-invitation-54010001-0000-4000-8000-000000000000"
+    id: "andeel-shared-invitation-54010001-0000-4000-8000-000000000000"
 - takeScreenshot: ${PREFIX}-03-root-lists-the-world

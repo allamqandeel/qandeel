@@ -91,7 +91,7 @@ class Call {
     binding.bind(brain);
     // Exactly voice.module.ts's LISTEN_SYNTHESIS_ROUTE, with the endpoint on loopback.
     this.route = {
-      adapter: new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl }, TOKEN),
+      adapter: new VertexSpeechAdapter({ projectId: 'andeel-test-01', baseUrl }, TOKEN),
       admission: this.admission,
       model: VERTEX_SPEECH_MODEL,
       voiceId: VERTEX_SPEECH_VOICE,

@@ -9,15 +9,15 @@
 // system message): one valid claim, its span copied from the first message the server flagged. Usage: prompt tokens from the
 // request bytes (about 5.4 bytes per token, as observed in rounds 5-9), output tokens from the reply length.
 //
-// QANDEEL_EVAL_SIMULATED_FAULTS  "KIND@n,..." injects a fault on the n-th call of this process: HANG (no answer until the
+// ANDEEL_EVAL_SIMULATED_FAULTS  "KIND@n,..." injects a fault on the n-th call of this process: HANG (no answer until the
 //                                 caller aborts), HTTP500, LENGTH (finish_reason "length"), MALFORMED (a body that is not
 //                                 JSON), INVALID (well-formed, but the content is not a valid reading / not JSON).
-// QANDEEL_EVAL_SIMULATED_LATENCY  milliseconds per call (default 120): wiring, not latency, is what this run checks.
+// ANDEEL_EVAL_SIMULATED_LATENCY  milliseconds per call (default 120): wiring, not latency, is what this run checks.
 const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions';
 const READING_MARK = 'You read a group conversation for the server. You do not reply to anyone.';
 const BYTES_PER_TOKEN = 5.4;
-const latencyMs = /^\d+$/u.test(process.env.QANDEEL_EVAL_SIMULATED_LATENCY ?? '') ? Number(process.env.QANDEEL_EVAL_SIMULATED_LATENCY) : 120;
-const faults = new Map((process.env.QANDEEL_EVAL_SIMULATED_FAULTS ?? '').split(',').filter(Boolean).map((entry) => {
+const latencyMs = /^\d+$/u.test(process.env.ANDEEL_EVAL_SIMULATED_LATENCY ?? '') ? Number(process.env.ANDEEL_EVAL_SIMULATED_LATENCY) : 120;
+const faults = new Map((process.env.ANDEEL_EVAL_SIMULATED_FAULTS ?? '').split(',').filter(Boolean).map((entry) => {
   const match = /^(HANG|HTTP500|LENGTH|MALFORMED|INVALID)@(\d+)$/u.exec(entry.trim());
   if (!match) throw new Error(`SIMULATED_DEEPSEEK: bad fault "${entry}"`);
   return [Number(match[2]), match[1]];
@@ -70,5 +70,5 @@ async function simulatedFetch(input, init) {
   }), { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-globalThis.__QANDEEL_SIMULATED_DEEPSEEK__ = { fetch: simulatedFetch, counts, faults: [...faults.entries()] };
+globalThis.__ANDEEL_SIMULATED_DEEPSEEK__ = { fetch: simulatedFetch, counts, faults: [...faults.entries()] };
 globalThis.fetch = simulatedFetch;

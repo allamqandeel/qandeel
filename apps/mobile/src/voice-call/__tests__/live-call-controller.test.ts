@@ -61,7 +61,7 @@ describe('S8B-06 CP2 — one call, one end latch, server authority', () => {
     const { controller, platform, sockets, engine } = setup();
     await controller.start();
     expect(platform.startCalls).toEqual([{
-      callId: CALL_ID, displayName: 'QANDEEL', notificationTitle: 'QANDEEL', notificationText: 'مكالمة مع قنديل', channelName: copy.channelName, route: 'EARPIECE',
+      callId: CALL_ID, displayName: 'ANDEEL', notificationTitle: 'ANDEEL', notificationText: 'مكالمة مع أنديل', channelName: copy.channelName, route: 'EARPIECE',
     }]);
     expect(sockets).toHaveLength(1);
     sockets[0]!.open();
@@ -181,7 +181,7 @@ describe('S8B-06 CP2 — one call, one end latch, server authority', () => {
     const second = sockets[1]!;
     second.open();
     second.server(state({ state: 'ACTIVE', epoch: 2, resumeFromCaptureMs: 0, lastMsgId: 0 }));
-    expect(platform.notifications.at(-1)).toBe('مكالمة مع قنديل');
+    expect(platform.notifications.at(-1)).toBe('مكالمة مع أنديل');
 
     second.drop(LIVE_CALL_CLOSE.GOING_AWAY);
     for (let i = 0; i < 40 && controller.phase !== 'ENDED'; i += 1) {
@@ -245,7 +245,7 @@ describe('S8B-06 CP2 — one call, one end latch, server authority', () => {
     engine.emit({ type: 'uplink', captureMs: 6040, packet: packet(2) });
     expect(socket.order()).toEqual(['HELLO', 'A0@0', 'A1@20', 'MUTE#1', 'UNMUTE#2', 'A2@6040']);
     expect(socket.controls().filter((m) => m.type === 'MUTE' || m.type === 'UNMUTE').map((m) => m.captureMs)).toEqual([40, 6040]);
-    expect(platform.notifications.at(-1)).toBe('مكالمة مع قنديل');
+    expect(platform.notifications.at(-1)).toBe('مكالمة مع أنديل');
   });
 
   it('a resume never unmutes a person who muted during the hold', async () => {

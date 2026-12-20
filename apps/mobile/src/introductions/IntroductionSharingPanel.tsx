@@ -39,7 +39,7 @@ import {
 import { Action, BUSY_OPACITY, Choice, Field, Heading, LOCAL_TYPE, Para, Question, ROW_END, ROW_START, type PartContext } from './IntroductionsParts';
 import { proposalsCopy } from './proposals-copy';
 
-export const INTRODUCTION_SHARING_TEST_ID = 'qandeel-introduction-sharing-root';
+export const INTRODUCTION_SHARING_TEST_ID = 'andeel-introduction-sharing-root';
 const HEADER_MIN_HEIGHT = 48;
 const SHEET_RADIUS = 24;
 /** The Visual Gate's card: the Field ground, radius 16, standing 8 points into the row margins. */
@@ -182,7 +182,7 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
       paddingTop: insets.top, paddingStart: (writing === 'rtl' ? insets.right : insets.left) + 10, paddingEnd: (writing === 'rtl' ? insets.left : insets.right) + 10,
       minHeight: insets.top + HEADER_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', columnGap: 2,
     }}>
-      <Control palette={palette} language={language} accessibilityLabel={shared.back} onPress={back} testID="qandeel-sharing-back"
+      <Control palette={palette} language={language} accessibilityLabel={shared.back} onPress={back} testID="andeel-sharing-back"
         style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
         <Glyph name="back" color={palette.restInk} direction={writing} />
       </Control>
@@ -205,17 +205,17 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
       <View testID={INTRODUCTION_SHARING_TEST_ID} accessibilityLanguage={language} style={{ flex: 1, backgroundColor: palette.world, direction: writing }}>
         <View testID={testID} style={{ flex: 1 }}>
           {opts.keyboard ? (
-            <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">{header(title, 'qandeel-sharing-title')}{scroll}</KeyboardAvoidingView>
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">{header(title, 'andeel-sharing-title')}{scroll}</KeyboardAvoidingView>
           ) : opts.sheet === undefined ? (
-            <>{header(title, 'qandeel-sharing-title')}{scroll}</>
+            <>{header(title, 'andeel-sharing-title')}{scroll}</>
           ) : (
             <>
               {/* What the sheet stands over recedes and is not reachable while the sheet is open. */}
               <View style={{ flex: 1, opacity: BEHIND_OPACITY }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none">
-                {header(title, 'qandeel-sharing-title-behind')}
+                {header(title, 'andeel-sharing-title-behind')}
                 <ScrollView contentContainerStyle={{ paddingLeft: insets.left, paddingRight: insets.right }}>{body}</ScrollView>
               </View>
-              <View testID="qandeel-sharing-sheet" accessibilityViewIsModal
+              <View testID="andeel-sharing-sheet" accessibilityViewIsModal
                 style={{ backgroundColor: palette.field, borderTopStartRadius: SHEET_RADIUS, borderTopEndRadius: SHEET_RADIUS, paddingTop: 14,
                   paddingBottom: insets.bottom + 16, paddingLeft: insets.left, paddingRight: insets.right }}>
                 {opts.sheet}
@@ -232,17 +232,17 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
   if (view === null || view.status !== 'READY' || disclosures === null) {
     const status = view?.status ?? 'LOADING';
     const body = status === 'LOADING' ? (
-      <View testID="qandeel-sharing-loading" accessible accessibilityLabel={shared.opening} accessibilityState={{ busy: true }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <View testID="andeel-sharing-loading" accessible accessibilityLabel={shared.opening} accessibilityState={{ busy: true }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Ring ctx={ctx} />
       </View>
     ) : (
-      <View testID={`qandeel-sharing-${status.toLowerCase()}`} accessibilityLiveRegion="polite" style={{ paddingTop: 12 }}>
+      <View testID={`andeel-sharing-${status.toLowerCase()}`} accessibilityLiveRegion="polite" style={{ paddingTop: 12 }}>
         <Para ctx={quiet} text={status === 'UNAVAILABLE' ? shared.worldUnavailable : status === 'OFFLINE' ? proposalsCopy(language).offline : shared.actionUnavailable}
           role="supporting" color={status === 'UNAVAILABLE' ? palette.secondary : palette.error} />
-        {status === 'UNAVAILABLE' ? null : <Action ctx={quiet} primary label={shared.retry} onPress={() => sharing.refresh()} testID="qandeel-sharing-retry" />}
+        {status === 'UNAVAILABLE' ? null : <Action ctx={quiet} primary label={shared.retry} onPress={() => sharing.refresh()} testID="andeel-sharing-retry" />}
       </View>
     );
-    return frame('qandeel-sharing-unread', copy.panelTitle, body);
+    return frame('andeel-sharing-unread', copy.panelTitle, body);
   }
 
   const mine = disclosures.items.filter((item) => item.mine && item.kind === 'TEXT');
@@ -254,33 +254,33 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
   // ---------------------------------------------------------------------------------------------------------------
   // P1 — the panel (and what the sheets stand over).
   const panelBody = (
-    <View testID="qandeel-sharing-panel" style={{ paddingTop: 4 }}>
-      {mine.length === 0 && photo === null && theirs.length === 0 && theirPhoto === null ? <Para ctx={quiet} text={copy.panelLead} role="supporting" color={palette.secondary} testID="qandeel-sharing-lead" /> : null}
-      <Heading ctx={quiet} text={copy.mineHeading} testID="qandeel-sharing-mine" />
-      {mine.length === 0 && photo === null ? <Para ctx={quiet} text={copy.emptySection} role="supporting" color={palette.secondary} testID="qandeel-sharing-mine-empty" /> : null}
+    <View testID="andeel-sharing-panel" style={{ paddingTop: 4 }}>
+      {mine.length === 0 && photo === null && theirs.length === 0 && theirPhoto === null ? <Para ctx={quiet} text={copy.panelLead} role="supporting" color={palette.secondary} testID="andeel-sharing-lead" /> : null}
+      <Heading ctx={quiet} text={copy.mineHeading} testID="andeel-sharing-mine" />
+      {mine.length === 0 && photo === null ? <Para ctx={quiet} text={copy.emptySection} role="supporting" color={palette.secondary} testID="andeel-sharing-mine-empty" /> : null}
       {mine.map((item) => item.kind === 'TEXT' ? (
-        <Card key={item.versionId} ctx={quiet} testID={`qandeel-sharing-mine-${item.textType.toLowerCase()}`}
+        <Card key={item.versionId} ctx={quiet} testID={`andeel-sharing-mine-${item.textType.toLowerCase()}`}
           action={<Action ctx={quiet} inline label={copy.deleteShare} accessibilityLabel={`${copy.deleteShare}، ${textLabel(copy, item.textType, item.fieldKey)}`}
-            onPress={() => setStep({ kind: 'CONFIRM_DELETE', materialId: item.materialId, said: null })} testID="qandeel-sharing-delete" />}>
+            onPress={() => setStep({ kind: 'CONFIRM_DELETE', materialId: item.materialId, said: null })} testID="andeel-sharing-delete" />}>
           <CardText ctx={quiet} label={textLabel(copy, item.textType, item.fieldKey)} value={item.text} writing={textWriting(item.textType, writing)} />
         </Card>
       ) : null)}
       {photo === null ? null : (
-        <Card ctx={quiet} testID="qandeel-sharing-mine-photo" onPress={() => setStep({ kind: 'MY_PHOTO', said: null })}
+        <Card ctx={quiet} testID="andeel-sharing-mine-photo" onPress={() => setStep({ kind: 'MY_PHOTO', said: null })}
           accessibilityLabel={`${copy.typePhoto}، ${photo.phase === 'PENDING' ? copy.preparingPhoto : photo.shared.length === 0 ? fillSharing(copy.shareStage, { stage: copy.stageStrong }) : stageName(copy, photo.shared[photo.shared.length - 1].stage)}`}
           picture={photo.face === null ? null : <Picture sharing={sharing} view={view} handle={photo.face.handle} width={THUMB_WIDTH} height={THUMB_HEIGHT} ctx={quiet} label={copy.typePhoto} />}
-          action={<Action ctx={quiet} inline label={copy.removePhoto} onPress={() => setStep({ kind: 'CONFIRM_REMOVE', seriesId: photo.seriesId, said: null })} testID="qandeel-sharing-remove" />}>
+          action={<Action ctx={quiet} inline label={copy.removePhoto} onPress={() => setStep({ kind: 'CONFIRM_REMOVE', seriesId: photo.seriesId, said: null })} testID="andeel-sharing-remove" />}>
           <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.typePhoto}</Text>
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>
             {photo.phase === 'PENDING' ? copy.preparingPhoto : photo.shared.length === 0 ? fillSharing(copy.shareStage, { stage: copy.stageStrong }) : stageName(copy, photo.shared[photo.shared.length - 1].stage)}
           </Text>
         </Card>
       )}
-      <View accessibilityLiveRegion="polite" testID="qandeel-sharing-notice">
+      <View accessibilityLiveRegion="polite" testID="andeel-sharing-notice">
         {notice === 'REMOVED' ? (
           <>
-            <Para ctx={quiet} text={copy.newPhoto} role="supporting" color={palette.secondary} testID="qandeel-sharing-new-photo" />
-            {live ? <Action ctx={quiet} primary label={copy.choosePhoto} onPress={() => { sharing.sweepPhotos(); setNotice(null); setStep({ kind: 'PHOTO_INTRO', said: null }); }} testID="qandeel-sharing-choose-again" /> : null}
+            <Para ctx={quiet} text={copy.newPhoto} role="supporting" color={palette.secondary} testID="andeel-sharing-new-photo" />
+            {live ? <Action ctx={quiet} primary label={copy.choosePhoto} onPress={() => { sharing.sweepPhotos(); setNotice(null); setStep({ kind: 'PHOTO_INTRO', said: null }); }} testID="andeel-sharing-choose-again" /> : null}
           </>
         ) : notice === 'DELETED' ? <Para ctx={quiet} text={sharedConversationCopy(language).deleted} role="supporting" color={palette.secondary} />
           : notice === 'FAILED' ? <Para ctx={quiet} text={shared.actionUnavailable} role="supporting" color={palette.error} /> : null}
@@ -288,38 +288,38 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
       <DisplayName ctx={quiet} copy={copy} disclosures={disclosures} fullName={fullName ?? null} live={live} notice={notice} otherName={otherName}
         onGrant={(versionId, name) => setStep({ kind: 'CONFIRM_DISPLAY', versionId, fullName: name, said: null })}
         onRevoke={() => void sharing.revokeDisplay().then((outcome) => setNotice(outcome === 'DONE' ? 'REVOKED' : 'FAILED'))} />
-      <Heading ctx={quiet} text={fillSharing(copy.theirsHeading, { name: otherName })} testID="qandeel-sharing-theirs" />
-      {theirs.length === 0 && theirPhoto === null ? <Para ctx={quiet} text={copy.emptySection} role="supporting" color={palette.secondary} testID="qandeel-sharing-theirs-empty" /> : null}
+      <Heading ctx={quiet} text={fillSharing(copy.theirsHeading, { name: otherName })} testID="andeel-sharing-theirs" />
+      {theirs.length === 0 && theirPhoto === null ? <Para ctx={quiet} text={copy.emptySection} role="supporting" color={palette.secondary} testID="andeel-sharing-theirs-empty" /> : null}
       {theirs.map((item) => item.kind === 'TEXT' ? (
-        <Card key={item.versionId} ctx={quiet} testID={`qandeel-sharing-theirs-${item.textType.toLowerCase()}`}>
+        <Card key={item.versionId} ctx={quiet} testID={`andeel-sharing-theirs-${item.textType.toLowerCase()}`}>
           <CardText ctx={quiet} label={textLabel(copy, item.textType, item.fieldKey)} value={item.text} writing={textWriting(item.textType, writing)} />
         </Card>
       ) : null)}
       {theirPhoto === null ? null : (
-        <Card ctx={quiet} testID="qandeel-sharing-theirs-photo" onPress={() => setStep({ kind: 'THEIR_PHOTO' })} accessibilityLabel={`${copy.typePhoto}، ${stageName(copy, theirPhoto.stage)}`}
+        <Card ctx={quiet} testID="andeel-sharing-theirs-photo" onPress={() => setStep({ kind: 'THEIR_PHOTO' })} accessibilityLabel={`${copy.typePhoto}، ${stageName(copy, theirPhoto.stage)}`}
           picture={<Picture sharing={sharing} view={view} handle={theirPhoto.handle} width={THUMB_WIDTH} height={THUMB_HEIGHT} ctx={quiet} label={copy.typePhoto} />}>
           <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.typePhoto}</Text>
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{stageName(copy, theirPhoto.stage)}</Text>
         </Card>
       )}
       <View style={{ flexGrow: 1, minHeight: 8 }} />
-      {live ? <Action ctx={prime} primary label={copy.shareSomething} onPress={() => setStep({ kind: 'TYPES' })} testID="qandeel-sharing-share" /> : null}
+      {live ? <Action ctx={prime} primary label={copy.shareSomething} onPress={() => setStep({ kind: 'TYPES' })} testID="andeel-sharing-share" /> : null}
     </View>
   );
 
   switch (step.kind) {
     case 'TYPES':
       // P2 — the four bounded kinds only.
-      return frame('qandeel-sharing-types', copy.panelTitle, panelBody, { sheet: (
-        <View testID="qandeel-sharing-type-sheet">
+      return frame('andeel-sharing-types', copy.panelTitle, panelBody, { sheet: (
+        <View testID="andeel-sharing-type-sheet">
           <Question ctx={{ ...ctx, onSheet: true }} text={copy.shareSomething} />
           {([['FULL_NAME', copy.typeFullName], ['CONTACT_METHOD', copy.typeContact], ['DEEPER_PERSONAL_FIELD', copy.typePersonal]] as const).map(([type, label]) => (
-            <Action key={type} ctx={{ ...quiet, onSheet: true }} label={label} testID={`qandeel-sharing-type-${type.toLowerCase()}`}
+            <Action key={type} ctx={{ ...quiet, onSheet: true }} label={label} testID={`andeel-sharing-type-${type.toLowerCase()}`}
               onPress={() => setStep({ kind: 'TEXT', textType: type, fieldKey: null, draft: '', refused: false })} />
           ))}
-          <Action ctx={{ ...quiet, onSheet: true }} label={copy.typePhoto} testID="qandeel-sharing-type-photo"
+          <Action ctx={{ ...quiet, onSheet: true }} label={copy.typePhoto} testID="andeel-sharing-type-photo"
             onPress={() => { sharing.sweepPhotos(); setStep(photo === null ? { kind: 'PHOTO_INTRO', said: null } : { kind: 'MY_PHOTO', said: null }); }} />
-          <Action ctx={{ ...quiet, onSheet: true }} label={shared.cancel} onPress={() => setStep({ kind: 'PANEL' })} testID="qandeel-sharing-types-cancel" />
+          <Action ctx={{ ...quiet, onSheet: true }} label={shared.cancel} onPress={() => setStep({ kind: 'PANEL' })} testID="andeel-sharing-types-cancel" />
         </View>
       ) });
 
@@ -330,12 +330,12 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
       const set = (next: Partial<Extract<Step, { kind: 'TEXT' }>>) => setStep({ ...step, refused: false, ...next });
       const canContinue = draft.trim().length > 0 && (textType !== 'DEEPER_PERSONAL_FIELD' || fieldKey !== null);
       const title = textType === 'FULL_NAME' ? copy.typeFullName : textType === 'CONTACT_METHOD' ? copy.typeContact : copy.typePersonal;
-      return frame(`qandeel-sharing-text-${textType.toLowerCase()}`, title, (
+      return frame(`andeel-sharing-text-${textType.toLowerCase()}`, title, (
         <View style={{ flexGrow: 1, paddingTop: 8 }}>
           {textType === 'DEEPER_PERSONAL_FIELD' ? (
-            <View accessibilityRole="radiogroup" testID="qandeel-sharing-keys">
+            <View accessibilityRole="radiogroup" testID="andeel-sharing-keys">
               {PERSONAL_KEYS.map((key) => (
-                <Choice key={key} ctx={quiet} label={keyName(copy, key)} selected={fieldKey === key} testID={`qandeel-sharing-key-${key}`}
+                <Choice key={key} ctx={quiet} label={keyName(copy, key)} selected={fieldKey === key} testID={`andeel-sharing-key-${key}`}
                   onPress={() => set({ fieldKey: key, draft: key === 'hometown_city' ? draft.slice(0, INTRODUCTION_HOMETOWN_MAX_LENGTH) : draft })} />
               ))}
             </View>
@@ -343,16 +343,16 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
           {textType !== 'DEEPER_PERSONAL_FIELD' || fieldKey !== null ? (
             <Field ctx={quiet} label={textType === 'DEEPER_PERSONAL_FIELD' && fieldKey !== null ? keyName(copy, fieldKey) : title} showLabel={false} value={draft}
               // The server refuses a line break in any share: one is shown as a space, where the reader sees it.
-              onChange={(text) => set({ draft: text.replace(/[\r\n]+/gu, ' ') })} testID="qandeel-sharing-field" maxLength={max}
+              onChange={(text) => set({ draft: text.replace(/[\r\n]+/gu, ' ') })} testID="andeel-sharing-field" maxLength={max}
               multiline={fieldKey === 'about_me'} direction={textWriting(textType, writing)} invalid={refused} />
           ) : null}
-          <View accessibilityLiveRegion="polite" testID="qandeel-sharing-field-status">
-            {refused ? <Para ctx={quiet} text={copy.contactRefused} role="supporting" color={palette.error} testID="qandeel-sharing-contact-refused" /> : null}
+          <View accessibilityLiveRegion="polite" testID="andeel-sharing-field-status">
+            {refused ? <Para ctx={quiet} text={copy.contactRefused} role="supporting" color={palette.error} testID="andeel-sharing-contact-refused" /> : null}
           </View>
           {textType === 'CONTACT_METHOD' ? <Para ctx={quiet} text={copy.contactHint} role="supporting" color={palette.secondary} /> : null}
           {fieldKey === 'hometown_city' ? <Para ctx={quiet} text={copy.hometownHint} role="supporting" color={palette.secondary} /> : null}
           <View style={{ flexGrow: 1, minHeight: 12 }} />
-          <Action ctx={prime} primary disabled={!canContinue} label={accountAccessCopy(language).continueAction} testID="qandeel-sharing-continue"
+          <Action ctx={prime} primary disabled={!canContinue} label={accountAccessCopy(language).continueAction} testID="andeel-sharing-continue"
             onPress={() => setStep({ kind: 'CONFIRM_TEXT', textType, fieldKey, text: draft.trim(), said: null })} />
         </View>
       ), { keyboard: true });
@@ -362,19 +362,19 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
       // P4 — the exact preview, then one explicit act (P14a / P9d when the server says so).
       const { textType, fieldKey, text, said } = step;
       const deleted = said === 'DELETED';
-      return frame(`qandeel-sharing-confirm-${textType.toLowerCase()}`, null, (
+      return frame(`andeel-sharing-confirm-${textType.toLowerCase()}`, null, (
         <View style={{ flexGrow: 1 }}>
-          <Question ctx={ctx} text={fillSharing(copy.previewHeading, { name: otherName })} testID="qandeel-sharing-preview-heading" />
+          <Question ctx={ctx} text={fillSharing(copy.previewHeading, { name: otherName })} testID="andeel-sharing-preview-heading" />
           {deleted ? null : (
-            <Card ctx={quiet} testID="qandeel-sharing-preview">
+            <Card ctx={quiet} testID="andeel-sharing-preview">
               <CardText ctx={quiet} label={textLabel(copy, textType, fieldKey)} value={text} writing={textWriting(textType, writing)} />
             </Card>
           )}
           {deleted ? null : <Para ctx={quiet} text={copy.confirmNote} role="supporting" color={palette.secondary} />}
-          {saidLine(said, 'qandeel-sharing-confirm-status')}
+          {saidLine(said, 'andeel-sharing-confirm-status')}
           <View style={{ flexGrow: 1, minHeight: 12 }} />
           {deleted || said === 'NOT_AVAILABLE_NOW' || said === 'UNAVAILABLE' ? null : (
-            <Action ctx={prime} primary label={said === 'FAILED' || said === 'OFFLINE' ? shared.retry : copy.shareNow} testID="qandeel-sharing-share-now"
+            <Action ctx={prime} primary label={said === 'FAILED' || said === 'OFFLINE' ? shared.retry : copy.shareNow} testID="andeel-sharing-share-now"
               onPress={() => void sharing.shareText(textType, fieldKey, text).then((outcome) => {
                 if (outcome === 'DONE') {
                   setNotice(null);
@@ -383,7 +383,7 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
                 else setStep({ kind: 'CONFIRM_TEXT', textType, fieldKey, text, said: asSaid(outcome) });
               })} />
           )}
-          <Action ctx={quiet} label={copy.notNow} onPress={() => setStep({ kind: 'PANEL' })} testID="qandeel-sharing-not-now" />
+          <Action ctx={quiet} label={copy.notNow} onPress={() => setStep({ kind: 'PANEL' })} testID="andeel-sharing-not-now" />
         </View>
       ));
     }
@@ -396,20 +396,20 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
         if (outcome === 'DONE') setStep({ kind: 'MY_PHOTO', said: null });
         else if (outcome !== 'CANCELLED') setStep({ kind: 'PHOTO_INTRO', said: asSaid(outcome) });
       });
-      return frame('qandeel-sharing-photo-intro', copy.typePhoto, preparing ? (
-        <View testID="qandeel-sharing-preparing" accessible accessibilityLabel={copy.preparingPhoto} accessibilityState={{ busy: true }}
+      return frame('andeel-sharing-photo-intro', copy.typePhoto, preparing ? (
+        <View testID="andeel-sharing-preparing" accessible accessibilityLabel={copy.preparingPhoto} accessibilityState={{ busy: true }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', rowGap: 12 }}>
           <Ring ctx={ctx} />
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: 'center', writingDirection: writing }}>{copy.preparingPhoto}</Text>
         </View>
       ) : (
         <View style={{ flexGrow: 1, paddingTop: 8 }}>
-          {step.said === null ? <Para ctx={ctx} text={copy.photoExplain} testID="qandeel-sharing-photo-explain" /> : null}
-          {step.said === null ? <Para ctx={quiet} text={copy.blurLimit} role="supporting" color={palette.secondary} testID="qandeel-sharing-blur-limit" /> : null}
-          {saidLine(retry && step.said === null ? 'FAILED' : step.said, 'qandeel-sharing-photo-status')}
+          {step.said === null ? <Para ctx={ctx} text={copy.photoExplain} testID="andeel-sharing-photo-explain" /> : null}
+          {step.said === null ? <Para ctx={quiet} text={copy.blurLimit} role="supporting" color={palette.secondary} testID="andeel-sharing-blur-limit" /> : null}
+          {saidLine(retry && step.said === null ? 'FAILED' : step.said, 'andeel-sharing-photo-status')}
           <View style={{ flexGrow: 1, minHeight: 12 }} />
           {step.said === 'NOT_AVAILABLE_NOW' ? null : (
-            <Action ctx={prime} primary label={retry ? shared.retry : copy.choosePhoto} onPress={choose} testID="qandeel-sharing-choose-photo" />
+            <Action ctx={prime} primary label={retry ? shared.retry : copy.choosePhoto} onPress={choose} testID="andeel-sharing-choose-photo" />
           )}
         </View>
       ));
@@ -418,33 +418,33 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
     case 'MY_PHOTO': {
       // P6 — the owner's own photo: each stage previewed exactly as it will be sent; the later ones locked.
       if (photo === null) {
-        return frame('qandeel-sharing-my-photo-gone', copy.typePhoto, (
+        return frame('andeel-sharing-my-photo-gone', copy.typePhoto, (
           <View style={{ paddingTop: 8 }}>
-            {saidLine(step.said ?? 'UNAVAILABLE', 'qandeel-sharing-photo-status')}
-            <Action ctx={quiet} label={shared.back} onPress={() => setStep({ kind: 'PANEL' })} testID="qandeel-sharing-photo-back" />
+            {saidLine(step.said ?? 'UNAVAILABLE', 'andeel-sharing-photo-status')}
+            <Action ctx={quiet} label={shared.back} onPress={() => setStep({ kind: 'PANEL' })} testID="andeel-sharing-photo-back" />
           </View>
         ));
       }
       const locked = ([1, 2, 3] as const).filter((s) => s > (photo.next?.stage ?? 4));
       const pending = photo.phase === 'PENDING';
-      return frame('qandeel-sharing-my-photo', copy.typePhoto, (
+      return frame('andeel-sharing-my-photo', copy.typePhoto, (
         <View style={{ flexGrow: 1, paddingTop: 4 }}>
           {pending ? (
-            <View testID="qandeel-sharing-preparing" accessible accessibilityLabel={copy.preparingPhoto} accessibilityState={{ busy: true }} style={{ alignItems: 'center', paddingVertical: 32, rowGap: 12 }}>
+            <View testID="andeel-sharing-preparing" accessible accessibilityLabel={copy.preparingPhoto} accessibilityState={{ busy: true }} style={{ alignItems: 'center', paddingVertical: 32, rowGap: 12 }}>
               <Ring ctx={ctx} />
               <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.preparingPhoto}</Text>
             </View>
           ) : photo.face === null ? null : (
             <>
               <Picture sharing={sharing} view={view} handle={photo.face.handle} height={PREVIEW_HEIGHT} ctx={quiet} label={`${copy.typePhoto}، ${stageName(copy, photo.face.stage)}`} />
-              <Text style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: 'center', paddingTop: 4, writingDirection: writing }} testID="qandeel-sharing-face-stage">
+              <Text style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: 'center', paddingTop: 4, writingDirection: writing }} testID="andeel-sharing-face-stage">
                 {stageName(copy, photo.face.stage)}
               </Text>
             </>
           )}
-          {saidLine(step.said, 'qandeel-sharing-photo-status')}
+          {saidLine(step.said, 'andeel-sharing-photo-status')}
           {photo.next === null || step.said === 'NOT_AVAILABLE_NOW' || step.said === 'RETIRED' ? null : (
-            <Action ctx={prime} primary label={fillSharing(copy.shareStage, { stage: stageName(copy, photo.next.stage) })} testID="qandeel-sharing-share-stage"
+            <Action ctx={prime} primary label={fillSharing(copy.shareStage, { stage: stageName(copy, photo.next.stage) })} testID="andeel-sharing-share-stage"
               onPress={() => {
                 const next = photo.next!;
                 if (next.stage === 1) {
@@ -453,7 +453,7 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
               }} />
           )}
           {locked.length === 0 || pending ? null : (
-            <View testID="qandeel-sharing-locked" style={{ opacity: 0.7, marginStart: ROW_START, marginEnd: ROW_END, marginVertical: 4, paddingStart: 10,
+            <View testID="andeel-sharing-locked" style={{ opacity: 0.7, marginStart: ROW_START, marginEnd: ROW_END, marginVertical: 4, paddingStart: 10,
               borderStartWidth: palette.markerThickness, borderStartColor: palette.tertiary }}>
               <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{locked.map((s) => stageName(copy, s)).join(' · ')}</Text>
               <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.nextLocked}</Text>
@@ -463,10 +463,10 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
           <View style={{ flexGrow: 1, minHeight: 12 }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingStart: ROW_START - 8, paddingEnd: ROW_END - 8 }}>
             {photo.phase === 'READY' && live ? (
-              <Action ctx={quiet} inline label={copy.changePhoto} testID="qandeel-sharing-change-photo"
+              <Action ctx={quiet} inline label={copy.changePhoto} testID="andeel-sharing-change-photo"
                 onPress={() => { sharing.sweepPhotos(); void sharing.changePhoto(photo.seriesId).then((outcome) => setStep(outcome === 'DONE' ? { kind: 'MY_PHOTO', said: null } : outcome === 'CANCELLED' ? { kind: 'PHOTO_INTRO', said: null } : { kind: 'PHOTO_INTRO', said: asSaid(outcome) })); }} />
             ) : <View />}
-            <Action ctx={quiet} inline label={copy.removePhoto} onPress={() => setStep({ kind: 'CONFIRM_REMOVE', seriesId: photo.seriesId, said: null })} testID="qandeel-sharing-remove-photo" />
+            <Action ctx={quiet} inline label={copy.removePhoto} onPress={() => setStep({ kind: 'CONFIRM_REMOVE', seriesId: photo.seriesId, said: null })} testID="andeel-sharing-remove-photo" />
           </View>
         </View>
       ));
@@ -476,40 +476,40 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
       // P7a / P7b — the next stage previewed exactly as it will be sent, then its own explicit act.
       const handle = disclosures.myPhoto?.unsharedStages.find((s) => s.stage === step.stage)?.handle ?? null;
       if (photo === null || handle === null) {
-        return frame('qandeel-sharing-stage-gone', null, (
+        return frame('andeel-sharing-stage-gone', null, (
           <View style={{ paddingTop: 8 }}>
-            {saidLine(step.said ?? 'UNAVAILABLE', 'qandeel-sharing-stage-status')}
-            <Action ctx={quiet} label={shared.back} onPress={() => setStep({ kind: 'PANEL' })} testID="qandeel-sharing-stage-back" />
+            {saidLine(step.said ?? 'UNAVAILABLE', 'andeel-sharing-stage-status')}
+            <Action ctx={quiet} label={shared.back} onPress={() => setStep({ kind: 'PANEL' })} testID="andeel-sharing-stage-back" />
           </View>
         ));
       }
       const stage = stageName(copy, step.stage);
-      return frame(`qandeel-sharing-confirm-stage-${step.stage}`, null, (
+      return frame(`andeel-sharing-confirm-stage-${step.stage}`, null, (
         <View style={{ flexGrow: 1 }}>
           <Question ctx={ctx} text={fillSharing(copy.previewHeading, { name: otherName })} />
           <Picture sharing={sharing} view={view} handle={handle} height={PREVIEW_HEIGHT} ctx={quiet} label={`${copy.typePhoto}، ${stage}`} />
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: 'center', paddingTop: 4, writingDirection: writing }}>{stage}</Text>
           <Para ctx={quiet} text={copy.confirmNote} role="supporting" color={palette.secondary} />
-          {saidLine(step.said, 'qandeel-sharing-stage-status')}
+          {saidLine(step.said, 'andeel-sharing-stage-status')}
           <View style={{ flexGrow: 1, minHeight: 12 }} />
           {step.said === 'NOT_AVAILABLE_NOW' || step.said === 'RETIRED' || step.said === 'DELETED' ? null : (
-            <Action ctx={prime} primary label={step.said === 'FAILED' || step.said === 'OFFLINE' ? shared.retry : fillSharing(copy.shareStage, { stage })} testID="qandeel-sharing-share-stage-now"
+            <Action ctx={prime} primary label={step.said === 'FAILED' || step.said === 'OFFLINE' ? shared.retry : fillSharing(copy.shareStage, { stage })} testID="andeel-sharing-share-stage-now"
               onPress={() => void sharing.shareStage(photo.seriesId, step.stage).then((outcome) => setStep(outcome === 'DONE' ? { kind: 'MY_PHOTO', said: null } : { ...step, said: asSaid(outcome) }))} />
           )}
-          <Action ctx={quiet} label={copy.notNow} onPress={() => setStep({ kind: 'MY_PHOTO', said: null })} testID="qandeel-sharing-stage-not-now" />
+          <Action ctx={quiet} label={copy.notNow} onPress={() => setStep({ kind: 'MY_PHOTO', said: null })} testID="andeel-sharing-stage-not-now" />
         </View>
       ));
     }
 
     case 'THEIR_PHOTO':
       // P8 — only the bytes of the stage the other person shared reach this device.
-      return frame('qandeel-sharing-their-photo', copy.panelTitle, theirPhoto === null ? (
+      return frame('andeel-sharing-their-photo', copy.panelTitle, theirPhoto === null ? (
         <View style={{ paddingTop: 8 }}><Para ctx={quiet} text={shared.worldUnavailable} role="supporting" color={palette.secondary} /></View>
       ) : (
         <View style={{ paddingTop: 4 }}>
           <Heading ctx={quiet} text={fillSharing(copy.theirsHeading, { name: otherName })} />
           <Picture sharing={sharing} view={view} handle={theirPhoto.handle} height={VIEW_HEIGHT} ctx={quiet} label={`${copy.typePhoto}، ${stageName(copy, theirPhoto.stage)}`} />
-          <Text style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: 'center', paddingTop: 4, writingDirection: writing }} testID="qandeel-sharing-their-stage">
+          <Text style={{ ...typeStyle('supporting'), color: palette.secondary, textAlign: 'center', paddingTop: 4, writingDirection: writing }} testID="andeel-sharing-their-stage">
             {stageName(copy, theirPhoto.stage)}
           </Text>
         </View>
@@ -526,13 +526,13 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
           setStep({ kind: 'PANEL' });
         } else setStep({ ...step, said: asSaid(outcome) });
       });
-      return frame(removing ? 'qandeel-sharing-confirm-remove' : 'qandeel-sharing-confirm-delete', copy.panelTitle, panelBody, { sheet: (
+      return frame(removing ? 'andeel-sharing-confirm-remove' : 'andeel-sharing-confirm-delete', copy.panelTitle, panelBody, { sheet: (
         <View style={{ opacity: busy ? BUSY_OPACITY : 1 }}>
-          <Para ctx={sheetCtx} text={fillSharing(removing ? copy.removeConfirm : copy.deleteConfirm, { name: otherName })} testID="qandeel-sharing-delete-explanation" />
-          {saidLine(step.said, 'qandeel-sharing-delete-status')}
+          <Para ctx={sheetCtx} text={fillSharing(removing ? copy.removeConfirm : copy.deleteConfirm, { name: otherName })} testID="andeel-sharing-delete-explanation" />
+          {saidLine(step.said, 'andeel-sharing-delete-status')}
           <Action ctx={sheetCtx} primary label={step.said === 'FAILED' || step.said === 'OFFLINE' ? shared.retry : removing ? copy.removePhoto : copy.deleteShare}
-            onPress={run} testID="qandeel-sharing-delete-confirm" />
-          <Action ctx={sheetCtx} label={shared.cancel} onPress={() => setStep({ kind: 'PANEL' })} testID="qandeel-sharing-delete-cancel" />
+            onPress={run} testID="andeel-sharing-delete-confirm" />
+          <Action ctx={sheetCtx} label={shared.cancel} onPress={() => setStep({ kind: 'PANEL' })} testID="andeel-sharing-delete-cancel" />
         </View>
       ) });
     }
@@ -540,12 +540,12 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
     case 'CONFIRM_DISPLAY': {
       // P15b — the confirmation shows the exact disclosed text.
       const sheetCtx: PartContext = { ...quiet, onSheet: true };
-      return frame('qandeel-sharing-confirm-display', copy.panelTitle, panelBody, { sheet: (
+      return frame('andeel-sharing-confirm-display', copy.panelTitle, panelBody, { sheet: (
         <View style={{ opacity: busy ? BUSY_OPACITY : 1 }}>
-          <Para ctx={sheetCtx} text={fillSharing(copy.displayConfirm, { fullName: step.fullName })} testID="qandeel-sharing-display-explanation" />
-          {saidLine(step.said, 'qandeel-sharing-display-status')}
+          <Para ctx={sheetCtx} text={fillSharing(copy.displayConfirm, { fullName: step.fullName })} testID="andeel-sharing-display-explanation" />
+          {saidLine(step.said, 'andeel-sharing-display-status')}
           {step.said === 'NOT_AVAILABLE_NOW' || step.said === 'NOT_SHARED' ? null : (
-            <Action ctx={sheetCtx} primary label={step.said === 'FAILED' || step.said === 'OFFLINE' ? shared.retry : copy.displayGrant} testID="qandeel-sharing-display-confirm"
+            <Action ctx={sheetCtx} primary label={step.said === 'FAILED' || step.said === 'OFFLINE' ? shared.retry : copy.displayGrant} testID="andeel-sharing-display-confirm"
               onPress={() => void sharing.grantDisplay(step.versionId).then((outcome) => {
                 if (outcome === 'DONE') {
                   setNotice(null);
@@ -556,13 +556,13 @@ export function IntroductionSharingPanel({ sharing, language, insets, otherName,
                 } else setStep({ ...step, said: asSaid(outcome) });
               })} />
           )}
-          <Action ctx={sheetCtx} label={shared.cancel} onPress={() => setStep({ kind: 'PANEL' })} testID="qandeel-sharing-display-cancel" />
+          <Action ctx={sheetCtx} label={shared.cancel} onPress={() => setStep({ kind: 'PANEL' })} testID="andeel-sharing-display-cancel" />
         </View>
       ) });
     }
 
     default:
-      return frame('qandeel-sharing-ready', copy.panelTitle, panelBody);
+      return frame('andeel-sharing-ready', copy.panelTitle, panelBody);
   }
 }
 
@@ -578,38 +578,38 @@ function DisplayName({ ctx, copy, disclosures, fullName, live, notice, otherName
   // PD-71 names the other person: the reader's first name is what THEY see.
   const explain = fillSharing(copy.displayExplain, { name: otherName });
   const grant = fullName === null || !live ? null : (
-    <Action ctx={ctx} primary label={copy.displayGrant} onPress={() => onGrant(fullName.versionId, fullName.text)} testID="qandeel-sharing-display-grant" />
+    <Action ctx={ctx} primary label={copy.displayGrant} onPress={() => onGrant(fullName.versionId, fullName.text)} testID="andeel-sharing-display-grant" />
   );
   let body: ReactNode;
   if (fullName === null || notice === 'NOT_SHARED') {
     // P15e — what was not shared cannot be shown.
     body = (<>
       <Para ctx={ctx} text={explain} role="supporting" color={palette.secondary} />
-      <Para ctx={ctx} text={copy.displayNeedsName} role="supporting" color={palette.secondary} testID="qandeel-sharing-display-needs-name" />
+      <Para ctx={ctx} text={copy.displayNeedsName} role="supporting" color={palette.secondary} testID="andeel-sharing-display-needs-name" />
     </>);
   } else if (displayed === fullName.versionId) {
     // P15c — shown; going back is one tap, in every state.
     body = (<>
-      <Para ctx={ctx} text={copy.displayGranted} testID="qandeel-sharing-display-granted" />
-      <Action ctx={ctx} inline label={copy.displayRevoke} onPress={onRevoke} testID="qandeel-sharing-display-revoke" />
+      <Para ctx={ctx} text={copy.displayGranted} testID="andeel-sharing-display-granted" />
+      <Action ctx={ctx} inline label={copy.displayRevoke} onPress={onRevoke} testID="andeel-sharing-display-revoke" />
     </>);
   } else if (displayed !== null) {
     // P15f — a consent never moves to a new full name by itself.
     body = (<>
-      <Para ctx={ctx} text={copy.displayNewVersion} role="supporting" color={palette.secondary} testID="qandeel-sharing-display-new-version" />
+      <Para ctx={ctx} text={copy.displayNewVersion} role="supporting" color={palette.secondary} testID="andeel-sharing-display-new-version" />
       {grant}
-      <Action ctx={ctx} inline label={copy.displayRevoke} onPress={onRevoke} testID="qandeel-sharing-display-revoke" />
+      <Action ctx={ctx} inline label={copy.displayRevoke} onPress={onRevoke} testID="andeel-sharing-display-revoke" />
     </>);
   } else {
     // P15a / P15d — the first name; after going back, said once.
     body = (<>
-      {notice === 'REVOKED' ? <Para ctx={ctx} text={copy.displayRevoked} role="supporting" color={palette.secondary} testID="qandeel-sharing-display-revoked" /> : null}
-      <Para ctx={ctx} text={explain} role="supporting" color={palette.secondary} testID="qandeel-sharing-display-explain" />
+      {notice === 'REVOKED' ? <Para ctx={ctx} text={copy.displayRevoked} role="supporting" color={palette.secondary} testID="andeel-sharing-display-revoked" /> : null}
+      <Para ctx={ctx} text={explain} role="supporting" color={palette.secondary} testID="andeel-sharing-display-explain" />
       {grant}
     </>);
   }
   return (
-    <View testID="qandeel-sharing-display" accessibilityLiveRegion="polite">
+    <View testID="andeel-sharing-display" accessibilityLiveRegion="polite">
       <Heading ctx={ctx} text={copy.displayName} />
       {body}
     </View>
@@ -663,14 +663,14 @@ function Picture({ sharing, view, handle, height, width, ctx, label }: {
   const wrap = width === undefined ? { marginStart: ROW_START, marginEnd: ROW_END, marginTop: 8, marginBottom: 4 } : {};
   return (
     <View style={wrap}>
-      <View style={box} testID={`qandeel-sharing-picture-${media?.kind.toLowerCase() ?? 'loading'}`}>
+      <View style={box} testID={`andeel-sharing-picture-${media?.kind.toLowerCase() ?? 'loading'}`}>
         {media?.kind === 'DRAWABLE' ? (
           <Image source={{ uri: media.dataUri }} cachePolicy="none" contentFit="cover" accessible accessibilityLabel={label}
-            style={{ width: '100%', height: '100%' }} testID="qandeel-sharing-picture-image" />
+            style={{ width: '100%', height: '100%' }} testID="andeel-sharing-picture-image" />
         ) : media === undefined || media.kind === 'LOADING' ? (width === undefined ? <Ring ctx={ctx} /> : null) : null}
       </View>
       {media?.kind === 'FAILED' && width === undefined ? (
-        <Action ctx={ctx} inline label={sharedCopy(ctx.language).retry} onPress={() => sharing.ensureMedia(handle)} testID="qandeel-sharing-picture-retry" />
+        <Action ctx={ctx} inline label={sharedCopy(ctx.language).retry} onPress={() => sharing.ensureMedia(handle)} testID="andeel-sharing-picture-retry" />
       ) : null}
     </View>
   );
@@ -688,7 +688,7 @@ function Ring({ ctx }: { readonly ctx: PartContext }) {
   }, [reduceMotion, turn]);
   const rotate = useMemo(() => turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }), [turn]);
   return (
-    <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="qandeel-sharing-ring"
+    <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="andeel-sharing-ring"
       style={{ width: RING, height: RING, borderRadius: RING / 2, borderWidth: 2.5, borderColor: ctx.palette.tertiary, borderTopColor: 'transparent',
         transform: reduceMotion ? undefined : [{ rotate }] }} />
   );

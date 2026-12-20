@@ -67,15 +67,15 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.types';
 import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
-import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
-import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { withAndeelSelfKnowledge } from '../capabilities/andeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/andeel-capability-catalogue';
 import { personCachePurge } from '../cognition/person-cache-purge';
 
-// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
+// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by ANDEEL's
 // self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
 // knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before.
 const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
-  withQandeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
+  withAndeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
 
 describe('ConversationOrchestratorService', () => {
   let repository: jest.Mocked<ConversationRepository>;
@@ -1775,7 +1775,7 @@ describe('ConversationOrchestratorService', () => {
     // QIR-003 Fix 01: the AVAILABLE fixture is a genuinely canonical envelope
     // (one included hypothesis, consistent counts) - the gatherer boundary now
     // fails closed on a malformed one instead of forwarding it.
-    const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 1, includedHypothesisCount: 1, truncated: false, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
+    const context = { contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 1, includedHypothesisCount: 1, truncated: false, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
     hypothesisContext.build.mockResolvedValue({ coverageState: 'AVAILABLE', context });
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await orchestrator.orchestrate('token', 'user', userTurn);
@@ -1789,7 +1789,7 @@ describe('ConversationOrchestratorService', () => {
   });
 
   it('CTKL-01 (§12, D-CTKL-11): records the Readings the reply received for the open turn, before it completes; fail-soft', async () => {
-    const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
+    const context = { contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
     const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1, outcome: 'INCLUDED' as const }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2, outcome: 'BUDGET' as const }];
     hypothesisContext.build.mockResolvedValue({ coverageState: 'AVAILABLE', context, selection });
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
@@ -1816,7 +1816,7 @@ describe('ConversationOrchestratorService', () => {
 
   describe('Recommendation grounding bridge', () => {
     const availableHypothesisContext = {
-      contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
+      contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
       coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true,
       hypotheses: [{
         statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session',
@@ -1827,7 +1827,7 @@ describe('ConversationOrchestratorService', () => {
       }],
     };
     const groundedContext: RecommendationGroundingContext = {
-      contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
+      contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
       currentVersionConfidenceCoverage: 'NONE', actionableMissingInformationCodes: [],
       unverifiedAssumptionsPresent: true, contradictingEvidencePresent: true, sourceTruncated: true,
     };
@@ -3071,13 +3071,13 @@ describe('ConversationOrchestratorService', () => {
     };
 
     const groundingContext = {
-      contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
+      contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
       sourceContractVersion: 1 as const, currentVersionConfidenceCoverage: 'PARTIAL' as const,
       actionableMissingInformationCodes: [], unverifiedAssumptionsPresent: false,
       contradictingEvidencePresent: false, sourceTruncated: false,
     };
     const smallHypothesis = {
-      contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
+      contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
       coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 1, includedHypothesisCount: 1,
       truncated: false,
       hypotheses: [{
@@ -3120,7 +3120,7 @@ describe('ConversationOrchestratorService', () => {
       confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 },
     });
     const largeHypothesis = {
-      contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
+      contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
       coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 2,
       truncated: false,
       hypotheses: [canonicalLargeHypothesisItem(0), canonicalLargeHypothesisItem(1)],
@@ -3324,7 +3324,7 @@ describe('ConversationOrchestratorService', () => {
   describe('QIR-006 - formal Question foreground selection lane', () => {
     const QUESTION_BINDING_ID = '40000000-0000-4000-8000-000000000001';
     const sanitizedQuestionContext = {
-      contractVersion: 1 as const, source: 'QANDEEL_QUESTION_ENGINE' as const,
+      contractVersion: 1 as const, source: 'ANDEEL_QUESTION_ENGINE' as const,
       questionType: 'VALIDATION' as const, answerFormat: 'FREE_TEXT' as const,
       informationObjective: 'Ask the user to confirm, reject, or clarify one important unresolved assumption in the current topic.',
     };

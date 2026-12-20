@@ -94,7 +94,7 @@ export function LivingAnalysisSurface(props: LivingAnalysisSurfaceProps) {
   );
 }
 
-export const LIVING_ANALYSIS_STAGE_TEST_ID = 'qandeel-living-analysis-stage';
+export const LIVING_ANALYSIS_STAGE_TEST_ID = 'andeel-living-analysis-stage';
 
 /**
  * COSMOS-INT-01 Slice E D-3 (PO D-c / D-d, 2026-11-18): the most of the window a top band may hold. Below it the band is

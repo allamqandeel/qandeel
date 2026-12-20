@@ -66,7 +66,7 @@ env:
   MAESTRO_CLI_NO_ANALYTICS: 1
   MAESTRO_VERSION: 2.10.0
   MAESTRO_ZIP_SHA256: 29b675e10cc12080e445e9bfb2e2b4e4dfb9c0f2e30d5884120d258b5e1cd991
-  # No QANDEEL_* configuration is set anywhere in this file, and that is a property rather than an
+  # No ANDEEL_* configuration is set anywhere in this file, and that is a property rather than an
   # omission: the manifest records all three values as `present: false`, so an artifact from this
   # workflow is provably not interchangeable with a configured Phase-M one, in either direction.
 
@@ -96,7 +96,7 @@ jobs:
           value="$(node scripts/phase-m/native-build-fingerprint.mjs)"
           echo "### Android build-input fingerprint: \`$value\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Generate the Android project (CNG)
-        run: npm run prebuild:android --workspace @qandeel/mobile
+        run: npm run prebuild:android --workspace @andeel/mobile
       - name: Build the Release APK (x86_64 for the emulator)
         working-directory: apps/mobile/android
         run: |
@@ -245,7 +245,7 @@ jobs:
           value="$(node scripts/phase-m/native-build-fingerprint.mjs)"
           echo "### iOS build-input fingerprint: \`$value\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Generate the iOS project (CNG)
-        run: npm run prebuild:ios --workspace @qandeel/mobile
+        run: npm run prebuild:ios --workspace @andeel/mobile
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -261,10 +261,10 @@ jobs:
           mkdir -p "$out"
           app="$(find apps/mobile/ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
-          ditto -c -k --keepParent "$app" "$out/qandeel-ios-simulator.app.zip"
+          ditto -c -k --keepParent "$app" "$out/andeel-ios-simulator.app.zip"
           node scripts/phase-m/native-artifact-manifest.mjs \
             --platform ios --role PRODUCT --recipe qan-inf-04-demonstration \
-            --artifact "$out/qandeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
+            --artifact "$out/andeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
           {
             echo '### iOS producer — the artifact this run built ONCE'
             echo ''
@@ -345,7 +345,7 @@ jobs:
           set -o pipefail
           node scripts/phase-m/verify-native-artifact-manifest.mjs \
             --manifest "$RUNNER_TEMP/native-build/native-artifact-manifest.json" \
-            --artifact "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" \
+            --artifact "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" \
             --mode "$MODE" --platform ios --role PRODUCT \
             --recipe qan-inf-04-demonstration --commit "${{ github.sha }}" \
             | tee "$RUNNER_TEMP/provenance.txt"
@@ -360,7 +360,7 @@ jobs:
         run: |
           xcrun simctl boot "$IOS_SIM_UDID" || true
           xcrun simctl bootstatus "$IOS_SIM_UDID" -b
-          ditto -x -k "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
+          ditto -x -k "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
           app="$(find "$RUNNER_TEMP/native-app" -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
           xcrun simctl install "$IOS_SIM_UDID" "$app"

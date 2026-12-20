@@ -699,13 +699,37 @@ satisfy its own coverage rule), plus all six LD cases.
 Every turn of the 36 cases completed (391 of 391); no unit without analysis. Not met: duplicates (both sets) and names
 (both sets). B-5: one topic was established by consolidation under the real provider (`ad-041`); no later turn bound to
 it, so that binding path was not exercised. `ad-060` ran: 1 of 1 discovered, no duplicate, attribution 7 of 8.
-**Not measured:** A1-K2 (C-20): the long-call preflight failed (from the 21st turn of one conversation every turn fails
-before the reply request, as at B-0 under LEGACY), so no paid long call was run (`QAN-BL-INTEL-31`); A1-L1 … L4 (the
+**Not measured:** A1-K2 (C-20): the long-call preflight failed, so no paid long call was run (`QAN-BL-INTEL-31`: a stored
+Reading with edge whitespace fails every later reply; diagnosed after the merge, a latent defect older than ISR-01; the B-0
+long calls had stopped at their case ceiling, another cause); A1-L1 … L4 (the
 replay delivers call turns as voice messages, not the live call path).
 
 **Spend.** USD 1.1700 of the USD 5.50 E1 cap (AD 0.6007, LD 0.4889, judges 0.0804); cumulative USD 22.7373 of 30.00;
 the USD 1.00 E2 reserve untouched. The two judge lanes are not closed, so the guard counts them at their caps (USD 0.45)
 until they are.
+
+**Merged** as `d98d87c6` (PR #436, squash, 2026-12-19; tree = PR head `71643cce`); everyone `LEGACY`. Migration `0279` is
+reserved provisionally for the identity migration. *(Reconciled at the combined integration on PR #437, 2026-12-19: the
+identity migration holds `0279` (identifier rename) and `0280` (brand-only consent versions); the next Intelligence migration
+is `0281` or later.)*
+
+**G3 corrective preparation** (2026-12-19, the Product Owner's "Final G3 Corrective Preparation"; local, branch
+`intel/isr-01-g3-prep` from `d98d87c6`). `QAN-BL-INTEL-31` corrected (`59424b03`). Then, each behind a passing free
+preflight (16 / 16), real providers, Stage 2 `ACTIVE`, integrated profile, 60 s episode silence:
+
+- **C-20** (`ad-013` 59 turns, `ad-065` 68 turns; replayed text standing in for call turns, not the live call path, so
+  A1-L1 … L4 stay unmeasured): every turn replied (127 / 127). A1-K2 long-call liveness **90.0 %** (9 of 10 topics clear in
+  the first half were visible during the call, all by the end of the first half; the tenth was never discovered).
+  Discovery 91.7 %, false topics 0 %, duplicates 29.4 % (Stage 3), attribution 89.5 %, returns 1 / 1, no unit without
+  analysis, no open outcome. Reply p50 / p95 2.45 / 5.71 s; in `ad-065` the second half's p95 rose to 7.2 s (3.3 s in the
+  first). USD 0.9201 (0.4000 + 0.5201).
+- **B-5** (harness `9b495236`: a case may continue a person on a copy of an earlier run's database): two later turns in
+  `ad-041`'s second conversation, where consolidation had established a topic. The first bound it
+  (`ACTIVATE_EXISTING_IN_SESSION`, the 0278 path), the second attended it; every batch `COMPLETE`; no topic created
+  (2 before and after); the evidence, revisions and Memories present before are unchanged (digests equal), two revisions
+  appended; both analyses reached their terminal state. USD 0.0061.
+
+**Spend:** USD 0.9262 of the USD 1.25 authorized; cumulative USD 23.6635 of 30.00; the USD 1.00 E2 allocation untouched.
 
 ## 3. Calibration
 

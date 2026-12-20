@@ -78,20 +78,20 @@ async function verifyCatalog() {
 
   const triggers = await rows(
     `SELECT tgname FROM pg_trigger WHERE tgrelid = 'auth.users'::regclass AND NOT tgisinternal
-        AND tgname IN ('provision_qandeel_user', 'provision_qandeel_user_identity') ORDER BY tgname`,
+        AND tgname IN ('provision_andeel_user', 'provision_andeel_user_identity') ORDER BY tgname`,
   );
-  assert.deepEqual(triggers.map((t) => t.tgname), ['provision_qandeel_user', 'provision_qandeel_user_identity'],
+  assert.deepEqual(triggers.map((t) => t.tgname), ['provision_andeel_user', 'provision_andeel_user_identity'],
     'the 0002 provisioning trigger is still there, and the identity trigger sorts after it');
 
   const functions = await rows(
     `SELECT p.proname, p.prosecdef, p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND p.proname = ANY ($1::text[]) ORDER BY p.proname`,
-    [['complete_first_use_welcome_v1', 'login_id_is_available_v1', 'provision_qandeel_account_identity_v1', 'read_account_first_use_v1']],
+    [['complete_first_use_welcome_v1', 'login_id_is_available_v1', 'provision_andeel_account_identity_v1', 'read_account_first_use_v1']],
   );
   assert.deepEqual(functions.map((f) => [f.proname, f.prosecdef, f.proconfig]), [
     ['complete_first_use_welcome_v1', true, ['search_path=""']],
     ['login_id_is_available_v1', true, ['search_path=""']],
-    ['provision_qandeel_account_identity_v1', true, ['search_path=""']],
+    ['provision_andeel_account_identity_v1', true, ['search_path=""']],
     ['read_account_first_use_v1', false, ['search_path=""']],
   ]);
 
@@ -104,8 +104,8 @@ async function verifyCatalog() {
     ['read_account_first_use_v1()', 'anon', false],
     ['complete_first_use_welcome_v1()', 'authenticated', true],
     ['complete_first_use_welcome_v1()', 'anon', false],
-    ['provision_qandeel_account_identity_v1()', 'anon', false],
-    ['provision_qandeel_account_identity_v1()', 'authenticated', false],
+    ['provision_andeel_account_identity_v1()', 'anon', false],
+    ['provision_andeel_account_identity_v1()', 'authenticated', false],
   ];
   for (const [fn, role, expected] of execute) {
     const [{ allowed }] = await rows('SELECT has_function_privilege($1, $2, \'EXECUTE\') AS allowed', [role, `public.${fn}`]);
@@ -125,7 +125,7 @@ async function verifyProvisioning() {
   const ahmed = randomUUID();
   await signUp(ahmed, { qandeel_name: '  أحمد علي ', qandeel_login_id: 'Mohamed.Allam87', email_verified: false });
   assert.deepEqual(await account(ahmed), [{ id: ahmed, auth_subject: ahmed, name: 'أحمد علي', login_id: 'mohamed.allam87', first_use_completed_at: null }],
-    'exactly one QANDEEL account, with the trimmed Name and the canonical lowercase Login ID');
+    'exactly one ANDEEL account, with the trimmed Name and the canonical lowercase Login ID');
 
   // No sign-up values (a legacy / operator identity): the bare 0002 row, no fallback.
   const legacy = randomUUID();

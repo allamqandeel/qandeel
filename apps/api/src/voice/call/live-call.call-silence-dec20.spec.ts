@@ -156,7 +156,7 @@ describe('ISR-01 DEC-20 — MUTE is not conversational activity', () => {
 });
 
 describe('ISR-01 DEC-20 — a lost playout-end confirmation never leaves the call hanging', () => {
-  it('QANDEEL\'s reply sent at 1:00 (40 s of audio), its PLAYOUTs lost after 10 s: the call ends at its playout bound + 5:00 (+ at most 1 s)', async () => {
+  it('ANDEEL\'s reply sent at 1:00 (40 s of audio), its PLAYOUTs lost after 10 s: the call ends at its playout bound + 5:00 (+ at most 1 s)', async () => {
     const h = harness();
     const { connection, transport } = await activeCall(h);
     await idle(h, connection, transport, MIN);

@@ -1,4 +1,4 @@
-// INTEL-RECOVERY-01 (C1 / C2, the Product Owner's completion round, 2026-12-02): what QANDEEL understood about a topic
+// INTEL-RECOVERY-01 (C1 / C2, the Product Owner's completion round, 2026-12-02): what ANDEEL understood about a topic
 // when it established it - a name that says what the subject IS, and how it relates to the person's other topics.
 //
 // Both are proposed by the SAME Thread-establishment judgement that decides whether a Thread exists (no extra provider
@@ -38,7 +38,7 @@ export interface RelatedTopicProposal {
 }
 
 /**
- * The display bound of a topic name: the same 1..60 characters as the person's own alias (0198), so a name QANDEEL
+ * The display bound of a topic name: the same 1..60 characters as the person's own alias (0198), so a name ANDEEL
  * proposes and a name the person chooses are held to one rule. A presentation bound, not a semantic one.
  */
 export const MAX_TOPIC_NAME_CHARS = 60;

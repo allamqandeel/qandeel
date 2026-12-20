@@ -66,19 +66,19 @@ function RelationRow({ relation, own, s, controller }: {
   readonly relation: PublicRelation; readonly own: string | null; readonly s: Shared; readonly controller: PublicAuthoringController;
 }) {
   return (
-    <View testID={`qandeel-public-relation-${relation.state.toLowerCase()}`} style={{ paddingVertical: 6 }}>
-      <Line text={publicEntryLabel(relation.other)} s={s} role="body" color={s.palette.primary} testID="qandeel-public-relation-other" />
-      {own !== null ? <Line text={fill(s.copy.withYours, own)} s={s} testID="qandeel-public-relation-own" /> : null}
+    <View testID={`andeel-public-relation-${relation.state.toLowerCase()}`} style={{ paddingVertical: 6 }}>
+      <Line text={publicEntryLabel(relation.other)} s={s} role="body" color={s.palette.primary} testID="andeel-public-relation-other" />
+      {own !== null ? <Line text={fill(s.copy.withYours, own)} s={s} testID="andeel-public-relation-own" /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingStart: ROW_START - 16, columnGap: 4 }}>
         {relation.state === 'REQUEST_RECEIVED' ? (
           <>
-            <Action label={s.copy.accept} onPress={() => controller.acceptRelation(relation.relationId)} s={s} emphasis testID="qandeel-public-relation-accept" />
-            <Action label={s.copy.decline} onPress={() => controller.declineRelation(relation.relationId)} s={s} testID="qandeel-public-relation-decline" />
+            <Action label={s.copy.accept} onPress={() => controller.acceptRelation(relation.relationId)} s={s} emphasis testID="andeel-public-relation-accept" />
+            <Action label={s.copy.decline} onPress={() => controller.declineRelation(relation.relationId)} s={s} testID="andeel-public-relation-decline" />
           </>
         ) : relation.state === 'REQUEST_SENT' ? (
-          <Action label={s.copy.cancel} onPress={() => controller.cancelRelation(relation.relationId)} s={s} testID="qandeel-public-relation-cancel" />
+          <Action label={s.copy.cancel} onPress={() => controller.cancelRelation(relation.relationId)} s={s} testID="andeel-public-relation-cancel" />
         ) : (
-          <Action label={s.copy.remove} onPress={() => controller.removeRelation(relation.relationId)} s={s} testID="qandeel-public-relation-remove" />
+          <Action label={s.copy.remove} onPress={() => controller.removeRelation(relation.relationId)} s={s} testID="andeel-public-relation-remove" />
         )}
       </View>
     </View>
@@ -99,15 +99,15 @@ export function PublicRelationsSection({ state, controller, language, palette }:
   const meaningOf = (id: string) => { const own = state.relationExperiences.find((e) => e.id === id); return own === undefined ? null : publicEntryLabel(own); };
   const received = state.relations.filter((r) => r.state === 'REQUEST_RECEIVED');
   return (
-    <View testID="qandeel-public-relations-section">
-      {received.length > 0 ? <Heading text={copy.receivedHeading} s={s} testID="qandeel-public-relations-received" /> : null}
+    <View testID="andeel-public-relations-section">
+      {received.length > 0 ? <Heading text={copy.receivedHeading} s={s} testID="andeel-public-relations-received" /> : null}
       {received.map((relation) => (
         <RelationRow key={`${relation.relationId}:${relation.experienceId}`} relation={relation} own={meaningOf(relation.experienceId)} s={s} controller={controller} />
       ))}
-      {state.relationExperiences.length > 0 ? <Heading text={copy.relationsHeading} s={s} testID="qandeel-public-relations-experiences" /> : null}
+      {state.relationExperiences.length > 0 ? <Heading text={copy.relationsHeading} s={s} testID="andeel-public-relations-experiences" /> : null}
       {state.relationExperiences.map((experience) => (
         <View key={experience.id} style={{ paddingStart: ROW_START - 16 }}>
-          <Action label={publicEntryLabel(experience)} onPress={() => controller.openRelations(experience.id)} s={s} testID="qandeel-public-relations-experience" />
+          <Action label={publicEntryLabel(experience)} onPress={() => controller.openRelations(experience.id)} s={s} testID="andeel-public-relations-experience" />
         </View>
       ))}
     </View>
@@ -130,8 +130,8 @@ export function PublicRelationsScreen({ state, controller, language, palette }: 
   ];
   const search = state.relationSearch;
   return (
-    <View testID="qandeel-public-relations">
-      <Line text={publicEntryLabel(own)} s={s} role="body" color={s.palette.primary} testID="qandeel-public-relations-own" />
+    <View testID="andeel-public-relations">
+      <Line text={publicEntryLabel(own)} s={s} role="body" color={s.palette.primary} testID="andeel-public-relations-own" />
       {groups.map((group) => {
         const rows = mine.filter((r) => r.state === group.state);
         if (rows.length === 0) return null;
@@ -143,9 +143,9 @@ export function PublicRelationsScreen({ state, controller, language, palette }: 
         );
       })}
       <Heading text={copy.requestHeading} s={s} />
-      <Line text={copy.requestHint} s={s} testID="qandeel-public-relations-hint" />
+      <Line text={copy.requestHint} s={s} testID="andeel-public-relations-hint" />
       <View style={{ paddingHorizontal: ROW_START - 12, paddingVertical: 6 }}>
-        <TextInput testID="qandeel-public-relations-search" value={query} onChangeText={setQuery}
+        <TextInput testID="andeel-public-relations-search" value={query} onChangeText={setQuery}
           onSubmitEditing={() => { Keyboard.dismiss(); controller.searchRelation(query); }} returnKeyType="search" maxLength={PUBLIC_RELATION_SEARCH_MAX}
           editable={!state.busy} accessibilityLabel={copy.searchLabel} placeholder={copy.searchLabel} placeholderTextColor={palette.tertiary}
           accessibilityLanguage={language} selectionColor={palette.primary} cursorColor={palette.primary}
@@ -153,14 +153,14 @@ export function PublicRelationsScreen({ state, controller, language, palette }: 
             paddingHorizontal: 16, writingDirection: s.writing, textAlign: s.writing === 'rtl' ? 'right' : 'left' }} />
       </View>
       {search.status === 'SEARCHING'
-        ? <View testID="qandeel-public-relations-searching" accessible accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} /> : null}
-      {search.status === 'NONE' ? <Line text={copy.noResults} s={s} testID="qandeel-public-relations-no-results" /> : null}
-      {search.status === 'UNAVAILABLE' ? <Line text={copy.actionUnavailable} s={s} testID="qandeel-public-relations-search-unavailable" /> : null}
+        ? <View testID="andeel-public-relations-searching" accessible accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} /> : null}
+      {search.status === 'NONE' ? <Line text={copy.noResults} s={s} testID="andeel-public-relations-no-results" /> : null}
+      {search.status === 'UNAVAILABLE' ? <Line text={copy.actionUnavailable} s={s} testID="andeel-public-relations-search-unavailable" /> : null}
       {search.results.map((entry) => (
-        <View key={entry.id} testID="qandeel-public-relations-result" style={{ paddingVertical: 6 }}>
+        <View key={entry.id} testID="andeel-public-relations-result" style={{ paddingVertical: 6 }}>
           <Line text={publicEntryLabel(entry)} s={s} role="body" color={s.palette.primary} />
           <View style={{ paddingStart: ROW_START - 16, flexDirection: 'row' }}>
-            <Action label={copy.requestAction} onPress={() => controller.requestRelation(entry.id)} s={s} emphasis testID="qandeel-public-relations-request" />
+            <Action label={copy.requestAction} onPress={() => controller.requestRelation(entry.id)} s={s} emphasis testID="andeel-public-relations-request" />
           </View>
         </View>
       ))}

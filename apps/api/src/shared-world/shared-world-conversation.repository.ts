@@ -33,7 +33,7 @@ export interface SharedMaterialCursor {
 /**
  * S4-02 — the human's own Shared conversation commands (migration 0139), on the caller's own token: the database's
  * `auth.uid()` is the human. No author, audience, kind, viewer or persistence identity is ever sent — only the exact
- * World, the caller's command identity and the words. The server-owned QANDEEL reply is not here: it is the server's
+ * World, the caller's command identity and the words. The server-owned ANDEEL reply is not here: it is the server's
  * act and lives in the Connected Worlds composition.
  */
 @Injectable()

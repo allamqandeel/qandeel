@@ -14,7 +14,7 @@
  *   - **Consent first.** A call needs the Voice Notes' recording consent (VOICE_RECORDING_V3); without it the same consent
  *     sheet opens, and its agreement starts the call.
  *   - **Typed during the call (D-05-07 T1).** A message sent while the call is up goes as TEXT_TURN on the call's channel
- *     (QANDEEL's voice stops at the send, not while typing), under a fresh `clientTurnId`, and joins the conversation as
+ *     (ANDEEL's voice stops at the send, not while typing), under a fresh `clientTurnId`, and joins the conversation as
  *     the server commits it. A message the call could not carry (it ended first) is written normally — but only once the
  *     server's call truth shows no call and the history shows the call did not commit it: never twice, never lost.
  *   - **The map follows.** Every committed turn and every reply's end asks the Analysis owners to catch up, and the
@@ -60,7 +60,7 @@ export interface CallOwnerState {
   readonly muted: boolean;
   /** The platform's route as it last reported it; null while unknown, or for a route the call line does not switch. */
   readonly route: 'LOUDSPEAKER' | 'EARPIECE' | null;
-  /** QANDEEL's voice is being heard (the engine's heard marks), for the assistive status only. */
+  /** ANDEEL's voice is being heard (the engine's heard marks), for the assistive status only. */
   readonly audible: boolean;
   /** The 60-minute warning due now (the engine's cue state), shown in the app as well as heard. */
   readonly warning: 'T5' | 'T1' | null;
@@ -300,7 +300,7 @@ export function createCallOwner(options: CallOwnerOptions): CallOwner {
       activeSince: running ? activeSince : null,
       muted: running ? controller!.isMuted : false,
       route: running ? route : null,
-      audible: running ? controller!.isQandeelAudible : false,
+      audible: running ? controller!.isAndeelAudible : false,
       warning: running ? warningOf() : null,
     });
   }

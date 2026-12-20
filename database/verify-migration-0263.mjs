@@ -52,8 +52,8 @@ const ALIAS = 'اسم اصطناعي للموضوع';
  */
 const READERS = Object.freeze({
   'public.server_read_call_attention_threads_v1(uuid,uuid,integer)': ["subject_barred_v1(p_user_id, 'THREAD', t.id)"],
-  'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)': ["subject_barred_v1(p_user_id, 'THREAD', x.thread_id)", 'topic_names_v1(p_user_id)'],
-  'qandeel_reply_intent_private.topic_names_v1(uuid)': ['barred_set_v1(p_user_id)'],
+  'andeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)': ["subject_barred_v1(p_user_id, 'THREAD', x.thread_id)", 'topic_names_v1(p_user_id)'],
+  'andeel_reply_intent_private.topic_names_v1(uuid)': ['barred_set_v1(p_user_id)'],
   'public.get_session_historical_projection_v2(uuid,integer)': ["barred_ids_v1(auth.uid(), 'THREAD')", "barred_ids_v1(auth.uid(), 'READING')"],
   'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)': ["subject_barred_v1(caller, 'THREAD', p_thread_id)"],
   'public.get_user_current_personal_world_v1()': ["barred_ids_v1(caller, 'THREAD')"],
@@ -267,10 +267,10 @@ async function topicReaders(w, t, r, s = w.s2) {
     .find((x) => x.thread_id === t)?.name ?? null;
   let resolved = null;
   for (const name of [ALIAS, 'اسم أ', 'اسم س']) {
-    const hit = (await rows('SELECT thread_id FROM qandeel_reply_intent_private.resolve_topic_v1($1, $2, $3)', [w.u, s, name]))[0]?.thread_id ?? null;
+    const hit = (await rows('SELECT thread_id FROM andeel_reply_intent_private.resolve_topic_v1($1, $2, $3)', [w.u, s, name]))[0]?.thread_id ?? null;
     if (hit === t) resolved = hit;
   }
-  const named = (await rows('SELECT thread_id FROM qandeel_reply_intent_private.topic_names_v1($1)', [w.u])).some((x) => x.thread_id === t);
+  const named = (await rows('SELECT thread_id FROM andeel_reply_intent_private.topic_names_v1($1)', [w.u])).some((x) => x.thread_id === t);
   const drawn = ((await as(w.u, 'public.get_user_current_personal_world_v1()'))[0].threads ?? []).some((x) => x.id === t);
   const page = await tryAs(w.u, 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', [t, 32, null, null]);
   const links = (await srv('SELECT thread_id, related_thread_id FROM public.server_read_thread_relations_v1($1, $2::uuid[], NULL, NULL)', [w.u, [w.A, w.X]]))

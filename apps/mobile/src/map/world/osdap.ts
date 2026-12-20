@@ -15,7 +15,7 @@
  * an out-of-bound coordinate is refused with a typed reason. Nothing is clamped, wrapped,
  * rounded or guessed, and no Home is ever invented for an object that does not have one.
  */
-import type { DisclosedHome } from '@qandeel/runtime';
+import type { DisclosedHome } from '@andeel/runtime';
 
 /** The canonical scheme id. A different scheme is a different world encoding, never a substitute. */
 export const OSDAP_V1_SCHEME = 'QANDEEL_OSDAP_V1' as const;

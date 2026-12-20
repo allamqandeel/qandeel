@@ -5,7 +5,7 @@
  * the mechanism); the real evaluator is judged against it by a human reviewer (A8′).
  *
  * Timing is derived, never tuned: a segment lasts its word count at 2.4 words per second, segments of one turn are
- * separated by 350 ms, a turn is committed 800 ms after its last word (the endpointer), QANDEEL's reply pieces follow.
+ * separated by 350 ms, a turn is committed 800 ms after its last word (the endpointer), ANDEEL's reply pieces follow.
  */
 
 export type Track = 'USER' | 'QANDEEL';
@@ -59,7 +59,7 @@ const withdraw = (key: string, label: string, kind: Kind, note?: string): Develo
 const words = (text: string) => text.trim().split(/\s+/u).length;
 
 /**
- * Lays the turns on the call clock. `turns` alternates USER turns and QANDEEL replies; a USER turn may be split by a
+ * Lays the turns on the call clock. `turns` alternates USER turns and ANDEEL replies; a USER turn may be split by a
  * `pauseMs` (a breath inside the same turn, shorter than the endpointer's commit silence).
  */
 function timeline(id: string, title: string, kind: Scenario['kind'], blocks: Array<{ readonly track: Track; readonly segs: Segment[]; readonly gaps?: Record<number, number> }>,
@@ -90,7 +90,7 @@ function timeline(id: string, title: string, kind: Scenario['kind'], blocks: Arr
 }
 
 // ------------------------------------------------------------------------------------------------------------- (a)
-const a = timeline('a', 'early, middle and late developments, and QANDEEL\'s side', 'NORMAL', [
+const a = timeline('a', 'early, middle and late developments, and ANDEEL\'s side', 'NORMAL', [
   { track: 'USER', segs: [
     u('بص يا قنديل، الأسبوع ده كان صعب عليا أوي في الشغل', set('work-pressure', 'ضغط الشغل', 'CONCERN')),
     u('المدير بقى بيطلب مني حاجات كتير في نفس الوقت'),

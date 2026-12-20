@@ -1,7 +1,7 @@
 /**
  * S8A-05 CP2 — «انشر من قنديل» in the composition: a private draft is created holding a source (by reference only), it
  * names its material and can lose it while keeping its words; its preview shows, page by page of 50, exactly the items
- * the topic would contain — speakers, emphasis, gaps — nothing dropped; a whole message can be emphasized; QANDEEL
+ * the topic would contain — speakers, emphasis, gaps — nothing dropped; a whole message can be emphasized; ANDEEL
  * material asks ONE acknowledgement for the revision previewed before preparing; a «فهم قنديل» item is labelled as an
  * unconfirmed inference; a source's own refusal is said in the reader's words; and every new row awaits its Copy Gate.
  */
@@ -28,7 +28,7 @@ const TITLE = 'ما تعلّمته من الانتقال إلى مدينة جد�
 const REF = 'a'.repeat(22);
 const REV = 'b'.repeat(22);
 
-/** The reader's own conversation: message m (1-based) is the reader's when odd, QANDEEL's when even; `size` units each. */
+/** The reader's own conversation: message m (1-based) is the reader's when odd, ANDEEL's when even; `size` units each. */
 function conversationOf(messages: number, size: number) {
   const units: { sp: number; message: number; role: 'USER' | 'QANDEEL'; text: string }[] = [];
   for (let m = 1; m <= messages; m += 1) {
@@ -44,7 +44,7 @@ type Row = PublicTopicDraft & { source: PublicTopicSource; acknowledgedAt: numbe
 /** One account, holding drafts and their sources, and deriving the items exactly the way 0180 B.4 does. */
 function account(units: ReturnType<typeof conversationOf>) {
   const rows = new Map<string, Row>();
-  const qandeel = (s: PublicTopicSource) => s.kind === 'UNDERSTANDING' || (s.kind === 'CONVERSATION' && s.includeQandeelReplies);
+  const andeel = (s: PublicTopicSource) => s.kind === 'UNDERSTANDING' || (s.kind === 'CONVERSATION' && s.includeAndeelReplies);
   const itemsOf = (row: Row): PublicTopicItem[] => {
     const out: Omit<PublicTopicItem, 'position'>[] = [];
     if (row.text.trim().length > 0) out.push({ role: 'WRITTEN', message: null, emphasized: false, gapBefore: false, text: row.text.trim(), sessionPosition: null });
@@ -53,7 +53,7 @@ function account(units: ReturnType<typeof conversationOf>) {
     if (s.kind === 'CONVERSATION') {
       const first = (m: number) => units.find((u) => u.message === m)!.sp;
       const kept = units.filter((u) => u.sp >= s.firstPosition && u.sp <= s.lastPosition && !s.excludedMessagePositions.includes(first(u.message))
-        && (s.includeQandeelReplies || u.role === 'USER'));
+        && (s.includeAndeelReplies || u.role === 'USER'));
       const ordinals = [...new Set(kept.map((u) => u.message))];
       let previous: number | null = null;
       for (const u of kept) {
@@ -68,7 +68,7 @@ function account(units: ReturnType<typeof conversationOf>) {
     if (row.title.trim().length < 8) return 'TITLE_TOO_SHORT';
     if (row.section === null) return 'SECTION_REQUIRED';
     if (row.source.kind === 'NONE' && row.text.trim().length === 0) return 'TEXT_REQUIRED';
-    if (qandeel(row.source) && row.acknowledgedAt !== row.revision) return 'ACKNOWLEDGEMENT_REQUIRED';
+    if (andeel(row.source) && row.acknowledgedAt !== row.revision) return 'ACKNOWLEDGEMENT_REQUIRED';
     return 'READY';
   };
   const base = {
@@ -157,7 +157,7 @@ async function settle() {
 }
 
 const choice = (over: Partial<PublicTopicConversationChoice> = {}): PublicTopicConversationChoice => ({
-  sessionId: SESSION, firstPosition: 1, lastPosition: 12, includeQandeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: [], ...over,
+  sessionId: SESSION, firstPosition: 1, lastPosition: 12, includeAndeelReplies: true, excludedMessagePositions: [], emphasizedMessagePositions: [], ...over,
 });
 
 afterEach(cleanup);
@@ -176,59 +176,59 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from the co
     expect(t.setConversationSource).toHaveBeenCalledWith(id(100), 0, choice({ excludedMessagePositions: [7] }));
     await act(async () => { c.openDraft(id(100)); });
     await settle();
-    expect(view.getByTestId('qandeel-public-compose-source-conversation').props.children).toBe(words.sourceConversation);
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-title'), TITLE);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-section-life_changes'));
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-preview'));
+    expect(view.getByTestId('andeel-public-compose-source-conversation').props.children).toBe(words.sourceConversation);
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-title'), TITLE);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-section-life_changes'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-preview'));
     await settle();
 
-    const list = view.getByTestId('qandeel-public-compose-items');
-    const speakers = within(list).getAllByTestId('qandeel-public-compose-items-speaker').map((n) => n.props.children);
-    expect(speakers).toEqual(['nightlamp27', words.speakerQandeel, 'nightlamp27', 'nightlamp27', words.speakerQandeel]);
-    expect(within(list).getAllByTestId('qandeel-public-compose-items-gap')).toHaveLength(1);
-    expect(within(list).getAllByTestId('qandeel-public-compose-items-gap')[0].props.accessibilityLabel).toBe(words.gap);
-    expect(within(list).getAllByTestId('qandeel-public-compose-items-text').map((n) => n.props.children))
+    const list = view.getByTestId('andeel-public-compose-items');
+    const speakers = within(list).getAllByTestId('andeel-public-compose-items-speaker').map((n) => n.props.children);
+    expect(speakers).toEqual(['nightlamp27', words.speakerAndeel, 'nightlamp27', 'nightlamp27', words.speakerAndeel]);
+    expect(within(list).getAllByTestId('andeel-public-compose-items-gap')).toHaveLength(1);
+    expect(within(list).getAllByTestId('andeel-public-compose-items-gap')[0].props.accessibilityLabel).toBe(words.gap);
+    expect(within(list).getAllByTestId('andeel-public-compose-items-text').map((n) => n.props.children))
       .toEqual(['m1u1', 'm1u2', 'm2u1', 'm2u2', 'm3u1', 'm3u2', 'm5u1', 'm5u2', 'm6u1', 'm6u2']);
-    // QANDEEL's words are in: the warning, the Product Owner's acknowledgement, and no Prepare until it is given.
-    expect(view.getByTestId('qandeel-public-compose-acknowledgement-text').props.children).toBe(words.acknowledgement);
-    expect(view.queryByTestId('qandeel-public-compose-prepare')).toBeNull();
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-acknowledge'));
+    // ANDEEL's words are in: the warning, the Product Owner's acknowledgement, and no Prepare until it is given.
+    expect(view.getByTestId('andeel-public-compose-acknowledgement-text').props.children).toBe(words.acknowledgement);
+    expect(view.queryByTestId('andeel-public-compose-prepare')).toBeNull();
+    await fireEvent.press(view.getByTestId('andeel-public-compose-acknowledge'));
     await settle();
     expect(t.acknowledgeSource).toHaveBeenCalledWith(id(100), t.rows.get(id(100))!.revision);
-    expect(view.getByTestId('qandeel-public-compose-acknowledged').props.children).toBe(words.acknowledged);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-prepare'));
+    expect(view.getByTestId('andeel-public-compose-acknowledged').props.children).toBe(words.acknowledged);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-prepare'));
     await settle();
     expect(t.prepare).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-public-compose-notice').props.children).toContain(compose.notOpen);
+    expect(view.getByTestId('andeel-public-compose-notice').props.children).toContain(compose.notOpen);
   });
 
   it('a long conversation is read 50 items a page and every item is reached; nothing is dropped', async () => {
     const units = conversationOf(60, 2);
     const t = account(units);
     const { view, compose: c } = await mount(language, t);
-    await act(async () => { await c.createFromSource({ kind: 'CONVERSATION', choice: choice({ lastPosition: 120, includeQandeelReplies: false }) }); });
+    await act(async () => { await c.createFromSource({ kind: 'CONVERSATION', choice: choice({ lastPosition: 120, includeAndeelReplies: false }) }); });
     await act(async () => { c.openDraft(id(100)); });
     await settle();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-title'), TITLE);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-section-life_changes'));
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-preview'));
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-title'), TITLE);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-section-life_changes'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-preview'));
     await settle();
     // Only the reader's own words: no acknowledgement is asked, and Prepare is offered.
-    expect(view.queryByTestId('qandeel-public-compose-acknowledgement')).toBeNull();
-    expect(view.getByTestId('qandeel-public-compose-prepare')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-compose-acknowledgement')).toBeNull();
+    expect(view.getByTestId('andeel-public-compose-prepare')).toBeTruthy();
     const seen: string[] = [];
     for (let page = 1; page <= 2; page += 1) {
-      const list = view.getByTestId('qandeel-public-compose-items');
-      expect(within(list).getByTestId('qandeel-public-compose-items-page').props.children).toBe(words.pageOf(page, 2));
-      seen.push(...within(list).getAllByTestId('qandeel-public-compose-items-text').map((n) => n.props.children as string));
+      const list = view.getByTestId('andeel-public-compose-items');
+      expect(within(list).getByTestId('andeel-public-compose-items-page').props.children).toBe(words.pageOf(page, 2));
+      seen.push(...within(list).getAllByTestId('andeel-public-compose-items-text').map((n) => n.props.children as string));
       if (page < 2) {
-        expect(within(list).getByTestId('qandeel-public-compose-items-next').props.accessibilityLabel).toBe(words.next);
-        await fireEvent.press(within(list).getByTestId('qandeel-public-compose-items-next'));
+        expect(within(list).getByTestId('andeel-public-compose-items-next').props.accessibilityLabel).toBe(words.next);
+        await fireEvent.press(within(list).getByTestId('andeel-public-compose-items-next'));
         await settle();
       }
     }
     expect(seen).toEqual(units.filter((u) => u.role === 'USER').map((u) => u.text));
-    expect(within(view.getByTestId('qandeel-public-compose-items')).getByTestId('qandeel-public-compose-items-previous')).toBeTruthy();
+    expect(within(view.getByTestId('andeel-public-compose-items')).getByTestId('andeel-public-compose-items-previous')).toBeTruthy();
   });
 
   it('emphasizes a whole message by its first position, and removing the material keeps the draft and its words', async () => {
@@ -237,34 +237,34 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from the co
     await act(async () => { await c.createFromSource({ kind: 'CONVERSATION', choice: choice({ lastPosition: 8 }) }); });
     await act(async () => { c.openDraft(id(100)); });
     await settle();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-title'), TITLE);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-section-life_changes'));
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-preview'));
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-title'), TITLE);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-section-life_changes'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-preview'));
     await settle();
-    const toggles = within(view.getByTestId('qandeel-public-compose-items')).getAllByTestId('qandeel-public-compose-items-emphasis');
+    const toggles = within(view.getByTestId('andeel-public-compose-items')).getAllByTestId('andeel-public-compose-items-emphasis');
     expect(toggles).toHaveLength(4);
     expect(toggles[1].props.accessibilityLabel).toBe(words.emphasize);
     await fireEvent.press(toggles[1]);
     await settle();
     expect(t.setConversationSource).toHaveBeenLastCalledWith(id(100), expect.any(Number), choice({ lastPosition: 8, emphasizedMessagePositions: [3] }));
-    const list = view.getByTestId('qandeel-public-compose-items');
-    expect(within(list).getAllByTestId('qandeel-public-compose-items-emphasized').map((n) => n.props.children)).toEqual(['m2u1', 'm2u2']);
-    expect(within(list).getAllByTestId('qandeel-public-compose-items-emphasized')[0].props.accessibilityLabel).toContain(words.emphasized);
+    const list = view.getByTestId('andeel-public-compose-items');
+    expect(within(list).getAllByTestId('andeel-public-compose-items-emphasized').map((n) => n.props.children)).toEqual(['m2u1', 'm2u2']);
+    expect(within(list).getAllByTestId('andeel-public-compose-items-emphasized')[0].props.accessibilityLabel).toContain(words.emphasized);
     // The emphasis changed the revision: the acknowledgement is asked again for it.
-    expect(view.getByTestId('qandeel-public-compose-acknowledge')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-compose-acknowledge')).toBeTruthy();
 
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-back'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-back'));
     await settle();
-    expect(view.getByTestId('qandeel-public-compose-clear-source').props.accessibilityLabel).toBe(words.clearSource);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-clear-source'));
+    expect(view.getByTestId('andeel-public-compose-clear-source').props.accessibilityLabel).toBe(words.clearSource);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-clear-source'));
     await settle();
     expect(t.rows.get(id(100))!.source).toEqual({ kind: 'NONE' });
     expect(t.rows.get(id(100))!.title).toBe(TITLE);
-    expect(view.queryByTestId('qandeel-public-compose-source')).toBeNull();
+    expect(view.queryByTestId('andeel-public-compose-source')).toBeNull();
   });
 });
 
-describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from «فهم قنديل»', (language) => {
+describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from «فهم أنديل»', (language) => {
   const words = publicSourceCopy(language);
 
   it('labels the shown summary as an unconfirmed inference, asks the acknowledgement, and refuses a changed item without a draft', async () => {
@@ -278,15 +278,15 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP2 %s — a topic made from «فه
     expect(t.setUnderstandingSource).toHaveBeenLastCalledWith(REF, REV, id(101), 0);
     await act(async () => { c.openDraft(id(101)); });
     await settle();
-    expect(view.getByTestId('qandeel-public-compose-source-understanding').props.children).toBe(words.sourceUnderstanding);
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-title'), TITLE);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-section-life_changes'));
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-preview'));
+    expect(view.getByTestId('andeel-public-compose-source-understanding').props.children).toBe(words.sourceUnderstanding);
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-title'), TITLE);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-section-life_changes'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-preview'));
     await settle();
-    const list = view.getByTestId('qandeel-public-compose-items');
-    expect(within(list).getAllByTestId('qandeel-public-compose-items-speaker').map((n) => n.props.children)).toEqual([words.understandingLabel]);
-    expect(within(list).queryAllByTestId('qandeel-public-compose-items-emphasis')).toHaveLength(0);
-    expect(view.getByTestId('qandeel-public-compose-acknowledge')).toBeTruthy();
+    const list = view.getByTestId('andeel-public-compose-items');
+    expect(within(list).getAllByTestId('andeel-public-compose-items-speaker').map((n) => n.props.children)).toEqual([words.understandingLabel]);
+    expect(within(list).queryAllByTestId('andeel-public-compose-items-emphasis')).toHaveLength(0);
+    expect(view.getByTestId('andeel-public-compose-acknowledge')).toBeTruthy();
   });
 });
 
@@ -302,8 +302,8 @@ describe('S8A-05 CP2 — the Copy Gate', () => {
     expect([PUBLIC_SOURCE_COPY_GATE.proposed, PUBLIC_SOURCE_COPY_GATE.englishProposed]).toEqual([[], []]);
     expect(PUBLIC_SOURCE_COPY_GATE.status).toMatch(/CLOSED \/ APPROVED/u);
     expect(PUBLIC_SOURCE_COPY_ROWS.shareEntry.ar).toBe('شارك في العالم العام');
-    expect(PUBLIC_SOURCE_COPY_ROWS.understandingLabel.ar).toBe('فهم قنديل — استنتاج غير مؤكد، ليس حقيقة');
-    expect(PUBLIC_SOURCE_COPY_ROWS.acknowledgement.ar).toBe('كلام قنديل قد يصف أشخاصًا آخرين؛ نشره قرارك');
+    expect(PUBLIC_SOURCE_COPY_ROWS.understandingLabel.ar).toBe('فهم أنديل — استنتاج غير مؤكد، ليس حقيقة');
+    expect(PUBLIC_SOURCE_COPY_ROWS.acknowledgement.ar).toBe('كلام أنديل قد يصف أشخاصًا آخرين؛ نشره قرارك');
     // No word says the topic IS published, and no engineering term reaches the reader.
     for (const row of Object.values(PUBLIC_SOURCE_COPY_ROWS)) {
       expect(row.en).not.toMatch(/\bpublished\b|session|position|sp\b|revision|token|hypothes|memory|evidence|score/iu);

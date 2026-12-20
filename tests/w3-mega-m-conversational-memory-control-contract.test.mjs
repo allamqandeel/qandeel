@@ -44,12 +44,12 @@ const sqlFunction = (sql, name) => {
   return start < 0 ? '' : sql.slice(start, sql.indexOf('$$;', start) + 3);
 };
 
-// 1. The provider is never Memory authority, and Memory is not QANDEEL Understanding.
+// 1. The provider is never Memory authority, and Memory is not ANDEEL Understanding.
 function authorityViolations(w) {
   const out = [];
   const code = controlModules(w);
   if (/model-router|MODEL_ROUTER|\.generate\(|provider/iu.test(code.replace(/\/\/.*$/gmu, '').replace(/\/\*[\s\S]*?\*\//gu, ''))) out.push('a Memory-control module reaches a model or provider');
-  if (/from '\.\.\/(?:understanding|hypothesis|human-model)/u.test(code) || /hypothes|understanding_/iu.test(w.migration.replace(/--.*$/gmu, ''))) out.push('Memory control depends on QANDEEL Understanding / Hypothesis');
+  if (/from '\.\.\/(?:understanding|hypothesis|human-model)/u.test(code) || /hypothes|understanding_/iu.test(w.migration.replace(/--.*$/gmu, ''))) out.push('Memory control depends on ANDEEL Understanding / Hypothesis');
   for (const pure of [w.interpreter, w.resolution]) {
     if (/from '(?!\.\/(?:memory(?:-control)?\.types|arabic-text)')/u.test(pure) || /await |fetch\(|Date\.now/u.test(pure)) out.push('interpretation / resolution is not pure and CPU-only');
   }

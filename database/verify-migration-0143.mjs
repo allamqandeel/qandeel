@@ -96,7 +96,7 @@ const bodyOf = async (item) => { await asRole('postgres'); return (await rows(`S
 
 /**
  * THE WHOLE-DATABASE CENSUS. Every text-like column of every application relation is asked for the exact deleted bytes
- * and for their digest (hex, the form every QANDEEL digest takes), and every bytea column for the raw digest. A
+ * and for their digest (hex, the form every ANDEEL digest takes), and every bytea column for the raw digest. A
  * physically erased secret answers zero everywhere.
  */
 async function censusOf(text) {
@@ -295,7 +295,7 @@ async function verifyRights(f, d) {
   // R01 the eligible sources: own USER text, and visible, available, resolved Shared text. Nothing hidden or foreign.
   const mine = await sources(f.mohamed);
   assert.deepEqual(mine.filter((s) => s.source_kind === 'PERSONAL').map((s) => s.source_id), [f.userUnit],
-    'R01 own committed Personal text, and never Personal QANDEEL analysis');
+    'R01 own committed Personal text, and never Personal ANDEEL analysis');
   assert.deepEqual(mine.filter((s) => s.source_kind === 'SHARED').map((s) => s.source_id).sort(),
     [f.mohamedMaterial, f.hadirMaterial, f.noHumanMaterial, f.f05Material].sort(),
     'R01 visible Shared text with resolved authority; never hidden, unresolved, metadataless or voice material');
@@ -313,7 +313,7 @@ async function verifyRights(f, d) {
   assert.equal((await prepareOwn(f.mohamed, randomUUID(), exp, NONE, [f.world], [f.voiceMaterial])).outcome, 'NOT_PUBLISHABLE',
     'R02 no Public Voice derivative is fabricated');
   assert.equal((await prepareOwn(f.mohamed, randomUUID(), exp, [f.assistantUnit], NONE, NONE)).outcome, 'NOT_PUBLISHABLE',
-    'R02 Personal QANDEEL analysis has no resolvable authority');
+    'R02 Personal ANDEEL analysis has no resolvable authority');
   assert.equal((await prepareOwn(f.hadir, randomUUID(), exp, NONE, [f.world], [f.mohamedMaterial])).outcome, 'UNAVAILABLE',
     'R02 nobody prepares another human\'s Draft');
   await as(f.mohamed);
@@ -535,8 +535,8 @@ async function dependency(world, kind, target, source) {
 }
 
 async function verifyDependencyErasure(f) {
-  // G01 THE FIXTURE: Hadir's human sentence; a QANDEEL output that MATERIAL_DEPENDS on it; a second QANDEEL output that
-  // MATERIAL_DEPENDS on the first (the closure is transitive); and an equivalent QANDEEL output that only
+  // G01 THE FIXTURE: Hadir's human sentence; an ANDEEL output that MATERIAL_DEPENDS on it; a second ANDEEL output that
+  // MATERIAL_DEPENDS on the first (the closure is transitive); and an equivalent ANDEEL output that only
   // REASONING_DEPENDS. All three outputs are ANALYTICAL_DERIVATIVE in Public.
   const human = randomUUID(); const humanText = `S5-02 G16 human source ${randomUUID()}`;
   const target = randomUUID(); const targetText = `S5-02 G16 material target ${randomUUID()}`;
@@ -552,7 +552,7 @@ async function verifyDependencyErasure(f) {
   await dependency(f.world, 'MATERIAL_DEPENDENCY', target, human);
   await dependency(f.world, 'MATERIAL_DEPENDENCY', hop, target);
   await dependency(f.world, 'REASONING_DEPENDENCY', reasoning, null);
-  // G02 PUBLIC SNAPSHOTS THE QANDEEL TARGETS: one package with all three outputs, and one with the reasoning output only.
+  // G02 PUBLIC SNAPSHOTS THE ANDEEL TARGETS: one package with all three outputs, and one with the reasoning output only.
   const exp = (await startDraft(f.mohamed, randomUUID())).experience_id;
   assert.equal((await prepareOwn(f.mohamed, randomUUID(), exp, NONE, [f.world, f.world, f.world], [target, hop, reasoning])).outcome, 'PREPARED');
   const manifest = await manifestOf(exp);

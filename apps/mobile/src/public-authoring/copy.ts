@@ -3,8 +3,8 @@
  *
  * Every string carries its source, as the other surfaces' copy modules do:
  *
- *   - CANON: the destination words «قنديل» / QANDEEL (I-08A4 §8–§9) and «العالم المشترك» / Shared World (G1.2 §3),
- *     read from the Shared copy module rather than retyped; QANDEEL is also the author of QANDEEL-produced Shared text;
+ *   - CANON: the destination words «قنديل» / ANDEEL (I-08A4 §8–§9) and «العالم المشترك» / Shared World (G1.2 §3),
+ *     read from the Shared copy module rather than retyped; ANDEEL is also the author of ANDEEL-produced Shared text;
  *   - REUSED: words other surfaces already froze for the same fact, read from their own modules: «رجوع» / Back,
  *     «إعادة المحاولة» / Try again, «تعذّر ذلك الآن.» / the neutral action refusal, «أنت» / You (S4-01 Product Copy
  *     Gate), and «الظهور في العالم العام» / Shown in Public World as (S5-01 Product Copy Gate);
@@ -15,7 +15,7 @@
  *
  * No string says "published" as an achieved state: S5-02 ends at READY_FOR_REVIEW, which is not public. No string says
  * "no one else can see it": a required approver inspects their bounded approval content, so that would be false.
- * An approval is authority over the exact content shown to that human, which may be QANDEEL-produced output rather than
+ * An approval is authority over the exact content shown to that human, which may be ANDEEL-produced output rather than
  * their own words; it is never an endorsement of the rest of the Experience (S5-02 R1, G17).
  */
 import type { ChromeLanguage } from '../orientation-chrome';
@@ -24,7 +24,7 @@ import { publicCopy } from '../public-world/copy';
 
 export const PUBLIC_AUTHORING_COPY_GATE = {
   status: 'S5-02 PRODUCT COPY GATE — CLOSED — 27 rows APPROVED (Product Owner, 2026-10-06)',
-  canon: ['qandeel', 'sharedWorld'],
+  canon: ['andeel', 'sharedWorld'],
   reused: ['back', 'retry', 'actionUnavailable', 'you', 'shownAs'],
   approved: [
     'entry', 'workspaceTitle', 'draftsHeading', 'noDrafts', 'startDraft', 'draftState', 'readyState', 'chooseHeading',
@@ -51,12 +51,12 @@ export interface PublicAuthoringCopy {
   readonly noSources: string;
   readonly review: string;
   readonly reviewHeading: string;
-  /** The label of an item that is QANDEEL's analysis rather than a human's words. */
+  /** The label of an item that is ANDEEL's analysis rather than a human's words. */
   readonly analysisItem: string;
   /** "{0} of {1}" approvals. */
   readonly approvals: string;
   readonly waiting: string;
-  /** Approval of exactly the content shown to this human — not "my words": it may be QANDEEL-produced output. */
+  /** Approval of exactly the content shown to this human — not "my words": it may be ANDEEL-produced output. */
   readonly approveShown: string;
   /** The approval's scope: the content shown only, never the rest of the Experience. */
   readonly approvalScope: string;
@@ -73,7 +73,7 @@ export interface PublicAuthoringCopy {
   readonly requestFrom: string;
   /** The exact included content requiring this human's approval. */
   readonly approvalContent: string;
-  readonly qandeel: string;
+  readonly andeel: string;
   readonly sharedWorld: string;
   readonly back: string;
   readonly retry: string;
@@ -91,11 +91,11 @@ const AR = {
   draftState: 'مسودة. لم تُنشر بعد.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   readyState: 'جاهزة للمراجعة. لم تُنشر بعد.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   chooseHeading: 'اختيار ما سيصبح عامًا', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06); Arabic amended by LANG-01 CA-15 (PW-01)
-  chooseHint: 'من كلامك في قنديل، ومما يظهر لك في عوالمك المشتركة. حتى 20 عنصرًا.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06); Arabic amended by LANG-01 CA-15 (PW-02)
+  chooseHint: 'من كلامك في أنديل، ومما يظهر لك في عوالمك المشتركة. حتى 20 عنصرًا.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06); Arabic amended by LANG-01 CA-15 (PW-02)
   noSources: 'لا يوجد محتوى يمكنك مشاركته بعد.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   review: 'مراجعة ما سيصبح عامًا', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   reviewHeading: 'ما سيصبح عامًا', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
-  analysisItem: 'تحليل قنديل', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
+  analysisItem: 'تحليل أنديل', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   approvals: 'الموافقات: {0} من {1}', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   waiting: 'بانتظار الموافقات المطلوبة.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   approveShown: 'أوافق على أن يصبح المحتوى المعروض هنا عامًا', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
@@ -121,11 +121,11 @@ const EN = {
   draftState: 'Draft. Not published yet.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   readyState: 'Ready for review. Not published yet.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   chooseHeading: 'Choose what would become public', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
-  chooseHint: 'From your words in QANDEEL and what you can see in your Shared Worlds. Up to 20 items.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
+  chooseHint: 'From your words in ANDEEL and what you can see in your Shared Worlds. Up to 20 items.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   noSources: 'There is no content you can share yet.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   review: 'Review what would become public', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   reviewHeading: 'What would become public', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
-  analysisItem: 'QANDEEL analysis', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
+  analysisItem: 'ANDEEL analysis', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   approvals: 'Approvals: {0} of {1}', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   waiting: 'Waiting for the required approvals.', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
   approveShown: 'I approve making the content shown here public', // APPROVED — S5-02 Product Copy Gate (Product Owner, 2026-10-06)
@@ -148,7 +148,7 @@ export function publicAuthoringCopy(language: ChromeLanguage): PublicAuthoringCo
   const own = language === 'ar' ? AR : EN;
   return Object.freeze({
     ...own,
-    qandeel: shared.personalWorld, // CANON — I-08A4 §8–§9, through the Shared copy module
+    andeel: shared.personalWorld, // CANON — I-08A4 §8–§9, through the Shared copy module
     sharedWorld: shared.sharedWorld, // CANON — G1.2 §3
     back: shared.back, // REUSED — S4-01 Product Copy Gate
     retry: shared.retry, // REUSED — S4-01 Product Copy Gate

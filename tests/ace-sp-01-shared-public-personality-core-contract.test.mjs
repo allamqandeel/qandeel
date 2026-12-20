@@ -1,4 +1,4 @@
-// Static contract for ACE-SP-01 — Shared / Public QANDEEL Personality Core (the ACE-SP-01 controlled amendment;
+// Static contract for ACE-SP-01 — Shared / Public ANDEEL Personality Core (the ACE-SP-01 controlled amendment;
 // Product Copy Gate CG-1 … CG-6, approved by the Product Owner on 2026-10-12).
 //
 // Pins, each a single cited fact:
@@ -28,9 +28,9 @@ const RECORD = 'docs/e2e/QANDEEL_ACE_SP_01_SHARED_PUBLIC_PERSONALITY_CORE_IMPLEM
 
 const policy = await read('apps/api/src/conversation/behavioral-response-policy.service.ts');
 const shared = await read('apps/api/src/shared-world/shared-conversation-model-input.ts');
-const publicInput = await read('apps/api/src/public-world/public-qandeel-model-input.ts');
+const publicInput = await read('apps/api/src/public-world/public-andeel-model-input.ts');
 const sharedGenerator = await read('apps/api/src/shared-world/shared-conversation-reply.generator.ts');
-const publicGenerator = await read('apps/api/src/public-world/public-qandeel-reply.service.ts');
+const publicGenerator = await read('apps/api/src/public-world/public-andeel-reply.service.ts');
 const amendment = await read(AMENDMENT);
 const index = await read('docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md');
 const provenance = await read(`${CW2}/CW2_SOURCE_PROVENANCE.sha256`);
@@ -47,7 +47,7 @@ const count = (text, needle) => text.split(needle).length - 1;
 
 test('ONE personality: the world-neutral core is derived from the approved core by reference (CG-1 … CG-3, CG-5)', () => {
   assert.ok(policy.includes(`const WORLD_NEUTRAL_LANGUAGE_PARAGRAPH = '${CG_1}';`), 'CG-1 is the approved wording');
-  assert.ok(policy.includes("export const QANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V1.split('\\n').map((paragraph, index) => {"),
+  assert.ok(policy.includes("export const ANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V1.split('\\n').map((paragraph, index) => {"),
     'derived from the approved constant, not a second copy');
   assert.ok(policy.includes('  if (index === 2) return WORLD_NEUTRAL_LANGUAGE_PARAGRAPH;'));
   assert.ok(policy.includes("  if (index === 5) return paragraph.replace('at the user\\'s expense', 'at anyone\\'s expense');"), 'CG-2');
@@ -69,7 +69,7 @@ test('ONE personality: the world-neutral core is derived from the approved core 
   }
   const S8A_02_WN_3 = 'Match the language or dialect of the message you are answering when reliably supported, respecting safety and explicit current requests. Keep one dialect consistent within a reply instead of mixing forms from different dialects. Never infer identity from language or dialect.';
   assert.ok(policy.includes(`const WORLD_NEUTRAL_LANGUAGE_PARAGRAPH_V2 = '${S8A_02_WN_3}';`), 'the approved world-neutral paragraph 3 of core v2 (D2)');
-  assert.ok(policy.includes("export const QANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V2.split('\\n').map((paragraph, index) => {"),
+  assert.ok(policy.includes("export const ANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V2.split('\\n').map((paragraph, index) => {"),
     'core v2 world-neutral is derived from core v2, not a second copy');
   assert.ok(policy.includes('  if (index === 2) return WORLD_NEUTRAL_LANGUAGE_PARAGRAPH_V2;'));
   assert.ok(policy.includes("  if (index === 5) return replaceExactlyOnce(paragraph, 'at the user\\'s expense', 'at anyone\\'s expense');"), 'CG-2 on v2');
@@ -82,7 +82,7 @@ test('ONE personality: the world-neutral core is derived from the approved core 
   // S8A-02 Round 2: the approved world-neutral paragraph 3 of core v3, verbatim, and the same mapping applied to core v3.
   const S8A_02_R2_WN_3 = "Answer each message in its writer\\'s language or dialect when reliably supported, subject to safety and that writer\\'s own explicit language request within its stated scope. A request made for one reply applies only to that reply; a request explicitly covering subsequent replies may apply only to the same writer within this conversation. Never apply one person\\'s request to anyone else, make it a rule for the group, or save it as a standing preference. Keep one dialect consistent within a reply instead of mixing forms from different dialects. When the language marks grammatical gender, follow the gender a person\\'s own words in this conversation clearly show, only for how you word your reply and never as a fact about them; when their words have not shown it, use natural wording that does not assume one, and never guess it from a name, a topic or a stereotype. Never infer identity from language or dialect.";
   assert.ok(policy.includes(`const WORLD_NEUTRAL_LANGUAGE_PARAGRAPH_V3 = '${S8A_02_R2_WN_3}';`), 'the approved world-neutral paragraph 3 of core v3');
-  assert.ok(policy.includes("export const QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V3.split('\\n').map((paragraph, index) => {"),
+  assert.ok(policy.includes("export const ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V3.split('\\n').map((paragraph, index) => {"),
     'core v3 world-neutral is derived from core v3, not a second copy');
   assert.ok(policy.includes('  if (index === 2) return WORLD_NEUTRAL_LANGUAGE_PARAGRAPH_V3;'));
   // RE-ANCHORED by S8A-02 Round 3 (2026-10-21; Product Owner Round 3 decisions): the same mapping applied to core v3.1 too.
@@ -90,8 +90,8 @@ test('ONE personality: the world-neutral core is derived from the approved core 
   assert.equal(count(policy, "  if (index === 6) return replaceExactlyOnce(paragraph, 'humiliating the user', 'humiliating anyone');"), 3, 'CG-3 on v2, v3 and v3.1');
   // S8A-02 Round 3: core v3.1 is derived from core v3 (two exact replacements, no second literal core), and its world-neutral
   // form from core v3.1 by the same mapping, with world-neutral paragraph 3.1 sharing the one gender clause.
-  assert.ok(policy.includes("export const QANDEEL_PERSONALITY_CORE_V3_1 = QANDEEL_PERSONALITY_CORE_V3.split('\\n').map((paragraph, index) => {"), 'core v3.1 is derived from core v3');
-  assert.ok(policy.includes("export const QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL = QANDEEL_PERSONALITY_CORE_V3_1.split('\\n').map((paragraph, index) => {"),
+  assert.ok(policy.includes("export const ANDEEL_PERSONALITY_CORE_V3_1 = QANDEEL_PERSONALITY_CORE_V3.split('\\n').map((paragraph, index) => {"), 'core v3.1 is derived from core v3');
+  assert.ok(policy.includes("export const ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL = ANDEEL_PERSONALITY_CORE_V3_1.split('\\n').map((paragraph, index) => {"),
     'core v3.1 world-neutral is derived from core v3.1, not a second copy');
   assert.ok(policy.includes('  if (index === 2) return WORLD_NEUTRAL_LANGUAGE_PARAGRAPH_V3_1;'));
   assert.equal(count(policy, ' + PERSONALITY_GENDER_CLAUSE_V3_1 + '), 1, 'world-neutral paragraph 3.1 reuses the one gender clause');
@@ -115,7 +115,7 @@ test('one pure, append-only helper adds the approved Safety humour suspension on
   // RE-ANCHORED by S8A-02 (2026-10-21; D2): the helper renders the world-neutral core v2.
   // RE-ANCHORED by S8A-02 Round 2 (2026-10-21; the Round 2 Copy Gate): the helper renders the world-neutral core v3.
   // RE-ANCHORED by S8A-02 Round 3 (2026-10-21; Product Owner Round 3 decisions): the helper renders the world-neutral core v3.1.
-  assert.ok(body.includes('  const guidance = `${worldPrefix}\\n\\n${QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`;'), 'the World prefix stays first');
+  assert.ok(body.includes('  const guidance = `${worldPrefix}\\n\\n${ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`;'), 'the World prefix stays first');
   assert.ok(body.includes('  return safetyGuided ? `${guidance}\\n\\n${SAFETY_HUMOUR_SUSPENSION_LINE}` : guidance;'), 'the line only when guided');
   assert.doesNotMatch(body, /await |this\.|preference|Preference|process\.env|fetch\(/u, 'pure: it reads nothing');
   assert.equal(count(policy, CG_4), 0, 'the suspension line is never copied: its only literal stays in the IP-IMP-01 module');
@@ -124,15 +124,15 @@ test('one pure, append-only helper adds the approved Safety humour suspension on
 test('Shared and Public keep Text v1 + their frame as the literal prefix, locale und, and import nothing Personal or cross-World', () => {
   for (const [name, source, frame, otherWorld] of [
     ['Shared', shared, 'SHARED_CONVERSATION_FRAME', 'public-world'],
-    ['Public', publicInput, 'PUBLIC_QANDEEL_FRAME', 'shared-world'],
+    ['Public', publicInput, 'PUBLIC_ANDEEL_FRAME', 'shared-world'],
   ]) {
     // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (2026-12-07; a declared re-anchor): the one composition is withWorldIdentity
-    // (withWorldNeutralPersonality first, then QANDEEL's universal identity and this World's own role; the ACE-01 contract
+    // (withWorldNeutralPersonality first, then ANDEEL's universal identity and this World's own role; the ACE-01 contract
     // pins the helper). Previously: withWorldNeutralPersonality directly.
     assert.ok(source.includes(`behavioralGuidance: withWorldIdentity(\`\${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\${${frame}}\`, '${name.toUpperCase()}', Boolean(safetyGuidance)),`),
       `${name}: the one composition, Text v1 + its frame first`);
     assert.match(source, /locale: 'und',/u, `${name}: the frozen locale`);
-    assert.doesNotMatch(source, /QANDEEL_PERSONALITY_CORE|SAFETY_HUMOUR_SUSPENSION_LINE|TEXT_V2_BEHAVIORAL_GUIDANCE|BehavioralResponsePolicyService|interaction-preference|InteractionPreference|resolveConversationLocale|buildTextGuidance\(/u,
+    assert.doesNotMatch(source, /ANDEEL_PERSONALITY_CORE|SAFETY_HUMOUR_SUSPENSION_LINE|TEXT_V2_BEHAVIORAL_GUIDANCE|BehavioralResponsePolicyService|interaction-preference|InteractionPreference|resolveConversationLocale|buildTextGuidance\(/u,
       `${name}: no Personal guidance, preference or locale authority, and the composition lives only in the policy file`);
     assert.doesNotMatch(source, new RegExp(`from '\\.\\./${otherWorld}/`, 'u'), `${name}: never imports the other World`);
   }
@@ -145,7 +145,7 @@ test('BLOCK still returns before the assembler and the ONE provider call in both
   // appended and, with an attribution reading, the turn's remaining budget; recall too runs after BLOCK and the assembler.
   for (const [name, source, assemble, sent] of [
     ['Shared', sharedGenerator, 'assembleSharedConversationRequest(', 'budgeted'],
-    ['Public', publicGenerator, 'assemblePublicQandeelRequest(', 'request'],
+    ['Public', publicGenerator, 'assemblePublicAndeelRequest(', 'request'],
   ]) {
     const block = source.indexOf("if (gate.disposition === 'BLOCK')");
     const assembled = source.indexOf(`const request = ${assemble}`);
@@ -166,8 +166,8 @@ test('authority before code: the standalone amendment, registered; CW2-03 / 04 /
   assert.ok(row, 'the Canonical Authority Index has a row for the amendment');
   assert.match(row, /`LATER CONTROLLED AMENDMENT — BINDS ONLY IN ITS NAMED SCOPE`/u);
   assert.match(index, /^- the ACE-SP-01 Shared \/ Public QANDEEL Personality Core controlled amendment, in its named scope;$/mu);
-  if (existsSync(new URL('QANDEEL_PROJECT_MAP.md', root))) {
-    const map = await read('QANDEEL_PROJECT_MAP.md');
+  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
+    const map = await read('ANDEEL_PROJECT_MAP.md');
     assert.ok(map.includes('QANDEEL_ACE-SP-01_SHARED_PUBLIC_PERSONALITY_CORE_CONTROLLED_AMENDMENT_v1.0.md'), 'Project Map rule 2 names it');
   }
   for (const file of [

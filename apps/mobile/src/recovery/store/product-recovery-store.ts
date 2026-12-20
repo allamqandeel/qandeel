@@ -6,7 +6,7 @@
  * ## Separate from auth, by construction
  *
  * The auth store (`runtime-entry/auth/auth-session-storage.ts`) holds Supabase's own session material
- * under Supabase's own keys in `qandeel-auth-session.db`. This store holds the Product recovery record
+ * under Supabase's own keys in `andeel-auth-session.db`. This store holds the Product recovery record
  * under this module's own keys in a DIFFERENT database file. Nothing here names a token, a refresh
  * token, a provider or a credential; nothing there names a Session locator, a viewpoint or a
  * checkpoint. The two are independently testable and independently clearable, and a static contract
@@ -46,7 +46,7 @@ import {
 } from '../schema';
 
 /** Its OWN database file, deliberately not the auth store's. */
-export const PRODUCT_RECOVERY_DATABASE_NAME = 'qandeel-product-recovery.db';
+export const PRODUCT_RECOVERY_DATABASE_NAME = 'andeel-product-recovery.db';
 
 /** The key prefix. The owner's identity locator follows it, so each identity is its own namespace. */
 export const PRODUCT_RECOVERY_KEY_PREFIX = 'qandeel.product.recovery.v1:';

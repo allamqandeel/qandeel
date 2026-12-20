@@ -1,7 +1,7 @@
 // S8A-05 CP3 — Controlled Amendment A-4: the closed two-level vocabulary of Public semantic regions and the deterministic
 // geometry that turns a reviewed dominant sub-region into one exact point of `QANDEEL_PUBLIC_FIELD_V1`.
 //
-// The regions are QANDEEL's internal frame of meaning, never a category a person picks or sees: they are not the 13
+// The regions are ANDEEL's internal frame of meaning, never a category a person picks or sees: they are not the 13
 // browsing sections (a section never reaches the interpreter or the placement), and no region name is ever shown. The
 // interpreter answers a profile of one to three sub-regions with weights; the server keeps only the DOMINANT sub-region
 // (highest weight; a tie goes to the lower vocabulary ordinal) as the reviewed lens key, and the place is that

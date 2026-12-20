@@ -1,9 +1,9 @@
 /**
  * S8B-03 (CP2, OD-6, decision D3) — the unsent Voice Note drafts of one account, on this device only.
  *
- *   Audio:     `Paths.document/qandeel-voice-drafts/<accountId>/<draftId>.m4a` — never `cache` as storage; the folder is
+ *   Audio:     `Paths.document/andeel-voice-drafts/<accountId>/<draftId>.m4a` — never `cache` as storage; the folder is
  *              excluded from device backup (Android backup rules, the iOS backup flag; §8.2).
- *   Metadata:  `expo-sqlite/kv-store`, its OWN database `qandeel-voice-drafts.db`, one value per account under
+ *   Metadata:  `expo-sqlite/kv-store`, its OWN database `andeel-voice-drafts.db`, one value per account under
  *              `qandeel.voice.drafts.v1:<accountId>` that names its owner again. Three operations, like every app store.
  *
  * Sign-out deletes nothing (the T-13 convention): an account's drafts stay and are reachable only when that account is
@@ -18,9 +18,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { excludeFromBackup } from './backup-exclusion';
 import { checkDraftFile, type DraftFileCheck } from './m4a-draft-check';
 
-export const VOICE_DRAFTS_DATABASE_NAME = 'qandeel-voice-drafts.db';
+export const VOICE_DRAFTS_DATABASE_NAME = 'andeel-voice-drafts.db';
 export const VOICE_DRAFTS_KEY_PREFIX = 'qandeel.voice.drafts.v1:';
-export const VOICE_DRAFTS_FOLDER = 'qandeel-voice-drafts';
+export const VOICE_DRAFTS_FOLDER = 'andeel-voice-drafts';
 
 /** Why a capture stopped; each maps to its approved line (C-17 / C-18 / C-19), USER to none. */
 export type VoiceDraftStop = 'USER' | 'LEFT_SCREEN' | 'INTERRUPTION' | 'LIMIT';
@@ -120,7 +120,7 @@ const segment = (value: string): string => {
   return value.toLowerCase();
 };
 
-/** The root of every account's drafts: `<documents>/qandeel-voice-drafts`, excluded from backup as one folder. */
+/** The root of every account's drafts: `<documents>/andeel-voice-drafts`, excluded from backup as one folder. */
 export function voiceDraftsRoot(): Directory {
   return new Directory(Paths.document, VOICE_DRAFTS_FOLDER);
 }

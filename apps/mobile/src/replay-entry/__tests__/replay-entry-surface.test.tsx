@@ -44,7 +44,7 @@ function Composed({ conversation, replay, language, onOpenAnalysis }: {
 }
 
 async function mounted(language: ChromeLanguage, options: { open?: boolean; committed?: boolean } = {}) {
-  const history = [exchange('fixture: السلام عليكم', { reply: 'fixture: وعليكم السلام' }), exchange('fixture: Qandeel and English inside', { reply: 'fixture: نعم' })];
+  const history = [exchange('fixture: السلام عليكم', { reply: 'fixture: وعليكم السلام' }), exchange('fixture: Andeel and English inside', { reply: 'fixture: نعم' })];
   const turns = scriptedTransport();
   const conversation = createConversationController({
     sessionId: SESSION, transport: turns, isCurrent: () => true, onReplyCommitted: () => undefined,
@@ -78,15 +78,15 @@ const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.
 describe('S7-02 — the entry in the Conversation chrome', () => {
   it('while the gate is closed the Conversation looks exactly as before: no control, no slot', async () => {
     const { view } = await mounted('ar', { open: false });
-    expect(view.queryByTestId('qandeel-replay-entry')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-entry-slot')).toBeNull();
-    expect(view.getByTestId('qandeel-depth-to-analysis')).toBeTruthy();
+    expect(view.queryByTestId('andeel-replay-entry')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-entry-slot')).toBeNull();
+    expect(view.getByTestId('andeel-depth-to-analysis')).toBeTruthy();
   });
 
   it('a conversation with nothing committed advertises nothing; its slot is held and hidden from the screen reader', async () => {
     const { view } = await mounted('ar', { committed: false });
-    expect(view.queryByTestId('qandeel-replay-entry')).toBeNull();
-    const slot = view.getByTestId('qandeel-replay-entry-slot', { includeHiddenElements: true });
+    expect(view.queryByTestId('andeel-replay-entry')).toBeNull();
+    const slot = view.getByTestId('andeel-replay-entry-slot', { includeHiddenElements: true });
     expect(style(slot)).toMatchObject({ width: 44, height: 44 });
     expect(slot.props.accessibilityElementsHidden).toBe(true);
     expect(slot.props.importantForAccessibility).toBe('no-hide-descendants');
@@ -95,25 +95,25 @@ describe('S7-02 — the entry in the Conversation chrome', () => {
   it.each(['ar', 'en'] as const)('%s: a named 44 pt control after the depth control, its ASIDE at the reader’s END edge', async (language) => {
     const { view } = await mounted(language);
     const copy = replayEntryCopy(language);
-    const control = view.getByTestId('qandeel-replay-entry');
+    const control = view.getByTestId('andeel-replay-entry');
     expect(control.props.accessibilityLabel).toBe(copy.replayName);
     expect(control.props.accessibilityState).toMatchObject({ expanded: false });
     expect(style(control)).toMatchObject({ minWidth: 44, minHeight: 44 });
-    expect(view.getByTestId('qandeel-glyph-replay', { includeHiddenElements: true })).toBeTruthy();
-    await press(view, 'qandeel-replay-entry');
-    expect(view.getByTestId('qandeel-replay-entry').props.accessibilityState).toMatchObject({ expanded: true });
-    const menu = style(view.getByTestId('qandeel-replay-menu'));
+    expect(view.getByTestId('andeel-glyph-replay', { includeHiddenElements: true })).toBeTruthy();
+    await press(view, 'andeel-replay-entry');
+    expect(view.getByTestId('andeel-replay-entry').props.accessibilityState).toMatchObject({ expanded: true });
+    const menu = style(view.getByTestId('andeel-replay-menu'));
     // END is the edge opposite the reader's start: LEFT for Arabic, RIGHT for English.
     expect(language === 'ar' ? menu.left : menu.right).toBe(10);
     expect(language === 'ar' ? menu.right : menu.left).toBeUndefined();
     expect(view.getByLabelText(copy.whole)).toBeTruthy();
     expect(view.getByLabelText(copy.part)).toBeTruthy();
     // No scrim: the conversation is still reachable while the ASIDE is open.
-    expect(view.getByTestId('qandeel-conversation-input')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-input')).toBeTruthy();
     // A second press closes it, and the screen reader is returned to the control that opened it.
     const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus');
-    await press(view, 'qandeel-replay-entry');
-    expect(view.queryByTestId('qandeel-replay-menu')).toBeNull();
+    await press(view, 'andeel-replay-entry');
+    expect(view.queryByTestId('andeel-replay-menu')).toBeNull();
     expect(focus).toHaveBeenCalled();
     focus.mockRestore();
   });
@@ -127,80 +127,80 @@ describe('S7-02 — the selection mode over the conversation’s own messages', 
       conversation.setDraft('كلمات لم تُرسل بعد');
       await flush();
     });
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-part');
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-part');
     // The upper chrome names the mode; the depth control is not offered inside it.
-    expect(view.getByTestId('qandeel-selection-title')).toBeTruthy();
+    expect(view.getByTestId('andeel-selection-title')).toBeTruthy();
     expect(view.getByText(copy.part)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-depth-to-analysis')).toBeNull();
+    expect(view.queryByTestId('andeel-depth-to-analysis')).toBeNull();
     // The bar stands where the composer was.
-    expect(view.queryByTestId('qandeel-conversation-composer')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-composer')).toBeNull();
     expect(view.getByText(copy.pickHint)).toBeTruthy();
     // Every whole message is a checkbox, named by its own words.
-    const first = view.getByTestId(`qandeel-selectable-${history[0].userTurn.id}`);
+    const first = view.getByTestId(`andeel-selectable-${history[0].userTurn.id}`);
     expect(first.props.accessibilityRole).toBe('checkbox');
     expect(first.props.accessibilityState).toMatchObject({ checked: false });
-    await press(view, `qandeel-selectable-${history[0].reply!.id}`);
-    await press(view, `qandeel-selectable-${history[1].userTurn.id}`);
-    expect(view.getByTestId(`qandeel-selectable-${history[0].reply!.id}`).props.accessibilityState).toMatchObject({ checked: true });
-    expect(view.getByTestId(`qandeel-selectable-${history[1].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
+    await press(view, `andeel-selectable-${history[0].reply!.id}`);
+    await press(view, `andeel-selectable-${history[1].userTurn.id}`);
+    expect(view.getByTestId(`andeel-selectable-${history[0].reply!.id}`).props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId(`andeel-selectable-${history[1].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
     expect(view.getByText(copy.count(2))).toBeTruthy();
     // The mark is in the END gutter: the left for Arabic.
-    expect(style(view.getByTestId(`qandeel-selection-mark-${history[0].reply!.id}`)).left).toBeDefined();
-    await press(view, 'qandeel-replay-cancel');
-    expect(view.queryByTestId('qandeel-selection-title')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('كلمات لم تُرسل بعد');
+    expect(style(view.getByTestId(`andeel-selection-mark-${history[0].reply!.id}`)).left).toBeDefined();
+    await press(view, 'andeel-replay-cancel');
+    expect(view.queryByTestId('andeel-selection-title')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('كلمات لم تُرسل بعد');
     expect(replayTransport.commands).toHaveLength(0);
     // The Conversation ↔ Analysis transition is exactly where it was.
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     expect(opened.count).toBe(1);
   });
 
   it('English: the whole conversation opens in ONE act from the ASIDE - no selection, no Save - and is handed to the player', async () => {
     const { view, replayTransport, handed } = await mounted('en');
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-whole');
-    expect(view.queryByTestId('qandeel-selection-title')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-menu')).toBeNull();
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-whole');
+    expect(view.queryByTestId('andeel-selection-title')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-menu')).toBeNull();
     expect(replayTransport.commands).toHaveLength(1);
     expect(replayTransport.commands[0].target).toEqual({ kind: 'WHOLE' });
     // Busy while it opens, said to assistive technology only: there is no saving sentence.
-    expect(view.getByTestId('qandeel-replay-notice-opening').props.accessibilityState).toMatchObject({ busy: true });
+    expect(view.getByTestId('andeel-replay-notice-opening').props.accessibilityState).toMatchObject({ busy: true });
     await act(async () => {
       replayTransport.commands[0].answer(openedAnswer());
       await flush();
     });
     expect(handed).toHaveLength(1);
-    expect(view.queryByTestId('qandeel-replay-notice-opening')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-notice')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-composer')).toBeTruthy();
-    for (const retired of ['qandeel-replay-save', 'qandeel-replay-notice-open-head']) expect(view.queryByTestId(retired)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-notice-opening')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-notice')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-composer')).toBeTruthy();
+    for (const retired of ['andeel-replay-save', 'andeel-replay-notice-open-head']) expect(view.queryByTestId(retired)).toBeNull();
   });
 
   it('an act that did not work says so on one line with Try again, which re-sends the SAME command', async () => {
     const { view, replayTransport } = await mounted('en');
     const copy = replayEntryCopy('en');
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-whole');
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-whole');
     await act(async () => {
       replayTransport.commands[0].answer({ kind: 'OUTCOME_UNKNOWN' });
       await flush();
     });
     expect(view.getByText(copy.failed)).toBeTruthy();
-    await press(view, 'qandeel-replay-notice-try-again');
+    await press(view, 'andeel-replay-notice-try-again');
     expect(replayTransport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-1']);
   });
 
   it('not available is said plainly, with nothing to try again', async () => {
     const { view, replayTransport } = await mounted('ar');
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-whole');
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-whole');
     await act(async () => {
       replayTransport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'RECORDING_UNAVAILABLE' });
       await flush();
     });
     expect(view.getByText(replayEntryCopy('ar').notAvailable)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-replay-notice-try-again')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-notice-try-again')).toBeNull();
   });
 });
 
@@ -227,35 +227,35 @@ describe('S8B-07 CP2-A.1 — saving is said, and a save not done offers Try agai
     const { view, history, replayTransport, handed } = await mounted('ar');
     const copy = replayEntryCopy('ar');
     const words = replaySaveCopy('ar');
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-part');
-    await press(view, `qandeel-selectable-${history[1].userTurn.id}`);
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-part');
+    await press(view, `andeel-selectable-${history[1].userTurn.id}`);
     // One human message, alone: its answer is not added (principle 5).
-    expect(view.getByTestId(`qandeel-selectable-${history[1].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
+    expect(view.getByTestId(`andeel-selectable-${history[1].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
     expect(view.getByText(copy.count(1))).toBeTruthy();
-    expect(view.getByTestId('qandeel-replay-open').props.accessibilityLabel).toBe(words.openReplay);
-    await press(view, 'qandeel-replay-open');
+    expect(view.getByTestId('andeel-replay-open').props.accessibilityLabel).toBe(words.openReplay);
+    await press(view, 'andeel-replay-open');
     const id = history[1].userTurn.id.toLowerCase();
     expect(replayTransport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: id, lastTurnId: id });
-    expect(view.getByTestId('qandeel-replay-open').props.accessibilityState).toMatchObject({ busy: true });
+    expect(view.getByTestId('andeel-replay-open').props.accessibilityState).toMatchObject({ busy: true });
     expect(view.queryByText(words.saving)).toBeNull();
     await act(async () => {
       replayTransport.commands[0].answer({ kind: 'NOT_ADMITTED' });
       await flush();
     });
-    expect(view.getByTestId('qandeel-replay-problem').props.children).toBe(copy.failed);
+    expect(view.getByTestId('andeel-replay-problem').props.children).toBe(copy.failed);
     expect(view.queryByText(words.saveFailed)).toBeNull();
-    expect(view.getByTestId('qandeel-replay-try-again').props.accessibilityLabel).toBe(words.tryAgain);
-    expect(view.queryByTestId('qandeel-replay-notice')).toBeNull();
-    await press(view, 'qandeel-replay-try-again');
+    expect(view.getByTestId('andeel-replay-try-again').props.accessibilityLabel).toBe(words.tryAgain);
+    expect(view.queryByTestId('andeel-replay-notice')).toBeNull();
+    await press(view, 'andeel-replay-try-again');
     expect(replayTransport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-1']);
     await act(async () => {
       replayTransport.commands[1].answer(openedAnswer({ coverage: 'SELECTED_EXCERPT', momentCount: 1 }));
       await flush();
     });
     expect(handed).toHaveLength(1);
-    expect(view.queryByTestId('qandeel-selection-title')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-composer')).toBeTruthy();
+    expect(view.queryByTestId('andeel-selection-title')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-composer')).toBeTruthy();
   });
 });
 

@@ -172,7 +172,7 @@ const disappearanceAnswer = (command) =>
  * INSERT guard requires a whole answer of every new command, which is the point
  * of it, and the append-only guard of REM03-HIST-02 then refuses to let one be
  * removed. Lifting a guard inside a rolled-back verifier transaction is the
- * established way other QANDEEL historical-state verifiers reach exactly this
+ * established way other ANDEEL historical-state verifiers reach exactly this
  * kind of fixture, and it is a FIXTURE: production retains no mutation path,
  * which H-IMM-01 .. H-IMM-04 below prove against the live guard.
  *

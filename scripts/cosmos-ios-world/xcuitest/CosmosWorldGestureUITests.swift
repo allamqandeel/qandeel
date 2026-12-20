@@ -22,9 +22,9 @@ import UIKit
 
 final class CosmosWorldGestureUITests: XCTestCase {
   private let app = XCUIApplication()
-  private let personalStage = "qandeel-cosmos-world:semantic-step"
-  private let sharedStage = "qandeel-shared-field-world:semantic-step"
-  private let publicStage = "qandeel-public-field-world:semantic-step"
+  private let personalStage = "andeel-cosmos-world:semantic-step"
+  private let sharedStage = "andeel-shared-field-world:semantic-step"
+  private let publicStage = "andeel-public-field-world:semantic-step"
 
   override func setUp() {
     super.setUp()
@@ -58,13 +58,13 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// so that the analyser never takes a feature inside one of them (the 6-px speck inside "Nothing in this region." in
   /// targeted run 44314026822) for the world.
   private func overlayFrames() -> String {
-    let ids = ["qandeel-cosmos-nearest", "qandeel-cosmos-back", "qandeel-cosmos-overview", "qandeel-cosmos-overview-companion",
-               "qandeel-cosmos-rail", "qandeel-cosmos-register", "qandeel-cosmos-timeline-rail",
+    let ids = ["andeel-cosmos-nearest", "andeel-cosmos-back", "andeel-cosmos-overview", "andeel-cosmos-overview-companion",
+               "andeel-cosmos-rail", "andeel-cosmos-register", "andeel-cosmos-timeline-rail",
                // PO decision 2026-11-21: the Personal world-mode buttons (This conversation / All my topics now) and their
                // note, and the contextual acts (Previous step, …), are fixed overlays too.
-               "qandeel-personal-world-mode:session", "qandeel-personal-world-mode:current", "qandeel-personal-world-mode:note",
-               "qandeel-cosmos-acts:BACK_ONE_STEP", "qandeel-cosmos-acts:EXACT_RETURN", "qandeel-cosmos-acts:RETURN_LIVE_FOCUS",
-               "qandeel-cosmos-acts:GO_LIVE_AND_LOCATE", "qandeel-cosmos-acts:note"]
+               "andeel-personal-world-mode:session", "andeel-personal-world-mode:current", "andeel-personal-world-mode:note",
+               "andeel-cosmos-acts:BACK_ONE_STEP", "andeel-cosmos-acts:EXACT_RETURN", "andeel-cosmos-acts:RETURN_LIVE_FOCUS",
+               "andeel-cosmos-acts:GO_LIVE_AND_LOCATE", "andeel-cosmos-acts:note"]
     return ids.flatMap { id in
       app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.compactMap { e -> String? in
         let f = e.frame
@@ -93,7 +93,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
   }
 
   private func backAvailable() -> Bool {
-    let back = element("qandeel-cosmos-back")
+    let back = element("andeel-cosmos-back")
     return back.exists && back.isEnabled
   }
 
@@ -202,14 +202,14 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// entry is not what the gate measures: it waits like Maestro, and never retries a touch.
   private func toConversation() {
     app.launch()
-    waitFor("qandeel-conversation-thread", 180)
+    waitFor("andeel-conversation-thread", 180)
     settle(8)
   }
 
   private func enterPersonal() -> XCUIElement {
     toConversation()
-    waitFor("qandeel-depth-to-analysis", 30).tap()
-    waitFor("qandeel-cosmos-timeline-rail", 60)
+    waitFor("andeel-depth-to-analysis", 30).tap()
+    waitFor("andeel-cosmos-timeline-rail", 60)
     settle(4)
     return waitFor(personalStage, 10)
   }
@@ -220,8 +220,8 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// R3 `staticTexts` query could never match it), so the row is found as any element with that exact label.
   private func enterShared(_ tag: String) -> XCUIElement? {
     toConversation()
-    openLink("qandeel://s401-proof/shared-field/seed", via: "system", "\(tag)-seed")
-    waitFor("qandeel-switcher-shared_world", 30).tap()
+    openLink("andeel://s401-proof/shared-field/seed", via: "system", "\(tag)-seed")
+    waitFor("andeel-switcher-shared_world", 30).tap()
     let fixture = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Fixture Map World' OR label == 'عالم الخريطة الاختباري'")).firstMatch
     guard fixture.waitForExistence(timeout: 30) else {
       shot("\(tag)-not-listed")
@@ -229,17 +229,17 @@ final class CosmosWorldGestureUITests: XCTestCase {
       return nil
     }
     fixture.tap()
-    waitFor("qandeel-shared-band", 60)
+    waitFor("andeel-shared-band", 60)
     settle(5)
     return waitFor(sharedStage, 10)
   }
 
   private func enterPublic(_ tag: String) -> XCUIElement? {
     toConversation()
-    openLink("qandeel://s401-proof/public/seed", via: "system", "\(tag)-seed")
-    waitFor("qandeel-switcher-public_world", 30).tap()
-    openLink("qandeel://s401-proof/public/allow", via: "system", "\(tag)-allow")
-    guard element("qandeel-public-search").waitForExistence(timeout: 45) else {
+    openLink("andeel://s401-proof/public/seed", via: "system", "\(tag)-seed")
+    waitFor("andeel-switcher-public_world", 30).tap()
+    openLink("andeel://s401-proof/public/allow", via: "system", "\(tag)-allow")
+    guard element("andeel-public-search").waitForExistence(timeout: 45) else {
       shot("\(tag)-not-open")
       XCTFail("the Public World did not open")
       return nil
@@ -291,7 +291,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
     let second = depth(personalStage)
     XCTAssertNotEqual(second, first, "a double tap on the current depth word did not reach the stage")
     XCTAssertTrue(backAvailable(), "Back is not available after the double tap's step")
-    element("qandeel-cosmos-back").tap()
+    element("andeel-cosmos-back").tap()
     settle()
     XCTAssertEqual(depth(personalStage), first, "Back did not return to the first depth")
     note("p-word-dtap-depths", "\(first) -> \(second) -> Back -> \(depth(personalStage))")
@@ -318,7 +318,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
     // The step may land in an empty region (targeted run 44314026822: "Nothing in this region.", no mark in view, so
     // X-PAN-ZOOMED had nothing to measure). The product's own "Go to the nearest" then brings a mark into view at the
     // same depth; which path was taken is recorded.
-    if element("qandeel-cosmos-nearest").exists {
+    if element("andeel-cosmos-nearest").exists {
       let nearest = app.buttons.matching(NSPredicate(format: "label == 'Go to the nearest' OR label == 'اذهب إلى الأقرب'")).firstMatch
       XCTAssertTrue(nearest.exists, "the step landed in an empty region and Go to the nearest is not offered")
       nearest.tap()
@@ -349,7 +349,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
     try pinch("pan-p-pinch-out", about: c, from: CGVector(dx: 90, dy: 0), to: CGVector(dx: 14, dy: 0))
     settle()
     XCTAssertEqual(depth(personalStage), first, "a native two-finger pinch closing did not step OUT to the first depth")
-    if backAvailable() { element("qandeel-cosmos-back").tap(); settle() }
+    if backAvailable() { element("andeel-cosmos-back").tap(); settle() }
     XCTAssertFalse(backAvailable(), "Back did not return the first depth to its home position")
     // The measured pan, after both pinches, at the first depth's home position.
     note("pan-p-spec", "\(Int(to.x - from.x)),\(Int(to.y - from.y))")
@@ -388,7 +388,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
     let second = depth(stageId)
     XCTAssertNotEqual(second, first, "a tap on the current depth word did not reach the stage")
     XCTAssertTrue(backAvailable(), "Back is not available after the disclosure")
-    element("qandeel-cosmos-back").tap()
+    element("andeel-cosmos-back").tap()
     settle()
     XCTAssertEqual(depth(stageId), first, "Back did not return to the first depth")
     note("\(tag)-word-tap-depths", "\(first) -> \(second) -> Back -> \(depth(stageId))")
@@ -573,7 +573,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// The Conversation door's frame in points before it is in the accessibility tree, per device width and layout
   /// direction. It is laid out by the app, so it is recorded, not computed: iPhone 17 en is the CP1 diagnostic's value
   /// (run 44305519293); iPhone 17 ar and the small iPhone en are the layout test's (coverage run 44623629977:
-  /// `qandeel-depth-to-analysis=14,64,139,44` and `257,22,104,44`). Before COSMOS-FINAL-01 every cell used the iPhone 17
+  /// `andeel-depth-to-analysis=14,64,139,44` and `257,22,104,44`). Before COSMOS-FINAL-01 every cell used the iPhone 17
   /// en frame, so the ar and small-iPhone fresh-install taps of that coverage run missed the door (§30). Overridable
   /// with D3_DOOR="x,y,w,h".
   private var doorFrame: CGRect {
@@ -618,7 +618,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
       if tStage == 0 && abs(b.mean - b0.mean) > 20 { tStage = t; shot("sefu1-\(phase)-stage", s) }
     }
     let tQuery = now()
-    let opened = element("qandeel-cosmos-timeline-rail").waitForExistence(timeout: 30)
+    let opened = element("andeel-cosmos-timeline-rail").waitForExistence(timeout: 30)
     let tReady = opened ? now() : 0
     let gap = gaps.isEmpty ? 0 : gaps.reduce(0, +) / Int64(gaps.count)
     let ms = { (t: Int64) -> String in t == 0 ? "none" : "\(t - tap.t0)" }
@@ -650,14 +650,14 @@ final class CosmosWorldGestureUITests: XCTestCase {
     XCTAssertTrue(cold.opened, "the first-visible tap after a fresh install did not open the Analysis (SE-FU-1)")
     if cold.opened {
       settle(4)
-      let back = element("qandeel-depth-to-conversation")
+      let back = element("andeel-depth-to-conversation")
       if back.waitForExistence(timeout: 10) {
         back.tap()
         var warmVisible: XCUIScreenshot?
         let warmDeadline = Date().addingTimeInterval(30)
         while Date() < warmDeadline {
           let s = XCUIScreen.main.screenshot()
-          if stats(s, door).std > 8 && element("qandeel-conversation-thread").exists { warmVisible = s; break }
+          if stats(s, door).std > 8 && element("andeel-conversation-thread").exists { warmVisible = s; break }
         }
         if let w = warmVisible {
           let warm = doorTap("warm", w)
@@ -688,7 +688,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
       shot("sefu2-bead-\(name)-after")
       XCTAssertTrue(backAvailable(), "a drag starting on the deeper bead's \(name) did not reach the stage (SE-FU-2)")
       XCTAssertEqual(depth(personalStage), first, "the drag changed the semantic depth")
-      if backAvailable() { element("qandeel-cosmos-back").tap(); settle() }
+      if backAvailable() { element("andeel-cosmos-back").tap(); settle() }
       XCTAssertFalse(backAvailable(), "Back did not return home")
     }
     // The card: one step IN where the D-1 pinch lands in an empty region on this proof network.
@@ -701,10 +701,10 @@ final class CosmosWorldGestureUITests: XCTestCase {
       let c = CGPoint(x: (screen.width * CGFloat(fx)).rounded(), y: (screen.height * CGFloat(fy)).rounded())
       try pinch(i == 0 ? "sefu2-card-pinch-in" : "sefu2-card-pinch-in-\(i)", about: c, from: CGVector(dx: 14, dy: 0), to: CGVector(dx: 90, dy: 0))
       settle()
-      if element("qandeel-cosmos-nearest").exists { landed = c; break }
+      if element("andeel-cosmos-nearest").exists { landed = c; break }
       shot(i == 0 ? "sefu2-card-absent" : "sefu2-card-absent-\(i)")
       var backs = 0
-      while backAvailable() && backs < 4 { element("qandeel-cosmos-back").tap(); settle(); backs += 1 }
+      while backAvailable() && backs < 4 { element("andeel-cosmos-back").tap(); settle(); backs += 1 }
     }
     guard let point = landed else {
       throw XCTSkip("no step landed in an empty region: the card is NOT TESTED")
@@ -738,11 +738,11 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// A search EXECUTED while the section list is open shows its answer at once: the list closes, the chosen section is
   /// kept (its «في: …» scope row is shown) and nothing waits for a section to be chosen. Focusing and typing alone leave the
   /// list open. The query is Latin, typed one key at a time (run 44491423054): XCTest cannot type Arabic on this keyboard,
-  /// so the synthetic Arabic fixture answers "no results", which the same results area shows (qandeel-public-search-results).
+  /// so the synthetic Arabic fixture answers "no results", which the same results area shows (andeel-public-search-results).
   func testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer() {
     guard enterPublic("o1") != nil else { return }
-    waitFor("qandeel-public-section-control", 20).tap()
-    waitFor("qandeel-public-sections", 20)
+    waitFor("andeel-public-section-control", 20).tap()
+    waitFor("andeel-public-sections", 20)
     settle(1)
     shot("o1-list-first")
     guard let row = reachableSection() else {
@@ -753,24 +753,24 @@ final class CosmosWorldGestureUITests: XCTestCase {
     note("o1-row", "\(row.identifier) at \(Int(row.frame.minY))-\(Int(row.frame.maxY))")
     row.tap()
     settle(2)
-    XCTAssertFalse(element("qandeel-public-sections").exists, "choosing a section did not close the list")
-    waitFor("qandeel-public-section-control", 10).tap()
-    waitFor("qandeel-public-sections", 20)
+    XCTAssertFalse(element("andeel-public-sections").exists, "choosing a section did not close the list")
+    waitFor("andeel-public-section-control", 10).tap()
+    waitFor("andeel-public-sections", 20)
     shot("o1-list-open")
-    let search = waitFor("qandeel-public-search", 10)
+    let search = waitFor("andeel-public-search", 10)
     search.tap()
     settle(1)
     for key in ["z", "q"] { search.typeText(key); settle(0.6) }
-    XCTAssertTrue(element("qandeel-public-sections").exists, "the list closed before any search was executed")
+    XCTAssertTrue(element("andeel-public-sections").exists, "the list closed before any search was executed")
     shot("o1-typed")
     search.typeText("\n")
-    let answer = element("qandeel-public-search-results")
+    let answer = element("andeel-public-search-results")
     XCTAssertTrue(answer.waitForExistence(timeout: 15), "the executed search's answer is not shown")
     settle(1)
     shot("o1-answer")
-    XCTAssertFalse(element("qandeel-public-sections").exists, "the section list still hides the executed search's answer")
-    XCTAssertTrue(element("qandeel-public-search-scope").exists, "the chosen section (its scope row) was not kept")
-    note("o1", "list open -> typed (list kept) -> executed: answer=\(answer.exists) list=\(element("qandeel-public-sections").exists) scope=\(element("qandeel-public-search-scope").exists)")
+    XCTAssertFalse(element("andeel-public-sections").exists, "the section list still hides the executed search's answer")
+    XCTAssertTrue(element("andeel-public-search-scope").exists, "the chosen section (its scope row) was not kept")
+    note("o1", "list open -> typed (list kept) -> executed: answer=\(answer.exists) list=\(element("andeel-public-sections").exists) scope=\(element("andeel-public-search-scope").exists)")
   }
 
   /// A topic section row a reader can reach. The list opens in the sheet's PEEK, where its lower rows lie under the World
@@ -779,10 +779,10 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// when none is, the sheet is first expanded by a swipe up on its handle, as a reader would. Nothing in the app changes.
   private func reachableSection() -> XCUIElement? {
     func find() -> XCUIElement? {
-      let switcher = element("qandeel-switcher-my_world")
+      let switcher = element("andeel-switcher-my_world")
       let limit = switcher.exists ? switcher.frame.minY : screen.height
       for key in ["love", "marriage", "family", "parenting", "people", "work_money"] {
-        let row = element("qandeel-public-section-\(key)")
+        let row = element("andeel-public-section-\(key)")
         if row.exists && row.frame.minY > 0 && row.frame.maxY <= limit { return row }
       }
       return nil
@@ -799,26 +799,26 @@ final class CosmosWorldGestureUITests: XCTestCase {
   /// before the entry is allowed. The proof network holds the entry until `public/allow`.
   func testPublicPendingEntryShowsALoadingIndicationAndKeepsTheWorldNavigation() {
     toConversation()
-    openLink("qandeel://s401-proof/public/seed", via: "system", "o2-seed")
-    waitFor("qandeel-switcher-public_world", 30).tap()
-    let pending = waitFor("qandeel-public-transition", 30)
+    openLink("andeel://s401-proof/public/seed", via: "system", "o2-seed")
+    waitFor("andeel-switcher-public_world", 30).tap()
+    let pending = waitFor("andeel-public-transition", 30)
     settle(2)
     let s = XCUIScreen.main.screenshot()
     let f = pending.frame
     let window = screen
     let spread = stats(s, CGRect(x: f.midX - 40, y: f.midY - 40, width: 80, height: 80), widthPoints: window.width)
     shot("o2-pending", s)
-    let personal = element("qandeel-switcher-my_world")
+    let personal = element("andeel-switcher-my_world")
     let usable = personal.exists && personal.isHittable
-    note("o2", "pending frame=\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height)) named=\(!pending.label.isEmpty) centre mean=\(Int(spread.mean)) std=\(String(format: "%.1f", spread.std)) window=\(Int(window.width)) runnerScreen=\(Int(pts.width)) image=\(s.image.cgImage?.width ?? 0) navigation=\(usable) title=\(element("qandeel-public-title").exists) search=\(element("qandeel-public-search").exists)")
+    note("o2", "pending frame=\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height)) named=\(!pending.label.isEmpty) centre mean=\(Int(spread.mean)) std=\(String(format: "%.1f", spread.std)) window=\(Int(window.width)) runnerScreen=\(Int(pts.width)) image=\(s.image.cgImage?.width ?? 0) navigation=\(usable) title=\(element("andeel-public-title").exists) search=\(element("andeel-public-search").exists)")
     XCTAssertGreaterThan(spread.std, 4, "the pending Public entry is a blank frame: nothing is drawn at its centre")
     XCTAssertFalse(pending.label.isEmpty, "the pending shell has no accessible name")
     XCTAssertTrue(usable, "the World navigation is not usable while the entry is pending")
-    XCTAssertFalse(element("qandeel-public-title").exists, "the destination's name is shown before the entry is allowed")
-    XCTAssertFalse(element("qandeel-public-search").exists, "the destination's search is shown before the entry is allowed")
-    openLink("qandeel://s401-proof/public/allow", via: "system", "o2-allow")
-    XCTAssertTrue(element("qandeel-public-search").waitForExistence(timeout: 45), "the Public World did not open after ALLOW")
-    XCTAssertFalse(element("qandeel-public-transition").exists, "the pending shell stays after ALLOW")
+    XCTAssertFalse(element("andeel-public-title").exists, "the destination's name is shown before the entry is allowed")
+    XCTAssertFalse(element("andeel-public-search").exists, "the destination's search is shown before the entry is allowed")
+    openLink("andeel://s401-proof/public/allow", via: "system", "o2-allow")
+    XCTAssertTrue(element("andeel-public-search").waitForExistence(timeout: 45), "the Public World did not open after ALLOW")
+    XCTAssertFalse(element("andeel-public-transition").exists, "the pending shell stays after ALLOW")
     settle(2)
     shot("o2-allowed")
   }
@@ -859,7 +859,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
       }
     }
     func railClearOfOverview(_ w: String) {
-      let overview = element("qandeel-cosmos-overview")
+      let overview = element("andeel-cosmos-overview")
       guard overview.exists else { return }
       let beads = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.frame.minX > W * 0.5 && $0.identifier.isEmpty }
       for b in beads where b.frame.intersects(overview.frame) {
@@ -871,7 +871,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
       let band = element(bandId)
       guard band.exists else { return }
       let visible = visibleBottom(bandId)
-      let bottoms = ["qandeel-global-switcher", "qandeel-cosmos-timeline-rail", "qandeel-cosmos-register"].compactMap { id -> CGFloat? in
+      let bottoms = ["andeel-global-switcher", "andeel-cosmos-timeline-rail", "andeel-cosmos-register"].compactMap { id -> CGFloat? in
         let e = element(id); return e.exists && e.frame.minY > visible ? e.frame.minY : nil
       }
       let clear = ((bottoms.min() ?? H) - visible) / H
@@ -879,35 +879,35 @@ final class CosmosWorldGestureUITests: XCTestCase {
       XCTAssertGreaterThanOrEqual(clear, 0.20, "\(tag) \(w): the clear map is near zero (\(Int(clear * 100)) %)")
     }
     shot("layout-\(tag)-conversation")
-    for id in ["qandeel-depth-to-analysis", "qandeel-settings-entry", "qandeel-switcher-my_world", "qandeel-switcher-shared_world", "qandeel-switcher-public_world"] { inside(id) }
-    for id in ["qandeel-switcher-my_world", "qandeel-switcher-shared_world", "qandeel-switcher-public_world"] {
+    for id in ["andeel-depth-to-analysis", "andeel-settings-entry", "andeel-switcher-my_world", "andeel-switcher-shared_world", "andeel-switcher-public_world"] { inside(id) }
+    for id in ["andeel-switcher-my_world", "andeel-switcher-shared_world", "andeel-switcher-public_world"] {
       let e = element(id)
       XCTAssertTrue(e.exists && !e.label.isEmpty, "\(tag): the switcher destination \(id) has no word")
     }
     let t0 = now()
-    waitFor("qandeel-depth-to-analysis", 30).tap()
-    waitFor("qandeel-cosmos-timeline-rail", 60)
+    waitFor("andeel-depth-to-analysis", 30).tap()
+    waitFor("andeel-cosmos-timeline-rail", 60)
     lines.append("door -> Analysis (query): \(now() - t0) ms")
     settle(4)
     shot("layout-\(tag)-personal")
-    for id in ["qandeel-cosmos-overview", "qandeel-depth-to-conversation", "qandeel-cosmos-timeline-rail"] { inside(id) }
-    XCTAssertFalse(element("qandeel-cosmos-back").exists, "\(tag): Back is exposed at home")
+    for id in ["andeel-cosmos-overview", "andeel-depth-to-conversation", "andeel-cosmos-timeline-rail"] { inside(id) }
+    XCTAssertFalse(element("andeel-cosmos-back").exists, "\(tag): Back is exposed at home")
     railClearOfOverview("personal")
     if enterShared("layout-\(tag)-s") != nil {
       shot("layout-\(tag)-shared")
-      for id in ["qandeel-shared-band", "qandeel-shared-title", "qandeel-cosmos-overview"] { inside(id) }
+      for id in ["andeel-shared-band", "andeel-shared-title", "andeel-cosmos-overview"] { inside(id) }
       railClearOfOverview("shared")
-      share("shared", "qandeel-shared-band")
+      share("shared", "andeel-shared-band")
     }
     if enterPublic("layout-\(tag)-u") != nil {
       shot("layout-\(tag)-public")
-      for id in ["qandeel-public-band", "qandeel-public-search", "qandeel-cosmos-overview"] { inside(id) }
+      for id in ["andeel-public-band", "andeel-public-search", "andeel-cosmos-overview"] { inside(id) }
       railClearOfOverview("public")
-      share("public", "qandeel-public-band")
+      share("public", "andeel-public-band")
       // D-3 CP4 (PO 2026-11-19): ONE focused interaction. A search below the band's fold must be reachable by scrolling the
       // band, and usable once reached: typed into, and closed by its own control. Nothing is done when it is already in view.
-      let search = element("qandeel-public-search")
-      if search.exists && !search.isHittable, let band = holder("qandeel-public-band") {
+      let search = element("andeel-public-search")
+      if search.exists && !search.isHittable, let band = holder("andeel-public-band") {
         var drags = 0
         while !search.isHittable && drags < 4 {
           let f = band.frame
@@ -917,7 +917,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
           drags += 1
           settle(1)
         }
-        lines.append("public search below the fold: \(drags) band drag(s) -> \(box(search)) hittable=\(search.isHittable) visible bottom=\(Int(visibleBottom("qandeel-public-band")))")
+        lines.append("public search below the fold: \(drags) band drag(s) -> \(box(search)) hittable=\(search.isHittable) visible bottom=\(Int(visibleBottom("andeel-public-band")))")
         shot("layout-\(tag)-public-search-reached")
         XCTAssertTrue(search.isHittable, "\(tag): the Public search below the fold was not reached by scrolling the band")
         if search.isHittable {
@@ -927,7 +927,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
           settle(1)
           for key in ["a", "b"] { search.typeText(key); settle(0.6) }
           let typed = (search.value as? String) ?? ""
-          let close = element("qandeel-public-search-close")
+          let close = element("andeel-public-search-close")
           let closeSeen = close.waitForExistence(timeout: 5)
           lines.append("public search used: value=\(typed.contains("ab") ? "contains the typed text" : "'\(typed)'") close=\(closeSeen) hittable=\(closeSeen && close.isHittable)")
           shot("layout-\(tag)-public-search-used")
@@ -946,91 +946,91 @@ final class CosmosWorldGestureUITests: XCTestCase {
 
   /// G1.1 R3 is preserved only if its speaker distinction satisfies E-1: every displayed Personal turn says who wrote it.
   /// In the seeded conversation (two exchanges, either language) every turn the reader wrote announces «كلامك: » /
-  /// "You: " before its words and every reply «قنديل: » / "QANDEEL: " (W1A-01), no turn is unattributed, the reader's
-  /// turns all lie on one edge and QANDEEL's on the other. Only identifiers, prefixes and frames are recorded, never the
+  /// "You: " before its words and every reply «قنديل: » / "ANDEEL: " (W1A-01), no turn is unattributed, the reader's
+  /// turns all lie on one edge and ANDEEL's on the other. Only identifiers, prefixes and frames are recorded, never the
   /// turns' words. Nothing is sent: the proof network answers no send.
   func testPersonalConversationAttributesEveryTurn() {
     continueAfterFailure = true
     toConversation()
     let W = screen.width
-    let turns = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'qandeel-utterance-' OR identifier BEGINSWITH 'qandeel-reply-'"))
+    let turns = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'andeel-utterance-' OR identifier BEGINSWITH 'andeel-reply-'"))
       .allElementsBoundByIndex.filter { $0.exists }
     // Status lines (waiting, failed) and the reply companion carry no words of a speaker; every other turn must.
-    let spoken = turns.filter { e in !["qandeel-reply-companion-", "qandeel-reply-pending-", "qandeel-reply-failed-"].contains { e.identifier.hasPrefix($0) } }
-    let reader = ["كلامك: ", "You: "], qandeel = ["قنديل: ", "QANDEEL: "]
+    let spoken = turns.filter { e in !["andeel-reply-companion-", "andeel-reply-pending-", "andeel-reply-failed-"].contains { e.identifier.hasPrefix($0) } }
+    let reader = ["كلامك: ", "You: "], andeel = ["أنديل: ", "ANDEEL: "] // the ANDEEL brand migration (2026-12-19): the app names its speaker ANDEEL
     var lines = ["window width \(Int(W)), \(spoken.count) turn(s)"]
-    var readerEdges = Set<String>(), qandeelEdges = Set<String>()
-    var readerCount = 0, qandeelCount = 0
+    var readerEdges = Set<String>(), andeelEdges = Set<String>()
+    var readerCount = 0, andeelCount = 0
     for e in spoken {
       let f = e.frame
       // A turn's edge is the window edge it lies nearer to (the reader's slab bleeds to its edge).
       let edge = f.minX <= W - f.maxX ? "left" : "right"
-      let isReader = e.identifier.hasPrefix("qandeel-utterance-")
-      let expected = isReader ? reader : qandeel
+      let isReader = e.identifier.hasPrefix("andeel-utterance-")
+      let expected = isReader ? reader : andeel
       let prefix = expected.first { e.label.hasPrefix($0) }
-      lines.append("\(isReader ? "reader" : "qandeel") edge=\(edge) frame=\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height)) prefix=\(prefix.map { "'\($0)'" } ?? "NONE")")
+      lines.append("\(isReader ? "reader" : "andeel") edge=\(edge) frame=\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height)) prefix=\(prefix.map { "'\($0)'" } ?? "NONE")")
       XCTAssertNotNil(prefix, "E-1: a \(isReader ? "reader" : "QANDEEL") turn (\(e.identifier)) does not announce its speaker")
-      if isReader { readerEdges.insert(edge); readerCount += 1 } else { qandeelEdges.insert(edge); qandeelCount += 1 }
+      if isReader { readerEdges.insert(edge); readerCount += 1 } else { andeelEdges.insert(edge); andeelCount += 1 }
     }
     // E-1 UI polish (PO addendum, 2026-11-20): every turn's badge is drawn at the turn's own edge, level with its first line,
-    // on its speaker's one tone (Dark: the reader #243040, QANDEEL #3b3324). The badge is hidden from assistive technology,
+    // on its speaker's one tone (Dark: the reader #243040, ANDEEL #3b3324). The badge is hidden from assistive technology,
     // so its fill is read from the screen, just inside the circle's top, clear of the initials.
     let image = XCUIScreen.main.screenshot().image
-    var readerFills: [(Int, Int, Int)] = [], qandeelFills: [(Int, Int, Int)] = []
+    var readerFills: [(Int, Int, Int)] = [], andeelFills: [(Int, Int, Int)] = []
     for e in spoken {
-      let f = e.frame, isReader = e.identifier.hasPrefix("qandeel-utterance-")
+      let f = e.frame, isReader = e.identifier.hasPrefix("andeel-utterance-")
       let left = f.minX <= W - f.maxX
-      // The reader's slab bleeds to its edge behind a 24-pt gutter; QANDEEL's words have no surface. 11 = the badge radius.
+      // The reader's slab bleeds to its edge behind a 24-pt gutter; ANDEEL's words have no surface. 11 = the badge radius.
       let inset: CGFloat = isReader ? 24 + 11 : 11
       // The reader's slab is drawn to the window edge whatever frame is reported (Android reports it clipped to the gutter).
       let (e0, e1) = isReader ? (CGFloat(0), W) : (f.minX, f.maxX)
       let centre = CGPoint(x: left ? e0 + inset : e1 - inset, y: f.minY + (isReader ? 8 : 0) + 13)
       guard let rgb = pixel(image, CGPoint(x: centre.x, y: centre.y - 8.5), width: W) else { XCTFail("E-1: no pixel under \(e.identifier)'s badge"); continue }
-      lines.append("\(isReader ? "reader" : "qandeel") badge at \(Int(centre.x)),\(Int(centre.y)) rgb=\(rgb.0),\(rgb.1),\(rgb.2)")
-      if isReader { readerFills.append(rgb) } else { qandeelFills.append(rgb) }
+      lines.append("\(isReader ? "reader" : "andeel") badge at \(Int(centre.x)),\(Int(centre.y)) rgb=\(rgb.0),\(rgb.1),\(rgb.2)")
+      if isReader { readerFills.append(rgb) } else { andeelFills.append(rgb) }
     }
     let near = { (a: (Int, Int, Int), b: (Int, Int, Int)) in abs(a.0 - b.0) <= 14 && abs(a.1 - b.1) <= 14 && abs(a.2 - b.2) <= 14 }
     for rgb in readerFills { XCTAssertTrue(near(rgb, (0x24, 0x30, 0x40)), "E-1: a reader badge is not on the reader's tone (\(rgb))") }
-    for rgb in qandeelFills { XCTAssertTrue(near(rgb, (0x3b, 0x33, 0x24)), "E-1: a QANDEEL badge is not on QANDEEL's tone (\(rgb))") }
+    for rgb in andeelFills { XCTAssertTrue(near(rgb, (0x3b, 0x33, 0x24)), "E-1: an ANDEEL badge is not on ANDEEL's tone (\(rgb))") }
     shot("e1-personal-conversation")
     note("e1-personal", lines.joined(separator: "\n"))
     XCTAssertGreaterThanOrEqual(readerCount, 2, "E-1: the seeded conversation shows fewer than two reader turns")
-    XCTAssertGreaterThanOrEqual(qandeelCount, 2, "E-1: the seeded conversation shows fewer than two QANDEEL turns")
+    XCTAssertGreaterThanOrEqual(andeelCount, 2, "E-1: the seeded conversation shows fewer than two ANDEEL turns")
     XCTAssertEqual(readerEdges.count, 1, "E-1: the reader's turns are not all on one edge (\(readerEdges.sorted()))")
-    XCTAssertEqual(qandeelEdges.count, 1, "E-1: QANDEEL's turns are not all on one edge (\(qandeelEdges.sorted()))")
-    XCTAssertTrue(readerEdges.isDisjoint(with: qandeelEdges), "E-1: the reader and QANDEEL share an edge")
+    XCTAssertEqual(andeelEdges.count, 1, "E-1: ANDEEL's turns are not all on one edge (\(andeelEdges.sorted()))")
+    XCTAssertTrue(readerEdges.isDisjoint(with: andeelEdges), "E-1: the reader and ANDEEL share an edge")
   }
 
   /// E-1 UI polish (PO addendum, 2026-11-20): in a Shared conversation every row's badge stands at the row's own outer edge
   /// on its speaker's one tone — the reader's, the other person's (from the Name only: «هدير الاختبار» PLUM, "Fixture Hadir"
-  /// SAGE), QANDEEL's. Entered as S4-02 Journey A does (the proof world's conversation seed). Fills are read from the screen.
+  /// SAGE), ANDEEL's. Entered as S4-02 Journey A does (the proof world's conversation seed). Fills are read from the screen.
   func testSharedConversationBadgesKeepOneTonePerSpeaker() {
     continueAfterFailure = true
     toConversation()
-    openLink("qandeel://s401-proof/conversation/seed", via: "system", "e1-shared-seed")
-    waitFor("qandeel-switcher-shared_world", 30).tap()
-    let world = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'qandeel-shared-world-5401'")).firstMatch
+    openLink("andeel://s401-proof/conversation/seed", via: "system", "e1-shared-seed")
+    waitFor("andeel-switcher-shared_world", 30).tap()
+    let world = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'andeel-shared-world-5401'")).firstMatch
     guard world.waitForExistence(timeout: 30) else { shot("e1-shared-not-listed"); XCTFail("E-1: the seeded Shared World is not listed"); return }
     world.tap()
     // A World opens on its field; its conversation is one act away (the Android check, run 1 on d02cabe2).
-    waitFor("qandeel-shared-conversation-open", 30).tap()
-    waitFor("qandeel-shared-thread", 30)
+    waitFor("andeel-shared-conversation-open", 30).tap()
+    waitFor("andeel-shared-thread", 30)
     settle(4)
     let W = screen.width
-    let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'qandeel-shared-material-'"))
+    let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'andeel-shared-material-'"))
       .allElementsBoundByIndex.filter { $0.exists && $0.frame.height > 24 && $0.frame.minY >= 0 && $0.frame.maxY <= screen.height }
     let image = XCUIScreen.main.screenshot().image
     let arabic = rows.contains { $0.label.hasPrefix("هدير الاختبار") }
-    let tones: [String: (Int, Int, Int)] = ["self": (0x24, 0x30, 0x40), "qandeel": (0x3b, 0x33, 0x24), "human": arabic ? (0x31, 0x29, 0x3b) : (0x26, 0x33, 0x29)]
+    let tones: [String: (Int, Int, Int)] = ["self": (0x24, 0x30, 0x40), "andeel": (0x3b, 0x33, 0x24), "human": arabic ? (0x31, 0x29, 0x3b) : (0x26, 0x33, 0x29)]
     var lines = ["window width \(Int(W)), \(rows.count) row(s), \(arabic ? "ar" : "en")"], seen: [String: Int] = [:]
     for e in rows {
-      let kind = ["self", "human", "qandeel"].first { e.identifier.hasPrefix("qandeel-shared-material-\($0)-") } ?? "?"
+      let kind = ["self", "human", "andeel"].first { e.identifier.hasPrefix("andeel-shared-material-\($0)-") } ?? "?"
       guard let want = tones[kind] else { continue }
       let f = e.frame, left = f.minX <= W - f.maxX
       // Badge centre: inside the bubble's 12-pt padding (QANDEEL: after its 20-pt end padding), radius 11; level with the
-      // first line (the reader's body line, or the Name / QANDEEL line above a person's words).
-      let inset: CGFloat = kind == "qandeel" ? 20 + 11 : 12 + 11
-      let cy: CGFloat = kind == "qandeel" ? 11 : kind == "self" ? 8 + 13 : 8 + 11
+      // first line (the reader's body line, or the Name / ANDEEL line above a person's words).
+      let inset: CGFloat = kind == "andeel" ? 20 + 11 : 12 + 11
+      let cy: CGFloat = kind == "andeel" ? 11 : kind == "self" ? 8 + 13 : 8 + 11
       let p = CGPoint(x: left ? f.minX + inset : f.maxX - inset, y: f.minY + cy - 8.5)
       guard let rgb = pixel(image, p, width: W) else { XCTFail("E-1: no pixel under \(e.identifier)'s badge"); continue }
       let ok = abs(rgb.0 - want.0) <= 14 && abs(rgb.1 - want.1) <= 14 && abs(rgb.2 - want.2) <= 14
@@ -1040,7 +1040,7 @@ final class CosmosWorldGestureUITests: XCTestCase {
     }
     shot("e1-shared-conversation")
     note("e1-shared", lines.joined(separator: "\n"))
-    for kind in ["self", "human", "qandeel"] { XCTAssertGreaterThanOrEqual(seen[kind] ?? 0, 1, "E-1: no \(kind) row was on screen") }
+    for kind in ["self", "human", "andeel"] { XCTAssertGreaterThanOrEqual(seen[kind] ?? 0, 1, "E-1: no \(kind) row was on screen") }
   }
 
   /** One screen pixel at a point (in points of a window `width` wide), as sRGB 0–255. */

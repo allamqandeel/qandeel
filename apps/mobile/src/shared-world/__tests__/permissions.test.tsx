@@ -123,14 +123,14 @@ describe('S8A-04 CP3-C — the copy (CP3 Copy Gate, APPROVED 6/6)', () => {
   it('carries the approved words verbatim', () => {
     const ar = sharedPermissionsCopy('ar');
     const en = sharedPermissionsCopy('en');
-    expect(ar.request.split('\n')[0]).toBe('في «{world}»، قد يفيد قنديل أن يعرف هذا عنك: «{item}».');
+    expect(ar.request.split('\n')[0]).toBe('في «{world}»، قد يفيد أنديل أن يعرف هذا عنك: «{item}».');
     expect(ar.request.split('\n')[3]).toBe('لا يرى هذا الطلب أحد غيرك. ينتهي الإذن إذا غادرت هذا العالم أو صححت هذه المعلومة أو طلبت نسيانها، ويمكنك سحبه في أي وقت.');
-    expect(en.request.split('\n')[1]).toBe('If you allow it, QANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).');
+    expect(en.request.split('\n')[1]).toBe('If you allow it, ANDEEL will use it in its replies here and may mention it as yours in front of this World\'s members ({members}).');
     expect([ar.allow, ar.decline, ar.allowEveryone, ar.stopUsing, ar.title, ar.allowedHeading, ar.declinedHeading, ar.withdraw, ar.withdrawConfirm, ar.cancel, ar.allowNow])
       .toEqual(['اسمح', 'لا', 'اسمح للجميع', 'أوقف استخدامها', 'ما سمحت به هنا', 'مسموح', 'رفضته', 'سحب الإذن', 'اسحب', 'إلغاء', 'اسمح الآن']);
     expect([en.allow, en.decline, en.allowEveryone, en.stopUsing, en.title, en.allowedHeading, en.declinedHeading, en.withdraw, en.withdrawConfirm, en.cancel, en.allowNow])
       .toEqual(['Allow', 'No', 'Allow for everyone', 'Stop using it', 'What you\'ve allowed here', 'Allowed', 'Declined', 'Withdraw', 'Withdraw', 'Cancel', 'Allow now']);
-    expect(en.declinedDone).toBe('QANDEEL won\'t ask about this again in this World. You can still allow it later from "What you\'ve allowed here".');
+    expect(en.declinedDone).toBe('ANDEEL won\'t ask about this again in this World. You can still allow it later from "What you\'ve allowed here".');
   });
 
   it('joins {members} as the gate defines it, each Name isolated, and isolates every inserted value', () => {
@@ -140,9 +140,9 @@ describe('S8A-04 CP3-C — the copy (CP3 Copy Gate, APPROVED 6/6)', () => {
     expect(joinMembers(ar, ['هالة', 'سارة'])).toBe(`${isolate('هالة')} و${isolate('سارة')}`);
     expect(joinMembers(ar, ['هالة', 'Sam', 'سارة'])).toBe(`${isolate('هالة')}، ${isolate('Sam')} و${isolate('سارة')}`);
     expect(joinMembers(en, ['Hala', 'Sam', 'Sara'])).toBe(`${isolate('Hala')}, ${isolate('Sam')} and ${isolate('Sara')}`);
-    expect(fillPermission(en.allowedDone, { world: 'Walks 2' })).toBe(`Done. QANDEEL can use and mention this in "${isolate('Walks 2')}".`);
+    expect(fillPermission(en.allowedDone, { world: 'Walks 2' })).toBe(`Done. ANDEEL can use and mention this in "${isolate('Walks 2')}".`);
     expect(endedText(ar, 'LEFT')).toBe('انتهى هذا الإذن لأنك غادرت هذا العالم.');
-    expect(endedText(en, 'FORGOTTEN')).toBe('This permission ended because you asked QANDEEL to forget it.');
+    expect(endedText(en, 'FORGOTTEN')).toBe('This permission ended because you asked ANDEEL to forget it.');
     expect(endedText(en, 'NO_LONGER_CURRENT')).toBe('This permission ended because this is no longer current.');
   });
 });
@@ -202,55 +202,55 @@ describe.each(['ar', 'en'] as const)('S8A-04 CP3-C — the surfaces (%s)', (lang
   it('the request reaches the owner in the World\'s own screen, apart from the conversation; Allow confirms with CG-2', async () => {
     const p = permissionsTransport([WITH_REQUEST, { ...NOTHING, audienceRef: REF, members: WITH_REQUEST.members, allowed: [{ itemId: ITEM, text: WITH_REQUEST.requests[0].text }] }]);
     const { view } = await worldScreen(language, p);
-    const card = view.getByTestId('qandeel-shared-permission-request');
+    const card = view.getByTestId('andeel-shared-permission-request');
     const expected = fillPermission(copy.request, { world: 'Evening Walks', item: WITH_REQUEST.requests[0].text, members: joinMembers(copy, WITH_REQUEST.members) }).split('\n');
     expected.forEach((line, index) => {
-      const node = within(card).getByTestId(`qandeel-shared-permission-request-line-${index}`);
+      const node = within(card).getByTestId(`andeel-shared-permission-request-line-${index}`);
       expect(node.props.children).toBe(line);
       expect(flat(node).writingDirection).toBe(writing);
     });
-    expect(within(view.getByTestId('qandeel-shared-thread')).queryByTestId('qandeel-shared-permission-request')).toBeNull();
-    await fireEvent.press(within(card).getByTestId('qandeel-shared-permission-allow'));
+    expect(within(view.getByTestId('andeel-shared-thread')).queryByTestId('andeel-shared-permission-request')).toBeNull();
+    await fireEvent.press(within(card).getByTestId('andeel-shared-permission-allow'));
     await flush();
     expect(p.answerPermission).toHaveBeenCalledWith(WORLD, REQUEST, expect.any(String), 'ALLOW', REF);
-    expect(view.queryByTestId('qandeel-shared-permission-request')).toBeNull();
-    expect(within(view.getByTestId('qandeel-shared-permission-notice')).getByText(fillPermission(copy.allowedDone, { world: 'Evening Walks' }))).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-permission-request')).toBeNull();
+    expect(within(view.getByTestId('andeel-shared-permission-notice')).getByText(fillPermission(copy.allowedDone, { world: 'Evening Walks' }))).toBeTruthy();
   });
 
   it('pinned: one request at a time, its words bounded and scrolling, its answers outside them and always in sight', async () => {
     const second = { requestId: '7a2b5c1d-0000-4000-8000-0000000000bb', itemId: '7a2b5c1d-0000-4000-8000-0000000000cc', text: 'second item' };
     const p = permissionsTransport([{ ...WITH_REQUEST, requests: [...WITH_REQUEST.requests, second] }]);
     const { view } = await worldScreen(language, p);
-    const region = view.getByTestId('qandeel-shared-permission-requests');
-    expect(within(region).getAllByTestId('qandeel-shared-permission-request')).toHaveLength(1);
+    const region = view.getByTestId('andeel-shared-permission-requests');
+    expect(within(region).getAllByTestId('andeel-shared-permission-request')).toHaveLength(1);
     expect(within(region).queryByText(second.text, { exact: false })).toBeNull();
-    const lines = within(region).getByTestId('qandeel-shared-permission-request-lines');
+    const lines = within(region).getByTestId('andeel-shared-permission-request-lines');
     expect(flat(lines).maxHeight).toBeGreaterThan(0);
-    expect(within(lines).queryByTestId('qandeel-shared-permission-allow')).toBeNull();
-    expect(within(lines).queryByTestId('qandeel-shared-permission-decline')).toBeNull();
-    expect(within(region).getByTestId('qandeel-shared-permission-allow')).toBeTruthy();
+    expect(within(lines).queryByTestId('andeel-shared-permission-allow')).toBeNull();
+    expect(within(lines).queryByTestId('andeel-shared-permission-decline')).toBeNull();
+    expect(within(region).getByTestId('andeel-shared-permission-allow')).toBeTruthy();
   });
 
   it('No: no request again, and the way to allow later is named', async () => {
     const p = permissionsTransport([WITH_REQUEST, { ...NOTHING, audienceRef: REF, members: WITH_REQUEST.members, declined: [{ itemId: ITEM, text: 'x' }] }],
       { answer: ['DECLINED'] });
     const { view } = await worldScreen(language, p);
-    await fireEvent.press(view.getByTestId('qandeel-shared-permission-decline'));
+    await fireEvent.press(view.getByTestId('andeel-shared-permission-decline'));
     await flush();
     expect(p.answerPermission).toHaveBeenCalledWith(WORLD, REQUEST, expect.any(String), 'DECLINE', null);
-    expect(view.queryByTestId('qandeel-shared-permission-request')).toBeNull();
-    expect(within(view.getByTestId('qandeel-shared-permission-notice')).getByText(copy.declinedDone)).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-permission-request')).toBeNull();
+    expect(within(view.getByTestId('andeel-shared-permission-notice')).getByText(copy.declinedDone)).toBeTruthy();
   });
 
   it('a member with nothing of their own here sees nothing: no card, no section, no trace', async () => {
     const p = permissionsTransport([NOTHING]);
     const { controller, view } = await worldScreen(language, p);
-    expect(view.queryByTestId('qandeel-shared-permission-requests')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-permission-requests')).toBeNull();
     controller.openManage();
     await flush();
     await flush();
-    expect(view.getByTestId('qandeel-shared-manage')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-permissions')).toBeNull();
+    expect(view.getByTestId('andeel-shared-manage')).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-permissions')).toBeNull();
     expect(view.queryByText(copy.title)).toBeNull();
   });
 
@@ -267,7 +267,7 @@ describe.each(['ar', 'en'] as const)('S8A-04 CP3-C — the surfaces (%s)', (lang
     controller.openManage();
     await flush();
     await flush();
-    const section = view.getByTestId('qandeel-shared-permissions');
+    const section = view.getByTestId('andeel-shared-permissions');
     expect(within(section).getByText(copy.title)).toBeTruthy();
     expect(within(section).getByText(copy.allowedHeading)).toBeTruthy();
     expect(within(section).getByText(copy.declinedHeading)).toBeTruthy();
@@ -278,26 +278,26 @@ describe.each(['ar', 'en'] as const)('S8A-04 CP3-C — the surfaces (%s)', (lang
     const tree = JSON.stringify(view.toJSON());
     expect(tree.indexOf(JSON.stringify(reconfirmText))).toBeGreaterThan(-1);
     expect(tree.indexOf(JSON.stringify(reconfirmText))).toBeLessThan(tree.indexOf(`[${JSON.stringify(copy.allowedHeading)}]`));
-    await fireEvent.press(within(section).getByTestId('qandeel-shared-permission-allow-everyone'));
+    await fireEvent.press(within(section).getByTestId('andeel-shared-permission-allow-everyone'));
     await flush();
     expect(p.allowPermission).toHaveBeenLastCalledWith(WORLD, ITEM_2, expect.any(String), REF);
     // Withdraw (CG-4): the consequence first, then the act.
-    await fireEvent.press(within(section).getByTestId('qandeel-shared-permission-withdraw'));
-    const confirm = view.getByTestId('qandeel-shared-permission-withdraw-confirm');
+    await fireEvent.press(within(section).getByTestId('andeel-shared-permission-withdraw'));
+    const confirm = view.getByTestId('andeel-shared-permission-withdraw-confirm');
     expect(within(confirm).getByText(fillPermission(copy.withdrawExplain, { world: 'Evening Walks' }))).toBeTruthy();
     expect(p.withdrawPermission).not.toHaveBeenCalled();
-    await fireEvent.press(within(confirm).getByTestId('qandeel-shared-permission-withdraw-confirm-action'));
+    await fireEvent.press(within(confirm).getByTestId('andeel-shared-permission-withdraw-confirm-action'));
     await flush();
     expect(p.withdrawPermission).toHaveBeenCalledWith(WORLD, ITEM, expect.any(String));
     // Allow now (CG-4): the members it may be mentioned in front of, before the act.
-    await fireEvent.press(view.getByTestId('qandeel-shared-permission-allow-now'));
-    const allowNow = view.getByTestId('qandeel-shared-permission-allow-now-confirm');
+    await fireEvent.press(view.getByTestId('andeel-shared-permission-allow-now'));
+    const allowNow = view.getByTestId('andeel-shared-permission-allow-now-confirm');
     expect(within(allowNow).getByText(fillPermission(copy.allowNowExplain, { members: joinMembers(copy, listed.members) }))).toBeTruthy();
-    await fireEvent.press(within(allowNow).getByTestId('qandeel-shared-permission-allow-now-confirm-action'));
+    await fireEvent.press(within(allowNow).getByTestId('andeel-shared-permission-allow-now-confirm-action'));
     await flush();
     expect(p.allowPermission).toHaveBeenLastCalledWith(WORLD, ITEM_3, expect.any(String), REF);
     // The endings (CG-5), the forgotten one without its words.
-    const ended = view.getAllByTestId('qandeel-shared-permission-ended');
+    const ended = view.getAllByTestId('andeel-shared-permission-ended');
     expect(within(ended[0]).getByText(endedText(copy, 'FORGOTTEN'))).toBeTruthy();
     expect(within(ended[1]).getByText(endedText(copy, 'LEFT'))).toBeTruthy();
     expect(within(ended[1]).getByText('I drink tea')).toBeTruthy();

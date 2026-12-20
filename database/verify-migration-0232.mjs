@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { currentVoiceConsentVersion } from './qandeel-voice-0188-anchor.mjs';
+import { currentVoiceConsentVersion } from './andeel-voice-0188-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;

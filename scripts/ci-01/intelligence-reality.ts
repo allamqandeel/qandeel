@@ -23,7 +23,7 @@
 //
 // PRECONDITIONS enforced by code: `scripts/ci-01/network-guard.cjs` must have been preloaded (it scrubs
 // inherited PG* / SUPABASE_* / DATABASE_URL / provider / proxy variables and makes every outbound transport
-// throw); the only connection parameters accepted are the QANDEEL_CI01_* values the parent harness set for
+// throw); the only connection parameters accepted are the ANDEEL_CI01_* values the parent harness set for
 // the cluster it created; the cluster identity / ownership proof is repeated here before anything is read
 // or written. Any failure is a STOP (exit 3) — no alternative connection is ever tried.
 import 'reflect-metadata';
@@ -94,8 +94,8 @@ import { establishFinalSemanticChain } from '../../apps/api/scripts/a2-e2e-smoke
 // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
 const pg: any = require('pg');
 
-const HARNESS = 'qandeel-ci-01-synthetic-intelligence-reality-baseline';
-const MARKER_FILE = 'QANDEEL_CI01_HARNESS_MARKER.json';
+const HARNESS = 'andeel-ci-01-synthetic-intelligence-reality-baseline';
+const MARKER_FILE = 'ANDEEL_CI01_HARNESS_MARKER.json';
 const TOKEN = 'ci01-synthetic-transport-token'; // transport metadata only; identity is the transaction-local JWT claim
 const LINKS_SQL = `SELECT h.id AS hypothesis_id, h.status AS hypothesis_status, m.type AS memory_type, m.status AS memory_status, m.content AS memory_content
   FROM public.hypotheses h CROSS JOIN LATERAL unnest(h.supporting_evidence_ids) AS e(id)
@@ -115,7 +115,7 @@ const RELIANCE_SQL = `SELECT h.status, h.version,
 type Role = 'postgres' | 'service_role' | 'authenticated' | 'anon';
 type Json = any;
 
-class StopError extends Error { constructor(message: string) { super(`QANDEEL_CI01_STOP: ${message}`); } }
+class StopError extends Error { constructor(message: string) { super(`ANDEEL_CI01_STOP: ${message}`); } }
 function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new StopError(`${name} is not set — the driver accepts only the connection its parent harness created`);
@@ -388,22 +388,22 @@ async function proveClusterIdentity(db: AutoCommitDb, expected: { port: number; 
 // Main.
 // ---------------------------------------------------------------------------------------------
 async function main(): Promise<void> {
-  const guard = (globalThis as Json).__QANDEEL_CI01_NETWORK_GUARD__;
+  const guard = (globalThis as Json).__ANDEEL_CI01_NETWORK_GUARD__;
   if (!guard) throw new StopError('network guard not preloaded — run through scripts/ci-01/local-db.mjs run-baseline');
   const selfTest = guard.selfTest();
   if (!selfTest.allBlocked) throw new StopError(`network guard self-test did not block every transport: ${JSON.stringify(selfTest.probes.filter((p: Json) => p.outcome !== 'BLOCKED'))}`);
   const blockedAfterSelfTest = guard.blockedAttempts.length;
 
   const expected = {
-    host: requiredEnv('QANDEEL_CI01_DB_HOST'), port: Number(requiredEnv('QANDEEL_CI01_DB_PORT')), database: requiredEnv('QANDEEL_CI01_DB_NAME'),
-    user: requiredEnv('QANDEEL_CI01_DB_USER'), password: requiredEnv('QANDEEL_CI01_DB_PASSWORD'), dataDir: requiredEnv('QANDEEL_CI01_DATA_DIR'),
-    nonce: requiredEnv('QANDEEL_CI01_NONCE'), createdByPid: Number(requiredEnv('QANDEEL_CI01_CREATED_BY_PID')),
+    host: requiredEnv('ANDEEL_CI01_DB_HOST'), port: Number(requiredEnv('ANDEEL_CI01_DB_PORT')), database: requiredEnv('ANDEEL_CI01_DB_NAME'),
+    user: requiredEnv('ANDEEL_CI01_DB_USER'), password: requiredEnv('ANDEEL_CI01_DB_PASSWORD'), dataDir: requiredEnv('ANDEEL_CI01_DATA_DIR'),
+    nonce: requiredEnv('ANDEEL_CI01_NONCE'), createdByPid: Number(requiredEnv('ANDEEL_CI01_CREATED_BY_PID')),
   };
   if (expected.host !== '127.0.0.1') throw new StopError('only 127.0.0.1 is accepted');
-  const context = JSON.parse(readFileSync(requiredEnv('QANDEEL_CI01_CONTEXT_FILE'), 'utf8'));
-  const resultsPath = requiredEnv('QANDEEL_CI01_RESULTS_PATH');
-  const fixturesDir = requiredEnv('QANDEEL_CI01_FIXTURES_DIR');
-  const only = process.env.QANDEEL_CI01_ONLY;
+  const context = JSON.parse(readFileSync(requiredEnv('ANDEEL_CI01_CONTEXT_FILE'), 'utf8'));
+  const resultsPath = requiredEnv('ANDEEL_CI01_RESULTS_PATH');
+  const fixturesDir = requiredEnv('ANDEEL_CI01_FIXTURES_DIR');
+  const only = process.env.ANDEEL_CI01_ONLY;
 
   // host is a literal: the environment value was only checked to equal it, never used as a connection target
   const db = new AutoCommitDb({ host: '127.0.0.1', port: expected.port, database: expected.database, user: expected.user, password: expected.password });
@@ -770,12 +770,12 @@ async function main(): Promise<void> {
     openTelemetryApi: versionOf('@opentelemetry/api'), postgres: context.cluster.pgVersion,
     driverSha256: sha256(read(__filename)), networkGuardSha256: sha256(read(join(here, 'network-guard.cjs'))), localDbSha256: sha256(read(join(here, 'local-db.mjs'))),
     fixtureSha256: Object.fromEntries(files.map((f) => [f, sha256(read(join(fixturesDir, f)))])),
-    command: 'npm run verify:ci-01:intelligence-reality:local  (QANDEEL_CI01_PG_BIN=<PostgreSQL 17 bin dir>)',
+    command: 'npm run verify:ci-01:intelligence-reality:local  (ANDEEL_CI01_PG_BIN=<PostgreSQL 17 bin dir>)',
   };
   const summary: Json = {};
   for (const [name, s] of Object.entries<Json>(out.scenarios)) summary[name] = s.status === 'RUN' ? { status: 'RUN', ...pickSummary(s.yields) } : { status: s.status, error: s.error };
   const result = {
-    record: 'QANDEEL CI-01 C1-B — Synthetic Intelligence Reality Baseline (results)',
+    record: 'ANDEEL CI-01 C1-B — Synthetic Intelligence Reality Baseline (results)',
     status: failures === 0 ? 'RUN_COMPLETE' : 'RUN_COMPLETE_WITH_HARNESS_FAILURES',
     readThisFirst: [
       'SYNTHETIC fixtures only; no real user, no real conversation, no provider. Every text here is from scripts/ci-01/fixtures.',
@@ -790,7 +790,7 @@ async function main(): Promise<void> {
       'PostgREST (bounded SQL transport; same role + JWT claims per request; autocommit)', 'OpenTelemetry meter + tracer (recording, for the content-leak control)'],
     summary, controls: out.controls, census: out.census, scenarios: out.scenarios,
   };
-  const shareable = portableResultText(result, [[context.cluster.pgBin, '<QANDEEL_CI01_PG_BIN>'], [dirname(expected.dataDir), '<harness-temp-root>']]);
+  const shareable = portableResultText(result, [[context.cluster.pgBin, '<ANDEEL_CI01_PG_BIN>'], [dirname(expected.dataDir), '<harness-temp-root>']]);
   mkdirSync(dirname(resultsPath), { recursive: true });
   writeFileSync(resultsPath, shareable);
   console.log(`[ci-01 driver] ${result.status}; ${Object.keys(out.scenarios).length} scenario(s); controls hold = ${out.controls.allHold}; results → ${basename(resultsPath)}`);
@@ -831,5 +831,5 @@ function pickSummary(y: Json): Json {
 
 main().catch((error) => {
   if (error instanceof StopError) { console.error(error.message); process.exit(3); }
-  console.error('QANDEEL_CI01_DRIVER_FATAL', error); process.exit(1);
+  console.error('ANDEEL_CI01_DRIVER_FATAL', error); process.exit(1);
 });

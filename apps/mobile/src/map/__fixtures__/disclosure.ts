@@ -25,7 +25,7 @@ import type {
   HistoricalRung,
   HistoricalSemanticDepth,
   ThreadStateAtTc,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 export interface ThreadFixture {
   readonly id: string;

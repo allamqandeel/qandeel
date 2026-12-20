@@ -34,7 +34,7 @@ export function PublicShareEntry({ controller, language }: PublicShareEntryProps
   const palette = usePalette();
   const copy = publicSourceCopy(language);
   return (
-    <Control palette={palette} language={language} accessibilityLabel={copy.shareEntry} onPress={controller.open} testID="qandeel-public-share-entry"
+    <Control palette={palette} language={language} accessibilityLabel={copy.shareEntry} onPress={controller.open} testID="andeel-public-share-entry"
       style={{ paddingHorizontal: 12 }}>
       <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: readerDirection(language) }}>{copy.shareEntry}</Text>
     </Control>
@@ -82,7 +82,7 @@ export function PublicShareBar({ controller, state, language, insets }: PublicSh
 
   return (
     <View
-      testID="qandeel-public-share-bar"
+      testID="andeel-public-share-bar"
       accessibilityLanguage={language}
       style={{
         direction: writing,
@@ -94,18 +94,18 @@ export function PublicShareBar({ controller, state, language, insets }: PublicSh
       }}
     >
       {problem === null ? null : (
-        <Text testID="qandeel-public-share-problem" accessibilityLiveRegion="polite"
+        <Text testID="andeel-public-share-problem" accessibilityLiveRegion="polite"
           style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing, paddingBottom: 4 }}>
           {problem}
         </Text>
       )}
-      <Text testID="qandeel-public-share-hint" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing, paddingBottom: 4 }}>
+      <Text testID="andeel-public-share-hint" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing, paddingBottom: 4 }}>
         {copy.shareHint}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
-        <View style={{ flex: 1 }}>{action(copy.shareWhole, controller.chooseWhole, proven && !state.busy, 'qandeel-public-share-whole')}</View>
-        {action(copy.shareCancel, controller.cancel, !state.busy, 'qandeel-public-share-cancel')}
-        {action(copy.shareContinue, controller.proceed, canContinue, 'qandeel-public-share-continue', true)}
+        <View style={{ flex: 1 }}>{action(copy.shareWhole, controller.chooseWhole, proven && !state.busy, 'andeel-public-share-whole')}</View>
+        {action(copy.shareCancel, controller.cancel, !state.busy, 'andeel-public-share-cancel')}
+        {action(copy.shareContinue, controller.proceed, canContinue, 'andeel-public-share-continue', true)}
       </View>
     </View>
   );

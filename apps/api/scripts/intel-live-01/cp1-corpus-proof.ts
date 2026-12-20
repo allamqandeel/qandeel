@@ -49,7 +49,7 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 
 const MODE = (process.env.INTEL_LIVE_01_EVALUATOR ?? 'FAKE').trim();
 if (MODE !== 'FAKE' && MODE !== 'DEEPSEEK') throw new Error('INTEL_LIVE_01_EVALUATOR must be FAKE or DEEPSEEK');
-const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/QANDEEL_REPORTS/INTEL-LIVE-01/CP1';
+const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/ANDEEL_REPORTS/INTEL-LIVE-01/CP1';
 const RUN_ID = process.env.INTEL_LIVE_01_RUN_ID ?? `cp1-${MODE.toLowerCase()}-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
 
 function loopbackUrl(): string {
@@ -371,7 +371,7 @@ class SpendMeter {
 // ------------------------------------------------------------------------------------------------ one scenario
 interface ScenarioResult {
   readonly id: string; readonly title: string; readonly kind: Scenario['kind'];
-  readonly words: { readonly user: number; readonly qandeel: number };
+  readonly words: { readonly user: number; readonly andeel: number };
   readonly segments: number; readonly admissions: number;
   readonly coverage: Record<string, number>;
   readonly developments: Array<Record<string, unknown>>;
@@ -516,7 +516,7 @@ async function runScenario(pools: { a: PgPool; b: PgPool }, s: Scenario, evaluat
         segment: s.segments.indexOf(seg), track: seg.track, op: d.op, key: d.key, label: d.label, wordEndMs: seg.t1,
         outcome: ev ? 'EMITTED' : cls === 'COVERED' ? 'NOT_DETECTED' : cls,
         producedMs: ev?.produced ?? null, wordEndToProducedMs: ev?.produced != null ? ev.produced - seg.t1 : null,
-        disclosure: !ev ? 'NOT_UNDERSTOOD_LIVE' : seg.track === 'QANDEEL' ? 'QANDEEL_SIDE' : (ev.produced! < speechEnd! ? 'IN_SPEECH' : 'TAIL_AFTER_SPEECH_END'),
+        disclosure: !ev ? 'NOT_UNDERSTOOD_LIVE' : seg.track === 'QANDEEL' ? 'ANDEEL_SIDE' : (ev.produced! < speechEnd! ? 'IN_SPEECH' : 'TAIL_AFTER_SPEECH_END'),
       });
     }
   }
@@ -673,7 +673,7 @@ async function runScenario(pools: { a: PgPool; b: PgPool }, s: Scenario, evaluat
     spendUsd: used.reduce((n, r) => n + estimatedSpendUsd({ promptTokens: r.prompt!, cacheHitTokens: r.cached!, completionTokens: r.completion! }), 0),
   };
   return {
-    id: s.id, title: s.title, kind: s.kind, words: { user: corpusWords(s, 'USER'), qandeel: corpusWords(s, 'QANDEEL') },
+    id: s.id, title: s.title, kind: s.kind, words: { user: corpusWords(s, 'USER'), andeel: corpusWords(s, 'QANDEEL') },
     segments: s.segments.length, admissions: admitted.length, coverage, developments, falseUpdates, orderErrors,
     timings: { T1, T2, T3, wordEndToProduced }, usage, asserts, events, evaluations,
     adjudication: s.segments.map((seg, index) => ({

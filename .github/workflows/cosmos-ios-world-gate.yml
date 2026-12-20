@@ -196,7 +196,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           node apps/mobile/scripts/select-s401-proof-entry.mjs --apply
           git diff -- apps/mobile/package.json | tee "$RUNNER_TEMP/evidence/entry-diff.txt"
-      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -210,7 +210,7 @@ jobs:
         run: |
           set -o pipefail
           workspace="$(ls -d apps/mobile/ios/*.xcworkspace | head -n 1)"
-          xcodebuild -quiet -workspace "$workspace" -scheme QandeelWorldUITests -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath apps/mobile/ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
+          xcodebuild -quiet -workspace "$workspace" -scheme AndeelWorldUITests -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath apps/mobile/ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
           app="$(find apps/mobile/ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' ! -name '*-Runner.app' | head -n 1)"
           xctestrun="$(find apps/mobile/ios/build/Build/Products -maxdepth 1 -name '*.xctestrun' | head -n 1)"
           test -n "$app"; test -n "$xctestrun"; echo "APP=$app" >> "$GITHUB_ENV"; echo "XCTESTRUN=$xctestrun" >> "$GITHUB_ENV"
@@ -264,7 +264,7 @@ jobs:
           # part of this mandatory gate (PO, 2026-11-23): it is skipped here and has no step of its own. It stays in the suite
           # only for the non-gating D-3 validation workflow (cosmos-ios-d3-validation.yml, cosmos/validate/** pushes only).
           xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$IOS_SIM_UDID" -resultBundlePath "$X/gestures.xcresult" \
-            -skip-testing QandeelWorldUITests/CosmosWorldGestureUITests/testFreshInstallFirstVisibleDoorTapOpensTheAnalysis > "$X/xcodebuild.log" 2>&1 || true
+            -skip-testing AndeelWorldUITests/CosmosWorldGestureUITests/testFreshInstallFirstVisibleDoorTapOpensTheAnalysis > "$X/xcodebuild.log" 2>&1 || true
           grep -E "Test [Cc]ase|error: -\[|\*\* TEST" "$X/xcodebuild.log" || true
           xcrun xcresulttool export attachments --path "$X/gestures.xcresult" --output-path "$X/attachments" || true
           # Compact evidence: the attachments and the log are kept; the result bundle (which repeats them) is not.

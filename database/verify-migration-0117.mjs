@@ -228,7 +228,7 @@ async function verifyReactivation(report, humans) {
       // because an activation is a fresh entry and carries its provenance.
       await rejected(() => rt.reactivate(randomUUID(), randomUUID(), off.id, null), INVALID,
         /MATCHING_REACTIVATION_ENTRY_CHANNEL_INVALID/u);
-      await rejected(() => rt.reactivate(randomUUID(), randomUUID(), off.id, 'QANDEEL_OFFER'), INVALID,
+      await rejected(() => rt.reactivate(randomUUID(), randomUUID(), off.id, 'ANDEEL_OFFER'), INVALID,
         /MATCHING_REACTIVATION_ENTRY_CHANNEL_INVALID/u);
       const event = randomUUID();
       const [result] = await rt.reactivate(randomUUID(), event, off.id, 'MANUAL_MY_WORLD_ENTRY');
@@ -500,7 +500,7 @@ async function verifyReactivation(report, humans) {
       await actAs(f.lower);
       const [resumed] = await rt.reactivate(command, event, paused.id, null);
       assert.equal(resumed.participation_act, 'RESUME', 'R14 the committed act is a resume, carrying no channel');
-      for (const channel of ['MANUAL_MY_WORLD_ENTRY', 'CONVERSATIONAL_ENTRY', 'QANDEEL_OFFER']) {
+      for (const channel of ['MANUAL_MY_WORLD_ENTRY', 'CONVERSATIONAL_ENTRY', 'ANDEEL_OFFER']) {
         await rejected(() => rt.reactivate(command, event, paused.id, channel), CONFLICT,
           /MATCHING_REACTIVATION_COMMAND_ID_CONFLICT/u);
       }
@@ -523,7 +523,7 @@ async function verifyReactivation(report, humans) {
       assert.equal(activated.participation_act, 'ACTIVATE');
       assert.deepEqual(await rt.reactivate(activateCommand, activateEvent, off.id, 'MANUAL_MY_WORLD_ENTRY'), [activated],
         'R14 the SAME channel is an equivalent retry');
-      for (const channel of ['CONVERSATIONAL_ENTRY', null, 'QANDEEL_OFFER']) {
+      for (const channel of ['CONVERSATIONAL_ENTRY', null, 'ANDEEL_OFFER']) {
         await rejected(() => rt.reactivate(activateCommand, activateEvent, off.id, channel), CONFLICT,
           /MATCHING_REACTIVATION_COMMAND_ID_CONFLICT/u);
       }

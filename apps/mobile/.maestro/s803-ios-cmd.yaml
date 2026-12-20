@@ -2,7 +2,7 @@
 # (testID s803-cmd-<CMD>) — a reader's tap inside the app, never a link — then its one-line result on screen (EXPECT, a
 # regular expression over the s803-log text, naming a line only this command can produce). VALIDATION ONLY.
 # Driven by scripts/s8b-03/run-s803-ios-proof.sh, which passes PREFIX, CMD, EXPECT and SHOT.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - tapOn:
     id: s803-cmd-${CMD}

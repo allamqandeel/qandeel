@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { PublicActivityProducer } from './public-activity.producer';
 import { PublicDiscussionRepository, type PublicDiscussionReadRow } from './public-discussion.repository';
-import { PublicQandeelReplyService, type PublicQandeelReplyState } from './public-qandeel-reply.service';
+import { PublicAndeelReplyService, type PublicAndeelReplyState } from './public-andeel-reply.service';
 
-/** One post of the discussion, with its thread root and its one Public QANDEEL response (if any). */
+/** One post of the discussion, with its thread root and its one Public ANDEEL response (if any). */
 export interface PublicDiscussionPostView {
   readonly id: string;
   readonly threadRootId: string;
@@ -17,7 +17,7 @@ export interface PublicDiscussionPostView {
   readonly text: string;
   readonly postedAt: string;
   readonly own: boolean;
-  readonly qandeel:
+  readonly andeel:
     | { readonly state: 'NONE' | 'PENDING' | 'UNAVAILABLE' }
     | { readonly state: 'RESPONDED'; readonly text: string; readonly respondedAt: string };
 }
@@ -32,14 +32,14 @@ export type PublicDiscussionView =
     readonly nextAfter: number | null;
   };
 export type PublicDiscussionPostResult =
-  | { readonly outcome: 'COMMITTED'; readonly postId: string; readonly threadRootId: string; readonly qandeel: 'NONE' | PublicQandeelReplyState }
+  | { readonly outcome: 'COMMITTED'; readonly postId: string; readonly threadRootId: string; readonly andeel: 'NONE' | PublicAndeelReplyState }
   | { readonly outcome: 'NOT_ENTITLED' | 'UNAVAILABLE' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 /** The database's bounds: a page holds at most 100 posts; a post holds 1–4000 characters. */
 export const PUBLIC_DISCUSSION_PAGE_MAX = 100;
 export const PUBLIC_DISCUSSION_TEXT_MAX = 4000;
-const QANDEEL_STATES: readonly string[] = ['NONE', 'PENDING', 'UNAVAILABLE', 'RESPONDED'];
+const ANDEEL_STATES: readonly string[] = ['NONE', 'PENDING', 'UNAVAILABLE', 'RESPONDED'];
 
 const invalid = (): never => { throw new BadRequestException({ outcome: 'INVALID_REQUEST' }); };
 const unavailable = (): never => { throw new ServiceUnavailableException('Public discussion is unavailable.'); };
@@ -52,11 +52,11 @@ const isInstant = (value: unknown): value is string => typeof value === 'string'
  * CP4: through 0182's v2, which adds each reply's exact target and the OP flag):
  *
  *   - the discussion read: the served version's posts, paged, each with its Public Identity display and its one Public
- *     QANDEEL response state; whether the reader may contribute now;
+ *     ANDEEL response state; whether the reader may contribute now;
  *   - a post or a reply: only the reader's own words, the Experience and (optionally) the post it answers. The author,
  *     identity, version, thread root, ordinal and instant are the database's. A reply to a reply joins its thread root
  *     (one visible depth). Contribution fails closed on the entitlement seam (CW2-04 D22; Stage 9);
- *   - @qandeel: when the committed words hold the standalone token, the ONE Public QANDEEL response is asked for, under
+ *   - @qandeel: when the committed words hold the standalone token, the ONE Public ANDEEL response is asked for, under
  *     the durable lease; the human post stands whatever the generation does;
  *   - the Public Activity source producer is told the committed fact's identity, and nothing else.
  *
@@ -67,7 +67,7 @@ const isInstant = (value: unknown): value is string => typeof value === 'string'
 export class PublicDiscussionService {
   constructor(
     private readonly repository: PublicDiscussionRepository,
-    private readonly replies: PublicQandeelReplyService,
+    private readonly replies: PublicAndeelReplyService,
     private readonly activity: PublicActivityProducer,
   ) {}
 
@@ -121,17 +121,17 @@ export class PublicDiscussionService {
       if (!['POSTED', 'REPLIED', 'ALREADY_COMMITTED'].includes(row.outcome) || !isUuid(row.post_id) || !isUuid(row.thread_root_id)
         || typeof row.qandeel_invoked !== 'boolean') return unavailable();
       await this.activity.discussionPost(row.post_id).catch(() => undefined);
-      const qandeel = row.qandeel_invoked ? await this.replies.respond(row.post_id, userId) : 'NONE' as const;
-      return { outcome: 'COMMITTED' as const, postId: row.post_id, threadRootId: row.thread_root_id, qandeel };
+      const andeel = row.qandeel_invoked ? await this.replies.respond(row.post_id, userId) : 'NONE' as const;
+      return { outcome: 'COMMITTED' as const, postId: row.post_id, threadRootId: row.thread_root_id, andeel };
     });
   }
 
   /** Ask again for the ONE response of the reader's own invoking post (after an unavailable attempt). Exactly {}. */
-  async retryQandeel(userId: string, experienceId: string, postId: string, body: unknown): Promise<{ readonly qandeel: PublicQandeelReplyState }> {
+  async retryAndeel(userId: string, experienceId: string, postId: string, body: unknown): Promise<{ readonly andeel: PublicAndeelReplyState }> {
     const value = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null;
     if (!value || Object.keys(value).length !== 0) return invalid();
-    if (!isUuid(experienceId) || !isUuid(postId)) return { qandeel: 'UNAVAILABLE' };
-    return { qandeel: await this.replies.respond(postId, userId) };
+    if (!isUuid(experienceId) || !isUuid(postId)) return { andeel: 'UNAVAILABLE' };
+    return { andeel: await this.replies.respond(postId, userId) };
   }
 }
 
@@ -140,17 +140,17 @@ function postOf(row: PublicDiscussionReadRow): PublicDiscussionPostView {
     || (row.author_label_mode !== 'PSEUDONYM' && row.author_label_mode !== 'REAL_NAME')
     || (row.author_display_label !== null && typeof row.author_display_label !== 'string')
     || typeof row.post_body !== 'string' || !isInstant(row.posted_at) || typeof row.is_own !== 'boolean'
-    || !QANDEEL_STATES.includes(row.qandeel_state) || typeof row.is_op !== 'boolean'
+    || !ANDEEL_STATES.includes(row.qandeel_state) || typeof row.is_op !== 'boolean'
     || (row.reply_to_post_id !== null && !isUuid(row.reply_to_post_id))) return unavailable();
-  let qandeel: PublicDiscussionPostView['qandeel'];
+  let andeel: PublicDiscussionPostView['andeel'];
   if (row.qandeel_state === 'RESPONDED') {
     if (typeof row.qandeel_response_body !== 'string' || !isInstant(row.qandeel_responded_at)) return unavailable();
-    qandeel = { state: 'RESPONDED', text: row.qandeel_response_body, respondedAt: row.qandeel_responded_at as string };
+    andeel = { state: 'RESPONDED', text: row.qandeel_response_body, respondedAt: row.qandeel_responded_at as string };
   } else {
-    qandeel = { state: row.qandeel_state as 'NONE' | 'PENDING' | 'UNAVAILABLE' };
+    andeel = { state: row.qandeel_state as 'NONE' | 'PENDING' | 'UNAVAILABLE' };
   }
   return {
     id: row.post_id, threadRootId: row.thread_root_id, replyToPostId: row.reply_to_post_id, ordinal: row.post_ordinal, isOp: row.is_op,
-    author: { mode: row.author_label_mode, label: row.author_display_label }, text: row.post_body, postedAt: row.posted_at, own: row.is_own, qandeel,
+    author: { mode: row.author_label_mode, label: row.author_display_label }, text: row.post_body, postedAt: row.posted_at, own: row.is_own, andeel,
   };
 }

@@ -12,7 +12,7 @@
 // interpretation - "a focus may only be grounded by a reference the model itself marked RESOLVED" (the café introduced
 // as «بفكر أفتح…» / «المكان ده» never became a topic), and "continuity of a focus needs a resolved link, or the current
 // focus with no unresolved mention at all" (THR-11 as made mechanical). The model's judgement of what the conversation
-// attends to is accepted; QANDEEL repairs the structure around it and records what it repaired, as content-free codes.
+// attends to is accepted; ANDEEL repairs the structure around it and records what it repaired, as content-free codes.
 //
 //   element that is structurally unusable   -> dropped or repaired, with a repair code
 //   START_NEW_FOCUS grounded by an excerpt  -> the excerpt becomes the unit's RESOLVED new reference (FOCUS_GROUNDING_PROMOTED)

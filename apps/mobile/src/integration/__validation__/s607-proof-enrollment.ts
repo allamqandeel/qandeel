@@ -5,11 +5,11 @@
  * Until a scenario is seeded nothing answers here, so the proof world behaves exactly as before (the enrollment read
  * fails and the S6-01 sentence stays). The seeds:
  *
- *   qandeel://s401-proof/introductions/enroll-closed    production: no gate, no consent text (nothing is offered)
- *   qandeel://s401-proof/introductions/enroll-open      a FIXTURE gate with the APPROVED version-1 texts: the ENROLL step
- *   qandeel://s401-proof/introductions/enroll-outdated  as enroll-open, but the first act meets a newer participation
+ *   andeel://s401-proof/introductions/enroll-closed    production: no gate, no consent text (nothing is offered)
+ *   andeel://s401-proof/introductions/enroll-open      a FIXTURE gate with the APPROVED version-1 texts: the ENROLL step
+ *   andeel://s401-proof/introductions/enroll-outdated  as enroll-open, but the first act meets a newer participation
  *                                                       version (the same approved words under a new version id)
- *   qandeel://s401-proof/introductions/enroll-enrolled  enrolled, the gate closed again: only the consent controls
+ *   andeel://s401-proof/introductions/enroll-enrolled  enrolled, the gate closed again: only the consent controls
  *
  * The consent texts below are copies of `database/matching-consent-texts-v1.mjs` (the one source, approved 2026-10-18),
  * so the photographs show exactly what a reader would be shown; the static contract checks they are identical. It answers

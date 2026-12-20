@@ -1,5 +1,5 @@
 /**
- * S6-04 — VALIDATION guard for the device proof stand-in `qandeel://s401-proof/introductions/seed-proposals`: until it
+ * S6-04 — VALIDATION guard for the device proof stand-in `andeel://s401-proof/introductions/seed-proposals`: until it
  * is seeded it answers nothing (every earlier proof leg is unchanged); every proposal it serves passes the strict client
  * decoder (no person, name, conclusion or date); a decision is accepted only on the exact view, only when offered, and
  * a command id answers the same way when sent again.

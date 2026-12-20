@@ -7,12 +7,12 @@
 # exactly the ownership boundary this validation exists to observe.
 #
 # The locator is not a credential and is shown in the report on purpose.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 # Typing is retried until the WHOLE value has arrived — the harness prints character counts, never a

@@ -3,7 +3,7 @@
  *
  * Every string carries its source, as the other surfaces' copy modules do:
  *
- *   - CANON: frozen Product names — «قنديل» / QANDEEL (I-08A4 §8–§9, the Personal destination) and «العالم المشترك» /
+ *   - CANON: frozen Product names — «قنديل» / ANDEEL (I-08A4 §8–§9, the Personal destination) and «العالم المشترك» /
  *     Shared World (G1.2 §3, singular regardless of count);
  *   - APPROVED: the S4-01 Task Contract's Product Owner-approved meanings — the invitation (§1.3) with the inviter's
  *     real Name, and the first-entry welcome (§1.6);
@@ -62,10 +62,10 @@ export interface SharedCopy {
 }
 
 const AR: SharedCopy = {
-  personalWorld: 'قنديل', // CANON — I-08A4 §8
+  personalWorld: 'أنديل', // CANON — I-08A4 §8
   sharedWorld: 'العالم المشترك', // CANON — G1.2 §3
-  switcherLabel: 'التنقل بين قنديل والعالم المشترك', // APPROVED — S4-01 Product Copy Gate (Product Owner amendment) — accessible name only
-  invitation: 'دعوة من {0} لإنشاء عالم مشترك بينكما ومع قنديل.', // APPROVED — S4-01 §1.3; Arabic amended by LANG-01 CA-12 (SW-01)
+  switcherLabel: 'التنقل بين أنديل والعالم المشترك', // APPROVED — S4-01 Product Copy Gate (Product Owner amendment) — accessible name only
+  invitation: 'دعوة من {0} لإنشاء عالم مشترك بينكما ومع أنديل.', // APPROVED — S4-01 §1.3; Arabic amended by LANG-01 CA-12 (SW-01)
   someone: 'شخص ما', // APPROVED — S4-01 Product Copy Gate
   welcome: 'أهلًا بكما. هذا عالمكما المشترك معي.', // APPROVED — S4-01 §1.6
   back: 'رجوع', // APPROVED — S4-01 Product Copy Gate
@@ -101,10 +101,10 @@ const AR: SharedCopy = {
 };
 
 const EN: SharedCopy = {
-  personalWorld: 'QANDEEL', // CANON — I-08A4 §9
+  personalWorld: 'ANDEEL', // CANON — I-08A4 §9
   sharedWorld: 'Shared World', // CANON — G1.2 §3
-  switcherLabel: 'Switch between QANDEEL and Shared World', // APPROVED — S4-01 Product Copy Gate (Product Owner amendment) — accessible name only
-  invitation: '{0} invites you to create a Shared World together with QANDEEL.', // APPROVED — S4-01 §1.3
+  switcherLabel: 'Switch between ANDEEL and Shared World', // APPROVED — S4-01 Product Copy Gate (Product Owner amendment) — accessible name only
+  invitation: '{0} invites you to create a Shared World together with ANDEEL.', // APPROVED — S4-01 §1.3
   someone: 'Someone', // APPROVED — S4-01 Product Copy Gate
   welcome: 'Welcome. This is your Shared World with me.', // APPROVED — S4-01 §1.6
   back: 'Back', // APPROVED — S4-01 Product Copy Gate

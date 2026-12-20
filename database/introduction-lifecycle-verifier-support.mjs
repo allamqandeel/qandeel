@@ -226,7 +226,7 @@ export const MATERIAL_SQL = Object.freeze({
   QANDEEL: `SELECT outcome, committed_material_id, committed_history_item_id, committed_material_kind,
               audience_size, authority_size, material_dependency_edges, reasoning_dependency_edges,
               material_established_at
-              FROM public.commit_shared_world_qandeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+              FROM public.commit_shared_world_andeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
   RESOLVE: `SELECT world_id, material_id, history_item_id, material_kind, established_at,
               author_user_id, text_body, audio_object_ref, transcript_text
               FROM public.resolve_shared_world_material_v1($1,$2)`,
@@ -479,7 +479,7 @@ export function createIntroductionRuntime(databaseUrl) {
    * The exact frozen I-03D audience-state fingerprint of a World's CURRENT
    * audience, reproduced from its own definition. It is per (user, EPISODE) and
    * carries the exact World, so evidence generated for a different audience or a
-   * different World can never satisfy the QANDEEL core.
+   * different World can never satisfy the ANDEEL core.
    */
   async function audienceSnapshotRef(world) {
     const members = await rows(
@@ -524,11 +524,11 @@ export function createIntroductionRuntime(databaseUrl) {
   }
 
   /**
-   * One real QANDEEL commit. QANDEEL is a SYSTEM actor, so this runs with no
+   * One real ANDEEL commit. ANDEEL is a SYSTEM actor, so this runs with no
    * session subject at all, and the evidence bundle is the real frozen one for
    * this World's current audience unless a scenario deliberately supplies another.
    */
-  async function commitQandeel(world, body, options = {}) {
+  async function commitAndeel(world, body, options = {}) {
     const {
       kind = 'QANDEEL_ANALYSIS', sources = [], reasoning = [], evidence = null,
       command = randomUUID(), material = randomUUID(), item = randomUUID(),
@@ -630,7 +630,7 @@ export function createIntroductionRuntime(databaseUrl) {
       // material row below cannot go until all of them have.
       await q(`DELETE FROM public.shared_world_text_material_bodies WHERE material_id IN ${materials}`, [humans]);
       await q(`DELETE FROM public.shared_world_voice_note_material_bodies WHERE material_id IN ${materials}`, [humans]);
-      await q(`DELETE FROM public.shared_world_qandeel_material_evidence WHERE material_id IN ${materials}`, [humans]);
+      await q(`DELETE FROM public.shared_world_andeel_material_evidence WHERE material_id IN ${materials}`, [humans]);
       await q(`DELETE FROM public.shared_world_material_commit_commands WHERE material_id IN ${materials}`, [humans]);
       await q(`DELETE FROM ${D.MATERIALS} WHERE world_id IN ${worlds}`, [humans]);
       const worldItems = `(SELECT i.id FROM ${D.ITEMS} i WHERE i.world_id IN ${worlds})`;
@@ -665,7 +665,7 @@ export function createIntroductionRuntime(databaseUrl) {
     terminalEffects, disclosureEffects, terminalInstantCoherence,
     clearSeam, clearAllSeams, seamClearance,
     bringToIntroduction, bringToSuccessProposed, bringToSuccessApproved, discloseAs,
-    commitText, commitVoice, commitQandeel, resolveMaterial, visibleItems, audienceSnapshotRef,
+    commitText, commitVoice, commitAndeel, resolveMaterial, visibleItems, audienceSnapshotRef,
     currentActOf, turnOffDuringIntroduction,
     removeCommittedIntroductionState, cleanupIntroductionRace,
   };

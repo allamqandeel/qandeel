@@ -1,7 +1,7 @@
 // S8B-07 CP1-B step 3 — the Replay Media Service (INFRA-07 P-1, contract §6, §14.3, §15, §18.3, §19, §0.3 F-1). A static
 // pin of what step 3 shipped, so a later change cannot quietly undo it:
 //
-//   placement  the service starts only under QANDEEL_COMPUTE_ROLE=REPLAY_MEDIA with QANDEEL_REPLAY_PLACEMENT=REPLAY_POOL,
+//   placement  the service starts only under ANDEEL_COMPUTE_ROLE=REPLAY_MEDIA with ANDEEL_REPLAY_PLACEMENT=REPLAY_POOL,
 //              as the Replay role, with the bearer check configured; the API declares none of its routes (V-28, V-33)
 //   wire       the five routes behind the shipped SupabaseAuthGuard; no-store on every answer, a refusal too; the bounded
 //              refusal words; no Content-Disposition (V-16)

@@ -447,7 +447,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     });
 
     it('M-02 «افتكر إن أحمد عنده امتحان الخميس.» creates ONE canonical Memory, and a replay under the same key creates nothing', async () => {
-      // MEM-AR-01C (PD-1): a name as the subject does not say whom the fact is about, so QANDEEL asks first - the locked
+      // MEM-AR-01C (PD-1): a name as the subject does not say whom the fact is about, so ANDEEL asks first - the locked
       // question - and keeps nothing until the answer.
       const asked = await say('افتكر إن أحمد عنده امتحان الخميس.');
       expect(asked.reply).toBe('أهذه المعلومة عنك أنت، أم عن شخص آخر؟');
@@ -533,7 +533,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(memoryOf(tea.id).status).toBe('DISABLED');
     });
 
-    it('M-05 «متنساش المعلومة، بس متعتمدش عليها معايا.» points at the previous words, so QANDEEL confirms before changing anything', async () => {
+    it('M-05 «متنساش المعلومة، بس متعتمدش عليها معايا.» points at the previous words, so ANDEEL confirms before changing anything', async () => {
       const tea = store.remember(A, 'أنا بحب الشاي بالنعناع.', 'STABLE_PREFERENCE');
       store.exchange(A, sessionA, 'أنا بحب الشاي بالنعناع', 'جميل.');
 
@@ -569,7 +569,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const bank = store.remember(A, 'أنا بشتغل في البنك.');
       const october = store.remember(A, 'أنا ساكن في أكتوبر.');
       store.coverage.set(compound.id, [bank.id, october.id]);
-      // The compound and the atomic fact both match, so QANDEEL asks (unchanged) ...
+      // The compound and the atomic fact both match, so ANDEEL asks (unchanged) ...
       expect((await say('انسى إني بشتغل في البنك')).reply)
         .toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «أنا بشتغل في البنك.»\n2. «أنا بشتغل في البنك وساكن في أكتوبر.»\nرقمها يكفي.');
       // ... and the person picks the compound: the command forgets the covering fact the request named, never the compound
@@ -702,7 +702,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.memories.filter((m) => m.supersedes_memory_id === habit.id)).toEqual([expect.objectContaining({ content: 'أنا بطلت أشرب قهوة.', type: 'PERSONAL_FACT', version: 2 })]);
     });
 
-    it('two remembered residences: QANDEEL asks, changes nothing, then corrects only the chosen one', async () => {
+    it('two remembered residences: ANDEEL asks, changes nothing, then corrects only the chosen one', async () => {
       const october = store.remember(A, 'أنا ساكن في أكتوبر.');
       const maadi = store.remember(A, 'أنا عايش في المعادي.');
       const before = JSON.stringify(store.memories);
@@ -848,7 +848,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     });
 
     // RC-C2: the same words about the user and about someone else are two facts. A command about one never changes the
-    // other because the words match, and QANDEEL never picks one of them by read order: it asks.
+    // other because the words match, and ANDEEL never picks one of them by read order: it asks.
     it('RC-C2: FORGET asks between the user\'s fact and someone else\'s with the same words, and forgets only the chosen one', async () => {
       const mine = store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
       const theirs = store.remember(A, 'عيد الميلاد يوم ٥ مارس.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
@@ -1147,7 +1147,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.attributions.size).toBe(0);
     });
 
-    it('L-12: the old fact is ambiguous and the new value is remembered only about someone else - QANDEEL asks which one, never "already"', async () => {
+    it('L-12: the old fact is ambiguous and the new value is remembered only about someone else - ANDEEL asks which one, never "already"', async () => {
       const fact = store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT');
       const preference = store.remember(A, 'أنا ساكن في أكتوبر.', 'STABLE_PREFERENCE');
       const theirs = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
@@ -1313,7 +1313,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       store.loseMemoryControlAnswer = true;
       await expect(say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', sessionA, A, 'k-correct')).rejects.toBeInstanceOf(ServiceUnavailableException);
       await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', sessionA, A, 'k-correct');
-      // The reader re-sends it as a NEW message: QANDEEL already has it that way.
+      // The reader re-sends it as a NEW message: ANDEEL already has it that way.
       expect((await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.')).reply).toBe('أتذكّرها بهذا الشكل بالفعل: «أنا ساكن في طنطا.»');
       expect(store.memories.filter((m) => m.supersedes_memory_id === october.id)).toHaveLength(1);
       expect(store.memories).toHaveLength(2);

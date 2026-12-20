@@ -9,7 +9,7 @@
  *     OS permission at the moment of intent, then the capture. Nothing is sent before the reader's Send.
  *   - Leaving the screen stops a capture and keeps it as a draft (C-17); retire does the same and stops everything.
  *   - S8B-04 (CP2): a capture begun after consent opens its live note beside it (D-S1); Send names it with the upload,
- *     anything else discards it. QANDEEL's spoken reply to a note sent here plays by itself (`replies`); a new recording,
+ *     anything else discards it. ANDEEL's spoken reply to a note sent here plays by itself (`replies`); a new recording,
  *     leaving the screen or the app leaving the foreground quiets it, and nothing new is synthesized for it then.
  */
 import type { ConversationExchangeView, ForegroundSignal } from '../runtime-entry';
@@ -62,7 +62,7 @@ export interface VoiceNoteSessionOptions {
   readonly capture: VoiceNoteCapture;
   readonly notes: VoiceNotesController;
   readonly playback: VoiceNotePlayback;
-  /** S8B-04 (CP2): QANDEEL's spoken replies to notes sent here (absent: text only, as before). */
+  /** S8B-04 (CP2): ANDEEL's spoken replies to notes sent here (absent: text only, as before). */
   readonly replies?: VoiceReplies;
   /** S8B-04 (CP2, D-S1): the live note beside each capture (absent: none). */
   readonly liveNote?: VoiceSessionLiveNote;

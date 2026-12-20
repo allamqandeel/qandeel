@@ -55,7 +55,11 @@ function proposedTexts() {
     const start = mobile.indexOf(`  ${service}: Object.freeze({`);
     assert.ok(start > 0, `the phone's ${service} block`);
     const block = mobile.slice(start, mobile.indexOf('    ]),', start));
-    const version = block.match(/version: '([A-Z_0-9]+)'/u)[1];
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared
+    // re-anchor): the phone carries V2 - V1 with the product name alone changed. 0265's mechanics are version-agnostic, so
+    // this file installs the phone's words under 0265's own first version, V1 (shipped keeps the phone's own version).
+    const shipped = block.match(/version: '([A-Z_0-9]+)'/u)[1];
+    const version = shipped.replace(/_V2$/u, '_V1');
     const parsed = [];
     for (const match of block.matchAll(/\{ id: '(A-\d\d)', (?:\.\.\.DELETION|ar: ('(?:[^'\\]|\\.)*'), en: ('(?:[^'\\]|\\.)*'))/gu)) {
       parsed.push(match[2] === undefined ? { id: match[1], ar: unquote(deletion[1]), en: unquote(deletion[2]) } : { id: match[1], ar: unquote(match[2]), en: unquote(match[3]) });
@@ -63,7 +67,7 @@ function proposedTexts() {
     // The long rows are written on their own lines: id, then ar, then en.
     for (const match of block.matchAll(/id: '(A-\d\d)',\n\s+ar: ('(?:[^'\\]|\\.)*'),\n\s+en: ('(?:[^'\\]|\\.)*'),/gu)) parsed.push({ id: match[1], ar: unquote(match[2]), en: unquote(match[3]) });
     parsed.sort((x, y) => x.id.localeCompare(y.id));
-    texts[service] = { version, rows: parsed, ar: parsed.map((r) => r.ar).join('\n\n'), en: parsed.map((r) => r.en).join('\n\n') };
+    texts[service] = { version, shipped, rows: parsed, ar: parsed.map((r) => r.ar).join('\n\n'), en: parsed.map((r) => r.en).join('\n\n') };
   }
   return texts;
 }
@@ -179,7 +183,7 @@ async function catalogue(report) {
     for (const service of SERVICES) {
       const text = TEXTS[service];
       assert.equal(text.version, `PROVIDER_DISCLOSURE_${service}_V1`);
-      assert.ok(api.includes(`version: '${text.version}', providers: Object.freeze(['DEEPSEEK', 'OPENAI'] as const)`), `${service}: the API names both providers`);
+      assert.ok(api.includes(`version: '${text.shipped}', providers: Object.freeze(['DEEPSEEK', 'OPENAI'] as const)`), `${service}: the API names both providers`);
       for (const row of text.rows) for (const line of [row.ar, row.en]) assert.ok(api.includes(`'${line.replace(/'/gu, '\\\'')}'`), `${row.id}: the API carries "${line.slice(0, 30)}"`);
       for (const language of ['ar', 'en']) for (const name of ['OpenAI', 'DeepSeek']) assert.ok(text[language].includes(name), `${service} ${language} names ${name}`);
     }
@@ -241,7 +245,7 @@ async function scenarios(report) {
 
   await report.section('S2 a provider the agreed text does not name is refused (a text naming only OpenAI: DeepSeek refused)', async () => {
     await rolled(async () => {
-      const text = { ar: 'قنديل في العالم العام - نص اصطناعي يذكر OpenAI', en: 'QANDEEL in Public World - synthetic text naming OpenAI' };
+      const text = { ar: 'قنديل في العالم العام - نص اصطناعي يذكر OpenAI', en: 'ANDEEL in Public World - synthetic text naming OpenAI' };
       await approve('PUBLIC_WORLD', 'PROVIDER_DISCLOSURE_PUBLIC_WORLD_V2', text.ar, text.en, ['OPENAI']);
       await install('PUBLIC_WORLD', 'PROVIDER_DISCLOSURE_PUBLIC_WORLD_V2', text.ar, text.en, ['OPENAI']);
       const u = await person();
@@ -396,6 +400,8 @@ runVerifier('0265', async (setStage) => {
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
   });
   if (await WITH_0269()) Object.assign(BASE, { approved_texts: 3, texts: 3, decisions: 0 });
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, declared): 0280 approves and installs the three V2 texts (V1 history).
+  if ((await one("SELECT count(*)::int n FROM disclosure_private.approved_texts WHERE version LIKE '%\\_V2'")).n === 3) Object.assign(BASE, { approved_texts: 6, texts: 6 });
   setStage('catalogue'); await catalogue(report);
   setStage('installation'); await installation(report);
   setStage('scenarios'); await scenarios(report);

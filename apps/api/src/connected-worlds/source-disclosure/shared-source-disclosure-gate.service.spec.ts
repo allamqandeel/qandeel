@@ -922,7 +922,7 @@ describe('SharedSourceDisclosureGateService', () => {
       const gate = executable('shared-source-disclosure-gate.service.ts');
       expect(gate).toContain("import { digestReasoningContent, fingerprintSharedEffectiveContext } from '../effective-context/shared-effective-context.service';");
       expect(gate).toContain("import { digestProviderOutput } from '../delivery-authority/shared-delivery-authority-revalidator.service';");
-      expect(gate).not.toMatch(/QANDEEL_CWV2_SHARED_EFFECTIVE_CONTEXT|QANDEEL_CWV2_SHARED_DELIVERY_AUTHORITY/u);
+      expect(gate).not.toMatch(/ANDEEL_CWV2_SHARED_EFFECTIVE_CONTEXT|ANDEEL_CWV2_SHARED_DELIVERY_AUTHORITY/u);
       expect(gate).toContain("if (recomputed !== artifact.effectiveContextRef) return unresolved('MALFORMED_GENERATION_ARTIFACT');");
       expect(gate).toContain("if (digestReasoningContent(item.reasoningContent) !== item.contentDigest) return 'MALFORMED';");
       // No new action, purpose, grant type, TTL or permission engine.

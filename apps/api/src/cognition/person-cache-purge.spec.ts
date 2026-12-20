@@ -1,5 +1,5 @@
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
-import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
 import { CALL_CAPABILITY_READ, CallCapabilityRead } from '../conversation/live-call-capability-read';
 import { runReadingEmbeddingIndexCycle, type ReadingEmbeddingIndexRpc } from '../hypothesis/reading-embedding-index.worker';
 import { readingQueryEmbedding } from '../hypothesis/reading-query-embedding';

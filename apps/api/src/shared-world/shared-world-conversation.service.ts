@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { SharedConversationMaterial } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
-import { SharedQandeelReplyService } from '../connected-worlds/material-commit/shared-qandeel-reply.service';
+import type { SharedConversationMaterial } from '../connected-worlds/material-commit/shared-andeel-reply.types';
+import { SharedAndeelReplyService } from '../connected-worlds/material-commit/shared-andeel-reply.service';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SharedSemanticPlaceService } from '../connected-worlds/material-commit/shared-semantic-place.service';
 import { SHARED_MATERIAL_PAGE, SharedWorldConversationRepository, type SharedMaterialCursor, type SharedMaterialRow } from './shared-world-conversation.repository';
@@ -14,9 +14,9 @@ export const SHARED_MESSAGE_MAX_LENGTH = 20000;
 
 export interface SharedMaterialView {
   readonly materialId: string;
-  /** SELF — the reader's own words; HUMAN — another person's; QANDEEL — QANDEEL's. Server truth, never a client inference. */
+  /** SELF — the reader's own words; HUMAN — another person's; ANDEEL — ANDEEL's. Server truth, never a client inference. */
   readonly producer: 'SELF' | 'HUMAN' | 'QANDEEL';
-  /** The other person's legitimate Name (HUMAN only); null for SELF, QANDEEL or an unset Name. */
+  /** The other person's legitimate Name (HUMAN only); null for SELF, ANDEEL or an unset Name. */
   readonly authorName: string | null;
   readonly text: string;
   readonly establishedAt: string;
@@ -35,10 +35,10 @@ export type SharedMaterialsView =
   | { readonly outcome: 'UNAVAILABLE' };
 export type SharedSendView =
   /**
-   * `qandeel`: COMMITTED — the one reply is committed; PENDING — another request is generating it right now (a retry
+   * `andeel`: COMMITTED — the one reply is committed; PENDING — another request is generating it right now (a retry
    * of a lost answer), so it appears on the next read; UNAVAILABLE — no reply was committed for this message.
    */
-  | { readonly outcome: 'COMMITTED'; readonly materialId: string; readonly qandeel: 'COMMITTED' | 'PENDING' | 'UNAVAILABLE' }
+  | { readonly outcome: 'COMMITTED'; readonly materialId: string; readonly andeel: 'COMMITTED' | 'PENDING' | 'UNAVAILABLE' }
   | { readonly outcome: 'UNAVAILABLE' };
 export type SharedDeleteView = { readonly outcome: 'DELETED' | 'UNAVAILABLE' };
 
@@ -59,7 +59,7 @@ function commandOf(body: unknown, allowed: readonly string[]): Record<string, un
 
 /**
  * SHARED-VIS-01: a semantic place (QANDEEL_ANALYSIS, migration 0148) is drawn in the World's Living Analysis geography, never
- * as a message. The conversation is exactly what it was in S4-02: the humans' words and QANDEEL's replies.
+ * as a message. The conversation is exactly what it was in S4-02: the humans' words and ANDEEL's replies.
  */
 const isConversation = (row: SharedMaterialRow): boolean => row.material_kind !== 'QANDEEL_ANALYSIS';
 
@@ -80,7 +80,7 @@ function viewOf(row: SharedMaterialRow): SharedMaterialView | null {
 /**
  * S4-02 — the Shared conversation Product boundary over migration 0139 and the Connected Worlds reply composition.
  * Identity is the verified token only. Nothing of a World is returned before the S4-01 entry verdict is ALLOW; a send
- * commits the human's words first and reports QANDEEL's reply as its own separate, truthful outcome; a delete is the
+ * commits the human's words first and reports ANDEEL's reply as its own separate, truthful outcome; a delete is the
  * owner's privacy act. Nothing is logged.
  */
 @Injectable()
@@ -88,7 +88,7 @@ export class SharedWorldConversationService {
   constructor(
     private readonly shared: SharedWorldRepository,
     private readonly conversation: SharedWorldConversationRepository,
-    private readonly replies: SharedQandeelReplyService,
+    private readonly replies: SharedAndeelReplyService,
     private readonly places: SharedSemanticPlaceService,
   ) {}
 
@@ -147,12 +147,12 @@ export class SharedWorldConversationService {
       if (sent?.outcome === 'UNAVAILABLE') return { outcome: 'UNAVAILABLE' };
       if (sent?.outcome !== 'COMMITTED' || typeof sent.material_id !== 'string' || !UUID.test(sent.material_id)) return unavailable();
       // A retry of a command whose reply already committed: the one reply is the answer; nothing is generated again.
-      if (typeof sent.qandeel_reply_material_id === 'string') return { outcome: 'COMMITTED', materialId: sent.material_id, qandeel: 'COMMITTED' };
-      // The human's words are committed. QANDEEL's reply is a separate outcome and never undoes them.
+      if (typeof sent.qandeel_reply_material_id === 'string') return { outcome: 'COMMITTED', materialId: sent.material_id, andeel: 'COMMITTED' };
+      // The human's words are committed. ANDEEL's reply is a separate outcome and never undoes them.
       const view = await this.requesterView(token, worldId);
-      const answer = view === null ? { qandeel: 'UNAVAILABLE' as const, recalledPlaceIds: [] } : await this.reply(userId, worldId, commandId, sent.material_id, view);
-      const qandeel = answer.qandeel;
-      // SHARED-VIS-01: QANDEEL then reads the World's semantic places, after the answer is decided and without delaying it.
+      const answer = view === null ? { andeel: 'UNAVAILABLE' as const, recalledPlaceIds: [] } : await this.reply(userId, worldId, commandId, sent.material_id, view);
+      const andeel = answer.andeel;
+      // SHARED-VIS-01: ANDEEL then reads the World's semantic places, after the answer is decided and without delaying it.
       // It never changes this answer, and it does nothing at all where the placer has no provider (S8A-04 CP2 §7). S8A-04 CP1:
       // the pass verifies the sender against the resolver itself; the read's Names only label authors it identified.
       // S8A-04 CP2 §3.2.6: the positions the reply was given reach the reading as existing; the pass re-checks every one.
@@ -161,7 +161,7 @@ export class SharedWorldConversationService {
         authorNames: (view ?? []).map((material) => ({ materialId: material.materialId, authorName: material.authorName })),
         recalledPlaceIds: answer.recalledPlaceIds,
       }).catch(() => undefined);
-      return { outcome: 'COMMITTED', materialId: sent.material_id, qandeel };
+      return { outcome: 'COMMITTED', materialId: sent.material_id, andeel };
     });
   }
 
@@ -195,13 +195,13 @@ export class SharedWorldConversationService {
 
   private async reply(
     userId: string, worldId: string, commandId: string, materialId: string, requesterView: SharedConversationMaterial[],
-  ): Promise<{ readonly qandeel: 'COMMITTED' | 'PENDING' | 'UNAVAILABLE'; readonly recalledPlaceIds: ReadonlyArray<string> }> {
+  ): Promise<{ readonly andeel: 'COMMITTED' | 'PENDING' | 'UNAVAILABLE'; readonly recalledPlaceIds: ReadonlyArray<string> }> {
     try {
       const outcome = await this.replies.reply({ worldId, humanCommandId: commandId, humanMaterialId: materialId, requesterUserId: userId, requesterView });
-      if (outcome.state === 'COMMITTED') return { qandeel: 'COMMITTED', recalledPlaceIds: outcome.recalledPlaceIds ?? [] };
-      return { qandeel: outcome.reason === 'WORK_IN_PROGRESS' ? 'PENDING' : 'UNAVAILABLE', recalledPlaceIds: [] };
+      if (outcome.state === 'COMMITTED') return { andeel: 'COMMITTED', recalledPlaceIds: outcome.recalledPlaceIds ?? [] };
+      return { andeel: outcome.reason === 'WORK_IN_PROGRESS' ? 'PENDING' : 'UNAVAILABLE', recalledPlaceIds: [] };
     } catch {
-      return { qandeel: 'UNAVAILABLE', recalledPlaceIds: [] };
+      return { andeel: 'UNAVAILABLE', recalledPlaceIds: [] };
     }
   }
 }

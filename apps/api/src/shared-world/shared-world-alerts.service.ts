@@ -24,7 +24,7 @@ const unavailable = (): never => { throw new ServiceUnavailableException('Shared
  * S4-04 — the per-World Shared mute (I-08N-01 D34; P3 §12.2), next to the global Shared World alerts control that
  * Activity already owns. It lists only the reader's CURRENT Worlds — the same safe S4-01 reads the Shared root uses —
  * and mutes / unmutes ONE World the database authorizes by the entry law. Muting changes notification and attention
- * presentation only: never membership, material, conversation, QANDEEL's understanding or Shared authority. No count,
+ * presentation only: never membership, material, conversation, ANDEEL's understanding or Shared authority. No count,
  * no ended, former or hidden World, and nothing logged.
  */
 @Injectable()

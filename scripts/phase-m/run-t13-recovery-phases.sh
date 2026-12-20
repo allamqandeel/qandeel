@@ -37,7 +37,7 @@ set -uo pipefail
 : "${SESSION_ID:?SESSION_ID is required}"
 : "${FOREIGN_SESSION_ID:?FOREIGN_SESSION_ID is required}"
 : "${MOMENT:?MOMENT is required}"
-APP_ID="com.qandeel.mobile"
+APP_ID="com.andeel.mobile"
 FLOWS="apps/mobile/.maestro"
 # The flows assert the temporal mode as a regular expression, so the parentheses are escaped here.
 PINNED_TM="PINNED\\($MOMENT\\)"

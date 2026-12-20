@@ -23,7 +23,7 @@
  * `isSessionPosition`), so there is exactly one definition of "exact shape" on
  * the client.
  */
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, LiveFocusWireValue, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, LiveFocusWireValue, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@andeel/runtime';
 import { exactShapeIssue, isPlainRecord, isSessionPosition } from '../state';
 
 export const CONVERSATIONAL_UNITS_COMMITTED = 'CONVERSATIONAL_UNITS_COMMITTED';

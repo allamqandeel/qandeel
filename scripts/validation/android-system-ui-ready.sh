@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # S8B-04 CP1 CI repair R2 — System UI readiness on the Android emulator, BEFORE the boot smoke runs.
 #
-# Why (run 41324976926, job 124909137558): the boot smoke's `assertVisible: QANDEEL` failed while the app was installed,
+# Why (run 41324976926, job 124909137558): the boot smoke's `assertVisible: ANDEEL` failed while the app was installed,
 # alive and resumed, and the screen was Android's own "System UI isn't responding" dialog (android:id/alertTitle,
 # aerr_close, aerr_wait), with a guest load average of 42.20 three minutes after boot on 2 emulated cores. That is the
 # emulator's System UI hung, not a Product UI fact, and `sys.boot_completed=1` / a working adb did not exclude it.
@@ -20,7 +20,7 @@
 #   timeout 900 bash scripts/validation/android-system-ui-ready.sh || { status=$?; timeout 120 bash scripts/validation/android-smoke-diagnostics.sh; exit $status; }
 
 SYSUI=com.android.systemui
-WAIT_SECONDS=${QANDEEL_SYSUI_WAIT_SECONDS:-300}
+WAIT_SECONDS=${ANDEEL_SYSUI_WAIT_SECONDS:-300}
 dev() { timeout 15 adb "$@" 2>/dev/null | tr -d '\r'; }
 
 sysui_anrs() { dev logcat -d -b events | grep -E 'am_anr' | grep -c "$SYSUI"; }

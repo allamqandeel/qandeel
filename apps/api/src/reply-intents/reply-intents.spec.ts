@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { capabilityStates, QANDEEL_ACTION_KINDS, QANDEEL_ACTION_SPECS, unknownCapabilityStates, type CapabilityGateReading } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates, ANDEEL_ACTION_KINDS, ANDEEL_ACTION_SPECS, unknownCapabilityStates, type CapabilityGateReading } from '../capabilities/andeel-capability-catalogue';
 import { stripReplyIntentMarkup } from './reply-intent-markup';
 import { actionableIntents, isGroundedIn, normalizeForGrounding, validateActionProposal, validatePreferenceChanges } from './reply-intents';
 
@@ -15,8 +15,8 @@ describe('reply intent validators', () => {
   // RECOVERY-01 Task 9 v1.1 (paid run D4): a bound the marker cannot carry makes every such reply malformed. The longest
   // action each kind allows - every text field at its maximum, in Arabic - must still be ONE closed marker that parses.
   it('the longest action each kind allows still fits one closed marker and parses back to itself', () => {
-    for (const kind of QANDEEL_ACTION_KINDS) {
-      const params = QANDEEL_ACTION_SPECS[kind].params as Record<string, { kind: string; max?: number; values?: readonly string[] }>;
+    for (const kind of ANDEEL_ACTION_KINDS) {
+      const params = ANDEEL_ACTION_SPECS[kind].params as Record<string, { kind: string; max?: number; values?: readonly string[] }>;
       const fields = Object.entries(params).map(([name, spec]) => [name, spec.kind === 'TEXT' ? 'ب'.repeat(spec.max!) : spec.kind === 'COUNT' ? String(spec.max) : spec.values![0]]);
       const marker = `[[act:${kind}${fields.map(([name, value]) => ` | ${name}: ${value}`).join('')}]]`;
       const parsed = stripReplyIntentMarkup(`حاضر.\n${marker}`);
@@ -33,7 +33,7 @@ describe('reply intent validators', () => {
       REPLAY: { part: 'recent', exchanges: '3' }, VIDEO_EXPORT: { part: 'WHOLE' },
       OPEN_CONVERSATION: { topic: 'مشروع التطبيق' }, OPEN_TOPIC: { topic: 'رحلة الصيف' },
     };
-    for (const kind of QANDEEL_ACTION_KINDS) {
+    for (const kind of ANDEEL_ACTION_KINDS) {
       const result = validateActionProposal({ kind, fields: fields[kind] ?? {} }, all);
       expect(result).toEqual(expect.objectContaining({ ok: true }));
     }
@@ -93,7 +93,7 @@ describe('reply intent validators', () => {
   it('navigation is always available; the Public draft follows the Public entry', () => {
     for (const kind of ['OPEN_CONVERSATIONS', 'OPEN_MY_WORLD', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES'] as const) {
       expect(validateActionProposal({ kind, fields: {} }, capabilityStates({ ...open, publicEntry: false }))).toEqual(expect.objectContaining({ ok: true }));
-      expect(QANDEEL_ACTION_SPECS[kind].class).toBe('NAVIGATION');
+      expect(ANDEEL_ACTION_SPECS[kind].class).toBe('NAVIGATION');
     }
     for (const kind of ['OPEN_CONVERSATION', 'OPEN_TOPIC'] as const) {
       expect(validateActionProposal({ kind, fields: { topic: 'المشروع' } }, unknownCapabilityStates())).toEqual(expect.objectContaining({ ok: true }));

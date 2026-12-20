@@ -14,7 +14,7 @@ import { ConversationContextActivationService } from './conversation-context-act
 // create-turn input, is never mutated during session resume, and is never
 // issued on a normal conversation turn: a turn reads the already-explicit
 // state through the existing aggregate, and this controller is the only thing
-// in QANDEEL that can change it.
+// in ANDEEL that can change it.
 //
 // The controller holds no authority and decides nothing. userId and
 // accessToken come ONLY from AuthenticatedRequest.authenticatedUser, which the

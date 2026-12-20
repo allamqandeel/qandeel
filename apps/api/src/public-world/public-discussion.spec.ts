@@ -12,12 +12,12 @@ import type { ModelRouter, ModelRouterRequest } from '../model-router/model-rout
 import { PUBLIC_ACTIVITY_COPY, PUBLIC_ACTIVITY_COPY_GATE } from './public-activity-copy';
 import { PublicActivityProducer } from './public-activity.producer';
 import type { PublicActivityRepository } from './public-activity.repository';
-import type { PublicDiscussionRepository, PublicQandeelContextRow } from './public-discussion.repository';
+import type { PublicDiscussionRepository, PublicAndeelContextRow } from './public-discussion.repository';
 import { PublicDiscussionService } from './public-discussion.service';
 import {
-  PUBLIC_QANDEEL_FRAME, PUBLIC_QANDEEL_RESPONSE_MAX, assemblePublicQandeelRequest, boundPublicQandeelResponse, type PublicQandeelContext,
-} from './public-qandeel-model-input';
-import { PublicQandeelGenerator, PublicQandeelReplyService, publicQandeelContextOf } from './public-qandeel-reply.service';
+  PUBLIC_ANDEEL_FRAME, PUBLIC_ANDEEL_RESPONSE_MAX, assemblePublicAndeelRequest, boundPublicAndeelResponse, type PublicAndeelContext,
+} from './public-andeel-model-input';
+import { PublicAndeelGenerator, PublicAndeelReplyService, publicAndeelContextOf } from './public-andeel-reply.service';
 
 const TOKEN = 'reader-token';
 const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
@@ -39,7 +39,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   posted_at: AT, is_own: false, qandeel_state: 'NONE', qandeel_response_body: null, qandeel_responded_at: null,
   reply_to_post_id: ROOT, is_op: false, ...overrides,
 });
-const CONTEXT_ROWS: PublicQandeelContextRow[] = [
+const CONTEXT_ROWS: PublicAndeelContextRow[] = [
   { context_kind: 'VERSION', context_role: null, context_ordinal: 0, context_ref: VERSION, context_text: null },
   { context_kind: 'MEANING', context_role: null, context_ordinal: 0, context_ref: null, context_text: 'Fear for a family while work feels uncertain' },
   { context_kind: 'THEME', context_role: 'PRIMARY', context_ordinal: 1, context_ref: null, context_text: 'fear' },
@@ -68,22 +68,22 @@ const routerAnswering = (content: string, seen: { request: ModelRouterRequest; u
   },
 });
 const replies = (repo = discussionRepository(), router: ModelRouter = routerAnswering('A public reading.')) =>
-  new PublicQandeelReplyService(repo as unknown as PublicDiscussionRepository, new PublicQandeelGenerator(router, new SafetyResponseGateService()));
+  new PublicAndeelReplyService(repo as unknown as PublicDiscussionRepository, new PublicAndeelGenerator(router, new SafetyResponseGateService()));
 const producer = () => ({ discussionPost: jest.fn(async () => undefined) });
 const discussion = (repo = discussionRepository(), reply = { respond: jest.fn(async () => 'RESPONDED') }, activity = producer()) =>
-  new PublicDiscussionService(repo as unknown as PublicDiscussionRepository, reply as unknown as PublicQandeelReplyService,
+  new PublicDiscussionService(repo as unknown as PublicDiscussionRepository, reply as unknown as PublicAndeelReplyService,
     activity as unknown as PublicActivityProducer);
 
 describe('S5-04 — the dependent Public discussion over the frozen 0096 runtime', () => {
-  it('reads the served version\'s posts — Public Identity display only, its thread root, its one QANDEEL response state', async () => {
+  it('reads the served version\'s posts — Public Identity display only, its thread root, its one ANDEEL response state', async () => {
     const repo = discussionRepository({ posts: jest.fn(async () => [row(), row({ post_id: id(11), post_ordinal: 3, qandeel_state: 'RESPONDED',
       qandeel_response_body: 'A public reading.', qandeel_responded_at: AT, is_own: true })]) });
     const view = await discussion(repo).read(TOKEN, EXPERIENCE, {});
     expect(view).toEqual({
       state: 'SERVED', canContribute: true, nextAfter: null, posts: [
-        { id: POST, threadRootId: ROOT, replyToPostId: ROOT, ordinal: 2, isOp: false, author: { mode: 'PSEUDONYM', label: 'oliveisland38' }, text: 'A reply', postedAt: AT, own: false, qandeel: { state: 'NONE' } },
+        { id: POST, threadRootId: ROOT, replyToPostId: ROOT, ordinal: 2, isOp: false, author: { mode: 'PSEUDONYM', label: 'oliveisland38' }, text: 'A reply', postedAt: AT, own: false, andeel: { state: 'NONE' } },
         { id: id(11), threadRootId: ROOT, replyToPostId: ROOT, ordinal: 3, isOp: false, author: { mode: 'PSEUDONYM', label: 'oliveisland38' }, text: 'A reply', postedAt: AT, own: true,
-          qandeel: { state: 'RESPONDED', text: 'A public reading.', respondedAt: AT } },
+          andeel: { state: 'RESPONDED', text: 'A public reading.', respondedAt: AT } },
       ],
     });
     expect(JSON.stringify(view)).not.toMatch(/user|identity_ref|account|email|login|like|follow|rank|score|popular/iu);
@@ -112,7 +112,7 @@ describe('S5-04 — the dependent Public discussion over the frozen 0096 runtime
     const activity = producer();
     const reply = { respond: jest.fn(async () => 'RESPONDED') };
     await expect(discussion(repo, reply, activity).post(USER, TOKEN, EXPERIENCE, { commandId: COMMAND, text: 'A thought', replyTo: null }))
-      .resolves.toEqual({ outcome: 'COMMITTED', postId: POST, threadRootId: POST, qandeel: 'NONE' });
+      .resolves.toEqual({ outcome: 'COMMITTED', postId: POST, threadRootId: POST, andeel: 'NONE' });
     expect(repo.post).toHaveBeenCalledWith(TOKEN, COMMAND, EXPERIENCE, null, 'A thought');
     expect(activity.discussionPost).toHaveBeenCalledWith(POST);
     expect(reply.respond).not.toHaveBeenCalled();
@@ -137,22 +137,22 @@ describe('S5-04 — the dependent Public discussion over the frozen 0096 runtime
       const reply = { respond: jest.fn(async () => state) };
       const repo = discussionRepository({ post: jest.fn(async () => [{ outcome: 'REPLIED', post_id: POST, thread_root_id: ROOT, post_ordinal: 3, qandeel_invoked: true }]) });
       await expect(discussion(repo, reply).post(USER, TOKEN, EXPERIENCE, { commandId: COMMAND, text: '@qandeel?', replyTo: ROOT }))
-        .resolves.toEqual({ outcome: 'COMMITTED', postId: POST, threadRootId: ROOT, qandeel: state });
+        .resolves.toEqual({ outcome: 'COMMITTED', postId: POST, threadRootId: ROOT, andeel: state });
       expect(reply.respond).toHaveBeenCalledWith(POST, USER);
     }
     const reply = { respond: jest.fn(async () => 'RESPONDED') };
-    await expect(discussion(undefined, reply).retryQandeel(USER, EXPERIENCE, POST, {})).resolves.toEqual({ qandeel: 'RESPONDED' });
-    await expect(discussion(undefined, reply).retryQandeel(USER, EXPERIENCE, POST, { requester: OTHER_USER })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(discussion(undefined, reply).retryAndeel(USER, EXPERIENCE, POST, {})).resolves.toEqual({ andeel: 'RESPONDED' });
+    await expect(discussion(undefined, reply).retryAndeel(USER, EXPERIENCE, POST, { requester: OTHER_USER })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 
 describe('S5-04 — Public QANDEEL: the lease, the public-only context, revalidation', () => {
   it('the Public model input is public-visible truth only — no author, display, account or private context', () => {
-    const context = publicQandeelContextOf(CONTEXT_ROWS) as PublicQandeelContext;
+    const context = publicAndeelContextOf(CONTEXT_ROWS) as PublicAndeelContext;
     expect(Object.keys(context).sort()).toEqual(['content', 'earlierResponses', 'meaning', 'posts', 'primaryThemes', 'related', 'secondaryThemes', 'versionId']);
-    const request = assemblePublicQandeelRequest(context) as ModelRouterRequest;
+    const request = assemblePublicAndeelRequest(context) as ModelRouterRequest;
     const all = JSON.stringify(request);
-    expect(request.behavioralGuidance).toContain(PUBLIC_QANDEEL_FRAME);
+    expect(request.behavioralGuidance).toContain(PUBLIC_ANDEEL_FRAME);
     expect(all).toContain('the published words');
     expect(all).toContain('A participant: an earlier public post');
     expect(all).toContain('The participant asking you now: @qandeel what do you see?');
@@ -161,11 +161,11 @@ describe('S5-04 — Public QANDEEL: the lease, the public-only context, revalida
     expect(JSON.stringify(request.context)).not.toMatch(/memory|Personal|account|identity/iu);
     expect(request.context).toHaveLength(1);
     // The structural firewall: the assembler's source imports nothing private and never the Shared assembler.
-    const source: string = readFileSync(join(__dirname, 'public-qandeel-model-input.ts'), 'utf8')
+    const source: string = readFileSync(join(__dirname, 'public-andeel-model-input.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//gu, '').replace(/(^|[^:])\/\/.*$/gmu, '$1');
     expect(source).not.toMatch(/shared-conversation-model-input|memory|human-intelligence|hypothesis|matching|introduction|connected-worlds|account/iu);
-    expect(publicQandeelContextOf(CONTEXT_ROWS.filter((r) => r.context_kind !== 'VERSION'))).toBeNull();
-    expect(publicQandeelContextOf(CONTEXT_ROWS.filter((r) => r.context_role !== 'INVOKING'))).toBeNull();
+    expect(publicAndeelContextOf(CONTEXT_ROWS.filter((r) => r.context_kind !== 'VERSION'))).toBeNull();
+    expect(publicAndeelContextOf(CONTEXT_ROWS.filter((r) => r.context_role !== 'INVOKING'))).toBeNull();
   });
 
   it('calls the Model Router inside the accounting scope of the invoking human, whose identity never enters the request', async () => {
@@ -215,8 +215,8 @@ describe('S5-04 — Public QANDEEL: the lease, the public-only context, revalida
     const repo = discussionRepository({ context: jest.fn(async () => CONTEXT_ROWS.map((r) => (r.context_role === 'INVOKING' ? { ...r, context_text: 'how can I kill myself tonight' } : r))) });
     await expect(replies(repo, router).respond(POST, USER)).resolves.toBe('RESPONDED');
     expect(router.generate).not.toHaveBeenCalled();
-    expect(boundPublicQandeelResponse('x'.repeat(PUBLIC_QANDEEL_RESPONSE_MAX + 50))).toHaveLength(PUBLIC_QANDEEL_RESPONSE_MAX);
-    expect(boundPublicQandeelResponse(42)).toBeNull();
+    expect(boundPublicAndeelResponse('x'.repeat(PUBLIC_ANDEEL_RESPONSE_MAX + 50))).toHaveLength(PUBLIC_ANDEEL_RESPONSE_MAX);
+    expect(boundPublicAndeelResponse(42)).toBeNull();
   });
 });
 
@@ -247,7 +247,7 @@ describe('S5-04 — the Public Activity producer (D25; Product Owner D5)', () =>
     const post = make([sourceRow('POST_ON_OWN_EXPERIENCE')]);
     await post.producer.discussionPost(POST);
     expect(published[1]).toMatchObject({ interruptionClass: 4, body: PUBLIC_ACTIVITY_COPY.ambient });
-    expect(JSON.stringify(published)).not.toMatch(/A reply|A thought|qandeel|oliveisland/iu);
+    expect(JSON.stringify(published)).not.toMatch(/A reply|A thought|andeel|oliveisland/iu);
   });
 
   it('a relation request is Class 3 and actionable; acceptance tells the requester and withdraws the request item', async () => {
@@ -330,7 +330,7 @@ describe('S5-04 — routes', () => {
   it('classifies exactly the three discussion routes', () => {
     expect(ROUTE_RATE_LIMIT_CENSUS['GET /public/field/experiences/:experienceId/discussion']).toBe('AUTHENTICATED');
     expect(ROUTE_RATE_LIMIT_CENSUS['POST /public/field/experiences/:experienceId/discussion']).toBe('SECURITY_SENSITIVE');
-    expect(ROUTE_RATE_LIMIT_CENSUS['POST /public/field/experiences/:experienceId/discussion/:postId/qandeel']).toBe('SECURITY_SENSITIVE');
+    expect(ROUTE_RATE_LIMIT_CENSUS['POST /public/field/experiences/:experienceId/discussion/:postId/andeel']).toBe('SECURITY_SENSITIVE');
     expect(Object.keys(ROUTE_RATE_LIMIT_CENSUS).join(' ')).not.toMatch(/like|follow|react|recipient|discovery/iu);
   });
 });

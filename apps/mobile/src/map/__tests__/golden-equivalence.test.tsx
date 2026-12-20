@@ -8,7 +8,7 @@
  * across the matrix below, serialises every element of the declarative Skia stand-in IN ORDER with all of its
  * props, and compares the result with `__golden__/personal-map.golden.json`.
  *
- * The golden was generated from the implementation BEFORE the extraction (`QANDEEL_WRITE_GOLDEN=1`), and is
+ * The golden was generated from the implementation BEFORE the extraction (`ANDEEL_WRITE_GOLDEN=1`), and is
  * never regenerated to make a refactor pass: a difference is a Personal regression, not a new baseline.
  *
  *   FAR / MID / NEAR · Home · contextual appearance · tether · register · selection (identity and named
@@ -39,7 +39,7 @@ import { worldPresentation } from '../visual';
 import { scaleBy, type MapScale } from '../world';
 
 const GOLDEN = join(__dirname, '__golden__', 'personal-map.golden.json');
-const WRITE = process.env.QANDEEL_WRITE_GOLDEN === '1';
+const WRITE = process.env.ANDEEL_WRITE_GOLDEN === '1';
 const view = envelope();
 
 const MID_SCALE = scaleBy(DEFAULT_MAP_SCALE, 1n, 8n);
@@ -164,7 +164,7 @@ surface('increased-contrast', async () => {
   return view_;
 });
 surface('reduced-motion', async () => {
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
   const s = store('ANALYTICAL_OBJECT', MID_SCALE);
   return mount(s, contextOf(s, WORLD('ANALYTICAL_OBJECT')));
 });
@@ -201,7 +201,7 @@ canvas('reduced-motion-arrival', () => {
 afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
-  delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+  delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
 });
 
 describe('S5-03B Phase 1 — the Personal Map is byte-for-byte what Stage 2 painted', () => {

@@ -1,3 +1,4 @@
+import '../legacy-env-alias'; // D-6 (temporary): before anything reads ANDEEL_*
 import '../observability/instrumentation';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -12,7 +13,7 @@ import { TransientPlaybackService } from './transient-playback.service';
 
 /**
  * S8B-07 CP1-B step 3 — the Replay Media Service's entry point (`npm run start:replay-media-service --workspace
- * @qandeel/api`): the five listening / Replay playback routes and `/health`, on the Replay pool only (INFRA-07 P-1).
+ * @andeel/api`): the five listening / Replay playback routes and `/health`, on the Replay pool only (INFRA-07 P-1).
  * It refuses to start unless the process is the Replay pool (role REPLAY_MEDIA, placement REPLAY_POOL), the database
  * session is the Replay role itself with its approved limits, the store is configured and the bearer check is (V-28).
  * The same HTTP boundary as the API (trust proxy from the parsed topology, Helmet); no service-role credential is read.

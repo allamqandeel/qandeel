@@ -88,7 +88,11 @@ export interface AsrWord { w: string; c: number | null; startMs?: number; endMs?
 // product recorded at the time; they are injected verbatim instead of being recomputed from words.
 export interface ReplayTurn { id: string; text: string; modality?: 'TEXT' | 'SPOKEN' | 'SPOKEN_NOTE' | 'SPOKEN_CALL'; asr?: { words?: AsrWord[]; recorded?: { band: string; uncertainTokens: string[]; durationMs: number } }; }
 export interface ReplayConversation { id: string; day?: number; turns: ReplayTurn[]; }
-export interface ReplayCase { schema: 'ISR01_CASE_V1'; id: string; timeZone: string; conversations: ReplayConversation[]; settleEachTurn?: boolean; }
+// B-5 (ISR-01 G3 preparation, 2026-12-19): `continuation` replays LATER turns of a person an earlier run left, on a COPY of
+// that run's database (the launcher's --template names it): the person and the named conversations are reused, nothing is
+// created or activated for them, and the copy must hold exactly them. Absent, the database must be fresh, as before.
+export interface ReplayContinuation { user: string; sessions: Record<string, string>; }
+export interface ReplayCase { schema: 'ISR01_CASE_V1'; id: string; timeZone: string; conversations: ReplayConversation[]; settleEachTurn?: boolean; continuation?: ReplayContinuation; }
 const theCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
 if (theCase.schema !== 'ISR01_CASE_V1' || !Array.isArray(theCase.conversations)) throw new Error('not an ISR01_CASE_V1 case');
 
@@ -458,17 +462,24 @@ async function main(): Promise<void> {
   const c = await compose();
   const [{ n }] = await c.emu.owner('SELECT (SELECT count(*) FROM public.conversation_turns) + (SELECT count(*) FROM public.memories) AS n');
   if (DRAIN !== '' && guard!.mode !== 'simulated') throw new Error('NOT RUN: ISR_STAGE2_DRAIN is for simulated mode only');
-  if (Number(n) !== 0 && DRAIN === '') throw new Error(`REFUSED: ${DB} is not fresh`);
+  const CONTINUATION = theCase.continuation ?? null;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+  if (CONTINUATION !== null) {
+    if (DRAIN !== '' || !UUID_RE.test(CONTINUATION.user ?? '') || Object.values(CONTINUATION.sessions ?? {}).some((s) => !UUID_RE.test(s))) throw new Error('NOT RUN: a continuation names one person and UUID sessions, without a drain');
+    const [held] = await c.emu.owner(`SELECT (SELECT count(*) FROM auth.users) AS users, (SELECT count(*) FROM auth.users WHERE id = $1) AS person,
+      (SELECT count(*) FROM public.conversation_sessions WHERE user_id = $1 AND id = ANY($2::uuid[])) AS sessions`, [CONTINUATION.user, Object.values(CONTINUATION.sessions)]);
+    if (Number(n) === 0 || Number(held.users) !== 1 || Number(held.person) !== 1 || Number(held.sessions) !== Object.keys(CONTINUATION.sessions).length) throw new Error(`REFUSED: ${DB} is not a copy holding exactly the continued person and conversations`);
+  } else if (Number(n) !== 0 && DRAIN === '') throw new Error(`REFUSED: ${DB} is not fresh`);
   const git = (a: string[]) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
   const clean = git(['status', '--porcelain', '--untracked-files=no', '--', 'apps', 'packages', 'database', 'scripts']) === '';
   if (guard!.mode === 'paid' && !clean) throw new Error('REFUSED: uncommitted changes; a paid run must name a committed head');
   const caseSha256 = createHash('sha256').update(readFileSync(CASE_FILE)).digest('hex');
   writeFileSync(join(OUT, 'started.json'), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, head: git(['rev-parse', 'HEAD']), clean, caseId: theCase.id, caseSha256, ceilingUsd: CEILING_USD,
     ...(STAGE2 ? { stage2: STAGE2 } : {}), profile: STAMP.profile, disabled: STAMP.disabled.map((d) => d.path), capUsd: guard!.capUsd,
-    ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}) }, null, 1));
-  const user = randomUUID();
-  await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
-  if (STAGE2 === 'active' && DRAIN === '') { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
+    ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}), ...(CONTINUATION ? { continuation: true } : {}) }, null, 1));
+  const user = CONTINUATION?.user ?? randomUUID();
+  if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
+  if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
   writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy', profile: STAMP.profile }, null, 1));
   if (PROFILE === 'topic-only') log(`profile topic-only: ${STAMP.disabled.map((d) => `${d.path} off (${d.switch})`).join('; ')}. NOT an integrated acceptance.`);
   const silence = EPISODE_CLOSE === 'silence' ? await episodeSilence(c.emu) : null;
@@ -478,7 +489,8 @@ async function main(): Promise<void> {
   let skippedSpoken = 0; let voiceNotes = 0;
   if (theCase.conversations.some((cv) => cv.turns.some((t) => t.modality === 'SPOKEN_NOTE' || (t.modality === 'SPOKEN_CALL' && STAGE2 === 'active')))) await enableVoiceNotes(c.emu, user);
   for (const conversation of theCase.conversations) {
-    const session: Json = await c.conversations.createSession(user, userToken(user));
+    const continued = CONTINUATION?.sessions?.[conversation.id];
+    const session: Json = continued ? { id: continued } : await c.conversations.createSession(user, userToken(user));
     for (const turn of conversation.turns) {
       if (turn.modality === 'SPOKEN') { skippedSpoken += 1; continue; }
       // P-6: a call turn with its own recogniser words is delivered at the recognition boundary (see "spoken turns").

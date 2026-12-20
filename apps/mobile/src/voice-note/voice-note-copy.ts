@@ -4,7 +4,8 @@
  * for CP2). The consent rows are the server's current version (`GET /voice/consent`): `VOICE_RECORDING_V1` (C-01 … C-11,
  * migration 0186) until S8B-04 CP2, which carries `VOICE_RECORDING_V3` (K-01 … K-15, migration 0188; S8B-04 contract test),
  * until RECOVERY-01 Task 11, which carries `VOICE_RECORDING_V4` (migration 0234: a voice message is kept until deleted),
- * until ISR-01 ARC 1 G2 Closure, which carries `VOICE_RECORDING_V5` (migration 0261: V4 + K-16, calls' Speechmatics use).
+ * until ISR-01 ARC 1 G2 Closure, which carries `VOICE_RECORDING_V5` (migration 0261: V4 + K-16, calls' Speechmatics use),
+ * until ANDEEL FULL IDENTITY MIGRATION-01, which carries `VOICE_RECORDING_V6` (migration 0280: V5 with the brand rule applied).
  *
  * The record's Copy Gate tables and `tests/s8b-03-personal-voice-notes-contract.test.mjs` pin every row character for
  * character. Changing one is a Copy Gate change, never an edit.
@@ -17,9 +18,11 @@ export interface VoiceNoteCopyRow {
   readonly en: string;
 }
 
-export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';
+export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V6';
 
 /**
+ * VOICE_RECORDING_V6 (0280, ANDEEL FULL IDENTITY MIGRATION-01, decision D-1): V5's sixteen rows below with the brand rule
+ * applied and nothing else changed (the words were approved as V5's; only the name differs).
  * VOICE_RECORDING_V5 (0261): V4's K-01 … K-15 word for word, with K-16 (the Speechmatics disclosure of calls) right after
  * K-07; sixteen rows, the two decisions still the last two. V4 below:
  * K-01 … K-15, version VOICE_RECORDING_V4, exactly as the server installs them (0234) and serves them: V3 with K-03 and K-08
@@ -28,21 +31,21 @@ export const VOICE_CONSENT_VERSION = 'VOICE_RECORDING_V5';
  * and K-15 the decline, the last two rows. Held here only to refuse a consent text that is not exactly the approved one.
  */
 export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
-  { id: 'K-01', ar: 'التسجيل الصوتي وصوت قنديل', en: 'Voice recording and Qandeel\'s voice' },
+  { id: 'K-01', ar: 'التسجيل الصوتي وصوت أنديل', en: 'Voice recording and ANDEEL\'s voice' },
   {
     id: 'K-02',
-    ar: 'تُحفظ كل رسالة صوتية تُرسل إلى قنديل تسجيلًا صوتيًا. وإذا استخدمت المكالمات مع قنديل عند توفرها، تُحفظ كل مكالمة تسجيلًا صوتيًا يشمل صوت قنديل كما سُمع فيها.',
-    en: 'Each voice message sent to Qandeel is kept as an audio recording. If you use calls with Qandeel once they\'re available, each call is kept as an audio recording that includes Qandeel\'s voice as heard in it.',
+    ar: 'تُحفظ كل رسالة صوتية تُرسل إلى أنديل تسجيلًا صوتيًا. وإذا استخدمت المكالمات مع أنديل عند توفرها، تُحفظ كل مكالمة تسجيلًا صوتيًا يشمل صوت أنديل كما سُمع فيها.',
+    en: 'Each voice message sent to ANDEEL is kept as an audio recording. If you use calls with ANDEEL once they\'re available, each call is kept as an audio recording that includes ANDEEL\'s voice as heard in it.',
   },
   {
     id: 'K-03',
-    ar: 'تُحفظ رسائلك الصوتية وردود قنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.',
-    en: 'Your voice messages and Qandeel\'s voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.',
+    ar: 'تُحفظ رسائلك الصوتية وردود أنديل الصوتية ضمن سجل المحادثة، وتظل متاحة للاستماع إليها ما دامت الرسائل موجودة. تُحفظ تسجيلات المكالمات الصوتية لمدة 30 يومًا من تاريخ بدء المكالمة، ثم تُحذف تلقائيًا. يمكنك حذف رسائلك وبياناتك وفق خيارات الحذف والخصوصية المتاحة في التطبيق.',
+    en: 'Your voice messages and ANDEEL\'s voice replies are kept in the conversation history and stay available to listen to for as long as the messages exist. Voice call recordings are kept for 30 days from the start of the call, then deleted automatically. You can delete your messages and your data with the deletion and privacy options in the app.',
   },
   {
     id: 'K-04',
-    ar: 'يُحوَّل الكلام إلى نص يفهمه قنديل ويرد عليه، ويمكن الاستماع إلى التسجيل طوال مدة حفظه.',
-    en: 'Speech is converted to text that Qandeel understands and replies to, and the recording can be listened to while it\'s kept.',
+    ar: 'يُحوَّل الكلام إلى نص يفهمه أنديل ويرد عليه، ويمكن الاستماع إلى التسجيل طوال مدة حفظه.',
+    en: 'Speech is converted to text that ANDEEL understands and replies to, and the recording can be listened to while it\'s kept.',
   },
   {
     id: 'K-05',
@@ -51,33 +54,33 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   {
     id: 'K-06',
-    ar: 'يبقى النص المستخرج في المحادثة بعد حذف التسجيل أو انتهاء مدته، ويبقى ما تذكّره قنديل منه حتى يُصحَّح أو يُطلب نسيانه.',
-    en: 'The transcribed text stays in the conversation after the recording is deleted or expires, and what Qandeel remembers from it stays until it\'s corrected or forgotten on request.',
+    ar: 'يبقى النص المستخرج في المحادثة بعد حذف التسجيل أو انتهاء مدته، ويبقى ما تذكّره أنديل منه حتى يُصحَّح أو يُطلب نسيانه.',
+    en: 'The transcribed text stays in the conversation after the recording is deleted or expires, and what ANDEEL remembers from it stays until it\'s corrected or forgotten on request.',
   },
   {
     id: 'K-07',
-    ar: 'تحوّل خدمة Speechmatics الكلام إلى نص. أثناء تسجيل رسالة صوتية يُرسل صوتك إليها مباشرةً لتحويله لحظيًا، قبل الضغط على «إرسال»، ليصل الرد أسرع؛ ووفق شروطها تعالج هذا الصوت اللحظي في الذاكرة دون حفظه. وبعد الإرسال قد يُرسل إليها التسجيل المحفوظ أيضًا لتحويله، ويطلب قنديل منها حذفه بعد التحويل مباشرة. ولم يأذن لها قنديل باستخدام صوتك في تدريب نماذجها. وإذا ألغيت الرسالة قبل إرسالها، لا يُنشئ قنديل منها رسالة ولا يتذكر منها شيئًا، أما ما وصل إلى الخدمة قبل الإلغاء فيكون قد عولج بالفعل.',
-    en: 'Speechmatics converts speech to text. While you record a voice message, your voice is streamed to it for live conversion, before you press Send, so the reply comes faster; under its terms, it processes this live audio in memory without storing it. After you send, the saved recording may also be sent to it for conversion, and Qandeel asks it to delete that recording right after conversion. Qandeel hasn\'t allowed it to use your audio to train its models. If you cancel a message before sending it, Qandeel creates no message and remembers nothing from it, but whatever already reached the service before you cancelled has already been processed.',
+    ar: 'تحوّل خدمة Speechmatics الكلام إلى نص. أثناء تسجيل رسالة صوتية يُرسل صوتك إليها مباشرةً لتحويله لحظيًا، قبل الضغط على «إرسال»، ليصل الرد أسرع؛ ووفق شروطها تعالج هذا الصوت اللحظي في الذاكرة دون حفظه. وبعد الإرسال قد يُرسل إليها التسجيل المحفوظ أيضًا لتحويله، ويطلب أنديل منها حذفه بعد التحويل مباشرة. ولم يأذن لها أنديل باستخدام صوتك في تدريب نماذجها. وإذا ألغيت الرسالة قبل إرسالها، لا يُنشئ أنديل منها رسالة ولا يتذكر منها شيئًا، أما ما وصل إلى الخدمة قبل الإلغاء فيكون قد عولج بالفعل.',
+    en: 'Speechmatics converts speech to text. While you record a voice message, your voice is streamed to it for live conversion, before you press Send, so the reply comes faster; under its terms, it processes this live audio in memory without storing it. After you send, the saved recording may also be sent to it for conversion, and ANDEEL asks it to delete that recording right after conversion. ANDEEL hasn\'t allowed it to use your audio to train its models. If you cancel a message before sending it, ANDEEL creates no message and remembers nothing from it, but whatever already reached the service before you cancelled has already been processed.',
   },
   // VOICE_RECORDING_V5 (ISR-01 ARC 1 G2 Closure, migration 0261): K-16, right after K-07. Arabic APPROVED verbatim (DEC-22
   // row 31, as amended in the PO's Final Decisions & G2 Closure Directions §1, 2026-12-15); English APPROVED verbatim (2026-12-15).
   { id: 'K-16', ar: 'أثناء المكالمات، يُرسل صوتك إلى Speechmatics لتحويله إلى نص.', en: 'During calls, your voice is sent to Speechmatics to be converted to text.' },
   {
     id: 'K-08',
-    ar: 'عندما ترسل رسالة صوتية، يرد قنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت رد قنديل على رسالتك الصوتية ضمن سجل المحادثة، ويظل متاحًا للاستماع إليه ما دامت الرسالة موجودة.',
-    en: 'When you send a voice message, Qandeel replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. Qandeel\'s voice reply to your voice message is kept in the conversation history and stays available to listen to for as long as the message exists.',
+    ar: 'عندما ترسل رسالة صوتية، يرد أنديل بصوته تلقائيًا: يُرسل نص الرد إلى Google لتحويله إلى صوت أثناء كتابته. ويحدث ذلك أيضًا عند الضغط على «استمع»، وفي المكالمات عند توفرها. ولا تُرسل تسجيلاتك إلى Google. وقد يتضمن نص الرد شيئًا مما قلته. ويُحفظ صوت رد أنديل على رسالتك الصوتية ضمن سجل المحادثة، ويظل متاحًا للاستماع إليه ما دامت الرسالة موجودة.',
+    en: 'When you send a voice message, ANDEEL replies in its voice automatically: the text of its reply is sent to Google to turn it into speech as it\'s written. This also happens when you press Listen, and in calls once they\'re available. Your recordings aren\'t sent to Google. The reply text may include something you said. ANDEEL\'s voice reply to your voice message is kept in the conversation history and stays available to listen to for as long as the message exists.',
   },
   {
     id: 'K-09',
     ar: 'لا تستخدم Google هذا النص لتدريب نماذجها. وقد تحتفظ بالنصوص التي ترصدها أنظمتها كإساءة استخدام محتملة مدة تصل إلى 90 يومًا، وقد يراجعها موظفون مخوّلون لديها وفق شروط خدمتها.',
     en: 'Google doesn\'t use this text to train its models. It may keep text its systems flag as possible misuse for up to 90 days, and authorized Google staff may review it under Google\'s service terms.',
   },
-  { id: 'K-10', ar: 'لا يراجع أحد في قنديل تسجيلاتك أو محتواك الصوتي.', en: 'No one at Qandeel reviews your recordings or voice content.' },
+  { id: 'K-10', ar: 'لا يراجع أحد في أنديل تسجيلاتك أو محتواك الصوتي.', en: 'No one at ANDEEL reviews your recordings or voice content.' },
   { id: 'K-11', ar: 'قد يلتقط التسجيل أصواتًا قريبة.', en: 'A recording may capture nearby voices.' },
   {
     id: 'K-12',
-    ar: 'النسخة التي تُنزَّل أو تُشارَك تخرج من قنديل ولا يمكن استرجاعها.',
-    en: 'A downloaded or shared copy leaves Qandeel and cannot be recalled.',
+    ar: 'النسخة التي تُنزَّل أو تُشارَك تخرج من أنديل ولا يمكن استرجاعها.',
+    en: 'A downloaded or shared copy leaves ANDEEL and cannot be recalled.',
   },
   {
     id: 'K-13',
@@ -92,8 +95,8 @@ export const VOICE_CONSENT_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
 export const VOICE_NOTE_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   {
     id: 'C-12',
-    ar: 'يستخدم قنديل الميكروفون عند تسجيل الرسائل الصوتية وأثناء المكالمات، ولا يستخدمه لتشغيل التسجيلات.',
-    en: 'Qandeel uses the microphone when recording voice messages and during calls. It isn\'t used to play recordings.',
+    ar: 'يستخدم أنديل الميكروفون عند تسجيل الرسائل الصوتية وأثناء المكالمات، ولا يستخدمه لتشغيل التسجيلات.',
+    en: 'ANDEEL uses the microphone when recording voice messages and during calls. It isn\'t used to play recordings.',
   },
   { id: 'C-13', ar: 'رسالة صوتية', en: 'Voice message' },
   { id: 'C-14', ar: 'جارٍ التسجيل', en: 'Recording' },
@@ -111,7 +114,7 @@ export const VOICE_NOTE_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   },
   { id: 'C-19', ar: 'بلغ التسجيل الحد الأقصى للمدة، وحُفظ مسودةً.', en: 'The recording reached its maximum length and was saved as a draft.' },
   { id: 'C-20', ar: 'حذف المسودة', en: 'Delete draft' },
-  { id: 'C-21', ar: 'الميكروفون غير متاح لقنديل. الكتابة متاحة.', en: 'The microphone isn\'t available to Qandeel. Writing is available.' },
+  { id: 'C-21', ar: 'الميكروفون غير متاح لأنديل. الكتابة متاحة.', en: 'The microphone isn\'t available to ANDEEL. Writing is available.' },
   { id: 'C-22', ar: 'فتح الإعدادات', en: 'Open Settings' },
   { id: 'C-23', ar: 'تعذّرت استعادة المسودة.', en: 'The draft couldn\'t be restored.' },
   { id: 'C-24', ar: 'جارٍ إرسال الرسالة الصوتية', en: 'Sending voice message' },
@@ -142,8 +145,8 @@ export const VOICE_NOTE_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   { id: 'C-41', ar: 'حذف التسجيل', en: 'Delete recording' },
   {
     id: 'C-42',
-    ar: 'سيُحذف التسجيل الصوتي نهائيًا. يبقى النص المستخرج في المحادثة، ويبقى ما تذكّره قنديل منه حتى يُصحَّح أو يُطلب نسيانه.',
-    en: 'The voice recording will be deleted permanently. The transcribed text stays in the conversation, and what Qandeel remembers from it stays until it\'s corrected or forgotten on request.',
+    ar: 'سيُحذف التسجيل الصوتي نهائيًا. يبقى النص المستخرج في المحادثة، ويبقى ما تذكّره أنديل منه حتى يُصحَّح أو يُطلب نسيانه.',
+    en: 'The voice recording will be deleted permanently. The transcribed text stays in the conversation, and what ANDEEL remembers from it stays until it\'s corrected or forgotten on request.',
   },
   { id: 'C-43', ar: 'حذف / إلغاء', en: 'Delete / Cancel' },
   { id: 'C-44', ar: 'الرسائل الصوتية', en: 'Voice messages' },
@@ -182,7 +185,7 @@ export const VOICE_REPLY_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
   { id: 'T2-01', ar: 'إيقاف مؤقت', en: 'Pause' },
   { id: 'T2-02', ar: 'متابعة', en: 'Resume' },
   { id: 'T2-03', ar: 'إعادة الاستماع', en: 'Play again' },
-  { id: 'T2-04', ar: 'رد قنديل الصوتي', en: 'Qandeel\'s spoken reply' },
+  { id: 'T2-04', ar: 'رد أنديل الصوتي', en: 'ANDEEL\'s spoken reply' },
   { id: 'T2-05', ar: 'جارٍ تجهيز الصوت', en: 'Preparing audio' },
   { id: 'T2-06', ar: 'تعذّر تشغيل الصوت الآن. الرد مكتوب أعلاه.', en: 'Audio couldn\'t play right now. The reply is written above.' },
   { id: 'T2-07', ar: 'لم يعد صوت هذا الرد متاحًا. الرد مكتوب أعلاه.', en: 'This reply\'s audio is no longer available. The reply is written above.' },
@@ -231,7 +234,7 @@ export function availableUntilText(language: ChromeLanguage, date: string): stri
   return voiceNoteText('C-40', language).replace('{date}', date);
 }
 
-/** The consent text of one language, the rows in order (sixteen in V5), one per line: what 0261 installs and pins. */
+/** The consent text of one language, the rows in order (sixteen in V6), one per line: what 0280 installs and pins. */
 export function voiceConsentText(language: ChromeLanguage): string {
   return VOICE_CONSENT_COPY_ROWS.map((row) => row[language]).join('\n');
 }

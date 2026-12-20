@@ -3,11 +3,11 @@ import { MemoryDataApiService } from '../memory/memory-data-api.service';
 import { MAX_ACTIVE_HYPOTHESES } from './hypothesis.types';
 
 /**
- * W3-MEGA-U — the reader's own explicit signals about their QANDEEL Understanding, as the provider-facing Hypothesis
+ * W3-MEGA-U — the reader's own explicit signals about their ANDEEL Understanding, as the provider-facing Hypothesis
  * reasoning context consumes them. Owner-SELECT-only tables, read with the CALLER'S token and filtered by the
  * caller's id. Only the columns the context needs are selected; nothing here carries text.
  *
- *   discussion focus (migration 0126) — the item the reader chose, from QANDEEL Understanding, to talk about;
+ *   discussion focus (migration 0126) — the item the reader chose, from ANDEEL Understanding, to talk about;
  *   contests (migration 0127)         — the items the reader explicitly disagreed with, now under review.
  */
 export interface HypothesisDiscussionFocusRow {
@@ -17,7 +17,7 @@ export interface HypothesisDiscussionFocusRow {
   readonly opened_at: string;
 }
 
-/** How long an open discussion focus still tells QANDEEL which item the reader chose to talk about. */
+/** How long an open discussion focus still tells ANDEEL which item the reader chose to talk about. */
 export const DISCUSSION_FOCUS_WINDOW_MS = 30 * 60 * 1000;
 
 @Injectable()

@@ -108,7 +108,7 @@ test('3 — add / rejoin by CURRENT Shared ID only: epoch-bound in the database,
 test('4 — Manage World is inside the exact World, keeps its fields above the keyboard, and the ended World is read-only', () => {
   const area = code(`${MOBILE}/shared-world/SharedWorldArea.tsx`);
   assert.match(area, /<KeyboardAvoidingView style=\{\{ flex: 1 \}\} behavior="padding">/u, 'the S4-02 composer rule is kept');
-  assert.match(area, /<KeyboardAvoidingView style=\{\{ flex: 1 \}\} behavior="padding" testID="qandeel-shared-manage-keyboard">/u,
+  assert.match(area, /<KeyboardAvoidingView style=\{\{ flex: 1 \}\} behavior="padding" testID="andeel-shared-manage-keyboard">/u,
     'Manage World\'s text fields stay above the keyboard on both platforms (Android 15+ edge-to-edge does not resize)');
   assert.doesNotMatch(area, /Platform\.OS === 'ios' \? 'padding' : undefined/u);
   assert.match(area, /if \(state\.place\.kind === 'MANAGE'\)/u);
@@ -131,7 +131,7 @@ test('4 — Manage World is inside the exact World, keeps its fields above the k
 
 test('5 — the former-member control lives in Privacy & Data and browses no World', () => {
   const surface = code(`${MOBILE}/settings/SettingsSurface.tsx`);
-  const privacyGroup = surface.slice(surface.indexOf('testID="qandeel-settings-group-privacy"'), surface.indexOf('testID="qandeel-settings-group-support"'));
+  const privacyGroup = surface.slice(surface.indexOf('testID="andeel-settings-group-privacy"'), surface.indexOf('testID="andeel-settings-group-support"'));
   assert.match(privacyGroup, /<FormerSharedMaterialRow /u, 'one row, inside Privacy & Data');
   const page = code(`${MOBILE}/settings/FormerSharedMaterialSection.tsx`);
   assert.doesNotMatch(page, /SharedWorldArea|openWorld|members|authorName|worldLabel|labelOfWorld/u, 'no World browsing, member or Name');
@@ -182,9 +182,9 @@ test('7 — the device proof adds exactly its two S4-03 legs to the existing S4 
     assert.doesNotMatch(text, /- wait:|sleep|waitForAnimationToEnd/u, `${flow} synchronizes on state, never on time`);
     assert.doesNotMatch(text, /hideKeyboard/u, `${flow} keeps the keyboard open naturally (T-13)`);
   }
-  assert.match(read('apps/mobile/.maestro/s4-03-journey-a.yaml'), /inputText: "Fixture Lantern"\n- scrollUntilVisible:\n    element:\n      id: "qandeel-shared-settings-send"\n    direction: DOWN\n    timeout: 30000\n- tapOn:\n    id: "qandeel-shared-settings-send"/u,
+  assert.match(read('apps/mobile/.maestro/s4-03-journey-a.yaml'), /inputText: "Fixture Lantern"\n- scrollUntilVisible:\n    element:\n      id: "andeel-shared-settings-send"\n    direction: DOWN\n    timeout: 30000\n- tapOn:\n    id: "andeel-shared-settings-send"/u,
     'Send is brought into view and pressed with the keyboard still open');
-  assert.match(read('apps/mobile/.maestro/s4-03-journey-b.yaml'), /- scrollUntilVisible:\n    element:\n      id: "qandeel-shared-share-candidate"\n    direction: DOWN\n    timeout: 30000/u,
+  assert.match(read('apps/mobile/.maestro/s4-03-journey-b.yaml'), /- scrollUntilVisible:\n    element:\n      id: "andeel-shared-share-candidate"\n    direction: DOWN\n    timeout: 30000/u,
     'the share candidate is scrolled into view, never only waited for');
   assert.match(read('.github/workflows/s4-proof.yml'), /'feat\/s4-03-shared-lifecycle-governance'/u);
   for (const file of ['SharedManagePage.tsx', 'SharedClosedWorld.tsx', 'lifecycle-copy.ts']) {

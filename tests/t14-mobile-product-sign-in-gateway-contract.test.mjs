@@ -181,7 +181,7 @@ test('§3.3 — the gateway holds no recovery, no Session, no API client and no 
     'createCanonicalStore',
     'dispatch(',
     'fetch(',
-    '@qandeel/runtime',
+    '@andeel/runtime',
   ]) {
     assert.equal(gatewayCode.includes(forbidden), false, `the gateway is an adapter, not an owner: ${forbidden}`);
   }
@@ -193,7 +193,7 @@ test('§3.3 — the gateway holds no recovery, no Session, no API client and no 
     "import { createProductRecoveryStore } from '../../recovery';",
   );
   guards(
-    'no QANDEEL API client in the gateway',
+    'no ANDEEL API client in the gateway',
     gatewayCode,
     (text) => !/ConversationSessionApiClient|fetch\(/u.test(text),
     'const response = await fetch(`${base}/conversation/sessions`);',
@@ -446,7 +446,7 @@ test('§11 — the surface scrolls rather than clips, and nothing is positioned 
   const declared = new Set([...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies)]);
   for (const match of gatewayCode.matchAll(/from\s+'([^'.][^']*)'/gu)) {
     const specifier = match[1];
-    if (specifier.startsWith('@qandeel/')) continue;
+    if (specifier.startsWith('@andeel/')) continue;
     const pkg = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
     if (pkg === 'react' || pkg === 'react-native') continue;
     assert.ok(declared.has(pkg), `the gateway imports ${pkg}, which is not declared`);

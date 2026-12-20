@@ -16,8 +16,8 @@ export const GUIDED_CAMERA_COPY_GATE = Object.freeze({
 export interface GuidedCameraCopy { readonly guidedView: string; readonly guidedViewHint: string }
 
 const COPY: Readonly<Record<ChromeLanguage, GuidedCameraCopy>> = Object.freeze({
-  ar: { guidedView: 'العرض الموجَّه', guidedViewHint: 'يعيد الكاميرا إلى توجيه قنديل' },
-  en: { guidedView: 'Guided view', guidedViewHint: "Returns the camera to QANDEEL's guidance" },
+  ar: { guidedView: 'العرض الموجَّه', guidedViewHint: 'يعيد الكاميرا إلى توجيه أنديل' },
+  en: { guidedView: 'Guided view', guidedViewHint: "Returns the camera to ANDEEL's guidance" },
 });
 
 export const guidedCameraCopy = (language: ChromeLanguage): GuidedCameraCopy => COPY[language];

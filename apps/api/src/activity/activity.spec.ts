@@ -191,7 +191,7 @@ describe('A3-01 ActivityService — preferences persistence', () => {
   const stored: ActivityPreferencesRow = {
     proactive: 'REDUCE', shared_alerts: false, public_interactions: true, public_discovery: true, introductions_alerts: true,
     account_updates: false, quiet_hours_enabled: true, quiet_hours_start: 22 * 60 + 30, quiet_hours_end: 7 * 60,
-    snooze_until: null, lock_qandeel: 'L1', lock_shared: 'L3', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0',
+    snooze_until: null, lock_andeel: 'L1', lock_shared: 'L3', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0',
     lock_reminders: 'L2', lock_account: 'L2', lock_security: 'L2',
   };
   const body = {
@@ -257,7 +257,7 @@ describe('A3-01 ActivityPublisher — the one server-side candidate boundary', (
   it('refuses every authority, voice or exception mismatch the frozen contracts forbid', () => {
     const bad: Partial<ActivityCandidate>[] = [
       { entry: { destination: 'PERSONAL_CONVERSATION' } },                          // D43: no cross-World Direct Entry
-      { speaker: 'QANDEEL' },                                                        // D18: QANDEEL voice only for QANDEEL
+      { speaker: 'QANDEEL' },                                                        // D18: ANDEEL voice only for ANDEEL
       { critical: true },                                                            // only SECURITY may be critical
       { requested: true },                                                           // only REMINDER may be requested
       { interruptionClass: 1 },                                                      // Class 1 is critical security only

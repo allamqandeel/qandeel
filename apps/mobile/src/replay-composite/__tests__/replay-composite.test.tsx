@@ -15,7 +15,7 @@
  * viewable; Arabic, RTL, accessibility and Reduced Motion; no identity or Session context; a Replay engine independent
  * of the graphics; and (statically, in the root contract) the frozen authority and privacy files unchanged.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 
 import { AppearanceProvider, createAppearanceAuthority, createEphemeralAppearancePreferenceStore } from '../../appearance';
@@ -142,7 +142,7 @@ const threadsAt = (tc: number) => (REPLAY_WIRE.scenes.main.analysis[String(tc)].
 afterEach(async () => {
   await cleanup();
   jest.clearAllMocks();
-  delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+  delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
 });
 
 describe('S7-03 — the composite on the real Living Analysis components', () => {
@@ -162,20 +162,20 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
     expect(MAIN.moments[0].tc).toBe(1);
     expect(view.getByTestId(REPLAY_COSMOS_TEST_ID)).toBeTruthy();
     expect(view.queryByTestId(MAP_SURFACE_TEST_ID)).toBeNull();
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[0].text);
-    expect(text(view, 'qandeel-replay-speaker')).toBe('أنت');
-    expect(view.getByTestId('qandeel-replay-source').props.accessibilityLabel).toBe(`كلامك: ${MAIN.moments[0].text}`);
-    expect(text(view, 'qandeel-replay-position')).toBe('جزء من المحادثة · في إعادة العرض: 1 من 6.');
-    expect(text(view, 'qandeel-replay-temporal')).toBe('أنت عند اللحظة 1.');
-    expect(text(view, 'qandeel-replay-spatial')).toBe('المعروض الآن: العالم كله.');
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[0].text);
+    expect(text(view, 'andeel-replay-speaker')).toBe('أنت');
+    expect(view.getByTestId('andeel-replay-source').props.accessibilityLabel).toBe(`كلامك: ${MAIN.moments[0].text}`);
+    expect(text(view, 'andeel-replay-position')).toBe('جزء من المحادثة · في إعادة العرض: 1 من 6.');
+    expect(text(view, 'andeel-replay-temporal')).toBe('أنت عند اللحظة 1.');
+    expect(text(view, 'andeel-replay-spatial')).toBe('المعروض الآن: العالم كله.');
     expect(cosmosThreads(view)).toEqual(threadsAt(1).map((id) => `THREAD:${id}`));
   });
 
-  it('(1) an assistant moment is QANDEEL\'s, with its own accessible name', async () => {
+  it('(1) an assistant moment is ANDEEL\'s, with its own accessible name', async () => {
     const { view } = await mount('main', 4);
-    expect(text(view, 'qandeel-replay-speaker')).toBe('قنديل');
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[3].text);
-    expect(view.getByTestId('qandeel-replay-source').props.accessibilityLabel).toBe(`قنديل: ${MAIN.moments[3].text}`);
+    expect(text(view, 'andeel-replay-speaker')).toBe('أنديل');
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[3].text);
+    expect(view.getByTestId('andeel-replay-source').props.accessibilityLabel).toBe(`أنديل: ${MAIN.moments[3].text}`);
   });
 
   it('(3) the transition 2 → 3 → 2 carries no future knowledge: a Thread established at 3 is absent at 2, before and after', async () => {
@@ -183,13 +183,13 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
     expect(threadsAt(3)).toHaveLength(2);
     const { view, show } = await mount('main', 2);
     expect(cosmosThreads(view)).toHaveLength(1);
-    expect(text(view, 'qandeel-replay-temporal')).toBe('أنت عند اللحظة 2.');
+    expect(text(view, 'andeel-replay-temporal')).toBe('أنت عند اللحظة 2.');
     await show(3);
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[2].text);
-    expect(text(view, 'qandeel-replay-temporal')).toBe('أنت عند اللحظة 3.');
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[2].text);
+    expect(text(view, 'andeel-replay-temporal')).toBe('أنت عند اللحظة 3.');
     expect(cosmosThreads(view)).toHaveLength(2);
     await show(2);
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[1].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[1].text);
     expect(cosmosThreads(view)).toHaveLength(1);
   });
 
@@ -217,28 +217,28 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
 
   it('(2, 7) a part of the conversation keeps its own ordinals and the conversation\'s TCs', async () => {
     const { view } = await mount('part', 1);
-    expect(text(view, 'qandeel-replay-position')).toBe('جزء من المحادثة · في إعادة العرض: 1 من 3.');
-    expect(text(view, 'qandeel-replay-temporal')).toBe('أنت عند اللحظة 4.');
+    expect(text(view, 'andeel-replay-position')).toBe('جزء من المحادثة · في إعادة العرض: 1 من 3.');
+    expect(text(view, 'andeel-replay-temporal')).toBe('أنت عند اللحظة 4.');
     expect(cosmosThreads(view)).toHaveLength(threadsAt(4).length);
   });
 
   it('(7) DERIVED SPECIMEN — a discontinuity is perceptible where it is, and nothing omitted is shown', async () => {
     const { view } = await mount('derivedGap', DERIVED_GAP.beforeOrdinal);
-    expect(view.getByTestId('qandeel-replay-gap').props.accessibilityLabel).toBe('لم تُعرض هنا رسالتان من المحادثة.');
+    expect(view.getByTestId('andeel-replay-gap').props.accessibilityLabel).toBe('لم تُعرض هنا رسالتان من المحادثة.');
     expect(view.getByText('لم تُعرض هنا رسالتان من المحادثة.')).toBeTruthy();
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[3].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[3].text);
     await cleanup();
     const before = await mount('derivedGap', 3);
-    expect(before.view.queryByTestId('qandeel-replay-gap')).toBeNull();
+    expect(before.view.queryByTestId('andeel-replay-gap')).toBeNull();
   });
 
   it('(8) NOT_VIEWABLE: its reason and both layers, no text, no Map, and no analysis read at all', async () => {
     const { view, reads } = await mount('notViewable', 1);
-    expect(text(view, 'qandeel-replay-not-viewable-reason')).toBe('الرسائل الأصلية غير متاحة الآن.');
-    expect(text(view, 'qandeel-replay-source-layer')).toBe('الرسائل الأصلية: غير متاحة الآن.');
-    expect(text(view, 'qandeel-replay-analytical-layer')).toBe('التحليل المحفوظ: محفوظ كما كان.');
-    expect(text(view, 'qandeel-replay-no-analysis-without-text')).toBe('لا يُعرض التحليل من دون الرسائل التي يخصّها.');
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    expect(text(view, 'andeel-replay-not-viewable-reason')).toBe('الرسائل الأصلية غير متاحة الآن.');
+    expect(text(view, 'andeel-replay-source-layer')).toBe('الرسائل الأصلية: غير متاحة الآن.');
+    expect(text(view, 'andeel-replay-analytical-layer')).toBe('التحليل المحفوظ: محفوظ كما كان.');
+    expect(text(view, 'andeel-replay-no-analysis-without-text')).toBe('لا يُعرض التحليل من دون الرسائل التي يخصّها.');
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
     expect(reads.filter((read) => read.startsWith('analysis'))).toEqual([]);
   });
@@ -247,8 +247,8 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
     const { view, show } = await mount('analysisMoved', 1);
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).not.toBeNull();
     await show(2);
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[1].text);
-    expect(view.getByTestId('qandeel-replay-analysis-not-currently-available')).toBeTruthy();
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[1].text);
+    expect(view.getByTestId('andeel-replay-analysis-not-currently-available')).toBeTruthy();
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
   });
 
@@ -256,10 +256,10 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
     let failing = true;
     const { view } = await mount('main', 3, 'ar', { failAnalysis: () => failing });
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
-    expect(view.getByTestId('qandeel-replay-analysis-failed')).toBeTruthy();
+    expect(view.getByTestId('andeel-replay-analysis-failed')).toBeTruthy();
     expect(view.getByText('تعذّر عرض التحليل الآن. هذا لا يعني أنه غير موجود.')).toBeTruthy();
     failing = false;
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-replay-analysis-failed-retry')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-replay-analysis-failed-retry')); });
     await flush();
     await resize(view, SIZE.width, SIZE.height, { mapHeight: 520 });
     await flush();
@@ -271,27 +271,27 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
     const ar = await mount('main', 3, 'ar');
     const arNodes = cosmosThreads(ar.view);
     expect(arNodes).toHaveLength(threadsAt(3).length);
-    expect(ar.view.getByTestId('qandeel-replay-temporal').props.style.writingDirection).toBe('rtl');
+    expect(ar.view.getByTestId('andeel-replay-temporal').props.style.writingDirection).toBe('rtl');
     // Android ignores writingDirection, so the reader's side is set physically (found on the S7-03 emulator screenshots).
-    for (const id of ['qandeel-replay-position', 'qandeel-replay-speaker', 'qandeel-replay-text', 'qandeel-replay-temporal', 'qandeel-replay-spatial']) {
+    for (const id of ['andeel-replay-position', 'andeel-replay-speaker', 'andeel-replay-text', 'andeel-replay-temporal', 'andeel-replay-spatial']) {
       expect(ar.view.getByTestId(id).props.style.textAlign).toBe('right');
     }
     await cleanup();
     const en = await mount('main', 3, 'en');
-    expect(text(en.view, 'qandeel-replay-speaker')).toBe('You');
-    expect(text(en.view, 'qandeel-replay-temporal')).toBe('Reading at moment 3.');
-    expect(en.view.getByTestId('qandeel-replay-temporal').props.style.writingDirection).toBe('ltr');
-    expect(en.view.getByTestId('qandeel-replay-temporal').props.style.textAlign).toBe('left');
-    expect(en.view.getByTestId('qandeel-replay-text').props.style.textAlign).toBe('right'); // the Arabic message keeps its own start
+    expect(text(en.view, 'andeel-replay-speaker')).toBe('You');
+    expect(text(en.view, 'andeel-replay-temporal')).toBe('Reading at moment 3.');
+    expect(en.view.getByTestId('andeel-replay-temporal').props.style.writingDirection).toBe('ltr');
+    expect(en.view.getByTestId('andeel-replay-temporal').props.style.textAlign).toBe('left');
+    expect(en.view.getByTestId('andeel-replay-text').props.style.textAlign).toBe('right'); // the Arabic message keeps its own start
     expect(cosmosThreads(en.view)).toEqual(arNodes);
     await cleanup();
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     const reduced = await mount('main', 3, 'ar');
     expect(cosmosThreads(reduced.view)).toEqual(arNodes);
-    expect(text(reduced.view, 'qandeel-replay-text')).toBe(MAIN.moments[2].text);
+    expect(text(reduced.view, 'andeel-replay-text')).toBe(MAIN.moments[2].text);
     // Residue R-6 (named, not hidden): the COSMOS stage carries no accessible marks yet; the accessible truth is the
     // chrome's temporal and spatial sentences, which are the same in every mode.
-    expect(text(reduced.view, 'qandeel-replay-temporal')).toBe('أنت عند اللحظة 3.');
+    expect(text(reduced.view, 'andeel-replay-temporal')).toBe('أنت عند اللحظة 3.');
   });
 
   it('(10) no identity or Session context reaches the screen: no id, no viewpoint key, no Reading scope', async () => {
@@ -383,7 +383,7 @@ describe('S7-03 — the governed adapter', () => {
     const contract = main.version.renderContract as { policies: Record<string, string> };
     const scene = { ...main, version: { ...main.version, renderContract: { ...contract, policies: { ...contract.policies, editorialAnnotation: 'ANNOTATED' } } } };
     const { view, reads } = await mount(scene, 1);
-    expect(view.getByTestId('qandeel-replay-not-available')).toBeTruthy();
+    expect(view.getByTestId('andeel-replay-not-available')).toBeTruthy();
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
     expect(reads.filter((read) => read.startsWith('analysis'))).toEqual([]);
   });
@@ -471,7 +471,7 @@ const mainRevoked = () => cloneScene(replayScene('main'), (scene) => {
   scene.version.viewing = { state: 'NOT_VIEWABLE', notViewableClass: 'SOURCE_NOT_CURRENTLY_AVAILABLE', sourceLayer: 'NOT_DEREFERENCEABLE', analyticalLayer: 'SEALED_HISTORICAL_EVIDENCE' };
   for (const moment of scene.moments.moments) moment.text = null;
 });
-const NOTHING_HISTORICAL = ['qandeel-replay-text', 'qandeel-replay-source', 'qandeel-replay-not-viewable-reason', 'qandeel-replay-source-layer', 'qandeel-replay-analytical-layer', MAP_SURFACE_TEST_ID, REPLAY_COSMOS_TEST_ID];
+const NOTHING_HISTORICAL = ['andeel-replay-text', 'andeel-replay-source', 'andeel-replay-not-viewable-reason', 'andeel-replay-source-layer', 'andeel-replay-analytical-layer', MAP_SURFACE_TEST_ID, REPLAY_COSMOS_TEST_ID];
 const expectNothingHistorical = (view: RenderResult) => {
   for (const id of NOTHING_HISTORICAL) expect(view.queryByTestId(id)).toBeNull();
 };
@@ -548,7 +548,7 @@ describe('S7-03 review — the version and its moments are used only when they a
     const scene = cloneScene(replayScene('main'), (wire) => { for (const moment of wire.moments.moments) moment.text = null; });
     const { view, controller, reads } = await mount(scene, 1);
     expect(controller.state().status).toBe('FAILED');
-    expect(view.getByTestId('qandeel-replay-failed')).toBeTruthy();
+    expect(view.getByTestId('andeel-replay-failed')).toBeTruthy();
     expectNothingHistorical(view);
     expect(reads.filter((read) => read.startsWith('analysis'))).toEqual([]);
   });
@@ -557,7 +557,7 @@ describe('S7-03 review — the version and its moments are used only when they a
     const scene = cloneScene(replayScene('notViewable'), (wire) => { for (const moment of wire.moments.moments) moment.text = 'نص لا يجوز أن يظهر'; });
     const { view, controller, reads } = await mount(scene, 1);
     expect(controller.state().status).toBe('FAILED');
-    expect(view.getByTestId('qandeel-replay-failed')).toBeTruthy();
+    expect(view.getByTestId('andeel-replay-failed')).toBeTruthy();
     expectNothingHistorical(view);
     expect(readerFacing(view.toJSON()).join(' ')).not.toContain('نص لا يجوز أن يظهر');
     expect(reads.filter((read) => read.startsWith('analysis'))).toEqual([]);
@@ -592,11 +592,11 @@ describe('REPLAY-RECOVERY-01 (final decision 2) — a spoken message whose recor
   ] as const)('its committed text with the approved RA-03 beside it, and nothing on any other moment (%s)', async (language, ra03) => {
     const { view, controller, show } = await mount(gone(), 1, language);
     expect(controller.state().status).toBe('READY');
-    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
-    expect(text(view, 'qandeel-replay-voice-unavailable')).toBe(ra03);
+    expect(view.getByTestId('andeel-replay-source')).toBeTruthy();
+    expect(text(view, 'andeel-replay-voice-unavailable')).toBe(ra03);
     await show(2);
-    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-replay-voice-unavailable')).toBeNull();
+    expect(view.getByTestId('andeel-replay-source')).toBeTruthy();
+    expect(view.queryByTestId('andeel-replay-voice-unavailable')).toBeNull();
   });
 });
 
@@ -605,14 +605,14 @@ describe('S8B-07 CP1-B F-1 — a mixed V2 version is read as the server gives it
     const { view, controller, reads, show } = await mount(mixedV2(), 2);
     expect(controller.state().status).toBe('READY');
     // The audio moment: never "not viewable", never a derived transcript, and its analysis is read.
-    expect(view.queryByTestId('qandeel-replay-not-viewable')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-derived-text')).toBeNull();
-    expect(view.getByTestId('qandeel-replay-temporal')).toBeTruthy();
+    expect(view.queryByTestId('andeel-replay-not-viewable')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-derived-text')).toBeNull();
+    expect(view.getByTestId('andeel-replay-temporal')).toBeTruthy();
     expect(reads.some((read) => read.startsWith('analysis 2 '))).toBe(true);
     // A text moment of the same version: its committed text, as before.
     await show(1);
-    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-replay-not-viewable')).toBeNull();
+    expect(view.getByTestId('andeel-replay-source')).toBeTruthy();
+    expect(view.queryByTestId('andeel-replay-not-viewable')).toBeNull();
   });
 
   it('discloses the audio moment’s analysis without text; a text moment without its text is still refused', async () => {
@@ -641,7 +641,7 @@ describe('S8B-07 CP1-B F-1 — a mixed V2 version is read as the server gives it
     });
     const { view, controller, reads } = await mount(scene, 2);
     expect(controller.state().status).toBe('READY');
-    expect(view.getByTestId('qandeel-replay-not-viewable')).toBeTruthy();
+    expect(view.getByTestId('andeel-replay-not-viewable')).toBeTruthy();
     expect(reads.filter((read) => read.startsWith('analysis'))).toEqual([]);
   });
 });
@@ -654,13 +654,13 @@ describe('S7-03 review — a NOT_VIEWABLE analysis while viewing withdraws every
     const { view, controller, show, settle, find, held } = await mountHeld(replayScene('main'), 2);
     for (const read of [...held]) if (!(read.ordinal === 3 && read.depth === 'WORLD')) await read.answer('REAL');
     await settle();
-    expect(text(view, 'qandeel-replay-text')).toBe(MAIN.moments[1].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MAIN.moments[1].text);
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
 
     await show(3);
     await find(3, 'WORLD').answer('NOT_VIEWABLE');
     expect(controller.state().status).toBe('REVOKED');
-    expect(view.getByTestId('qandeel-replay-revoked')).toBeTruthy();
+    expect(view.getByTestId('andeel-replay-revoked')).toBeTruthy();
     expectNothingHistorical(view);
     expect(controller.analysis(2, 'WORLD')).toBeNull();
   });
@@ -687,7 +687,7 @@ describe('S7-03 review — a NOT_VIEWABLE analysis while viewing withdraws every
     await show(3);
     await find(3, 'WORLD').answer('NOT_VIEWABLE');
     const release = serveNext(mainRevoked());
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-replay-revoked-retry')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-replay-revoked-retry')); });
     await flush();
     expect(controller.state().status).toBe('LOADING');
     expectNothingHistorical(view);
@@ -699,9 +699,9 @@ describe('S7-03 review — a NOT_VIEWABLE analysis while viewing withdraws every
     const before = held.length;
     await release();
     expect(controller.state().status).toBe('READY');
-    expect(text(view, 'qandeel-replay-not-viewable-reason')).toBe('الرسائل الأصلية غير متاحة الآن.');
-    expect(text(view, 'qandeel-replay-source-layer')).toBe('الرسائل الأصلية: غير متاحة الآن.');
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    expect(text(view, 'andeel-replay-not-viewable-reason')).toBe('الرسائل الأصلية غير متاحة الآن.');
+    expect(text(view, 'andeel-replay-source-layer')).toBe('الرسائل الأصلية: غير متاحة الآن.');
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
     expect(view.queryByTestId(MAP_SURFACE_TEST_ID)).toBeNull();
     // No analysis is read for moments whose text is not here.
     expect(held.length).toBe(before);
@@ -713,7 +713,7 @@ describe('S7-03 review — a NOT_VIEWABLE analysis while viewing withdraws every
     await find(3, 'WORLD').answer('NOT_VIEWABLE');
     const inconsistent = cloneScene(mainRevoked(), (wire) => { for (const moment of wire.moments.moments) moment.text = 'نص قديم'; });
     const release = serveNext(inconsistent);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-replay-revoked-retry')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-replay-revoked-retry')); });
     await release();
     expect(controller.state().status).toBe('FAILED');
     expectNothingHistorical(view);
@@ -724,7 +724,7 @@ describe('S7-03 review — a NOT_VIEWABLE analysis while viewing withdraws every
 // COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7): the reader's free camera in the composite's world — presentation
 // state only: the knowledge drawn is still the moment's, it survives a change of moment, and "Guided view" gives it back.
 describe('Task 7 — the free camera in the Replay world', () => {
-  const GUIDED = 'qandeel-replay-guided-camera';
+  const GUIDED = 'andeel-replay-guided-camera';
   const hold = async (camera: { cx: number; cy: number; scale: number }, phase: 'START' | 'MOVE' | 'END') => {
     await act(async () => { drawn()!.props.onCamera!(camera, phase); });
   };
@@ -761,7 +761,7 @@ describe('Task 7 — the free camera in the Replay world', () => {
     await flush();
     expect(drawn()!.props.view).toBeNull();
     // Reduced Motion: the rejoin is instant, and the in-app guided camera rests on its target (no travel).
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     const reduced = await mount('main', 2);
     await act(async () => { drawn()!.props.onCamera!(deep, 'START'); });
     await act(async () => { drawn()!.props.onCamera!(deep, 'END'); });

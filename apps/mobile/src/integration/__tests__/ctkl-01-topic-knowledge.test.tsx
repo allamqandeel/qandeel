@@ -2,7 +2,7 @@
  * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 — knowledge across conversations, topics and time on Task 5's components, over the
  * PRODUCTION integration runtime (record §5, §11.1, §15.7, §17.9 items 5, 6, 8, 10, 12; amendment C-2.5, C-3, C-7):
  *
- *   E-C: the PEEK of a topic of «all my topics now» carries the Readings QANDEEL holds now about it across conversations,
+ *   E-C: the PEEK of a topic of «all my topics now» carries the Readings ANDEEL holds now about it across conversations,
  *        in approved words only, walked by the served cursor (D-CTKL-14) - beside Task 5's E-B list, which is unchanged;
  *   D-CTKL-10: a Reading opens in place and offers the related Readings the walk holds; one it does not hold (another
  *        topic's) is given no row and no words;

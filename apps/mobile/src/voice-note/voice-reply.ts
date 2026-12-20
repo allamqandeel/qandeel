@@ -1,5 +1,5 @@
 /**
- * S8B-04 (CP2, the automatic voice reply) — QANDEEL's spoken reply to a Voice Note the reader has just sent.
+ * S8B-04 (CP2, the automatic voice reply) — ANDEEL's spoken reply to a Voice Note the reader has just sent.
  *
  *   - A reply this runtime asked for (the reader's own Send, through `?auto=1`) is held here. RECOVERY-01 Task 11 (0234,
  *     permanent voice messages): a reply kept with its voice note comes back from the conversation's history as an audio

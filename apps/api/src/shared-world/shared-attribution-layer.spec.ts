@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { currentAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
-import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { ATTRIBUTION_NOTES_CONTAINER, ATTRIBUTION_NOTES_HEADER, ATTRIBUTION_NOTES_TIER_2, scanAttribution } from './shared-attribution-notes';
 import { ATTRIBUTION_READING_INSTRUCTION, type SharedAttributionReader } from './shared-attribution-reading';

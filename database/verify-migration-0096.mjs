@@ -1,5 +1,5 @@
 // Real-PostgreSQL verifier for migration 0096 - I-05B Public Semantic
-// Placement, Discussion and Public QANDEEL v1 (PART C).
+// Placement, Discussion and Public ANDEEL v1 (PART C).
 //
 // Runs against a FULLY migrated database and proves, from live catalogs and
 // live execution:
@@ -32,7 +32,7 @@
 //       Shared browsing;
 //     * DS06 idempotency, ordinal uniqueness, immutability, roles.
 //
-//   Public QANDEEL
+//   Public ANDEEL
 //     * QR01 a machine response binds the visible version, a reply target and
 //       the consumed posts through a context fingerprint over PUBLIC identities
 //       only - recomputed here byte for byte;
@@ -57,12 +57,12 @@ const { q, rows, count, actAs, asRole, rejected } = rt;
 const CURRENT = 'public.derive_public_experience_current_placement_v1(uuid)';
 const PLACEMENT = 'public.record_public_experience_semantic_placement_v1(uuid, uuid, uuid, uuid, text, text)';
 const POST = 'public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)';
-const RESPONSE = 'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])';
+const RESPONSE = 'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])';
 const TRIGGER_FN = 'public.reject_public_semantic_presence_mutation_v1()';
 const RESOLVERS = [
   'public.resolve_public_experience_semantic_placement_v1(uuid, uuid)',
   'public.resolve_public_discussion_v1(uuid, uuid)',
-  'public.resolve_public_qandeel_responses_v1(uuid, uuid)',
+  'public.resolve_public_andeel_responses_v1(uuid, uuid)',
 ];
 const OWN_TABLES = [T.PLACEMENTS, T.PLACEMENT_COMMANDS, T.POSTS, T.POST_COMMANDS, T.RESPONSES, T.RESPONSE_COMMANDS];
 const sha256 = (text) => `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`;
@@ -77,7 +77,7 @@ async function verifyCatalog() {
     tables: OWN_TABLES,
     immutable: [[T.PLACEMENTS, 'public_experience_semantic_placements_immutable'],
       [T.POSTS, 'public_discussion_posts_immutable'],
-      [T.RESPONSES, 'public_qandeel_responses_immutable']],
+      [T.RESPONSES, 'public_andeel_responses_immutable']],
   });
   for (const fn of [PLACEMENT, POST, RESPONSE]) {
     const p = await rt.functionPosture(fn);
@@ -110,31 +110,31 @@ async function verifyCatalog() {
     assert.ok(!post.prosrc.includes(forbidden), `discussion authority is not ${forbidden}`);
   }
   const response = await rt.functionPosture(RESPONSE);
-  assert.ok(!response.prosrc.includes('auth.uid()'), 'Public QANDEEL derives no human');
+  assert.ok(!response.prosrc.includes('auth.uid()'), 'Public ANDEEL derives no human');
   for (const needle of ['resolve_public_visibility_state_v1', 'PUBLIC_QANDEEL_TARGET_NOT_AVAILABLE', 'QANDEEL_CWV2_PUBLIC_QANDEEL_CONTEXT_V1']) {
     assert.ok(response.prosrc.includes(needle), `Public QANDEEL: ${needle}`);
   }
   for (const forbidden of ['shared_world', 'conversation_unit', 'public_experience_controllers', 'publication_manifest_approvals']) {
-    assert.ok(!response.prosrc.includes(forbidden), `Public QANDEEL reads no ${forbidden}`);
+    assert.ok(!response.prosrc.includes(forbidden), `Public ANDEEL reads no ${forbidden}`);
   }
   // Exact-version closure (REV-03): a reply targets a post of the currently
-  // visible version; Public QANDEEL replies to and consumes such posts only; the
+  // visible version; Public ANDEEL replies to and consumes such posts only; the
   // two conversation resolvers serve rows bound to the visible version only.
   assert.match(post.prosrc, /dp\.id = p_parent_post_id AND dp\.experience_id = p_experience_id\s+AND dp\.target_experience_version_id = visible_version/u,
     'a reply targets a post of the currently visible version, never merely a post of the same Experience');
   assert.match(response.prosrc, /dp\.id = p_in_reply_to_post_id AND dp\.experience_id = p_experience_id\s+AND dp\.target_experience_version_id = visible_version/u,
-    'Public QANDEEL replies to a post of the currently visible version only');
+    'Public ANDEEL replies to a post of the currently visible version only');
   assert.match(response.prosrc, /dp\.id = x AND dp\.experience_id = p_experience_id\s+AND dp\.target_experience_version_id = visible_version/u,
-    'Public QANDEEL consumes posts of the currently visible version only');
+    'Public ANDEEL consumes posts of the currently visible version only');
   assert.ok((await rt.functionPosture(RESOLVERS[1])).prosrc.includes('dp.target_experience_version_id = vs.visible_experience_version_id'),
     'the discussion resolver serves only posts bound to the currently visible version');
   assert.ok((await rt.functionPosture(RESOLVERS[2])).prosrc.includes('r.experience_version_id = vs.visible_experience_version_id'),
-    'the Public QANDEEL resolver serves only responses bound to the currently visible version');
+    'the Public ANDEEL resolver serves only responses bound to the currently visible version');
   const responseColumns = (await rows(
     'SELECT a.attname FROM pg_attribute a WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped', [T.RESPONSES])).map((r) => r.attname);
   assert.ok(responseColumns.length > 0);
   for (const column of responseColumns) {
-    assert.doesNotMatch(column, /user_id|author|approv|control|consent|identity/u, `Public QANDEEL output carries no ${column}`);
+    assert.doesNotMatch(column, /user_id|author|approv|control|consent|identity/u, `Public ANDEEL output carries no ${column}`);
   }
   const fks = await rows(
     `SELECT c.conrelid::regclass::text child, c.conname, ns.nspname || '.' || cl.relname AS parent, c.confdeltype
@@ -329,11 +329,11 @@ async function verifyDiscussion(f, x) {
   return { post1, post2, post3 };
 }
 
-async function verifyQandeel(f, x, posts, placements) {
+async function verifyAndeel(f, x, posts, placements) {
   const before = await snapshotImmutables(f.experience, f.manifest);
   await actAs(null);
   const r1 = randomUUID(); const c1 = randomUUID();
-  const [recorded] = await rt.recordResponse(c1, r1, f.experience, posts.post1, 'QANDEEL responds in public', [posts.post1, posts.post2]);
+  const [recorded] = await rt.recordResponse(c1, r1, f.experience, posts.post1, 'ANDEEL responds in public', [posts.post1, posts.post2]);
   assert.equal(recorded.outcome, 'RESPONSE_RECORDED');
   assert.equal(Number(recorded.response_ordinal), 1);
   assert.equal(recorded.experience_version_id, f.version, 'QR01 bound to the visible version');
@@ -349,7 +349,7 @@ async function verifyQandeel(f, x, posts, placements) {
   assert.equal(stored.in_reply_to_post_id, posts.post1);
   const served = await rt.resolveResponses(f.experience, f.reader);
   assert.equal(served.length, 1);
-  assert.equal(served[0].response_body, 'QANDEEL responds in public');
+  assert.equal(served[0].response_body, 'ANDEEL responds in public');
   assert.ok(!('context_fingerprint' in served[0]), 'QR01 the runtime-integrity fingerprint is not served');
   const [plain] = await rt.recordResponse(randomUUID(), randomUUID(), f.experience, null, 'a second response', NONE);
   assert.equal(Number(plain.response_ordinal), 2);
@@ -379,7 +379,7 @@ async function verifyQandeel(f, x, posts, placements) {
   assert.equal(placements.p2.length > 0, true);
 
   // QR04 idempotency and immutability.
-  const [retry] = await rt.recordResponse(c1, r1, f.experience, posts.post1, 'QANDEEL responds in public', [posts.post1, posts.post2]);
+  const [retry] = await rt.recordResponse(c1, r1, f.experience, posts.post1, 'ANDEEL responds in public', [posts.post1, posts.post2]);
   assert.equal(retry.outcome, 'ALREADY_COMMITTED');
   assert.equal(retry.context_fingerprint, expected);
   await rejected(() => rt.recordResponse(c1, randomUUID(), f.experience, null, 'other', NONE), ['23505'], /COMMAND_ID_CONFLICT/u);
@@ -410,8 +410,8 @@ async function verifySuccessorVersion(f, posts, responses) {
     assert.equal(await count(T.POSTS, 'experience_id = $1 AND target_experience_version_id = $2', [f.experience, f.version]), v1Posts,
       'DS07 V1 history is intact: nothing was rewritten, moved or deleted');
     assert.equal(await count(T.RESPONSES, 'experience_id = $1 AND experience_version_id = $2', [f.experience, f.version]), v1Responses);
-    // A reply to a V1 post, Public QANDEEL replying to a V1 post, and Public
-    // QANDEEL consuming a V1 post: refused with the ONE bounded class each.
+    // A reply to a V1 post, Public ANDEEL replying to a V1 post, and Public
+    // ANDEEL consuming a V1 post: refused with the ONE bounded class each.
     await actAs(f.hadir);
     const crossReply = await rejected(() => rt.post(randomUUID(), randomUUID(), f.experience, posts.post1, 'a reply across versions'),
       ['P0002'], /PUBLIC_DISCUSSION_TARGET_NOT_AVAILABLE/u);
@@ -435,7 +435,7 @@ async function verifySuccessorVersion(f, posts, responses) {
     assert.equal(Number(posted.post_ordinal), v1Posts + 1, 'DS07 the per-Experience ordinal keeps counting: history is not renumbered');
     await actAs(null);
     const v2Response = randomUUID();
-    const [produced] = await rt.recordResponse(randomUUID(), v2Response, f.experience, v2Post, 'QANDEEL on the successor', [v2Post]);
+    const [produced] = await rt.recordResponse(randomUUID(), v2Response, f.experience, v2Post, 'ANDEEL on the successor', [v2Post]);
     assert.equal(produced.experience_version_id, successorVersion, 'QR05 a new response binds the successor version');
     const successorPrint = sha256(['QANDEEL_CWV2_PUBLIC_QANDEEL_CONTEXT_V1',
       `experience=${f.experience.toLowerCase()}`, `experienceVersion=${successorVersion.toLowerCase()}`,
@@ -485,7 +485,7 @@ async function verifyForwardSafety(f) {
     await q('ROLLBACK TO SAVEPOINT r2');
     await q('SAVEPOINT r3');
     await q(`ALTER TABLE ${T.RESPONSES} ADD COLUMN author_user_id uuid`);
-    await assert.rejects(verifyCatalog(), refuses, 'Public QANDEEL output acquiring a human author is a regression');
+    await assert.rejects(verifyCatalog(), refuses, 'Public ANDEEL output acquiring a human author is a regression');
     await q('ROLLBACK TO SAVEPOINT r3');
     await q('SAVEPOINT r4');
     await q(`CREATE OR REPLACE FUNCTION public.post_public_discussion_v1(p_command_id uuid, p_post_id uuid, p_experience_id uuid, p_parent_post_id uuid, p_post_body text)
@@ -608,7 +608,7 @@ await runVerifier('0096', async (stage) => {
     stage('discussion');
     const posts = await verifyDiscussion(f, x);
     stage('Public QANDEEL');
-    const responses = await verifyQandeel(f, x, posts, placements);
+    const responses = await verifyAndeel(f, x, posts, placements);
     stage('successor version closure');
     await verifySuccessorVersion(f, posts, responses);
     stage('forward safety');

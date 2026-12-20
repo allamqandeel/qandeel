@@ -460,12 +460,12 @@ test('7c — every excluded-from-the-fingerprint Maestro flow is still parseable
       + 'Maestro refuses the whole file and the failure surfaces only on a runner');
     assert.equal(text.includes('﻿'), false, `${flow} carries a byte-order mark`);
     // The two structural lines Maestro needs before it will run anything at all.
-    assert.match(text, /^appId: com\.qandeel\.mobile$/mu, `${flow} declares the app id`);
+    assert.match(text, /^appId: com\.andeel\.mobile$/mu, `${flow} declares the app id`);
     assert.match(text, /^---$/mu, `${flow} separates its header from its commands`);
   }
 
   // Non-vacuity: the predicate must reject the exact byte that got through.
-  const planted = 'appId: com.qandeel.mobile\n# a comment with a  in it\n---\n';
+  const planted = 'appId: com.andeel.mobile\n# a comment with a  in it\n---\n';
   assert.notEqual([...planted].findIndex((ch) => ch.codePointAt(0) < 0x20 && ch !== '\n' && ch !== '\t'), -1,
     'the predicate rejects a planted control character');
 });
@@ -560,7 +560,7 @@ test('8 — a build-time configuration mismatch rejects reuse, and the API origi
   refuses('CONFIGURATION_VALUE_MISMATCH', goodManifest(), goodExpectation({
     configuration: {
       ...CONFIG_PRESENT,
-      QANDEEL_API_BASE_URL: digestConfigurationValue('QANDEEL_API_BASE_URL', 'https://a-different-tunnel.trycloudflare.com'),
+      ANDEEL_API_BASE_URL: digestConfigurationValue('ANDEEL_API_BASE_URL', 'https://a-different-tunnel.trycloudflare.com'),
     },
   }));
   for (const key of CONFIGURATION_KEYS) {
@@ -577,7 +577,7 @@ test('8 — a build-time configuration mismatch rejects reuse, and the API origi
 
   // And the whole section is required.
   refuses('MANIFEST_FIELD_MISSING', goodManifest({ configuration: null }));
-  refuses('CONFIGURATION_FIELD_MALFORMED', goodManifest({ configuration: { ...CONFIG_PRESENT, QANDEEL_API_BASE_URL: 'a string' } }));
+  refuses('CONFIGURATION_FIELD_MALFORMED', goodManifest({ configuration: { ...CONFIG_PRESENT, ANDEEL_API_BASE_URL: 'a string' } }));
 });
 
 test('9 — an artifact hash, size or build-input mismatch rejects reuse', () => {
@@ -658,7 +658,7 @@ test('prior-run mode relaxes the commit and nothing else', () => {
   refuses('ARTIFACT_HASH_MISMATCH', goodManifest(), { ...prior, artifactSha256: 'd'.repeat(64) });
   refuses('CONFIGURATION_VALUE_MISMATCH', goodManifest(), {
     ...prior,
-    configuration: { ...CONFIG_PRESENT, QANDEEL_API_BASE_URL: digestConfigurationValue('QANDEEL_API_BASE_URL', 'https://other') },
+    configuration: { ...CONFIG_PRESENT, ANDEEL_API_BASE_URL: digestConfigurationValue('ANDEEL_API_BASE_URL', 'https://other') },
   });
 });
 
@@ -732,17 +732,17 @@ const MOBILE_CI_CHAINS = Object.freeze({
   android: {
     producer: 'build-android',
     consumer: 'verify-android',
-    artifact: 'qandeel-mobile-android-release-apk',
+    artifact: 'andeel-mobile-android-release-apk',
     file: 'app-release.apk',
-    cacheKey: 'qandeel-native-android-x86_64-PRODUCT-mobile-ci-boot-smoke-v1',
+    cacheKey: 'andeel-native-android-x86_64-PRODUCT-mobile-ci-boot-smoke-v1',
     build: /\.\/gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64/u,
   },
   ios: {
     producer: 'build-ios',
     consumer: 'verify-ios',
-    artifact: 'qandeel-mobile-ios-simulator-app',
-    file: 'qandeel-ios-simulator.app.zip',
-    cacheKey: 'qandeel-native-ios-simulator-PRODUCT-mobile-ci-boot-smoke-v1',
+    artifact: 'andeel-mobile-ios-simulator-app',
+    file: 'andeel-ios-simulator.app.zip',
+    cacheKey: 'andeel-native-ios-simulator-PRODUCT-mobile-ci-boot-smoke-v1',
     build: /xcodebuild .*-configuration Release -sdk iphonesimulator/u,
   },
 });
@@ -1053,11 +1053,11 @@ test('the demonstration workflow is a producer/consumer pair that makes no Produ
   assert.equal(jobs.get(CHAINS.ios.consumer).includes('android-demonstration'), false);
 
   // IT CAN MAKE NO PRODUCT CLAIM, and the reason is structural rather than declared: it sets no
-  // QANDEEL_* configuration anywhere, so the binary embeds a null API origin and null Supabase
+  // ANDEEL_* configuration anywhere, so the binary embeds a null API origin and null Supabase
   // values; it touches no credential; it never selects the validation entry; and the only flow it
   // runs is the boot smoke, which asserts one integration identifier.
   for (const forbidden of [
-    'QANDEEL_API_BASE_URL', 'QANDEEL_SUPABASE_URL', 'QANDEEL_SUPABASE_PUBLIC_KEY',
+    'ANDEEL_API_BASE_URL', 'ANDEEL_SUPABASE_URL', 'ANDEEL_SUPABASE_PUBLIC_KEY',
     'T12_TEST_EMAIL', 'T12_TEST_PASSWORD', 'secrets.',
     'select-validation-entry', 'run-t13-recovery-phases', 'gate-t13-recovery-phases',
     't13_seeded_session_id', 'AUTH_VALIDATION',
@@ -1088,7 +1088,7 @@ test('the manifest carries no credential, and the evidence still names the binar
   // it is a public dispatch input, and `assert-validation-preconditions.mjs` has already refused any
   // URL carrying userinfo, a query or a fragment — but the values themselves never appear.
   assert.match(writer, /export function digestConfigurationValue/u);
-  assert.match(writer, /createHash\('sha256'\)\.update\(`qandeel\.mobile-build-config\/1/u);
+  assert.match(writer, /createHash\('sha256'\)\.update\(`andeel\.mobile-build-config\/1/u);
   const code = writer.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/[^\n]*/gu, '');
   for (const forbidden of ['T12_TEST_PASSWORD', 'T12_TEST_EMAIL', 'SUPABASE_SECRET', 'sb_secret_']) {
     assert.equal(code.includes(forbidden), false, `the manifest writer must not touch ${forbidden}`);

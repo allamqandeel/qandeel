@@ -43,7 +43,7 @@ import {
   type MapAccessibilityNode,
 } from './map-accessibility';
 
-export const MAP_ACCESSIBILITY_TEST_ID = 'qandeel-map-accessibility';
+export const MAP_ACCESSIBILITY_TEST_ID = 'andeel-map-accessibility';
 
 export interface MapAccessibilityLayerProps {
   readonly store: CanonicalStore;

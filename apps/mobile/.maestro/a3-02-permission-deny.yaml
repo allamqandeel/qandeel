@@ -1,10 +1,10 @@
 # A3-02 — the permission boundary, NOT NOW and DENIED paths (P3 §11; I-08N-01 D50). VALIDATION ONLY.
-# «ليس الآن» keeps everything working and is said once; choosing Allow for Proactive QANDEEL again does not ask again;
+# «ليس الآن» keeps everything working and is said once; choosing Allow for Proactive ANDEEL again does not ask again;
 # only the reader's own Device Notification Settings visit offers the education again; the REAL OS prompt answered
-# Don't allow; after that QANDEEL never re-prompts, and Device Notification Settings hands off to the OS (the leg's
+# Don't allow; after that ANDEEL never re-prompts, and Device Notification Settings hands off to the OS (the leg's
 # runner asserts the OS settings screen took focus).
 # Driven by scripts/a3/run-proof-leg.sh (leg `android-permission-deny`), which passes PREFIX.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 # Maestro grants every permission at launch by default; the permission legs need the REAL never-asked state.
 - launchApp:
@@ -12,57 +12,57 @@ appId: com.qandeel.mobile
       notifications: unset
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 180000
 - runFlow: a3-02-open-notifications.yaml
-# A legitimate moment (P3 §11): choosing Allow for Proactive QANDEEL.
+# A legitimate moment (P3 §11): choosing Allow for Proactive ANDEEL.
 - tapOn:
-    id: "qandeel-proactive-allow"
+    id: "andeel-proactive-allow"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-push-education"
+      id: "andeel-push-education"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-01-education-at-proactive-allow
 - tapOn:
-    id: "qandeel-push-education-not-now"
+    id: "andeel-push-education-not-now"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-push-education"
+      id: "andeel-push-education"
     timeout: 15000
 - assertNotVisible:
     id: "com.android.permissioncontroller:id/permission_deny_button"
 - scrollUntilVisible:
     element:
-      id: "qandeel-push-not-now-note"
+      id: "andeel-push-not-now-note"
     direction: DOWN
 - takeScreenshot: ${PREFIX}-02-not-now-said-once
 # No repeated pressure: the same moment again asks nothing.
 - scrollUntilVisible:
     element:
-      id: "qandeel-proactive-allow"
+      id: "andeel-proactive-allow"
     direction: UP
 - tapOn:
-    id: "qandeel-proactive-allow"
+    id: "andeel-proactive-allow"
 - waitForAnimationToEnd:
     timeout: 6000
 - assertNotVisible:
-    id: "qandeel-push-education"
+    id: "andeel-push-education"
 - takeScreenshot: ${PREFIX}-03-no-repeated-pressure
 # The reader's own visit to Device Notification Settings may offer it again.
 - scrollUntilVisible:
     element:
-      id: "qandeel-notifications-allow"
+      id: "andeel-notifications-allow"
     direction: DOWN
 - tapOn:
-    id: "qandeel-notifications-allow"
+    id: "andeel-notifications-allow"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-push-education"
+      id: "andeel-push-education"
     timeout: 15000
 - tapOn:
-    id: "qandeel-push-education-allow"
+    id: "andeel-push-education-allow"
 - extendedWaitUntil:
     visible:
       id: "com.android.permissioncontroller:id/permission_deny_button"
@@ -72,29 +72,29 @@ appId: com.qandeel.mobile
     id: "com.android.permissioncontroller:id/permission_deny_button"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-notifications"
+      id: "andeel-notifications"
     timeout: 30000
 - scrollUntilVisible:
     element:
-      id: "qandeel-notifications-os-off"
+      id: "andeel-notifications-os-off"
     direction: DOWN
 - assertNotVisible:
-    id: "qandeel-notifications-allow"
+    id: "andeel-notifications-allow"
 - takeScreenshot: ${PREFIX}-05-denied-said-plainly
 # Denied: no in-app re-prompt at the proactive moment either.
 - scrollUntilVisible:
     element:
-      id: "qandeel-proactive-allow"
+      id: "andeel-proactive-allow"
     direction: UP
 - tapOn:
-    id: "qandeel-proactive-allow"
+    id: "andeel-proactive-allow"
 - waitForAnimationToEnd:
     timeout: 6000
 - assertNotVisible:
-    id: "qandeel-push-education"
+    id: "andeel-push-education"
 - assertNotVisible:
     id: "com.android.permissioncontroller:id/permission_deny_button"
-- openLink: "qandeel://a301-proof/push/status/0"
+- openLink: "andeel://a301-proof/push/status/0"
 - extendedWaitUntil:
     visible:
       text: ".*registered: DENIED · token none.*"
@@ -103,10 +103,10 @@ appId: com.qandeel.mobile
 # The intentional settings path hands off to the OS's own notification settings for this app.
 - scrollUntilVisible:
     element:
-      id: "qandeel-notifications-device"
+      id: "andeel-notifications-device"
     direction: DOWN
 - tapOn:
-    id: "qandeel-notifications-device"
+    id: "andeel-notifications-device"
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: ${PREFIX}-07-os-notification-settings

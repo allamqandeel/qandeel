@@ -15,7 +15,7 @@
 //   X06  the photo removed between the manifest and a file: CHANGED (409); a fresh bundle exports nothing of it
 //   X07  a reader with no ready export: the null shape; a request without a token is refused
 //
-// It needs DATABASE_URL, POSTGREST_URL, POSTGREST_JWT_SECRET, the CI-only QANDEEL_MEDIA_S3_* values, RCLONE_DATA_DIR and
+// It needs DATABASE_URL, POSTGREST_URL, POSTGREST_JWT_SECRET, the CI-only ANDEEL_MEDIA_S3_* values, RCLONE_DATA_DIR and
 // RCLONE_LOG_FILE (as prove-0162), and a built API. Every fixture is removed afterwards and the seams are restored.
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
@@ -32,7 +32,7 @@ const secret = process.env.POSTGREST_JWT_SECRET;
 const version = process.env.POSTGREST_VERSION ?? 'unspecified';
 const logFile = process.env.RCLONE_LOG_FILE;
 for (const [name, value] of Object.entries({ DATABASE_URL: databaseUrl, POSTGREST_JWT_SECRET: secret, RCLONE_LOG_FILE: logFile,
-  QANDEEL_MEDIA_S3_ENDPOINT: process.env.QANDEEL_MEDIA_S3_ENDPOINT, QANDEEL_MEDIA_S3_BUCKET: process.env.QANDEEL_MEDIA_S3_BUCKET })) {
+  ANDEEL_MEDIA_S3_ENDPOINT: process.env.ANDEEL_MEDIA_S3_ENDPOINT, ANDEEL_MEDIA_S3_BUCKET: process.env.ANDEEL_MEDIA_S3_BUCKET })) {
   if (!value) throw new Error(`${name} is required.`);
 }
 process.env.NODE_ENV = 'test';
@@ -193,7 +193,7 @@ async function main() {
     assert.equal(intro.yourPhotos[0].state, 'live');
     const manifest = bundle.json.photoManifest;
     assert.deepEqual(manifest.files.map((x) => [x.fileName, x.stage, x.shared]),
-      [['qandeel-photo-01-stage-1.jpg', 1, true], ['qandeel-photo-01-stage-2.jpg', 2, false], ['qandeel-photo-01-stage-3.jpg', 3, false]]);
+      [['andeel-photo-01-stage-1.jpg', 1, true], ['andeel-photo-01-stage-2.jpg', 2, false], ['andeel-photo-01-stage-3.jpg', 3, false]]);
     for (const x of manifest.files) assert.equal(x.introductionStartedAt, intro.startedAt, 'X02 the manifest joins the package by the instant it prints');
     assert.deepEqual(manifest.notIncluded, []);
     assert.deepEqual(bundle.json.photoFiles.map((x) => x.fileName), manifest.files.map((x) => x.fileName), 'X02 all three fit the one answer');
@@ -227,28 +227,28 @@ async function main() {
     const large = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle');
     assert.equal(large.status, 200, `X04 the bundle answers (${large.text.slice(0, 120)})`);
     assert.equal(large.json.photoManifest.files.length, 3, 'X04 the manifest still names all three');
-    assert.deepEqual(large.json.photoFiles.map((x) => x.fileName), ['qandeel-photo-01-stage-1.jpg', 'qandeel-photo-01-stage-2.jpg'], 'X04 the leading two inline');
+    assert.deepEqual(large.json.photoFiles.map((x) => x.fileName), ['andeel-photo-01-stage-1.jpg', 'andeel-photo-01-stage-2.jpg'], 'X04 the leading two inline');
     assert.ok(large.json.photoFiles.reduce((n, x) => n + x.bytes, 0) <= EXPORT_BUNDLE_INLINE_MAX_BYTES, 'X04 within the one-answer guard');
-    const third = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle/files/qandeel-photo-01-stage-3.jpg', undefined,
-      { headers: { 'x-qandeel-export-manifest': large.json.photoManifestToken } });
+    const third = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle/files/andeel-photo-01-stage-3.jpg', undefined,
+      { headers: { 'x-andeel-export-manifest': large.json.photoManifestToken } });
     assert.equal(third.status, 200, `X04 the file route answers (${third.text.slice(0, 120)})`);
     assert.ok(Buffer.from(third.json.bytesBase64, 'base64').equals(big(3)), 'X04 the third file, 12 MiB, byte for byte');
     assert.equal(third.headers.get('cache-control'), 'no-store');
-    const otherReader = await call(tokens.b, 'GET', '/account/privacy/export/download/bundle/files/qandeel-photo-01-stage-3.jpg', undefined,
-      { headers: { 'x-qandeel-export-manifest': large.json.photoManifestToken } });
+    const otherReader = await call(tokens.b, 'GET', '/account/privacy/export/download/bundle/files/andeel-photo-01-stage-3.jpg', undefined,
+      { headers: { 'x-andeel-export-manifest': large.json.photoManifestToken } });
     assert.equal(otherReader.status, 409, 'X04 the other human cannot use A\'s token: their manifest is not A\'s');
 
     stage = 'X05 a store with no object for a live key: 503, nothing partial';
     await store.remove(aKeys[2].storage_key, AbortSignal.timeout(15_000));
-    const missing = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle/files/qandeel-photo-01-stage-3.jpg', undefined,
-      { headers: { 'x-qandeel-export-manifest': large.json.photoManifestToken } });
+    const missing = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle/files/andeel-photo-01-stage-3.jpg', undefined,
+      { headers: { 'x-andeel-export-manifest': large.json.photoManifestToken } });
     assert.deepEqual([missing.status, missing.json], [503, { outcome: 'UNAVAILABLE' }], 'X05 503 UNAVAILABLE');
 
     stage = 'X06 the photo removed between the manifest and a file: CHANGED; a fresh bundle lists nothing removed';
     const removed = await call(tokens.a, 'POST', `/introductions/worlds/${world}/image-removal`, { commandId: randomUUID(), seriesId: upA.json.seriesId });
     assert.equal(removed.json?.outcome, 'REMOVED', `X06 removed (${removed.text})`);
-    const stale = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle/files/qandeel-photo-01-stage-2.jpg', undefined,
-      { headers: { 'x-qandeel-export-manifest': large.json.photoManifestToken } });
+    const stale = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle/files/andeel-photo-01-stage-2.jpg', undefined,
+      { headers: { 'x-andeel-export-manifest': large.json.photoManifestToken } });
     assert.deepEqual([stale.status, stale.json?.outcome], [409, 'CHANGED'], 'X06 CHANGED');
     const after = await call(tokens.a, 'GET', '/account/privacy/export/download/bundle');
     assert.equal(after.status, 200);

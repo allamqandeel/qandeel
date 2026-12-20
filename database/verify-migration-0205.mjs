@@ -159,7 +159,7 @@ async function replayOf(user, session, first, last) {
 
 /**
  * World A (0202's): one Session, two calls, one text turn.
- *   SP1 USER c1 [1000, 3000) · SP2 QANDEEL c1 [3000, 6000) · SP3 USER c1 [20000, 24000) · SP4 text · SP5 USER c2 [1000, 4000)
+ *   SP1 USER c1 [1000, 3000) · SP2 ANDEEL c1 [3000, 6000) · SP3 USER c1 [20000, 24000) · SP4 text · SP5 USER c2 [1000, 4000)
  * The Replay selects SP1..SP5: run 1 = c1 [1000, 24000) (a held 14 s interval [6000, 20000) inside), the text item, run 2 =
  * c2 [1000, 4000).
  */
@@ -191,9 +191,9 @@ const PRODUCER = [
   [4, 'USER', 'WITHDRAW', 'trip', 2600, 2900, 2950],
   [5, 'USER', 'SET', 'tail', 2800, 2990, 3400],           // the tail: produced after the user's speech end (3000)
   [6, 'USER', 'SET', 'held', 2900, 2990, 10000],          // produced inside the held interval [6000, 20000)
-  [7, 'QANDEEL', 'SET', 'reply', 3500, 4000, 4100],       // QANDEEL's own words, in its window
-  [8, 'QANDEEL', 'SET', 'nowin', 1500, 1800, 1900],       // QANDEEL anchored where only the USER track is presented: out
-  [9, 'USER', 'SET', 'unheard', 4000, 4200, 4300],        // USER anchored in QANDEEL's window only: out
+  [7, 'QANDEEL', 'SET', 'reply', 3500, 4000, 4100],       // ANDEEL's own words, in its window
+  [8, 'QANDEEL', 'SET', 'nowin', 1500, 1800, 1900],       // ANDEEL anchored where only the USER track is presented: out
+  [9, 'USER', 'SET', 'unheard', 4000, 4200, 4300],        // USER anchored in ANDEEL's window only: out
   [10, 'USER', 'SET', 'late', 21000, 23500, 25000],       // produced after run 1 (ends 24000): AFTER_END
 ];
 async function insertAttention(w, { staleSeq = null } = {}) {

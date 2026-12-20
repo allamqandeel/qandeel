@@ -5,7 +5,7 @@
 //
 //   * the user's DISTINCTIVE words (pronouns, particles and "the topic / the information" removed, light Arabic
 //     prefix / suffix stemming) must ALL appear in exactly ONE candidate → that one is RESOLVED;
-//   * several candidates contain all of them → AMBIGUOUS, and QANDEEL asks — it never picks the "best" one;
+//   * several candidates contain all of them → AMBIGUOUS, and ANDEEL asks — it never picks the "best" one;
 //   * some contain only part of them → PARTIAL: never acted on; the caller either asks (the request is anchored to
 //     Memory) or treats the words as ordinary conversation;
 //   * words that only name a predicate («بحب», "like", «ساكن») cannot identify a Memory by themselves: at best PARTIAL;
@@ -35,11 +35,11 @@ const STOP_WORDS = new Set([
   'ان', 'اني', 'انه', 'انها', 'انك', 'ده', 'دي', 'دا', 'دول', 'كده', 'كدا', 'اللي', 'الذي', 'التي', 'هو', 'هي', 'هم',
   'بس', 'لكن', 'و', 'يا', 'مش', 'ما', 'لا', 'معايا', 'معاك', 'معانا', 'تاني', 'خالص', 'بقي', 'بقيت', 'بقت', 'دلوقتي',
   'حاليا', 'خلاص', 'موضوع', 'الموضوع', 'حكايه', 'الحكايه', 'قصه', 'القصه', 'معلومه', 'المعلومه', 'حاجه', 'الحاجه',
-  'قنديل', 'كان', 'كنت', 'بعد', 'قبل', 'كمان', 'برضه', 'ذاكرتك', 'دماغك', 'كلامنا', 'كلامك', 'بتاع', 'بتاعه', 'بتاعت',
+  'قنديل', 'أنديل', 'انديل', 'كان', 'كنت', 'بعد', 'قبل', 'كمان', 'برضه', 'ذاكرتك', 'دماغك', 'كلامنا', 'كلامك', 'بتاع', 'بتاعه', 'بتاعت',
   // English
   'i', "i'm", 'im', 'me', 'my', 'mine', 'you', 'your', 'the', 'a', 'an', 'that', 'this', 'it', 'is', 'am', 'are', 'was',
   'be', 'to', 'of', 'in', 'on', 'at', 'about', 'and', 'but', 'or', 'anymore', 'any', 'more', 'now', 'fact', 'info',
-  'information', 'thing', 'stuff', 'topic', 'memory', 'please', 'qandeel', 'with', 'when', 'talking', 'so', 'just',
+  'information', 'thing', 'stuff', 'topic', 'memory', 'please', 'andeel', 'with', 'when', 'talking', 'so', 'just',
   'not', "don't", 'dont', 'no', 'longer', 'part', 'bit', 'from', 'there',
 ]);
 

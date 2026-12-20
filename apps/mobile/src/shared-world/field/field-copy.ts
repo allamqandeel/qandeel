@@ -12,7 +12,7 @@ import { sharedLifecycleCopy } from '../lifecycle-copy';
 
 export const SHARED_FIELD_COPY_GATE = {
   status: 'SHARED-VIS-01 PRODUCT COPY GATE — CLOSED — 6 / 6 APPROVED (Product Owner, 2026-10-08; wording as revised by the Owner)',
-  canon: ['manageWorld', 'qandeel'],
+  canon: ['manageWorld', 'andeel'],
   reused: ['back', 'retry', 'you', 'someone', 'primaryHeading', 'secondaryHeading', 'moreDetail', 'lessDetail'],
   approved: ['fieldLabel', 'empty', 'fieldUnavailable', 'conversation', 'placeUnavailable', 'sourcesHeading'],
   proposed: [],
@@ -33,7 +33,7 @@ export interface SharedFieldCopy {
   /** The heading of the place's exact sources (its provenance). */
   readonly sourcesHeading: string;
   readonly manageWorld: string;
-  readonly qandeel: string;
+  readonly andeel: string;
   readonly you: string;
   readonly someone: string;
   readonly back: string;
@@ -70,7 +70,7 @@ export function sharedFieldCopy(language: ChromeLanguage): SharedFieldCopy {
   return Object.freeze({
     ...(language === 'ar' ? AR : EN),
     manageWorld: lifecycle.manageWorld, // CANON — I-08A4 §8
-    qandeel: shared.personalWorld, // CANON — I-08A4 §8 / §9 (QANDEEL's name)
+    andeel: shared.personalWorld, // CANON — I-08A4 §8 / §9 (ANDEEL's name)
     you: shared.you, // REUSED — S4-01 Product Copy Gate
     someone: shared.someone, // REUSED — S4-01 Product Copy Gate
     back: shared.back, // REUSED — S4-01 Product Copy Gate

@@ -21,7 +21,7 @@ export const SPEECHMATICS_REALTIME_RECOGNITION = Object.freeze({
   maxDelayS: 0.7,
   /** Kept: it held every number correct, and ForceEndOfUtterance releases what it holds. */
   maxDelayMode: 'flexible',
-  /** Speechmatics' own end-of-utterance trigger is OFF: QANDEEL decides when to finalize (ForceEndOfUtterance). */
+  /** Speechmatics' own end-of-utterance trigger is OFF: ANDEEL decides when to finalize (ForceEndOfUtterance). */
   endOfUtteranceSilenceTriggerS: 0,
   encoding: 'pcm_s16le',
   sampleRate: 16_000,

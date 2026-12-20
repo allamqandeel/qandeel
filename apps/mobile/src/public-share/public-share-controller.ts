@@ -1,12 +1,12 @@
 /**
  * S8A-05 CP2 — «شارك في العالم العام» / Share in Public World, from THIS conversation: the reader chooses, message by
  * message, what a Public topic is made from — the whole conversation, a contiguous part, separate whole messages, their
- * own words and QANDEEL's replies alike — and a private topic draft is created holding that choice.
+ * own words and ANDEEL's replies alike — and a private topic draft is created holding that choice.
  *
  * The choice is a REFERENCE only. It is proven with the S7-02 anchor proof (`../replay-entry/replay-anchors`): every
  * message named is a whole committed message at known Session Positions, read from the frozen committed-unit events and
  * never inferred from the list. What is sent is the range's two ends, the whole messages inside it that were left out,
- * and whether QANDEEL's replies are in — never a text, a speaker or an order. The server re-proves all of it.
+ * and whether ANDEEL's replies are in — never a text, a speaker or an order. The server re-proves all of it.
  *
  * It READS the conversation and never writes it: cancelling returns to the live conversation unchanged. Nothing is
  * stored on the device and nothing is logged. Nothing here publishes: the draft is private, and opening it is the
@@ -77,21 +77,21 @@ const lower = (id: string) => id.toLowerCase();
 
 /**
  * The reference a choice makes: the range from the first chosen message to the last, the whole messages inside it that
- * were not chosen, and whether QANDEEL's replies are in. `replies` names the reply messages. Pure.
+ * were not chosen, and whether ANDEEL's replies are in. `replies` names the reply messages. Pure.
  */
 export function shareChoiceOf(proof: AnchorProof, chosen: ReadonlySet<string>, replies: ReadonlySet<string>) {
   const picked = proof.order.filter((turn) => chosen.has(turn));
   if (picked.length === 0) return null;
   const first = proof.blocks.get(picked[0])!.firstSp;
   const last = proof.blocks.get(picked[picked.length - 1])!.lastSp;
-  const includeQandeelReplies = picked.some((turn) => replies.has(turn));
+  const includeAndeelReplies = picked.some((turn) => replies.has(turn));
   const excludedMessagePositions = proof.order.filter((turn) => {
     const block = proof.blocks.get(turn)!;
     // A reply left out need not be named when no reply is in: the server leaves every reply out then.
-    return block.firstSp >= first && block.lastSp <= last && !chosen.has(turn) && (includeQandeelReplies || !replies.has(turn));
+    return block.firstSp >= first && block.lastSp <= last && !chosen.has(turn) && (includeAndeelReplies || !replies.has(turn));
   }).map((turn) => proof.blocks.get(turn)!.firstSp);
   return {
-    sessionId: proof.sessionId, firstPosition: first, lastPosition: last, includeQandeelReplies, excludedMessagePositions,
+    sessionId: proof.sessionId, firstPosition: first, lastPosition: last, includeAndeelReplies, excludedMessagePositions,
     emphasizedMessagePositions: [] as number[],
   };
 }

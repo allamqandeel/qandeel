@@ -1,4 +1,12 @@
-# QANDEEL — Project Map
+# ANDEEL — Project Map
+
+> **2026-12-19, `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` — the product, application and AI personality are now ANDEEL — أنديل (formerly QANDEEL — قنديل); the Product Owner's decision, APPROVED FOR EXECUTION. DELIVERED / READY FOR PO REVIEW on `brand/andeel-identity-migration-01` (its own pull request, not merged; no merge without the Product Owner).**
+> - **Identity annotation (binding):** «قنديل» / QANDEEL / Qandeel in anything written before 2026-12-19 — every entry below, every record, evidence file, commit, task and identifier — means ANDEEL. Historical text, task IDs, backlog IDs (`QAN-BL-*`), file names (including this file's) and commit references keep their spelling. The naming convention: ANDEEL in English, أنديل in Arabic, "an ANDEEL".
+> - Implemented: the AI identity from one canonical source (`apps/api/src/capabilities/brand-identity.ts`) for text, voice messages, calls, Shared and Public World; the former name is still understood, never required (except the Public `@qandeel` handle, `QAN-BL-BRAND-04`); the app's display name, permission strings and user-facing copy in Arabic and English, server-written notification titles, export file names.
+> - Unchanged: every approved decision, contract, milestone and acceptance; database-versioned consent and disclosure texts (`QAN-BL-BRAND-01`); every technical identifier ([register](docs/brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md)); the logo and graphical assets (`QAN-BL-BRAND-03`, task `ANDEEL — VISUAL BRAND IDENTITY-01`). `INTEL-SEMANTIC-REVIEW-01` continues unchanged.
+> - Authority: the brand decision and its application live in [the record](docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md); the technical identifiers in [the register](docs/brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md). Neither changes the precedence below.
+> - [Record](docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md).
+>
 
 > **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
 > - **2026-12-18 — ARC 1 Stage 2 IN INTEGRATION** (the Product Owner's "Stage 2 Integration & G3 Closure Preparation"): local engineering completion conditionally accepted; ONE consolidated Draft PR from `intel/isr-01-arc1-stage2` and ONE integration CI cycle; **no merge, no activation**, everyone `LEGACY`. The corrective cycle is stopped. G3 is NOT ready to be judged: shadow decision records on real use and development-set scores at the candidate head are owed. Open and preserved: the `ld-01` duplicate regression (Stage 3 stewardship; threshold unchanged), real-provider evidence for consolidation establishment and `ad-060`, the inline-latency and Memory-dependent-retrieval limitations, the rest of D-5 and D-7. Record §2i.
@@ -1215,7 +1223,7 @@ The rules below are the repository's own, each cited to where it is stated.
 | [`.env.example`](.env.example) | names of local integration variables. The real `.env` is ignored |
 | [`apps/api/`](apps/api/README.md) | NestJS backend. `src/` holds the conversation, intelligence, memory, hypothesis, question, human-model (HIM), thread / focus / live-focus, historical-projection, post-response, runtime-events and health modules, plus `connected-worlds/` (the server-side kernel and authority services) |
 | [`apps/mobile/`](apps/mobile/README.md) | React Native + Expo client for the Living Analysis Map: `src/state`, `map`, `timeline`, `temporal-navigation`, `return-navigation`, `orientation-chrome`, `motion`, `responsive`, `integration`, `recovery`, `runtime-entry` and others |
-| [`packages/runtime/`](packages/runtime/README.md) | `@qandeel/runtime`, the type-only wire contracts shared by API and mobile |
+| [`packages/runtime/`](packages/runtime/README.md) | `@andeel/runtime`, the type-only wire contracts shared by API and mobile |
 | [`database/`](database/README.md) | PostgreSQL / Supabase: `migrations/` (0001–0135 at PR #303), `tests/`, the `verify-migration-NNNN.mjs` verifiers and the focused-verification runner. Its README is also the canonical record of Connected Worlds `I-05` |
 | [`tests/`](tests/) | root static contract gates (`*-contract.test.mjs`), including `task-closure-governance-contract.test.mjs` and `forward-safety-contract.test.mjs` |
 | [`scripts/`](scripts/) | `preflight.mjs`, integration diagnostics, and the T-12 / T-13 Phase-M device-validation helpers |

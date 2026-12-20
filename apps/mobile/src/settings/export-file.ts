@@ -9,7 +9,7 @@
  *   CANCELLED  the reader closed the picker (nothing is said);
  *   FAILED     the file could not be written.
  *
- * S6-07 (CP4, QAN-BL-PRIV-04): with the reader's own photos the export is ONE folder, `qandeel-data-YYYY-MM-DD/` in the
+ * S6-07 (CP4, QAN-BL-PRIV-04): with the reader's own photos the export is ONE folder, `andeel-data-YYYY-MM-DD/` in the
  * place the reader chose: the photo files first, the server's photo manifest next, the package LAST - so a folder holding
  * the package always holds every file its manifest lists. Each photo is checked on disk (it exists, with exactly its
  * length) before the next is written. Any failure removes the folder and is FAILED: there is no partial SAVED. Without a
@@ -22,20 +22,20 @@ import type { ExportPhotosToSave } from './privacy-data-controller';
 
 export type ExportSaveResult = 'SAVED' | 'CANCELLED' | 'FAILED';
 
-/** `qandeel-data-YYYY-MM-DD.json` — a file name that says what it is, in Latin letters on every device. */
+/** `andeel-data-YYYY-MM-DD.json` — a file name that says what it is, in Latin letters on every device. */
 export function exportFileName(now: Date = new Date(), copy = 1): string {
-  return `qandeel-data-${now.toISOString().slice(0, 10)}${copy > 1 ? `-${copy}` : ''}.json`;
+  return `andeel-data-${now.toISOString().slice(0, 10)}${copy > 1 ? `-${copy}` : ''}.json`;
 }
 
 const MAX_SAME_DAY_COPIES = 20;
 
-/** `qandeel-data-YYYY-MM-DD` — the folder of one export with photos (the next free name the same day). */
+/** `andeel-data-YYYY-MM-DD` — the folder of one export with photos (the next free name the same day). */
 export function exportFolderName(now: Date = new Date(), copy = 1): string {
-  return `qandeel-data-${now.toISOString().slice(0, 10)}${copy > 1 ? `-${copy}` : ''}`;
+  return `andeel-data-${now.toISOString().slice(0, 10)}${copy > 1 ? `-${copy}` : ''}`;
 }
-/** `qandeel-photos-YYYY-MM-DD.json` — the server's photo manifest, saved verbatim. */
+/** `andeel-photos-YYYY-MM-DD.json` — the server's photo manifest, saved verbatim. */
 export function exportManifestName(now: Date = new Date()): string {
-  return `qandeel-photos-${now.toISOString().slice(0, 10)}.json`;
+  return `andeel-photos-${now.toISOString().slice(0, 10)}.json`;
 }
 
 /** The package and the reader's own photos, as one folder; the package alone when there is no photo to speak of. */
@@ -90,7 +90,7 @@ export async function saveExportDocument(document: Record<string, unknown>, now:
   }
   const text = JSON.stringify(document, null, 2);
   // A second copy saved the same day never replaces the first: iOS refuses to create a file that exists, so the next
-  // free name is used (`qandeel-data-YYYY-MM-DD-2.json`, …). Android's document provider numbers it on its own.
+  // free name is used (`andeel-data-YYYY-MM-DD-2.json`, …). Android's document provider numbers it on its own.
   for (let copy = 1; copy <= MAX_SAME_DAY_COPIES; copy += 1) {
     try {
       const file = directory.createFile(exportFileName(now, copy), 'application/json');
@@ -107,7 +107,7 @@ export async function saveExportDocument(document: Record<string, unknown>, now:
 
 /**
  * S8B-03 (CP2, contract §8.2 «حافظ التصدير», B9) — the reader's own voice recordings, saved by their separate act (C-49)
- * into ONE folder, `qandeel-voice-YYYY-MM-DD/`, in the place they choose:
+ * into ONE folder, `andeel-voice-YYYY-MM-DD/`, in the place they choose:
  *
  *   - each listed file is STREAMED by the platform to a temporary file in the app's cache, with the bearer in a request
  *     header (never in a URL); its length must be the listed length, its SHA-256 is taken, it is copied into the folder,
@@ -144,13 +144,13 @@ export interface VoiceExportAccess {
   authorization(): Record<string, string> | null;
 }
 
-/** `qandeel-voice-YYYY-MM-DD` — the folder of one save of the reader's voice recordings. */
+/** `andeel-voice-YYYY-MM-DD` — the folder of one save of the reader's voice recordings. */
 export function exportVoiceFolderName(now: Date = new Date(), copy = 1): string {
-  return `qandeel-voice-${now.toISOString().slice(0, 10)}${copy > 1 ? `-${copy}` : ''}`;
+  return `andeel-voice-${now.toISOString().slice(0, 10)}${copy > 1 ? `-${copy}` : ''}`;
 }
-/** `qandeel-voice-YYYY-MM-DD.json` — the server's voice manifest, saved verbatim. */
+/** `andeel-voice-YYYY-MM-DD.json` — the server's voice manifest, saved verbatim. */
 export function exportVoiceManifestName(now: Date = new Date()): string {
-  return `qandeel-voice-${now.toISOString().slice(0, 10)}.json`;
+  return `andeel-voice-${now.toISOString().slice(0, 10)}.json`;
 }
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((value, i) => value === b[i]);
@@ -231,7 +231,7 @@ export function createVoiceExportDevice(): VoiceExportDevice {
       throw new Error('no folder could be made');
     },
     async download(url, headers) {
-      const temp = new File(Paths.cache, `qandeel-voice-export-${Date.now()}-${Math.floor(Math.random() * 1e9)}.tmp`);
+      const temp = new File(Paths.cache, `andeel-voice-export-${Date.now()}-${Math.floor(Math.random() * 1e9)}.tmp`);
       try {
         let downloaded: File;
         try {

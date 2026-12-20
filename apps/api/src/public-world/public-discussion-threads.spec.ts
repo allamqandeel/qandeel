@@ -9,13 +9,13 @@ import { HISTORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context
 import { FakeModelRouter } from '../model-router/fake-model-router';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import type { PublicActivityProducer } from './public-activity.producer';
-import { PublicDiscussionRepository, type PublicQandeelContextRow } from './public-discussion.repository';
+import { PublicDiscussionRepository, type PublicAndeelContextRow } from './public-discussion.repository';
 import { PublicDiscussionService } from './public-discussion.service';
 import {
-  PUBLIC_QANDEEL_FRAME, THREAD_HEADER, TOPIC_HEADER, assemblePublicQandeelRequest, type PublicQandeelContext,
-} from './public-qandeel-model-input';
-import { PublicQandeelGenerator, PublicQandeelReplyService, publicQandeelContextOf } from './public-qandeel-reply.service';
-import { createPublicQandeelModelRouter } from './public-reply-model-router';
+  PUBLIC_ANDEEL_FRAME, THREAD_HEADER, TOPIC_HEADER, assemblePublicAndeelRequest, type PublicAndeelContext,
+} from './public-andeel-model-input';
+import { PublicAndeelGenerator, PublicAndeelReplyService, publicAndeelContextOf } from './public-andeel-reply.service';
+import { createPublicAndeelModelRouter } from './public-reply-model-router';
 
 // S8A-05 CP4 (migration 0182, Controlled Amendment A-5): exact reply targets, the OP flag, the branch-scoped @qandeel context,
 // the Public reply's own cost family and the Public DEEP budget. Synthetic data only; no provider is called.
@@ -36,9 +36,9 @@ const readRow = (overrides: Record<string, unknown> = {}) => ({
   post_id: R2, thread_root_id: ROOT, post_ordinal: 3, author_label_mode: 'PSEUDONYM', author_display_label: 'oliveisland38', post_body: 'A reply',
   posted_at: AT, is_own: false, qandeel_state: 'NONE', qandeel_response_body: null, qandeel_responded_at: null, reply_to_post_id: R1, is_op: true, ...overrides,
 });
-const post = (ref: string, ordinal: number, speaker: string, answers: string | null, text: string, role = 'THREAD'): PublicQandeelContextRow =>
+const post = (ref: string, ordinal: number, speaker: string, answers: string | null, text: string, role = 'THREAD'): PublicAndeelContextRow =>
   ({ context_kind: 'POST', context_role: role, context_ordinal: ordinal, context_ref: ref, context_text: text, speaker, answers_ref: answers });
-const BRANCH: PublicQandeelContextRow[] = [
+const BRANCH: PublicAndeelContextRow[] = [
   { context_kind: 'VERSION', context_role: null, context_ordinal: 0, context_ref: VERSION, context_text: null, speaker: null, answers_ref: null },
   { context_kind: 'TOPIC', context_role: null, context_ordinal: 0, context_ref: null, context_text: 'TITLE: Tired of work\nAUTHOR_TEXT: I wrote this about work\nAUTHOR: I am tired of the job', speaker: null, answers_ref: null },
   { context_kind: 'MEANING', context_role: null, context_ordinal: 0, context_ref: null, context_text: 'Tired of the pressure at work', speaker: null, answers_ref: null },
@@ -70,9 +70,9 @@ const routerAnswering = (content: string, seen: { request: ModelRouterRequest; u
   },
 });
 const replies = (repo = repository(), router: ModelRouter = routerAnswering('A public reading.')) =>
-  new PublicQandeelReplyService(repo as unknown as PublicDiscussionRepository, new PublicQandeelGenerator(router, new SafetyResponseGateService()));
+  new PublicAndeelReplyService(repo as unknown as PublicDiscussionRepository, new PublicAndeelGenerator(router, new SafetyResponseGateService()));
 const discussion = (repo = repository()) => new PublicDiscussionService(repo as unknown as PublicDiscussionRepository,
-  { respond: jest.fn(async () => 'RESPONDED') } as unknown as PublicQandeelReplyService,
+  { respond: jest.fn(async () => 'RESPONDED') } as unknown as PublicAndeelReplyService,
   { discussionPost: jest.fn(async () => undefined) } as unknown as PublicActivityProducer);
 const userMessage = (request: ModelRouterRequest) => request.context[0].content;
 
@@ -104,13 +104,13 @@ describe('S8A-05 CP4 — exact reply targets and the topic\'s author (A-5(a) / (
     expect((request.mock.calls as unknown as [string, string][]).map((call) => call[1]))
       .toEqual(['rpc/post_own_public_discussion_v2', 'rpc/read_public_discussion_posts_v2']);
     expect((rpc.mock.calls as unknown as [string][]).map((call) => call[0]))
-      .toEqual(['begin_public_qandeel_work_v1', 'read_public_qandeel_context_v2', 'complete_public_qandeel_work_v1']);
+      .toEqual(['begin_public_andeel_work_v1', 'read_public_andeel_context_v2', 'complete_public_andeel_work_v1']);
   });
 });
 
-describe('S8A-05 CP4 — the branch-scoped Public QANDEEL context (A-5(c))', () => {
+describe('S8A-05 CP4 — the branch-scoped Public ANDEEL context (A-5(c))', () => {
   it('reads the 0182 rows: speakers, targets, the topic, earlier answers attached to their posts', () => {
-    const context = publicQandeelContextOf(BRANCH) as PublicQandeelContext;
+    const context = publicAndeelContextOf(BRANCH) as PublicAndeelContext;
     expect(context.topic).toContain('AUTHOR: I am tired of the job');
     expect(context.posts.map((p) => [p.id, p.speaker, p.replyTo, p.invoking])).toEqual([
       [ROOT, 'PARTICIPANT', null, false], [R1, 'OP', ROOT, false], [SIDE, 'PARTICIPANT', ROOT, false], [R2, 'OP', R1, false], [ASK, 'ASKER', R2, true]]);
@@ -118,8 +118,8 @@ describe('S8A-05 CP4 — the branch-scoped Public QANDEEL context (A-5(c))', () 
     expect([context.content, context.related, context.earlierResponses]).toEqual([[], [], []]);
   });
 
-  it('renders the topic, then the thread with OP / Asker / Participant labels, numbered targets and attached QANDEEL readings', () => {
-    const request = assemblePublicQandeelRequest(publicQandeelContextOf(BRANCH) as PublicQandeelContext) as ModelRouterRequest;
+  it('renders the topic, then the thread with OP / Asker / Participant labels, numbered targets and attached ANDEEL readings', () => {
+    const request = assemblePublicAndeelRequest(publicAndeelContextOf(BRANCH) as PublicAndeelContext) as ModelRouterRequest;
     const text = userMessage(request);
     expect(text).toBe([
       TOPIC_HEADER,
@@ -135,18 +135,18 @@ describe('S8A-05 CP4 — the branch-scoped Public QANDEEL context (A-5(c))', () 
       '#4 [OP] replying to #2: To be clear: I am not leaving the job, I am asking how to talk to him.',
       '#5 [Asker] replying to #4 — asking you now: @qandeel what do you make of this?',
     ].join('\n'));
-    // An earlier QANDEEL reading is labelled as a reading, never as the author's view; the author's own later words follow it.
+    // An earlier ANDEEL reading is labelled as a reading, never as the author's view; the author's own later words follow it.
     expect(THREAD_HEADER).toContain('a reading, not a fact, and not the author\'s view');
     expect(text.indexOf('[QANDEEL] answering #2')).toBeLessThan(text.indexOf('#4 [OP]'));
     expect(text).not.toMatch(/00000000-0000|oliveisland|A participant:/u);
   });
 
   it('keeps the frozen frame, the composition and the locale; Public DEEP is 25 s and FAST 3 s', () => {
-    const context = publicQandeelContextOf(BRANCH) as PublicQandeelContext;
-    const fast = assemblePublicQandeelRequest(context) as ModelRouterRequest;
-    expect(fast.behavioralGuidance).toContain(PUBLIC_QANDEEL_FRAME);
+    const context = publicAndeelContextOf(BRANCH) as PublicAndeelContext;
+    const fast = assemblePublicAndeelRequest(context) as ModelRouterRequest;
+    expect(fast.behavioralGuidance).toContain(PUBLIC_ANDEEL_FRAME);
     expect(fast).toMatchObject({ path: 'FAST', locale: 'und', latencyBudgetMs: 3000 });
-    const deep = assemblePublicQandeelRequest({ ...context, posts: context.posts.map((p) => (p.invoking
+    const deep = assemblePublicAndeelRequest({ ...context, posts: context.posts.map((p) => (p.invoking
       ? { ...p, text: `@qandeel ${'We are planning a long walk along the river next weekend and comparing routes, snacks and the weather. '.repeat(11)}What do you think?` }
       : p)) }) as ModelRouterRequest;
     expect(deep).toMatchObject({ path: 'DEEP', latencyBudgetMs: 25000 });
@@ -158,7 +158,7 @@ describe('S8A-05 CP4 — the branch-scoped Public QANDEEL context (A-5(c))', () 
     const rows = [...BRANCH.filter((r) => r.context_kind !== 'POST' && r.context_kind !== 'QANDEEL'),
       post(ROOT, 1, 'PARTICIPANT', null, `root ${big}`), ...others, post(R1, 30, 'OP', ROOT, `chain ${big}`),
       post(ASK, 31, 'ASKER', R1, '@qandeel and so?', 'INVOKING')];
-    const text = userMessage(assemblePublicQandeelRequest(publicQandeelContextOf(rows) as PublicQandeelContext) as ModelRouterRequest);
+    const text = userMessage(assemblePublicAndeelRequest(publicAndeelContextOf(rows) as PublicAndeelContext) as ModelRouterRequest);
     const thread = text.slice(text.indexOf(THREAD_HEADER));
     expect(Buffer.byteLength(thread, 'utf8')).toBeLessThan(HISTORY_BUDGET_BYTES + 1024);
     expect(thread).toContain('[Asker] replying to');
@@ -169,11 +169,11 @@ describe('S8A-05 CP4 — the branch-scoped Public QANDEEL context (A-5(c))', () 
   });
 
   it('a malformed branch is no context: an unknown speaker, a bad target, an answer to a post outside the branch', () => {
-    const swap = (index: number, patch: Partial<PublicQandeelContextRow>) => BRANCH.map((r, n) => (n === index ? { ...r, ...patch } : r));
-    expect(publicQandeelContextOf(swap(4, { speaker: 'ALICE' }))).toBeNull();
-    expect(publicQandeelContextOf(swap(5, { answers_ref: 'guess' }))).toBeNull();
-    expect(publicQandeelContextOf(swap(9, { answers_ref: id(99) }))).toBeNull();
-    expect(publicQandeelContextOf(BRANCH.filter((r) => r.context_role !== 'INVOKING'))).toBeNull();
+    const swap = (index: number, patch: Partial<PublicAndeelContextRow>) => BRANCH.map((r, n) => (n === index ? { ...r, ...patch } : r));
+    expect(publicAndeelContextOf(swap(4, { speaker: 'ALICE' }))).toBeNull();
+    expect(publicAndeelContextOf(swap(5, { answers_ref: 'guess' }))).toBeNull();
+    expect(publicAndeelContextOf(swap(9, { answers_ref: id(99) }))).toBeNull();
+    expect(publicAndeelContextOf(BRANCH.filter((r) => r.context_role !== 'INVOKING'))).toBeNull();
   });
 
   it('the invoker pays: one call inside their attribution scope, their identity never in the request; the completion consumes the branch', async () => {
@@ -196,19 +196,19 @@ describe('S8A-05 CP4 — the branch-scoped Public QANDEEL context (A-5(c))', () 
 
 describe('S8A-05 CP4 — the Public reply\'s provider composition (A-5(d))', () => {
   it('test mode is the Model Router\'s own seam; elsewhere DeepSeek refuses before any request unless SYNTHETIC_ONLY is declared', async () => {
-    expect(createPublicQandeelModelRouter({ NODE_ENV: 'test' })).toBeInstanceOf(FakeModelRouter);
-    const refused = createPublicQandeelModelRouter({ NODE_ENV: 'production' });
-    const context = publicQandeelContextOf(BRANCH) as PublicQandeelContext;
-    await expect(refused.generate(assemblePublicQandeelRequest(context) as ModelRouterRequest)).rejects.toThrow();
+    expect(createPublicAndeelModelRouter({ NODE_ENV: 'test' })).toBeInstanceOf(FakeModelRouter);
+    const refused = createPublicAndeelModelRouter({ NODE_ENV: 'production' });
+    const context = publicAndeelContextOf(BRANCH) as PublicAndeelContext;
+    await expect(refused.generate(assemblePublicAndeelRequest(context) as ModelRouterRequest)).rejects.toThrow();
   });
 
   it('the Public World module hands its generator the PUBLIC_QANDEEL_REPLY router; the application router stays the only MODEL_ROUTER', () => {
     const module = readFileSync(join(__dirname, 'public-world.module.ts'), 'utf8');
-    expect(module).toContain('{ provide: PublicQandeelGenerator, useFactory: (safety: SafetyResponseGateService) => new PublicQandeelGenerator(createPublicQandeelModelRouter(process.env), safety), inject: [SafetyResponseGateService] }');
+    expect(module).toContain('{ provide: PublicAndeelGenerator, useFactory: (safety: SafetyResponseGateService) => new PublicAndeelGenerator(createPublicAndeelModelRouter(process.env), safety), inject: [SafetyResponseGateService] }');
     expect(module).not.toMatch(/provide: MODEL_ROUTER/u);
     const composition = readFileSync(join(__dirname, 'public-reply-model-router.ts'), 'utf8');
     // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the selected brain's router (OpenAI GPT-6 Luna or the retained DeepSeek), through the ONE factory.
-    expect(composition).toContain('replyRouterFor(environment).forPublicQandeel(undefined, productionAiProviderCallAccounting())');
+    expect(composition).toContain('replyRouterFor(environment).forPublicAndeel(undefined, productionAiProviderCallAccounting())');
     const deepSeek = readFileSync(join(__dirname, '../model-router/providers/deepseek/deepseek-model-router.ts'), 'utf8');
     // S8B-04 CP2: one raw client feeds the accounted create and the accounted stream, both under the router's own family.
     expect(deepSeek).toContain("accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)");

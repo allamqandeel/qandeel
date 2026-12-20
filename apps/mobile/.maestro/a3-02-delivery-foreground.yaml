@@ -3,18 +3,18 @@
 # message of a valid eligible item is handed to the REAL OS notification system at once; the production foreground
 # policy keeps the OS from presenting it (the in-app law owns that moment). The runner then asserts, from the OS's own
 # notification records, that nothing was posted.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 180000
 - extendedWaitUntil:
     visible:
-      id: "qandeel-activity-entry"
+      id: "andeel-activity-entry"
     timeout: 60000
-- openLink: "qandeel://a301-proof/push/valid/0"
+- openLink: "andeel://a301-proof/push/valid/0"
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-01-foreground-nothing-presented

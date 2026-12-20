@@ -178,7 +178,7 @@ describe('S4-04 — the controller hands Activity only committed facts, and neve
   };
   it('publishes after COMMITTED / PROPOSED / SUBMITTED / INVITED / JOINED / BORN / LEFT only', async () => {
     const { controller, producer } = build({
-      send: jest.fn().mockResolvedValueOnce({ outcome: 'COMMITTED', materialId: SOURCE, qandeel: 'COMMITTED' }).mockResolvedValueOnce({ outcome: 'UNAVAILABLE' }),
+      send: jest.fn().mockResolvedValueOnce({ outcome: 'COMMITTED', materialId: SOURCE, andeel: 'COMMITTED' }).mockResolvedValueOnce({ outcome: 'UNAVAILABLE' }),
       proposeEnd: jest.fn().mockResolvedValueOnce({ outcome: 'PROPOSED' }).mockResolvedValueOnce({ outcome: 'UNAVAILABLE' }),
       proposeMember: jest.fn().mockResolvedValueOnce({ outcome: 'SUBMITTED' }).mockResolvedValueOnce({ outcome: 'INVALID_SHARED_ID' }),
       approve: jest.fn().mockResolvedValueOnce({ outcome: 'INVITED' }).mockResolvedValueOnce({ outcome: 'APPROVED' }),
@@ -187,7 +187,7 @@ describe('S4-04 — the controller hands Activity only committed facts, and neve
       leave: jest.fn().mockResolvedValueOnce({ outcome: 'LEFT' }),
     });
     const body = { commandId: SOURCE };
-    await expect(controller.send(request, WORLD_A, body)).resolves.toEqual({ outcome: 'COMMITTED', materialId: SOURCE, qandeel: 'COMMITTED' });
+    await expect(controller.send(request, WORLD_A, body)).resolves.toEqual({ outcome: 'COMMITTED', materialId: SOURCE, andeel: 'COMMITTED' });
     await controller.send(request, WORLD_A, body);
     await controller.proposeEnd(request, WORLD_A, body);
     await controller.proposeEnd(request, WORLD_A, body);

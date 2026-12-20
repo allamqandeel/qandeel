@@ -265,8 +265,8 @@ export function workflowContracts(workflowText, packageScripts) {
 // Evidence and the carry-forward law
 // -------------------------------------------------------------------------------------------------
 
-export const EVIDENCE_SCHEMA = 'qandeel.validation-evidence/1';
-export const AUTHORITY_DOMAIN = 'qandeel.validation-authority/1';
+export const EVIDENCE_SCHEMA = 'andeel.validation-evidence/1';
+export const AUTHORITY_DOMAIN = 'andeel.validation-authority/1';
 export const EVIDENCE_JOB_NAME = 'Validation evidence (VAL-01)';
 export const evidenceArtifactName = (workflowKey, gate) => `val01-evidence-${workflowKey}-${gate}`;
 

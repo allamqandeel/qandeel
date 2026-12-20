@@ -5,7 +5,7 @@
 // canonical Memory is the owner-scoped resolution step (memory-control.resolution.ts), and every change is re-checked
 // by the database under a row lock. Anything it does not recognise is an ordinary conversation turn.
 //
-// It only recognises commands addressed to QANDEEL about its Memory — "what do you remember about me", "remember
+// It only recognises commands addressed to ANDEEL about its Memory — "what do you remember about me", "remember
 // that…", "I don't … anymore, I …" (a correction, which is only a command when it names something remembered),
 // "forget…", "don't rely on…". Idioms that merely look similar are left alone: a bare «انسى» / «انساها» / "forget it"
 // means "never mind", "don't rely on me" is about the user, and a verb reported in someone else's speech is not a cue.
@@ -61,7 +61,7 @@ export function cleanUtterance(value: string): string {
   return value.normalize('NFKC').replace(/[ـً-ٰٟ]/gu, '').replace(/\s+/gu, ' ').trim();
 }
 
-const PREAMBLE = /^(?:(?:يا\s+)?قنديل|qandeel|(?:من\s+فضلك|لو\s+سمحت|please)|(?:hey|ok|okay|تمام|طيب)(?=[،,\s]))[،,:]?\s*/iu;
+const PREAMBLE = /^(?:(?:يا\s+)?(?:قنديل|[أاإ]نديل)|qandeel|andeel|(?:من\s+فضلك|لو\s+سمحت|please)|(?:hey|ok|okay|تمام|طيب)(?=[،,\s]))[،,:]?\s*/iu;
 const TRAILING = /[\s.!؟?،,؛;…]+$/u;
 
 function core(content: string): string {
@@ -158,7 +158,7 @@ const CORRECT_AR = /^(?:(?:لا|لأ|على\s+فكرة|غيرت\s+(?:رأيي|ر
 const CORRECT_EN_DO = /^(?:(?:no|actually|that'?s\s+(?:wrong|not\s+right|not\s+true)|correction)[,.:]?\s+)?i\s+(?:don'?t|do\s+not|no\s+longer|didn'?t)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but|\s+—|\s+-)\s*(?:(?:now|actually|but)[,]?\s+)?i\s+(.+)$/iu;
 const CORRECT_EN_BE = /^(?:(?:no|actually|that'?s\s+(?:wrong|not\s+right|not\s+true)|correction)[,.:]?\s+)?i(?:'m|\s+am)\s+(?:not|no\s+longer)\s+(.+?)(?:\s+any\s?more)?\s*(?:[,;.]|\s+but)\s*(?:(?:now|actually)[,]?\s+)?i(?:'m|\s+am)\s+(.+)$/iu;
 
-/** Nothing QANDEEL should keep as "remembered" is phrased as a question, and no question answers a clarification. */
+/** Nothing ANDEEL should keep as "remembered" is phrased as a question, and no question answers a clarification. */
 const QUESTION = /[؟?]/u;
 
 export function interpretMemoryControl(content: string): MemoryControlIntent | null {
@@ -274,7 +274,7 @@ const ORDINALS: ReadonlyArray<ReadonlyArray<string>> = [
 const YES = new Set(['ايوه', 'ايوا', 'اه', 'نعم', 'صح', 'بالظبط', 'اكيد', 'طبعا', 'yes', 'yeah', 'yep', 'yup', 'correct', 'right', 'exactly', 'sure']);
 const NO = new Set(['لا', 'لأ', 'لاء', 'مش', 'no', 'nope', 'none', 'neither', 'ولا', 'حاجه', 'واحده']);
 const ALL = new Set(['الاتنين', 'الاثنين', 'كلهم', 'التلاته', 'both', 'all']);
-const FILLER = new Set(['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', "it's", "that's"]);
+const FILLER = new Set(['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'أنديل', 'انديل', 'إنديل', 'andeel', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', "it's", "that's"]);
 /** A verb that only repeats the request: «انسى التانية», "forget the second one", "I mean the first". */
 const ANSWER_VERBS = new Set(['انسي', 'امسح', 'شيل', 'forget', 'delete', 'remove', 'i', 'mean', 'اقصد', 'قصدي', 'يعني', 'pick', 'choose']);
 /** Pointing at the option shown: "that one", «هي دي». With several options it is asked again. */

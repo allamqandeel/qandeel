@@ -408,7 +408,7 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     const kushari = store.remember(A, 'أنا بحب الكشري.', 'STABLE_PREFERENCE');
     const ful = store.remember(A, 'أنا بحب الفول.', 'STABLE_PREFERENCE');
 
-    // 1. The FORGET request names only a predicate, so QANDEEL asks. Nothing changes; the background writes nothing.
+    // 1. The FORGET request names only a predicate, so ANDEEL asks. Nothing changes; the background writes nothing.
     const ask = await say('انسى إني بحب');
     expect(ask.reply).toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «أنا بحب الفول.»\n2. «أنا بحب الكشري.»\nرقمها يكفي.');
     expect(store.commands.map((c) => [c.kind, c.outcome, c.candidate_memory_ids])).toEqual([['FORGET', 'CLARIFICATION_REQUIRED', [ful.id, kushari.id]]]);

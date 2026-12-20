@@ -96,7 +96,7 @@ describe('QIR-004 A3 input-token estimate', () => {
   });
 
   it('estimates the FULL serialized request: instructions, every message, schema, role and priming overhead', () => {
-    const instructions = 'You are QANDEEL.';
+    const instructions = 'You are ANDEEL.';
     const messages = ['صباح الخير', 'good morning'];
     const schema = { type: 'object', properties: { reply: { type: 'string' } } };
     const expected = REQUEST_OVERHEAD_TOKEN_UNITS

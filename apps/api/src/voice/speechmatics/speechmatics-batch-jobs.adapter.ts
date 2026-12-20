@@ -189,7 +189,7 @@ export class SpeechmaticsBatchJobsAdapter implements BatchTranscriptionJobs {
 
   async submit(request: BatchSubmitRequest): Promise<SubmitOutcome> {
     if (!(await this.limiter.acquire('create', request.signal))) return { kind: 'NOT_SENT', failure: 'RATE_LIMITED' };
-    const boundary = `qandeel-${request.reference.replace(/[^0-9a-f]/giu, '')}`;
+    const boundary = `andeel-${request.reference.replace(/[^0-9a-f]/giu, '')}`;
     const config = JSON.stringify({
       type: 'transcription',
       transcription_config: { language: request.language, operating_point: 'enhanced' },

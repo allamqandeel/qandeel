@@ -33,7 +33,7 @@
  * now holds CP1's Detail Sheet (PEEK only). The golden was regenerated ONCE for that intended change. Before it was
  * rewritten, a structural diff proved that in EVERY one of the 13 cases the new tree equals the old one exactly once three
  * CP3 additions are taken out — the sheet stage wrapper (`cosmos-detail-sheet-stage`, unwrapped), the rail's holder
- * (`qandeel-personal-rail-holder`, unwrapped) and the sheet's frame (removed) — and that the PEEK's content is present in
+ * (`andeel-personal-rail-holder`, unwrapped) and the sheet's frame (removed) — and that the PEEK's content is present in
  * the `inspection` case only. Nothing else of the screen moved: world, rail, acts, testIDs, handlers and accessibility.
  *
  * COSMOS-INT-01 Slice E D-1 — CONTROLLED RE-ANCHOR (Product Owner, 2026-11-18; Contract §21): on iOS the depth rail's
@@ -71,7 +71,7 @@
  * so that chip is absent). The golden was regenerated ONCE for that intended change (old sha256 ddf12cfa…, new 136bc101…).
  * Before it was rewritten, a per-case comparison of the two recordings proved: 12 of the 13 cases are byte-identical; in
  * `inspection` the PEEK sits at the same path, everything outside the PEEK is byte-identical, and the PEEK gains exactly the
- * name line (`qandeel-personal-peek:name`) and the acts row (`:name-acts` holding `:source`): 7 → 12 host elements, the
+ * name line (`andeel-personal-peek:name`) and the acts row (`:name-acts` holding `:source`): 7 → 12 host elements, the
  * three previous texts and testIDs unchanged and in the same order. The structural-diff script (which forbids added
  * elements by design) is therefore not the proof here; the added elements ARE the change.
  *
@@ -80,7 +80,7 @@
  * opens in the Session-bound mode, so every recorded case is that mode with the chips added and nothing else. The golden was
  * regenerated ONCE for that intended change (old sha256 136bc101…, new 733a298f…). Before it was rewritten, a per-case
  * comparison proved: in EVERY one of the 13 cases the new tree equals the old one exactly once the ONE chips subtree
- * (`qandeel-personal-world-mode`, 7 host elements: two buttons, the Session one selected) is taken out; keys, order, texts,
+ * (`andeel-personal-world-mode`, 7 host elements: two buttons, the Session one selected) is taken out; keys, order, texts,
  * testIDs, handlers and accessibility of everything else are byte-identical. The CURRENT mode is not recorded here (it is
  * proven by personal-current-world.test.tsx), so the Session-bound screen stays the one this golden protects.
  *
@@ -95,7 +95,7 @@
  * is scrolled to rather than left under the call box. The golden was regenerated ONCE for that intended change (old sha256
  * 19659305…, new 304f5d4d…). Before it was committed, the diff of the two recordings was exactly, in the `inspection`
  * case only: the PEEK scroller's `maxHeight` 589 → 128 and the PEEK's `paddingBottom` 469 → 8 (the 461 inset leaves
- * both), and ONE added host element after the scroller, `qandeel-personal-peek:inset` (height 461, no touch, hidden from
+ * both), and ONE added host element after the scroller, `andeel-personal-peek:inset` (height 461, no touch, hidden from
  * assistive technology). Every other case and value is byte-identical.
  *
  * SEMANTIC-ZOOM-RICHNESS-01 continuation round §6 (the bounded Z-10 pass, 2026-12-04) — DECLARED RE-ANCHOR: each COSMOS rung
@@ -137,7 +137,7 @@ import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
 import type { ChromeLanguage } from '../../orientation-chrome';
 
 const GOLDEN = join(__dirname, '__golden__', 'living-analysis-screen.golden.json');
-const WRITE = process.env.QANDEEL_WRITE_GOLDEN === '1';
+const WRITE = process.env.ANDEEL_WRITE_GOLDEN === '1';
 
 const LIVE_HEAD = 6;
 const STEP = 1_000_000;

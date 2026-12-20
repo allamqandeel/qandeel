@@ -1,14 +1,14 @@
 // S8A-01 - the initial model-output release guard.
 //
-// A provider's candidate text is not a QANDEEL reply until it passes these deterministic checks; a candidate that
+// A provider's candidate text is not an ANDEEL reply until it passes these deterministic checks; a candidate that
 // fails is withheld whole, before anything is persisted or shown, and the turn fails as an ordinary generation
 // failure (no partial text, no substitute wording). The guard is provider-neutral and reads only the candidate and
 // the server guidance that produced it. It logs nothing and keeps nothing.
 //
 // It is deliberately NOT a content classifier: harmful-content judgement is not claimed here (the input Safety Gate
 // is not an output classifier, and the provider's own content filter is handled by the adapter as a refusal). What it
-// enforces is structural: the reply is readable text, it does not expose QANDEEL's internal context containers or a
-// reasoning trace, and it does not reproduce QANDEEL's server-authored instructions verbatim.
+// enforces is structural: the reply is readable text, it does not expose ANDEEL's internal context containers or a
+// reasoning trace, and it does not reproduce ANDEEL's server-authored instructions verbatim.
 
 /** The internal data containers composeServerGuidance renders, plus a reasoning-trace tag. */
 const INTERNAL_CONTAINERS = [
@@ -20,7 +20,7 @@ const INTERNAL_CONTAINERS = [
   'question_context',
   // S8A-02 CP2 (CA-S3): the Shared attribution notes container; a reply that exposes it is withheld.
   'shared_attribution_notes',
-  // RECOVERY-01 Task 9: QANDEEL's capability knowledge with this person's availability; a reply that exposes it is withheld.
+  // RECOVERY-01 Task 9: ANDEEL's capability knowledge with this person's availability; a reply that exposes it is withheld.
   'qandeel_capabilities',
   'think',
 ] as const;

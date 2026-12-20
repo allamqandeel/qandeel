@@ -7,31 +7,31 @@ import { mediaWorkerOptionsFrom, jobWallCapMs } from './media-worker.service';
 describe('deployment roles (INFRA-07)', () => {
   it('no role means the API; only the three named roles exist', () => {
     expect(computeRoleOf({})).toBe('API');
-    expect(computeRoleOf({ QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).toBe('REPLAY_MEDIA');
-    expect(() => computeRoleOf({ QANDEEL_COMPUTE_ROLE: 'LIVE_VOICE_AND_REPLAY' })).toThrow('QANDEEL_COMPUTE_ROLE names no known role');
+    expect(computeRoleOf({ ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).toBe('REPLAY_MEDIA');
+    expect(() => computeRoleOf({ ANDEEL_COMPUTE_ROLE: 'LIVE_VOICE_AND_REPLAY' })).toThrow('ANDEEL_COMPUTE_ROLE names no known role');
   });
 
   it('the API refuses every Replay role, and a Replay entry point refuses the API and the other Replay role', () => {
     expect(() => assertApiProcess({})).not.toThrow();
-    expect(() => assertApiProcess({ QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).toThrow('this entry point runs only as API');
-    expect(() => assertApiProcess({ QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' })).toThrow('this entry point runs only as API');
-    const pool = { QANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL' };
-    expect(() => assertReplayPoolProcess('REPLAY_MEDIA', { ...pool, QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).not.toThrow();
+    expect(() => assertApiProcess({ ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).toThrow('this entry point runs only as API');
+    expect(() => assertApiProcess({ ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' })).toThrow('this entry point runs only as API');
+    const pool = { ANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL' };
+    expect(() => assertReplayPoolProcess('REPLAY_MEDIA', { ...pool, ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).not.toThrow();
     expect(() => assertReplayPoolProcess('REPLAY_MEDIA', pool)).toThrow('runs only as REPLAY_MEDIA');
-    expect(() => assertReplayPoolProcess('REPLAY_MEDIA', { ...pool, QANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' })).toThrow('runs only as REPLAY_MEDIA');
-    expect(() => assertReplayPoolProcess('REPLAY_WATCHDOG', { ...pool, QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).toThrow('runs only as REPLAY_WATCHDOG');
+    expect(() => assertReplayPoolProcess('REPLAY_MEDIA', { ...pool, ANDEEL_COMPUTE_ROLE: 'REPLAY_WATCHDOG' })).toThrow('runs only as REPLAY_MEDIA');
+    expect(() => assertReplayPoolProcess('REPLAY_WATCHDOG', { ...pool, ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA' })).toThrow('runs only as REPLAY_WATCHDOG');
   });
 
   it('V-28: the placement is REPLAY_POOL or NONE; DEDICATED, SHARED or any same-host mode refuses at start-up', () => {
     expect(replayPlacementOf({})).toBe('NONE');
-    expect(replayPlacementOf({ QANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL' })).toBe('REPLAY_POOL');
+    expect(replayPlacementOf({ ANDEEL_REPLAY_PLACEMENT: 'REPLAY_POOL' })).toBe('REPLAY_POOL');
     for (const mode of ['DEDICATED', 'SHARED', 'SAME_HOST', 'API']) {
-      expect(() => replayPlacementOf({ QANDEEL_REPLAY_PLACEMENT: mode })).toThrow('no same-host placement exists');
-      expect(() => assertApiProcess({ QANDEEL_REPLAY_PLACEMENT: mode })).toThrow('no same-host placement exists');
+      expect(() => replayPlacementOf({ ANDEEL_REPLAY_PLACEMENT: mode })).toThrow('no same-host placement exists');
+      expect(() => assertApiProcess({ ANDEEL_REPLAY_PLACEMENT: mode })).toThrow('no same-host placement exists');
     }
     // NONE: no Replay pool process may start (listening and Replay then answer BUSY; no fallback anywhere).
-    expect(() => assertReplayPoolProcess('REPLAY_MEDIA', { QANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', QANDEEL_REPLAY_PLACEMENT: 'NONE' }))
-      .toThrow('starts only with QANDEEL_REPLAY_PLACEMENT=REPLAY_POOL');
+    expect(() => assertReplayPoolProcess('REPLAY_MEDIA', { ANDEEL_COMPUTE_ROLE: 'REPLAY_MEDIA', ANDEEL_REPLAY_PLACEMENT: 'NONE' }))
+      .toThrow('starts only with ANDEEL_REPLAY_PLACEMENT=REPLAY_POOL');
   });
 
   it('a start-up failure prints only a refusal\'s own text, never a value', () => {

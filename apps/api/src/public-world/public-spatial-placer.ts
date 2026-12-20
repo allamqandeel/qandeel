@@ -13,7 +13,7 @@
 // distance and no vector: spatial proximity itself is the only similarity the field shows, and explicit relations are
 // S5-03C's. Whatever an implementation answers is decoded strictly HERE, so no adapter can widen the shape.
 //
-// No production provider is bound. Choosing it is Stage 8A (QANDEEL AI Brain / Production LLM Runtime). Until then the
+// No production provider is bound. Choosing it is Stage 8A (ANDEEL AI Brain / Production LLM Runtime). Until then the
 // factory returns a placer that REFUSES — never a hash, a random point, an alphabetical slot, a publication-time spiral or
 // any other fake geography, never a fallback provider — so outside tests no Experience is placed and nothing is spent.
 // A later provider never moves a committed place: the database keeps the first placement of a revision forever.

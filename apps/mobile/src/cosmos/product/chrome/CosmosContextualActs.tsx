@@ -55,9 +55,9 @@ import {
   type ReturnSurface,
 } from '../../../return-navigation';
 
-export const COSMOS_ACTS_TEST_ID = 'qandeel-cosmos-acts';
+export const COSMOS_ACTS_TEST_ID = 'andeel-cosmos-acts';
 /** The Overview companion (§16 A-2): the same component, drawing `RETURN_WORLD` only, under the Overview chip. */
-export const COSMOS_OVERVIEW_ACT_TEST_ID = 'qandeel-cosmos-overview-act';
+export const COSMOS_OVERVIEW_ACT_TEST_ID = 'andeel-cosmos-overview-act';
 /** The acts the rail's words row carries (§16 A-3): everything but Return Live (the Live words) and Return World (Overview's companion). */
 export const RAIL_ACTS: readonly ReturnOpportunityId[] = Object.freeze(['BACK_ONE_STEP', 'EXACT_RETURN', 'RETURN_LIVE_FOCUS', 'GO_LIVE_AND_LOCATE'] as const);
 /** One return act's chip: `${prefix}${ReturnOpportunityId}`. */

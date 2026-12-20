@@ -1,8 +1,8 @@
 /**
- * W3-MEGA-S — the Language row of «قنديل والمحادثة» / QANDEEL & Conversation and the «الخصوصية والبيانات» /
+ * W3-MEGA-S — the Language row of «قنديل والمحادثة» / ANDEEL & Conversation and the «الخصوصية والبيانات» /
  * Privacy & Data group, inside the ONE General Settings destination (P1 §8.1; W3-PDG-01 §5, §7, §8).
  *
- *   LanguageRow        the language QANDEEL is in now, by its own name; it opens the SYSTEM's language setting.
+ *   LanguageRow        the language ANDEEL is in now, by its own name; it opens the SYSTEM's language setting.
  *                      There is no in-app switch (W3-PDG-01 §5).
  *   PrivacyDataRows    Export my data and Delete account, each with the state the server holds:
  *                        export  — request · preparing · ready until {date} + Download · expired · could not prepare;
@@ -108,13 +108,13 @@ export function LanguageRow({ copy, language, palette, onOpen, rowRef }: {
       language={language}
       accessibilityLabel={[copy.term, name].join(', ')}
       onPress={onOpen}
-      testID="qandeel-language-row"
+      testID="andeel-language-row"
       controlRef={rowRef}
       style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0 }}
     >
       <View style={{ rowGap: 2 }}>
         <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.term}</Text>
-        <Text testID="qandeel-language-row-value" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{drawn}</Text>
+        <Text testID="andeel-language-row-value" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{drawn}</Text>
       </View>
     </Control>
   );
@@ -137,38 +137,38 @@ export function PrivacyDataRows({ view, copy, language, palette, notices, busy, 
   const deletion = view.deletion;
   let exportRows;
   if (exportState.status === 'PREPARING') {
-    exportRows = <StatusRow term={copy.exportAction} status={copy.exportPreparing} language={language} palette={palette} rowRef={rowRef('EXPORT')} testID="qandeel-export-status" />;
+    exportRows = <StatusRow term={copy.exportAction} status={copy.exportPreparing} language={language} palette={palette} rowRef={rowRef('EXPORT')} testID="andeel-export-status" />;
   } else if (exportState.status === 'READY' && exportState.availableUntil !== null) {
     exportRows = (
       <>
-        <StatusRow term={copy.exportAction} status={copy.exportReady(formatDay(exportState.availableUntil, language))} language={language} palette={palette} rowRef={rowRef('EXPORT')} testID="qandeel-export-status" />
-        <ActionRow label={copy.exportDownload} notice={notices.export} busy={busy.download} language={language} palette={palette} onPress={onDownload} testID="qandeel-export-download" />
+        <StatusRow term={copy.exportAction} status={copy.exportReady(formatDay(exportState.availableUntil, language))} language={language} palette={palette} rowRef={rowRef('EXPORT')} testID="andeel-export-status" />
+        <ActionRow label={copy.exportDownload} notice={notices.export} busy={busy.download} language={language} palette={palette} onPress={onDownload} testID="andeel-export-download" />
       </>
     );
   } else {
     const said = exportState.status === 'EXPIRED' ? copy.exportExpired : exportState.status === 'FAILED' ? copy.exportFailed : notices.export;
-    exportRows = <ActionRow label={copy.exportAction} notice={said} busy={false} language={language} palette={palette} onPress={onRequestExport} rowRef={rowRef('EXPORT')} testID="qandeel-export-request" />;
+    exportRows = <ActionRow label={copy.exportAction} notice={said} busy={false} language={language} palette={palette} onPress={onRequestExport} rowRef={rowRef('EXPORT')} testID="andeel-export-request" />;
   }
 
   let deletionRows;
   if (deletion.status === 'SCHEDULED' && deletion.finalAt !== null) {
     deletionRows = (
       <>
-        <StatusRow term={copy.deleteAction} status={copy.deleteScheduled(formatDay(deletion.finalAt, language))} language={language} palette={palette} rowRef={rowRef('DELETE')} testID="qandeel-deletion-status" />
-        <ActionRow label={copy.deleteCancel} notice={notices.deletion} busy={busy.cancel} language={language} palette={palette} onPress={onCancelDeletion} testID="qandeel-deletion-cancel" />
+        <StatusRow term={copy.deleteAction} status={copy.deleteScheduled(formatDay(deletion.finalAt, language))} language={language} palette={palette} rowRef={rowRef('DELETE')} testID="andeel-deletion-status" />
+        <ActionRow label={copy.deleteCancel} notice={notices.deletion} busy={busy.cancel} language={language} palette={palette} onPress={onCancelDeletion} testID="andeel-deletion-cancel" />
       </>
     );
   } else if (deletion.status === 'BLOCKED') {
     deletionRows = (
       <>
-        <StatusRow term={copy.deleteAction} status={copy.deleteBlocked} language={language} palette={palette} rowRef={rowRef('DELETE')} testID="qandeel-deletion-status" />
-        <ActionRow label={copy.deleteCancel} notice={notices.deletion} busy={busy.cancel} language={language} palette={palette} onPress={onCancelDeletion} testID="qandeel-deletion-cancel" />
+        <StatusRow term={copy.deleteAction} status={copy.deleteBlocked} language={language} palette={palette} rowRef={rowRef('DELETE')} testID="andeel-deletion-status" />
+        <ActionRow label={copy.deleteCancel} notice={notices.deletion} busy={busy.cancel} language={language} palette={palette} onPress={onCancelDeletion} testID="andeel-deletion-cancel" />
       </>
     );
   } else if (deletion.status === 'FINALIZING' || deletion.status === 'SCHEDULED') {
-    deletionRows = <StatusRow term={copy.deleteAction} status={copy.deleteFinalizing} language={language} palette={palette} rowRef={rowRef('DELETE')} testID="qandeel-deletion-status" />;
+    deletionRows = <StatusRow term={copy.deleteAction} status={copy.deleteFinalizing} language={language} palette={palette} rowRef={rowRef('DELETE')} testID="andeel-deletion-status" />;
   } else {
-    deletionRows = <ActionRow label={copy.deleteAction} notice={notices.deletion} busy={false} language={language} palette={palette} onPress={onRequestDeletion} rowRef={rowRef('DELETE')} testID="qandeel-deletion-request" />;
+    deletionRows = <ActionRow label={copy.deleteAction} notice={notices.deletion} busy={false} language={language} palette={palette} onPress={onRequestDeletion} rowRef={rowRef('DELETE')} testID="andeel-deletion-request" />;
   }
 
   return (
@@ -207,7 +207,7 @@ function requestOutcome(result: 'ACCEPTED' | 'EMPTY' | 'PASSWORD_REJECTED' | 'RE
 export function ExportRequest({ controller, copy, language, palette, onAccepted, busyChanged }: RequestProps) {
   return (
     <ChangeForm
-      testID="qandeel-export-request-form"
+      testID="andeel-export-request-form"
       title={copy.exportAction}
       fields={[{ key: 'password', label: copy.password, kind: 'password', instruction: copy.exportExplain }]}
       confirmLabel={copy.exportConfirm}
@@ -222,7 +222,7 @@ export function ExportRequest({ controller, copy, language, palette, onAccepted,
 export function DeletionRequest({ controller, copy, language, palette, onAccepted, busyChanged }: RequestProps) {
   return (
     <ChangeForm
-      testID="qandeel-deletion-request-form"
+      testID="andeel-deletion-request-form"
       title={copy.deleteAction}
       fields={[{ key: 'password', label: copy.password, kind: 'password', instruction: copy.deleteExplain }]}
       confirmLabel={copy.deleteConfirm}

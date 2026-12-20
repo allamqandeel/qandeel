@@ -119,7 +119,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
 // Note's turn runs through ConversationService (VOICE_NOTE_TURN_RUNNER); its routes and repository arrive re-exported.
 @Module({
   // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
-  // RECOVERY-01 Task 9: ReplyIntentsModule for QANDEEL's capability truth and the reply intents ledger (Personal only).
+  // RECOVERY-01 Task 9: ReplyIntentsModule for ANDEEL's capability truth and the reply intents ledger (Personal only).
   imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never

@@ -200,7 +200,7 @@ export function verifyManifest(manifest, expected) {
       }
       if (recorded.present && recorded.sha256 !== current.sha256) {
         refuse('CONFIGURATION_VALUE_MISMATCH',
-          key === 'QANDEEL_API_BASE_URL'
+          key === 'ANDEEL_API_BASE_URL'
             ? `${key} differs. The binary embeds the origin at BUILD time, so an artifact built for `
               + `${JSON.stringify(recordedConfig.apiBaseUrlHost ?? 'an unrecorded host')} cannot be validated against a different one. Rebuild.`
             : `${key} differs between the artifact's build and this job`);

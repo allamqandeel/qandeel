@@ -476,7 +476,7 @@ describe('sequential evaluation with a PREPARED transient context (§16/§17)', 
     const one = await service(FakeFocusResolutionProvider.returning(proposal({ references: [resolvedTo('بيتجنبني', H_AHMED_TEAM)], attention: attend(F_AHMED) }))).evaluateOne(input(dropped, ctx));
     expect(one.references[0]).toMatchObject({ anchor: { text: 'بيتجنبني', occurrence: 1 }, span: { start: 0, end: 8 }, state: 'RESOLVED', resolvedHandleId: H_AHMED_TEAM });
     expect(one.attention.existingFocusCandidateId).toBe(F_AHMED);
-    // 1b. Recoverable ellipsis: QANDEEL asks "أحمد رد عليك؟", the user answers "لسه."
+    // 1b. Recoverable ellipsis: ANDEEL asks "أحمد رد عليك؟", the user answers "لسه."
     const asked: PriorContext = {
       ...ctx,
       priorCus: [...ctx.priorCus, { cuId: 'cu-h7', sourceTurnId: 'turn-8b', sourceRole: 'ASSISTANT', committedText: 'أحمد رد عليك؟', ordinalWithinTurn: 1, functions: ['ASK'], sequencePosition: 'RESPONSIVE', targetCuId: 'cu-h2' }],

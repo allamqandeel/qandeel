@@ -18,7 +18,7 @@
 //      byte): a freeze prepares exactly the previewed title and text as ONE PUBLIC_AUTHORED item whose only approver is
 //      its author, provisions exactly one identity, reaches READY_FOR_REVIEW and makes the draft read-only; a retry
 //      answers the first result; the section changes without moving the placement, the interpretation or the version;
-//      published through the simulated CW2-08 seam, viewers get the human title and section — never QANDEEL's meaning
+//      published through the simulated CW2-08 seam, viewers get the human title and section — never ANDEEL's meaning
 //      as the title — and title search finds it; a never-published discard erases every Public byte, both digests, the
 //      title and every derived semantic text at one instant, moves the lifecycle to ABSENT with its event, and returns
 //      the draft to editing; a published topic is not discardable here; the guard refuses every unproven erasure;
@@ -482,7 +482,7 @@ async function verifyControlled(f, cw208) {
     assert.deepEqual([place.world_x, place.world_y, place.meaning], ['1200000', '2200000', f.meaning1], 'F04 placed where it was placed');
     assert.deepEqual(await headers(f.reader, [f.t1, randomUUID()]), [{ experience_id: f.t1, title: shown.title, section_key: 'parenting' }],
       'F04 THE HUMAN TITLE AND SECTION of the served topic, nothing for an unknown id');
-    assert.notEqual(shown.title, f.meaning1, 'F04 the title is the author\'s words, not QANDEEL\'s meaning');
+    assert.notEqual(shown.title, f.meaning1, 'F04 the title is the author\'s words, not ANDEEL\'s meaning');
     assert.equal((await panel(f.reader, f.t1))[0].publisher_display_label, f.mohamedPublicId, 'F04 the panel keeps the CURRENT Public ID');
     assert.deepEqual((await titleMatches(f.reader, 'المساعدة')).map((r) => [r.experience_id, r.world_x, r.world_y]), [[f.t1, '1200000', '2200000']],
       'F04 title search finds it with its place');

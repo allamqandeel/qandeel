@@ -2,7 +2,7 @@
 //
 // It pins what a later change could silently erode: migration 0155 is forward-only and leaves the frozen I-04 / I-07
 // runtime byte-identical; every Shared Product name projection goes through the ONE recipient-scoped projection, which
-// never reads the account Name for a Matching-born World; Stage 4 reads, sends and QANDEEL reply work refuse an
+// never reads the account Name for a Matching-born World; Stage 4 reads, sends and ANDEEL reply work refuse an
 // Introduction-phase World; the three membership boundaries refuse ADD / REJOIN for a Matching-born World; Replay and S5-02
 // Public authoring filter Introduction-era material without a new resolver caller or a Replay column; the ONE END
 // boundary is authenticated-only and ungated and is the ONE named exception of the 0149 NO_BACKDOOR census; the API route
@@ -99,7 +99,7 @@ test('2 — the ONE name projection: account Name only for an ACCEPTED_INVITATIO
   }
 });
 
-test('3 — D4: Stage 4 reads, sends and QANDEEL reply work refuse an Introduction-phase World; deletion and the 0118 cores stay', () => {
+test('3 — D4: Stage 4 reads, sends and ANDEEL reply work refuse an Introduction-phase World; deletion and the 0118 cores stay', () => {
   const text = read(MIGRATION);
   for (const fn of ['shared_private.list_own_shared_worlds_v1', 'shared_private.list_own_shared_world_members_v1',
     'shared_private.resolve_own_shared_world_entry_v1', 'shared_private.list_own_shared_world_material_v1',

@@ -11,9 +11,9 @@
 //       (nothing recorded, the decision record REJECTED with its reason); with one person-owned reference it is recorded
 //   D1  the refusal is the DATABASE's: an item written directly by the table owner (no writer) resting only on INFERRED is
 //       refused at its commit; a person-owned one commits; a reference added to a recorded item later is refused (sealed)
-//   G3  A1-G3: an IDENTITY decision resting only on QANDEEL's units is refused; with the person's stated words it stands
-//   G5  A1-G5 (annex): an item whose only support is QANDEEL's own earlier reply is refused, whatever owner it claims
-//   M3  A2-M3 / FIX-02: QANDEEL's words never carry a person's owner; CONFIRMED only by a named route, in a LATER turn of
+//   G3  A1-G3: an IDENTITY decision resting only on ANDEEL's units is refused; with the person's stated words it stands
+//   G5  A1-G5 (annex): an item whose only support is ANDEEL's own earlier reply is refused, whatever owner it claims
+//   M3  A2-M3 / FIX-02: ANDEEL's words never carry a person's owner; CONFIRMED only by a named route, in a LATER turn of
 //       the person, of an earlier reference that is not itself a confirmation or a denial; an owner is never rewritten
 //   S1  the ACTIVATION MODES: LEGACY writes nothing at all (NOT_ACTIVE); HELD records the work as owed and nothing else;
 //       SHADOW computes the full verdict and keeps only the decision record; ACTIVE records; a replay answers the same; an
@@ -24,7 +24,7 @@
 //       an item begun before a consent act is discarded (consent changed)
 //   L1  THE LEGACY PATH UNCHANGED: under LEGACY the present exchange chain and the present identity decisions write
 //       exactly the rows they wrote before and nothing of 0238; under SHADOW the same rows, plus one content-free comparison
-//       per identity decision (A1-G3 on real use: REJECTED when it rests on QANDEEL's units only); none under ACTIVE, where
+//       per identity decision (A1-G3 on real use: REJECTED when it rests on ANDEEL's units only); none under ACTIVE, where
 //       (with 0252, DEC-10 / §9.3) the present writer of INTERPRETATION is stopped: the units commit uncertain, nothing more
 //   R1  a TOPIC erasure (0237) erases the topic's identity decision and the item about it, whole, with their references;
 //       an item citing only the units the erasure suppresses, and an unrelated item, are kept; the units are kept
@@ -33,8 +33,8 @@
 //   R3  the 30-DAY erasure after a withdrawal (0237, OD-1) erases every evidence item of the person; units and the
 //       content-free decision records are kept
 //   N1  NEGATIVE CONTROL: the item refusal without its A1-G2 rule records an item resting only on INFERRED
-//   N2  NEGATIVE CONTROL: without the owner/speaker rule QANDEEL's words could be stored as the person's (A2-M3) - and the
-//       identity decision on QANDEEL's units only is STILL refused by A1-G3's own check
+//   N2  NEGATIVE CONTROL: without the owner/speaker rule ANDEEL's words could be stored as the person's (A2-M3) - and the
+//       identity decision on ANDEEL's units only is STILL refused by A1-G3's own check
 //   N3  NEGATIVE CONTROL: 0237's erasure without 0238's two edits reports a topic ERASED and leaves the topic's items
 //   E1  the account erasure removes every evidence item, reference and decision record of the account; nothing remains
 import assert from 'node:assert/strict';
@@ -58,7 +58,7 @@ const FENCES = {
   'cognition_private.evidence_references': ['LINEAGE_CU:cu_id'],
 };
 const ONLY_PHI = 'EVIDENCE_ITEM_RESTS_ONLY_ON_PROPOSED_HYPOTHETICAL_INFERRED';
-const IDENTITY_ON_QANDEEL = 'EVIDENCE_IDENTITY_ON_QANDEEL_UNITS_ONLY';
+const IDENTITY_ON_ANDEEL = 'EVIDENCE_IDENTITY_ON_QANDEEL_UNITS_ONLY';
 
 // ------------------------------------------------------------------------------------------------------------ helpers
 async function server(sql, v = [], c = a) {
@@ -349,22 +349,22 @@ async function behaviour(report) {
       await q(`INSERT INTO cognition_private.evidence_references (item_id, reference_ordinal, user_id, cu_id, speaker, owner) VALUES ($1, 0, $2, $3, 'USER', 'STATED')`, [id, u, us[1].id]);
     } catch (e) { claimed = e; }
     await q('ROLLBACK');
-    assert.deepEqual([claimed?.code, claimed?.message], ['23514', 'EVIDENCE_OWNER_NOT_THE_SPEAKERS'], 'a written speaker "USER" on QANDEEL\'s unit is replaced by the unit\'s own, and refused');
+    assert.deepEqual([claimed?.code, claimed?.message], ['23514', 'EVIDENCE_OWNER_NOT_THE_SPEAKERS'], 'a written speaker "USER" on ANDEEL\'s unit is replaced by the unit\'s own, and refused');
   });
 
-  await report.section('G3 A1-G3: an identity decision on QANDEEL\'s units only is refused; with the person\'s words it stands', async () => {
+  await report.section('G3 A1-G3: an identity decision on ANDEEL\'s units only is refused; with the person\'s words it stands', async () => {
     const { u, us } = await activePerson();
     const [said, replied, , repliedAgain] = us;
     const identity = (references) => item(references, { itemClass: 'IDENTITY', itemKind: 'TOPIC_IDENTITY', subjectId: randomUUID() });
-    await expectRefused(u, identity([ref(replied, 'PROPOSED')]), IDENTITY_ON_QANDEEL);
-    await expectRefused(u, identity([ref(replied, 'PROPOSED'), ref(repliedAgain, 'INFERRED')]), IDENTITY_ON_QANDEEL);
+    await expectRefused(u, identity([ref(replied, 'PROPOSED')]), IDENTITY_ON_ANDEEL);
+    await expectRefused(u, identity([ref(replied, 'PROPOSED'), ref(repliedAgain, 'INFERRED')]), IDENTITY_ON_ANDEEL);
     await expectRefused(u, identity([ref(replied, 'PROPOSED'), ref(said, 'INFERRED')]), ONLY_PHI);
     await expectApplied(u, identity([ref(replied, 'PROPOSED'), ref(said, 'STATED')]));
-    assert.deepEqual((await decisions(u)).map((d) => d.reason), [IDENTITY_ON_QANDEEL, IDENTITY_ON_QANDEEL, ONLY_PHI, null]);
+    assert.deepEqual((await decisions(u)).map((d) => d.reason), [IDENTITY_ON_ANDEEL, IDENTITY_ON_ANDEEL, ONLY_PHI, null]);
   });
 
-  await report.section('G5 A1-G5: an item whose only support is QANDEEL\'s own earlier reply is refused, whatever owner it claims', async () => {
-    const { u, us } = await activePerson(['USER', ['ASSISTANT', 'an earlier reply of QANDEEL']]);
+  await report.section('G5 A1-G5: an item whose only support is ANDEEL\'s own earlier reply is refused, whatever owner it claims', async () => {
+    const { u, us } = await activePerson(['USER', ['ASSISTANT', 'an earlier reply of ANDEEL']]);
     await expectRefused(u, item([ref(us[1], 'INFERRED')]), ONLY_PHI);
     await expectRefused(u, item([ref(us[1], 'STATED')]), 'EVIDENCE_OWNER_NOT_THE_SPEAKERS');
     await expectRefused(u, item([ref(us[1], 'CONFIRMED', { confirmationRoute: 'RESTATEMENT', confirms: 0 })]), 'EVIDENCE_OWNER_NOT_THE_SPEAKERS');
@@ -489,13 +489,13 @@ async function legacy(report) {
       } else await commitExchange(e);
       const chain = await chainShape(e);
       const [said, replied, repliedAgain] = await units(u, s, ['USER', 'ASSISTANT', 'ASSISTANT']);
-      const onQandeel = await legacyTopic(u, s, [replied, repliedAgain]);
-      if (stopped) await stoppedNow(() => legacyIdentityDecision(u, s, onQandeel, [replied, repliedAgain]));
-      else await legacyIdentityDecision(u, s, onQandeel, [replied, repliedAgain]);
+      const onAndeel = await legacyTopic(u, s, [replied, repliedAgain]);
+      if (stopped) await stoppedNow(() => legacyIdentityDecision(u, s, onAndeel, [replied, repliedAgain]));
+      else await legacyIdentityDecision(u, s, onAndeel, [replied, repliedAgain]);
       const onPerson = await legacyTopic(u, s, [said]);
       if (stopped) await stoppedNow(() => legacyIdentityDecision(u, s, onPerson, [said]));
       else await legacyIdentityDecision(u, s, onPerson, [said]);
-      return { u, s, chain, stopped, identities: [await identityShape(onQandeel), await identityShape(onPerson)], threads: [onQandeel, onPerson],
+      return { u, s, chain, stopped, identities: [await identityShape(onAndeel), await identityShape(onPerson)], threads: [onAndeel, onPerson],
         mine: [await itemCount(u), await refCount(u)], records: await rows(`SELECT mode, decision_kind AS kind, outcome, reason_code AS reason, subject_ids
           FROM cognition_private.decision_records WHERE user_id = $1 ORDER BY recorded_at`, [u]) };
     };
@@ -519,7 +519,7 @@ async function legacy(report) {
     assert.deepEqual(shadowRun.records, [
       { mode: 'SHADOW', kind: 'LEGACY_IDENTITY_ESTABLISHMENT', outcome: 'REJECTED', reason: 'IDENTITY_ON_QANDEEL_UNITS_ONLY', subject_ids: [shadowRun.threads[0]] },
       { mode: 'SHADOW', kind: 'LEGACY_IDENTITY_ESTABLISHMENT', outcome: 'SHADOW_ONLY', reason: null, subject_ids: [shadowRun.threads[1]] }],
-    'SHADOW: one content-free comparison per decision, A1-G3 refused where only QANDEEL\'s units carry the identity');
+    'SHADOW: one content-free comparison per decision, A1-G3 refused where only ANDEEL\'s units carry the identity');
     assert.deepEqual(activeRun.records, [], 'ACTIVE: no comparison of the present path');
     // A session binding of the SHADOW person's topic in a later Session: its own decision, its own comparison.
     const s2 = await newSession(shadowRun.u);
@@ -667,7 +667,7 @@ async function controls(report) {
     } finally { await q('ROLLBACK'); }
     await expectRefused(u, item([ref(us[0], 'INFERRED')]), ONLY_PHI);
   });
-  await report.section('N2 NEGATIVE CONTROL: without the owner/speaker rule QANDEEL\'s words pass as the person\'s; A1-G3 still refuses the identity', async () => {
+  await report.section('N2 NEGATIVE CONTROL: without the owner/speaker rule ANDEEL\'s words pass as the person\'s; A1-G3 still refuses the identity', async () => {
     const { u, us } = await activePerson(['USER', 'ASSISTANT']);
     await q('BEGIN');
     try {
@@ -676,9 +676,9 @@ async function controls(report) {
       const call = async (it) => (await q('SELECT outcome, reason_code FROM public.server_record_evidence_item_v1($1, $2::jsonb)', [u, JSON.stringify(it)])).rows[0];
       assert.deepEqual(Object.values(await call(item([ref(us[1], 'STATED')]))), ['APPLIED', null], 'A2-M3 would be violated without the rule');
       assert.deepEqual(Object.values(await call(item([ref(us[1], 'STATED')], { itemClass: 'IDENTITY', itemKind: 'TOPIC_IDENTITY' }))),
-        ['REJECTED', IDENTITY_ON_QANDEEL], 'the identity decision on QANDEEL\'s units only is refused by A1-G3\'s own check');
+        ['REJECTED', IDENTITY_ON_ANDEEL], 'the identity decision on ANDEEL\'s units only is refused by A1-G3\'s own check');
       assert.deepEqual(Object.values(await call(item([ref(us[0], 'INFERRED'), ref(us[1], 'STATED')], { itemClass: 'IDENTITY', itemKind: 'TOPIC_IDENTITY' }))),
-        ['REJECTED', IDENTITY_ON_QANDEEL], 'and so is one whose only person-owned support is on QANDEEL\'s units');
+        ['REJECTED', IDENTITY_ON_ANDEEL], 'and so is one whose only person-owned support is on ANDEEL\'s units');
     } finally { await q('ROLLBACK'); }
     await expectRefused(u, item([ref(us[1], 'STATED')]), 'EVIDENCE_OWNER_NOT_THE_SPEAKERS');
   });

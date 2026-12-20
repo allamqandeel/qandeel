@@ -1,5 +1,5 @@
 {
-  "name": "@qandeel/runtime",
+  "name": "@andeel/runtime",
   "version": "0.1.0",
   "private": true,
   "description": "Shared server/client runtime wire contracts. Type-only in T-03A2: it ships no JavaScript.",

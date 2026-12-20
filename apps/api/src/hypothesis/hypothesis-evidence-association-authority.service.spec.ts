@@ -84,6 +84,13 @@ describe('HypothesisEvidenceAssociationAuthorityService', () => {
       .toEqual({ status: 'EMPTY', reason: 'NO_SAME_SESSION_HYPOTHESES' });
   });
 
+  it('INTEL-31: a stored Reading with surrounding whitespace is not an invariant failure; whitespace-only text still is', async () => {
+    hypotheses.listReliableActiveForUser.mockResolvedValue([hypothesis({ statement: 'stored before the correction ' })]);
+    await expect(service.prepare('user-a', 'token-a', SESSION, EVIDENCE_ID)).resolves.toMatchObject({ status: 'PREPARED' });
+    hypotheses.listReliableActiveForUser.mockResolvedValue([hypothesis({ statement: '  ' })]);
+    await expect(service.prepare('user-a', 'token-a', SESSION, EVIDENCE_ID)).resolves.toEqual({ status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' });
+  });
+
   it('returns EMPTY for no same-session candidates without falling back', async () => {
     hypotheses.listReliableActiveForUser.mockResolvedValue([hypothesis({ scope: 'GLOBAL' })]);
     await expect(service.prepare('user-a', 'token-a', SESSION, EVIDENCE_ID)).resolves.toEqual({

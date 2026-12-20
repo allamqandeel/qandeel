@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { ActivityModule } from '../activity/activity.module';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { SupabaseAuthService } from '../auth/supabase-auth.service';
-import { SHARED_QANDEEL_REPLY_PROVIDERS } from '../connected-worlds/material-commit/shared-qandeel-reply.providers';
-import { SHARED_QANDEEL_REPLY_GENERATOR } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+import { SHARED_ANDEEL_REPLY_PROVIDERS } from '../connected-worlds/material-commit/shared-andeel-reply.providers';
+import { SHARED_ANDEEL_REPLY_GENERATOR } from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import { SHARED_DISCLOSURE_JUDGE } from '../connected-worlds/member-knowledge/shared-member-knowledge.types';
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import { SupabaseDataApiService } from '../conversation/supabase-data-api.service';
@@ -39,7 +39,7 @@ import { SharedWorldService } from './shared-world.service';
  * Push. It consumes the frozen I-04 runtime through migration 0138's owner commands on the caller's own token.
  *
  * S4-02 — the Shared conversation: the human's own commands through migration 0139 on the caller's own token, and the
- * request-driven QANDEEL reply through the Connected Worlds composition (`connected-worlds/material-commit`), which runs
+ * request-driven ANDEEL reply through the Connected Worlds composition (`connected-worlds/material-commit`), which runs
  * the frozen I-03 / I-04G chain and commits through 0139's server-owned reply command. The Model Router is the
  * provider-neutral one; the Safety Response Gate is the canonical one.
  *
@@ -52,7 +52,7 @@ import { SharedWorldService } from './shared-world.service';
  * (imported from `ActivityModule`, never re-provided). The per-World alert rows run on the caller's own token (0141).
  *
  * SHARED-VIS-01 — the Shared World's Living Analysis geography: the member's field and place reads over migration 0148 on
- * the caller's own token, and QANDEEL's semantic places, produced by the server through the same frozen I-03 / I-04G
+ * the caller's own token, and ANDEEL's semantic places, produced by the server through the same frozen I-03 / I-04G
  * chain as the reply and committed through 0148's server-owned pass commands. The interpreter and the placer are
  * provider-neutral ports. S8A-04 CP1 binds the interpreter to DeepSeek Flash (`shared-semantic-interpreter-provider.ts`);
  * the placer still refuses, so no place is produced until CP2.
@@ -78,9 +78,9 @@ import { SharedWorldService } from './shared-world.service';
     SharedActivityRepository, SharedActivityProducer, SharedWorldAlertsRepository, SharedWorldAlertsService,
     // S8A-04 CP3-C: the owner's permissions for their own knowledge (migration 0177), on the caller's own token.
     SharedWorldPermissionsRepository, SharedWorldPermissionsService,
-    ...SHARED_QANDEEL_REPLY_PROVIDERS,
+    ...SHARED_ANDEEL_REPLY_PROVIDERS,
     {
-      provide: SHARED_QANDEEL_REPLY_GENERATOR,
+      provide: SHARED_ANDEEL_REPLY_GENERATOR,
       useFactory: (router: ModelRouter, safety: SafetyResponseGateService, recaller: SharedKnowledgeRecaller) => new SharedConversationReplyGenerator(
         process.env.NODE_ENV === 'test' ? router : bindModelRouterToDisclosure(router, 'SHARED_WORLD'), safety, recaller),
       inject: [MODEL_ROUTER, SafetyResponseGateService, SHARED_KNOWLEDGE_RECALLER],

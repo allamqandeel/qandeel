@@ -18,7 +18,7 @@ const item = (overrides: Partial<HypothesisReasoningItem> = {}): HypothesisReaso
 });
 const available = (hypotheses: HypothesisReasoningItem[], overrides: Partial<HypothesisReasoningContext> = {}): HypothesisReasoningContextResult => ({
   coverageState: 'AVAILABLE', context: {
-    contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
+    contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
     candidateHypothesisCount: hypotheses.length, includedHypothesisCount: hypotheses.length,
     truncated: false, hypotheses, ...overrides,
   },

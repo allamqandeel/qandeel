@@ -6,7 +6,7 @@ import { PRIVATE_AUDIO_OBJECT_STORE, type PrivateAudioObjectStore } from './priv
 import { fromByteaLiteral } from './reply-speech.repository';
 
 /**
- * RECOVERY-01 Task 11 (migration 0234, permanent voice messages) — the audio of QANDEEL's spoken reply to a voice note
+ * RECOVERY-01 Task 11 (migration 0234, permanent voice messages) — the audio of ANDEEL's spoken reply to a voice note
  * leaves PostgreSQL for the private object store, where every voice audio lives, and stays there with its note.
  *
  * The database decides everything: which finished reply may be archived (its note is permanent and readable, it finished

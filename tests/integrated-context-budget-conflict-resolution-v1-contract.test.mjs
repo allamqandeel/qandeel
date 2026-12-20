@@ -950,7 +950,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       orchestrator: shipped.orchestrator.replace('messages: context, currentUserContent: userTurn.content,', 'messages: context,'),
     }],
     ['the source-decision metric was removed', {
-      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.context_budget.source_decisions')", "createCounter('qandeel.context_budget.freeform')"),
+      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.context_budget.source_decisions')", "createCounter('andeel.context_budget.freeform')"),
     }],
     ['the byte metric became a counter with a label-encoded byte count', {
       telemetry: shipped.telemetry.replace("createHistogram('qandeel.context_budget.bytes',{unit:'By'})", "createCounter('qandeel.context_budget.bytes')"),

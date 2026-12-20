@@ -52,7 +52,7 @@ import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createPersonalReplayRuntime } from './replay-personal-verifier-support.mjs';
-import { grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;

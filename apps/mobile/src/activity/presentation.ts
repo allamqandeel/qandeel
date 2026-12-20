@@ -7,7 +7,7 @@
  *
  *   - the app is in the foreground;
  *   - which Product surface is in front: the Analysis, or a non-Analysis surface (the Personal Conversation, Activity,
- *     General Settings, QANDEEL Understanding). It is the composition's own `depth` / overlay state — the real
+ *     General Settings, ANDEEL Understanding). It is the composition's own `depth` / overlay state — the real
  *     navigation truth — never a parallel navigation state and never P3-A's proof-context `view` field;
  *   - whether that surface IS the event's originating context (then the event is there in place: no strip, D51);
  *   - whether a Live Call is known to be active (`call-truth.ts`; production knows none);

@@ -73,8 +73,8 @@ function listFiles(dir) {
 /** Repository-relative POSIX path of an absolute file path. */
 const relative = (file, base = rootPath) => file.slice(base.length).replace(/^[\\/]/u, '').replace(/\\/gu, '/');
 
-test('@qandeel/runtime is a TYPE-ONLY workspace package that ships no JavaScript', async () => {
-  assert.equal(runtimePackage.name, '@qandeel/runtime');
+test('@andeel/runtime is a TYPE-ONLY workspace package that ships no JavaScript', async () => {
+  assert.equal(runtimePackage.name, '@andeel/runtime');
   assert.equal(runtimePackage.private, true);
   assert.equal(runtimePackage.types, './src/index.d.ts');
   assert.equal('main' in runtimePackage, false, 'a type-only package declares no runtime entry point');
@@ -92,14 +92,14 @@ test('@qandeel/runtime is a TYPE-ONLY workspace package that ships no JavaScript
 
   // It joins the existing root workspace and the ONE root lockfile.
   assert.deepEqual(rootPackage.workspaces, ['apps/*', 'packages/*']);
-  assert.equal(rootLock.packages['packages/runtime'].name, '@qandeel/runtime');
-  assert.equal(rootLock.packages['node_modules/@qandeel/runtime'].link, true);
-  assert.equal(rootLock.packages['node_modules/@qandeel/runtime'].resolved, 'packages/runtime');
+  assert.equal(rootLock.packages['packages/runtime'].name, '@andeel/runtime');
+  assert.equal(rootLock.packages['node_modules/@andeel/runtime'].link, true);
+  assert.equal(rootLock.packages['node_modules/@andeel/runtime'].resolved, 'packages/runtime');
   // Declared where it is used, and only as a build-time contract.
-  assert.equal(apiPackage.devDependencies['@qandeel/runtime'], '*');
-  assert.equal(mobilePackage.devDependencies['@qandeel/runtime'], '*');
-  assert.equal('@qandeel/runtime' in (apiPackage.dependencies ?? {}), false);
-  assert.equal('@qandeel/runtime' in (mobilePackage.dependencies ?? {}), false);
+  assert.equal(apiPackage.devDependencies['@andeel/runtime'], '*');
+  assert.equal(mobilePackage.devDependencies['@andeel/runtime'], '*');
+  assert.equal('@andeel/runtime' in (apiPackage.dependencies ?? {}), false);
+  assert.equal('@andeel/runtime' in (mobilePackage.dependencies ?? {}), false);
 });
 
 test('every import of the shared contract is erased at compile time', async () => {
@@ -116,14 +116,14 @@ test('every import of the shared contract is erased at compile time', async () =
   let seen = 0;
   for (const path of consumers) {
     const source = stripComments(await read(path));
-    for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@qandeel\/runtime'/gmu)) {
+    for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@andeel\/runtime'/gmu)) {
       seen += 1;
-      assert.match(match[0], /import type|export type/u, `${path} must import @qandeel/runtime with import type`);
+      assert.match(match[0], /import type|export type/u, `${path} must import @andeel/runtime with import type`);
     }
-    for (const match of source.matchAll(/^export\s+(type\s+)?\{[\s\S]*?\}\s+from\s+'@qandeel\/runtime'/gmu)) {
-      assert.match(match[0], /export type/u, `${path} must re-export @qandeel/runtime types with export type`);
+    for (const match of source.matchAll(/^export\s+(type\s+)?\{[\s\S]*?\}\s+from\s+'@andeel\/runtime'/gmu)) {
+      assert.match(match[0], /export type/u, `${path} must re-export @andeel/runtime types with export type`);
     }
-    assert.doesNotMatch(source, /require\('@qandeel\/runtime'\)/u);
+    assert.doesNotMatch(source, /require\('@andeel\/runtime'\)/u);
   }
   assert.ok(seen >= 5, `expected the shared contract to be consumed on both sides, saw ${seen}`);
 });
@@ -249,7 +249,7 @@ test('the mobile temporal boundary is exactly the authorized non-UI surface', ()
     const specifiers = [...text.matchAll(/from\s+'([^']+)'/gu)].map((match) => match[1]);
     for (const specifier of specifiers) {
       if (specifier.startsWith('.')) continue;
-      assert.equal(specifier, '@qandeel/runtime', `${name} imports ${specifier}; only @qandeel/runtime and relative modules are allowed`);
+      assert.equal(specifier, '@andeel/runtime', `${name} imports ${specifier}; only @andeel/runtime and relative modules are allowed`);
     }
     assert.doesNotMatch(text, /require\(/u, `${name} must not use require()`);
   }
@@ -365,8 +365,8 @@ test('no new third-party dependency is introduced anywhere', async () => {
     ...Object.keys(mobilePackage.dependencies ?? {}), ...Object.keys(mobilePackage.devDependencies ?? {}),
     ...Object.keys(rootPackage.devDependencies ?? {}),
   ];
-  const workspaceOwned = declared.filter((name) => name.startsWith('@qandeel/'));
-  assert.deepEqual([...new Set(workspaceOwned)], ['@qandeel/runtime'], 'the only new workspace package is the type-only contract');
+  const workspaceOwned = declared.filter((name) => name.startsWith('@andeel/'));
+  assert.deepEqual([...new Set(workspaceOwned)], ['@andeel/runtime'], 'the only new workspace package is the type-only contract');
   // `pg` is the pre-existing root devDependency the database verifiers use; it
   // is deliberately absent from this list.
   for (const name of ['uuid', 'nanoid', 'zod', 'ws', 'socket.io', 'socket.io-client', 'eventsource',

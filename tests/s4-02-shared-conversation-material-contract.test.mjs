@@ -1,7 +1,7 @@
 // S4-02 — Shared Conversation & Material Production Integration: the cross-layer static contract.
 //
 // It pins what must stay true across the database, the API, the mobile client and the device proof: the human's words go
-// through migration 0139's owner commands on the human's own token; QANDEEL's reply is the server's act, composed over the
+// through migration 0139's owner commands on the human's own token; ANDEEL's reply is the server's act, composed over the
 // frozen I-03 / I-04G chain and the commit binder, never a client's; no Personal intelligence enters a Shared model call;
 // the provider is reached only through the provider-neutral Model Router inside the AI-COST-01 attribution scope; the
 // mobile World reads material only after ALLOW and draws no voice control; the S4-02 copy lives in one gated module; and
@@ -50,33 +50,33 @@ test('2 — the human\'s commands are 0139\'s owner wrappers on the caller\'s ow
   assert.match(census, /'POST \/shared\/worlds\/:worldId\/messages': 'SECURITY_SENSITIVE'/u);
   assert.match(census, /'POST \/shared\/worlds\/:worldId\/materials\/:materialId\/delete': 'AUTHENTICATED'/u);
   for (const file of readdirSync(new URL(`${API}/`, root)).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))) {
-    assert.doesNotMatch(code(`${API}/${file}`), /commit_shared_world_human_text_v1|commit_shared_world_qandeel_material_v1|delete_shared_world_owned_material_v1/u,
+    assert.doesNotMatch(code(`${API}/${file}`), /commit_shared_world_human_text_v1|commit_shared_world_andeel_material_v1|delete_shared_world_owned_material_v1/u,
       `${file} reaches no frozen 0090 primitive`);
   }
 });
 
-test('3 — QANDEEL\'s reply is the server\'s act over the frozen chain: one composition, the binder, QANDEEL_OUTPUT only', () => {
-  const service = code(`${CW}/shared-qandeel-reply.service.ts`);
+test('3 — ANDEEL\'s reply is the server\'s act over the frozen chain: one composition, the binder, QANDEEL_OUTPUT only', () => {
+  const service = code(`${CW}/shared-andeel-reply.service.ts`);
   assert.match(service, /this\.effectiveContext\.resolve\(worldId, \[\]\)/u, 'no private Personal candidate is ever offered');
-  assert.match(service, /bindSharedQandeelMaterialCommit\(\{/u, 'the frozen commit binder assembles the commit inputs');
+  assert.match(service, /bindSharedAndeelMaterialCommit\(\{/u, 'the frozen commit binder assembles the commit inputs');
   assert.match(service, /materialKind: 'QANDEEL_OUTPUT'/u);
   assert.doesNotMatch(service, /QANDEEL_ANALYSIS/u);
-  assert.match(service, /'begin_shared_qandeel_reply_work_v1'/u);
-  assert.match(service, /'complete_shared_world_qandeel_reply_v1'/u);
-  assert.match(service, /'end_shared_qandeel_reply_work_v1'/u);
+  assert.match(service, /'begin_shared_andeel_reply_work_v1'/u);
+  assert.match(service, /'complete_shared_world_andeel_reply_v1'/u);
+  assert.match(service, /'end_shared_andeel_reply_work_v1'/u);
   assert.doesNotMatch(service, /'commit_shared_world_qandeel_reply_v1'/u);
   assert.match(service, /'resolve_shared_world_material_v1'/u, 'the model context is what every recipient may see, through the frozen resolver');
-  const order = ['this.server.rpc<unknown>(SHARED_QANDEEL_REPLY_WORK_BEGIN_RPC', 'this.effectiveContext.resolve(', 'this.generator.generate(', 'this.readiness.evaluate(',
-    'this.revalidator.revalidate(', 'bindSharedQandeelMaterialCommit(', 'this.server.rpc<unknown>(SHARED_QANDEEL_REPLY_COMMIT_RPC'];
+  const order = ['this.server.rpc<unknown>(SHARED_ANDEEL_REPLY_WORK_BEGIN_RPC', 'this.effectiveContext.resolve(', 'this.generator.generate(', 'this.readiness.evaluate(',
+    'this.revalidator.revalidate(', 'bindSharedAndeelMaterialCommit(', 'this.server.rpc<unknown>(SHARED_ANDEEL_REPLY_COMMIT_RPC'];
   const positions = order.map((step) => service.indexOf(step));
   assert.ok(positions.every((p) => p > 0), 'every frozen step is present');
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'the order: the work lease, then context, generation, readiness, revalidation, binding, commit');
   // The provider-work bound is the database's (PROD-SEC-02 principle): no lease, no provider work; the lease is always returned.
   assert.match(service, /if \(work\.work_outcome !== 'GRANTED'/u);
-  assert.match(service, /\} finally \{\n[^}]*this\.server\.rpc<unknown>\(SHARED_QANDEEL_REPLY_WORK_END_RPC/u);
+  assert.match(service, /\} finally \{\n[^}]*this\.server\.rpc<unknown>\(SHARED_ANDEEL_REPLY_WORK_END_RPC/u);
   assert.match(service, /p_lease_id: leaseId,/u, 'the commit is made under the granted lease');
   assert.doesNotMatch(service, /new Mutex|Semaphore|inFlight = new (?:Set|Map)/u, 'no process-local mutex is the authority');
-  const providers = code(`${CW}/shared-qandeel-reply.providers.ts`);
+  const providers = code(`${CW}/shared-andeel-reply.providers.ts`);
   assert.match(providers, /provide: SHARED_SOURCE_DISCLOSURE_DETECTOR, useClass: UnimplementedSourceDisclosureDetector/u);
   assert.match(providers, /provide: SHARED_PRIVATE_SOURCE_STATE_RESOLVER, useClass: UnimplementedPrivateSourceState/u);
   const boundaries = code(`${CW}/shared-unavailable-private-context-boundaries.ts`);
@@ -85,7 +85,7 @@ test('3 — QANDEEL\'s reply is the server\'s act over the frozen chain: one com
 
 test('4 — no Personal intelligence enters a Shared model call; the provider is reached only through the Model Router, attributed', () => {
   // S8A-02 CP2 (CA-S3): the Shared attribution layer and its two modules are part of the Shared model input, under the same rules.
-  const files = [`${API}/shared-conversation-model-input.ts`, `${API}/shared-conversation-reply.generator.ts`, `${API}/shared-world-conversation.service.ts`, `${CW}/shared-qandeel-reply.service.ts`,
+  const files = [`${API}/shared-conversation-model-input.ts`, `${API}/shared-conversation-reply.generator.ts`, `${API}/shared-world-conversation.service.ts`, `${CW}/shared-andeel-reply.service.ts`,
     `${API}/shared-attribution-layer.ts`, `${API}/shared-attribution-notes.ts`, `${API}/shared-attribution-reading.ts`,
     // S8A-04 CP2 (2026-10-24, re-anchored): the World's knowledge and its recall are part of the Shared model input too.
     `${API}/shared-world-knowledge.ts`, `${API}/shared-knowledge-recall.ts`, `${API}/brain-shared-knowledge-recall.ts`];

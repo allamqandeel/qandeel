@@ -282,7 +282,7 @@ describe('CosmosTimelineRail — the disclosed Moments, T-06 commits, the Live e
     expect(flat(headless.props.style)).toMatchObject({ width: 1, height: 1, overflow: 'hidden' });
     expect(headless.props.accessibilityElementsHidden).not.toBe(true);
     expect(headless.props.importantForAccessibility).not.toBe('no-hide-descendants');
-    expect(view.getByTestId('qandeel-temporal-navigator')).toBeTruthy();
+    expect(view.getByTestId('andeel-temporal-navigator')).toBeTruthy();
     expect(view.getByTestId('timeline-command')).toBeTruthy();
     expect(view.getByTestId('timeline-position')).toBeTruthy();
   });

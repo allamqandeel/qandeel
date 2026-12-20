@@ -145,19 +145,19 @@ describe('S8A-05 CP1 — preview, preparation and return to the draft', () => {
 });
 
 describe('S8A-05 CP2 — publish from QANDEEL: the source by reference, the acknowledgement and the paged items', () => {
-  const CONVERSATION = { expectedRevision: 2, sessionId: SESSION, firstPosition: 1, lastPosition: 8, includeQandeelReplies: true,
+  const CONVERSATION = { expectedRevision: 2, sessionId: SESSION, firstPosition: 1, lastPosition: 8, includeAndeelReplies: true,
     excludedMessagePositions: [3], emphasizedMessagePositions: [5] };
 
   it('sends positions only — never a text, a speaker or an order — and passes every bounded outcome through', async () => {
     const repo = repository();
     await expect(service(repo).setConversationSource(TOKEN, DRAFT, CONVERSATION)).resolves.toEqual({ outcome: 'SAVED', revision: 3 });
     expect(repo.setConversationSource).toHaveBeenCalledWith(TOKEN, DRAFT, 2,
-      { sessionId: SESSION, firstSp: 1, lastSp: 8, includeQandeel: true, excludedSps: [3], emphasizedSps: [5] });
+      { sessionId: SESSION, firstSp: 1, lastSp: 8, includeAndeel: true, excludedSps: [3], emphasizedSps: [5] });
     // A new draft from a conversation is revision 0 under a fresh id; the lists may be left out.
     const { excludedMessagePositions: _e, emphasizedMessagePositions: _m, ...bare } = CONVERSATION;
     await service(repo).setConversationSource(TOKEN, DRAFT, { ...bare, expectedRevision: 0 });
     expect(repo.setConversationSource).toHaveBeenLastCalledWith(TOKEN, DRAFT, 0,
-      { sessionId: SESSION, firstSp: 1, lastSp: 8, includeQandeel: true, excludedSps: [], emphasizedSps: [] });
+      { sessionId: SESSION, firstSp: 1, lastSp: 8, includeAndeel: true, excludedSps: [], emphasizedSps: [] });
     for (const outcome of ['CREATED', 'STALE', 'NOT_FOUND', 'PREPARED', 'LIMIT_REACHED', 'INVALID', 'ACCOUNT_DELETION_PENDING', 'SOURCE_UNAVAILABLE',
       'NOT_WHOLE_MESSAGES', 'SELECTION_INVALID', 'NOTHING_SELECTED', 'TOO_LARGE']) {
       await expect(service(repository({ setConversationSource: jest.fn(async () => [{ outcome, draft_revision: null }]) }))
@@ -170,7 +170,7 @@ describe('S8A-05 CP2 — publish from QANDEEL: the source by reference, the ackn
   it('refuses a malformed source before the database: no text, no speaker, no order, no foreign key, bounded lists', () => {
     for (const body of [{ ...CONVERSATION, text: 'x' }, { ...CONVERSATION, speaker: 'USER' }, { ...CONVERSATION, order: [1, 2] },
       { ...CONVERSATION, userId: id(9) }, { ...CONVERSATION, sessionId: 'guess' }, { ...CONVERSATION, firstPosition: 0 },
-      { ...CONVERSATION, lastPosition: 0 }, { ...CONVERSATION, firstPosition: 5, lastPosition: 4 }, { ...CONVERSATION, includeQandeelReplies: 'yes' },
+      { ...CONVERSATION, lastPosition: 0 }, { ...CONVERSATION, firstPosition: 5, lastPosition: 4 }, { ...CONVERSATION, includeAndeelReplies: 'yes' },
       { ...CONVERSATION, excludedMessagePositions: [0] }, { ...CONVERSATION, emphasizedMessagePositions: ['5'] },
       { ...CONVERSATION, emphasizedMessagePositions: Array.from({ length: 10001 }, (_, i) => i + 1) }, { ...CONVERSATION, expectedRevision: -1 }]) {
       expect(() => service().setConversationSource(TOKEN, DRAFT, body)).toThrow(BadRequestException);
@@ -195,7 +195,7 @@ describe('S8A-05 CP2 — publish from QANDEEL: the source by reference, the ackn
 
   it('reads the source back as the author chose it; a «فهم قنديل» item only by its opaque ref and revision', async () => {
     await expect(service().source(TOKEN, USER, DRAFT)).resolves.toEqual({ state: 'CURRENT', revision: 3, acknowledged: false, source: {
-      kind: 'CONVERSATION', sessionId: SESSION, firstPosition: 1, lastPosition: 8, includeQandeelReplies: true,
+      kind: 'CONVERSATION', sessionId: SESSION, firstPosition: 1, lastPosition: 8, includeAndeelReplies: true,
       excludedMessagePositions: [3], emphasizedMessagePositions: [5] } });
     const H = id(11);
     const understanding = repository({ source: jest.fn(async () => [{ draft_revision: 1, source_kind: 'UNDERSTANDING', session_id: null, first_sp: null,

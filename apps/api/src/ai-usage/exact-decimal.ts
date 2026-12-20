@@ -1,7 +1,7 @@
 // AI-COST-01 - exact decimal arithmetic for money and Credits.
 //
 // A JavaScript number is a binary floating-point value: 0.1 + 0.2 !== 0.3, and a sub-cent per-token price multiplied
-// by millions of tokens drifts. Money in QANDEEL is therefore never a `number`. A decimal here is an exact
+// by millions of tokens drifts. Money in ANDEEL is therefore never a `number`. A decimal here is an exact
 // (BigInt units, scale) pair - the value is units x 10^-scale - and the only operations are the ones the formulas need:
 // addition, multiplication and an explicit rounding. There is no division, so no repeating fraction can arise.
 //

@@ -9,7 +9,7 @@ import { TransientMediaRepository } from './transient-media.repository';
 
 /**
  * S8B-07 CP1-B (P-4 as approved, contract §18.2) — the independent watchdog's module, loaded only by
- * `replay-watchdog.main.ts` under `QANDEEL_COMPUTE_ROLE = REPLAY_WATCHDOG`. No ffmpeg, no mix, no HTTP, no API module.
+ * `replay-watchdog.main.ts` under `ANDEEL_COMPUTE_ROLE = REPLAY_WATCHDOG`. No ffmpeg, no mix, no HTTP, no API module.
  */
 @Module({
   providers: [

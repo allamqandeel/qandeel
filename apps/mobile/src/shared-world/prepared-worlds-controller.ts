@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 v1.1 (D-T9-1) — the reader's kept Shared World suggestions: what QANDEEL suggested for a World (a
+ * RECOVERY-01 Task 9 v1.1 (D-T9-1) — the reader's kept Shared World suggestions: what ANDEEL suggested for a World (a
  * name and a purpose the reader edited), kept on the server with the invitation the reader sent, until the World exists.
  *
  *   WAITING  the invitation has not produced a World the reader is in (pending, declined, cancelled, expired - the

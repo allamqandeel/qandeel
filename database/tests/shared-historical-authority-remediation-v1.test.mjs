@@ -2,7 +2,7 @@
 // structural contract over migration 0119.
 //
 // Migration 0119 corrects an accepted fail-open authority defect (ASSURE-F02):
-// the canonical QANDEEL Shared material producer recorded a POSITIVELY RESOLVED
+// the canonical ANDEEL Shared material producer recorded a POSITIVELY RESOLVED
 // EMPTY human requirement for material about which it had established nothing.
 // The correction is one arm of one CASE, plus the forward reconciliation of rows
 // already written under it, plus two consequential boundaries that must re-ask.
@@ -65,7 +65,7 @@ const prologueOf = (source, name) => {
 /** The git blob id of one file's LF content: what `git rev-parse HEAD:<path>` prints. */
 const blobIdOf = (content) => createHash('sha1').update(`blob ${Buffer.byteLength(content)}\0`).update(content).digest('hex');
 
-const QANDEEL_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(';
+const ANDEEL_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(';
 const GRANT_CORE = 'CREATE OR REPLACE FUNCTION public.commit_shared_world_history_access_grant_v1(';
 const ENTRY_POINT = 'CREATE OR REPLACE FUNCTION public.resolve_shared_world_history_visibility_v1(';
 const CLOSED_READER = 'CREATE OR REPLACE FUNCTION public.resolve_shared_world_closed_history_visibility_v1(';
@@ -170,8 +170,8 @@ test('migrations 0075 - 0118 are byte-identical: the chain is forward-only', () 
     'the pin covers 0075 through 0118 with no gap');
 });
 
-test('the QANDEEL producer is replaced forward-only, and no arm of its resolution can claim an unproven clearance', () => {
-  const core = functionOf(QANDEEL_CORE, HISTORY_PREPARE);
+test('the ANDEEL producer is replaced forward-only, and no arm of its resolution can claim an unproven clearance', () => {
+  const core = functionOf(ANDEEL_CORE, HISTORY_PREPARE);
 
   // ALL THREE ARMS ARE PINNED. Migration 0118 pinned only the reasoning arm, and
   // the arm it left unpinned is the one that shipped the defect - so this
@@ -219,7 +219,7 @@ test('the QANDEEL producer is replaced forward-only, and no arm of its resolutio
     'and still persists INDEPENDENT_TARGET_TRUTH provenance');
 
   // AND NOTHING ELSE IN THE CORE MOVED.
-  assert.doesNotMatch(core, /auth\.uid/u, 'QANDEEL is still a system actor that derives no human');
+  assert.doesNotMatch(core, /auth\.uid/u, 'ANDEEL is still a system actor that derives no human');
   assert.ok(core.includes('FROM public.shared_worlds w WHERE w.id = p_world_id FOR UPDATE'),
     'the World row is still locked FIRST');
   assert.ok(core.includes("ELSIF world.phase = 'INTRODUCTION' THEN"),
@@ -242,7 +242,7 @@ test('the reconciliation moves one column of one relation, in the fail-closed di
   assert.ok(fn.includes("WHERE a.resolution_state <> 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'"),
     'in the fail-closed direction only, so it is idempotent by construction and can never become a clearance tool');
   assert.ok(fn.includes("AND m.producer_kind = 'QANDEEL'"),
-    'and only for QANDEEL-produced material, stated structurally rather than trusted');
+    'and only for ANDEEL-produced material, stated structurally rather than trusted');
 
   // IT REACHES THE LAUNDERING DESCENDANTS, transitively, to a fixed point. The
   // old producer classified a target from its known approver COUNT alone, so a
@@ -364,9 +364,9 @@ test('ASSURE-F04: no statement locks a row identity without pinning the World it
   // slice's own verifier, on the head before this correction, which is what
   // authorizes the change: the task forbids repairing it blind. The correction
   // is one scoping predicate per statement, and nothing else moves.
-  const producer = functionOf(QANDEEL_CORE, HISTORY_PREPARE);
+  const producer = functionOf(ANDEEL_CORE, HISTORY_PREPARE);
   assert.ok(producer.includes('WHERE m.id = ANY(sources) AND m.world_id = p_world_id ORDER BY m.id FOR UPDATE'),
-    'the QANDEEL producer locks its sources only inside the World it locked first');
+    'the ANDEEL producer locks its sources only inside the World it locked first');
   // World containment moves AHEAD of the lock, because a material World is
   // immutable and the answer cannot go stale - and that ordering is what keeps
   // a foreign-World source answering SHARED_WORLD_MATERIAL_STALE rather than a
@@ -535,7 +535,7 @@ test('the migration self-assertions accept the migration itself', () => {
   must('producer', "authority_mode := CASE WHEN authority_resolution = 'RESOLVED_NO_HUMAN_REQUIREMENT'", 'the mode derivation is unchanged');
   must('producer', 'IF material_edges = 0 AND reasoning_edges = 0 THEN', 'the zero-dependency branch survives');
   must('producer', "'INDEPENDENT_TARGET_TRUTH'", 'and still writes provenance');
-  mustNot('producer', 'auth\\.uid', 'QANDEEL derives no human');
+  mustNot('producer', 'auth\\.uid', 'ANDEEL derives no human');
   must('producer', "IF world\\.lifecycle <> 'ACTIVE' THEN", 'the lifecycle gate');
   must('producer', "ELSIF world\\.phase = 'INTRODUCTION' THEN", 'the Introduction branch');
   must('producer', "r\\.world_id = p_world_id AND r\\.introduction_status = 'ACTIVE'", 'its live-Record floor');
@@ -659,7 +659,8 @@ test('the 0119 verifier proves live semantics and is wired into the toolchain, C
     assert.ok(VERIFIER.includes(label), `the verifier carries case ${label}`);
   }
   // It drives the REAL boundaries rather than writing the rows it then reads.
-  assert.match(VERIFIER, /commit_shared_world_qandeel_material_v1/u, 'it commits through the real QANDEEL boundary');
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0279, 2026-12-19; a declared re-anchor): the verifier runs on a database that includes 0279 and calls the renamed function.
+  assert.match(VERIFIER, /commit_shared_world_andeel_material_v1/u, 'it commits through the real ANDEEL boundary');
   assert.match(VERIFIER, /prepare_shared_world_history_package_v1/u, 'and packages through the real I-04F boundary');
   assert.match(VERIFIER, /commit_shared_world_history_access_grant_v1/u, 'and grants through the real one');
   assert.match(VERIFIER, /commit_shared_world_standard_end_v1/u, 'and closes a World through the real closure primitive');
@@ -687,7 +688,7 @@ test('the 0119 verifier proves live semantics and is wired into the toolchain, C
 
 test('the 0090 predecessor regression is reconciled narrowly rather than deleted', () => {
   // Migration 0090's verifier asserted the OLD law directly: a zero-dependency
-  // QANDEEL commit was RESOLVED_NO_HUMAN_REQUIREMENT, approval-free, and
+  // ANDEEL commit was RESOLVED_NO_HUMAN_REQUIREMENT, approval-free, and
   // packageable. That assertion cannot survive a correction that makes the state
   // unreachable - but deleting it would throw away the only place the whole
   // zero-dependency path is exercised against the real boundary. It is reconciled

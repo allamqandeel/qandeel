@@ -140,7 +140,7 @@ export class ConversationService {
 
   /** Slice A: append the caller's alias for one owned Thread. A Thread the caller does not own is not found. */
   /**
-   * CTKL-01 E-C (D-CTKL-03, migration 0213): what QANDEEL knows about one owned topic - one database read, one page of
+   * CTKL-01 E-C (D-CTKL-03, migration 0213): what ANDEEL knows about one owned topic - one database read, one page of
    * its Readings (1..64, default 32; offset >= 0). An unowned or unknown topic is not found; the database's own refusal
    * of the page is the caller's request error. Nothing is derived or reordered here.
    * D-CTKL-14 (migration 0219): the page is chosen by `offset` or by `after` (the `next_after` cursor of the previous page,

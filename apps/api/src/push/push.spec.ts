@@ -29,7 +29,7 @@ function item(o: Partial<ActivityItemRow & { created_at: string }> = {}): Activi
 const prefsRow = (o: Record<string, unknown> = {}) => ({
   proactive: 'ALLOW', shared_alerts: true, public_interactions: true, public_discovery: false, introductions_alerts: true,
   account_updates: true, quiet_hours_enabled: false, quiet_hours_start: 1380, quiet_hours_end: 480, snooze_until: null,
-  lock_qandeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
+  lock_andeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
   lock_account: 'L2', lock_security: 'L2', ...o,
 });
 
@@ -45,7 +45,7 @@ describe('A3-02 platform projection — the words never exceed the level (D14–
   it('L0: the same words for every category, on the neutral channel, with no title', () => {
     for (const [category, kind, context] of [['SYSTEM', 'SECURITY', 'ACCOUNT'], ['INTRODUCTIONS', 'INTRODUCTION', 'INTRODUCTIONS'], ['SHARED', 'SHARED_ACTIVITY', 'SHARED_WORLD']] as const) {
       const m = projectForPlatform(item({ category, kind, context_kind: context, context_label_en: 'A World' }), 'L0', 'en', NOW);
-      expect(m).toMatchObject({ title: null, body: 'New notification', androidChannel: 'qandeel', threadId: 'qandeel' });
+      expect(m).toMatchObject({ title: null, body: 'New notification', androidChannel: 'andeel', threadId: 'andeel' });
       expect(JSON.stringify(m)).not.toMatch(/World|sentence|preview|Introductions|Security/u);
     }
     expect(projectForPlatform(item(), 'L0', 'ar', NOW).body).toBe('إشعار جديد');
@@ -68,7 +68,7 @@ describe('A3-02 platform projection — the words never exceed the level (D14–
 
   it('data carries only the opaque marker and the item id; the collapse id is the intent', () => {
     const m = projectForPlatform(item(), 'L3', 'en', NOW);
-    expect(m.data).toEqual({ qandeel: 'a3', item: item().id });
+    expect(m.data).toEqual({ andeel: 'a3', item: item().id });
     expect(m.collapseId).toBe(item().id);
   });
 
@@ -167,14 +167,14 @@ describe('A3-02 transports — payloads and the documented outcome classes', () 
   it('FCM: channel, tag / collapse key, TTL, data — and no badge', () => {
     const body = fcmBody('tok', message) as { message: Record<string, any> };
     expect(body.message.android).toEqual({ priority: 'high', ttl: `${message.ttlSeconds}s`, collapse_key: message.collapseId, notification: { channel_id: 'category-system', tag: message.collapseId } });
-    expect(body.message.data).toEqual({ qandeel: 'a3', item: item().id });
+    expect(body.message.data).toEqual({ andeel: 'a3', item: item().id });
     expect(JSON.stringify(body)).not.toMatch(/badge|notification_count/u);
     expect((fcmBody('tok', projectForPlatform(item(), 'L0', 'en', NOW)) as any).message.notification).toEqual({ body: 'New notification' });
   });
 
   it('APNs: collapse id, expiration, thread, no badge, no category / quick action', () => {
-    expect(apnsPayload(message)).toEqual({ aps: { alert: { title: 'Account', body: 'The event sentence' }, sound: 'default', 'thread-id': 'category-system' }, qandeel: 'a3', item: item().id });
-    const headers = apnsHeaders(message, 'com.qandeel.mobile', 'jwt', NOW);
+    expect(apnsPayload(message)).toEqual({ aps: { alert: { title: 'Account', body: 'The event sentence' }, sound: 'default', 'thread-id': 'category-system' }, andeel: 'a3', item: item().id });
+    const headers = apnsHeaders(message, 'com.andeel.mobile', 'jwt', NOW);
     expect(headers['apns-collapse-id']).toBe(message.collapseId);
     expect(headers['apns-expiration']).toBe(String(NOW / 1000 + message.ttlSeconds));
     expect(headers['apns-push-type']).toBe('alert');
@@ -226,7 +226,7 @@ describe('A3-02 transports — payloads and the documented outcome classes', () 
   it('APNs: an ES256 provider token, the environment host, and the device path', async () => {
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     const seen: { origin: string; path: string; headers: Record<string, string> }[] = [];
-    const t = new ApnsTransport({ teamId: 'TEAM', keyId: 'KEY', topic: 'com.qandeel.mobile', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string },
+    const t = new ApnsTransport({ teamId: 'TEAM', keyId: 'KEY', topic: 'com.andeel.mobile', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string },
       async (origin, path, headers) => { seen.push({ origin, path, headers }); return { status: 200, body: '' }; }, () => NOW);
     expect(await t.send('ab'.repeat(32), message, { apnsEnvironment: 'SANDBOX' })).toEqual({ kind: 'ACCEPTED' });
     expect(seen[0].origin).toBe('https://api.sandbox.push.apple.com');

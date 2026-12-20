@@ -2,7 +2,7 @@ name: S8B-07 Replay export native tests
 # S8B-07 CP2-A.2 CP-β.2 / CP-β.4 — the Replay video export module's own tests, on every change to the module or this
 # workflow. VALIDATION ONLY: no credential, no provider, no network service, nothing paid.
 #
-#   kotlin-unit   the Android module's JUnit tests (`:qandeel-replay-export:testDebugUnitTest`) in the generated project:
+#   kotlin-unit   the Android module's JUnit tests (`:andeel-replay-export:testDebugUnitTest`) in the generated project:
 #                 the export folder (swept, bounded to itself), the AAC encoder delay (read, never guessed), the
 #                 capability gate (D-7) and faststart.
 #   swift-host    CP-β.4: `swift test` on the macOS host: the same rules case for case (`ReplayExportRulesTests`), the
@@ -19,12 +19,12 @@ name: S8B-07 Replay export native tests
 on:
   pull_request:
     paths:
-      - 'apps/mobile/modules/qandeel-replay-export/**'
+      - 'apps/mobile/modules/andeel-replay-export/**'
       - '.github/workflows/s8b-07-replay-export-native-tests.yml'
   push:
     branches: [main]
     paths:
-      - 'apps/mobile/modules/qandeel-replay-export/**'
+      - 'apps/mobile/modules/andeel-replay-export/**'
       - '.github/workflows/s8b-07-replay-export-native-tests.yml'
   workflow_dispatch:
 concurrency:
@@ -49,18 +49,18 @@ jobs:
         uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: '17'}
       - {name: Install dependencies from the root lockfile, run: npm ci}
-      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @qandeel/mobile}
+      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @andeel/mobile}
       - name: Run the module's JUnit tests
         working-directory: apps/mobile/android
         run: |
           chmod +x ./gradlew
-          ./gradlew :qandeel-replay-export:testDebugUnitTest --no-daemon
+          ./gradlew :andeel-replay-export:testDebugUnitTest --no-daemon
       - name: Upload the JUnit reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: s8b-07-replay-export-kotlin-unit-reports
-          path: apps/mobile/modules/qandeel-replay-export/android/build/reports/tests/
+          path: apps/mobile/modules/andeel-replay-export/android/build/reports/tests/
           if-no-files-found: warn
 
   swift-host:
@@ -76,7 +76,7 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version | grep -x 'Xcode 26.6'
       - name: swift test
-        working-directory: apps/mobile/modules/qandeel-replay-export/ios
+        working-directory: apps/mobile/modules/andeel-replay-export/ios
         run: swift test 2>&1 | tee "$RUNNER_TEMP/swift-host.log"; test "${PIPESTATUS[0]}" -eq 0
         shell: bash
       - name: Upload the log
@@ -108,13 +108,13 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$udid"
       - name: xcodebuild test on the simulator
-        working-directory: apps/mobile/modules/qandeel-replay-export/ios
+        working-directory: apps/mobile/modules/andeel-replay-export/ios
         shell: bash
         run: |
           scheme="$(xcodebuild -list -json | node -e '
             const j = JSON.parse(require("fs").readFileSync(0, "utf8"));
             const s = (j.workspace || j.project).schemes;
-            console.log(s.find((x) => x.endsWith("-Package")) || s.find((x) => x === "QandeelReplayExport") || s[0]);')"
+            console.log(s.find((x) => x.endsWith("-Package")) || s.find((x) => x === "AndeelReplayExport") || s[0]);')"
           echo "scheme: $scheme"
           xcodebuild test -scheme "$scheme" -destination "id=${{ steps.sim.outputs.udid }}" -skipPackagePluginValidation \
             -resultBundlePath "$RUNNER_TEMP/s807-export-ios.xcresult" 2>&1 | tee "$RUNNER_TEMP/swift-ios.log"

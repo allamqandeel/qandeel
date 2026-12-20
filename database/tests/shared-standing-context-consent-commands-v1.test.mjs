@@ -100,7 +100,7 @@ const checks = {
     ]);
     assert.doesNotMatch(ddl, /jsonb?\b|\btext\[\]|uuid\[\]|scope|purpose|action|source|permissions?|ttl|expir|valid_until/iu,
       'event semantics are fixed by table identity: no generic or widenable column');
-    assert.doesNotMatch(table, /owner|admin|inviter|creator|initiator|privilege|system|qandeel/iu, 'no superior authority column and no system-actor column');
+    assert.doesNotMatch(table, /owner|admin|inviter|creator|initiator|privilege|system|andeel/iu, 'no superior authority column and no system-actor column');
     assert.doesNotMatch(ddl, token('disclos\\w*|quote|copy|publish\\w*|share|export|provenance|material\\w*|transfer|attribution'),
       'REASON_FROM_PRIVATE_CONTEXT != DISCLOSE_PRIVATE_FACT: the row can imply no material permission');
     assert.doesNotMatch(ddl, token('matching\\w*|public_world|public_experience\\w*|replay\\w*|history_access\\w*|one_time\\w*|decline\\w*|request\\w*'),
@@ -316,9 +316,9 @@ test('the frozen kernel, I-03A evaluator and I-03B resolver sources are byte-unc
   for (const [path, blob] of [
     ['../../apps/api/src/connected-worlds/authority/standing-context-authority.types.ts', '7b6478480a5490ae52bae2316c2c0aa51a679cf5'],
     ['../../apps/api/src/connected-worlds/authority/standing-context-authority.ts', 'f08a3349994a6273ee9f4be4f6fa91bf50d0bc97'],
-    ['../../apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts', 'de2633d269552959bfa6666243e15be9ef80ae1c'],
+    ['../../apps/api/src/connected-worlds/authority/standing-context-authority.spec.ts', '7de1d763e0fcd2eca09af244e410377b3a424fc2'],
     ['../../apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.ts', 'f72b2665e543c5259a9a682c53c721653c9779b7'],
-    ['../../apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts', '7593ff28c64b0346c71aa1ec13f3c21eb3fbc2e7'],
+    ['../../apps/api/src/connected-worlds/authority-resolution/standing-context-grant-resolver.service.spec.ts', '2bee7a1553f9e4fa14b24de4e341fe55c95367fb'],
   ]) {
     assert.equal(gitBlobId(read(path)), blob, `${path} is byte-identical to its merged blob`);
   }

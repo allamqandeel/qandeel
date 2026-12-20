@@ -15,7 +15,7 @@
  *                            frame (the semantic field's own label layout, reused; no word is painted into the world);
  *   its accessible name    — the field's name, with the surface's own semantic step as its two actions.
  *
- * Nothing joins two places, nothing draws a member or QANDEEL (D6), nothing animates an arrival. Nothing here animates,
+ * Nothing joins two places, nothing draws a member or ANDEEL (D6), nothing animates an arrival. Nothing here animates,
  * recognises a gesture or composes a screen.
  */
 import { useCallback, useEffect, useMemo } from 'react';
@@ -32,9 +32,9 @@ import type { SharedFieldCamera } from './shared-field-camera';
 import type { SharedFieldController, SharedFieldOutcome, SharedFieldState } from './shared-field-controller';
 import { placeSharedField, type SharedWorldNode } from './shared-field-projection';
 
-export const SHARED_FIELD_SURFACE_TEST_ID = 'qandeel-shared-field-surface';
-export const SHARED_FIELD_PLANE_TEST_ID = 'qandeel-shared-field-plane';
-export const SHARED_FIELD_WORLD_TEST_ID = 'qandeel-shared-field-world';
+export const SHARED_FIELD_SURFACE_TEST_ID = 'andeel-shared-field-surface';
+export const SHARED_FIELD_PLANE_TEST_ID = 'andeel-shared-field-plane';
+export const SHARED_FIELD_WORLD_TEST_ID = 'andeel-shared-field-world';
 /** The accessible target of one place: the Map's own Home hit radius (13 points), so what is painted is what is pressed. */
 const TARGET = 26;
 
@@ -109,7 +109,7 @@ export function SharedFieldView({ controller, state, envelope, copy, language }:
         <>
           <View testID={SHARED_FIELD_WORLD_TEST_ID} pointerEvents="none" style={StyleSheet.absoluteFill}>
             <WorldCanvas<SharedWorldNode>
-              testID="qandeel-shared-field-canvas"
+              testID="andeel-shared-field-canvas"
               envelope={envelope}
               motion={worldMotion.motion}
               presented={presented}
@@ -131,7 +131,7 @@ export function SharedFieldView({ controller, state, envelope, copy, language }:
           {targets.map((node) => (
             <Pressable
               key={node.key}
-              testID={`qandeel-shared-mark-${node.entry.id}`}
+              testID={`andeel-shared-mark-${node.entry.id}`}
               onPress={() => controller.focus(node.entry.id)}
               accessibilityRole="button"
               accessibilityLabel={node.entry.meaning}
@@ -147,7 +147,7 @@ export function SharedFieldView({ controller, state, envelope, copy, language }:
             return (
               <Text
                 key={`label:${node.key}`}
-                testID={`qandeel-shared-label-${node.entry.id}`}
+                testID={`andeel-shared-label-${node.entry.id}`}
                 pointerEvents="none"
                 numberOfLines={label.lines}
                 accessible={false}

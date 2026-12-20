@@ -404,7 +404,7 @@ test('the evaluator adds no SQL, no durable write, no durable identity; the dura
 
 test('the slice reaches nothing later: no Thread, Home, lifecycle, LF, mobile, Map, Timeline, K/V', () => {
   for (const forbidden of ['ThreadEstablished', 'THREAD_ESTABLISHED', 'threadId', 'Thread(', 'ThreadHome', 'homeSp', 'HOME_SP', 'lifecycle',
-    'LIVE_FOCUS', 'liveFocus', 'LiveFocus', 'LIVE_FOCUS_TRANSITION', 'effectiveLF', 'apps/mobile', 'react-native', 'expo-router', '@qandeel/runtime',
+    'LIVE_FOCUS', 'liveFocus', 'LiveFocus', 'LIVE_FOCUS_TRANSITION', 'effectiveLF', 'apps/mobile', 'react-native', 'expo-router', '@andeel/runtime',
     'WORLD_ANCHOR', 'worldAnchor', 'SCALE_INTENT', 'camera', 'MapState', 'timeline', 'Timeline', 'knowledgeFrontier', 'projection', 'sameSpEventSequence',
     'WebSocket', 'EventSource', 'Sse', 'Reading', 'TE-01', 'TE01']) {
     assert.equal(semanticCode.includes(forbidden), false, `the T-03B1a boundary must not contain ${forbidden}`);
@@ -425,7 +425,7 @@ test('the slice reaches nothing later: no Thread, Home, lifecycle, LF, mobile, M
       const specifier = match[1];
       if (specifier.startsWith('./')) continue;
       const runtimeAllowed = RUNTIME_FILES.includes(name) && [
-        '@qandeel/runtime',
+        '@andeel/runtime',
         '../conversation/conversation.types',
         '../conversation/supabase-data-api.service',
         '../conversation/supabase-service-role-api.service',

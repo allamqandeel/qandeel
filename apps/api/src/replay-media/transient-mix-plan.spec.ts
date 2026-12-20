@@ -43,7 +43,7 @@ describe('LISTENING (L-8): every segment by the database clock, both tracks summ
 });
 
 describe('REPLAY_PLAYBACK (C-B3, L-2, L-6, D-05.1): only AUDIBLE spans, cut after decoding, held shortened', () => {
-  // A run on [1000, 40000): USER window [1000, 6000), QANDEEL window [4000, 9000) (MIX [4000, 6000)), a 30 s HELD
+  // A run on [1000, 40000): USER window [1000, 6000), ANDEEL window [4000, 9000) (MIX [4000, 6000)), a 30 s HELD
   // [9000, 39000), then a USER window [39000, 40000).
   const rows = [
     row({ entry: 'JOB', owner_kind: 'REPLAY_PLAYBACK', generation: 2, storage_key: out, expected_duration_ms: 1000 * (39 - 30) + 1500, clock_start_ms: 1000, clock_end_ms: 40000 }),
@@ -64,7 +64,7 @@ describe('REPLAY_PLAYBACK (C-B3, L-2, L-6, D-05.1): only AUDIBLE spans, cut afte
     const pieces = Object.fromEntries(plan.sources.map((s) => [s.storageKey, s.pieces]));
     // USER [1000, 6000) of a segment starting at 0: decoded samples [24000, 144000) at file 0.
     expect(pieces[key(1)]).toEqual([{ from: 24000, to: 144000, at: 0 }]);
-    // QANDEEL [4000, 9000) of a segment starting at 3000: decoded [24000, 144000) at file 3000 ms.
+    // ANDEEL [4000, 9000) of a segment starting at 3000: decoded [24000, 144000) at file 3000 ms.
     expect(pieces[key(2)]).toEqual([{ from: 24000, to: 144000, at: 3000 * SAMPLES_PER_MS }]);
     // After the 30 s HELD (presented as 1500 ms): USER [39000, 40000) lands at 8000 + 1500 ms.
     expect(pieces[key(3)]).toEqual([{ from: 24000, to: 48000, at: (8000 + HELD_SHORTENED_MS) * SAMPLES_PER_MS }]);

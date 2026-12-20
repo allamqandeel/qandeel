@@ -16,12 +16,12 @@
 //   * M01 human text atomically creates material, body, history item, baseline
 //     audience, author authority, provenance and command - or none of them;
 //   * M02 a voice note creates an immutable media reference and an optional
-//     transcript; M03 QANDEEL material has system-actor semantics and no human
+//     transcript; M03 ANDEEL material has system-actor semantics and no human
 //     author; M04 it binds exact dependencies and authority requirements;
 //   * M05 / M06 ONE database instant across material, history item and command;
 //   * M07 a caller cannot supply baseline viewers; M08 the human author is the
 //     exact required approver; M09 membership never creates co-ownership;
-//   * M10 the QANDEEL approver set is dependency-derived, never every member;
+//   * M10 the ANDEEL approver set is dependency-derived, never every member;
 //   * M14 a non-member cannot commit; M15 a one-human ACTIVE World still can;
 //     M16 an inert zero-human World cannot; M17 READ_ONLY_CLOSED cannot;
 //   * P01 a MATERIAL source must pre-exist its target; P02 self and cyclic
@@ -29,7 +29,7 @@
 //     content; P05 an INDEPENDENT target has no source; P06 a reasoning dependency
 //     never becomes material authority;
 //   * D01-D16 owner deletion: by a current owner, a former member and after
-//     closure; refused for another human and for QANDEEL material; text and voice
+//     closure; refused for another human and for ANDEEL material; text and voice
 //     bodies physically absent afterwards; a terminal DELETED_BY_OWNER state; one
 //     MATERIAL_DELETED plus one command; a stable identical retry and no double
 //     delete; resolvers returning nothing; history grant and closed entitlement
@@ -41,12 +41,12 @@
 //     validated snapshot IS the baseline audience;
 //   * FIX-B evidence valid for World A cannot commit into World B even byte for byte;
 //   * FIX-C an exact voice retry succeeds while a changed duration conflicts, and a
-//     QANDEEL retry binds every evidence reference and both exact dependency sets,
+//     ANDEEL retry binds every evidence reference and both exact dependency sets,
 //     answering with COMMITTED counts rather than its own input arrays;
 //   * FIX-D unresolved additional human authority is recorded as unresolved, blocks
 //     historical widening at the frozen I-04F package, never turns a reasoning
 //     grantor into an approver, and never blocks current baseline delivery;
-//   * Q01-Q05 QANDEEL never becomes a human authority principal, I-03 readiness is
+//   * Q01-Q05 ANDEEL never becomes a human authority principal, I-03 readiness is
 //     never treated as Safety or Launch clearance, app roles cannot execute the
 //     commit core, stale World / audience / dependency state refuses a commit, and
 //     exact output evidence cannot be reused for a different body or World;
@@ -140,7 +140,7 @@ const TEXT_BODIES = 'public.shared_world_text_material_bodies';
 const VOICE_BODIES = 'public.shared_world_voice_note_material_bodies';
 const DEPENDENCIES = 'public.shared_world_material_dependencies';
 const COMMIT_COMMANDS = 'public.shared_world_material_commit_commands';
-const EVIDENCE = 'public.shared_world_qandeel_material_evidence';
+const EVIDENCE = 'public.shared_world_andeel_material_evidence';
 const AUTHORITY = 'public.shared_world_material_historical_authority';
 const DELETED_EVENTS = 'public.shared_world_material_deleted_events';
 const DELETE_COMMANDS = 'public.shared_world_material_delete_commands';
@@ -151,9 +151,9 @@ const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 const HUMAN_CORE = 'public.commit_shared_world_human_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,integer)';
 const TEXT_FN = 'public.commit_shared_world_human_text_v1(uuid,uuid,uuid,uuid,text)';
 const VOICE_FN = 'public.commit_shared_world_human_voice_note_v1(uuid,uuid,uuid,uuid,text,text,integer)';
-const QANDEEL_FN = 'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])';
+const ANDEEL_FN = 'public.commit_shared_world_andeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])';
 const DELETE_FN = 'public.delete_shared_world_owned_material_v1(uuid,uuid,uuid,uuid)';
-const OWN_FUNCTIONS = [HUMAN_CORE, TEXT_FN, VOICE_FN, QANDEEL_FN, DELETE_FN];
+const OWN_FUNCTIONS = [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN, DELETE_FN];
 const MATERIAL_RESOLVER = 'public.resolve_shared_world_material_v1(uuid,uuid)';
 const GATE_FN = 'public.shared_world_material_historical_widening_gate_v1()';
 
@@ -189,9 +189,9 @@ const TEXT_COMMIT_SQL = `SELECT outcome, command_id, material_world_id, committe
   FROM public.commit_shared_world_human_text_v1($1,$2,$3,$4,$5)`;
 const VOICE_COMMIT_SQL = `SELECT outcome, committed_material_id, committed_history_item_id, audience_size
   FROM public.commit_shared_world_human_voice_note_v1($1,$2,$3,$4,$5,$6,$7)`;
-const QANDEEL_COMMIT_SQL = `SELECT outcome, committed_material_id, committed_history_item_id, committed_material_kind,
+const ANDEEL_COMMIT_SQL = `SELECT outcome, committed_material_id, committed_history_item_id, committed_material_kind,
   audience_size, authority_size, material_dependency_edges, reasoning_dependency_edges, material_established_at
-  FROM public.commit_shared_world_qandeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`;
+  FROM public.commit_shared_world_andeel_material_v1($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`;
 const DELETE_SQL = `SELECT outcome, command_id, deleted_world_id, deleted_material_id, deleted_history_item_id,
   deleted_event_id, invalidated_targets, deleted_at
   FROM public.delete_shared_world_owned_material_v1($1,$2,$3,$4)`;
@@ -294,7 +294,7 @@ const OWNED_FOREIGN_KEYS = {
   shared_world_material_commit_commands_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
   shared_world_material_commit_commands_history_item_fk: 'FOREIGN KEY (history_item_id, world_id) REFERENCES shared_world_history_items(id, world_id) ON DELETE RESTRICT',
   shared_world_material_commit_commands_actor_fk: 'FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT',
-  shared_world_qandeel_material_evidence_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
+  shared_world_andeel_material_evidence_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
   shared_world_material_historical_authority_material_fk: 'FOREIGN KEY (material_id, world_id) REFERENCES shared_world_materials(id, world_id) ON DELETE RESTRICT',
   shared_world_material_historical_authority_item_fk: 'FOREIGN KEY (history_item_id, world_id) REFERENCES shared_world_history_items(id, world_id) ON DELETE RESTRICT',
   shared_world_material_deleted_events_world_fk: 'FOREIGN KEY (world_id) REFERENCES shared_worlds(id) ON DELETE RESTRICT',
@@ -309,18 +309,18 @@ const OWNED_BINDINGS = [
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_pk', /PRIMARY KEY \(id\)/u],
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_material_key', /UNIQUE \(material_id\)/u],
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_history_item_key', /UNIQUE \(history_item_id\)/u],
-  [COMMIT_COMMANDS, 'shared_world_material_commit_commands_producer_check', /QANDEEL/u],
+  [COMMIT_COMMANDS, 'shared_world_material_commit_commands_producer_check', /ANDEEL/u],
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_digest_check', /sha256/u],
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_request_check', /sha256/u],
   [AUTHORITY, 'shared_world_material_historical_authority_pk', /PRIMARY KEY \(material_id\)/u],
   [AUTHORITY, 'shared_world_material_historical_authority_item_key', /UNIQUE \(history_item_id\)/u],
   [AUTHORITY, 'shared_world_material_historical_authority_state_check', /UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT/u],
   [COMMIT_COMMANDS, 'shared_world_material_commit_commands_viewers_check', /baseline_viewer_count > 0/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_pk', /PRIMARY KEY \(material_id\)/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_readiness_key', /UNIQUE \(readiness_ref\)/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_state_check', /READY_FOR_LATER_DELIVERY_GATES/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_digest_check', /sha256/u],
-  [EVIDENCE, 'shared_world_qandeel_material_evidence_opaque_refs_check', /audience_snapshot_ref/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_pk', /PRIMARY KEY \(material_id\)/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_readiness_key', /UNIQUE \(readiness_ref\)/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_state_check', /READY_FOR_LATER_DELIVERY_GATES/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_digest_check', /sha256/u],
+  [EVIDENCE, 'shared_world_andeel_material_evidence_opaque_refs_check', /audience_snapshot_ref/u],
   [DELETED_EVENTS, 'shared_world_material_deleted_events_pk', /PRIMARY KEY \(id\)/u],
   [DELETED_EVENTS, 'shared_world_material_deleted_events_material_key', /UNIQUE \(material_id\)/u],
   [DELETED_EVENTS, 'shared_world_material_deleted_events_history_item_key', /UNIQUE \(history_item_id\)/u],
@@ -451,16 +451,16 @@ async function verifyCatalog() {
     }
   }
 
-  stage = 'catalog: QANDEEL is a system actor, and only owner deletion deletes anything';
+  stage = 'catalog: ANDEEL is a system actor, and only owner deletion deletes anything';
   const sourceOf = async (fnName) => (await rows('SELECT pr.prosrc FROM pg_proc pr WHERE pr.oid = $1::regprocedure', [fnName]))[0].prosrc;
-  const qandeel = await sourceOf(QANDEEL_FN);
-  assert.doesNotMatch(qandeel, /auth\.uid/u,
+  const andeel = await sourceOf(ANDEEL_FN);
+  assert.doesNotMatch(andeel, /auth\.uid/u,
     'the QANDEEL commit core derives no human: a system actor is never a consent or ownership principal');
-  assert.match(qandeel, /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
+  assert.match(andeel, /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
     'and an unresolvable additional human requirement is recorded as unresolved, never as a known-empty one');
   const humanCore = await sourceOf(HUMAN_CORE);
   assert.match(humanCore, /auth\.uid\(\)/u, 'the human commit core derives its human from auth.uid()');
-  for (const fnName of [HUMAN_CORE, TEXT_FN, VOICE_FN, QANDEEL_FN]) {
+  for (const fnName of [HUMAN_CORE, TEXT_FN, VOICE_FN, ANDEEL_FN]) {
     assert.doesNotMatch(await sourceOf(fnName), /DELETE FROM/iu, `${fnName} deletes nothing: committing destroys nothing`);
   }
   // RECONCILED BY I-07D.
@@ -527,7 +527,7 @@ async function verifyCatalog() {
   // branch is STRICTER than the Standard one rather than looser, and every
   // Standard semantic in this file is untouched. The runtime probes below prove
   // the last of those against real rows - M14, M16 and M17 all still refuse.
-  for (const fnName of [HUMAN_CORE, QANDEEL_FN]) {
+  for (const fnName of [HUMAN_CORE, ANDEEL_FN]) {
     const core = await sourceOf(fnName);
     assert.match(core, /IF world\.lifecycle <> 'ACTIVE' THEN/u,
       `${fnName} still refuses every World that is not ACTIVE, before it considers any phase at all`);
@@ -575,9 +575,10 @@ async function verifyCatalog() {
   // Bare `proname`, because that is what the catalog returns: the constants
   // above are full signatures for `regprocedure` lookups and are not names.
   assert.deepEqual(producers.map((r) => r.proname),
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): the renamed core sorts before the human core.
     ['commit_introduction_progressive_disclosure_v1',
-      'commit_shared_world_human_material_v1',
-      'commit_shared_world_qandeel_material_v1'],
+      'commit_shared_world_andeel_material_v1',
+      'commit_shared_world_human_material_v1'],
     'exactly three reviewed producers write a Shared material: the two extended cores and the one disclosure producer');
 
   stage = 'catalog: the historical widening gate is installed, sealed and on the exact frozen relation';
@@ -715,16 +716,16 @@ async function commitVoice(worldId, human, audioRef, transcript = null, duration
   return committed;
 }
 
-async function commitQandeel(worldId, body, {
+async function commitAndeel(worldId, body, {
   kind = 'QANDEEL_ANALYSIS', sources = [], reasoning = [], evidence = null, commandId = randomUUID(),
   materialId = randomUUID(), itemId = randomUUID(),
 } = {}) {
   await identity('postgres');
   // A valid fixture uses the REAL canonical I-03D fingerprint of this World's
   // current audience, never a fabricated reference: the core revalidates it.
-  const e = evidence ?? evidenceFor(body, 'qandeel', await currentAudienceSnapshotRef(worldId));
+  const e = evidence ?? evidenceFor(body, 'andeel', await currentAudienceSnapshotRef(worldId));
   await identity('postgres');
-  const [committed] = await rows(QANDEEL_COMMIT_SQL, [
+  const [committed] = await rows(ANDEEL_COMMIT_SQL, [
     commandId, worldId, materialId, itemId, kind, body,
     e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
     e.readiness, e.audienceSnapshotRef, sources, reasoning]);
@@ -802,26 +803,26 @@ async function verifyCommit(f) {
     INVALID_PARAMETER, /SHARED_WORLD_MATERIAL_COMMAND_INVALID/u);
   await identity('postgres');
 
-  stage = 'M03 / M04 / M10: QANDEEL material has no human author and a dependency-derived authority set';
-  const analysis = await commitQandeel(world.worldId, 'an analysis that reproduces what was said',
+  stage = 'M03 / M04 / M10: ANDEEL material has no human author and a dependency-derived authority set';
+  const analysis = await commitAndeel(world.worldId, 'an analysis that reproduces what was said',
     { sources: [committed.committed_material_id], reasoning: ['ctx:personal:9f2a'] });
   assert.equal(analysis.outcome, 'MATERIAL_COMMITTED');
   assert.equal(Number(analysis.authority_size), 1, 'exactly the union over its MATERIAL_DEPENDENCY sources');
   assert.equal(Number(analysis.material_dependency_edges), 1);
   assert.equal(Number(analysis.reasoning_dependency_edges), 1);
-  const [qandeelMaterial] = await rows(`SELECT producer_kind p, author_user_id a FROM ${MATERIALS} WHERE id = $1`,
+  const [andeelMaterial] = await rows(`SELECT producer_kind p, author_user_id a FROM ${MATERIALS} WHERE id = $1`,
     [analysis.committed_material_id]);
-  assert.equal(qandeelMaterial.p, 'QANDEEL');
-  assert.equal(qandeelMaterial.a, null, 'QANDEEL is a system actor and has no human author');
+  assert.equal(andeelMaterial.p, 'QANDEEL');
+  assert.equal(andeelMaterial.a, null, 'ANDEEL is a system actor and has no human author');
   const analysisApprovers = (await rows(`SELECT approver_user_id u FROM ${ITEM_APPROVERS} WHERE history_item_id = $1`,
     [analysis.committed_history_item_id])).map((row) => row.u);
   assert.deepEqual(analysisApprovers, [f.inviter],
-    'the QANDEEL approver set is the human authority of its source, never every World member');
+    'the ANDEEL approver set is the human authority of its source, never every World member');
   assert.equal(analysisApprovers.includes(f.second), false,
     'and the other current member is a VIEWER, never an authority, of somebody else material');
 
   stage = 'P06: a REASONING dependency alone never becomes material authority, and writes no raw content';
-  const reasoningOnly = await commitQandeel(world.worldId, 'an analysis influenced only by private reasoning',
+  const reasoningOnly = await commitAndeel(world.worldId, 'an analysis influenced only by private reasoning',
     { reasoning: ['ctx:personal:aa11', 'ctx:personal:bb22'] });
   assert.equal(Number(reasoningOnly.authority_size), 0, 'no material dependency means no propagated human authority');
   const [{ mode: reasoningMode }] = await rows(`SELECT authority_requirement_mode mode FROM ${ITEMS} WHERE id = $1`,
@@ -840,7 +841,7 @@ async function verifyCommit(f) {
   for (const ref of refs) assert.doesNotMatch(ref, /\s/u, 'a private source reference is opaque, never prose');
 
   stage = 'P05: an INDEPENDENT target has no source of any kind';
-  const independent = await commitQandeel(world.worldId, 'an independently established analysis');
+  const independent = await commitAndeel(world.worldId, 'an independently established analysis');
   const [{ kind: independentKind, src, ctx }] = await rows(
     `SELECT dependency_kind kind, source_material_id src, source_context_ref ctx
        FROM ${DEPENDENCIES} WHERE target_material_id = $1`, [independent.committed_material_id]);
@@ -849,27 +850,27 @@ async function verifyCommit(f) {
   assert.equal(ctx, null);
 
   stage = 'P01 / P02: a MATERIAL source must pre-exist its target, and self dependency is refused';
-  await rejected(() => commitQandeel(world.worldId, 'an analysis of nothing', { sources: [randomUUID()] }),
+  await rejected(() => commitAndeel(world.worldId, 'an analysis of nothing', { sources: [randomUUID()] }),
     UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
   const selfId = randomUUID();
-  await rejected(() => commitQandeel(world.worldId, 'an analysis of itself',
+  await rejected(() => commitAndeel(world.worldId, 'an analysis of itself',
     { sources: [selfId], materialId: selfId }), INVALID_PARAMETER, /SHARED_WORLD_MATERIAL_COMMAND_INVALID/u);
   // A source in a DIFFERENT World is not a source here.
   const elsewhere = await provisionWorld(f.inviter, f.third, 'commit-elsewhere');
   const foreign = await commitText(elsewhere.worldId, f.inviter, 'a statement in another World');
-  await rejected(() => commitQandeel(world.worldId, 'an analysis reaching across Worlds',
+  await rejected(() => commitAndeel(world.worldId, 'an analysis reaching across Worlds',
     { sources: [foreign.committed_material_id] }), STALE, /SHARED_WORLD_MATERIAL_STALE/u);
 
   stage = 'Q05: exact output evidence cannot be reused for a different body or a different World';
   const reused = analysis.evidence;
-  await rejected(() => commitQandeel(world.worldId, 'a different body under the same evidence', { evidence: reused }),
+  await rejected(() => commitAndeel(world.worldId, 'a different body under the same evidence', { evidence: reused }),
     INVALID_PARAMETER, /SHARED_WORLD_MATERIAL_EVIDENCE_INVALID/u);
   // Even the SAME body cannot commit twice under one readiness reference.
-  await rejected(() => commitQandeel(world.worldId, 'an analysis that reproduces what was said', { evidence: reused }),
+  await rejected(() => commitAndeel(world.worldId, 'an analysis that reproduces what was said', { evidence: reused }),
     CONFLICT, /SHARED_WORLD_MATERIAL_ID_CONFLICT/u);
   // And evidence whose readiness reference does not derive from its own parts is refused.
   const tampered = evidenceFor('a fresh analysis body', 'tampered', await currentAudienceSnapshotRef(world.worldId));
-  await rejected(() => commitQandeel(world.worldId, 'a fresh analysis body',
+  await rejected(() => commitAndeel(world.worldId, 'a fresh analysis body',
     { evidence: { ...tampered, readiness: digestOutput('not the fingerprint') } }),
   INVALID_PARAMETER, /SHARED_WORLD_MATERIAL_EVIDENCE_INVALID/u);
 
@@ -914,7 +915,7 @@ async function verifyLifecycle(f) {
   await rejected(() => rows(TEXT_COMMIT_SQL, [randomUUID(), inert, randomUUID(), randomUUID(), 'into the void']),
     UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
   await identity('postgres');
-  await rejected(() => commitQandeel(inert, 'an analysis for nobody'), UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
+  await rejected(() => commitAndeel(inert, 'an analysis for nobody'), UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
 
   stage = 'M17: a READ_ONLY_CLOSED World cannot create new ordinary material';
   const closing = await provisionWorld(f.inviter, f.closedSecond, 'lifecycle-closed');
@@ -924,7 +925,7 @@ async function verifyLifecycle(f) {
   await rejected(() => rows(TEXT_COMMIT_SQL, [randomUUID(), closing.worldId, randomUUID(), randomUUID(), 'said after closure']),
     UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
   await identity('postgres');
-  await rejected(() => commitQandeel(closing.worldId, 'analysis after closure'), UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
+  await rejected(() => commitAndeel(closing.worldId, 'analysis after closure'), UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
   return { world, inert, closing, beforeClosure };
 }
 
@@ -965,9 +966,9 @@ async function verifyDeletion(f, lifecycle) {
     `UPDATE ${ITEMS} SET availability_state = 'UNAVAILABLE', availability_revision = availability_revision + 1 WHERE id = $1`,
     [mine.committed_history_item_id]), CONTRADICTORY, /SHARED_WORLD_HISTORY_OWNER_DELETION_TERMINAL/u);
 
-  stage = 'D04 / D05: another human cannot delete it, and membership cannot delete QANDEEL material';
+  stage = 'D04 / D05: another human cannot delete it, and membership cannot delete ANDEEL material';
   const theirs = await commitText(world.worldId, f.second, 'something only they may withdraw');
-  const machine = await commitQandeel(world.worldId, 'an analysis nobody owns');
+  const machine = await commitAndeel(world.worldId, 'an analysis nobody owns');
   await identity('postgres', f.inviter);
   await rejected(() => rows(DELETE_SQL, [randomUUID(), world.worldId, theirs.committed_material_id, randomUUID()]),
     UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
@@ -992,11 +993,11 @@ async function verifyDeletion(f, lifecycle) {
   stage = 'D14 / D15: transitive MATERIAL_DEPENDENCY targets become UNAVAILABLE and analytical ones survive';
   const chain = await provisionWorld(f.inviter, f.chainSecond, 'deletion-chain');
   const source = await commitText(chain.worldId, f.inviter, 'the original statement');
-  const direct = await commitQandeel(chain.worldId, 'a summary that reproduces the original',
+  const direct = await commitAndeel(chain.worldId, 'a summary that reproduces the original',
     { sources: [source.committed_material_id] });
-  const transitive = await commitQandeel(chain.worldId, 'a summary of the summary',
+  const transitive = await commitAndeel(chain.worldId, 'a summary of the summary',
     { sources: [direct.committed_material_id] });
-  const analytical = await commitQandeel(chain.worldId, 'a conclusion drawn from private reasoning',
+  const analytical = await commitAndeel(chain.worldId, 'a conclusion drawn from private reasoning',
     { reasoning: ['ctx:personal:cc33'] });
   const chainDelete = await deleteOwn(chain.worldId, f.inviter, source.committed_material_id);
   assert.equal(Number(chainDelete.invalidated_targets), 2, 'both the direct and the transitive derivative are invalidated');
@@ -1018,7 +1019,7 @@ async function verifyDeletion(f, lifecycle) {
     [source.committed_material_id]);
   assert.equal(edges, 1, 'D16 the dependency identity that recorded the relationship is never erased');
   // And a dependent commit can no longer name the deleted source.
-  await rejected(() => commitQandeel(chain.worldId, 'a late summary of a deleted original',
+  await rejected(() => commitAndeel(chain.worldId, 'a late summary of a deleted original',
     { sources: [source.committed_material_id] }), STALE, /SHARED_WORLD_MATERIAL_STALE/u);
 
   stage = 'D02: a former member deletes their own material without regaining any browsing';
@@ -1089,14 +1090,14 @@ async function verifyDeletion(f, lifecycle) {
   return { world, chain, granted, departed };
 }
 
-async function verifyQandeelBoundary(f) {
-  stage = 'Q01: QANDEEL never becomes a human authority or ownership principal';
+async function verifyAndeelBoundary(f) {
+  stage = 'Q01: ANDEEL never becomes a human authority or ownership principal';
   const [{ n: authored }] = await rows(
     `SELECT count(*)::int n FROM ${MATERIALS} WHERE producer_kind = 'QANDEEL' AND author_user_id IS NOT NULL`);
-  assert.equal(authored, 0, 'no QANDEEL material carries a human author');
-  // And every approver QANDEEL material requires was PROPAGATED from a human
+  assert.equal(authored, 0, 'no ANDEEL material carries a human author');
+  // And every approver ANDEEL material requires was PROPAGATED from a human
   // material source, never manufactured: an approver with no source that names
-  // them would be QANDEEL creating human consent out of nothing.
+  // them would be ANDEEL creating human consent out of nothing.
   const [{ n: manufactured }] = await rows(
     `SELECT count(*)::int n FROM ${ITEM_APPROVERS} ra
        JOIN ${MATERIALS} m ON m.history_item_id = ra.history_item_id
@@ -1108,7 +1109,7 @@ async function verifyQandeelBoundary(f) {
            WHERE d.target_material_id = m.id AND d.dependency_kind = 'MATERIAL_DEPENDENCY'
              AND sra.approver_user_id = ra.approver_user_id)`);
   assert.equal(manufactured, 0,
-    'every human authority QANDEEL material requires was propagated from a MATERIAL_DEPENDENCY source');
+    'every human authority ANDEEL material requires was propagated from a MATERIAL_DEPENDENCY source');
 
   stage = 'Q02: the bound I-03 readiness is recorded as readiness, never as Safety or Launch clearance';
   const states = (await rows(`SELECT DISTINCT readiness_state s FROM ${EVIDENCE}`)).map((row) => row.s);
@@ -1116,24 +1117,24 @@ async function verifyQandeelBoundary(f) {
     'the only state this slice records is the exact frozen I-03G state');
   const columns = (await rows(
     `SELECT column_name c FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'shared_world_qandeel_material_evidence'
+      WHERE table_schema = 'public' AND table_name = 'shared_world_andeel_material_evidence'
         AND column_name ~* '(safety|launch|clearance|approved|allowed|permission|entitlement|moderation)'`))
     .map((row) => row.c);
   assert.deepEqual(columns, [], 'and no column in the evidence relation claims otherwise');
 
-  stage = 'Q03: no application role can execute the QANDEEL commit core';
+  stage = 'Q03: no application role can execute the ANDEEL commit core';
   for (const role of APPLICATION_ROLES) {
     await identity(role, f.inviter);
-    await rejected(() => rows(QANDEEL_COMMIT_SQL, [randomUUID(), randomUUID(), randomUUID(), randomUUID(),
+    await rejected(() => rows(ANDEEL_COMMIT_SQL, [randomUUID(), randomUUID(), randomUUID(), randomUUID(),
       'QANDEEL_OUTPUT', 'x', 'ec', digestOutput('x'), 'gate', 'rev', 'readiness', 'aud', [], []]),
     INSUFFICIENT_PRIVILEGE);
   }
   await identity('postgres');
 
-  stage = 'Q04: stale World state refuses a QANDEEL commit';
-  const stale = await provisionWorld(f.inviter, f.staleSecond, 'qandeel-stale');
+  stage = 'Q04: stale World state refuses an ANDEEL commit';
+  const stale = await provisionWorld(f.inviter, f.staleSecond, 'andeel-stale');
   await closeWorld(stale.worldId, [f.inviter, f.staleSecond]);
-  await rejected(() => commitQandeel(stale.worldId, 'analysis for a World that has ended'),
+  await rejected(() => commitAndeel(stale.worldId, 'analysis for a World that has ended'),
     UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
 }
 
@@ -1148,11 +1149,11 @@ async function verifyReviewFixes(f) {
 
   stage = 'FIX-A: a valid CURRENT audience snapshot is accepted, and a fabricated one is refused';
   const validRef = await currentAudienceSnapshotRef(world.worldId);
-  const accepted = await commitQandeel(world.worldId, 'an analysis for the exact current audience');
+  const accepted = await commitAndeel(world.worldId, 'an analysis for the exact current audience');
   assert.equal(accepted.outcome, 'MATERIAL_COMMITTED');
   assert.equal(accepted.evidence.audienceSnapshotRef, validRef, 'the fixture used the real canonical fingerprint');
   const fabricatedBody = 'an analysis carrying a fabricated audience snapshot';
-  await rejected(() => commitQandeel(world.worldId, fabricatedBody, {
+  await rejected(() => commitAndeel(world.worldId, fabricatedBody, {
     evidence: evidenceFor(fabricatedBody, 'fabricated', `sha256:${'f'.repeat(64)}`),
   }), STALE, /SHARED_WORLD_MATERIAL_STALE/u);
 
@@ -1169,7 +1170,7 @@ async function verifyReviewFixes(f) {
   const staleAfterLeave = evidenceFor('an analysis generated before the leave', 'pre-leave',
     await currentAudienceSnapshotRef(world.worldId));
   await leaveAs(world.worldId, f.fixSecond);
-  await rejected(() => commitQandeel(world.worldId, 'an analysis generated before the leave',
+  await rejected(() => commitAndeel(world.worldId, 'an analysis generated before the leave',
     { evidence: staleAfterLeave }), STALE, /SHARED_WORLD_MATERIAL_STALE/u);
 
   stage = 'FIX-A: a leave then the SAME human rejoining stales it too - the human set is not the identity';
@@ -1196,11 +1197,11 @@ async function verifyReviewFixes(f) {
     'the HUMAN set is exactly what it was before the leave');
   assert.notEqual(afterRejoinRef, validRef,
     'yet the snapshot reference differs, because the membership EPISODE is new');
-  await rejected(() => commitQandeel(world.worldId, 'an analysis generated before the rejoin', {
+  await rejected(() => commitAndeel(world.worldId, 'an analysis generated before the rejoin', {
     evidence: evidenceFor('an analysis generated before the rejoin', 'pre-rejoin', validRef),
   }), STALE, /SHARED_WORLD_MATERIAL_STALE/u);
   // And the CURRENT snapshot is accepted, so this is a freshness rule and not a ban.
-  const afterRejoin = await commitQandeel(world.worldId, 'an analysis generated after the rejoin');
+  const afterRejoin = await commitAndeel(world.worldId, 'an analysis generated after the rejoin');
   assert.equal(afterRejoin.outcome, 'MATERIAL_COMMITTED');
 
   stage = 'FIX-A: a governed removal stales the snapshot as well';
@@ -1215,7 +1216,7 @@ async function verifyReviewFixes(f) {
   await approveWith(removeProposal, [f.inviter]);
   const removed = await removeMemberBy(removeProposal);
   assert.equal(removed.outcome, 'REMOVED');
-  await rejected(() => commitQandeel(removedWorld.worldId, 'an analysis generated before the removal',
+  await rejected(() => commitAndeel(removedWorld.worldId, 'an analysis generated before the removal',
     { evidence: beforeRemoval }), STALE, /SHARED_WORLD_MATERIAL_STALE/u);
 
   stage = 'FIX-B: evidence valid for World A cannot commit into World B, identical bytes and all';
@@ -1223,15 +1224,15 @@ async function verifyReviewFixes(f) {
   const worldB = await provisionWorld(f.inviter, f.fixCrossB, 'review-fix-cross-b');
   const sharedBody = 'the very same analysis body, byte for byte';
   const evidenceForA = evidenceFor(sharedBody, 'cross', await currentAudienceSnapshotRef(worldA.worldId));
-  const inA = await commitQandeel(worldA.worldId, sharedBody, { evidence: evidenceForA });
+  const inA = await commitAndeel(worldA.worldId, sharedBody, { evidence: evidenceForA });
   assert.equal(inA.outcome, 'MATERIAL_COMMITTED', 'it is genuinely valid evidence, in its own World');
   // World B is a perfectly healthy ACTIVE World with its own valid audience, and
   // the bytes are identical - so the ONLY thing refusing this is the binding.
-  await rejected(() => commitQandeel(worldB.worldId, sharedBody, { evidence: evidenceForA }),
+  await rejected(() => commitAndeel(worldB.worldId, sharedBody, { evidence: evidenceForA }),
     STALE, /SHARED_WORLD_MATERIAL_STALE/u);
   // And World B commits the same bytes perfectly well under its OWN evidence, so
   // the refusal above is about the binding and not about the body.
-  const inB = await commitQandeel(worldB.worldId, sharedBody);
+  const inB = await commitAndeel(worldB.worldId, sharedBody);
   assert.equal(inB.outcome, 'MATERIAL_COMMITTED');
 
   stage = 'FIX-C1: an exact voice retry succeeds, and a changed duration is a conflict';
@@ -1257,7 +1258,7 @@ async function verifyReviewFixes(f) {
   CONFLICT, /SHARED_WORLD_MATERIAL_COMMAND_ID_CONFLICT/u);
   await identity('postgres');
 
-  stage = 'FIX-C2: a QANDEEL retry binds the exact evidence and both exact dependency sets';
+  stage = 'FIX-C2: an ANDEEL retry binds the exact evidence and both exact dependency sets';
   const retryWorld = await provisionWorld(f.inviter, f.fixRetry, 'review-fix-retry');
   const anchor = await commitText(retryWorld.worldId, f.inviter, 'a statement the analysis will reproduce');
   const second = await commitText(retryWorld.worldId, f.inviter, 'a second statement');
@@ -1268,15 +1269,15 @@ async function verifyReviewFixes(f) {
     ...retryIds, evidence: retryEvidence,
     sources: [anchor.committed_material_id], reasoning: ['ctx:personal:1111', 'ctx:personal:2222'],
   };
-  const firstCommit = await commitQandeel(retryWorld.worldId, retryBody, base);
+  const firstCommit = await commitAndeel(retryWorld.worldId, retryBody, base);
   assert.equal(firstCommit.outcome, 'MATERIAL_COMMITTED');
-  const exactRetry = await commitQandeel(retryWorld.worldId, retryBody, base);
+  const exactRetry = await commitAndeel(retryWorld.worldId, retryBody, base);
   assert.equal(exactRetry.outcome, 'MATERIAL_COMMITTED', 'an exact retry is still equivalent');
   assert.equal(Number(exactRetry.material_dependency_edges), 1, 'and reports COMMITTED dependency counts');
   assert.equal(Number(exactRetry.reasoning_dependency_edges), 2);
   assert.equal(Number(exactRetry.authority_size), 1);
   // Set ORDER is not identity: the same reasoning set, reversed, is the same request.
-  const reordered = await commitQandeel(retryWorld.worldId, retryBody,
+  const reordered = await commitAndeel(retryWorld.worldId, retryBody,
     { ...base, reasoning: ['ctx:personal:2222', 'ctx:personal:1111'] });
   assert.deepEqual(reordered, exactRetry, 'canonical ordering makes set order irrelevant to identity');
   // Set CONTENT is identity.
@@ -1287,25 +1288,25 @@ async function verifyReviewFixes(f) {
     ['a dropped REASONING_DEPENDENCY reference', { ...base, reasoning: ['ctx:personal:1111'] }],
     ['a changed effective context reference', { ...base, evidence: evidenceFor(retryBody, 'retry-ec', retryEvidence.audienceSnapshotRef) }],
   ]) {
-    const error = await rejected(() => commitQandeel(retryWorld.worldId, retryBody, changed), CONFLICT);
+    const error = await rejected(() => commitAndeel(retryWorld.worldId, retryBody, changed), CONFLICT);
     assert.match(error.message, /SHARED_WORLD_MATERIAL_COMMAND_ID_CONFLICT/u,
       `${reason} must be a bounded command conflict, never a silent equivalence`);
   }
   // A changed BODY is a conflict too, and is caught before the command identity
   // even matters, because the evidence no longer binds these bytes.
-  await rejected(() => commitQandeel(retryWorld.worldId, 'an entirely different analysis body', base),
+  await rejected(() => commitAndeel(retryWorld.worldId, 'an entirely different analysis body', base),
     INVALID_PARAMETER, /SHARED_WORLD_MATERIAL_EVIDENCE_INVALID/u);
 
   stage = 'FIX-C: a retry after a legitimate owner deletion is still historically stable';
   await deleteOwn(retryWorld.worldId, f.inviter, anchor.committed_material_id);
-  const afterDeletion = await commitQandeel(retryWorld.worldId, retryBody, base);
+  const afterDeletion = await commitAndeel(retryWorld.worldId, retryBody, base);
   assert.deepEqual(afterDeletion, exactRetry,
     'the committed answer does not change because a source was later withdrawn');
 
   // QAN-CW-REM-01 RECONCILES THIS BLOCK FORWARD, and the reason is worth stating
   // where it is read rather than only in the task that made the change.
   //
-  // I-04G asserted here that a zero-dependency QANDEEL commit was a "truly known
+  // I-04G asserted here that a zero-dependency ANDEEL commit was a "truly known
   // zero human requirement": RESOLVED_NO_HUMAN_REQUIREMENT, approval-free, and
   // packageable. The phase-wide architecture assurance accepted ASSURE-F02
   // against exactly that: nothing in the commit established anything about
@@ -1318,9 +1319,9 @@ async function verifyReviewFixes(f) {
   // the three things it always proved all still matter: the material commits,
   // its exact baseline audience is unaffected, and the widening decision is
   // really taken - now in the other direction.
-  stage = 'FIX-D: a zero-dependency QANDEEL commit is UNRESOLVED, and cannot be shared historically';
+  stage = 'FIX-D: a zero-dependency ANDEEL commit is UNRESOLVED, and cannot be shared historically';
   const authorityWorld = await provisionWorld(f.inviter, f.fixAuthority, 'review-fix-authority');
-  const independent = await commitQandeel(authorityWorld.worldId, 'an independently established analysis');
+  const independent = await commitAndeel(authorityWorld.worldId, 'an independently established analysis');
   assert.equal(independent.outcome, 'MATERIAL_COMMITTED',
     'a zero-dependency analysis still commits: the correction narrows WIDENING, not participation');
   const [{ resolution: independentState }] = await rows(
@@ -1343,7 +1344,7 @@ async function verifyReviewFixes(f) {
   CONTRADICTORY, /SHARED_WORLD_HISTORY_CONTRADICTORY_STATE/u);
 
   stage = 'FIX-D: reasoning-dependent material is UNRESOLVED and cannot be historically widened';
-  const reasoningMaterial = await commitQandeel(authorityWorld.worldId, 'an analysis shaped by private reasoning',
+  const reasoningMaterial = await commitAndeel(authorityWorld.worldId, 'an analysis shaped by private reasoning',
     { reasoning: ['ctx:personal:dddd'] });
   const [{ resolution: reasoningState }] = await rows(
     `SELECT resolution_state resolution FROM ${AUTHORITY} WHERE material_id = $1`,
@@ -1365,7 +1366,7 @@ async function verifyReviewFixes(f) {
 
   stage = 'FIX-D: known material owners alone do NOT resolve a mixed requirement';
   const owned = await commitText(authorityWorld.worldId, f.inviter, 'a statement the mixed analysis reproduces');
-  const mixed = await commitQandeel(authorityWorld.worldId, 'an analysis with a known owner AND private reasoning',
+  const mixed = await commitAndeel(authorityWorld.worldId, 'an analysis with a known owner AND private reasoning',
     { sources: [owned.committed_material_id], reasoning: ['ctx:personal:eeee'] });
   const [{ resolution: mixedState }] = await rows(
     `SELECT resolution_state resolution FROM ${AUTHORITY} WHERE material_id = $1`, [mixed.committed_material_id]);
@@ -1439,7 +1440,7 @@ async function verifyNonRegression(f, worldIds) {
   const before = await sharedCounts(worldIds, f.humans);
   const world = await provisionWorld(f.inviter, f.regressionSecond, 'non-regression');
   const committed = await commitText(world.worldId, f.inviter, 'one ordinary statement');
-  await commitQandeel(world.worldId, 'one ordinary analysis', { sources: [committed.committed_material_id] });
+  await commitAndeel(world.worldId, 'one ordinary analysis', { sources: [committed.committed_material_id] });
   await deleteOwn(world.worldId, f.inviter, committed.committed_material_id);
   const after = await sharedCounts([...worldIds, world.worldId], f.humans);
   const delta = deltaOf(before, after);
@@ -1498,7 +1499,7 @@ async function verifyForwardSafety(f) {
     const world = await provisionWorld(f.inviter, f.forwardSecond, 'runtime-forward');
     const committed = await commitText(world.worldId, f.inviter, 'said beside the authorized future');
     assert.equal(committed.outcome, 'MATERIAL_COMMITTED');
-    const analysis = await commitQandeel(world.worldId, 'analysed beside the authorized future',
+    const analysis = await commitAndeel(world.worldId, 'analysed beside the authorized future',
       { sources: [committed.committed_material_id] });
     assert.equal(analysis.outcome, 'MATERIAL_COMMITTED');
     const deleted = await deleteOwn(world.worldId, f.inviter, committed.committed_material_id);
@@ -1515,15 +1516,15 @@ async function verifyForwardSafety(f) {
          ADD CONSTRAINT shared_world_material_commit_commands_material_fk
            FOREIGN KEY (material_id) REFERENCES ${MATERIALS} (id) ON DELETE RESTRICT`,
         /shared_world_material_commit_commands_material_fk/u],
-      ['QANDEEL could be recorded as a human actor',
+      ['ANDEEL could be recorded as a human actor',
         `ALTER TABLE ${COMMIT_COMMANDS} DROP CONSTRAINT shared_world_material_commit_commands_producer_check`,
         /shared_world_material_commit_commands_producer_check/u],
       ['one I-03 readiness could commit many materials',
-        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_qandeel_material_evidence_readiness_key`,
-        /shared_world_qandeel_material_evidence_readiness_key/u],
+        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_andeel_material_evidence_readiness_key`,
+        /shared_world_andeel_material_evidence_readiness_key/u],
       ['the bound readiness state stops being the exact frozen I-03G state',
-        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_qandeel_material_evidence_state_check`,
-        /shared_world_qandeel_material_evidence_state_check/u],
+        `ALTER TABLE ${EVIDENCE} DROP CONSTRAINT shared_world_andeel_material_evidence_state_check`,
+        /shared_world_andeel_material_evidence_state_check/u],
       ['a material could be deleted twice',
         `ALTER TABLE ${DELETE_COMMANDS} DROP CONSTRAINT shared_world_material_delete_commands_material_key`,
         /shared_world_material_delete_commands_material_key/u],
@@ -1562,8 +1563,8 @@ async function verifyForwardSafety(f) {
       ['the material resolver is taken away from service_role',
         `REVOKE ALL ON FUNCTION ${MATERIAL_RESOLVER} FROM service_role`,
         /service_role must still execute the ONE narrow material resolver/u],
-      ['the QANDEEL commit core starts deriving a human principal',
-        `CREATE OR REPLACE FUNCTION public.commit_shared_world_qandeel_material_v1(
+      ['the ANDEEL commit core starts deriving a human principal',
+        `CREATE OR REPLACE FUNCTION public.commit_shared_world_andeel_material_v1(
            p_command_id uuid, p_world_id uuid, p_material_id uuid, p_history_item_id uuid,
            p_material_kind text, p_body_text text,
            p_effective_context_ref text, p_output_digest text, p_source_disclosure_gate_ref text,
@@ -1578,7 +1579,7 @@ async function verifyForwardSafety(f) {
          DECLARE u uuid := auth.uid();
          BEGIN
            -- The World lock stays EXACTLY canonical on purpose: this plant must
-           -- isolate the one invariant it is about - QANDEEL deriving a human -
+           -- isolate the one invariant it is about - ANDEEL deriving a human -
            -- and an incidental lock-order violation would make the verifier raise
            -- a different message than the matcher below expects.
            IF u IS NULL THEN RETURN; END IF;
@@ -1994,7 +1995,7 @@ async function main() {
       const committed = await verifyCommit(f);
       const lifecycle = await verifyLifecycle(f);
       const deletion = await verifyDeletion(f, lifecycle);
-      await verifyQandeelBoundary(f);
+      await verifyAndeelBoundary(f);
       await verifyReviewFixes(f);
       await verifyNonRegression(f, [committed.world.worldId, deletion.world.worldId]);
       await verifyForwardSafety(f);

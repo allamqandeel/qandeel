@@ -7,16 +7,16 @@
 //
 //   1. Inherited database / provider / proxy environment is DELETED from process.env (names recorded,
 //      values never read): PG*, DATABASE_URL, SUPABASE_*, REDIS*, OPENAI_*, ANTHROPIC_*, GEMINI_*,
-//      GOOGLE_*, DEEPSEEK_*, *_PROXY. The harness then reads only QANDEEL_CI01_* variables that its own
+//      GOOGLE_*, DEEPSEEK_*, *_PROXY. The harness then reads only ANDEEL_CI01_* variables that its own
 //      parent process set.
 //   2. Every outbound transport Node offers is replaced by a thrower: global fetch, http/https request
 //      and get, http2.connect, tls.connect, dgram sockets, dns lookups (except "localhost"), and
 //      net.Socket.prototype.connect for any host other than loopback or any port other than the one
-//      process-owned PostgreSQL port in QANDEEL_CI01_DB_PORT. Named pipes / unix sockets are refused.
-//   3. `globalThis.__QANDEEL_CI01_NETWORK_GUARD__.selfTest()` exercises every thrower and reports what
+//      process-owned PostgreSQL port in ANDEEL_CI01_DB_PORT. Named pipes / unix sockets are refused.
+//   3. `globalThis.__ANDEEL_CI01_NETWORK_GUARD__.selfTest()` exercises every thrower and reports what
 //      was blocked; the driver refuses to run unless every probe is BLOCKED.
 //
-// Nothing here knows anything about QANDEEL semantics.
+// Nothing here knows anything about ANDEEL semantics.
 const net = require('node:net');
 const tls = require('node:tls');
 const http = require('node:http');
@@ -30,13 +30,13 @@ const scrubbedInheritedEnvNames = Object.keys(process.env).filter((name) => SCRU
 for (const name of scrubbedInheritedEnvNames) delete process.env[name];
 
 const ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
-const allowedPort = /^\d+$/u.test(process.env.QANDEEL_CI01_DB_PORT ?? '') ? Number(process.env.QANDEEL_CI01_DB_PORT) : null;
+const allowedPort = /^\d+$/u.test(process.env.ANDEEL_CI01_DB_PORT ?? '') ? Number(process.env.ANDEEL_CI01_DB_PORT) : null;
 const blockedAttempts = [];
 
 function forbid(what) {
   blockedAttempts.push(what);
-  const error = new Error(`QANDEEL_CI01_NETWORK_FORBIDDEN:${what}`);
-  error.code = 'QANDEEL_CI01_NETWORK_FORBIDDEN';
+  const error = new Error(`ANDEEL_CI01_NETWORK_FORBIDDEN:${what}`);
+  error.code = 'ANDEEL_CI01_NETWORK_FORBIDDEN';
   throw error;
 }
 
@@ -89,14 +89,14 @@ function probe(name, attempt) {
     if (result && typeof result.destroy === 'function') result.destroy();
     return { probe: name, outcome: 'NOT_BLOCKED' };
   } catch (error) {
-    return error && error.code === 'QANDEEL_CI01_NETWORK_FORBIDDEN'
+    return error && error.code === 'ANDEEL_CI01_NETWORK_FORBIDDEN'
       ? { probe: name, outcome: 'BLOCKED' }
       : { probe: name, outcome: 'NOT_BLOCKED', error: String(error && error.message) };
   }
 }
 
 function selfTest() {
-  const pipeName = ['\\\\', '.', '\\', 'pipe', '\\', 'qandeel-ci01-guard-probe'].join('');
+  const pipeName = ['\\\\', '.', '\\', 'pipe', '\\', 'andeel-ci01-guard-probe'].join('');
   const probes = [
     probe('fetch', () => globalThis.fetch('https://example.invalid/')),
     probe('http.request', () => http.request('http://example.invalid/')),
@@ -119,7 +119,7 @@ function selfTest() {
     allBlocked: probes.every((entry) => entry.outcome === 'BLOCKED') };
 }
 
-globalThis.__QANDEEL_CI01_NETWORK_GUARD__ = Object.freeze({
+globalThis.__ANDEEL_CI01_NETWORK_GUARD__ = Object.freeze({
   version: 'qandeel-ci01-network-guard-v1',
   scrubbedInheritedEnvNames,
   allowedHosts: [...ALLOWED_HOSTS],

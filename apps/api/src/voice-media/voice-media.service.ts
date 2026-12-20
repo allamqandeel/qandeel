@@ -46,7 +46,7 @@ type Track = (typeof TRACKS)[number];
 /**
  * S8B-07 CP1-B, F-1 narrowed (contract §0.3, D-02.3): the owner object route serves a Voice Note's file only. A call's
  * tracks never leave the store as separate files (S8B-01 §10.3); a call is heard only through the Replay pool's one
- * mixed listening file. USER and QANDEEL answer the existing bounded 404 (V-17). Export My Data (PRIV-05) is unchanged.
+ * mixed listening file. USER and ANDEEL answer the existing bounded 404 (V-17). Export My Data (PRIV-05) is unchanged.
  */
 const READABLE_OBJECT_TRACKS: readonly string[] = ['NOTE'];
 

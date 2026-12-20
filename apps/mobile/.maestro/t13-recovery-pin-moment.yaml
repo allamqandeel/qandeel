@@ -2,12 +2,12 @@
 #
 # `COMMIT_MOMENT` is the kernel act a reader performs through T-06; it is dispatched here on the real
 # READY store so the pinned viewpoint can be proven to survive the kill that follows, outside this flow.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 # Typing is retried until the WHOLE value has arrived — the harness prints character counts, never a

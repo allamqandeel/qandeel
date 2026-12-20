@@ -5,7 +5,7 @@
  *
  * RE-ANCHORED by REPLAY-RECOVERY-01 (0209; the Product Owner's D-01 .. D-10 and the architectural clarification of
  * 2026-12-01). The entry no longer saves a draft: Replay → the whole conversation, a part, one message or a call → watch,
- * in one act that opens a finalized version. A part is opened EXACTLY as the reader chose it - never extended to QANDEEL's
+ * in one act that opens a finalized version. A part is opened EXACTLY as the reader chose it - never extended to ANDEEL's
  * answer and never shortened (principle 5) - and nothing about the analysis or the committed units decides what may be
  * chosen. The earlier tests asserted the retired draft flow (save, the saved draft offered again, revise with an expected
  * revision, a proven unit range) and no longer describe the product.
@@ -168,7 +168,7 @@ describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part
     expect(r.opened[0]).toMatchObject({ coverage: 'SELECTED_EXCERPT', momentCount: 4 });
   });
 
-  it('one message opens EXACTLY that message: a human message alone does not bring QANDEEL\'s answer to it', async () => {
+  it('one message opens EXACTLY that message: a human message alone does not bring ANDEEL\'s answer to it', async () => {
     const r = await rig();
     await choose(r, 'PART');
     r.controller.toggle(r.history[1].userTurn.id);
@@ -182,7 +182,7 @@ describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part
     expect(r.opened[0]).toMatchObject({ momentCount: 1, origin: 'CONVERSATION' });
   });
 
-  it('QANDEEL\'s reply alone opens alone too', async () => {
+  it('ANDEEL\'s reply alone opens alone too', async () => {
     const r = await rig();
     await choose(r, 'PART');
     r.controller.toggle(r.history[0].reply!.id);

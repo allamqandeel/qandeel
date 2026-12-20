@@ -11,7 +11,7 @@
  *     network error only (reads and idempotent deletes);
  *   - `submit` answers NOT_SENT only when it failed before any body byte left; once a byte may have left without a decisive
  *     answer (a timeout, a dropped connection, an aborted signal) it answers UNKNOWN, never "not created";
- *   - words come back as the provider reported them. The band is QANDEEL's own (`asr-confidence/`), and no word confidence
+ *   - words come back as the provider reported them. The band is ANDEEL's own (`asr-confidence/`), and no word confidence
  *     is a probability of meaning;
  *   - `findByReference` answers UNSUPPORTED until reconciliation by reference is proven and enabled;
  *   - no transcript, audio, job id or key is ever logged.

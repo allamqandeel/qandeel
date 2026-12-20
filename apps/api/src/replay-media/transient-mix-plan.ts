@@ -7,7 +7,7 @@ import type { JobInputRow } from './transient-media.repository';
  *
  * Every position is on the database clock: 24 samples per millisecond at the output rate (24 kHz), so a millisecond
  * boundary is an exact sample boundary.
- *   LISTENING  each STORED USER / QANDEEL segment is decoded alone and placed at clock_start × 24, trimmed to its own
+ *   LISTENING  each STORED USER / ANDEEL segment is decoded alone and placed at clock_start × 24, trimmed to its own
  *              clock length; gaps stay silent at their true length; both tracks are summed (L-8).
  *   REPLAY     only the run's AUDIBLE spans are heard: each segment of a track is decoded whole and CUT to the
  *              intersection with that track's AUDIBLE spans after decoding (C-B3); the two tracks sum only where both

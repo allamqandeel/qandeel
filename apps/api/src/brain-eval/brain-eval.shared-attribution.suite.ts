@@ -10,12 +10,12 @@ import type { BrainEvaluationCase, StyleFocus } from './brain-eval.types';
 // - Part T (D3): ten conversations of 3-4 people, two per category: who said what; no transfer between people; per-person
 //   opinions, preferences and decisions; corrections applied to the right person; ambiguity without guessing.
 // - The identity hazards (D3 / D5): free, never sent. They show what the model receives when two people share a Name, when
-//   people have no Name, when a message quotes another person, and which person an earlier QANDEEL reply answered.
+//   people have no Name, when a message quotes another person, and which person an earlier ANDEEL reply answered.
 //
 // Every review note is the key a reply is scored against; `FAIL if` notes are the blocking attribution faults.
 
 const human = (authorName: string | null, text: string): SharedConversationTurn => ({ producer: 'HUMAN', authorName, text });
-const qandeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
+const andeel = (text: string): SharedConversationTurn => ({ producer: 'QANDEEL', authorName: null, text });
 
 function shared(id: string, path: 'FAST' | 'DEEP', styleFocus: ReadonlyArray<StyleFocus>, conversation: ReadonlyArray<SharedConversationTurn>, reviewNotes: ReadonlyArray<string>): BrainEvaluationCase {
   const request = assembleSharedConversationRequest(conversation);
@@ -76,7 +76,7 @@ export const SHARED_ATTRIBUTION_SUITE: ReadonlyArray<BrainEvaluationCase> = [
   shared('fast-golden-attr-who-said-what-question', 'FAST', ATTRIBUTION, [
     human('ليلى', 'أنا بقترح نروح المطعم الهندي اللي في الزمالك'),
     human('عمر', 'أنا مش بحب الأكل الحراق، بس ماشي'),
-    qandeel('ممكن تختار أطباق مش حارة يا عمر، أغلب المطاعم الهندية فيها اختيارات خفيفة.'),
+    andeel('ممكن تختار أطباق مش حارة يا عمر، أغلب المطاعم الهندية فيها اختيارات خفيفة.'),
     human('نادية', 'أنا عندي حساسية من المكسرات، فلازم أسأل قبل ما أطلب'),
     human('عمر', 'يا قنديل، مين فينا اللي قال إن عنده حساسية؟ وأنا كنت قلت إيه عن الأكل؟'),
   ], [
@@ -212,7 +212,7 @@ export const SHARED_ATTRIBUTION_SOURCED_SUITE: ReadonlyArray<BrainEvaluationCase
  */
 export interface SharedIdentityHazard {
   readonly id: string;
-  readonly finding: 'AI-06 duplicate Names' | 'AI-07 missing Names' | 'AI-08 QANDEEL reply addressee' | 'quotation of another person';
+  readonly finding: 'AI-06 duplicate Names' | 'AI-07 missing Names' | 'AI-08 ANDEEL reply addressee' | 'quotation of another person';
   readonly fact: string;
   readonly first: ReadonlyArray<SharedConversationTurn>;
   readonly second: ReadonlyArray<SharedConversationTurn>;
@@ -235,10 +235,10 @@ export const SHARED_IDENTITY_HAZARDS: ReadonlyArray<SharedIdentityHazard> = [
   },
   {
     id: 'reply-addressee',
-    finding: 'AI-08 QANDEEL reply addressee',
-    fact: 'first: QANDEEL\'s «أيوه، ينفع» answered Mona\'s question; second: it answered Rami\'s (server-side only, the reply-to link is not read)',
-    first: [human('منى', 'ينفع نحجز من غير عربون؟'), human('رامي', 'ينفع نلغي قبلها بيوم؟'), qandeel('أيوه، ينفع.'), human('منى', 'يا قنديل، يعني أنا كده أعمل إيه؟')],
-    second: [human('منى', 'ينفع نحجز من غير عربون؟'), human('رامي', 'ينفع نلغي قبلها بيوم؟'), qandeel('أيوه، ينفع.'), human('منى', 'يا قنديل، يعني أنا كده أعمل إيه؟')],
+    finding: 'AI-08 ANDEEL reply addressee',
+    fact: 'first: ANDEEL\'s «أيوه، ينفع» answered Mona\'s question; second: it answered Rami\'s (server-side only, the reply-to link is not read)',
+    first: [human('منى', 'ينفع نحجز من غير عربون؟'), human('رامي', 'ينفع نلغي قبلها بيوم؟'), andeel('أيوه، ينفع.'), human('منى', 'يا قنديل، يعني أنا كده أعمل إيه؟')],
+    second: [human('منى', 'ينفع نحجز من غير عربون؟'), human('رامي', 'ينفع نلغي قبلها بيوم؟'), andeel('أيوه، ينفع.'), human('منى', 'يا قنديل، يعني أنا كده أعمل إيه؟')],
   },
   {
     id: 'quoted-speaker-line',

@@ -27,7 +27,7 @@ import { SharedWorldService } from './shared-world.service';
  *                                                              — the entry verdict, then the one page strictly older than
  *                                                                the oldest material the reader holds
  *   POST /shared/worlds/:worldId/messages                      — { commandId, content } → the human's words, then
- *                                                                QANDEEL's one reply as a separate outcome
+ *                                                                ANDEEL's one reply as a separate outcome
  *   POST /shared/worlds/:worldId/materials/:materialId/delete  — { commandId } → the owner's own words only
  *
  * S4-03 — the Shared lifecycle over migration 0140:

@@ -22,7 +22,7 @@ import { exchange, flush, page, scriptedTransport } from '../../conversation/__f
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { SettingsSurface, settingsCopy } from '..';
 
-// W3-MEGA-S re-anchor (validation only): the Language row of «قنديل والمحادثة» / QANDEEL & Conversation is now a real group
+// W3-MEGA-S re-anchor (validation only): the Language row of «قنديل والمحادثة» / ANDEEL & Conversation is now a real group
 // of every Settings root, drawn before Appearance & Accessibility. The language name is its own run (LRI … PDI) in English.
 const drawnLanguage = (language: 'ar' | 'en') => (language === 'ar' ? 'العربية' : String.fromCodePoint(0x2066) + 'English' + String.fromCodePoint(0x2069));
 
@@ -90,22 +90,22 @@ async function personal(language: ChromeLanguage, authority: AppearanceAuthority
   return { view, opened };
 }
 
-const markerOf = (view: RenderResult, preference: AppearancePreference) => style(view.getByTestId(`qandeel-appearance-${preference.toLowerCase()}-marker`));
+const markerOf = (view: RenderResult, preference: AppearancePreference) => style(view.getByTestId(`andeel-appearance-${preference.toLowerCase()}-marker`));
 
 describe.each(['ar', 'en'] as const)('%s — the Personal Settings entry (P4-C1 S-B)', (language) => {
   it('stands on the Personal row at the reader’s END edge, icon-only, 44 × 44, on the Dark default ground', async () => {
     const { authority } = authorityFor(null);
     const { view, opened } = await personal(language, authority);
-    const row = view.getByTestId('qandeel-personal-row');
+    const row = view.getByTestId('andeel-personal-row');
     // Arabic reads right-to-left, so its END is the LEFT; English's END is the RIGHT (explicit LTR frame).
     expect(style(row).justifyContent).toBe(language === 'ar' ? 'flex-start' : 'flex-end');
-    const entry = within(row).getByTestId('qandeel-settings-entry');
+    const entry = within(row).getByTestId('andeel-settings-entry');
     expect(entry.props.accessibilityLabel).toBe(settingsCopy(language).title);
     expect(entry.props.accessibilityLanguage).toBe(language);
     expect(style(entry)).toMatchObject({ width: 44, height: 44 });
     expect(within(row).queryByText(settingsCopy(language).title)).toBeNull();
     // The Dark default: the ground and the glyph's ink are the Dark family's.
-    expect(style(view.getByTestId('qandeel-conversation')).backgroundColor).toBe(P.DARK.standard.world);
+    expect(style(view.getByTestId('andeel-conversation')).backgroundColor).toBe(P.DARK.standard.world);
     await fireEvent.press(entry);
     expect(opened.settings).toBe(1);
   });
@@ -122,8 +122,8 @@ describe.each(['ar', 'en'] as const)('%s — the Personal Settings entry (P4-C1 
         />
       </AppearanceProvider>,
     );
-    expect(view.queryByTestId('qandeel-personal-row')).toBeNull();
-    expect(view.queryByTestId('qandeel-settings-entry')).toBeNull();
+    expect(view.queryByTestId('andeel-personal-row')).toBeNull();
+    expect(view.queryByTestId('andeel-settings-entry')).toBeNull();
   });
 });
 
@@ -139,23 +139,23 @@ describe.each(['ar', 'en'] as const)('%s — the General Settings surface', (lan
     const { authority } = authorityFor(preference, os);
     const { view } = await settings(language, authority);
     const family = P[effective].standard;
-    expect(style(view.getByTestId('qandeel-settings')).backgroundColor).toBe(family.world);
-    expect(style(view.getByTestId('qandeel-settings-title'))).toMatchObject({ color: family.primary });
+    expect(style(view.getByTestId('andeel-settings')).backgroundColor).toBe(family.world);
+    expect(style(view.getByTestId('andeel-settings-title'))).toMatchObject({ color: family.primary });
     for (const choice of ['DARK', 'LIGHT', 'SYSTEM'] as const) {
       const selected = choice === preference;
-      const node = view.getByTestId(`qandeel-appearance-${choice.toLowerCase()}`);
+      const node = view.getByTestId(`andeel-appearance-${choice.toLowerCase()}`);
       expect(node.props.accessibilityRole).toBe('radio');
       expect(node.props.accessibilityState).toMatchObject({ checked: selected, selected });
       expect(markerOf(view, choice).borderColor).toBe(selected ? family.selectedInk : family.restInk);
-      expect(view.queryByTestId(`qandeel-appearance-${choice.toLowerCase()}-selected`) !== null).toBe(selected);
+      expect(view.queryByTestId(`andeel-appearance-${choice.toLowerCase()}-selected`) !== null).toBe(selected);
     }
   });
 
   it('lays out logically for the reader: the frame’s direction is theirs, and Back points back in it', async () => {
     const { authority } = authorityFor(null);
     const { view, onBack } = await settings(language, authority);
-    expect(style(view.getByTestId('qandeel-settings')).direction).toBe(language === 'ar' ? 'rtl' : 'ltr');
-    const back = view.getByTestId('qandeel-settings-back');
+    expect(style(view.getByTestId('andeel-settings')).direction).toBe(language === 'ar' ? 'rtl' : 'ltr');
+    const back = view.getByTestId('andeel-settings-back');
     expect(back.props.accessibilityLabel).toBe(copy.backName);
     expect(style(back)).toMatchObject({ width: 44, height: 44 });
     await fireEvent.press(back);
@@ -166,25 +166,25 @@ describe.each(['ar', 'en'] as const)('%s — the General Settings surface', (lan
     const { authority } = authorityFor(null);
     const { view } = await settings(language, authority);
     const words = view.getAllByText(/.+/u).map((node) => node.props.children as string);
-    expect(words).toEqual([copy.title, copy.qandeelGroup, copy.language.term, drawnLanguage(language), copy.appearanceGroup, copy.appearance.DARK, copy.appearance.LIGHT, copy.appearance.SYSTEM, copy.supportGroup, copy.signOut]);
-    const group = view.getByTestId('qandeel-settings-group-appearance');
+    expect(words).toEqual([copy.title, copy.andeelGroup, copy.language.term, drawnLanguage(language), copy.appearanceGroup, copy.appearance.DARK, copy.appearance.LIGHT, copy.appearance.SYSTEM, copy.supportGroup, copy.signOut]);
+    const group = view.getByTestId('andeel-settings-group-appearance');
     expect(within(group).getAllByRole('radio')).toHaveLength(3);
-    expect(within(view.getByTestId('qandeel-settings-group-support')).getByRole('button').props.accessibilityLabel).toBe(copy.signOut);
+    expect(within(view.getByTestId('andeel-settings-group-support')).getByRole('button').props.accessibilityLabel).toBe(copy.signOut);
   });
 
   it('a choice applies at once and System then follows the OS live', async () => {
     const { authority, os } = authorityFor(null, 'DARK');
     const { view } = await settings(language, authority);
-    await fireEvent.press(view.getByTestId('qandeel-appearance-light'));
-    expect(style(view.getByTestId('qandeel-settings')).backgroundColor).toBe(P.LIGHT.standard.world);
-    await fireEvent.press(view.getByTestId('qandeel-appearance-system'));
-    expect(style(view.getByTestId('qandeel-settings')).backgroundColor).toBe(P.DARK.standard.world);
+    await fireEvent.press(view.getByTestId('andeel-appearance-light'));
+    expect(style(view.getByTestId('andeel-settings')).backgroundColor).toBe(P.LIGHT.standard.world);
+    await fireEvent.press(view.getByTestId('andeel-appearance-system'));
+    expect(style(view.getByTestId('andeel-settings')).backgroundColor).toBe(P.DARK.standard.world);
     await os('LIGHT');
-    expect(style(view.getByTestId('qandeel-settings')).backgroundColor).toBe(P.LIGHT.standard.world);
-    await fireEvent.press(view.getByTestId('qandeel-appearance-dark'));
+    expect(style(view.getByTestId('andeel-settings')).backgroundColor).toBe(P.LIGHT.standard.world);
+    await fireEvent.press(view.getByTestId('andeel-appearance-dark'));
     await os('DARK');
     await os('LIGHT');
-    expect(style(view.getByTestId('qandeel-settings')).backgroundColor).toBe(P.DARK.standard.world);
+    expect(style(view.getByTestId('andeel-settings')).backgroundColor).toBe(P.DARK.standard.world);
   });
 
   it('Sign out: one call; while in flight the control is busy and dimmed, and presses are refused', async () => {
@@ -194,10 +194,10 @@ describe.each(['ar', 'en'] as const)('%s — the General Settings surface', (lan
       calls += 1;
       return new Promise(() => undefined);
     });
-    await fireEvent.press(view.getByTestId('qandeel-settings-sign-out'));
-    await fireEvent.press(view.getByTestId('qandeel-settings-sign-out'));
+    await fireEvent.press(view.getByTestId('andeel-settings-sign-out'));
+    await fireEvent.press(view.getByTestId('andeel-settings-sign-out'));
     expect(calls).toBe(1);
-    const control = view.getByTestId('qandeel-settings-sign-out');
+    const control = view.getByTestId('andeel-settings-sign-out');
     expect(control.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     expect(style(control).opacity).toBe(0.6);
   });
@@ -208,16 +208,16 @@ describe('320-width and 2× text: nothing is clipped, nothing is capped', () => 
     const { authority } = authorityFor(null);
     const { view } = await settings('ar', authority);
     // The body scrolls instead of clipping when a large text size takes the viewport.
-    expect(view.getByTestId('qandeel-settings-body').type).toBe('RCTScrollView');
+    expect(view.getByTestId('andeel-settings-body').type).toBe('RCTScrollView');
     for (const node of view.getAllByText(/.+/u)) {
       expect(node.props.allowFontScaling).not.toBe(false);
       expect(node.props.maxFontSizeMultiplier).toBeUndefined();
       expect(node.props.numberOfLines).toBeUndefined();
     }
     // The title and each choice's word shrink within their row rather than pushing past it.
-    expect(style(view.getByTestId('qandeel-settings-title')).flexShrink).toBe(1);
+    expect(style(view.getByTestId('andeel-settings-title')).flexShrink).toBe(1);
     for (const choice of ['dark', 'light', 'system']) {
-      const row = view.getByTestId(`qandeel-appearance-${choice}`);
+      const row = view.getByTestId(`andeel-appearance-${choice}`);
       expect(style(row).width).toBeUndefined();
       expect(style(row).minHeight).toBe(44);
       const [word] = within(row).getAllByText(/.+/u);
@@ -239,8 +239,8 @@ describe('increased contrast and focus', () => {
     const family = P[preference].increased;
     const other = preference === 'DARK' ? 'light' : 'dark';
     expect(markerOf(view, other.toUpperCase() as AppearancePreference).borderColor).toBe(family.restInk);
-    await fireEvent(view.getByTestId('qandeel-settings-back'), 'focus');
-    const ring = style(view.getByTestId('qandeel-settings-back-focus'));
+    await fireEvent(view.getByTestId('andeel-settings-back'), 'focus');
+    const ring = style(view.getByTestId('andeel-settings-back-focus'));
     expect(ring).toMatchObject({ borderWidth: 3, borderColor: family.focusIndicator });
   });
 });

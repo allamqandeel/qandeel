@@ -38,7 +38,7 @@ async function analysisIn(language: ChromeLanguage): Promise<{ view: RenderResul
   await act(async () => {
     await settle();
   });
-  await fireEvent.press(view.getByTestId('qandeel-depth-to-analysis'));
+  await fireEvent.press(view.getByTestId('andeel-depth-to-analysis'));
   await act(async () => {
     await settle();
   });
@@ -52,7 +52,7 @@ async function analysisIn(language: ChromeLanguage): Promise<{ view: RenderResul
 /** Every visible and assistive string of the Analysis depth, with where it came from. */
 function census(view: RenderResult): { readonly where: string; readonly text: string }[] {
   const out: { where: string; text: string }[] = [];
-  const root = view.getByTestId('qandeel-depth-analysis', { includeHiddenElements: true });
+  const root = view.getByTestId('andeel-depth-analysis', { includeHiddenElements: true });
   const visit = (node: unknown, where: string) => {
     if (typeof node === 'string') return void out.push({ where, text: node });
     if (node === null || typeof node !== 'object') return;

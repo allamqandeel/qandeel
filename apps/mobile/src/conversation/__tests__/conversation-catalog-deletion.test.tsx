@@ -45,78 +45,78 @@ describe('ISR-01 S1-D — delete a conversation from the catalog', () => {
   it.each(['ar', 'en'] as const)('%s: another conversation asks, confirms, sends, and leaves the list; nothing switches', async (language) => {
     const copy = understandingDeletionCopy(language);
     const { view, sent, onSwitch } = await mount(language);
-    const ask = view.getByTestId(`qandeel-conversation-delete-${OTHER}`);
+    const ask = view.getByTestId(`andeel-conversation-delete-${OTHER}`);
     expect(ask.props.accessibilityLabel).toBe(copy.deleteConversation);
-    await press(view, `qandeel-conversation-delete-${OTHER}`);
+    await press(view, `andeel-conversation-delete-${OTHER}`);
     expect(sent).toEqual([]);
-    expect(view.getByTestId('qandeel-conversation-delete-explanation').props.children).toBe(copy.deleteConversationConfirm);
-    // ISR-01 G2 Closure (DEC-22 row 30, B-5): the video copies outside QANDEEL are named with the confirmation.
-    expect(view.getByTestId('qandeel-conversation-delete-copies-outside').props.children).toBe(copy.videoCopiesOutside);
-    expect(view.getByTestId('qandeel-conversation-delete-confirm').props.accessibilityLabel).toBe(copy.confirm);
-    expect(view.getByTestId('qandeel-conversation-delete-cancel').props.accessibilityLabel).toBe(copy.cancel);
-    await press(view, 'qandeel-conversation-delete-confirm');
+    expect(view.getByTestId('andeel-conversation-delete-explanation').props.children).toBe(copy.deleteConversationConfirm);
+    // ISR-01 G2 Closure (DEC-22 row 30, B-5): the video copies outside ANDEEL are named with the confirmation.
+    expect(view.getByTestId('andeel-conversation-delete-copies-outside').props.children).toBe(copy.videoCopiesOutside);
+    expect(view.getByTestId('andeel-conversation-delete-confirm').props.accessibilityLabel).toBe(copy.confirm);
+    expect(view.getByTestId('andeel-conversation-delete-cancel').props.accessibilityLabel).toBe(copy.cancel);
+    await press(view, 'andeel-conversation-delete-confirm');
     expect(sent).toEqual([{ id: OTHER, commandId: 'command-1' }]);
-    expect(view.queryByTestId(`qandeel-conversation-row-${OTHER}`)).toBeNull();
-    expect(view.getByTestId(`qandeel-conversation-row-${OPEN}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-conversation-row-${OTHER}`)).toBeNull();
+    expect(view.getByTestId(`andeel-conversation-row-${OPEN}`)).toBeTruthy();
     expect(onSwitch).not.toHaveBeenCalled();
   });
 
   it.each(['ar', 'en'] as const)('%s: (DEC-15) the open conversation asks with its own confirmation, sends only when confirmed, leaves the list and opens a new one', async (language) => {
     const copy = understandingDeletionCopy(language);
     const { view, sent, onSwitch } = await mount(language);
-    expect(view.getByTestId(`qandeel-conversation-delete-${OPEN}`).props.accessibilityLabel).toBe(copy.deleteConversation);
-    await press(view, `qandeel-conversation-delete-${OPEN}`);
+    expect(view.getByTestId(`andeel-conversation-delete-${OPEN}`).props.accessibilityLabel).toBe(copy.deleteConversation);
+    await press(view, `andeel-conversation-delete-${OPEN}`);
     expect(sent).toEqual([]);
-    expect(view.getByTestId('qandeel-conversation-delete-explanation').props.children).toBe(copy.deleteOpenConversationConfirm);
-    expect(view.getByTestId('qandeel-conversation-delete-copies-outside').props.children).toBe(copy.videoCopiesOutside);
+    expect(view.getByTestId('andeel-conversation-delete-explanation').props.children).toBe(copy.deleteOpenConversationConfirm);
+    expect(view.getByTestId('andeel-conversation-delete-copies-outside').props.children).toBe(copy.videoCopiesOutside);
     expect(copy.deleteOpenConversationConfirm).not.toBe(copy.deleteConversationConfirm);
-    await press(view, 'qandeel-conversation-delete-cancel');
+    await press(view, 'andeel-conversation-delete-cancel');
     expect(sent).toEqual([]);
     expect(onSwitch).not.toHaveBeenCalled();
-    await press(view, `qandeel-conversation-delete-${OPEN}`);
-    await press(view, 'qandeel-conversation-delete-confirm');
+    await press(view, `andeel-conversation-delete-${OPEN}`);
+    await press(view, 'andeel-conversation-delete-confirm');
     expect(sent).toEqual([{ id: OPEN, commandId: 'command-1' }]);
-    expect(view.queryByTestId(`qandeel-conversation-row-${OPEN}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-conversation-row-${OPEN}`)).toBeNull();
     expect(onSwitch).toHaveBeenCalledTimes(1);
     expect(onSwitch).toHaveBeenCalledWith({ kind: 'NEW', clientRequestId: 'request' });
   });
 
   it('(DEC-15) a failed deletion of the open conversation switches nothing and keeps the row', async () => {
     const { view, onSwitch } = await mount('en', [{ kind: 'UNAVAILABLE', detail: 'server responded 503 UNAVAILABLE' }]);
-    await press(view, `qandeel-conversation-delete-${OPEN}`);
-    await press(view, 'qandeel-conversation-delete-confirm');
+    await press(view, `andeel-conversation-delete-${OPEN}`);
+    await press(view, 'andeel-conversation-delete-confirm');
     expect(onSwitch).not.toHaveBeenCalled();
-    expect(view.getByTestId('qandeel-conversation-delete-failed')).toBeTruthy();
-    expect(view.getByTestId(`qandeel-conversation-row-${OPEN}`)).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-delete-failed')).toBeTruthy();
+    expect(view.getByTestId(`andeel-conversation-row-${OPEN}`)).toBeTruthy();
   });
 
   it('(DEC-15) a BUSY switch after the deletion (a call still closing) says the existing busy notice', async () => {
     const { view, onSwitch } = await mount('en', [], 'BUSY');
-    await press(view, `qandeel-conversation-delete-${OPEN}`);
-    await press(view, 'qandeel-conversation-delete-confirm');
+    await press(view, `andeel-conversation-delete-${OPEN}`);
+    await press(view, 'andeel-conversation-delete-confirm');
     expect(onSwitch).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-conversation-busy')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-busy')).toBeTruthy();
   });
 
   it('cancel sends nothing and keeps the row', async () => {
     const { view, sent } = await mount('en');
-    await press(view, `qandeel-conversation-delete-${OTHER}`);
-    await press(view, 'qandeel-conversation-delete-cancel');
+    await press(view, `andeel-conversation-delete-${OTHER}`);
+    await press(view, 'andeel-conversation-delete-cancel');
     expect(sent).toEqual([]);
-    expect(view.queryByTestId('qandeel-conversation-delete-confirm')).toBeNull();
-    expect(view.getByTestId(`qandeel-conversation-row-${OTHER}`)).toBeTruthy();
+    expect(view.queryByTestId('andeel-conversation-delete-confirm')).toBeNull();
+    expect(view.getByTestId(`andeel-conversation-row-${OTHER}`)).toBeTruthy();
   });
 
   it('a failure says the neutral refusal and keeps the row; «Try again» is the SAME deletion; a NOT_FOUND removes it too', async () => {
     const copy = understandingDeletionCopy('en');
     const { view, sent } = await mount('en', [{ kind: 'UNAVAILABLE', detail: 'server responded 503 UNAVAILABLE' }, { kind: 'NOT_FOUND' }]);
-    await press(view, `qandeel-conversation-delete-${OTHER}`);
-    await press(view, 'qandeel-conversation-delete-confirm');
-    expect(view.getByTestId('qandeel-conversation-delete-failed').props.children).toBe(copy.failed);
-    expect(view.getByTestId(`qandeel-conversation-row-${OTHER}`)).toBeTruthy();
-    expect(view.getByTestId('qandeel-conversation-delete-confirm').props.accessibilityLabel).toBe(copy.tryAgain);
-    await press(view, 'qandeel-conversation-delete-confirm');
+    await press(view, `andeel-conversation-delete-${OTHER}`);
+    await press(view, 'andeel-conversation-delete-confirm');
+    expect(view.getByTestId('andeel-conversation-delete-failed').props.children).toBe(copy.failed);
+    expect(view.getByTestId(`andeel-conversation-row-${OTHER}`)).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation-delete-confirm').props.accessibilityLabel).toBe(copy.tryAgain);
+    await press(view, 'andeel-conversation-delete-confirm');
     expect(sent.map((s) => s.commandId)).toEqual(['command-1', 'command-1']);
-    expect(view.queryByTestId(`qandeel-conversation-row-${OTHER}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-conversation-row-${OTHER}`)).toBeNull();
   });
 });

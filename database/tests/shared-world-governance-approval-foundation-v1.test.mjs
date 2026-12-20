@@ -50,7 +50,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'shared-world-governance-approval-foundation-v1.test.mjs';
 /** Set in the child runs of the forward-safety probes, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I04D_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I04D_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -357,7 +357,7 @@ test('INITIATION IS NOT AUTHORITY: capture records no actor and consults no sess
   // The approving human, by contrast, is exactly the session subject.
   assert.match(CODE[APPROVE_FN], /u uuid := auth\.uid\(\)/u, 'the approver is derived, never supplied');
   assert.match(CODE[APPROVE_FN], /IF u IS NULL THEN\s*\n\s*RAISE EXCEPTION 'SHARED_WORLD_GOVERNANCE_AUTHENTICATION_REQUIRED'/u,
-    'a call with no human session identity fails closed, so QANDEEL and service execution can never manufacture a human approval');
+    'a call with no human session identity fails closed, so ANDEEL and service execution can never manufacture a human approval');
   assert.match(CODE[APPROVE_FN], /WHERE e\.world_id = proposal\.world_id AND e\.user_id = u AND e\.ended_at IS NULL/u,
     "the approver episode is the caller's OWN current open episode of the exact World");
 });
@@ -941,7 +941,7 @@ const MIRRORED = ['database', '.github/workflows/api-ci.yml', 'package.json', 't
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i04d-forward-');
+  const mirror = createHarnessMirror('andeel-i04d-forward-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

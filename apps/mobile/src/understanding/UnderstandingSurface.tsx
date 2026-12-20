@@ -1,5 +1,5 @@
 /**
- * W3-MEGA-U (E2E-D-14) — «فهم قنديل» / QANDEEL Understanding, a depth of Personal QANDEEL (P1 §11).
+ * W3-MEGA-U (E2E-D-14) — «فهم قنديل» / ANDEEL Understanding, a depth of Personal ANDEEL (P1 §11).
  *
  * Not a route, a world, a Settings group, a Profile or a dashboard: the Personal world shows it over itself and keeps
  * everything beneath it exactly as it was, so Back returns to the same place, in the same Session.
@@ -10,7 +10,7 @@
  *   - Detail: the same item, then only the explanation that exists — the reader's own supporting context («الأدلة»),
  *     contradictory context («التناقضات»), alternatives, unresolved points and how it evolved. An empty part is left
  *     out, never filled in. This is a user-facing explanation, not the model's reasoning.
- *   - "Talk to QANDEEL about this" returns the reader to their Conversation with that item as its bounded context.
+ *   - "Talk to ANDEEL about this" returns the reader to their Conversation with that item as its bounded context.
  *     It is not an editor: nothing is written into the composer and nothing is sent.
  *   - S8A-05 CP2 — «شارك في العالم العام»: the item's shown summary, at the exact revision shown, becomes the material of
  *     a PRIVATE Public topic draft, which the composition opens in Public World. Offered only while the summary is shown
@@ -33,7 +33,7 @@ import type { UnderstandingController } from './understanding-controller';
 import type { CognitiveConsentController, CognitiveConsentControllerState } from './cognitive-consent-controller';
 import { CognitiveConsentSection } from './CognitiveConsentSection';
 
-export const UNDERSTANDING_SURFACE_TEST_ID = 'qandeel-understanding';
+export const UNDERSTANDING_SURFACE_TEST_ID = 'andeel-understanding';
 
 export interface UnderstandingSurfaceProps {
   readonly controller: UnderstandingController;
@@ -41,7 +41,7 @@ export interface UnderstandingSurfaceProps {
   readonly insets: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
   /** Back to the Personal world, exactly as it was. */
   readonly onBack: () => void;
-  /** "Talk to QANDEEL about this" was recorded: return to the Conversation. */
+  /** "Talk to ANDEEL about this" was recorded: return to the Conversation. */
   readonly onTalk: () => void;
   /**
    * S8A-05 CP2 — «شارك في العالم العام»: make a private Public topic draft from the item shown, at its revision. OPENED:
@@ -90,7 +90,7 @@ function Paragraph({ text, palette, writing, role = 'body', color }: {
 }
 
 /**
- * INTEL-TM-01 (PG-02): what stands in an item's statement place. A withheld understanding — one QANDEEL no longer relies
+ * INTEL-TM-01 (PG-02): what stands in an item's statement place. A withheld understanding — one ANDEEL no longer relies
  * on — never carries its statement, so its approved evidence-change line is shown (and announced) instead.
  */
 function statementLine(item: UnderstandingItemView, copy: UnderstandingCopy): string {
@@ -112,16 +112,16 @@ function ItemRow({ item, copy, language, palette, writing, onOpen }: {
       // confidence named in words.
       accessibilityLabel={item.underReview ? `${title}, ${line}, ${confidence}, ${copy.underReview}` : `${title}, ${line}, ${confidence}`}
       onPress={() => onOpen(item.ref)}
-      testID={`qandeel-understanding-item-${item.ref}`}
+      testID={`andeel-understanding-item-${item.ref}`}
       style={{ minHeight: MIN_TARGET, paddingVertical: 12, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0 }}
     >
       <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{title}</Text>
-      <Text testID={item.evidenceChange === 'NONE' ? undefined : `qandeel-understanding-item-${item.ref}-evidence-change`} style={{ ...typeStyle('body'), color: palette.secondary, paddingTop: 2, writingDirection: writing }}>{line}</Text>
-      <Text testID={`qandeel-understanding-item-${item.ref}-confidence`} style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingTop: 4, writingDirection: writing }}>
+      <Text testID={item.evidenceChange === 'NONE' ? undefined : `andeel-understanding-item-${item.ref}-evidence-change`} style={{ ...typeStyle('body'), color: palette.secondary, paddingTop: 2, writingDirection: writing }}>{line}</Text>
+      <Text testID={`andeel-understanding-item-${item.ref}-confidence`} style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingTop: 4, writingDirection: writing }}>
         {confidence}
       </Text>
       {item.underReview ? (
-        <Text testID={`qandeel-understanding-item-${item.ref}-under-review`} style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>
+        <Text testID={`andeel-understanding-item-${item.ref}-under-review`} style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>
           {copy.underReview}
         </Text>
       ) : null}
@@ -142,33 +142,33 @@ function Detail({ view, copy, language, palette, writing, talkState, onTalk, sha
     [copy.unresolved, view.unresolved, 'unresolved'],
   ];
   const busy = talkState === 'OPENING';
-  // INTEL-TM-01: a withheld understanding cannot be talked about — QANDEEL does not rely on it — so it offers no talk.
+  // INTEL-TM-01: a withheld understanding cannot be talked about — ANDEEL does not rely on it — so it offers no talk.
   const withheld = view.evidenceChange !== 'NONE';
   return (
-    <View testID="qandeel-understanding-detail">
+    <View testID="andeel-understanding-detail">
       {withheld ? (
-        <Text testID="qandeel-understanding-detail-evidence-change" style={{ ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 4, writingDirection: writing }}>
+        <Text testID="andeel-understanding-detail-evidence-change" style={{ ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 4, writingDirection: writing }}>
           {statementLine(view, copy)}
         </Text>
       ) : (
         <Paragraph text={statementLine(view, copy)} palette={palette} writing={writing} />
       )}
-      <Text testID="qandeel-understanding-detail-confidence" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 4, writingDirection: writing }}>
+      <Text testID="andeel-understanding-detail-confidence" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 4, writingDirection: writing }}>
         {copy.confidenceName(copy.confidence[view.confidence])}
       </Text>
       {view.underReview ? (
-        <Text testID="qandeel-understanding-detail-under-review" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, writingDirection: writing }}>
+        <Text testID="andeel-understanding-detail-under-review" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, writingDirection: writing }}>
           {copy.underReviewNote}
         </Text>
       ) : null}
       {sections.map(([heading, texts, key]) => texts.length === 0 ? null : (
-        <View key={key} testID={`qandeel-understanding-detail-${key}`}>
+        <View key={key} testID={`andeel-understanding-detail-${key}`}>
           <SectionHeading text={heading} language={language} palette={palette} writing={writing} />
           {texts.map((text, index) => <Paragraph key={`${key}-${index}`} text={text} palette={palette} writing={writing} role="supporting" color={palette.secondary} />)}
         </View>
       ))}
       {view.evolution.length === 0 ? null : (
-        <View testID="qandeel-understanding-detail-evolution">
+        <View testID="andeel-understanding-detail-evolution">
           <SectionHeading text={copy.evolution} language={language} palette={palette} writing={writing} />
           {view.evolution.map((entry, index) => (
             <Paragraph key={`evolution-${index}`} text={copy.evolutionKind[entry.kind]} palette={palette} writing={writing} role="supporting" color={palette.secondary} />
@@ -177,7 +177,7 @@ function Detail({ view, copy, language, palette, writing, talkState, onTalk, sha
       )}
       {withheld ? null : <View style={{ paddingTop: 24 }}>
         {talkState === 'FAILED' ? (
-          <Text accessibilityLiveRegion="polite" testID="qandeel-understanding-talk-failed" style={{ ...typeStyle('supporting'), color: palette.error, paddingStart: ROW_START, paddingEnd: ROW_END, paddingBottom: 4, writingDirection: writing }}>
+          <Text accessibilityLiveRegion="polite" testID="andeel-understanding-talk-failed" style={{ ...typeStyle('supporting'), color: palette.error, paddingStart: ROW_START, paddingEnd: ROW_END, paddingBottom: 4, writingDirection: writing }}>
             {copy.talkFailed}
           </Text>
         ) : null}
@@ -187,7 +187,7 @@ function Detail({ view, copy, language, palette, writing, talkState, onTalk, sha
           accessibilityLabel={copy.talk}
           accessibilityState={{ busy, disabled: busy }}
           onPress={onTalk}
-          testID="qandeel-understanding-talk"
+          testID="andeel-understanding-talk"
           style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, opacity: busy ? BUSY_OPACITY : 1 }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.talk}</Text>
@@ -209,15 +209,15 @@ function ShareAction({ state, onShare, language, palette, writing }: {
   const busy = state === 'OPENING';
   const problem = state === 'CHANGED' ? source.understandingChanged : state === 'FAILED' ? publicComposeCopy(language).actionUnavailable : null;
   return (
-    <View testID="qandeel-understanding-share">
+    <View testID="andeel-understanding-share">
       {problem === null ? null : (
-        <Text accessibilityLiveRegion="polite" testID={`qandeel-understanding-share-${state === 'CHANGED' ? 'changed' : 'failed'}`}
+        <Text accessibilityLiveRegion="polite" testID={`andeel-understanding-share-${state === 'CHANGED' ? 'changed' : 'failed'}`}
           style={{ ...typeStyle('supporting'), color: palette.error, paddingStart: ROW_START, paddingEnd: ROW_END, paddingBottom: 4, writingDirection: writing }}>
           {problem}
         </Text>
       )}
       <Control palette={palette} language={language} accessibilityLabel={source.shareEntry} accessibilityState={{ busy, disabled: busy }} onPress={onShare}
-        testID="qandeel-understanding-share-entry"
+        testID="andeel-understanding-share-entry"
         style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, opacity: busy ? BUSY_OPACITY : 1 }}>
         <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{source.shareEntry}</Text>
       </Control>
@@ -308,7 +308,7 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
   } else if (state.list === 'UNAVAILABLE') {
     body = <Unavailable copy={copy} language={language} palette={palette} writing={writing} onRetry={controller.refresh} />;
   } else if (state.list === 'READY' && state.items.length === 0) {
-    body = <View testID="qandeel-understanding-empty"><Paragraph text={copy.empty} palette={palette} writing={writing} color={palette.secondary} /></View>;
+    body = <View testID="andeel-understanding-empty"><Paragraph text={copy.empty} palette={palette} writing={writing} color={palette.secondary} /></View>;
   } else if (state.items.length > 0) {
     body = state.items.map((item) => (
       <ItemRow key={item.ref} item={item} copy={copy} language={language} palette={palette} writing={writing} onOpen={controller.openItem} />
@@ -338,14 +338,14 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
           language={language}
           accessibilityLabel={copy.backName}
           onPress={detail === null ? onBack : closeItem}
-          testID="qandeel-understanding-back"
+          testID="andeel-understanding-back"
           style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}
         >
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
         <Text
           ref={titleRef}
-          testID="qandeel-understanding-title"
+          testID="andeel-understanding-title"
           accessibilityRole="header"
           accessibilityLanguage={language}
           style={{ ...typeStyle('statement'), color: palette.primary, flexShrink: 1, paddingHorizontal: 2, writingDirection: writing }}
@@ -354,7 +354,7 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
         </Text>
       </View>
       <ScrollView
-        testID="qandeel-understanding-body"
+        testID="andeel-understanding-body"
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: insets.bottom + 16, paddingLeft: insets.left, paddingRight: insets.right }}
       >
@@ -374,11 +374,11 @@ function Unavailable({ copy, language, palette, writing, onRetry }: {
   readonly writing: 'rtl' | 'ltr'; readonly onRetry: () => void;
 }) {
   return (
-    <View testID="qandeel-understanding-unavailable" style={{ paddingTop: 16 }}>
+    <View testID="andeel-understanding-unavailable" style={{ paddingTop: 16 }}>
       <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
         {copy.unavailable}
       </Text>
-      <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={onRetry} testID="qandeel-understanding-retry" style={{ marginTop: 8, marginStart: ROW_START - 12, paddingHorizontal: 12, alignSelf: 'flex-start' }}>
+      <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={onRetry} testID="andeel-understanding-retry" style={{ marginTop: 8, marginStart: ROW_START - 12, paddingHorizontal: 12, alignSelf: 'flex-start' }}>
         <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.tryAgain}</Text>
       </Control>
     </View>

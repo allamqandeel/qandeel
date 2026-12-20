@@ -173,7 +173,7 @@ describe('UnderstandingService', () => {
     expect(JSON.stringify(view)).not.toContain('SESSION:');
   });
 
-  describe('U2 — talk to QANDEEL about this (discussion focus)', () => {
+  describe('U2 — talk to ANDEEL about this (discussion focus)', () => {
     beforeEach(() => {
       repository.openDiscussion = jest.fn().mockResolvedValue('OPENED');
       repository.closeDiscussion = jest.fn().mockResolvedValue('CLOSED');
@@ -609,7 +609,7 @@ describe('UnderstandingService', () => {
 
   // INTEL-TM-01 (PG-02, CC-2): the owner still sees a withheld item — theme, confidence in words, review state and
   // evolution — but never its statement or any text that could carry it, and nothing withheld is ever discussed.
-  describe('INTEL-TM-01 — an understanding QANDEEL may no longer rely on', () => {
+  describe('INTEL-TM-01 — an understanding ANDEEL may no longer rely on', () => {
     const withhold = (states: Record<string, string>) => {
       hypotheses.readEvidenceReliance.mockImplementation(async (_token, items) => new Map(items.map(({ id }) => [id, (states[id] ?? 'NONE') as never])));
     };

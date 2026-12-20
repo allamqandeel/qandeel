@@ -2,12 +2,12 @@ import { SENTENCE_END } from './arabic-text';
 
 /**
  * RECOVERY-01 Task 8 (VOICE-RECOVERY, Phase B; the Product Owner's Authorized Implementation Directive of 2026-12-07) —
- * QANDEEL's spoken performance. It SUPERSEDES the S8B-04 six-expression channel (`speech-styles.ts`, CALM … SERIOUS and
+ * ANDEEL's spoken performance. It SUPERSEDES the S8B-04 six-expression channel (`speech-styles.ts`, CALM … SERIOUS and
  * the S-01 … S-06 style sentences), which is retired: there is no fixed list of emotions any more.
  *
  *   1. The IDENTITY: the compact identity the Product Owner approved after listening (Phase A, Sample 08), verbatim, as the
  *      reference for Egyptian Arabic. For another language or dialect the linguistic clause is adapted (and only that
- *      clause), so QANDEEL keeps the same character without being forced into Egyptian Arabic (`identityFor`).
+ *      clause), so ANDEEL keeps the same character without being forced into Egyptian Arabic (`identityFor`).
  *   2. The DIRECTION: concise natural language written by the ONE main generation itself — the brain decides what to say
  *      and how to say it (energy, pace, pitch, emphasis, pauses, feeling, and how they change as the reply develops). No
  *      classifier, keyword rule, extra call or second brain picks or rewrites it. A reply may carry a few directions; each
@@ -21,7 +21,7 @@ import { SENTENCE_END } from './arabic-text';
  */
 
 /** The approved identity, Phase A Sample 08, verbatim (Product Owner, 2026-12-07). The Egyptian Arabic reference. */
-export const QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC = 'Speak like a mature, charismatic Egyptian man in a genuine spontaneous conversation. Warm, grounded, confident and emotionally perceptive. Use natural variation in pitch, pace, rhythm, emphasis and pauses. Never sound scripted, theatrical or monotonous.';
+export const ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC = 'Speak like a mature, charismatic Egyptian man in a genuine spontaneous conversation. Warm, grounded, confident and emotionally perceptive. Use natural variation in pitch, pace, rhythm, emphasis and pauses. Never sound scripted, theatrical or monotonous.';
 
 /** The identity's character, shared by every language: the approved text after its first (linguistic) sentence. */
 const IDENTITY_CHARACTER = 'Warm, grounded, confident and emotionally perceptive. Use natural variation in pitch, pace, rhythm, emphasis and pauses. Never sound scripted, theatrical or monotonous.';
@@ -30,7 +30,7 @@ const IDENTITY_CHARACTER = 'Warm, grounded, confident and emotionally perceptive
 export const identitySentenceFor = (languageName: string): string => `Speak like a mature, charismatic man in a genuine spontaneous conversation, in natural, fluent ${languageName}.`;
 
 /** When the reply's language is not known: the speaker follows the text's own language and dialect. */
-export const QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE = `Speak like a mature, charismatic man in a genuine spontaneous conversation, in the natural language and dialect of the text. ${IDENTITY_CHARACTER}`;
+export const ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE = `Speak like a mature, charismatic man in a genuine spontaneous conversation, in the natural language and dialect of the text. ${IDENTITY_CHARACTER}`;
 
 /** The one deterministic Safety line (a GUIDED turn). A constraint on the delivery, not a classification of it. */
 export const SENSITIVE_DELIVERY_LINE = 'This is a sensitive moment: stay gentle, steady and caring, with no joking, teasing or excitement.';
@@ -62,7 +62,7 @@ export interface SpeechPerformance {
   readonly sensitive: boolean;
 }
 
-/** A reply QANDEEL wrote without the brain's direction (a deterministic Safety reply, a command acknowledgement). */
+/** A reply ANDEEL wrote without the brain's direction (a deterministic Safety reply, a command acknowledgement). */
 export function plainPerformance(sensitive: boolean): SpeechPerformance {
   return { language: null, directions: [], sensitive };
 }
@@ -94,10 +94,10 @@ export function languageName(tag: string): string | null {
 
 /** The identity for the reply's language: the approved text for Egyptian Arabic, its localized adaptation otherwise. */
 export function identityFor(language: string | null): string {
-  if (language === null || !isLanguageTag(language)) return QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE;
-  if (EGYPTIAN_ARABIC.has(language.toLowerCase())) return QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC;
+  if (language === null || !isLanguageTag(language)) return ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE;
+  if (EGYPTIAN_ARABIC.has(language.toLowerCase())) return ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC;
   const name = languageName(language);
-  return name === null ? QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE : `${identitySentenceFor(name)} ${IDENTITY_CHARACTER}`;
+  return name === null ? ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE : `${identitySentenceFor(name)} ${IDENTITY_CHARACTER}`;
 }
 
 /** The ONE style a synthesis request carries: identity, then the brain's direction for this part, then the Safety line. */

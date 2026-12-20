@@ -4,9 +4,12 @@
 // 0253's counted edits, nothing else).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 export const MIGRATION_0253 = '0253_intel_semantic_review_01_revision_readers_v1.sql';
-const TEXT = readFileSync(new URL(`./migrations/${MIGRATION_0253}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+const TEXT = asLive(readFileSync(new URL(`./migrations/${MIGRATION_0253}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'));
 
 /** Whether 0253 is applied on the database `rows(sql)` reads. */
 export async function readers0253Applied(rows) {

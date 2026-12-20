@@ -1,5 +1,5 @@
 // Real-PostgreSQL verifier for migration 0209 (REPLAY-RECOVERY-01: the Product Owner's D-01 … D-10, 2026-12-01, and
-// QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0). Every scenario runs through the production bodies 0209 ships,
+// ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0). Every scenario runs through the production bodies 0209 ships,
 // inside a rolled-back transaction, with the PERSONAL_REPLAY gate set through its own operator function.
 //
 //   R00  catalogue: each of the twenty forward-replaced functions is its origin statement plus exactly the declared
@@ -16,7 +16,7 @@
 //   R04  one message, a part (either order), EXACTLY the turns chosen (a human turn at the end never brings the answer of
 //        QANDEEL: the Product Owner's clarification, 2026-12-01); refusals for what is not the
 //        caller's or not content
-//   R05  a call: entire or in part, its voices bound to their windows, a never-heard QANDEEL turn left out, a typed
+//   R05  a call: entire or in part, its voices bound to their windows, a never-heard ANDEEL turn left out, a typed
 //        exchange after it outside the call; the whole conversation holds both
 //   R06  one act: a retry answers the same open; an unchanged source answers the Replay already opened; a moved
 //        analysis opens a new one (nothing inserted retroactively); a conflicting command id; the closed gate
@@ -405,7 +405,7 @@ async function verifyBehaviour(report) {
     const m = await moments2(A, r);
     assert.deepEqual(m.map((x) => [x.analysis_state, x.analysis_tc]), [['OWN', 2], ['OWN', 4], ['HELD', 5], ['HELD', 5], ['HELD', 5]]);
     const third = await analysisOf(A, r, 3);
-    assert.deepEqual([third.outcome, third.tc], ['AVAILABLE', 5], 'a held moment shows what QANDEEL had understood by then');
+    assert.deepEqual([third.outcome, third.tc], ['AVAILABLE', 5], 'a held moment shows what ANDEEL had understood by then');
     void a1; void a2; void u3;
     // A held point never moves: the next committed analysis enters only a newly opened Replay (§7).
     await turn(A, s, { role: 'ASSISTANT', source: u3, units: 1 }); // SP 7
@@ -428,9 +428,9 @@ async function verifyBehaviour(report) {
     const dropped = await turn(A, s, { role: 'USER', status: 'SUPERSEDED' });
     await rt.setGate();
     const one = await open(A, s, { first: a1, last: a1 });
-    assert.deepEqual([one.outcome, one.moment_count, one.coverage_class], ['OPENED', 1, 'SELECTED_EXCERPT'], 'one QANDEEL message alone');
+    assert.deepEqual([one.outcome, one.moment_count, one.coverage_class], ['OPENED', 1, 'SELECTED_EXCERPT'], 'one ANDEEL message alone');
     const mine = await open(A, s, { first: u2, last: u2 });
-    assert.equal(mine.moment_count, 1, 'one human message is that message alone: the answer of QANDEEL is never appended');
+    assert.equal(mine.moment_count, 1, 'one human message is that message alone: the answer of ANDEEL is never appended');
     assert.deepEqual((await moments2(A, mine)).map((x) => x.source_role), ['USER']);
     const part = await open(A, s, { first: a2, last: a1 });
     assert.deepEqual([part.outcome, part.moment_count], ['OPENED', 3], 'a part, its ends given in either order');
@@ -469,7 +469,7 @@ async function verifyBehaviour(report) {
     const plan = await rows('SELECT row_kind, track, clock_start_ms, clock_end_ms FROM public.resolve_replay_version_audio_plan_v1($1, $2) ORDER BY entry_ordinal', [A, whole.replay_version_id]);
     assert.ok(plan.length > 0, 'the presentation clock exists for the call');
     const part = await open(A, s, { call: c.call, first: ca0, last: ca0 });
-    assert.deepEqual([part.outcome, part.moment_count], ['OPENED', 1], 'a part of the call: one QANDEEL turn');
+    assert.deepEqual([part.outcome, part.moment_count], ['OPENED', 1], 'a part of the call: one ANDEEL turn');
     const userPart = await open(A, s, { call: c.call, first: cu0, last: cu0 });
     assert.equal(userPart.moment_count, 1, 'a human turn of the call is that turn alone: never extended to the spoken answer');
     assert.equal((await open(A, s, { call: c.call, first: after, last: after })).outcome, 'UNAVAILABLE', 'a typed turn is not part of the call');

@@ -21,7 +21,7 @@ set -euo pipefail
 
 UDID="${1:?usage: capture-ios-simulator-evidence.sh <simulator udid> <output directory>}"
 OUT="${2:?usage: capture-ios-simulator-evidence.sh <simulator udid> <output directory>}"
-APP_ID="com.qandeel.mobile"
+APP_ID="com.andeel.mobile"
 
 mkdir -p "$OUT"
 

@@ -8,7 +8,7 @@ import { LIVE_CALL_LIMITS } from '../call/live-call.protocol';
 import { SpeechSynthesisFailure } from '../speech-synthesis.adapter';
 
 /**
- * ISR-01 DEC-20 (the PO's Final Corrective Round) — QANDEEL's reply holds the call's silence clock only while its audio can
+ * ISR-01 DEC-20 (the PO's Final Corrective Round) — ANDEEL's reply holds the call's silence clock only while its audio can
  * still be playing on the phone: the time-bound of the audio sent (20 ms a packet, in real time from when it was sent),
  * re-read from the phone's own PLAYOUT progress, plus CALL_PLAYOUT_BOUND.marginMs. A lost playout-end confirmation no longer
  * holds the call (it held it to the 60-minute maximum). The reading decides nothing else: the exchange, its mark, its track
@@ -139,7 +139,7 @@ describe('ISR-01 DEC-20 — a call reply holds the silence clock only up to the 
     expect(activeAt(h, h.due() + MARGIN)).toBe(false);
   }, 180_000);
 
-  it('barge-in is unchanged: an interrupted reply is not QANDEEL\'s activity at once; a held one is, whatever the bound', async () => {
+  it('barge-in is unchanged: an interrupted reply is not ANDEEL\'s activity at once; a held one is, whatever the bound', async () => {
     const stopped = await lostEnd(3);
     stopped.h.reply.interrupt(5_100);
     expect(activeAt(stopped.h, stopped.h.sentAt[0]!)).toBe(false);

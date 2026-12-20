@@ -192,7 +192,7 @@ describe('InterpretationRuntime.interpret', () => {
       const rpc = fakeRpc({ server_preview_unit_hearing_v1: () => [{ ref: 'U1', doubtful: true, source_modality: 'LIVE_CALL_SPEECH' }] });
       const binding = fakeBinding([ANSWER]);
       const item = await runtime(rpc, binding).interpret({ ...INPUT, unitSpans: SPANS });
-      // Only the person's unit is offered (QANDEEL's unit was not heard), with exactly the decreed payload. The ref is a
+      // Only the person's unit is offered (ANDEEL's unit was not heard), with exactly the decreed payload. The ref is a
       // short label of this request (0272 admits [A-Za-z0-9_.:-]{1,32}: a unit id would be refused), mapped back to the unit.
       expect(rpc.named('server_preview_unit_hearing_v1').map((call) => call.body)).toEqual([{ p_user_id: USER, p_units: [{ ref: 'U1', turnId: TURN, spanStart: 0, spanEnd: 24 }] }]);
       for (const unit of (rpc.named('server_preview_unit_hearing_v1')[0].body.p_units as { ref: string }[])) expect(unit.ref).toMatch(/^[A-Za-z0-9_.:-]{1,32}$/u);

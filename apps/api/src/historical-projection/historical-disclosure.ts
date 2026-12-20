@@ -34,7 +34,7 @@ import type {
   HistoricalInspectionResolution,
   HistoricalRung,
   HistoricalSemanticDepth,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 import type { HistoricalAnalyticalFamilies } from './historical-projection-mapper';
 import type { HistoricalKnowledge } from './historical-projection.types';
 

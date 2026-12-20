@@ -1,5 +1,5 @@
 /**
- * W3-MEGA-U (E2E-D-14 / D-15) — the bounded context the Conversation carries after "talk to QANDEEL about this".
+ * W3-MEGA-U (E2E-D-14 / D-15) — the bounded context the Conversation carries after "talk to ANDEEL about this".
  *
  * One quiet block above the composer naming the item the reader chose, in its theme and current summary, and one way
  * to end it. It fills in nothing and sends nothing: the reader decides what to say. The item's identity never appears
@@ -39,7 +39,7 @@ export function UnderstandingDiscussionStrip({ controller, language, insets }: U
   const agreeing = discussion.resolution === 'SENDING';
   return (
     <View
-      testID="qandeel-understanding-discussion"
+      testID="andeel-understanding-discussion"
       accessibilityLanguage={language}
       style={{
         direction: writing,
@@ -63,7 +63,7 @@ export function UnderstandingDiscussionStrip({ controller, language, insets }: U
           language={language}
           accessibilityLabel={copy.endDiscussion}
           onPress={controller.endDiscussion}
-          testID="qandeel-understanding-discussion-end"
+          testID="andeel-understanding-discussion-end"
           style={{ paddingHorizontal: 10 }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.endDiscussion}</Text>
@@ -71,7 +71,7 @@ export function UnderstandingDiscussionStrip({ controller, language, insets }: U
       </View>
       {discussion.underReview ? (
         <>
-          <Text testID="qandeel-understanding-disagreement-recorded" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 4, writingDirection: writing }}>
+          <Text testID="andeel-understanding-disagreement-recorded" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 4, writingDirection: writing }}>
             {copy.disagreeRecorded}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
@@ -83,13 +83,13 @@ export function UnderstandingDiscussionStrip({ controller, language, insets }: U
               onPress={() => {
                 void controller.agree();
               }}
-              testID="qandeel-understanding-agree"
+              testID="andeel-understanding-agree"
               style={{ paddingHorizontal: 10, opacity: agreeing ? BUSY_OPACITY : 1 }}
             >
               <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.agree}</Text>
             </Control>
             {discussion.resolution === 'FAILED' ? (
-              <Text testID="qandeel-understanding-resolution-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>
+              <Text testID="andeel-understanding-resolution-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>
                 {copy.disagreeFailed}
               </Text>
             ) : null}
@@ -105,13 +105,13 @@ export function UnderstandingDiscussionStrip({ controller, language, insets }: U
             onPress={() => {
               void controller.disagree();
             }}
-            testID="qandeel-understanding-disagree"
+            testID="andeel-understanding-disagree"
             style={{ paddingHorizontal: 10, opacity: sending ? BUSY_OPACITY : 1 }}
           >
             <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.disagree}</Text>
           </Control>
           {discussion.disagreement === 'FAILED' ? (
-            <Text testID="qandeel-understanding-disagreement-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>
+            <Text testID="andeel-understanding-disagreement-failed" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>
               {copy.disagreeFailed}
             </Text>
           ) : null}

@@ -191,7 +191,7 @@ async function verifyParticipation(report, humans) {
         ['42501'], /MATCHING_AUTHENTICATION_REQUIRED/u);
       await actAs(one);
       // An offer, a prompt or a suggestion is not an entry channel.
-      for (const invented of ['QANDEEL_SUGGESTED', 'OFFERED', 'AUTOMATIC', '']) {
+      for (const invented of ['ANDEEL_SUGGESTED', 'OFFERED', 'AUTOMATIC', '']) {
         await rejected(() => rt.activate(randomUUID(), invented), ['22023'], /MATCHING_ENTRY_CHANNEL_INVALID/u);
       }
       await rejected(() => rt.activate(randomUUID(), null), ['22023'], /MATCHING_COMMAND_INVALID/u);

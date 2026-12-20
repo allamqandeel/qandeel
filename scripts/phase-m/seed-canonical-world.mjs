@@ -55,8 +55,8 @@ import {
   CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, ROUTE, uuidV5,
 } from './canonical-world-fixture.mjs';
 
-const REPO = 'E:/QANDEEL/CW/T-12';
-const ENV_FILE = process.env.QANDEEL_ENV_FILE ?? 'E:/QANDEEL/QANDEEL PROJECT/.env';
+const REPO = 'E:/ANDEEL/CW/T-12';
+const ENV_FILE = process.env.ANDEEL_ENV_FILE ?? 'E:/ANDEEL/ANDEEL PROJECT/.env';
 const pg = createRequire(`${REPO}/package.json`)('pg');
 
 const argv = process.argv.slice(2);
@@ -204,7 +204,7 @@ for (const exchange of world.exchanges) {
     say(`${applied.length} exchange(s) committed before the failure; this one rolled back whole.`);
     say(`The validation Session ${session.id} is left as it stands and is NOT reused by a later run.`);
     await client.end();
-    writeFileSync(option('--out', 'E:/QANDEEL/phase-m-seed.txt'), `${log.join('\n')}\n`);
+    writeFileSync(option('--out', 'E:/ANDEEL/phase-m-seed.txt'), `${log.join('\n')}\n`);
     process.exit(1);
   }
 }
@@ -214,5 +214,5 @@ say('');
 say(`all ${applied.length} exchange(s) committed.`);
 say(`VALIDATION SESSION: ${session.id}`);
 say(`OWNER: ${user.id}`);
-writeFileSync(option('--out', 'E:/QANDEEL/phase-m-seed.txt'), `${log.join('\n')}\n`);
-console.log(`\nseed log written to ${option('--out', 'E:/QANDEEL/phase-m-seed.txt')}`);
+writeFileSync(option('--out', 'E:/ANDEEL/phase-m-seed.txt'), `${log.join('\n')}\n`);
+console.log(`\nseed log written to ${option('--out', 'E:/ANDEEL/phase-m-seed.txt')}`);

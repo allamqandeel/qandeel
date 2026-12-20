@@ -54,7 +54,7 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Voice messages in Settings (%s)', (
       const { session } = stubSession(false, consent);
       expect(voiceNoteSettingsShown(session)).toBe(false);
       const view = await render(<VoiceNoteSettingsSection session={session} language={language} />);
-      expect(view.queryByTestId('qandeel-settings-group-voice')).toBeNull();
+      expect(view.queryByTestId('andeel-settings-group-voice')).toBeNull();
       await view.unmount();
     }
   });
@@ -62,51 +62,51 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Voice messages in Settings (%s)', (
   it('offered: the group name (C-44) and the retention in words (C-45); no withdrawal before a consent', async () => {
     const { session } = stubSession(true, 'NONE');
     const view = await render(<VoiceNoteSettingsSection session={session} language={language} />);
-    expect(view.getByTestId('qandeel-settings-group-voice-name').props.children).toBe(voiceNoteText('C-44', language));
-    expect(view.getByTestId('qandeel-settings-group-voice-name').props.accessibilityRole).toBe('header');
-    expect(view.getByTestId('qandeel-voice-retention').props.children).toBe(voiceNoteText('C-45', language));
-    expect(view.queryByTestId('qandeel-voice-withdraw')).toBeNull();
-    expect(view.queryByTestId('qandeel-voice-consent-withdrawn')).toBeNull();
+    expect(view.getByTestId('andeel-settings-group-voice-name').props.children).toBe(voiceNoteText('C-44', language));
+    expect(view.getByTestId('andeel-settings-group-voice-name').props.accessibilityRole).toBe('header');
+    expect(view.getByTestId('andeel-voice-retention').props.children).toBe(voiceNoteText('C-45', language));
+    expect(view.queryByTestId('andeel-voice-withdraw')).toBeNull();
+    expect(view.queryByTestId('andeel-voice-consent-withdrawn')).toBeNull();
   });
 
   it('S8B-04 D4: a consent to an earlier version is still held: C-46 withdraws it like a current one', async () => {
     const { session } = stubSession(true, 'OUTDATED');
     const view = await render(<VoiceNoteSettingsSection session={session} language={language} />);
-    expect(view.getByTestId('qandeel-voice-withdraw')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-voice-consent-withdrawn')).toBeNull();
+    expect(view.getByTestId('andeel-voice-withdraw')).toBeTruthy();
+    expect(view.queryByTestId('andeel-voice-consent-withdrawn')).toBeNull();
   });
 
   it('OD-4: C-46 opens its consequence (C-47); Cancel keeps the consent; the second C-46 withdraws, then C-48 says so', async () => {
     // Drawn even once Voice Notes are no longer offered: a withdrawal is always reachable after a consent.
     const t = stubSession(false, 'GRANTED');
     const view = await render(<VoiceNoteSettingsSection session={t.session} language={language} />);
-    expect(view.getByTestId('qandeel-voice-withdraw').props.accessibilityLabel).toBe(voiceNoteText('C-46', language));
-    await press(view, 'qandeel-voice-withdraw');
-    expect(view.getByTestId('qandeel-voice-withdraw-consequence').props.children).toBe(voiceNoteText('C-47', language));
-    expect(view.getByTestId('qandeel-voice-withdraw-no').props.accessibilityLabel).toBe(voiceNotePair('C-43', language)[1]);
-    await press(view, 'qandeel-voice-withdraw-no');
-    expect(view.queryByTestId('qandeel-voice-withdraw-confirm')).toBeNull();
+    expect(view.getByTestId('andeel-voice-withdraw').props.accessibilityLabel).toBe(voiceNoteText('C-46', language));
+    await press(view, 'andeel-voice-withdraw');
+    expect(view.getByTestId('andeel-voice-withdraw-consequence').props.children).toBe(voiceNoteText('C-47', language));
+    expect(view.getByTestId('andeel-voice-withdraw-no').props.accessibilityLabel).toBe(voiceNotePair('C-43', language)[1]);
+    await press(view, 'andeel-voice-withdraw-no');
+    expect(view.queryByTestId('andeel-voice-withdraw-confirm')).toBeNull();
     expect(t.withdrawConsent).not.toHaveBeenCalled();
 
-    await press(view, 'qandeel-voice-withdraw');
-    await press(view, 'qandeel-voice-withdraw-yes');
+    await press(view, 'andeel-voice-withdraw');
+    await press(view, 'andeel-voice-withdraw-yes');
     expect(t.withdrawConsent).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-voice-withdraw-yes').props.accessibilityState).toEqual({ busy: true, disabled: true });
+    expect(view.getByTestId('andeel-voice-withdraw-yes').props.accessibilityState).toEqual({ busy: true, disabled: true });
     await t.finish('DONE');
-    expect(view.queryByTestId('qandeel-voice-withdraw-confirm')).toBeNull();
-    expect(view.queryByTestId('qandeel-voice-withdraw')).toBeNull();
-    const withdrawn = view.getByTestId('qandeel-voice-consent-withdrawn');
+    expect(view.queryByTestId('andeel-voice-withdraw-confirm')).toBeNull();
+    expect(view.queryByTestId('andeel-voice-withdraw')).toBeNull();
+    const withdrawn = view.getByTestId('andeel-voice-consent-withdrawn');
     expect(withdrawn.props.children).toBe(voiceNoteText('C-48', language));
     expect(withdrawn.props.accessibilityLiveRegion).toBe('polite');
   });
 
-  it('a withdrawal that did not reach QANDEEL leaves the consequence open, to try again', async () => {
+  it('a withdrawal that did not reach ANDEEL leaves the consequence open, to try again', async () => {
     const t = stubSession(true, 'GRANTED');
     const view = await render(<VoiceNoteSettingsSection session={t.session} language={language} />);
-    await press(view, 'qandeel-voice-withdraw');
-    await press(view, 'qandeel-voice-withdraw-yes');
+    await press(view, 'andeel-voice-withdraw');
+    await press(view, 'andeel-voice-withdraw-yes');
     await t.finish('FAILED');
-    expect(view.getByTestId('qandeel-voice-withdraw-confirm')).toBeTruthy();
-    expect(view.getByTestId('qandeel-voice-withdraw-yes').props.accessibilityState).toEqual({ busy: false, disabled: false });
+    expect(view.getByTestId('andeel-voice-withdraw-confirm')).toBeTruthy();
+    expect(view.getByTestId('andeel-voice-withdraw-yes').props.accessibilityState).toEqual({ busy: false, disabled: false });
   });
 });

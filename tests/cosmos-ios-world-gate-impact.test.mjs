@@ -52,8 +52,8 @@ test('decisions: RUN for anything that can reach the gate, NOT_AFFECTED only whe
     [[unreached], 'NOT_AFFECTED', 'UNREACHED_SOURCE'],
     [['apps/mobile/src/cosmos/product/CosmosWorldView.test.tsx'], 'NOT_AFFECTED', 'TEST_ONLY'],
     [['apps/mobile/.maestro/itg-call-tap.yaml'], 'NOT_AFFECTED', 'NOT_IN_BINARY'],
-    [['apps/mobile/modules/qandeel-voice-call/android/src/main/java/expo/modules/qandeelvoicecall/QandeelVoiceCallModule.kt'], 'NOT_AFFECTED', 'NOT_IN_BINARY'],
-    [['apps/mobile/modules/qandeel-voice-call/ios/QandeelVoiceCallModule.swift'], 'RUN', 'SHARED_DEPENDENCY'],
+    [['apps/mobile/modules/andeel-voice-call/android/src/main/java/expo/modules/andeelvoicecall/AndeelVoiceCallModule.kt'], 'NOT_AFFECTED', 'NOT_IN_BINARY'],
+    [['apps/mobile/modules/andeel-voice-call/ios/AndeelVoiceCallModule.swift'], 'RUN', 'SHARED_DEPENDENCY'],
     [['package-lock.json'], 'RUN', 'SHARED_DEPENDENCY'],
     [['packages/runtime/src/index.ts'], 'RUN', 'SHARED_DEPENDENCY'],
     [['apps/mobile/app.json'], 'RUN', 'SHARED_DEPENDENCY'],
@@ -123,8 +123,8 @@ test('the functional scope: a surface with its own targeted gate runs only the C
   const scope = (files) => decide(files, closure).scope;
   assert.equal(scope([call]), 'COSMOS_CASES', 'a call client the Analysis mounts');
   assert.equal(decide([call], closure).decision, 'RUN', 'COSMOS_CASES is a run, never a skip');
-  assert.equal(scope(['apps/mobile/modules/qandeel-voice-call/ios/Core/CallCoordinator.swift']), 'COSMOS_CASES', "the call engine's own Swift");
-  assert.equal(scope(['apps/mobile/modules/qandeel-voice-call/ios/opus/celt/bands.c']), 'FULL', 'the vendored codec changes how the binary builds');
+  assert.equal(scope(['apps/mobile/modules/andeel-voice-call/ios/Core/CallCoordinator.swift']), 'COSMOS_CASES', "the call engine's own Swift");
+  assert.equal(scope(['apps/mobile/modules/andeel-voice-call/ios/opus/celt/bands.c']), 'FULL', 'the vendored codec changes how the binary builds');
   assert.equal(scope(['apps/mobile/src/call/call-text-transport.ts']), 'NOT_AFFECTED', 'a call source no protected surface reaches');
   // The widest scope wins: a protected surface, a shared dependency or any doubt alongside it is FULL.
   for (const other of [cosmos, 'package-lock.json', 'apps/mobile/some-new-config.cfg', 'apps/mobile/src/cosmos/removed-in-this-change.ts']) {

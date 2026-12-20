@@ -253,7 +253,7 @@ function decisionOf(source: IntegratedContextSourceDecision['source'], decision:
  * survive a budget omission of its owning Hypothesis. The SEMANTIC layer -
  * arbitrary natural-language factual contradiction - is reasoned about by the
  * ONE conversational provider under the always-present server authority
- * charter. QANDEEL adds no contradiction detector, no keyword heuristic, no
+ * charter. ANDEEL adds no contradiction detector, no keyword heuristic, no
  * embedding classifier, no source vote, no agreement amplification, and no
  * second LLM or provider reconciliation call.
  *

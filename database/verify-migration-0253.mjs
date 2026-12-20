@@ -62,8 +62,8 @@ const EXPECTED_EDITED = [
   'public.get_session_historical_projection_v2(uuid,integer)', 'public.server_read_call_attention_threads_v1(uuid,uuid,integer)',
   'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', 'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)',
   'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)',
-  'qandeel_reply_intent_private.topic_names_v1(uuid)', 'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
-  'qandeel_reply_intent_private.topic_positions_v1(uuid,uuid)', 'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)',
+  'andeel_reply_intent_private.topic_names_v1(uuid)', 'andeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
+  'andeel_reply_intent_private.topic_positions_v1(uuid,uuid)', 'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)',
   'public.session_thread_ids_v1(uuid,uuid)', 'public.conversation_thread_cu_relation_v1(uuid,uuid)', 'voice_private.call_attention_turn_threads_v1(uuid)',
   'public.derive_conversation_effective_live_focus_v1(public.conversation_units)',
   'public.derive_conversation_thread_lifecycle_transitions_v1(public.conversation_units)',
@@ -239,10 +239,10 @@ async function suppress(u, kind, ids) {
 
 // ------------------------------------------------------------------------------------------------------------ readers
 const as = (u, fn, args = []) => rt.call(u, fn, args);
-const topicNames = async (u) => Object.fromEntries((await rows('SELECT thread_id, name FROM qandeel_reply_intent_private.topic_names_v1($1)', [u]))
+const topicNames = async (u) => Object.fromEntries((await rows('SELECT thread_id, name FROM andeel_reply_intent_private.topic_names_v1($1)', [u]))
   .map((r) => [r.thread_id, r.name]));
-const resolveTopic = async (u, s, text) => (await rows('SELECT thread_id FROM qandeel_reply_intent_private.resolve_topic_v1($1, $2, $3)', [u, s, text])).map((r) => r.thread_id);
-const positions = async (u, t) => (await rows('SELECT session_id, sp FROM qandeel_reply_intent_private.topic_positions_v1($1, $2) ORDER BY 1, 2', [u, t]))
+const resolveTopic = async (u, s, text) => (await rows('SELECT thread_id FROM andeel_reply_intent_private.resolve_topic_v1($1, $2, $3)', [u, s, text])).map((r) => r.thread_id);
+const positions = async (u, t) => (await rows('SELECT session_id, sp FROM andeel_reply_intent_private.topic_positions_v1($1, $2) ORDER BY 1, 2', [u, t]))
   .map((r) => `${r.session_id}:${r.sp}`);
 const sessionTopics = async (u, s) => (await rows('SELECT thread_id FROM public.session_thread_ids_v1($1, $2)', [u, s])).map((r) => r.thread_id).sort();
 const resolver = (u, t, s, p) => one('SELECT * FROM replay_private.resolve_thread_name_at_v1($1, $2, $3, $4)', [u, t, s, p]);
@@ -294,7 +294,7 @@ async function snapshot(w, call) {
     out[`unified-reading-context:${s}`] = await capture(() => as(w.u, 'public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)', [s, ['أ', 'ب'], null, null, null, 8]));
   }
   for (const t of threads) {
-    out[`positions:${t}`] = await capture(() => rows('SELECT * FROM qandeel_reply_intent_private.topic_positions_v1($1, $2)', [w.u, t]));
+    out[`positions:${t}`] = await capture(() => rows('SELECT * FROM andeel_reply_intent_private.topic_positions_v1($1, $2)', [w.u, t]));
     out[`conversations:${t}`] = await capture(() => as(w.u, 'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)', [t, null, null, 50]));
     out[`knowledge:${t}`] = await capture(() => as(w.u, 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', [t, 32, null, null]));
     for (const unit of [...w.a, ...w.b, ...(w.s0?.units ?? []).map((id) => ({ id }))]) {
@@ -308,9 +308,9 @@ async function snapshot(w, call) {
         FROM public.conversation_units c WHERE c.id = $1`, [unit.id]));
     out[`turn-attention:${unit.turn}`] = await capture(() => rows('SELECT * FROM voice_private.call_attention_turn_threads_v1($1) x', [unit.turn]));
   }
-  out.names = await capture(() => rows('SELECT * FROM qandeel_reply_intent_private.topic_names_v1($1) ORDER BY 1', [w.u]));
+  out.names = await capture(() => rows('SELECT * FROM andeel_reply_intent_private.topic_names_v1($1) ORDER BY 1', [w.u]));
   for (const text of ['اسم أ', 'اسم ج', 'أ', 'ب', 'لا شيء']) {
-    out[`resolve:${text}`] = await capture(() => rows('SELECT * FROM qandeel_reply_intent_private.resolve_topic_v1($1, $2, $3)', [w.u, w.s1, text]));
+    out[`resolve:${text}`] = await capture(() => rows('SELECT * FROM andeel_reply_intent_private.resolve_topic_v1($1, $2, $3)', [w.u, w.s1, text]));
   }
   out.dossier = await capture(() => dossier(w.u));
   out.attention = await capture(() => rows('SELECT * FROM public.server_read_call_attention_threads_v1($1, $2, 16)', [w.u, call]));
@@ -471,7 +471,7 @@ async function verifyBehaviour(report) {
     assert.equal(eq.mismatched, 0, 'the as-of name equals the Replay resolver everywhere');
     assert.ok(eq.revised >= 2 && eq.checked > eq.revised, 'revised positions are compared too');
     assert.equal((await nameEquality(w.u, 'v1')).mismatched, 0, 'v1 (revised positions excluded) unchanged');
-    // A newer revision supersedes; the person's alias keeps precedence over every QANDEEL name.
+    // A newer revision supersedes; the person's alias keeps precedence over every ANDEEL name.
     await revision(w, { thread: w.A.id, name: 'اسم أحدث' });
     assert.equal((await topicNames(w.u))[w.A.id], 'اسم أحدث', 'the latest in force');
     await as(w.u, 'public.set_conversation_thread_alias_v1(uuid,text)', [w.A.id, 'اسمي']);
@@ -589,7 +589,7 @@ async function verifyBehaviour(report) {
     assert.deepEqual(await dossier(w.u), sorted(w.A.id, w.C.id), 'the establishment dossier: the retired topic is not a candidate');
     assert.equal((await topicNames(w.u))[w.A.id], 'اسم مصحح', 'the reply uses the corrected name');
     assert.equal((await topicNames(w.u))[w.B.id], undefined);
-    // The legacy name writer cannot overwrite a correction: QANDEEL's first-name record wins only where none exists, and
+    // The legacy name writer cannot overwrite a correction: ANDEEL's first-name record wins only where none exists, and
     // the projection puts the correction above it.
     assert.equal((await one('SELECT name_text FROM public.conversation_thread_semantic_names WHERE thread_id = $1', [w.A.id])).name_text, 'اسم أ', 'the first record stays');
     const readers = await rows("SELECT count(*) n FROM pg_proc p WHERE p.oid = ANY ($1::regprocedure[]) AND p.prosrc ~ 'activation_modes|server_activation_mode_v1'", [EDITED_0253]);
@@ -729,7 +729,7 @@ async function verifyBehaviour(report) {
     const w = await world();
     await revision(w, { kind: 'RETIREMENT', thread: w.C.id });
     assert.equal((await topicNames(w.u))[w.C.id], undefined);
-    await rewrite('qandeel_reply_intent_private.topic_names_v1(uuid)', '     AND cognition_private.thread_in_force_v1(p_user_id, th.id, NULL, NULL);', ';');
+    await rewrite('andeel_reply_intent_private.topic_names_v1(uuid)', '     AND cognition_private.thread_in_force_v1(p_user_id, th.id, NULL, NULL);', ';');
     assert.equal((await topicNames(w.u))[w.C.id], 'اسم ج', 'weakened: the retired topic is offered');
   });
 

@@ -1,5 +1,5 @@
 /**
- * S8B-05 CP2 — the synthetic spoken-turn proof: a whole live call, voice in and QANDEEL's voice out, over the REAL gateway,
+ * S8B-05 CP2 — the synthetic spoken-turn proof: a whole live call, voice in and ANDEEL's voice out, over the REAL gateway,
  * connection, call authority repository, call turn repository (0190), voice media service and track writers, the REAL call
  * turn engine (endpointer, commit, reply sink, playout truth), the REAL LIVE_CALL REALTIME reply service (the one Safety
  * gate, the behavioral policy with TM-02, the one context assembler, the call window and in-call retrieval) and the REAL
@@ -75,7 +75,9 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const TOKENS = new Map<string, string>();
 const PACKETS = syntheticUplinkPackets(500);
 const SILENCE = (() => {
@@ -227,7 +229,7 @@ type Playout = 'ALL' | 'HALF' | 'NONE';
 
 /**
  * The synthetic phone: a continuous 20 ms uplink (the generated voice while it "speaks", Opus silence otherwise), and a
- * player that plays QANDEEL's reply in real time from its first frame, confirming with PLAYOUT every 100 ms and whenever
+ * player that plays ANDEEL's reply in real time from its first frame, confirming with PLAYOUT every 100 ms and whenever
  * it runs out of audio (a phone's playout report), as far as its policy for that reply lets it.
  */
 class SyntheticPhone {
@@ -686,7 +688,7 @@ async function main(): Promise<void> {
       const interimNowhere = !JSON.stringify(exchanges).includes(FAKE_CALL_INTERIM) && !JSON.stringify(a.bodies).includes(FAKE_CALL_INTERIM);
       const replyEndsMatch = a.turns.every((turn) => turn.replyEnd === null
         || Number(turn.replyEnd.chunks) === a.phone.frames.filter((f) => f.callTurnIndex === turn.index).length);
-      record('S1 voice in, QANDEEL\'s voice out: 16 committed spoken turns (finals only), Opus 24 kHz replies, one REPLY_END each',
+      record('S1 voice in, ANDEEL\'s voice out: 16 committed spoken turns (finals only), Opus 24 kHz replies, one REPLY_END each',
         committed.length === 16 && committed.every((m, i) => m.callTurnIndex === i + 1 && m.role === 'USER' && m.clientTurnId === null)
         && allIn && interimNowhere && wellFormed && replyEndsMatch && a.turns.every((turn) => turn.replyEnd !== null),
         { turnsCommitted: committed.length, finalsOnly: allIn && interimNowhere, replyAudioWellFormed: wellFormed,
@@ -751,7 +753,7 @@ async function main(): Promise<void> {
           retrievedCallTurn1InContext: retrieved });
     }
 
-    // S5 — heard = recorded (#10): the QANDEEL track holds exactly the confirmed reply packets, in order, byte for byte; the
+    // S5 — heard = recorded (#10): the ANDEEL track holds exactly the confirmed reply packets, in order, byte for byte; the
     // USER track every uplink packet; both valid Ogg Opus.
     {
       const segments = await segmentsOf(a.call);
@@ -762,14 +764,14 @@ async function main(): Promise<void> {
         if (ogg.packets.length * 20 !== Number(s.e) - Number(s.s)) return [Buffer.from('duration')];
         return ogg.packets;
       });
-      const qandeel = storedPackets('QANDEEL');
+      const andeel = storedPackets('QANDEEL');
       const user = storedPackets('USER');
       const confirmed = a.phone.played;
-      const sameAsHeard = qandeel.length === confirmed.length && qandeel.every((packet, i) => packet.equals(confirmed[i]!.packet));
-      const neverMore = qandeel.length <= a.phone.frames.length;
-      record('S5 heard = recorded: the QANDEEL track is exactly the reply packets the phone confirmed, the USER track every uplink packet',
+      const sameAsHeard = andeel.length === confirmed.length && andeel.every((packet, i) => packet.equals(confirmed[i]!.packet));
+      const neverMore = andeel.length <= a.phone.frames.length;
+      record('S5 heard = recorded: the ANDEEL track is exactly the reply packets the phone confirmed, the USER track every uplink packet',
         sameAsHeard && neverMore && user.length === a.phone.uplinkPackets && segments.every((s) => s.object_state === 'STORED'),
-        { qandeelPacketsStored: qandeel.length, packetsConfirmedPlayed: confirmed.length, replyPacketsSent: a.phone.frames.length, byteForByte: sameAsHeard,
+        { andeelPacketsStored: andeel.length, packetsConfirmedPlayed: confirmed.length, replyPacketsSent: a.phone.frames.length, byteForByte: sameAsHeard,
           userPacketsStored: user.length, uplinkPacketsSent: a.phone.uplinkPackets,
           segments: { USER: segments.filter((s) => s.track === 'USER').length, QANDEEL: segments.filter((s) => s.track === 'QANDEEL').length } });
     }

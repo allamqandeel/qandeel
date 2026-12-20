@@ -12,7 +12,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -25,7 +25,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -49,7 +49,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -72,7 +72,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -2264,7 +2264,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -2285,7 +2285,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -2307,7 +2307,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -2329,7 +2329,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -2392,7 +2392,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -2467,7 +2467,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -2524,7 +2524,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -2935,7 +2935,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -2949,7 +2949,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -2979,7 +2979,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -3047,7 +3047,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -3096,7 +3096,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -3107,7 +3107,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -3133,7 +3133,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -3160,7 +3160,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -3201,7 +3201,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -3257,7 +3257,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -3323,7 +3323,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -3356,7 +3356,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -3365,7 +3365,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -3388,7 +3388,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -3405,7 +3405,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -3443,7 +3443,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -3474,7 +3474,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -3524,7 +3524,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -3905,7 +3905,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -3928,7 +3928,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -3949,7 +3949,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -3984,7 +3984,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -4011,7 +4011,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -4024,7 +4024,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -4048,7 +4048,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -4071,7 +4071,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -6263,7 +6263,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -6284,7 +6284,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -6306,7 +6306,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -6328,7 +6328,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -6391,7 +6391,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -6466,7 +6466,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -6523,7 +6523,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -6938,7 +6938,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -6952,7 +6952,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -6982,7 +6982,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -7050,7 +7050,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -7099,7 +7099,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -7110,7 +7110,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -7136,7 +7136,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -7163,7 +7163,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -7204,7 +7204,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -7260,7 +7260,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -7326,7 +7326,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -7359,7 +7359,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -7368,7 +7368,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -7391,7 +7391,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -7408,7 +7408,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "متابعة المحادثة مفعّلة الآن"
@@ -7446,7 +7446,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -7477,7 +7477,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -7527,7 +7527,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -7908,7 +7908,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -7931,7 +7931,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -7952,7 +7952,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -7987,7 +7987,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -8014,7 +8014,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -8027,7 +8027,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -8051,7 +8051,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -8074,7 +8074,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -10266,7 +10266,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -10287,7 +10287,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -10309,7 +10309,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -10331,7 +10331,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -10394,7 +10394,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -10469,7 +10469,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -10526,7 +10526,7 @@
              "top": 295.2
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -10937,7 +10937,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -10951,7 +10951,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -10981,7 +10981,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -11049,7 +11049,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -11098,7 +11098,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -11109,7 +11109,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -11135,7 +11135,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -11162,7 +11162,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -11203,7 +11203,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -11259,7 +11259,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -11325,7 +11325,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -11358,7 +11358,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -11367,7 +11367,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -11390,7 +11390,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -11407,7 +11407,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -11445,7 +11445,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -11476,7 +11476,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -11526,7 +11526,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -11907,7 +11907,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -11930,7 +11930,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -11951,7 +11951,7 @@
          "paddingHorizontal": 24
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -11986,7 +11986,7 @@
                "maxWidth": 576
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -12013,7 +12013,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -12026,7 +12026,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -12050,7 +12050,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -12073,7 +12073,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -14265,7 +14265,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -14286,7 +14286,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -14308,7 +14308,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -14330,7 +14330,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -14393,7 +14393,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -14468,7 +14468,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -14525,7 +14525,7 @@
              "top": 295.2
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -14940,7 +14940,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -14954,7 +14954,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -14984,7 +14984,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -15052,7 +15052,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -15101,7 +15101,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -15112,7 +15112,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -15138,7 +15138,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -15165,7 +15165,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -15206,7 +15206,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -15262,7 +15262,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -15328,7 +15328,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -15361,7 +15361,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -15370,7 +15370,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -15393,7 +15393,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -15410,7 +15410,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "متابعة المحادثة مفعّلة الآن"
@@ -15448,7 +15448,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -15479,7 +15479,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -15529,7 +15529,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -15910,7 +15910,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -15933,7 +15933,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -15954,7 +15954,7 @@
          "paddingHorizontal": 24
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -15989,7 +15989,7 @@
                "maxWidth": 576
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -16016,7 +16016,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -16029,7 +16029,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -16053,7 +16053,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -16076,7 +16076,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -18268,7 +18268,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -18289,7 +18289,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -18311,7 +18311,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -18333,7 +18333,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -18396,7 +18396,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -18471,7 +18471,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -18528,7 +18528,7 @@
              "top": 140.4
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -18939,7 +18939,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -18953,7 +18953,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -18983,7 +18983,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -19051,7 +19051,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -19100,7 +19100,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -19111,7 +19111,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -19137,7 +19137,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -19164,7 +19164,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -19205,7 +19205,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -19261,7 +19261,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -19327,7 +19327,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -19360,7 +19360,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -19369,7 +19369,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -19392,7 +19392,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -19409,7 +19409,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -19447,7 +19447,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -19478,7 +19478,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -19528,7 +19528,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -19909,7 +19909,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -19932,7 +19932,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -19953,7 +19953,7 @@
          "paddingHorizontal": 24
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -19988,7 +19988,7 @@
                "maxWidth": 576
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -20015,7 +20015,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -20028,7 +20028,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -20052,7 +20052,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -20075,7 +20075,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -22267,7 +22267,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -22288,7 +22288,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -22310,7 +22310,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -22332,7 +22332,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -22395,7 +22395,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -22470,7 +22470,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -22527,7 +22527,7 @@
              "top": 204.48
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -22938,7 +22938,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -22952,7 +22952,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -22982,7 +22982,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -23050,7 +23050,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -23099,7 +23099,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -23110,7 +23110,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -23136,7 +23136,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -23163,7 +23163,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -23204,7 +23204,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -23260,7 +23260,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -23326,7 +23326,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -23359,7 +23359,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -23368,7 +23368,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -23391,7 +23391,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -23408,7 +23408,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -23446,7 +23446,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -23477,7 +23477,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -23527,7 +23527,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -23908,7 +23908,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -23931,7 +23931,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -23952,7 +23952,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -23987,7 +23987,7 @@
                "maxWidth": 320
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -24014,7 +24014,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -24027,7 +24027,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -24051,7 +24051,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -24074,7 +24074,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -26266,7 +26266,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -26287,7 +26287,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -26309,7 +26309,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -26331,7 +26331,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -26394,7 +26394,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -26469,7 +26469,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -26526,7 +26526,7 @@
              "top": 204.48
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -26941,7 +26941,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -26955,7 +26955,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -26985,7 +26985,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -27053,7 +27053,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -27102,7 +27102,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -27113,7 +27113,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -27139,7 +27139,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -27166,7 +27166,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -27207,7 +27207,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -27263,7 +27263,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -27329,7 +27329,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -27362,7 +27362,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -27371,7 +27371,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -27394,7 +27394,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -27411,7 +27411,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "متابعة المحادثة مفعّلة الآن"
@@ -27449,7 +27449,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -27480,7 +27480,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -27530,7 +27530,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -27911,7 +27911,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -27934,7 +27934,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -27955,7 +27955,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -27990,7 +27990,7 @@
                "maxWidth": 320
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -28017,7 +28017,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -28030,7 +28030,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -28054,7 +28054,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -28077,7 +28077,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -30269,7 +30269,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -30290,7 +30290,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -30312,7 +30312,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -30334,7 +30334,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -30395,7 +30395,7 @@
               },
               false
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -30470,7 +30470,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -30527,7 +30527,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -30938,7 +30938,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -30952,7 +30952,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -30982,7 +30982,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -31050,7 +31050,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -31099,7 +31099,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -31110,7 +31110,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": [
                  {
@@ -31121,7 +31121,7 @@
                    "style": {
                     "gap": 4
                    },
-                   "testID": "qandeel-cosmos-acts"
+                   "testID": "andeel-cosmos-acts"
                   },
                   "children": [
                    {
@@ -31164,7 +31164,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-cosmos-acts:BACK_ONE_STEP"
+                       "testID": "andeel-cosmos-acts:BACK_ONE_STEP"
                       },
                       "children": [
                        {
@@ -31228,7 +31228,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -31255,7 +31255,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -31296,7 +31296,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -31352,7 +31352,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -31418,7 +31418,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -31451,7 +31451,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -31460,7 +31460,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -31483,7 +31483,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -31500,7 +31500,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -31538,7 +31538,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -31569,7 +31569,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -31619,7 +31619,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -32000,7 +32000,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -32023,7 +32023,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -32044,7 +32044,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -32079,7 +32079,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -32106,7 +32106,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -32119,7 +32119,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -32143,7 +32143,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -32166,7 +32166,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -34358,7 +34358,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -34379,7 +34379,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -34401,7 +34401,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -34423,7 +34423,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -34486,7 +34486,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -34561,7 +34561,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -34618,7 +34618,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -35029,7 +35029,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -35043,7 +35043,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -35073,7 +35073,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -35141,7 +35141,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -35190,7 +35190,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -35201,7 +35201,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -35227,7 +35227,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -35254,7 +35254,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -35295,7 +35295,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -35351,7 +35351,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -35417,7 +35417,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -35450,7 +35450,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -35459,7 +35459,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -35494,7 +35494,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -35511,7 +35511,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -35531,7 +35531,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:preview"
+                       "testID": "andeel-temporal-navigator:preview"
                       },
                       "children": [
                        "A temporary look at moment 3. Your position has not changed."
@@ -35569,7 +35569,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -35600,7 +35600,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-commit"
+                     "testID": "andeel-temporal-commit"
                     },
                     "children": [
                      {
@@ -35650,7 +35650,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:cancel"
+                     "testID": "andeel-temporal-navigator:cancel"
                     },
                     "children": [
                      {
@@ -35700,7 +35700,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -35750,7 +35750,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -36131,7 +36131,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -36154,7 +36154,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -36175,7 +36175,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -36210,7 +36210,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -36237,7 +36237,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -36250,7 +36250,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -36274,7 +36274,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -36297,7 +36297,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -38489,7 +38489,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -38510,7 +38510,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -38532,7 +38532,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -38554,7 +38554,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -38617,7 +38617,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -38692,7 +38692,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -38749,7 +38749,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -39160,7 +39160,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -39174,7 +39174,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -39204,7 +39204,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -39272,7 +39272,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -39321,7 +39321,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -39332,7 +39332,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": [
                  {
@@ -39343,7 +39343,7 @@
                    "style": {
                     "gap": 4
                    },
-                   "testID": "qandeel-cosmos-acts"
+                   "testID": "andeel-cosmos-acts"
                   },
                   "children": [
                    {
@@ -39386,7 +39386,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-cosmos-acts:BACK_ONE_STEP"
+                       "testID": "andeel-cosmos-acts:BACK_ONE_STEP"
                       },
                       "children": [
                        {
@@ -39449,7 +39449,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-cosmos-acts:GO_LIVE_AND_LOCATE"
+                       "testID": "andeel-cosmos-acts:GO_LIVE_AND_LOCATE"
                       },
                       "children": [
                        {
@@ -39498,7 +39498,7 @@
                  "style": {
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:label"
+                 "testID": "andeel-cosmos-timeline-rail:label"
                 },
                 "children": [
                  {
@@ -39546,7 +39546,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -39573,7 +39573,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -39614,7 +39614,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -39670,7 +39670,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -39736,7 +39736,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -39768,7 +39768,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -39777,7 +39777,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -39800,7 +39800,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -39817,7 +39817,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Reading at moment 3."
@@ -39855,7 +39855,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -39886,7 +39886,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -39936,7 +39936,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -40317,7 +40317,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -40340,7 +40340,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -40361,7 +40361,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -40396,7 +40396,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -40423,7 +40423,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -40436,7 +40436,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -40460,7 +40460,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -40483,7 +40483,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -42930,7 +42930,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -42951,7 +42951,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -42973,7 +42973,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -42995,7 +42995,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -43058,7 +43058,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -43133,7 +43133,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -43190,7 +43190,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -43603,7 +43603,7 @@
              "style": {
               "opacity": 0
              },
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -43617,7 +43617,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -43647,7 +43647,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -43715,7 +43715,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -43764,7 +43764,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -43775,7 +43775,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": [
                  {
@@ -43786,7 +43786,7 @@
                    "style": {
                     "gap": 4
                    },
-                   "testID": "qandeel-cosmos-acts"
+                   "testID": "andeel-cosmos-acts"
                   },
                   "children": [
                    {
@@ -43829,7 +43829,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-cosmos-acts:BACK_ONE_STEP"
+                       "testID": "andeel-cosmos-acts:BACK_ONE_STEP"
                       },
                       "children": [
                        {
@@ -43882,7 +43882,7 @@
                         "fontSize": 12,
                         "lineHeight": 18
                        },
-                       "testID": "qandeel-cosmos-acts:note"
+                       "testID": "andeel-cosmos-acts:note"
                       },
                       "children": [
                        "This view does not cover what you are inspecting."
@@ -43916,7 +43916,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -43943,7 +43943,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -43984,7 +43984,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -44040,7 +44040,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -44106,7 +44106,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -44139,7 +44139,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -44148,7 +44148,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -44171,7 +44171,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -44188,7 +44188,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -44226,7 +44226,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -44257,7 +44257,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -44307,7 +44307,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -44700,7 +44700,7 @@
                      "paddingBottom": 8
                     }
                    ],
-                   "testID": "qandeel-personal-peek"
+                   "testID": "andeel-personal-peek"
                   },
                   "children": [
                    {
@@ -44722,7 +44722,7 @@
                        "writingDirection": "ltr"
                       }
                      ],
-                     "testID": "qandeel-personal-peek:family"
+                     "testID": "andeel-personal-peek:family"
                     },
                     "children": [
                      "Thread"
@@ -44746,7 +44746,7 @@
                        "writingDirection": "ltr"
                       }
                      ],
-                     "testID": "qandeel-personal-peek:name"
+                     "testID": "andeel-personal-peek:name"
                     },
                     "children": [
                      "Unnamed topic"
@@ -44770,7 +44770,7 @@
                        "writingDirection": "ltr"
                       }
                      ],
-                     "testID": "qandeel-personal-peek:statement"
+                     "testID": "andeel-personal-peek:statement"
                     },
                     "children": [
                      "This view does not cover what you are inspecting."
@@ -44815,7 +44815,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-personal-peek:go"
+                       "testID": "andeel-personal-peek:go"
                       },
                       "children": [
                        {
@@ -44864,7 +44864,7 @@
                       "gap": 6,
                       "paddingTop": 2
                      },
-                     "testID": "qandeel-personal-peek:name-acts"
+                     "testID": "andeel-personal-peek:name-acts"
                     },
                     "children": [
                      {
@@ -44892,7 +44892,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-personal-peek:source"
+                       "testID": "andeel-personal-peek:source"
                       },
                       "children": [
                        {
@@ -44944,7 +44944,7 @@
                "style": {
                 "height": 461
                },
-               "testID": "qandeel-personal-peek:inset"
+               "testID": "andeel-personal-peek:inset"
               },
               "children": []
              }
@@ -44976,7 +44976,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -44999,7 +44999,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -45020,7 +45020,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -45055,7 +45055,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -45082,7 +45082,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -45095,7 +45095,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -45119,7 +45119,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -45142,7 +45142,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -46959,7 +46959,7 @@
               },
               false
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -47034,7 +47034,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -47091,7 +47091,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -47503,7 +47503,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -47517,7 +47517,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -47547,7 +47547,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -47615,7 +47615,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -47664,7 +47664,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -47675,7 +47675,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": [
                  {
@@ -47686,7 +47686,7 @@
                    "style": {
                     "gap": 4
                    },
-                   "testID": "qandeel-cosmos-acts"
+                   "testID": "andeel-cosmos-acts"
                   },
                   "children": [
                    {
@@ -47729,7 +47729,7 @@
                         "minHeight": 44,
                         "minWidth": 44
                        },
-                       "testID": "qandeel-cosmos-acts:BACK_ONE_STEP"
+                       "testID": "andeel-cosmos-acts:BACK_ONE_STEP"
                       },
                       "children": [
                        {
@@ -47793,7 +47793,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -47820,7 +47820,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -47861,7 +47861,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -47917,7 +47917,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -47983,7 +47983,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -48016,7 +48016,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -48025,7 +48025,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -48048,7 +48048,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -48065,7 +48065,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -48103,7 +48103,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -48134,7 +48134,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -48184,7 +48184,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -48565,7 +48565,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -48588,7 +48588,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -48609,7 +48609,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -48644,7 +48644,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }
@@ -48671,7 +48671,7 @@
      "backgroundColor": "#101010"
     }
    ],
-   "testID": "qandeel-responsive-surface"
+   "testID": "andeel-responsive-surface"
   },
   "children": [
    {
@@ -48684,7 +48684,7 @@
       "right": 0,
       "top": 0
      },
-     "testID": "qandeel-living-analysis-stage"
+     "testID": "andeel-living-analysis-stage"
     },
     "children": [
      {
@@ -48708,7 +48708,7 @@
           "direction": "ltr",
           "flex": 1
          },
-         "testID": "qandeel-cosmos-world"
+         "testID": "andeel-cosmos-world"
         },
         "children": [
          {
@@ -48731,7 +48731,7 @@
               "backgroundColor": "#05060f",
               "flex": 1
              },
-             "testID": "qandeel-cosmos-world:semantic-step"
+             "testID": "andeel-cosmos-world:semantic-step"
             },
             "children": [
              {
@@ -50923,7 +50923,7 @@
             "right": 0,
             "top": 0
            },
-           "testID": "qandeel-map-accessibility"
+           "testID": "andeel-map-accessibility"
           },
           "children": [
            {
@@ -50944,7 +50944,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-a"
+             "testID": "andeel-map-accessibility:THREAD:thread-a"
             },
             "children": []
            },
@@ -50966,7 +50966,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-b"
+             "testID": "andeel-map-accessibility:THREAD:thread-b"
             },
             "children": []
            },
@@ -50988,7 +50988,7 @@
              "accessibilityRole": "button",
              "accessible": true,
              "onAccessibilityAction": "[fn]",
-             "testID": "qandeel-map-accessibility:THREAD:thread-c"
+             "testID": "andeel-map-accessibility:THREAD:thread-c"
             },
             "children": []
            }
@@ -51051,7 +51051,7 @@
                "opacity": 0
               }
              ],
-             "testID": "qandeel-cosmos-back"
+             "testID": "andeel-cosmos-back"
             },
             "children": [
              {
@@ -51126,7 +51126,7 @@
                "flexShrink": 0
               }
              ],
-             "testID": "qandeel-cosmos-overview"
+             "testID": "andeel-cosmos-overview"
             },
             "children": [
              {
@@ -51183,7 +51183,7 @@
              "top": 303.84
             }
            ],
-           "testID": "qandeel-cosmos-rail"
+           "testID": "andeel-cosmos-rail"
           },
           "children": [
            {
@@ -51594,7 +51594,7 @@
              "onLayout": "[fn]",
              "pointerEvents": "box-none",
              "style": null,
-             "testID": "qandeel-personal-rail-holder"
+             "testID": "andeel-personal-rail-holder"
             },
             "children": [
              {
@@ -51608,7 +51608,7 @@
                 "gap": 6,
                 "paddingTop": 2
                },
-               "testID": "qandeel-personal-world-mode"
+               "testID": "andeel-personal-world-mode"
               },
               "children": [
                {
@@ -51638,7 +51638,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:session"
+                 "testID": "andeel-personal-world-mode:session"
                 },
                 "children": [
                  {
@@ -51706,7 +51706,7 @@
                   "minHeight": 44,
                   "minWidth": 44
                  },
-                 "testID": "qandeel-personal-world-mode:current"
+                 "testID": "andeel-personal-world-mode:current"
                 },
                 "children": [
                  {
@@ -51755,7 +51755,7 @@
                "style": {
                 "gap": 2
                },
-               "testID": "qandeel-cosmos-timeline-rail"
+               "testID": "andeel-cosmos-timeline-rail"
               },
               "children": [
                {
@@ -51766,7 +51766,7 @@
                   "alignItems": "flex-start",
                   "paddingBottom": 2
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:acts"
+                 "testID": "andeel-cosmos-timeline-rail:acts"
                 },
                 "children": []
                },
@@ -51792,7 +51792,7 @@
                     "height": 44,
                     "overflow": "hidden"
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:segments"
+                   "testID": "andeel-cosmos-timeline-rail:segments"
                   },
                   "children": [
                    {
@@ -51819,7 +51819,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:committed"
+                     "testID": "andeel-cosmos-timeline-rail:committed"
                     },
                     "children": [
                      {
@@ -51860,7 +51860,7 @@
                        ]
                       }
                      ],
-                     "testID": "qandeel-cosmos-timeline-rail:preview"
+                     "testID": "andeel-cosmos-timeline-rail:preview"
                     },
                     "children": [
                      {
@@ -51916,7 +51916,7 @@
                      "right": -31
                     }
                    ],
-                   "testID": "qandeel-cosmos-timeline-rail:later"
+                   "testID": "andeel-cosmos-timeline-rail:later"
                   },
                   "children": [
                    {
@@ -51982,7 +51982,7 @@
                     "minHeight": 44,
                     "paddingHorizontal": 10
                    },
-                   "testID": "qandeel-cosmos-timeline-rail:live"
+                   "testID": "andeel-cosmos-timeline-rail:live"
                   },
                   "children": [
                    {
@@ -52015,7 +52015,7 @@
                   "top": 0,
                   "width": 1
                  },
-                 "testID": "qandeel-cosmos-timeline-rail:headless"
+                 "testID": "andeel-cosmos-timeline-rail:headless"
                 },
                 "children": [
                  {
@@ -52024,7 +52024,7 @@
                    "style": {
                     "flexDirection": "column"
                    },
-                   "testID": "qandeel-temporal-navigator"
+                   "testID": "andeel-temporal-navigator"
                   },
                   "children": [
                    {
@@ -52047,7 +52047,7 @@
                      "style": {
                       "flexDirection": "column"
                      },
-                     "testID": "qandeel-temporal-summary"
+                     "testID": "andeel-temporal-summary"
                     },
                     "children": [
                      {
@@ -52064,7 +52064,7 @@
                          "color": "#afaca3"
                         }
                        ],
-                       "testID": "qandeel-temporal-navigator:stance"
+                       "testID": "andeel-temporal-navigator:stance"
                       },
                       "children": [
                        "Following the conversation"
@@ -52102,7 +52102,7 @@
                        "color": "#d8d5ca"
                       }
                      ],
-                     "testID": "qandeel-temporal-exact-entry",
+                     "testID": "andeel-temporal-exact-entry",
                      "value": ""
                     },
                     "children": []
@@ -52133,7 +52133,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-navigator:forward"
+                     "testID": "andeel-temporal-navigator:forward"
                     },
                     "children": [
                      {
@@ -52183,7 +52183,7 @@
                       "justifyContent": "center",
                       "minHeight": 44
                      },
-                     "testID": "qandeel-temporal-live"
+                     "testID": "andeel-temporal-live"
                     },
                     "children": [
                      {
@@ -52564,7 +52564,7 @@
        "pointerEvents": "none"
       }
      ],
-     "testID": "qandeel-responsive-map-frame"
+     "testID": "andeel-responsive-map-frame"
     },
     "children": []
    },
@@ -52587,7 +52587,7 @@
        "backgroundColor": "rgba(11, 13, 26, 0.62)"
       }
      ],
-     "testID": "qandeel-responsive-support-band"
+     "testID": "andeel-responsive-support-band"
     },
     "children": [
      {
@@ -52608,7 +52608,7 @@
          "paddingHorizontal": 0
         }
        ],
-       "testID": "qandeel-responsive-chrome-band"
+       "testID": "andeel-responsive-chrome-band"
       },
       "children": [
        {
@@ -52643,7 +52643,7 @@
                "maxWidth": 390
               }
              ],
-             "testID": "qandeel-responsive-chrome-measure"
+             "testID": "andeel-responsive-chrome-measure"
             },
             "children": []
            }

@@ -19,7 +19,7 @@
 // returns no committed text, no analysis, no Reading, no Thread name, no Home,
 // no same-SP sequence, no K/V and no historical projection. T-03C owns history.
 
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@andeel/runtime';
 import type { SupabaseDataApiService } from '../conversation/supabase-data-api.service';
 import { mapLiveFocusValue, mapStoredLiveFocusTransitions } from '../live-focus/conversation-semantic-runtime-mapper';
 import { ConversationSemanticIntegrityError } from '../live-focus/conversation-semantic-runtime.types';

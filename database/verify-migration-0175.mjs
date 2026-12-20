@@ -147,12 +147,12 @@ async function deleteOwn(owner, worldId, materialId) {
   await asOwner();
   return outcome;
 }
-async function qandeelReply(requester, humanCommandId, worldId, body) {
+async function andeelReply(requester, humanCommandId, worldId, body) {
   const e = evidenceFor(body, await audienceRef(worldId));
   await actAs('service_role');
-  const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
+  const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
   assert.equal(work.work_outcome, 'GRANTED');
-  const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [work.work_lease_id, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, [], []]);
   assert.equal(done.outcome, 'MATERIAL_COMMITTED');
@@ -418,7 +418,7 @@ async function verifyWrite(h, w) {
 async function coreAnalysis(on, worldId, meaning, sources) {
   const e = evidenceFor(meaning, await audienceRef(worldId));
   const ids = [randomUUID(), randomUUID(), randomUUID()];
-  const row = await first(`SELECT c.committed_material_id FROM public.commit_shared_world_qandeel_material_v1($1, $2, $3, $4, 'QANDEEL_ANALYSIS', $5,
+  const row = await first(`SELECT c.committed_material_id FROM public.commit_shared_world_andeel_material_v1($1, $2, $3, $4, 'QANDEEL_ANALYSIS', $5,
     $6, $7, $8, $9, $10, $11, $12, ARRAY[]::text[]) c`, [ids[0], worldId, ids[1], ids[2], meaning, e.effectiveContextRef, e.outputDigest,
     e.sourceDisclosureGateRef, e.authorityRevalidationRef, e.readiness, e.audienceSnapshotRef, sources]);
   void on;
@@ -568,7 +568,7 @@ async function verifyIsolation(h, w, p) {
 
   stage = 'isolation: a knowledge-bearing reply is UNRESOLVED, with no dependency edge';
   const ask = await send(h.ahmed, w.one, 'قنديل، فاكر ماما مراد قالت إيه عن السفر؟');
-  const reply = await qandeelReply(h.ahmed, ask.command, w.one, 'مراد نقل إن والدته كانت مش موافقة، وبعدين قالت ممكن بعد العيد.');
+  const reply = await andeelReply(h.ahmed, ask.command, w.one, 'مراد نقل إن والدته كانت مش موافقة، وبعدين قالت ممكن بعد العيد.');
   const authority = await first('SELECT resolution_state FROM public.shared_world_material_historical_authority WHERE material_id = $1', [reply]);
   assert.equal(authority.resolution_state, 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT');
   assert.deepEqual((await rows('SELECT dependency_kind FROM public.shared_world_material_dependencies WHERE target_material_id = $1', [reply]))

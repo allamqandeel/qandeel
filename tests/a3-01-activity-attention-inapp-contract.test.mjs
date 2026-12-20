@@ -24,6 +24,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { lang01 } from './lang-01-amended-copy.mjs';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8').replace(/\r\n/gu, '\n');
@@ -130,7 +131,7 @@ test('4 — Activity is not a World: the depth pair is unchanged and no Global S
 
 test('5 — no Activity entry or strip in the Analysis; the entry is composed once, at the START edge', () => {
   for (const file of [`${MOBILE}/conversation/AnalysisReturnBar.tsx`, `${MOBILE}/integration/composition/LivingAnalysisMap.tsx`]) {
-    assert.doesNotMatch(code(file), /ActivityEntry|AttentionStrip|CallSafeStrip|qandeel-activity/u, `${file} carries no Activity entry or strip`);
+    assert.doesNotMatch(code(file), /ActivityEntry|AttentionStrip|CallSafeStrip|andeel-activity/u, `${file} carries no Activity entry or strip`);
   }
   const depth = code(`${MOBILE}/integration/composition/DepthComposition.tsx`);
   assert.equal((depth.match(/<ActivityEntry\b/gu) ?? []).length, 1, 'one entry');
@@ -143,7 +144,7 @@ test('5 — no Activity entry or strip in the Analysis; the entry is composed on
   const surface = read(`${MOBILE}/conversation/ConversationSurface.tsx`);
   const chrome = surface.slice(surface.indexOf('minHeight: insets.top + HEADER_MIN_HEIGHT'), surface.indexOf('onOpenSettings === undefined ? null'));
   assert.equal((chrome.match(/<Control\b/gu) ?? []).length, 1, 'the chrome still draws exactly one control of its own');
-  assert.match(chrome, /chromeStart === null \? null : <View testID="qandeel-chrome-start">\{chromeStart\}<\/View>/u);
+  assert.match(chrome, /chromeStart === null \? null : <View testID="andeel-chrome-start">\{chromeStart\}<\/View>/u);
   assert.match(code(`${ACTIVITY}/presentation.ts`), /if \(context\.surface === 'ANALYSIS'\) return \{ kind: 'WAIT' \};/u, 'ordinary attention waits inside the Analysis');
   // RE-ANCHORED by S8B-06 CP3 (was: the call-safe strip is built, not mounted, since no call authority existed —
   // QAN-BL-VOICE-01): CP3's order mounts it under the call owner. It is mounted exactly once, in DepthComposition, only for
@@ -227,8 +228,11 @@ test('10 — copy authority: APPROVED / CANON byte-equal to the pinned registry;
     for (const row of expand) {
       assert.ok(row, `${key} is a registry key`);
       assert.ok(['CANON', 'PROPOSED_FOR_PO_REVIEW'].includes(row.st), `${row.k} is CANON or P4-C4-ratified`);
-      assert.ok(copy.includes(row.ar), `${row.k} Arabic is byte-equal: ${row.ar}`);
-      assert.ok(copy.includes(row.en.replace(/'/gu, "\\'")) || copy.includes(row.en), `${row.k} English is byte-equal: ${row.en}`);
+      // ANDEEL brand migration (2026-12-19): the pinned registry is historical; the shipped row is it under the brand rule.
+      const ar = rebrandHistoricalCopy(row.ar);
+      const en = rebrandHistoricalCopy(row.en);
+      assert.ok(copy.includes(ar), `${row.k} Arabic is byte-equal: ${ar}`);
+      assert.ok(copy.includes(en.replace(/'/gu, "\\'")) || copy.includes(en), `${row.k} English is byte-equal: ${en}`);
     }
   }
   const fixtures = registry.rows.filter((row) => row.st === 'FIXTURE_ONLY' || row.st === 'AUDIT_OWNED').flatMap((row) => [row.ar, row.en]).filter((text) => text && text !== '—' && text.length > 6);

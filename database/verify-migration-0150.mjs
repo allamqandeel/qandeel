@@ -154,7 +154,7 @@ const RETAINED = {
  * PT409 too. The SUCCESS completion reaches no 40001 raise of its own and is not listed.
  */
 const ABSORBED = [
-  'complete_shared_world_qandeel_reply_v1', 'approve_shared_world_proposal_v1', 'accept_shared_membership_request_v1',
+  'complete_shared_world_andeel_reply_v1', 'approve_shared_world_proposal_v1', 'accept_shared_membership_request_v1',
   'approve_shared_world_history_share_v1', 'complete_shared_semantic_place_v1', 'approve_own_public_package_v1',
   // RE-ANCHORED by S8A-04 CP2 (migration 0175, 2026-10-24): the V2 place writer reaches the same frozen chain the v1 writer
   // did and absorbs its 40001 refusals into the bounded STALE answer from a handler that names PT409 too, exactly as v1.
@@ -163,7 +163,7 @@ const ABSORBED = [
   // RE-ANCHORED by S8A-04 CP3 (migration 0176, 2026-10-25): the reply commit with consent calls the frozen
   // shared_private reply commit unchanged, whose own handler absorbs its 40001 into STALE (naming PT409 too); v2 raises
   // neither itself. Where 0176 is not applied it is no entry point.
-  'complete_shared_world_qandeel_reply_v2',
+  'complete_shared_world_andeel_reply_v2',
   // RE-ANCHORED by S8A-05 CP1 (migration 0179, 2026-10-26): the topic freeze reaches the frozen authoring cores
   // (ensure_public_identity_v1 through the start, and the ready commit), whose 40001 refusals its one block handler
   // absorbs into the bounded NOT_PREPARED answer, naming PT409 too and rolling back every write of the block; it raises
@@ -687,7 +687,7 @@ async function verifyGuard(analysis = null) {
   const writerV2 = entries.has('complete_shared_semantic_place_v2');
   const recovered = entries.has('open_my_replay_selection_v1');
   const expectedAbsorbed = ABSORBED.filter((name) => name !== (writerV2 ? 'complete_shared_semantic_place_v1' : 'complete_shared_semantic_place_v2'))
-    .filter((name) => name !== 'complete_shared_world_qandeel_reply_v2' || entries.has(name))
+    .filter((name) => name !== 'complete_shared_world_andeel_reply_v2' || entries.has(name))
     .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1', 'open_my_replay_selection_v1'].includes(name) || entries.has(name))
     .filter((name) => !(recovered && RETIRED_REPLAY_STEPS.includes(name)));
   if (recovered) for (const name of RETIRED_REPLAY_STEPS) assert.ok(!entries.has(name), `${name} is retired (0209 section 7b): no Data API entry point`);

@@ -17,25 +17,25 @@ export interface PublicDiscussionReadRow {
   readonly is_op: boolean;
 }
 export interface PublicDiscussionCapabilityRow { readonly can_contribute: boolean }
-export interface PublicQandeelWorkRow { readonly work_outcome: string; readonly work_lease_id: string | null }
-export interface PublicQandeelContextRow {
+export interface PublicAndeelWorkRow { readonly work_outcome: string; readonly work_lease_id: string | null }
+export interface PublicAndeelContextRow {
   readonly context_kind: string; readonly context_role: string | null; readonly context_ordinal: number;
   readonly context_ref: string | null; readonly context_text: string | null;
-  /** 0182: OP | ASKER | PARTICIPANT for a post, QANDEEL for an earlier answer; null otherwise. */
+  /** 0182: OP | ASKER | PARTICIPANT for a post, ANDEEL for an earlier answer; null otherwise. */
   readonly speaker?: string | null;
   /** 0182: the post a post replies to, or the post an earlier answer answered. */
   readonly answers_ref?: string | null;
 }
-export interface PublicQandeelCompleteRow { readonly outcome: string; readonly response_id: string | null }
+export interface PublicAndeelCompleteRow { readonly outcome: string; readonly response_id: string | null }
 
 /**
  * S5-04 — the Public discussion boundary's transport over migration 0147, which reaches the frozen 0096 runtime.
- * S8A-05 CP4 — the post, the read and the QANDEEL context are migration 0182's v2: the unchanged 0147 command and read plus
+ * S8A-05 CP4 — the post, the read and the ANDEEL context are migration 0182's v2: the unchanged 0147 command and read plus
  * the exact reply target and the OP flag, and the branch-scoped context. The work lease and the completion stay 0147's.
  *
  * The human calls run on the HUMAN's own token: the database derives the author from `auth.uid()`, admits them, asks the
  * entitlement seam and decides the version, the thread root, the ordinal and the instant. No human call names a user, an
- * identity, a version or a verdict. The QANDEEL work runs on the server channel and names only the invoking post and the
+ * identity, a version or a verdict. The ANDEEL work runs on the server channel and names only the invoking post and the
  * human whose request started it — the database decides everything else.
  */
 @Injectable()
@@ -61,20 +61,20 @@ export class PublicDiscussionRepository {
   }
 
   /** Server channel only. */
-  async begin(postId: string, requesterUserId: string): Promise<PublicQandeelWorkRow[]> {
-    const rows = await this.server.rpc<PublicQandeelWorkRow[]>('begin_public_qandeel_work_v1', { p_post_id: postId, p_requester_user_id: requesterUserId });
+  async begin(postId: string, requesterUserId: string): Promise<PublicAndeelWorkRow[]> {
+    const rows = await this.server.rpc<PublicAndeelWorkRow[]>('begin_public_andeel_work_v1', { p_post_id: postId, p_requester_user_id: requesterUserId });
     return Array.isArray(rows) ? rows : [];
   }
 
   /** Server channel only. */
-  async context(postId: string, leaseId: string): Promise<PublicQandeelContextRow[]> {
-    const rows = await this.server.rpc<PublicQandeelContextRow[]>('read_public_qandeel_context_v2', { p_post_id: postId, p_lease_id: leaseId });
+  async context(postId: string, leaseId: string): Promise<PublicAndeelContextRow[]> {
+    const rows = await this.server.rpc<PublicAndeelContextRow[]>('read_public_andeel_context_v2', { p_post_id: postId, p_lease_id: leaseId });
     return Array.isArray(rows) ? rows : [];
   }
 
   /** Server channel only. */
-  async complete(postId: string, leaseId: string, versionId: string, text: string, consumedPostIds: readonly string[]): Promise<PublicQandeelCompleteRow[]> {
-    const rows = await this.server.rpc<PublicQandeelCompleteRow[]>('complete_public_qandeel_work_v1', {
+  async complete(postId: string, leaseId: string, versionId: string, text: string, consumedPostIds: readonly string[]): Promise<PublicAndeelCompleteRow[]> {
+    const rows = await this.server.rpc<PublicAndeelCompleteRow[]>('complete_public_andeel_work_v1', {
       p_post_id: postId, p_lease_id: leaseId, p_experience_version_id: versionId, p_response_body: text, p_consumed_post_ids: consumedPostIds,
     });
     return Array.isArray(rows) ? rows : [];
@@ -82,6 +82,6 @@ export class PublicDiscussionRepository {
 
   /** Server channel only. */
   end(postId: string, leaseId: string, unanswered: boolean): Promise<unknown> {
-    return this.server.rpc<unknown>('end_public_qandeel_work_v1', { p_post_id: postId, p_lease_id: leaseId, p_unanswered: unanswered });
+    return this.server.rpc<unknown>('end_public_andeel_work_v1', { p_post_id: postId, p_lease_id: leaseId, p_unanswered: unanswered });
   }
 }

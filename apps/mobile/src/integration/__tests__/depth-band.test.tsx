@@ -49,9 +49,9 @@ it('the band’s measured height reaches the world as its top inset; the other e
   await act(async () => {
     await settle();
   });
-  await fireEvent.press(view.getByTestId('qandeel-depth-to-analysis'));
+  await fireEvent.press(view.getByTestId('andeel-depth-to-analysis'));
   await act(async () => {
-    view.getByTestId('qandeel-analysis-return-bar').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 104 } } });
+    view.getByTestId('andeel-analysis-return-bar').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 104 } } });
     await settle();
   });
   const last = mockReceived[mockReceived.length - 1];
@@ -59,7 +59,7 @@ it('the band’s measured height reaches the world as its top inset; the other e
   // Before the band was measured, its floor (the device top inset plus the 48-point band) stood in.
   expect(mockReceived[0].insets.top).toBe(44 + 48);
   // The band carries its control at the reader's START edge: the right in Arabic.
-  const band = view.getByTestId('qandeel-analysis-return-bar');
+  const band = view.getByTestId('andeel-analysis-return-bar');
   expect(band.props.style.justifyContent).toBe('flex-end');
   view.unmount();
   h.dispose();

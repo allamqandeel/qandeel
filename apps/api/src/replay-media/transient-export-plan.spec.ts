@@ -60,7 +60,7 @@ describe('one part: every run at its presentation start, the pauses and the read
     expect(plan.sources.map((s) => [s.storageKey, s.pieces])).toEqual([
       // USER [1000, 3000) of a segment starting at 0 → file 0.
       [key(1), [{ from: 1000 * S, to: 3000 * S, at: 0 }]],
-      // QANDEEL [2500, 5000) of a segment starting at 2000 → file 1500.
+      // ANDEEL [2500, 5000) of a segment starting at 2000 → file 1500.
       [key(2), [{ from: 500 * S, to: 3000 * S, at: 1500 * S }]],
       // USER [21000, 25000): after the HELD, file 4000 + 1500 = 5500 ms.
       [key(3), [{ from: 1000 * S, to: 5000 * S, at: 5500 * S }]],
@@ -159,7 +159,7 @@ describe('the stated delay is read from the file, never assumed (editListStart)'
   const mp4 = (...traks: Buffer[]) => Buffer.concat([box('ftyp', Buffer.from('isom')), box('moov', box('mvhd', Buffer.alloc(4)), ...traks), box('mdat', Buffer.alloc(16))]);
   const trak = (e: Buffer | null) => box('trak', box('tkhd', Buffer.alloc(4)), ...(e ? [box('edts', e)] : []), box('mdia', Buffer.alloc(4)));
   const read = async (bytes: Buffer) => {
-    const dir = mkdtempSync(join(tmpdir(), 'qandeel-elst-'));
+    const dir = mkdtempSync(join(tmpdir(), 'andeel-elst-'));
     try {
       writeFileSync(join(dir, 'a.m4a'), bytes);
       return await editListStart(join(dir, 'a.m4a'));

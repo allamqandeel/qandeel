@@ -1,14 +1,14 @@
 /**
- * RECOVERY-01 Task 9 (WP-D) — the reader's prepared actions: what one of QANDEEL's replies prepared, opened or set aside.
+ * RECOVERY-01 Task 9 (WP-D) — the reader's prepared actions: what one of ANDEEL's replies prepared, opened or set aside.
  *
- *   POST /qandeel-actions/:sourceTurnId/open     — OPENED with what to open (re-checked NOW) | NOT_AVAILABLE_NOW | DISMISSED
+ *   POST /andeel-actions/:sourceTurnId/open     — OPENED with what to open (re-checked NOW) | NOT_AVAILABLE_NOW | DISMISSED
  *     v1.1: with what the server resolved when the reply was prepared — the conversation, the topic and its position, or
  *     the part's range — never a model's id, time or turn; an UNRESOLVED part opens the reader's own choice of part.
- *   POST /qandeel-actions/:sourceTurnId/dismiss  — DISMISSED (idempotent)
+ *   POST /andeel-actions/:sourceTurnId/dismiss  — DISMISSED (idempotent)
  *   v1.1 (D-T9-1) the Shared World preparation, kept on the server while the invitation waits:
- *   POST /qandeel-actions/:sourceTurnId/prepared-world         — {commandId, name, purpose}: BOUND (after SUBMITTED)
- *   GET  /qandeel-actions/prepared-worlds                      — the kept suggestions: WAITING (worldId null) or READY
- *   POST /qandeel-actions/:sourceTurnId/prepared-world/settle  — {outcome: USED | DISMISSED}: SETTLED (idempotent)
+ *   POST /andeel-actions/:sourceTurnId/prepared-world         — {commandId, name, purpose}: BOUND (after SUBMITTED)
+ *   GET  /andeel-actions/prepared-worlds                      — the kept suggestions: WAITING (worldId null) or READY
+ *   POST /andeel-actions/:sourceTurnId/prepared-world/settle  — {outcome: USED | DISMISSED}: SETTLED (idempotent)
  *
  * Opening executes nothing on the server: it answers what to open, and the app opens it through the existing surface,
  * where every invitation, draft, Replay or export keeps its own confirmation. Nothing here is a URL, a command or a query:
@@ -139,7 +139,7 @@ export class ReplyActionApiClient {
 
   async open(sourceTurnId: string): Promise<ReplyActionOpenOutcome> {
     if (!UUID.test(sourceTurnId)) return { kind: 'GONE' };
-    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/open`);
+    const answer = await this.post(`/andeel-actions/${sourceTurnId}/open`);
     if (answer.status === 404) return { kind: 'GONE' };
     if (answer.body === undefined) return { kind: 'FAILED' };
     const decoded = decodeReplyActionOpen(answer.body);
@@ -152,14 +152,14 @@ export class ReplyActionApiClient {
    */
   async bindPreparedWorld(sourceTurnId: string, input: { readonly commandId: string; readonly name: string | null; readonly purpose: string | null }): Promise<boolean> {
     if (!UUID.test(sourceTurnId) || !UUID.test(input.commandId)) return false;
-    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/prepared-world`, input);
+    const answer = await this.post(`/andeel-actions/${sourceTurnId}/prepared-world`, input);
     return isRecord(answer.body) && answer.body.outcome === 'BOUND';
   }
 
   /** The kept suggestions, or null when they cannot be read now. */
   async preparedWorlds(): Promise<readonly PreparedWorld[] | null> {
     try {
-      const response = await this.config.fetch(`${this.config.baseUrl}/qandeel-actions/prepared-worlds`, { method: 'GET', headers: { Accept: 'application/json' } });
+      const response = await this.config.fetch(`${this.config.baseUrl}/andeel-actions/prepared-worlds`, { method: 'GET', headers: { Accept: 'application/json' } });
       return response.ok ? decodePreparedWorlds(await response.json()) : null;
     } catch {
       return null;
@@ -169,7 +169,7 @@ export class ReplyActionApiClient {
   /** USED once it became the World's settings proposal; DISMISSED when the reader sets it aside. True once settled. */
   async settlePreparedWorld(sourceTurnId: string, outcome: 'USED' | 'DISMISSED'): Promise<boolean> {
     if (!UUID.test(sourceTurnId)) return false;
-    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/prepared-world/settle`, { outcome });
+    const answer = await this.post(`/andeel-actions/${sourceTurnId}/prepared-world/settle`, { outcome });
     return isRecord(answer.body) && answer.body.outcome === 'SETTLED';
   }
 
@@ -179,7 +179,7 @@ export class ReplyActionApiClient {
    */
   async settlePreferences(sourceTurnId: string, decision: 'confirm' | 'dismiss'): Promise<ReplyPreferencesSettlement> {
     if (!UUID.test(sourceTurnId)) return { kind: 'GONE' };
-    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/preferences/${decision}`);
+    const answer = await this.post(`/andeel-actions/${sourceTurnId}/preferences/${decision}`);
     if (answer.status === 404) return { kind: 'GONE' };
     if (!isRecord(answer.body)) return { kind: 'FAILED' };
     const expected = decision === 'confirm' ? 'CONFIRMED' : 'DISMISSED';
@@ -191,7 +191,7 @@ export class ReplyActionApiClient {
   /** True once the server holds the action set aside. */
   async dismiss(sourceTurnId: string): Promise<boolean> {
     if (!UUID.test(sourceTurnId)) return false;
-    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/dismiss`);
+    const answer = await this.post(`/andeel-actions/${sourceTurnId}/dismiss`);
     return isRecord(answer.body) && answer.body.outcome === 'DISMISSED';
   }
 

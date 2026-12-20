@@ -1,7 +1,7 @@
 // INTEL-LIVE-01 CP1 — the call's provisional attention tracker: evidence coverage and order, never meaning (A1 §1, §2).
 //
 // One tracker per call connection (the call turn session's). It receives evidence — each FINAL segment of the person's
-// speech, each whole piece of QANDEEL's speech once heard — and keeps it in a per-track ledger in memory. The admission
+// speech, each whole piece of ANDEEL's speech once heard — and keeps it in a per-track ledger in memory. The admission
 // loop has no threshold:
 //
 //   on evidence            → append; if no evaluation is in flight → admit now
@@ -15,7 +15,7 @@
 // (DEVELOPMENTS / NONE) covers its span; TIMEOUT / REFUSED / PROVIDER_FAILED / DEFERRED_PERMIT leave it pending (after two
 // consecutive failures the next admission waits the backoff); MISSED_HANDOVER / DEGRADED_SUSPENDED account for it as an
 // explicit miss. Nothing here is on the voice path: `evidence()` is synchronous and in memory; every provider and database
-// call is background work, and nothing awaits it on the way to QANDEEL's voice.
+// call is background work, and nothing awaits it on the way to ANDEEL's voice.
 //
 // Nothing is logged: no text, no label, no identifier. Observations carry instants and counts only.
 //
@@ -181,7 +181,7 @@ export class CallAttentionTracker {
   }
 
   /**
-   * Evidence: one FINAL segment (USER) or one whole heard reply piece (QANDEEL), on the call clock. Synchronous and in
+   * Evidence: one FINAL segment (USER) or one whole heard reply piece (ANDEEL), on the call clock. Synchronous and in
    * memory; never awaited by the voice path.
    */
   evidence(track: AttentionTrack, text: string, clockStartMs: number, clockEndMs: number): void {

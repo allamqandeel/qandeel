@@ -103,13 +103,13 @@ const go = async (player: ReplayPlayerController, ordinal: number) => {
   await act(async () => { player.seek(ordinal); });
   await flush();
 };
-const TIMELINE = 'qandeel-replay-timeline-line';
-const RETIRED_ACTS = ['qandeel-replay-player-preview', 'qandeel-replay-player-finalize', 'qandeel-replay-player-reopen', 'qandeel-replay-player-draft'];
+const TIMELINE = 'andeel-replay-timeline-line';
+const RETIRED_ACTS = ['andeel-replay-player-preview', 'andeel-replay-player-finalize', 'andeel-replay-player-reopen', 'andeel-replay-player-draft'];
 const flat = (style: unknown) => [style].flat(Infinity).reduce((all: Record<string, unknown>, s: unknown) => ({ ...all, ...(s as object) }), {});
 
 afterEach(async () => {
   await cleanup();
-  delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+  delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
 });
 
 describe('REPLAY-RECOVERY-01 — opened, then watched', () => {
@@ -119,12 +119,12 @@ describe('REPLAY-RECOVERY-01 — opened, then watched', () => {
     try {
       const { view, server } = await mount('ar', { replay: 'OPENED' });
       expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
-      expect(text(view, 'qandeel-replay-text')).toBe(OPENED_MOMENTS[0].text);
-      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
+      expect(text(view, 'andeel-replay-text')).toBe(OPENED_MOMENTS[0].text);
+      expect(view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
       for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired)).toBeNull();
       // The band says nothing of a lifecycle: it names the Replay.
-      expect(view.queryByTestId('qandeel-replay-player-sentence')).toBeNull();
-      expect(text(view, 'qandeel-replay-player-title')).toBe('إعادة عرض المحادثة');
+      expect(view.queryByTestId('andeel-replay-player-sentence')).toBeNull();
+      expect(text(view, 'andeel-replay-player-title')).toBe('إعادة عرض المحادثة');
       expect(server.requests.filter((request) => request.method !== 'GET')).toEqual([]);
       expect(server.uncaptured).toEqual([]);
     } finally {
@@ -139,31 +139,31 @@ describe('S7-04 — the passage', () => {
     const passage = view.getByTestId(REPLAY_PLAYER_TEST_ID);
     expect(passage.props.accessibilityViewIsModal).toBe(true);
     expect(view.getByTestId(REPLAY_COMPOSITE_TEST_ID)).toBeTruthy();
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[0].text);
     // REPLAY-COSMOS-01 RE-ANCHOR: the moment's world is the Replay's COSMOS stage (it was T-04's MapSurface).
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).not.toBeNull();
     expect(view.queryByTestId(MAP_SURFACE_TEST_ID)).toBeNull();
     // The top band, one row: the way back (frozen W1A-01 label) and the approved title (said as the header). No lifecycle
     // act (REPLAY-RECOVERY-01).
-    expect(view.getByTestId('qandeel-replay-player-back').props.accessibilityLabel).toBe('المحادثة');
-    expect(text(view, 'qandeel-replay-player-title')).toBe('إعادة عرض المحادثة');
-    expect(view.getByTestId('qandeel-replay-player-title').props.accessibilityRole).toBe('header');
+    expect(view.getByTestId('andeel-replay-player-back').props.accessibilityLabel).toBe('المحادثة');
+    expect(text(view, 'andeel-replay-player-title')).toBe('إعادة عرض المحادثة');
+    expect(view.getByTestId('andeel-replay-player-title').props.accessibilityRole).toBe('header');
     for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired)).toBeNull();
     // P2's play and the ONE timeline: named by the approved Replay name, its value the time and the approved position,
     // its hint the declared pace. No Spine, no pace paragraph, no position line (CP2-A.1 correction round).
-    expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('تشغيل');
+    expect(view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('تشغيل');
     const line = view.getByTestId(TIMELINE);
     expect(line.props.accessibilityRole).toBe('adjustable');
     expect(line.props.accessibilityLabel).toBe('إعادة عرض المحادثة');
     expect(line.props.accessibilityHint).toBe('تُعرض الرسائل نصًّا بإيقاع مناسب للقراءة، لا بتوقيتها الأصلي.');
     expect(line.props.accessibilityValue).toMatchObject({ min: 0, now: 0 });
     expect(line.props.accessibilityValue.text).toMatch(/^0:00 \/ \d+:\d\d، في إعادة العرض: 1 من 6\.$/u);
-    expect(view.queryByTestId('qandeel-replay-spine')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-pacing')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-position')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-spine')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-pacing')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-position')).toBeNull();
     expect(view.queryAllByTestId(TIMELINE)).toHaveLength(1);
     // The moment starts are the line's notches: one for each later moment.
-    expect(view.queryAllByTestId(/^qandeel-replay-timeline-mark-/u, { includeHiddenElements: true })).toHaveLength(5);
+    expect(view.queryAllByTestId(/^andeel-replay-timeline-mark-/u, { includeHiddenElements: true })).toHaveLength(5);
   });
 
   it('the timeline moves the composite to the moment at that time, forward and back, and stops at both ends; its place is said', async () => {
@@ -172,26 +172,26 @@ describe('S7-04 — the passage', () => {
     const max = line().props.accessibilityValue.max as number;
     await act(async () => { fireEvent(line(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } }); });
     await flush();
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[0].text);
     expect(line().props.accessibilityValue.now).toBe(0);
     // Step forward until the second moment is reached: the reading follows the line's time, and the value says where.
     for (let i = 0; i < 60 && player.getState().open?.ordinal === 1; i += 1) {
       await act(async () => { fireEvent(line(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } }); });
       await flush();
     }
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[1].text);
     expect(line().props.accessibilityValue.text).toContain('في إعادة العرض: 2 من 6.');
     // And back.
     await act(async () => { fireEvent(line(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } }); });
     await flush();
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[0].text);
     for (let i = 0; i < 80 && line().props.accessibilityValue.now < max; i += 1) {
       await act(async () => { fireEvent(line(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } }); });
       await flush();
     }
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[5].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[5].text);
     expect(line().props.accessibilityValue.now).toBe(max);
-    expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('التشغيل من البداية');
+    expect(view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('التشغيل من البداية');
   });
 
   it('play steps at the declared pace and says Pause while it plays; no sound or video exists anywhere', async () => {
@@ -201,15 +201,15 @@ describe('S7-04 — the passage', () => {
     const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(() => 0);
     try {
       const { view, clock } = await mount('ar');
-      await press(view, 'qandeel-replay-play');
-      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
+      await press(view, 'andeel-replay-play');
+      expect(view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
       expect(clock.pending.size).toBe(1);
       await act(async () => clock.fire());
       await flush();
-      expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
-      await press(view, 'qandeel-replay-play');
+      expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[1].text);
+      await press(view, 'andeel-replay-play');
       expect(clock.pending.size).toBe(0);
-      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('تشغيل');
+      expect(view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('تشغيل');
       const said = readerFacing(view.toJSON()).join(' ');
       for (const word of ['صوت', 'فيديو', 'استماع', 'audio', 'Audio', 'video', 'Video']) expect(said).not.toContain(word);
     } finally {
@@ -220,7 +220,7 @@ describe('S7-04 — the passage', () => {
   it('a Replay made before is shown as the server keeps it, with no act to make, change or share it', async () => {
     for (const replay of ['readFinalized', 'readPreview', 'readAfterReopen'] as const) {
       const { view, server } = await mount('ar', { replay });
-      expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+      expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[0].text);
       for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired)).toBeNull();
       const said = readerFacing(view.toJSON());
       for (const words of said) expect(words).not.toMatch(/مشاركة|نشر|تصدير|إرسال|Share|Publish|Export|Send/u);
@@ -231,19 +231,19 @@ describe('S7-04 — the passage', () => {
 
   it('a draft that never had a version says it is not available - never a saved draft waiting for a decision', async () => {
     const { view } = await mount('ar', { replay: 'readDraft' });
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(replayEntryCopy('ar').notAvailable);
+    expect(text(view, 'andeel-replay-player-sentence')).toBe(replayEntryCopy('ar').notAvailable);
     for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired)).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-play')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-play')).toBeNull();
   });
 
   it('a Replay that could not be read says so and offers Try again, which reads exactly it again', async () => {
     let drops = 1;
     const { view, server } = await mount('ar', { options: { intercept: (request) => (request.path === `/replay/${PLAYER_IDS.replay}` && drops-- > 0 ? 'NETWORK' : undefined) } });
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(replayEntryCopy('ar').failed);
-    await press(view, 'qandeel-replay-player-retry');
+    expect(text(view, 'andeel-replay-player-sentence')).toBe(replayEntryCopy('ar').failed);
+    await press(view, 'andeel-replay-player-retry');
     expect(server.requests.filter((request) => request.path === `/replay/${PLAYER_IDS.replay}`)).toHaveLength(2);
-    expect(view.queryByTestId('qandeel-replay-player-sentence')).toBeNull();
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    expect(view.queryByTestId('andeel-replay-player-sentence')).toBeNull();
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[0].text);
   });
 
   it('Back (the control or Android Back) closes the passage, and nothing of it stays', async () => {
@@ -261,7 +261,7 @@ describe('S7-04 — the passage', () => {
     expect(handlers).toHaveLength(0);
     await act(async () => player.openSaved(savedReplay('replay')));
     await flush();
-    await press(view, 'qandeel-replay-player-back');
+    await press(view, 'andeel-replay-player-back');
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID)).toBeNull();
     spy.mockRestore();
   });
@@ -272,25 +272,25 @@ describe('S7-04 — Arabic RTL, English, accessibility and Reduced Motion', () =
     // The transport's row and the band's status are physical rows (Android does not mirror inside an LTR root): play at
     // the reader's start, the time at the far end; the elapsed part grows from the reader's start. The band's status row
     // is drawn when the band has something to say (here: a read that failed, and Try again).
-    const row = (view: RenderResult) => flat((view.getByTestId('qandeel-replay-transport').children[0] as unknown as { props: { style: unknown } }).props.style);
+    const row = (view: RenderResult) => flat((view.getByTestId('andeel-replay-transport').children[0] as unknown as { props: { style: unknown } }).props.style);
     const ar = await mount('ar');
     expect(row(ar.view).flexDirection).toBe('row-reverse');
-    expect(flat(ar.view.getByTestId('qandeel-replay-timeline-elapsed', { includeHiddenElements: true }).props.style).right).toBe(8);
+    expect(flat(ar.view.getByTestId('andeel-replay-timeline-elapsed', { includeHiddenElements: true }).props.style).right).toBe(8);
     await cleanup();
     const en = await mount('en');
     expect(row(en.view).flexDirection).toBe('row');
-    expect(flat(en.view.getByTestId('qandeel-replay-timeline-elapsed', { includeHiddenElements: true }).props.style).left).toBe(8);
-    expect(en.view.getByTestId('qandeel-replay-player-back').props.accessibilityLabel).toBe('Conversation');
-    expect(en.view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('Play');
+    expect(flat(en.view.getByTestId('andeel-replay-timeline-elapsed', { includeHiddenElements: true }).props.style).left).toBe(8);
+    expect(en.view.getByTestId('andeel-replay-player-back').props.accessibilityLabel).toBe('Conversation');
+    expect(en.view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('Play');
     expect(en.view.getByTestId(TIMELINE).props.accessibilityLabel).toBe('Conversation replay');
     expect(en.view.getByTestId(TIMELINE).props.accessibilityHint).toBe('Messages are shown as text at a reading pace, not at their original timing.');
     // The historical Arabic message keeps its own start in an English reader.
-    expect(en.view.getByTestId('qandeel-replay-text').props.style.textAlign).toBe('right');
+    expect(en.view.getByTestId('andeel-replay-text').props.style.textAlign).toBe('right');
     await cleanup();
     for (const [language, direction] of [['ar', 'row-reverse'], ['en', 'row']] as const) {
       let drops = 1;
       const failed = await mount(language, { options: { intercept: (request) => (request.path === `/replay/${PLAYER_IDS.replay}` && drops-- > 0 ? 'NETWORK' : undefined) } });
-      expect(flat(failed.view.getByTestId('qandeel-replay-player-status').props.style)).toMatchObject({ direction: 'ltr', flexDirection: direction, justifyContent: 'flex-end' });
+      expect(flat(failed.view.getByTestId('andeel-replay-player-status').props.style)).toMatchObject({ direction: 'ltr', flexDirection: direction, justifyContent: 'flex-end' });
       await cleanup();
     }
   });
@@ -299,14 +299,14 @@ describe('S7-04 — Arabic RTL, English, accessibility and Reduced Motion', () =
     const normal = await mount('ar');
     const before = readerFacing(normal.view.toJSON());
     await cleanup();
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     const reduced = await mount('ar');
     expect(readerFacing(reduced.view.toJSON())).toEqual(before);
   });
 
   it('every control is at least the 44 pt target, and has its own accessible name', async () => {
     const { view } = await mount('ar');
-    for (const id of ['qandeel-replay-player-back', 'qandeel-replay-play']) {
+    for (const id of ['andeel-replay-player-back', 'andeel-replay-play']) {
       const node = view.getByTestId(id);
       expect(node.props.accessibilityRole).toBe('button');
       expect(typeof node.props.accessibilityLabel).toBe('string');
@@ -321,7 +321,7 @@ describe('S7-05 — one name for the Replay (D2)', () => {
   it.each([['ar', 'إعادة عرض المحادثة'], ['en', 'Conversation replay']] as const)('%s: the player is titled with the same approved name the entry controls are labelled with', async (language, name) => {
     const { view } = await mount(language);
     expect(replayEntryCopy(language).replayName).toBe(name);
-    const title = view.getByTestId('qandeel-replay-player-title');
+    const title = view.getByTestId('andeel-replay-player-title');
     expect(title.props.children).toBe(name);
     expect(title.props.accessibilityRole).toBe('header');
   });
@@ -419,7 +419,7 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
     // The press asks for the DOWNLOAD package alone; a refusal says the closed gate's own word, and nothing is exported.
     await press(view, REPLAY_VIDEO_CREATE_TEST_ID);
     expect(offered.asked.slice(1)).toEqual(['prepare DOWNLOAD']);
-    expect(text(view, 'qandeel-replay-video-notice')).toBe(replayDistributionCopy('ar').unavailable);
+    expect(text(view, 'andeel-replay-video-notice')).toBe(replayDistributionCopy('ar').unavailable);
   });
 
   it('the Replay the reader just opened offers «إنشاء فيديو» at once - no save before it (D-05)', async () => {
@@ -445,13 +445,13 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
       if (Array.isArray(node)) { node.forEach(walk); return; }
       const { props, children } = node as { props?: { testID?: string }; children?: unknown };
       const id = props?.testID;
-      if (id !== undefined && ['qandeel-replay-player-retry', 'qandeel-replay-player-sentence'].includes(id) && !seen.includes(id)) seen.push(id);
+      if (id !== undefined && ['andeel-replay-player-retry', 'andeel-replay-player-sentence'].includes(id) && !seen.includes(id)) seen.push(id);
       walk(children);
     };
     walk(view.toJSON());
-    expect(seen).toEqual(['qandeel-replay-player-retry', 'qandeel-replay-player-sentence']);
-    expect(flat(view.getByTestId('qandeel-replay-player-sentence').props.style).textAlign).toBe(language === 'ar' ? 'left' : 'right');
-    const row = view.getByTestId('qandeel-replay-player-bar').children[0] as unknown as { props: { style: unknown } };
+    expect(seen).toEqual(['andeel-replay-player-retry', 'andeel-replay-player-sentence']);
+    expect(flat(view.getByTestId('andeel-replay-player-sentence').props.style).textAlign).toBe(language === 'ar' ? 'left' : 'right');
+    const row = view.getByTestId('andeel-replay-player-bar').children[0] as unknown as { props: { style: unknown } };
     expect(flat(row.props.style).alignItems).toBe('flex-start');
   });
 

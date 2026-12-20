@@ -42,7 +42,7 @@ const MIRRORED = ['.github', 'apps', 'database', 'docs', 'infra', 'packages', 's
   'package.json', 'package-lock.json', 'tsconfig.base.json', 'README.md', 'AGENTS.md', '.env.example', '.gitignore'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
-const mirrorPath = createHarnessMirror('qandeel-forward-safety-');
+const mirrorPath = createHarnessMirror('andeel-forward-safety-');
 for (const entry of MIRRORED) {
   const from = join(rootPath, entry);
   if (!existsSync(from)) continue;

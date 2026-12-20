@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { rebrandApproved } from './brand-identity-migration.mjs';
 import { lang01 } from './lang-01-amended-copy.mjs';
 
 // W2-01 — Final Account Access Lifecycle (E2E-A-06, A-07, A-08, A-11, A-12). Static contract.
@@ -81,8 +82,10 @@ const APPROVED_SIGN_IN = {
 };
 
 /** The production form: the Arabic as amended by LANG-01 (CA-06, CA-07, CA-08); the record keeps the lists above. */
-const CODE_ACCESS = { ar: APPROVED_ACCESS.ar.map(lang01), en: APPROVED_ACCESS.en };
-const CODE_SIGN_IN = { ar: APPROVED_SIGN_IN.ar.map(lang01), en: APPROVED_SIGN_IN.en };
+// ANDEEL brand migration (the Product Owner, 2026-12-19): the shipped words are the approved (LANG-01-amended) words under
+// the one brand rule (tests/brand-identity-migration.mjs); the record checks keep the historical text.
+const CODE_ACCESS = rebrandApproved({ ar: APPROVED_ACCESS.ar.map(lang01), en: APPROVED_ACCESS.en });
+const CODE_SIGN_IN = rebrandApproved({ ar: APPROVED_SIGN_IN.ar.map(lang01), en: APPROVED_SIGN_IN.en });
 
 /** The literals of a copy module. */
 const literals = (path) => [...code(read(path)).matchAll(/(['"`])((?:(?!\1)[^\\]|\\.)*)\1/gu)].map((match) => match[2]);

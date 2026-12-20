@@ -12,7 +12,7 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const ENV = { NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'test-only' } as NodeJS.ProcessEnv;
 
 const request = (): ModelRouterRequest => ({
-  task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Qandeel.',
+  task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Andeel.',
   context: [{ role: 'USER', content: 'مرحبا' }], locale: 'ar', modality: 'TEXT', latencyBudgetMs: 5_000, costBudget: 'LOW', safetyLevel: 'STANDARD',
 });
 

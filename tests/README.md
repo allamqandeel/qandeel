@@ -1,6 +1,6 @@
 # Tests
 
-Qandeel test suites belong here.
+Andeel test suites belong here.
 
 Priority test classes:
 - unit tests

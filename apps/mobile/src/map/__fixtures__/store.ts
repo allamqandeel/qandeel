@@ -4,7 +4,7 @@
  * is the production one, so a test that dispatches a Map act exercises the real authority guard,
  * the real `Φ_eff` no-op rule and the real RH boundary.
  */
-import type { HistoricalDisclosure } from '@qandeel/runtime';
+import type { HistoricalDisclosure } from '@andeel/runtime';
 
 import { createCanonicalStore, sessionPosition, type CanonicalStore, type SemanticDepth } from '../../state';
 import type { HistoricalDisclosureEntry } from '../../projection';

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { rebrandApproved } from './brand-identity-migration.mjs';
 import { lang01 } from './lang-01-amended-copy.mjs';
 
 // W1B-01 — Account Identity + Verified Sign-up + First Use (E2E-A-09, A-13, A-14, B-02, K-02; the
@@ -75,7 +76,9 @@ const APPROVED = {
 };
 
 /** The production form: the Arabic as amended by LANG-01 (CA-01, CA-02, CA-06, CA-07); the record keeps APPROVED. */
-const CODE = { ar: APPROVED.ar.map(lang01), en: APPROVED.en };
+// ANDEEL brand migration (the Product Owner, 2026-12-19): the shipped words are the approved (LANG-01-amended) words under
+// the one brand rule (tests/brand-identity-migration.mjs); the record checks keep the historical text.
+const CODE = rebrandApproved({ ar: APPROVED.ar.map(lang01), en: APPROVED.en });
 
 /** The copy module's literals, with the isolated substitutions written as their placeholders. */
 function copyLiterals() {
@@ -307,7 +310,7 @@ test('the gate is registered once, the record carries the approval verbatim, and
   const amendment = read(AMENDMENT);
   assert.match(amendment, /\*\*Status:\*\* `CANONICAL PRODUCT DECISION RECORD \/ CONTROLLED AMENDMENT — EFFECTIVE \/ FROZEN ON MERGE`/u);
   const provenance = read('docs/canonical-authority/final-product-experience/FINAL_PRODUCT_EXPERIENCE_SOURCE_PROVENANCE.sha256');
-  const [pinned] = provenance.split('\n').filter((line) => line.includes('QANDEEL_I-08A4_')).map((line) => line.split(/\s+/u)[0]);
+  const [pinned] = provenance.split('\n').filter((line) => line.includes('ANDEEL_I-08A4_')).map((line) => line.split(/\s+/u)[0]);
   const actual = createHash('sha256').update(readFileSync(new URL(I08A4, root))).digest('hex');
   assert.equal(actual, pinned, 'I-08A4 is byte-identical to its provenance pin: the amendment is additive');
 });

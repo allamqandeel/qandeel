@@ -157,7 +157,7 @@ export const I07D_LIFECYCLE_RELATIONS = [
  * The two relations `QAN-CW-REM-02` adds in migration 0120: the durable
  * exact-view binding of a proposal DELIVERY, and the durable exact-view binding
  * of a TERMINAL human proposal DECISION. They are different authority facts -
- * what QANDEEL delivered, and what a human then decided - and neither absorbs
+ * what ANDEEL delivered, and what a human then decided - and neither absorbs
  * the other or the 0114 first-acceptance binding.
  *
  * Both carry the census word `proposal` because they genuinely are proposal

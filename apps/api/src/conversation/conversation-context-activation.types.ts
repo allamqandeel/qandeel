@@ -15,7 +15,7 @@
 // Core rule this file exists to keep checkable:
 //
 //   The Product may explicitly bind an exact existing owned context.
-//   QANDEEL may never silently infer or auto-bind one from conversation
+//   ANDEEL may never silently infer or auto-bind one from conversation
 //   content.
 //
 // Therefore: the activation input is an EXACT target ID and nothing else.

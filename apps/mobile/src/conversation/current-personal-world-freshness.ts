@@ -1,6 +1,6 @@
 /**
  * LIVE-KNOWLEDGE-MOTION-01, D-MOTION-02 (the Product Owner, 2026-12-03) — «all my topics now» stays current while it is
- * shown. Read on entry alone, the CURRENT world stayed stale through a live conversation: a relation QANDEEL established
+ * shown. Read on entry alone, the CURRENT world stayed stale through a live conversation: a relation ANDEEL established
  * or withdrew, a topic it formed or named, was not there until the person left the mode and came back.
  *
  * THE SIGNAL is the authoritative knowledge the ONE projection cache already holds for the conversation's open head: the
@@ -16,7 +16,7 @@
  * touches no focus or inspection: the CURRENT owner keeps its own, and keeps the last world it was served until the next
  * one lands.
  */
-import type { HistoricalDisclosure } from '@qandeel/runtime';
+import type { HistoricalDisclosure } from '@andeel/runtime';
 
 import type { CurrentPersonalWorldController } from './current-personal-world-controller';
 

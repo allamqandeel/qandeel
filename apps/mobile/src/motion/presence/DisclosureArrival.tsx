@@ -17,11 +17,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Group, vec } from '@shopify/react-native-skia';
 import { Easing, ReduceMotion, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { QANDEEL_EASE_OUT } from '../tokens';
+import { ANDEEL_EASE_OUT } from '../tokens';
 import { arrivalPresentation, type DisclosureArrivalPlan } from './arrival';
 import type { ArrivalRegistry } from './arrival-registry';
 
-const EASE_OUT = Easing.bezier(QANDEEL_EASE_OUT[0], QANDEEL_EASE_OUT[1], QANDEEL_EASE_OUT[2], QANDEEL_EASE_OUT[3]);
+const EASE_OUT = Easing.bezier(ANDEEL_EASE_OUT[0], ANDEEL_EASE_OUT[1], ANDEEL_EASE_OUT[2], ANDEEL_EASE_OUT[3]);
 
 export interface DisclosureArrivalProps {
   /** The locus this arrival belongs to: the key the pointer route asks the registry about. */

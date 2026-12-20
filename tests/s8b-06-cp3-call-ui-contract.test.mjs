@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { rebrandApproved, rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -45,7 +46,9 @@ const copyRows = () => [...read(COPY_FILE).matchAll(/\{ id: '(LCE?-\d{2})', stat
   .map(([, id, status, ar, single, double]) => ({ id, status, ar, en: single ?? double }));
 
 // The Product Owner's Copy Gate approval (2026-11-04): the rows whose wording the decision fixed, exactly as given.
-const DECIDED = {
+// ANDEEL brand migration (the Product Owner, 2026-12-19): the approved strings below are historical; the shipped words
+// are them under the one brand rule (tests/brand-identity-migration.mjs), nothing else changed.
+const DECIDED_HISTORICAL = {
   'LCE-20': ['توقفت المكالمة. يمكنك المتابعة كتابةً.', 'The call stopped. You can keep going in writing.'],
   'LC-01': ['يُحتفظ بتسجيل المكالمة لمدة ٣٠ يومًا من بدايتها.', 'The call recording is kept for 30 days from its start.'],
   'LC-02': ['خدمة المكالمات مشغولة حاليًا. حاول بعد قليل، ويمكنك المتابعة كتابةً.', 'Calls are busy right now. Try again shortly; writing is available.'],
@@ -54,6 +57,7 @@ const DECIDED = {
   'LC-13': ['تنتهي المكالمة خلال ٥ دقائق', 'The call ends in 5 minutes'],
   'LC-15': ['تمت مقاطعة الرد', 'Reply interrupted'],
 };
+const DECIDED = rebrandApproved(DECIDED_HISTORICAL);
 
 // RE-ANCHORED by the Product Owner's Copy Gate approval (2026-11-04; was: every row PROPOSED, the gate OPEN): the 36 rows are
 // APPROVED and the gate CLOSED. Still both ways and character for character; the decided wording is pinned (DECIDED), and
@@ -70,8 +74,9 @@ test('the Copy Gate: the phone carries exactly the CP3 record\'s §4 rows, both 
     assert.equal(row.status, 'APPROVED', `${cells[1]} is APPROVED on the phone`);
     // D1: Arabic-Indic digits inside an Arabic sentence; a {d} placeholder takes the Western call time.
     assert.doesNotMatch(row.ar, /[0-9]/u, `${cells[1]}: no Western digit in the Arabic sentence (D1)`);
-    assert.equal(row.ar, cells[3], `${cells[1]} Arabic, character for character`);
-    assert.equal(row.en, cells[4], `${cells[1]} English, character for character`);
+    // ANDEEL brand migration (2026-12-19): the CP3 record's rows are historical; the phone carries them under the brand rule.
+    assert.equal(row.ar, rebrandHistoricalCopy(cells[3]), `${cells[1]} Arabic, character for character`);
+    assert.equal(row.en, rebrandHistoricalCopy(cells[4]), `${cells[1]} English, character for character`);
   }
   for (const [id, [ar, en]] of Object.entries(DECIDED)) {
     const row = phone.find((r) => r.id === id);
@@ -137,7 +142,7 @@ test('T1 (D-05-07): typed during a call rides the call, through the Conversation
   const session = strip(read(`${MOBILE}/voice-call/live-call-session.ts`));
   // RE-ANCHORED by RECOVERY-01 Task 9.1 (2026-12-07; a declared re-anchor, QAN-BL-VOICE-12): the text cut and the cut of a
   // reply the server closed share one quiet local cut (no BARGE_IN); the text cut also strikes any queued reply.
-  assert.match(session, /if \(this\.audibleTurn !== null && this\.quietCut\(\)\) \{/u, 'sending cuts QANDEEL; typing does not');
+  assert.match(session, /if \(this\.audibleTurn !== null && this\.quietCut\(\)\) \{/u, 'sending cuts ANDEEL; typing does not');
   assert.match(session, /private quietCut\(\): boolean \{\n\s*this\.quietCuts \+= 1;\n\s*if \(this\.engine\.cutReply\?\.\(\) === true\) return true;\n\s*this\.quietCuts -= 1;\n\s*return false;\n\s*\}/u,
     'the cut is quiet: its forced barge-in is announced before the engine is asked');
   assert.match(session, /this\.flushPlayout\('CUT'\);\n\s*return this\.client\.sendText\(clientTurnId, text\);/u, 'PLAYOUT before TEXT_TURN');

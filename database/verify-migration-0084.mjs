@@ -951,7 +951,7 @@ async function verifyIdempotency(f, exact, staleness, other) {
     INVALID_PARAMETER, /SHARED_WORLD_GOVERNANCE_COMMAND_INVALID/u);
   await rejected(() => capture({ proposal: randomUUID(), snapshot: randomUUID() }, world.worldId, 'REMOVE_MEMBER', randomUUID(), EXCEPT_TARGET),
     INVALID_PARAMETER, /SHARED_WORLD_GOVERNANCE_COMMAND_INVALID/u);
-  // QANDEEL and every service execution path fail closed: an approval with no human
+  // ANDEEL and every service execution path fail closed: an approval with no human
   // session identity can never be manufactured.
   const unauthenticated = await rejected(() => approve(randomUUID(), staleness.survivor.proposal), INSUFFICIENT_PRIVILEGE);
   assert.match(unauthenticated.message, /SHARED_WORLD_GOVERNANCE_AUTHENTICATION_REQUIRED/u,

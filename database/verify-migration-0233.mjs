@@ -9,11 +9,11 @@
 //       account erasure coverage; every function postgres-owned and pinned; the private ones no role's, the owner doors
 //       authenticated's only, the writer service_role's only
 //   C1  the vocabulary: the kinds and bounds the migration accepts are exactly the API catalogue's
-//       (apps/api/src/capabilities/qandeel-capability-catalogue.ts)
+//       (apps/api/src/capabilities/andeel-capability-catalogue.ts)
 //   A1  availability: each existing gate, opened and closed through its own operator function, moves exactly its own
 //       column; nothing is available while every gate is closed; anon cannot read it and a caller without a subject is
 //       refused
-//   T1  this conversation's topics: the person's rename first, else QANDEEL's name, latest first, at most 8; another
+//   T1  this conversation's topics: the person's rename first, else ANDEEL's name, latest first, at most 8; another
 //       person's conversation names nothing
 //   P1  the action shape: what the API writes is accepted; an unknown kind, an extra or missing field, an out-of-bounds,
 //       padded, bracketed or control-character text, a bad part or count, an id instead of a name is refused
@@ -59,27 +59,30 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
 const owner = () => asRole('postgres');
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+const read = (path) => { const text = readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'); return path.includes('migrations/') ? asLive(text) : text; };
 const M0233 = read('./migrations/0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql');
-const CATALOGUE = read('../apps/api/src/capabilities/qandeel-capability-catalogue.ts');
+const CATALOGUE = read('../apps/api/src/capabilities/andeel-capability-catalogue.ts');
 
-const TABLE = 'public.qandeel_reply_intents';
+const TABLE = 'public.andeel_reply_intents';
 const WRITER = 'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer,boolean)';
-const DOORS = ['public.read_my_qandeel_capability_availability_v1(uuid)', 'public.list_my_reply_intents_v1(uuid[])',
+const DOORS = ['public.read_my_andeel_capability_availability_v1(uuid)', 'public.list_my_reply_intents_v1(uuid[])',
   'public.open_my_reply_action_v1(uuid)', 'public.dismiss_my_reply_action_v1(uuid)',
   'public.bind_my_prepared_world_suggestion_v1(uuid,uuid,text,text)', 'public.list_my_prepared_world_suggestions_v1()',
   'public.settle_my_prepared_world_suggestion_v1(uuid,text)', 'public.confirm_my_reply_preferences_v1(uuid)',
   'public.dismiss_my_reply_preferences_v1(uuid)'];
-const PRIVATE = ['qandeel_reply_intent_private.norm_v1(text)', 'qandeel_reply_intent_private.topic_names_v1(uuid)',
-  'qandeel_reply_intent_private.topic_positions_v1(uuid,uuid)', 'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
-  'qandeel_reply_intent_private.availability_v1()', 'qandeel_reply_intent_private.text_ok_v1(jsonb,integer)',
-  'qandeel_reply_intent_private.multiline_text_ok_v1(jsonb,integer)', 'qandeel_reply_intent_private.preference_value_ok_v1(text,text)',
-  'qandeel_reply_intent_private.keys_v1(jsonb)', 'qandeel_reply_intent_private.action_valid_v1(text,jsonb)',
-  'qandeel_reply_intent_private.action_available_v1(text)', 'qandeel_reply_intent_private.reply_delivered_v1(uuid,uuid)'];
+const PRIVATE = ['andeel_reply_intent_private.norm_v1(text)', 'andeel_reply_intent_private.topic_names_v1(uuid)',
+  'andeel_reply_intent_private.topic_positions_v1(uuid,uuid)', 'andeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
+  'andeel_reply_intent_private.availability_v1()', 'andeel_reply_intent_private.text_ok_v1(jsonb,integer)',
+  'andeel_reply_intent_private.multiline_text_ok_v1(jsonb,integer)', 'andeel_reply_intent_private.preference_value_ok_v1(text,text)',
+  'andeel_reply_intent_private.keys_v1(jsonb)', 'andeel_reply_intent_private.action_valid_v1(text,jsonb)',
+  'andeel_reply_intent_private.action_available_v1(text)', 'andeel_reply_intent_private.reply_delivered_v1(uuid,uuid)'];
 const NAVIGATION = ['OPEN_CONVERSATIONS', 'OPEN_MY_WORLD', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES', 'OPEN_INTRODUCTIONS'];
 const NOTHING = { outcome: 'NOTHING_RECORDED', action_kind: null, action_params: null, action_state: null, resolution: null, preference_outcomes: [], action_not_prepared: false };
 /** v1.2 (FIX-5): what an attempted action that could not be prepared records. */
@@ -93,7 +96,7 @@ function statement(text, head, end) {
   assert.ok(stop > start, `the end of ${head.slice(0, 80)}`);
   return text.slice(start, stop + end.length);
 }
-const STMT_SHAPE = statement(M0233, 'CREATE FUNCTION qandeel_reply_intent_private.action_valid_v1(', '$$;\n');
+const STMT_SHAPE = statement(M0233, 'CREATE FUNCTION andeel_reply_intent_private.action_valid_v1(', '$$;\n');
 const STMT_WRITER = statement(M0233, 'CREATE FUNCTION public.server_record_reply_intents_v1(', 'END$$;\n');
 
 // ------------------------------------------------------------------ helpers
@@ -146,8 +149,8 @@ const write = async (user, source, action, preferences = [], version = 0, attemp
 const confirmPrefs = async (uid, source) => (await as(uid, 'SELECT * FROM public.confirm_my_reply_preferences_v1($1)', [source]))[0];
 const dismissPrefs = async (uid, source) => (await as(uid, 'SELECT * FROM public.dismiss_my_reply_preferences_v1($1)', [source]))[0];
 const valid = async (kind, params) =>
-  (await rows('SELECT qandeel_reply_intent_private.action_valid_v1($1, $2::jsonb) AS ok', [kind, JSON.stringify(params)]))[0].ok;
-const availability = async (uid, session = null) => (await as(uid, 'SELECT * FROM public.read_my_qandeel_capability_availability_v1($1)', [session]))[0];
+  (await rows('SELECT andeel_reply_intent_private.action_valid_v1($1, $2::jsonb) AS ok', [kind, JSON.stringify(params)]))[0].ok;
+const availability = async (uid, session = null) => (await as(uid, 'SELECT * FROM public.read_my_andeel_capability_availability_v1($1)', [session]))[0];
 const open = async (uid, source) => (await as(uid, 'SELECT * FROM public.open_my_reply_action_v1($1)', [source]))[0];
 const dismiss = async (uid, source) => (await as(uid, 'SELECT * FROM public.dismiss_my_reply_action_v1($1)', [source]))[0].outcome;
 const row = async (source) => (await rows(`SELECT * FROM ${TABLE} WHERE source_turn_id = $1`, [source]))[0];
@@ -171,7 +174,7 @@ async function unit(user, session, sourceTurn, sp, role = 'USER') {
   await owner();
   return id;
 }
-/** A topic established at `established` (a unit), attended at each further unit; QANDEEL's name and the person's rename. */
+/** A topic established at `established` (a unit), attended at each further unit; ANDEEL's name and the person's rename. */
 async function topic(user, established, more, { name, alias = null }) {
   const id = randomUUID();
   await rt.asReplica(async () => {
@@ -189,7 +192,7 @@ async function topic(user, established, more, { name, alias = null }) {
   await owner();
   return id;
 }
-/** The live call's record of how QANDEEL's spoken reply was delivered (0183 / 0190), on a recording of the person's. */
+/** The live call's record of how ANDEEL's spoken reply was delivered (0183 / 0190), on a recording of the person's. */
 async function delivered(user, session, replyTurn, state) {
   const recording = randomUUID();
   await owner();
@@ -275,14 +278,14 @@ async function verifyCatalogue(report) {
     for (const role of ['anon', 'authenticated', 'service_role']) {
       const [{ any }] = await rows(`SELECT has_table_privilege($1, $2, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') AS any`, [role, TABLE]);
       assert.equal(any, false, `C0 ${role} has no privilege on the ledger`);
-      const [{ usage }] = await rows(`SELECT has_schema_privilege($1, 'qandeel_reply_intent_private', 'USAGE') AS usage`, [role]);
+      const [{ usage }] = await rows(`SELECT has_schema_privilege($1, 'andeel_reply_intent_private', 'USAGE') AS usage`, [role]);
       assert.equal(usage, false, `C0 ${role} cannot use the private schema`);
     }
     const fks = await rows(`SELECT conname, confdeltype FROM pg_constraint WHERE conrelid = $1::regclass AND contype = 'f' ORDER BY conname`, [TABLE]);
-    assert.deepEqual(fks, [{ conname: 'qandeel_reply_intents_session_fk', confdeltype: 'c' },
-      { conname: 'qandeel_reply_intents_target_session_fk', confdeltype: 'c' },
-      { conname: 'qandeel_reply_intents_turn_fk', confdeltype: 'c' }, { conname: 'qandeel_reply_intents_user_fk', confdeltype: 'c' }]);
-    assert.deepEqual(await rows(`SELECT coverage FROM account_erasure_private.coverage_registry WHERE relation = 'qandeel_reply_intents'`),
+    assert.deepEqual(fks, [{ conname: 'andeel_reply_intents_session_fk', confdeltype: 'c' },
+      { conname: 'andeel_reply_intents_target_session_fk', confdeltype: 'c' },
+      { conname: 'andeel_reply_intents_turn_fk', confdeltype: 'c' }, { conname: 'andeel_reply_intents_user_fk', confdeltype: 'c' }]);
+    assert.deepEqual(await rows(`SELECT coverage FROM account_erasure_private.coverage_registry WHERE relation = 'andeel_reply_intents'`),
       [{ coverage: 'ACCOUNT_CASCADE' }]);
     const grants = [...PRIVATE.map((sig) => [sig, []]), ...DOORS.map((sig) => [sig, ['authenticated']]), [WRITER, ['service_role']]];
     for (const [sig, roles] of grants) {
@@ -302,7 +305,7 @@ async function verifyCatalogue(report) {
   });
 
   await report.section('C1 the vocabulary is the API catalogue\'s: the same kinds, the same bounds', async () => {
-    const at = CATALOGUE.indexOf('export const QANDEEL_ACTION_KINDS');
+    const at = CATALOGUE.indexOf('export const ANDEEL_ACTION_KINDS');
     const block = CATALOGUE.slice(at, CATALOGUE.indexOf('] as const;', at));
     const apiKinds = [...block.matchAll(/'([A-Z_]+)'/gu)].map((m) => m[1]).sort();
     const sqlKinds = [...new Set([...STMT_SHAPE.matchAll(/'([A-Z][A-Z_]+)'/gu)].map((m) => m[1]))].sort();
@@ -348,10 +351,10 @@ async function verifyBehaviour(report) {
         await setGate(kind, scope, false);
       }
       await asRole('anon');
-      await rejected(() => rows('SELECT * FROM public.read_my_qandeel_capability_availability_v1(NULL)'), ['42501']);
+      await rejected(() => rows('SELECT * FROM public.read_my_andeel_capability_availability_v1(NULL)'), ['42501']);
       await owner();
       await asRole('authenticated', null);
-      await rejected(() => rows('SELECT * FROM public.read_my_qandeel_capability_availability_v1(NULL)'), ['42501'], /QANDEEL_AUTHENTICATION_REQUIRED/u);
+      await rejected(() => rows('SELECT * FROM public.read_my_andeel_capability_availability_v1(NULL)'), ['42501'], /QANDEEL_AUTHENTICATION_REQUIRED/u);
       await owner();
     });
 
@@ -529,7 +532,7 @@ async function verifyBehaviour(report) {
         [session, project, p1.userTurn, p2.reply], 'W5 the project\'s exchanges, from its first to its last, the request excluded');
       assert.equal(r.action_params.topic, 'مشروعي الجديد');
       ({ r } = await replayOf('مشروع التطبيق', 'REPLAY'));
-      assert.equal(r.target_thread_id, project, 'W5 QANDEEL\'s own name still finds it');
+      assert.equal(r.target_thread_id, project, 'W5 ANDEEL\'s own name still finds it');
       assert.deepEqual(r.action_params, { part: 'topic', topic: 'مشروعي الجديد' }, 'W7 v1.2: kept under the person\'s own name, not the reply\'s words');
       ({ r } = await replayOf('مشروعي', 'REPLAY'));
       assert.equal(r.target_thread_id, project, 'W5 a name contained in the topic\'s name finds it when it is the only one');
@@ -821,7 +824,7 @@ async function verifyBehaviour(report) {
 
     await report.isolated('N1 NEGATIVE CONTROL: without the Public draft\'s text bound 2001 characters are accepted', async () => {
       const weakened = STMT_SHAPE.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION')
-        .replace("qandeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 2000)", "qandeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 100000)");
+        .replace("andeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 2000)", "andeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 100000)");
       assert.notEqual(weakened, STMT_SHAPE.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION'), 'N1 the bound was removed');
       await owner();
       await q(weakened);
@@ -856,7 +859,7 @@ async function verifyBehaviour(report) {
     });
 
     await report.isolated('N4 NEGATIVE CONTROL: without the grounding, a part the person\'s words never pointed to is presented as resolved', async () => {
-      const grounding = "IF (char_length(qandeel_reply_intent_private.norm_v1(v_params ->> 'said')) >= 2";
+      const grounding = "IF (char_length(andeel_reply_intent_private.norm_v1(v_params ->> 'said')) >= 2";
       assert.equal(STMT_WRITER.split(grounding).length, 2, 'N4 the grounding is in the writer exactly once');
       await owner();
       await q(STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(grounding, 'IF true OR (false'));

@@ -6,7 +6,7 @@
  * `QAN-BL-MOT-03` and `QAN-BL-MOT-04` need a world: Moments to scrub, destinations to travel between,
  * objects to carry in under a finger. An empty Session reaches `READY` and shows none of that.
  *
- * In production that world is produced by the conversational intelligence runtime. QANDEEL's
+ * In production that world is produced by the conversational intelligence runtime. ANDEEL's
  * production provider choice is deliberately still open, and nothing may select one to finish a
  * validation phase. So this fixture produces the same world the other way: **the semantics are
  * supplied, and the DATABASE decides everything else.** Every Moment, Session Position, Thread, Home

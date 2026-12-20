@@ -91,7 +91,7 @@ export function Heading({ ctx, text, testID }: { readonly ctx: PartContext; read
   );
 }
 
-/** Quotation marks by reading language: the owner's words are always shown as quoted, never as QANDEEL's own. */
+/** Quotation marks by reading language: the owner's words are always shown as quoted, never as ANDEEL's own. */
 export const QUOTE_MARKS: Readonly<Record<ChromeLanguage, readonly [string, string]>> = Object.freeze({ ar: ['«', '»'], en: ['\u201C', '\u201D'] });
 
 /**
@@ -131,7 +131,7 @@ export function OpenMark({ ctx, state }: { readonly ctx: PartContext; readonly s
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      testID={`qandeel-introductions-mark-${state}`}
+      testID={`andeel-introductions-mark-${state}`}
       style={{
         width: 11, height: 11, borderRadius: 5.5, borderWidth: 1.5,
         borderColor: state === 'TO_DECIDE' ? ctx.palette.primary : ctx.palette.secondary,

@@ -147,7 +147,7 @@ export interface SettingsCopy {
   readonly publicId: PublicIdCopy;
   readonly identity: AccountIdentityCopy;
   readonly security: SecurityCopy;
-  readonly qandeelGroup: string;
+  readonly andeelGroup: string;
   readonly language: LanguageCopy;
   readonly appearanceGroup: string;
   readonly privacyGroup: string;
@@ -249,7 +249,7 @@ const APPROVED_W3_MEGA_S = Object.freeze({
     exportFailed: 'تعذّر تجهيز النسخة. يمكنك طلبها مرة أخرى.',
     deleteAction: 'حذف الحساب',
     // ★ the deletion consequence, the grace period and irreversibility.
-    deleteExplain: 'سيُحذف حسابك وبياناتك الشخصية نهائيًا، ومنها محادثاتك وما يحتفظ به قنديل عنك، بعد مهلة قصيرة يمكنك الإلغاء خلالها. وبعد انقضائها لا يمكن التراجع عن الحذف.',
+    deleteExplain: 'سيُحذف حسابك وبياناتك الشخصية نهائيًا، ومنها محادثاتك وما يحتفظ به أنديل عنك، بعد مهلة قصيرة يمكنك الإلغاء خلالها. وبعد انقضائها لا يمكن التراجع عن الحذف.',
     deleteConfirm: 'حذف الحساب',
     // ★ the grace behaviour.
     deleteScheduled: 'سيُحذف حسابك في {date}',
@@ -277,7 +277,7 @@ const APPROVED_W3_MEGA_S = Object.freeze({
     exportExpired: 'The download period has ended. You can request a new copy.',
     exportFailed: "The copy couldn't be prepared. You can request it again.",
     deleteAction: 'Delete account',
-    deleteExplain: 'Your account and your personal data, including your conversations and what QANDEEL keeps about you, will be deleted permanently after a short waiting period. You can cancel during it. After it ends, the deletion can’t be undone.',
+    deleteExplain: 'Your account and your personal data, including your conversations and what ANDEEL keeps about you, will be deleted permanently after a short waiting period. You can cancel during it. After it ends, the deletion can’t be undone.',
     deleteConfirm: 'Delete account',
     deleteScheduled: 'Your account will be deleted on {date}',
     deleteCancel: 'Cancel deletion',
@@ -379,8 +379,8 @@ const AR: SettingsCopy = Object.freeze({
   ...AR_BASE,
   identity: identityCopy('ar', AR_BASE.publicId, AR_BASE.publicId.network),
   security: securityCopy('ar', 'الأمان وتسجيل الدخول'),
-  // P4-C4 §4 `gQandeel` and `gPrivacy`, verbatim.
-  qandeelGroup: 'قنديل والمحادثة',
+  // P4-C4 §4 `gAndeel` and `gPrivacy`, verbatim.
+  andeelGroup: 'أنديل والمحادثة',
   language: Object.freeze({ term: APPROVED_W3_MEGA_S.ar.languageTerm, names: LANGUAGE_NAMES }),
   privacyGroup: 'الخصوصية والبيانات',
   privacy: privacyCopy('ar', AR_BASE.publicId.network),
@@ -390,7 +390,7 @@ const EN: SettingsCopy = Object.freeze({
   ...EN_BASE,
   identity: identityCopy('en', EN_BASE.publicId, EN_BASE.publicId.network),
   security: securityCopy('en', 'Security & Sign-in'),
-  qandeelGroup: 'QANDEEL & Conversation',
+  andeelGroup: 'ANDEEL & Conversation',
   language: Object.freeze({ term: APPROVED_W3_MEGA_S.en.languageTerm, names: LANGUAGE_NAMES }),
   privacyGroup: 'Privacy & Data',
   privacy: privacyCopy('en', EN_BASE.publicId.network),

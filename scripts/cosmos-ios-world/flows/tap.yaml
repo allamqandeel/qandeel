@@ -1,5 +1,5 @@
 # COSMOS-INT-01 Slice E iOS World gate (first written for the baseline audit): tap the IDX-th element whose id matches the regex ID.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - tapOn:
     retryTapIfNoChange: false

@@ -98,19 +98,19 @@ const ROUND_CAPS = { 1: { maxAttempts: 60, costCapUsd: 0.5 }, 2: { maxAttempts: 
   // approval. Until then the round is LOCKED for a live run and has no paid allowance at all (dry and simulated runs only);
   // the approval's single change sets its caps and lifts the lock.
   26: { maxAttempts: 0, costCapUsd: 0, authorized: false } };
-const ROUND = Number(process.env.QANDEEL_EVAL_ROUND);
-if (!Object.prototype.hasOwnProperty.call(ROUND_CAPS, ROUND)) throw new Error(`S8A_02_GUARD: QANDEEL_EVAL_ROUND must name an approved round (${Object.keys(ROUND_CAPS).join(', ')})`);
-const DRY = process.env.QANDEEL_EVAL_DRY === '1';
+const ROUND = Number(process.env.ANDEEL_EVAL_ROUND);
+if (!Object.prototype.hasOwnProperty.call(ROUND_CAPS, ROUND)) throw new Error(`S8A_02_GUARD: ANDEEL_EVAL_ROUND must name an approved round (${Object.keys(ROUND_CAPS).join(', ')})`);
+const DRY = process.env.ANDEEL_EVAL_DRY === '1';
 // Simulated mode (round 10 readiness): scripts/s8a-02/simulated-deepseek.cjs is preloaded BEFORE this guard and replaces
 // fetch for the DeepSeek URL with a local stub, so the guard below wraps the stub and counts, caps and settles exactly as it
 // would a live call, at zero cost. It is refused without the stub, and the stub is refused outside simulated mode.
-const SIMULATED = process.env.QANDEEL_EVAL_SIMULATE === '1';
-const stub = globalThis.__QANDEEL_SIMULATED_DEEPSEEK__;
+const SIMULATED = process.env.ANDEEL_EVAL_SIMULATE === '1';
+const stub = globalThis.__ANDEEL_SIMULATED_DEEPSEEK__;
 if (SIMULATED && (stub === undefined || globalThis.fetch !== stub.fetch)) throw new Error('S8A_02_GUARD: simulated mode requires the simulated DeepSeek preload');
 if (!SIMULATED && stub !== undefined) throw new Error('S8A_02_GUARD: the simulated DeepSeek stub is loaded outside simulated mode');
 if (ROUND_CAPS[ROUND].authorized === false && !DRY && !SIMULATED) throw new Error(`S8A_02_GUARD: round ${ROUND} is not authorized for a live run; nothing was sent`);
 // Simulated cap overrides (the cap-enforcement tests only): "maxAttempts,costCapUsd", honoured in simulated mode alone.
-const simulatedCaps = SIMULATED && /^\d+,\d+(?:\.\d+)?$/u.test(process.env.QANDEEL_EVAL_SIMULATED_CAPS ?? '') ? process.env.QANDEEL_EVAL_SIMULATED_CAPS.split(',').map(Number) : null;
+const simulatedCaps = SIMULATED && /^\d+,\d+(?:\.\d+)?$/u.test(process.env.ANDEEL_EVAL_SIMULATED_CAPS ?? '') ? process.env.ANDEEL_EVAL_SIMULATED_CAPS.split(',').map(Number) : null;
 const MAX_ATTEMPTS = simulatedCaps ? simulatedCaps[0] : ROUND_CAPS[ROUND].maxAttempts;
 const COST_CAP_USD = simulatedCaps ? simulatedCaps[1] : ROUND_CAPS[ROUND].costCapUsd;
 // Official deepseek-flash rates, USD per 1M tokens, checked on api-docs.deepseek.com/quick_start/pricing on 2026-10-21.
@@ -123,14 +123,14 @@ const isPeak = (date) => {
   return day >= 1 && day <= 5 && ((hour >= 1 && hour < 4) || (hour >= 6 && hour < 10));
 };
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
-const dbPort = /^\d+$/u.test(process.env.QANDEEL_EVAL_LEDGER_DB_PORT ?? '') ? Number(process.env.QANDEEL_EVAL_LEDGER_DB_PORT) : null;
+const dbPort = /^\d+$/u.test(process.env.ANDEEL_EVAL_LEDGER_DB_PORT ?? '') ? Number(process.env.ANDEEL_EVAL_LEDGER_DB_PORT) : null;
 
 // 2. The cumulative spend state. A live run refuses to start without it; a dry run never writes it.
-const statePath = process.env.QANDEEL_EVAL_SPEND_STATE ?? '';
+const statePath = process.env.ANDEEL_EVAL_SPEND_STATE ?? '';
 const initial = { round: ROUND, maxAttempts: MAX_ATTEMPTS, costCapUsd: COST_CAP_USD, attempts: [], spentPeakUsd: 0, spentApplicableUsd: 0 };
 let spend = initial;
 if (!DRY) {
-  if (!statePath) throw new Error('S8A_02_GUARD: QANDEEL_EVAL_SPEND_STATE is required for a live run');
+  if (!statePath) throw new Error('S8A_02_GUARD: ANDEEL_EVAL_SPEND_STATE is required for a live run');
   if (fs.existsSync(statePath)) spend = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   if (spend.maxAttempts !== MAX_ATTEMPTS || spend.costCapUsd !== COST_CAP_USD) throw new Error('S8A_02_GUARD: spend state caps differ from the approved caps');
   // Round 1's file predates the round field; any file that names a round must name this one.
@@ -140,7 +140,7 @@ const persist = () => { if (!DRY) fs.writeFileSync(statePath, JSON.stringify(spe
 // S8A-02 Round 3: the state file is created (with its directory) when the guard loads, so a state that cannot be written
 // stops the run before any attempt is counted or sent, never inside an attempt.
 if (!DRY) { fs.mkdirSync(require('node:path').dirname(statePath), { recursive: true }); persist(); }
-const run = { label: process.env.QANDEEL_EVAL_RUN_LABEL ?? null, attemptsThisRun: 0, blocked: [], scrubbed };
+const run = { label: process.env.ANDEEL_EVAL_RUN_LABEL ?? null, attemptsThisRun: 0, blocked: [], scrubbed };
 
 function forbid(what) {
   run.blocked.push(what);
@@ -268,7 +268,7 @@ async function selfTest() {
   return { allBlocked: results.every((r) => r.outcome === 'BLOCKED'), results, blockedBySelfTest };
 }
 
-globalThis.__QANDEEL_DEEPSEEK_EVAL_GUARD__ = {
+globalThis.__ANDEEL_DEEPSEEK_EVAL_GUARD__ = {
   dry: DRY, simulated: SIMULATED, round: ROUND, maxAttempts: MAX_ATTEMPTS, costCapUsd: COST_CAP_USD, peakRates: PEAK, spend, run, selfTest,
   remainingAttempts: () => (DRY ? 0 : MAX_ATTEMPTS - spend.attempts.length),
 };

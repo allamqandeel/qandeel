@@ -53,7 +53,12 @@ const decide = async (u, service, version, decision) =>
   (await server('SELECT outcome FROM public.server_decide_provider_disclosure_v1($1, $2, $3, $4, $5)', [u, randomUUID(), service, version, decision]))[0].outcome;
 const view = (u) => server('SELECT * FROM public.server_provider_disclosure_view_v1($1)', [u]);
 const enforce = async (service) => (await one('SELECT disclosure_private.start_enforcement_v1($1, $2) AS r', [service, 'VERIFY_0269 (rolled back)'])).r;
-const version = (service) => `PROVIDER_DISCLOSURE_${service}_V1`;
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor):
+// 0280 approves and installs V2 of each text - V1 with the product name alone changed - as current, providers unchanged,
+// enforcement untouched (OFF); V1 stays installed as history. Every act below is on the current version (V2 once 0280 is
+// applied, V1 before); verify-migration-0280 proves V2 and its re-ask.
+let CURRENT_SUFFIX = 'V1';
+const version = (service) => `PROVIDER_DISCLOSURE_${service}_${CURRENT_SUFFIX}`;
 const refusal = async (work) => { await q('SAVEPOINT r'); try { await work(); return null; } catch (e) { return e.message; } finally { await q('ROLLBACK TO SAVEPOINT r'); } };
 /** A Shared World's membership episodes (FKs set aside: the World's own rows are not under test here). */
 async function join(worldId, user) {
@@ -68,12 +73,19 @@ async function catalogue(report) {
     const api = read('../apps/api/src/model-router/provider-disclosure-text.ts');
     const phone = read('../apps/mobile/src/understanding/provider-disclosure-copy.ts');
     for (const source of [api, phone]) assert.match(source, /status: 'APPROVED \(Arabic and English\)/u, 'the copy is APPROVED');
-    const installed = await rows(`SELECT t.service, t.version, t.text_ar, t.text_en, t.providers, t.is_current,
+    const all = await rows(`SELECT t.service, t.version, t.text_ar, t.text_en, t.providers, t.is_current,
       a.text_ar_sha256 = t.text_ar_sha256 AND a.text_en_sha256 = t.text_en_sha256 AND a.providers = t.providers AS approved
-      FROM disclosure_private.texts t JOIN disclosure_private.approved_texts a USING (service, version) ORDER BY t.service`);
+      FROM disclosure_private.texts t JOIN disclosure_private.approved_texts a USING (service, version) ORDER BY t.service, t.version`);
+    const v2 = all.some((r) => r.version.endsWith('_V2'));
+    if (v2) {
+      CURRENT_SUFFIX = 'V2';
+      assert.deepEqual(all.filter((r) => r.version.endsWith('_V1')).map((r) => [r.service, r.version, r.is_current, r.approved, r.providers]),
+        ['PUBLIC_WORLD', 'REPLY', 'SHARED_WORLD'].map((s) => [s, `PROVIDER_DISCLOSURE_${s}_V1`, false, true, PROVIDERS]), '0280: V1 is approved history, no longer current');
+    }
+    const installed = all.filter((r) => r.is_current);
     assert.deepEqual(installed.map((r) => [r.service, r.version, r.is_current, r.approved, r.providers]),
       ['PUBLIC_WORLD', 'REPLY', 'SHARED_WORLD'].map((s) => [s, version(s), true, true, PROVIDERS]));
-    assert.equal(Number((await one('SELECT count(*) n FROM disclosure_private.approved_texts')).n), 3, 'three approvals');
+    assert.equal(Number((await one('SELECT count(*) n FROM disclosure_private.approved_texts')).n), v2 ? 6 : 3, v2 ? 'six approvals (V1 and V2)' : 'three approvals');
     const escaped = (line) => `'${line.replace(/'/gu, '\\\'')}'`;
     for (const r of installed) {
       const [ar, en] = [r.text_ar.split('\n\n'), r.text_en.split('\n\n')];
@@ -125,7 +137,7 @@ async function scenarios(report) {
       assert.equal(await covered(u, 'REPLY', 'OPENAI'), false, 'not asked yet');
       const [reply] = await view(u);
       assert.deepEqual([reply.state, reply.current_version, reply.ask_now], ['NOT_ASKED', version('REPLY'), true]);
-      const [{ text_ar }] = await rows("SELECT text_ar FROM disclosure_private.texts WHERE service = 'REPLY'");
+      const [{ text_ar }] = await rows("SELECT text_ar FROM disclosure_private.texts WHERE service = 'REPLY' AND version = $1", [version('REPLY')]);
       assert.equal(reply.text_ar, text_ar, 'the approved text is served');
       assert.equal(await decide(u, 'REPLY', version('REPLY'), 'AGREED'), 'AGREED');
       for (const provider of PROVIDERS) assert.equal(await covered(u, 'REPLY', provider), true, provider);

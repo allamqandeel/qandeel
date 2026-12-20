@@ -63,18 +63,18 @@ export function EnrollmentAvailabilityLine({ ctx, availability, preparationText,
   readonly ctx: PartContext; readonly availability: 'PREPARATION' | 'CLOSED' | null; readonly preparationText: string;
   readonly role: 'supporting' | 'metadata'; readonly color: string;
 }) {
-  if (availability === 'PREPARATION') return <Para ctx={ctx} text={preparationText} role={role} color={color} testID="qandeel-introductions-enrollment-unavailable" />;
-  if (availability === 'CLOSED') return <Para ctx={ctx} text={enrollmentCopy(ctx.language).closed} role={role} color={color} testID="qandeel-enrollment-closed" />;
+  if (availability === 'PREPARATION') return <Para ctx={ctx} text={preparationText} role={role} color={color} testID="andeel-introductions-enrollment-unavailable" />;
+  if (availability === 'CLOSED') return <Para ctx={ctx} text={enrollmentCopy(ctx.language).closed} role={role} color={color} testID="andeel-enrollment-closed" />;
   return null;
 }
 
 function Notice({ ctx, controller, copy }: { readonly ctx: PartContext; readonly controller: EnrollmentController; readonly copy: EnrollmentCopy }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   return (
-    <View testID="qandeel-enrollment-notice" accessibilityLiveRegion="polite">
-      {state.running === 'ACT' ? <Para ctx={ctx} text={copy.recording} role="supporting" color={ctx.palette.secondary} testID="qandeel-enrollment-recording" /> : null}
+    <View testID="andeel-enrollment-notice" accessibilityLiveRegion="polite">
+      {state.running === 'ACT' ? <Para ctx={ctx} text={copy.recording} role="supporting" color={ctx.palette.secondary} testID="andeel-enrollment-recording" /> : null}
       {state.notice === null || state.notice.origin !== 'ACT' ? null : (
-        <Para ctx={ctx} text={copy[state.notice.key]} role="supporting" testID={`qandeel-enrollment-notice-${state.notice.key}`}
+        <Para ctx={ctx} text={copy[state.notice.key]} role="supporting" testID={`andeel-enrollment-notice-${state.notice.key}`}
           color={state.notice.tone === 'ERROR' ? ctx.palette.error : state.notice.tone === 'DONE' ? ctx.palette.primary : ctx.palette.secondary} />
       )}
     </View>
@@ -89,16 +89,16 @@ function ConsentRow({ ctx, copy, consent, text, agreed, onToggle }: {
   const { palette, language, writing } = ctx;
   const label = copy[LABEL[consent]];
   return (
-    <View testID={`qandeel-enrollment-consent-${consent}`}
+    <View testID={`andeel-enrollment-consent-${consent}`}
       style={{ backgroundColor: palette.field, borderRadius: CARD_RADIUS, paddingVertical: 10, marginStart: ROW_START - 8, marginEnd: ROW_END - 8, marginTop: 8 }}>
       <Text accessibilityRole="header" style={{ ...typeStyle('action'), color: palette.primary, paddingStart: 8, paddingEnd: 8, paddingBottom: 4, writingDirection: writing }}>{label}</Text>
-      <Text testID={`qandeel-enrollment-consent-${consent}-text`} accessibilityLanguage={language}
+      <Text testID={`andeel-enrollment-consent-${consent}-text`} accessibilityLanguage={language}
         style={{ ...typeStyle('body'), color: palette.primary, paddingStart: 8, paddingEnd: 8, writingDirection: writing }}>
         {language === 'ar' ? text.textAr : text.textEn}
       </Text>
       <Control palette={palette} language={language} accessibilityRole="togglebutton" accessibilityLabel={`${label}${language === 'ar' ? '، ' : ', '}${copy.agree}`}
         accessibilityState={{ checked: agreed, disabled: ctx.busy }} onPress={ctx.busy ? () => undefined : onToggle}
-        testID={`qandeel-enrollment-agree-${consent}`}
+        testID={`andeel-enrollment-agree-${consent}`}
         style={{ minHeight: MIN_TARGET, marginTop: 6, paddingStart: 8, paddingEnd: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', columnGap: 10,
           borderRadius: 0, opacity: ctx.busy ? BUSY_OPACITY : 1 }}>
         <View accessibilityElementsHidden importantForAccessibility="no"
@@ -146,9 +146,9 @@ export function EnrollmentStep({ ctx, controller, draft, onChanged }: {
     if (outcome !== null && outcome !== 'FAILED') setAgreed(new Set());
   };
   return (
-    <View testID={`qandeel-enrollment-step-${offer.kind}`} style={{ paddingTop: 12 }}>
+    <View testID={`andeel-enrollment-step-${offer.kind}`} style={{ paddingTop: 12 }}>
       {offer.kind === 'ENROLL' ? (<>
-        <Heading ctx={quiet} text={copy.heading} testID="qandeel-enrollment-heading" />
+        <Heading ctx={quiet} text={copy.heading} testID="andeel-enrollment-heading" />
         <Para ctx={quiet} text={copy.lead} role="supporting" color={ctx.palette.secondary} />
       </>) : null}
       {offer.consents.map((consent) => {
@@ -158,7 +158,7 @@ export function EnrollmentStep({ ctx, controller, draft, onChanged }: {
         );
       })}
       <Action ctx={{ ...quiet, onSheet: true }} primary label={actLabel(ctx, copy, offer.kind, state.notice)} disabled={!ready} onPress={() => void run()}
-        testID={`qandeel-enrollment-act-${offer.kind}`} />
+        testID={`andeel-enrollment-act-${offer.kind}`} />
       <Notice ctx={ctx} controller={controller} copy={copy} />
     </View>
   );
@@ -180,37 +180,37 @@ export function ConsentControls({ ctx, controller }: { readonly ctx: PartContext
   const quiet: PartContext = { ...ctx, busy: ctx.busy || state.busy, onHeading: undefined };
   const { palette, writing } = ctx;
   return (
-    <View testID="qandeel-enrollment-consents" style={{ paddingTop: 12 }}>
-      <Heading ctx={quiet} text={copy.consentsHeading} testID="qandeel-enrollment-consents-heading" />
+    <View testID="andeel-enrollment-consents" style={{ paddingTop: 12 }}>
+      <Heading ctx={quiet} text={copy.consentsHeading} testID="andeel-enrollment-consents-heading" />
       {ORDER.map((consent) => {
         const given = consentInForce(view, consent);
         return (
-          <View key={consent} testID={`qandeel-enrollment-consent-state-${consent}`}
+          <View key={consent} testID={`andeel-enrollment-consent-state-${consent}`}
             style={{ backgroundColor: palette.field, borderRadius: CARD_RADIUS, paddingVertical: 10, paddingHorizontal: 8, marginStart: ROW_START - 8, marginEnd: ROW_END - 8, marginTop: 6 }}>
             <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy[LABEL[consent]]}</Text>
-            <Text testID={`qandeel-enrollment-consent-state-${consent}-${given ? 'given' : 'not-given'}`}
+            <Text testID={`andeel-enrollment-consent-state-${consent}-${given ? 'given' : 'not-given'}`}
               style={{ ...typeStyle('supporting'), color: palette.secondary, marginTop: 2, writingDirection: writing }}>{given ? copy.given : copy.notGiven}</Text>
             {/* This consent's own answer, where the reader just acted (announced, not only drawn). */}
-            <View testID={`qandeel-enrollment-consent-notice-${consent}`} accessibilityLiveRegion="polite">
+            <View testID={`andeel-enrollment-consent-notice-${consent}`} accessibilityLiveRegion="polite">
               {state.notice === null || state.notice.origin !== 'WITHDRAWAL' || state.notice.consent !== consent ? null : (
-                <Text testID={`qandeel-enrollment-consents-notice-${state.notice.key}`}
+                <Text testID={`andeel-enrollment-consents-notice-${state.notice.key}`}
                   style={{ ...typeStyle('supporting'), color: state.notice.tone === 'ERROR' ? palette.error : palette.primary, marginTop: 4, writingDirection: writing }}>
                   {copy[state.notice.key]}
                 </Text>
               )}
             </View>
             {!given ? null : confirming === consent ? (
-              <View testID={`qandeel-enrollment-withdraw-confirm-${consent}`} style={{ paddingTop: 6 }}>
+              <View testID={`andeel-enrollment-withdraw-confirm-${consent}`} style={{ paddingTop: 6 }}>
                 <Text accessibilityRole="header" style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.withdrawTitle}</Text>
                 <Text style={{ ...typeStyle('supporting'), color: palette.secondary, marginTop: 4, writingDirection: writing }}>{copy[WITHDRAW_BODY[consent]]}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, marginStart: -16 }}>
-                  <Action ctx={quiet} label={copy.withdrawConfirm} onPress={() => void withdraw(consent)} testID={`qandeel-enrollment-withdraw-yes-${consent}`} />
-                  <Action ctx={quiet} label={cancel} onPress={() => setConfirming(null)} testID={`qandeel-enrollment-withdraw-cancel-${consent}`} />
+                  <Action ctx={quiet} label={copy.withdrawConfirm} onPress={() => void withdraw(consent)} testID={`andeel-enrollment-withdraw-yes-${consent}`} />
+                  <Action ctx={quiet} label={cancel} onPress={() => setConfirming(null)} testID={`andeel-enrollment-withdraw-cancel-${consent}`} />
                 </View>
               </View>
             ) : (
               <View style={{ marginStart: -16 }}>
-                <Action ctx={quiet} label={copy.withdraw} onPress={() => { controller.dismissNotice(); setConfirming(consent); }} testID={`qandeel-enrollment-withdraw-${consent}`} />
+                <Action ctx={quiet} label={copy.withdraw} onPress={() => { controller.dismissNotice(); setConfirming(consent); }} testID={`andeel-enrollment-withdraw-${consent}`} />
               </View>
             )}
           </View>

@@ -1,5 +1,5 @@
 /**
- * W1B-01 (E2E-A-14, E2E-B-02, E2E-K-02) — QANDEEL's opening line in a genuinely empty Conversation.
+ * W1B-01 (E2E-A-14, E2E-B-02, E2E-K-02) — ANDEEL's opening line in a genuinely empty Conversation.
  *
  * It is PRESENTATION, never a turn: it is not stored, not sent to a model, not part of the
  * conversation-so-far, and it is shown only while the authoritative history is READ and EMPTY — so no
@@ -10,8 +10,8 @@
  *   - the normal new-conversation opener (G1.1 §1, P4-C4 `opener`), unchanged, afterwards.
  *
  * With no account Name there is no opening at all: no fallback name is ever invented. It speaks from
- * QANDEEL's side, open on the World with no surface of its own — as every QANDEEL line does (G1.1) —
- * and a screen reader hears it attributed to QANDEEL through W1A-01's approved QANDEEL-turn attribution,
+ * ANDEEL's side, open on the World with no surface of its own — as every ANDEEL line does (G1.1) —
+ * and a screen reader hears it attributed to ANDEEL through W1A-01's approved ANDEEL-turn attribution,
  * with no internal id anywhere.
  */
 import { useSyncExternalStore } from 'react';
@@ -40,11 +40,11 @@ export function ConversationOpening({ account, language }: { readonly account: A
   const lines = opening.kind === 'FIRST' ? copy.firstOpening(opening.displayName) : [copy.normalOpener(opening.displayName)];
   const side = oppositeSide(readerSide(language));
   const writingDirection = language === 'ar' ? 'rtl' : 'ltr';
-  // Aligned to its own reading start, inside a block that sits on QANDEEL's side — as W1A's replies are.
+  // Aligned to its own reading start, inside a block that sits on ANDEEL's side — as W1A's replies are.
   const textAlign = writingDirection === 'rtl' ? 'right' : 'left';
   return (
     <View
-      testID={opening.kind === 'FIRST' ? 'qandeel-first-conversation-opening' : 'qandeel-conversation-opener'}
+      testID={opening.kind === 'FIRST' ? 'andeel-first-conversation-opening' : 'andeel-conversation-opener'}
       accessible
       accessibilityLabel={conversationCopy(language).replyTurnName(lines.join(' '))}
       accessibilityLanguage={language}

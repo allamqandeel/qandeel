@@ -1,6 +1,6 @@
 /**
  * REPLAY-RECOVERY-01 (RR-8, a video for every Replay; found on HONOR with the latest message of
- * QANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a Replay of written messages alone has no audio clock, so the video
+ * ANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a Replay of written messages alone has no audio clock, so the video
  * had no plan and «إنشاء فيديو» answered "not available" although the server offered it. Its video is now laid out on its
  * written paces alone, exactly as the player plays it, and the export audio it asks for is those paces; a Replay with a
  * spoken moment still waits for its clock's map.

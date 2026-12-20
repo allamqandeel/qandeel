@@ -3,7 +3,7 @@
 // LRC runs in one transaction that is rolled back.
 //
 //   L0   catalogue: the two relations postgres-owned, RLS on, no policy, no grant; calls ACCOUNT_CASCADE with cascading
-//        account and session keys; recordings.call_id references calls; the NOT_SPEAKING gap (QANDEEL only); every new or
+//        account and session keys; recordings.call_id references calls; the NOT_SPEAKING gap (ANDEEL only); every new or
 //        replaced definer service_role only, the ten internals no role's; the policy row (capacity 2, grace 30 s,
 //        60-minute call); four scopes DISABLED; the census clean
 //   L1   begin: the person's own ACTIVE text session, the PERSONAL_LIVE_CALL gate, the CURRENT consent; idempotent per call
@@ -24,7 +24,7 @@
 //   L9   capacity: N accepted, N+1 CAPACITY_FULL; a live voice note shares it (REALTIME_CAPACITY_FULL, its transaction
 //        rolled back: no ledger row); a reconnecting call keeps its seat; a lapsed seat is not counted; the end releases
 //   L10  call_turn_index: increasing per call, only for the current epoch of an ACTIVE call
-//   L11  NOT_SPEAKING: the QANDEEL track's gap, refused on the USER track by the definer and by the table
+//   L11  NOT_SPEAKING: the ANDEEL track's gap, refused on the USER track by the definer and by the table
 //   L12  a live call's turn anchor lies inside its track's recorded or gapped range; where the tracks stand (for a resume)
 //   L13  call-truth: ACTIVE while held, NO_CALL_KNOWN otherwise (fails safe on a lapsed, unswept call); per person
 //   L14  the call record is durable; account erasure removes the call and its recording
@@ -39,7 +39,7 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { voiceInternals0189 } from './live-call-0189-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -155,7 +155,7 @@ async function turn(user, session, role) {
            VALUES ($1, $2, $3, $4, 'COMPLETED', 'x', 'FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT', clock_timestamp())`, [id, session, user, role]);
   return id;
 }
-/** A USER turn's source is machine ASR; an ASSISTANT turn's is QANDEEL's spoken reply (0183's role shapes). */
+/** A USER turn's source is machine ASR; an ASSISTANT turn's is ANDEEL's spoken reply (0183's role shapes). */
 const attach = (user, turnId, recording, start, endMs, role = 'USER') => (role === 'USER'
   ? one(`SELECT * FROM public.server_attach_turn_voice_source_v1($1, $2, $3, 'LIVE_CALL_SPEECH', 'MACHINE_ASR', 'HIGH', $4, $5, NULL, NULL)`,
     [user, turnId, recording, start, endMs])
@@ -197,7 +197,7 @@ const ledgerRows = async (user) => (await rows('SELECT count(*)::int AS n FROM p
 
 // ------------------------------------------------------------------ L0 catalogue
 async function verifyCatalogue(report) {
-  await report.section('L0a the two relations: postgres-owned, RLS on, no policy, no client grant; calls ACCOUNT_CASCADE with cascading keys; recordings reference calls; NOT_SPEAKING on QANDEEL only', async () => {
+  await report.section('L0a the two relations: postgres-owned, RLS on, no policy, no client grant; calls ACCOUNT_CASCADE with cascading keys; recordings reference calls; NOT_SPEAKING on ANDEEL only', async () => {
     for (const relation of RELATIONS) {
       const [p] = await rows(`SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity AS rls,
           (SELECT count(*)::int FROM pg_policy WHERE polrelid = c.oid) AS policies,
@@ -530,7 +530,7 @@ async function verifyBehaviour(report) {
       await rejected(() => q('UPDATE voice_private.calls SET next_call_turn_index = 1 WHERE id = $1', [x.call]), ['55000']);
     });
 
-    await report.isolated('L11 NOT_SPEAKING is the QANDEEL track\'s gap: refused on the USER track by the definer and by the table', async () => {
+    await report.isolated('L11 NOT_SPEAKING is the ANDEEL track\'s gap: refused on the USER track by the definer and by the table', async () => {
       const x = await activeCall();
       assert.equal(await gap(x.user, x.recording, 'QANDEEL', 0, 4000, 'NOT_SPEAKING'), 'RECORDED');
       assert.equal(await gap(x.user, x.recording, 'QANDEEL', 0, 4000, 'NOT_SPEAKING'), 'RECORDED', 'idempotent');
@@ -543,7 +543,7 @@ async function verifyBehaviour(report) {
         [x.recording]), ['23514']);
     });
 
-    await report.isolated('L12 a live call\'s anchor lies inside its track\'s recorded or gapped range (USER track for the person, QANDEEL track for QANDEEL)', async () => {
+    await report.isolated('L12 a live call\'s anchor lies inside its track\'s recorded or gapped range (USER track for the person, ANDEEL track for ANDEEL)', async () => {
       const x = await activeCall();
       assert.equal(await addSegment(x.user, x.recording, 'USER', 0, 0, 10000), 'ADDED');
       assert.equal(await gap(x.user, x.recording, 'QANDEEL', 0, 6000, 'NOT_SPEAKING'), 'RECORDED');

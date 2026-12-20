@@ -5,7 +5,7 @@
  * as `apps/api/src/public-world` answers the three field reads (`GET /public/field`, `/public/field/search`,
  * `/public/field/experiences/:id`). It exists so the Product Owner can see the field render on a device with enough
  * Experiences to judge it. It is reachable only from the S4-01 proof world (`s401-proof-world.ts`), only after
- * `qandeel://s401-proof/public/seed`, and the proof world is reachable only through `select-s401-proof-entry.mjs --apply`
+ * `andeel://s401-proof/public/seed`, and the proof world is reachable only through `select-s401-proof-entry.mjs --apply`
  * with `S401_SHARED_PROOF=1`: no Product module imports it, and nothing here is published, ranked or counted.
  *
  * Every meaning, theme, pseudonym and line below is SYNTHETIC validation text — never Product copy, never a real person.
@@ -88,7 +88,7 @@ export const FIXTURE_OWN_EXPERIENCE_ID = EXPERIENCES[0].id;
 /**
  * `GET /public/field/experiences/:id`: the contextual panel, with at most three nearby Experiences of the same region, and
  * the explicit relations the proof world holds as ACTIVE (S5-03C) — never one derived from a shared region — and the
- * human discussion count of the posts the proof world holds for it (S5-04 D7; never a QANDEEL count).
+ * human discussion count of the posts the proof world holds for it (S5-04 D7; never an ANDEEL count).
  */
 export function fixtureExperience(id: string, relations: ReadonlyArray<{ readonly relationId: string; readonly otherId: string }> = [],
   discussionCount = 0): unknown {
@@ -97,7 +97,7 @@ export function fixtureExperience(id: string, relations: ReadonlyArray<{ readonl
   return {
     state: 'SERVED',
     experience: { id: e.id, x: e.x, y: e.y, meaning: e.meaning, region: e.region, primaryThemes: [e.themes[0]], secondaryThemes: [e.themes[1]],
-      publisher: { mode: 'PSEUDONYM', label: e.pseudonym }, publishedAt: '2026-10-01T12:00:00.000Z', discussionCount, qandeelResponseCount: 0 },
+      publisher: { mode: 'PSEUDONYM', label: e.pseudonym }, publishedAt: '2026-10-01T12:00:00.000Z', discussionCount, andeelResponseCount: 0 },
     content: [
       { ordinal: 1, kind: 'SOURCE_CONTENT', text: `نص اختباري للتجربة: ${e.meaning}.` },
       { ordinal: 2, kind: 'ANALYSIS', text: 'قراءة اختبارية من قنديل لهذه التجربة.' },

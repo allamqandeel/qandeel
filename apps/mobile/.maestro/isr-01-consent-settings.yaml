@@ -1,4 +1,4 @@
-# ISR-01 (DEC-01) — the consent's management on the «فهم قنديل» / QANDEEL Understanding surface, iOS and Android.
+# ISR-01 (DEC-01) — the consent's management on the «فهم قنديل» / ANDEEL Understanding surface, iOS and Android.
 # VALIDATION ONLY, and ONLY against an API whose database is an isr_s1c_* proof clone with COGNITIVE_ANALYSIS_V1 installed
 # by database/install-cognitive-consent-text.mjs, signed in as a synthetic reader who said "Not now" (isr-01-consent-screen.yaml).
 # NOT RUN in ISR-01 Stage 1 (no device was touched).
@@ -7,73 +7,73 @@
 #   2. withdraw: the consequence, then the confirm → withdrawn with the erasure date;
 #   3. delete all the knowledge now: the consequence, then the confirm → deleted; no delete control remains.
 # Input: PREFIX (screenshot prefix).
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-understanding-entry"
+      id: "andeel-understanding-entry"
     timeout: 120000
 - tapOn:
-    id: "qandeel-understanding-entry"
+    id: "andeel-understanding-entry"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-settings"
+      id: "andeel-consent-settings"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-01-asked-again-on-the-surface
 - tapOn:
-    id: "qandeel-consent-settings-choice-accept"
+    id: "andeel-consent-settings-choice-accept"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-settings-pause"
+      id: "andeel-consent-settings-pause"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-02-granted
 - tapOn:
-    id: "qandeel-consent-settings-pause"
+    id: "andeel-consent-settings-pause"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-settings-resume"
+      id: "andeel-consent-settings-resume"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-03-paused
 - tapOn:
-    id: "qandeel-consent-settings-resume"
+    id: "andeel-consent-settings-resume"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-settings-pause"
+      id: "andeel-consent-settings-pause"
     timeout: 30000
 - scrollUntilVisible:
     element:
-      id: "qandeel-consent-settings-withdraw"
+      id: "andeel-consent-settings-withdraw"
     direction: DOWN
 - tapOn:
-    id: "qandeel-consent-settings-withdraw"
+    id: "andeel-consent-settings-withdraw"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-settings-confirm-withdraw"
+      id: "andeel-consent-settings-confirm-withdraw"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-04-withdraw-consequence
 - tapOn:
-    id: "qandeel-consent-settings-confirm-withdraw-yes"
+    id: "andeel-consent-settings-confirm-withdraw-yes"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-consent-settings-withdraw"
+      id: "andeel-consent-settings-withdraw"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-05-withdrawn-erasure-date
 - scrollUntilVisible:
     element:
-      id: "qandeel-consent-settings-erase"
+      id: "andeel-consent-settings-erase"
     direction: DOWN
 - tapOn:
-    id: "qandeel-consent-settings-erase"
+    id: "andeel-consent-settings-erase"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-settings-confirm-erase"
+      id: "andeel-consent-settings-confirm-erase"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-06-erase-consequence
 - tapOn:
-    id: "qandeel-consent-settings-confirm-erase-yes"
+    id: "andeel-consent-settings-confirm-erase-yes"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-consent-settings-erase"
+      id: "andeel-consent-settings-erase"
     timeout: 60000
 - takeScreenshot: ${PREFIX}-07-erased

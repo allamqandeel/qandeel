@@ -58,8 +58,8 @@ export class OpenAIModelRouter implements ModelRouter {
     );
   }
 
-  /** The Public QANDEEL reply (S8A-05 CP4, A-5(d)): the same router under its own family, paid by the human who invoked @qandeel. */
-  static forPublicQandeel(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): OpenAIModelRouter {
+  /** The Public ANDEEL reply (S8A-05 CP4, A-5(d)): the same router under its own family, paid by the human who invoked @qandeel. */
+  static forPublicAndeel(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): OpenAIModelRouter {
     const config = loadOpenAIModelRouterConfig();
     const client = createOpenAIClient(config);
     return new OpenAIModelRouter(

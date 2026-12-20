@@ -5,10 +5,10 @@
 //   C0  catalogue: the internals belong to no application role; the owed-evidence trigger AFTER INSERT on the person's turns
 //       (USER only); the counted edits in place and every earlier edit of the touched functions kept (0236's inline fence,
 //       0239's reader fences)
-//   L1  LEGACY and SHADOW keep the present writer: the exchange chain's interpretation, QANDEEL's name and a generated
+//   L1  LEGACY and SHADOW keep the present writer: the exchange chain's interpretation, ANDEEL's name and a generated
 //       Reading are written exactly as before, and nothing is owed (a LEGACY person writes no decision record at all)
 //   L2  ACTIVE stops the present writer of THAT responsibility only (§9.3): the interpretation of an exchange is refused
-//       (DISCARD_LEGACY_WRITER_STOPPED) and its units commit with the provider-free uncertain outcome; QANDEEL's name is
+//       (DISCARD_LEGACY_WRITER_STOPPED) and its units commit with the provider-free uncertain outcome; ANDEEL's name is
 //       DISCARDED; a generated Reading is written while READING_FORMATION is LEGACY and refused once it is HELD; the
 //       person's own Memory act is never stopped
 //   H1  DEC-10 a/b: ACTIVE -> HELD (DEC-03's automatic hold, three failures): the faulty writer stops (0238's writer records
@@ -20,7 +20,7 @@
 //       the hold stay in force; while HELD the person renames again, deletes a topic (suppression and erasure complete)
 //       and pauses / resumes; after recovery every one of them is still in force and the deleted topic stays deleted
 //   H4  DEC-10 e: owed work is not lost: every turn of the person committed while HELD is owed (EVIDENCE_OWED, per HELD
-//       responsibility, never QANDEEL's turns, never for a LEGACY person); after the operator's recovery it is offered
+//       responsibility, never ANDEEL's turns, never for a LEGACY person); after the operator's recovery it is offered
 //       oldest first, once, beside the failed items, and settled by its processing
 //   H5  DEC-10 f: the conversation is not disrupted: under HELD the text path's own commands commit the exchange, the
 //       reply and their units (the provider-free completion); the refusal carries 0236's identity, which the API treats as
@@ -36,7 +36,7 @@
 //   P2  DEC-08: a turn committed during a pause is never owed, even while HELD; a late result resting on it after the
 //       pause ended is discarded by the 0236 fence (DISCARD_NOT_PERMITTED)
 //   N1  NEGATIVE CONTROL: the write fence without the legacy stop - the present writer writes under HELD
-//   N2  NEGATIVE CONTROL: the inline fence without the legacy stop - QANDEEL's name is recorded under HELD
+//   N2  NEGATIVE CONTROL: the inline fence without the legacy stop - ANDEEL's name is recorded under HELD
 //   N3  NEGATIVE CONTROL: without the owed-evidence trigger - a turn committed while HELD is owed by nobody (lost)
 //   N4  NEGATIVE CONTROL: the prune without its exemption - unsettled owed work older than 90 days is deleted
 //   N5  NEGATIVE CONTROL: the hearing reader without the DEC-08 exclusion - the paused unit's hearing is supplied
@@ -179,7 +179,7 @@ async function presentFocus(u, s, unit, handle = null) {
   await q(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp,
     started_event_sequence) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, 1)`, [u, s, handle, unit.id, unit.sp]);
 }
-/** QANDEEL's understanding of a topic through the present writer (its name): RECORDED / ALREADY_RECORDED / DISCARDED. */
+/** ANDEEL's understanding of a topic through the present writer (its name): RECORDED / ALREADY_RECORDED / DISCARDED. */
 const understand = async (u, thread, name, at) =>
   (await server('SELECT public.server_record_thread_semantic_knowledge_v1($1, $2, $3, $4::jsonb, $5, $6, $7) AS o',
     [u, thread, name, '[]', 'probe-understanding-v1', at.s, at.sp]))[0].o;
@@ -362,7 +362,7 @@ async function legacyStop(report) {
       assert.deepEqual(await leftBy(e), { turns: 2, units: 2, interpretations: 2, uncertain: 0 }, `${mode}: the present interpretation is written`);
       const [unit] = await units(u, s, ['USER']);
       const thread = await topic(u, s, unit);
-      assert.equal(await understand(u, thread, 'اسم اصطناعي', unit), 'RECORDED', `${mode}: QANDEEL's name is written`);
+      assert.equal(await understand(u, thread, 'اسم اصطناعي', unit), 'RECORDED', `${mode}: ANDEEL's name is written`);
       await generatedReading(u, s);
       await presentFocus(u, s, unit);
       assert.equal(await count("SELECT count(*) FROM public.hypotheses WHERE user_id = $1 AND origin = 'SYSTEM_GENERATED'", [u]), 1);
@@ -382,7 +382,7 @@ async function legacyStop(report) {
     const [unit] = await units(u, s, ['USER']);
     await refused(() => presentFocus(u, s, unit));
     const thread = await topic(u, s, unit);
-    assert.equal(await understand(u, thread, 'اسم اصطناعي', unit), 'DISCARDED', 'QANDEEL\'s name: the inline writer is stopped');
+    assert.equal(await understand(u, thread, 'اسم اصطناعي', unit), 'DISCARDED', 'ANDEEL\'s name: the inline writer is stopped');
     assert.equal(await count('SELECT count(*) FROM public.conversation_thread_semantic_names WHERE thread_id = $1', [thread]), 0);
     await generatedReading(u, s);
     assert.equal(await count("SELECT count(*) FROM public.hypotheses WHERE user_id = $1 AND origin = 'SYSTEM_GENERATED'", [u]), 1, 'READING_FORMATION is LEGACY: its writer writes');
@@ -419,7 +419,7 @@ async function held(report) {
     const [later] = await units(u, s, ['USER']);
     await refused(() => presentFocus(u, s, later));
     const thread = await topic(u, s, later);
-    assert.equal(await understand(u, thread, 'اسم اصطناعي', later), 'DISCARDED', 'QANDEEL\'s name: no legacy name while HELD');
+    assert.equal(await understand(u, thread, 'اسم اصطناعي', later), 'DISCARDED', 'ANDEEL\'s name: no legacy name while HELD');
     assert.equal(await modeOf(u), 'HELD', 'HELD stays HELD: nothing moves it back to LEGACY');
   });
 
@@ -498,7 +498,7 @@ async function held(report) {
     const owedRows = await recordsOf(u, 'EVIDENCE_OWED');
     assert.deepEqual(owedRows.map((r) => [r.responsibility, r.mode, r.outcome, r.reason, r.subject_ids[0], r.epoch]),
       [t1.turn, t2.turn, e.userTurn].map((t) => ['INTERPRETATION', 'HELD', 'HELD_OWED', 'RESPONSIBILITY_HELD', t, true]),
-      'one owed record per turn of the person, only for the HELD responsibility; QANDEEL\'s turns owe nothing');
+      'one owed record per turn of the person, only for the HELD responsibility; ANDEEL\'s turns owe nothing');
     assert.ok(!owedRows.some((r) => r.subject_ids[0] === q1.turn || r.subject_ids[0] === e.assistantTurn));
     // A second responsibility held: both owe the next turn, each apart.
     for (let i = 0; i < 3; i += 1) await fail(u, 'READING_FORMATION', 'ACTIVE');
@@ -525,7 +525,7 @@ async function held(report) {
     for (let i = 0; i < 3; i += 1) await fail(u);
     const e = await exchange(u, s);
     assert.deepEqual(await rows('SELECT role, status FROM public.conversation_turns WHERE id IN ($1, $2) ORDER BY role DESC', [e.userTurn, e.assistantTurn]),
-      [{ role: 'USER', status: 'COMPLETED' }, { role: 'ASSISTANT', status: 'COMPLETED' }], 'the turn and QANDEEL\'s reply are committed');
+      [{ role: 'USER', status: 'COMPLETED' }, { role: 'ASSISTANT', status: 'COMPLETED' }], 'the turn and ANDEEL\'s reply are committed');
     let error = null;
     try { await commitExchange(e); } catch (x) { error = x; }
     assert.deepEqual([error?.code, error?.message], ['PT409', 'COGNITION_KNOWLEDGE_DISCARDED'], 'the identity the API recognises (isCognitionDiscardIdentity): terminal, never retried');
@@ -651,7 +651,7 @@ async function controls(report) {
     } finally { await q('ROLLBACK'); }
     await refused(() => presentFocus(u, s, unit, handle));
   });
-  await report.section('N2 NEGATIVE CONTROL: the inline fence without the legacy stop - QANDEEL\'s name is recorded under HELD', async () => {
+  await report.section('N2 NEGATIVE CONTROL: the inline fence without the legacy stop - ANDEEL\'s name is recorded under HELD', async () => {
     const { u, s } = await heldPerson();
     const [unit] = await units(u, s, ['USER']);
     const thread = await topic(u, s, unit);

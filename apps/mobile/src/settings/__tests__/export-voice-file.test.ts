@@ -11,8 +11,8 @@ import type { ExportVoiceSet } from '../../runtime-entry';
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), File: jest.fn(), Paths: {} }));
 
 const NOW = new Date('2026-10-31T12:00:00.000Z');
-const A = 'qandeel-voice-note-20261031T100000000000Z.m4a';
-const B = 'qandeel-voice-note-20261031T101500000000Z.m4a';
+const A = 'andeel-voice-note-20261031T100000000000Z.m4a';
+const B = 'andeel-voice-note-20261031T101500000000Z.m4a';
 const bytesOf = (n: number, seed: number) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) % 256);
 const VOICES: ExportVoiceSet = {
   manifest: { format: 'qandeel.personal-data-export.voice.v1', files: [{ fileName: A, bytes: 300 }, { fileName: B, bytes: 200 }] },
@@ -65,7 +65,7 @@ describe('saving the reader’s voice recordings from an export', () => {
     const d = device();
     await expect(saveExportVoices(VOICES, ACCESS, d.port, NOW)).resolves.toBe('SAVED');
     expect(d.folderNames).toEqual([exportVoiceFolderName(NOW)]);
-    expect(exportVoiceFolderName(NOW)).toBe('qandeel-voice-2026-10-31');
+    expect(exportVoiceFolderName(NOW)).toBe('andeel-voice-2026-10-31');
     expect(d.requests.map((r) => r.headers)).toEqual([{ Authorization: 'Bearer reader' }, { Authorization: 'Bearer reader' }]);
     for (const r of d.requests) expect(r.url).not.toMatch(/bearer|token|reader/iu);
     expect(sha256Hex(d.written.get(A)!)).toBe(sha256Hex(bytesOf(300, 1)));

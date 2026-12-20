@@ -1,6 +1,6 @@
 // Full Intelligence End-to-End Runtime Smoke v1.
 //
-// The final Phase II composition proof: QANDEEL's foreground conversational
+// The final Phase II composition proof: ANDEEL's foreground conversational
 // intelligence and its durable background intelligence compose as ONE closed
 // runtime loop on real PostgreSQL 17 + real Redis 7:
 //
@@ -149,11 +149,11 @@ delete process.env.SUPABASE_PUBLISHABLE_KEY;
 // Unique Redis fixture identities, set BEFORE the real transport/consumer are
 // constructed (both read these at construction time) and deleted in finally.
 const RUN_ID = randomUUID();
-const STREAM = `qandeel:full-intelligence-e2e-smoke:${RUN_ID}`;
-const GROUP = `qandeel-full-intelligence-e2e-smoke-group-${RUN_ID}`;
+const STREAM = `andeel:full-intelligence-e2e-smoke:${RUN_ID}`;
+const GROUP = `andeel-full-intelligence-e2e-smoke-group-${RUN_ID}`;
 process.env.RUNTIME_EVENT_STREAM = STREAM;
 process.env.POST_RESPONSE_CONSUMER_GROUP = GROUP;
-process.env.POST_RESPONSE_CONSUMER_NAME = `qandeel-full-intelligence-e2e-smoke-consumer-${RUN_ID}`;
+process.env.POST_RESPONSE_CONSUMER_NAME = `andeel-full-intelligence-e2e-smoke-consumer-${RUN_ID}`;
 
 // The exact canonical A2 fixture texts: the first turn satisfies the REAL
 // current deterministic rules at both background gates (Memory WRITE +
@@ -974,7 +974,7 @@ async function main(): Promise<void> {
     // Recommendation grounding: real transform, coverage NONE (coverage only —
     // never confidence strength), empty actionable set, structural booleans.
     assert.deepEqual(firstCall.request.recommendationContext, {
-      contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
+      contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
       currentVersionConfidenceCoverage: 'NONE', actionableMissingInformationCodes: [],
       unverifiedAssumptionsPresent: true, contradictingEvidencePresent: false, sourceTruncated: false,
     }, 'real Recommendation grounding: NONE coverage (coverage only, never low confidence), no actionable codes yet');
@@ -1622,7 +1622,7 @@ async function main(): Promise<void> {
     // confidence strength) and the exact canonical actionable set implied by
     // the production Confidence outputs of this fixture.
     assert.deepEqual(secondCall.request.recommendationContext, {
-      contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
+      contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
       currentVersionConfidenceCoverage: 'FULL',
       actionableMissingInformationCodes: ['UNVERIFIED_ASSUMPTIONS'],
       unverifiedAssumptionsPresent: true, contradictingEvidencePresent: false, sourceTruncated: false,
@@ -1650,7 +1650,7 @@ async function main(): Promise<void> {
     // the same actionable category, so the provider-safe VALIDATION objective
     // is deterministic whichever gap the stable DB ordering selected.
     assert.deepEqual(secondCall.request.questionContext, {
-      contractVersion: 1, source: 'QANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
+      contractVersion: 1, source: 'ANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
       informationObjective: 'Ask the user to confirm, reject, or clarify one important unresolved assumption in the current topic.',
     }, 'the sanitized server-selected Question opportunity reached the ONE conversational provider request');
     assert.equal(conversationalRouter.callCount, 2,

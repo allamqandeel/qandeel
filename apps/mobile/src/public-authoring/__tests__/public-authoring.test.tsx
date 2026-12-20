@@ -25,13 +25,13 @@ const MANIFEST = id(3);
 const yes = <T,>(value: T): PublicAuthoringAnswer<T> => ({ kind: 'ANSWER', value });
 
 const SOURCES: PublicAuthoringSources = {
-  personal: [{ sourceId: id(10), text: 'what I told QANDEEL', at: 't' }],
+  personal: [{ sourceId: id(10), text: 'what I told ANDEEL', at: 't' }],
   shared: [{ worldId: id(12), materialId: id(11), producer: 'HUMAN', isSelf: false, authorName: 'Hadir', text: 'what Hadir wrote', at: 't' }],
 };
 const reviewOf = (over: Partial<Extract<PublicAuthoringReview, { state: 'CURRENT' }>> = {}): PublicAuthoringReview => ({
   state: 'CURRENT', lifecycle: 'DRAFT', manifestId: MANIFEST, publisher: { mode: 'PSEUDONYM', label: 'nightlamp27' }, itemCount: 2,
   requiredApprovals: 2, effectiveApprovals: 0, ownApproval: 'MISSING', readyAllowed: false,
-  items: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'what I told QANDEEL' }, { ordinal: 2, kind: 'SOURCE_CONTENT', text: 'what Hadir wrote' }],
+  items: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'what I told ANDEEL' }, { ordinal: 2, kind: 'SOURCE_CONTENT', text: 'what Hadir wrote' }],
   ...over,
 });
 
@@ -89,44 +89,44 @@ function hostTypes(node: unknown): string[] {
 describe('S5-02 the authoring entry lives inside the Public World root', () => {
   it('is drawn only after ALLOW, and a refusal shows none of it', async () => {
     const denied = await mount('en', transport(), { kind: 'DENIED' });
-    expect(denied.view.queryByTestId('qandeel-public-authoring-entry')).toBeNull();
+    expect(denied.view.queryByTestId('andeel-public-authoring-entry')).toBeNull();
     await cleanup();
     const allowed = await mount('en', transport());
-    expect(allowed.view.getByTestId('qandeel-public-authoring-entry').props.accessibilityLabel).toBe(publicAuthoringCopy('en').entry);
-    expect(allowed.view.getByTestId('qandeel-public-field')).toBeTruthy();
+    expect(allowed.view.getByTestId('andeel-public-authoring-entry').props.accessibilityLabel).toBe(publicAuthoringCopy('en').entry);
+    expect(allowed.view.getByTestId('andeel-public-field')).toBeTruthy();
   });
 });
 
 describe.each(['ar', 'en'] as const)('S5-02 %s journey: existing material → review → approval → READY_FOR_REVIEW', (language) => {
   const words = publicAuthoringCopy(language);
 
-  it('starts a Draft and chooses only existing QANDEEL material — there is no text field', async () => {
+  it('starts a Draft and chooses only existing ANDEEL material — there is no text field', async () => {
     const t = transport();
     const { view } = await mount(language, t);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-entry'));
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-entry'));
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-workspace')).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-authoring-no-drafts').props.children).toBe(words.noDrafts);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-start'));
+    expect(view.getByTestId('andeel-public-authoring-workspace')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-authoring-no-drafts').props.children).toBe(words.noDrafts);
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-start'));
     await flush();
     expect(t.startDraft).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-public-authoring-choose')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-authoring-choose')).toBeTruthy();
     expect(hostTypes(view.toJSON())).not.toContain('TextInput');
-    const sources = view.getAllByTestId('qandeel-public-authoring-source');
+    const sources = view.getAllByTestId('andeel-public-authoring-source');
     expect(sources).toHaveLength(2);
-    expect(view.queryByTestId('qandeel-public-authoring-prepare')).toBeNull();
+    expect(view.queryByTestId('andeel-public-authoring-prepare')).toBeNull();
     await fireEvent.press(sources[0]);
     await fireEvent.press(sources[1]);
-    expect(view.getAllByTestId('qandeel-public-authoring-source').map((s) => s.props.accessibilityState.checked)).toEqual([true, true]);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-prepare'));
+    expect(view.getAllByTestId('andeel-public-authoring-source').map((s) => s.props.accessibilityState.checked)).toEqual([true, true]);
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-prepare'));
     await flush();
     expect(t.preparePackage).toHaveBeenCalledWith(EXPERIENCE, id(101), [id(10)], [{ worldId: id(12), materialId: id(11) }]);
     // The review: exactly what would become public, the CURRENT public display, the progress, nothing published.
-    expect(view.getAllByTestId('qandeel-public-authoring-review-item')).toHaveLength(2);
-    expect(view.getByTestId('qandeel-public-authoring-shown-as').props.children).toBe('nightlamp27');
-    expect(view.getByTestId('qandeel-public-authoring-draft').props.children).toBe(words.draftState);
-    expect(view.getByTestId('qandeel-public-authoring-progress').props.children).toBe(words.approvals.replace('{0}', '0').replace('{1}', '2'));
-    expect(view.queryByTestId('qandeel-public-authoring-mark-ready')).toBeNull();
+    expect(view.getAllByTestId('andeel-public-authoring-review-item')).toHaveLength(2);
+    expect(view.getByTestId('andeel-public-authoring-shown-as').props.children).toBe('nightlamp27');
+    expect(view.getByTestId('andeel-public-authoring-draft').props.children).toBe(words.draftState);
+    expect(view.getByTestId('andeel-public-authoring-progress').props.children).toBe(words.approvals.replace('{0}', '0').replace('{1}', '2'));
+    expect(view.queryByTestId('andeel-public-authoring-mark-ready')).toBeNull();
   });
 
   it('approves the content shown, withdraws immediately, and reaches READY_FOR_REVIEW — never "published"', async () => {
@@ -135,21 +135,21 @@ describe.each(['ar', 'en'] as const)('S5-02 %s journey: existing material → re
     const { view, authoring } = await mount(language, t);
     await act(async () => { authoring.openDraft(EXPERIENCE); });
     await flush();
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-own-approve'));
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-own-approve'));
     await flush();
     expect(t.approve).toHaveBeenCalledWith(MANIFEST, expect.any(String));
-    expect(view.getByTestId('qandeel-public-authoring-own-approved').props.children).toBe(words.approved);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-own-withdraw'));
+    expect(view.getByTestId('andeel-public-authoring-own-approved').props.children).toBe(words.approved);
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-own-withdraw'));
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-own-withdrawn').props.children).toBe(words.withdrawn);
-    expect(view.queryByTestId('qandeel-public-authoring-own-approve')).toBeNull();
+    expect(view.getByTestId('andeel-public-authoring-own-withdrawn').props.children).toBe(words.withdrawn);
+    expect(view.queryByTestId('andeel-public-authoring-own-approve')).toBeNull();
     // The server says every current approval is effective: only then is "ready for review" offered.
     t.setReview(reviewOf({ effectiveApprovals: 2, ownApproval: 'EFFECTIVE', readyAllowed: true }));
     await act(async () => { authoring.refresh(); });
     await flush();
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-mark-ready'));
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-mark-ready'));
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-ready').props.children).toBe(words.readyState);
+    expect(view.getByTestId('andeel-public-authoring-ready').props.children).toBe(words.readyState);
     const everything = JSON.stringify(view.toJSON());
     expect(everything).not.toMatch(/Published|نُشرت|منشورة/u);
     expect(everything).toContain(language === 'ar' ? 'لم تُنشر' : 'Not published');
@@ -161,9 +161,9 @@ describe.each(['ar', 'en'] as const)('S5-02 %s journey: existing material → re
     const { view, authoring } = await mount(language, t);
     await act(async () => { authoring.openDraft(EXPERIENCE); });
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-review-unavailable').props.children).toBe(words.noLongerAvailable);
-    expect(view.queryAllByTestId('qandeel-public-authoring-review-item')).toHaveLength(0);
-    expect(view.queryByTestId('qandeel-public-authoring-mark-ready')).toBeNull();
+    expect(view.getByTestId('andeel-public-authoring-review-unavailable').props.children).toBe(words.noLongerAvailable);
+    expect(view.queryAllByTestId('andeel-public-authoring-review-item')).toHaveLength(0);
+    expect(view.queryByTestId('andeel-public-authoring-mark-ready')).toBeNull();
   });
 });
 
@@ -175,14 +175,14 @@ describe('S5-02 the approver sees only the exact content requiring their approva
     t.requests_.push({ manifestId: id(4), state: 'UNAVAILABLE', lifecycle: 'DRAFT', publisher: { mode: 'REAL_NAME', label: 'Mohamed' },
       itemCount: null, ownItemCount: null, requiredApprovals: null, effectiveApprovals: null, ownApproval: null, ownItems: [] });
     const { view } = await mount('en', t);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-entry'));
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-entry'));
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-requests')).toBeTruthy();
-    expect(view.getAllByTestId('qandeel-public-authoring-request-word').map((w) => w.props.children)).toEqual(['what Hadir wrote']);
+    expect(view.getByTestId('andeel-public-authoring-requests')).toBeTruthy();
+    expect(view.getAllByTestId('andeel-public-authoring-request-word').map((w) => w.props.children)).toEqual(['what Hadir wrote']);
     expect(view.getAllByText('Requested by Mohamed')).toHaveLength(2);
-    expect(view.getByTestId('qandeel-public-authoring-request-unavailable')).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-authoring-request-scope').props.children).toBe(publicAuthoringCopy('en').approvalScope);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-request-approve'));
+    expect(view.getByTestId('andeel-public-authoring-request-unavailable')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-authoring-request-scope').props.children).toBe(publicAuthoringCopy('en').approvalScope);
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-request-approve'));
     await flush();
     expect(t.approve).toHaveBeenCalledWith(MANIFEST, expect.any(String));
   });
@@ -252,7 +252,7 @@ describe('S5-02 Product Copy Gate', () => {
     expect(PUBLIC_AUTHORING_COPY_GATE.proposed).toEqual([]);
     expect(publicAuthoringCopy('ar').back).toBe('رجوع');
     expect(publicAuthoringCopy('ar').shownAs).toBe('الظهور في العالم العام');
-    expect(publicAuthoringCopy('en').qandeel).toBe('QANDEEL');
+    expect(publicAuthoringCopy('en').andeel).toBe('ANDEEL');
     for (const language of ['ar', 'en'] as const) {
       const words = publicAuthoringCopy(language);
       for (const row of PUBLIC_AUTHORING_COPY_GATE.approved) expect(typeof words[row]).toBe('string');

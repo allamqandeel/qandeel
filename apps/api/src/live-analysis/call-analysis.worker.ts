@@ -33,7 +33,7 @@
 //
 // INTEL-RECOVERY-01 (QRE-01 P1, 2026-12-02): a failure is settled with its provider-neutral CLASS (semantic-failure-class),
 // never "the provider is unavailable" for everything. After the paid attempts (L5's three), an item whose last failure
-// was paid or QANDEEL's own (timeout, an error answer, an input refusal, a context that kept moving) is completed
+// was paid or ANDEEL's own (timeout, an error answer, an input refusal, a context that kept moving) is completed
 // PROVIDER_FREE: the turn is kept whole and recorded as uncertain, the session's order moves on, and nothing is paid for
 // again. An unreachable provider costs nothing to wait for, so that item keeps waiting (PARKED, then asked again) rather
 // than being given up. The written exchanges deferred behind a call (0210, P16) are EXCHANGE items like the pre-call ones.

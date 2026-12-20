@@ -1,9 +1,9 @@
 /**
- * S5-03A — QANDEEL's understanding of a READY_FOR_REVIEW Public Experience, drawn inside the S5-02 review (no second
- * navigation system): the meaning, the main and other meanings, and why QANDEEL reads it so; "accept" for exactly the
+ * S5-03A — ANDEEL's understanding of a READY_FOR_REVIEW Public Experience, drawn inside the S5-02 review (no second
+ * navigation system): the meaning, the main and other meanings, and why ANDEEL reads it so; "accept" for exactly the
  * revision shown; and "correct the understanding" — the reader's own words for the MEANING. There is no place, map,
  * coordinate, neighbour or rank anywhere here, and no internal term (lens, model, prompt, vector) is shown: a correction
- * is about meaning only, and QANDEEL checks it against the experience's content before it counts.
+ * is about meaning only, and ANDEEL checks it against the experience's content before it counts.
  *
  * Every word is the S5-03A copy module's. Nothing here says "published": the Experience stays READY_FOR_REVIEW.
  */
@@ -97,64 +97,64 @@ function Correction({ understanding, s, busy, controller }: {
   const [primary, setPrimary] = useState(understanding.primaryThemes.join(separator));
   const [secondary, setSecondary] = useState(understanding.secondaryThemes.join(separator));
   return (
-    <View testID="qandeel-public-semantic-correction" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, rowGap: 10 }}>
+    <View testID="andeel-public-semantic-correction" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, rowGap: 10 }}>
       <Text accessibilityLanguage={s.language} style={{ ...typeStyle('supporting'), color: s.palette.secondary, writingDirection: s.writing }}>
         {s.copy.correctionScope}
       </Text>
-      <Field label={s.copy.meaningLabel} value={meaning} onChange={setMeaning} max={SEMANTIC_MEANING_MAX} s={s} busy={busy} testID="qandeel-public-semantic-meaning-field" />
-      <Field label={s.copy.primaryLabel} value={primary} onChange={setPrimary} max={THEMES_FIELD_MAX} s={s} busy={busy} testID="qandeel-public-semantic-primary-field" />
-      <Field label={s.copy.secondaryLabel} value={secondary} onChange={setSecondary} max={THEMES_FIELD_MAX} s={s} busy={busy} testID="qandeel-public-semantic-secondary-field" />
+      <Field label={s.copy.meaningLabel} value={meaning} onChange={setMeaning} max={SEMANTIC_MEANING_MAX} s={s} busy={busy} testID="andeel-public-semantic-meaning-field" />
+      <Field label={s.copy.primaryLabel} value={primary} onChange={setPrimary} max={THEMES_FIELD_MAX} s={s} busy={busy} testID="andeel-public-semantic-primary-field" />
+      <Field label={s.copy.secondaryLabel} value={secondary} onChange={setSecondary} max={THEMES_FIELD_MAX} s={s} busy={busy} testID="andeel-public-semantic-secondary-field" />
       <View style={{ marginStart: -(ROW_START - 8) }}>
         <Action label={s.copy.submitCorrection} onPress={() => controller.submitCorrection(meaning, primary, secondary)} s={s} busy={busy} emphasis
-          testID="qandeel-public-semantic-submit" />
-        <Action label={s.copy.cancel} onPress={controller.cancelCorrection} s={s} busy={busy} testID="qandeel-public-semantic-cancel" />
+          testID="andeel-public-semantic-submit" />
+        <Action label={s.copy.cancel} onPress={controller.cancelCorrection} s={s} busy={busy} testID="andeel-public-semantic-cancel" />
       </View>
     </View>
   );
 }
 
-/** S5-03A — QANDEEL's understanding of a READY_FOR_REVIEW Experience, and the reader's review of it. */
+/** S5-03A — ANDEEL's understanding of a READY_FOR_REVIEW Experience, and the reader's review of it. */
 export function PublicSemanticReview({ understanding, correcting, palette, language, busy, controller }: PublicSemanticReviewProps) {
   const s: Shared = { palette, language, copy: publicSemanticCopy(language), writing: language === 'ar' ? 'rtl' : 'ltr' };
   const separator = semanticListSeparator(s.language);
   return (
-    <View testID="qandeel-public-semantic">
-      <Heading text={s.copy.heading} s={s} testID="qandeel-public-semantic-heading" />
+    <View testID="andeel-public-semantic">
+      <Heading text={s.copy.heading} s={s} testID="andeel-public-semantic-heading" />
       <Line text={s.copy.explain} s={s} />
       {understanding.state === 'NO_PROPOSAL' ? (
-        <Action label={s.copy.ask} onPress={controller.requestUnderstanding} s={s} busy={busy} emphasis testID="qandeel-public-semantic-ask" />
+        <Action label={s.copy.ask} onPress={controller.requestUnderstanding} s={s} busy={busy} emphasis testID="andeel-public-semantic-ask" />
       ) : understanding.state === 'AWAITING_REVIEW' || understanding.state === 'REVIEWED' ? (
-        <View testID={understanding.state === 'REVIEWED' ? 'qandeel-public-semantic-reviewed' : 'qandeel-public-semantic-awaiting'}>
+        <View testID={understanding.state === 'REVIEWED' ? 'andeel-public-semantic-reviewed' : 'andeel-public-semantic-awaiting'}>
           <Heading text={s.copy.meaningHeading} s={s} />
-          <Line text={understanding.meaning} s={s} role="body" color={s.palette.primary} testID="qandeel-public-semantic-meaning" />
+          <Line text={understanding.meaning} s={s} role="body" color={s.palette.primary} testID="andeel-public-semantic-meaning" />
           <Heading text={s.copy.primaryHeading} s={s} />
-          <Line text={understanding.primaryThemes.join(separator)} s={s} role="body" color={s.palette.primary} testID="qandeel-public-semantic-primary" />
+          <Line text={understanding.primaryThemes.join(separator)} s={s} role="body" color={s.palette.primary} testID="andeel-public-semantic-primary" />
           {understanding.secondaryThemes.length > 0 ? (
             <>
               <Heading text={s.copy.secondaryHeading} s={s} />
-              <Line text={understanding.secondaryThemes.join(separator)} s={s} testID="qandeel-public-semantic-secondary" />
+              <Line text={understanding.secondaryThemes.join(separator)} s={s} testID="andeel-public-semantic-secondary" />
             </>
           ) : null}
           {understanding.explanation !== null ? (
             <>
               <Heading text={s.copy.whyHeading} s={s} />
-              <Line text={understanding.explanation} s={s} testID="qandeel-public-semantic-why" />
+              <Line text={understanding.explanation} s={s} testID="andeel-public-semantic-why" />
             </>
           ) : null}
-          {understanding.decision === 'ACCEPTED' ? <Line text={s.copy.acceptedState} s={s} testID="qandeel-public-semantic-accepted" /> : null}
-          {understanding.decision === 'CORRECTED' ? <Line text={s.copy.correctedState} s={s} testID="qandeel-public-semantic-corrected" /> : null}
+          {understanding.decision === 'ACCEPTED' ? <Line text={s.copy.acceptedState} s={s} testID="andeel-public-semantic-accepted" /> : null}
+          {understanding.decision === 'CORRECTED' ? <Line text={s.copy.correctedState} s={s} testID="andeel-public-semantic-corrected" /> : null}
           {correcting ? (
             <Correction key={understanding.interpretationId} understanding={understanding} s={s} busy={busy} controller={controller} />
           ) : (
             <>
               {understanding.state === 'AWAITING_REVIEW'
-                ? <Action label={s.copy.accept} onPress={controller.acceptUnderstanding} s={s} busy={busy} emphasis testID="qandeel-public-semantic-accept" /> : null}
-              <Action label={s.copy.correct} onPress={controller.openCorrection} s={s} busy={busy} testID="qandeel-public-semantic-correct" />
+                ? <Action label={s.copy.accept} onPress={controller.acceptUnderstanding} s={s} busy={busy} emphasis testID="andeel-public-semantic-accept" /> : null}
+              <Action label={s.copy.correct} onPress={controller.openCorrection} s={s} busy={busy} testID="andeel-public-semantic-correct" />
             </>
           )}
         </View>
       ) : (
-        <Line text={s.copy.actionUnavailable} s={s} testID="qandeel-public-semantic-unavailable" />
+        <Line text={s.copy.actionUnavailable} s={s} testID="andeel-public-semantic-unavailable" />
       )}
     </View>
   );

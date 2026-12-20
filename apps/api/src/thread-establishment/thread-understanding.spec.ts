@@ -27,7 +27,7 @@ describe('INTEL-RECOVERY-01 thread understanding', () => {
     ['blank', '   '],
     ['beyond the bound', 'ا'.repeat(MAX_TOPIC_NAME_CHARS + 1)],
     ['not text', 42],
-  ])('a name that is %s leaves no QANDEEL name', (_label, value) => {
+  ])('a name that is %s leaves no ANDEEL name', (_label, value) => {
     expect(topicNameOf(value)).toBeNull();
   });
 

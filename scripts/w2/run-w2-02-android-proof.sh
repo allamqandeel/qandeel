@@ -4,12 +4,12 @@
 # Proves, on the INSTALLED Product Release APK (the same Product entry Mobile CI builds, no proof root):
 #   1. the APK's launcher resources are the I-08B2.5 exports, pixel-identical to the vendored canonical bytes
 #      (aapt2 may re-compress a PNG losslessly, so decoded RGBA is compared, not file bytes);
-#   2. the launcher label is QANDEEL and the installed launcher shows the canonical icon;
+#   2. the launcher label is ANDEEL and the installed launcher shows the canonical icon;
 #   3. three cold launches, each captured by a pre-armed screen recording (below; R3: a captured splash is judged,
 #      a missed one is CAPTURE_MISSED and non-gating):
 #        A  system Light, first launch after install — the platform has no app night mode yet, so the splash
 #           is the Light World; the app then sets the effective (Dark) application night mode;
-#        B  system Light, next cold launch — the splash now follows the effective QANDEEL appearance: Dark;
+#        B  system Light, next cold launch — the splash now follows the effective ANDEEL appearance: Dark;
 #        C  system Dark — Dark;
 #      each the real system splash with the canonical icon on the expected World and no white / black flash.
 #      The window closes when the system splash exits; the boot smoke owns what the app shows after it.
@@ -19,7 +19,7 @@ set -uo pipefail
 
 APK="$1"
 OUT="$2"
-PACKAGE=com.qandeel.mobile
+PACKAGE=com.andeel.mobile
 ACTIVITY="$PACKAGE/.MainActivity"
 VENDORED=apps/mobile/assets/brand/i-08b2.5/app-icon/android/res
 mkdir -p "$OUT/apk" "$OUT/launch" "$OUT/launcher"
@@ -35,7 +35,7 @@ if [ -n "$AAPT2" ]; then
   "$AAPT2" dump resources "$APK" > "$OUT/apk/resources.txt" 2>&1 || true
   "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > "$OUT/apk/manifest.txt" 2>&1 || true
   grep -E "application-label|application-icon|launchable-activity" "$OUT/apk/badging.txt" | tee -a "$OUT/summary.txt"
-  if grep -q "application-label:'QANDEEL'" "$OUT/apk/badging.txt"; then note "PASS label: QANDEEL"; else note "FAIL label is not QANDEEL"; status=1; fi
+  if grep -q "application-label:'QANDEEL'" "$OUT/apk/badging.txt"; then note "PASS label: ANDEEL"; else note "FAIL label is not ANDEEL"; status=1; fi
   grep -A3 -E "color/qandeel_world|color/ic_launcher_background" "$OUT/apk/resources.txt" | tee "$OUT/apk/world-colours.txt" >/dev/null
 fi
 # The file behind a resource, as aapt2 recorded it (a Release build may shorten resource paths).

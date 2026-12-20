@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 // QIR-001 Integrated Intelligence Runtime contract.
 //
-// This is the static guard for the QANDEEL — Integrated Intelligence Runtime &
+// This is the static guard for the ANDEEL — Integrated Intelligence Runtime &
 // Hardening v1 phase ENTRY contract. It proves the contract artifact exists,
 // stays coherent, and stays registered, and it re-asserts a small set of live
 // invariants that are already frozen by the QHIA closure guards (the shared
@@ -243,7 +243,7 @@ test('P2 - anti-vacuity: the real guard rejects every named regression', () => {
   const drifts = [
     ['the contract document was deleted', { contractDoc: '' }],
     ['the Provider/LLM deferral was withdrawn', {
-      contractDoc: shipped.contractDoc.replace('QANDEEL has NOT selected its final Provider or LLM.', 'QANDEEL has selected its Provider.'),
+      contractDoc: shipped.contractDoc.replace('QANDEEL has NOT selected its final Provider or LLM.', 'ANDEEL has selected its Provider.'),
     }],
     ['the model-profile not-product-selection statement was dropped', {
       contractDoc: shipped.contractDoc.replace('Their existence is **NOT** product', 'Their existence is product'),

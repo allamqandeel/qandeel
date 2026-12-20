@@ -1,4 +1,4 @@
-import type { QandeelActionKind } from '../capabilities/qandeel-capability-catalogue';
+import type { AndeelActionKind } from '../capabilities/andeel-capability-catalogue';
 
 /**
  * RECOVERY-01 Task 9 — what a Personal reply prepared, as the person's app receives it (the turn result and each history
@@ -21,7 +21,7 @@ export type ReplyActionResolution = 'RESOLVED' | 'UNRESOLVED' | null;
 
 export interface ReplyIntentsView {
   readonly action: {
-    readonly kind: QandeelActionKind;
+    readonly kind: AndeelActionKind;
     readonly params: Readonly<Record<string, ActionParamValue>>;
     readonly state: ReplyActionState;
     readonly resolution: ReplyActionResolution;

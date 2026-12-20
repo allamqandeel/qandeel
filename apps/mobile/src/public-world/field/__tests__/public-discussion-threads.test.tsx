@@ -23,7 +23,7 @@ const AT = '2026-10-27T10:00:00.000Z';
 const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
 const post = (n: number, overrides: Partial<PublicDiscussionPost> = {}): PublicDiscussionPost => ({
   id: id(100 + n), threadRootId: id(100 + n), replyToPostId: null, ordinal: n, isOp: false, author: { mode: 'PSEUDONYM', label: `walker${n}` },
-  text: `post ${n}`, postedAt: AT, own: false, qandeel: { state: 'NONE' }, ...overrides,
+  text: `post ${n}`, postedAt: AT, own: false, andeel: { state: 'NONE' }, ...overrides,
 });
 const ROOT = post(1);
 const FIRST = post(2, { threadRootId: ROOT.id, replyToPostId: ROOT.id, isOp: true, author: { mode: 'PSEUDONYM', label: 'nightlamp27' }, text: 'It is mostly my manager.' });
@@ -46,7 +46,7 @@ describe('S8A-05 CP4 — the strict client keeps the exact target and the OP fla
     baseUrl: 'https://api', fetch: jest.fn(async () => ({ ok: true, status: 200, json: async () => body })) as never,
   } as never).discussion;
   const wire = { id: SECOND.id, threadRootId: ROOT.id, replyToPostId: FIRST.id, ordinal: 3, isOp: false, author: { mode: 'PSEUDONYM', label: 'walker3' },
-    text: 'Have you talked to him?', postedAt: AT, own: false, qandeel: { state: 'NONE' } };
+    text: 'Have you talked to him?', postedAt: AT, own: false, andeel: { state: 'NONE' } };
 
   it('decodes both fields; a missing, malformed or extra identifying field is no answer', async () => {
     await expect(client({ state: 'SERVED', canContribute: false, posts: [wire], nextAfter: null }).read(ROOT.id, null))
@@ -61,7 +61,7 @@ describe('S8A-05 CP4 — the strict client keeps the exact target and the OP fla
 
 describe('S8A-05 CP4 — the thread surface', () => {
   async function shown(language: 'ar' | 'en') {
-    const transport = { read: jest.fn(async () => yes(page())), post: jest.fn(), retryQandeel: jest.fn() };
+    const transport = { read: jest.fn(async () => yes(page())), post: jest.fn(), retryAndeel: jest.fn() };
     const controller = createPublicDiscussionController({ transport: transport as unknown as PublicDiscussionTransport, isCurrent: () => true, newId: () => id(900) });
     controller.open(ROOT.id);
     const view = await render(<AppearanceProvider authority={appearance()}><PublicDiscussion controller={controller} language={language} onBack={() => undefined} /></AppearanceProvider>);
@@ -77,24 +77,24 @@ describe('S8A-05 CP4 — the thread surface', () => {
     expect(card.backgroundColor).toEqual(expect.any(String));
     expect(card.borderRadius).toBe(20);
     // …and its heading stays the screen-title role there (the section role is the sheet's).
-    const heading = StyleSheet.flatten(view.getByTestId('qandeel-public-discussion-heading').props.style);
+    const heading = StyleSheet.flatten(view.getByTestId('andeel-public-discussion-heading').props.style);
     expect(heading).toMatchObject({ ...typeStyle('statement'), fontSize: 26, lineHeight: 41 });
   });
 
   it.each(['ar', 'en'] as const)('tags the topic author\'s post in words, read with the author (%s)', async (language) => {
     const copy = publicAuthorshipCopy(language);
     const view = await shown(language);
-    expect(view.getByTestId(`qandeel-public-op-${FIRST.id}`)).toBeTruthy();
-    expect(view.queryByTestId(`qandeel-public-op-${ROOT.id}`)).toBeNull();
-    expect(view.queryByTestId(`qandeel-public-op-${SECOND.id}`)).toBeNull();
+    expect(view.getByTestId(`andeel-public-op-${FIRST.id}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-public-op-${ROOT.id}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-public-op-${SECOND.id}`)).toBeNull();
     expect(view.getByLabelText(`nightlamp27 · ${copy.opTag}: It is mostly my manager.`)).toBeTruthy();
   });
 
   it.each(['ar', 'en'] as const)('names whom a reply to a reply answers, and only then; pressing it moves to that post (%s)', async (language) => {
     const copy = publicAuthorshipCopy(language);
     const view = await shown(language);
-    expect(view.queryByTestId(`qandeel-public-in-reply-to-${FIRST.id}`)).toBeNull();
-    const line = view.getByTestId(`qandeel-public-in-reply-to-${SECOND.id}`);
+    expect(view.queryByTestId(`andeel-public-in-reply-to-${FIRST.id}`)).toBeNull();
+    const line = view.getByTestId(`andeel-public-in-reply-to-${SECOND.id}`);
     expect(view.getByLabelText(copy.inReplyTo.replace('{0}', 'nightlamp27'))).toBeTruthy();
     expect(view.getAllByText('It is mostly my manager.').length).toBe(2);
     fireEvent.press(line);

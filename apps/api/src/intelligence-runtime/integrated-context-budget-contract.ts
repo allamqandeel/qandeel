@@ -18,7 +18,7 @@ import type { QuestionContextV1 } from '../question/question-context.types';
 // the historical v1 contract; where it says "not a token budget", A3 governs
 // (docs/integrated-context-budget-conflict-resolution-v1.md, Amendment A3).
 //
-// The ONE QANDEEL-owned, provider-neutral structural ceiling on normalized
+// The ONE ANDEEL-owned, provider-neutral structural ceiling on normalized
 // model-input TEXT for a provider-generating turn.
 //
 // It is NOT a provider context-window claim, NOT an OpenAI/Anthropic/Gemini/
@@ -103,7 +103,7 @@ export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;
 export const MODEL_OUTPUT_RESERVE_TOKENS: Readonly<Record<ProcessingPath, number>> = { FAST: 26024, DEEP: 27800 };
 
 /**
- * The whole request: the input ceiling plus the largest reserve. A stated QANDEEL ceiling, not a provider window claim:
+ * The whole request: the input ceiling plus the largest reserve. A stated ANDEEL ceiling, not a provider window claim:
  * it is far below GPT-6 Luna's 272,000-token long-context price threshold (scripts/ctkl-01/openai-guard.cjs); DeepSeek's
  * window is not recorded in the repository (A3 section A3.9).
  */

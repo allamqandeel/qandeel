@@ -1,5 +1,5 @@
 import { IncrementalReleaseGuard } from '../model-router/incremental-release-guard';
-import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
 import { MAX_MARKER_CONTENT, REPLY_INTENT_HOLD_LIMIT, assertNoReplyIntentMarkup, stripReplyIntentMarkup } from './reply-intent-markup';
 import { validateActionProposal, validatePreferenceChanges } from './reply-intents';
 

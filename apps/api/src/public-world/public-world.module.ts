@@ -11,8 +11,8 @@ import { PublicActivityRepository } from './public-activity.repository';
 import { PublicDiscussionController } from './public-discussion.controller';
 import { PublicDiscussionRepository } from './public-discussion.repository';
 import { PublicDiscussionService } from './public-discussion.service';
-import { PublicQandeelGenerator, PublicQandeelReplyService } from './public-qandeel-reply.service';
-import { createPublicQandeelModelRouter } from './public-reply-model-router';
+import { PublicAndeelGenerator, PublicAndeelReplyService } from './public-andeel-reply.service';
+import { createPublicAndeelModelRouter } from './public-reply-model-router';
 import { PublicAuthoringController } from './public-authoring.controller';
 import { PublicAuthoringRepository } from './public-authoring.repository';
 import { PublicAuthoringService } from './public-authoring.service';
@@ -49,7 +49,7 @@ import { PublicWorldService } from './public-world.service';
  * production provider until Stage 8A; and through migration 0146 (S5-03C: explicit relations) — two owner reads, the
  * request and four acts, and one viewer read (joined into the field's panel), all on the caller's own token, and nothing
  * on the server channel; and through migration 0147 (S5-04: discussion, @qandeel, Public Activity) — the post command
- * and two discussion reads on the caller's own token, the four Public QANDEEL work commands and the Activity source read
+ * and two discussion reads on the caller's own token, the four Public ANDEEL work commands and the Activity source read
  * on the server channel — with the provider-neutral Model Router (no provider selected here; Stage 8A), the canonical
  * Safety Response Gate and the ONE A3-01 Activity boundary, `ActivityPublisher` (imported from `ActivityModule`, never re-provided);
  * and through migration 0179 (S8A-05 CP1: Write your topic) — eight owner commands and reads and two viewer reads (the
@@ -58,7 +58,7 @@ import { PublicWorldService } from './public-world.service';
  * SYNTHETIC_ONLY gate and AI-COST-01 (`public-semantic-interpreter-provider.ts`); the spatial placer stays unbound, since
  * the final place is computed by the database inside the publication transaction.
  * S8A-05 CP4 (migration 0182, Controlled Amendment A-5) moves the discussion to 0182's v2 post, read and branch-scoped
- * context, and binds the Public QANDEEL reply to DeepSeek Flash behind the SYNTHETIC_ONLY gate and AI-COST-01 under its own
+ * context, and binds the Public ANDEEL reply to DeepSeek Flash behind the SYNTHETIC_ONLY gate and AI-COST-01 under its own
  * family (`public-reply-model-router.ts`), handed to the Public generator alone: no second MODEL_ROUTER provider is
  * registered, so the application's router stays the only one the container knows.
  */
@@ -72,8 +72,8 @@ import { PublicWorldService } from './public-world.service';
     PublicSpatialRepository, PublicSpatialService, PublicFieldRepository, PublicFieldService, PublicRelationRepository, PublicRelationService,
     { provide: PUBLIC_SPATIAL_PLACER, useFactory: () => createConfiguredPublicSpatialPlacer(process.env) },
     SafetyResponseGateService, PublicDiscussionRepository, PublicDiscussionService,
-    { provide: PublicQandeelGenerator, useFactory: (safety: SafetyResponseGateService) => new PublicQandeelGenerator(createPublicQandeelModelRouter(process.env), safety), inject: [SafetyResponseGateService] },
-    PublicQandeelReplyService,
+    { provide: PublicAndeelGenerator, useFactory: (safety: SafetyResponseGateService) => new PublicAndeelGenerator(createPublicAndeelModelRouter(process.env), safety), inject: [SafetyResponseGateService] },
+    PublicAndeelReplyService,
     PublicActivityRepository, PublicActivityProducer, PublicComposeRepository, PublicComposeService],
 })
 export class PublicWorldModule {}

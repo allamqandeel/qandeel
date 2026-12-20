@@ -127,14 +127,14 @@ async function action(view: RenderResult, actionName: string) {
 }
 const actionNames = (view: RenderResult) => ((handle(view).props.accessibilityActions ?? []) as { name: string }[]).map((a) => a.name);
 async function search(view: RenderResult, query: string) {
-  await fireEvent(view.getByTestId('qandeel-public-search'), 'focus');
-  await fireEvent.changeText(view.getByTestId('qandeel-public-search'), query);
-  await fireEvent(view.getByTestId('qandeel-public-search'), 'submitEditing');
+  await fireEvent(view.getByTestId('andeel-public-search'), 'focus');
+  await fireEvent.changeText(view.getByTestId('andeel-public-search'), query);
+  await fireEvent(view.getByTestId('andeel-public-search'), 'submitEditing');
   await flush();
 }
 async function focusByResult(view: RenderResult, e: PublicFieldEntry) {
   await search(view, 'hope');
-  await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${e.id}`));
+  await fireEvent.press(view.getByTestId(`andeel-public-search-result-${e.id}`));
   await flush();
 }
 const reads = (t: ReturnType<typeof transport>) => [t.field.mock.calls.length, t.search.mock.calls.length, t.experience.mock.calls.length];
@@ -153,7 +153,7 @@ async function drag(gestureId: string, translationY: number, velocityY: number) 
 afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
 });
 
 describe('Slice D — the Public Detail Sheet: phases are presentation only (D-12)', () => {
@@ -201,7 +201,7 @@ describe('Slice D — the Public Detail Sheet: phases are presentation only (D-1
     expect(view.getByTestId(COSMOS_SHEET_SCROLL_TEST_ID).props.scrollEnabled).toBe(true);
     expect(view.getByTestId(PUBLIC_FIELD_WORLD_TEST_ID, hidden)).toBe(world);
     // The top band is above the stage and is not hidden.
-    expect(view.getByTestId('qandeel-public-search')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-search')).toBeTruthy();
     await action(view, 'collapse');
     expect(view.getByTestId(COSMOS_SHEET_STAGE_TEST_ID).props.pointerEvents).toBe('auto');
     expect(view.getByTestId(COSMOS_SHEET_SCROLL_TEST_ID).props.scrollEnabled).toBe(false);
@@ -252,7 +252,7 @@ describe('Slice D — the Public Detail Sheet: phases are presentation only (D-1
     const { view } = await mount();
     await search(view, 'hope');
     expect(view.queryByTestId(COSMOS_SHEET_ACCENT_TEST_ID)).toBeNull();
-    await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${E3.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-public-search-result-${E3.id}`));
     await flush();
     expect(view.getByTestId(COSMOS_SHEET_ACCENT_TEST_ID)).toBeTruthy();
   });
@@ -281,7 +281,7 @@ describe('Slice D — hardware Back: ONE handler, the sheet first (§19.6)', () 
     const back = backKey();
     const { view, field } = await mount();
     await search(view, 'hope');
-    await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${E3.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-public-search-result-${E3.id}`));
     await flush();
     // A new focus while the sheet is open (the field's own act, as a nearby or a mark would): a fresh PEEK.
     await act(async () => { field.focus(E1.id); });
@@ -322,17 +322,17 @@ describe('Slice D — reopening by the focused item (SD-12)', () => {
 describe('Slice D — long lists stay reachable (the long-list amendment)', () => {
   it('the section list: every section is mounted, EXPANDED scrolls it with no focus, and the last one can be chosen', async () => {
     const { view, field } = await mount();
-    await fireEvent.press(view.getByTestId('qandeel-public-section-control'));
+    await fireEvent.press(view.getByTestId('andeel-public-section-control'));
     await flush();
     expect(phaseOf(view)).toBe('PEEK');
     expect(field.getState().focus).toBeNull();
-    for (const key of ['all', ...PUBLIC_TOPIC_SECTIONS]) expect(view.getByTestId(`qandeel-public-section-${key}`)).toBeTruthy();
+    for (const key of ['all', ...PUBLIC_TOPIC_SECTIONS]) expect(view.getByTestId(`andeel-public-section-${key}`)).toBeTruthy();
     await measure(view, 44 * 14 + 80);
     expect(actionNames(view)).toContain('expand');
     await action(view, 'expand');
     expect(phaseOf(view)).toBe('EXPANDED');
     expect(view.getByTestId(COSMOS_SHEET_SCROLL_TEST_ID).props.scrollEnabled).toBe(true);
-    await fireEvent.press(view.getByTestId('qandeel-public-section-open'));
+    await fireEvent.press(view.getByTestId('andeel-public-section-open'));
     await flush();
     expect(field.getState().section).toMatchObject({ key: 'open', choosing: false });
   });
@@ -340,12 +340,12 @@ describe('Slice D — long lists stay reachable (the long-list amendment)', () =
   it('twenty results: all are rendered (none cut), EXPANDED scrolls them, and the last one selected focuses it and peeks', async () => {
     const { view, field } = await mount();
     await search(view, 'many');
-    for (const e of MANY) expect(view.getByTestId(`qandeel-public-search-result-${e.id}`)).toBeTruthy();
+    for (const e of MANY) expect(view.getByTestId(`andeel-public-search-result-${e.id}`)).toBeTruthy();
     await measure(view, 44 * 20 + 40);
     await action(view, 'expand');
     expect(phaseOf(view)).toBe('EXPANDED');
     const last = MANY[MANY.length - 1];
-    await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${last.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-public-search-result-${last.id}`));
     await flush();
     expect(field.getState().focus?.id).toBe(last.id);
     expect(phaseOf(view)).toBe('PEEK');
@@ -364,7 +364,7 @@ describe('Slice D — long lists stay reachable (the long-list amendment)', () =
     const { view } = await mount();
     await search(view, 'hope');
     await action(view, 'close');
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'submitEditing');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'submitEditing');
     await flush();
     expect(phaseOf(view)).toBe('PEEK');
   });
@@ -453,7 +453,7 @@ describe('Slice D — the drag (§19.7): bounded, distance-led, never the map', 
   });
 
   it('Reduce Motion changes how it moves, never where it settles', async () => {
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     const { view } = await mount();
     await focusByResult(view, E3);
     await measure(view, 2000);

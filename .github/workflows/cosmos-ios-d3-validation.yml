@@ -45,7 +45,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           node apps/mobile/scripts/select-s401-proof-entry.mjs --apply
           git diff -- apps/mobile/package.json | tee "$RUNNER_TEMP/evidence/entry-diff.txt"
-      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install
@@ -57,7 +57,7 @@ jobs:
         run: |
           set -o pipefail
           workspace="$(ls -d apps/mobile/ios/*.xcworkspace | head -n 1)"
-          xcodebuild -quiet -workspace "$workspace" -scheme QandeelWorldUITests -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath apps/mobile/ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
+          xcodebuild -quiet -workspace "$workspace" -scheme AndeelWorldUITests -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath apps/mobile/ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
           app="$(find apps/mobile/ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' ! -name '*-Runner.app' | head -n 1)"
           xctestrun="$(find apps/mobile/ios/build/Build/Products -maxdepth 1 -name '*.xctestrun' | head -n 1)"
           test -n "$app"; test -n "$xctestrun"; echo "APP=$app" >> "$GITHUB_ENV"; echo "XCTESTRUN=$xctestrun" >> "$GITHUB_ENV"

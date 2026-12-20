@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  testGlobal.__QANDEEL_TEST_REDUCED_MOTION__ = undefined;
+  testGlobal.__ANDEEL_TEST_REDUCED_MOTION__ = undefined;
   resetReduceMotionForTests();
   jest.restoreAllMocks();
 });
@@ -68,7 +68,7 @@ it('one platform listener serves every surface', async () => {
 });
 
 it('a reader who launched with Reduce Motion on keeps it until the platform says otherwise', async () => {
-  testGlobal.__QANDEEL_TEST_REDUCED_MOTION__ = true;
+  testGlobal.__ANDEEL_TEST_REDUCED_MOTION__ = true;
   const view = await render(<Probe />);
   expect(view.getByTestId('probe').props.children).toBe('reduced');
   await view.unmount();

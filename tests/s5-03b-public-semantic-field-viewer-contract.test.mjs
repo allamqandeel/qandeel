@@ -219,16 +219,16 @@ test('9 — governance: the record, the backlog and the locators tell the same t
   // RE-ANCHORED by S5-03C (validation only): PR #317 is merged. The record and the backlog keep their pre-merge evidence
   // (the "(2026-10-06; not merged)" reconciliation heading above is history, not current truth); the locators now say
   // S5-03B is DONE / MERGED, S5-03C is ACTIVE and the current implementation task.
-  if (existsSync(new URL('QANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('QANDEEL_CURRENT_STATE.md');
+  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
+    const state = read('ANDEEL_CURRENT_STATE.md');
     assert.match(state, /\| S5-03B — Public Semantic Field \+ Stable Spatial Placement \+ Viewer Runtime \(migration `0145`\) \| \*\*`DONE \/ MERGED` through PR #317 at `afd5e8caecc06884b5adfdb381eef8e650e03c1f`\*\*/u);
     assert.doesNotMatch(state, /\| S5-03B — Public Semantic Field \+ Stable Spatial Placement \+ Viewer Runtime \(migration `0145`\) \| \*\*ACTIVE/u, 'S5-03B is no longer ACTIVE');
     // RE-ANCHORED by S5-04 (validation only): PR #318 merged; S5-03C is DONE / MERGED and S5-04 is the current task.
     assert.match(state, /\| S5-03C — Public Explicit Relations \+ Integrity Closure \(migration `0146`\) \| \*\*(ACTIVE|`?CLOSED|`DONE \/ MERGED`)/u, 'S5-03C followed S5-03B');
     assert.match(state, /\| S5-03A — [^\n]*\*\*`MERGED \/ CLOSED` through PR #316 at `c9338af9ecbfcecccc281f96f52fab335ad9bc7b`\*\*/u);
   }
-  if (existsSync(new URL('QANDEEL_PROJECT_MAP.md', root))) {
-    const map = read('QANDEEL_PROJECT_MAP.md');
+  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
+    const map = read('ANDEEL_PROJECT_MAP.md');
     // RE-ANCHORED by SHARED-VIS-01 (validation only): after Stage 5, SHARED-VIS-01 is the current task.
     // RE-ANCHORED by GOV-REC-01 (2026-10-12, validation only; tightened by its review R1): every task this line named
     // before has merged (S5-03C #318, S5-04 #319, SHARED-VIS-01 #321). The ONE current-task line names the governance

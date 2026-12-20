@@ -1,4 +1,4 @@
-// W3-CORR-U — QANDEEL Understanding Integrity: the real-PostgreSQL verifier for migration 0134.
+// W3-CORR-U — ANDEEL Understanding Integrity: the real-PostgreSQL verifier for migration 0134.
 //
 // It proves, against a fully migrated database (API CI applies every migration first):
 //   1. the catalog: the four nullable resolution facts, the two-state lifecycle check, the resolution-shape check, the
@@ -181,7 +181,7 @@ async function verifyCatalog() {
   for (const fn of fns) assert.deepEqual(fn.proconfig, ['search_path=""']);
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (migrations 0242 the understanding-revision ledger and 0247 the person
   // deletion routes, 2026-12-15; a declared re-anchor): four server-channel functions of the ISR-01 cognition layer carry
-  // "understanding" in their names - QANDEEL's understanding (the revision ledger's writer and its current / as-of reads,
+  // "understanding" in their names - ANDEEL's understanding (the revision ledger's writer and its current / as-of reads,
   // and the deletion of an understood item now), not the person's Understanding surface. Like every server_* command they
   // are SECURITY DEFINER in public, take the person's id and are executable by service_role ONLY (the API's server channel).
   // They are named here exactly and held to that: no anon, authenticated or PUBLIC EXECUTE, search_path '' and a server_
@@ -557,7 +557,7 @@ function compiledBudget() {
     limitTokens, limitUnits: limitTokens * INPUT_TOKEN_ESTIMATE_SCALE, limitBytes: HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES,
     /** The envelope at its longest for this many candidates, counted before the first item (a context with no turn). */
     fixed: (candidates) => {
-      const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
+      const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
         candidateHypothesisCount: candidates, includedHypothesisCount: candidates, truncated: false, hypotheses: [] };
       return { units: measure.hypothesisRecommendationFixedTokenUnits(longest), bytes: measure.hypothesisRecommendationFixedBytes(longest) };
     },

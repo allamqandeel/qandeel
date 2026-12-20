@@ -18,8 +18,8 @@ import { createPersonalReplayRuntime } from './replay-personal-verifier-support.
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
-import { qandeelVoiceApplied } from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied } from './qandeel-voice-0188-anchor.mjs';
+import { andeelVoiceApplied } from './andeel-voice-0187-anchor.mjs';
+import { fastVoiceApplied } from './andeel-voice-0188-anchor.mjs';
 import { endFixtureCall, fixtureCall, liveCallApplied } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied } from './live-call-0191-substitutions.mjs';
@@ -78,7 +78,7 @@ async function note(user, sess, { state = 'STORED', acceptedAgo = '1 hour', obje
   }
   return { id, key };
 }
-/** A sealed call recording with USER 0, 1 and QANDEEL 0 stored and USER 2 discarded. */
+/** A sealed call recording with USER 0, 1 and ANDEEL 0 stored and USER 2 discarded. */
 async function sealedCall(user, sess, startedAgo = '1 hour') {
   const id = randomUUID();
   await owner();
@@ -131,7 +131,7 @@ async function verifyCatalogue(report) {
     // S8B-04 re-anchor (migration 0187): 0187 adds six voice_private internals of its own (verify-migration-0187).
     // S8B-04 CP2 re-anchor (migration 0188): and four 0188 internals (verify-migration-0188).
     // S8B-05 CP1 re-anchor (migration 0189): and ten 0189 internals (verify-migration-0189).
-    const expected = (await voiceNotesApplied(rows) ? 28 : 20) + (await qandeelVoiceApplied(rows) ? 6 : 0) + (await fastVoiceApplied(rows) ? 4 : 0)
+    const expected = (await voiceNotesApplied(rows) ? 28 : 20) + (await andeelVoiceApplied(rows) ? 6 : 0) + (await fastVoiceApplied(rows) ? 4 : 0)
       + (await liveCallApplied(rows) ? 10 : 0) + (await liveCallTurnsApplied(rows) ? 6 : 0) + (await liveCallHalvesApplied(rows) ? 8 : 0)
       + (await liveCallTextTurnApplied(rows) ? 1 : 0) + (await transientMediaApplied(rows) ? 10 : 0)
       + (await historicalAvailabilityApplied(rows) ? voiceInternals0202().length : 0)

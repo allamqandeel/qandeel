@@ -39,7 +39,7 @@ import { SupabasePasswordGrantService } from './supabase-password-grant.service'
  *                                         leading photo files inline (base64) while they fit the one-answer guard, and
  *                                         a manifest token;
  *   GET …/export/download/bundle/files/:fileName   one listed photo file, for the files that did not fit, under the
- *                                         token (header `x-qandeel-export-manifest`): CHANGED (409) when the reader's
+ *                                         token (header `x-andeel-export-manifest`): CHANGED (409) when the reader's
  *                                         photos are no longer the ones the manifest names.
  *
  * Every photo is the reader's OWN rendition (0168's owner-only reader), re-authorized on the reader's own token at every
@@ -66,8 +66,8 @@ export const EXPORT_BUNDLE_INLINE_MAX_BYTES = 32 * 1024 * 1024;
 export const EXPORT_BUNDLE_ASSEMBLY_MS = 20_000;
 export const EXPORT_BUNDLE_FILE_MS = 15_000;
 export const EXPORT_PHOTO_MANIFEST_FORMAT = 'qandeel.personal-data-export.photos.v1';
-export const EXPORT_MANIFEST_HEADER = 'x-qandeel-export-manifest';
-const EXPORT_PHOTO_FILE_NAME = /^qandeel-photo-\d{2,4}-stage-[123]\.jpg$/u;
+export const EXPORT_MANIFEST_HEADER = 'x-andeel-export-manifest';
+const EXPORT_PHOTO_FILE_NAME = /^andeel-photo-\d{2,4}-stage-[123]\.jpg$/u;
 const MANIFEST_TOKEN = /^[0-9a-f]{64}$/u;
 
 interface ManifestEntry extends OwnExportRendition { readonly fileName: string }
@@ -85,7 +85,7 @@ function manifestEntries(renditions: readonly OwnExportRendition[]): ManifestEnt
   const numberOf = new Map<string, number>();
   return ordered.map((r) => {
     if (!numberOf.has(r.worldId)) numberOf.set(r.worldId, numberOf.size + 1);
-    return { ...r, fileName: `qandeel-photo-${String(numberOf.get(r.worldId)).padStart(2, '0')}-stage-${r.stage}.jpg` };
+    return { ...r, fileName: `andeel-photo-${String(numberOf.get(r.worldId)).padStart(2, '0')}-stage-${r.stage}.jpg` };
   });
 }
 

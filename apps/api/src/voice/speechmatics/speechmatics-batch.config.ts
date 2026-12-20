@@ -72,7 +72,7 @@ export function loadSpeechmaticsBatchConfig(environment: Environment = process.e
 export function loadVoiceTranscriptionWorkerConfig(environment: Environment = process.env): VoiceTranscriptionWorkerConfig {
   const batch = loadSpeechmaticsBatchConfig(environment);
   const enabled = Boolean(batch.apiKey && environment.SUPABASE_URL && environment.SUPABASE_SERVICE_ROLE_KEY
-    && environment.QANDEEL_MEDIA_S3_ENDPOINT && environment.QANDEEL_MEDIA_S3_BUCKET)
+    && environment.ANDEEL_MEDIA_S3_ENDPOINT && environment.ANDEEL_MEDIA_S3_BUCKET)
     && environment.NODE_ENV !== 'test' && environment.VOICE_TRANSCRIPTION_WORKER_DISABLED !== 'true';
   return Object.freeze({
     enabled,

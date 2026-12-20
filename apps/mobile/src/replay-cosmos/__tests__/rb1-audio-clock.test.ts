@@ -13,7 +13,7 @@
  *             availability later than the speech guard decides. No production source of a recorded availability exists
  *             until RB-2 (migrations 0201 / 0202, not approved); RB-1 does not complete it.
  *
- * Synthetic history only (the CP1-B step-5 world: 1 text · 2 USER audio · 3 + 4 one QANDEEL turn overlapping 2 · 5 text ·
+ * Synthetic history only (the CP1-B step-5 world: 1 text · 2 USER audio · 3 + 4 one ANDEEL turn overlapping 2 · 5 text ·
  * 6 USER audio in another recording, with a GAP). No customer content, no recording.
  */
 import { planFor, type ReplayAudioPlan } from '../../original-audio/replay-audio-clock';
@@ -57,15 +57,15 @@ const timelineOf = (inputs: readonly ReplayCosmosMomentInput[], durationMs?: num
 };
 
 // The layout the map gives (pace('first') = pace('fifth') = 3500 ms):
-//   1 TEXT [0, 3500) · RUN 0 [3500, 12500): 2 USER [3500, 9500), 3 (+4) QANDEEL [7500, 12500), MIX [7500, 9500)
+//   1 TEXT [0, 3500) · RUN 0 [3500, 12500): 2 USER [3500, 9500), 3 (+4) ANDEEL [7500, 12500), MIX [7500, 9500)
 //   5 TEXT [12500, 16000) · PAUSE (CROSS, 1500) [16000, 17500) · RUN 1 [17500, 22500): 6 USER, GAP [18500, 19500)
 const P1 = pace('first');
 const R0 = P1;
 const R1 = R0 + 9_000 + pace('fifth') + 1_500;
 
 describe('RB-1 · the existing mismatch: the timeline refused what the presentation map presents', () => {
-  it('overlapping USER / QANDEEL windows from the map are accepted, and every window is kept (none dropped or flattened)', () => {
-    // Before RB-1, buildReplayCosmosTimeline refused this ("out of order"): a QANDEEL window starting inside a USER one.
+  it('overlapping USER / ANDEEL windows from the map are accepted, and every window is kept (none dropped or flattened)', () => {
+    // Before RB-1, buildReplayCosmosTimeline refused this ("out of order"): an ANDEEL window starting inside a USER one.
     const inputs: ReplayCosmosMomentInput[] = [
       { ordinal: 2, tc: 2, windowStartMs: 3_500, windowEndMs: 9_500, completeAtMs: 9_500, availability: UNRECORDED_AVAILABILITY },
       { ordinal: 3, tc: 3, windowStartMs: 7_500, windowEndMs: 12_500, completeAtMs: 12_500, availability: UNRECORDED_AVAILABILITY },
@@ -149,7 +149,7 @@ describe('RB-1 · NO ANALYSIS BEFORE SPEECH, on the timeline', () => {
   });
 
   it('3 · overlapping windows: the causal boundary is the latest end among the windows it depends on (running maximum)', () => {
-    // A short QANDEEL interjection wholly inside a long USER window: K(3) contains K(2), so it waits for 2's end too.
+    // A short ANDEEL interjection wholly inside a long USER window: K(3) contains K(2), so it waits for 2's end too.
     const tl2 = timelineOf([
       { ordinal: 2, tc: 2, windowStartMs: 0, windowEndMs: 10_000, completeAtMs: 10_000, availability: UNRECORDED_AVAILABILITY },
       { ordinal: 3, tc: 3, windowStartMs: 2_000, windowEndMs: 3_000, completeAtMs: 3_000, availability: UNRECORDED_AVAILABILITY },
@@ -197,7 +197,7 @@ describe('RB-2 CONTRACT (synthetic recorded instants; no production source until
     const tl = timelineOf(inputs, c.durationMs);
     const step = (o: number) => tl.steps.find((s) => s.ordinal === o)!;
     expect(step(2)).toMatchObject({ atMs: R0 + 8_200, availability: 'RECORDED', heldByGuardMs: 0 });
-    // Recorded before QANDEEL finished speaking: held to the window's end, and the hold is reported.
+    // Recorded before ANDEEL finished speaking: held to the window's end, and the hold is reported.
     expect(step(3)).toMatchObject({ atMs: R0 + 9_000, availability: 'RECORDED', heldByGuardMs: 4_000 });
     expect(tl.availabilityEstablished).toBe(true);
   });
@@ -350,7 +350,7 @@ describe('FC-0 · the HONOR audible proof: no disclosure before the speech is HE
   };
 
   it('1 · pause / resume shortly before a speech window ends (HONOR p5, p6, p13, p14): the window\'s disclosure waits for the heard end', () => {
-    // Moment 2's speech ends at run 0, 6 000 ms (inside the QANDEEL overlap; the clock names moment 3 there). Resumed just
+    // Moment 2's speech ends at run 0, 6 000 ms (inside the ANDEEL overlap; the clock names moment 3 there). Resumed just
     // before it, the player's report runs up to RESTART_LEAD_MS ahead of what is heard.
     const violations: string[] = [];
     for (let reported = 5_700; reported <= 6_400; reported += 1) violations.push(...ahead(audioT(3, running(reported)), R0 + reported - RESTART_LEAD_MS));

@@ -2,7 +2,7 @@
  * S5-02 — the Public authoring controller: the controlled publication workspace inside «العالم العام» / Public World.
  *
  *   WORKSPACE  the reader's own non-public Drafts, and the requests that wait on THEIR content approval
- *   CHOOSE     choose existing QANDEEL material for one Draft — never free text: a Public Experience originates in QANDEEL
+ *   CHOOSE     choose existing ANDEEL material for one Draft — never free text: a Public Experience originates in ANDEEL
  *   REVIEW     exactly what would become public, the CURRENT public display, bounded approval progress, the reader's own
  *              approval, and DRAFT → READY_FOR_REVIEW when every current approval is effective
  *
@@ -10,11 +10,11 @@
  * reader's own token. A package that is no longer whole is one explicit stale state and is never drawn partially. The
  * lifecycle ends at READY_FOR_REVIEW, which is not public: no state here can say "published".
  *
- * S5-03A adds the semantic stage to REVIEW, once the Experience is READY_FOR_REVIEW: QANDEEL's proposed understanding
+ * S5-03A adds the semantic stage to REVIEW, once the Experience is READY_FOR_REVIEW: ANDEEL's proposed understanding
  * (meaning, main and other meanings, why), the publisher's acceptance of exactly the revision seen, or their correction
  * of the MEANING in their own words — never a place, a neighbour or a rank. The lifecycle stays READY_FOR_REVIEW.
  *
- * S5-03B adds, once that understanding is ready, the stable place: whether QANDEEL has prepared the Experience's place
+ * S5-03B adds, once that understanding is ready, the stable place: whether ANDEEL has prepared the Experience's place
  * in the Public field, and the request to prepare it. The reader can never choose, see or move the place itself.
  *
  * S5-03C adds explicit relations, managed here and nowhere else (no second destination, no graph screen):
@@ -100,7 +100,7 @@ export interface PublicAuthoringState {
   readonly selected: ReadonlyArray<string>;
   readonly experienceId: string | null;
   readonly review: PublicAuthoringReview | null;
-  /** S5-03A: QANDEEL's understanding of the reviewed Experience — only once it is READY_FOR_REVIEW. */
+  /** S5-03A: ANDEEL's understanding of the reviewed Experience — only once it is READY_FOR_REVIEW. */
   readonly semantic: PublicSemanticReview | null;
   /** S5-03A: the correction form is open. */
   readonly correcting: boolean;
@@ -131,7 +131,7 @@ export interface PublicAuthoringController {
   approve(manifestId: string): void;
   withdraw(manifestId: string): void;
   markReady(): void;
-  /** S5-03A: ask QANDEEL to propose its understanding of the reviewed Experience. */
+  /** S5-03A: ask ANDEEL to propose its understanding of the reviewed Experience. */
   requestUnderstanding(): void;
   /** S5-03A: accept exactly the understanding shown. */
   acceptUnderstanding(): void;
@@ -139,7 +139,7 @@ export interface PublicAuthoringController {
   cancelCorrection(): void;
   /** S5-03A: correct the meaning — a line of meaning, and comma-separated main and other meanings. */
   submitCorrection(meaning: string, primaryThemes: string, secondaryThemes: string): void;
-  /** S5-03B: ask QANDEEL to prepare the Experience's stable place in the Public field, from its meaning alone. */
+  /** S5-03B: ask ANDEEL to prepare the Experience's stable place in the Public field, from its meaning alone. */
   preparePlace(): void;
   /** S5-03C: open the relations of one of the reader's own served Experiences. */
   openRelations(experienceId: string): void;
@@ -443,7 +443,7 @@ export function createPublicAuthoringController({
         const key = `SEMANTIC_PROPOSE:${experienceId}`;
         const answer = await semantic.proposeSemantic(experienceId, commandFor(key));
         if (answer.kind !== 'ANSWER') { publish({ notice: 'ACTION_UNAVAILABLE' }); return; }
-        // An interpretation QANDEEL could not produce keeps the SAME command: a retry resumes the same request.
+        // An interpretation ANDEEL could not produce keeps the SAME command: a retry resumes the same request.
         if (answer.value !== 'INTERPRETATION_UNAVAILABLE') settle(key);
         await loadReview(experienceId);
         publish({
@@ -509,7 +509,7 @@ export function createPublicAuthoringController({
         const key = `PLACE:${experienceId}`;
         const answer = await spatial.prepare(experienceId, commandFor(key));
         if (answer.kind !== 'ANSWER') { publish({ notice: 'ACTION_UNAVAILABLE' }); return; }
-        // A place QANDEEL could not prepare keeps the SAME command: a retry resumes the same request.
+        // A place ANDEEL could not prepare keeps the SAME command: a retry resumes the same request.
         if (answer.value !== 'PLACEMENT_UNAVAILABLE') settle(key);
         await loadReview(experienceId);
         publish({

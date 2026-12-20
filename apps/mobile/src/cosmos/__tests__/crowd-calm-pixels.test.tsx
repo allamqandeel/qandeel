@@ -11,7 +11,7 @@
 // Measured on the code before the calm (the same frames, Task 11 record): washed 20 % (22 packed), 61 % (100), 91 % (500),
 // 63 % (500 clustered); mean chroma 27 (22 clustered), 20 (100 packed), 4 (500 packed). After: washed at most 3.8 %, chroma
 // at least 33, light never below the 4-topic world's.
-// Set QANDEEL_T11_METRICS=<file> to write the measured table.
+// Set ANDEEL_T11_METRICS=<file> to write the measured table.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -125,7 +125,7 @@ it('at 4 - 500 topics, packed, even or clustered, the Personal world neither was
       rows.push({ layout, n, ...stats(await frame(stage, { cx: 0, cy: 0, scale }), Math.min(W / 2, (r + 40) * scale + 30)) });
     }
   }
-  const out = process.env.QANDEEL_T11_METRICS; if (out) writeFileSync(out, JSON.stringify(rows, null, 1));
+  const out = process.env.ANDEEL_T11_METRICS; if (out) writeFileSync(out, JSON.stringify(rows, null, 1));
   for (const row of rows) {
     const base = rows.find((b) => b.layout === row.layout && b.n === 4)!;
     expect({ ...row, washedOk: row.washed <= 5 }).toEqual(expect.objectContaining({ washedOk: true }));

@@ -141,7 +141,7 @@ async function readyExperience(f) {
   return { experience, version: v, manifest: m };
 }
 
-/** SEMANTICALLY_READY through the v2 server command: QANDEEL's proposal with its profile, the human's commit and accept. */
+/** SEMANTICALLY_READY through the v2 server command: ANDEEL's proposal with its profile, the human's commit and accept. */
 async function reviewed(f, e, keys, weights) {
   const work = (await requestProposal(f.mohamed, e.experience)).work_id;
   assert.equal(await recordV2(work, 'PROPOSED', keys, weights, 'A topic about what it says', ['what it says'], [], 'The words say so.'), 'RECORDED');
@@ -208,7 +208,7 @@ async function verifyBoundary() {
   // B05 AI-COST-01: the 0176 list plus exactly PUBLIC_SEMANTIC_INTERPRETATION, and begin admits it for the paying user.
   const [{ def }] = await rows(`SELECT pg_get_constraintdef(c.oid) def FROM pg_constraint c
     WHERE c.conrelid = 'public.ai_provider_calls'::regclass AND c.conname = 'ai_provider_calls_feature_family_check'`);
-  const [{ publicReply }] = await rows("SELECT to_regprocedure('public.read_public_qandeel_context_v2(uuid, uuid)') IS NOT NULL \"publicReply\"");
+  const [{ publicReply }] = await rows("SELECT to_regprocedure('public.read_public_andeel_context_v2(uuid, uuid)') IS NOT NULL \"publicReply\"");
   assert.deepEqual([...def.matchAll(/'([A-Z_]+)'::text/gu)].map((m) => m[1]).sort(), [...FAMILIES, ...(publicReply ? LATER_FAMILIES : []),
     // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): 0184 adds exactly the four voice families (0184's own verifier pins the full list); nothing else in this list changes.
     ...((await first(VOICE_COST_PROBE)).voice ? VOICE_FAMILIES : []),

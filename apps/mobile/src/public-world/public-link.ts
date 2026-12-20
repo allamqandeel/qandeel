@@ -1,7 +1,7 @@
 /**
- * S5-01 — Public World Direct Entry from a QANDEEL link.
+ * S5-01 — Public World Direct Entry from an ANDEEL link.
  *
- * The ONE supported Public link is the singleton root, `qandeel://public`, read exactly: another path, a trailing
+ * The ONE supported Public link is the singleton root, `andeel://public`, read exactly: another path, a trailing
  * slash, a query, a fragment, a second segment, another case — anything else — is ignored. There is no Public
  * Experience or object link in S5-01. A link is never authority: it only asks the ONE Public entry controller (the
  * same one the Global Switcher uses) to resolve the entry verdict NOW, and nothing of Public World is drawn before
@@ -9,9 +9,9 @@
  * across accounts: signed out, it is dropped.
  */
 
-const PUBLIC_WORLD_LINK = 'qandeel://public';
+const PUBLIC_WORLD_LINK = 'andeel://public';
 
-/** Whether a QANDEEL link names the Public World root. Strict: one exact form. */
+/** Whether an ANDEEL link names the Public World root. Strict: one exact form. */
 export function isPublicWorldLink(url: unknown): boolean {
   return url === PUBLIC_WORLD_LINK;
 }

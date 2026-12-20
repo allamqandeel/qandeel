@@ -213,7 +213,7 @@ describe('QAN-BL-VOICE-11 — the P6 stall: its demonstrated cause and its corre
 describe('VOICE-RECOVERY barge-in continuity over the production engine (scenarios 1 – 10)', () => {
   const lines = (n: number, tag = 'جملة'): FakeCallScript => shared(Array.from({ length: n }, (_, i) => `${tag} ${i + 1}`));
 
-  it('(1)(9)(10) one interruption during speech: QANDEEL stops, the exchange closes INTERRUPTED with what was heard on its track, the next turns commit without delay', async () => {
+  it('(1)(9)(10) one interruption during speech: ANDEEL stops, the exchange closes INTERRUPTED with what was heard on its track, the next turns commit without delay', async () => {
     const p = process_({ recognizer: new FakeCallRecognizer(lines(3), { finalDelayMs: 5 }) });
     const a = connect(p);
     await a.utter();
@@ -228,10 +228,10 @@ describe('VOICE-RECOVERY barge-in continuity over the production engine (scenari
     await a.speak('loud', 300);
     await a.speak('quiet', 1_000);
     await until(() => a.committed().length === 2);
-    // (10) the exchange's marks close: the onset recorded, the heard mark the confirmed playout, the QANDEEL track holding
+    // (10) the exchange's marks close: the onset recorded, the heard mark the confirmed playout, the ANDEEL track holding
     // exactly the two heard packets, contiguous, nothing after the onset; no reply audio sent after the barge-in.
     expect(p.store.exchanges[0]).toMatchObject({ bargeInMs: onset, closed: { deliveryState: 'INTERRUPTED', reason: 'NEXT_TURN', heardMarkMs: 40 } });
-    expect(a.channel.qandeel.filter((q) => q.kind === 'PACKET')).toHaveLength(2);
+    expect(a.channel.andeel.filter((q) => q.kind === 'PACKET')).toHaveLength(2);
     expect(a.audioOf(1)).toHaveLength(sent);
     expect(a.channel.of('REPLY_END').filter((e) => e.callTurnIndex === 1)).toEqual([expect.objectContaining({ deliveryState: 'INTERRUPTED' })]);
     // The person's words from the onset are their turn.
@@ -242,13 +242,13 @@ describe('VOICE-RECOVERY barge-in continuity over the production engine (scenari
     const commits = p.observed.filter((o) => o.kind === 'COMMITTED');
     const latency = commits.map((c, i) => c.t - silences[i]!.t);
     expect(Math.max(...latency)).toBeLessThan(1_000);
-    // And the call goes on: the next reply plays out whole and is recorded after the first on the QANDEEL track.
+    // And the call goes on: the next reply plays out whole and is recorded after the first on the ANDEEL track.
     await until(() => p.store.calls.filter((c) => c === 'finishGeneration').length >= 1 && a.audioOf(2).length > 0);
     await until(() => p.store.exchanges[1]!.generation !== 'GENERATING');
     for (let i = 0; i < a.audioOf(2).length; i += 1) await a.play(2, i);
     await until(() => a.channel.of('REPLY_END').some((e) => e.callTurnIndex === 2));
     expect(p.store.exchanges[1]!.closed).toMatchObject({ deliveryState: 'COMPLETE' });
-    expect(a.channel.qandeel.filter((q) => q.kind === 'PACKET')).toHaveLength(2 + a.audioOf(2).length);
+    expect(a.channel.andeel.filter((q) => q.kind === 'PACKET')).toHaveLength(2 + a.audioOf(2).length);
     await a.utter();
     await until(() => a.committed().length === 3);
     a.stream.close();

@@ -2,13 +2,13 @@
  * T-12P §2.1 / §2.2 / §6 — the mobile auth runtime.
  *
  * This owns WHO is authenticated and WHICH access token the rest of the runtime forwards to the
- * QANDEEL API. It owns no Product UI: there is no login screen, no Product copy and no provider
+ * ANDEEL API. It owns no Product UI: there is no login screen, no Product copy and no provider
  * buttons here, and §10 forbids adding them. `signInWithPassword` is the narrow v1 technical
  * acquisition capability a future auth gateway will call — not a design.
  *
  * THE GENERATION RULE IS THE WHOLE POINT. `authGeneration` identifies an authenticated IDENTITY,
  * not a token. A token refresh for the same user updates the credential and leaves the generation
- * alone, which is exactly why a refresh must not create a second QANDEEL conversation Session. A
+ * alone, which is exactly why a refresh must not create a second ANDEEL conversation Session. A
  * different user, or a sign-out followed by a sign-in, starts a new generation and retires
  * everything bound to the old one.
  *

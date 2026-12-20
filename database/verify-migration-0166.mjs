@@ -34,6 +34,9 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { CLEAN, createMatchRuntime, P, PFN, MATCH, runVerifier } from './matching-match-verifier-support.mjs';
 import { coordinatorWithS701Edits } from './replay-personal-verifier-support.mjs';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createMatchRuntime(process.env.DATABASE_URL);
 const { q, rows, count, asRole, actAs, rejected } = rt;
@@ -131,7 +134,7 @@ async function cancelDeletion(id) {
 function priorBody(schema, name) {
   let found = null;
   for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql') && f < '0166').sort()) {
-    const text = readFileSync(new URL(file, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n');
+    const text = asLive(readFileSync(new URL(file, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n'));
     for (const match of text.matchAll(new RegExp(String.raw`CREATE (?:OR REPLACE )?FUNCTION ${schema}\.${name}\(`, 'gu'))) {
       const tail = text.slice(match.index);
       const open = /\bAS\s+(\$[A-Za-z_]*\$)/u.exec(tail);

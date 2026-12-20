@@ -22,7 +22,7 @@
 // place, the pending place) — the same presentation clock functions, the same seek; F-1 prepares the next recording
 // while text is read (`warm`), and F-3 places a started player in place (`inPlace`) when no hand-over can follow.
 //
-// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
 // Owner's D-05 / D-07 and architectural clarification, principles 3 and 5): there is no Save any more. A part opens in ONE
 // act and plays at once, so the saved line and its own action are retired, and RS-03 / RS-04 are said by no surface (they
 // stay APPROVED in their closed register, as history). Previous pin (`saving`): the saved line stays when the conversation
@@ -99,7 +99,7 @@ test('opening (REPLAY-RECOVERY-01, was saving): the not-available line goes only
   assert.match(entryView, /const primaryLabel = failed \? saveCopy\.tryAgain : saveCopy\.openReplay;/u);
   assert.match(entryView, /onPress=\{failed \? controller\.retry : controller\.confirm\}/u);
   assert.doesNotMatch(entryView, /saveCopy\.(?:saving|saveFailed)/u, 'RS-03 and RS-04 are retired with Save');
-  assert.doesNotMatch(player, /qandeel-replay-preview|replaySaveCopy/u, 'the saved line and its own action are retired');
+  assert.doesNotMatch(player, /andeel-replay-preview|replaySaveCopy/u, 'the saved line and its own action are retired');
   assert.match(playerController, /openSaved\(handoff\) \{/u, 'a Replay made before still opens by its id');
 });
 
@@ -199,7 +199,7 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   }
   assert.match(flow('seek-playing.yaml'), /text: "ord=3 \.\*play=1 \.\*"[\s\S]*point: "\$\{P1\}"[\s\S]*point: "\$\{P2\}"/u);
   // Run 46037104976: held, a step into moment 5, then back and forward, every touch taken held; the visited order kept.
-  assert.match(flow('seek-held.yaml'), /text: "ord=\[2-6\] \.\*play=1 \.\*"[\s\S]*id: "qandeel-replay-play"[\s\S]*text: "\.\*play=0 \.\*"[\s\S]*point: "\$\{P0\}"[\s\S]*point: "\$\{P1\}"[\s\S]*point: "\$\{P2\}"/u);
+  assert.match(flow('seek-held.yaml'), /text: "ord=\[2-6\] \.\*play=1 \.\*"[\s\S]*id: "andeel-replay-play"[\s\S]*text: "\.\*play=0 \.\*"[\s\S]*point: "\$\{P0\}"[\s\S]*point: "\$\{P1\}"[\s\S]*point: "\$\{P2\}"/u);
   assert.match(gate, /m="\$\(line_point c3-line0 0\.6\)"; b="\$\(line_point c3-line 0\.5\)"; f="\$\(line_point c3-line2 0\.8\)"/u);
   assert.match(gate, /\[ "\$\(field "\$r" seeks\)" != 3 \] \|\| \[ "\$\(all_held "\$\(field "\$r" at\)" 3\)" != yes \]/u);
   assert.match(gate, /grep -Eq -- '-5-3-6\$'/u);
@@ -234,14 +234,14 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   // REPLAY-RECOVERY-01: a part is proven sent as exactly the two chosen ends, and no Save is offered.
   assert.match(gate, /\[ "\$sent" = 'open=PART:0001-0004' \]; then result J-PART-EXACT PASS /u);
   assert.match(gate, /\[ "\$action" = "\$RS02" \] && \[ "\$save" = none \]; then result J-OPEN-ACTION PASS /u);
-  assert.doesNotMatch(gate.replace(/^\s*#.*$/gmu, ''), /qandeel-replay-preview|J-SAVED-LINE|J-OPENS-SAVED/u, 'the retired journey is driven by no gate code');
+  assert.doesNotMatch(gate.replace(/^\s*#.*$/gmu, ''), /andeel-replay-preview|J-SAVED-LINE|J-OPENS-SAVED/u, 'the retired journey is driven by no gate code');
   assert.match(gate, /validate_results "\$\{CASES\[@\]\}" \| tee -a "\$LOG"; \[ "\$\{PIPESTATUS\[0\]\}" -eq 0 \] \|\| exit 1/u);
 });
 
 // The results file, run (run 46037104976, small-en: eight cases passed, and J-SAVED-LINE's three label lines made two
 // rows with no result, so the cell was red). bash is the runner's; on Windows, Git's.
 test('iOS gate results: a multi-line detail stays on its row; the file is exactly the case set', () => {
-  const mirror = createHarnessMirror('qandeel-irg-results-');
+  const mirror = createHarnessMirror('andeel-irg-results-');
   const dir = mirror;
   const posix = (path) => path.replace(/\\/gu, '/');
   // Run 46059753878, small-en: every testable case passed and validate_results still failed, as the runner's BSD awk

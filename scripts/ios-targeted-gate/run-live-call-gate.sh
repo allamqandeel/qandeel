@@ -56,8 +56,8 @@
 # ITG-07 – ITG-09 read the proof app's attention probe (`s806cp3-attention-probe.ts`, ON only with PROOF_PROBE=ON): it
 # watches the session's own CallOwner and a mirror of the production Personal owner and reports instants; nothing is
 # injected into the phone's layer or the map, which the REAL v3 frames alone feed. Corpus scenario (d) runs with the
-# annotation oracle (PROOF_ATTENTION_SCENARIO=d): ITG-03's one utterance is its first segment (no development); QANDEEL's
-# side is CP1's proof subject (the scenario has no QANDEEL annotation). v1 and v2 compatibility is the API gateway's e2e
+# annotation oracle (PROOF_ATTENTION_SCENARIO=d): ITG-03's one utterance is its first segment (no development); ANDEEL's
+# side is CP1's proof subject (the scenario has no ANDEEL annotation). v1 and v2 compatibility is the API gateway's e2e
 # and the client's tests (an iOS build offers v3 and v1 only and cannot be a v1 client here).
 #   ITG-05 attention  the provisional attention lane evaluated and wrote both tracks (SET events) and settled both halves
 #                     COMPLETE at the call's end; no write failed
@@ -88,7 +88,7 @@ OUT="$2"
 UDID="$3"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-BUNDLE="com.qandeel.mobile"
+BUNDLE="com.andeel.mobile"
 SERVER="http://127.0.0.1:8806"
 BOUND="node $REPO/scripts/validation/bounded-run.mjs"
 mkdir -p "$OUT/shots" "$OUT/host"
@@ -162,7 +162,8 @@ start_client_diagnostics() {
   CLIENT_LOG_FROM="$(date '+%Y-%m-%d %H:%M:%S')"
   CLIENT_LOG_T0="$(date +%s)"
   # epoch seconds, host load average, the app's pid, %CPU and RSS (KiB)
-  ( while :; do pid="$(pgrep -x QANDEEL | head -n 1)"
+  # The executable is named after expo.name: ANDEEL since the brand migration (2026-12-19), ANDEEL before.
+  ( while :; do pid="$(pgrep -x ANDEEL | head -n 1)"
       printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$(sysctl -n vm.loadavg)" "${pid:--}" "$([ -n "$pid" ] && ps -o %cpu=,rss= -p "$pid" | tr -s ' ')"
       sleep 1; done ) \
     > "$OUT/client/load-1hz.tsv" 2>/dev/null &
@@ -187,7 +188,7 @@ collect_client_log() {
   [ -n "$CLIENT_LOG_FROM" ] && [ -d "$OUT/client" ] || return 0
   local minutes=$(( ( $(date +%s) - CLIENT_LOG_T0 ) / 60 + 2 ))
   $BOUND --seconds 180 --label client-log --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --info --last "${minutes}m" \
-    --predicate 'process == "QANDEEL" OR subsystem == "com.facebook.react.log"' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"
+    --predicate 'process == "ANDEEL" OR subsystem == "com.facebook.react.log"' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"
   local status=$?
   local entries
   entries="$(grep -c '^20' "$OUT/client/app-log.txt" 2>/dev/null)"
@@ -341,7 +342,7 @@ call_command start 02-command \
   || fail ITG-02 "the app did not take and execute the start command within 30 s (host/02-command.jsonl)"
 wait_json 60 read_state 02-call-active 's => s.call != null && s.call.state === "ACTIVE"' \
   || fail ITG-02 "the start command was executed (host/02-command.jsonl), but the server holds no ACTIVE call (host/02-call-active.json)"
-flow itg-call-visible.yaml connect -e ID=qandeel-call-rail:end -e SHOT=02-in-call \
+flow itg-call-visible.yaml connect -e ID=andeel-call-rail:end -e SHOT=02-in-call \
   || fail ITG-02 "the server holds the call ACTIVE, but the call line's End was not drawn"
 record ITG-02 PASS "the start command (the call entry's own owner.start(), no touch; host/02-command.jsonl) opened a call the server holds ACTIVE; the call line's End is drawn"
 
@@ -379,7 +380,7 @@ else
   [ "$TURN" -eq 0 ] || fail ITG-03 "no spoken turn's reply was PLAYED_OUT within 120 s (host/03-attempt-1.json)"
   cp "$OUT/host/03-attempt-1.json" "$OUT/host/03-turn-played-out.json"
 fi
-flow itg-call-visible.yaml after-turn -e ID=qandeel-call-rail:end -e SHOT=03-after-turn \
+flow itg-call-visible.yaml after-turn -e ID=andeel-call-rail:end -e SHOT=03-after-turn \
   || fail ITG-03 "the call line was not drawn after the turn"
 if [ -n "$RECOVERED" ]; then
   record ITG-03 "PASS AFTER RECOVERY" "the first attempt's connection was lost before PLAYED_OUT ($RECOVERED; kept in host/03-attempt-1.json, host/03-loss-1.jsonl, client/); the call was ACTIVE again at a later epoch and the ONE repeat's spoken turn was PLAYED_OUT through the iOS engine; the call line is still drawn. The interruption is unresolved"
@@ -441,7 +442,7 @@ record ITG-08 PASS "with the connection's frames withheld the phone stayed behin
 END_AT="$(now_ms)"
 call_command end 04-command \
   || fail ITG-04 "the app did not take and execute the end command within 30 s (host/04-command.jsonl)"
-flow itg-call-gone.yaml end -e ID=qandeel-call-rail:end -e STAY_ID=qandeel-depth-to-conversation -e SHOT=04-ended \
+flow itg-call-gone.yaml end -e ID=andeel-call-rail:end -e STAY_ID=andeel-depth-to-conversation -e SHOT=04-ended \
   || fail ITG-04 "after the end command (host/04-command.jsonl), the call line did not go or the Analysis did not stay"
 wait_json 60 read_state 04-call-ended 's => s.call != null && s.call.state === "ENDED" && s.call.end_reason === "USER_ENDED"' \
   || fail ITG-04 "the server did not end the call USER_ENDED (host/04-call-ended.json)"
@@ -460,7 +461,7 @@ record ITG-05 PASS "both tracks evaluated, written (SET) and settled COMPLETE; n
 
 # ITG-06 — stability.
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "UIKitApplication:$BUNDLE" || fail ITG-06 "the app is no longer running"
-if ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -Eiq 'qandeel'; then fail ITG-06 "a crash report names the app"; fi
+if ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -Eiq 'andeel'; then fail ITG-06 "a crash report names the app"; fi
 record ITG-06 PASS "the app is still running; no crash report names it"
 
 if [ -n "$RECOVERED" ]; then
@@ -482,15 +483,15 @@ ut() {
 ut_untested() { for c in "$@"; do ut "$c" "NOT TESTED" "not reached: an earlier UI touch check did not pass"; done; }
 FIRST_CALL="$(node -e 'try { process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).call.id)); } catch {}' "$OUT/host/04-call-ended.json" 2>/dev/null)"
 ui_touch() {
-  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-1 -e ID=qandeel-depth-to-conversation -e WAIT_ID=qandeel-call-entry -e SHOT=ut-1-conversation \
+  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-1 -e ID=andeel-depth-to-conversation -e WAIT_ID=andeel-call-entry -e SHOT=ut-1-conversation \
     || { ut UT-1 FAIL "a tap on the door back to the Conversation did not draw the call entry"; ut_untested UT-2 UT-3; return 0; }
   ut UT-1 PASS "a tap on the door back to the Conversation drew the call entry again"
-  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 -e ID=qandeel-call-entry -e WAIT_ID=qandeel-call-rail:end -e SHOT=ut-2-in-call \
+  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 -e ID=andeel-call-entry -e WAIT_ID=andeel-call-rail:end -e SHOT=ut-2-in-call \
     || { read_state > "$OUT/host/ut-2-state.json"; ut UT-2 FAIL "a tap on the call entry did not draw the call line's End (host/ut-2-state.json)"; ut_untested UT-3; return 0; }
   wait_json 60 read_state ut-2-call-active "s => s.call != null && s.call.id !== \"$FIRST_CALL\" && s.call.state === \"ACTIVE\"" \
     || { ut UT-2 FAIL "the call line's End was drawn, but the server holds no second ACTIVE call (host/ut-2-call-active.json)"; ut_untested UT-3; return 0; }
   ut UT-2 PASS "a tap on the call entry opened a second call the server holds ACTIVE; the call line's End is drawn"
-  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-3 -e ID=qandeel-call-rail:end -e WAIT_ID=qandeel-call-entry -e SHOT=ut-3-ended \
+  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-3 -e ID=andeel-call-rail:end -e WAIT_ID=andeel-call-entry -e SHOT=ut-3-ended \
     || { ut UT-3 FAIL "a tap on End did not draw the call entry again"; return 0; }
   wait_json 60 read_state ut-3-call-ended "s => s.call != null && s.call.id !== \"$FIRST_CALL\" && s.call.state === \"ENDED\" && s.call.end_reason === \"USER_ENDED\"" \
     || { ut UT-3 FAIL "the call entry is drawn again, but the server did not end the second call USER_ENDED (host/ut-3-call-ended.json)"; return 0; }
@@ -551,7 +552,7 @@ wait_json 60 read_state t9-09-call-ended "s => s.call != null && s.call.id === \
 FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-after-end -e PHASE=after-end -e TURN="$T9_TURN" -e SHOT=t9-2-after-end \
   || fail ITG-T9 "after End, the reply line did not offer «اختيار الجزء لإعادة العرض» and the proposed preference with «حفظ», unsaved"
 # Before the tap: still PROPOSED, no record, and no confirmation was ever asked of the server.
-T9_CONFIRM="\"path\":\"/qandeel-actions/$T9_TURN/preferences/confirm\""
+T9_CONFIRM="\"path\":\"/andeel-actions/$T9_TURN/preferences/confirm\""
 read_intents > "$OUT/host/t9-10-before-tap.json"
 node -e "const s = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); process.exit(s.rows.length === 1 && s.rows[0].sourceTurnId === \"$T9_TURN\" && $T9_PROPOSED && s.preferences === null ? 0 : 1)" "$OUT/host/t9-10-before-tap.json" 2>/dev/null \
   || fail ITG-T9 "before the tap on «حفظ», the preference was no longer only proposed (host/t9-10-before-tap.json)"

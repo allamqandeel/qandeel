@@ -12,7 +12,7 @@
  *
  *   GET  /shared/worlds/:worldId/materials[/before/:materialId/:establishedAt] — the entry verdict, then one bounded
  *                                                                page: the newest, or the page older than the oldest held
- *   POST /shared/worlds/:worldId/messages                      — { commandId, content } → the words, then QANDEEL's reply
+ *   POST /shared/worlds/:worldId/messages                      — { commandId, content } → the words, then ANDEEL's reply
  *   POST /shared/worlds/:worldId/materials/:materialId/delete  — { commandId } → the reader's own words only
  *
  * S4-03 — the Shared lifecycle:
@@ -101,10 +101,10 @@ export type SharedMaterialsResult =
   | { readonly kind: 'UNAVAILABLE' };
 export type SharedSendResult =
   /**
-   * The words are committed; QANDEEL's reply is its own outcome: COMMITTED, PENDING (another request for this same
+   * The words are committed; ANDEEL's reply is its own outcome: COMMITTED, PENDING (another request for this same
    * message is still producing it, so it appears on the next read) or UNAVAILABLE (no reply was committed).
    */
-  | { readonly kind: 'COMMITTED'; readonly materialId: string; readonly qandeel: 'COMMITTED' | 'PENDING' | 'UNAVAILABLE' }
+  | { readonly kind: 'COMMITTED'; readonly materialId: string; readonly andeel: 'COMMITTED' | 'PENDING' | 'UNAVAILABLE' }
   /** The server definitively refused: conversation closed, or not a current member. Nothing was committed. */
   | { readonly kind: 'NOT_AVAILABLE' }
   /** No answer: the outcome is unknown, so the same command is retried. */
@@ -456,9 +456,9 @@ export class SharedWorldApiClient {
     const answer = await this.exchange('POST', `/shared/worlds/${encodeURIComponent(worldId)}/messages`, { commandId, content });
     if (answer.kind !== 'OK' || !isRecord(answer.body)) return { kind: 'UNAVAILABLE' };
     const body = answer.body;
-    if (body.outcome === 'COMMITTED' && hasExactly(body, ['outcome', 'materialId', 'qandeel']) && typeof body.materialId === 'string' && UUID.test(body.materialId)
-      && (body.qandeel === 'COMMITTED' || body.qandeel === 'PENDING' || body.qandeel === 'UNAVAILABLE')) {
-      return { kind: 'COMMITTED', materialId: body.materialId, qandeel: body.qandeel };
+    if (body.outcome === 'COMMITTED' && hasExactly(body, ['outcome', 'materialId', 'andeel']) && typeof body.materialId === 'string' && UUID.test(body.materialId)
+      && (body.andeel === 'COMMITTED' || body.andeel === 'PENDING' || body.andeel === 'UNAVAILABLE')) {
+      return { kind: 'COMMITTED', materialId: body.materialId, andeel: body.andeel };
     }
     if (hasExactly(body, ['outcome']) && body.outcome === 'UNAVAILABLE') return { kind: 'NOT_AVAILABLE' };
     return { kind: 'UNAVAILABLE' };

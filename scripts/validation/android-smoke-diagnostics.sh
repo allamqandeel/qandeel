@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # QAN-BL-CI-03 — read-only evidence for an Android emulator boot smoke that failed.
 #
-# The intermittent failure this exists for: Maestro stops at `Launch app "com.qandeel.mobile" with clear state...`
+# The intermittent failure this exists for: Maestro stops at `Launch app "com.andeel.mobile" with clear state...`
 # with no assertion, no crash and no message (A3-02 record: runs 37216917512, 37188980195, 37228370161; W3-MEGA-S
 # record §17; S8B-03 CP2: run 41276622163). Its cause was never seen: the emulator action kills the emulator as soon as
 # its script fails, and the consumer publishes nothing (QAN-INF-04), so Maestro's own log and the device state were
@@ -14,7 +14,7 @@
 # Usage (inside the emulator action's script, on the failing line only):
 #   <smoke command> || { status=$?; timeout 120 bash scripts/validation/android-smoke-diagnostics.sh; exit $status; }
 
-PKG=com.qandeel.mobile
+PKG=com.andeel.mobile
 dev() { timeout 15 adb "$@" 2>&1; }
 
 echo '::group::adb devices and boot state'
@@ -28,7 +28,7 @@ dev shell pm path "$PKG"
 dev shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG"
 echo "app pid: $(dev shell pidof "$PKG" | tr -d '\r')"
 echo "maestro processes:"; dev shell ps -A | grep -i maestro || echo 'none'
-dev shell dumpsys activity activities | grep -iE 'qandeel|mResumedActivity|topResumedActivity' | head -n 20
+dev shell dumpsys activity activities | grep -iE 'andeel|mResumedActivity|topResumedActivity' | head -n 20
 echo '::endgroup::'
 
 echo '::group::logcat — crash buffer'
@@ -61,11 +61,11 @@ done
 # here, read-only: the window's UI hierarchy (element attributes only) and one screenshot as bounded base64 (decode it
 # with `base64 -d`). The boot smoke's build is unconfigured, with no account, so the screen carries no user data.
 echo '::group::screen — UI hierarchy (uiautomator, element attributes only)'
-if dev shell uiautomator dump /sdcard/qandeel-smoke-ui.xml >/dev/null; then
-  dev exec-out cat /sdcard/qandeel-smoke-ui.xml | tr '>' '\n' | grep -o '<node .*' \
+if dev shell uiautomator dump /sdcard/andeel-smoke-ui.xml >/dev/null; then
+  dev exec-out cat /sdcard/andeel-smoke-ui.xml | tr '>' '\n' | grep -o '<node .*' \
     | sed -E 's/.*(text="[^"]*").*(resource-id="[^"]*").*(class="[^"]*").*(package="[^"]*").*(content-desc="[^"]*").*(bounds="[^"]*").*/\1 \2 \3 \4 \5 \6/' \
     | head -n 150
-  dev shell rm -f /sdcard/qandeel-smoke-ui.xml
+  dev shell rm -f /sdcard/andeel-smoke-ui.xml
 else
   echo 'uiautomator dump failed'
 fi
@@ -74,11 +74,11 @@ echo '::endgroup::'
 # R2 (run 41324976926): a single 72 KB base64 line cut the step's log right after the BEGIN marker, so the image is
 # printed in 76-character lines and bounded at 256 KiB.
 echo '::group::screen — screenshot (PNG, base64 in 76-character lines; printed only when 256 KiB or smaller)'
-SHOT="${RUNNER_TEMP:-/tmp}/qandeel-smoke-screen.png"
+SHOT="${RUNNER_TEMP:-/tmp}/andeel-smoke-screen.png"
 if timeout 20 adb exec-out screencap -p > "$SHOT" 2>/dev/null && [ -s "$SHOT" ]; then
   size=$(wc -c < "$SHOT")
   echo "bytes=$size sha256=$(sha256sum "$SHOT" | cut -d' ' -f1)"
-  if [ "$size" -le 262144 ]; then echo '----- BEGIN QANDEEL SMOKE SCREEN -----'; base64 -w 76 "$SHOT"; echo '----- END QANDEEL SMOKE SCREEN -----'; fi
+  if [ "$size" -le 262144 ]; then echo '----- BEGIN ANDEEL SMOKE SCREEN -----'; base64 -w 76 "$SHOT"; echo '----- END ANDEEL SMOKE SCREEN -----'; fi
   rm -f "$SHOT"
 else
   echo 'screencap failed'

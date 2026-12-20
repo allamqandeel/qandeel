@@ -24,7 +24,7 @@
  * command's own id, can resolve it: by re-issuing the SAME command under the SAME id, which the server answers from its
  * committed history. A `4xx` is refused before anything is written.
  */
-import type { ConversationalUnitsCommittedWireEvent } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 
 import { MAX_TEMPORAL_EVENT_PAGE, TemporalApiClient } from '../temporal/temporal-api';
 import { CredentialUnavailableError } from './auth/request-credential';

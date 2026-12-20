@@ -10,7 +10,7 @@
 //             defining bodies byte for byte; 0155 creates exactly its named functions; the 0119 resolver keeps its exact
 //             consumer set; no Shared Product read projects an account Name except through the projection
 //   I01..I04  INTRODUCTION (D4): every Stage 4 read refuses the World like a non-member's (list, members, entry, material,
-//             alerts, field); send and QANDEEL reply work are refused and write nothing; no Activity source row; the
+//             alerts, field); send and ANDEEL reply work are refused and write nothing; no Activity source row; the
 //             owner's deletion right stands; the ordinary Standard World beside it answers exactly as before
 //   N01..N05  names (A / D2): after SUCCESS every projection (members, handles, material, proposals, Activity, closed
 //             members and material) answers the handoff first name to the other human and NULL for the reader's own
@@ -40,6 +40,9 @@ import {
   APP_ROLES, D, DFN, PFN, createIntroductionRuntime, disclosureIds, runVerifier, terminalIds,
 } from './introduction-lifecycle-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createIntroductionRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole, actAs, rejected } = rt;
@@ -60,7 +63,7 @@ const FROZEN = {
   commit_introduction_success_v1: 'public.commit_introduction_success_v1(uuid, uuid, uuid, uuid)',
   commit_introduction_progressive_disclosure_v1: null,
   commit_shared_world_human_material_v1: null,
-  commit_shared_world_qandeel_material_v1: null,
+  commit_shared_world_andeel_material_v1: null,
   resolve_shared_world_history_visibility_v1: null,
   resolve_shared_world_material_v1: null,
   delete_shared_world_owned_material_v1: null,
@@ -80,7 +83,7 @@ const CREATED = [
   'public.derive_replay_source_manifest_currency_v1', 'public.replay_capture_source_manifest_v1', 'public.server_read_shared_activity_source_v1',
   'public_authoring_private.list_own_public_authoring_sources_v1', 'public_authoring_private.prepare_own_public_experience_package_v1',
   'shared_private.accept_shared_membership_request_v1', 'shared_private.approve_shared_world_proposal_v1',
-  'shared_private.begin_shared_qandeel_reply_work_v1', 'shared_private.complete_shared_world_qandeel_reply_v1',
+  'shared_private.begin_shared_andeel_reply_work_v1', 'shared_private.complete_shared_world_andeel_reply_v1',
   'shared_private.list_own_closed_shared_world_material_v1', 'shared_private.list_own_closed_shared_world_members_v1',
   'shared_private.list_own_shared_history_share_candidates_v1', 'shared_private.list_own_shared_history_share_requests_v1',
   'shared_private.list_own_shared_membership_requests_v1', 'shared_private.list_own_shared_world_alerts_v1',
@@ -93,7 +96,7 @@ const CREATED = [
 ].sort();
 
 // ------------------------------------------------------------------ small helpers
-const source = (file) => readFileSync(new URL(file, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n');
+const source = (file) => asLive(readFileSync(new URL(file, MIGRATIONS), 'utf8').replace(/\r\n/gu, '\n'));
 const migrationFiles = () => readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*\.sql$/u.test(f)).sort();
 /**
  * RE-ANCHORED by S6-03: a frozen core a REVIEWED later migration redefines forward, with that migration. S6-02 did not
@@ -404,7 +407,7 @@ async function runIntroductionPhase(report, [one, two, three]) {
     assert.deepEqual(await activitySource('HUMAN_TEXT', said.material), [], 'I01 no Stage 4 Activity is derived from its material');
   });
 
-  await report.isolated('I02 INTRODUCTION: Stage 4 send and QANDEEL reply work are refused and write nothing', async () => {
+  await report.isolated('I02 INTRODUCTION: Stage 4 send and ANDEEL reply work are refused and write nothing', async () => {
     const f = await introduction([one, two]);
     const commands = await count('SELECT count(*) n FROM public.shared_world_material_commit_commands WHERE world_id = $1', [f.world]);
     const sent = await sendAs(one, f.world, 'a Stage 4 message into an Introduction');
@@ -413,9 +416,9 @@ async function runIntroductionPhase(report, [one, two, three]) {
       'I02 nothing was committed');
     const human = await rt.commitText(f.world, one, 'a human line committed through the 0118 core');
     await server();
-    const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [human.command, f.world, one]);
-    assert.equal(work.work_outcome, 'UNAVAILABLE', 'I02 no QANDEEL reply work starts for an Introduction');
-    const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+    const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [human.command, f.world, one]);
+    assert.equal(work.work_outcome, 'UNAVAILABLE', 'I02 no ANDEEL reply work starts for an Introduction');
+    const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
       [randomUUID(), human.command, f.world, 'a reply', 'ec', 'sha256:x', 'g', 'r', 'sha256:y', 'sha256:z', [], []]);
     assert.equal(done.outcome, 'UNAVAILABLE', 'I02 and no reply is completed into it');
     assert.equal(await count(`SELECT count(*) n FROM public.shared_world_materials WHERE world_id = $1 AND producer_kind = 'QANDEEL'`, [f.world]), 0);

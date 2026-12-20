@@ -1,7 +1,7 @@
 // S8B-07 CP1-B step 4 (V-24a) — the separate Replay load generator: ONE OS process standing in for the Replay pool, started
 // and stopped by prove-0196-first-audio-isolation.mjs around the S8B-05 CP3 live-call harness. It never runs by itself.
 //
-// It passes the shipped pool guard (QANDEEL_COMPUTE_ROLE=REPLAY_MEDIA on QANDEEL_REPLAY_PLACEMENT=REPLAY_POOL) and connects
+// It passes the shipped pool guard (ANDEEL_COMPUTE_ROLE=REPLAY_MEDIA on ANDEEL_REPLAY_PLACEMENT=REPLAY_POOL) and connects
 // to PostgreSQL ONLY as qandeel_replay_media (its own LOGIN session; the shipped preflight refuses anything else), with the
 // role's whole CONNECTION LIMIT of 10 split over its parts. It saturates every Replay path at its approved bounds:
 //
@@ -138,12 +138,12 @@ async function putSources() {
   }
   const { S3Client, PutObjectCommand } = requireApi('@aws-sdk/client-s3');
   const client = new S3Client({
-    endpoint: process.env.QANDEEL_MEDIA_S3_ENDPOINT, region: process.env.QANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
-    credentials: { accessKeyId: process.env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
+    endpoint: process.env.ANDEEL_MEDIA_S3_ENDPOINT, region: process.env.ANDEEL_MEDIA_S3_REGION, forcePathStyle: true,
+    credentials: { accessKeyId: process.env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID, secretAccessKey: process.env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY },
   });
   for (let i = 0; i < keys.length; i += 8) {
     await Promise.all(keys.slice(i, i + 8).map((Key) => client.send(new PutObjectCommand({
-      Bucket: process.env.QANDEEL_MEDIA_S3_BUCKET, Key, Body: bytes, ContentLength: bytes.length,
+      Bucket: process.env.ANDEEL_MEDIA_S3_BUCKET, Key, Body: bytes, ContentLength: bytes.length,
     }))));
   }
   client.destroy();
@@ -391,7 +391,7 @@ async function main() {
   process.env.SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE;
   const A = await startService(dbs.a);
   const B = await startService(dbs.b);
-  const scratch = mkdtempSync(join(tmpdir(), 'qandeel-v24a-scratch-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'andeel-v24a-scratch-'));
   const workers = [dbs.w1, dbs.w2].map((db, i) => new MediaWorkerService(new TransientMediaRepository(db), storeForPart(), BIN,
     { concurrency: 2, pollMs: 250, scratchRoot: join(scratch, `w${i}`), instanceId: randomUUID() }));
   // The shipped start-up checks of each part: the Replay role itself, a configured store, the pinned ffmpeg.

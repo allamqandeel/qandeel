@@ -72,8 +72,8 @@ import { placeScene, sceneMembershipKeys, type PlacedNode } from './map-geometry
 import { DEFAULT_RENDER_STYLE, type RenderStyle } from './render-style';
 import { WorldViewSurface, useWorldView } from './WorldViewSurface';
 
-export const MAP_SURFACE_TEST_ID = 'qandeel-map-surface';
-export const MAP_SURFACE_PLANE_TEST_ID = 'qandeel-map-surface-plane';
+export const MAP_SURFACE_TEST_ID = 'andeel-map-surface';
+export const MAP_SURFACE_PLANE_TEST_ID = 'andeel-map-surface-plane';
 
 export interface MapSurfaceProps {
   readonly store: CanonicalStore;

@@ -1,5 +1,5 @@
 /**
- * S6-01 — VALIDATION guard for the device proof stand-in `qandeel://s401-proof/introductions/*`: until a scenario is
+ * S6-01 — VALIDATION guard for the device proof stand-in `andeel://s401-proof/introductions/*`: until a scenario is
  * seeded it answers nothing (every earlier proof leg is unchanged and no entry is drawn); it never claims enrollment; the
  * N walk reaches the review and then "nothing more"; the K and C seeds plan their own first objectives.
  */

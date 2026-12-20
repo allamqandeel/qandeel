@@ -18,7 +18,7 @@ export class ReplyIntentsRepository {
 
   /** The gates now, and this conversation's topic names when `sessionId` is the caller's (v1.1). */
   availability(accessToken: string, sessionId: string | null): Promise<unknown> {
-    return this.rpc(accessToken, 'read_my_qandeel_capability_availability_v1', { p_session_id: sessionId !== null && UUID.test(sessionId) ? sessionId : null });
+    return this.rpc(accessToken, 'read_my_andeel_capability_availability_v1', { p_session_id: sessionId !== null && UUID.test(sessionId) ? sessionId : null });
   }
 
   /**

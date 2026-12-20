@@ -4,18 +4,18 @@
 # scripts/w1a/run-w1a-correction-proof.sh can dump the on-device accessibility tree and measure every
 # visible text and accessible description in it: no Latin-script Product word, no internal id, and the
 # Product Owner's current-edge wording in use. PREFIX comes from that script.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
 - tapOn:
-    id: "qandeel-depth-to-analysis"
+    id: "andeel-depth-to-analysis"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-depth-to-conversation"
+      id: "andeel-depth-to-conversation"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000

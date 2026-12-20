@@ -10,7 +10,7 @@
 # bounded leg rather than re-running the S4 matrix (S5-01 Task Contract §9).
 #
 #   ar-s501-journey-a  Arabic RTL — three destinations; the Public entry verdict (pre-authority shell, then the root);
-#                      Shared and back; qandeel://public through the same controller; the Public display choice in
+#                      Shared and back; andeel://public through the same controller; the Public display choice in
 #                      General Settings → Account & Identity                                     s5-01-journey-a.yaml
 #   ar-s502-journey-b  Arabic RTL — S5-02 Public authoring: the workspace inside the Public root, a Draft from the reader's
 #                      own existing words (no text field), the review with the current public display, the reader's own
@@ -25,7 +25,7 @@ LEG="$2"
 OUT="$3"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 
 case "$LEG" in
   ar-s501-journey-a|ar-s502-journey-b) ;;

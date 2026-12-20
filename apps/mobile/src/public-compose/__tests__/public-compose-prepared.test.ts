@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 — a private draft holding words a reply of QANDEEL's suggested. The words are shown to review and
+ * RECOVERY-01 Task 9 — a private draft holding words a reply of ANDEEL's suggested. The words are shown to review and
  * edit; nothing is saved until the reader edits or saves (no autosave of words they did not write), and leaving
  * untouched discards them. Nothing is ever published from here.
  */

@@ -201,7 +201,7 @@ export class MemoryControlService {
           }
           return clarification('CORRECT', language, resolution.options, false, intent.replacement);
         }
-        // Nothing remembered says the old value any more. QANDEEL says it already has the new one only when a Memory holds
+        // Nothing remembered says the old value any more. ANDEEL says it already has the new one only when a Memory holds
         // it about the same person the words are about - established, never inferred: someone else's fact, or one whose
         // subject was never established, proves nothing about the user's (L-12).
         if (resolution.state === 'NONE') {
@@ -238,7 +238,7 @@ export class MemoryControlService {
 
   /**
    * "That information" names nothing by itself. The words of the previous user turn may point at something
-   * remembered, but a pointer is never enough to change Memory: QANDEEL always asks first, even for one match.
+   * remembered, but a pointer is never enough to change Memory: ANDEEL always asks first, even for one match.
    */
   private deictic(
     kind: 'FORGET' | 'DISABLE', language: MemoryControlLanguage, previousUserContent: string | undefined,
@@ -281,7 +281,7 @@ export class MemoryControlService {
    * the successor its target's subject (an UNATTRIBUTED target gives an UNATTRIBUTED successor). A Memory that already
    * holds the new value is named, so the database keeps that one instead of a second copy (CORRECTED_TO_EXISTING).
    * L-11: when neither the words nor the target say whom the fact is about and the new value is already remembered with
-   * an established subject, QANDEEL asks the subject question and changes nothing; `confirmed` is the user's answer.
+   * an established subject, ANDEEL asks the subject question and changes nothing; `confirmed` is the user's answer.
    *
    * CTKL-01 0229 (O-1-AR): a correction changes only what the person corrected. When the corrected Memory is about
    * someone else and the person did not speak in the first person («لا مش اسمه كريم، اسمه كمال.» against «أخويا اسمه

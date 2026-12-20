@@ -85,7 +85,7 @@ const harnesses: IntegrationHarness[] = [];
 afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
-  (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+  (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   for (const h of harnesses.splice(0)) h.dispose();
 });
 
@@ -221,8 +221,8 @@ describe('CP3 (2) — the PEEK holds only the existing words and acts', () => {
     expect(view.queryByTestId(PERSONAL_PEEK_LINEAGE_TEST_ID)).toBeNull();
     expect(view.getByTestId(PERSONAL_PEEK_GO_TEST_ID).props.accessibilityLabel).toBe(copy.goToPlace);
     // Nothing else is drawn in it: no Conversation, no Replay, no new label or link.
-    expect(view.queryByTestId('qandeel-depth-to-conversation', hidden)).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-analysis-entry', hidden)).toBeNull();
+    expect(view.queryByTestId('andeel-depth-to-conversation', hidden)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-analysis-entry', hidden)).toBeNull();
     const peekTexts = view.getByTestId(PERSONAL_PEEK_TEST_ID).queryAll((node) => node.type === 'Text').map((node) => words(node));
     // RE-ANCHORED by COSMOS E-2 corrections, Slice A (PO decisions D-3 / D-4, 2026-11-20): the PEEK also names the Thread
     // (here unnamed: the fixture discloses no wording) and offers Open where it began; Name this topic appears only when the
@@ -328,12 +328,12 @@ describe('CP3 (2) — the PEEK holds only the existing words and acts', () => {
     expect(view.queryByTestId(PERSONAL_PEEK_FAMILY_TEST_ID)).toBeNull();
     expect(words(view.getByTestId(PERSONAL_PEEK_STATEMENT_TEST_ID))).toBe(inspectionSentence('en', render_));
     await sheetAction(view, 'close');
-    expect(words(view.getByTestId('qandeel-cosmos-acts:note'))).toBe(inspectionSentence('en', render_));
+    expect(words(view.getByTestId('andeel-cosmos-acts:note'))).toBe(inspectionSentence('en', render_));
   });
 });
 
 // COSMOS E-2 (SD-3 item 6, §31.10; migration 0200, PG-02 / INTEL-TM-01): the Reading statement, exactly as served.
-describe('COSMOS E-2 — the Reading PEEK shows its statement only when QANDEEL may rely on it', () => {
+describe('COSMOS E-2 — the Reading PEEK shows its statement only when ANDEEL may rely on it', () => {
   const READING_PEEK = `${PERSONAL_PEEK_TEST_ID}:reading`;
   const allTexts = (view: RenderResult) => (view.root?.queryAll((node) => node.type === 'Text') ?? []).map((node) => words(node)).join(' | ');
 
@@ -533,7 +533,7 @@ describe('CP3 (7) — the production composition: Back is the sheet\'s first, th
     harnesses.push(h);
     const view = await render(<SafeAreaProvider initialMetrics={METRICS}><RuntimePhaseSurface runtime={h.runtime} /></SafeAreaProvider>);
     await flush();
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-depth-to-analysis')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-depth-to-analysis')); });
     await flush();
     await layOut(view);
     const listeners = key.count();
@@ -541,20 +541,20 @@ describe('CP3 (7) — the production composition: Back is the sheet\'s first, th
     expect(phaseOf(view)).toBe('PEEK');
     expect(key.count()).toBe(listeners);
     // The band keeps the way back to the Conversation (and the Replay entry slot, where present) — never in the PEEK.
-    const band = view.getByTestId('qandeel-analysis-return-bar');
-    expect(band.queryAll((node) => node.props.testID === 'qandeel-depth-to-conversation').length).toBeGreaterThan(0);
+    const band = view.getByTestId('andeel-analysis-return-bar');
+    expect(band.queryAll((node) => node.props.testID === 'andeel-depth-to-conversation').length).toBeGreaterThan(0);
     const peek = view.getByTestId(PERSONAL_PEEK_TEST_ID);
-    expect(peek.queryAll((node) => /^qandeel-(depth-to-conversation|replay-)/u.test(String(node.props.testID ?? '')))).toHaveLength(0);
+    expect(peek.queryAll((node) => /^andeel-(depth-to-conversation|replay-)/u.test(String(node.props.testID ?? '')))).toHaveLength(0);
 
     const state = h.ready().store.getState();
     expect(await key.press()).toBe(true);
     expect(phaseOf(view)).toBe('CLOSED');
     expect(h.ready().store.getState()).toBe(state);
-    expect(view.queryByTestId('qandeel-analysis-return-bar')).not.toBeNull();
+    expect(view.queryByTestId('andeel-analysis-return-bar')).not.toBeNull();
 
     expect(await key.press()).toBe(true);
     await layOut(view);
-    expect(view.queryByTestId('qandeel-depth-to-analysis', hidden)).not.toBeNull();
+    expect(view.queryByTestId('andeel-depth-to-analysis', hidden)).not.toBeNull();
     // The inspection outlives the dismissal and the crossing (D-12; no canonical act cleared it).
     expect(h.ready().store.getState().inspection).toEqual(state.inspection);
   });
@@ -562,7 +562,7 @@ describe('CP3 (7) — the production composition: Back is the sheet\'s first, th
 
 describe('CP3 (8) — Reduce Motion', () => {
   it('the PEEK still opens and closes, instantly', async () => {
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     const { h, view } = await mount('ar');
     await inspect(h, 'THREAD', 'thread-a');
     expect(phaseOf(view)).toBe('PEEK');

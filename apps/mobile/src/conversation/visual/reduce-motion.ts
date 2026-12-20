@@ -1,5 +1,5 @@
 /**
- * W3-MEGA-S (E2E-D-12) — the platform's Reduce Motion, honoured when it CHANGES while QANDEEL is open.
+ * W3-MEGA-S (E2E-D-12) — the platform's Reduce Motion, honoured when it CHANGES while ANDEEL is open.
  *
  * VPORT-02 (`QAN-BL-A11Y-01`): the one reader now lives in the T-10 motion owner (`motion/runtime/reduce-motion.ts`),
  * so the Living Analysis camera and temporal motion follow the same live signal as these surfaces. This file keeps

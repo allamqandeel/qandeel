@@ -3,7 +3,7 @@
  * clock source, over the simulated Replay Media Service and streaming player (`fake-transient-world`), on jest's fake
  * clock. 1 text · 2 audio · 3 audio (a turn of two units: 3 and 4) · 5 text · 6 audio (another recording).
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { createReplayPlayerController, readingPaceMs, type ReplayPlayerController } from '../../replay-player';
 import { REPLAY_RENDER_CONTRACT_V1, REPLAY_RENDER_CONTRACT_V2 } from '../../replay-composite';

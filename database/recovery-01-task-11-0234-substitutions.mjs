@@ -35,7 +35,7 @@ export const SUBSTITUTIONS = [
     ],
   },
   {
-    // The store's reconcile also knows the archived audio of QANDEEL's replies: a voice-reply key with no archive row is
+    // The store's reconcile also knows the archived audio of ANDEEL's replies: a voice-reply key with no archive row is
     // unknown and queued for erasure; one with a row is kept.
     key: 'reconcile-reply-archives',
     origin: '0185_s8b_02_voice_media_lifecycle_v1.sql',

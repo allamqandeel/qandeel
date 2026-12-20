@@ -7,7 +7,7 @@
 # approved generic instruction, name no address (plain or masked), and keep Resend and Verify reachable:
 # resend answers "A new code was sent.", and the proof world refuses every code, so W1B's generic
 # verification sentence is seen. The password and the code are RANDOM.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - runFlow:
     file: w2-01-choose.yaml
@@ -15,33 +15,33 @@ appId: com.qandeel.mobile
       SCENARIO_ID: "w2-proof-scenario-signed-out"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-sign-in-email"
+      id: "andeel-sign-in-email"
     timeout: 60000
 - runFlow:
     file: w1b-01-type.yaml
     env:
-      FIELD: "qandeel-sign-in-email"
+      FIELD: "andeel-sign-in-email"
       TEXT: ${UNVERIFIED_LOGIN_ID}
 - tapOn:
-    id: "qandeel-sign-in-password"
+    id: "andeel-sign-in-password"
 - waitForAnimationToEnd:
     timeout: 5000
 - inputRandomText:
     length: 14
 # Dismiss the keyboard through the screen's own title (never the hideKeyboard heuristic).
 - tapOn:
-    id: "qandeel-sign-in-title"
+    id: "andeel-sign-in-title"
 - scrollUntilVisible:
     element:
-      id: "qandeel-sign-in-submit"
+      id: "andeel-sign-in-submit"
     direction: DOWN
     timeout: 20000
     centerElement: false
 - tapOn:
-    id: "qandeel-sign-in-submit"
+    id: "andeel-sign-in-submit"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-verify-email-instruction"
+      id: "andeel-verify-email-instruction"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -56,12 +56,12 @@ appId: com.qandeel.mobile
 # Resend stays reachable and answers W1B's own sentence.
 - scrollUntilVisible:
     element:
-      id: "qandeel-verify-email-resend"
+      id: "andeel-verify-email-resend"
     direction: DOWN
     timeout: 20000
     centerElement: false
 - tapOn:
-    id: "qandeel-verify-email-resend"
+    id: "andeel-verify-email-resend"
 - extendedWaitUntil:
     visible:
       text: ".*(A new code was sent\\.|تم إرسال رمز جديد\\.).*"
@@ -74,26 +74,26 @@ appId: com.qandeel.mobile
 # Verify stays reachable: a six-digit code, refused by the proof world, meets W1B's generic sentence.
 - scrollUntilVisible:
     element:
-      id: "qandeel-verify-email-code"
+      id: "andeel-verify-email-code"
     direction: UP
     timeout: 20000
     centerElement: false
 - tapOn:
-    id: "qandeel-verify-email-code"
+    id: "andeel-verify-email-code"
 - waitForAnimationToEnd:
     timeout: 5000
 - inputRandomNumber:
     length: 6
 - tapOn:
-    id: "qandeel-verify-email-title"
+    id: "andeel-verify-email-title"
 - scrollUntilVisible:
     element:
-      id: "qandeel-verify-email-submit"
+      id: "andeel-verify-email-submit"
     direction: DOWN
     timeout: 20000
     centerElement: false
 - tapOn:
-    id: "qandeel-verify-email-submit"
+    id: "andeel-verify-email-submit"
 # W1B's generic verification sentence (or, if the emulator keyboard dropped a digit, its own local
 # fewer-than-six sentence) — either way the step answered, and named no address.
 - extendedWaitUntil:

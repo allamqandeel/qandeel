@@ -113,7 +113,7 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
     const enumOf = (p: string): string[] => item.properties?.[p]?.items?.enum ?? [];
     const problem = String(request.problem ?? '').replace(/[?؟]/gu, '').trim();
     const candidate: Json = {
-      statement: `A recurring pattern may sit behind this: ${problem.slice(0, 140)}`, type: 'INTERPRETIVE',
+      statement: `A recurring pattern may sit behind this: ${problem.slice(0, 140).trim()}`, type: 'INTERPRETIVE',
       domain: item.properties.domain.enum[0], scope: item.properties.scope.enum[0],
       supportingEvidenceIds: enumOf('supportingEvidenceIds').slice(0, 2), contradictingEvidenceIds: [], assumptions: [], disconfirmingConditions: [],
       retrievalKeys: problem.split(/\s+/u).filter((w) => w.length > 5).slice(0, 3), subjectGroundingHandles: enumOf('subjectGroundingHandles').slice(0, 8),

@@ -1,5 +1,5 @@
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's OpenAI Intelligence Adoption decision, 2026-12-04): the ONE brain
-// provider selection and the ONE registry of QANDEEL's structured brain roles. No network, no provider call, no paid call.
+// provider selection and the ONE registry of ANDEEL's structured brain roles. No network, no provider call, no paid call.
 import { OPENAI_REASONING_EFFORTS } from './providers/openai/openai-client';
 import {
   BRAIN_PROVIDERS,

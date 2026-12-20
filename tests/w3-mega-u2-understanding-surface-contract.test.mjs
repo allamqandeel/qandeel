@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-// W3-MEGA-U U2 — the «فهم قنديل» / QANDEEL Understanding Product surface (E2E-D-14 mobile half) and the "talk to QANDEEL
+// W3-MEGA-U U2 — the «فهم قنديل» / ANDEEL Understanding Product surface (E2E-D-14 mobile half) and the "talk to ANDEEL
 // about this" context seam. Static contract. Every detector passes on the shipped source and fails on a planted defect.
 
 const root = new URL('../', import.meta.url);
@@ -49,7 +49,7 @@ const plant = (key, from, to) => {
 function placementViolations(world) {
   const out = [];
   const production = PRODUCTION.map((file) => (file.endsWith('UnderstandingEntry.tsx') ? world.entry : read(file))).join('\n');
-  if ((production.match(/testID="qandeel-understanding-entry"/gu) ?? []).length !== 1) out.push('not exactly one Understanding entry');
+  if ((production.match(/testID="andeel-understanding-entry"/gu) ?? []).length !== 1) out.push('not exactly one Understanding entry');
   if ((code(world.depth).match(/<UnderstandingEntry\b/gu) ?? []).length !== 1) out.push('the entry is not composed once, by the Personal world');
   if (!/personalEntry=\{onSignOut === undefined \? null : \(\n\s*<UnderstandingEntry /u.test(world.depth)) out.push('the entry is not the Personal row’s start entry');
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (S1-D, 2026-12-15; a declared re-anchor): the Analysis's «all my topics now»
@@ -89,7 +89,8 @@ function copyViolations(world) {
       if (!block.includes(`${state}: '${word}'`)) out.push(`${language} ${state} is not the approved word`);
     }
   }
-  if (!world.copy.includes("name: 'فهم قنديل'") || !world.copy.includes("name: 'QANDEEL Understanding'")) out.push('the frozen name altered');
+  // ANDEEL brand migration (2026-12-19): the frozen name under the official identity.
+  if (!world.copy.includes("name: 'فهم أنديل'") || !world.copy.includes("name: 'ANDEEL Understanding'")) out.push('the frozen name altered');
   for (const frozen of ["evidence: 'الأدلة'", "contradictions: 'التناقضات'", "alternatives: 'البدائل'", "unresolved: 'نقاط غير محسومة'", "evolution: 'تطور التحليل'",
     "evidence: 'Evidence'", "contradictions: 'Contradictions'", "alternatives: 'Alternatives'", "unresolved: 'Unresolved points'", "evolution: 'Analysis evolution'"]) {
     if (!world.copy.includes(frozen)) out.push(`a frozen I-08A4 detail name altered: ${frozen}`);
@@ -163,7 +164,7 @@ test('the shipped surface is clean under every detector', () => {
 });
 
 const PLANTED = [
-  ['a second entry in the upper chrome', 'placementViolations', () => plant('conversation', "testID=\"qandeel-depth-to-analysis\"", "testID=\"qandeel-depth-to-analysis\"\n          personalEntry={personalEntry}")],
+  ['a second entry in the upper chrome', 'placementViolations', () => plant('conversation', "testID=\"andeel-depth-to-analysis\"", "testID=\"andeel-depth-to-analysis\"\n          personalEntry={personalEntry}")],
   ['an entry inside General Settings', 'placementViolations', () => ({ ...src, settings: `${src.settings}\n<UnderstandingEntry />` })],
   ['an entry in the Analysis', 'placementViolations', () => ({ ...src, analysis: `${src.analysis}\nconst x = <UnderstandingEntry />;` })],
   ['reachable from the Analysis', 'placementViolations', () => plant('depth', "understandingShown && depth === 'CONVERSATION' && onSignOut !== undefined ?", 'understandingShown ?')],
@@ -171,7 +172,7 @@ const PLANTED = [
   ['the Personal world rebuilt instead of kept', 'notARouteViolations', () => plant('depth', 'const reachable = current && !settingsShown && !understandingShown;', 'const reachable = current && !settingsShown;')],
   ['an altered confidence word', 'copyViolations', () => plant('copy', "MIXED: 'يوجد تعارض'", "MIXED: 'متناقض'")],
   ['an invented fifth state word', 'copyViolations', () => plant('copy', "NEEDS_MORE: 'Needs more to go on',", "NEEDS_MORE: 'Needs more to go on',\n    UNKNOWN: 'Hypothesis pending',")],
-  ['an internal term shown to the reader', 'copyViolations', () => plant('copy', "empty: \"QANDEEL hasn't formed an understanding to show yet.\"", "empty: 'No hypothesis passed PG-01 policy yet.'")],
+  ['an internal term shown to the reader', 'copyViolations', () => plant('copy', "empty: \"ANDEEL hasn't formed an understanding to show yet.\"", "empty: 'No hypothesis passed PG-01 policy yet.'")],
   ['a percentage shown', 'numericViolations', () => plant('surface', '{confidence}', '{`${Math.round(0.72 * 100)}%`}')],
   ['a loose decoder', 'strictDecodingViolations', () => plant('api', 'if (!isRecord(entry) || !hasExactly(entry, SUMMARY_KEYS)) return null;', 'if (!isRecord(entry)) return null;')],
   ['a client-supplied user id', 'strictDecodingViolations', () => plant('api', 'body: JSON.stringify({ revision })', 'body: JSON.stringify({ revision, userId: "me" })')],

@@ -302,16 +302,16 @@ describe('adapters', () => {
 
 describe('parseProofLink', () => {
   it('reads the proof scheme and nothing else', () => {
-    expect(parseProofLink('qandeel-cosmos-proof://world/personal')).toEqual({ kind: 'world', world: 'PERSONAL' });
-    expect(parseProofLink('qandeel-cosmos-proof://mode/no-bodies')).toEqual({ kind: 'mode', mode: 'NO_BODIES' });
-    expect(parseProofLink('qandeel-cosmos-proof://mode/tile')).toBeNull();
-    expect(parseProofLink('qandeel-cosmos-proof://step/in')).toEqual({ kind: 'step', direction: 'IN' });
-    expect(parseProofLink('qandeel-cosmos-proof://step/out')).toEqual({ kind: 'step', direction: 'OUT' });
-    expect(parseProofLink('qandeel-cosmos-proof://mode/plates')).toEqual({ kind: 'mode', mode: 'PLATES_ONLY' });
-    expect(parseProofLink('qandeel-cosmos-proof://cycle/20')).toEqual({ kind: 'cycle', count: 20 });
-    expect(parseProofLink('qandeel-cosmos-proof://cycle/0')).toBeNull();
-    expect(parseProofLink('qandeel-cosmos-proof://world/constructor')).toBeNull();
-    expect(parseProofLink('qandeel://world/personal')).toBeNull();
-    expect(parseProofLink('qandeel-cosmos-proof://drift/off')).toEqual({ kind: 'drift', on: false });
+    expect(parseProofLink('andeel-cosmos-proof://world/personal')).toEqual({ kind: 'world', world: 'PERSONAL' });
+    expect(parseProofLink('andeel-cosmos-proof://mode/no-bodies')).toEqual({ kind: 'mode', mode: 'NO_BODIES' });
+    expect(parseProofLink('andeel-cosmos-proof://mode/tile')).toBeNull();
+    expect(parseProofLink('andeel-cosmos-proof://step/in')).toEqual({ kind: 'step', direction: 'IN' });
+    expect(parseProofLink('andeel-cosmos-proof://step/out')).toEqual({ kind: 'step', direction: 'OUT' });
+    expect(parseProofLink('andeel-cosmos-proof://mode/plates')).toEqual({ kind: 'mode', mode: 'PLATES_ONLY' });
+    expect(parseProofLink('andeel-cosmos-proof://cycle/20')).toEqual({ kind: 'cycle', count: 20 });
+    expect(parseProofLink('andeel-cosmos-proof://cycle/0')).toBeNull();
+    expect(parseProofLink('andeel-cosmos-proof://world/constructor')).toBeNull();
+    expect(parseProofLink('andeel://world/personal')).toBeNull();
+    expect(parseProofLink('andeel-cosmos-proof://drift/off')).toEqual({ kind: 'drift', on: false });
   });
 });

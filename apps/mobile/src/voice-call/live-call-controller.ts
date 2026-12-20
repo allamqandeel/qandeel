@@ -192,9 +192,9 @@ export class LiveCallController {
     return this.options.platform.requestRoute(route);
   }
 
-  /** QANDEEL's voice is being heard now (the engine's heard marks). */
-  get isQandeelAudible(): boolean {
-    return this.session?.isQandeelAudible === true;
+  /** ANDEEL's voice is being heard now (the engine's heard marks). */
+  get isAndeelAudible(): boolean {
+    return this.session?.isAndeelAudible === true;
   }
 
   /**

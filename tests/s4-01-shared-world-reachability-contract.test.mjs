@@ -10,6 +10,7 @@
 import test from 'node:test';
 import { lang01 } from './lang-01-amended-copy.mjs';
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -51,14 +52,14 @@ test('2 — the API consumes 0138 on the caller\'s own token only: no server cha
 test('3 — the Shared ID key material is server configuration: never in the repository, never in the database, fail closed', () => {
   const sealing = code(`${API}/shared-id-sealing.ts`);
   assert.match(sealing, /process\.env/u);
-  assert.match(sealing, /QANDEEL_SHARED_ID_SEALING_KEYS/u);
-  assert.match(sealing, /QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION/u);
+  assert.match(sealing, /ANDEEL_SHARED_ID_SEALING_KEYS/u);
+  assert.match(sealing, /ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION/u);
   assert.match(sealing, /'aes-256-gcm'/u);
   assert.match(sealing, /setAAD\(/u, 'the ciphertext is bound to account, epoch and key version');
   assert.match(sealing, /sharedIdLookupRef\(value\) === lookupRef/u, 'a value is shown only when it re-derives the stored reference');
   const env = read('.env.example');
-  assert.match(env, /^QANDEEL_SHARED_ID_SEALING_KEYS=\s*$/mu, 'the key is named, never valued');
-  assert.match(env, /^QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION=/mu);
+  assert.match(env, /^ANDEEL_SHARED_ID_SEALING_KEYS=\s*$/mu, 'the key is named, never valued');
+  assert.match(env, /^ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION=/mu);
   assert.doesNotMatch(read('database/migrations/0138_shared_world_reachability_invitation_birth_v1.sql'), /pgp_sym|encrypt\(|decrypt\(/u, 'the database never holds or uses the key');
 });
 
@@ -81,7 +82,7 @@ test('4 — the Global Switcher carries the S4-01 destinations (and, since S5-01
   // RE-ANCHORED by COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum, 2026-11-20): and the reader's own account Name, whose
   // initials mark the reader's own speaker badge (shown to the reader only) — an account fact, still nothing of the Personal world.
   // RE-ANCHORED by RECOVERY-01 Task 9 (2026-12-07; a declared re-anchor, decision D-T9-1): and the reader's own invitation
-  // suggestion (a counter, a name and a purpose QANDEEL suggested in the reader's private reply, shown only to the reader
+  // suggestion (a counter, a name and a purpose ANDEEL suggested in the reader's private reply, shown only to the reader
   // beside the invite panel, editable and never sent) - opened only by the reader's tap; no store, Session, camera, focus
   // or time, and nothing of the Personal world reaches another member.
   // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 (2026-12-07; a declared re-anchor, D-T9-1 completed): and the reader's own kept
@@ -107,14 +108,14 @@ test('5 — the approved meanings and the frozen names are bound byte for byte',
   const copy = read(`${MOBILE}/shared-world/copy.ts`);
   for (const exact of [
     `invitation: '${lang01('{0} يدعوك لإنشاء عالم مشترك بينكما ومع قنديل.')}', // APPROVED — S4-01 §1.3`,
-    "invitation: '{0} invites you to create a Shared World together with QANDEEL.', // APPROVED — S4-01 §1.3",
+    "invitation: '{0} invites you to create a Shared World together with ANDEEL.', // APPROVED — S4-01 §1.3",
     "welcome: 'أهلًا بكما. هذا عالمكما المشترك معي.', // APPROVED — S4-01 §1.6",
     "welcome: 'Welcome. This is your Shared World with me.', // APPROVED — S4-01 §1.6",
     "sharedWorld: 'العالم المشترك', // CANON — G1.2 §3",
     "sharedWorld: 'Shared World', // CANON — G1.2 §3",
     "personalWorld: 'قنديل', // CANON — I-08A4 §8",
     "personalWorld: 'QANDEEL', // CANON — I-08A4 §9",
-  ]) assert.ok(copy.includes(exact), `copy carries ${exact}`);
+  ]) assert.ok(copy.includes(rebrandHistoricalCopy(exact)), `copy carries ${exact}`);
   // The S4-01 Product Copy Gate is CLOSED (Product Owner, 2026-10-05): no row is PROPOSED, and the three amended rows
   // are bound byte-for-byte.
   assert.match(copy, /status: 'S4-01 PRODUCT COPY GATE — CLOSED/u, 'the S4-01 Product Copy Gate is closed');
@@ -125,7 +126,7 @@ test('5 — the approved meanings and the frozen names are bound byte for byte',
     "invalidSharedId: 'Check the Shared ID and try again.'",
     "switcherLabel: 'التنقل بين قنديل والعالم المشترك'",
     "switcherLabel: 'Switch between QANDEEL and Shared World'",
-  ]) assert.ok(copy.includes(exact), `copy carries the amended ${exact}`);
+  ]) assert.ok(copy.includes(rebrandHistoricalCopy(exact)), `copy carries the amended ${exact}`);
   for (const retired of ["'رُفضت الدعوة.'", "'هذا لا يبدو معرّفًا مشتركًا.'", "switcherLabel: 'العوالم'", "switcherLabel: 'Worlds'"]) {
     assert.equal(copy.includes(retired), false, `the retired ${retired} is gone`);
   }

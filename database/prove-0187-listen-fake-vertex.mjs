@@ -19,7 +19,7 @@
 //   L09  refusals before anything is written or sent: a typed reply, another human, the gate closed, consent withdrawn
 //   L10  every request body was exactly the allowlist, carried no user, session or turn identity, and the style rode only
 //        in speechMetadata; the performance recorded with the reply chose each segment's style (RE-ANCHORED by RECOVERY-01
-//        Task 8, migration 0232: QANDEEL's identity for the reply's language with the brain's direction for the part the
+//        Task 8, migration 0232: ANDEEL's identity for the reply's language with the brain's direction for the part the
 //        segment is in - two directions, two different styles - in the en-us-cruz voice); nothing was written to the
 //        recordings or the object store, and every provider call has exactly one ledger row
 //
@@ -50,7 +50,7 @@ const { VertexSpeechAdapter } = require('../apps/api/dist/voice/vertex-speech/ve
 const { segmentTimeoutMs, VERTEX_SPEECH_LIMITS, VERTEX_SPEECH_MODEL, VERTEX_SPEECH_VOICE } = require('../apps/api/dist/voice/vertex-speech/vertex-speech.config.js');
 const { jsonPaths, VERTEX_SPEECH_REQUEST_PATHS } = require('../apps/api/dist/voice/vertex-speech/vertex-speech.request.js');
 const { FakeVertexSpeechServer } = require('../apps/api/dist/voice/vertex-speech/testing/fake-vertex-speech.server.js');
-const { QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC } = require('../apps/api/dist/speech-rendering/speech-performance.js');
+const { ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC } = require('../apps/api/dist/speech-rendering/speech-performance.js');
 
 const rt = createPersonalReplayRuntime(databaseUrl);
 const { q, rows, asRole } = rt;
@@ -129,7 +129,7 @@ async function turn(user, sessionId, role, content, source = null) {
            VALUES ($1, $2, $3, $4, 'COMPLETED', $5, 'FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT', $6, clock_timestamp())`, [id, sessionId, user, role, content, source]);
   return id;
 }
-/** A completed exchange: a user turn (voice-note sourced when `voice`) and QANDEEL's reply to it. */
+/** A completed exchange: a user turn (voice-note sourced when `voice`) and ANDEEL's reply to it. */
 async function exchange(user, sessionId, voice = true) {
   await owner();
   const userTurn = await turn(user, sessionId, 'USER', 'سؤال');
@@ -240,7 +240,7 @@ try {
   const sweeper = new ReplySpeechSweepWorker(repository);
   const baseUrl = await fake.start();
   const route = {
-    adapter: new VertexSpeechAdapter({ projectId: 'qandeel-proof-0187', baseUrl }, { accessToken: async () => 'fake-loopback-token-not-a-credential-0187' }),
+    adapter: new VertexSpeechAdapter({ projectId: 'andeel-proof-0187', baseUrl }, { accessToken: async () => 'fake-loopback-token-not-a-credential-0187' }),
     admission: new SpeechAdmissionGuard(VERTEX_SPEECH_LIMITS),
     model: VERTEX_SPEECH_MODEL,
     voiceId: VERTEX_SPEECH_VOICE,
@@ -266,8 +266,8 @@ try {
   const expected = performedSegments(REPLY, [], PERFORMANCE);
   assert.ok(Array.isArray(expected) && expected.length === 2, `the proof reply renders into two segments (got ${JSON.stringify(expected)})`);
   for (const [i, segment] of expected.entries()) {
-    assert.equal(segment.style, `${QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC}\n\nDelivery for this part of the reply: ${PERFORMANCE.directions[i].text}`,
-      'each part is spoken with QANDEEL\'s identity and its own direction');
+    assert.equal(segment.style, `${ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC}\n\nDelivery for this part of the reply: ${PERFORMANCE.directions[i].text}`,
+      'each part is spoken with ANDEEL\'s identity and its own direction');
   }
 
   stage = 'scenarios';

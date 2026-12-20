@@ -22,14 +22,14 @@
  * blank line waiting for the owner's words.
  *
  * A change the server applied may be SHOWN arriving (T-10 M3, ≤ 260 ms, opacity and a short rise from the band below);
- * no light is used (R4: QANDEEL Light is the D2R Analysis grammar, and a fifth kind of light event is a Product decision).
+ * no light is used (R4: ANDEEL Light is the D2R Analysis grammar, and a fifth kind of light event is a Product decision).
  * Under Reduced Motion the same words appear at once, and the confirmation is announced either way by the surface.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, PixelRatio, Text, View } from 'react-native';
 
 import { typeStyle } from '../conversation';
-import { MOTION_DURATIONS_MS, QANDEEL_EASE_OUT } from '../motion';
+import { MOTION_DURATIONS_MS, ANDEEL_EASE_OUT } from '../motion';
 import type { IntroductionsCopy } from './copy';
 import { Action, LOCAL_TYPE, OpenMark, Quote, QUOTE_MARKS, ROW_END, ROW_START, type PartContext } from './IntroductionsParts';
 import type { Portrait, PortraitBound, PortraitOpenItem, PortraitValue } from './portrait-projection';
@@ -49,7 +49,7 @@ const RISE = 12;
 const FRAME_BASIS = 128;
 const COMPACT_LINES = 2;
 
-const ease = Easing.bezier(...QANDEEL_EASE_OUT);
+const ease = Easing.bezier(...ANDEEL_EASE_OUT);
 
 /** Shows a server-confirmed arrival: the words rise from the band into their place. Static under Reduced Motion. */
 function Arrival({ arriving, reduceMotion, children }: { readonly arriving: boolean; readonly reduceMotion: boolean; readonly children: ReactNode }) {
@@ -105,7 +105,7 @@ function ValueLine({ ctx, values, landed, reduceMotion }: {
       {values.map((v, i) => (
         <Arrival key={v.key} arriving={landed.has(v.key)} reduceMotion={reduceMotion}>
           <View style={{ flexDirection: 'row' }}>
-            <Text testID={`qandeel-introductions-portrait-${v.key}`} style={{ ...typeStyle('supporting'), color: ctx.palette.secondary, writingDirection: ctx.writing }}>{v.value}</Text>
+            <Text testID={`andeel-introductions-portrait-${v.key}`} style={{ ...typeStyle('supporting'), color: ctx.palette.secondary, writingDirection: ctx.writing }}>{v.value}</Text>
             {i < values.length - 1 ? (
               <Text accessibilityElementsHidden importantForAccessibility="no" style={{ ...typeStyle('supporting'), color: ctx.palette.tertiary, paddingHorizontal: 6 }}>·</Text>
             ) : null}
@@ -122,7 +122,7 @@ function ValueLine({ ctx, values, landed, reduceMotion }: {
  */
 function Landing({ ctx, copy }: { readonly ctx: PartContext; readonly copy: IntroductionsCopy }) {
   return (
-    <View testID="qandeel-introductions-landing" style={{ paddingTop: 10 }}>
+    <View testID="andeel-introductions-landing" style={{ paddingTop: 10 }}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', columnGap: 6, minHeight: 24 }}>
         <Text style={{ ...typeStyle('supporting'), color: ctx.palette.tertiary }}>{QUOTE_MARKS[ctx.language][0]}</Text>
         {/* Whole dashes only: those that do not fit wrap onto a hidden second line. */}
@@ -138,7 +138,7 @@ function Landing({ ctx, copy }: { readonly ctx: PartContext; readonly copy: Intr
 function Added({ ctx, copy, at, laid }: {
   readonly ctx: PartContext; readonly copy: IntroductionsCopy; readonly at?: (node: Text | null) => void; readonly laid?: () => void;
 }) {
-  return <Text ref={at} onLayout={laid} testID="qandeel-introductions-added" style={{ ...typeStyle('metadata'), color: ctx.palette.secondary, writingDirection: ctx.writing }}>{copy.added}</Text>;
+  return <Text ref={at} onLayout={laid} testID="andeel-introductions-added" style={{ ...typeStyle('metadata'), color: ctx.palette.secondary, writingDirection: ctx.writing }}>{copy.added}</Text>;
 }
 
 /**
@@ -200,7 +200,7 @@ export function LivingPortrait({ ctx, copy, portrait: p, mode, landed, reduceMot
   const quoteLines = compact ? COMPACT_LINES : undefined;
   const toggle = (has: boolean) => (mode === 'COMPOSED' || onToggle === undefined || !has ? undefined : { expanded: !compact, onPress: onToggle });
   const editOf = (group: PortraitGroup) => (edit === undefined ? undefined : {
-    open: edit.open === group, label: copy.edit, closeLabel: copy.cancel, onPress: () => edit.onEdit(group), testID: `qandeel-introductions-edit-group-${group}`,
+    open: edit.open === group, label: copy.edit, closeLabel: copy.cancel, onPress: () => edit.onEdit(group), testID: `andeel-introductions-edit-group-${group}`,
   });
 
   const aboutQuotes: { key: string; body: string; role: 'body' | 'supporting' }[] = [
@@ -218,22 +218,22 @@ export function LivingPortrait({ ctx, copy, portrait: p, mode, landed, reduceMot
   const composed = mode === 'COMPOSED';
   const firstGroup: PortraitGroup = hasAbout ? 'ABOUT' : hasMatters ? 'MATTERS' : 'BOUNDS';
   const group = (key: PortraitGroup, children: ReactNode) => (
-    <View key={key} testID={`qandeel-introductions-portrait-${key}`} style={{ paddingTop: !composed ? 12 : key === firstGroup ? 8 : PART_GAP }}>
+    <View key={key} testID={`andeel-introductions-portrait-${key}`} style={{ paddingTop: !composed ? 12 : key === firstGroup ? 8 : PART_GAP }}>
       {composed && key !== firstGroup ? <View style={{ height: 1, backgroundColor: ctx.palette.tertiary, opacity: 0.3, marginBottom: 10 }} /> : null}
       {children}
     </View>
   );
 
   return (
-    <View testID="qandeel-introductions-portrait" accessibilityLanguage={ctx.language} style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+    <View testID="andeel-introductions-portrait" accessibilityLanguage={ctx.language} style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
       {!hasAbout ? null : group('ABOUT', (<>
-        <Caption ctx={ctx} text={copy.clusterAbout} toggle={toggle(aboutQuotes.length > 0)} edit={editOf('ABOUT')} testID="qandeel-introductions-portrait-caption-ABOUT" />
+        <Caption ctx={ctx} text={copy.clusterAbout} toggle={toggle(aboutQuotes.length > 0)} edit={editOf('ABOUT')} testID="andeel-introductions-portrait-caption-ABOUT" />
         {/* The name heads the facts it is the subject of: in the review in the 24/38 role, while preparing in the 17. */}
         {p.name === null ? null : (
           <Arrival arriving={landed.has(p.name.key)} reduceMotion={reduceMotion}>
             {composed
-              ? <Text testID="qandeel-introductions-portrait-name" accessibilityRole="header" style={{ ...LOCAL_TYPE.name, color: ctx.palette.primary, paddingBottom: 2, writingDirection: ctx.writing }}>{p.name.value}</Text>
-              : <Text testID="qandeel-introductions-portrait-name" style={{ ...LOCAL_TYPE.header, color: ctx.palette.primary, writingDirection: ctx.writing }}>{p.name.value}</Text>}
+              ? <Text testID="andeel-introductions-portrait-name" accessibilityRole="header" style={{ ...LOCAL_TYPE.name, color: ctx.palette.primary, paddingBottom: 2, writingDirection: ctx.writing }}>{p.name.value}</Text>
+              : <Text testID="andeel-introductions-portrait-name" style={{ ...LOCAL_TYPE.header, color: ctx.palette.primary, writingDirection: ctx.writing }}>{p.name.value}</Text>}
           </Arrival>
         )}
         {p.lines.map((line) => <ValueLine key={line.map((v) => v.key).join('|')} ctx={ctx} values={line} landed={landed} reduceMotion={reduceMotion} />)}
@@ -241,7 +241,7 @@ export function LivingPortrait({ ctx, copy, portrait: p, mode, landed, reduceMot
         {visible(aboutQuotes).map((q) => (
           <Arrival key={q.key} arriving={landed.has(q.key)} reduceMotion={reduceMotion}>
             <View style={{ paddingTop: 10 }}>
-              <Quote ctx={ctx} text={q.body} role={q.role} outdent numberOfLines={quoteLines} testID={`qandeel-introductions-portrait-${q.key}`} />
+              <Quote ctx={ctx} text={q.body} role={q.role} outdent numberOfLines={quoteLines} testID={`andeel-introductions-portrait-${q.key}`} />
               {addedAfter(q.key) ? <Added ctx={ctx} copy={copy} at={addedAt} laid={addedLaid} /> : null}
             </View>
           </Arrival>
@@ -251,11 +251,11 @@ export function LivingPortrait({ ctx, copy, portrait: p, mode, landed, reduceMot
       </>))}
 
       {!hasMatters ? null : group('MATTERS', (<>
-        <Caption ctx={ctx} text={copy.notesHeading} toggle={toggle(p.matters.length > 0)} testID="qandeel-introductions-portrait-caption-MATTERS" />
+        <Caption ctx={ctx} text={copy.notesHeading} toggle={toggle(p.matters.length > 0)} testID="andeel-introductions-portrait-caption-MATTERS" />
         {visible(p.matters).map((n) => (
           <Arrival key={n.key} arriving={landed.has(n.key)} reduceMotion={reduceMotion}>
             <View style={{ paddingBottom: composed ? 12 : 6 }}>
-              <Quote ctx={ctx} text={n.body} outdent numberOfLines={quoteLines} testID={`qandeel-introductions-portrait-${n.key}`} />
+              <Quote ctx={ctx} text={n.body} outdent numberOfLines={quoteLines} testID={`andeel-introductions-portrait-${n.key}`} />
               {addedAfter(n.key) ? <Added ctx={ctx} copy={copy} at={addedAt} laid={addedLaid} /> : null}
             </View>
           </Arrival>
@@ -264,11 +264,11 @@ export function LivingPortrait({ ctx, copy, portrait: p, mode, landed, reduceMot
       </>))}
 
       {!hasBounds ? null : group('BOUNDS', (<>
-        <Caption ctx={ctx} text={copy.clusterBounds} edit={editOf('BOUNDS')} testID="qandeel-introductions-portrait-caption-BOUNDS" />
+        <Caption ctx={ctx} text={copy.clusterBounds} edit={editOf('BOUNDS')} testID="andeel-introductions-portrait-caption-BOUNDS" />
         <Arrival arriving={landed.has('hard') || landed.has('soft')} reduceMotion={reduceMotion}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 4 }}>
-            {p.hard === null ? null : <Frame ctx={ctx} kind="HARD" title={copy.hardTitle} items={p.hard} testID="qandeel-introductions-portrait-hard" />}
-            {p.soft === null ? null : <Frame ctx={ctx} kind="SOFT" title={copy.softTitle} items={p.soft} testID="qandeel-introductions-portrait-soft" />}
+            {p.hard === null ? null : <Frame ctx={ctx} kind="HARD" title={copy.hardTitle} items={p.hard} testID="andeel-introductions-portrait-hard" />}
+            {p.soft === null ? null : <Frame ctx={ctx} kind="SOFT" title={copy.softTitle} items={p.soft} testID="andeel-introductions-portrait-soft" />}
           </View>
           {addedAfter('hard') || addedAfter('soft') ? <Added ctx={ctx} copy={copy} at={addedAt} laid={addedLaid} /> : null}
         </Arrival>
@@ -276,7 +276,7 @@ export function LivingPortrait({ ctx, copy, portrait: p, mode, landed, reduceMot
       </>))}
 
       {composed && p.notIncluded.length > 0 ? (
-        <Text testID="qandeel-introductions-not-included" style={{ ...typeStyle('metadata'), color: ctx.palette.tertiary, paddingTop: 16, writingDirection: ctx.writing }}>
+        <Text testID="andeel-introductions-not-included" style={{ ...typeStyle('metadata'), color: ctx.palette.tertiary, paddingTop: 16, writingDirection: ctx.writing }}>
           {`${copy.stateNotIncluded}: ${p.notIncluded.join(ctx.language === 'ar' ? '، ' : ', ')}`}
         </Text>
       ) : null}
@@ -299,7 +299,7 @@ export function OpenBand({ ctx, copy, item, lead, title, trailing, textTestID }:
 }) {
   const quoted = item.key.startsWith('prior:');
   return (
-    <View testID="qandeel-introductions-band" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingBottom: 12 }}>
+    <View testID="andeel-introductions-band" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingBottom: 12 }}>
       <View style={{ height: 1, backgroundColor: ctx.palette.tertiary, opacity: 0.3 }} />
       {/* The caption is never broken inside a word; when the row has no room (large text), the action moves under it. */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', minHeight: trailing ? 44 : 32, columnGap: 12, marginEnd: trailing ? -8 : 0 }}>

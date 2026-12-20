@@ -38,7 +38,7 @@ const FULL: ReplayScope = { kind: 'FULL' };
 const paceOf = (m: ReplayHistoryMoment): number => readingPaceMs(m.text ?? '');
 const PLAN = planFor(MOMENTS, [{ durationMs: 9_000, spans: RUN0 }, { durationMs: 5_000, spans: RUN1 }], [CROSS])!;
 const CLOCK: ReplayPresentationClock = replayPresentationClock(PLAN, MOMENTS, paceOf)!;
-// 1 TEXT [0, R0) · RUN 0 [R0, R0+9000): 2 USER [R0, R0+6000), 3 (+4) QANDEEL [R0+4000, R0+9000) · 5 TEXT · PAUSE · RUN 1 [R1, R1+5000): 6
+// 1 TEXT [0, R0) · RUN 0 [R0, R0+9000): 2 USER [R0, R0+6000), 3 (+4) ANDEEL [R0+4000, R0+9000) · 5 TEXT · PAUSE · RUN 1 [R1, R1+5000): 6
 const R0 = pace('first');
 const R1 = R0 + 9_000 + pace('fifth') + 1_500;
 const DIGEST = `sha256:${'a'.repeat(64)}`;
@@ -57,7 +57,7 @@ function answer(placements: Record<number, Placement>): ReplayAvailability {
 }
 const run0 = (fileMs: number): Placement => ({ kind: 'IN_RECORDING', runIndex: 0, fileMs });
 const run1 = (fileMs: number): Placement => ({ kind: 'IN_RECORDING', runIndex: 1, fileMs });
-/** The certified scenario: 2's analysis later than its speech; 3's earlier than QANDEEL finished; 6 at the very end. */
+/** The certified scenario: 2's analysis later than its speech; 3's earlier than ANDEEL finished; 6 at the very end. */
 const CERTIFIED: Record<number, Placement> = { 1: run0(200), 2: run0(6_400), 3: run0(8_000), 4: run0(9_000), 5: run0(9_000), 6: run1(5_000) };
 const bound = (placements: Record<number, Placement>): ReplayAvailabilitySourceState => ({ kind: 'BOUND', answer: answer(placements) });
 const stage = (availability: ReplayAvailabilitySourceState | null, scope: ReplayScope = FULL, presentation: ReplayPresentationClock | null = CLOCK): ReplayStageTimeline =>
@@ -116,7 +116,7 @@ describe('S4-C · the certified timeline: NO ANALYSIS BEFORE SPEECH, never befor
     expect(tl.steps.map((s) => [s.ordinal, s.atMs, s.availability, s.heldByGuardMs])).toEqual([
       [1, R0 + 200, 'RECORDED', 0],
       [2, R0 + 6_400, 'RECORDED', 0], // available after USER finished speaking (R0 + 6000): the availability decides
-      [3, R0 + 9_000, 'RECORDED', 1_000], // available at R0 + 8000, while QANDEEL still spoke: held to its window's end
+      [3, R0 + 9_000, 'RECORDED', 1_000], // available at R0 + 8000, while ANDEEL still spoke: held to its window's end
       [4, R0 + 9_000, 'RECORDED', 0],
       [5, R0 + 9_000, 'RECORDED', 0],
     ]);
@@ -130,7 +130,7 @@ describe('S4-C · the certified timeline: NO ANALYSIS BEFORE SPEECH, never befor
     }
   });
 
-  it('overlapping speakers: QANDEEL\'s moment waits for its own window\'s end, after the USER moment it overlaps', () => {
+  it('overlapping speakers: ANDEEL\'s moment waits for its own window\'s end, after the USER moment it overlaps', () => {
     const tl = certified({ ...CERTIFIED, 2: run0(5_000) }); // 2's analysis "available" before USER finished: held to R0 + 6000
     expect(tl.steps.find((s) => s.ordinal === 2)).toMatchObject({ atMs: R0 + 6_000, heldByGuardMs: 1_000 });
     expect(tl.steps.find((s) => s.ordinal === 3)!.atMs).toBe(R0 + 9_000);

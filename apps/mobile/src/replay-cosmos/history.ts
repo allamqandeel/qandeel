@@ -13,7 +13,7 @@
  * holds). A moment with no analysis at or before it (ABSENT; the server answers NOT_ANALYZED) has the empty stage -
  * nothing disclosed, nothing invented - so the Replay and its video still play its message.
  */
-import type { DisclosedThreadRelation } from '@qandeel/runtime';
+import type { DisclosedThreadRelation } from '@andeel/runtime';
 import { PERSONAL_DEPTHS, personalStageWords, rungWordsOf } from '../cosmos/core/adapters';
 import type { WordsDisclosure } from '../cosmos/core/reading-words';
 import type { StageWords } from '../cosmos/core/stage';

@@ -73,7 +73,7 @@ async function surface(runtime: IntegrationRuntime): Promise<RenderResult> {
   return view;
 }
 
-const notice = (view: RenderResult) => within(view.getByTestId('qandeel-sign-in-notice'));
+const notice = (view: RenderResult) => within(view.getByTestId('andeel-sign-in-notice'));
 
 describe('recovery authority never opens the Product', () => {
   it('a verified recovery code and a changed password create no Session, read no recovery record and stay SIGNED_OUT', async () => {
@@ -103,10 +103,10 @@ describe('recovery authority never opens the Product', () => {
     await runtime.auth.verifyRecoveryCode('reader@example.test', '123456');
     await runtime.auth.completePasswordRecovery('new secret');
     const view = await surface(runtime);
-    await fireEvent.changeText(view.getByTestId('qandeel-sign-in-email'), 'reader@example.test');
-    await fireEvent.changeText(view.getByTestId('qandeel-sign-in-password'), 'new secret');
+    await fireEvent.changeText(view.getByTestId('andeel-sign-in-email'), 'reader@example.test');
+    await fireEvent.changeText(view.getByTestId('andeel-sign-in-password'), 'new secret');
     await act(async () => {
-      await fireEvent.press(view.getByTestId('qandeel-sign-in-submit'));
+      await fireEvent.press(view.getByTestId('andeel-sign-in-submit'));
       await settle();
     });
     expect(runtime.getPhase().kind).toBe('READY');
@@ -120,10 +120,10 @@ describe('the final sign-in by Login ID reaches the world through the existing r
   it('a Login ID typed into the ONE identifier field ends READY with exactly one Session', async () => {
     const { runtime, http, port } = await build();
     const view = await surface(runtime);
-    await fireEvent.changeText(view.getByTestId('qandeel-sign-in-email'), 'Mona.Ali');
-    await fireEvent.changeText(view.getByTestId('qandeel-sign-in-password'), 'correct horse');
+    await fireEvent.changeText(view.getByTestId('andeel-sign-in-email'), 'Mona.Ali');
+    await fireEvent.changeText(view.getByTestId('andeel-sign-in-password'), 'correct horse');
     await act(async () => {
-      await fireEvent.press(view.getByTestId('qandeel-sign-in-submit'));
+      await fireEvent.press(view.getByTestId('andeel-sign-in-submit'));
       await settle();
     });
     expect(port.loginIdSignIns).toEqual([{ loginId: 'Mona.Ali', password: 'correct horse' }]);
@@ -138,7 +138,7 @@ describe('session end versus unknown, as the reader meets it', () => {
   it('a first launch with no session is the ordinary Sign in — no ended-session claim', async () => {
     const { runtime } = await build();
     const view = await surface(runtime);
-    expect(view.getByTestId('qandeel-sign-in-gateway')).toBeTruthy();
+    expect(view.getByTestId('andeel-sign-in-gateway')).toBeTruthy();
     expect(notice(view).queryByText(EN.sessionEnded)).toBeNull();
     await view.unmount();
     runtime.dispose();
@@ -178,7 +178,7 @@ describe('session end versus unknown, as the reader meets it', () => {
       await settle();
     });
     expect(runtime.getPhase().kind).toBe('SIGNED_OUT');
-    expect(view.getByTestId('qandeel-sign-in-gateway')).toBeTruthy();
+    expect(view.getByTestId('andeel-sign-in-gateway')).toBeTruthy();
     expect(notice(view).queryByText(EN.sessionEnded)).toBeNull();
     await view.unmount();
     runtime.dispose();
@@ -188,8 +188,8 @@ describe('session end versus unknown, as the reader meets it', () => {
     const { runtime, http } = await build((port) => port.restoreWith({ ok: false, failure: { kind: 'NETWORK', detail: 'offline' } }));
     expect(runtime.getPhase().kind).toBe('AUTH_ERROR');
     const view = await surface(runtime);
-    expect(view.getByTestId('qandeel-session-unverified')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-sign-in-gateway')).toBeNull();
+    expect(view.getByTestId('andeel-session-unverified')).toBeTruthy();
+    expect(view.queryByTestId('andeel-sign-in-gateway')).toBeNull();
     expect(view.queryByTestId(RUNTIME_STATE_TEST_ID)).toBeNull();
     expect(http.calls).toHaveLength(0);
     await view.unmount();
@@ -201,14 +201,14 @@ describe('session end versus unknown, as the reader meets it', () => {
     const view = await surface(runtime);
     port.restoreWith({ ok: true, value: { userId: 'alice', accessToken: 'token-a' } });
     await act(async () => {
-      await fireEvent.press(view.getByTestId('qandeel-session-unverified-retry'));
+      await fireEvent.press(view.getByTestId('andeel-session-unverified-retry'));
       await settle();
     });
     expect(runtime.getPhase().kind).toBe('READY');
     expect(http.creates()).toHaveLength(1);
     const phase = runtime.getPhase();
     expect(phase.kind === 'READY' && phase.runtime.bundle.authGeneration).toBe(1);
-    expect(view.getByTestId('qandeel-world-depth')).toBeTruthy();
+    expect(view.getByTestId('andeel-world-depth')).toBeTruthy();
     await view.unmount();
     runtime.dispose();
   });
@@ -218,7 +218,7 @@ describe('session end versus unknown, as the reader meets it', () => {
     const view = await surface(runtime);
     port.restoreWith({ ok: false, failure: { kind: 'SESSION_ENDED', detail: 'refresh refused' } });
     await act(async () => {
-      await fireEvent.press(view.getByTestId('qandeel-session-unverified-retry'));
+      await fireEvent.press(view.getByTestId('andeel-session-unverified-retry'));
       await settle();
     });
     expect(runtime.getPhase().kind).toBe('SIGNED_OUT');

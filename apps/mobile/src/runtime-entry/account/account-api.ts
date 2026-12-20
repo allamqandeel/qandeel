@@ -21,7 +21,7 @@ import type { RuntimeHttpFetch } from '../conversation/conversation-session-api'
 
 /** What the reader's first use and Conversation opening need to know, as the server decided it. */
 export interface AccountFirstUseView {
-  /** The account Name QANDEEL addresses the reader by, or null. No fallback is ever supplied. */
+  /** The account Name ANDEEL addresses the reader by, or null. No fallback is ever supplied. */
   readonly displayName: string | null;
   /** The one-time first-use Welcome is still owed. */
   readonly welcomePending: boolean;
@@ -179,11 +179,11 @@ export type ExportPhotoOutcome =
 /** One technical guard for ONE answer (the server's EXPORT_BUNDLE_INLINE_MAX_BYTES); it never bounds the export. */
 export const EXPORT_BUNDLE_INLINE_MAX_BYTES = 32 * 1024 * 1024;
 const PHOTO_MANIFEST_FORMAT = 'qandeel.personal-data-export.photos.v1';
-const PHOTO_FILE_NAME = /^qandeel-photo-\d{2,4}-stage-[123]\.jpg$/u;
+const PHOTO_FILE_NAME = /^andeel-photo-\d{2,4}-stage-[123]\.jpg$/u;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 const MANIFEST_TOKEN = /^[0-9a-f]{64}$/u;
 /** S8B-02's own voice file names (VOICE_EXPORT_FILE_NAME): a Voice Note's M4A, or one track of a call. */
-export const EXPORT_VOICE_FILE_NAME = /^qandeel-voice-(?:note-\d{8}T\d{12}Z(?:-\d+)?\.m4a|call-\d{8}T\d{12}Z(?:-\d+)?-(?:user|qandeel)-\d{6,}\.ogg)$/u;
+export const EXPORT_VOICE_FILE_NAME = /^andeel-voice-(?:note-\d{8}T\d{12}Z(?:-\d+)?\.m4a|call-\d{8}T\d{12}Z(?:-\d+)?-(?:user|andeel)-\d{6,}\.ogg)$/u;
 const EXPORT_VOICE_FORMAT = 'qandeel.personal-data-export.voice.v1';
 
 /** The voice manifest, or 'NONE' when there is none (or it lists nothing), or null when it is not one this client can trust. */
@@ -495,7 +495,7 @@ export class AccountApiClient {
   async downloadExportPhoto(fileName: string, token: string, signal?: AbortSignal): Promise<ExportPhotoOutcome> {
     if (!PHOTO_FILE_NAME.test(fileName) || !MANIFEST_TOKEN.test(token)) return { kind: 'FAILED' };
     const answer = await this.exchange('GET', `/account/privacy/export/download/bundle/files/${fileName}`, undefined,
-      { signal, headers: { 'x-qandeel-export-manifest': token } });
+      { signal, headers: { 'x-andeel-export-manifest': token } });
     if (answer.kind === 'STATUS') return answer.status === 409 ? { kind: 'CHANGED' } : { kind: 'FAILED' };
     if (answer.kind !== 'OK') return answer;
     const file = decodePhotoFile(answer.body);

@@ -1,20 +1,20 @@
 'use strict';
 /**
- * S8B-06 CP1 — echo leakage versus external sound, measured against QANDEEL's KNOWN reference. VALIDATION TOOLING ONLY.
+ * S8B-06 CP1 — echo leakage versus external sound, measured against ANDEEL's KNOWN reference. VALIDATION TOOLING ONLY.
  *
  * A quiet room cannot be assumed (street, motorcycles, passers-by). Loudness alone proves nothing about where a sound came
- * from, so the reply the fake gateway sends is GATED by a seeded pseudo-random pattern: QANDEEL sounds for 300–800 ms, then
+ * from, so the reply the fake gateway sends is GATED by a seeded pseudo-random pattern: ANDEEL sounds for 300–800 ms, then
  * is silent for 300–800 ms, and so on (`prbs`), or never sounds at all (`silent`, the external-noise-only control). The
  * gating is known exactly, chunk by chunk. Then, on the post-canceller uplink (the levels the gateway decoded):
  *
  *   - echo can only follow the pattern: the uplink level is correlated with the pattern at the acoustic lag, the lag is
  *     searched, and the correlation is tested against a permutation null (the same search over randomly rotated patterns),
  *     so a coincidence of street noise and pattern is not mistaken for echo;
- *   - leakage is the uplink power added while QANDEEL sounds over the power of the ADJACENT silent segments, using only
+ *   - leakage is the uplink power added while ANDEEL sounds over the power of the ADJACENT silent segments, using only
  *     pairs whose silent neighbours show no external event; segments a passing sound contaminated are excluded from the
  *     AEC estimate only, and counted as external events;
- *   - each barge-in candidate is classified by evidence: energy present while QANDEEL was silent (EXTERNAL), energy only
- *     while QANDEEL sounded with clean silent neighbours (ECHO_ATTRIBUTABLE — conservative: an external sound that fits
+ *   - each barge-in candidate is classified by evidence: energy present while ANDEEL was silent (EXTERNAL), energy only
+ *     while ANDEEL sounded with clean silent neighbours (ECHO_ATTRIBUTABLE — conservative: an external sound that fits
  *     inside a sounding segment is counted against the canceller), otherwise UNDETERMINED.
  *
  * Numbers only: the uplink levels, never samples. Nothing here is an acceptance threshold; the analyzability rule (enough
@@ -32,7 +32,7 @@ function mulberry32(seed) {
   };
 }
 
-/** The gating of a reply: true = QANDEEL sounds in that 20 ms chunk. null = not gated (continuous). */
+/** The gating of a reply: true = ANDEEL sounds in that 20 ms chunk. null = not gated (continuous). */
 function gatePattern(chunks, mode, seed) {
   if (mode === 'silent') return new Array(chunks).fill(false);
   if (mode !== 'prbs' && mode !== 'duck') return null; // 'duck': the same pattern, OFF = the voice 40 dB quieter
@@ -81,7 +81,7 @@ function signTestP(k, n) {
   return p / 2 ** n;
 }
 
-const TAIL_FRAMES = 5; // 100 ms of room reverberation after QANDEEL stops: neither sounding nor silent
+const TAIL_FRAMES = 5; // 100 ms of room reverberation after ANDEEL stops: neither sounding nor silent
 const LEAD_FRAMES = 1; // 20 ms of lag uncertainty after it starts
 
 /** Frame states at a lag: captureMs → { c, on, core } for the chunks analysed. `start` is a number or a per-chunk timeline. */
@@ -256,20 +256,20 @@ function analyzeEcho({ uplink, mask, refDb, sendAt, marks = [], chunks, candidat
     const frames = [];
     for (let f = o; f < o + 200; f += 20) frames.push({ f, s: states.get(f), l: level.get(f) });
     const peak = Math.max(...frames.map((x) => x.l ?? -120));
-    if (!anyOn) return { captureMs: o, class: 'NO_QANDEEL_SOUND', peakDb: round(peak) };
+    if (!anyOn) return { captureMs: o, class: 'NO_ANDEEL_SOUND', peakDb: round(peak) };
     let energyWhileSilent = false;
     for (let f = o; f < o + 400; f += 20) {
       const s = states.get(f);
       const l = level.get(f);
       if (s && !s.on && s.core && l !== undefined && l > threshold) energyWhileSilent = true;
     }
-    if (energyWhileSilent) return { captureMs: o, class: 'EXTERNAL', peakDb: round(peak), evidence: 'energy above the silent baseline + 12 dB while QANDEEL was silent' };
+    if (energyWhileSilent) return { captureMs: o, class: 'EXTERNAL', peakDb: round(peak), evidence: 'energy above the silent baseline + 12 dB while ANDEEL was silent' };
     const allOn = frames.every((x) => x.s && x.s.on && x.s.core);
     if (allOn) {
       const seg = segs.find((g) => g.on && frames[0].s.c >= g.c0 && frames[0].s.c <= g.c1);
       const i = segs.indexOf(seg);
       const nb = [segs[i - 1], segs[i + 1]].filter((x) => x && !x.on && x.frames.length > 0);
-      if (nb.every((x) => x.clean)) return { captureMs: o, class: 'ECHO_ATTRIBUTABLE', peakDb: round(peak), evidence: 'energy only while QANDEEL sounded, silent neighbours clean' };
+      if (nb.every((x) => x.clean)) return { captureMs: o, class: 'ECHO_ATTRIBUTABLE', peakDb: round(peak), evidence: 'energy only while ANDEEL sounded, silent neighbours clean' };
     }
     return { captureMs: o, class: 'UNDETERMINED', peakDb: round(peak) };
   });

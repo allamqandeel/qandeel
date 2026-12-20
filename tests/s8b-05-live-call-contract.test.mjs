@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 // S8B-05 CP1 — the Integrated Live Call's server foundation (contract v1.2 FINAL, Part A, 05-CP1; migration 0189). This
 // static contract proves, with no database and nothing sent off the machine:
@@ -281,7 +282,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 targeted semantic correction (2026-12-18; a declared re-anchor):
   // exactly 0274 (discovery correction), 0275 (reconciliation reconsideration) and 0276 (conversation-deletion measurement
   // erasure) follow 0273; the window grows by those three names (85 -> 88).
-  assert.deepEqual(migrations.slice(-90), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (2026-12-19; declared): 0279 and 0280 follow 0278 (90 -> 92).
+  assert.deepEqual(migrations.slice(-92), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -327,7 +329,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 semantic completion (2026-12-18; declared): exactly 0277 (one read function) follows 0276.
       '0277_intel_semantic_review_01_stage2_semantic_completion_v1.sql',
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (2026-12-18; declared): exactly 0278 follows 0277.
-      '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql'],
+      '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql',
+      // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (2026-12-19; declared): exactly 0279 follows 0278, and 0280 follows 0279.
+      '0279_andeel_identity_db_rename_v1.sql', '0280_andeel_identity_brand_consent_versions_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
@@ -464,8 +468,9 @@ test('the call Copy Gate is one gate for both stages, every row PROPOSED, and no
     const gate = gateRows.get(id);
     assert.ok(gate, `${id} is a row of the unified gate`);
     assert.equal(status, 'APPROVED', `${id} is APPROVED on the phone (the CP3 gate)`);
-    assert.equal(ar, gate[3], `${id} Arabic is the gate's, character for character`);
-    assert.equal(en, gate[4], `${id} English is the gate's, character for character`);
+    // ANDEEL brand migration (2026-12-19): the gate rows are historical; the phone carries them under the brand rule.
+    assert.equal(ar, rebrandHistoricalCopy(gate[3]), `${id} Arabic is the gate's, character for character`);
+    assert.equal(en, rebrandHistoricalCopy(gate[4]), `${id} English is the gate's, character for character`);
   }
   for (const path of mobile) {
     if (path !== COPY_FILE) assert.doesNotMatch(read(path), /\bLCE?-\d{2}\b/u, `${path} carries no call copy`);
@@ -635,7 +640,7 @@ test('every proof that seals call recordings removes its fixtures\' erasure queu
 // drain and the resume, F-01. Statically: 0192 is forward-only, one transaction, opens no gate and grants no client role;
 // its verifier and the CP4 synthetic proof run in CI after CP3's, and the proof reaches no provider; F-01's files stay NOT
 // INSTALLED in the repository (the proof plays a generated tone from a temporary directory); the call turn engine logs
-// nothing and writes F-01 to the QANDEEL track only when heard; M2 joins the CP3 matrix, measured and reported.
+// nothing and writes F-01 to the ANDEEL track only when heard; M2 joins the CP3 matrix, measured and reported.
 const M0192 = 'database/migrations/0192_s8b_05_live_call_barge_in_text_turn_v1.sql';
 const CP4_PROOF = 'apps/api/scripts/s8b-05-cp4-live-call-closure-proof.ts';
 

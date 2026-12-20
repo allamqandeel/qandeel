@@ -19,7 +19,7 @@
  * Live state and nothing else moves. Return-to-Live-Focus and Go Live + Locate
  * are T-07's actions and do not exist here.
  */
-import type { LiveFocusTransitionWireEvent, LiveFocusWireValue, SessionTemporalSnapshot } from '@qandeel/runtime';
+import type { LiveFocusTransitionWireEvent, LiveFocusWireValue, SessionTemporalSnapshot } from '@andeel/runtime';
 import { OutOfOrderTransition, sessionPosition, type CanonicalStore, type LiveFocus, type LiveFocusMirror, type LiveTruth } from '../state';
 import { decodeLiveFocusTransitionEvent, type WireRejectionReason } from './temporal-wire';
 

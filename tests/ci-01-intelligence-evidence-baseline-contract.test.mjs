@@ -229,7 +229,7 @@ test('C1-B: the network guard scrubs inherited database / provider variables and
   assert.match(networkGuard, /net\.Socket\.prototype\.connect = function guardedConnect/u, 'every TCP connect passes the loopback + harness-port check');
   assert.match(networkGuard, /globalThis\.fetch = \(\) => forbid\('fetch'\)/u);
   assert.match(localDb, /'--require', join\(HERE, 'network-guard\.cjs'\)/u, 'the parent preloads the guard into the driver process');
-  assert.match(driver, /__QANDEEL_CI01_NETWORK_GUARD__/u);
+  assert.match(driver, /__ANDEEL_CI01_NETWORK_GUARD__/u);
   assert.match(driver, /if \(!selfTest\.allBlocked\) throw new StopError/u, 'the driver stops unless every transport probe was blocked');
 });
 

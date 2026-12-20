@@ -1,8 +1,8 @@
 /**
- * COSMOS-FINAL-01 E-2 — the SYNTHETIC «فهم قنديل» / QANDEEL Understanding of the acceptance world. VALIDATION ONLY,
+ * COSMOS-FINAL-01 E-2 — the SYNTHETIC «فهم قنديل» / ANDEEL Understanding of the acceptance world. VALIDATION ONLY,
  * FIXTURE ONLY (COSMOS E-2 corrections, PO directive 2026-11-20 §6).
  *
- * The E-2 review on HONOR saw «تعذّر عرض فهم قنديل» / "QANDEEL Understanding couldn't be shown". The cause is a FIXTURE
+ * The E-2 review on HONOR saw «تعذّر عرض فهم قنديل» / "ANDEEL Understanding couldn't be shown". The cause is a FIXTURE
  * GAP, not a Product failure: no synthetic layer answered the `/understanding/*` routes, so the strict client read the
  * proof world's 404 and reported UNAVAILABLE — exactly what the Product does when the real backend does not answer.
  *

@@ -12,8 +12,8 @@ import { OWNER_A, OWNER_B, SESSION_R, rawRecord, record, recordingStorage, seed 
 
 describe('S01…S05 — namespace and separation', () => {
   it('S01 — the recovery database is its own file, not the auth store’s', () => {
-    expect(PRODUCT_RECOVERY_DATABASE_NAME).toBe('qandeel-product-recovery.db');
-    expect(PRODUCT_RECOVERY_DATABASE_NAME).not.toBe('qandeel-auth-session.db');
+    expect(PRODUCT_RECOVERY_DATABASE_NAME).toBe('andeel-product-recovery.db');
+    expect(PRODUCT_RECOVERY_DATABASE_NAME).not.toBe('andeel-auth-session.db');
   });
 
   it('S02 — every record lives under a key derived from its owner, and there is no anonymous namespace', () => {

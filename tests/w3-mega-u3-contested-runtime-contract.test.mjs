@@ -152,7 +152,7 @@ function explicitTriggerViolations(world) {
   const out = [];
   // No keyword interception: nothing in the Conversation turn path looks at what the reader typed for a disagreement.
   if (world.conversationPath.length < 1000) out.push('the conversation path was not read');
-  // ACE-01 re-anchor: the ONE approved model-facing personality sentence about QANDEEL's own respectful disagreement (P7,
+  // ACE-01 re-anchor: the ONE approved model-facing personality sentence about ANDEEL's own respectful disagreement (P7,
   // Product Copy Gate) is guidance TO the model, not interception of what the reader types; exactly that sentence is
   // excluded, so any other occurrence anywhere on the path is still caught.
   const path = code(world.conversationPath).replace('When genuine evidence supports disagreement, be clear and respectful. Explain the reason without moralizing, humiliating the user or arguing to win.', '')

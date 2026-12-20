@@ -109,7 +109,7 @@ const REQUIRED_DOC_STATEMENTS = Object.freeze([
   'no second conversational provider call and no reconciliation LLM pass',
   'no Question or Information-Gap semantics and **no answer detector**',
   'An existing **production semantic defect** may never be silently repaired',
-  'QANDEEL has not selected its final Provider or LLM.',
+  'ANDEEL has not selected its final Provider or LLM.',
   'INTEGRATED_BRAIN_E2E_HARDENING_V2_EXTERNAL_HTTP_FORBIDDEN',
   '**real PostgreSQL 17** and **real Redis 7**',
   'Deterministic in-process doubles exist **only** at the external model/provider transport boundaries',

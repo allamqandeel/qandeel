@@ -1,6 +1,6 @@
 /**
  * S6-01 — «التعارف مع قنديل» / Introductions with QANDEEL: the owner's private preparation (CW2-06A), a depth of
- * Personal QANDEEL shown over the Personal world, exactly like Understanding. Not a route, a world, a tab or a feed.
+ * Personal ANDEEL shown over the Personal world, exactly like Understanding. Not a route, a world, a tab or a feed.
  *
  *   - One purposeful step at a time. Which step comes next is the server's objective plan (N / K / C), never a fixed
  *     questionnaire: the surface renders the objective it is given, in the approved deterministic words (the phrasing
@@ -44,7 +44,7 @@ import { Action, ActionRow, Choice, Field, Heading, LOCAL_TYPE, Para, Question, 
 import { LivingPortrait, OpenBand, type PortraitGroup } from './Portrait';
 import { MARITAL, arrivals, factTitle, factValue, portraitIsEmpty, projectPortrait, requirementWords, type Portrait } from './portrait-projection';
 
-export const INTRODUCTIONS_SURFACE_TEST_ID = 'qandeel-introductions';
+export const INTRODUCTIONS_SURFACE_TEST_ID = 'andeel-introductions';
 
 export interface IntroductionsSurfaceProps {
   readonly controller: IntroductionsController;
@@ -101,31 +101,31 @@ function FactEditor({ ctx, copy, fact, draft, onSave, onCancel }: {
   const [country, setCountry] = useState<string | null>(f?.area?.countryCode ?? null);
   const [region, setRegion] = useState<string | null>(f?.area?.regionCode ?? null);
   const title = factTitle(fact, copy);
-  const cancel = onCancel === null ? null : <Action ctx={ctx} label={copy.cancel} onPress={onCancel} testID="qandeel-introductions-cancel" />;
+  const cancel = onCancel === null ? null : <Action ctx={ctx} label={copy.cancel} onPress={onCancel} testID="andeel-introductions-cancel" />;
   let body: ReactNode = null;
   if (fact === 'INTRODUCTION_FIRST_NAME') {
     body = (<>
       <Para ctx={ctx} text={copy.firstNameHint} role="supporting" color={ctx.palette.secondary} />
-      <Field ctx={ctx} label={title} value={name} onChange={setName} testID="qandeel-introductions-first-name" maxLength={32} />
-      <Action ctx={ctx} label={copy.save} primary disabled={name.trim().length === 0} onPress={() => onSave({ fact, firstName: name.trim() })} testID="qandeel-introductions-save" />
+      <Field ctx={ctx} label={title} value={name} onChange={setName} testID="andeel-introductions-first-name" maxLength={32} />
+      <Action ctx={ctx} label={copy.save} primary disabled={name.trim().length === 0} onPress={() => onSave({ fact, firstName: name.trim() })} testID="andeel-introductions-save" />
     </>);
   } else if (fact === 'SEX') {
     body = (<>
       <Para ctx={ctx} text={copy.sexHint} role="supporting" color={ctx.palette.secondary} />
-      <Choice ctx={ctx} label={copy.male} selected={f?.sex?.value === 'MALE'} onPress={() => onSave({ fact, sex: 'MALE' })} testID="qandeel-introductions-sex-male" />
-      <Choice ctx={ctx} label={copy.female} selected={f?.sex?.value === 'FEMALE'} onPress={() => onSave({ fact, sex: 'FEMALE' })} testID="qandeel-introductions-sex-female" />
+      <Choice ctx={ctx} label={copy.male} selected={f?.sex?.value === 'MALE'} onPress={() => onSave({ fact, sex: 'MALE' })} testID="andeel-introductions-sex-male" />
+      <Choice ctx={ctx} label={copy.female} selected={f?.sex?.value === 'FEMALE'} onPress={() => onSave({ fact, sex: 'FEMALE' })} testID="andeel-introductions-sex-female" />
     </>);
   } else if (fact === 'BIRTH_YEAR_MONTH') {
     const y = Number(year);
     const valid = /^[0-9]{4}$/u.test(year) && y >= 1900 && month !== null;
     body = (<>
       <Para ctx={ctx} text={copy.birthHint} role="supporting" color={ctx.palette.secondary} />
-      <Field ctx={ctx} label={copy.birthYear} value={year} onChange={(t) => setYear(t.replace(/[^0-9]/gu, ''))} testID="qandeel-introductions-birth-year" maxLength={4} numeric direction="ltr" />
+      <Field ctx={ctx} label={copy.birthYear} value={year} onChange={(t) => setYear(t.replace(/[^0-9]/gu, ''))} testID="andeel-introductions-birth-year" maxLength={4} numeric direction="ltr" />
       <Text style={{ ...typeStyle('metadata'), color: ctx.palette.secondary, paddingTop: 6, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: ctx.writing }}>{copy.birthMonth}</Text>
       {MONTHS[ctx.language].map((label, index) => (
-        <Choice key={label} ctx={ctx} label={label} selected={month === index + 1} onPress={() => setMonth(index + 1)} testID={`qandeel-introductions-month-${index + 1}`} />
+        <Choice key={label} ctx={ctx} label={label} selected={month === index + 1} onPress={() => setMonth(index + 1)} testID={`andeel-introductions-month-${index + 1}`} />
       ))}
-      <Action ctx={ctx} label={copy.save} primary disabled={!valid} onPress={() => onSave({ fact, year: y, month })} testID="qandeel-introductions-save" />
+      <Action ctx={ctx} label={copy.save} primary disabled={!valid} onPress={() => onSave({ fact, year: y, month })} testID="andeel-introductions-save" />
     </>);
   } else if (fact === 'BROAD_AREA') {
     const regions = country === null ? [] : regionsOf(country);
@@ -134,22 +134,22 @@ function FactEditor({ ctx, copy, fact, draft, onSave, onCancel }: {
       <Para ctx={ctx} text={copy.areaHint} role="supporting" color={ctx.palette.secondary} />
       <Heading ctx={ctx} text={copy.country} />
       {Object.keys(AREA_COUNTRIES).sort((a, b) => areaName(a, ctx.language).localeCompare(areaName(b, ctx.language), ctx.language)).map((code) => (
-        <Choice key={code} ctx={ctx} label={areaName(code, ctx.language)} selected={country === code} onPress={() => { setCountry(code); setRegion(null); }} testID={`qandeel-introductions-country-${code}`} />
+        <Choice key={code} ctx={ctx} label={areaName(code, ctx.language)} selected={country === code} onPress={() => { setCountry(code); setRegion(null); }} testID={`andeel-introductions-country-${code}`} />
       ))}
       {regions.length === 0 ? null : <Heading ctx={ctx} text={copy.region} />}
       {regions.map((code) => (
-        <Choice key={code} ctx={ctx} label={areaName(code, ctx.language)} selected={region === code} onPress={() => setRegion(code)} testID={`qandeel-introductions-region-${code}`} />
+        <Choice key={code} ctx={ctx} label={areaName(code, ctx.language)} selected={region === code} onPress={() => setRegion(code)} testID={`andeel-introductions-region-${code}`} />
       ))}
-      <Action ctx={ctx} label={copy.save} primary disabled={!valid} onPress={() => onSave({ fact, countryCode: country, regionCode: region })} testID="qandeel-introductions-save" />
+      <Action ctx={ctx} label={copy.save} primary disabled={!valid} onPress={() => onSave({ fact, countryCode: country, regionCode: region })} testID="andeel-introductions-save" />
     </>);
   } else {
     body = (<>
       {MARITAL.map((value) => (
-        <Choice key={value} ctx={ctx} label={copy[value]} selected={f?.maritalStatus?.value === value} onPress={() => onSave({ fact, maritalStatus: value })} testID={`qandeel-introductions-marital-${value}`} />
+        <Choice key={value} ctx={ctx} label={copy[value]} selected={f?.maritalStatus?.value === value} onPress={() => onSave({ fact, maritalStatus: value })} testID={`andeel-introductions-marital-${value}`} />
       ))}
     </>);
   }
-  return <View testID={`qandeel-introductions-edit-${fact}`}><Question ctx={ctx} text={title} testID="qandeel-introductions-step-heading" />{body}{cancel}</View>;
+  return <View testID={`andeel-introductions-edit-${fact}`}><Question ctx={ctx} text={title} testID="andeel-introductions-step-heading" />{body}{cancel}</View>;
 }
 
 function RequirementsEditor({ ctx, copy, strength, draft, onSave, onCancel }: {
@@ -177,35 +177,35 @@ function RequirementsEditor({ ctx, copy, strength, draft, onSave, onCancel }: {
   if (country !== null) items.push(regions.length > 0 ? { dimension: 'AREA', countryCode: country, regionCodes: [...regions] } : { dimension: 'AREA', countryCode: country });
   const title = strength === 'HARD' ? copy.hardTitle : copy.softTitle;
   return (
-    <View testID={`qandeel-introductions-requirements-${strength}`}>
-      <Question ctx={ctx} text={title} testID="qandeel-introductions-step-heading" />
+    <View testID={`andeel-introductions-requirements-${strength}`}>
+      <Question ctx={ctx} text={title} testID="andeel-introductions-step-heading" />
       <Para ctx={ctx} text={strength === 'HARD' ? copy.hardBody : copy.softBody} />
       {strength === 'HARD' ? <Para ctx={ctx} text={copy.systemRulesNote} role="supporting" color={ctx.palette.secondary} /> : null}
       <Choice ctx={ctx} label={strength === 'HARD' ? copy.hardNone : copy.softNone} selected={!setting && (strength === 'HARD' ? draft?.requirements.hard.answer === 'NONE_ADDITIONAL' : draft?.requirements.soft.answer === 'NONE')}
-        onPress={() => onSave({ strength, answer: strength === 'HARD' ? 'NONE_ADDITIONAL' : 'NONE', items: [] })} testID="qandeel-introductions-requirements-none" />
-      <Choice ctx={ctx} label={strength === 'HARD' ? copy.hardSet : copy.softSet} selected={setting} onPress={() => setSetting(true)} testID="qandeel-introductions-requirements-set" />
+        onPress={() => onSave({ strength, answer: strength === 'HARD' ? 'NONE_ADDITIONAL' : 'NONE', items: [] })} testID="andeel-introductions-requirements-none" />
+      <Choice ctx={ctx} label={strength === 'HARD' ? copy.hardSet : copy.softSet} selected={setting} onPress={() => setSetting(true)} testID="andeel-introductions-requirements-set" />
       {!setting ? null : (<>
-        <Choice ctx={ctx} multiple label={copy.AGE_RANGE} selected={ageOn} onPress={() => setAgeOn(!ageOn)} testID="qandeel-introductions-dimension-AGE_RANGE" />
+        <Choice ctx={ctx} multiple label={copy.AGE_RANGE} selected={ageOn} onPress={() => setAgeOn(!ageOn)} testID="andeel-introductions-dimension-AGE_RANGE" />
         {ageOn ? (<>
-          <Field ctx={ctx} label={copy.ageFrom} value={min} onChange={(t) => setMin(t.replace(/[^0-9]/gu, ''))} testID="qandeel-introductions-age-min" maxLength={2} numeric direction="ltr" />
-          <Field ctx={ctx} label={copy.ageTo} value={max} onChange={(t) => setMax(t.replace(/[^0-9]/gu, ''))} testID="qandeel-introductions-age-max" maxLength={2} numeric direction="ltr" />
+          <Field ctx={ctx} label={copy.ageFrom} value={min} onChange={(t) => setMin(t.replace(/[^0-9]/gu, ''))} testID="andeel-introductions-age-min" maxLength={2} numeric direction="ltr" />
+          <Field ctx={ctx} label={copy.ageTo} value={max} onChange={(t) => setMax(t.replace(/[^0-9]/gu, ''))} testID="andeel-introductions-age-max" maxLength={2} numeric direction="ltr" />
         </>) : null}
         <Heading ctx={ctx} text={copy.MARITAL_STATUS} />
         {MARITAL.map((value) => (
-          <Choice key={value} ctx={ctx} multiple label={copy[value]} selected={accepted.includes(value)} onPress={() => setAccepted(toggle(accepted, value))} testID={`qandeel-introductions-accept-${value}`} />
+          <Choice key={value} ctx={ctx} multiple label={copy[value]} selected={accepted.includes(value)} onPress={() => setAccepted(toggle(accepted, value))} testID={`andeel-introductions-accept-${value}`} />
         ))}
         <Heading ctx={ctx} text={copy.AREA} />
         {Object.keys(AREA_COUNTRIES).sort((a, b) => areaName(a, ctx.language).localeCompare(areaName(b, ctx.language), ctx.language)).map((code) => (
           <Choice key={code} ctx={ctx} label={areaName(code, ctx.language)} selected={country === code}
-            onPress={() => { setCountry(country === code ? null : code); setRegions([]); }} testID={`qandeel-introductions-req-country-${code}`} />
+            onPress={() => { setCountry(country === code ? null : code); setRegions([]); }} testID={`andeel-introductions-req-country-${code}`} />
         ))}
         {country === null ? null : regionsOf(country).map((code) => (
-          <Choice key={code} ctx={ctx} multiple label={areaName(code, ctx.language)} selected={regions.includes(code)} onPress={() => setRegions(toggle(regions, code))} testID={`qandeel-introductions-req-region-${code}`} />
+          <Choice key={code} ctx={ctx} multiple label={areaName(code, ctx.language)} selected={regions.includes(code)} onPress={() => setRegions(toggle(regions, code))} testID={`andeel-introductions-req-region-${code}`} />
         ))}
         <Action ctx={ctx} label={copy.save} primary disabled={items.length === 0 || !ageValid}
-          onPress={() => onSave({ strength, answer: 'ITEMS', items })} testID="qandeel-introductions-save" />
+          onPress={() => onSave({ strength, answer: 'ITEMS', items })} testID="andeel-introductions-save" />
       </>)}
-      {onCancel === null ? null : <Action ctx={ctx} label={copy.cancel} onPress={onCancel} testID="qandeel-introductions-cancel" />}
+      {onCancel === null ? null : <Action ctx={ctx} label={copy.cancel} onPress={onCancel} testID="andeel-introductions-cancel" />}
     </View>
   );
 }
@@ -219,22 +219,22 @@ function ProfileEditor({ ctx, copy, draft, onSave, onCancel, show }: {
   const trimmed = intro.trim();
   const introValid = trimmed.length === 0 || (trimmed.length >= 20 && trimmed.length <= 280);
   return (
-    <View testID="qandeel-introductions-profile">
+    <View testID="andeel-introductions-profile">
       {show !== 'WORK_FIELD' ? (<>
-        <Question ctx={ctx} text={copy.shortIntroTitle} testID="qandeel-introductions-step-heading" />
+        <Question ctx={ctx} text={copy.shortIntroTitle} testID="andeel-introductions-step-heading" />
         <Para ctx={ctx} text={copy.shortIntroHint} role="supporting" color={ctx.palette.secondary} />
-        <Field ctx={ctx} label={copy.shortIntroTitle} value={intro} onChange={setIntro} testID="qandeel-introductions-short-intro" maxLength={280} multiline />
+        <Field ctx={ctx} label={copy.shortIntroTitle} value={intro} onChange={setIntro} testID="andeel-introductions-short-intro" maxLength={280} multiline />
         <Action ctx={ctx} label={copy.save} primary disabled={trimmed.length === 0 || !introValid}
-          onPress={() => onSave({ shortIntroduction: trimmed, workField })} testID="qandeel-introductions-save" />
+          onPress={() => onSave({ shortIntroduction: trimmed, workField })} testID="andeel-introductions-save" />
       </>) : null}
       {show !== 'SHORT_INTRODUCTION' ? (<>
-        {show === 'WORK_FIELD' ? <Question ctx={ctx} text={copy.workFieldTitle} testID="qandeel-introductions-step-heading" /> : <Heading ctx={ctx} text={copy.workFieldTitle} />}
+        {show === 'WORK_FIELD' ? <Question ctx={ctx} text={copy.workFieldTitle} testID="andeel-introductions-step-heading" /> : <Heading ctx={ctx} text={copy.workFieldTitle} />}
         {Object.keys(WORK_FIELD_NAMES).map((code) => (
           <Choice key={code} ctx={ctx} label={WORK_FIELD_NAMES[code][ctx.language]} selected={workField === code}
-            onPress={() => onSave({ shortIntroduction: draft?.profile.shortIntroduction ?? null, workField: code })} testID={`qandeel-introductions-work-${code}`} />
+            onPress={() => onSave({ shortIntroduction: draft?.profile.shortIntroduction ?? null, workField: code })} testID={`andeel-introductions-work-${code}`} />
         ))}
       </>) : null}
-      {onCancel === null ? null : <Action ctx={ctx} label={copy.cancel} onPress={onCancel} testID="qandeel-introductions-cancel" />}
+      {onCancel === null ? null : <Action ctx={ctx} label={copy.cancel} onPress={onCancel} testID="andeel-introductions-cancel" />}
     </View>
   );
 }
@@ -248,12 +248,12 @@ function PartDetails({ ctx, copy, draft, group, onEdit }: {
 }) {
   const sheet: PartContext = { ...ctx, onSheet: true };
   const row = (key: string, label: string, value: string, edit: Editing) => (
-    <View key={key} testID={`qandeel-introductions-summary-${key}`} style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8, minHeight: 56, paddingStart: 16, paddingEnd: 8 }}>
+    <View key={key} testID={`andeel-introductions-summary-${key}`} style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8, minHeight: 56, paddingStart: 16, paddingEnd: 8 }}>
       <View style={{ flex: 1 }}>
         <Text style={{ ...typeStyle('metadata'), color: ctx.palette.tertiary, writingDirection: ctx.writing }}>{label}</Text>
         <Text style={{ ...typeStyle('body'), color: ctx.palette.primary, writingDirection: ctx.writing }}>{value}</Text>
       </View>
-      <Action ctx={sheet} inline label={copy.edit} accessibilityLabel={`${copy.edit}: ${label}`} onPress={() => onEdit(edit)} testID={`qandeel-introductions-edit-${key}`} />
+      <Action ctx={sheet} inline label={copy.edit} accessibilityLabel={`${copy.edit}: ${label}`} onPress={() => onEdit(edit)} testID={`andeel-introductions-edit-${key}`} />
     </View>
   );
   const requirementLine = (side: IntroductionsDraft['requirements']['hard'] | IntroductionsDraft['requirements']['soft'], none: string) =>
@@ -261,7 +261,7 @@ function PartDetails({ ctx, copy, draft, group, onEdit }: {
       ? side.items.map((i) => { const w = requirementWords(i, copy, ctx.language); return `${w.label}: ${w.value}`; }).join(ctx.language === 'ar' ? '؛ ' : '; ') : none;
   const facts: IntroductionsFact[] = ['INTRODUCTION_FIRST_NAME', 'SEX', 'BIRTH_YEAR_MONTH', 'BROAD_AREA', 'MARITAL_STATUS'];
   return (
-    <View testID={`qandeel-introductions-details-${group}`} style={{ marginTop: 8, borderRadius: 16, backgroundColor: ctx.palette.field, paddingVertical: 4 }}>
+    <View testID={`andeel-introductions-details-${group}`} style={{ marginTop: 8, borderRadius: 16, backgroundColor: ctx.palette.field, paddingVertical: 4 }}>
       {group === 'ABOUT' ? (<>
         {facts.map((fact) => row(fact, factTitle(fact, copy), factValue(draft, fact, copy, ctx.language) ?? copy.notSet, { kind: 'FACT', fact }))}
         {row('WORK', copy.workFieldTitle, draft.profile.workField === null ? copy.stateNotIncluded : WORK_FIELD_NAMES[draft.profile.workField]?.[ctx.language] ?? copy.notSet, { kind: 'PROFILE' })}
@@ -485,7 +485,7 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
 
   const sheet = (children: ReactNode, onLayout = true) => (
     <View
-      testID="qandeel-introductions-sheet"
+      testID="andeel-introductions-sheet"
       onLayout={onLayout ? (e) => placeActive(e.nativeEvent.layout.y) : undefined}
       style={{ backgroundColor: palette.field, borderTopStartRadius: SHEET_RADIUS, borderTopEndRadius: SHEET_RADIUS, paddingTop: 14, paddingBottom: insets.bottom + 16, marginTop: 8 }}
     >
@@ -506,21 +506,21 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
   let act: ReactNode = null;
   if (state.status === 'UNAVAILABLE' && view === null) {
     world = (
-      <View testID="qandeel-introductions-unavailable">
+      <View testID="andeel-introductions-unavailable">
         <Para ctx={ctx} text={copy.unavailable} color={palette.error} />
-        <Action ctx={ctx} label={copy.tryAgain} onPress={() => controller.open()} testID="qandeel-introductions-retry" />
+        <Action ctx={ctx} label={copy.tryAgain} onPress={() => controller.open()} testID="andeel-introductions-retry" />
       </View>
     );
   } else if (view !== null && portrait !== null && readOnly) {
     // Closed, or a deletion is pending: the owner may still see and delete what they prepared — nothing else.
     const unsettled = portrait.open.filter((item) => item.key.startsWith('fact:'));
     world = (
-      <View testID="qandeel-introductions-read-only">
+      <View testID="andeel-introductions-read-only">
         <Para ctx={ctx} text={view.accountDeletionPending ? copy.deletionPending : copy.unavailable} color={palette.secondary} />
         {draft === null ? null : composed(portrait, false)}
         {unsettled.map((item) => (
           <View key={item.key} style={{ paddingTop: 12 }}>
-            <OpenBand ctx={ctx} copy={copy} item={item} title={factTitle(item.key.slice(5) as IntroductionsFact, copy)} textTestID={`qandeel-introductions-open-${item.key}`} />
+            <OpenBand ctx={ctx} copy={copy} item={item} title={factTitle(item.key.slice(5) as IntroductionsFact, copy)} textTestID={`andeel-introductions-open-${item.key}`} />
           </View>
         ))}
         {consents}
@@ -536,30 +536,30 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
   } else if (view !== null && draft === null && !started) {
     // The restrained beginning: nothing is drawn for what is not known yet (R1).
     world = (
-      <View testID="qandeel-introductions-intro" style={{ paddingTop: 12 }}>
+      <View testID="andeel-introductions-intro" style={{ paddingTop: 12 }}>
         <Question ctx={ctx} text={copy.opening} />
         <Para ctx={ctx} text={copy.privateNote} role="supporting" color={palette.secondary} />
         {consents}
       </View>
     );
     act = sheet(<>
-      {pathLine === null ? null : <Para ctx={sheetCtx} text={pathLine} role="supporting" color={palette.secondary} testID="qandeel-introductions-path" />}
-      <Action ctx={sheetCtx} label={copy.start} primary onPress={() => setStarted(true)} testID="qandeel-introductions-start" />
+      {pathLine === null ? null : <Para ctx={sheetCtx} text={pathLine} role="supporting" color={palette.secondary} testID="andeel-introductions-path" />}
+      <Action ctx={sheetCtx} label={copy.start} primary onPress={() => setStarted(true)} testID="andeel-introductions-start" />
       <EnrollmentAvailabilityLine ctx={sheetCtx} availability={availability} preparationText={copy.enrollmentUnavailable} role="metadata" color={palette.tertiary} />
     </>);
   } else if (view !== null && portrait !== null && next !== null && next.kind === 'REVIEW') {
     // The review's lead opens the screen (R2: on 320dp the portrait never pushes the question out of view); the
     // portrait it introduces follows, and the act that confirms it rests below.
     world = (
-      <View testID="qandeel-introductions-step-REVIEW" style={{ paddingTop: 12 }}>
-        <Question ctx={ctx} text={copy.reviewLead} testID="qandeel-introductions-step-heading" />
+      <View testID="andeel-introductions-step-REVIEW" style={{ paddingTop: 12 }}>
+        <Question ctx={ctx} text={copy.reviewLead} testID="andeel-introductions-step-heading" />
         {composed(portrait, true)}
       </View>
     );
     act = sheet(
       <>
         <EnrollmentAvailabilityLine ctx={sheetCtx} availability={availability} preparationText={copy.enrollmentUnavailable} role="supporting" color={palette.secondary} />
-        <Action ctx={sheetCtx} label={copy.reviewConfirm} primary onPress={() => void send('CONFIRM_REVIEW', {})} testID="qandeel-introductions-review-confirm" />
+        <Action ctx={sheetCtx} label={copy.reviewConfirm} primary onPress={() => void send('CONFIRM_REVIEW', {})} testID="andeel-introductions-review-confirm" />
       </>,
       false,
     );
@@ -569,7 +569,7 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
       || (next.kind === 'ESTABLISH_FACT' && next.fact === 'INTRODUCTION_FIRST_NAME' && draft?.facts.firstName == null && view.plan.path === 'NEW'));
     const current = portrait.current;
     world = (<>
-      {showPath ? <View style={{ paddingTop: 12 }}><Para ctx={ctx} text={pathLine} role="supporting" color={palette.secondary} testID="qandeel-introductions-path" /></View> : null}
+      {showPath ? <View style={{ paddingTop: 12 }}><Para ctx={ctx} text={pathLine} role="supporting" color={palette.secondary} testID="andeel-introductions-path" /></View> : null}
       {portraitIsEmpty(portrait) && current?.lands == null ? null : (
         <LivingPortrait ctx={ctx} copy={copy} portrait={portrait} mode={expanded ? 'EXPANDED' : 'COMPACT'} landed={landed} reduceMotion={reduceMotion}
           current={priorStep ? current : null} onToggle={() => setExpandedChoice(!expanded)} addedAt={(node) => { addedNode.current = node; }} addedLaid={() => { if (!keyboard) applyPlacement(); }} />
@@ -582,9 +582,9 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
           <OpenBand ctx={ctx} copy={copy} item={current}
             lead={priorStep ? (clarify ? copy.priorClarifyLead : copy.priorLead) : null}
             title={priorStep ? null : factTitle((next as { fact: IntroductionsFact }).fact, copy)}
-            textTestID={priorStep ? 'qandeel-introductions-prior-words' : 'qandeel-introductions-fact-value'}
+            textTestID={priorStep ? 'andeel-introductions-prior-words' : 'andeel-introductions-fact-value'}
             trailing={priorStep && correcting === null
-              ? <Action ctx={ctx} inline label={copy.priorStop} onPress={() => void send('SKIP_STEP', { step: 'PRIOR_UNDERSTANDING' })} testID="qandeel-introductions-prior-stop" />
+              ? <Action ctx={ctx} inline label={copy.priorStop} onPress={() => void send('SKIP_STEP', { step: 'PRIOR_UNDERSTANDING' })} testID="andeel-introductions-prior-stop" />
               : null} />
         </View>
       );
@@ -595,7 +595,7 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
   } else if (view !== null && portrait !== null && draft !== null) {
     // The private preparation, complete — and plainly not enrollment: said first (R3), before the portrait it completes.
     world = (
-      <View testID="qandeel-introductions-reviewed" style={{ paddingTop: 12 }}>
+      <View testID="andeel-introductions-reviewed" style={{ paddingTop: 12 }}>
         <EnrollmentAvailabilityLine ctx={ctx} availability={availability} preparationText={copy.reviewed} role="supporting" color={palette.secondary} />
         {composed(portrait, true)}
         {/* S6-07: the closing step, after the portrait it confirms; then the reader's three consents. */}
@@ -632,14 +632,14 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
           language={language}
           accessibilityLabel={copy.back}
           onPress={local ? leaveLocal : onBack}
-          testID="qandeel-introductions-back"
+          testID="andeel-introductions-back"
           style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}
         >
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
         <Text
           ref={titleRef}
-          testID="qandeel-introductions-title"
+          testID="andeel-introductions-title"
           accessibilityRole="header"
           accessibilityLanguage={language}
           style={{ ...LOCAL_TYPE.header, color: palette.primary, flexShrink: 1, paddingHorizontal: 2, writingDirection: writing }}
@@ -647,13 +647,13 @@ export function IntroductionsSurface({ controller, language, insets, onBack, pro
           {copy.name}
         </Text>
       </View>
-      <View testID="qandeel-introductions-notice" accessibilityLiveRegion="polite">
+      <View testID="andeel-introductions-notice" accessibilityLiveRegion="polite">
         {notice === null ? null : <Para ctx={ctx} text={notice} role="supporting" color={state.notice === 'CHANGED_ELSEWHERE' ? palette.secondary : palette.error} />}
       </View>
       {proposals === undefined || onOpenProposals === undefined ? null : <ProposalsCue controller={proposals} language={language} onOpen={onOpenProposals} focus={focusProposals} />}
       <ScrollView
         ref={scrollRef}
-        testID="qandeel-introductions-body"
+        testID="andeel-introductions-body"
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         onLayout={(e) => { viewportHeight.current = e.nativeEvent.layout.height; setViewport(e.nativeEvent.layout.height); }}
@@ -683,13 +683,13 @@ function DiscardBlock({ ctx, copy, confirming, setConfirming, onDiscard }: {
   readonly ctx: PartContext; readonly copy: IntroductionsCopy; readonly confirming: boolean; readonly setConfirming: (v: boolean) => void; readonly onDiscard: () => void;
 }) {
   return (
-    <View testID="qandeel-introductions-discard-block" style={{ paddingTop: 12 }}>
+    <View testID="andeel-introductions-discard-block" style={{ paddingTop: 12 }}>
       {confirming ? (<>
         <Para ctx={ctx} text={copy.discardConfirm} color={ctx.palette.error} />
-        <Action ctx={ctx} label={copy.discardYes} onPress={onDiscard} testID="qandeel-introductions-discard-confirm" />
-        <Action ctx={ctx} label={copy.cancel} onPress={() => setConfirming(false)} testID="qandeel-introductions-discard-cancel" />
+        <Action ctx={ctx} label={copy.discardYes} onPress={onDiscard} testID="andeel-introductions-discard-confirm" />
+        <Action ctx={ctx} label={copy.cancel} onPress={() => setConfirming(false)} testID="andeel-introductions-discard-cancel" />
       </>) : (
-        <Action ctx={ctx} label={copy.discard} onPress={() => setConfirming(true)} testID="qandeel-introductions-discard" />
+        <Action ctx={ctx} label={copy.discard} onPress={() => setConfirming(true)} testID="andeel-introductions-discard" />
       )}
     </View>
   );
@@ -701,11 +701,11 @@ function AssistanceRow({ ctx, copy, view, controller }: {
   if (!view.availability.assistance && view.assistance.consent === 'NOT_GRANTED') return null;
   const granted = view.assistance.consent === 'GRANTED';
   return (
-    <View testID="qandeel-introductions-assistance" style={{ paddingTop: 12 }}>
+    <View testID="andeel-introductions-assistance" style={{ paddingTop: 12 }}>
       <Para ctx={ctx} text={granted ? copy.assistanceOn : copy.assistanceOff} role="metadata" color={ctx.palette.tertiary} />
       {granted
-        ? <Action ctx={ctx} label={copy.stopAssistance} onPress={() => void controller.revokeAssistance()} testID="qandeel-introductions-assistance-revoke" />
-        : <Action ctx={ctx} label={copy.allowAssistance} onPress={() => void controller.grantAssistance()} testID="qandeel-introductions-assistance-grant" />}
+        ? <Action ctx={ctx} label={copy.stopAssistance} onPress={() => void controller.revokeAssistance()} testID="andeel-introductions-assistance-revoke" />
+        : <Action ctx={ctx} label={copy.allowAssistance} onPress={() => void controller.grantAssistance()} testID="andeel-introductions-assistance-grant" />}
     </View>
   );
 }
@@ -725,11 +725,11 @@ function Step({ ctx, copy, view, objective, send, controller, correcting, setCor
       const text = view.assistance.currentVersion === null ? null : ASSISTANCE_CONSENT_TEXT[view.assistance.currentVersion]?.[ctx.language] ?? null;
       // Two equal acts: permission is never nudged.
       return (
-        <View testID="qandeel-introductions-step-OFFER_ASSISTANCE">
-          <Question ctx={ctx} text={copy.assistanceOfferTitle} testID="qandeel-introductions-step-heading" />
-          {text === null ? null : <Para ctx={ctx} text={text} role="supporting" testID="qandeel-introductions-consent-text" />}
-          <Action ctx={ctx} label={copy.allowAssistance} disabled={text === null} onPress={() => void controller.grantAssistance()} testID="qandeel-introductions-assistance-grant" />
-          <Action ctx={ctx} label={copy.continueWithout} onPress={() => void send('SKIP_STEP', { step: 'ASSISTANCE_OFFER' })} testID="qandeel-introductions-assistance-decline" />
+        <View testID="andeel-introductions-step-OFFER_ASSISTANCE">
+          <Question ctx={ctx} text={copy.assistanceOfferTitle} testID="andeel-introductions-step-heading" />
+          {text === null ? null : <Para ctx={ctx} text={text} role="supporting" testID="andeel-introductions-consent-text" />}
+          <Action ctx={ctx} label={copy.allowAssistance} disabled={text === null} onPress={() => void controller.grantAssistance()} testID="andeel-introductions-assistance-grant" />
+          <Action ctx={ctx} label={copy.continueWithout} onPress={() => void send('SKIP_STEP', { step: 'ASSISTANCE_OFFER' })} testID="andeel-introductions-assistance-decline" />
         </View>
       );
     }
@@ -739,28 +739,28 @@ function Step({ ctx, copy, view, objective, send, controller, correcting, setCor
       const clarify = objective.kind === 'CLARIFY_PRIOR_ITEM';
       const decide = (decision: string, extra: Record<string, unknown> = {}) => void send('RECORD_PRIOR_UNDERSTANDING', { memoryId: item.memoryId, decision, ...extra });
       return (
-        <View testID={`qandeel-introductions-step-${objective.kind}`}>
+        <View testID={`andeel-introductions-step-${objective.kind}`}>
           {correcting === item.memoryId ? (<>
-            <Question ctx={ctx} text={copy.priorEdit} testID="qandeel-introductions-step-heading" />
-            <Field ctx={ctx} label={copy.priorCorrectionLabel} value={correction} onChange={setCorrection} testID="qandeel-introductions-prior-correction" maxLength={500} multiline />
-            <Action ctx={ctx} label={copy.save} primary disabled={correction.trim().length < 2} onPress={() => decide('CORRECTED', { correctedBody: correction.trim() })} testID="qandeel-introductions-save" />
-            <Action ctx={ctx} label={copy.cancel} onPress={() => setCorrecting(null)} testID="qandeel-introductions-cancel" />
+            <Question ctx={ctx} text={copy.priorEdit} testID="andeel-introductions-step-heading" />
+            <Field ctx={ctx} label={copy.priorCorrectionLabel} value={correction} onChange={setCorrection} testID="andeel-introductions-prior-correction" maxLength={500} multiline />
+            <Action ctx={ctx} label={copy.save} primary disabled={correction.trim().length < 2} onPress={() => decide('CORRECTED', { correctedBody: correction.trim() })} testID="andeel-introductions-save" />
+            <Action ctx={ctx} label={copy.cancel} onPress={() => setCorrecting(null)} testID="andeel-introductions-cancel" />
           </>) : (<>
-            <Question ctx={ctx} text={clarify ? copy.priorClarifyQuestion : copy.priorConfirmQuestion} testID="qandeel-introductions-step-heading" />
-            <Action ctx={ctx} label={copy.priorYes} primary onPress={() => decide('CONFIRMED')} testID="qandeel-introductions-prior-yes" />
+            <Question ctx={ctx} text={clarify ? copy.priorClarifyQuestion : copy.priorConfirmQuestion} testID="andeel-introductions-step-heading" />
+            <Action ctx={ctx} label={copy.priorYes} primary onPress={() => decide('CONFIRMED')} testID="andeel-introductions-prior-yes" />
             <ActionRow chips>
-              <Action ctx={ctx} chip label={copy.priorEdit} onPress={() => { setCorrection(item.words); setCorrecting(item.memoryId); }} testID="qandeel-introductions-prior-edit" />
-              <Action ctx={ctx} chip label={copy.priorNoLonger} onPress={() => decide('NO_LONGER_ACCURATE')} testID="qandeel-introductions-prior-no-longer" />
-              <Action ctx={ctx} chip label={copy.priorDecline} onPress={() => decide('DECLINED')} testID="qandeel-introductions-prior-decline" />
+              <Action ctx={ctx} chip label={copy.priorEdit} onPress={() => { setCorrection(item.words); setCorrecting(item.memoryId); }} testID="andeel-introductions-prior-edit" />
+              <Action ctx={ctx} chip label={copy.priorNoLonger} onPress={() => decide('NO_LONGER_ACCURATE')} testID="andeel-introductions-prior-no-longer" />
+              <Action ctx={ctx} chip label={copy.priorDecline} onPress={() => decide('DECLINED')} testID="andeel-introductions-prior-decline" />
             </ActionRow>
-            <Para ctx={ctx} text={copy.priorMemoryNote} role="metadata" color={ctx.palette.tertiary} testID="qandeel-introductions-prior-note" />
+            <Para ctx={ctx} text={copy.priorMemoryNote} role="metadata" color={ctx.palette.tertiary} testID="andeel-introductions-prior-note" />
           </>)}
         </View>
       );
     }
     case 'ESTABLISH_FACT':
       return (
-        <View testID={`qandeel-introductions-step-ESTABLISH_FACT-${objective.fact}`}>
+        <View testID={`andeel-introductions-step-ESTABLISH_FACT-${objective.fact}`}>
           <FactEditor ctx={ctx} copy={copy} fact={objective.fact} draft={draft} onSave={(p) => void send('SET_FACT', p)} onCancel={null} />
         </View>
       );
@@ -768,23 +768,23 @@ function Step({ ctx, copy, view, objective, send, controller, correcting, setCor
     case 'RECONFIRM_CORRECTED_FACT': {
       const question = objective.kind === 'RECONFIRM_CORRECTED_FACT' ? copy.factReconfirm : objective.fact === 'SEX' ? copy.sexConfirmQuestion : copy.factConfirmQuestion;
       return (
-        <View testID={`qandeel-introductions-step-${objective.kind}-${objective.fact}`}>
-          <Question ctx={ctx} text={question} testID="qandeel-introductions-step-heading" />
-          <Action ctx={ctx} label={copy.yesCorrect} primary onPress={() => void send('CONFIRM_FACT', { fact: objective.fact })} testID="qandeel-introductions-confirm" />
+        <View testID={`andeel-introductions-step-${objective.kind}-${objective.fact}`}>
+          <Question ctx={ctx} text={question} testID="andeel-introductions-step-heading" />
+          <Action ctx={ctx} label={copy.yesCorrect} primary onPress={() => void send('CONFIRM_FACT', { fact: objective.fact })} testID="andeel-introductions-confirm" />
           <ActionRow chips>
-            <Action ctx={ctx} chip label={copy.edit} accessibilityLabel={`${copy.edit}: ${factTitle(objective.fact, copy)}`} onPress={() => onEdit({ kind: 'FACT', fact: objective.fact })} testID="qandeel-introductions-edit" />
+            <Action ctx={ctx} chip label={copy.edit} accessibilityLabel={`${copy.edit}: ${factTitle(objective.fact, copy)}`} onPress={() => onEdit({ kind: 'FACT', fact: objective.fact })} testID="andeel-introductions-edit" />
           </ActionRow>
         </View>
       );
     }
     case 'RESOLVE_DISCREPANCY':
       return (
-        <View testID="qandeel-introductions-step-RESOLVE_DISCREPANCY">
-          <Question ctx={ctx} text={copy.discrepancyTitle} testID="qandeel-introductions-step-heading" />
+        <View testID="andeel-introductions-step-RESOLVE_DISCREPANCY">
+          <Question ctx={ctx} text={copy.discrepancyTitle} testID="andeel-introductions-step-heading" />
           <Para ctx={ctx} text={`${copy.discrepancyBody} ${objective.dimensions.map((d) => copy[d]).join(ctx.language === 'ar' ? '، ' : ', ')}`} />
           <ActionRow chips>
-            <Action ctx={ctx} chip label={copy.editHard} onPress={() => onEdit({ kind: 'HARD' })} testID="qandeel-introductions-edit-hard" />
-            <Action ctx={ctx} chip label={copy.editSoft} onPress={() => onEdit({ kind: 'SOFT' })} testID="qandeel-introductions-edit-soft" />
+            <Action ctx={ctx} chip label={copy.editHard} onPress={() => onEdit({ kind: 'HARD' })} testID="andeel-introductions-edit-hard" />
+            <Action ctx={ctx} chip label={copy.editSoft} onPress={() => onEdit({ kind: 'SOFT' })} testID="andeel-introductions-edit-soft" />
           </ActionRow>
         </View>
       );
@@ -794,21 +794,21 @@ function Step({ ctx, copy, view, objective, send, controller, correcting, setCor
       return <RequirementsEditor ctx={ctx} copy={copy} strength="SOFT" draft={draft} onSave={(p) => void send('SET_REQUIREMENTS', p)} onCancel={null} />;
     case 'ESTABLISH_PRIORITIES':
       return (
-        <View testID="qandeel-introductions-step-ESTABLISH_PRIORITIES">
-          <Question ctx={ctx} text={copy.prioritiesTitle} testID="qandeel-introductions-step-heading" />
+        <View testID="andeel-introductions-step-ESTABLISH_PRIORITIES">
+          <Question ctx={ctx} text={copy.prioritiesTitle} testID="andeel-introductions-step-heading" />
           <Para ctx={ctx} text={copy.prioritiesHint} role="supporting" color={ctx.palette.secondary} />
-          <Field ctx={ctx} label={copy.prioritiesTitle} value={note} onChange={setNote} testID="qandeel-introductions-priority" maxLength={500} multiline />
-          <Action ctx={ctx} label={copy.save} primary disabled={note.trim().length < 2} onPress={() => void send('ADD_NOTE', { kind: 'WHAT_MATTERS', body: note.trim() })} testID="qandeel-introductions-save" />
-          <Action ctx={ctx} label={copy.skip} onPress={() => void send('SKIP_STEP', { step: 'NOTES' })} testID="qandeel-introductions-skip" />
+          <Field ctx={ctx} label={copy.prioritiesTitle} value={note} onChange={setNote} testID="andeel-introductions-priority" maxLength={500} multiline />
+          <Action ctx={ctx} label={copy.save} primary disabled={note.trim().length < 2} onPress={() => void send('ADD_NOTE', { kind: 'WHAT_MATTERS', body: note.trim() })} testID="andeel-introductions-save" />
+          <Action ctx={ctx} label={copy.skip} onPress={() => void send('SKIP_STEP', { step: 'NOTES' })} testID="andeel-introductions-skip" />
         </View>
       );
     case 'OFFER_SHORT_INTRODUCTION':
     case 'OFFER_WORK_FIELD':
       return (
-        <View testID={`qandeel-introductions-step-${objective.kind}`}>
+        <View testID={`andeel-introductions-step-${objective.kind}`}>
           <ProfileEditor ctx={ctx} copy={copy} draft={draft} show={objective.kind === 'OFFER_WORK_FIELD' ? 'WORK_FIELD' : 'SHORT_INTRODUCTION'}
             onSave={(p) => void send('SET_PROFILE', p)} onCancel={null} />
-          <Action ctx={ctx} label={copy.skip} onPress={() => void send('SKIP_STEP', { step: objective.kind === 'OFFER_WORK_FIELD' ? 'WORK_FIELD' : 'SHORT_INTRODUCTION' })} testID="qandeel-introductions-skip" />
+          <Action ctx={ctx} label={copy.skip} onPress={() => void send('SKIP_STEP', { step: objective.kind === 'OFFER_WORK_FIELD' ? 'WORK_FIELD' : 'SHORT_INTRODUCTION' })} testID="andeel-introductions-skip" />
         </View>
       );
     default:

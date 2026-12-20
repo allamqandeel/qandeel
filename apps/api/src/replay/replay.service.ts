@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { DisclosedReading, DisclosedThreadName, HistoricalSemanticDepth, ThreadNameSource } from '@qandeel/runtime';
+import type { DisclosedReading, DisclosedThreadName, HistoricalSemanticDepth, ThreadNameSource } from '@andeel/runtime';
 import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import { discloseAnalyticalRungs, isHistoricalSemanticDepth } from '../historical-projection/historical-disclosure';
 import { mapHistoricalAnalyticalFamilies, mapThreadRelations } from '../historical-projection/historical-projection-mapper';
@@ -85,7 +85,7 @@ const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_
 /** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
 const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
 const THREAD_NAME_KEYS = ['text', 'source'];
-// INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic, known from the position the topic was established at.
+// INTEL-RECOVERY-01 (C1, 0210): ANDEEL's own name for a topic, known from the position the topic was established at.
 const THREAD_NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'];
 const THREAD_NAME_MAX = 80;
 

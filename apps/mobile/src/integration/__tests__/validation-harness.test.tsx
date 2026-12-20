@@ -55,7 +55,7 @@ describe('Phase M — the validation harness is isolated from the Product', () =
   it('the harness carries no Product copy, no Product language and no visual language', async () => {
     const view = await render(<AuthStorageValidationHarness />);
     const tree = JSON.stringify(view.toJSON());
-    for (const product of ['Moment', 'Thread', 'Reading', 'Live edge', 'conversation', 'Qandeel', 'QANDEEL —']) {
+    for (const product of ['Moment', 'Thread', 'Reading', 'Live edge', 'conversation', 'Andeel', 'ANDEEL —']) {
       expect(tree).not.toContain(product);
     }
     // No colour: it defines no palette and cannot be read as a first draft of a sign-in design.

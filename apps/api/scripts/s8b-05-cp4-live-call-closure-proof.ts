@@ -79,7 +79,9 @@ interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: un
 
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const TOKENS = new Map<string, string>();
 const PACKETS = syntheticUplinkPackets(500);
 const SILENCE = (() => {
@@ -213,7 +215,7 @@ class SyntheticPhone {
   readonly messages: Msg[] = [];
   readonly frames: ReplyFrame[] = [];
   readonly played: ReplyFrame[] = [];
-  /** The frames a PLAYOUT the server received confirmed (sent live, in order): what the QANDEEL track may hold. */
+  /** The frames a PLAYOUT the server received confirmed (sent live, in order): what the ANDEEL track may hold. */
   readonly confirmed: ReplyFrame[] = [];
   readonly sentUplink = new Map<number, Buffer>();
   private ws: WebSocket | null = null;
@@ -608,15 +610,15 @@ async function main(): Promise<void> {
     await phone.connect(A.url, false);
 
     step('X1');
-    // X1 — BARGE_IN (P4, §5.2): QANDEEL stops at once; the residual echo before the onset is never the person's; N1 closes
-    // the reply INTERRUPTED with only what was heard; the QANDEEL track holds exactly the packets the phone played.
+    // X1 — BARGE_IN (P4, §5.2): ANDEEL stops at once; the residual echo before the onset is never the person's; N1 closes
+    // the reply INTERRUPTED with only what was heard; the ANDEEL track holds exactly the packets the phone played.
     const k1 = await spoken(phone, 'احكيلي عن يومك النهارده');
     let barged = false;
     const playing1 = phone.play(k1, Number.POSITIVE_INFINITY, () => barged);
     await phone.waitFor((m) => m.type === 'ACK', 10_000).catch(() => null);
     for (const until = Date.now() + 10_000; phone.played.filter((f) => f.callTurnIndex === k1).length < 30 && Date.now() < until;) await sleep(10);
     const onset = phone.captureMs;
-    // The phone hears itself over QANDEEL's voice for 100 ms before its detector fires: that is the echo the ASR returns.
+    // The phone hears itself over ANDEEL's voice for 100 ms before its detector fires: that is the echo the ASR returns.
     const bargeMsgId = phone.nextMsgId();
     barged = true;
     await playing1;
@@ -633,7 +635,7 @@ async function main(): Promise<void> {
       const e1 = rows.find((r) => r.k === k1)!;
       const e2 = rows.find((r) => r.k === k2)!;
       const playedMark = heardFrames1 * 20;
-      record('X1 BARGE_IN stops QANDEEL at once; the echo before the onset is left out; N1 closes the reply INTERRUPTED with what was heard',
+      record('X1 BARGE_IN stops ANDEEL at once; the echo before the onset is left out; N1 closes the reply INTERRUPTED with what was heard',
         after1 === 0 && e1.barge_in === onset && e1.delivery_state === 'INTERRUPTED' && e1.close_reason === 'NEXT_TURN'
         && Number(e1.heard) <= playedMark && String(e1.reply_text).includes(`R0a`) && !String(e1.reply_text).includes('R0c')
         && e2.user_text === 'استنى لحظة خليني أكمل' && Number(e2.anchor_start) >= onset - 20
@@ -645,7 +647,7 @@ async function main(): Promise<void> {
     }
 
     step('X2');
-    // X2 — TEXT_TURN while QANDEEL speaks (#40, D-05-07): QANDEEL stops, the typed turn commits once by its clientTurnId (a
+    // X2 — TEXT_TURN while ANDEEL speaks (#40, D-05-07): ANDEEL stops, the typed turn commits once by its clientTurnId (a
     // resend is ACKed, nothing twice), it is answered in text; the REST text path is refused during the call (0131 race).
     let stopped2 = false;
     const playing2 = phone.play(k2, Number.POSITIVE_INFINITY, () => stopped2);
@@ -672,7 +674,7 @@ async function main(): Promise<void> {
       const e3 = rows.find((r) => r.k === k3)!;
       const after2 = phone.frames.filter((f) => f.callTurnIndex === k2 && f.at > textAck.at).length;
       const typedCommits = rows.filter((r) => r.user_text === typed).length;
-      record('X2 TEXT_TURN during QANDEEL\'s voice: stopped (INTERRUPTED), committed once by its clientTurnId, answered in text; the REST path refused in the call',
+      record('X2 TEXT_TURN during ANDEEL\'s voice: stopped (INTERRUPTED), committed once by its clientTurnId, answered in text; the REST path refused in the call',
         after2 === 0 && e2.delivery_state === 'INTERRUPTED' && typedCommits === 1 && e3.turn_channel === 'TEXT' && e3.close_reason === 'TEXT_REPLIED'
         && e3.delivery_state === 'COMPLETE' && String(e3.reply_text).length > 0 && assistant !== undefined && Number(textEnd.chunks) === 0
         && phone.frames.every((f) => f.callTurnIndex !== k3) && restRefused === '55000',
@@ -681,14 +683,14 @@ async function main(): Promise<void> {
     }
 
     step('X3');
-    // X3 — reconnect on the SAME instance while QANDEEL speaks and the person is speaking (P5): the connection drains (the
+    // X3 — reconnect on the SAME instance while ANDEEL speaks and the person is speaking (P5): the connection drains (the
     // words said so far are one committed turn), the phone resumes inside the grace, resends its audio and its unsent
     // control messages; the next turn closes the exchange; no word lost, no duplicate, no reply audio after the drop.
     const k4 = await spoken(phone, 'وأنا لسه ما خلصتش التقرير القديم أصلا');
     let stopped4 = false;
     const playing4 = phone.play(k4, Number.POSITIVE_INFINITY, () => stopped4);
     for (const until = Date.now() + 10_000; phone.played.filter((f) => f.callTurnIndex === k4).length < 6 && Date.now() < until;) await sleep(10);
-    // The person speaks over QANDEEL (no barge-in detected: the phone simply stops playing when the network goes).
+    // The person speaks over ANDEEL (no barge-in detected: the phone simply stops playing when the network goes).
     stopped4 = true;
     await playing4;
     script.push({ text: 'وكمان عندي موضوع الإيجار' });
@@ -816,11 +818,11 @@ async function main(): Promise<void> {
       const [rec] = await sql('SELECT recording_state FROM voice_private.recordings WHERE call_id = $1', [phone.callId]);
       const [call] = await sql('SELECT state, end_reason FROM voice_private.calls WHERE id = $1', [phone.callId]);
       const pending = Number((await sql("SELECT count(*) AS n FROM public.ai_provider_calls WHERE user_id = $1 AND call_state = 'PENDING'", [p.user]))[0]!.n);
-      const qandeel = await trackPackets(phone.callId, 'QANDEEL');
-      // Heard = recorded (#10): the QANDEEL track is exactly the frames the phone confirmed live, in order, byte for byte (a
+      const andeel = await trackPackets(phone.callId, 'QANDEEL');
+      // Heard = recorded (#10): the ANDEEL track is exactly the frames the phone confirmed live, in order, byte for byte (a
       // frame played but never confirmed, and a confirmation resent to a connection that never had that audio, are not).
       const played = phone.confirmed;
-      const heardIsRecorded = qandeel.length === played.length && qandeel.every((packet, i) => packet.equals(played[i]!.packet));
+      const heardIsRecorded = andeel.length === played.length && andeel.every((packet, i) => packet.equals(played[i]!.packet));
       // Every reconnection's hole was within what the phone holds (2000 ms): the USER track is whole, one packet per 20 ms.
       const userPackets = (await trackPackets(phone.callId, 'USER')).length;
       const [userEnd] = await sql(`SELECT max(o.clock_end_ms)::int AS e, count(*) FILTER (WHERE o.object_state <> 'STORED')::int AS not_stored FROM voice_private.recording_objects o
@@ -832,7 +834,7 @@ async function main(): Promise<void> {
         ended?.endReason === 'SERVER_ENDED' && call!.state === 'ENDED' && e11.close_reason === 'CALL_ENDING' && e11.delivery_state === 'INTERRUPTED'
         && rows.every((r) => r.close_reason !== null) && rec!.recording_state === 'STORED' && pending === 0 && heardIsRecorded && userWhole,
         { endReason: ended?.endReason ?? null, lastReplyClose: e11.close_reason, lastDelivery: e11.delivery_state, everyExchangeClosed: rows.every((r) => r.close_reason !== null),
-          recording: rec!.recording_state, pendingLedgerRows: pending, qandeelPacketsStored: qandeel.length, packetsConfirmed: played.length, packetsPlayed: phone.played.length, heardIsRecorded,
+          recording: rec!.recording_state, pendingLedgerRows: pending, andeelPacketsStored: andeel.length, packetsConfirmed: played.length, packetsPlayed: phone.played.length, heardIsRecorded,
           userTrack: { packets: userPackets, endMs: userEnd!.e, gaps: userGaps, whole: userWhole } });
     }
 
@@ -859,7 +861,7 @@ async function main(): Promise<void> {
 
     // ============================================================ call 2, instance B: F-01 (installed, then not installed)
     step('X8');
-    // X8 — a reply that produced nothing plays F-01 (here the generated tone), heard on the QANDEEL track, never reply
+    // X8 — a reply that produced nothing plays F-01 (here the generated tone), heard on the ANDEEL track, never reply
     // speech (FAILED, heard 0, no text); without the files nothing is played and it closes FAILED with no chunk.
     {
       const q = await person();
@@ -880,16 +882,16 @@ async function main(): Promise<void> {
       await q.phone.waitFor((m) => m.type === 'STATE' && m.state === 'ENDED');
       await q.phone.closedCode;
       const rows = await exchangesOf(q.phone.callId);
-      const qandeel = await trackPackets(q.phone.callId, 'QANDEEL');
+      const andeel = await trackPackets(q.phone.callId, 'QANDEEL');
       // CTKL-01 (QAN-BL-VOICE-10): the line chosen for WHY the reply failed (the engine's own observation names it).
       const chosen = observations.find((o) => o.kind === 'FAILURE_LINE' && o.callTurnIndex === f1) as { line?: CallRecoveryLineId; cause?: string } | undefined;
       const chosenPackets = chosen?.line ? tone.line[chosen.line] : [];
-      const toneRecorded = chosenPackets.length > 0 && qandeel.length === played1 && qandeel.every((packet, i) => packet.equals(chosenPackets[i]!));
-      record('X8 F-01 recovery: the line for why is played when nothing was produced (heard on the QANDEEL track, FAILED, heard 0); not installed: nothing played, FAILED, no chunk',
+      const toneRecorded = chosenPackets.length > 0 && andeel.length === played1 && andeel.every((packet, i) => packet.equals(chosenPackets[i]!));
+      record('X8 F-01 recovery: the line for why is played when nothing was produced (heard on the ANDEEL track, FAILED, heard 0); not installed: nothing played, FAILED, no chunk',
         Number(end1.chunks) === chosenPackets.length && end1.deliveryState === 'FAILED' && played1 === chosenPackets.length && toneRecorded
         && rows[0]!.delivery_state === 'FAILED' && rows[0]!.heard === 0 && Number(end2.chunks) === 0 && end2.deliveryState === 'FAILED'
         && q.phone.frames.every((f) => f.callTurnIndex !== f2),
-        { recoveryLine: chosen?.line, recoveryCause: chosen?.cause, f01Chunks: end1.chunks, f01Played: played1, f01OnTheQandeelTrack: toneRecorded, firstDelivery: rows[0]!.delivery_state, firstHeardMs: rows[0]!.heard,
+        { recoveryLine: chosen?.line, recoveryCause: chosen?.cause, f01Chunks: end1.chunks, f01Played: played1, f01OnTheAndeelTrack: toneRecorded, firstDelivery: rows[0]!.delivery_state, firstHeardMs: rows[0]!.heard,
           notInstalledChunks: end2.chunks, notInstalledDelivery: end2.deliveryState });
 
       step('X9');

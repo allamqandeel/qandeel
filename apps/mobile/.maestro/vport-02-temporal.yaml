@@ -7,53 +7,53 @@
 # TAPPING the Live edge itself — its one home. Each stance is reached through the production executor the proof root
 # names (Vport02ProofRoot.tsx); every capture waits for the surface to settle.
 # Driven by scripts/vport02/run-vport02-visual-proof.sh, which passes PREFIX.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
 - tapOn:
-    id: "qandeel-depth-to-analysis"
+    id: "andeel-depth-to-analysis"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-map-surface"
+      id: "andeel-map-surface"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-01-follow-live
-- openLink: "qandeel://vport02-proof/pin/6"
+- openLink: "andeel://vport02-proof/pin/6"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-temporal-orientation-line"
+      id: "andeel-temporal-orientation-line"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-02-pinned
-- openLink: "qandeel://vport02-proof/preview/3"
+- openLink: "andeel://vport02-proof/preview/3"
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-03-preview
-- openLink: "qandeel://vport02-proof/cancel"
-- openLink: "qandeel://vport02-proof/pin/12"
+- openLink: "andeel://vport02-proof/cancel"
+- openLink: "andeel://vport02-proof/pin/12"
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-04-pinned-newest
 - tapOn:
-    id: "qandeel-temporal-live-edge"
+    id: "andeel-temporal-live-edge"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-temporal-orientation-line"
+      id: "andeel-temporal-orientation-line"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-05-return-live
-- openLink: "qandeel://vport02-proof/zoom-in"
+- openLink: "andeel://vport02-proof/zoom-in"
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: ${PREFIX}-06-world-mid
-- openLink: "qandeel://vport02-proof/rail/live-earpiece"
+- openLink: "andeel://vport02-proof/rail/live-earpiece"
 - extendedWaitUntil:
     visible:
       id: "vport02-call-rail-specimen"
@@ -61,11 +61,11 @@ appId: com.qandeel.mobile
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: ${PREFIX}-07-call-rail-live
-- openLink: "qandeel://vport02-proof/rail/muted-loudspeaker"
+- openLink: "andeel://vport02-proof/rail/muted-loudspeaker"
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: ${PREFIX}-08-call-rail-muted
-- openLink: "qandeel://vport02-proof/rail/connecting"
+- openLink: "andeel://vport02-proof/rail/connecting"
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: ${PREFIX}-09-call-rail-connecting

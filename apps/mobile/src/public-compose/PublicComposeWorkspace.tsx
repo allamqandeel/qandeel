@@ -3,7 +3,7 @@
  * system: its Back returns to the Public root; nothing is registered with the platform).
  *
  *   - «مسوداتي»: the reader's own private drafts, from the account;
- *   - the editor: a human title, the reader's own text and one section they choose from the fixed list. QANDEEL writes,
+ *   - the editor: a human title, the reader's own text and one section they choose from the fixed list. ANDEEL writes,
  *     rewrites and suggests nothing here;
  *   - the preview: the topic exactly as Public World would show it — the title first, the CURRENT public display, the
  *     section and the text — with the plain warning that all of it would become public and the deterministic privacy
@@ -19,7 +19,7 @@
  * S8A-05 CP2 — a draft made from the reader's own conversation or from a «فهم قنديل» item names its material in the
  * editor (and can remove it, keeping the draft); its preview shows, page by page, exactly the items the topic would
  * contain, with their speakers, emphasis and gaps, lets the reader emphasize a whole message, and asks the ONE
- * acknowledgement QANDEEL material needs. Those words are `./source-copy`'s (the S8A-05 CP2 Copy Gate, open).
+ * acknowledgement ANDEEL material needs. Those words are `./source-copy`'s (the S8A-05 CP2 Copy Gate, open).
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, ScrollView, Text, TextInput, View } from 'react-native';
@@ -34,7 +34,7 @@ import { isDraftSaved, type PublicComposeController, type PublicComposeDraft, ty
 import { PublicTopicItems, type PublicTopicItemEntry } from './PublicTopicItems';
 import { isSourceReadiness, publicSourceCopy, type PublicSourceCopy } from './source-copy';
 
-export const PUBLIC_COMPOSE_TEST_ID = 'qandeel-public-compose';
+export const PUBLIC_COMPOSE_TEST_ID = 'andeel-public-compose';
 const ROW_START = 24;
 const ROW_END = 20;
 const BUSY_OPACITY = 0.6;
@@ -124,7 +124,7 @@ function SaveStatus({ state, s }: { readonly state: PublicComposeState; readonly
   const text = state.saving === 'SAVING' ? s.copy.saving : state.saving === 'FAILED' ? s.copy.saveFailed : isDraftSaved(state) ? s.copy.saved : null;
   if (text === null) return null;
   return (
-    <Text testID="qandeel-public-compose-save-status" accessibilityLiveRegion="polite" accessibilityLanguage={s.language}
+    <Text testID="andeel-public-compose-save-status" accessibilityLiveRegion="polite" accessibilityLanguage={s.language}
       style={{ ...typeStyle('supporting'), color: state.saving === 'FAILED' ? s.palette.primary : s.palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END,
         paddingVertical: 4, writingDirection: s.writing }}>
       {text}
@@ -138,34 +138,34 @@ function Editor({ draft, s, busy, confirmingDelete, controller, state }: {
 }) {
   if (draft.state === 'PREPARED') {
     return (
-      <View testID="qandeel-public-compose-prepared">
-        <Line text={s.copy.preparedState} s={s} testID="qandeel-public-compose-prepared-state" />
+      <View testID="andeel-public-compose-prepared">
+        <Line text={s.copy.preparedState} s={s} testID="andeel-public-compose-prepared-state" />
         <Line text={draft.title} s={s} role="statement" color={s.palette.primary} />
         {draft.section !== null ? <Line text={s.copy.section(draft.section)} s={s} /> : null}
         <Line text={draft.text} s={s} role="body" color={s.palette.primary} />
         <SourceBlock state={state} s={s} busy={busy} controller={controller} editable={false} />
         <Items state={state} s={s} busy={busy} controller={controller} editable={false} />
         <Line text={s.copy.backToDraftNote} s={s} />
-        <Action label={s.copy.backToDraft} onPress={controller.backToDraft} s={s} busy={busy} emphasis testID="qandeel-public-compose-back-to-draft" />
+        <Action label={s.copy.backToDraft} onPress={controller.backToDraft} s={s} busy={busy} emphasis testID="andeel-public-compose-back-to-draft" />
         <DeleteRow s={s} busy={busy} confirming={confirmingDelete} controller={controller} />
       </View>
     );
   }
   return (
-    <View testID="qandeel-public-compose-editor">
-      <Line text={s.copy.privateNote} s={s} testID="qandeel-public-compose-private" />
+    <View testID="andeel-public-compose-editor">
+      <Line text={s.copy.privateNote} s={s} testID="andeel-public-compose-private" />
       <SourceBlock state={state} s={s} busy={busy} controller={controller} editable />
       <Field label={s.copy.titleLabel} hint={s.copy.titleHint} value={draft.title} onChange={controller.setTitle} max={PUBLIC_TOPIC_TITLE_MAX} multiline={false}
-        s={s} busy={busy} testID="qandeel-public-compose-title" />
+        s={s} busy={busy} testID="andeel-public-compose-title" />
       <Field label={s.copy.textLabel} hint={fillCompose(s.copy.textCount, String(draft.text.length))} value={draft.text} onChange={controller.setText}
-        max={PUBLIC_TOPIC_TEXT_MAX} multiline s={s} busy={busy} testID="qandeel-public-compose-text" />
+        max={PUBLIC_TOPIC_TEXT_MAX} multiline s={s} busy={busy} testID="andeel-public-compose-text" />
       <Heading text={s.copy.sectionLabel} s={s} />
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', paddingStart: ROW_START - 8, paddingEnd: ROW_END, columnGap: 6, rowGap: 6 }}>
         {PUBLIC_TOPIC_SECTIONS.map((key) => {
           const chosen = draft.section === key;
           return (
             <Control key={key} palette={s.palette} language={s.language} accessibilityRole="radio" accessibilityLabel={s.copy.section(key)}
-              accessibilityState={{ checked: chosen, disabled: busy }} onPress={() => controller.setSection(key)} testID={`qandeel-public-compose-section-${key}`}
+              accessibilityState={{ checked: chosen, disabled: busy }} onPress={() => controller.setSection(key)} testID={`andeel-public-compose-section-${key}`}
               style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', borderRadius: FIELD_RADIUS, backgroundColor: chosen ? s.palette.field : undefined }}>
               <Text style={{ ...typeStyle('supporting'), color: chosen ? s.palette.primary : s.palette.secondary, writingDirection: s.writing }}>{s.copy.section(key)}</Text>
             </Control>
@@ -174,8 +174,8 @@ function Editor({ draft, s, busy, confirmingDelete, controller, state }: {
       </View>
       <SaveStatus state={state} s={s} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingTop: 12 }}>
-        <Action label={s.copy.save} onPress={controller.save} s={s} busy={busy} testID="qandeel-public-compose-save" />
-        <Action label={s.copy.preview} onPress={controller.showPreview} s={s} busy={busy} emphasis testID="qandeel-public-compose-preview" />
+        <Action label={s.copy.save} onPress={controller.save} s={s} busy={busy} testID="andeel-public-compose-save" />
+        <Action label={s.copy.preview} onPress={controller.showPreview} s={s} busy={busy} emphasis testID="andeel-public-compose-preview" />
       </View>
       <DeleteRow s={s} busy={busy} confirming={confirmingDelete} controller={controller} />
     </View>
@@ -189,15 +189,15 @@ function SourceBlock({ state, s, busy, controller, editable }: {
   const held = state.source;
   if (held === null || held.source.kind === 'NONE') return null;
   return (
-    <View testID="qandeel-public-compose-source">
+    <View testID="andeel-public-compose-source">
       <Heading text={s.source.sourceHeading} s={s} />
       <Line text={held.source.kind === 'CONVERSATION' ? s.source.sourceConversation : s.source.sourceUnderstanding} s={s} color={s.palette.primary}
-        testID={`qandeel-public-compose-source-${held.source.kind.toLowerCase()}`} />
+        testID={`andeel-public-compose-source-${held.source.kind.toLowerCase()}`} />
       {editable ? (
         <>
           <Line text={s.source.textOptional} s={s} />
           <Line text={s.source.clearSourceNote} s={s} />
-          <Action label={s.source.clearSource} onPress={controller.clearSource} s={s} busy={busy} testID="qandeel-public-compose-clear-source" />
+          <Action label={s.source.clearSource} onPress={controller.clearSource} s={s} busy={busy} testID="andeel-public-compose-clear-source" />
         </>
       ) : null}
     </View>
@@ -209,11 +209,11 @@ function Items({ state, s, busy, controller, editable }: {
   readonly state: PublicComposeState; readonly s: Shared; readonly busy: boolean; readonly controller: PublicComposeController; readonly editable: boolean;
 }) {
   if (state.itemsStatus === 'UNAVAILABLE') {
-    return <Line text={s.copy.actionUnavailable} s={s} testID="qandeel-public-compose-items-unavailable" />;
+    return <Line text={s.copy.actionUnavailable} s={s} testID="andeel-public-compose-items-unavailable" />;
   }
   const items = state.items;
   if (items === null) return state.itemsStatus === 'LOADING'
-    ? <View testID="qandeel-public-compose-items-loading" accessible accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} /> : null;
+    ? <View testID="andeel-public-compose-items-loading" accessible accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} /> : null;
   const canEmphasize = editable && state.source !== null && state.source.source.kind === 'CONVERSATION';
   const entries: PublicTopicItemEntry[] = items.page.items.map((item) => ({
     key: String(item.position), role: item.role, message: item.message, text: item.text, emphasized: item.emphasized, gapBefore: item.gapBefore,
@@ -222,16 +222,16 @@ function Items({ state, s, busy, controller, editable }: {
   return (
     <PublicTopicItems entries={entries} page={items.page.page} pageCount={items.page.pageCount} onPage={controller.showItemsPage}
       authorName={state.preview?.publisher.label ?? null}
-      palette={s.palette} language={s.language} busy={busy || state.itemsStatus === 'LOADING'} testID="qandeel-public-compose-items" inset={ROW_START} />
+      palette={s.palette} language={s.language} busy={busy || state.itemsStatus === 'LOADING'} testID="andeel-public-compose-items" inset={ROW_START} />
   );
 }
 
 function DeleteRow({ s, busy, confirming, controller }: { readonly s: Shared; readonly busy: boolean; readonly confirming: boolean; readonly controller: PublicComposeController }) {
-  if (!confirming) return <Action label={s.copy.delete} onPress={controller.askDelete} s={s} busy={busy} testID="qandeel-public-compose-delete" />;
+  if (!confirming) return <Action label={s.copy.delete} onPress={controller.askDelete} s={s} busy={busy} testID="andeel-public-compose-delete" />;
   return (
-    <View testID="qandeel-public-compose-delete-confirm">
+    <View testID="andeel-public-compose-delete-confirm">
       <Line text={s.copy.deleteNote} s={s} />
-      <Action label={s.copy.deleteConfirm} onPress={controller.confirmDelete} s={s} busy={busy} testID="qandeel-public-compose-delete-confirmed" />
+      <Action label={s.copy.deleteConfirm} onPress={controller.confirmDelete} s={s} busy={busy} testID="andeel-public-compose-delete-confirmed" />
     </View>
   );
 }
@@ -243,33 +243,33 @@ function Preview({ preview, s, busy, controller, shownAs, state }: {
   const sourced = state.source !== null && state.source.source.kind !== 'NONE';
   const asking = preview.readiness === 'ACKNOWLEDGEMENT_REQUIRED';
   return (
-    <View testID="qandeel-public-compose-preview-screen">
+    <View testID="andeel-public-compose-preview-screen">
       <Line text={s.copy.previewHeading} s={s} />
       {/* The topic as Public World would show it: the human title first. */}
-      <View testID="qandeel-public-compose-preview-card" style={{ paddingVertical: 8 }}>
-        <Line text={preview.title} s={s} role="statement" color={s.palette.primary} testID="qandeel-public-compose-preview-title" />
-        {preview.publisher.label !== null ? <Line text={`${shownAs}: ${preview.publisher.label}`} s={s} testID="qandeel-public-compose-preview-publisher" /> : null}
-        {preview.section !== null ? <Line text={s.copy.section(preview.section)} s={s} testID="qandeel-public-compose-preview-section" /> : null}
-        {preview.text.length > 0 || !sourced ? <Line text={preview.text} s={s} role="body" color={s.palette.primary} testID="qandeel-public-compose-preview-text" /> : null}
+      <View testID="andeel-public-compose-preview-card" style={{ paddingVertical: 8 }}>
+        <Line text={preview.title} s={s} role="statement" color={s.palette.primary} testID="andeel-public-compose-preview-title" />
+        {preview.publisher.label !== null ? <Line text={`${shownAs}: ${preview.publisher.label}`} s={s} testID="andeel-public-compose-preview-publisher" /> : null}
+        {preview.section !== null ? <Line text={s.copy.section(preview.section)} s={s} testID="andeel-public-compose-preview-section" /> : null}
+        {preview.text.length > 0 || !sourced ? <Line text={preview.text} s={s} role="body" color={s.palette.primary} testID="andeel-public-compose-preview-text" /> : null}
         {sourced ? <Items state={state} s={s} busy={busy} controller={controller} editable={state.draft?.state === 'EDITING'} /> : null}
       </View>
       <Heading text={s.copy.privacyHeading} s={s} />
-      <Line text={s.copy.publicWarning} s={s} color={s.palette.primary} testID="qandeel-public-compose-public-warning" />
-      {preview.privacyNotes.map((note) => <Line key={note} text={s.copy.note(note)} s={s} color={s.palette.primary} testID={`qandeel-public-compose-note-${note}`} />)}
-      {/* CA-S8A05-A3 6: QANDEEL's words may describe other people — one acknowledgement, for this revision. */}
+      <Line text={s.copy.publicWarning} s={s} color={s.palette.primary} testID="andeel-public-compose-public-warning" />
+      {preview.privacyNotes.map((note) => <Line key={note} text={s.copy.note(note)} s={s} color={s.palette.primary} testID={`andeel-public-compose-note-${note}`} />)}
+      {/* CA-S8A05-A3 6: ANDEEL's words may describe other people — one acknowledgement, for this revision. */}
       {asking || (sourced && state.source?.acknowledged === true) ? (
-        <View testID="qandeel-public-compose-acknowledgement">
+        <View testID="andeel-public-compose-acknowledgement">
           <Line text={s.source.mentionWarning} s={s} color={s.palette.primary} />
-          <Line text={s.source.acknowledgement} s={s} color={s.palette.primary} testID="qandeel-public-compose-acknowledgement-text" />
+          <Line text={s.source.acknowledgement} s={s} color={s.palette.primary} testID="andeel-public-compose-acknowledgement-text" />
           {asking
-            ? <Action label={s.source.acknowledge} onPress={controller.acknowledge} s={s} busy={busy} emphasis testID="qandeel-public-compose-acknowledge" />
-            : <Line text={s.source.acknowledged} s={s} testID="qandeel-public-compose-acknowledged" />}
+            ? <Action label={s.source.acknowledge} onPress={controller.acknowledge} s={s} busy={busy} emphasis testID="andeel-public-compose-acknowledge" />
+            : <Line text={s.source.acknowledged} s={s} testID="andeel-public-compose-acknowledged" />}
         </View>
       ) : null}
       {preview.readiness === 'READY'
-        ? <Action label={s.copy.prepare} onPress={controller.prepare} s={s} busy={busy} emphasis testID="qandeel-public-compose-prepare" />
+        ? <Action label={s.copy.prepare} onPress={controller.prepare} s={s} busy={busy} emphasis testID="andeel-public-compose-prepare" />
         : asking ? null
-        : <Line text={isSourceReadiness(preview.readiness) ? s.source.readiness(preview.readiness) : s.copy.readiness(preview.readiness)} s={s} testID="qandeel-public-compose-not-ready" />}
+        : <Line text={isSourceReadiness(preview.readiness) ? s.source.readiness(preview.readiness) : s.copy.readiness(preview.readiness)} s={s} testID="andeel-public-compose-not-ready" />}
     </View>
   );
 }
@@ -297,32 +297,32 @@ export function PublicComposeWorkspace({ controller, language, palette, bottomIn
   return (
     <View testID={PUBLIC_COMPOSE_TEST_ID} accessibilityLanguage={language} style={{ flex: 1, direction: writing }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingStart: ROW_START - 16, paddingEnd: ROW_END, columnGap: 4 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={controller.back} testID="qandeel-public-compose-back"
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={controller.back} testID="andeel-public-compose-back"
           style={{ paddingHorizontal: 16 }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.back}</Text>
         </Control>
-        <Text accessibilityRole="header" accessibilityLanguage={language} testID="qandeel-public-compose-heading" numberOfLines={1}
+        <Text accessibilityRole="header" accessibilityLanguage={language} testID="andeel-public-compose-heading" numberOfLines={1}
           style={{ ...typeStyle('body'), color: palette.primary, flex: 1, writingDirection: writing }}>{title}</Text>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: bottomInset + 24 }} keyboardShouldPersistTaps="handled">
-        {said !== null ? <Line text={said} s={s} testID="qandeel-public-compose-notice" color={palette.primary} /> : null}
+        {said !== null ? <Line text={said} s={s} testID="andeel-public-compose-notice" color={palette.primary} /> : null}
         {state.status === 'UNAVAILABLE' ? (
-          <View testID="qandeel-public-compose-unavailable">
+          <View testID="andeel-public-compose-unavailable">
             <Line text={copy.actionUnavailable} s={s} role="body" />
-            <Action label={copy.retry} onPress={controller.refresh} s={s} busy={state.busy} testID="qandeel-public-compose-retry" />
+            <Action label={copy.retry} onPress={controller.refresh} s={s} busy={state.busy} testID="andeel-public-compose-retry" />
           </View>
         ) : state.status === 'LOADING' ? (
           // Keyed apart from the list: a reused native view would keep the loading view's busy state on Android.
-          <View key="loading" testID="qandeel-public-compose-loading" accessible accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} />
+          <View key="loading" testID="andeel-public-compose-loading" accessible accessibilityState={{ busy: true }} style={{ minHeight: MIN_TARGET }} />
         ) : state.screen === 'LIST' ? (
           // The screen's heading already names the drafts; the list repeats no heading of its own.
-          <View key="list" testID="qandeel-public-compose-list">
-            <Action label={copy.newDraft} onPress={controller.newDraft} s={s} busy={state.busy} emphasis testID="qandeel-public-compose-new" />
+          <View key="list" testID="andeel-public-compose-list">
+            <Action label={copy.newDraft} onPress={controller.newDraft} s={s} busy={state.busy} emphasis testID="andeel-public-compose-new" />
             <Line text={copy.privateNote} s={s} />
-            {state.drafts.length === 0 ? <Line text={copy.noDrafts} s={s} testID="qandeel-public-compose-no-drafts" /> : state.drafts.map((draft) => (
+            {state.drafts.length === 0 ? <Line text={copy.noDrafts} s={s} testID="andeel-public-compose-no-drafts" /> : state.drafts.map((draft) => (
               <View key={draft.draftId}>
                 <Action label={draft.title.trim().length > 0 ? draft.title : copy.untitled} onPress={() => controller.openDraft(draft.draftId)} s={s}
-                  busy={state.busy} testID="qandeel-public-compose-draft-row" />
+                  busy={state.busy} testID="andeel-public-compose-draft-row" />
                 {draft.state === 'PREPARED' ? <Line text={copy.preparedState} s={s} /> : null}
               </View>
             ))}

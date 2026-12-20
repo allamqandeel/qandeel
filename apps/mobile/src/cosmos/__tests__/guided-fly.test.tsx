@@ -109,7 +109,7 @@ describe('the guided fly (Live)', () => {
   });
 
   it('Reduce Motion: the fly is a jump (instant, exactly the target)', async () => {
-    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = true;
     try {
       await mount();
       let ms = -1;
@@ -118,7 +118,7 @@ describe('the guided fly (Live)', () => {
       expect(close(settled[0], TARGET)).toBe(true);
       expect(close(await drag(), TARGET)).toBe(true);
     } finally {
-      (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+      (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = false;
     }
   });
 

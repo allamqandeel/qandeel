@@ -7,7 +7,7 @@
  *   - the READER's own words sit on the reader's own edge (the start edge: right in Arabic, left in English), on the
  *     utterance slab, exactly as in the Personal Conversation;
  *   - ANOTHER PERSON's words sit on the other edge, on the same functional surface, under that person's own Name;
- *   - QANDEEL speaks open on the World from the other edge with NO surface of its own (the frozen Conversation grammar),
+ *   - ANDEEL speaks open on the World from the other edge with NO surface of its own (the frozen Conversation grammar),
  *     under its CANON name — never a chat bubble.
  *
  * Every paragraph takes its own direction from its words (G1.1 bidi), whoever wrote it. Only the reader's own words
@@ -20,7 +20,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Text, TextInput, View } from 'react-native';
 
-import { QANDEEL_INITIALS, SPEAKER_BADGE_GAP, SpeakerBadge, otherSpeakerTone, speakerInitials } from '../attribution';
+import { ANDEEL_INITIALS, SPEAKER_BADGE_GAP, SpeakerBadge, otherSpeakerTone, speakerInitials } from '../attribution';
 import {
   Control, Glyph, MIN_TARGET, directedParagraphs, typeStyle, withDirectionMark, type ConversationPalette,
 } from '../conversation';
@@ -31,25 +31,25 @@ import { SHARED_MESSAGE_MAX_LENGTH, type SharedThreadNotice, type SharedWorldCon
 
 const GUTTER = 24;
 const SLAB_END_INSET = 40;
-const QANDEEL_END_INSET = 48;
+const ANDEEL_END_INSET = 48;
 const FIELD_MIN_HEIGHT = 44;
 const FIELD_RADIUS = 12;
 const INPUT_MAX_LINES = 5;
 const BUSY_OPACITY = 0.6;
-/** COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum, 2026-11-20): the space above a person's words and above QANDEEL's, slightly tighter. */
+/** COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum, 2026-11-20): the space above a person's words and above ANDEEL's, slightly tighter. */
 const MATERIAL_GAP = 14;
-const QANDEEL_GAP = 12;
+const ANDEEL_GAP = 12;
 const BODY_LINE = typeStyle('body').lineHeight;
 const NAME_LINE = typeStyle('metadata').lineHeight;
 
 /**
  * COSMOS-FINAL-01 E-1: the speaker's badge for one material, at that material's own edge. The reader's initials come from
- * the reader's own account Name; another person's from the Name this reader is already shown for them; QANDEEL is `QA`.
+ * the reader's own account Name; another person's from the Name this reader is already shown for them; ANDEEL is `QA`.
  */
 function MaterialBadge({ material, readerName }: { readonly material: SharedMaterial; readonly readerName: string | null }) {
-  if (material.producer === 'QANDEEL') return <SpeakerBadge initials={QANDEEL_INITIALS} tone="QANDEEL" lineHeight={NAME_LINE} testID={`qandeel-speaker-${material.materialId}`} />;
-  if (material.producer === 'SELF') return <SpeakerBadge initials={speakerInitials(readerName)} tone="READER" lineHeight={BODY_LINE} testID={`qandeel-speaker-${material.materialId}`} />;
-  return <SpeakerBadge initials={speakerInitials(material.authorName)} tone={otherSpeakerTone(material.authorName)} lineHeight={NAME_LINE} testID={`qandeel-speaker-${material.materialId}`} />;
+  if (material.producer === 'QANDEEL') return <SpeakerBadge initials={ANDEEL_INITIALS} tone="QANDEEL" lineHeight={NAME_LINE} testID={`andeel-speaker-${material.materialId}`} />;
+  if (material.producer === 'SELF') return <SpeakerBadge initials={speakerInitials(readerName)} tone="READER" lineHeight={BODY_LINE} testID={`andeel-speaker-${material.materialId}`} />;
+  return <SpeakerBadge initials={speakerInitials(material.authorName)} tone={otherSpeakerTone(material.authorName)} lineHeight={NAME_LINE} testID={`andeel-speaker-${material.materialId}`} />;
 }
 
 /** A person's bubble: close around its words, the speaker's badge inside it at the material's own edge. */
@@ -84,7 +84,7 @@ const noticeText = (copy: SharedConversationCopy, notice: SharedThreadNotice): s
 };
 
 /**
- * One material that is not the reader's to delete — QANDEEL's words, another person's, or (S4-03) anything in an ended
+ * One material that is not the reader's to delete — ANDEEL's words, another person's, or (S4-03) anything in an ended
  * World, which is read-only by entitlement. The same three treatments as the live thread; nothing here is actionable.
  */
 export function SharedReadOnlyMaterial({ material, language, palette, readerName = null }: {
@@ -97,14 +97,14 @@ export function SharedReadOnlyMaterial({ material, language, palette, readerName
   const copy = sharedConversationCopy(language);
   const fallback = language === 'ar' ? 'rtl' : 'ltr';
   if (material.producer === 'QANDEEL') {
-    // QANDEEL — open on the World, from the other edge. No surface of its own.
+    // ANDEEL — open on the World, from the other edge. No surface of its own.
     return (
-      <View testID={`qandeel-shared-material-qandeel-${material.materialId}`} accessible
-        accessibilityLabel={copy.qandeelTurnName(material.text)} accessibilityLanguage={language}
-        style={{ alignSelf: 'flex-end', marginTop: QANDEEL_GAP, maxWidth: '88%', paddingEnd: GUTTER - 4, marginStart: QANDEEL_END_INSET, flexDirection: 'row-reverse', columnGap: SPEAKER_BADGE_GAP }}>
+      <View testID={`andeel-shared-material-andeel-${material.materialId}`} accessible
+        accessibilityLabel={copy.andeelTurnName(material.text)} accessibilityLanguage={language}
+        style={{ alignSelf: 'flex-end', marginTop: ANDEEL_GAP, maxWidth: '88%', paddingEnd: GUTTER - 4, marginStart: ANDEEL_END_INSET, flexDirection: 'row-reverse', columnGap: SPEAKER_BADGE_GAP }}>
         <MaterialBadge material={material} readerName={readerName} />
         <View style={{ flexShrink: 1, rowGap: 2 }}>
-          <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: fallback }}>{copy.qandeel}</Text>
+          <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: fallback }}>{copy.andeel}</Text>
           <Words text={material.text} fallback={fallback} palette={palette} />
         </View>
       </View>
@@ -113,7 +113,7 @@ export function SharedReadOnlyMaterial({ material, language, palette, readerName
   const mine = material.producer === 'SELF';
   const name = material.authorName ?? copy.someone;
   return (
-    <View testID={`qandeel-shared-material-${mine ? 'self' : 'human'}-${material.materialId}`} accessible
+    <View testID={`andeel-shared-material-${mine ? 'self' : 'human'}-${material.materialId}`} accessible
       accessibilityLabel={mine ? copy.selfTurnName(material.text) : copy.otherTurnName(name, material.text)} accessibilityLanguage={language}
       style={{ alignSelf: mine ? 'flex-start' : 'flex-end', marginTop: MATERIAL_GAP, maxWidth: '88%', marginHorizontal: GUTTER - 8, marginEnd: SLAB_END_INSET }}>
       <View style={bubbleStyle(mine, palette)}>
@@ -162,7 +162,7 @@ export function SharedOwnMaterial({ material, language, palette, open, confirmin
     </View>
   );
   const label = mine ? copy.selfTurnName(material.text) : copy.otherTurnName(name, material.text);
-  const testID = `qandeel-shared-material-${mine ? 'self' : 'human'}-${material.materialId}`;
+  const testID = `andeel-shared-material-${mine ? 'self' : 'human'}-${material.materialId}`;
   const place = { alignSelf: mine ? 'flex-start' : 'flex-end', marginTop: MATERIAL_GAP, maxWidth: '88%', marginHorizontal: GUTTER - 8 } as const;
   return (
     <View style={{ ...place, marginEnd: SLAB_END_INSET, rowGap: 6, opacity: busy ? BUSY_OPACITY : 1 }}>
@@ -172,22 +172,22 @@ export function SharedOwnMaterial({ material, language, palette, open, confirmin
       </Control>
       {open && !confirming ? (
         <Control palette={palette} language={language} accessibilityLabel={copy.delete} onPress={onAsk}
-          testID="qandeel-shared-delete" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
+          testID="andeel-shared-delete" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.delete}</Text>
         </Control>
       ) : null}
       {confirming ? (
-        <View testID="qandeel-shared-delete-confirm" style={{ rowGap: 8 }}>
+        <View testID="andeel-shared-delete-confirm" style={{ rowGap: 8 }}>
           <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: fallback }}>{copy.deleteExplanation}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
             <Control palette={palette} language={language} accessibilityLabel={copy.cancel} accessibilityState={{ disabled: busy }}
-              onPress={() => { if (!busy) onKeep(); }} testID="qandeel-shared-delete-keep"
+              onPress={() => { if (!busy) onKeep(); }} testID="andeel-shared-delete-keep"
               style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
               <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
             </Control>
             <Control palette={palette} language={language} accessibilityLabel={copy.deleteConfirm} accessibilityState={{ busy, disabled: busy }}
               onPress={onDelete}
-              testID="qandeel-shared-delete-confirm-action" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: palette.field }}>
+              testID="andeel-shared-delete-confirm-action" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: palette.field }}>
               <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.deleteConfirm}</Text>
             </Control>
           </View>
@@ -232,34 +232,34 @@ export function SharedThread({ controller, language, palette, readerName = null 
   };
 
   return (
-    <View testID="qandeel-shared-thread" style={{ paddingTop: 8 }}>
+    <View testID="andeel-shared-thread" style={{ paddingTop: 8 }}>
 
       {thread.hasOlder ? (
         // Older history is read one bounded page at a time, and only when the reader asks for it.
         <Control palette={palette} language={language} accessibilityLabel={copy.olderMessages} accessibilityState={{ busy: thread.loadingOlder, disabled: thread.loadingOlder }}
-          onPress={() => controller.loadOlder()} testID="qandeel-shared-older"
+          onPress={() => controller.loadOlder()} testID="andeel-shared-older"
           style={{ alignSelf: 'center', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', opacity: thread.loadingOlder ? BUSY_OPACITY : 1 }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.olderMessages}</Text>
         </Control>
       ) : null}
       {thread.materials.map(row)}
       {thread.sending !== null ? (
-        <Text testID="qandeel-shared-waiting" accessibilityLiveRegion="polite"
+        <Text testID="andeel-shared-waiting" accessibilityLiveRegion="polite"
           style={{ ...typeStyle('metadata'), color: palette.secondary, alignSelf: 'flex-end', marginTop: 12, marginHorizontal: GUTTER, writingDirection: fallback }}>
           {copy.waitingForReply}
         </Text>
       ) : null}
-      <View testID="qandeel-shared-thread-notice" accessibilityLiveRegion="polite" style={{ marginHorizontal: GUTTER }}>
+      <View testID="andeel-shared-thread-notice" accessibilityLiveRegion="polite" style={{ marginHorizontal: GUTTER }}>
         {said === null ? null : <Text style={{ ...typeStyle('supporting'), color: thread.notice === 'DELETED' ? palette.secondary : palette.error, paddingTop: 10, writingDirection: fallback }}>{said}</Text>}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, marginHorizontal: GUTTER - 8, marginTop: 10 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.refresh} onPress={() => controller.refreshThread()} testID="qandeel-shared-refresh"
+        <Control palette={palette} language={language} accessibilityLabel={copy.refresh} onPress={() => controller.refreshThread()} testID="andeel-shared-refresh"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 8, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.refresh}</Text>
         </Control>
       </View>
       {thread.status === 'READY' && !thread.conversation ? (
-        <Text testID="qandeel-shared-conversation-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, marginHorizontal: GUTTER, marginTop: 8, writingDirection: fallback }}>
+        <Text testID="andeel-shared-conversation-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, marginHorizontal: GUTTER, marginTop: 8, writingDirection: fallback }}>
           {copy.conversationNotOpen}
         </Text>
       ) : null}
@@ -314,10 +314,10 @@ export function SharedComposer({ language, palette, bottomInset, accessibilityLa
     if (cleared && mounted.current) setDraft('');
   };
   return (
-    <View testID="qandeel-shared-send-bar" style={{ flexDirection: 'row', alignItems: 'flex-end', columnGap: 6, paddingHorizontal: 12, paddingTop: 8, paddingBottom: bottomInset + 8 }}>
+    <View testID="andeel-shared-send-bar" style={{ flexDirection: 'row', alignItems: 'flex-end', columnGap: 6, paddingHorizontal: 12, paddingTop: 8, paddingBottom: bottomInset + 8 }}>
       <TextInput
         ref={input}
-        testID="qandeel-shared-input"
+        testID="andeel-shared-input"
         value={draft}
         onChangeText={setDraft}
         editable={!sending}
@@ -339,7 +339,7 @@ export function SharedComposer({ language, palette, bottomInset, accessibilityLa
         }}
       />
       <Control palette={palette} language={language} accessibilityLabel={copy.send} accessibilityState={{ busy: sending, disabled: !canSend }}
-        onPress={() => void send()} testID="qandeel-shared-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
+        onPress={() => void send()} testID="andeel-shared-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
         <Glyph name="send" color={canSend ? palette.primary : palette.restInk} direction={fallback} />
       </Control>
     </View>

@@ -36,11 +36,11 @@ import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-nati
 
 import { TIMELINE_ROW_POINTS, type SupportComposition } from './plan';
 
-export const RESPONSIVE_TIMELINE_ROW_TEST_ID = 'qandeel-responsive-timeline-row';
+export const RESPONSIVE_TIMELINE_ROW_TEST_ID = 'andeel-responsive-timeline-row';
 
 /** The rate at which the instrument yields, relative to the orientation beside it. */
 export const TIMELINE_ROW_SHRINK = 2;
-export const RESPONSIVE_TIMELINE_LINE_TEST_ID = 'qandeel-responsive-timeline-line';
+export const RESPONSIVE_TIMELINE_LINE_TEST_ID = 'andeel-responsive-timeline-line';
 
 export interface ResponsiveTimelineRowProps {
   /** The width the row is composed in — the whole available width, never the reading measure. */

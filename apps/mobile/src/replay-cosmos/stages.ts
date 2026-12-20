@@ -12,7 +12,7 @@
  * every rung the stage holds, a glow of a body the person already has, else an ember. The Lane A stage itself is
  * unchanged.
  */
-import type { DisclosedThreadRelation, ThreadRelationKind } from '@qandeel/runtime';
+import type { DisclosedThreadRelation, ThreadRelationKind } from '@andeel/runtime';
 import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../cosmos/core/adapters';
 import type { AttentionField, AttentionMark, SceneInput, Stage, StageHit, StageWords } from '../cosmos/core/stage';
 import type { MapScene } from '../map';

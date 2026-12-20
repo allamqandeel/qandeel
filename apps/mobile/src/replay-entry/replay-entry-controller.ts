@@ -33,7 +33,7 @@
  *
  *   - A part is named by its first and last MESSAGE (their turn ids), never by a position: the server reads the
  *     conversation as the reader saw it and opens EXACTLY the messages between the two ends - never extended and never
- *     shortened; a human message chosen alone, or at the end of a part, is opened without QANDEEL's answer to it (the
+ *     shortened; a human message chosen alone, or at the end of a part, is opened without ANDEEL's answer to it (the
  *     Product Owner's architectural clarification, 2026-12-01, principle 5: exact user selection). The marks and the
  *     count here show exactly that.
  *   - ONE command id per attempt, minted when the reader opens, and kept with the exact request it names. An answer that
@@ -78,7 +78,7 @@ export interface ReplayConversationSource {
 export type ReplayEntryStatus = 'UNKNOWN' | 'HIDDEN' | 'RESERVED' | 'AVAILABLE';
 /**
  * What an open act names: the whole conversation, one finished call, or a part (one message, or more). PREPARED
- * (RECOVERY-01 Task 9) is a part a reply of QANDEEL's prepared, opened by the reader's own tap: its two ends are the range
+ * (RECOVERY-01 Task 9) is a part a reply of ANDEEL's prepared, opened by the reader's own tap: its two ends are the range
  * the server resolved and re-checked, and it is one act of the line (like WHOLE), never a selection.
  */
 export type ReplayScope = 'WHOLE' | 'PART' | 'CALL' | 'PREPARED';
@@ -231,7 +231,7 @@ const lower = (id: string) => id.toLowerCase();
 
 /**
  * The part two ends make, as the server will open it: EXACTLY the displayed messages between them, in the conversation's
- * order (the ends in either order) - never extended to QANDEEL's answer and never shortened (REPLAY-RECOVERY-01; the
+ * order (the ends in either order) - never extended to ANDEEL's answer and never shortened (REPLAY-RECOVERY-01; the
  * Product Owner's architectural clarification, 2026-12-01, principle 5). Pure.
  */
 export function partOf(exchanges: readonly ConversationExchangeView[], firstId: string, lastId: string): ReplayPartView | null {

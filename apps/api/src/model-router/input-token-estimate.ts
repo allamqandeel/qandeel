@@ -3,7 +3,7 @@
 // conservative estimator) ... measure the full serialized request ... no Arabic UTF-8 penalty, no fixed count, no paid
 // per-turn token count."
 //
-// This is the ONE provider-neutral input-token ESTIMATE of QANDEEL. It is pure CPU work: no tokenizer package, no
+// This is the ONE provider-neutral input-token ESTIMATE of ANDEEL. It is pure CPU work: no tokenizer package, no
 // network, no provider token-count endpoint, ever (a provider count would be a paid or networked call per turn). It is
 // calibrated against provider-REPORTED input tokens (docs/integrated-context-budget-conflict-resolution-v1.md, Amendment
 // A3 §A3.3: 27 GPT-6 Luna requests of 2026-12-05 rebuilt offline byte for byte), and it is deliberately CONSERVATIVE:
@@ -26,7 +26,7 @@
 //   newline, other space 1                    one token at most each (a run of newlines is often one token).
 //   other punctuation    1                    one token at most each (Arabic comma / question mark, typographic quotes).
 //   anything else        1 per UTF-8 byte     the byte-level BPE upper bound: no token is shorter than one byte (emoji,
-//                                             CJK, other scripts - rare in QANDEEL, never under-counted).
+//                                             CJK, other scripts - rare in ANDEEL, never under-counted).
 //   per message          7                    role framing of each message, the instructions included (the reported
 //                                             two-message deltas imply 4 - 6.5).
 //   per request          3                    the reply priming.

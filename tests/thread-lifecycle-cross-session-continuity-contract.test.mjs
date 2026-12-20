@@ -143,10 +143,10 @@ test('migration 0070 is the FINAL Thread-layer migration, 0071 (T-03D) orders di
   // The frozen T-03B2a / T-03B2b2 / T-03B2b3 / T-03B1b2 semantic authorities are untouched.
   assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), '3a7874f5c20114f4c5a31c7af771857d58fd5e67' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the person's own USER units (already in its input) are passed to the topic-name reading, which drops a name naming a sensitive matter they do not state (repair code TOPIC_NAME_SENSITIVE_NOT_STATED); the prepared result unchanged (was bb24af11) */ /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */);
   assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-validator.ts`)), '9b515e4eb15491e6899a87a887683ebf1a33a92a');
-  assert.equal(gitBlobId(read(`${THREAD_DIR}/conversation-thread-establishment.service.ts`)), '105f5097dc10bcb8e717b2ac1db6aed6618c4015');
+  assert.equal(gitBlobId(read(`${THREAD_DIR}/conversation-thread-establishment.service.ts`)), 'bb509a74c524beb748754f2ae31b2ea70d123105');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversational-origin-mapper.ts`)), 'f5fca4432796c0dde4c59849881cdf80f1a70773');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/durable-thread-canonicalizer.ts`)), '556b0f8b5787ec7a1b905d24d24b8cbba9b60c38');
-  assert.equal(gitBlobId(read(`${FOCUS_DIR}/conversation-focus-establishment.service.ts`)), '88455500c66585b8d40dd4077e185e669a398a89');
+  assert.equal(gitBlobId(read(`${FOCUS_DIR}/conversation-focus-establishment.service.ts`)), 'e608fab4bf30e7d7d3f4214ca3f88828cc784328');
 });
 
 test('the B3 runtime exists as plain classes and pure modules, and is NOT a Nest provider', () => {
@@ -219,7 +219,7 @@ test('AC-B3-01 resolved by T-03D: the B3-ONLY runtime is still never registered 
     .replace("import { AccountModule } from './account/account.module';\n", '')
     .replace(', HimModule, AccountModule],', ', HimModule],');
   assert.equal(gitBlobId(appModuleBeforeW1b01), 'fc3ce9c12b67552fb54214d0b6b4931b89601da6', 'AppModule is byte-identical to the baseline apart from the W1B-01 AccountModule composition');
-  assert.equal(gitBlobId(establishment), '6ddcaf4fcfdaa0c1c437cdad374a134e198b922e', 'the retired T-03A2 establishment service is byte-identical to the baseline');
+  assert.equal(gitBlobId(establishment), '97d95e6a49c3e1b5166e7ed9105111d59ba2437d', 'the retired T-03A2 establishment service is byte-identical to the baseline');
   // No file outside the production-inert semantic directories reaches the B3-only
   // runtime; the FINAL chain (live-focus) and the module's lazy binding FACTORY
   // registration are the two authorized consumers.
@@ -549,9 +549,9 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
     // decision of 2026-12-04; D-CTKL-02 / S2; a declared re-anchor): temporal.d.ts gains the ADDITIVE `SessionTemporalSnapshotV2`
     // (v1 plus `worldVersion`) and index.d.ts re-exports it beside Task 5's additions; the Thread lifecycle wire is unchanged.
     // Previous blobs fccbac7a → 8c927b4f (index, Task 5) / 9d945e6f (temporal).
-    ['packages/runtime/src/index.d.ts', 'cc49d7a96acb3ace15f0ef1e9f357d6a5600804c'],
+    ['packages/runtime/src/index.d.ts', '36560a44f33557edee8635e2782aa36077b1a550'],
     ['packages/runtime/src/temporal.d.ts', 'a30f3421f3d1b194cd0715dec21f0f5d8560d0c4'],
-    ['packages/runtime/package.json', '932b837629f23b5cb765eda196fb659418d07916'],
+    ['packages/runtime/package.json', '600f904aca716e4d70c3f14eb07d840f67254631'],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical`);
   }

@@ -99,10 +99,10 @@ afterEach(cleanup);
 describe('S8A-05 CP1 — the entry lives inside the Public World root', () => {
   it('is drawn only after ALLOW', async () => {
     const denied = await mount('ar', account(), 'DENIED');
-    expect(denied.view.queryByTestId('qandeel-public-compose-entry')).toBeNull();
+    expect(denied.view.queryByTestId('andeel-public-compose-entry')).toBeNull();
     await cleanup();
     const allowed = await mount('ar', account());
-    expect(allowed.view.getByTestId('qandeel-public-compose-entry').props.accessibilityLabel).toBe(publicComposeCopy('ar').entry);
+    expect(allowed.view.getByTestId('andeel-public-compose-entry').props.accessibilityLabel).toBe(publicComposeCopy('ar').entry);
   });
 });
 
@@ -112,24 +112,24 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 %s — writing a topic', (langu
   it('writes a private draft, reads it back from another session of the same account, and edits it by compare-and-set', async () => {
     const t = account();
     const { view } = await mount(language, t);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-entry'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-entry'));
     await flush();
-    expect(view.getByTestId('qandeel-public-compose-no-drafts').props.children).toBe(words.noDrafts);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-new'));
-    expect(view.getByTestId('qandeel-public-compose-private').props.children).toBe(words.privateNote);
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-title'), TITLE);
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-text'), TEXT);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-section-life_changes'));
-    expect(view.getByTestId('qandeel-public-compose-section-life_changes').props.accessibilityState.checked).toBe(true);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-save'));
+    expect(view.getByTestId('andeel-public-compose-no-drafts').props.children).toBe(words.noDrafts);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-new'));
+    expect(view.getByTestId('andeel-public-compose-private').props.children).toBe(words.privateNote);
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-title'), TITLE);
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-text'), TEXT);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-section-life_changes'));
+    expect(view.getByTestId('andeel-public-compose-section-life_changes').props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-save'));
     await flush();
     expect(t.save).toHaveBeenCalledWith(id(100), 0, TITLE, TEXT, 'life_changes');
     // R2: the saved state is the account's confirmation of exactly these words, never a notice of an attempt.
-    expect(view.getByTestId('qandeel-public-compose-save-status').props.children).toBe(words.saved);
-    expect(view.queryByTestId('qandeel-public-compose-notice')).toBeNull();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-text'), `${TEXT}!`);
-    expect(view.queryByTestId('qandeel-public-compose-save-status')).toBeNull();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-text'), TEXT);
+    expect(view.getByTestId('andeel-public-compose-save-status').props.children).toBe(words.saved);
+    expect(view.queryByTestId('andeel-public-compose-notice')).toBeNull();
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-text'), `${TEXT}!`);
+    expect(view.queryByTestId('andeel-public-compose-save-status')).toBeNull();
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-text'), TEXT);
 
     // Another session of the same account: the draft is there, whole.
     const other = createPublicComposeController({ transport: t as unknown as PublicComposeTransport, isCurrent: () => true, newId: ids() });
@@ -143,13 +143,13 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 %s — writing a topic', (langu
     other.setText(`${TEXT}\nإضافة.`);
     other.save();
     await flush();
-    await fireEvent.changeText(view.getByTestId('qandeel-public-compose-title'), `${TITLE} الآن`);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-save'));
+    await fireEvent.changeText(view.getByTestId('andeel-public-compose-title'), `${TITLE} الآن`);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-save'));
     await flush();
     await flush();
-    expect(view.getByTestId('qandeel-public-compose-notice').props.children).toBe(words.stale);
+    expect(view.getByTestId('andeel-public-compose-notice').props.children).toBe(words.stale);
     expect(t.rows.get(id(100))).toMatchObject({ title: TITLE, text: `${TEXT}\nإضافة.`, revision: 2 });
-    expect(view.getByTestId('qandeel-public-compose-text').props.value).toBe(`${TEXT}\nإضافة.`);
+    expect(view.getByTestId('andeel-public-compose-text').props.value).toBe(`${TEXT}\nإضافة.`);
   });
 
   it('previews exactly what was saved, with the warning and privacy notes; preparing is not open and the draft stays', async () => {
@@ -158,22 +158,22 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 %s — writing a topic', (langu
     await act(async () => { compose.open(); });
     await flush();
     await act(async () => { compose.newDraft(); compose.setTitle(TITLE); compose.setText(TEXT); compose.setSection('family'); });
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-preview'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-preview'));
     await flush();
     await flush();
     // The preview saved first, so it shows exactly the account's words.
     expect(t.save).toHaveBeenCalledTimes(1);
-    expect(view.getByTestId('qandeel-public-compose-preview-title').props.children).toBe(TITLE);
-    expect(view.getByTestId('qandeel-public-compose-preview-text').props.children).toBe(TEXT);
-    expect(view.getByTestId('qandeel-public-compose-preview-section').props.children).toBe(words.section('family'));
-    expect(view.getByTestId('qandeel-public-compose-public-warning').props.children).toBe(words.publicWarning);
-    expect(view.getByTestId('qandeel-public-compose-note-CONTACT_NUMBER').props.children).toBe(words.note('CONTACT_NUMBER'));
-    expect(view.getByTestId('qandeel-public-compose-note-SHOWN_UNDER_REAL_NAME').props.children).toBe(words.note('SHOWN_UNDER_REAL_NAME'));
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-prepare'));
+    expect(view.getByTestId('andeel-public-compose-preview-title').props.children).toBe(TITLE);
+    expect(view.getByTestId('andeel-public-compose-preview-text').props.children).toBe(TEXT);
+    expect(view.getByTestId('andeel-public-compose-preview-section').props.children).toBe(words.section('family'));
+    expect(view.getByTestId('andeel-public-compose-public-warning').props.children).toBe(words.publicWarning);
+    expect(view.getByTestId('andeel-public-compose-note-CONTACT_NUMBER').props.children).toBe(words.note('CONTACT_NUMBER'));
+    expect(view.getByTestId('andeel-public-compose-note-SHOWN_UNDER_REAL_NAME').props.children).toBe(words.note('SHOWN_UNDER_REAL_NAME'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-prepare'));
     await flush();
     expect(t.prepare).toHaveBeenCalledWith(id(100), id(101), 1);
     // The Product Owner's text: «مسودتك محفوظة.» follows only because the account confirmed this draft.
-    expect(view.getByTestId('qandeel-public-compose-notice').props.children).toBe(`${words.notOpen} ${words.draftKept}`);
+    expect(view.getByTestId('andeel-public-compose-notice').props.children).toBe(`${words.notOpen} ${words.draftKept}`);
     expect(t.rows.get(id(100))).toMatchObject({ state: 'EDITING', title: TITLE });
   });
 
@@ -186,23 +186,23 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 %s — writing a topic', (langu
     await act(async () => { compose.showPreview(); });
     await flush();
     await flush();
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-prepare'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-prepare'));
     await flush();
     await flush();
-    expect(view.getByTestId('qandeel-public-compose-prepared-state').props.children).toBe(words.preparedState);
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-back-to-draft'));
+    expect(view.getByTestId('andeel-public-compose-prepared-state').props.children).toBe(words.preparedState);
+    await fireEvent.press(view.getByTestId('andeel-public-compose-back-to-draft'));
     await flush();
     await flush();
     expect(t.discard).toHaveBeenCalledWith(id(77), expect.any(String));
-    expect(view.getByTestId('qandeel-public-compose-editor')).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-delete'));
+    expect(view.getByTestId('andeel-public-compose-editor')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('andeel-public-compose-delete'));
     expect(t.remove).not.toHaveBeenCalled();
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-delete-confirmed'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-delete-confirmed'));
     await flush();
     await flush();
     expect(t.remove).toHaveBeenCalledWith(id(100), expect.any(String));
     expect(t.rows.size).toBe(0);
-    expect(view.getByTestId('qandeel-public-compose-notice').props.children).toBe(words.deleted);
+    expect(view.getByTestId('andeel-public-compose-notice').props.children).toBe(words.deleted);
   });
 
   it('leaving with unsaved words saves them first', async () => {
@@ -211,11 +211,11 @@ describe.each(['ar', 'en'] as const)('S8A-05 CP1 %s — writing a topic', (langu
     await act(async () => { compose.open(); });
     await flush();
     await act(async () => { compose.newDraft(); compose.setTitle('مسودة قصيرة'); });
-    await fireEvent.press(view.getByTestId('qandeel-public-compose-back'));
+    await fireEvent.press(view.getByTestId('andeel-public-compose-back'));
     await flush();
     await flush();
     expect(t.rows.get(id(100))?.title).toBe('مسودة قصيرة');
-    expect(view.getByTestId('qandeel-public-compose-list')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-compose-list')).toBeTruthy();
   });
 });
 
@@ -310,7 +310,7 @@ describe('S8A-05 CP1 — the Copy Gate', () => {
 
   it('never says the topic is published, and suggests nothing', () => {
     for (const row of Object.values(PUBLIC_COMPOSE_COPY_ROWS)) {
-      expect(row.en).not.toMatch(/\bpublished\b(?!,| yet)|QANDEEL suggests/iu);
+      expect(row.en).not.toMatch(/\bpublished\b(?!,| yet)|ANDEEL suggests/iu);
       expect(row.ar).not.toMatch(/تم النشر|نُشر الموضوع/u);
     }
   });

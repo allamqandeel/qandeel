@@ -35,9 +35,9 @@ import type { PublicFieldCamera } from './public-field-camera';
 import type { PublicFieldController, PublicFieldOutcome, PublicFieldState } from './public-field-controller';
 import { placePublicField, type PublicWorldNode } from './public-field-projection';
 
-export const PUBLIC_FIELD_SURFACE_TEST_ID = 'qandeel-public-field-surface';
-export const PUBLIC_FIELD_PLANE_TEST_ID = 'qandeel-public-field-plane';
-export const PUBLIC_FIELD_WORLD_TEST_ID = 'qandeel-public-field-world';
+export const PUBLIC_FIELD_SURFACE_TEST_ID = 'andeel-public-field-surface';
+export const PUBLIC_FIELD_PLANE_TEST_ID = 'andeel-public-field-plane';
+export const PUBLIC_FIELD_WORLD_TEST_ID = 'andeel-public-field-world';
 /** The accessible target of one place: the Map's own Home hit radius (13 points), so what is painted is what is pressed. */
 const TARGET = 26;
 
@@ -128,7 +128,7 @@ export function PublicFieldView({ controller, state, envelope, copy, language }:
         <>
           <View testID={PUBLIC_FIELD_WORLD_TEST_ID} pointerEvents="none" style={StyleSheet.absoluteFill}>
             <WorldCanvas<PublicWorldNode>
-              testID="qandeel-public-field-canvas"
+              testID="andeel-public-field-canvas"
               envelope={envelope}
               motion={worldMotion.motion}
               presented={presented}
@@ -154,7 +154,7 @@ export function PublicFieldView({ controller, state, envelope, copy, language }:
           {targets.map((node) => (
             <Pressable
               key={node.key}
-              testID={`qandeel-public-mark-${node.entry.id}`}
+              testID={`andeel-public-mark-${node.entry.id}`}
               onPress={() => {
                 Keyboard.dismiss();
                 controller.focus(node.entry.id);
@@ -174,7 +174,7 @@ export function PublicFieldView({ controller, state, envelope, copy, language }:
             return (
               <Text
                 key={`label:${node.key}`}
-                testID={`qandeel-public-label-${node.entry.id}`}
+                testID={`andeel-public-label-${node.entry.id}`}
                 pointerEvents="none"
                 numberOfLines={label.lines}
                 accessible={false}

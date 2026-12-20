@@ -6,7 +6,7 @@ import { checkSensitiveInference, SENSITIVE_INFERENCE_REASON, SENSITIVE_INFERENC
 
 /**
  * ISR-01 ARC 1 Final Corrective Round, B-4 (migration 0255): the RE-EVALUATION of what was stored before the formation check
- * existed. It runs the SAME deterministic check (sensitive-inference.ts) over one person's stored Readings and QANDEEL's topic
+ * existed. It runs the SAME deterministic check (sensitive-inference.ts) over one person's stored Readings and ANDEEL's topic
  * names, against the person's own words they rest on (a Reading: its supporting Memories; a name: the person's units of the
  * conversations that established the topic), and records each violation as a content-free exclusion. From that record on,
  * the item is barred on every reader through the one read fence (0255's counted edits of reading_barred_v1 / barred_ids_v1

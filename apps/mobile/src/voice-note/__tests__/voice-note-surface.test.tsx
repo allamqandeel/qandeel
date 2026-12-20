@@ -1,6 +1,6 @@
 /**
  * S8B-03 (CP2, B1 / B8 / B11 / B13) — Voice Notes on the production Conversation surface, in both languages: the ten
- * G1.2 §E states except QANDEEL's voice reply, with the approved words only, on the reader's own edge; every act a tap
+ * G1.2 §E states except ANDEEL's voice reply, with the approved words only, on the reader's own edge; every act a tap
  * with a name; the consent on exactly the approved rows; an expired or deleted recording that keeps its text and offers
  * no play; and C-42 read before the one destructive act. The parts are the real ones (capture, notes, playback, session)
  * over a scripted recorder, server and player.
@@ -224,9 +224,9 @@ const OLD = 'e3000000-0000-4000-8000-000000000003';
 const OLDER = 'e4000000-0000-4000-8000-000000000004';
 const held = (recordingId: string, status: VoiceNoteServerStatus, acceptedAt: string | null): VoiceNotePendingView =>
   ({ recordingId, status, acceptedAt, availableUntil: '2026-11-30T10:00:00.000Z', durationMs: 4200 });
-const pendingRow = (recordingId: string) => `qandeel-voice-pending-${recordingId}`;
-const utterance = (e: ConversationExchangeView) => `qandeel-utterance-${e.userTurn.id}`;
-const trailer = (e: ConversationExchangeView) => `qandeel-exchange-trailer-${e.userTurn.id}`;
+const pendingRow = (recordingId: string) => `andeel-voice-pending-${recordingId}`;
+const utterance = (e: ConversationExchangeView) => `andeel-utterance-${e.userTurn.id}`;
+const trailer = (e: ConversationExchangeView) => `andeel-exchange-trailer-${e.userTurn.id}`;
 
 async function press(view: RenderResult, testID: string) {
   await act(async () => {
@@ -239,43 +239,43 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
   it('E1–E6: the mic at the line\'s end only without typed words; capture line with its word, time, Cancel and Send', async () => {
     const w = world();
     const view = await mounted(language, w);
-    const mic = view.getByTestId('qandeel-voice-note-mic');
+    const mic = view.getByTestId('andeel-voice-note-mic');
     expect(mic.props.accessibilityLabel).toBe(voiceNoteText('C-13', language));
     expect(mic.props.accessibilityRole).toBe('button');
     // Words in the composer: Send stands at the end, the microphone does not.
     await act(async () => {
       w.conversation.setDraft('fixture: typed');
     });
-    expect(view.queryByTestId('qandeel-voice-note-mic')).toBeNull();
+    expect(view.queryByTestId('andeel-voice-note-mic')).toBeNull();
     await act(async () => {
       w.conversation.setDraft('');
     });
-    await press(view, 'qandeel-voice-note-mic');
-    expect(view.queryByTestId('qandeel-conversation-composer')).toBeNull();
-    expect(view.getByTestId('qandeel-voice-note-capture')).toBeTruthy();
+    await press(view, 'andeel-voice-note-mic');
+    expect(view.queryByTestId('andeel-conversation-composer')).toBeNull();
+    expect(view.getByTestId('andeel-voice-note-capture')).toBeTruthy();
     await act(async () => {
       w.advance(65_000);
     });
     expect(view.getByText(voiceNoteText('C-14', language))).toBeTruthy();
     expect(view.getByText('1:05')).toBeTruthy();
-    expect(view.getByTestId('qandeel-voice-note-cancel').props.accessibilityLabel).toBe(voiceNoteText('C-15', language));
-    expect(view.getByTestId('qandeel-voice-note-send').props.accessibilityLabel).toBe(voiceNoteText('C-16', language));
+    expect(view.getByTestId('andeel-voice-note-cancel').props.accessibilityLabel).toBe(voiceNoteText('C-15', language));
+    expect(view.getByTestId('andeel-voice-note-send').props.accessibilityLabel).toBe(voiceNoteText('C-16', language));
     // E5: cancel discards; the history is unchanged and the line returns.
-    await press(view, 'qandeel-voice-note-cancel');
-    expect(view.queryByTestId('qandeel-voice-note-capture')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-composer')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-voice-note-tail')).toBeNull();
+    await press(view, 'andeel-voice-note-cancel');
+    expect(view.queryByTestId('andeel-voice-note-capture')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-composer')).toBeTruthy();
+    expect(view.queryByTestId('andeel-voice-note-tail')).toBeNull();
     expect(w.server.uploads).toBe(0);
   });
 
   it('E6–E8: Send → C-24 → C-27 → the committed turn on the reader\'s edge, playable with the bearer in a header', async () => {
     const w = world();
     const view = await mounted(language, w);
-    await press(view, 'qandeel-voice-note-mic');
+    await press(view, 'andeel-voice-note-mic');
     await act(async () => {
       w.advance(4200);
     });
-    await press(view, 'qandeel-voice-note-send');
+    await press(view, 'andeel-voice-note-send');
     expect(w.server.uploads).toBe(1);
     expect(view.getByText(voiceNoteText('C-27', language))).toBeTruthy();
     // READY → the turn is committed and joins the conversation; the pending row goes.
@@ -285,74 +285,74 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     await act(async () => {
       await w.runTimers();
     });
-    expect(view.queryByTestId(`qandeel-voice-pending-${REC}`)).toBeNull();
-    const slab = view.getByTestId(`qandeel-utterance-${turn.userTurn.id}`);
+    expect(view.queryByTestId(`andeel-voice-pending-${REC}`)).toBeNull();
+    const slab = view.getByTestId(`andeel-utterance-${turn.userTurn.id}`);
     expect(slab.props.accessible).not.toBe(true);
-    const play = view.getByTestId(`qandeel-voice-note-${REC}-play`);
+    const play = view.getByTestId(`andeel-voice-note-${REC}-play`);
     const [playName, pauseName] = voiceNotePair('C-34', language);
     expect(play.props.accessibilityLabel).toBe(`${playName} 0:04`);
     // The slab holds only the media row: no words, no date, no delete until the slab itself is opened.
     expect(view.queryByText('fixture: كلام الرسالة')).toBeNull();
-    expect(view.queryByTestId(`qandeel-voice-note-${REC}-text`)).toBeNull();
-    expect(view.queryByTestId(`qandeel-voice-note-${REC}-delete`)).toBeNull();
+    expect(view.queryByTestId(`andeel-voice-note-${REC}-text`)).toBeNull();
+    expect(view.queryByTestId(`andeel-voice-note-${REC}-delete`)).toBeNull();
     expect(view.queryByText(voiceNoteText('C-36', language))).toBeNull();
-    const more = view.getByTestId(`qandeel-voice-note-${REC}-more`);
+    const more = view.getByTestId(`andeel-voice-note-${REC}-more`);
     expect(more.props.accessibilityLabel).toBe(`${voiceNoteText('C-13', language)} 0:04`);
     expect(more.props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
-    await press(view, `qandeel-voice-note-${REC}-more`);
-    expect(view.getByTestId(`qandeel-voice-note-${REC}-more`).props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
+    await press(view, `andeel-voice-note-${REC}-more`);
+    expect(view.getByTestId(`andeel-voice-note-${REC}-more`).props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
     expect(view.getByText(availableUntilText(language, formatDay('2026-11-30T10:00:00.000Z', language)))).toBeTruthy();
     // The words are not visible until asked for (C-35), then with C-36.
-    await press(view, `qandeel-voice-note-${REC}-text`);
+    await press(view, `andeel-voice-note-${REC}-text`);
     expect(view.getByText(voiceNoteText('C-36', language))).toBeTruthy();
     expect(view.getByText('fixture: كلام الرسالة')).toBeTruthy();
-    await press(view, `qandeel-voice-note-${REC}-play`);
+    await press(view, `andeel-voice-note-${REC}-play`);
     expect(w.played).toEqual([`https://api.test/voice/recordings/${REC}/objects/NOTE/0|Bearer reader`]);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       await flush();
     });
-    expect(view.getByTestId(`qandeel-voice-note-${REC}-play`).props.accessibilityLabel).toBe(`${pauseName} 0:04`);
+    expect(view.getByTestId(`andeel-voice-note-${REC}-play`).props.accessibilityLabel).toBe(`${pauseName} 0:04`);
     expect(view.getByText('0:01')).toBeTruthy();
   });
 
   it('E10: a refused microphone says C-21 with C-22; writing stays', async () => {
     const w = world({ denied: true });
     const view = await mounted(language, w);
-    await press(view, 'qandeel-voice-note-mic');
+    await press(view, 'andeel-voice-note-mic');
     expect(view.getByText(voiceNoteText('C-21', language))).toBeTruthy();
-    expect(view.getByTestId('qandeel-voice-note-open-settings').props.accessibilityLabel).toBe(voiceNoteText('C-22', language));
-    expect(view.getByTestId('qandeel-conversation-input')).toBeTruthy();
+    expect(view.getByTestId('andeel-voice-note-open-settings').props.accessibilityLabel).toBe(voiceNoteText('C-22', language));
+    expect(view.getByTestId('andeel-conversation-input')).toBeTruthy();
   });
 
   it('B13: consent before the first note — C-01 … C-11 exactly, then the capture', async () => {
     const w = world({ consent: false });
     const view = await mounted(language, w);
-    await press(view, 'qandeel-voice-note-mic');
+    await press(view, 'andeel-voice-note-mic');
     for (const row of VOICE_CONSENT_COPY_ROWS) expect(view.getByText(row[language])).toBeTruthy();
-    expect(view.getByTestId('qandeel-voice-consent-agree').props.accessibilityLabel).toBe(VOICE_CONSENT_COPY_ROWS[VOICE_CONSENT_COPY_ROWS.length - 2][language]);
-    await press(view, 'qandeel-voice-consent-agree');
-    expect(view.queryByTestId('qandeel-voice-consent')).toBeNull();
-    expect(view.getByTestId('qandeel-voice-note-capture')).toBeTruthy();
+    expect(view.getByTestId('andeel-voice-consent-agree').props.accessibilityLabel).toBe(VOICE_CONSENT_COPY_ROWS[VOICE_CONSENT_COPY_ROWS.length - 2][language]);
+    await press(view, 'andeel-voice-consent-agree');
+    expect(view.queryByTestId('andeel-voice-consent')).toBeNull();
+    expect(view.getByTestId('andeel-voice-note-capture')).toBeTruthy();
   });
 
   it('S8B-04 D4: an earlier consent is asked for again: R-01 above the full text, then the same agreement', async () => {
     const view = await mounted(language, world({ consent: false, outdated: true }));
-    await press(view, 'qandeel-voice-note-mic');
-    expect(view.getByTestId('qandeel-voice-consent-renewal').props.children).toBe(voiceNoteText('R-01', language));
+    await press(view, 'andeel-voice-note-mic');
+    expect(view.getByTestId('andeel-voice-consent-renewal').props.children).toBe(voiceNoteText('R-01', language));
     for (const row of VOICE_CONSENT_COPY_ROWS) expect(view.getByText(row[language])).toBeTruthy();
-    await press(view, 'qandeel-voice-consent-agree');
-    expect(view.getByTestId('qandeel-voice-note-capture')).toBeTruthy();
+    await press(view, 'andeel-voice-consent-agree');
+    expect(view.getByTestId('andeel-voice-note-capture')).toBeTruthy();
     const first = await mounted(language, world({ consent: false }));
-    await press(first, 'qandeel-voice-note-mic');
-    expect(first.queryByTestId('qandeel-voice-consent-renewal')).toBeNull();
+    await press(first, 'andeel-voice-note-mic');
+    expect(first.queryByTestId('andeel-voice-consent-renewal')).toBeNull();
   });
 
   it('the gates DISABLED: no microphone at all; drafts already here would still show', async () => {
     const w = world({ available: false });
     const view = await mounted(language, w);
-    expect(view.queryByTestId('qandeel-voice-note-mic')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-composer')).toBeTruthy();
+    expect(view.queryByTestId('andeel-voice-note-mic')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-composer')).toBeTruthy();
   });
 
   it('C-17: leaving the conversation screen stops and keeps a draft, with Send and Delete draft', async () => {
@@ -362,7 +362,7 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
       w.turns.answerRead(page([]));
       await flush();
     });
-    await press(view, 'qandeel-voice-note-mic');
+    await press(view, 'andeel-voice-note-mic');
     await act(async () => {
       w.advance(3000);
     });
@@ -371,7 +371,7 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
       await flush();
     });
     expect(view.getByText(voiceNoteText('C-17', language))).toBeTruthy();
-    const draftRow = view.getByTestId('qandeel-voice-note-tail');
+    const draftRow = view.getByTestId('andeel-voice-note-tail');
     expect(draftRow).toBeTruthy();
     expect(view.getByText(voiceNoteText('C-20', language))).toBeTruthy();
     expect(w.server.uploads).toBe(0);
@@ -390,8 +390,8 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     expect(only(drawnIds(view), [utterance(first), pendingRow(OLDER), pendingRow(OLD), utterance(second), utterance(third)]))
       .toEqual([utterance(first), pendingRow(OLDER), pendingRow(OLD), utterance(second), utterance(third)]);
     expect(within(view.getByTestId(trailer(first))).getByTestId(pendingRow(OLD))).toBeTruthy();
-    expect(view.queryByTestId('qandeel-voice-note-tail')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-tail').children).toHaveLength(0);
+    expect(view.queryByTestId('andeel-voice-note-tail')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-tail').children).toHaveLength(0);
     // The row is the same row: its approved line, and its acts where it stands.
     expect(within(view.getByTestId(pendingRow(OLD))).getByText(voiceNoteText('C-28', language))).toBeTruthy();
     expect(within(view.getByTestId(pendingRow(OLDER))).getByText(voiceNoteText('C-29', language))).toBeTruthy();
@@ -399,7 +399,7 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     // Trying again makes it the newest thing the reader did: it is converted after the thread.
     await press(view, `${pendingRow(OLD)}-retry`);
     expect(w.server.retries).toEqual([OLD]);
-    expect(within(view.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(within(view.getByTestId('andeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
     expect(within(view.getByTestId(trailer(first))).queryByTestId(pendingRow(OLD))).toBeNull();
     expect(within(view.getByTestId(trailer(first))).getByTestId(pendingRow(OLDER))).toBeTruthy();
   });
@@ -415,9 +415,9 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     });
     expect(only(drawnIds(view), [pendingRow(OLDER), utterance(first), utterance(second), pendingRow(OLD)]))
       .toEqual([pendingRow(OLDER), utterance(first), utterance(second), pendingRow(OLD)]);
-    expect(within(view.getByTestId('qandeel-conversation-head')).getByTestId(pendingRow(OLDER))).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
-    expect(within(view.getByTestId('qandeel-voice-note-tail')).queryByTestId(pendingRow(OLDER))).toBeNull();
+    expect(within(view.getByTestId('andeel-conversation-head')).getByTestId(pendingRow(OLDER))).toBeTruthy();
+    expect(within(view.getByTestId('andeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(within(view.getByTestId('andeel-voice-note-tail')).queryByTestId(pendingRow(OLDER))).toBeNull();
   });
 
   it('Task 11: a settled note newer than the last exchange stands before the words the reader sent after it', async () => {
@@ -432,9 +432,9 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
       w.conversation.send();
       await flush();
     });
-    expect(only(drawnIds(view), [utterance(last), pendingRow(OLD), 'qandeel-conversation-provisional']))
-      .toEqual([utterance(last), pendingRow(OLD), 'qandeel-conversation-provisional']);
-    expect(view.getByTestId('qandeel-conversation-tail').children).toHaveLength(0);
+    expect(only(drawnIds(view), [utterance(last), pendingRow(OLD), 'andeel-conversation-provisional']))
+      .toEqual([utterance(last), pendingRow(OLD), 'andeel-conversation-provisional']);
+    expect(view.getByTestId('andeel-conversation-tail').children).toHaveLength(0);
   });
 
   it('Task 11: without an instant (or with an empty thread) a settled note stays after the thread, as before', async () => {
@@ -446,7 +446,7 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     await act(async () => {
       await w.runTimers();
     });
-    expect(within(view.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(within(view.getByTestId('andeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
     expect(view.queryByTestId(trailer(turn))).toBeNull();
     const empty = world();
     empty.server.pending = [held(OLD, 'FAILED_FINAL', at(15))];
@@ -455,7 +455,7 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     await act(async () => {
       await empty.runTimers();
     });
-    expect(within(alone.getByTestId('qandeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
+    expect(within(alone.getByTestId('andeel-voice-note-tail')).getByTestId(pendingRow(OLD))).toBeTruthy();
   });
 
   it('Task 11: finished calls and settled notes after the same exchange are in the order they happened', async () => {
@@ -484,30 +484,30 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     const view = await mounted(language, w, [expired, deleted, live]);
     expect(view.getByText(voiceNoteText('C-37', language))).toBeTruthy();
     expect(view.getByText(voiceNoteText('C-38', language))).toBeTruthy();
-    expect(view.queryByTestId('qandeel-voice-note-e1000000-0000-4000-8000-000000000001-play')).toBeNull();
-    expect(view.queryByTestId('qandeel-voice-note-e2000000-0000-4000-8000-000000000002-play')).toBeNull();
-    await press(view, 'qandeel-voice-note-e1000000-0000-4000-8000-000000000001-more');
-    await press(view, 'qandeel-voice-note-e1000000-0000-4000-8000-000000000001-text');
+    expect(view.queryByTestId('andeel-voice-note-e1000000-0000-4000-8000-000000000001-play')).toBeNull();
+    expect(view.queryByTestId('andeel-voice-note-e2000000-0000-4000-8000-000000000002-play')).toBeNull();
+    await press(view, 'andeel-voice-note-e1000000-0000-4000-8000-000000000001-more');
+    await press(view, 'andeel-voice-note-e1000000-0000-4000-8000-000000000001-text');
     expect(view.getByText('fixture: old words')).toBeTruthy();
     // C-41 (behind the slab) → C-42 + C-43; Cancel keeps it; Delete removes the recording.
-    await press(view, `qandeel-voice-note-${REC}-more`);
-    await press(view, `qandeel-voice-note-${REC}-delete`);
+    await press(view, `andeel-voice-note-${REC}-more`);
+    await press(view, `andeel-voice-note-${REC}-delete`);
     expect(view.getByText(voiceNoteText('C-42', language))).toBeTruthy();
     const [deleteLabel, cancelLabel] = voiceNotePair('C-43', language);
-    expect(view.getByTestId(`qandeel-voice-note-${REC}-delete-no`).props.accessibilityLabel).toBe(cancelLabel);
-    await press(view, `qandeel-voice-note-${REC}-delete-no`);
+    expect(view.getByTestId(`andeel-voice-note-${REC}-delete-no`).props.accessibilityLabel).toBe(cancelLabel);
+    await press(view, `andeel-voice-note-${REC}-delete-no`);
     expect(w.server.deletes).toEqual([]);
-    await press(view, `qandeel-voice-note-${REC}-delete`);
-    expect(view.getByTestId(`qandeel-voice-note-${REC}-delete-yes`).props.accessibilityLabel).toBe(deleteLabel);
-    await press(view, `qandeel-voice-note-${REC}-delete-yes`);
+    await press(view, `andeel-voice-note-${REC}-delete`);
+    expect(view.getByTestId(`andeel-voice-note-${REC}-delete-yes`).props.accessibilityLabel).toBe(deleteLabel);
+    await press(view, `andeel-voice-note-${REC}-delete-yes`);
     expect(w.server.deletes).toEqual([REC]);
   });
 
   it('every Voice Note act is a named button of at least 44 points; no long press is needed', async () => {
     const w = world();
     const view = await mounted(language, w);
-    await press(view, 'qandeel-voice-note-mic');
-    for (const id of ['qandeel-voice-note-cancel', 'qandeel-voice-note-send']) {
+    await press(view, 'andeel-voice-note-mic');
+    for (const id of ['andeel-voice-note-cancel', 'andeel-voice-note-send']) {
       const node = view.getByTestId(id);
       expect(node.props.accessibilityRole).toBe('button');
       expect(node.props.onLongPress).toBeUndefined();
@@ -516,33 +516,33 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
   it('P2 final glyphs only, at P2 sizes: mic 24 at the END slot; mic 20 · close 24 · send 24 while recording; play 20 in the slab', async () => {
     const w = world();
     const view = await mounted(language, w);
-    const holds = (id: string, glyph: string) => within(view.getByTestId(id)).queryAllByTestId(`qandeel-glyph-${glyph}`, { includeHiddenElements: true }).length > 0;
-    expect(holds('qandeel-voice-note-mic', 'mic')).toBe(true);
-    await press(view, 'qandeel-voice-note-mic');
-    expect(holds('qandeel-voice-note-capture', 'micRecording')).toBe(true);
-    expect(holds('qandeel-voice-note-cancel', 'close')).toBe(true);
-    expect(holds('qandeel-voice-note-send', 'send')).toBe(true);
+    const holds = (id: string, glyph: string) => within(view.getByTestId(id)).queryAllByTestId(`andeel-glyph-${glyph}`, { includeHiddenElements: true }).length > 0;
+    expect(holds('andeel-voice-note-mic', 'mic')).toBe(true);
+    await press(view, 'andeel-voice-note-mic');
+    expect(holds('andeel-voice-note-capture', 'micRecording')).toBe(true);
+    expect(holds('andeel-voice-note-cancel', 'close')).toBe(true);
+    expect(holds('andeel-voice-note-send', 'send')).toBe(true);
     // No level, no trace, no dot: the capture line draws nothing but its three glyphs and its two words.
-    expect(within(view.getByTestId('qandeel-voice-note-capture')).queryAllByTestId(/^qandeel-glyph-/u, { includeHiddenElements: true }).length).toBe(3);
+    expect(within(view.getByTestId('andeel-voice-note-capture')).queryAllByTestId(/^andeel-glyph-/u, { includeHiddenElements: true }).length).toBe(3);
     await act(async () => {
       w.advance(4200);
     });
-    await press(view, 'qandeel-voice-note-send');
+    await press(view, 'andeel-voice-note-send');
     // Sent, still converting: the same slab at rest, its play in the availability ink and not a control, and C-27.
-    expect(view.getByTestId(`qandeel-voice-pending-${REC}-play-unavailable`, { includeHiddenElements: true })).toBeTruthy();
-    expect(view.queryByTestId(`qandeel-voice-pending-${REC}-play`)).toBeNull();
+    expect(view.getByTestId(`andeel-voice-pending-${REC}-play-unavailable`, { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByTestId(`andeel-voice-pending-${REC}-play`)).toBeNull();
     w.server.status = 'READY';
     w.server.commitWith = exchange('fixture: words', { replyState: 'PENDING' });
     await act(async () => {
       await w.runTimers();
     });
-    expect(holds(`qandeel-voice-note-${REC}-play`, 'play')).toBe(true);
+    expect(holds(`andeel-voice-note-${REC}-play`, 'play')).toBe(true);
   });
   it("seek in the Timeline's language: tap, drag (preview, release commits), a cancelled drag moves nothing, the accessible adjust", async () => {
     const w = world();
     const live = { ...exchange('fixture: long words', { replyState: 'COMPLETED' }), voiceNote: { recordingId: REC, available: true, availableUntil: '2099-01-01T00:00:00.000Z', durationMs: 30_000 } };
     const view = await mounted(language, w, [live]);
-    const id = `qandeel-voice-note-${REC}`;
+    const id = `andeel-voice-note-${REC}`;
     const ALL = { includeHiddenElements: true };
     const line = view.getByTestId(`${id}-line`);
     expect(line.props.accessibilityRole).toBe('adjustable');
@@ -610,7 +610,7 @@ describe.each(['ar', 'en'] as const)('Voice Notes on the Conversation surface (%
     const w = world();
     const short = { ...exchange('fixture: short words', { replyState: 'COMPLETED' }), voiceNote: { recordingId: REC, available: true, availableUntil: '2099-01-01T00:00:00.000Z', durationMs: 2_500 } };
     const view = await mounted(language, w, [short]);
-    const id = `qandeel-voice-note-${REC}`;
+    const id = `andeel-voice-note-${REC}`;
     const adjust = async (actionName: 'increment' | 'decrement') => {
       await act(async () => {
         fireEvent(view.getByTestId(`${id}-line`), 'accessibilityAction', { nativeEvent: { actionName } });

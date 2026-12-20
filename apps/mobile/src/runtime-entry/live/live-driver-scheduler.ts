@@ -6,7 +6,7 @@
  *
  * WHY 5000 ms, AND NOT AN ARBITRARY NUMBER.
  *
- *  1. Every authenticated request the driver makes costs the QANDEEL API one upstream Supabase
+ *  1. Every authenticated request the driver makes costs the ANDEEL API one upstream Supabase
  *     verification, and the API gives that call a 5000 ms abort budget
  *     (`apps/api/src/auth/supabase-auth.service.ts`). Matching the cadence to that budget means at
  *     most one catch-up cycle is outstanding per verification window; a shorter cadence would let a

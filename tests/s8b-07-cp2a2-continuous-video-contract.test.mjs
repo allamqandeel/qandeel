@@ -27,7 +27,7 @@ const SKIA_DIR = join(root, 'node_modules', '@shopify', 'react-native-skia');
 
 /** A throwaway install holding the given header (and the installed package.json, or a version of our choosing). */
 function sandbox(header, version = SKIA.version) {
-  const dir = createHarnessMirror('qandeel-native-patch-');
+  const dir = createHarnessMirror('andeel-native-patch-');
   const pkg = join(dir, 'node_modules', '@shopify', 'react-native-skia');
   mkdirSync(join(pkg, 'cpp', 'api'), { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: SKIA.pkg, version }));
@@ -95,7 +95,7 @@ test('the applier: original → patched by exact context; patched → unchanged;
     assert.equal(readFileSync(c.header, 'utf8'), original);
   } finally { removeHarnessMirror(c.dir); }
 
-  const d = createHarnessMirror('qandeel-native-patch-');
+  const d = createHarnessMirror('andeel-native-patch-');
   try { assert.equal(applyNativePatch(SKIA, d).state, 'absent', 'an install without the mobile workspace is skipped'); } finally { removeHarnessMirror(d); }
 
   assert.throws(() => applyUnifiedDiff('a\nb\n', readFileSync(SKIA.patch, 'utf8')), /does not match its context/u);
@@ -159,23 +159,23 @@ test('the in-app Replay draws K1V + F2; the frozen-hold drift and the two-second
   const videoOwn = (x) => x.startsWith('apps/mobile/src/replay-video/');
   const ENTRY = 'apps/mobile/src/runtime-entry/mobile-runtime-entry.ts';
   for (const p of shipped.filter((x) => !exportOwn(x) && !deliveryOwn(x) && !videoOwn(x) && x !== ENTRY)) {
-    assert.doesNotMatch(read(p), /replay-export['/]|QandeelReplayExport|startReplayVideoExport/u, `${p}: no product surface starts an export (CP2-B; QAN-BL-PRIV-06)`);
+    assert.doesNotMatch(read(p), /replay-export['/]|AndeelReplayExport|startReplayVideoExport/u, `${p}: no product surface starts an export (CP2-B; QAN-BL-PRIV-06)`);
   }
   const starters = shipped.filter((x) => !exportOwn(x) && /startReplayVideoExport\(/u.test(read(x)));
   assert.deepEqual(starters, ['apps/mobile/src/replay-video/video-controller.ts'], 'the ONE product entry that starts an export');
   const entry = read(ENTRY);
-  assert.doesNotMatch(entry, /startReplayVideoExport|loadReplayExportNative|QandeelReplayExport/u, 'the runtime entry starts no export');
+  assert.doesNotMatch(entry, /startReplayVideoExport|loadReplayExportNative|AndeelReplayExport/u, 'the runtime entry starts no export');
   for (const line of entry.split('\n').filter((l) => /replay-export['/]/u.test(l))) assert.match(line, /^import type /u, `${ENTRY}: types only from the export module`);
-  for (const p of shipped.filter(videoOwn)) assert.doesNotMatch(read(p), /QandeelReplayExport|requireOptionalNativeModule/u, `${p}: the native module only through the export module's loader`);
+  for (const p of shipped.filter(videoOwn)) assert.doesNotMatch(read(p), /AndeelReplayExport|requireOptionalNativeModule/u, `${p}: the native module only through the export module's loader`);
   for (const p of shipped.filter(deliveryOwn)) {
     const text = read(p);
-    assert.doesNotMatch(text, /startReplayVideoExport|loadReplayExportNative|QandeelReplayExport/u, `${p}: the delivery code never starts an export`);
+    assert.doesNotMatch(text, /startReplayVideoExport|loadReplayExportNative|AndeelReplayExport/u, `${p}: the delivery code never starts an export`);
     for (const line of text.split('\n').filter((l) => /from '\.\.\/replay-export/u.test(l))) assert.match(line, /^import type /u, `${p}: types only from the export module`);
   }
 });
 
-const EXPORT_MODULE = 'apps/mobile/modules/qandeel-replay-export';
-const EXPORT_KOTLIN = `${EXPORT_MODULE}/android/src/main/java/expo/modules/qandeelreplayexport`;
+const EXPORT_MODULE = 'apps/mobile/modules/andeel-replay-export';
+const EXPORT_KOTLIN = `${EXPORT_MODULE}/android/src/main/java/expo/modules/andeelreplayexport`;
 
 test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server audio\'s own delay, and keeps only a verified file', () => {
   // RE-ANCHORED by CP-β.4 (the PO's authorization, 2026-11-29: the iOS writer behind the same interface; a declared re-anchor): both platforms.
@@ -219,7 +219,7 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(watchRule, /ExportCapability\.mustStop\(thermalStatus\) -> "THERMAL"/u);
   assert.match(watchRule, /expectingFrames && sinceProgressMs >= STALL_MS -> "STALL"/u);
   assert.match(encoder, /Faststart\.apply\(partial, ready\)/u);
-  const module = read(`${EXPORT_KOTLIN}/QandeelReplayExportModule.kt`);
+  const module = read(`${EXPORT_KOTLIN}/AndeelReplayExportModule.kt`);
   assert.match(module, /ctx\.noBackupFilesDir/u, 'app-private and never backed up');
   assert.match(module, /OnCreate \{ try \{ ReplayExportFiles\.sweep\(root\) \}/u, 'a crash leaves nothing: swept at app start');
   assert.match(module, /ReplayExportFiles\.inside\(root, it\)/u, 'it reads nothing outside its own folder');
@@ -252,8 +252,8 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   }
   assert.equal(isNativeImpactPath(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`), true);
   const native = read('.github/workflows/s8b-07-replay-export-native-tests.yml');
-  assert.match(native, /\.\/gradlew :qandeel-replay-export:testDebugUnitTest --no-daemon/u);
-  assert.match(native, /- 'apps\/mobile\/modules\/qandeel-replay-export\/\*\*'/u);
+  assert.match(native, /\.\/gradlew :andeel-replay-export:testDebugUnitTest --no-daemon/u);
+  assert.match(native, /- 'apps\/mobile\/modules\/andeel-replay-export\/\*\*'/u);
 });
 
 test('CP-β.2: the engine yields to Live Voice, the heat and the server\'s re-check, and deletes everything it does not commit', () => {
@@ -393,9 +393,9 @@ test('CP-γ (the PO, 2026-11-29): the parts\' naming imposes no duration limit �
   assert.match(sql, /cardinality\(run_offsets_ms\) >= 1 AND cardinality\(part_ends_ms\) >= 1\n/u);
   assert.doesNotMatch(sql, /cardinality\(part_ends_ms\) (BETWEEN|<|<=)/u, 'the layout caps no count of parts');
   const kotlin = read(`${EXPORT_KOTLIN}/AudioFetch.kt`);
-  const kmodule = read(`${EXPORT_KOTLIN}/QandeelReplayExportModule.kt`);
+  const kmodule = read(`${EXPORT_KOTLIN}/AndeelReplayExportModule.kt`);
   const swiftFetch = read(`${EXPORT_MODULE}/ios/Core/AudioFetch.swift`);
-  const smodule = read(`${EXPORT_MODULE}/ios/Expo/QandeelReplayExportModule.swift`);
+  const smodule = read(`${EXPORT_MODULE}/ios/Expo/AndeelReplayExportModule.swift`);
   assert.match(kotlin, /require\(part >= 0\) \{ "bad audio part" \}\n\s+return "audio-%03d\.m4a"\.format\(part\)/u);
   assert.match(kmodule, /if \(part < 0\) promise\.reject\("ERR_REPLAY_EXPORT_AUDIO", "bad audio part", null\)/u);
   assert.match(swiftFetch, /guard part >= 0 else \{ throw Refusal\.badPart \}\n\s+return String\(format: "audio-%03d\.m4a", part\)/u);
@@ -452,10 +452,10 @@ const EXPORT_SWIFT = `${EXPORT_MODULE}/ios`;
 
 test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface with the same rules; the platform stays behind it', () => {
   const config = JSON.parse(read(`${EXPORT_MODULE}/expo-module.config.json`));
-  assert.deepEqual(config.apple, { modules: ['QandeelReplayExportModule'], podspecPath: ['ios/QandeelReplayExport.podspec'], swiftModuleName: 'QandeelReplayExport' });
-  assert.match(read(`${EXPORT_SWIFT}/QandeelReplayExport.podspec`), /s\.source_files = 'Core\/\*\*\/\*\.swift', 'Expo\/\*\*\/\*\.swift'/u);
+  assert.deepEqual(config.apple, { modules: ['AndeelReplayExportModule'], podspecPath: ['ios/AndeelReplayExport.podspec'], swiftModuleName: 'AndeelReplayExport' });
+  assert.match(read(`${EXPORT_SWIFT}/AndeelReplayExport.podspec`), /s\.source_files = 'Core\/\*\*\/\*\.swift', 'Expo\/\*\*\/\*\.swift'/u);
   // The boundary opens to iOS and nowhere else; the shared engine still has no platform branch (the CP-β.2 pin above).
-  assert.match(read('apps/mobile/src/replay-export/native.ts'), /return Platform\.OS === 'android' \|\| Platform\.OS === 'ios' \? requireOptionalNativeModule<ReplayExportNative>\('QandeelReplayExport'\) : null;/u);
+  assert.match(read('apps/mobile/src/replay-export/native.ts'), /return Platform\.OS === 'android' \|\| Platform\.OS === 'ios' \? requireOptionalNativeModule<ReplayExportNative>\('AndeelReplayExport'\) : null;/u);
   const writer = read(`${EXPORT_SWIFT}/Core/ReplayVideoWriter.swift`);
   // Hardware only: required, then read back; before iOS 17.4 the platform cannot say, so there is none (as Android < API 29).
   assert.match(writer, /guard #available\(iOS 17\.4, macOS 10\.9, \*\) else \{ throw Refused\(reason: "no hardware H\.264 encoder \(software fallback refused\)"\) \}\n\s+spec\[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder as String\] = true/u);
@@ -505,7 +505,7 @@ test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface 
   assert.match(swift('AudioFetch.swift'), /lock\.lock\(\)\n\s+defer \{ lock\.unlock\(\) \}\n\s+guard isCurrent\(\) else \{ throw AudioFetch\.Refusal\.cancelled \}/u, 'a cancelled fetch never places its file');
   assert.match(swift('ReplayExportFiles.swift'), /values\.isExcludedFromBackup = true/u, 'never in a backup');
   // The module: the same functions and event; app-private; swept at start; the heat heard; a discard cancels the fetch first.
-  const module = read(`${EXPORT_SWIFT}/Expo/QandeelReplayExportModule.swift`);
+  const module = read(`${EXPORT_SWIFT}/Expo/AndeelReplayExportModule.swift`);
   for (const fn of ['capability', 'sweep', 'folder', 'thermal', 'begin', 'frameRgba', 'repeat', 'commit', 'discard']) assert.match(module, new RegExp(`Function\\("${fn}"\\)`, 'u'), fn);
   for (const fn of ['fetchAudio', 'ready', 'finish']) assert.match(module, new RegExp(`AsyncFunction\\("${fn}"\\)`, 'u'), fn);
   // RE-ANCHORED by S8B-07 CP2-B (2026-11-30; declared): the delivery's upload progress is the module's second event.
@@ -521,7 +521,7 @@ test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface 
     const code = read(p);
     // RE-ANCHORED by S8B-07 CP2-B (2026-11-30; declared): the Photos add-only save and the share sheet live in the module
     // alone (CP2-B's delivery); a shared folder and the legacy save stay forbidden everywhere.
-    assert.doesNotMatch(code, p.endsWith('/Expo/QandeelReplayExportModule.swift')
+    assert.doesNotMatch(code, p.endsWith('/Expo/AndeelReplayExportModule.swift')
       ? /UIDocumentInteractionController|\.documentDirectory|UISaveVideoAtPathToSavedPhotosAlbum/u
       : /PHPhotoLibrary|UIActivityViewController|UIDocumentInteractionController|\.documentDirectory|UISaveVideoAtPathToSavedPhotosAlbum/u, `${p}: no gallery, shared folder or share outside CP2-B's delivery`);
     assert.doesNotMatch(code, /\bprint\(|NSLog\(|os_log\(|\bLogger\(|debugPrint\(/u, `${p}: nothing is logged`);
@@ -541,6 +541,6 @@ test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface 
     assert.equal(createHash('sha256').update(bytes).digest('hex'), sha, `${name}: the server-format fixture is unchanged`);
   }
   const workflow = read('.github/workflows/s8b-07-replay-export-native-tests.yml');
-  assert.match(workflow, /working-directory: apps\/mobile\/modules\/qandeel-replay-export\/ios\n\s+run: swift test 2>&1/u);
+  assert.match(workflow, /working-directory: apps\/mobile\/modules\/andeel-replay-export\/ios\n\s+run: swift test 2>&1/u);
   assert.match(workflow, /xcodebuild test -scheme "\$scheme" -destination "id=\$\{\{ steps\.sim\.outputs\.udid \}\}"/u);
 });

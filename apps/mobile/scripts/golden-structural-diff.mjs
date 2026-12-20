@@ -84,9 +84,9 @@ for (const d of diffs) {
   const styleLeaf = /\.props\.style(\[\d+\])*(\.\w+)?$/.test(d.path);
   if (id === undefined && sB.position === 'absolute' && sB.width === 1 && sB.top === 22 && sB.bottom === 22
     && /\.props\.pointerEvents$/.test(d.path) && d.a === undefined && d.b === 'none') kind = 'RAIL_LINE';
-  if (id === 'qandeel-cosmos-rail' && ((/\.props\.style\[0\]\.top$/.test(d.path) && d.a === '36%' && d.b === undefined)
+  if (id === 'andeel-cosmos-rail' && ((/\.props\.style\[0\]\.top$/.test(d.path) && d.a === '36%' && d.b === undefined)
     || (/\.props\.style\[1\]\.top$/.test(d.path) && d.a === undefined && typeof d.b === 'number' && d.b > 0))) kind = 'RAIL_TOP';
-  if (id === 'qandeel-cosmos-back') {
+  if (id === 'andeel-cosmos-back') {
     const home = d.hostB.props.accessibilityState?.disabled === true;
     if (home && d.a === undefined && ((/\.props\.pointerEvents$/.test(d.path) && d.b === 'none')
       || (/\.props\.accessibilityElementsHidden$/.test(d.path) && d.b === true)
@@ -96,7 +96,7 @@ for (const d of diffs) {
       || (/\.props\.importantForAccessibility$/.test(d.path) && d.b === 'auto'))) kind = 'BACK_AWAY';
     if (styleLeaf && sameBut('flexShrink', 1)) kind = 'BACK_HOME';
   }
-  if (id === 'qandeel-cosmos-overview' && styleLeaf && sameBut('flexShrink', 0)) kind = 'OVERVIEW';
+  if (id === 'andeel-cosmos-overview' && styleLeaf && sameBut('flexShrink', 0)) kind = 'OVERVIEW';
   if (kind === null) disallowed.push(d);
   else tally[kind] = (tally[kind] ?? 0) + 1;
 }

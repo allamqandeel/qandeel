@@ -5,7 +5,7 @@
  *   GET  /public/field/experiences/:id/discussion[?after=n]          the served version's posts, paged, and whether the
  *                                                                    reader may contribute now
  *   POST /public/field/experiences/:id/discussion                    { commandId, text, replyTo } → a post or a reply
- *   POST /public/field/experiences/:id/discussion/:postId/qandeel    {} → ask again for the one Public QANDEEL response of
+ *   POST /public/field/experiences/:id/discussion/:postId/andeel    {} → ask again for the one Public ANDEEL response of
  *                                                                    the reader's own invoking post
  *
  * A transport and nothing else: no credential of its own, no viewer, author, identity, version, ordinal, instant, recipient
@@ -13,7 +13,7 @@
  */
 import type { PublicAuthoringAnswer, PublicAuthoringApiConfig } from './public-authoring-api';
 
-export type PublicQandeelState = 'NONE' | 'PENDING' | 'UNAVAILABLE' | 'RESPONDED';
+export type PublicAndeelState = 'NONE' | 'PENDING' | 'UNAVAILABLE' | 'RESPONDED';
 export interface PublicDiscussionPost {
   readonly id: string;
   readonly threadRootId: string;
@@ -27,14 +27,14 @@ export interface PublicDiscussionPost {
   readonly text: string;
   readonly postedAt: string;
   readonly own: boolean;
-  /** The ONE Public QANDEEL response this post invoked, if any. QANDEEL is never a human author. */
-  readonly qandeel: { readonly state: 'NONE' | 'PENDING' | 'UNAVAILABLE' } | { readonly state: 'RESPONDED'; readonly text: string; readonly respondedAt: string };
+  /** The ONE Public ANDEEL response this post invoked, if any. ANDEEL is never a human author. */
+  readonly andeel: { readonly state: 'NONE' | 'PENDING' | 'UNAVAILABLE' } | { readonly state: 'RESPONDED'; readonly text: string; readonly respondedAt: string };
 }
 export type PublicDiscussionPage =
   | { readonly kind: 'ABSENT' }
   | { readonly kind: 'SERVED'; readonly canContribute: boolean; readonly posts: ReadonlyArray<PublicDiscussionPost>; readonly nextAfter: number | null };
 export type PublicDiscussionPostOutcome =
-  | { readonly kind: 'COMMITTED'; readonly postId: string; readonly threadRootId: string; readonly qandeel: PublicQandeelState }
+  | { readonly kind: 'COMMITTED'; readonly postId: string; readonly threadRootId: string; readonly andeel: PublicAndeelState }
   | { readonly kind: 'NOT_ENTITLED' }
   | { readonly kind: 'UNAVAILABLE' };
 
@@ -51,14 +51,14 @@ const hasExactly = (value: Record<string, unknown>, keys: readonly string[]): bo
 };
 const NO: { readonly kind: 'NO_ANSWER' } = Object.freeze({ kind: 'NO_ANSWER' as const });
 const yes = <T>(value: T): PublicAuthoringAnswer<T> => ({ kind: 'ANSWER', value });
-const QANDEEL_STATES: readonly string[] = ['NONE', 'PENDING', 'UNAVAILABLE', 'RESPONDED'];
+const ANDEEL_STATES: readonly string[] = ['NONE', 'PENDING', 'UNAVAILABLE', 'RESPONDED'];
 
 /** The server's bounds: at most 100 posts per page; a post holds 1–4000 characters. */
 export const PUBLIC_DISCUSSION_PAGE_MAX = 100;
 export const PUBLIC_DISCUSSION_TEXT_MAX = 4000;
 
-function qandeelOf(value: unknown): PublicDiscussionPost['qandeel'] | null {
-  if (!isRecord(value) || typeof value.state !== 'string' || !QANDEEL_STATES.includes(value.state)) return null;
+function andeelOf(value: unknown): PublicDiscussionPost['andeel'] | null {
+  if (!isRecord(value) || typeof value.state !== 'string' || !ANDEEL_STATES.includes(value.state)) return null;
   if (value.state === 'RESPONDED') {
     return hasExactly(value, ['state', 'text', 'respondedAt']) && typeof value.text === 'string' && isInstant(value.respondedAt)
       ? { state: 'RESPONDED', text: value.text, respondedAt: value.respondedAt } : null;
@@ -67,19 +67,19 @@ function qandeelOf(value: unknown): PublicDiscussionPost['qandeel'] | null {
 }
 
 function postOf(value: unknown): PublicDiscussionPost | null {
-  if (!isRecord(value) || !hasExactly(value, ['id', 'threadRootId', 'replyToPostId', 'ordinal', 'isOp', 'author', 'text', 'postedAt', 'own', 'qandeel'])
+  if (!isRecord(value) || !hasExactly(value, ['id', 'threadRootId', 'replyToPostId', 'ordinal', 'isOp', 'author', 'text', 'postedAt', 'own', 'andeel'])
     || !isUuid(value.id) || !isUuid(value.threadRootId) || (value.replyToPostId !== null && !isUuid(value.replyToPostId))
     || !isOrdinal(value.ordinal) || typeof value.isOp !== 'boolean' || typeof value.text !== 'string'
     || !isInstant(value.postedAt) || typeof value.own !== 'boolean') return null;
   const author = isRecord(value.author) && hasExactly(value.author, ['mode', 'label'])
     && (value.author.mode === 'PSEUDONYM' || value.author.mode === 'REAL_NAME')
     && (value.author.label === null || typeof value.author.label === 'string') ? value.author : null;
-  const qandeel = qandeelOf(value.qandeel);
-  if (author === null || qandeel === null) return null;
+  const andeel = andeelOf(value.andeel);
+  if (author === null || andeel === null) return null;
   return Object.freeze({
     id: value.id, threadRootId: value.threadRootId, replyToPostId: value.replyToPostId as string | null, ordinal: value.ordinal, isOp: value.isOp,
     author: { mode: author.mode as 'PSEUDONYM' | 'REAL_NAME', label: author.label as string | null },
-    text: value.text, postedAt: value.postedAt, own: value.own, qandeel,
+    text: value.text, postedAt: value.postedAt, own: value.own, andeel,
   });
 }
 
@@ -104,15 +104,15 @@ export class PublicDiscussionApiClient {
     if (answer.kind !== 'OK' || !isRecord(answer.body)) return NO;
     const b = answer.body;
     if ((b.outcome === 'NOT_ENTITLED' || b.outcome === 'UNAVAILABLE') && hasExactly(b, ['outcome'])) return yes({ kind: b.outcome });
-    if (b.outcome !== 'COMMITTED' || !hasExactly(b, ['outcome', 'postId', 'threadRootId', 'qandeel']) || !isUuid(b.postId)
-      || !isUuid(b.threadRootId) || typeof b.qandeel !== 'string' || !QANDEEL_STATES.includes(b.qandeel)) return NO;
-    return yes({ kind: 'COMMITTED', postId: b.postId, threadRootId: b.threadRootId, qandeel: b.qandeel as PublicQandeelState });
+    if (b.outcome !== 'COMMITTED' || !hasExactly(b, ['outcome', 'postId', 'threadRootId', 'andeel']) || !isUuid(b.postId)
+      || !isUuid(b.threadRootId) || typeof b.andeel !== 'string' || !ANDEEL_STATES.includes(b.andeel)) return NO;
+    return yes({ kind: 'COMMITTED', postId: b.postId, threadRootId: b.threadRootId, andeel: b.andeel as PublicAndeelState });
   }
 
-  async retryQandeel(experienceId: string, postId: string): Promise<PublicAuthoringAnswer<PublicQandeelState>> {
-    const answer = await this.exchange('POST', `/public/field/experiences/${encodeURIComponent(experienceId)}/discussion/${encodeURIComponent(postId)}/qandeel`, {});
-    if (answer.kind !== 'OK' || !isRecord(answer.body) || !hasExactly(answer.body, ['qandeel'])) return NO;
-    const state = answer.body.qandeel;
+  async retryAndeel(experienceId: string, postId: string): Promise<PublicAuthoringAnswer<PublicAndeelState>> {
+    const answer = await this.exchange('POST', `/public/field/experiences/${encodeURIComponent(experienceId)}/discussion/${encodeURIComponent(postId)}/andeel`, {});
+    if (answer.kind !== 'OK' || !isRecord(answer.body) || !hasExactly(answer.body, ['andeel'])) return NO;
+    const state = answer.body.andeel;
     return state === 'RESPONDED' || state === 'PENDING' || state === 'UNAVAILABLE' ? yes(state) : NO;
   }
 

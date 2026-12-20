@@ -3,7 +3,7 @@
 // Connected Worlds is an ADDITIVE domain beside the frozen Personal runtime,
 // not a generalization of it. Nothing here references `conversation_sessions`,
 // the Personal `ConversationService`, the Personal `CanonicalStore`, or
-// `@qandeel/runtime`. MY_WORLD is named so that the taxonomy is complete; its
+// `@andeel/runtime`. MY_WORLD is named so that the taxonomy is complete; its
 // observable Personal semantics are owned elsewhere and are not restated here.
 //
 // This file is closed vocabulary only: literal unions, readonly contracts and

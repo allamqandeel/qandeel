@@ -37,7 +37,7 @@ export function FormerSharedMaterialRow({ language, palette, onOpen, rowRef }: {
   readonly rowRef?: (node: View | null) => void;
 }) {
   const copy = sharedLifecycleCopy(language);
-  return <ActionRow label={copy.formerRow} notice={null} busy={false} language={language} palette={palette} onPress={onOpen} rowRef={rowRef} testID="qandeel-former-shared-material-row" />;
+  return <ActionRow label={copy.formerRow} notice={null} busy={false} language={language} palette={palette} onPress={onOpen} rowRef={rowRef} testID="andeel-former-shared-material-row" />;
 }
 
 export function FormerSharedMaterialPage({ controller, language, palette }: {
@@ -60,7 +60,7 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
   }, [said]);
 
   return (
-    <View testID="qandeel-former-shared-material" style={{ paddingBottom: 16 }}>
+    <View testID="andeel-former-shared-material" style={{ paddingBottom: 16 }}>
       <Text accessibilityRole="header" accessibilityLanguage={language}
         style={{ ...typeStyle('statement'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 12, writingDirection: writing }}>
         {copy.formerRow}
@@ -68,11 +68,11 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
       <Text style={{ ...typeStyle('supporting'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, writingDirection: writing }}>
         {copy.formerExplain}
       </Text>
-      <View testID="qandeel-former-shared-material-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+      <View testID="andeel-former-shared-material-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
         {said === null ? null : <Text style={{ ...typeStyle('supporting'), color: calm ? palette.secondary : palette.error, paddingTop: 10, writingDirection: writing }}>{said}</Text>}
       </View>
       {state.requests.length > 0 ? (
-        <View testID="qandeel-former-shared-requests" style={{ paddingTop: 12 }}>
+        <View testID="andeel-former-shared-requests" style={{ paddingTop: 12 }}>
           <Text accessibilityRole="header" accessibilityLanguage={language}
             style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, paddingBottom: 6, writingDirection: writing }}>
             {copy.shareRequestsHeading}
@@ -80,7 +80,7 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
           {state.requests.map((request) => {
             const busy = state.approving === request.packageId;
             return (
-              <View key={request.packageId} testID="qandeel-former-shared-request" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 6, opacity: busy ? BUSY_OPACITY : 1 }}>
+              <View key={request.packageId} testID="andeel-former-shared-request" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 8, rowGap: 6, opacity: busy ? BUSY_OPACITY : 1 }}>
                 <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.formerShareRequest}</Text>
                 {request.items.map((item) => (
                   <Text key={item.materialId} style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{item.text}</Text>
@@ -89,7 +89,7 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
                   <Text style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{copy.approvedWaiting}</Text>
                 ) : (
                   <Control palette={palette} language={language} accessibilityLabel={copy.approve} accessibilityState={{ busy, disabled: state.approving !== null }}
-                    onPress={() => void controller.approveRequest(request.packageId)} testID="qandeel-former-shared-request-approve"
+                    onPress={() => void controller.approveRequest(request.packageId)} testID="andeel-former-shared-request-approve"
                     style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: palette.field }}>
                     <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.approve}</Text>
                   </Control>
@@ -101,7 +101,7 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
       ) : null}
       {state.status === 'LOADING' ? <View accessibilityState={{ busy: true }} style={{ padding: ROW_START }} /> : null}
       {state.status === 'READY' && state.materials.length === 0 ? (
-        <Text testID="qandeel-former-shared-material-empty" style={{ ...typeStyle('body'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
+        <Text testID="andeel-former-shared-material-empty" style={{ ...typeStyle('body'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
           {copy.formerEmpty}
         </Text>
       ) : null}
@@ -109,7 +109,7 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
         const busy = state.deleting === material.materialId;
         const day = formatDay(material.establishedAt, language);
         return (
-          <View key={material.materialId} testID="qandeel-former-shared-material-item" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 6, opacity: busy ? BUSY_OPACITY : 1 }}>
+          <View key={material.materialId} testID="andeel-former-shared-material-item" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 6, opacity: busy ? BUSY_OPACITY : 1 }}>
             <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{day}</Text>
             <View accessible accessibilityLabel={`${day}: ${material.text}`} accessibilityLanguage={language}
               style={{ backgroundColor: palette.utterance, paddingTop: 10, paddingBottom: 11, paddingHorizontal: 16, borderRadius: 18, alignSelf: 'flex-start', maxWidth: '100%' }}>
@@ -118,23 +118,23 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
               ))}
             </View>
             {confirming === material.materialId ? (
-              <View testID="qandeel-former-shared-material-confirm" style={{ rowGap: 8 }}>
+              <View testID="andeel-former-shared-material-confirm" style={{ rowGap: 8 }}>
                 <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.deleteExplanation}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
                   <Control palette={palette} language={language} accessibilityLabel={copy.cancel} accessibilityState={{ disabled: busy }} onPress={() => { if (!busy) setConfirming(null); }}
-                    testID="qandeel-former-shared-material-keep" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
+                    testID="andeel-former-shared-material-keep" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                     <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.cancel}</Text>
                   </Control>
                   <Control palette={palette} language={language} accessibilityLabel={copy.deleteConfirm} accessibilityState={{ busy, disabled: busy }}
                     onPress={() => { if (!busy) void controller.deleteMaterial(material.materialId).then(() => setConfirming(null)); }}
-                    testID="qandeel-former-shared-material-delete-action" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: palette.field }}>
+                    testID="andeel-former-shared-material-delete-action" style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: palette.field }}>
                     <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.deleteConfirm}</Text>
                   </Control>
                 </View>
               </View>
             ) : (
               <Control palette={palette} language={language} accessibilityLabel={`${copy.delete}, ${day}`} onPress={() => setConfirming(material.materialId)}
-                testID="qandeel-former-shared-material-delete" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
+                testID="andeel-former-shared-material-delete" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
                 <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.delete}</Text>
               </Control>
             )}
@@ -143,7 +143,7 @@ export function FormerSharedMaterialPage({ controller, language, palette }: {
       })}
       {state.hasOlder ? (
         <Control palette={palette} language={language} accessibilityLabel={copy.olderMessages} accessibilityState={{ busy: state.loadingOlder, disabled: state.loadingOlder }}
-          onPress={() => controller.loadOlder()} testID="qandeel-former-shared-material-older"
+          onPress={() => controller.loadOlder()} testID="andeel-former-shared-material-older"
           style={{ alignSelf: 'center', minHeight: MIN_TARGET, paddingHorizontal: 12, marginTop: 12, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.olderMessages}</Text>
         </Control>

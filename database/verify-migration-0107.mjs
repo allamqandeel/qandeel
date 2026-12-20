@@ -170,7 +170,7 @@ async function verifyCatalog() {
         WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped`, [table])) {
       assert.doesNotMatch(attname,
         /(delivered|downloaded|sent_at|recipient|endpoint|recalled|destroyed|remote_file|external_copy|codec|bitrate|cdn|bucket|object_key|watermark|storage|url|uri|path|transcript|audio|body|content|payload|provenance|staleness|digest)/u,
-        `E07 ${table} may not carry ${attname}: QANDEEL performs no delivery and guarantees no recall`);
+        `E07 ${table} may not carry ${attname}: ANDEEL performs no delivery and guarantees no recall`);
       assert.ok(!['json', 'jsonb', 'bytea'].includes(typname),
         `E07 ${attname} may not be an untyped payload column`);
     }

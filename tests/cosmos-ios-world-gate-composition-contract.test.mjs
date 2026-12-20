@@ -53,8 +53,8 @@ export function violations({ workflow, gate, analyse, swift }) {
   if (init === null) out.push('the gate has a non-gating stage initialization (initstage)');
   else {
     if (/\bresult\b/u.test(init)) out.push('the initialization writes no results.tsv row');
-    if (!/qandeel-personal-peek/u.test(init) || !/backOn/u.test(init) || !/qandeel-cosmos-rail/u.test(init)) out.push('the initialization verifies the preconditions: no PEEK, home, rail');
-    if (!/cosmos-detail-sheet-handle/u.test(init) || !/qandeel-cosmos-back/u.test(init)) out.push('the initialization restores the state (PEEK closed, camera home)');
+    if (!/andeel-personal-peek/u.test(init) || !/backOn/u.test(init) || !/andeel-cosmos-rail/u.test(init)) out.push('the initialization verifies the preconditions: no PEEK, home, rail');
+    if (!/cosmos-detail-sheet-handle/u.test(init) || !/andeel-cosmos-back/u.test(init)) out.push('the initialization restores the state (PEEK closed, camera home)');
     if (!/return 1/u.test(init)) out.push('a failed restoration is reported to the caller');
   }
   const at = (re) => { const m = re.exec(code); return m ? m.index : -1; };
@@ -65,7 +65,7 @@ export function violations({ workflow, gate, analyse, swift }) {
   if (initPl < 0 || plTap < 0 || initPl > plTap) out.push('P-LAND\'s tap comes after the stage initialization');
   if (!/! initstage pl; then result P-LAND 'NOT TESTED'/u.test(code)) out.push('a failed initialization makes P-LAND NOT TESTED');
   // A tap the stage does not take still fails P-TAP-RAIL.
-  if (!/result "\$1" FAIL "tap at \$3: no qandeel-personal-peek within 6 s"/u.test(code)) out.push('a P-TAP-RAIL / P-TAP tap that opens no PEEK still FAILs');
+  if (!/result "\$1" FAIL "tap at \$3: no andeel-personal-peek within 6 s"/u.test(code)) out.push('a P-TAP-RAIL / P-TAP tap that opens no PEEK still FAILs');
   if (!/! grep -qv -e \$'\\tPASS\\t' -e '\^case' "\$RES"/u.test(code)) out.push('the gate exits non-zero unless every case passed');
   // ── the expected mandatory rows ──
   const cases = [...new Set([...code.matchAll(/result "?([A-Z][A-Z0-9-]+)"? (?:PASS|FAIL|'NOT TESTED')/gu)].map((m) => m[1]))];
@@ -94,15 +94,15 @@ test('each detector catches a planted defect', () => {
     return { ...base, [key]: base[key].replace(from, to) };
   };
   const cases = [
-    ['a fresh-install step re-added', plant('workflow', '      - name: Classify the native runs', `      - name: SE-FU-1 fresh install\n        run: |\n          xcrun simctl uninstall "$IOS_SIM_UDID" com.qandeel.mobile\n          xcodebuild test-without-building -only-testing QandeelWorldUITests/CosmosWorldGestureUITests/${DEFERRED} > "$X/fresh.log"\n      - name: Classify the native runs`)],
-    ['the skip removed from the native run', plant('workflow', `-skip-testing QandeelWorldUITests/CosmosWorldGestureUITests/${DEFERRED} `, '')],
+    ['a fresh-install step re-added', plant('workflow', '      - name: Classify the native runs', `      - name: SE-FU-1 fresh install\n        run: |\n          xcrun simctl uninstall "$IOS_SIM_UDID" com.andeel.mobile\n          xcodebuild test-without-building -only-testing AndeelWorldUITests/CosmosWorldGestureUITests/${DEFERRED} > "$X/fresh.log"\n      - name: Classify the native runs`)],
+    ['the skip removed from the native run', plant('workflow', `-skip-testing AndeelWorldUITests/CosmosWorldGestureUITests/${DEFERRED} `, '')],
     ['the composition check removed', plant('workflow', 'run: npm run test:cosmos-ios-world-gate-composition-contract', 'run: true')],
     ['the classifier row restored', plant('analyse', '.filter((t) => !NOT_IN_GATE.has(t));', ';')],
     ['P-TAP-RAIL the first touch again', plant('gate', 'elif sleep 5; ! initstage p; then', 'elif false; then')],
     ['P-LAND the first touch again', plant('gate', 'if ! initstage pl; then result P-LAND', 'if false; then result P-LAND')],
     ['the initialization gating', plant('gate', '  printf \'%s\\tpreconditions restored', '  result INIT PASS ok\n  printf \'%s\\tpreconditions restored')],
-    ['no precondition check', plant('gate', '[ "$(q "$n-init-2" id qandeel-cosmos-rail)" != none ]', 'true')],
-    ['a lost P-TAP-RAIL tap passed', plant('gate', 'else result "$1" FAIL "tap at $3: no qandeel-personal-peek within 6 s"', 'else result "$1" PASS "tap at $3: no qandeel-personal-peek within 6 s"')],
+    ['no precondition check', plant('gate', '[ "$(q "$n-init-2" id andeel-cosmos-rail)" != none ]', 'true')],
+    ['a lost P-TAP-RAIL tap passed', plant('gate', 'else result "$1" FAIL "tap at $3: no andeel-personal-peek within 6 s"', 'else result "$1" PASS "tap at $3: no andeel-personal-peek within 6 s"')],
     ['a case dropped', { ...base, gate: base.gate.replaceAll('S-EMPTY', 'S-NONE') }],
     ['the deferred test deleted from the suite', plant('swift', `func ${DEFERRED}()`, 'func removedForever()')],
   ];

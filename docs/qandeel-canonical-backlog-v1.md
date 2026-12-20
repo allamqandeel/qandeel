@@ -1,4 +1,8 @@
-# QANDEEL — Canonical Backlog v1
+# ANDEEL — Canonical Backlog v1
+
+> **Identity (the Product Owner, 2026-12-19):** the product is **ANDEEL — أنديل** (formerly QANDEEL — قنديل). In this
+> backlog, «قنديل» / QANDEEL / Qandeel written before that date means ANDEEL. Item IDs (`QAN-BL-*`) and file names are
+> stable identifiers and keep their spelling (BG-04). [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md).
 
 **Status:** ACTIVE — governance authority
 **Established by:** QAN-GOV-01 (documentation-only normalization)
@@ -193,6 +197,40 @@ proportional to the change's impact:
 This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSMOS-INT-01 contract
 §21.2 / §29.7, a closed record kept as written). It relaxes nothing else in BG-10.
 
+**BG-11 — Validation economy and evidence reuse (PO directive, 2026-12-19; permanent; binding on every
+ANDEEL task).** The objective is the maximum sufficient confidence for the minimum necessary verification
+time, compute and cost.
+
+Every task proposal and execution plan states, **before execution**:
+1. the change-impact analysis;
+2. the minimum sufficient validation plan;
+3. the existing evidence that remains valid and is reused (its inputs and dependencies unchanged);
+4. the targeted local tests;
+5. the CI jobs required, each with its justification;
+6. the estimated verification duration and cost;
+7. the explicit conditions that would justify broader testing.
+
+Mandatory principles:
+- **Scope:**
+  - A code change is not a full product requalification.
+  - An unaffected successful check is not rerun without a written justification.
+  - Deterministic, targeted local verification comes first.
+  - Valid historical evidence is reused when its relevant inputs are unchanged.
+  - Device, locale and simulator matrices run only where the change can affect them.
+- **CI discipline:**
+  - Corrections are consolidated before a push.
+  - A failed check is investigated and compared with the established baseline **before** any rerun.
+    Selective job reruns are preferred where they are technically supported.
+  - A running CI job is never cancelled to save time (its evidence is kept).
+  - No comprehensive CI cycle runs without PO authorisation.
+- **What never changes:** assertions are never weakened, a regression is never concealed, and no genuine safety
+  or correctness requirement is bypassed. BG-10's iOS obligation and the broader release-validation obligations
+  stay. BG-11 governs their *scope* (as BG-10's clarification of 2026-11-25 already does for iOS), never their
+  existence.
+
+CI-optimisation work (for example changes to VAL-01's selection) is proposed for PO authorisation, never started
+as a side effect of another task.
+
 ---
 
 ## 4. Index
@@ -380,7 +418,11 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-31` | ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
+| `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-BRAND-04` | ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel` (the Database Rule of `0147`); No `@andeel` | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -1322,8 +1364,8 @@ only in a task record. Neither authorizes implementation (BG-07).
 ### `QAN-BL-LAUNCH-03` — Shared ID Sealing Key: Production Custody, Provisioning and Rotation
 
 - **Title / Finding:** S4-01 (migration `0138`) keeps each owner's CURRENT Shared ID only as an AES-256-GCM ciphertext
-  the database cannot open, sealed and opened by the API under `QANDEEL_SHARED_ID_SEALING_KEYS` /
-  `QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION`. The key must live outside the repository, the database and its backups.
+  the database cannot open, sealed and opened by the API under `ANDEEL_SHARED_ID_SEALING_KEYS` /
+  `ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION` (formerly `QANDEEL_…`, still read through the D-6 fallback until commercial release). The key must live outside the repository, the database and its backups.
   The repository holds the mechanism, the fail-closed behaviour and the versioned dual-read (older versions keep opening
   stored values); it cannot hold the production secret, its custody, its provisioning or a rotation runbook.
 - **Source:** the [S4-01 implementation record](e2e/QANDEEL_S4_01_SHARED_WORLD_REACHABILITY_INVITATION_BIRTH_IMPLEMENTATION_RECORD_v1.md)
@@ -6467,7 +6509,7 @@ credential security through `QAN-BL-SEC-01`, which T-14 left untouched.
   - Different people who share a Name get the collision-only labels " (1)", " (2)".
   - No identifier reaches the model: only request-local tokens leave the composition.
   - The frozen-RPC change the item anticipated was not needed, and no migration was added.
-  - **Proof (zero calls):** `apps/api/src/connected-worlds/material-commit/shared-qandeel-reply.speaker-provenance.spec.ts`,
+  - **Proof (zero calls):** `apps/api/src/connected-worlds/material-commit/shared-andeel-reply.speaker-provenance.spec.ts`,
     at the Model Router boundary and in the DeepSeek request body.
 
   **Not covered:** how a model reads attribution (`QAN-BL-AI-09`, below), and the person an earlier QANDEEL reply
@@ -8593,11 +8635,22 @@ request). Nothing here authorizes implementation (BG-07).
 - **Diagnosis.** Not established; no production defect has been demonstrated. Stage 2 changes no Introduction, media,
   storage or erasure-worker file (`git diff origin/main...def46fec`; `0276` names no Introduction media). No rerun was
   made, by the Product Owner's direction.
+- **Re-observed on PR #437 (2026-12-20).** API CI run 50545154943 on the combined identity + Intelligence head
+  `7e399c96`, step 393, v12.2.9: the identical failure (`P04 intro-media/2299a34b-… is gone from the data directory`,
+  `true !== false`); rclone's DEBUG log shows the reconciliation LIST but no DELETE OBJECT, so the worker erased nothing
+  in that cycle. It is not caused by the identity migration: the same failure occurred at `def46fec` before it. Two free
+  local probes on a scratch clone of main + `0279` + `0280` excluded two hypotheses only: the claim RPC
+  `server_claim_introduction_media_erasures_v1` claims a due key as `service_role`, and the Intelligence verifiers that
+  touch the queue (`0246`, `0248`, `0254`, `0256`) leave no queue row. The cause stays undiagnosed and is **not**
+  classified as environmental. By the Product Owner's final bounded corrective closure of #437 the erasure engine was
+  neither investigated further nor changed.
 - **Why deferred.** The Product Owner accepted Stage 2 integration conditionally and directed no further CI cycle; the
-  requirement is not waived.
+  requirement is not waived. On 2026-12-20 the Product Owner accepted a conditional engineering exception for the
+  integration of PR #437 and continued development only; it does not waive this item or weaken any deletion guarantee.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
-- **Due point.** Before any production release, and before PR #436 is merged unless the Product Owner decides otherwise.
+- **Due point.** Before any production release (a release blocker). Integration of #436 / #437 proceeds under the
+  Product Owner's conditional engineering exception of 2026-12-20.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** P04 (physical absence from storage, HEAD 404, no key, handle or media reference left) passes on
   all four PostgREST versions on the head to be released, or a diagnosed cause is corrected and so proven.
@@ -8610,6 +8663,14 @@ request). Nothing here authorizes implementation (BG-07).
   and reactivation proof, S6-07 CP1 / CP2 / CP4, S8B-02 CP2, S8B-03 CP1, S8B-04 CP1, S8B-05 CP1 / CP2 and CALL-ATTR-01
   T-2; and every proof on v13.0.8, v14.18 and v16.4. CALL-ATTR-01 as re-anchored to DEC-18 has passed only through the
   local pg shim (27 / 27), never at real PostgREST.
+- **Re-observed on PR #437 (2026-12-20), API CI run 50545154943 at `7e399c96`, step 393.** Reached and passed on
+  v12.2.9: `prove-0196` media worker, media service and first-audio isolation (6 + 15 + 23 scenarios), PROD-SEC-02,
+  PROD-OPS-01, SEC-MATCH-00, PROD-RETRY-01, S6-02, S6-04, S6-05, S6-05 CP3, S6-05 CP4, and S6-06 CP1 P01–P03. Failed:
+  S6-06 CP1 P04 (`QAN-BL-MATCH-07`). **Not reached, and not passed:** the same list as at `def46fec` (S6-06 CP1 P05
+  onward and its SUCCESS / reactivation proof, S6-07 CP1 / CP2 / CP4, S8B-02 CP2, S8B-03 CP1, S8B-04 CP1, S8B-05 CP1 /
+  CP2, CALL-ATTR-01 T-2) and every proof on v13.0.8, v14.18 and v16.4; the step after it, "API contracts that read
+  the changed paths (VAL-01)", was skipped and "Validation evidence (VAL-01)" failed as a consequence. Every `verify-api`
+  step before 393 passed at this head.
 - **Why deferred.** As for `QAN-BL-MATCH-07`.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
@@ -8620,25 +8681,109 @@ request). Nothing here authorizes implementation (BG-07).
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
-### `QAN-BL-INTEL-31` — ISR-01 Long Single Conversation: Every Turn After the Twentieth Fails Before the Reply Request (LEGACY and Stage 2 Alike); C-20 Long Calls Not Measured
+### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
 - **Origin.** The E1 evaluation (2026-12-19): the free preflight of the two C-20 long calls (`ad-013`, 59 turns) failed;
   admitted under BG-06 after the identifier was checked free.
-- **Finding.** In the replay, from the 21st turn of one conversation every turn ends `Conversation generation failed`
-  before any reply request (20 reply requests for 20 completed turns; 39 of 59 turns failed). The baseline B-0 run of
-  `ad-065` (LEGACY, 2026-12-14) failed the same way from its 20th turn (49 of 68). The orchestrator's catch-all hides the
-  cause; it is not diagnosed. The replay delivers call turns as voice messages, so it is not known whether the live call
-  path, or a long written conversation, is affected.
+- **Finding** (diagnosed 2026-12-19, free: a 22-turn simulated reproduction, the swallowed error printed once by a
+  temporary line, reverted). The reply fails with `HYPOTHESIS_REASONING_CONTEXT_INVARIANT`: the reply-context reader
+  (`hypothesis-reasoning-context.service.ts`, `validText`) requires a Reading's statement to equal its trimmed form and
+  refuses the whole read, so every later reply of that person fails until the Reading changes. The generator
+  (`brain-hypothesis-candidate.generator.ts`, `validText`) and the table check (`btrim` length) accept edge whitespace.
+  Here the simulated stand-in cut the person's words at 140 characters and left a trailing space; the twentieth turn is
+  only when the first Reading formed. Not a harness limit, an episode lifecycle or an admission limit: a latent product
+  defect present since 2026-08 (`a8cb40b2`), not Stage 2. Real providers stored 22 Readings in ISR-01 runs, none with
+  edge whitespace. The B-0 long calls stopped at their USD 1.20 case ceiling, a different cause (corrected here).
 - **Consequence.** Under the preflight rule the paid long-call runs could not be made: A1-K2 (C-20) is NOT MEASURED.
 - **Why deferred.** The E1 authorization excluded corrective work.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before G3 judges calls, and before any person is switched to `ACTIVE`.
 - **Status.** `DEFERRED — OWNED`.
-- **Exit criterion.** The cause diagnosed; corrected or bounded on the live path; both C-20 cases run.
+- **Exit criterion.** Writer and reader agree (the reviewed correction), the stand-in emits trimmed text, and both C-20
+  cases run.
+- **Correction (local, 2026-12-19, the Product Owner's G3 corrective preparation).** `59424b03`: the generator stores
+  trimmed Reading text; the reply-context reader and the evidence-association authority read a stored row through the same
+  rule (`reading-text.ts`; the row is unchanged); empty, over-long, duplicated or non-text values are still refused; the
+  stand-in emits trimmed text. Regression: unit tests for new and previously stored Readings (failing without the fix),
+  the 22-turn reproduction 22 / 22. Both C-20 cases then ran (59 / 59 and 68 / 68 turns). The exit criterion is met
+  locally; this item is tombstoned when the correction is integrated.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the E1 evaluation (2026-12-19; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-BRAND-01` — ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL
+
+- **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` (the Product Owner's decision of 2026-12-19), [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §7.
+  Admitted under BG-06, after the identifier family `QAN-BL-BRAND-*` was checked free.
+- **Finding.** The texts a person agrees to are versioned by the database and recorded with every grant: the voice
+  recording consent (`VOICE_RECORDING_V1` … `V5`, current `V5`, `0261`), the AI-01 provider disclosures (`0269`,
+  installed, enforcement off) and the Introductions preparation consent `MATCHING_ONBOARDING_ASSISTANCE_V1` (`0154`). They
+  still say «قنديل» / QANDEEL / Qandeel. One changed character is a new version, and a new version asks every person again.
+- **Why not current work.** The brand migration may not change a consent semantic or re-ask anyone; whether a brand-only
+  re-version is worth asking every person again (or should ride on the next substantive version) is a Product decision.
+- **Product decision (2026-12-19).** The Product Owner's D-1: a brand-only version re-asks
+  ([plan](brand/ANDEEL_FULL_IDENTITY_MIGRATION_PLAN_v1.md) §7), and the resumption authorization of 2026-12-19 authorizes
+  completing it "without expanding consent scope or changing provider permissions".
+- **Disposition (BG-08, re-owned).** Implemented on PR #437 (local, not pushed) by migration `0280`: `VOICE_RECORDING_V6`,
+  `PROVIDER_DISCLOSURE_{REPLY,SHARED_WORLD,PUBLIC_WORLD}_V2` and `MATCHING_ONBOARDING_ASSISTANCE_V2`, each its
+  predecessor under the brand rule alone (record §4), the predecessor kept as history; disclosure enforcement stays off,
+  providers unchanged; `database/verify-migration-0280.mjs` proves the words, the digests and each catalogue's re-ask.
+  Tombstoned by the change that merges #437 together with the Product Owner's hosted cut-over of `0279` / `0280`.
+- **External configuration (2026-12-20).** The Product Owner has configured the Supabase redirect URL `andeel://**`.
+  Apple Developer (App ID / bundle, APNs, VoIP) and Firebase (`com.andeel.mobile` Android app, FCM) remain deferred.
+  The existing QANDEEL external configurations stay in place until their ANDEEL replacements are verified. This item
+  stays open until the complete authorized cut-over (hosted `0279` / `0280` and the external configuration) is
+  verified.
+- **Owner.** `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` (BG-02; was `UNASSIGNED`).
+- **Severity.** `MEDIUM`.
+- **Status.** `DEFERRED — OWNED` (was `OPEN — UNASSIGNED`).
+- **Exit criterion.** The Product Owner's recorded decision; if re-versioned, each new text approved through the Product
+  Copy Gate, installed by its own migration with its SHA-256, and served and shown byte for byte.
+
+### `QAN-BL-BRAND-02` — ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically
+
+- **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §5 and §9. Admitted under BG-06.
+- **Finding.** The identity lines are built from one canonical source and proven by deterministic tests; no paid model
+  call checked that the assistant actually introduces itself as ANDEEL / أنديل in text, voice messages, calls, Shared and
+  Public World, nor how the TTS voice pronounces «أنديل». Nothing is known to be wrong.
+- **Why not current work.** The Product Owner's decision forbids unnecessary paid calls; any paid check is justified and
+  authorized separately.
+- **Owner.** `UNASSIGNED` (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `VALIDATION — OPEN`.
+- **Exit criterion.** A small authorized check (or the Product Owner's waiver): asked "who are you" / «انت مين؟» on each
+  surface, the reply names ANDEEL / أنديل and never introduces the former name; a listening check of the spoken «أنديل».
+
+### `QAN-BL-BRAND-03` — ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity
+
+- **Origin.** The Product Owner's decision of 2026-12-19, §8 (visual identity explicitly out of scope), [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §1.
+- **Finding.** `apps/mobile/assets/brand/**` (app icon, launch art) and the design-system brand assets are unchanged.
+- **Why not current work.** The new logo and visual identity are designed and approved by the Product Owner directly, in
+  a separate task.
+- **Owner.** `ANDEEL — VISUAL BRAND IDENTITY-01`.
+- **Severity.** `MEDIUM`.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The Product Owner's approved visual identity implemented in the app's icon and launch identity,
+  with its own verification.
+
+### `QAN-BL-BRAND-04` — ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel`
+
+- **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §8, [register](brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md) T-14. Admitted under BG-06.
+- **Finding.** A Public post asks for ANDEEL's public reply only when it holds the standalone token `@qandeel`, detected by
+  the database (`0147`). A person must type the former name to invoke ANDEEL in public; the hint says so accurately.
+- **Why not current work.** Accepting `@andeel` beside `@qandeel` is a database migration, which must be numbered and
+  integrated with the Intelligence workstream's open migrations (`INTEL-SEMANTIC-REVIEW-01`, pull request #436).
+- **Owner.** `UNASSIGNED` (BG-02).
+- **Severity.** `MEDIUM`.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** `@andeel` invokes exactly as `@qandeel` does (one response per post, same lease and accounting),
+  `@qandeel` still works, the hint names `@andeel`, and the migration's verifier proves both.
+
+Admitted by `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` (2026-12-19; effective from the merge of its pull request).
+Nothing here authorizes implementation (BG-07).
 
 ---
 
@@ -8646,20 +8791,27 @@ request). Nothing here authorizes implementation (BG-07).
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 78 |
-| `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 35 |
+| `DEFERRED — OWNED` | 79 |
+| `VALIDATION — OPEN` | 11 |
+| `OPEN — UNASSIGNED` | 37 |
 | `CLOSED — TOMBSTONE` | 59 |
-| **Total** | **182** |
+| **Total** | **186** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 86 |
-| `MEDIUM` | 79 |
+| `MEDIUM` | 83 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01`, 2026-12-19; effective from the merge of its pull request):*
+186 items (182 before). Admitted under BG-06 (4): `QAN-BL-BRAND-01` (`MEDIUM`, `OPEN — UNASSIGNED`, database-versioned
+consent texts), `QAN-BL-BRAND-02` (`MEDIUM`, `VALIDATION — OPEN`, the paid identity check), `QAN-BL-BRAND-03` (`MEDIUM`,
+`DEFERRED — OWNED` by `ANDEEL — VISUAL BRAND IDENTITY-01`) and `QAN-BL-BRAND-04` (`MEDIUM`, `OPEN — UNASSIGNED`, the
+`@andeel` handle). None tombstoned or re-owned; no severity changed. Counted mechanically from the §4 index, one row per
+ID: 79 / 11 / 37 / 59 by status, 2 / 86 / 83 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 2 E1 evaluation, 2026-12-19; local, effective from the merge of its pull
 request):* 182 items (181 before). Admitted under BG-06 (1): `QAN-BL-INTEL-31` (`HIGH`, `DEFERRED — OWNED`, the long

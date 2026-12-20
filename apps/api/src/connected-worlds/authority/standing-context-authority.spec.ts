@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HumanPrincipal } from '../kernel/principal.types';
-import { QANDEEL_SYSTEM_ACTOR } from '../kernel/principal.types';
+import { ANDEEL_SYSTEM_ACTOR } from '../kernel/principal.types';
 import type { SharedWorldId } from '../kernel/world.types';
 import type { SharedWorldBirthRequest } from '../kernel/shared-world.types';
 import { attemptSharedWorldBirth, contextAdmissionAuthorizes, validateContextAdmission } from '../kernel/world-invariants';
@@ -287,14 +287,14 @@ describe('Standing Context authority - UNKNOWN law (task §11.1-§11.2, §11.6, 
   });
 
   it('refuses QANDEEL or a malformed principal as grantor or audience member', () => {
-    expect(evaluate(request({ grantor: QANDEEL_SYSTEM_ACTOR as never }), found())).toEqual(unknown('MALFORMED_REQUEST'));
+    expect(evaluate(request({ grantor: ANDEEL_SYSTEM_ACTOR as never }), found())).toEqual(unknown('MALFORMED_REQUEST'));
     expect(evaluate(request({ grantor: { kind: 'HUMAN', humanId: '  ' } }), found())).toEqual(unknown('MALFORMED_REQUEST'));
-    expect(evaluate(request({ audienceSnapshot: audience([MOHAMED, QANDEEL_SYSTEM_ACTOR as never]) }), found())).toEqual(unknown('MALFORMED_AUDIENCE_SNAPSHOT'));
+    expect(evaluate(request({ audienceSnapshot: audience([MOHAMED, ANDEEL_SYSTEM_ACTOR as never]) }), found())).toEqual(unknown('MALFORMED_AUDIENCE_SNAPSHOT'));
     expect(evaluate(request({ audienceSnapshot: audience([{ kind: 'SYSTEM', humanId: 'human-hadir' } as never]) }), found())).toEqual(unknown('MALFORMED_AUDIENCE_SNAPSHOT'));
     expect(evaluate(request({ audienceSnapshot: audience(['human-hadir' as never]) }), found())).toEqual(unknown('MALFORMED_AUDIENCE_SNAPSHOT'));
     // The same holds for the grant side: a QANDEEL grantor or ceiling member is malformed state, never a match.
-    expect(evaluate(request(), found(grant({ grantor: QANDEEL_SYSTEM_ACTOR as never })))).toEqual(unknown('MALFORMED_GRANT_SNAPSHOT'));
-    expect(evaluate(request(), found(grant({ audienceCeiling: [MOHAMED, QANDEEL_SYSTEM_ACTOR as never] })))).toEqual(unknown('MALFORMED_GRANT_SNAPSHOT'));
+    expect(evaluate(request(), found(grant({ grantor: ANDEEL_SYSTEM_ACTOR as never })))).toEqual(unknown('MALFORMED_GRANT_SNAPSHOT'));
+    expect(evaluate(request(), found(grant({ audienceCeiling: [MOHAMED, ANDEEL_SYSTEM_ACTOR as never] })))).toEqual(unknown('MALFORMED_GRANT_SNAPSHOT'));
   });
 
   it('treats duplicate audience or ceiling humans as malformed instead of silently normalizing them', () => {
@@ -357,7 +357,7 @@ describe('Standing Context authority - UNKNOWN law (task §11.1-§11.2, §11.6, 
   it('never lets a malformed or unknown path become ALLOW, whatever else is exact', () => {
     const exact = found();
     const malformedRequests: ReadonlyArray<unknown> = [
-      null, {}, request({ grantor: QANDEEL_SYSTEM_ACTOR as never }), request({ audienceSnapshot: audience([]) }),
+      null, {}, request({ grantor: ANDEEL_SYSTEM_ACTOR as never }), request({ audienceSnapshot: audience([]) }),
       request({ audienceSnapshot: audience([MOHAMED, MOHAMED]) }), { ...request(), allowed: true },
     ];
     for (const malformed of malformedRequests) expect(evaluate(malformed, exact).decision).toBe('UNKNOWN');
@@ -416,7 +416,7 @@ describe('Standing Context authority - determinism and scope guard (task §14, �
       /database/iu, /\bpg\b/u, /supabase/iu, /conversation/iu, /model-router|ModelRouter/u, /\bmemory\b/iu, /human-model|HumanModel/u,
       /intelligence-runtime|IntelligenceRuntime/u, /runtime-events|RuntimeEvent/u, /@nestjs|@Controller|@Module|@Injectable|@Get|@Post/u,
       /\bfetch\b|axios|XMLHttpRequest|http[s]?:/u, /randomUUID|\bcrypto\b|Math\.random/u, /Date\.now|new Date|performance\.now|setTimeout|process\./u,
-      /\bawait\b|\basync\b|Promise/u, /@qandeel\/runtime/u, /cross-context|crossContext/u,
+      /\bawait\b|\basync\b|Promise/u, /@andeel\/runtime/u, /cross-context|crossContext/u,
     ];
     for (const file of sourceFiles) {
       const source = executable(file);

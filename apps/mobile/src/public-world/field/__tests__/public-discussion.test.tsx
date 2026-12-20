@@ -2,7 +2,7 @@
  * S5-04 — the dependent Public discussion: the strict client, the discussion controller (one visible depth, no cache as a
  * source of display, idempotent sends), the field's Back order (discussion → panel → field) and its exact Direct Entry,
  * the panel's publication date and Discussion entry (human count only), the discussion surface (Public display only,
- * QANDEEL attributed truthfully and distinctly, no composer without entitlement), the Public Activity decoding and the
+ * ANDEEL attributed truthfully and distinctly, no composer without entitlement), the Public Activity decoding and the
  * S5-04 Product Copy Gate census.
  */
 import { readFileSync } from 'node:fs';
@@ -49,19 +49,19 @@ const served = (count = 3): PublicFieldPanel => ({ kind: 'SERVED', experience: {
 // answers and the OP flag (`public-discussion-threads.test.tsx` proves both).
 const post = (n: number, overrides: Partial<PublicDiscussionPost> = {}): PublicDiscussionPost => ({
   id: id(100 + n), threadRootId: id(100 + n), replyToPostId: null, ordinal: n, isOp: false, author: { mode: 'PSEUDONYM', label: `walker${n}` }, text: `post ${n}`,
-  postedAt: PUBLISHED, own: false, qandeel: { state: 'NONE' }, ...overrides,
+  postedAt: PUBLISHED, own: false, andeel: { state: 'NONE' }, ...overrides,
 });
 const ROOT = post(1);
-const REPLY = post(2, { threadRootId: ROOT.id, own: true, qandeel: { state: 'RESPONDED', text: 'A public reading.', respondedAt: PUBLISHED } });
-const PENDING = post(3, { qandeel: { state: 'PENDING' } });
+const REPLY = post(2, { threadRootId: ROOT.id, own: true, andeel: { state: 'RESPONDED', text: 'A public reading.', respondedAt: PUBLISHED } });
+const PENDING = post(3, { andeel: { state: 'PENDING' } });
 const page = (posts: PublicDiscussionPost[] = [ROOT, REPLY, PENDING], canContribute = true, nextAfter: number | null = null): PublicDiscussionPage =>
   ({ kind: 'SERVED', canContribute, posts, nextAfter });
 
 function discussionTransport(answer: () => PublicAuthoringAnswer<PublicDiscussionPage> = () => yes(page())) {
   return {
     read: jest.fn(async () => answer()),
-    post: jest.fn(async () => yes({ kind: 'COMMITTED' as const, postId: id(200), threadRootId: id(200), qandeel: 'NONE' as const })),
-    retryQandeel: jest.fn(async () => yes('RESPONDED' as const)),
+    post: jest.fn(async () => yes({ kind: 'COMMITTED' as const, postId: id(200), threadRootId: id(200), andeel: 'NONE' as const })),
+    retryAndeel: jest.fn(async () => yes('RESPONDED' as const)),
   };
 }
 const discussionOf = (t = discussionTransport(), newId = (() => { let n = 0; return () => id(300 + (n += 1)); })()) =>
@@ -88,11 +88,11 @@ describe('S5-04 — the strict discussion client', () => {
 
   it('decodes exactly the served page; anything more (a like, a rank, an account) is no answer', async () => {
     const wire = { id: ROOT.id, threadRootId: ROOT.id, replyToPostId: null, ordinal: 1, isOp: false, author: { mode: 'PSEUDONYM', label: 'walker1' }, text: 'post 1', postedAt: PUBLISHED,
-      own: false, qandeel: { state: 'NONE' } };
+      own: false, andeel: { state: 'NONE' } };
     await expect(client({ state: 'SERVED', canContribute: false, posts: [wire], nextAfter: null }).read(E1.id, null))
       .resolves.toEqual(yes({ kind: 'SERVED', canContribute: false, posts: [ROOT], nextAfter: null }));
     await expect(client({ state: 'UNAVAILABLE' }).read(E1.id, null)).resolves.toEqual(yes({ kind: 'ABSENT' }));
-    for (const bad of [{ ...wire, likes: 3 }, { ...wire, author: { mode: 'ACCOUNT', label: 'x' } }, { ...wire, userId: id(9) }, { ...wire, qandeel: { state: 'RESPONDED' } }]) {
+    for (const bad of [{ ...wire, likes: 3 }, { ...wire, author: { mode: 'ACCOUNT', label: 'x' } }, { ...wire, userId: id(9) }, { ...wire, andeel: { state: 'RESPONDED' } }]) {
       await expect(client({ state: 'SERVED', canContribute: true, posts: [bad], nextAfter: null }).read(E1.id, null)).resolves.toEqual(NO);
     }
     await expect(client({}, false).read(E1.id, null)).resolves.toEqual(NO);
@@ -246,49 +246,49 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
   it.each(['ar', 'en'] as const)('the panel shows the publication date; the Discussion tab says «Discussion · n» — the human count only (%s)', async (language) => {
     const copy = publicSheetTabsCopy(language);
     const { view } = await mount(language);
-    expect(view.getByTestId('qandeel-public-panel-published').props.children).toMatch(language === 'ar' ? /^نُشرت في / : /^Published /u);
-    expect(view.queryByTestId('qandeel-public-panel-discussion')).toBeNull();
-    const entry = view.getByTestId('qandeel-public-sheet-tab-discussion');
+    expect(view.getByTestId('andeel-public-panel-published').props.children).toMatch(language === 'ar' ? /^نُشرت في / : /^Published /u);
+    expect(view.queryByTestId('andeel-public-panel-discussion')).toBeNull();
+    const entry = view.getByTestId('andeel-public-sheet-tab-discussion');
     expect(entry.props.accessibilityLabel).toBe(copy.discussionWithCount.replace('{0}', '3'));
     expect(entry.props.accessibilityRole).toBe('radio');
     expect(entry.props.accessibilityState).toMatchObject({ checked: false });
-    const information = view.getByTestId('qandeel-public-sheet-tab-information');
+    const information = view.getByTestId('andeel-public-sheet-tab-information');
     expect(information.props.accessibilityLabel).toBe(copy.information);
     expect(information.props.accessibilityState).toMatchObject({ checked: true });
     // Slice D RE-ANCHOR: the laid-out stage and sheet carry React Native's `importantForAccessibility` PROP NAME (the
     // stage hidden while the sheet is expanded); only that platform key is left out, every word and value is still read.
     const tree = JSON.stringify(view.toJSON(), (key, value: unknown) => (key === 'importantForAccessibility' ? undefined : value));
-    expect(tree).not.toMatch(/popular|trending|important|qandeelResponseCount/iu);
+    expect(tree).not.toMatch(/popular|trending|important|andeelResponseCount/iu);
   });
 
-  it('the discussion: Public display, QANDEEL attributed truthfully and distinctly, Back returns to the same panel', async () => {
+  it('the discussion: Public display, ANDEEL attributed truthfully and distinctly, Back returns to the same panel', async () => {
     const copy = publicDiscussionCopy('en');
     const { view, field } = await mount('en');
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
-    expect(view.getByTestId('qandeel-public-discussion')).toBeTruthy();
-    expect(view.getByTestId(`qandeel-public-post-${ROOT.id}`)).toBeTruthy();
-    const qandeel = view.getByTestId(`qandeel-public-qandeel-${REPLY.id}`);
-    expect(qandeel.props.accessibilityLabel).toBe(copy.qandeelSays('A public reading.'));
-    expect(view.getByTestId(`qandeel-public-qandeel-pending-${PENDING.id}`).props.children).toBe(copy.qandeelPending);
-    expect(view.getByTestId('qandeel-public-composer')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-discussion')).toBeTruthy();
+    expect(view.getByTestId(`andeel-public-post-${ROOT.id}`)).toBeTruthy();
+    const andeel = view.getByTestId(`andeel-public-andeel-${REPLY.id}`);
+    expect(andeel.props.accessibilityLabel).toBe(copy.andeelSays('A public reading.'));
+    expect(view.getByTestId(`andeel-public-andeel-pending-${PENDING.id}`).props.children).toBe(copy.andeelPending);
+    expect(view.getByTestId('andeel-public-composer')).toBeTruthy();
     expect(view.queryByText(/like|follow|message privately/iu)).toBeNull();
-    await act(async () => { fireEvent.press(view.getByTestId(`qandeel-public-reply-${ROOT.id}`)); });
-    expect(view.getByTestId('qandeel-public-replying-to').props.children).toBe(copy.replyingTo.replace('{0}', 'walker1'));
+    await act(async () => { fireEvent.press(view.getByTestId(`andeel-public-reply-${ROOT.id}`)); });
+    expect(view.getByTestId('andeel-public-replying-to').props.children).toBe(copy.replyingTo.replace('{0}', 'walker1'));
     // Slice E: the sheet's ONE Back (the same order as the hardware Back, §19.6.4) leaves the discussion for Information.
-    expect(view.queryByTestId('qandeel-public-discussion-back')).toBeNull();
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-panel-back')); });
+    expect(view.queryByTestId('andeel-public-discussion-back')).toBeNull();
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-panel-back')); });
     expect(field.getState().focus).toMatchObject({ id: E1.id, discussion: false });
-    expect(view.getByTestId('qandeel-public-panel')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-panel')).toBeTruthy();
   });
 
   it('no composer and no Reply where the reader may not contribute; an empty discussion says so', async () => {
     const copy = publicDiscussionCopy('ar');
     const { view } = await mount('ar', page([], false));
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
-    expect(view.queryByTestId('qandeel-public-composer')).toBeNull();
-    expect(view.getByTestId('qandeel-public-discussion-empty').props.children).toBe(copy.noPosts);
+    expect(view.queryByTestId('andeel-public-composer')).toBeNull();
+    expect(view.getByTestId('andeel-public-discussion-empty').props.children).toBe(copy.noPosts);
   });
 
   // COSMOS-INT-01 Slice D (Contract v1.5 §19.4 / §19.5 / §19.7): the discussion is read in the Detail Sheet, EXPANDED, in
@@ -296,7 +296,7 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
   it('Slice D: the discussion opens the sheet EXPANDED; only the handle drags; collapsing keeps the discussion, its posts and the composer', async () => {
     const hidden = { includeHiddenElements: true } as const;
     const { view, field, d } = await mount('en');
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
     const sheet = () => view.getByTestId(COSMOS_SHEET_TEST_ID, hidden);
     expect(sheet().props.accessibilityViewIsModal).toBe(true);
@@ -304,7 +304,7 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
     expect((getByGestureTestId(COSMOS_SHEET_BODY_GESTURE_TEST_ID) as unknown as { config: { enabled: boolean } }).config.enabled).toBe(false);
     expect((getByGestureTestId(COSMOS_SHEET_HANDLE_GESTURE_TEST_ID) as unknown as { config: { enabled: boolean } }).config.enabled).toBe(true);
     // The fixture's reader may contribute: the composer is in the sheet (production stays NOT_EVALUATED: no composer).
-    expect(subtree(view, COSMOS_SHEET_TEST_ID).some((node) => (node.props as { testID?: string }).testID === 'qandeel-public-composer')).toBe(true);
+    expect(subtree(view, COSMOS_SHEET_TEST_ID).some((node) => (node.props as { testID?: string }).testID === 'andeel-public-composer')).toBe(true);
     const fieldState = field.getState();
     const discussionState = d.getState();
     await act(async () => { fireEvent(view.getByTestId(COSMOS_SHEET_HANDLE_TEST_ID), 'accessibilityAction', { nativeEvent: { actionName: 'collapse' } }); });
@@ -312,7 +312,7 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
     expect(sheet().props.accessibilityViewIsModal).toBe(false);
     expect(field.getState()).toBe(fieldState);
     expect(d.getState()).toBe(discussionState);
-    expect(view.getByTestId(`qandeel-public-post-${ROOT.id}`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-public-post-${ROOT.id}`)).toBeTruthy();
     await act(async () => { fireEvent(view.getByTestId(COSMOS_SHEET_HANDLE_TEST_ID), 'accessibilityAction', { nativeEvent: { actionName: 'close' } }); });
     await flush();
     expect(sheet().props.pointerEvents).toBe('none');
@@ -329,13 +329,13 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
   // its own; anywhere else it keeps its card exactly. Its posts, attribution and composer gating are untouched.
   it.each(['ar', 'en'] as const)('Slice D: in the sheet the discussion is no card inside a card; its posts and composer stay (%s)', async (language) => {
     const { view } = await mount(language);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
     const hosted = flat(view.getByTestId(PUBLIC_DISCUSSION_TEST_ID).props.style);
     expect(hosted.backgroundColor).toBeUndefined();
     expect(hosted.borderRadius).toBeUndefined();
-    expect(view.getByTestId(`qandeel-public-post-${ROOT.id}`)).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-composer')).toBeTruthy();
+    expect(view.getByTestId(`andeel-public-post-${ROOT.id}`)).toBeTruthy();
+    expect(view.getByTestId('andeel-public-composer')).toBeTruthy();
     // Its card outside the sheet: `public-discussion-threads.test.tsx`.
   });
 
@@ -346,16 +346,16 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
   it.each(['ar', 'en'] as const)('Slice E: in the sheet the discussion is named by its tab and draws no second header (%s)', async (language) => {
     const tabs = publicSheetTabsCopy(language);
     const { view } = await mount(language);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
-    expect(view.queryByTestId('qandeel-public-discussion-heading')).toBeNull();
-    expect(view.queryByTestId('qandeel-public-discussion-back')).toBeNull();
-    const chosen = view.getByTestId('qandeel-public-sheet-tab-discussion');
+    expect(view.queryByTestId('andeel-public-discussion-heading')).toBeNull();
+    expect(view.queryByTestId('andeel-public-discussion-back')).toBeNull();
+    const chosen = view.getByTestId('andeel-public-sheet-tab-discussion');
     expect(chosen.props.accessibilityState).toMatchObject({ checked: true });
     expect(chosen.props.accessibilityLabel).toBe(tabs.discussionWithCount.replace('{0}', '3'));
-    expect(view.getByTestId('qandeel-public-sheet-tab-information').props.accessibilityState).toMatchObject({ checked: false });
-    expect(view.getByTestId('qandeel-public-sheet-tabs').props.accessibilityRole).toBe('radiogroup');
-    expect(view.getByTestId('qandeel-public-panel-back')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-sheet-tab-information').props.accessibilityState).toMatchObject({ checked: false });
+    expect(view.getByTestId('andeel-public-sheet-tabs').props.accessibilityRole).toBe('radiogroup');
+    expect(view.getByTestId('andeel-public-panel-back')).toBeTruthy();
   });
 
   // Slice E: Information ↔ Discussion is a tab switch inside the SAME sheet for the SAME Experience: the focus id, the
@@ -367,24 +367,24 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
     const sheet = () => view.getByTestId(COSMOS_SHEET_TEST_ID, hidden);
     expect(sheet().props.pointerEvents).not.toBe('none');
     // Pressing the chosen tab again does nothing.
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-information')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-information')); });
     expect(field.getState().focus).toMatchObject({ id: E1.id, discussion: false });
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
     expect(field.getState().focus).toMatchObject({ id: E1.id, discussion: true });
     expect(field.getState().camera).toBe(camera);
     expect(sheet().props.accessibilityViewIsModal).toBe(true);
-    expect(view.getByTestId(`qandeel-public-post-${ROOT.id}`)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-public-panel')).toBeNull();
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-information')); });
+    expect(view.getByTestId(`andeel-public-post-${ROOT.id}`)).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-panel')).toBeNull();
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-information')); });
     for (let n = 0; n < 3; n += 1) await flush();
     expect(field.getState().focus).toMatchObject({ id: E1.id, discussion: false });
     expect(field.getState().camera).toBe(camera);
-    expect(view.getByTestId('qandeel-public-panel')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-panel')).toBeTruthy();
     expect(view.queryByTestId(PUBLIC_DISCUSSION_TEST_ID)).toBeNull();
     expect(sheet().props.pointerEvents).not.toBe('none');
     // The Experience is still the sheet's subject: Back from Information releases the focus (§19.6.4).
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-panel-back')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-panel-back')); });
     expect(field.getState().focus).toBeNull();
   });
 
@@ -397,10 +397,10 @@ describe('S5-04 — the panel entry and the discussion surface', () => {
     field.setEnvelope(viewportEnvelope(400, 800)!);
     await act(async () => { field.focus(E1.id); });
     for (let n = 0; n < 3; n += 1) await flush();
-    expect(view.getByTestId('qandeel-public-panel')).toBeTruthy();
-    expect(view.getByTestId('qandeel-public-panel-back')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-public-sheet-tabs')).toBeNull();
-    expect(view.queryByTestId('qandeel-public-sheet-tab-discussion')).toBeNull();
+    expect(view.getByTestId('andeel-public-panel')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-panel-back')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-sheet-tabs')).toBeNull();
+    expect(view.queryByTestId('andeel-public-sheet-tab-discussion')).toBeNull();
   });
 });
 
@@ -461,20 +461,20 @@ describe('S5-04 — returning from the discussion reads the same panel again', (
     expect(t.experience).toHaveBeenLastCalledWith(E1.id);
   });
 
-  it('the count is the human count the server serves; its QANDEEL response count never reaches the panel', async () => {
-    let wire = { discussionCount: 0, qandeelResponseCount: 0 };
+  it('the count is the human count the server serves; its ANDEEL response count never reaches the panel', async () => {
+    let wire = { discussionCount: 0, andeelResponseCount: 0 };
     const body = () => ({ state: 'SERVED', experience: { id: E1.id, x: '300000', y: '600000', meaning: E1.meaning, region: E1.region, primaryThemes: ['fear'],
       secondaryThemes: [], publisher: { mode: 'PSEUDONYM', label: 'nightlamp27' }, publishedAt: PUBLISHED, ...wire },
       content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the public words' }], nearby: [], relations: [] });
     const strict = new PublicWorldApiClient({ baseUrl: 'https://api', fetch: jest.fn(async () => ({ ok: true, status: 200, json: async () => body() })) } as never).field;
     const { field } = await focused(jest.fn((experienceId: string) => strict.experience(experienceId)));
     expect(field.getState().focus).toMatchObject({ panel: { status: 'SERVED', experience: { discussionCount: 0 } } });
-    wire = { discussionCount: 3, qandeelResponseCount: 1 };
+    wire = { discussionCount: 3, andeelResponseCount: 1 };
     await act(async () => { field.closeDiscussion(); });
     for (let n = 0; n < 3; n += 1) await flush();
     const panel = field.getState().focus?.panel;
     expect(panel).toMatchObject({ status: 'SERVED', experience: { discussionCount: 3 } });
-    expect(Object.keys(panel?.status === 'SERVED' ? panel.experience : {})).not.toContain('qandeelResponseCount');
+    expect(Object.keys(panel?.status === 'SERVED' ? panel.experience : {})).not.toContain('andeelResponseCount');
   });
 
   it('an older answer never overwrites a newer one', async () => {
@@ -526,13 +526,13 @@ describe('S5-04 — returning from the discussion reads the same panel again', (
     field.setEnvelope(viewportEnvelope(400, 800)!);
     await act(async () => { field.focus(E1.id); });
     for (let n = 0; n < 3; n += 1) await flush();
-    expect(view.getByTestId('qandeel-public-sheet-tab-discussion').props.accessibilityLabel).toBe(copy.discussion);
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-discussion')); });
+    expect(view.getByTestId('andeel-public-sheet-tab-discussion').props.accessibilityLabel).toBe(copy.discussion);
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-discussion')); });
     for (let n = 0; n < 3; n += 1) await flush();
     count = 2;
-    await act(async () => { fireEvent.press(view.getByTestId('qandeel-public-sheet-tab-information')); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-public-sheet-tab-information')); });
     for (let n = 0; n < 3; n += 1) await flush();
-    expect(view.getByTestId('qandeel-public-sheet-tab-discussion').props.accessibilityLabel).toBe(copy.discussionWithCount.replace('{0}', '2'));
+    expect(view.getByTestId('andeel-public-sheet-tab-discussion').props.accessibilityLabel).toBe(copy.discussionWithCount.replace('{0}', '2'));
   });
 });
 
@@ -544,8 +544,8 @@ describe('S5-04 — the Product Copy Gate', () => {
       const copy = publicDiscussionCopy(language) as unknown as Record<string, unknown>;
       for (const key of PUBLIC_DISCUSSION_COPY_GATE.approved) expect(typeof copy[key]).toBe('string');
     }
-    expect(publicDiscussionCopy('ar').qandeel).toBe('قنديل');
-    expect(publicDiscussionCopy('en').qandeel).toBe('QANDEEL');
+    expect(publicDiscussionCopy('ar').andeel).toBe('أنديل');
+    expect(publicDiscussionCopy('en').andeel).toBe('ANDEEL');
     const source = readFileSync(join(__dirname, '..', 'discussion-copy.ts'), 'utf8');
     expect(source.match(/APPROVED — S5-04 Product Copy Gate/gu)).toHaveLength(18);
     expect(source).not.toMatch(/PROPOSED — S5-04/u);

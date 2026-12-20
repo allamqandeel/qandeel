@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { currentAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
-import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import type { ModelRouter, ModelRouterRequest, ModelRouterResult, ProcessingPath } from '../model-router/model-router.types';
 import { scanAttribution, type AttributionTier } from '../shared-world/shared-attribution-notes';
@@ -34,7 +34,7 @@ export const ATTRIBUTION_LAYER_TRANSPORT_MS = { reply: 10_000, reading: 15_000 }
 
 export type LayerSource = 'PART_T' | 'SOURCED' | 'INDEPENDENT' | 'HELD_OUT';
 export interface LayerParticipant { readonly key: string; readonly name: string | null }
-/** `by` is a participant key, or `QANDEEL` for one of QANDEEL's earlier replies. */
+/** `by` is a participant key, or `QANDEEL` for one of ANDEEL's earlier replies. */
 export interface LayerMessage { readonly by: string; readonly text: string }
 export interface ReferenceKey {
   readonly categories: ReadonlyArray<string>;

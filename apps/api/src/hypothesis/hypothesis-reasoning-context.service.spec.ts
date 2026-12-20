@@ -106,6 +106,25 @@ describe('HypothesisReasoningContextService', () => {
     corrupt(target); hypotheses.listActiveForUser.mockResolvedValue([target]);
     await expect(service.build('user', 'token')).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
   });
+  // INTEL-31: a Reading stored before the correction with a surrounding space (the table and the old generator accepted it)
+  // is read as its trimmed text; it no longer refuses every later reply of its person.
+  it('INTEL-31: reads a previously stored Reading with surrounding whitespace as its trimmed text instead of refusing the context', async () => {
+    const stored = { ...hypothesis('h', ' A recurring pattern may sit behind this: the words ', 2), assumptions: ['assumption '], disconfirming_conditions: ['\tcondition'] };
+    hypotheses.listActiveForUser.mockResolvedValue([stored]);
+    const result = await service.build('user', 'token'); if (result.coverageState !== 'AVAILABLE') throw new Error();
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['A recurring pattern may sit behind this: the words']);
+    expect(stored.statement).toBe(' A recurring pattern may sit behind this: the words ');
+  });
+  it.each([
+    ['a statement that is only whitespace', { statement: ' \n ' }],
+    ['an over-long statement', { statement: `${'x'.repeat(2001)} ` }],
+    ['an assumption empty after trimming', { assumptions: ['  '] }],
+    ['assumptions duplicated after trimming', { assumptions: ['same', 'same '] }],
+    ['a non-text statement', { statement: 7 }],
+  ])('INTEL-31: still refuses genuinely malformed Reading text: %s', async (_name, change) => {
+    hypotheses.listActiveForUser.mockResolvedValue([{ ...hypothesis('h'), ...change } as never]);
+    await expect(service.build('user', 'token')).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+  });
 });
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213): given the turn, the context is grounded - the candidates come
@@ -385,7 +404,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     // it, with the largest Recommendation the grounding can derive - and never more than the request's atomic slice.
     // QIR-004 Amendment A3: the budget is estimated tokens (the admission unit); the byte slice stays the resource ceiling.
     expect(result.budget).toMatchObject({ role: 'REPLY', tokens: DEFAULT_READING_CONTEXT_BUDGETS.REPLY, limitTokens: HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS, limitBytes: HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES, saturatedDoors: [] });
-    const recommendation = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, sourceContractVersion: 1 as const, currentVersionConfidenceCoverage: 'PARTIAL' as const,
+    const recommendation = { contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, sourceContractVersion: 1 as const, currentVersionConfidenceCoverage: 'PARTIAL' as const,
       actionableMissingInformationCodes: ['NO_ELIGIBLE_EVIDENCE' as const, 'UNVERIFIED_ASSUMPTIONS' as const, 'COMPETING_HYPOTHESES_UNASSESSED' as const], unverifiedAssumptionsPresent: true, contradictingEvidencePresent: true, sourceTruncated: false };
     const offered = Buffer.byteLength(composeServerGuidance({ behavioralGuidance: '', hypothesisContext: result.context, recommendationContext: recommendation }), 'utf8')
       - Buffer.byteLength(composeServerGuidance({ behavioralGuidance: '' }), 'utf8');
@@ -487,7 +506,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     expect(result.selection?.map((item) => [item.hypothesisId, item.outcome])).toEqual([['a', 'INCLUDED'], ['b', 'REDUNDANT'], ['c', 'INCLUDED']]);
   });
 
-  it('a Reading QANDEEL may not rely on is WITHHELD, never spent', async () => {
+  it('a Reading ANDEEL may not rely on is WITHHELD, never spent', async () => {
     const result = await available(make([row('a', { topic_rank: 1 }), row('b', { topic_rank: 2 })], { reliance: { a: 'REVIEW_PENDING' } }).service);
     expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['statement b']);
     expect(result.selection?.map((item) => item.outcome)).toEqual(['WITHHELD', 'INCLUDED']);

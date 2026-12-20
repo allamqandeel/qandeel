@@ -1,11 +1,11 @@
-# QANDEEL — Launch Edge Security Contract v1 (vendor-neutral)
+# ANDEEL — Launch Edge Security Contract v1 (vendor-neutral)
 
 **Status:** `PROD-SEC-01` (SEC-F) — **CONTRACT DEFINED; PRODUCTION PROOF OWNED BY `LAUNCH-EDGE-SECURITY-GATE`**.
 **Owner of the proof:** `LAUNCH-EDGE-SECURITY-GATE — Trusted Proxy / Edge / Origin Production Proof`, a named Final
 Launch exit gate. It is recorded in the canonical backlog as `QAN-BL-LAUNCH-01`.
 **Provider:** none selected. This document names no hosting, CDN, WAF or cloud vendor, and choosing one is not part of it.
 
-This file says what any production edge must prove **before QANDEEL is publicly reachable**. The API's own share of
+This file says what any production edge must prove **before ANDEEL is publicly reachable**. The API's own share of
 the boundary is implemented and tested in `apps/api/src/http-security/`. Everything listed here exists outside the
 repository, and a repository test cannot observe it.
 
@@ -13,7 +13,7 @@ repository, and a repository test cannot observe it.
 
 | Concern | API behaviour |
 |---|---|
-| Client address | Resolved by Express from an explicit topology parsed once at startup: `QANDEEL_API_PROXY_MODE=direct` (trust nothing; forwarding headers are ignored) or `trusted_proxy` with `QANDEEL_API_TRUSTED_PROXIES` = literal IPs / CIDRs. Never `trust proxy = true`, never a hop count. Production refuses to start without an explicit mode, and refuses an empty, invalid or `/0` trust list. |
+| Client address | Resolved by Express from an explicit topology parsed once at startup: `ANDEEL_API_PROXY_MODE=direct` (trust nothing; forwarding headers are ignored) or `trusted_proxy` with `ANDEEL_API_TRUSTED_PROXIES` = literal IPs / CIDRs. Never `trust proxy = true`, never a hop count. Production refuses to start without an explicit mode, and refuses an empty, invalid or `/0` trust list. |
 | Supabase Auth per-IP limits | The resolved, normalized address is the only value sent as `Sb-Forwarded-For`, and only with `SUPABASE_SECRET_KEY`. Production refuses to start without that key, or with a key that is the publishable or service-role key. |
 | Request rate | A process-local global guard: a per-address aggregate window plus per-route windows by class. It is **per instance**. It is defence in depth, not a global or distributed limit. |
 | Headers | Helmet defaults on every answer (2xx, 404, errors, 429); no `X-Powered-By`; no CORS. |
@@ -43,7 +43,7 @@ a provider attestation. A plan does not count as evidence.
 4. **Forwarding headers are sanitized.** The last proxy before the API overwrites `X-Forwarded-For` (and
    `X-Forwarded-Proto` / `-Host`) and does not append to a client-supplied value it did not verify. A recorded request
    carrying a forged `X-Forwarded-For` shows the API resolving the real client.
-5. **Topology matches SEC-B.** `QANDEEL_API_PROXY_MODE` and `QANDEEL_API_TRUSTED_PROXIES` are set to the exact
+5. **Topology matches SEC-B.** `ANDEEL_API_PROXY_MODE` and `ANDEEL_API_TRUSTED_PROXIES` are set to the exact
    addresses or ranges of the last-hop proxies, with no broader range. If the provider's egress ranges change, the
    list is updated through the same review.
 6. **The origin cannot be reached around the edge.** Direct access to the origin's address or hostname is blocked by

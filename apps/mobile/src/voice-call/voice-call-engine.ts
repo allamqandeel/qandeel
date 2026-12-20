@@ -1,6 +1,6 @@
 /**
- * S8B-06 CP1 + CP2 — the port to QANDEEL's native call audio engine and the call's platform lifecycle
- * (`modules/qandeel-voice-call`: Android CP1 + CP2, iOS CP2).
+ * S8B-06 CP1 + CP2 — the port to ANDEEL's native call audio engine and the call's platform lifecycle
+ * (`modules/andeel-voice-call`: Android CP1 + CP2, iOS CP2).
  *
  * The engine owns the microphone and the speaker for a live call: capture through the platform's voice-communication path
  * with its echo canceller, Opus both ways, the speech-onset detector after the canceller, the local barge-in cut, and the
@@ -127,7 +127,7 @@ export interface VoiceCallEngine {
   /** CP2: queue it `dueInMs` from now, on the engine's own clock (the local trigger). */
   scheduleCue?(id: string, kind: CueKind, dueInMs: number, forceAfterMs: number, notificationText: string | null): CueRequest;
   /**
-   * CP3 (D-05-07 T1): stop QANDEEL's voice here, now, without speech — the same local cut as a detected barge-in (fade, the
+   * CP3 (D-05-07 T1): stop ANDEEL's voice here, now, without speech — the same local cut as a detected barge-in (fade, the
    * reply's queued packets dropped, its later packets refused), reported as a forced `bargeIn`. False when nothing runs.
    */
   cutReply?(): boolean;
@@ -287,7 +287,7 @@ function bindPlatform(native: NativeVoiceCall): CallPlatform {
 
 function nativeModule(): NativeVoiceCall | null {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
-  return requireOptionalNativeModule<NativeVoiceCall>('QandeelVoiceCall');
+  return requireOptionalNativeModule<NativeVoiceCall>('AndeelVoiceCall');
 }
 
 /** The native engine (Android, iOS), or null (Jest, an unlinked build). */

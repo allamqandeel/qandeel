@@ -1731,7 +1731,7 @@ policy. The verifier proves it against a simulated successor version with real V
 V2 conversation through the same writers is.
 
 ```sh
-npm run verify:public-semantic-placement-discussion-qandeel:integration
+npm run verify:public-semantic-placement-discussion-andeel:integration
 ```
 
 ### I-05B - Vitality and search / lens / panel projections (migration 0097)
@@ -4271,7 +4271,7 @@ request, the requesting controllers of an acceptance; never the actor; only admi
 `commit_%`, `resolve_public_` or `search_public_` name is added. Deploy-time assertions K1-K6 hold the boundary.
 
 ```sh
-npm run verify:public-discussion-qandeel-activity:integration
+npm run verify:public-discussion-andeel-activity:integration
 ```
 
 `verify-migration-0147.mjs` needs `DATABASE_URL` pointing at a FULLY migrated database. It proves the boundary census

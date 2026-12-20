@@ -17,7 +17,7 @@ type OwnerRequest = AuthenticatedRequest & { readonly ip?: string };
  *   GET  /account/privacy/export/download/bundle   S6-07 (CP4): the same package, the photo manifest beside it, the
  *                                            leading photo files and the manifest token (QAN-BL-PRIV-04)
  *   GET  /account/privacy/export/download/bundle/files/:fileName   one listed photo file, under the manifest token
- *                                            (header x-qandeel-export-manifest); 409 CHANGED when the photos moved
+ *                                            (header x-andeel-export-manifest); 409 CHANGED when the photos moved
  *   GET  /account/privacy/export/download/bundle/voice/:fileName   S8B-02 (CP2): one listed voice file, streamed
  *                                            (`no-store, private`); 404 NO_LONGER_AVAILABLE once expired, deleted or erased
  *   POST /account/privacy/deletion           { commandId, password } → ACCEPTED | CANCELLED | PASSWORD_REJECTED

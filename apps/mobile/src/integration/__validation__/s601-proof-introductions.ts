@@ -5,13 +5,13 @@
  * Until a scenario is seeded nothing answers here, so the proof world behaves exactly as before (no entry is drawn: both
  * gates are closed). The seeds open the preparation for the visual proof and the Maestro journey:
  *
- *   qandeel://s401-proof/introductions/seed-new     N: no authorized prior understanding; assistance offered
- *   qandeel://s401-proof/introductions/seed-known   K: the permission granted; two CURRENT synthetic items
- *   qandeel://s401-proof/introductions/seed-mixed   C: one older synthetic item, a corrected fact and a dealbreaker /
+ *   andeel://s401-proof/introductions/seed-new     N: no authorized prior understanding; assistance offered
+ *   andeel://s401-proof/introductions/seed-known   K: the permission granted; two CURRENT synthetic items
+ *   andeel://s401-proof/introductions/seed-mixed   C: one older synthetic item, a corrected fact and a dealbreaker /
  *                                                   preference conflict
- *   qandeel://s401-proof/introductions/seed-portrait VIS-2: a synthetic preparation ready for review (the Living Portrait:
+ *   andeel://s401-proof/introductions/seed-portrait VIS-2: a synthetic preparation ready for review (the Living Portrait:
  *                                                   About you, What matters, a dealbreaker and a preference)
- *   qandeel://s401-proof/introductions/close        the gates close (a draft stays readable and deletable)
+ *   andeel://s401-proof/introductions/close        the gates close (a draft stays readable and deletable)
  *
  * It answers in the shapes `apps/api/src/introductions-preparation` returns. The plan below is a compact SYNTHETIC
  * stand-in for the API's deterministic objective selector (which its own Jest suite proves), enough to walk the screens;
@@ -25,7 +25,8 @@ const FACTS: readonly Fact[] = ['INTRODUCTION_FIRST_NAME', 'SEX', 'BIRTH_YEAR_MO
 const KEY: Readonly<Record<Fact, string>> = {
   INTRODUCTION_FIRST_NAME: 'firstName', SEX: 'sex', BIRTH_YEAR_MONTH: 'birthYearMonth', BROAD_AREA: 'area', MARITAL_STATUS: 'maritalStatus',
 };
-const CONSENT = 'MATCHING_ONBOARDING_ASSISTANCE_V1';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, D-1; declared): the stand-in serves the current version, V2.
+const CONSENT = 'MATCHING_ONBOARDING_ASSISTANCE_V2';
 const SYNTHETIC_ITEMS: Readonly<Record<ChromeLanguage, readonly string[]>> = {
   ar: ['هدفي أن أبني أسرة هادئة خلال السنوات القادمة', 'أحب الصدق والوضوح في التعامل', 'أفضّل السكن قريبًا من أهلي'],
   en: ['My goal is to build a calm family in the coming years', 'I value honesty and clarity', "I'd rather live close to my family"],

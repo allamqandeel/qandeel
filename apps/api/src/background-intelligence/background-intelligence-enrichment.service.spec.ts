@@ -316,7 +316,7 @@ describe('BackgroundIntelligenceEnrichmentService',()=>{const setup=(overrides:R
    expect(data.applyHypothesisUpdate).not.toHaveBeenCalled();
   });
  });
- // INTEL-TM-01 (PG-02): the background list holds only what QANDEEL may rely on, and the housekeeping answers a count.
+ // INTEL-TM-01 (PG-02): the background list holds only what ANDEEL may rely on, and the housekeeping answers a count.
  describe('INTEL-TM-01 reliance and withdrawal housekeeping',()=>{
   const record=(id:string,statement=`Statement ${id}.`)=>({id,user_id:ids.user,statement,type:'CAUSAL',domain:'GENERAL',scope:`CONVERSATION_SESSION:${ids.session}`,origin:'SYSTEM_GENERATED',status:'ACTIVE',version:3,supporting_evidence_ids:[],contradicting_evidence_ids:[],competing_hypothesis_ids:[],assumptions:[],disconfirming_conditions:[],created_at:'2026-10-01T00:00:00Z',updated_at:'2026-10-02T00:00:00Z'});
   const answer=(id:string,change:string,version=3)=>({hypothesis_id:id,hypothesis_version:version,evidence_change:change});

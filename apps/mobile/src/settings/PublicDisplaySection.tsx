@@ -55,8 +55,8 @@ export function PublicDisplaySection({ controller, terms, language, palette }: P
   ];
 
   return (
-    <View testID="qandeel-public-display">
-      <Text testID="qandeel-public-display-heading" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, writingDirection: writing }}>
+    <View testID="andeel-public-display">
+      <Text testID="andeel-public-display-heading" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 10, writingDirection: writing }}>
         {heading}
       </Text>
       <View accessibilityRole="radiogroup" accessibilityLabel={heading} accessibilityLanguage={language}>
@@ -72,7 +72,7 @@ export function PublicDisplaySection({ controller, terms, language, palette }: P
               accessibilityLabel={option.value === null ? option.term : `${option.term}, ${option.value}`}
               accessibilityState={{ checked: selected, selected, busy }}
               onPress={() => controller.choose(option.mode)}
-              testID={`qandeel-public-display-${option.mode.toLowerCase()}`}
+              testID={`andeel-public-display-${option.mode.toLowerCase()}`}
               style={{ minHeight: MIN_TARGET, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END, borderRadius: 0, opacity: busy ? BUSY_OPACITY : 1 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
@@ -81,14 +81,14 @@ export function PublicDisplaySection({ controller, terms, language, palette }: P
                   borderColor: selected ? palette.selectedInk : palette.restInk, alignItems: 'center', justifyContent: 'center',
                 }}>
                   {selected ? (
-                    <View testID={`qandeel-public-display-${option.mode.toLowerCase()}-selected`}
+                    <View testID={`andeel-public-display-${option.mode.toLowerCase()}-selected`}
                       style={{ width: MARKER_DOT, height: MARKER_DOT, borderRadius: MARKER_DOT / 2, backgroundColor: palette.selectedMarker }} />
                   ) : null}
                 </View>
                 <View style={{ rowGap: 2, flexShrink: 1 }}>
                   <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{option.term}</Text>
                   {option.value !== null ? (
-                    <Text testID="qandeel-public-display-label" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{option.value}</Text>
+                    <Text testID="andeel-public-display-label" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{option.value}</Text>
                   ) : null}
                 </View>
               </View>
@@ -97,7 +97,7 @@ export function PublicDisplaySection({ controller, terms, language, palette }: P
         })}
       </View>
       {state.failed ? (
-        <Text testID="qandeel-public-display-failed" accessibilityLiveRegion="polite"
+        <Text testID="andeel-public-display-failed" accessibilityLiveRegion="polite"
           style={{ ...typeStyle('metadata'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
           {terms.network}
         </Text>

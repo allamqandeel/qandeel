@@ -1322,7 +1322,7 @@ async function verifyFailureInjection() {
   stage = 'W-5: failure injection triggers (this transaction only)';
   await client.query(`CREATE FUNCTION pg_temp.verifier_0152_fail() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
-      IF current_setting('qandeel.verifier_0152_fail', true) = TG_TABLE_NAME || ':' || TG_OP THEN
+      IF current_setting('andeel.verifier_0152_fail', true) = TG_TABLE_NAME || ':' || TG_OP THEN
         RAISE EXCEPTION 'VERIFIER_0152_INJECTED_FAILURE' USING ERRCODE = 'P0001';
       END IF;
       RETURN NULL;
@@ -1360,9 +1360,9 @@ async function verifyFailureInjection() {
     ['memory_subject_attributions:INSERT', () => record(capture.turn, 'أنا بحب النوم.')],
   ]) {
     stage = `W-5: a failure at ${step}`;
-    await client.query("SELECT set_config('qandeel.verifier_0152_fail', $1, true)", [step]);
+    await client.query("SELECT set_config('andeel.verifier_0152_fail', $1, true)", [step]);
     await rejected(run, ['P0001'], /VERIFIER_0152_INJECTED_FAILURE/u);
-    await client.query("SELECT set_config('qandeel.verifier_0152_fail', '', true)");
+    await client.query("SELECT set_config('andeel.verifier_0152_fail', '', true)");
     assert.deepEqual(await footprint(), before, `nothing survives a failure at ${step}`);
   }
 }

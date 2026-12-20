@@ -3,14 +3,15 @@
 // It pins what must stay true across the database, the API, the mobile client and the governance record: the frozen
 // I-05 runtime (0091–0099) is consumed, never edited or re-granted; migration 0142 adds one entry verdict and the
 // account's Public display MODE (never label bytes), composed over the frozen audience gate and synchronized into the
-// I-05 display row; no Draft, publication, Experience, search, placement, discussion, Public QANDEEL, reaction, Replay
+// I-05 display row; no Draft, publication, Experience, search, placement, discussion, Public ANDEEL, reaction, Replay
 // or Launch path is opened; signed-out viewing stays UNRESOLVED; the Global Switcher's third destination is the real
-// Public area with the frozen P2 navPublic; `qandeel://public` is exact and goes through the same entry controller;
+// Public area with the frozen P2 navPublic; `andeel://public` is exact and goes through the same entry controller;
 // the display choice lives in Account & Identity; the Copy Gate is closed; QAN-BL-CW-01 is assigned to
 // S5-02 and not implemented. Live behaviour is proven by database/verify-migration-0142.mjs, the API spec and the mobile
 // Jest suites; this file proves structure.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
@@ -59,7 +60,7 @@ test('2 — 0142 is forward-only and leaves the frozen I-05 runtime exactly as i
   assert.doesNotMatch(text, /resolve_public_publication_prerequisites_v1\s*\(\s*p_/u, 'the CW2-08 seam is not redefined');
   for (const forbidden of ['create_public_experience_draft_v1', 'prepare_public_experience_manifest_v1', 'approve_public_experience_manifest_v1',
     'commit_public_experience_ready_for_review_v1', 'publish_public_experience_v1', 'resolve_public_experience_serving_v1', 'resolve_public_experience_review_v1',
-    'post_public_discussion_v1', 'record_public_qandeel_response_v1', 'search_public_experiences_v1', 'resolve_public_lens_v1', 'resolve_public_panel_v1',
+    'post_public_discussion_v1', 'record_public_andeel_response_v1', 'search_public_experiences_v1', 'resolve_public_lens_v1', 'resolve_public_panel_v1',
     'record_public_experience_semantic_placement_v1', 'publication_package_item_provenance', 'public_experience_text_derivative_bodies']) {
     const uses = text.split(forbidden).length - 1;
     const asserted = ['publish_public_experience_v1', 'create_public_experience_draft_v1'].includes(forbidden) ? 1 : 0;
@@ -120,7 +121,7 @@ test('5 — the third Global Area is real: navPublic from P2, the same entry con
   assert.match(read('apps/mobile/scripts/generate-p2-production.mjs'), /navPublic: navPrimitives\(SIG\.navPublic\(OPEN, 24\)\)/u);
   assert.match(code(`${MOBILE}/iconography/NavGlyph.tsx`), /export type NavGlyphName = 'navMine' \| 'navShared' \| 'navPublic';/u);
   const link = code(`${MOBILE}/public-world/public-link.ts`);
-  assert.match(link, /const PUBLIC_WORLD_LINK = 'qandeel:\/\/public';/u);
+  assert.match(link, /const PUBLIC_WORLD_LINK = 'andeel:\/\/public';/u);
   assert.match(link, /return url === PUBLIC_WORLD_LINK;/u, 'exact parse only');
   const runtime = code(`${MOBILE}/integration/runtime/integration-runtime.ts`);
   assert.match(runtime, /if \(isPublicWorldLink\(url\) && !disposed && kind !== 'SIGNED_OUT' && kind !== 'ERROR'\) publicLinks\.put\(\);/u);
@@ -131,7 +132,7 @@ test('5 — the third Global Area is real: navPublic from P2, the same entry con
   assert.deepEqual([...area.matchAll(/^\s+(\w+)=/gmu)].map((m) => m[1]), ['controller', 'language', 'insets', 'activity'], 'nothing of the Personal world or the Shared area is handed over');
   assert.match(depth, /const personalReachable = reachable && !activityShown && area === 'MY_WORLD';/u);
   const surface = code(`${MOBILE}/public-world/PublicWorldArea.tsx`);
-  assert.ok(surface.indexOf("entry === 'NONE' || entry === 'RESOLVING'") < surface.indexOf('qandeel-public-title'), 'no destination detail before ALLOW');
+  assert.ok(surface.indexOf("entry === 'NONE' || entry === 'RESOLVING'") < surface.indexOf('andeel-public-title'), 'no destination detail before ALLOW');
   assert.doesNotMatch(surface, /BackHandler/u, 'Back at the root is local-only: nothing is registered');
   for (const file of readdirSync(new URL(`${MOBILE}/public-world/`, root)).filter((f) => /\.(ts|tsx)$/u.test(f))) {
     // RE-ANCHORED by S5-04 (validation only): the entry controller now carries ONE Direct Entry target (an Experience id,
@@ -149,7 +150,7 @@ test('6 — the display choice is a MODE in Account & Identity; no Public Settin
   assert.match(api, /this\.exchange\('PUT', '\/public\/display', \{ mode \}\)/u, 'only the mode is sent');
   assert.doesNotMatch(api, /publicIdentityRef|public_identity_ref|userId/u);
   const settings = code(`${MOBILE}/settings/SettingsSurface.tsx`);
-  const account = settings.slice(settings.indexOf('qandeel-settings-group-account'), settings.indexOf('qandeel-settings-group-security'));
+  const account = settings.slice(settings.indexOf('andeel-settings-group-account'), settings.indexOf('andeel-settings-group-security'));
   assert.match(account, /<PublicDisplaySection controller=\{publicDisplay\}/u, 'inside the Account & Identity group');
   for (const dir of ['settings', 'public-world']) {
     for (const file of readdirSync(new URL(`${MOBILE}/${dir}/`, root)).filter((f) => /\.(ts|tsx)$/u.test(f))) {
@@ -168,7 +169,7 @@ test('6 — the display choice is a MODE in Account & Identity; no Public Settin
     "switcherLabel: 'Switch between QANDEEL, Shared World and Public World', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06) — accessible name only",
     "displayHeading: 'الظهور في العالم العام', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06)",
     "displayHeading: 'Shown in Public World as', // APPROVED — S5-01 Product Copy Gate (Product Owner, 2026-10-06)",
-  ]) assert.ok(copy.includes(exact), `copy carries ${exact}`);
+  ]) assert.ok(copy.includes(rebrandHistoricalCopy(exact)), `copy carries ${exact}`);
   assert.equal((copy.match(/\/\/ PROPOSED/gu) ?? []).length, 0, 'no PROPOSED row remains');
 });
 

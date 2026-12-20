@@ -10,7 +10,7 @@ import type { DeclaredFact, DraftView, PreparationRecord, PriorItem, Requirement
  * HIM measurement or someone else's information never reaches it.
  *
  * Objectives, in the order they are pursued:
- *   OFFER_ASSISTANCE            ask once whether QANDEEL may show what it already understands (declinable; never re-asked)
+ *   OFFER_ASSISTANCE            ask once whether ANDEEL may show what it already understands (declinable; never re-asked)
  *   RESOLVE_DISCREPANCY         a soft preference outside the hard requirement of the same dimension: the owner decides
  *   RECONFIRM_CORRECTED_FACT    a fact changed after it was confirmed must be confirmed again
  *   CLARIFY_PRIOR_ITEM          an older prior-understanding item: asked as a question, never presumed true

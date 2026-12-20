@@ -343,7 +343,8 @@ test('the verifier proves the live semantics, the whole surface census, and elev
   // The complete-disappearance census is one helper used everywhere, so a
   // surface cannot be dark in one proof and forgotten in another.
   for (const surface of ['resolve_public_experience_serving_v1', 'resolve_public_experience_semantic_placement_v1',
-    'resolve_public_discussion_v1', 'resolve_public_qandeel_responses_v1', 'resolve_public_experience_vitality_v1',
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0279, 2026-12-19; a declared re-anchor): the verifier runs on a database that includes 0279 and calls the renamed function.
+    'resolve_public_discussion_v1', 'resolve_public_andeel_responses_v1', 'resolve_public_experience_vitality_v1',
     'search_public_experiences_v1', 'resolve_public_lens_v1', 'resolve_public_panel_v1']) {
     assert.ok(verifier.includes(surface), `the visibility dependency census names ${surface}`);
   }

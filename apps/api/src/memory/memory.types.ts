@@ -89,7 +89,7 @@ export interface MemoryRecord {
   supersedes_memory_id: string | null;
   /**
    * MEM-AR-01C (PD-1, migration 0152): whom the Memory is about, from its append-only attribution. SELF: the user;
-   * OTHER: someone else the user told QANDEEL about; null or absent: UNATTRIBUTED - the subject was never established,
+   * OTHER: someone else the user told ANDEEL about; null or absent: UNATTRIBUTED - the subject was never established,
    * so it is never personal Evidence.
    */
   subject?: MemorySubject | null;

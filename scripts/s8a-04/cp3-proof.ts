@@ -345,7 +345,7 @@ async function scenarioP(api: LocalDataApi, app: App) {
   const [committed] = await rows(api, 'SELECT b.body_text FROM public.shared_world_text_material_bodies b WHERE b.material_id = $1', [third.reply?.materialId]);
   check('the committed reply is the RENDERED text: the server wrote the owner\'s Name before the item; no marker or ref survives',
     typeof committed?.body_text === 'string' && committed.body_text.includes(`محمد ${ITEMS.mohamed}`) && clean(committed.body_text), { body: committed?.body_text });
-  const [digest] = await rows(api, 'SELECT e.output_digest FROM public.shared_world_qandeel_material_evidence e WHERE e.material_id = $1', [third.reply?.materialId]);
+  const [digest] = await rows(api, 'SELECT e.output_digest FROM public.shared_world_andeel_material_evidence e WHERE e.material_id = $1', [third.reply?.materialId]);
   check('the I-03 evidence binds the digest of the rendered text (not of the generated one)',
     typeof committed?.body_text === 'string' && digest?.output_digest === `sha256:${createHash('sha256').update(committed.body_text, 'utf8').digest('hex')}`, { digest: digest?.output_digest });
   const uses = await rows(api, 'SELECT owner_user_id, memory_id, disclosed, reasoning_grant_id FROM shared_knowledge_private.uses WHERE material_id = $1', [third.reply?.materialId]);

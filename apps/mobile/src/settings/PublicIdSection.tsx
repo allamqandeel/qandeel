@@ -53,10 +53,10 @@ export function PublicIdRow({ state, copy, language, palette, onOpen, rowRef }: 
   const content = (
     <View style={{ rowGap: 2 }}>
       <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{copy.term}</Text>
-      <Text testID="qandeel-public-id-value" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
+      <Text testID="andeel-public-id-value" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
         {isolatedHandle(state.publicId)}
       </Text>
-      <Text testID="qandeel-public-id-allowance" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>
+      <Text testID="andeel-public-id-allowance" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>
         {allowance}
       </Text>
     </View>
@@ -65,7 +65,7 @@ export function PublicIdRow({ state, copy, language, palette, onOpen, rowRef }: 
   if (!state.changeAvailable) {
     // Used: still readable as one element, and nothing to press — there is no second change.
     return (
-      <View ref={rowRef} testID="qandeel-public-id-row" accessible accessibilityLabel={label} accessibilityLanguage={language} style={{ ...frame, justifyContent: 'center' }}>
+      <View ref={rowRef} testID="andeel-public-id-row" accessible accessibilityLabel={label} accessibilityLanguage={language} style={{ ...frame, justifyContent: 'center' }}>
         {content}
       </View>
     );
@@ -76,7 +76,7 @@ export function PublicIdRow({ state, copy, language, palette, onOpen, rowRef }: 
       language={language}
       accessibilityLabel={label}
       onPress={onOpen}
-      testID="qandeel-public-id-row"
+      testID="andeel-public-id-row"
       controlRef={rowRef}
       style={frame}
     >
@@ -153,23 +153,23 @@ export function PublicIdChangeSurface({ controller, currentPublicId, copy, langu
   }, [onFinished]);
 
   return (
-    <View testID="qandeel-public-id-change" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 18, rowGap: 14 }}>
+    <View testID="andeel-public-id-change" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 18, rowGap: 14 }}>
       <Text
         ref={titleRef}
-        testID="qandeel-public-id-change-title"
+        testID="andeel-public-id-change-title"
         accessibilityRole="header"
         accessibilityLanguage={language}
         style={{ ...typeStyle('statement'), color: palette.primary, writingDirection: writing }}
       >
         {copy.title}
       </Text>
-      <Text testID="qandeel-public-id-change-body" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
+      <Text testID="andeel-public-id-change-body" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
         {copy.body}
       </Text>
 
       <View accessible accessibilityLabel={[copy.current, publicIdHandle(currentPublicId)].join(', ')} accessibilityLanguage={language} style={{ rowGap: 2 }}>
         <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.current}</Text>
-        <Text testID="qandeel-public-id-change-current" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>
+        <Text testID="andeel-public-id-change-current" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>
           {isolatedHandle(currentPublicId)}
         </Text>
       </View>
@@ -179,7 +179,7 @@ export function PublicIdChangeSurface({ controller, currentPublicId, copy, langu
         {/* One explicit left-to-right context for the field: a handle is typed left to right in any language. */}
         <View style={{ direction: 'ltr' }}>
           <TextInput
-            testID="qandeel-public-id-change-input"
+            testID="andeel-public-id-change-input"
             value={value}
             onChangeText={(text) => {
               setValue(text);
@@ -219,21 +219,21 @@ export function PublicIdChangeSurface({ controller, currentPublicId, copy, langu
           />
         </View>
         {/* One polite region, always mounted, so a message can be announced. Words, never a colour alone. */}
-        <View testID="qandeel-public-id-change-message" accessibilityLiveRegion="polite">
+        <View testID="andeel-public-id-change-message" accessibilityLiveRegion="polite">
           {message === null ? null : (
             <Text style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing }}>{message}</Text>
           )}
         </View>
       </View>
 
-      <View testID="qandeel-public-id-actions" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 10 }}>
+      <View testID="andeel-public-id-actions" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 10 }}>
         <Control
           palette={palette}
           language={language}
           accessibilityLabel={copy.keep}
           accessibilityState={{ disabled: busy }}
           onPress={keep}
-          testID="qandeel-public-id-keep"
+          testID="andeel-public-id-keep"
           style={{ paddingHorizontal: 16, paddingVertical: 10, opacity: busy ? BUSY_OPACITY : 1 }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.restInk, textAlign: 'center', writingDirection: writing }}>{copy.keep}</Text>
@@ -244,7 +244,7 @@ export function PublicIdChangeSurface({ controller, currentPublicId, copy, langu
           accessibilityLabel={copy.confirm}
           accessibilityState={{ busy, disabled: busy }}
           onPress={() => void commitChange()}
-          testID="qandeel-public-id-confirm"
+          testID="andeel-public-id-confirm"
           style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: palette.field, opacity: busy ? BUSY_OPACITY : 1 }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.primary, textAlign: 'center', writingDirection: writing }}>{copy.confirm}</Text>

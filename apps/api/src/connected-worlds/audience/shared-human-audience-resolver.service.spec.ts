@@ -204,7 +204,7 @@ describe('SharedHumanAudienceResolverService', () => {
       ['extra column', [row(IDS.mohamed, IDS.e1, { lifecycle: 'ACTIVE' })]],
       ['extra material column', [row(IDS.mohamed, IDS.e1, { session_ids: [] })]],
       ['missing column', [{ world_id: IDS.world, user_id: IDS.mohamed }]],
-      ['QANDEEL as a member', [row('QANDEEL_SYSTEM', IDS.e1)]],
+      ['ANDEEL as a member', [row('ANDEEL_SYSTEM', IDS.e1)]],
       ['non-object row', ['row']],
       ['non-array payload', { world_id: IDS.world }],
       ['null payload', null],

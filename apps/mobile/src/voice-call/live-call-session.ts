@@ -75,7 +75,7 @@ export class LiveCallSession {
   private personMuted = false;
   private held = false;
   private endSent = false;
-  /** CP3: the reply the engine last reported heard, until it drains or is cut (QANDEEL is audible). */
+  /** CP3: the reply the engine last reported heard, until it drains or is cut (ANDEEL is audible). */
   private audibleTurn: number | null = null;
   /** The local cuts asked for a typed message (CP3, T1) or a closed reply (VOICE-12): their forced barge-ins send no BARGE_IN. */
   private quietCuts = 0;
@@ -132,14 +132,14 @@ export class LiveCallSession {
     return this.personMuted;
   }
 
-  /** S8B-06 CP3: QANDEEL's voice is being heard (the engine's heard marks), until the reply drains or is cut. */
-  get isQandeelAudible(): boolean {
+  /** S8B-06 CP3: ANDEEL's voice is being heard (the engine's heard marks), until the reply drains or is cut. */
+  get isAndeelAudible(): boolean {
     return this.audibleTurn !== null;
   }
 
   /**
-   * S8B-06 CP3 (D-05-07 T1, contract A3.2 P4) — a message the person typed, sent. Typing never stopped QANDEEL; sending
-   * does: while QANDEEL is audible its voice is cut here (the engine's local cut, no speech onset, so no BARGE_IN), the
+   * S8B-06 CP3 (D-05-07 T1, contract A3.2 P4) — a message the person typed, sent. Typing never stopped ANDEEL; sending
+   * does: while ANDEEL is audible its voice is cut here (the engine's local cut, no speech onset, so no BARGE_IN), the
    * last heard mark goes first (PLAYOUT), then TEXT_TURN on the same ordered connection. The server closes the reply at
    * the mark it holds (P2) and never waits for a later one. Returns the TEXT_TURN's msgId, or null when the call is gone.
    */
@@ -277,7 +277,7 @@ export class LiveCallSession {
         return;
       case 'playout':
         // §9: a mark of a reply already cut or closed (the platform reports presented frames late) is still sent as heard,
-        // but it never makes QANDEEL audible again (nothing of that reply plays on, and it will report no drain).
+        // but it never makes ANDEEL audible again (nothing of that reply plays on, and it will report no drain).
         if (event.callTurnIndex > this.cutThrough && event.callTurnIndex >= this.closedBelow) this.audibleTurn = event.callTurnIndex;
         this.latest = { callTurnIndex: event.callTurnIndex, chunkSeq: event.chunkSeq, playedMs: event.playedMs };
         if (!this.sent || this.sent.callTurnIndex !== event.callTurnIndex || event.playedMs - this.sent.playedMs >= this.playoutIntervalMs) {

@@ -1,5 +1,5 @@
 /**
- * INTEL-LIVE-01 CP1 — A4: QANDEEL's First Audio with the provisional attention lane ON against OFF (A1 §5 T5; A2 §6 "tail
+ * INTEL-LIVE-01 CP1 — A4: ANDEEL's First Audio with the provisional attention lane ON against OFF (A1 §5 T5; A2 §6 "tail
  * included"), on the S8B-05 CP3 synthetic pattern.
  *
  * REAL: the live call's own commands (0189 / 0190 / 0191: begin, activate, commit, Safety, reply registration, playout,
@@ -13,7 +13,7 @@
  *
  * Every turn: the person speaks; FINALs reach the lane during the speech; the turn's LAST FINAL reaches the lane after the
  * speech ends, around the commit (the tail), so its evaluation contends with the reply's first token exactly when it can
- * hurt. QANDEEL's reply, once played, is QANDEEL evidence. T5 = the end of the person's speech -> QANDEEL's first audio.
+ * hurt. ANDEEL's reply, once played, is ANDEEL evidence. T5 = the end of the person's speech -> ANDEEL's first audio.
  *
  * Modes, interleaved round by round so a drift of the machine falls on every mode alike:
  *   OFF          the lane absent.
@@ -40,11 +40,13 @@ const { Pool } = require('pg') as { Pool: new (config: { connectionString: strin
 interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
-const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/QANDEEL_REPORTS/INTEL-LIVE-01/CP1';
+const OUT = process.env.INTEL_LIVE_01_OUT ?? 'E:/ANDEEL_REPORTS/INTEL-LIVE-01/CP1';
 const RUN_ID = process.env.INTEL_LIVE_01_RUN_ID ?? `cp1-a4-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const WORKLOAD = Object.freeze({
   rounds: Number(process.env.INTEL_LIVE_01_A4_ROUNDS ?? 4),
   calls: Number(process.env.INTEL_LIVE_01_A4_CALLS ?? 4),

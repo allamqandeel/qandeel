@@ -156,9 +156,9 @@ describe.each(['ar', 'en'] as const)('%s — the governed enrollment step', (lan
   it('production (closed gate, no consent text): the S6-01 sentence stays, and no step, consent or act is drawn', async () => {
     const fake = enrollmentServer(closedView());
     const { view } = await surface(language, preparationOf(reviewedDraft()), fake);
-    expect(textOf(view, 'qandeel-introductions-enrollment-unavailable')).toBe(prep.reviewed);
-    expect(view.queryByTestId('qandeel-enrollment-step-ENROLL')).toBeNull();
-    expect(view.queryByTestId('qandeel-enrollment-consents')).toBeNull();
+    expect(textOf(view, 'andeel-introductions-enrollment-unavailable')).toBe(prep.reviewed);
+    expect(view.queryByTestId('andeel-enrollment-step-ENROLL')).toBeNull();
+    expect(view.queryByTestId('andeel-enrollment-consents')).toBeNull();
     expect(view.queryByText(copy.heading)).toBeNull();
     expect(fake.acts).toHaveLength(0);
   });
@@ -166,31 +166,31 @@ describe.each(['ar', 'en'] as const)('%s — the governed enrollment step', (lan
   it('ENROLL: three separate rows with the exact server texts; the act needs all three; it names exactly their versions', async () => {
     const fake = enrollmentServer(openView());
     const { view } = await surface(language, preparationOf(reviewedDraft(7)), fake);
-    expect(view.queryByTestId('qandeel-introductions-enrollment-unavailable')).toBeNull();
-    expect(textOf(view, 'qandeel-enrollment-heading')).toBe(copy.heading);
+    expect(view.queryByTestId('andeel-introductions-enrollment-unavailable')).toBeNull();
+    expect(textOf(view, 'andeel-enrollment-heading')).toBe(copy.heading);
     expect(view.getByText(copy.lead)).toBeTruthy();
     for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) {
-      expect(textOf(view, `qandeel-enrollment-consent-${consent}-text`)).toBe(TEXT[consent][textKey]);
-      expect(view.getByTestId(`qandeel-enrollment-agree-${consent}`).props.accessibilityState.checked).toBe(false);
+      expect(textOf(view, `andeel-enrollment-consent-${consent}-text`)).toBe(TEXT[consent][textKey]);
+      expect(view.getByTestId(`andeel-enrollment-agree-${consent}`).props.accessibilityState.checked).toBe(false);
     }
     expect(view.getByText(copy.participationLabel)).toBeTruthy();
     expect(view.getByText(copy.contextGrantLabel)).toBeTruthy();
     expect(view.getByText(copy.disclosureAuthorityLabel)).toBeTruthy();
-    expect(disabled(view, 'qandeel-enrollment-act-ENROLL')).toBe(true);
-    await press(view, 'qandeel-enrollment-agree-participation');
-    await press(view, 'qandeel-enrollment-agree-contextGrant');
-    expect(disabled(view, 'qandeel-enrollment-act-ENROLL')).toBe(true);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
+    expect(disabled(view, 'andeel-enrollment-act-ENROLL')).toBe(true);
+    await press(view, 'andeel-enrollment-agree-participation');
+    await press(view, 'andeel-enrollment-agree-contextGrant');
+    expect(disabled(view, 'andeel-enrollment-act-ENROLL')).toBe(true);
+    await press(view, 'andeel-enrollment-act-ENROLL');
     expect(fake.acts).toHaveLength(0);
-    await press(view, 'qandeel-enrollment-agree-disclosureAuthority');
-    expect(disabled(view, 'qandeel-enrollment-act-ENROLL')).toBe(false);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
+    await press(view, 'andeel-enrollment-agree-disclosureAuthority');
+    expect(disabled(view, 'andeel-enrollment-act-ENROLL')).toBe(false);
+    await press(view, 'andeel-enrollment-act-ENROLL');
     expect(fake.acts).toEqual([{ id: expect.any(String), kind: 'ENROLL', draft: 7,
       consents: { participation: TEXT.participation.version, contextGrant: TEXT.contextGrant.version, disclosureAuthority: TEXT.disclosureAuthority.version } }]);
-    expect(textOf(view, 'qandeel-enrollment-notice-enrolled')).toBe(copy.enrolled);
-    expect(view.queryByTestId('qandeel-enrollment-step-ENROLL')).toBeNull();
+    expect(textOf(view, 'andeel-enrollment-notice-enrolled')).toBe(copy.enrolled);
+    expect(view.queryByTestId('andeel-enrollment-step-ENROLL')).toBeNull();
     for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) {
-      expect(view.getByTestId(`qandeel-enrollment-consent-state-${consent}-given`).props.children).toBe(copy.given);
+      expect(view.getByTestId(`andeel-enrollment-consent-state-${consent}-given`).props.children).toBe(copy.given);
     }
   });
 
@@ -201,23 +201,23 @@ describe.each(['ar', 'en'] as const)('%s — the governed enrollment step', (lan
   ] as const)('withdrawing %s alone: its own confirmation, ONE revocation, the other two untouched', async (consent, body) => {
     const fake = enrollmentServer(enrolledView());
     const { view } = await surface(language, preparationOf(reviewedDraft(7)), fake);
-    await press(view, `qandeel-enrollment-withdraw-${consent}`);
-    const confirm = view.getByTestId(`qandeel-enrollment-withdraw-confirm-${consent}`);
+    await press(view, `andeel-enrollment-withdraw-${consent}`);
+    const confirm = view.getByTestId(`andeel-enrollment-withdraw-confirm-${consent}`);
     expect(confirm).toBeTruthy();
     expect(view.getByText(copy.withdrawTitle)).toBeTruthy();
     expect(view.getByText(copy[body])).toBeTruthy();
-    expect(view.getByTestId(`qandeel-enrollment-withdraw-cancel-${consent}`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-enrollment-withdraw-cancel-${consent}`)).toBeTruthy();
     expect(view.getByText(sharedCopy(language).cancel)).toBeTruthy();
-    await press(view, `qandeel-enrollment-withdraw-cancel-${consent}`);
-    expect(view.queryByTestId(`qandeel-enrollment-withdraw-confirm-${consent}`)).toBeNull();
+    await press(view, `andeel-enrollment-withdraw-cancel-${consent}`);
+    expect(view.queryByTestId(`andeel-enrollment-withdraw-confirm-${consent}`)).toBeNull();
     expect(fake.revocations).toHaveLength(0);
-    await press(view, `qandeel-enrollment-withdraw-${consent}`);
-    await press(view, `qandeel-enrollment-withdraw-yes-${consent}`);
+    await press(view, `andeel-enrollment-withdraw-${consent}`);
+    await press(view, `andeel-enrollment-withdraw-yes-${consent}`);
     expect(fake.revocations).toEqual([{ id: expect.any(String), consent }]);
-    expect(textOf(view, 'qandeel-enrollment-consents-notice-withdrawn')).toBe(copy.withdrawn);
-    expect(view.getByTestId(`qandeel-enrollment-consent-state-${consent}-not-given`).props.children).toBe(copy.notGiven);
+    expect(textOf(view, 'andeel-enrollment-consents-notice-withdrawn')).toBe(copy.withdrawn);
+    expect(view.getByTestId(`andeel-enrollment-consent-state-${consent}-not-given`).props.children).toBe(copy.notGiven);
     for (const other of (['participation', 'contextGrant', 'disclosureAuthority'] as const).filter((c) => c !== consent)) {
-      expect(view.getByTestId(`qandeel-enrollment-consent-state-${other}-given`)).toBeTruthy();
+      expect(view.getByTestId(`andeel-enrollment-consent-state-${other}-given`)).toBeTruthy();
     }
     expect(fake.acts).toHaveLength(0);
   });
@@ -225,19 +225,19 @@ describe.each(['ar', 'en'] as const)('%s — the governed enrollment step', (lan
   it('a pending deletion and a closed gate never block a withdrawal; no act is offered', async () => {
     const fake = enrollmentServer(enrolledView({ available: false, accountDeletionPending: true }));
     const { view } = await surface(language, preparationOf(reviewedDraft(7), { accountDeletionPending: true }), fake);
-    expect(view.getByTestId('qandeel-introductions-read-only')).toBeTruthy();
-    expect(view.queryByTestId(/qandeel-enrollment-act-/u)).toBeNull();
-    await press(view, 'qandeel-enrollment-withdraw-contextGrant');
-    await press(view, 'qandeel-enrollment-withdraw-yes-contextGrant');
+    expect(view.getByTestId('andeel-introductions-read-only')).toBeTruthy();
+    expect(view.queryByTestId(/andeel-enrollment-act-/u)).toBeNull();
+    await press(view, 'andeel-enrollment-withdraw-contextGrant');
+    await press(view, 'andeel-enrollment-withdraw-yes-contextGrant');
     expect(fake.revocations.map((r) => r.consent)).toEqual(['contextGrant']);
   });
 
   it('an enrolled reader while the gate is closed sees EN-10, never the S6-01 "not available yet"', async () => {
     const fake = enrollmentServer(enrolledView({ available: false, consents: { participation: null, contextGrant: null, disclosureAuthority: null } }));
     const { view } = await surface(language, preparationOf(reviewedDraft(9)), fake);
-    expect(textOf(view, 'qandeel-enrollment-closed')).toBe(copy.closed);
-    expect(view.queryByTestId('qandeel-introductions-enrollment-unavailable')).toBeNull();
-    expect(view.queryByTestId(/qandeel-enrollment-act-/u)).toBeNull();
+    expect(textOf(view, 'andeel-enrollment-closed')).toBe(copy.closed);
+    expect(view.queryByTestId('andeel-introductions-enrollment-unavailable')).toBeNull();
+    expect(view.queryByTestId(/andeel-enrollment-act-/u)).toBeNull();
   });
 
   it('CONSENT_OUTDATED: the new text is shown with nothing agreed, and the next act names the NEW version', async () => {
@@ -245,14 +245,14 @@ describe.each(['ar', 'en'] as const)('%s — the governed enrollment step', (lan
     const { view } = await surface(language, preparationOf(reviewedDraft(7)), fake);
     const renewed = { version: 'S6_07_TEST_PARTICIPATION_V2', textAr: 'نص اختباري جديد للمشاركة', textEn: 'A new test participation text' };
     fake.answerAct({ kind: 'ANSWERED', outcome: 'CONSENT_OUTDATED', view: openView({ consents: { ...TEXT, participation: renewed } }) });
-    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `qandeel-enrollment-agree-${consent}`);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
-    expect(textOf(view, 'qandeel-enrollment-notice-consentOutdated')).toBe(copy.consentOutdated);
-    expect(textOf(view, 'qandeel-enrollment-consent-participation-text')).toBe(renewed[textKey]);
-    expect(view.getByTestId('qandeel-enrollment-agree-participation').props.accessibilityState.checked).toBe(false);
-    expect(disabled(view, 'qandeel-enrollment-act-ENROLL')).toBe(true);
-    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `qandeel-enrollment-agree-${consent}`);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
+    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `andeel-enrollment-agree-${consent}`);
+    await press(view, 'andeel-enrollment-act-ENROLL');
+    expect(textOf(view, 'andeel-enrollment-notice-consentOutdated')).toBe(copy.consentOutdated);
+    expect(textOf(view, 'andeel-enrollment-consent-participation-text')).toBe(renewed[textKey]);
+    expect(view.getByTestId('andeel-enrollment-agree-participation').props.accessibilityState.checked).toBe(false);
+    expect(disabled(view, 'andeel-enrollment-act-ENROLL')).toBe(true);
+    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `andeel-enrollment-agree-${consent}`);
+    await press(view, 'andeel-enrollment-act-ENROLL');
     expect(fake.acts.map((a) => a.consents.participation)).toEqual([TEXT.participation.version, renewed.version]);
   });
 
@@ -261,9 +261,9 @@ describe.each(['ar', 'en'] as const)('%s — the governed enrollment step', (lan
     const { view, prepReads } = await surface(language, preparationOf(reviewedDraft(7)), fake);
     const before = prepReads();
     fake.answerAct({ kind: 'ANSWERED', outcome: 'CHANGED', view: openView() });
-    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `qandeel-enrollment-agree-${consent}`);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
-    expect(textOf(view, 'qandeel-enrollment-notice-changed')).toBe(copy.changed);
+    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `andeel-enrollment-agree-${consent}`);
+    await press(view, 'andeel-enrollment-act-ENROLL');
+    expect(textOf(view, 'andeel-enrollment-notice-changed')).toBe(copy.changed);
     expect(prepReads()).toBe(before + 1);
   });
 });
@@ -301,18 +301,18 @@ describe('the one act offered, in its own state only', () => {
 describe.each(['ar', 'en'] as const)('%s — the RECONFIRM_CONSENT label (CP3 review)', (language) => {
   const copy = enrollmentCopy(language);
   const confirm = proposalsCopy(language).confirm;
-  const label = (view: RenderResult, text: string) => within(view.getByTestId('qandeel-enrollment-act-RECONFIRM_CONSENT')).queryByText(text);
+  const label = (view: RenderResult, text: string) => within(view.getByTestId('andeel-enrollment-act-RECONFIRM_CONSENT')).queryByText(text);
   it('giving a withdrawn consent again, its text unchanged, reads the approved «تأكيد», never EN-19', async () => {
     const fake = enrollmentServer(enrolledView());
     const { view } = await surface(language, preparationOf(reviewedDraft(7)), fake);
-    await press(view, 'qandeel-enrollment-withdraw-contextGrant');
-    await press(view, 'qandeel-enrollment-withdraw-yes-contextGrant');
-    expect(textOf(view, 'qandeel-enrollment-consent-contextGrant-text')).toBe(language === 'ar' ? TEXT.contextGrant.textAr : TEXT.contextGrant.textEn);
+    await press(view, 'andeel-enrollment-withdraw-contextGrant');
+    await press(view, 'andeel-enrollment-withdraw-yes-contextGrant');
+    expect(textOf(view, 'andeel-enrollment-consent-contextGrant-text')).toBe(language === 'ar' ? TEXT.contextGrant.textAr : TEXT.contextGrant.textEn);
     expect(confirm).toBe(language === 'ar' ? 'تأكيد' : 'Confirm');
     expect(label(view, confirm)).toBeTruthy();
     expect(view.queryByText(copy.reconfirm)).toBeNull();
-    await press(view, 'qandeel-enrollment-agree-contextGrant');
-    await press(view, 'qandeel-enrollment-act-RECONFIRM_CONSENT');
+    await press(view, 'andeel-enrollment-agree-contextGrant');
+    await press(view, 'andeel-enrollment-act-RECONFIRM_CONSENT');
     expect(fake.acts[0]).toMatchObject({ kind: 'RECONFIRM_CONSENT', consents: { participation: null, contextGrant: TEXT.contextGrant.version, disclosureAuthority: null } });
   });
   it('EN-19 only once the server answered CONSENT_OUTDATED (the wording is proven changed); a fresh read is «تأكيد» again', async () => {
@@ -322,14 +322,14 @@ describe.each(['ar', 'en'] as const)('%s — the RECONFIRM_CONSENT label (CP3 re
     fake.answerAct({ kind: 'ANSWERED', outcome: 'CONSENT_OUTDATED', view: withdrawn({ ...TEXT, contextGrant: renewed }) });
     const { view, enrollment } = await surface(language, preparationOf(reviewedDraft(7)), fake);
     expect(label(view, confirm)).toBeTruthy();
-    await press(view, 'qandeel-enrollment-agree-contextGrant');
-    await press(view, 'qandeel-enrollment-act-RECONFIRM_CONSENT');
-    expect(textOf(view, 'qandeel-enrollment-notice-consentOutdated')).toBe(copy.consentOutdated);
-    expect(textOf(view, 'qandeel-enrollment-consent-contextGrant-text')).toBe(language === 'ar' ? renewed.textAr : renewed.textEn);
+    await press(view, 'andeel-enrollment-agree-contextGrant');
+    await press(view, 'andeel-enrollment-act-RECONFIRM_CONSENT');
+    expect(textOf(view, 'andeel-enrollment-notice-consentOutdated')).toBe(copy.consentOutdated);
+    expect(textOf(view, 'andeel-enrollment-consent-contextGrant-text')).toBe(language === 'ar' ? renewed.textAr : renewed.textEn);
     expect(label(view, copy.reconfirm)).toBeTruthy();
     expect(label(view, confirm)).toBeNull();
-    await press(view, 'qandeel-enrollment-agree-contextGrant');
-    await press(view, 'qandeel-enrollment-act-RECONFIRM_CONSENT');
+    await press(view, 'andeel-enrollment-agree-contextGrant');
+    await press(view, 'andeel-enrollment-act-RECONFIRM_CONSENT');
     expect(fake.acts[1].consents.contextGrant).toBe(renewed.version);
     fake.set(withdrawn({ ...TEXT, contextGrant: renewed }));
     await act(async () => { enrollment.open(); await flush(); });
@@ -344,48 +344,48 @@ describe('the acts and their answers (Arabic)', () => {
     const fake = enrollmentServer(withSetup(enrolledView(), { participationState: 'PAUSED', pauseReason: 'USER_PAUSED' }));
     fake.answerAct({ kind: 'ANSWERED', outcome: 'RESUMED', view: enrolledView() });
     const { view } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    expect(view.queryByTestId('qandeel-enrollment-consent-contextGrant')).toBeNull();
-    await press(view, 'qandeel-enrollment-agree-participation');
-    await press(view, 'qandeel-enrollment-act-RESUME');
+    expect(view.queryByTestId('andeel-enrollment-consent-contextGrant')).toBeNull();
+    await press(view, 'andeel-enrollment-agree-participation');
+    await press(view, 'andeel-enrollment-act-RESUME');
     expect(fake.acts).toEqual([{ id: expect.any(String), kind: 'RESUME', draft: null, consents: { participation: TEXT.participation.version, contextGrant: null, disclosureAuthority: null } }]);
-    expect(textOf(view, 'qandeel-enrollment-notice-resumed')).toBe(copy.resumed);
+    expect(textOf(view, 'andeel-enrollment-notice-resumed')).toBe(copy.resumed);
   });
   it('RECONFIRM_CONSENT re-gives exactly the withdrawn consent; RECONFIRMED is EN-20', async () => {
     const fake = enrollmentServer(withSetup(enrolledView(), { contextGrant: false }));
     fake.answerAct({ kind: 'ANSWERED', outcome: 'RECONFIRMED', view: enrolledView() });
     const { view } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    expect(textOf(view, 'qandeel-enrollment-act-RECONFIRM_CONSENT')).toBeDefined();
-    await press(view, 'qandeel-enrollment-agree-contextGrant');
-    await press(view, 'qandeel-enrollment-act-RECONFIRM_CONSENT');
+    expect(textOf(view, 'andeel-enrollment-act-RECONFIRM_CONSENT')).toBeDefined();
+    await press(view, 'andeel-enrollment-agree-contextGrant');
+    await press(view, 'andeel-enrollment-act-RECONFIRM_CONSENT');
     expect(fake.acts[0]).toMatchObject({ kind: 'RECONFIRM_CONSENT', draft: null, consents: { participation: null, contextGrant: TEXT.contextGrant.version, disclosureAuthority: null } });
-    expect(textOf(view, 'qandeel-enrollment-notice-reconfirmed')).toBe(copy.reconfirmed);
+    expect(textOf(view, 'andeel-enrollment-notice-reconfirmed')).toBe(copy.reconfirmed);
   });
   it('CORRECTION confirms the newer reviewed draft with a fresh disclosure consent; NO_CHANGE stops offering it, silently', async () => {
     const fake = enrollmentServer(enrolledView({}, 5));
     fake.answerAct({ kind: 'ANSWERED', outcome: 'NO_CHANGE', view: enrolledView({}, 5) });
     const { view } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    await press(view, 'qandeel-enrollment-agree-disclosureAuthority');
-    await press(view, 'qandeel-enrollment-act-CORRECTION');
+    await press(view, 'andeel-enrollment-agree-disclosureAuthority');
+    await press(view, 'andeel-enrollment-act-CORRECTION');
     expect(fake.acts[0]).toMatchObject({ kind: 'CORRECTION', draft: 7, consents: { participation: null, contextGrant: null, disclosureAuthority: TEXT.disclosureAuthority.version } });
-    expect(view.queryByTestId('qandeel-enrollment-act-CORRECTION')).toBeNull();
-    expect(view.queryByTestId(/qandeel-enrollment-notice-/u)).toBeNull();
+    expect(view.queryByTestId('andeel-enrollment-act-CORRECTION')).toBeNull();
+    expect(view.queryByTestId(/andeel-enrollment-notice-/u)).toBeNull();
   });
   it('a lost answer: EN-21, and repeating the same act or withdrawal reuses the SAME command id', async () => {
     const fake = enrollmentServer(openView());
     fake.answerAct({ kind: 'FAILED' });
     const { view } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `qandeel-enrollment-agree-${consent}`);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
-    expect(textOf(view, 'qandeel-enrollment-notice-failed')).toBe(copy.failed);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
+    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `andeel-enrollment-agree-${consent}`);
+    await press(view, 'andeel-enrollment-act-ENROLL');
+    expect(textOf(view, 'andeel-enrollment-notice-failed')).toBe(copy.failed);
+    await press(view, 'andeel-enrollment-act-ENROLL');
     expect(fake.acts).toHaveLength(2);
     expect(fake.acts[1].id).toBe(fake.acts[0].id);
     fake.answerRevoke({ kind: 'FAILED' });
-    await press(view, 'qandeel-enrollment-withdraw-participation');
-    await press(view, 'qandeel-enrollment-withdraw-yes-participation');
-    expect(textOf(view, 'qandeel-enrollment-consents-notice-failed')).toBe(copy.failed);
+    await press(view, 'andeel-enrollment-withdraw-participation');
+    await press(view, 'andeel-enrollment-withdraw-yes-participation');
+    expect(textOf(view, 'andeel-enrollment-consents-notice-failed')).toBe(copy.failed);
     // The confirmation stays open after a lost answer, to retry exactly that withdrawal.
-    await press(view, 'qandeel-enrollment-withdraw-yes-participation');
+    await press(view, 'andeel-enrollment-withdraw-yes-participation');
     expect(fake.revocations).toHaveLength(2);
     expect(fake.revocations[1].id).toBe(fake.revocations[0].id);
     expect(fake.revocations[0].id).not.toBe(fake.acts[0].id);
@@ -394,32 +394,32 @@ describe('the acts and their answers (Arabic)', () => {
     const fake = enrollmentServer(enrolledView());
     fake.answerRevoke({ kind: 'ANSWERED', outcome: 'NOT_ACTIVE', view: withSetup(enrolledView(), { contextGrant: false }) });
     const { view } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    await press(view, 'qandeel-enrollment-withdraw-contextGrant');
-    await press(view, 'qandeel-enrollment-withdraw-yes-contextGrant');
-    expect(textOf(view, 'qandeel-enrollment-consents-notice-nothingToWithdraw')).toBe(copy.nothingToWithdraw);
+    await press(view, 'andeel-enrollment-withdraw-contextGrant');
+    await press(view, 'andeel-enrollment-withdraw-yes-contextGrant');
+    expect(textOf(view, 'andeel-enrollment-consents-notice-nothingToWithdraw')).toBe(copy.nothingToWithdraw);
     fake.answerRevoke({ kind: 'ANSWERED', outcome: 'CHANGED', view: enrolledView() });
-    await press(view, 'qandeel-enrollment-withdraw-participation');
-    await press(view, 'qandeel-enrollment-withdraw-yes-participation');
-    expect(textOf(view, 'qandeel-enrollment-consents-notice-withdrawChanged')).toBe(copy.withdrawChanged);
+    await press(view, 'andeel-enrollment-withdraw-participation');
+    await press(view, 'andeel-enrollment-withdraw-yes-participation');
+    expect(textOf(view, 'andeel-enrollment-consents-notice-withdrawChanged')).toBe(copy.withdrawChanged);
   });
   it('a failed enrollment read draws nothing of enrollment: the S6-01 sentence stays', async () => {
     const fake = enrollmentServer(openView());
     fake.transport.read = async () => ({ kind: 'UNAVAILABLE' as const }) as never;
     const { view } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    expect(textOf(view, 'qandeel-introductions-enrollment-unavailable')).toBe(introductionsCopy('ar').reviewed);
-    expect(view.queryByTestId(/qandeel-enrollment-/u)).toBeNull();
+    expect(textOf(view, 'andeel-introductions-enrollment-unavailable')).toBe(introductionsCopy('ar').reviewed);
+    expect(view.queryByTestId(/andeel-enrollment-/u)).toBeNull();
   });
   it('a fresh read clears an earlier answer (found on the device: EN-13 stood beside a later closed state)', async () => {
     const fake = enrollmentServer(openView());
     fake.answerAct({ kind: 'ANSWERED', outcome: 'CONSENT_OUTDATED', view: openView() });
     const { view, enrollment } = await surface('ar', preparationOf(reviewedDraft(7)), fake);
-    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `qandeel-enrollment-agree-${consent}`);
-    await press(view, 'qandeel-enrollment-act-ENROLL');
-    expect(view.getByTestId('qandeel-enrollment-notice-consentOutdated')).toBeTruthy();
+    for (const consent of ['participation', 'contextGrant', 'disclosureAuthority'] as const) await press(view, `andeel-enrollment-agree-${consent}`);
+    await press(view, 'andeel-enrollment-act-ENROLL');
+    expect(view.getByTestId('andeel-enrollment-notice-consentOutdated')).toBeTruthy();
     fake.set(enrolledView({ available: false, consents: { participation: null, contextGrant: null, disclosureAuthority: null } }));
     await act(async () => { enrollment.open(); await flush(); });
-    expect(view.queryByTestId(/qandeel-enrollment-notice-/u)).toBeNull();
-    expect(view.getByTestId('qandeel-enrollment-closed')).toBeTruthy();
+    expect(view.queryByTestId(/andeel-enrollment-notice-/u)).toBeNull();
+    expect(view.getByTestId('andeel-enrollment-closed')).toBeTruthy();
   });
   it('the controller refuses an act whose consents were not all agreed, and never calls the server', async () => {
     const fake = enrollmentServer(openView());
@@ -454,7 +454,7 @@ describe('the approved words (CP3 Copy Gate, 2026-10-18)', () => {
     walk(join(__dirname, '../..'));
     const source = files.map((p) => readFileSync(p, 'utf8')).join('\n');
     for (const fragment of ['أوافق على المشاركة في مقترحات التعارف', 'أوافق على أن يستند قنديل', 'أوافق على أن يقدّم قنديل للطرف الآخر',
-      'I agree to take part in the introduction proposals', 'I agree that QANDEEL may draw on', 'I agree that QANDEEL may show the other person']) {
+      'I agree to take part in the introduction proposals', 'I agree that ANDEEL may draw on', 'I agree that ANDEEL may show the other person']) {
       expect(source.includes(fragment)).toBe(false);
     }
   });

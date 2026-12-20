@@ -66,7 +66,7 @@ describe('the additive replyIntents wire', () => {
   });
 });
 
-describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
+describe('POST /andeel-actions/:sourceTurnId/open | dismiss', () => {
   function client() {
     const http = httpDouble();
     return { http, api: new ReplyActionApiClient({ baseUrl: BASE, fetch: http.fetch }) };
@@ -77,7 +77,7 @@ describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
     const recent = { resolution: 'RESOLVED', targetSessionId: SESSION_A, targetPosition: null, topicId: null } as const;
     http.on('/open', () => ({ status: 200, body: { outcome: 'OPENED', kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, range: { firstTurnId: FIRST, lastTurnId: LAST } } }));
     expect(await api.open(TURN)).toEqual({ kind: 'OPEN', sourceTurnId: TURN, action: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, range: { firstTurnId: FIRST, lastTurnId: LAST } });
-    expect(http.calls[0]!.url).toBe(`${BASE}/qandeel-actions/${TURN}/open`);
+    expect(http.calls[0]!.url).toBe(`${BASE}/andeel-actions/${TURN}/open`);
     expect(http.calls[0]!.method).toBe('POST');
 
     expect(decodeReplyActionOpen({ outcome: 'NOT_AVAILABLE_NOW' })).toEqual({ kind: 'NOT_AVAILABLE_NOW' });
@@ -126,7 +126,7 @@ describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
     const saved = [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }];
     http.on('/preferences/confirm', () => ({ status: 200, body: { outcome: 'CONFIRMED', preferences: saved } }));
     expect(await api.settlePreferences(TURN, 'confirm')).toEqual({ kind: 'SETTLED', preferences: saved });
-    expect(http.calls[0]!.url).toBe(`${BASE}/qandeel-actions/${TURN}/preferences/confirm`);
+    expect(http.calls[0]!.url).toBe(`${BASE}/andeel-actions/${TURN}/preferences/confirm`);
     expect(http.calls[0]!.method).toBe('POST');
     http.on('/preferences/dismiss', () => ({ status: 200, body: { outcome: 'DISMISSED', preferences: [{ ...saved[0], outcome: 'DISMISSED' }] } }));
     expect(await api.settlePreferences(TURN, 'dismiss')).toEqual({ kind: 'SETTLED', preferences: [{ ...saved[0], outcome: 'DISMISSED' }] });

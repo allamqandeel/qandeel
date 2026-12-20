@@ -1,5 +1,5 @@
 /**
- * W1B-01 — the account entry's parts, in QANDEEL's frozen visual language from the first frame.
+ * W1B-01 — the account entry's parts, in ANDEEL's frozen visual language from the first frame.
  *
  *   - the World (Dark, P1's default for non-Analysis surfaces) is the ground;
  *   - a field is the FIELD role (`qandeel.role.field.fill`), its words the primary ink, its label the

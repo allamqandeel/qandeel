@@ -37,7 +37,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 
-import { MOTION_DURATIONS_MS, QANDEEL_EASE_OUT, REDUCED_RESOLVE_FROM_OPACITY } from '../tokens';
+import { MOTION_DURATIONS_MS, ANDEEL_EASE_OUT, REDUCED_RESOLVE_FROM_OPACITY } from '../tokens';
 import { useReduceMotion } from '../runtime/reduce-motion';
 import { handoffToProduct, type DerivedValue, type SharedValue } from '../runtime/bridge';
 import {
@@ -52,7 +52,7 @@ import {
 import { presentationAdvance } from './culling';
 import { presentationTravelPlan, residualIsAtRest, type PresentationMotionCause, type PresentationTravelPlan } from './travel-plan';
 
-const EASE_OUT = Easing.bezier(QANDEEL_EASE_OUT[0], QANDEEL_EASE_OUT[1], QANDEEL_EASE_OUT[2], QANDEEL_EASE_OUT[3]);
+const EASE_OUT = Easing.bezier(ANDEEL_EASE_OUT[0], ANDEEL_EASE_OUT[1], ANDEEL_EASE_OUT[2], ANDEEL_EASE_OUT[3]);
 
 /**
  * The plane's transform, in the shape the graphics layer consumes.

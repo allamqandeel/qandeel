@@ -188,7 +188,7 @@ async function continueThread(user, session, unit, threadId) {
   });
   await owner();
 }
-/** QANDEEL's understanding, recorded by the server's own command (0210 / 0213) at a committed position. */
+/** ANDEEL's understanding, recorded by the server's own command (0210 / 0213) at a committed position. */
 async function understand(user, threadId, relations, at, name = null) {
   await asRole('service_role');
   const [{ outcome }] = await rows(`SELECT ${bare(UNDERSTAND)}($1, $2, $3, $4::jsonb, $5, $6, $7) AS outcome`,
@@ -433,7 +433,7 @@ async function verifyBehaviour(report) {
       assert.equal(await worldVersion(user), v0 + 1, 'a refusal spends no revision');
       await nextTransaction();
       // The understood position and the anchor are distinct facts: the Live Head moves on, then a judgement about an
-      // earlier position is recorded - anchored where QANDEEL actually held it.
+      // earlier position is recorded - anchored where ANDEEL actually held it.
       const [u4, u5] = await units(user, session, 2);
       assert.equal(await understand(user, menu, [[cafe, 'RELATED']], { session, sp: u4.sp }), 'RECORDED');
       [, record] = await ledger(user);

@@ -1,5 +1,5 @@
 // S8A-04 CP3 — Personal Knowledge in a Shared World: the closed vocabulary of the authorized-disclosure lane
-// (QANDEEL_S8A-04_CP3_PERSONAL_KNOWLEDGE_IN_SHARED_WORLD_CONTROLLED_AMENDMENT v1.0, §2 – §4, approved for implementation
+// (ANDEEL_S8A-04_CP3_PERSONAL_KNOWLEDGE_IN_SHARED_WORLD_CONTROLLED_AMENDMENT v1.0, §2 – §4, approved for implementation
 // by the Product Owner on 2026-10-25; the claim path of R4 / §11, the Product Owner's CP3-D V2 Final Implementation
 // Contract of 2026-10-26).
 //
@@ -15,7 +15,7 @@
 //     -> the frozen I-03G gate, unchanged, over a per-request detector that asks the checker ONCE per reply (R4-2)
 //     -> I-03F, unchanged, over the per-request grant and source-state resolvers
 //     -> the disclosure revalidation (the disclosure grants again, now)
-//     -> the commit with consent (0176 `complete_shared_world_qandeel_reply_v2`, the consent re-checked under lock)
+//     -> the commit with consent (0176 `complete_shared_world_andeel_reply_v2`, the consent re-checked under lock)
 //
 // A reply that states a consented item is never relabelled CLEAR: the gate's state is AUTHORIZED_DISCLOSURE, its status
 // says the disclosure was detected within an authorization, and nothing here is a permission to deliver.
@@ -25,7 +25,7 @@ export const SHARED_KNOWLEDGE_FOR_REPLY_RPC = 'list_shared_knowledge_for_reply_v
 export const SHARED_KNOWLEDGE_ITEM_RPC = 'resolve_shared_knowledge_item_v1' as const;
 export const SHARED_KNOWLEDGE_COOL_DOWN_RPC = 'cool_down_shared_knowledge_v1' as const;
 export const SHARED_KNOWLEDGE_PROPOSE_RPC = 'propose_shared_knowledge_request_v1' as const;
-export const SHARED_QANDEEL_REPLY_COMMIT_V2_RPC = 'complete_shared_world_qandeel_reply_v2' as const;
+export const SHARED_ANDEEL_REPLY_COMMIT_V2_RPC = 'complete_shared_world_andeel_reply_v2' as const;
 /** The 0178 service-role read: the Name every member of a World's exact current audience is shown (R4-2 step 1). */
 export const SHARED_AUDIENCE_NAMES_RPC = 'list_shared_audience_names_v1' as const;
 

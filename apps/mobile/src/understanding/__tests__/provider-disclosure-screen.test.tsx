@@ -73,7 +73,8 @@ describe('ISR-01 AI-01: the provider-disclosure agreement screen (APPROVED texts
 
   it('shows nothing with no served text, another version, or a text that differs by one character', async () => {
     const reply = servedOf('REPLY');
-    for (const served of [null, { ...reply, version: 'PROVIDER_DISCLOSURE_REPLY_V2' }, { ...reply, en: `${reply.en}.` }, servedOf('PUBLIC_WORLD')]) {
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, D-1; declared): V2 is the current REPLY text; V1, now history, is the other version.
+    for (const served of [null, { ...reply, version: 'PROVIDER_DISCLOSURE_REPLY_V1' }, { ...reply, en: `${reply.en}.` }, servedOf('PUBLIC_WORLD')]) {
       const { view } = await screen('REPLY', served, 'ar');
       expect(view.queryByTestId(PROVIDER_DISCLOSURE_SCREEN_TEST_ID)).toBeNull();
       view.unmount();

@@ -189,7 +189,7 @@ test('9 — the S5-03A Product Copy Gate: one gate, CLOSED by Product Owner appr
   assert.match(copy, /proposed: \[\],/u);
   assert.ok(copy.includes('cancel: sharedCopy(language).cancel'));
   assert.ok(copy.includes('actionUnavailable: publicAuthoringCopy(language).actionUnavailable'));
-  assert.doesNotMatch(copy, /heading: 'فهم قنديل'|heading: "QANDEEL Understanding"/u, 'the heading does not reuse P1\'s Personal surface name');
+  assert.doesNotMatch(copy, /heading: 'فهم قنديل'|heading: "ANDEEL Understanding"/u, 'the heading does not reuse P1\'s Personal surface name');
   assert.doesNotMatch(code(`${MOBILE}/public-authoring/semantic-copy.ts`), /PUBLISHED|نُشرت|Published successfully|coordinate|إحداثي/u);
   const s502 = read(`${MOBILE}/public-authoring/copy.ts`);
   assert.ok(s502.includes("status: 'S5-02 PRODUCT COPY GATE — CLOSED — 27 rows APPROVED (Product Owner, 2026-10-06)'"), 'the S5-02 gate is untouched');
@@ -219,14 +219,14 @@ test('10 — governance: the record, the backlog and the locators tell the same 
   assert.match(backlog, /- \*\*PR \/ SHA:\*\* PR #315, merged as `1a10127672f8db7ff475bca4732635bf88536730`/u);
   // The root locators are asserted wherever they exist: always in the repository, never in the forward-safety mirror,
   // which carries only the source trees.
-  if (existsSync(new URL('QANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('QANDEEL_CURRENT_STATE.md');
+  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
+    const state = read('ANDEEL_CURRENT_STATE.md');
     // Re-anchored by S5-03B (B): S5-03A merged through PR #316; its record keeps its own pre-merge banner.
     assert.match(state, /\| S5-03A — Public Semantic Interpretation \+ Publisher Review \(migration `0144`\) \| \*\*`MERGED \/ CLOSED` through PR #316 at `c9338af9ecbfcecccc281f96f52fab335ad9bc7b`\*\*/u);
-    assert.match(state, /\*\*8A QANDEEL AI Brain \/ Production LLM Runtime\*\* \(before\s+Voice\)/u);
+    assert.match(state, /\*\*8An ANDEEL AI Brain \/ Production LLM Runtime\*\* \(before\s+Voice\)/u);
   }
-  if (existsSync(new URL('QANDEEL_PROJECT_MAP.md', root))) {
-    const map = read('QANDEEL_PROJECT_MAP.md');
+  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
+    const map = read('ANDEEL_PROJECT_MAP.md');
     // Re-anchored by S5-03B (B): the current task moved on; S5-03A is merged.
     assert.match(map, /`S5-03A — Public Semantic Interpretation \+ Publisher Review` = \*\*`MERGED \/ CLOSED` through PR #316 at `c9338af9ecbfcecccc281f96f52fab335ad9bc7b`\*\*/u);
     assert.ok(map.indexOf('| **8A — QANDEEL AI Brain / Production LLM Runtime** |') < map.indexOf('| **8B — Voice Runtime** |'), '8A before Voice');

@@ -26,7 +26,7 @@ import { accountEntryCopy } from '../copy';
 import { NAME_MAX_LENGTH, LOGIN_ID_MAX_LENGTH, canonicalName, isPlausibleEmail, judgeLoginId } from '../entry-rules';
 import { EntryAction, EntryField, EntryFrame, EntryLink, EntryMessage, EntryTitle, type EntryLocale } from './EntryParts';
 
-export const CREATE_ACCOUNT_TEST_ID = 'qandeel-create-account';
+export const CREATE_ACCOUNT_TEST_ID = 'andeel-create-account';
 
 export interface LoginIdAvailability {
   check(loginId: string): Promise<LoginIdAvailabilityOutcome>;
@@ -154,9 +154,9 @@ export function CreateAccountForm({ auth, loginIds, locale, onCreated, onReturn 
 
   return (
     <EntryFrame locale={locale} testID={CREATE_ACCOUNT_TEST_ID}>
-      <EntryTitle text={copy.createAccountTitle} language={locale.language} testID="qandeel-create-account-title" />
+      <EntryTitle text={copy.createAccountTitle} language={locale.language} testID="andeel-create-account-title" />
       <EntryField
-        testID="qandeel-create-account-name"
+        testID="andeel-create-account-name"
         label={copy.nameLabel}
         language={locale.language}
         inputRef={nameField}
@@ -172,7 +172,7 @@ export function CreateAccountForm({ auth, loginIds, locale, onCreated, onReturn 
         message={messages.name}
       />
       <EntryField
-        testID="qandeel-create-account-login-id"
+        testID="andeel-create-account-login-id"
         label={copy.loginIdLabel}
         help={copy.loginIdHelp}
         language={locale.language}
@@ -192,7 +192,7 @@ export function CreateAccountForm({ auth, loginIds, locale, onCreated, onReturn 
         message={messages.loginId}
       />
       <EntryField
-        testID="qandeel-create-account-email"
+        testID="andeel-create-account-email"
         label={copy.emailLabel}
         language={locale.language}
         latin
@@ -210,7 +210,7 @@ export function CreateAccountForm({ auth, loginIds, locale, onCreated, onReturn 
         message={messages.email}
       />
       <EntryField
-        testID="qandeel-create-account-password"
+        testID="andeel-create-account-password"
         label={copy.passwordLabel}
         language={locale.language}
         latin
@@ -226,9 +226,9 @@ export function CreateAccountForm({ auth, loginIds, locale, onCreated, onReturn 
         onSubmitEditing={onSubmitPress}
         message={messages.password}
       />
-      <EntryAction label={copy.createAccountAction} onPress={onSubmitPress} busy={submitting} language={locale.language} testID="qandeel-create-account-submit" />
-      <EntryMessage text={messages.form ?? null} language={locale.language} testID="qandeel-create-account-notice" />
-      <EntryLink label={copy.returnFromCreateAccount} onPress={leave} inert={submitting} language={locale.language} testID="qandeel-create-account-return" />
+      <EntryAction label={copy.createAccountAction} onPress={onSubmitPress} busy={submitting} language={locale.language} testID="andeel-create-account-submit" />
+      <EntryMessage text={messages.form ?? null} language={locale.language} testID="andeel-create-account-notice" />
+      <EntryLink label={copy.returnFromCreateAccount} onPress={leave} inert={submitting} language={locale.language} testID="andeel-create-account-return" />
     </EntryFrame>
   );
 }

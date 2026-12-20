@@ -7,7 +7,7 @@
  * broken presence). `knowledgeMotionOf` is then checked for its one-treatment-per-mark rule. These labels are this
  * file's own; the contract's acceptance matrix is mapped in the record (§5).
  */
-import type { DisclosedThreadRelation, HistoricalDisclosure, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { DisclosedThreadRelation, HistoricalDisclosure, HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { disclosureFixture, type AppearanceFixture, type ReadingFixture, type ThreadFixture } from '../../../map/__fixtures__/disclosure';
 import { createKnowledgeObserver, knowledgeMotionOf } from '../knowledge-motion';

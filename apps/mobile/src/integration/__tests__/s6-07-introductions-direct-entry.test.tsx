@@ -26,7 +26,7 @@ import { harness, settle, type IntegrationHarness } from '../__fixtures__/integr
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -120,8 +120,8 @@ describe('S6-07 A — Direct Entry into the exact Introductions context', () => 
     const storeBefore = h.ready().store.getState();
     await deliver(() => t.tap(ITEM_WORLD));
     expect(h.http.calls.filter((c) => c.url.endsWith(`/activity/items/${ITEM_WORLD}/open`))).toHaveLength(1);
-    expect(view.getByTestId('qandeel-introduction-world')).toBeTruthy();
-    expect(view.getByTestId('qandeel-introduction-active')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-world')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-active')).toBeTruthy();
     const reads = introductionReads(h);
     expect(reads.length).toBeGreaterThanOrEqual(1);
     expect(reads.every((c) => c.url.includes(`/introductions/worlds/${WORLD_A}/`))).toBe(true);
@@ -134,8 +134,8 @@ describe('S6-07 A — Direct Entry into the exact Introductions context', () => 
   it('a World that is no longer the reader\'s: the neutral unavailable state, nothing of any World, no substitute', async () => {
     const { h, view, t } = await world();
     await deliver(() => t.tap(ITEM_GONE_WORLD));
-    expect(view.getByTestId('qandeel-introduction-unavailable')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-introduction-active')).toBeNull();
+    expect(view.getByTestId('andeel-introduction-unavailable')).toBeTruthy();
+    expect(view.queryByTestId('andeel-introduction-active')).toBeNull();
     expect(view.queryByText(/Omar Fixture/u)).toBeNull();
     expect(introductionReads(h).every((c) => c.url.includes(WORLD_GONE))).toBe(true);
     h.dispose();
@@ -144,27 +144,27 @@ describe('S6-07 A — Direct Entry into the exact Introductions context', () => 
   it('a delivered proposal item opens the proposals space, which reads the reader\'s proposals again', async () => {
     const { h, view, t } = await world();
     await deliver(() => t.tap(ITEM_PROPOSAL));
-    expect(view.getByTestId('qandeel-proposals')).toBeTruthy();
+    expect(view.getByTestId('andeel-proposals')).toBeTruthy();
     expect(h.http.calls.filter((c) => c.url.includes('/introductions/proposals')).length).toBeGreaterThanOrEqual(1);
-    expect(view.queryByTestId('qandeel-introduction-world')).toBeNull();
+    expect(view.queryByTestId('andeel-introduction-world')).toBeNull();
     h.dispose();
   });
 
   it('UNAVAILABLE fails closed in Activity; another account\'s item opens nothing at all', async () => {
     const first = await world();
     await deliver(() => first.t.tap(ITEM_UNAVAILABLE));
-    expect(first.view.queryByTestId('qandeel-introduction-world')).toBeNull();
-    expect(first.view.queryByTestId('qandeel-proposals')).toBeNull();
-    expect(first.view.getByTestId('qandeel-activity')).toBeTruthy();
+    expect(first.view.queryByTestId('andeel-introduction-world')).toBeNull();
+    expect(first.view.queryByTestId('andeel-proposals')).toBeNull();
+    expect(first.view.getByTestId('andeel-activity')).toBeTruthy();
     expect(introductionReads(first.h)).toHaveLength(0);
     first.h.dispose();
     cleanup();
 
     const second = await world();
     await deliver(() => second.t.tap(ITEM_FOREIGN));
-    expect(second.view.queryByTestId('qandeel-introduction-world')).toBeNull();
-    expect(second.view.queryByTestId('qandeel-proposals')).toBeNull();
-    expect(second.view.queryByTestId('qandeel-activity')).toBeNull();
+    expect(second.view.queryByTestId('andeel-introduction-world')).toBeNull();
+    expect(second.view.queryByTestId('andeel-proposals')).toBeNull();
+    expect(second.view.queryByTestId('andeel-activity')).toBeNull();
     expect(introductionReads(second.h)).toHaveLength(0);
     second.h.dispose();
   });
@@ -173,11 +173,11 @@ describe('S6-07 A — Direct Entry into the exact Introductions context', () => 
 describe('S6-07 B — per-Introduction mutes in Notifications & Activity', () => {
   it('mutes Introduction A only; B is untouched; unmuting restores; the Introductions themselves are never read', async () => {
     const { h, view, muted } = await world();
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-settings-notifications');
-    const rowA = `qandeel-notifications-introduction-world-${WORLD_A}`;
-    const rowB = `qandeel-notifications-introduction-world-${WORLD_B}`;
-    expect(view.getByTestId('qandeel-notifications-introductions')).toBeTruthy();
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-settings-notifications');
+    const rowA = `andeel-notifications-introduction-world-${WORLD_A}`;
+    const rowB = `andeel-notifications-introduction-world-${WORLD_B}`;
+    expect(view.getByTestId('andeel-notifications-introductions')).toBeTruthy();
     const titles = introductionWorldCopy(LANGUAGE);
     expect(view.getByTestId(rowA).props.accessibilityLabel).toBe(introductionTitle(titles, 'Omar Fixture'));
     expect(view.getByTestId(rowB).props.accessibilityLabel).toBe(titles.titleNoName);

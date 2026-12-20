@@ -21,7 +21,7 @@ import type { ChromeLanguage } from '../orientation-chrome';
 import { consentScreenShown, type CognitiveConsentController } from './cognitive-consent-controller';
 import { cognitiveConsentCopy, consentTextParts, type CognitiveConsentCopy } from './consent-copy';
 
-export const CONSENT_SCREEN_TEST_ID = 'qandeel-consent-screen';
+export const CONSENT_SCREEN_TEST_ID = 'andeel-consent-screen';
 /** Below this width the two buttons stand one above the other, each the full width (still equal). */
 export const CONSENT_CHOICE_ROW_MIN_WIDTH = 360;
 

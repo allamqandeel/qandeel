@@ -14,7 +14,7 @@ import type { ChromeLanguage } from '../../orientation-chrome';
 import type { AccountPublicIdOutcome, PublicIdChangeOutcome } from '../../runtime-entry';
 import { SettingsSurface, createPublicIdController, settingsCopy, type PublicIdController } from '..';
 
-// W3-MEGA-S re-anchor (validation only): the Language row of «قنديل والمحادثة» / QANDEEL & Conversation is now a real group
+// W3-MEGA-S re-anchor (validation only): the Language row of «قنديل والمحادثة» / ANDEEL & Conversation is now a real group
 // of every Settings root, drawn before Appearance & Accessibility. The language name is its own run (LRI … PDI) in English.
 const drawnLanguage = (language: 'ar' | 'en') => (language === 'ar' ? 'العربية' : String.fromCodePoint(0x2066) + 'English' + String.fromCodePoint(0x2069));
 
@@ -97,7 +97,7 @@ async function press(view: RenderResult, testID: string) {
 }
 
 async function type(view: RenderResult, text: string) {
-  await fireEvent.changeText(view.getByTestId('qandeel-public-id-change-input'), text);
+  await fireEvent.changeText(view.getByTestId('andeel-public-id-change-input'), text);
 }
 
 const words = (view: RenderResult) => view.getAllByText(/.+/u).map((node) => node.props.children as string);
@@ -113,22 +113,22 @@ describe.each(['ar', 'en'] as const)('%s — Account & Identity: the Public ID',
     expect(words(view)).toEqual([
       copy.title,
       copy.accountGroup, pid.term, `${LRI}@nightlamp27${PDI}`, pid.available,
-      copy.qandeelGroup, copy.language.term, drawnLanguage(language),
+      copy.andeelGroup, copy.language.term, drawnLanguage(language),
       copy.appearanceGroup, copy.appearance.DARK, copy.appearance.LIGHT, copy.appearance.SYSTEM,
       copy.supportGroup, copy.signOut,
     ]);
-    const group = view.getByTestId('qandeel-settings-group-account');
-    expect(within(group).getByTestId('qandeel-settings-group-account-name').props.accessibilityRole).toBe('header');
+    const group = view.getByTestId('andeel-settings-group-account');
+    expect(within(group).getByTestId('andeel-settings-group-account-name').props.accessibilityRole).toBe('header');
     expect(within(group).getAllByRole('button')).toHaveLength(1);
-    expect(view.getAllByRole('header').map((node) => node.props.children)).toEqual([copy.title, copy.accountGroup, copy.qandeelGroup, copy.appearanceGroup, copy.supportGroup]);
+    expect(view.getAllByRole('header').map((node) => node.props.children)).toEqual([copy.title, copy.accountGroup, copy.andeelGroup, copy.appearanceGroup, copy.supportGroup]);
   });
 
   it('the handle is an isolated left-to-right run inside the reader’s line, and the row is fully described to a screen reader', async () => {
     const { view } = await settings(language);
-    const value = view.getByTestId('qandeel-public-id-value');
+    const value = view.getByTestId('andeel-public-id-value');
     expect(value.props.children).toBe(`${LRI}@nightlamp27${PDI}`);
     expect(style(value).writingDirection).toBe(language === 'ar' ? 'rtl' : 'ltr');
-    const row = view.getByTestId('qandeel-public-id-row');
+    const row = view.getByTestId('andeel-public-id-row');
     expect(row.props.accessibilityRole).toBe('button');
     expect(row.props.accessibilityLabel).toBe(`${pid.term}, @nightlamp27, ${pid.available}`);
     expect(row.props.accessibilityLabel).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/u);
@@ -138,26 +138,26 @@ describe.each(['ar', 'en'] as const)('%s — Account & Identity: the Public ID',
   it('opening the change shows the warning, the Current value and the New field BEFORE anything can commit', async () => {
     const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus');
     const { view, server } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     expect(words(view)).toEqual([copy.title, pid.title, pid.body, pid.current, `${LRI}@nightlamp27${PDI}`, pid.next, pid.keep, pid.confirm]);
-    expect(view.getByTestId('qandeel-public-id-change-title').props.accessibilityRole).toBe('header');
+    expect(view.getByTestId('andeel-public-id-change-title').props.accessibilityRole).toBe('header');
     expect(focus).toHaveBeenCalledWith(4242);
-    const input = view.getByTestId('qandeel-public-id-change-input');
+    const input = view.getByTestId('andeel-public-id-change-input');
     expect(input.props.accessibilityLabel).toBe(pid.next);
     expect(style(input)).toMatchObject({ writingDirection: 'ltr', textAlign: 'left' });
     expect(input.props).toMatchObject({ autoCapitalize: 'none', autoCorrect: false, autoComplete: 'off' });
     expect(server.requests).toHaveLength(0);
     // It is a state of THIS destination: the Settings frame and its Back stay.
-    expect(view.getByTestId('qandeel-settings-title').props.children).toBe(copy.title);
+    expect(view.getByTestId('andeel-settings-title').props.children).toBe(copy.title);
   });
 
   it('Keep current ID leaves the allowance intact and sends nothing', async () => {
     const { view, server, controller } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     await type(view, 'noor.writes');
-    await press(view, 'qandeel-public-id-keep');
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(pid.available);
+    await press(view, 'andeel-public-id-keep');
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(pid.available);
     expect(server.requests).toHaveLength(0);
     expect(controller.getState().changeAvailable).toBe(true);
   });
@@ -172,16 +172,16 @@ describe.each(['ar', 'en'] as const)('%s — Account & Identity: the Public ID',
       return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
     });
     const { view, onBack } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     expect(handlers).toHaveLength(1);
     await act(async () => {
       expect(handlers[handlers.length - 1](backPress)).toBe(true);
     });
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    await press(view, 'qandeel-public-id-row');
-    await press(view, 'qandeel-settings-back');
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    expect(view.getByTestId('qandeel-settings-group-account')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    await press(view, 'andeel-public-id-row');
+    await press(view, 'andeel-settings-back');
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    expect(view.getByTestId('andeel-settings-group-account')).toBeTruthy();
     expect(onBack).not.toHaveBeenCalled();
     expect(handlers).toHaveLength(0);
   });
@@ -189,22 +189,22 @@ describe.each(['ar', 'en'] as const)('%s — Account & Identity: the Public ID',
   it('a successful commit returns to Account & Identity with the new canonical value and the one change used — no second edit', async () => {
     const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus');
     const { view, server } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     await type(view, '  @Noor.Writes ');
     server.next('COMMIT');
-    await press(view, 'qandeel-public-id-confirm');
+    await press(view, 'andeel-public-id-confirm');
     expect(server.requests).toEqual([{ commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u), publicId: 'noor.writes' }]);
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    expect(view.getByTestId('qandeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(pid.used);
-    const row = view.getByTestId('qandeel-public-id-row');
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    expect(view.getByTestId('andeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(pid.used);
+    const row = view.getByTestId('andeel-public-id-row');
     expect(row.props.accessibilityRole).toBeUndefined();
     expect(row.props.onPress).toBeUndefined();
     expect(row.props.accessibilityLabel).toBe(`${pid.term}, @noor.writes, ${pid.used}`);
     expect(focus).toHaveBeenCalledWith(4242);
     // Pressing the used row opens nothing.
     await fireEvent.press(row);
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
   });
 
   it.each([
@@ -215,74 +215,74 @@ describe.each(['ar', 'en'] as const)('%s — Account & Identity: the Public ID',
   ] as const)('%s keeps the edit state and says only the approved sentence', async (_name, value, answer, key) => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     const { view, server, controller } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     await type(view, value);
     if (answer !== null) server.next(answer as PublicIdChangeOutcome);
-    await press(view, 'qandeel-public-id-confirm');
-    const message = view.getByTestId('qandeel-public-id-change-message');
+    await press(view, 'andeel-public-id-confirm');
+    const message = view.getByTestId('andeel-public-id-change-message');
     expect(message.props.accessibilityLiveRegion).toBe('polite');
     expect(within(message).getByText(pid[key])).toBeTruthy();
     expect(style(within(message).getByText(pid[key])).color).toBe(P.DARK.standard.error);
     expect(announce).toHaveBeenCalledWith(pid[key]);
-    expect(view.getByTestId('qandeel-public-id-change')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-id-change')).toBeTruthy();
     expect(controller.getState().changeAvailable).toBe(true);
     if (answer === null) expect(server.requests).toHaveLength(0);
   });
 
   it('a lost answer on a change that DID commit is reconciled by reading: the change is shown done, never a false failure', async () => {
     const { view, server } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     await type(view, 'noor.writes');
     server.next('COMMIT_BUT_LOSE_THE_ANSWER');
-    await press(view, 'qandeel-public-id-confirm');
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    expect(view.getByTestId('qandeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(pid.used);
+    await press(view, 'andeel-public-id-confirm');
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    expect(view.getByTestId('andeel-public-id-value').props.children).toBe(`${LRI}@noor.writes${PDI}`);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(pid.used);
     expect(view.queryByText(pid.network)).toBeNull();
   });
 
   it('Confirm is double-tap safe: busy and disabled while committing, one request, and Back cannot abandon it', async () => {
     const { view, server, onBack } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     await type(view, 'noor.writes');
     const release = server.holdNext();
     server.next('COMMIT');
-    await fireEvent.press(view.getByTestId('qandeel-public-id-confirm'));
-    await fireEvent.press(view.getByTestId('qandeel-public-id-confirm'));
-    const confirm = view.getByTestId('qandeel-public-id-confirm');
+    await fireEvent.press(view.getByTestId('andeel-public-id-confirm'));
+    await fireEvent.press(view.getByTestId('andeel-public-id-confirm'));
+    const confirm = view.getByTestId('andeel-public-id-confirm');
     expect(confirm.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     expect(style(confirm).opacity).toBe(0.6);
-    expect(view.getByTestId('qandeel-public-id-keep').props.accessibilityState).toMatchObject({ disabled: true });
-    expect(view.getByTestId('qandeel-public-id-change-input').props.editable).toBe(false);
-    await fireEvent.press(view.getByTestId('qandeel-settings-back'));
-    expect(view.getByTestId('qandeel-public-id-change')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-id-keep').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(view.getByTestId('andeel-public-id-change-input').props.editable).toBe(false);
+    await fireEvent.press(view.getByTestId('andeel-settings-back'));
+    expect(view.getByTestId('andeel-public-id-change')).toBeTruthy();
     await act(async () => {
       release();
       await flush();
     });
     expect(server.requests).toHaveLength(1);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(pid.used);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(pid.used);
     expect(onBack).not.toHaveBeenCalled();
   });
 
   it('confirming the current ID consumes nothing and simply leaves the change', async () => {
     const { view, server, controller } = await settings(language);
-    await press(view, 'qandeel-public-id-row');
+    await press(view, 'andeel-public-id-row');
     await type(view, '@NightLamp27');
     server.next({ kind: 'ANSWERED', answer: 'UNCHANGED', view: { publicId: 'nightlamp27', changeAvailable: true } });
-    await press(view, 'qandeel-public-id-confirm');
-    expect(view.queryByTestId('qandeel-public-id-change')).toBeNull();
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(pid.available);
+    await press(view, 'andeel-public-id-confirm');
+    expect(view.queryByTestId('andeel-public-id-change')).toBeNull();
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(pid.available);
     expect(controller.getState().changeAvailable).toBe(true);
   });
 
   it('an account whose change is already used shows it as used, with nothing to press', async () => {
     const { view } = await settings(language, { publicId: 'noor.writes', changeAvailable: false });
-    const row = view.getByTestId('qandeel-public-id-row');
+    const row = view.getByTestId('andeel-public-id-row');
     expect(row.props.accessibilityRole).toBeUndefined();
     expect(row.props.accessible).toBe(true);
-    expect(within(view.getByTestId('qandeel-settings-group-account')).queryAllByRole('button')).toHaveLength(0);
-    expect(view.getByTestId('qandeel-public-id-allowance').props.children).toBe(pid.used);
+    expect(within(view.getByTestId('andeel-settings-group-account')).queryAllByRole('button')).toHaveLength(0);
+    expect(view.getByTestId('andeel-public-id-allowance').props.children).toBe(pid.used);
   });
 });
 
@@ -290,27 +290,27 @@ describe('appearance, 320 width and enlarged text', () => {
   it.each(['DARK', 'LIGHT'] as const)('%s: the group, the row and the change paint the effective family — Settings follows the preference', async (preference) => {
     const { view } = await settings('ar', { preference });
     const family = P[preference].standard;
-    expect(style(view.getByTestId('qandeel-settings')).backgroundColor).toBe(family.world);
+    expect(style(view.getByTestId('andeel-settings')).backgroundColor).toBe(family.world);
     expect(style(view.getByText(settingsCopy('ar').publicId.term)).color).toBe(family.primary);
-    await press(view, 'qandeel-public-id-row');
-    expect(style(view.getByTestId('qandeel-public-id-change-input')).backgroundColor).toBe(family.field);
-    expect(style(view.getByTestId('qandeel-public-id-change-title')).color).toBe(family.primary);
+    await press(view, 'andeel-public-id-row');
+    expect(style(view.getByTestId('andeel-public-id-change-input')).backgroundColor).toBe(family.field);
+    expect(style(view.getByTestId('andeel-public-id-change-title')).color).toBe(family.primary);
   });
 
   it('nothing is clipped or capped, no row or field has a fixed width, and the actions wrap', async () => {
     const { view } = await settings('ar');
-    await press(view, 'qandeel-public-id-row');
-    expect(view.getByTestId('qandeel-settings-body').type).toBe('RCTScrollView');
+    await press(view, 'andeel-public-id-row');
+    expect(view.getByTestId('andeel-settings-body').type).toBe('RCTScrollView');
     for (const node of view.getAllByText(/.+/u)) {
       expect(node.props.allowFontScaling).not.toBe(false);
       expect(node.props.maxFontSizeMultiplier).toBeUndefined();
       expect(node.props.numberOfLines).toBeUndefined();
     }
-    expect(style(view.getByTestId('qandeel-public-id-change-input')).width).toBeUndefined();
-    for (const id of ['qandeel-public-id-keep', 'qandeel-public-id-confirm']) {
+    expect(style(view.getByTestId('andeel-public-id-change-input')).width).toBeUndefined();
+    for (const id of ['andeel-public-id-keep', 'andeel-public-id-confirm']) {
       expect(style(view.getByTestId(id))).toMatchObject({ minHeight: 44, minWidth: 44 });
       expect(style(view.getByTestId(id)).width).toBeUndefined();
     }
-    expect(style(view.getByTestId('qandeel-public-id-actions'))).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    expect(style(view.getByTestId('andeel-public-id-actions'))).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
   });
 });

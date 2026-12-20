@@ -188,7 +188,7 @@ async function verifyBoundary() {
   const serverReach = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'shared_private' AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY 1`);
   assert.deepEqual(serverReach.map((r) => r.proname),
-    ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1']);
+    ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1']);
   // S5-03B proof-scope correction (no DB authority changed): local to S4-04, not a repository-wide ceiling — a later,
   // separately owned server command (S5-03B's `commit_public_spatial_placement_v1`, verify-migration-0145) is outside it.
   assert.ok([...HUMAN, 'shared_activity_world_name_v1'].every((name) => !name.startsWith('commit_')), 'S4-04 owns no `commit_%` command');

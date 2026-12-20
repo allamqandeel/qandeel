@@ -2,18 +2,18 @@
 #
 # Not a kill. The process may or may not survive backgrounding on a given platform, and that is the
 # point: whichever it does, the same Session and the same viewpoint must be what the reader returns to.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 - pressKey: Home
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 - tapOn:

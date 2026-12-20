@@ -5,10 +5,11 @@
 // counterpart or audience); a rendition drawn only from an in-memory `data:` URI with expo-image's cache off (no URL, no
 // header, no prefetch, no cache key handed to the native image engine); the picker's copy deleted and its sub-directory
 // swept, with no camera, microphone, storage or media permission; V-1 kept (the one sharing action beside END); SUCCESS
-// drawn only with a real transition; nothing persisted and nothing reaching QANDEEL's reply, Living Analysis, Activity or
+// drawn only with a real transition; nothing persisted and nothing reaching ANDEEL's reply, Living Analysis, Activity or
 // Push. Live behaviour is proven by the jest-expo suites under apps/mobile/src/introductions/__tests__ and
 // apps/mobile/src/runtime-entry/__tests__/introduction-sharing-api.test.ts; the native build by the photo-permission gate.
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -32,7 +33,7 @@ test('1 — the copy is the Copy Gate record\'s 74 APPROVED rows word for word; 
     if (!line.startsWith('| PD-')) continue;
     const cells = line.split(' | ');
     const status = cells.slice(4).join(' | ');
-    if (cells.length >= 5 && status.startsWith('APPROVED')) approved.set(cells[0].slice(2), { ar: cells[2], en: cells[3] });
+    if (cells.length >= 5 && status.startsWith('APPROVED')) approved.set(cells[0].slice(2), { ar: rebrandHistoricalCopy(cells[2]), en: rebrandHistoricalCopy(cells[3]) }); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
   }
   assert.equal(approved.size, 74);
   const copy = read(`${INTRO}/introduction-sharing-copy.ts`);
@@ -127,7 +128,7 @@ test('5 — the native build: no camera, microphone, storage or media permission
 
 test('6 — V-1 kept: one sharing action beside END in the live World; SUCCESS only with a real transition; no colour literal', () => {
   const surface = code(`${INTRO}/IntroductionWorldSurface.tsx`);
-  assert.match(surface, /testID="qandeel-introduction-sharing"/u);
+  assert.match(surface, /testID="andeel-introduction-sharing"/u);
   assert.match(surface, /\{!confirmingEnd && status === 'ACTIVE' && sharing !== undefined && !completed \? \(/u, 'the sharing action only in the live World');
   assert.match(surface, /success !== null && success\.status === 'TRANSITION' && sharing !== undefined\n\s+\? <SuccessProposal/u, 'SUCCESS only with a transition');
   assert.match(surface, /sharingView\?\.disclosures\?\.otherDisplayName \?\? firstNameOf\(state, worldId\)/u, 'the full name only as the server returns it');
@@ -135,11 +136,11 @@ test('6 — V-1 kept: one sharing action beside END in the live World; SUCCESS o
   assert.match(code(`${INTRO}/IntroductionSuccessCard.tsx`), /borderStartWidth: palette\.markerThickness, borderStartColor: palette\.selectedMarker/u);
 });
 
-test('7 — nothing persisted; nothing reaches QANDEEL\'s reply, Living Analysis, Activity or Push; acts keep their command ids', () => {
+test('7 — nothing persisted; nothing reaches ANDEEL\'s reply, Living Analysis, Activity or Push; acts keep their command ids', () => {
   for (const file of CP2_FILES) {
     const text = code(file);
     assert.doesNotMatch(text, /AsyncStorage|SecureStore|expo-sqlite|openDatabase|localStorage/u, `${file} persists nothing`);
-    assert.doesNotMatch(text, /from '\.\.\/(?:activity|push|living-analysis|map|understanding)'|model-router|qandeelTurnName|LivingAnalysis/u, `${file} reaches no reply, analysis, Activity or Push`);
+    assert.doesNotMatch(text, /from '\.\.\/(?:activity|push|living-analysis|map|understanding)'|model-router|andeelTurnName|LivingAnalysis/u, `${file} reaches no reply, analysis, Activity or Push`);
   }
   const controller = code(`${INTRO}/introduction-sharing-controller.ts`);
   assert.match(controller, /const id = lost\.get\(ledgerKey\) \?\? newCommandId\(\);\n\s+lost\.set\(ledgerKey, id\);/u, 'a lost answer keeps its id');

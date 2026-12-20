@@ -69,6 +69,8 @@ const DRIFTED_FUNCTIONS = {
   'public.read_account_first_use_v1()': ['anon'],
   'public.complete_first_use_welcome_v1()': ['anon'],
   'public.handle_new_auth_user()': ['anon', 'authenticated'],
+  // The historical name: this census is taken on the scratch database BEFORE 0133, long before 0279 renames it (ANDEEL
+  // FULL IDENTITY MIGRATION-01, a declared re-anchor).
   'public.provision_qandeel_account_identity_v1()': ['anon', 'authenticated'],
 };
 const PUBLIC_TRIGGER_FUNCTIONS = [
@@ -150,7 +152,7 @@ async function verifyCiDatabase() {
   for (const signature of ['public.read_account_first_use_v1()', 'public.complete_first_use_welcome_v1()']) {
     assert.deepEqual(pick(fn(signature)), { anon: false, authenticated: true, service_role: false, public: false }, `${signature} is the owner's own RPC`);
   }
-  for (const signature of ['public.handle_new_auth_user()', 'public.provision_qandeel_account_identity_v1()', ...PUBLIC_TRIGGER_FUNCTIONS]) {
+  for (const signature of ['public.handle_new_auth_user()', 'public.provision_andeel_account_identity_v1()', ...PUBLIC_TRIGGER_FUNCTIONS]) {
     const row = fn(signature);
     assert.equal(row.trigger, true, `${signature} is a trigger function`);
     assert.equal(row.anon || row.authenticated || row.public, false, `${signature} is executable by no client role and not by PUBLIC`);
@@ -160,7 +162,7 @@ async function verifyCiDatabase() {
   const publicExecutable = [...ci.functions.values()].filter((row) => row.public).map((row) => row.object);
   assert.deepEqual(publicExecutable, [], 'no public function keeps PostgreSQL\'s PUBLIC EXECUTE');
   const anonExecutable = [...ci.functions.values()].filter((row) => row.anon).map((row) => row.object).sort();
-  assert.deepEqual(anonExecutable, ['public.qandeel_keepalive()'], 'the ONLY anon-executable public function is the deliberate keep-alive');
+  assert.deepEqual(anonExecutable, ['public.andeel_keepalive()'], 'the ONLY anon-executable public function is the deliberate keep-alive');
   const sequence = ci.relations.get(DRIFTED_SEQUENCE);
   assert.ok(sequence, 'the 0131 sequence exists');
   assert.deepEqual(sequence.privileges, [], 'the 0131 sequence is reachable by no application role');

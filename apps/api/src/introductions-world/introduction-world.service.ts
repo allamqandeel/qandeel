@@ -94,7 +94,7 @@ function cursorOf(materialId: string, establishedAt: string): IntroductionMessag
 
 /**
  * S6-05 (CP3, CP4) - the Introduction World's human conversation (D2-D5, migration 0160): find one's own Introduction
- * Worlds, read a page of the two humans' words, and send one; after END, read the closed history (migration 0161). Identity is the verified token only. This module calls NO QANDEEL
+ * Worlds, read a page of the two humans' words, and send one; after END, read the closed history (migration 0161). Identity is the verified token only. This module calls NO ANDEEL
  * reply, Model Router, weaving, Living Analysis, Activity or notification, and reads no Personal Context or Matching
  * Context Grant: an Introduction World is human words only until Stage 8A (R-1). No retry here: a repeated send is the
  * same command, answered from its committed row. Nothing is logged.

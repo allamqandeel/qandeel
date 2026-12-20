@@ -3,7 +3,7 @@
 // Two steps, split around the durable claim the dispatcher owns:
 //   1. `prepare` - reads only: whether the current message is worth a proposal (a cheap deterministic pre-screen), the
 //      bounded backfill of Memories whose semantic keys are not indexed yet, and, with a message, the current Memories the
-//      duplicate screen needs, what QANDEEL already knows and the turns just before. Nothing to do means no claim and no
+//      duplicate screen needs, what ANDEEL already knows and the turns just before. Nothing to do means no claim and no
 //      provider call. A read failure happens BEFORE the claim.
 //   2. `propose` - the ONE provider call and the server's semantic verification. A deterministic provider failure (a
 //      malformed answer, a provider refusal) proposes nothing and indexes nothing, so the effect still completes and the
@@ -61,7 +61,7 @@ export interface PersonalUnderstandingCapturePlan {
   readonly settle: ReadonlyArray<VerifiedUnderstandingIndex>;
   readonly current: ReadonlyArray<Pick<MemoryRecord, 'type' | 'content'> & Partial<Pick<MemoryRecord, 'id' | 'subject'>>>;
   /**
-   * Open Understanding, with a message only: what QANDEEL already knows (the owner's live SELF and OTHER Memories with
+   * Open Understanding, with a message only: what ANDEEL already knows (the owner's live SELF and OTHER Memories with
    * their person labels, handles k1-k40) and the completed turns just before the message. Empty without a message.
    */
   readonly known: ReadonlyArray<UnderstandingKnownItem>;
@@ -130,7 +130,7 @@ export class PersonalUnderstandingCaptureService {
     const current = await this.data.listCaptureScreenMemories(context, now);
     const known = (await this.data.listKnownMemories(context, MAX_UNDERSTANDING_KNOWN_ITEMS))
       .filter(sendable).slice(0, MAX_UNDERSTANDING_KNOWN_ITEMS).map((memory, index) => ({ handle: `k${index + 1}`, ...memory }));
-    // A turn carrying a secret is never sent. QANDEEL's own turns are context only: they never ground a fact or a person.
+    // A turn carrying a secret is never sent. ANDEEL's own turns are context only: they never ground a fact or a person.
     const recentTurns = (await this.data.listRecentTurns(context, MAX_UNDERSTANDING_RECENT_TURNS))
       .filter((turn) => !containsObviousSecret(turn.content))
       .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const,

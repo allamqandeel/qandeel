@@ -1,10 +1,10 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import type {
-  SharedQandeelReplyGenerator,
+  SharedAndeelReplyGenerator,
   SharedReplyGeneration,
   SharedReplyGenerationInput,
-} from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+} from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import { MODEL_ROUTER, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { SHARED_ATTRIBUTION_READING_BUDGET_MS, SHARED_ATTRIBUTION_TURN_BUDGET_MS, sharedAttributionTier, withSharedAttribution } from './shared-attribution-layer';
@@ -76,7 +76,7 @@ const SPEAKER_REF = /^S[1-9][0-9]*$/u;
 
 /**
  * S8A-02 CP1: every message names itself once with a request-local token, every person's message carries its trusted
- * author's token, and QANDEEL's carries none. Anything else is refused rather than told apart by Name alone.
+ * author's token, and ANDEEL's carries none. Anything else is refused rather than told apart by Name alone.
  */
 function hasTrustedProvenance(conversation: SharedReplyGenerationInput['conversation']): boolean {
   const messages = new Set(conversation.map((turn) => turn.messageRef));
@@ -85,7 +85,7 @@ function hasTrustedProvenance(conversation: SharedReplyGenerationInput['conversa
 }
 
 /**
- * S4-02 — the words of one request-driven QANDEEL reply, over the provider-neutral Model Router.
+ * S4-02 — the words of one request-driven ANDEEL reply, over the provider-neutral Model Router.
  *
  *   1. the canonical Safety Response Gate on the answered message (and the earlier people's words): BLOCK answers with its
  *      own deterministic words and calls no provider; GUIDED carries its guidance into the request;
@@ -103,7 +103,7 @@ function hasTrustedProvenance(conversation: SharedReplyGenerationInput['conversa
  * No provider is named here; the deterministic test seam is the Model Router's own (NODE_ENV=test). Nothing is logged.
  */
 @Injectable()
-export class SharedConversationReplyGenerator implements SharedQandeelReplyGenerator {
+export class SharedConversationReplyGenerator implements SharedAndeelReplyGenerator {
   private readonly reader: SharedAttributionReader;
 
   constructor(

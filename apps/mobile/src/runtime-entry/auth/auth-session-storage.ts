@@ -4,7 +4,7 @@
  * This holds AUTHENTICATION MATERIAL ONLY: whatever `@supabase/supabase-js` serialises for a
  * session — the access token, the refresh token and their expiry. It is not, and must never become,
  * Product persistence. `CanonicalState`, the camera, TC/PTC, RH, inspection, Live Focus, Return
- * state, the disclosure cache and the QANDEEL conversation `sessionId` are all owned by T-13 and
+ * state, the disclosure cache and the ANDEEL conversation `sessionId` are all owned by T-13 and
  * none of them may be written here. The store is keyed and namespaced so that is checkable: the
  * auth database holds Supabase's own keys and nothing this repository writes by hand.
  *
@@ -31,7 +31,7 @@
  * the narrower and sufficient reason above — the published workaround is hand-rolled cryptography.
  *
  * The boundary that makes this acceptable is stated above and must stay enforced: Product truth and
- * the QANDEEL conversation `sessionId` are forbidden from this store, so what sits here unencrypted
+ * the ANDEEL conversation `sessionId` are forbidden from this store, so what sits here unencrypted
  * is Supabase's own session material and nothing else. `QAN-BL-T12-04` owns the production security
  * disposition and the physical-device validation of this adapter. Every use of this module goes
  * through the single adapter below, so changing the mechanism is a one-file change.
@@ -42,7 +42,7 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
  * The auth store gets its OWN database file rather than sharing a general-purpose one, so nothing
  * else in the app can read or clobber session material through an unrelated key.
  */
-export const AUTH_SESSION_DATABASE_NAME = 'qandeel-auth-session.db';
+export const AUTH_SESSION_DATABASE_NAME = 'andeel-auth-session.db';
 
 /**
  * The storage shape `@supabase/supabase-js` accepts for `auth.storage`. Declared structurally here

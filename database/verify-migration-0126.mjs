@@ -1,4 +1,4 @@
-// W3-MEGA-U U2 — QANDEEL Understanding: the real-PostgreSQL verifier for migration 0126 (the "talk to QANDEEL about
+// W3-MEGA-U U2 — ANDEEL Understanding: the real-PostgreSQL verifier for migration 0126 (the "talk to ANDEEL about
 // this" discussion focus, E2E-D-14).
 //
 // It proves, against a fully migrated database and inside ONE transaction that is rolled back:

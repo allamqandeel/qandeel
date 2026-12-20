@@ -6,7 +6,7 @@
 # The expected report is therefore a FAILING one, and that is the pass condition: `allPassed=false`
 # with `auth=SIGNED_OUT` is exactly what a cleared store must produce. An `allPassed=true` here would
 # mean credential material survived a sign-out, which is the failure this phase exists to detect.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 # A cold Release launch on a loaded runner can take longer than the default assertion window, and
@@ -15,7 +15,7 @@ appId: com.qandeel.mobile
 # reported the app as broken when it was only slow, so the wait is now explicit.
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 - tapOn:

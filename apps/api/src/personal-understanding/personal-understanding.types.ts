@@ -134,7 +134,7 @@ export type UnderstandingRejection =
 
 // ---------------------------------------------------------------------------------------------------------------------
 // S8A-03 Open Understanding (Product Owner decision 2026-10-24, CP2 amendment §10): capture schema v3. DeepSeek
-// understands; QANDEEL verifies grounding, ownership and structure, then organizes, saves, corrects and forgets. No
+// understands; ANDEEL verifies grounding, ownership and structure, then organizes, saves, corrects and forgets. No
 // closed vocabulary list decides what the user meant. Migration 0173 holds the database half.
 // ---------------------------------------------------------------------------------------------------------------------
 export const PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const;

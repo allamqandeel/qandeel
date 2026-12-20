@@ -1,4 +1,4 @@
-// S5-03A — the provider-neutral Public Semantic Interpreter: QANDEEL's structured reading of ONE exact Public package.
+// S5-03A — the provider-neutral Public Semantic Interpreter: ANDEEL's structured reading of ONE exact Public package.
 //
 // It is NOT the conversational Model Router. A semantic interpretation is not a turn, has no conversation, no memory,
 // no Human Intelligence, no behavioural policy and no reply text: forcing it through `CONVERSATIONAL_RESPONSE` would
@@ -28,7 +28,7 @@ export const PUBLIC_SEMANTIC_INPUT_MAX_BYTES = 24_576;
 
 /**
  * The interpreter's ENTIRE input: the exact public package as one bounded text, nothing else — no title, no section, no
- * author, no alias, no identifier. Each line begins with who wrote it (AUTHOR_TEXT, AUTHOR, QANDEEL,
+ * author, no alias, no identifier. Each line begins with who wrote it (AUTHOR_TEXT, AUTHOR, ANDEEL,
  * QANDEEL_UNDERSTANDING; SOURCE / ANALYSIS for an S5-02 package), and [EMPHASIZED] marks what the publisher emphasized.
  */
 export interface PublicSemanticPackageInput {
@@ -59,7 +59,7 @@ export interface PublicSemanticProposal {
   readonly meaning: string;
   readonly primaryThemes: ReadonlyArray<string>;
   readonly secondaryThemes: ReadonlyArray<string>;
-  /** Why QANDEEL reads it so, for the publisher (≤ 280). */
+  /** Why ANDEEL reads it so, for the publisher (≤ 280). */
   readonly explanation: string;
   readonly placementIntent: PublicSemanticPlacementIntent;
 }

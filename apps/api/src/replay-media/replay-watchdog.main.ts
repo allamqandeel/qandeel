@@ -1,3 +1,4 @@
+import '../legacy-env-alias'; // D-6 (temporary): before anything reads ANDEEL_*
 import '../observability/instrumentation';
 import { NestFactory } from '@nestjs/core';
 import { REPLAY_DATABASE, TRANSIENT_AUDIO_STORE } from './replay-tokens';
@@ -9,7 +10,7 @@ import type { TransientAudioStore } from './transient-audio.store';
 
 /**
  * S8B-07 CP1-B — the independent Replay watchdog's entry point (`npm run start:replay-watchdog --workspace
- * @qandeel/api`): ONE run, then exit; an external scheduler starts it every 60 s. It refuses to start unless the role
+ * @andeel/api`): ONE run, then exit; an external scheduler starts it every 60 s. It refuses to start unless the role
  * is REPLAY_WATCHDOG, the placement REPLAY_POOL and the database session the Replay role with its limits (V-36 (1)).
  */
 async function bootstrap(): Promise<void> {

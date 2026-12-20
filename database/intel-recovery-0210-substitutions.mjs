@@ -46,8 +46,8 @@ export const SUBSTITUTIONS = [
 ];
 
 // C1 (the Product Owner's completion round, 2026-12-02): the name of a topic gains ONE source between the person's
-// alias and their grounding wording - the name QANDEEL's establishing judgement gave it (0210 §4). The person's rename
-// always wins; a Thread QANDEEL did not name keeps the grounding wording; nothing else of these readers changes.
+// alias and their grounding wording - the name ANDEEL's establishing judgement gave it (0210 §4). The person's rename
+// always wins; a Thread ANDEEL did not name keeps the grounding wording; nothing else of these readers changes.
 SUBSTITUTIONS.push(
   {
     key: 'name-current-personal-world',
@@ -86,7 +86,7 @@ SUBSTITUTIONS.push(
     ],
   },
   {
-    // Replay: QANDEEL's name is known from the position its Thread was established at - the judgement that named it -
+    // Replay: ANDEEL's name is known from the position its Thread was established at - the judgement that named it -
     // exactly as the grounding wording is; a known alias still wins, and before the Thread exists there is no name.
     key: 'name-replay-resolver',
     origin: '0208_s8b_07_replay_dist_01_v1.sql',

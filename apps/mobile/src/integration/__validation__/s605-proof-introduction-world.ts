@@ -6,12 +6,12 @@
  *
  * Until it is seeded nothing answers here, so every earlier proof leg meets the proof world exactly as before.
  *
- *   qandeel://s401-proof/introductions/seed-match   SYNTHETIC data for one reader:
+ *   andeel://s401-proof/introductions/seed-match   SYNTHETIC data for one reader:
  *       a proposal waiting for this reader as the second recipient, with ACCEPT offered (as only a CLEARED CW2-08 seam
  *       would offer it — in production it never is yet); a MATCH_CONCLUDED proposal joined to a live Introduction World
  *       with «ريم» / Reem (the first party's later arrival); an ended Introduction with «سامي» / Sami
- *   qandeel://s401-proof/introductions/peer-end     the other person ends the live Introduction (the next send answers ENDED)
- *   qandeel://s401-proof/introductions/offline      the next message gets no answer at all (a network failure)
+ *   andeel://s401-proof/introductions/peer-end     the other person ends the live Introduction (the next send answers ENDED)
+ *   andeel://s401-proof/introductions/offline      the next message gets no answer at all (a network failure)
  *
  * It answers in the exact shapes `apps/api/src/introductions-proposals`, `apps/api/src/introductions-world`,
  * `apps/api/src/introductions-lifecycle` and the Shared owner deletion return; a command id answers the same way when it

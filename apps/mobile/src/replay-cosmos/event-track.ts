@@ -5,7 +5,7 @@
  * (S4-CORRECTION-01: an uncertified history is placed in source order and labelled, never dropped).
  *
  *   Lane A  COMMITTED_KNOWLEDGE    S1 → M-2 → S3 → timeline.ts → COSMOS: K(TC), disclosed after the speech that made it
- *   Lane B  IN_SPEECH_ATTENTION    this file: what the call was attending to WHILE a window was heard (USER or QANDEEL
+ *   Lane B  IN_SPEECH_ATTENTION    this file: what the call was attending to WHILE a window was heard (USER or ANDEEL
  *                                  speaking); separate from K(TC) — nothing here enters or reads Lane A's knowledge
  *
  *   disclosedAt(e) = max( floor(e), anchor(e), disclosedAt(previous event on the same subject) )

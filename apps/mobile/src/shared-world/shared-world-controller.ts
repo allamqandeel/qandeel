@@ -592,7 +592,7 @@ export function createSharedWorldController(options: SharedWorldControllerOption
         return false;
       }
       // PENDING: an earlier attempt of this same message is still producing the reply — not a failure; it is read next.
-      publishThread(worldId, { sending: null, notice: result.qandeel === 'UNAVAILABLE' ? 'REPLY_FAILED' : null });
+      publishThread(worldId, { sending: null, notice: result.andeel === 'UNAVAILABLE' ? 'REPLY_FAILED' : null });
       await readThread(worldId);
       return true;
     },

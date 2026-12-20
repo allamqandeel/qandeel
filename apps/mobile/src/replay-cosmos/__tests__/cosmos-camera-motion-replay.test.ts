@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { DisclosedThreadRelation } from '@qandeel/runtime';
+import type { DisclosedThreadRelation } from '@andeel/runtime';
 
 import { FOLLOW_HOLD_MS } from '../../cosmos/camera-motion/choreography';
 import { rungScale, type StageLabel, type StageWords } from '../../cosmos/core/stage';

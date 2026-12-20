@@ -17,7 +17,7 @@ import { compileStage, drawOpsAtRest, rungScale, SPRITE_STRIDE, TINT, type Hairl
 
 type Lang = 'ar' | 'en';
 const ORIGIN = { x: 0n, y: 0n };
-const SCHEME = 'QANDEEL_PREVIEW' as never;
+const SCHEME = 'ANDEEL_PREVIEW' as never;
 const addr = (x: string | number, y: string | number) => ({ scheme: SCHEME, x: BigInt(x), y: BigInt(y) });
 
 const COPY = {

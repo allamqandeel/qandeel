@@ -5,9 +5,9 @@
  * identity and status bar, over a runtime built by the production `createIntegrationRuntime` — over the S7-05 proof
  * world (`s705-proof-world.ts`), whose scenario a launch link chooses:
  *
- *   qandeel://s705-proof/journey   (the default; also any other launch)
- *   qandeel://s705-proof/faults
- *   qandeel://s705-proof/revoked
+ *   andeel://s705-proof/journey   (the default; also any other launch)
+ *   andeel://s705-proof/faults
+ *   andeel://s705-proof/revoked
  *
  * Every Product module the reader sees is the shipped one. Nothing on screen is drawn by this file.
  */

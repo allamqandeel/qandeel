@@ -3,7 +3,7 @@
  * Pure: the same answer for the same inputs, whatever the position, so play, pause, seek and restart only move t.
  *
  * S4-CORRECTION-01 (the Product Owner's decision of 2026-11-24 on PR #413, superseding S4's display policy): Replay is
- * the original conversation PLUS the visibly evolving analysis of what QANDEEL understood. Two questions are kept apart:
+ * the original conversation PLUS the visibly evolving analysis of what ANDEEL understood. Two questions are kept apart:
  *
  *   ELIGIBILITY   is the analysis this authorised, viewable version's own? Decided by the history read (S7-03 governed
  *                 snapshots, the composite controller, the version's viewing state) and by the availability SOURCE's one

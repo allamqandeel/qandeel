@@ -1,5 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import type { ConversationLiveDelivery } from '@qandeel/runtime';
+import type { ConversationLiveDelivery } from '@andeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, runForegroundTurnWork } from '../conversation/foreground-turn-work';

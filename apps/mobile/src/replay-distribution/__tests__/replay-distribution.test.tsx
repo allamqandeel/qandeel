@@ -364,13 +364,13 @@ describe('the exact decoders', () => {
 });
 
 describe('the sheet and its words (the CP2-B Copy Gate)', () => {
-  it('offers only what the server authorizes; publishing asks first; no row says "sent" or promises erasure outside QANDEEL', async () => {
+  it('offers only what the server authorizes; publishing asks first; no row says "sent" or promises erasure outside ANDEEL', async () => {
     const w = world();
     const screen = await render(<ReplayDistributionSheet controller={w.d} language="en" onClose={() => undefined} />);
     await act(flush);
-    expect(screen.getByTestId('qandeel-replay-distribution-save')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('qandeel-replay-distribution-publish'));
-    expect(screen.getByTestId('qandeel-replay-distribution-confirm')).toBeTruthy();
+    expect(screen.getByTestId('andeel-replay-distribution-save')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('andeel-replay-distribution-publish'));
+    expect(screen.getByTestId('andeel-replay-distribution-confirm')).toBeTruthy();
     expect(w.client.beginUpload).not.toHaveBeenCalled();
     for (const row of Object.values(REPLAY_DISTRIBUTION_COPY_ROWS)) {
       expect(`${row.ar} ${row.en}`).not.toMatch(/أُرسل|أرسل|استُلم|sent\b|received|delivered|erased everywhere|deleted everywhere/iu);
@@ -407,10 +407,10 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     (w.client.destinations as jest.Mock).mockResolvedValueOnce(ok({ deliverableForMs: WORKING_COPY_MAX_MS, destinations: [] }));
     const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
     await act(flush);
-    expect(screen.queryByTestId('qandeel-replay-distribution-save')).toBeNull();
-    expect(screen.queryByTestId('qandeel-replay-distribution-share')).toBeNull();
-    expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
-    expect(screen.queryByTestId('qandeel-replay-distribution-publish-not-open')).toBeNull();
+    expect(screen.queryByTestId('andeel-replay-distribution-save')).toBeNull();
+    expect(screen.queryByTestId('andeel-replay-distribution-share')).toBeNull();
+    expect(screen.queryByTestId('andeel-replay-distribution-publish')).toBeNull();
+    expect(screen.queryByTestId('andeel-replay-distribution-publish-not-open')).toBeNull();
   });
 
   it('REPLAY-DIST-01 M-2c / F-1: Public publication not open - the act is a VISIBLE disabled button with the approved line, never prepared', async () => {
@@ -418,9 +418,9 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
     await act(flush);
     expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: false, publishNotOpen: true });
-    expect(screen.getByTestId('qandeel-replay-distribution-publish-not-open')).toBeTruthy();
+    expect(screen.getByTestId('andeel-replay-distribution-publish-not-open')).toBeTruthy();
     // F-1: the button is shown (never hidden), its accessible state is disabled, and its name carries why.
-    const button = screen.getByTestId('qandeel-replay-distribution-publish-unavailable');
+    const button = screen.getByTestId('andeel-replay-distribution-publish-unavailable');
     expect(button.props.accessibilityRole).toBe('button');
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
     expect(button.props.accessibilityLabel).toBe('نشر في العالم العام. النشر في العالم العام غير متاح حاليًا.');
@@ -429,10 +429,10 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     // Pressing it does nothing: no confirmation, no package, no upload.
     await fireEvent.press(button);
     await act(flush);
-    expect(screen.queryByTestId('qandeel-replay-distribution-confirm')).toBeNull();
-    expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
-    expect(screen.getByTestId('qandeel-replay-distribution-save')).toBeTruthy();
-    expect(screen.getByTestId('qandeel-replay-distribution-share')).toBeTruthy();
+    expect(screen.queryByTestId('andeel-replay-distribution-confirm')).toBeNull();
+    expect(screen.queryByTestId('andeel-replay-distribution-publish')).toBeNull();
+    expect(screen.getByTestId('andeel-replay-distribution-save')).toBeTruthy();
+    expect(screen.getByTestId('andeel-replay-distribution-share')).toBeTruthy();
     // Its normal path creates no Public row for a publication that cannot happen.
     expect(w.video.prepare).not.toHaveBeenCalledWith('PUBLISH_TO_PUBLIC_WORLD');
     expect(w.client.beginUpload).not.toHaveBeenCalled();
@@ -447,10 +447,10 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
     await act(flush);
     expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: false, publishNotOpen: true });
-    expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
-    await fireEvent.press(screen.getByTestId('qandeel-replay-distribution-publish-unavailable'));
+    expect(screen.queryByTestId('andeel-replay-distribution-publish')).toBeNull();
+    await fireEvent.press(screen.getByTestId('andeel-replay-distribution-publish-unavailable'));
     await act(async () => { await w.d.publish(true); });
-    expect(screen.queryByTestId('qandeel-replay-distribution-confirm')).toBeNull();
+    expect(screen.queryByTestId('andeel-replay-distribution-confirm')).toBeNull();
     expect(w.video.prepare).not.toHaveBeenCalled();
     expect(w.client.check).not.toHaveBeenCalledWith(SET, PB);
     expect(w.client.beginUpload).not.toHaveBeenCalled();
@@ -463,8 +463,8 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
     await act(flush);
     expect(w.d.getState().published).toBe(true);
-    expect(screen.getByTestId('qandeel-replay-distribution-withdraw')).toBeTruthy();
-    expect(screen.queryByTestId('qandeel-replay-distribution-publish-not-open')).toBeNull();
+    expect(screen.getByTestId('andeel-replay-distribution-withdraw')).toBeTruthy();
+    expect(screen.queryByTestId('andeel-replay-distribution-publish-not-open')).toBeNull();
   });
 
   it('RTL: in Arabic every line and act of the sheet starts from the right edge (the preview too); in English from the left', async () => {

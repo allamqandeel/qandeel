@@ -4,7 +4,7 @@
 //   1. the boundary: every 0148 private function is a pinned postgres-owned SECURITY DEFINER in `shared_semantic_private`
 //      and every exposed wrapper a SECURITY INVOKER; `authenticated` executes exactly the four member reads, `service_role`
 //      exactly the four pass commands, anon nothing, and nobody an internal derivation; the four relations are private,
-//      RLS-enabled and unreachable; the frozen 0090 QANDEEL core and the 0089 resolver keep their ACL; no relation
+//      RLS-enabled and unreachable; the frozen 0090 ANDEEL core and the 0089 resolver keep their ACL; no relation
 //      references an account; the S4-01 … S4-04 `shared_private` surface gains nothing;
 //   2. the place: a pass needs a committed human message of this exact ACTIVE World and an open conversation capability;
 //      one live pass per World; the current lease holder commits ONE QANDEEL_ANALYSIS material per pass and ordinal
@@ -13,11 +13,11 @@
 //      foreign kind is refused; forged evidence is 22023 and a stale audience STALE; a completed pass starts nothing again;
 //      the place is append-only and can be inserted only for a QANDEEL_ANALYSIS material of its own World;
 //   3. visibility (D3): every current member who may see every source reads the place at its committed coordinates, with
-//      its themes and its exact sources (self / Name / QANDEEL); a non-member reads nothing; a newcomer who cannot see one
+//      its themes and its exact sources (self / Name / ANDEEL); a non-member reads nothing; a newcomer who cannot see one
 //      source does not read the place — until a history grant lets them see that source; a member who left reads nothing;
 //   4. deletion (D4): an owner deletion of ANY source removes the place's meaning, themes, region and coordinates at once
 //      (the frozen MATERIAL_DEPENDENCY closure + ON DELETE CASCADE) for every reader and from the interpreter's context;
-//      QANDEEL's conversational reply (never an eligible source) stays;
+//      ANDEEL's conversational reply (never an eligible source) stays;
 //   5. the ended World: the v2 closed read is the 0140 read without semantic places (the 0140 read is unchanged).
 //
 // Everything runs inside one transaction that is rolled back.
@@ -173,12 +173,12 @@ async function addMember(worldId, newcomer, current) {
   await client.query('SET CONSTRAINTS ALL IMMEDIATE');
   await client.query('SET CONSTRAINTS ALL DEFERRED');
 }
-async function qandeelReply(requester, humanCommandId, worldId, body) {
+async function andeelReply(requester, humanCommandId, worldId, body) {
   const e = evidenceFor(body, await audienceRef(worldId));
   await actAs('service_role');
-  const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
+  const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
   assert.equal(work.work_outcome, 'GRANTED');
-  const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [work.work_lease_id, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, [], []]);
   assert.equal(done.outcome, 'MATERIAL_COMMITTED');
@@ -266,9 +266,9 @@ async function verifyBoundary() {
   const [cascade] = await rows(`SELECT c.confdeltype FROM pg_constraint c WHERE c.conname = 'semantic_places_body_fk'`);
   assert.equal(cascade.confdeltype, 'c', 'the place is erased with its meaning body');
 
-  stage = 'boundary: the frozen QANDEEL core and resolver keep their ACL; shared_private gains no server command';
+  stage = 'boundary: the frozen ANDEEL core and resolver keep their ACL; shared_private gains no server command';
   for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
-    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])', 'EXECUTE') AS allowed", [role]);
+    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'public.commit_shared_world_andeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])', 'EXECUTE') AS allowed", [role]);
     assert.equal(allowed, false, `${role} must not execute the frozen QANDEEL core`);
   }
   const [{ resolver }] = await rows("SELECT has_function_privilege('authenticated', 'public.resolve_shared_world_material_v1(uuid,uuid)', 'EXECUTE') AS resolver");
@@ -276,7 +276,7 @@ async function verifyBoundary() {
   const serverReach = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'shared_private' AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY 1`);
   assert.deepEqual(serverReach.map((r) => r.proname),
-    ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1']);
+    ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1']);
   const committing = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname LIKE 'commit\\_%' AND p.prosrc ~ 'shared_semantic_private'`);
   assert.deepEqual(committing, [], 'no `commit_%` endpoint joins the T-03D census');
@@ -297,10 +297,10 @@ async function verifyPlace(h, w) {
   await asOwner();
   await setGate('SHARED_CONVERSATION', 'ENABLED', 'SATISFIED');
 
-  stage = 'place: the sources — two humans (QANDEEL\'s conversational reply is in the conversation, never a source)';
+  stage = 'place: the sources — two humans (ANDEEL\'s conversational reply is in the conversation, never a source)';
   await actAs('authenticated', h.b);
   const m2 = await send(w.one, 'Because every time we start, it turns into a fight.');
-  const replyId = await qandeelReply(h.b, await commandOf(m2.material_id), w.one, 'It sounds like the topic itself feels unsafe to open.');
+  const replyId = await andeelReply(h.b, await commandOf(m2.material_id), w.one, 'It sounds like the topic itself feels unsafe to open.');
   await actAs('authenticated', h.a);
   const m3 = await send(w.one, 'Maybe we should agree on a time first.');
   const pass3 = await commandOf(m3.material_id);
@@ -311,7 +311,7 @@ async function verifyPlace(h, w) {
   assert.equal((await begin(pass3, w.two)).work_outcome, 'UNAVAILABLE', 'another World');
   const reply = await asOwner().then(() => first('SELECT id FROM public.shared_world_material_commit_commands WHERE material_id = $1', [replyId]));
   await actAs('service_role');
-  assert.equal((await begin(reply.id, w.one)).work_outcome, 'UNAVAILABLE', 'QANDEEL\'s reply starts nothing');
+  assert.equal((await begin(reply.id, w.one)).work_outcome, 'UNAVAILABLE', 'ANDEEL\'s reply starts nothing');
 
   stage = 'place: one live pass per World';
   const work = await begin(pass3, w.one);
@@ -350,7 +350,7 @@ async function verifyPlace(h, w) {
   assert.equal((await complete(work.work_lease_id, pass3, 1, w.one, meaning, [m1.material_id, foreign.material_id], e)).outcome, 'UNAVAILABLE');
   assert.equal((await complete(randomUUID(), pass3, 1, w.one, meaning, sourceIds, e)).outcome, 'UNAVAILABLE', 'not the lease holder');
   assert.equal((await complete(work.work_lease_id, pass3, 1, w.one, meaning, [...sourceIds, replyId], e)).outcome, 'UNAVAILABLE',
-    'QANDEEL\'s conversational output is not an eligible source (its human requirement is UNRESOLVED under the frozen core)');
+    'ANDEEL\'s conversational output is not an eligible source (its human requirement is UNRESOLVED under the frozen core)');
 
   stage = 'place: the holder commits ONE QANDEEL_ANALYSIS material, provenanced by its exact sources';
   const done = await complete(work.work_lease_id, pass3, 1, w.one, meaning, sourceIds, e);
@@ -488,7 +488,7 @@ async function verifyDeletion(h, w, p, v) {
     WHERE m.id = $1`, [p.placeId]);
   assert.equal(item.availability_state, 'UNAVAILABLE', 'the envelope and its time remain as non-content history');
   assert.equal((await rows('SELECT 1 FROM public.shared_world_text_material_bodies WHERE material_id = $1', [p.replyId])).length, 1,
-    'QANDEEL\'s conversational reply stays as historical discussion');
+    'ANDEEL\'s conversational reply stays as historical discussion');
   assert.ok((await rows('SELECT 1 FROM shared_semantic_private.semantic_places WHERE material_id = $1', [v.late])).length === 1, 'an unrelated place stays');
 
   stage = 'deletion: the interpreter\'s context no longer carries it, and nothing regenerates it';

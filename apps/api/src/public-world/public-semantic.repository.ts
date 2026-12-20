@@ -26,7 +26,7 @@ export interface PublicSemanticInputRow {
  *     accept): the database derives the human from `auth.uid()`; no call names a user, a ref, a controller, a lens, a
  *     fingerprint or a readiness. Every identity sent is the caller's own fresh command id or one the database returned;
  *   - the SERVER channel (service role, never a client credential) for the two server commands: the package-only input
- *     of one work, and the interpreter's answer for it. A client can call neither: what QANDEEL proposed can only arrive
+ *     of one work, and the interpreter's answer for it. A client can call neither: what ANDEEL proposed can only arrive
  *     here. S8A-05 CP3 (A-4): both are migration 0181's v2 commands — the input is one title-free bounded text, and the
  *     answer carries a closed region profile from which the database derives the dominant sub-region (the lens key).
  */

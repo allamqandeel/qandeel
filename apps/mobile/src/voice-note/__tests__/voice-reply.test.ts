@@ -1,5 +1,5 @@
 /**
- * S8B-04 (CP2) — QANDEEL's spoken reply to a note sent here, against a scripted server and a scripted player:
+ * S8B-04 (CP2) — ANDEEL's spoken reply to a note sent here, against a scripted server and a scripted player:
  *
  *   it speaks by itself only while the reader looks at it; the released text and the finished answer arrive by the
  *   status long-poll; the player stops itself at the announced length; pause / resume / replay; a failure keeps the

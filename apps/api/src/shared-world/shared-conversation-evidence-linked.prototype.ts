@@ -1,10 +1,10 @@
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import type {
-  SharedQandeelReplyGenerator,
+  SharedAndeelReplyGenerator,
   SharedReplyGeneration,
   SharedReplyGenerationInput,
   SharedReplyGenerationTurn,
-} from '../connected-worlds/material-commit/shared-qandeel-reply.types';
+} from '../connected-worlds/material-commit/shared-andeel-reply.types';
 import type { SafetyResponseGateService } from '../conversation/safety-response-gate.service';
 import { HISTORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import type { ModelRouter, ModelRouterContextMessage, ModelRouterRequest } from '../model-router/model-router.types';
@@ -151,7 +151,7 @@ function hasProvenance(conversation: ReadonlyArray<SharedReplyGenerationTurn>): 
  * AI-COST-01 attribution scope), with the evidence-linked request and the P1–P7 delivery decision. `observe` receives each
  * verification for evaluation output only.
  */
-export class EvidenceLinkedReplyGenerator implements SharedQandeelReplyGenerator {
+export class EvidenceLinkedReplyGenerator implements SharedAndeelReplyGenerator {
   constructor(
     private readonly router: ModelRouter,
     private readonly safety: SafetyResponseGateService,

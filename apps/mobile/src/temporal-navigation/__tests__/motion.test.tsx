@@ -42,7 +42,7 @@ const translateX = (style: unknown): number | undefined => {
 };
 
 afterEach(() => {
-  delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+  delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
 });
 
 describe('TN06-17 — motion authority separation', () => {
@@ -289,7 +289,7 @@ describe('TN06-19 — reduced-motion parity', () => {
     const results: { readonly reduced: boolean; readonly temporal: unknown; readonly cursor?: number; readonly committed?: number }[] = [];
 
     for (const reduced of [false, true]) {
-      (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = reduced;
+      (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = reduced;
       const store = temporalTestStore({ liveHead: 8 });
       const preview = createTemporalPreviewController();
       const presentation = createPresentationController(trackOf('session-1', 8), 240);
@@ -308,7 +308,7 @@ describe('TN06-19 — reduced-motion parity', () => {
       await act(async () => {
         view.unmount();
       });
-      delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+      delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
     }
 
     // Same commit, same resting geometry: only the transition between them differs.

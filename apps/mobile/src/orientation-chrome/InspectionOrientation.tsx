@@ -51,8 +51,8 @@ import {
 } from './product-copy';
 import type { ChromeLanguage, ContextChrome, InspectionChrome } from './types';
 
-export const INSPECTION_ORIENTATION_TEST_ID = 'qandeel-inspection-orientation';
-export const CONTEXT_CHOICE_TEST_ID = 'qandeel-context-choice';
+export const INSPECTION_ORIENTATION_TEST_ID = 'andeel-inspection-orientation';
+export const CONTEXT_CHOICE_TEST_ID = 'andeel-context-choice';
 
 export interface InspectionOrientationProps {
   readonly store: CanonicalStore;

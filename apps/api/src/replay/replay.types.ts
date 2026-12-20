@@ -9,7 +9,7 @@ import type {
   DisclosedWorldRung,
   HistoricalRung,
   HistoricalSemanticDepth,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 import type { DisclosedAnalyticalRungs } from '../historical-projection/historical-disclosure';
 import type { DisclosedMaterialAtTc } from '../historical-projection/historical-projection-mapper';
 
@@ -19,7 +19,7 @@ import type { DisclosedMaterialAtTc } from '../historical-projection/historical-
 // is authored here; a Thread's Home is canonical K(TC) truth, carried exactly as T-03C carries it. No source-internal
 // identity crosses: a moment is its ordinal and its Session Position, never a Conversation Unit or a Turn.
 //
-// The types live in the API module, not in `@qandeel/runtime`: the Replay player is S7-03's, and a client contract is
+// The types live in the API module, not in `@andeel/runtime`: the Replay player is S7-03's, and a client contract is
 // published when a client consumes it.
 
 export type ReplayLifecycle = 'DRAFT' | 'PREVIEW_READY' | 'FINALIZED';

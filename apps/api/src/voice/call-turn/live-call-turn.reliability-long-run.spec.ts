@@ -27,7 +27,7 @@ import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
  * this run injected those and the next exchange's reply was refused by the open breaker, as §9.3 intends.
  *
  * Halfway the connection drops and the call resumes on a new epoch. Every utterance must commit; every exchange must close
- * once in its case's state; the QANDEEL track must stay in order; no reply may make more than its bounded attempts; every
+ * once in its case's state; the ANDEEL track must stay in order; no reply may make more than its bounded attempts; every
  * operational outcome must be one the relation holds. No network, no provider, no database; content-free measurements only.
  */
 
@@ -236,9 +236,9 @@ describe('RECOVERY-01 Task 9.1 (WP-E) - a long synthetic call with every owned f
     // The call's own 429s never opened the shared breaker (Listen and voice notes kept their speech).
     expect(route.admission.openForMs).toBe(0);
 
-    // The QANDEEL track (Replay's and Export's source) never goes back, across both connections.
+    // The ANDEEL track (Replay's and Export's source) never goes back, across both connections.
     for (const c of channels) {
-      const clocks = c.qandeel.filter((q) => q.kind === 'PACKET').map((q) => (q as { clockMs: number }).clockMs);
+      const clocks = c.andeel.filter((q) => q.kind === 'PACKET').map((q) => (q as { clockMs: number }).clockMs);
       for (let j = 1; j < clocks.length; j += 1) expect(clocks[j]!).toBeGreaterThan(clocks[j - 1]!);
     }
 

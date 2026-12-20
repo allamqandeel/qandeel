@@ -11,7 +11,7 @@ import type {
   LiveFocusTransitionWireEvent,
   LiveFocusWireValue,
   SessionTemporalSnapshot,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';
 import { CONVERSATIONAL_UNITS_COMMITTED, LIVE_FOCUS_TRANSITION, MAX_TEMPORAL_EVENT_PAGE } from '../../temporal';
 import type {

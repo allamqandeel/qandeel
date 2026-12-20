@@ -1,5 +1,5 @@
 name: W2-02 native launch proof
-# W2-02 — the final QANDEEL app icon and the static launch → system handoff, proved on INSTALLED Release builds.
+# W2-02 — the final ANDEEL app icon and the static launch → system handoff, proved on INSTALLED Release builds.
 # VALIDATION ONLY.
 #
 # Both jobs build the PRODUCT entry exactly as Mobile CI does (no proof root, no configuration, no credential)
@@ -50,7 +50,7 @@ jobs:
         uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: '17'}
       - {name: Install dependencies from the root lockfile, run: npm ci}
-      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @qandeel/mobile}
+      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @andeel/mobile}
       - name: Build the Product Release APK (x86_64 for the emulator)
         working-directory: apps/mobile/android
         run: |
@@ -109,7 +109,7 @@ jobs:
         uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: '17'}
       - {name: Install dependencies from the root lockfile, run: npm ci}
-      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install

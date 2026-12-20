@@ -3,7 +3,7 @@ import { FIRST_CLAUSE_MIN_CHARS, IncrementalReleaseGuard } from './incremental-r
 import { stripSpeechMarkup } from '../speech-rendering/speech-markup';
 
 const GUIDANCE = [
-  'You are Qandeel. Keep ordinary conversation concise and never lecture the person about anything at all.',
+  'You are Andeel. Keep ordinary conversation concise and never lecture the person about anything at all.',
   '<user_memory_context>The person likes long walks by the Nile in the early morning before work.</user_memory_context>',
 ].join('\n');
 const ECHO = 'Keep ordinary conversation concise and never lecture the person about anything at all.';

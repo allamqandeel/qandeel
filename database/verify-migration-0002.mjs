@@ -41,7 +41,7 @@ async function migrationObjects() {
   const triggerRows = await queryRows(
     `SELECT 1 FROM pg_trigger
       WHERE tgrelid = 'auth.users'::regclass
-        AND tgname = 'provision_qandeel_user' AND NOT tgisinternal`,
+        AND tgname = 'provision_andeel_user' AND NOT tgisinternal`,
   );
   const policyRows = await queryRows(
     `SELECT policyname FROM pg_policies
@@ -80,7 +80,7 @@ async function verifyProvisioningDefinition() {
   const [trigger] = await queryRows(
     `SELECT pg_get_triggerdef(oid, true) AS definition FROM pg_trigger
       WHERE tgrelid = 'auth.users'::regclass
-        AND tgname = 'provision_qandeel_user' AND NOT tgisinternal`,
+        AND tgname = 'provision_andeel_user' AND NOT tgisinternal`,
   );
   assert.match(trigger?.definition ?? '', /AFTER INSERT ON auth\.users/i);
 }

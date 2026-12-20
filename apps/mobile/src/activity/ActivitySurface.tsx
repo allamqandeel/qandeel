@@ -5,7 +5,7 @@
  *     to exactly where they were. It is non-Analysis: it follows the reader's Dark / Light / System appearance.
  *   - One quiet chronological feed, «الكل» / All by default, grouped by day; the five lightweight filters are a
  *     presentation of the semantic categories over the same feed (toggle buttons with a selected state — not tabs, not
- *     destinations). Shared shows a count of rows needing attention, System a count of actionable rows; From QANDEEL
+ *     destinations). Shared shows a count of rows needing attention, System a count of actionable rows; From ANDEEL
  *     and Public show presence; Introductions presence ONLY.
  *   - Rows, not cards: the source / context identity, the time, one primary sentence, optional secondary context. The
  *     whole row is the Direct Entry when it has one — revalidated when pressed; a stale row says so in words and offers
@@ -33,7 +33,7 @@ import { activityCopy, fill, type ActivityCopy } from './copy';
 import type { ActivityFeedController } from './feed-controller';
 import { dayGroupOf, rowTime, type DayGroup } from './time';
 
-export const ACTIVITY_SURFACE_TEST_ID = 'qandeel-activity';
+export const ACTIVITY_SURFACE_TEST_ID = 'andeel-activity';
 const HEADER_MIN_HEIGHT = 48;
 const ROW_START = 20;
 const ROW_END = 20;
@@ -196,7 +196,7 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
           accessibilityLabel={name}
           accessibilityState={{ disabled: item.entry === 'NONE' }}
           onPress={() => void press(item)}
-          testID={`qandeel-activity-row-${item.id}`}
+          testID={`andeel-activity-row-${item.id}`}
           style={{ borderRadius: 0, paddingVertical: 10, paddingStart: ROW_START, paddingEnd: ROW_END }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', columnGap: 12 }}>
@@ -209,12 +209,12 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
               {secondary === null ? null : <Text style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{secondary}</Text>}
             </View>
             <View style={{ paddingTop: 6 }}>
-              <RowMark item={item} palette={palette} testID={`qandeel-activity-row-${item.id}-mark`} />
+              <RowMark item={item} palette={palette} testID={`andeel-activity-row-${item.id}-mark`} />
             </View>
           </View>
         </Control>
         {rowNotice === null ? null : (
-          <View testID={`qandeel-activity-row-${item.id}-notice`} accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START + GLYPH_COLUMN + 12, paddingEnd: ROW_END, paddingBottom: 10 }}>
+          <View testID={`andeel-activity-row-${item.id}-notice`} accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START + GLYPH_COLUMN + 12, paddingEnd: ROW_END, paddingBottom: 10 }}>
             <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>
               {rowNotice.kind === 'STALE' ? copy.staleExplain : copy.gate.entryUnavailable}
             </Text>
@@ -224,7 +224,7 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
                 language={language}
                 accessibilityLabel={fill(copy.staleOpen, fallbackName(rowNotice.fallback, language, copy))}
                 onPress={() => rowNotice.fallback !== null && onEnter(rowNotice.fallback)}
-                testID={`qandeel-activity-row-${item.id}-fallback`}
+                testID={`andeel-activity-row-${item.id}-fallback`}
                 style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}
               >
                 <Text style={{ ...typeStyle('action'), color: palette.primary }}>{fill(copy.staleOpen, fallbackName(rowNotice.fallback, language, copy))}</Text>
@@ -243,19 +243,19 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
         paddingTop: insets.top, paddingStart: (writing === 'rtl' ? insets.right : insets.left) + 10, paddingEnd: (writing === 'rtl' ? insets.left : insets.right) + 10,
         minHeight: insets.top + HEADER_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', columnGap: 2,
       }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="qandeel-activity-back" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="andeel-activity-back" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
-        <Text ref={titleRef} testID="qandeel-activity-title" accessibilityRole="header" accessibilityLanguage={language}
+        <Text ref={titleRef} testID="andeel-activity-title" accessibilityRole="header" accessibilityLanguage={language}
           style={{ ...typeStyle('statement'), color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
           {copy.title}
         </Text>
-        <Control palette={palette} language={language} accessibilityLabel={copy.settingsName} onPress={onOpenSettings} testID="qandeel-activity-settings" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.settingsName} onPress={onOpenSettings} testID="andeel-activity-settings" style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
           <Glyph name="settings" color={palette.restInk} direction={writing} />
         </Control>
       </View>
 
-      <View accessibilityLabel={copy.filterGroup} accessibilityLanguage={language} testID="qandeel-activity-filters">
+      <View accessibilityLabel={copy.filterGroup} accessibilityLanguage={language} testID="andeel-activity-filters">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingStart: (writing === 'rtl' ? insets.right : insets.left) + 10, paddingEnd: 10 }}>
           {filters.map((category) => (
             <FilterButton
@@ -266,30 +266,30 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
               onPress={() => feed.show(category)}
               language={language}
               palette={palette}
-              testID={`qandeel-activity-filter-${(category ?? 'ALL').toLowerCase()}`}
+              testID={`andeel-activity-filter-${(category ?? 'ALL').toLowerCase()}`}
             />
           ))}
         </ScrollView>
       </View>
 
       {state.status === 'UNAVAILABLE' ? (
-        <View testID="qandeel-activity-unavailable" accessibilityLiveRegion="polite" style={{ padding: ROW_START, rowGap: 8 }}>
+        <View testID="andeel-activity-unavailable" accessibilityLiveRegion="polite" style={{ padding: ROW_START, rowGap: 8 }}>
           <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.gate.unavailable}</Text>
-          <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={() => feed.retry()} testID="qandeel-activity-retry" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
+          <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={() => feed.retry()} testID="andeel-activity-retry" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
             <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.tryAgain}</Text>
           </Control>
         </View>
       ) : state.status === 'LOADING' && state.items.length === 0 ? (
-        <View testID="qandeel-activity-loading" accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={{ padding: ROW_START }}>
+        <View testID="andeel-activity-loading" accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={{ padding: ROW_START }}>
           <Text style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>{copy.gate.loading}</Text>
         </View>
       ) : state.status === 'READY' && state.items.length === 0 ? (
-        <View testID="qandeel-activity-empty" style={{ padding: ROW_START }}>
+        <View testID="andeel-activity-empty" style={{ padding: ROW_START }}>
           <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.empty}</Text>
         </View>
       ) : (
         <FlatList
-          testID="qandeel-activity-feed"
+          testID="andeel-activity-feed"
           data={rows}
           keyExtractor={(row) => row.key}
           renderItem={renderRow}

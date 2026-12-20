@@ -32,7 +32,7 @@ export function P3Glyph({ name, color }: P3GlyphProps) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       pointerEvents="none"
-      testID={`qandeel-p3-glyph-${name}`}
+      testID={`andeel-p3-glyph-${name}`}
     >
       <Canvas style={{ width: size, height: size }}>
         <Group transform={[{ scale: size / glyph.grid }]}>

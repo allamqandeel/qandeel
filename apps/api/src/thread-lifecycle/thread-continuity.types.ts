@@ -2,7 +2,7 @@
 //
 // Architecture Decision B3-02: cross-Session continuity is SEMANTIC IDENTITY
 // resolution, never name / similarity authority. A later Session Emerging
-// Focus binds to an existing user/world Thread only when QANDEEL can defend
+// Focus binds to an existing user/world Thread only when ANDEEL can defend
 // that the current focus refers to the SAME canonical conversational locus.
 // Never because of the same name alone, repeated wording, embedding distance,
 // a similarity score, Home proximity, relation count, importance, confidence,

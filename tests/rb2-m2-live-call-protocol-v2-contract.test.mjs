@@ -113,19 +113,19 @@ test('negotiation: the server selects v2 only when offered; only Android offers 
   assert.match(session, /offerClockMarks: typeof options\.engine\.clockMark === 'function'/u, 'v2 is offered only by an engine with clockMark');
   const client = read('apps/mobile/src/voice-call/live-call-client.ts');
   assert.match(client, /this\.v2 = this\.options\.offerClockMarks === true && socket\.protocol === LIVE_CALL_PROTOCOL_V2;/u, 'the server\'s selection decides');
-  for (const path of ['Expo/QandeelVoiceCallModule.swift', 'Core/IOSCallEngine.swift', 'Core/CallEngineCore.swift']) {
-    assert.doesNotMatch(read(`apps/mobile/modules/qandeel-voice-call/ios/${path}`), /clockMark|MarkEcho/u, `iOS ${path} has no clock mark: fail-closed`);
+  for (const path of ['Expo/AndeelVoiceCallModule.swift', 'Core/IOSCallEngine.swift', 'Core/CallEngineCore.swift']) {
+    assert.doesNotMatch(read(`apps/mobile/modules/andeel-voice-call/ios/${path}`), /clockMark|MarkEcho/u, `iOS ${path} has no clock mark: fail-closed`);
   }
   const fake = read('scripts/s8b-06/fake-call-gateway.cjs');
   assert.match(fake, /Sec-WebSocket-Protocol: \$\{PROTOCOL\}/u, 'the fake gateway always selects v1');
 });
 
 test('Android: the capture-clock marker — segment reference, hold invalidation, resume ordering, JUnit-proven', () => {
-  const K = 'apps/mobile/modules/qandeel-voice-call/android/src';
-  const marker = read(`${K}/main/java/expo/modules/qandeelvoicecall/CaptureClockMarker.kt`);
+  const K = 'apps/mobile/modules/andeel-voice-call/android/src';
+  const marker = read(`${K}/main/java/expo/modules/andeelvoicecall/CaptureClockMarker.kt`);
   assert.match(marker, /const val MARGIN_NS = 100_000_000L/u, 'the frozen 100 ms Android margin');
   assert.doesNotMatch(marker, /^import android|Log\.|println|java\.net/mu, 'pure: no Android, no log, no network');
-  const engine = read(`${K}/main/java/expo/modules/qandeelvoicecall/CallAudioEngine.kt`);
+  const engine = read(`${K}/main/java/expo/modules/andeelvoicecall/CallAudioEngine.kt`);
   assert.match(engine, /stamp\.nanoTime \+ \(segmentSamples - UplinkOpusEncoder\.FRAME_SAMPLES - stamp\.framePosition\)/u,
     'the mark is timed through the samples read, never through the (jumping) frame index');
   assert.match(engine, /stamp\.nanoTime \+ \(readSamples - UplinkOpusEncoder\.FRAME_SAMPLES - stamp\.framePosition\)/u,
@@ -137,10 +137,10 @@ test('Android: the capture-clock marker — segment reference, hold invalidation
   assert.match(engine, /clockMarker\.segmentStart\(\) \/\/ a new segment/u);
   assert.match(engine, /segment != holdCount\) continue/u, 'a frame whose read spanned a hold is never sent or stamped');
   assert.match(engine, /sink\.uplink\(captureMs, packet\)\n\s*\}\n\s*wasMuted = isMuted\n[^\n]*\n\s*for \(echo in clockMarker\.frame\(/u, 'echoes after the uplink');
-  const module = read(`${K}/main/java/expo/modules/qandeelvoicecall/QandeelVoiceCallModule.kt`);
+  const module = read(`${K}/main/java/expo/modules/andeelvoicecall/AndeelVoiceCallModule.kt`);
   assert.match(module, /Function\("clockMark"\) \{ token: Double ->/u);
   assert.match(module, /"onMarkEcho"/u);
-  const junit = read(`${K}/test/java/expo/modules/qandeelvoicecall/CaptureClockMarkerTest.kt`);
+  const junit = read(`${K}/test/java/expo/modules/andeelvoicecall/CaptureClockMarkerTest.kt`);
   for (const name of ['noEchoUntilTheStartUpTimestampsAreStable', 'aMissingTimestampRestartsStabilityAndAPendingMarkWaitsOrExpires',
     'aHoldAnswersEveryPendingMarkNoclockAndRefusesNewOnes', 'aResumeReEstablishesTheReferenceFromTheNewSegmentOnly',
     'repeatedHoldResumeDuplicateAndDelayedMarksAreEachAnsweredOnceAndNeverEarly']) assert.match(junit, new RegExp(`fun ${name}[(]`, 'u'), name);

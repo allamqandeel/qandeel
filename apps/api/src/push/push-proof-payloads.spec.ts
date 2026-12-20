@@ -7,7 +7,7 @@ import type { ClaimedAttempt, PlatformMessage } from './push.types';
 /**
  * A3-02 — the proof's platform payloads are the SERVER's, not a hand-written copy.
  *
- * The device proof (A301ProofRoot, `qandeel://a301-proof/push/…`) cannot receive a real FCM / APNs message on CI (no
+ * The device proof (A301ProofRoot, `andeel://a301-proof/push/…`) cannot receive a real FCM / APNs message on CI (no
  * credential exists there — record §20 names that as a physical-device Exit Gate). It therefore presents, as a local
  * notification (Android) or a simulator push (iOS), EXACTLY the message this production code renders: the revalidated
  * decision, the disclosure level, the bounded projection, the channel, the collapse id and the data. This test builds
@@ -21,7 +21,7 @@ const NOW = Date.parse('2026-10-04T12:00:00.000Z'); // 15:00 in Africa/Cairo: ou
 const prefs = (lockAccount: string) => ({
   proactive: 'ALLOW', shared_alerts: true, public_interactions: true, public_discovery: false, introductions_alerts: true,
   account_updates: true, quiet_hours_enabled: true, quiet_hours_start: 1380, quiet_hours_end: 480, snooze_until: null,
-  lock_qandeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
+  lock_andeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L0', lock_reminders: 'L2',
   lock_account: lockAccount, lock_security: 'L2',
 });
 
@@ -64,7 +64,7 @@ function build() {
       byLocale[locale] = {
         level: m.level,
         android: { channelId: fcm.message.android.notification.channel_id, notification: fcm.message.notification, data: fcm.message.data },
-        apns: { 'Simulator Target Bundle': 'com.qandeel.mobile', ...apnsPayload(m) },
+        apns: { 'Simulator Target Bundle': 'com.andeel.mobile', ...apnsPayload(m) },
       };
     }
     out[name] = byLocale;

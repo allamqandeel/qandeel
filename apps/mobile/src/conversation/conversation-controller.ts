@@ -354,7 +354,7 @@ export function createConversationController(options: ConversationControllerOpti
 
   /**
    * RECOVERY-01 Task 11: the request that carries a submission answers only after the exchange is fully established,
-   * which can be long after QANDEEL's reply exists. So while it is in flight the history is READ (a pure read: it admits
+   * which can be long after ANDEEL's reply exists. So while it is in flight the history is READ (a pure read: it admits
    * nothing and asks no provider anything) and the exchange under this submission's key is shown as soon as the server
    * has it - the reader's words as committed, then the reply. The submission itself is untouched: it still ends only on
    * its own request's answer, and nothing queued is issued earlier. Bounded: EARLY_REPLY_READS reads at most.

@@ -11,7 +11,7 @@ import type { AiUsageSource, AiVoiceOperation } from '../ai-usage/ai-usage.types
  *   - interim results are provisional and are never committed; only a final result is;
  *   - timing on the recording's clock `[startMs, endMs)`, for the turn anchor (D-3) - no word alignment is claimed;
  *   - usage in the ledger's own kind (AUDIO_INPUT_MS) with its SOURCE: PROVIDER_REPORTED when the provider reported it,
- *     GATEWAY_MEASURED when only QANDEEL's gateway measured the streamed audio - which is never evidence of what the
+ *     GATEWAY_MEASURED when only ANDEEL's gateway measured the streamed audio - which is never evidence of what the
  *     provider billed (D-2). An adapter that knows nothing reports ABSENT, never zero.
  */
 export const SPEECH_RECOGNITION_ADAPTER = Symbol('SPEECH_RECOGNITION_ADAPTER');

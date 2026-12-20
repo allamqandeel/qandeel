@@ -63,20 +63,20 @@ function harnessSources() {
 // 1 + 2 — where a mirror is created.
 // ---------------------------------------------------------------------------------------------
 
-test('QANDEEL_TMP moves the harness temp root, and its absence leaves the platform default untouched', () => {
-  const before = process.env.QANDEEL_TMP;
+test('ANDEEL_TMP moves the harness temp root, and its absence leaves the platform default untouched', () => {
+  const before = process.env.ANDEEL_TMP;
   try {
-    delete process.env.QANDEEL_TMP;
+    delete process.env.ANDEEL_TMP;
     assert.equal(harnessTmpRoot(), tmpdir(),
       'unset - which is every CI run and every clean checkout - the harnesses must behave exactly as they always have');
 
-    const override = join(tmpdir(), `qandeel-inf02-root-${process.pid}`);
+    const override = join(tmpdir(), `andeel-inf02-root-${process.pid}`);
     rmSync(override, { recursive: true, force: true });
-    process.env.QANDEEL_TMP = override;
-    assert.equal(harnessTmpRoot(), resolve(override), 'an explicit QANDEEL_TMP is the root');
+    process.env.ANDEEL_TMP = override;
+    assert.equal(harnessTmpRoot(), resolve(override), 'an explicit ANDEEL_TMP is the root');
     assert.ok(existsSync(override), 'the override root is created rather than required to pre-exist');
 
-    const mirror = createHarnessMirror('qandeel-inf02-probe-');
+    const mirror = createHarnessMirror('andeel-inf02-probe-');
     try {
       assert.equal(dirname(mirror), resolve(override), 'the mirror is created inside the override root');
     } finally {
@@ -84,12 +84,12 @@ test('QANDEEL_TMP moves the harness temp root, and its absence leaves the platfo
     }
 
     // Whitespace-only is not a choice of directory.
-    process.env.QANDEEL_TMP = '   ';
+    process.env.ANDEEL_TMP = '   ';
     assert.equal(harnessTmpRoot(), tmpdir(), 'a blank override falls back to the platform temp root');
     rmSync(override, { recursive: true, force: true });
   } finally {
-    if (before === undefined) delete process.env.QANDEEL_TMP;
-    else process.env.QANDEEL_TMP = before;
+    if (before === undefined) delete process.env.ANDEEL_TMP;
+    else process.env.ANDEEL_TMP = before;
   }
 });
 
@@ -121,7 +121,7 @@ test('every harness that spawns a child does so with the mirror itself as cwd, m
 });
 
 test('a mirror is removable immediately after a child that ran WITH THE MIRROR AS ITS OWN cwd has exited', () => {
-  const mirror = createHarnessMirror('qandeel-inf02-spawned-');
+  const mirror = createHarnessMirror('andeel-inf02-spawned-');
   writeFileSync(join(mirror, 'probe.mjs'), 'process.exitCode = 0;\n');
   // The exact shape that used to strand mirrors on Windows: the child's cwd IS the directory this
   // test is about to remove.
@@ -142,7 +142,7 @@ test('repeated real cycles of "spawn a child with the mirror as its cwd, then re
   const ITERATIONS = 20;
   let leaked = 0;
   for (let i = 0; i < ITERATIONS; i += 1) {
-    const mirror = createHarnessMirror('qandeel-inf02-cycle-real-');
+    const mirror = createHarnessMirror('andeel-inf02-cycle-real-');
     writeFileSync(join(mirror, 'probe.mjs'), 'process.exitCode = 0;\n');
     const result = spawnSync(process.execPath, ['probe.mjs'], { cwd: mirror, encoding: 'utf8' });
     assert.equal(result.status, 0, `iteration ${i}: probe child must exit cleanly`);
@@ -176,7 +176,7 @@ for (const code of ['EBUSY', 'EPERM']) {
     const remover = flakyRemover(2, code);
     const slept = [];
     const warnings = [];
-    const outcome = removeHarnessMirror(join(tmpdir(), 'qandeel-inf02-retry'),
+    const outcome = removeHarnessMirror(join(tmpdir(), 'andeel-inf02-retry'),
       { rm: remover.rm, sleep: (ms) => slept.push(ms), warn: (m) => warnings.push(m) });
 
     assert.ok(outcome.removed, `a transient ${code} must not be treated as a failure`);
@@ -190,7 +190,7 @@ for (const code of ['EBUSY', 'EPERM']) {
 test('a lock that never clears is bounded, reported, and does not throw', () => {
   const remover = flakyRemover(Number.MAX_SAFE_INTEGER, 'EBUSY');
   const warnings = [];
-  const outcome = removeHarnessMirror(join(tmpdir(), 'qandeel-inf02-stuck'),
+  const outcome = removeHarnessMirror(join(tmpdir(), 'andeel-inf02-stuck'),
     { retries: 3, rm: remover.rm, sleep: () => {}, warn: (m) => warnings.push(m) });
 
   assert.equal(outcome.removed, false);
@@ -200,7 +200,7 @@ test('a lock that never clears is bounded, reported, and does not throw', () => 
   // bounded count the requirement asks for.
   assert.equal(outcome.attempts, 4, 'the exact bounded attempt count is reported, not just the ceiling');
   assert.equal(warnings.length, 1, 'the failure is stated exactly once');
-  assert.match(warnings[0], /QANDEEL harness cleanup/u);
+  assert.match(warnings[0], /ANDEEL harness cleanup/u);
   assert.match(warnings[0], /EBUSY/u, 'the warning names the error it gave up on');
   assert.match(warnings[0], /after 4 attempts/u, 'the warning states the real attempt count, not the ceiling restated');
   assert.match(warnings[0], /test result above is unaffected/u, 'and says the test result is not what failed');
@@ -210,7 +210,7 @@ test('a non-transient error is surfaced at once rather than retried', () => {
   const remover = flakyRemover(Number.MAX_SAFE_INTEGER, 'ENOSPC');
   const slept = [];
   const warnings = [];
-  const outcome = removeHarnessMirror(join(tmpdir(), 'qandeel-inf02-enospc'),
+  const outcome = removeHarnessMirror(join(tmpdir(), 'andeel-inf02-enospc'),
     { retries: 12, rm: remover.rm, sleep: (ms) => slept.push(ms), warn: (m) => warnings.push(m) });
 
   assert.equal(outcome.removed, false);
@@ -232,7 +232,7 @@ test('a failing cleanup cannot replace the failure the test actually found', () 
     try {
       throw sentinel;
     } finally {
-      removeHarnessMirror(join(tmpdir(), 'qandeel-inf02-masking'),
+      removeHarnessMirror(join(tmpdir(), 'andeel-inf02-masking'),
         { retries: 1, rm: remover.rm, sleep: () => {}, warn: () => {} });
     }
   }, (thrown) => thrown === sentinel,
@@ -244,12 +244,12 @@ test('cleanup refuses anything that is not a harness mirror', () => {
   const ordinary = join(tmpdir(), 'some-unrelated-directory');
   const outside = removeHarnessMirror(ordinary, { rm: () => assert.fail('must not be removed'), warn: (m) => warnings.push(m) });
   assert.equal(outside.removed, false);
-  assert.match(outside.refused ?? '', /named "qandeel-/u, 'only a directory this module would have created may be removed');
+  assert.match(outside.refused ?? '', /named "andeel-/u, 'only a directory this module would have created may be removed');
 
   const nested = removeHarnessMirror(join(rootPath, '.git'), { rm: () => assert.fail('must not be removed'), warn: (m) => warnings.push(m) });
   assert.equal(nested.removed, false, 'cleanup never walks into a repository outside the mirror');
 
-  const elsewhere = join(rootPath, 'qandeel-not-a-mirror');
+  const elsewhere = join(rootPath, 'andeel-not-a-mirror');
   const wrongRoot = removeHarnessMirror(elsewhere, { rm: () => assert.fail('must not be removed'), warn: (m) => warnings.push(m) });
   assert.equal(wrongRoot.removed, false);
   assert.match(wrongRoot.refused ?? '', /harness temp root/u, 'the name alone is not enough - it must live in the temp root');
@@ -261,8 +261,8 @@ test('cleanup refuses anything that is not a harness mirror', () => {
 // ---------------------------------------------------------------------------------------------
 
 test('a completed harness cycle leaves no mirror behind', () => {
-  const before = new Set(readdirSync(harnessTmpRoot()).filter((entry) => entry.startsWith('qandeel-')));
-  const mirror = createHarnessMirror('qandeel-inf02-cycle-');
+  const before = new Set(readdirSync(harnessTmpRoot()).filter((entry) => entry.startsWith('andeel-')));
+  const mirror = createHarnessMirror('andeel-inf02-cycle-');
   mkdirSync(join(mirror, 'database', 'migrations'), { recursive: true });
   writeFileSync(join(mirror, 'database', 'migrations', '0001_probe.sql'), '-- probe\n');
   assert.ok(existsSync(mirror), 'the mirror exists while the cycle runs');
@@ -270,8 +270,8 @@ test('a completed harness cycle leaves no mirror behind', () => {
   assert.ok(removeHarnessMirror(mirror).removed, 'and the cycle removes it');
   assert.equal(existsSync(mirror), false);
 
-  const after = readdirSync(harnessTmpRoot()).filter((entry) => entry.startsWith('qandeel-') && !before.has(entry));
-  assert.deepEqual(after, [], 'a completed cycle adds no qandeel- directory to the temp root');
+  const after = readdirSync(harnessTmpRoot()).filter((entry) => entry.startsWith('andeel-') && !before.has(entry));
+  assert.deepEqual(after, [], 'a completed cycle adds no andeel- directory to the temp root');
 });
 
 test('every harness that builds a mirror uses the shared lifecycle, and none builds one by hand', () => {
@@ -280,7 +280,7 @@ test('every harness that builds a mirror uses the shared lifecycle, and none bui
 
   const byHand = sources.filter(({ text }) => /mkdtempSync\(/u.test(text)).map(({ name }) => name);
   assert.deepEqual(byHand, [],
-    'a mirror built with mkdtempSync bypasses QANDEEL_TMP and the bounded retry both at once');
+    'a mirror built with mkdtempSync bypasses ANDEEL_TMP and the bounded retry both at once');
 
   const unimported = sources.filter(({ text }) => !/from '(\.\.\/)*(\.\/)?(tests\/)?harness-temp-dir\.mjs'/u.test(text))
     .map(({ name }) => name);

@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUBSTITUTIONS, substitutedStatement } from '../database/voice-foundation-0183-substitutions.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS as LIVE_CALL_SUBSTITUTIONS, substitutedStatement as liveCallStatement } from '../database/live-call-0191-substitutions.mjs';
+import { MIGRATION_0279, without0279Recreations } from './andeel-identity-0279-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const rootPath = fileURLToPath(root);
@@ -283,7 +284,7 @@ test('no Thread id allocator, UUID namespace, Home / spatial output, SP, LF, lif
 
 test('no database, Supabase, Nest, runtime, mobile or B1 runtime import; only the pure B1 types and the T-03A1 anchor helper', () => {
   for (const forbidden of ['serviceApi', 'dataApi', 'SupabaseClient', '.rpc(', '.rpc<', "from 'pg'", 'INSERT INTO', 'UPDATE ', 'CREATE TABLE', 'fs.', 'writeFile', 'readFile',
-    '@qandeel/runtime', 'apps/mobile', 'react-native', 'expo-router', 'ConversationService', 'ConversationModule', 'ConversationFocusEstablishmentService', 'ConversationFocusRuntimeRepository',
+    '@andeel/runtime', 'apps/mobile', 'react-native', 'expo-router', 'ConversationService', 'ConversationModule', 'ConversationFocusEstablishmentService', 'ConversationFocusRuntimeRepository',
     'ConversationalFocusEvaluatorService', 'FocusResolutionProvider', 'validateFocusResolutionProposal', 'canonicalizePreparedFocusSequence', 'mapFocusAnchor', 'Repository', 'accessToken', 'process.env.']) {
     assert.equal(allCode.includes(forbidden), false, `the T-03B2a boundary must not contain ${forbidden}`);
   }
@@ -676,7 +677,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((dist01.match(/conversation_threads/gu) ?? []).length, 3, `${DIST01_MIGRATION} names the Thread table exactly three times`);
   assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = caller/u, `${DIST01_MIGRATION} the alias command reads the caller's own Thread`);
   assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = p_user_id/u, `${DIST01_MIGRATION} the resolver reads that person's own Thread`);
-  // INTEL-RECOVERY-01 completion round (0210, amendment R-8 / R-9), declared: QANDEEL's understanding of a topic lives in
+  // INTEL-RECOVERY-01 completion round (0210, amendment R-8 / R-9), declared: ANDEEL's understanding of a topic lives in
   // two SEPARATE append-only ledgers keyed by thread_id that REFERENCE the Thread table (three cascading foreign keys) and
   // READ ownership; its name readers are 0199 / 0200 / 0204 / 0208's statements re-stated with one declared edit each
   // (database/verify-migration-0210.mjs T0d), so 0199's read JOIN of the Home is named exactly once. It creates, alters,
@@ -814,9 +815,9 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): 0255 (sensitive
   // inference) names the Thread tables only to REFERENCE a topic from its content-free exclusion (a cascading key), to read the
   // person's own topic names and units for the re-evaluation, and in its counted edit of 0253's current-names relation (an
-  // excluded QANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
+  // excluded ANDEEL name is not read). It creates, alters, drops or writes no Thread / Home table and places nothing.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (DEC-17, 2026-12-15; a declared re-anchor): 0257's
-  // understanding_held_v1 READS whether the person has a Thread (the Settings entry "delete everything QANDEEL understood"
+  // understanding_held_v1 READS whether the person has a Thread (the Settings entry "delete everything ANDEEL understood"
   // is offered to a person who never granted only when something is held); exempt on exactly the terms above.
   const ISR01_THREAD_NAMING_MIGRATIONS = [
     '0236_intel_semantic_review_01_immediate_exclusion_fences_v1.sql',
@@ -884,7 +885,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // ONE migration after T-03B2b2 that touches the Thread / Home substrate, and only to make the founding anchors erasable
   // provenance. It establishes no Thread, inserts no Thread or Home row, creates no Thread table and computes no placement.
   // Its exact reach is pinned here: two ALTERs (DROP NOT NULL on the origin columns plus the all-or-none CHECK), the
-  // detach UPDATEs that set those same columns to NULL, and the DELETE of QANDEEL's first name of a kept topic.
+  // detach UPDATEs that set those same columns to NULL, and the DELETE of ANDEEL's first name of a kept topic.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (0278, 2026-12-18; a declared re-anchor, the
   // Product Owner's D-2 / D-3 of the "Stage 2 Focused Completion" directive): consolidation establishes a discovered topic
   // at the consolidation instant, with no further unit of the person. 0278 is the ONE migration after 0256 that WRITES the
@@ -920,7 +921,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
       'DELETE FROM public.conversation_thread_semantic_names s WHERE s.user_id = u AND s.thread_id = ANY (v_topics);',
       'UPDATE public.conversation_thread_homes h SET established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE h.user_id = u AND h.thread_id = ANY (v_topics) AND h.established_session_id IS NOT NULL;',
       'UPDATE public.conversation_threads t SET grounding_emerging_focus_id = NULL, established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE t.user_id = u AND t.id = ANY (v_topics) AND t.established_session_id IS NOT NULL;',
-    ], 'its only Thread / Home writes detach the founding anchors of a kept topic and delete its first QANDEEL name');
+    ], 'its only Thread / Home writes detach the founding anchors of a kept topic and delete its first ANDEEL name');
   }
   for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
@@ -932,7 +933,11 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
         : name === MIGRATION_0222 ? without0222Restatements(read(`database/migrations/${name}`))
           // RE-ANCHORED by CTKL-01 (0226; declared): see without0226Wrappers.
           : name === MIGRATION_0226 ? without0226Wrappers(read(`database/migrations/${name}`))
-            : read(`database/migrations/${name}`);
+            // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, 2026-12-19; declared): 0279 is read without its 65 generated
+            // re-creations (tests/andeel-identity-0279-migration.mjs proves the rest is renames and registry rows only, and
+            // database/verify-migration-0279.mjs proves each re-creation is the body it replaces under the name map alone).
+            : name === MIGRATION_0279 ? without0279Recreations(read(`database/migrations/${name}`))
+              : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /thread_id|thread_establish|home_anchor|canonical_spatial|ThreadEstablished|conversation_threads|thread_home/iu, `${name} carries no Thread / Home substrate`);
   }
   assert.ok(!existsSync(new URL('database/verify-thread-establishment.mjs', root)));

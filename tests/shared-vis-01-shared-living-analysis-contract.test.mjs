@@ -1,6 +1,6 @@
 // SHARED-VIS-01 — Shared World Living Analysis Map Product Integration: the cross-layer static contract.
 //
-// It pins what a text census can honestly pin: ONE additive migration (0148) that composes the frozen I-04G QANDEEL core
+// It pins what a text census can honestly pin: ONE additive migration (0148) that composes the frozen I-04G ANDEEL core
 // rather than a second material model; provider neutrality (both Shared ports refuse outside tests); the I-03 chain
 // composed inside Connected Worlds; ONE renderer family (the Shared World consumes the common Living Analysis surface and
 // the semantic-field policy, never a renderer of its own); no Personal state in the Shared field; the conversation kept
@@ -108,7 +108,7 @@ test('5 — ONE renderer family: the Shared World consumes the common surface an
     const source = code(`${FIELD}/${name}`);
     assert.doesNotMatch(source, /@shopify\/react-native-skia['"]|<Canvas\b/u, `${name} paints nothing of its own`);
     assert.doesNotMatch(source, /from '[^']*\/(store|projection|temporal|timeline|integration)['/]/u, `${name} reads nothing of the Personal world`);
-    assert.doesNotMatch(source, /\bmembers\b|QANDEEL_FIGURE|memberMark/u, `${name} draws no member or QANDEEL object (D6)`);
+    assert.doesNotMatch(source, /\bmembers\b|ANDEEL_FIGURE|memberMark/u, `${name} draws no member or ANDEEL object (D6)`);
   }
 });
 
@@ -183,8 +183,8 @@ test('7 — lifecycle and backlog truth: Stage 5 DONE / MERGED; SHARED-VIS-01 me
   assert.match(cw03Item, /^### `QAN-BL-CW-03` — [^*]*\*\*Historical pre-closure schema\.\*\* .*? the current state is the `CLOSED — TOMBSTONE` record in §6 below \(SHARED-VIS-01, closed retroactively by GOV-REC-01\)\./u,
     'the §5 block is kept, labelled as the historical pre-closure schema');
   for (const id of ['QAN-BL-CW-05', 'QAN-BL-CW-06', 'QAN-BL-CW-07']) assert.match(backlog, new RegExp(`\\| \`${id}\` \\|`, 'u'), `${id} is admitted`);
-  if (existsSync(new URL('QANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('QANDEEL_CURRENT_STATE.md');
+  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
+    const state = read('ANDEEL_CURRENT_STATE.md');
     assert.match(state, /Stage 5 \(Public World Product Integration\) is \*\*DONE \/ MERGED\*\*/u);
     assert.match(state, new RegExp(`^\\| SHARED-VIS-01 — Shared World Living Analysis Map Product Integration \\(migration \`0148\`\\) \\| \\*\\*\`CLOSED / MERGED\` through PR #321 as \`${MERGE}\` \\(2026-10-09\\); NOT DEPLOYED\\.\\*\\* [^\\n]*\\*\\*GitHub Issue #322 — [^\\n]*stays \`OPEN / NOT PROVEN / RELEASE BLOCKER\`\\*\\*`, 'mu'),
       'Current State §3.7 records SHARED-VIS-01 merged, and Issue #322 open');
@@ -196,8 +196,8 @@ test('7 — lifecycle and backlog truth: Stage 5 DONE / MERGED; SHARED-VIS-01 me
       assert.match(line, /S6-01/u, 'Stage 6 is ACTIVE only through S6-01');
     }
   }
-  if (existsSync(new URL('QANDEEL_PROJECT_MAP.md', root))) {
-    const map = read('QANDEEL_PROJECT_MAP.md');
+  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
+    const map = read('ANDEEL_PROJECT_MAP.md');
     assert.match(map, /^\| \*\*4 — Shared World Product Integration\*\* \|[^\n]*\*\*SHARED-VIS-01 is DONE \/ MERGED\*\* through PR #321 as `5973123153e26494d702a4a859a79631ede225cd`/mu, 'the map records the merge');
     assert.doesNotMatch(map, /> \*\*CURRENT IMPLEMENTATION TASK: SHARED-VIS-01/u, 'SHARED-VIS-01 is no longer the current task');
     assert.match(map, /^\*\(Historical, SHARED-VIS-01:\)\* \*\*SHARED-VIS-01 — Shared World Living Analysis Map Product Integration\*\*/mu, 'its old current-task paragraph is kept, labelled historical');

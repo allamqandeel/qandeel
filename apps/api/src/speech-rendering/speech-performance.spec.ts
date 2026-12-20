@@ -2,11 +2,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   composeSpeechStyle, DIRECTION_LABEL, fromStoredPerformance, identityFor, isLanguageTag, languageName, MAX_PERFORMANCE_DIRECTIONS,
-  normalizeDirection, performanceParts, plainPerformance, QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC,
-  QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE, SENSITIVE_DELIVERY_LINE, slicePerformance, toStoredPerformance, type SpeechPerformance,
+  normalizeDirection, performanceParts, plainPerformance, ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC,
+  ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE, SENSITIVE_DELIVERY_LINE, slicePerformance, toStoredPerformance, type SpeechPerformance,
 } from './speech-performance';
 
-/** RECOVERY-01 Task 8 — QANDEEL's identity, the brain's performance directions and how a reply is cut by them. */
+/** RECOVERY-01 Task 8 — ANDEEL's identity, the brain's performance directions and how a reply is cut by them. */
 
 const APPROVED_IDENTITY = 'Speak like a mature, charismatic Egyptian man in a genuine spontaneous conversation. Warm, grounded, '
   + 'confident and emotionally perceptive. Use natural variation in pitch, pace, rhythm, emphasis and pauses. Never sound '
@@ -19,7 +19,7 @@ const cut = (text: string, p: SpeechPerformance) => performanceParts(text, p.dir
 
 describe('RECOVERY-01 Task 8 — the identity', () => {
   it('is the Product Owner\'s approved compact identity (Sample 08), verbatim, for Egyptian Arabic', () => {
-    expect(QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC).toBe(APPROVED_IDENTITY);
+    expect(ANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC).toBe(APPROVED_IDENTITY);
     for (const tag of ['ar-EG', 'ar-eg', 'arz', 'arz-EG']) expect(identityFor(tag)).toBe(APPROVED_IDENTITY);
   });
 
@@ -29,14 +29,14 @@ describe('RECOVERY-01 Task 8 — the identity', () => {
     expect(identityFor('ar-SA')).toMatch(/in natural, fluent Arabic \(Saudi Arabia\)\. Warm, grounded/u);
     expect(identityFor('ar-LB')).toMatch(/in natural, fluent Arabic \(Lebanon\)\./u);
     expect(identityFor('fr')).toMatch(/in natural, fluent French\./u);
-    // LANG-01: QANDEEL's Arabic is MSA unless the reply is Egyptian - "Egyptian" never reaches another language's identity.
+    // LANG-01: ANDEEL's Arabic is MSA unless the reply is Egyptian - "Egyptian" never reaches another language's identity.
     for (const tag of ['ar', 'ar-SA', 'ar-MA', 'en', 'fr']) expect(identityFor(tag)).not.toMatch(/Egyptian/u);
   });
 
   it('is neutral (the text\'s own language) for no tag or one with no known name', () => {
-    expect(QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE).toBe(
+    expect(ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE).toBe(
       `Speak like a mature, charismatic man in a genuine spontaneous conversation, in the natural language and dialect of the text. ${CHARACTER}`);
-    for (const tag of [null, 'xx', 'qaa', 'und', 'eg-AR', 'not a tag']) expect(identityFor(tag)).toBe(QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE);
+    for (const tag of [null, 'xx', 'qaa', 'und', 'eg-AR', 'not a tag']) expect(identityFor(tag)).toBe(ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE);
     expect(languageName('ar')).toBe('Modern Standard Arabic');
     expect(isLanguageTag('AR')).toBe(false);
     expect(isLanguageTag('ar-EG')).toBe(true);
@@ -48,7 +48,7 @@ describe('RECOVERY-01 Task 8 — the style of a synthesis request', () => {
     expect(composeSpeechStyle('ar-EG', null, false)).toBe(APPROVED_IDENTITY);
     expect(composeSpeechStyle('ar-EG', 'warm, an easy smile', false)).toBe(`${APPROVED_IDENTITY}\n\n${DIRECTION_LABEL}warm, an easy smile`);
     expect(composeSpeechStyle('ar-EG', 'bright', true)).toBe(`${APPROVED_IDENTITY}\n\n${DIRECTION_LABEL}bright\n\n${SENSITIVE_DELIVERY_LINE}`);
-    expect(composeSpeechStyle(null, null, true)).toBe(`${QANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE}\n\n${SENSITIVE_DELIVERY_LINE}`);
+    expect(composeSpeechStyle(null, null, true)).toBe(`${ANDEEL_VOICE_IDENTITY_UNSTATED_LANGUAGE}\n\n${SENSITIVE_DELIVERY_LINE}`);
   });
 
   it('stays short: the longest style (identity, a full direction, the Safety line) is a few hundred characters', () => {

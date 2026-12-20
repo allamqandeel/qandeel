@@ -183,7 +183,7 @@ class Bucket {
  *
  * S8B-05 CP2: the speech sink is the call turn engine when one is composed. It receives the decoded uplink and the
  * phone's PLAYOUT confirmations, and reaches this connection only through its channel: TURN_COMMITTED, REPLY_AUDIO and
- * REPLY_END go out on this socket, and the QANDEEL track (the reply audio confirmed playing) is written beside the USER
+ * REPLY_END go out on this socket, and the ANDEEL track (the reply audio confirmed playing) is written beside the USER
  * track on the same clock, under the same epoch. A PLAYOUT is applied, or ignored when older, repeated or late (P1 / P3),
  * and ACKed either way.
  *
@@ -206,8 +206,8 @@ export class LiveCallConnection {
   private recordingId: string | null = null;
   private endsAt: number | null = null;
   private writer: UserTrackWriter | null = null;
-  /** S8B-05 CP2: the QANDEEL track writer (the reply audio the phone confirmed playing). */
-  private qandeel: UserTrackWriter | null = null;
+  /** S8B-05 CP2: the ANDEEL track writer (the reply audio the phone confirmed playing). */
+  private andeel: UserTrackWriter | null = null;
   private sessionId: string | null = null;
   /** The capture instant of the latest uplink packet taken (the call's clock), for the reply's clock start. */
   private latestCaptureMs = 0;
@@ -363,7 +363,7 @@ export class LiveCallConnection {
       case 'PLAYOUT': {
         if (this.phase !== 'ACTIVE') return this.violation();
         if (this.repeated(message.msgId)) return;
-        this.conversationActivity(); // ISR-01 DEC-02: QANDEEL's reply is playing on the phone
+        this.conversationActivity(); // ISR-01 DEC-02: ANDEEL's reply is playing on the phone
         const verdict = this.speech
           ? await this.speech.playout({ callTurnIndex: message.callTurnIndex, chunkSeq: message.chunkSeq, playedMs: message.playedMs }).catch(() => 'IGNORED')
           : 'IGNORED';
@@ -371,10 +371,10 @@ export class LiveCallConnection {
         return this.ack(message.msgId);
       }
       case 'BARGE_IN': {
-        // S8B-05 CP4 (P4): QANDEEL's voice stops at once; the onset is recorded (or the command is late, P3) and ACKed.
+        // S8B-05 CP4 (P4): ANDEEL's voice stops at once; the onset is recorded (or the command is late, P3) and ACKed.
         if (this.phase !== 'ACTIVE') return this.violation();
         if (this.repeated(message.msgId)) return;
-        this.conversationActivity(); // ISR-01 DEC-02: the person speaks over QANDEEL
+        this.conversationActivity(); // ISR-01 DEC-02: the person speaks over ANDEEL
         if (this.speech) await this.speech.bargeIn({ callTurnIndex: message.callTurnIndex, captureMs: message.captureMs }).catch(() => 'IGNORED');
         return this.ack(message.msgId);
       }
@@ -584,7 +584,7 @@ export class LiveCallConnection {
       if (activated.outcome !== 'ACTIVE' || !activated.recordingId) return this.failCall(REFUSAL_OF[activated.outcome] ?? 'UNAVAILABLE');
       this.startedAt = activated.startedAt;
       this.recordingId = activated.recordingId;
-      this.openMedia(activated.recordingId, { userTrackEndMs: 0, userNextSegment: 0, qandeelTrackEndMs: 0, qandeelNextSegment: 0 });
+      this.openMedia(activated.recordingId, { userTrackEndMs: 0, userNextSegment: 0, andeelTrackEndMs: 0, andeelNextSegment: 0 });
       this.phase = 'ACTIVE';
       this.deps.signal('activate', 'success');
       // ISR-01 DEC-02: the conversational-silence clock runs only while the call is ACTIVE (never while CONNECTING).
@@ -631,10 +631,10 @@ export class LiveCallConnection {
     if (writer.failure) return this.writerFailed();
   }
 
-  private openMedia(recordingId: string, durable: Pick<TrackState, 'userTrackEndMs' | 'userNextSegment' | 'qandeelTrackEndMs' | 'qandeelNextSegment'>): void {
+  private openMedia(recordingId: string, durable: Pick<TrackState, 'userTrackEndMs' | 'userNextSegment' | 'andeelTrackEndMs' | 'andeelNextSegment'>): void {
     const deps = { media: this.deps.media, store: this.deps.store, userId: this.userId, callId: this.callId!, epoch: this.epoch! };
     this.writer = new UserTrackWriter(deps, recordingId, durable);
-    this.qandeel = UserTrackWriter.forTrack('QANDEEL', deps, recordingId, { endMs: durable.qandeelTrackEndMs, nextSegment: durable.qandeelNextSegment });
+    this.andeel = UserTrackWriter.forTrack('QANDEEL', deps, recordingId, { endMs: durable.andeelTrackEndMs, nextSegment: durable.andeelNextSegment });
     this.decoder = new OpusPacketDecoder(16_000);
     this.latestCaptureMs = Math.max(0, durable.userTrackEndMs - 20);
     this.speech = this.deps.speech.open(this.channel());
@@ -658,10 +658,10 @@ export class LiveCallConnection {
       accessToken: () => this.accessToken,
       latestCaptureMs: () => this.latestCaptureMs,
       settleUserTrack: () => settle(this.writer),
-      qandeelEndMs: () => this.qandeel?.expectedCaptureMs ?? 0,
-      qandeelSilence: (endMs) => this.qandeel?.gap('NOT_SPEAKING', endMs),
-      qandeelAppend: (packet, clockMs) => this.qandeel?.append(packet, clockMs),
-      settleQandeelTrack: () => settle(this.qandeel),
+      andeelEndMs: () => this.andeel?.expectedCaptureMs ?? 0,
+      andeelSilence: (endMs) => this.andeel?.gap('NOT_SPEAKING', endMs),
+      andeelAppend: (packet, clockMs) => this.andeel?.append(packet, clockMs),
+      settleAndeelTrack: () => settle(this.andeel),
       send: (message) => this.send(message),
       sendReplyAudio: (packet) => this.sendReplyAudio(packet),
       canResumeReply: () => this.v4 && this.phase === 'ACTIVE',
@@ -675,16 +675,16 @@ export class LiveCallConnection {
   /** Both tracks write what they took (USER first: it is the person's audio). */
   private async flushTracks(): Promise<void> {
     await this.writer?.flush().catch(() => undefined);
-    await this.qandeel?.flush().catch(() => undefined);
+    await this.andeel?.flush().catch(() => undefined);
   }
 
   private async closeTracks(abandon = false): Promise<void> {
     await this.writer?.close(abandon).catch(() => undefined);
-    await this.qandeel?.close(abandon).catch(() => undefined);
+    await this.andeel?.close(abandon).catch(() => undefined);
   }
 
   private writerFailure(): WriterFailure | null {
-    return this.writer?.failure ?? this.qandeel?.failure ?? null;
+    return this.writer?.failure ?? this.andeel?.failure ?? null;
   }
 
   // ------------------------------------------------------------------ lease, silence, token, length
@@ -767,7 +767,7 @@ export class LiveCallConnection {
 
   /**
    * ISR-01 G2 Closure §5: the speech recognizer could not be recovered inside this connection (its bounded attempts and
-   * deadline are spent). QANDEEL cannot understand the person, and the server's VAD is never a permanent substitute: the
+   * deadline are spent). ANDEEL cannot understand the person, and the server's VAD is never a permanent substitute: the
    * call ends now, safely and clearly, in the connection's order. Never a reconnect: a fault the recovery could not mend
    * is not one a reconnect is asked to mend.
    */
@@ -799,7 +799,7 @@ export class LiveCallConnection {
    * The clock reads; it changes no turn, queue order, permit, endpointing or latency rule.
    *
    * ISR-01 DEC-20 (the PO's Final Corrective Round): MUTE is not activity, and the stream is told when the phone is muted
-   * (no uplink arrives, so what waits only on the person's uplink is not held over the silence); QANDEEL's reply is ACTIVE
+   * (no uplink arrives, so what waits only on the person's uplink is not held over the silence); ANDEEL's reply is ACTIVE
    * only up to the time-bound of the audio sent (CALL_PLAYOUT_BOUND), never for a lost playout-end confirmation; a failed
    * recognizer is read through the server's VAD (sound is activity, silence is silence). A transition out of ACTIVE is read
    * at the next probe (at most conversationProbeMs = 1 s late): the end lands at most 1 s after 5 minutes of real silence.
@@ -1015,7 +1015,7 @@ export class LiveCallConnection {
     if (!this.v4 || this.phase !== 'ACTIVE' || this.epoch === null) return false;
     if (this.transport.bufferedBytes > LIVE_CALL_LIMITS.maxOutboundBufferBytes) return false;
     this.transport.sendText(encodeServerMessageV4({ type: 'REPLY_RESUME', callTurnIndex, fromChunkSeq }));
-    this.conversationActivity(); // ISR-01 DEC-02: QANDEEL speaks again
+    this.conversationActivity(); // ISR-01 DEC-02: ANDEEL speaks again
     return true;
   }
 
@@ -1024,7 +1024,7 @@ export class LiveCallConnection {
     if (this.phase !== 'ACTIVE' || this.epoch === null) return;
     if (this.transport.bufferedBytes > LIVE_CALL_LIMITS.maxOutboundBufferBytes) return;
     this.transport.sendBinary(encodeReplyAudioFrame({ epoch: this.epoch, ...packet }));
-    this.conversationActivity(); // ISR-01 DEC-02: QANDEEL is sending its reply
+    this.conversationActivity(); // ISR-01 DEC-02: ANDEEL is sending its reply
   }
 
   private sendState(state: CallState): void {

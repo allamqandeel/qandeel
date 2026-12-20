@@ -793,7 +793,7 @@ async function verifyAddMember(f) {
     await rejected(() => acceptInvite({ command: randomUUID(), invitation: invitationId, episode: randomUUID(), event: randomUUID() }),
       UNAVAILABLE, /SHARED_WORLD_MEMBERSHIP_NOT_AVAILABLE/u);
   }
-  // And an unauthenticated caller fails closed, so QANDEEL can never accept.
+  // And an unauthenticated caller fails closed, so ANDEEL can never accept.
   await identity('postgres');
   await rejected(() => acceptInvite({ command: randomUUID(), invitation: invitationId, episode: randomUUID(), event: randomUUID() }),
     INSUFFICIENT_PRIVILEGE, /AUTHENTICATION_REQUIRED/u);

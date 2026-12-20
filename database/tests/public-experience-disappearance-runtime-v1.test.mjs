@@ -34,7 +34,7 @@ import { FROZEN_PREDECESSORS } from './public-runtime-frozen-predecessors.mjs';
 
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 /** Set in the child runs of the probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I05C_PUBLIC_DISAPPEARANCE_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I05C_PUBLIC_DISAPPEARANCE_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -404,7 +404,7 @@ const MIRRORED = ['.github', 'database', 'tests', 'package.json'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i05c-public-');
+  const mirror = createHarnessMirror('andeel-i05c-public-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;
@@ -584,7 +584,7 @@ test('the contracts are not vacuous: every deliberate weakening of I-05C is refu
         'if npm run verify:public-continuing-eligibility-visibility-closure:integration; then result_0098=PASS; else status=1; fi',
         'npm run verify:public-continuing-eligibility-visibility-closure:integration || true'],
       ['the complete-disappearance helper stops asking a surface', SUPPORT,
-        "    assert.deepEqual(await resolveResponses(experience, viewer), [], 'Public QANDEEL returns nothing');\n", ''],
+        "    assert.deepEqual(await resolveResponses(experience, viewer), [], 'Public ANDEEL returns nothing');\n", ''],
       ['a failed I-05C verifier hangs its CI step instead of exiting', V98,
         '}, () => rt.client.end().catch(() => undefined));\n', '  await rt.client.end();\n});\n'],
       ['the disappearance verifier stops proving that a planted projection cannot serve', V99,

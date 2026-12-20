@@ -8,7 +8,7 @@ import {
 } from './providers/openai/openai-client';
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's OpenAI Intelligence Adoption decision, 2026-12-04) - the ONE brain
-// provider selection and the ONE registry of QANDEEL's brain roles.
+// provider selection and the ONE registry of ANDEEL's brain roles.
 //
 // Two providers exist: OPENAI (GPT-6 Luna, the primary brain for development and evaluation) and DEEPSEEK (the retained
 // adapter, `deepseek-flash`). The operator selects one explicitly with `MODEL_PROVIDER`; there is no default, no fallback

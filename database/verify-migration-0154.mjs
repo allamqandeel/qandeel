@@ -106,7 +106,12 @@ async function items(userId, on = client) {
   await asOwner(on);
   return out;
 }
-async function grant(userId, version = 'MATCHING_ONBOARDING_ASSISTANCE_V1', commandId = randomUUID(), on = client) {
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor):
+// 0280 installs MATCHING_ONBOARDING_ASSISTANCE_V2 - V1 with the product name alone changed - as the one current text and
+// keeps V1 as history, word for word. Every grant below is of the current text (V2 once 0280 is applied, V1 before);
+// verify-migration-0280 proves V2 and its re-ask.
+let CURRENT_ONBOARDING = 'MATCHING_ONBOARDING_ASSISTANCE_V1';
+async function grant(userId, version = CURRENT_ONBOARDING, commandId = randomUUID(), on = client) {
   await actAs('authenticated', userId, on);
   const { r } = await one('SELECT public.grant_own_matching_onboarding_assistance_v1($1, $2) AS r', [commandId, version], on);
   await asOwner(on);
@@ -287,7 +292,11 @@ async function verifyCatalog() {
   const consent = await rows(`SELECT consent_version, purpose, is_current,
       sha256_ar = encode(sha256(convert_to(text_ar, 'UTF8')), 'hex') AND sha256_en = encode(sha256(convert_to(text_en, 'UTF8')), 'hex') AS digests
     FROM ${SCHEMA}.consent_texts`);
-  assert.deepEqual(consent, [{ consent_version: 'MATCHING_ONBOARDING_ASSISTANCE_V1', purpose: 'MATCHING_ONBOARDING_ASSISTANCE', is_current: true, digests: true }]);
+  const v2 = consent.some((c) => c.consent_version === 'MATCHING_ONBOARDING_ASSISTANCE_V2');
+  assert.deepEqual(consent.sort((a, b) => a.consent_version.localeCompare(b.consent_version)), [
+    { consent_version: 'MATCHING_ONBOARDING_ASSISTANCE_V1', purpose: 'MATCHING_ONBOARDING_ASSISTANCE', is_current: !v2, digests: true },
+    ...(v2 ? [{ consent_version: 'MATCHING_ONBOARDING_ASSISTANCE_V2', purpose: 'MATCHING_ONBOARDING_ASSISTANCE', is_current: true, digests: true }] : [])]);
+  if (v2) CURRENT_ONBOARDING = 'MATCHING_ONBOARDING_ASSISTANCE_V2';
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -552,7 +561,7 @@ async function verifyAssistance() {
     assert.deepEqual(await grant(alice, undefined, grantId), { outcome: 'GRANTED' });
     assert.deepEqual(await grant(alice, undefined, grantId), { outcome: 'GRANTED', version: 0, replayed: true });
     assert.deepEqual(await grant(alice), { outcome: 'ALREADY_GRANTED' });
-    assert.deepEqual((await readOwn(alice)).assistance, { consent: 'GRANTED', grantedVersion: 'MATCHING_ONBOARDING_ASSISTANCE_V1', currentVersion: 'MATCHING_ONBOARDING_ASSISTANCE_V1' });
+    assert.deepEqual((await readOwn(alice)).assistance, { consent: 'GRANTED', grantedVersion: CURRENT_ONBOARDING, currentVersion: CURRENT_ONBOARDING });
 
     stage = 'assistance: the reader returns exactly the owner\'s qualifying SELF Memory, newest first, words as stored';
     const shown = await items(alice);

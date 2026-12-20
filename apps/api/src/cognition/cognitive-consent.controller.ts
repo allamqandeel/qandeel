@@ -12,7 +12,7 @@ const PRIVATE_NO_STORE = 'no-store, private';
  *                                                         catalogue holds it (null while none is installed), askNow
  *   POST /understanding/consent/defer    {version}             → DEFERRED | VERSION_NOT_CURRENT | NOT_ASKED   ("Not now", 0250)
  *   POST /understanding/consent/erase    {commandId}           → ERASED | ERASING | BLOCKED | NOT_GRANTED
- *                                                         ("delete everything QANDEEL understood about me", now; 0250)
+ *                                                         ("delete everything ANDEEL understood about me", now; 0250)
  *   POST /understanding/consent/grant    {commandId, version}  → GRANTED | VERSION_NOT_CURRENT
  *   POST /understanding/consent/pause    {commandId}           → PAUSED | NOT_GRANTED   (formation stops at once)
  *   POST /understanding/consent/resume   {commandId}           → RESUMED | NOT_PAUSED

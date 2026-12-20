@@ -83,7 +83,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           node apps/mobile/scripts/select-s807cp2a1-proof-entry.mjs --apply
           git diff -- apps/mobile/package.json | tee "$RUNNER_TEMP/evidence/entry-diff.txt"
-      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Install CocoaPods dependencies
         working-directory: apps/mobile/ios
         run: pod install

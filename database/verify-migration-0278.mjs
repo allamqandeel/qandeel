@@ -9,7 +9,7 @@
 //   E2  NO HINDSIGHT (D-3): the topic has no founding conversation and no establishment event; at EVERY position the
 //       conversation had reached, its units still belong to no topic and the topic has no name; the current world shows
 //       both; a unit said AFTERWARDS sees them
-//   E3  ALL OR NONE: a refused founding revision leaves no topic, no Home, no item; units of a topic, or QANDEEL's words
+//   E3  ALL OR NONE: a refused founding revision leaves no topic, no Home, no item; units of a topic, or ANDEEL's words
 //       alone, establish nothing
 //   E4  THE MODES: LEGACY answers NOT_ACTIVE, SHADOW and HELD leave no topic
 //   D1  GOVERNED ERASURE (D-7): deleting the conversation that holds all its units erases the topic; with a unit of a
@@ -246,7 +246,7 @@ const counts = async (u) => one(`SELECT (SELECT count(*)::int FROM public.conver
 /** The person's own reference in a unit (0067's resolution; written around the triggers: an earlier understanding). */
 const surface = (u, unit) => replica(() => q(`INSERT INTO public.conversation_reference_resolutions (cu_id, reference_index, user_id, session_id, session_position,
     same_sp_event_sequence, anchor_text, anchor_occurrence, span_start, span_end, state) VALUES ($1, 0, $2, $3, $4, 1, 'x', 1, 0, 1, 'UNRESOLVED')`, [unit.id, u, unit.s, unit.sp]));
-/** A person with one conversation holding a, b (the person's, read with no topic) and q (QANDEEL's). */
+/** A person with one conversation holding a, b (the person's, read with no topic) and q (ANDEEL's). */
 async function told(modes = ALL) {
   const u = await person(modes);
   const s1 = await newSession(u);
@@ -409,7 +409,7 @@ async function main() {
     });
   });
 
-  await report.section('E3 all or none: a refused founding revision, units of a topic, or QANDEEL\'s words alone leave nothing', async () => {
+  await report.section('E3 all or none: a refused founding revision, units of a topic, or ANDEEL\'s words alone leave nothing', async () => {
     await rolledBack(async () => {
       const w = await told();
       const refused = await establish(w.u, founding([w.ua, w.ub], { breakBasis: true }));

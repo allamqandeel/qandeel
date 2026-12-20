@@ -6,7 +6,7 @@
  * run before the lookup, so an illegitimate position is never even asked about, whatever the cache
  * happens to be holding for it.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { sessionPosition } from '../../state';
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';

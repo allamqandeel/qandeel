@@ -98,7 +98,7 @@ export function createExpoVoiceRecorderPort(): VoiceRecorderPort & { release(): 
   };
 }
 
-const SCREEN_TAG = 'qandeel-voice-note-capture';
+const SCREEN_TAG = 'andeel-voice-note-capture';
 
 /** The production screen hold of a capture (expo-keep-awake, one tag): on while recording, off otherwise. */
 export function createCaptureScreenHold(): { hold(): void; release(): void } {

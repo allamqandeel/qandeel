@@ -56,7 +56,7 @@ function liveCallRouter() {
 }
 
 const request: ModelRouterRequest = {
-  task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Qandeel.',
+  task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Andeel.',
   context: [{ role: 'USER', content: 'hello' }], locale: 'en', modality: 'TEXT',
   latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs, costBudget: 'LOW', safetyLevel: 'STANDARD',
 };

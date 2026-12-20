@@ -20,7 +20,7 @@ UDID="$4"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
 PAYLOADS="$REPO/apps/mobile/src/integration/__validation__/a302-platform-payloads.json"
-BUNDLE="com.qandeel.mobile"
+BUNDLE="com.andeel.mobile"
 case "$LEG" in
   ios-permission-delivery-entry) ;;
   *) echo "run-ios-proof-leg: unknown leg '$LEG' — refusing"; exit 2 ;;
@@ -53,6 +53,6 @@ flow a3-02-ios-permission.yaml permission || fail "a3-02-ios-permission.yaml"
 xcrun simctl push "$UDID" "$BUNDLE" "$OUT/valid.apns" || fail "simctl push (foreground)"
 flow a3-02-ios-foreground.yaml foreground -e TEXT="$TEXT" || fail "a message was presented while the app was in front (D51)"
 xcrun simctl push "$UDID" "$BUNDLE" "$OUT/valid.apns" || fail "simctl push (background)"
-flow a3-02-ios-tap.yaml tap -e TEXT="$TEXT" -e TARGET=qandeel-settings || fail "the tap did not reach its revalidated destination"
+flow a3-02-ios-tap.yaml tap -e TEXT="$TEXT" -e TARGET=andeel-settings || fail "the tap did not reach its revalidated destination"
 echo "PASS $LEG" | tee "$OUT/result.txt"
 exit 0

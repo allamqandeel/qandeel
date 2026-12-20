@@ -2,12 +2,12 @@
 # a step into the text moment 5 at P0; once it landed, a step BACK at P1; once it landed, a step FORWARD at P2; until it
 # landed. Still held: the runner judges the places, that every touch was taken held, that they stay, and Play from the
 # last. Where the Pause falls does not matter (run 46037104976, i17-ar: a Pause meant for moment 5 fell in moment 6).
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - tapOn:
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 500
-    id: "qandeel-replay-play"
+    id: "andeel-replay-play"
 - extendedWaitUntil:
     visible:
       id: "irg-readout"
@@ -16,7 +16,7 @@ appId: com.qandeel.mobile
 - tapOn:
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 500
-    id: "qandeel-replay-play"
+    id: "andeel-replay-play"
 - extendedWaitUntil:
     visible:
       id: "irg-readout"

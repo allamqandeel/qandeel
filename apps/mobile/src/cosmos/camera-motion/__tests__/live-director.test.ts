@@ -1,5 +1,5 @@
 // COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7, Work Package B) — the live director: which guided move the
-// knowledge QANDEEL has just committed deserves, and whether the person lets it play. Pure: the clock is injected, the
+// knowledge ANDEEL has just committed deserves, and whether the person lets it play. Pure: the clock is injected, the
 // stage is the real compiled stage, the items are written exactly as `knowledgeMotionOf` writes them.
 
 import type { NasijCamera, NasijView } from '../../core/camera';

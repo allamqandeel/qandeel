@@ -20,8 +20,8 @@ import type { SupabaseDataApiService } from './supabase-data-api.service';
 import {
   boundRetrieved, CALL_CONTEXT_POLICY, EARLIER_UNANSWERED_LABEL, NOW_LABEL, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, retrievalAsk, selectCallWindow,
 } from './live-call-reply.service';
-import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
-import { QANDEEL_CALL_ACTION_GUIDANCE, QANDEEL_IDENTITY_GUIDANCE } from '../capabilities/qandeel-self-knowledge';
+import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
+import { ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_IDENTITY_GUIDANCE } from '../capabilities/andeel-self-knowledge';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const SESSION = '22222222-2222-4222-8222-222222222222';
@@ -184,14 +184,14 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
   const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
   const capabilities = { states, topics: ['التكلفة'] };
 
-  it('the call\'s guidance carries who QANDEEL is, the call line and this person\'s capability truth', async () => {
+  it('the call\'s guidance carries who ANDEEL is, the call line and this person\'s capability truth', async () => {
     const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities }), record: jest.fn() };
     const h = harness({ replyIntents });
     expect((await h.reply()).kind).toBe('COMPLETE');
     expect(replyIntents.readCapabilities).toHaveBeenCalledWith('token-a', SESSION);
     const guidance = h.requests[0].behavioralGuidance;
-    expect(guidance).toContain(QANDEEL_IDENTITY_GUIDANCE);
-    expect(guidance).toContain(QANDEEL_CALL_ACTION_GUIDANCE);
+    expect(guidance).toContain(ANDEEL_IDENTITY_GUIDANCE);
+    expect(guidance).toContain(ANDEEL_CALL_ACTION_GUIDANCE);
     expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT;');
     expect(guidance).toContain('Topics of this conversation, newest first: «التكلفة»');
     // A reply without markers records nothing.
@@ -250,7 +250,7 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
 });
 
 describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
-  const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
+  const context = { contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
   const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1, outcome: 'INCLUDED' as const }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2, outcome: 'BUDGET' as const }];
 
   it('records, for the call USER half, exactly the Readings the COMPLETE reply received; fail-soft', async () => {
@@ -345,7 +345,7 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     // The retrieved exchange comes first, before the window, in call order; the current turn is last.
     expect(request.context.map((m) => m.content)).toEqual(['رحلة رقمها 4471 بكرة', 'سجلتها', ...context.map((m) => m.content)]);
     // RECOVERY-01 Task 8: the spoken reply's guidance is TM-02 then TM-04 (the performance direction); never TM-03.
-    // Task 10: then TM-06 (QANDEEL does not hear its own voice). A first reply has no language in effect, so no state line.
+    // Task 10: then TM-06 (ANDEEL does not hear its own voice). A first reply has no language in effect, so no state line.
     expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_SELF_HEARING_GUIDANCE_TM_06}`)).toBe(true);
     expect(request.behavioralGuidance).not.toContain(VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03);
     expect([request.path, request.latencyBudgetMs]).toEqual(['FAST', 5_000]);

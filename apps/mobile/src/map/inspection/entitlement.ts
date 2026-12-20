@@ -26,7 +26,7 @@ import type {
   HistoricalAppearanceKind,
   HistoricalDisclosure,
   HistoricalFamily,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 import { opaqueRef, type InspectionRef, type SemanticDepth } from '../../state';
 import type { DisclosedProjectionTuple } from '../projection';

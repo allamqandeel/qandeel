@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 // COSMOS E-2 corrections — the Reading statement (migration 0200), under the Product Owner's directive "COMPLETE ALL
 // CORRECTIONS BEFORE FINAL CI" of 2026-11-21 (contract §31.9.2 (a), §31.10): the Personal projection V2 discloses a
-// Reading's own words exactly when QANDEEL may rely on it (PG-02 / INTEL-TM-01, 0151). This is the STATIC contract; the
+// Reading's own words exactly when ANDEEL may rely on it (PG-02 / INTEL-TM-01, 0151). This is the STATIC contract; the
 // gate is proven against real PostgreSQL by database/verify-migration-0200.mjs in API CI (and was run locally on an
 // embedded PostgreSQL 17).
 

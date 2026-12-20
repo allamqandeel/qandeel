@@ -10,7 +10,7 @@
 # The identity email is typed in and then ERASED from the field before any screenshot is taken. The
 # password field is `secureTextEntry` and is cleared by the harness itself when the run ends. Nothing
 # in the report carries a credential: it reports kinds, booleans and character counts.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 # NO env: block, and that absence is the correction.
 #
 # It used to declare EMAIL_A and PASSWORD_A as empty defaults. They are gone because an empty
@@ -29,7 +29,7 @@ appId: com.qandeel.mobile
 # reported the app as broken when it was only slow, so the wait is now explicit.
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 - tapOn:

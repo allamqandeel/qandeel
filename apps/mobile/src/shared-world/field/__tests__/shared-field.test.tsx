@@ -1,7 +1,7 @@
 /**
  * SHARED-VIS-01 — the Shared World's Living Analysis field: the viewer-local controller (FAR / MID /
  * NEAR over the ONE semantic-field camera, focus + panel, World-local anchors, stale-answer rejection, authority-first
- * restore, no ghost), the surface (the ONE Living Analysis surface, no temporal track, no member or QANDEEL object, an
+ * restore, no ghost), the surface (the ONE Living Analysis surface, no temporal track, no member or ANDEEL object, an
  * honest empty World), the conversation entry and Back (D7), and the SHARED-VIS-01 Product Copy Gate census.
  */
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react-native';
@@ -218,42 +218,42 @@ describe('SHARED-VIS-01 — the Shared World on the ONE Living Analysis surface'
     const transport = areaTransport();
     transport.entry.mockImplementationOnce(() => gate.promise);
     const { view, field } = await mountArea(fieldTransport(), transport);
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
-    expect(view.getByTestId('qandeel-shared-transition')).toBeTruthy();
+    await press(view, `andeel-shared-world-${WORLD_A}`);
+    expect(view.getByTestId('andeel-shared-transition')).toBeTruthy();
     expect(field.field).not.toHaveBeenCalled();
-    expect(view.queryByTestId('qandeel-shared-field')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-field')).toBeNull();
     await act(async () => { gate.resolve({ kind: 'ALLOW', world: { worldId: WORLD_A, bornAt: '2026-10-08T00:00:00Z', name: null, members: MEMBERS } }); });
     await flush();
     await flush();
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     expect(field.field).toHaveBeenCalledWith(WORLD_A);
-    // The one surface, composed CHROME_ONLY: no temporal track (D5); no member or QANDEEL object is drawn (D6).
+    // The one surface, composed CHROME_ONLY: no temporal track (D5); no member or ANDEEL object is drawn (D6).
     expect(view.getByTestId(RESPONSIVE_SURFACE_TEST_ID)).toBeTruthy();
     expect(view.queryByTestId(RESPONSIVE_TIMELINE_ROW_TEST_ID)).toBeNull();
-    expect(view.queryByTestId('qandeel-shared-members')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-members')).toBeNull();
   });
 
   it('a denied World draws nothing of the field and reads none of it', async () => {
     const { view, field } = await mountArea(fieldTransport(), areaTransport(() => ({ kind: 'DENIED' })));
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
-    expect(view.getByTestId('qandeel-shared-world-unavailable')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-field')).toBeNull();
+    await press(view, `andeel-shared-world-${WORLD_A}`);
+    expect(view.getByTestId('andeel-shared-world-unavailable')).toBeTruthy();
+    expect(view.queryByTestId('andeel-shared-field')).toBeNull();
     expect(field.field).not.toHaveBeenCalled();
   });
 
   it('an empty World is shown as empty, with nothing standing in for it', async () => {
     const { view } = await mountArea(fieldTransport({ [WORLD_A]: [] }));
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
+    await press(view, `andeel-shared-world-${WORLD_A}`);
     // Slice D CP2: the field's states speak in the Detail Sheet, which lives in the measured stage.
     await resize(view, SIZE.width, SIZE.height, { mapHeight: SIZE.height });
     await flush();
-    expect(view.getByTestId('qandeel-shared-field-empty').props.children).toBe(sharedFieldCopy('en').empty);
-    expect(view.queryByTestId(/qandeel-shared-mark/u, { includeHiddenElements: true })).toBeNull();
+    expect(view.getByTestId('andeel-shared-field-empty').props.children).toBe(sharedFieldCopy('en').empty);
+    expect(view.queryByTestId(/andeel-shared-mark/u, { includeHiddenElements: true })).toBeNull();
   });
 
   it('the accessible semantic step walks FAR → MID → NEAR over the same World, with the reused Living Analysis words', async () => {
     const { view, controller } = await mountArea();
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
+    await press(view, `andeel-shared-world-${WORLD_A}`);
     await resize(view, SIZE.width, SIZE.height, { mapHeight: SIZE.height });
     await flush();
     // COSMOS-INT-01 (D-2): the World is the COSMOS stage; its accessible gesture surface names the field (and the rung it is at).
@@ -273,16 +273,16 @@ describe('SHARED-VIS-01 — the Shared World on the ONE Living Analysis surface'
 
   it('the place panel shows its meaning, themes and exact sources, attributed as the conversation attributes them', async () => {
     const { view, controller } = await mountArea();
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
+    await press(view, `andeel-shared-world-${WORLD_A}`);
     // Slice D CP2: the panel is the Detail Sheet's content, in the measured stage.
     await resize(view, SIZE.width, SIZE.height, { mapHeight: SIZE.height });
     await flush();
     await act(async () => { controller.field?.focus(A1.id); });
     await flush();
-    expect(view.getByTestId('qandeel-shared-panel-meaning').props.children).toBe(A1.meaning);
+    expect(view.getByTestId('andeel-shared-panel-meaning').props.children).toBe(A1.meaning);
     const copy = sharedFieldCopy('en');
-    expect(view.getByTestId(`qandeel-shared-source-${id(101)}`).props.accessibilityLabel).toBe(`${copy.you}: my words`);
-    expect(view.getByTestId(`qandeel-shared-source-${id(102)}`).props.accessibilityLabel).toBe('Fixture Hadir: their words');
+    expect(view.getByTestId(`andeel-shared-source-${id(101)}`).props.accessibilityLabel).toBe(`${copy.you}: my words`);
+    expect(view.getByTestId(`andeel-shared-source-${id(102)}`).props.accessibilityLabel).toBe('Fixture Hadir: their words');
   });
 
   it('D7: the conversation is one entry away, and Back returns to the same World at the same camera and focus', async () => {
@@ -295,16 +295,16 @@ describe('SHARED-VIS-01 — the Shared World on the ONE Living Analysis surface'
     });
     const back = async () => { const live = handlers.filter((x) => !x.removed); await act(async () => { live[live.length - 1].handler({ type: 'hardwareBackPress', timeStamp: 0 } as never); }); await flush(); };
     const { view, controller, field } = await mountArea();
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
+    await press(view, `andeel-shared-world-${WORLD_A}`);
     await act(async () => { controller.field?.focus(A3.id); });
     await flush();
     const camera = controller.field?.getState().camera;
-    await press(view, 'qandeel-shared-conversation-open');
-    expect(view.getByTestId('qandeel-shared-world')).toBeTruthy();
-    expect(view.getByTestId('qandeel-shared-welcome')).toBeTruthy();
+    await press(view, 'andeel-shared-conversation-open');
+    expect(view.getByTestId('andeel-shared-world')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-welcome')).toBeTruthy();
     const reads = field.field.mock.calls.length;
     await back();
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     expect(field.field.mock.calls.length).toBe(reads + 1);
     expect(controller.field?.getState()).toMatchObject({ worldId: WORLD_A, camera, focus: { id: A3.id } });
     // RE-ANCHORED by COSMOS-INT-01 Slice D CP2 (D-12 / SD-5, Contract §19.6 / §19.12): the restored focus shows its place
@@ -322,17 +322,17 @@ describe('SHARED-VIS-01 — the Shared World on the ONE Living Analysis surface'
     await back();
     expect(controller.field?.getState().focus).toBeNull();
     await back();
-    expect(view.getByTestId('qandeel-shared-root')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-root')).toBeTruthy();
     expect(controller.field?.getState()).toMatchObject({ worldId: null, entries: [], camera: null });
   });
 
   it('switching World A → B shows B\'s own World; leaving A forgets its anchor', async () => {
     const { view, controller } = await mountArea();
-    await press(view, `qandeel-shared-world-${WORLD_A}`);
+    await press(view, `andeel-shared-world-${WORLD_A}`);
     await act(async () => { controller.field?.focus(A1.id); });
     await flush();
-    await press(view, 'qandeel-shared-back');
-    await press(view, `qandeel-shared-world-${WORLD_B}`);
+    await press(view, 'andeel-shared-back');
+    await press(view, `andeel-shared-world-${WORLD_B}`);
     expect(controller.field?.getState()).toMatchObject({ worldId: WORLD_B, entries: [B1], focus: null, camera: { depth: 'FAR' } });
     expect(view.queryByText(A1.meaning)).toBeNull();
   });

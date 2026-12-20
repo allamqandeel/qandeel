@@ -15,7 +15,7 @@
 // It then PLANTS a defect for every check family and requires each one to be caught, discards the generated `android/`
 // and `ios/` output, and requires the repository state to be unchanged — the W2-02 gate's discipline.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
@@ -57,9 +57,19 @@ export function checkAndroid(androidRoot) {
   return failures;
 }
 
+/**
+ * The generated iOS project's directory. It is named after expo.name (ANDEEL since the brand migration, 2026-12-19;
+ * ANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
+ */
+export function iosProjectDir(iosRoot) {
+  const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');
+  return projectName ? join(iosRoot, projectName) : null;
+}
+
 export function checkIos(iosRoot, purpose) {
   const failures = [];
-  const project = join(iosRoot, 'QANDEEL');
+  const project = iosProjectDir(iosRoot);
+  if (!project) return ['ios: no .xcodeproj was generated'];
   const plistFile = join(project, 'Info.plist');
   if (!existsSync(plistFile)) return ['ios: Info.plist was not generated'];
   const plist = read(plistFile);
@@ -83,11 +93,11 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     { id: 'android-storage-not-removed', file: join(androidRoot, 'app/src/main/AndroidManifest.xml'), check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace(/<uses-permission android:name="android\.permission\.READ_EXTERNAL_STORAGE"[^>]*\/>/u, '') },
     ...(iosRoot === null ? [] : [
-      { id: 'ios-purpose-changed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-purpose-changed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(purpose.en, 'Allow $(PRODUCT_NAME) to access your photos') },
-      { id: 'ios-camera-key', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-camera-key', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace('<dict>', '<dict>\n    <key>NSCameraUsageDescription</key>\n    <string>x</string>') },
-      { id: 'ios-arabic-missing', file: join(iosRoot, 'QANDEEL/Supporting/ar.lproj/InfoPlist.strings'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-arabic-missing', file: join(iosProjectDir(iosRoot), 'Supporting/ar.lproj/InfoPlist.strings'), check: () => checkIos(iosRoot, purpose),
         mutate: () => '' },
     ]),
   ];

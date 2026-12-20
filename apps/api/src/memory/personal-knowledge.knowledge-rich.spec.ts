@@ -21,7 +21,7 @@ const record = (source: PersonalKnowledgeSource): MemoryRecord => ({
 const hit = (source: PersonalKnowledgeSource, hits = 2): SemanticMemoryCandidate => ({ memory: record(source), hits, slot: source.slot, unsettled: source.unsettled });
 const bytes = (items: readonly ModelRouterMemoryContext[]) => Buffer.byteLength(renderMemoryContextGuidance(items), 'utf8');
 
-// One synthetic person who has told QANDEEL a lot over months (28 Memories).
+// One synthetic person who has told ANDEEL a lot over months (28 Memories).
 const ROWS = {
   home: row('أنا ساكن في مدينة نصر.', { slot: 'RESIDENCE', restated_count: 3 }),
   job: row('أنا مهندس برمجيات.', { slot: 'OCCUPATION', restated_count: 4 }),

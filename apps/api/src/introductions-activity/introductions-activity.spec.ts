@@ -182,13 +182,13 @@ describe('S6-07 CP3 — Native Push for Introductions: revalidated, L0, never a 
     device: { id: 'd-1', platform: 'ANDROID', transport: 'FCM', apnsEnvironment: null, token: 't', status: 'ACTIVE', osPermission: 'GRANTED', timeZone: 'Africa/Cairo', locale: 'ar' },
     item: { ...row(item), created_at: iso(-60_000) } as ClaimedAttempt['item'], preferences: { proactive: 'ALLOW', shared_alerts: true, public_interactions: true,
       public_discovery: false, introductions_alerts: true, account_updates: true, quiet_hours_enabled: false, quiet_hours_start: 1380, quiet_hours_end: 480,
-      snooze_until: null, lock_qandeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L2', lock_reminders: 'L2',
+      snooze_until: null, lock_andeel: 'L1', lock_shared: 'L2', lock_public: 'L2', lock_discovery: 'L1', lock_introductions: 'L2', lock_reminders: 'L2',
       lock_account: 'L2', lock_security: 'L2' }, muted: false, evidence: [], now: iso(0), ...o,
   });
 
   it('entered: «إشعار جديد» on the neutral channel, nothing else — even with the reader\'s ceiling raised to L2', () => {
     const decision = decideDispatch(claim({ introductionsEntered: true }), NOW);
-    expect(decision).toMatchObject({ kind: 'SEND', level: 'L0', message: { title: null, body: 'إشعار جديد', androidChannel: 'qandeel' } });
+    expect(decision).toMatchObject({ kind: 'SEND', level: 'L0', message: { title: null, body: 'إشعار جديد', androidChannel: 'andeel' } });
     expect(JSON.stringify(decision)).not.toContain(LOCK_SCREEN_COPY.generic.INTRODUCTIONS.ar);
   });
 

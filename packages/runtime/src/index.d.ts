@@ -1,5 +1,5 @@
 /**
- * `@qandeel/runtime` - shared server/client runtime contracts.
+ * `@andeel/runtime` - shared server/client runtime contracts.
  *
  * T-02 deferred the server/client wire envelopes to T-03A2 / T-03D. This
  * package is that reserved location, and it is TYPE-ONLY: it ships no

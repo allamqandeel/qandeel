@@ -197,10 +197,10 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
     const call = this.own(input.userId, input.callId);
     if (!call?.recordingId) return null;
     const { endMs, next } = this.trackState();
-    const qandeel = this.trackState('QANDEEL');
+    const andeel = this.trackState('QANDEEL');
     return {
-      recordingId: call.recordingId, recordingState: this.recordingState, userTrackEndMs: endMs, userNextSegment: next, qandeelTrackEndMs: qandeel.endMs,
-      qandeelNextSegment: qandeel.next,
+      recordingId: call.recordingId, recordingState: this.recordingState, userTrackEndMs: endMs, userNextSegment: next, andeelTrackEndMs: andeel.endMs,
+      andeelNextSegment: andeel.next,
     };
   }
 

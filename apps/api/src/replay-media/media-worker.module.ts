@@ -11,7 +11,7 @@ import { TransientMediaRepository } from './transient-media.repository';
 
 /**
  * S8B-07 CP1-B (INFRA-07, contract §17.1) — the media worker's module: an application context with NO HTTP, loaded
- * only by `media-worker.main.ts` under `QANDEEL_COMPUTE_ROLE = REPLAY_MEDIA`. It imports no API module: no Voice
+ * only by `media-worker.main.ts` under `ANDEEL_COMPUTE_ROLE = REPLAY_MEDIA`. It imports no API module: no Voice
  * Gateway, no Redis, no PostgREST channel, no provider. The API's AppModule never imports this module (V-33, proven
  * statically by replay-module-graph.spec.ts).
  */

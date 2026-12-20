@@ -93,7 +93,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     expect(calls.request).toBe(1);
   });
 
-  it('"Not now": nothing asked, the note once, and QANDEEL never asks again by itself — only the reader’s settings visit does', async () => {
+  it('"Not now": nothing asked, the note once, and ANDEEL never asks again by itself — only the reader’s settings visit does', async () => {
     const { port, calls } = fakePort({ permission: 'NOT_REQUESTED', canAskAgain: true });
     const { c, store } = controller(port);
     c.start();
@@ -107,7 +107,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     expect(calls.request).toBe(0);
   });
 
-  it('Android 13+ reports a never-asked permission like a refusal: before QANDEEL ever asked, it is NOT_REQUESTED', async () => {
+  it('Android 13+ reports a never-asked permission like a refusal: before ANDEEL ever asked, it is NOT_REQUESTED', async () => {
     const f = fakePort({ permission: 'DENIED', canAskAgain: true }, { permission: 'DENIED', canAskAgain: true });
     const { c, store } = controller(f.port);
     c.start();
@@ -116,7 +116,7 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     expect(c.offer('DEVICE_SETTINGS')).toBe('EDUCATION');
     await c.allow();
     expect(store.osPromptShown()).toBe(true);
-    // Refused after QANDEEL's own ask: DENIED, and the moment no longer asks.
+    // Refused after ANDEEL's own ask: DENIED, and the moment no longer asks.
     expect(c.getState().permission).toBe('DENIED');
     expect(c.offer('PROACTIVE_ALLOW')).toBe('NOTHING');
   });
@@ -162,8 +162,8 @@ describe('A3-02 permission runtime (D50, P3 §11)', () => {
     const { c } = controller(f.port);
     c.start();
     await flush();
-    expect(f.calls.channels).toEqual(['qandeel', 'category-qandeel', 'category-shared', 'category-public', 'category-introductions', 'category-system']);
-    expect(channelsFor('en').find((ch) => ch.id === 'qandeel')?.name).toBe('QANDEEL');
+    expect(f.calls.channels).toEqual(['andeel', 'category-andeel', 'category-shared', 'category-public', 'category-introductions', 'category-system']);
+    expect(channelsFor('en').find((ch) => ch.id === 'andeel')?.name).toBe('ANDEEL');
   });
 });
 
@@ -205,10 +205,10 @@ describe('A3-02 sign-out and other devices', () => {
 
 describe('A3-02 native Direct Entry inbox and payload', () => {
   it('a tap payload is read strictly: the marker and one item id, nothing else', () => {
-    expect(tapFromPayload({ qandeel: 'a3', item: ITEM })).toEqual({ itemId: ITEM });
-    expect(tapFromPayload({ qandeel: 'a3', item: 'not-an-id' })).toBeNull();
+    expect(tapFromPayload({ andeel: 'a3', item: ITEM })).toEqual({ itemId: ITEM });
+    expect(tapFromPayload({ andeel: 'a3', item: 'not-an-id' })).toBeNull();
     expect(tapFromPayload({ item: ITEM })).toBeNull();
-    expect(tapFromPayload({ qandeel: 'x', item: ITEM })).toBeNull();
+    expect(tapFromPayload({ andeel: 'x', item: ITEM })).toBeNull();
     expect(tapFromPayload(null)).toBeNull();
   });
 
@@ -249,6 +249,6 @@ describe('A3-02 copy authority', () => {
     expect(PUSH_COPY_GATE.status).toMatch(/A3-02 PRODUCT COPY GATE/u);
     expect(pushCopy('ar').eduAllow).toBe('السماح بالإشعارات');
     expect(pushCopy('en').eduNotNow).toBe('Not now');
-    expect(pushCopy('ar').osOff).toBe('إشعارات قنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.');
+    expect(pushCopy('ar').osOff).toBe('إشعارات أنديل متوقفة على هذا الجهاز، وسيظل النشاط يظهر داخل التطبيق.');
   });
 });

@@ -70,17 +70,17 @@ function assertOrigin(name, value) {
 }
 
 function assertConfiguration() {
-  assertOrigin('QANDEEL_API_BASE_URL', process.env.QANDEEL_API_BASE_URL);
-  assertOrigin('QANDEEL_SUPABASE_URL', process.env.QANDEEL_SUPABASE_URL);
+  assertOrigin('ANDEEL_API_BASE_URL', process.env.ANDEEL_API_BASE_URL);
+  assertOrigin('ANDEEL_SUPABASE_URL', process.env.ANDEEL_SUPABASE_URL);
 
-  const key = process.env.QANDEEL_SUPABASE_PUBLIC_KEY ?? '';
+  const key = process.env.ANDEEL_SUPABASE_PUBLIC_KEY ?? '';
   if (key === '') {
-    fail('QANDEEL_SUPABASE_PUBLIC_KEY is empty. The build would embed null and fail closed at runtime.');
+    fail('ANDEEL_SUPABASE_PUBLIC_KEY is empty. The build would embed null and fail closed at runtime.');
   } else if (key.startsWith('sb_secret_')) {
     // The one refusal that matters more than a build: a secret key in `extra` ships inside the binary
     // and is readable by anyone who has it. The runtime refuses it too; refusing here means it never
     // reaches an artifact at all.
-    fail('QANDEEL_SUPABASE_PUBLIC_KEY is a SECRET key. Everything in `extra` ships inside the bundle. Use the PUBLISHABLE key.');
+    fail('ANDEEL_SUPABASE_PUBLIC_KEY is a SECRET key. Everything in `extra` ships inside the bundle. Use the PUBLISHABLE key.');
   } else if (/^ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./u.test(key)) {
     // A legacy JWT key. Its role sits in the payload, so a service_role key is indistinguishable from
     // an anon one by prefix alone, and this is exactly the case the runtime's FORBIDDEN_SECRET guard
@@ -91,10 +91,10 @@ function assertConfiguration() {
     } catch {
       role = 'undecodable';
     }
-    if (role !== 'anon') fail(`QANDEEL_SUPABASE_PUBLIC_KEY is a legacy JWT whose role is "${role}". Only an anon/publishable key may ship in a bundle.`);
-    else note(`QANDEEL_SUPABASE_PUBLIC_KEY: legacy anon JWT, ${key.length} characters`);
+    if (role !== 'anon') fail(`ANDEEL_SUPABASE_PUBLIC_KEY is a legacy JWT whose role is "${role}". Only an anon/publishable key may ship in a bundle.`);
+    else note(`ANDEEL_SUPABASE_PUBLIC_KEY: legacy anon JWT, ${key.length} characters`);
   } else {
-    note(`QANDEEL_SUPABASE_PUBLIC_KEY: ${key.startsWith('sb_publishable_') ? 'publishable' : 'unrecognised prefix'}, ${key.length} characters`);
+    note(`ANDEEL_SUPABASE_PUBLIC_KEY: ${key.startsWith('sb_publishable_') ? 'publishable' : 'unrecognised prefix'}, ${key.length} characters`);
   }
 
   // The Product artifact and the auth-validation artifact must target ONE Supabase project and ONE

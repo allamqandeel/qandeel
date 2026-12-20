@@ -18,7 +18,7 @@ export type RecommendationConfidenceCoverage = 'NONE' | 'PARTIAL' | 'FULL';
  */
 export interface RecommendationGroundingContext {
   readonly contractVersion: 1;
-  readonly source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT';
+  readonly source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT';
   readonly sourceContractVersion: 1;
   readonly currentVersionConfidenceCoverage: RecommendationConfidenceCoverage;
   readonly actionableMissingInformationCodes: readonly RecommendationActionableMissingInformationCode[];

@@ -36,11 +36,11 @@ export interface MediaStoreConfig {
 }
 
 export function mediaStoreConfigFrom(env: NodeJS.ProcessEnv): MediaStoreConfig | null {
-  const endpoint = env.QANDEEL_MEDIA_S3_ENDPOINT;
-  const region = env.QANDEEL_MEDIA_S3_REGION;
-  const bucket = env.QANDEEL_MEDIA_S3_BUCKET;
-  const accessKeyId = env.QANDEEL_MEDIA_S3_ACCESS_KEY_ID;
-  const secretAccessKey = env.QANDEEL_MEDIA_S3_SECRET_ACCESS_KEY;
+  const endpoint = env.ANDEEL_MEDIA_S3_ENDPOINT;
+  const region = env.ANDEEL_MEDIA_S3_REGION;
+  const bucket = env.ANDEEL_MEDIA_S3_BUCKET;
+  const accessKeyId = env.ANDEEL_MEDIA_S3_ACCESS_KEY_ID;
+  const secretAccessKey = env.ANDEEL_MEDIA_S3_SECRET_ACCESS_KEY;
   if (!endpoint || !region || !bucket || !accessKeyId || !secretAccessKey) return null;
   // A production endpoint is TLS-only; a plain-http endpoint is accepted only on the loopback interface (CI).
   const url = new URL(endpoint);

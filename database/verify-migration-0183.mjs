@@ -40,8 +40,8 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { SUBSTITUTIONS, extractStatement, substitutedStatement } from './voice-foundation-0183-substitutions.mjs';
 import { SUBSTITUTIONS as NOTE_SUBSTITUTIONS, substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
-import { qandeelVoiceApplied, VOICE_CONSENT_V2, voiceInternals0187 } from './qandeel-voice-0187-anchor.mjs';
-import { fastVoiceApplied, historicalVoiceConsentVersions, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5, voiceConsentV5Applied, voiceInternals0188 } from './qandeel-voice-0188-anchor.mjs';
+import { andeelVoiceApplied, VOICE_CONSENT_V2, voiceInternals0187 } from './andeel-voice-0187-anchor.mjs';
+import { fastVoiceApplied, historicalVoiceConsentVersions, permanentVoiceApplied, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5, VOICE_CONSENT_V6, voiceConsentV5Applied, voiceConsentV6Applied, voiceInternals0188 } from './andeel-voice-0188-anchor.mjs';
 import { permanentVoiceSuccessor, substitutedBody as permanentVoiceBody, voiceInternals0234 } from './recovery-01-task-11-0234-substitutions.mjs';
 import { endFixtureCall, fixtureCall, liveCallApplied, voiceInternals0189 } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied, substitutedBody as liveCallBody, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
@@ -51,6 +51,7 @@ import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-su
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
 import { replayErasure0246Applied, unanchored0246 } from './isr-01-0246-anchor.mjs';
 import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01, voiceInternals0232, serverDefiners0232 } from './replay-rb2-census.mjs';
+import { asLive } from './andeel-identity-0279.mjs';
 
 // S8B-03 re-anchor (migration 0186): the approved consent text 0186 installs, and the one current text after any run.
 const NOTES_CONSENT_VERSION = 'VOICE_RECORDING_V1';
@@ -404,7 +405,7 @@ async function verifyCatalogue(report) {
     }
     // S8B-04 re-anchor (migration 0187): 0187 adds six voice_private internals of its own, named by its ACL block and held
     // to the same rules (verify-migration-0187 proves their shape).
-    if (await qandeelVoiceApplied(rows)) {
+    if (await andeelVoiceApplied(rows)) {
       const internals = voiceInternals0187();
       assert.equal(internals.length, 6, 'S0b 0187 names six voice_private internals');
       declared.push(...internals);
@@ -540,15 +541,17 @@ async function verifyCatalogue(report) {
     const notesApplied = await voiceNotesApplied(rows);
     // S8B-04 re-anchor (migration 0187): 0187 installs VOICE_RECORDING_V2 (K-01 ... K-15) as the one current version and
     // keeps the 0186 text as history; its guard G2 and verify-migration-0187 pin both texts' digests.
-    const voiceApplied = await qandeelVoiceApplied(rows);
+    const voiceApplied = await andeelVoiceApplied(rows);
     // S8B-04 CP2 re-anchor (migration 0188): 0188 installs VOICE_RECORDING_V3 as current and keeps V1 and V2 as history;
     // its deploy guard and verify-migration-0188 pin all three texts' digests.
     const fastApplied = await fastVoiceApplied(rows);
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): 0261 adds VOICE_RECORDING_V5 as current; V4 becomes history.
     const v5Applied = await voiceConsentV5Applied(rows);
-    assert.deepEqual([texts, grants], [v5Applied ? 5 : await permanentVoiceApplied(rows) ? 4 : fastApplied ? 3 : voiceApplied ? 2 : notesApplied ? 1 : 0, 0], 'S0c no consent text is installed (or only the approved 0186 / 0187 / 0188 texts), no grant exists');
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): 0280 installs VOICE_RECORDING_V6 (V5 with the product name alone changed) as current; V5 is history, word for word (verify-migration-0280 pins V6).
+    const v6Applied = await voiceConsentV6Applied(rows);
+    assert.deepEqual([texts, grants], [v6Applied ? 6 : v5Applied ? 5 : await permanentVoiceApplied(rows) ? 4 : fastApplied ? 3 : voiceApplied ? 2 : notesApplied ? 1 : 0, 0], 'S0c no consent text is installed (or only the approved 0186 / 0187 / 0188 texts), no grant exists');
     if (notesApplied) {
-      const [{ current }] = await rows("SELECT count(*)::int AS current FROM voice_private.consent_texts WHERE version = $1 AND is_current", [v5Applied ? VOICE_CONSENT_V5 : await permanentVoiceApplied(rows) ? VOICE_CONSENT_V4 : fastApplied ? VOICE_CONSENT_V3 : voiceApplied ? VOICE_CONSENT_V2 : NOTES_CONSENT_VERSION]);
+      const [{ current }] = await rows("SELECT count(*)::int AS current FROM voice_private.consent_texts WHERE version = $1 AND is_current", [v6Applied ? VOICE_CONSENT_V6 : v5Applied ? VOICE_CONSENT_V5 : await permanentVoiceApplied(rows) ? VOICE_CONSENT_V4 : fastApplied ? VOICE_CONSENT_V3 : voiceApplied ? VOICE_CONSENT_V2 : NOTES_CONSENT_VERSION]);
       assert.equal(current, 1, fastApplied ? 'S0c the approved 0188 text is current' : voiceApplied ? 'S0c the approved 0187 text is current' : 'S0c the approved 0186 text is current');
     }
   });
@@ -558,7 +561,9 @@ async function verifyCatalogue(report) {
     for (const substitution of SUBSTITUTIONS) {
       const declared = substitutedStatement(substitution);
       const written = extractStatement(text, substitution.header);
-      assert.equal(written.statement, declared, `S0d ${substitution.key}: the 0183 statement is the derived one`);
+      // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, 2026-12-19; declared): the derived statement is read under the
+      // live names (asLive, voice-foundation-0183-substitutions), so the written one is read under the same map.
+      assert.equal(asLive(written.statement), declared, `S0d ${substitution.key}: the 0183 statement is the derived one`);
       assert.ok(substitution.edits.some(([, to]) => to.includes('S8B-02 (0183')) || substitution.key === 'memory-shape',
         `S0d ${substitution.key}: the edit names its task where a reader of the live body finds it`);
       const name = /FUNCTION ([a-z_]+\.[a-z_0-9]+)\(/u.exec(substitution.header)[1];
@@ -1063,7 +1068,7 @@ async function verifyBehaviour(report) {
         // S8B-04 re-anchor (migration 0187): 0187's VOICE_RECORDING_V2 goes the same way, so the catalogue is empty.
         // S8B-04 CP2 re-anchor (migration 0188): and 0188's VOICE_RECORDING_V3.
         // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): and 0261's VOICE_RECORDING_V5.
-        await q('DELETE FROM voice_private.consent_texts WHERE version = ANY($1::text[])', [[NOTES_CONSENT_VERSION, VOICE_CONSENT_V2, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5]]);
+        await q('DELETE FROM voice_private.consent_texts WHERE version = ANY($1::text[])', [[NOTES_CONSENT_VERSION, VOICE_CONSENT_V2, VOICE_CONSENT_V3, VOICE_CONSENT_V4, VOICE_CONSENT_V5, VOICE_CONSENT_V6]]);
         await q("SET LOCAL session_replication_role = 'origin'");
       }
       assert.deepEqual(await consentState(A), { consent_state: 'NOT_GRANTED', consent_version: null });
@@ -1381,12 +1386,14 @@ if (GOLDEN_MODE) {
     await q("SET lock_timeout = '10s'");
     await q("SET statement_timeout = '120s'");
     const report = createScenarioReport('0183', { query: q, restore: () => owner() });
-    if (await qandeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
+    if (await andeelVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V2;
     if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
     // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the teardown restores VOICE_RECORDING_V4 as current.
     if (await permanentVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V4;
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15, the PO's Final Decisions & G2 Closure Directions §1; a declared re-anchor): the teardown restores VOICE_RECORDING_V5 as current.
     if (await voiceConsentV5Applied(rows)) currentConsentVersion = VOICE_CONSENT_V5;
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; a declared re-anchor): 0280 installs VOICE_RECORDING_V6 (V5 with the product name alone changed) as current; V5 is history, word for word (verify-migration-0280 pins V6).
+    if (await voiceConsentV6Applied(rows)) currentConsentVersion = VOICE_CONSENT_V6;
     const humans = [randomUUID()];
     const versions = [`VERIFY_0183_RACE_${randomUUID().replace(/-/gu, '').slice(0, 12).toUpperCase()}`];
     setStage('catalogue');

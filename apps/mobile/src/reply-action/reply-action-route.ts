@@ -22,7 +22,7 @@ export interface ReplyActionSurfaces {
   readonly understanding: () => void;
   readonly replyPreferences: () => void;
   readonly introductions: () => void;
-  /** The invitation, with QANDEEL's suggested name and purpose beside it (shown, editable, never sent with it), kept on the
+  /** The invitation, with ANDEEL's suggested name and purpose beside it (shown, editable, never sent with it), kept on the
    * server with the invitation the reader sends (v1.1, `sourceTurnId`) until the World exists. */
   readonly sharedInvite: (suggestion: { readonly name: string | null; readonly purpose: string | null; readonly sourceTurnId: string | null }) => void;
   /** Whether a private Public draft can be opened now (the compose surface exists). */

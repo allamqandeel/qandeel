@@ -107,7 +107,7 @@ describe('T12-A46…A55 — the real surfaces, in one composition, over one stor
 
   it('T12-A54 — there is exactly ONE of each surface, and no hidden duplicate', async () => {
     const { h, view } = await composed();
-    for (const id of [RESPONSIVE_MAP_FRAME_TEST_ID, COSMOS_WORLD_VIEW_TEST_ID, COSMOS_TIMELINE_RAIL_TEST_ID, COSMOS_ACTS_TEST_ID, 'qandeel-temporal-navigator', 'timeline-command']) {
+    for (const id of [RESPONSIVE_MAP_FRAME_TEST_ID, COSMOS_WORLD_VIEW_TEST_ID, COSMOS_TIMELINE_RAIL_TEST_ID, COSMOS_ACTS_TEST_ID, 'andeel-temporal-navigator', 'timeline-command']) {
       expect(view.queryAllByTestId(id)).toHaveLength(1);
     }
     h.dispose();

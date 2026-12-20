@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { guidedCameraCopy } from './copy';
 
-export const GUIDED_CAMERA_CHIP_TEST_ID = 'qandeel-guided-camera';
+export const GUIDED_CAMERA_CHIP_TEST_ID = 'andeel-guided-camera';
 
 const C = { glass: 'rgba(11, 13, 26, 0.62)', gold: '#ECCC8A' } as const;
 

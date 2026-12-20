@@ -48,7 +48,7 @@ export type {
   HistoricalSemanticDepth,
   ReadingLineageStepKind,
   ThreadStateAtTc,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 export type { HistoricalWireDecode, HistoricalWireRejectionReason } from './historical-projection-wire';
 export { decodeHistoricalDisclosure, decodeUnavailableBody } from './historical-projection-wire';

@@ -4,11 +4,11 @@
 # and nowhere else; its email is erased from the field before the screenshot exists.
 #
 # `T12-04.5` is the claim that matters most and the only one that is a credential-exposure question
-# rather than a convenience one: after A signs out and B signs in, B must receive its own QANDEEL
+# rather than a convenience one: after A signs out and B signs in, B must receive its own ANDEEL
 # Session and must not adopt A's. That is decided by the real API's authorization boundary, never by
 # the client, so this flow proves nothing at all if the API is unreachable — the report says so, with
 # `phase=` rather than a Session shape.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 # NO env: block, and that absence is the correction.
 #
 # It used to declare EMAIL_B and PASSWORD_B as empty defaults. They are gone because an empty
@@ -26,7 +26,7 @@ appId: com.qandeel.mobile
 # reported the app as broken when it was only slow, so the wait is now explicit.
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 # The same keyboard-presentation settle phase 1 carries, and for the same measured reason: text sent

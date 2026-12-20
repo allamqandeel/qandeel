@@ -30,7 +30,7 @@ import { FROZEN_PREDECESSORS } from './public-runtime-frozen-predecessors.mjs';
 
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 /** Set in the child runs of the probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I05B_PUBLIC_RUNTIME_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I05B_PUBLIC_RUNTIME_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -278,7 +278,7 @@ const MIRRORED = ['.github', 'database', 'tests', 'package.json'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i05b-public-');
+  const mirror = createHarnessMirror('andeel-i05b-public-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;
@@ -407,7 +407,7 @@ test('the contracts are not vacuous: every deliberate weakening of I-05B is refu
       ['the discussion resolver serves a superseded version\'s posts as the visible version\'s', M96,
         '    JOIN public.public_discussion_posts dp ON dp.experience_id = vs.experience_id\n     AND dp.target_experience_version_id = vs.visible_experience_version_id\n',
         '    JOIN public.public_discussion_posts dp ON dp.experience_id = vs.experience_id\n'],
-      ['Public QANDEEL consumes a superseded version\'s post as the visible version\'s', M96,
+      ['Public ANDEEL consumes a superseded version\'s post as the visible version\'s', M96,
         '                        WHERE dp.id = x AND dp.experience_id = p_experience_id\n                          AND dp.target_experience_version_id = visible_version)) THEN',
         '                        WHERE dp.id = x AND dp.experience_id = p_experience_id)) THEN'],
       ['vitality counts a superseded version\'s activity as the visible version\'s', M97,
@@ -419,7 +419,7 @@ test('the contracts are not vacuous: every deliberate weakening of I-05B is refu
       ['discussion stops resolving its target through the admission gate', M96,
         "    JOIN public.resolve_public_audience_admission_v1(u) ad ON ad.admission = 'ADMITTED'\n",
         "    CROSS JOIN (SELECT 'ADMITTED'::text AS admission) ad\n"],
-      ['Public QANDEEL output derives a human', M96,
+      ['Public ANDEEL output derives a human', M96,
         'DECLARE\n  committed public.public_qandeel_response_commands;', 'DECLARE\n  u uuid := auth.uid();\n  committed public.public_qandeel_response_commands;'],
       ['a correction rewrites a placement instead of appending one', M96,
         'CREATE TRIGGER public_experience_semantic_placements_immutable', 'CREATE TRIGGER public_experience_semantic_placements_later'],

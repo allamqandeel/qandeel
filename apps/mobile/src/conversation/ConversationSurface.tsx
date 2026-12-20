@@ -1,12 +1,12 @@
 /**
  * W1A-01 — the production Conversation surface (E2E-B-03 write, E2E-B-04 read).
  *
- * It is QANDEEL's frozen visual language from the first frame, not a generic chat UI:
+ * It is ANDEEL's frozen visual language from the first frame, not a generic chat UI:
  *
  *   - the World (Dark, P1 default) is the ground. There are no bubbles and no avatars;
  *   - the reader's COMMITTED turn is the UTTERANCE role: a partial directional slab attached to the
  *     reader's own screen edge — RIGHT in Arabic, LEFT in English (G1.1 closure §1, §3);
- *   - QANDEEL speaks open on the World from the opposite edge, with no surface of its own;
+ *   - ANDEEL speaks open on the World from the opposite edge, with no surface of its own;
  *   - the composer is the FIELD role: one lower line with its Send at the end edge, shown only while
  *     there are words to send. It is the reader's at all times (Task 11 Corrective Round 01): words already sent and
  *     not yet confirmed stand at the thread's tail as PROVISIONAL - on the reader's edge, outlined and never filled,
@@ -16,11 +16,11 @@
  *     Settings, Global Shell, Voice or Shared/Public entry is here. A3-01 (P3 §3): the non-Analysis upper chrome also
  *     carries, at the reader's START edge, the one global entry it is handed (chromeStart) — this layer draws none of it
  *     and writes none of its words;
- *   - W3-01 (P4-C1 S-B): beneath the upper chrome, Personal QANDEEL's own row carries the ONE General
+ *   - W3-01 (P4-C1 S-B): beneath the upper chrome, Personal ANDEEL's own row carries the ONE General
  *     Settings entry — icon-only, 44 × 44, at the reader's END edge, drawn only when the Personal world
  *     supplies it. It is never in the upper chrome and never in the Analysis.
  *   - W3-MEGA-U (P4-C1 U-A): the same row carries, at the reader's START edge, the Personal world's own entry it is
- *     handed (personalEntry) — the QANDEEL Understanding entry. This layer draws none of it and writes none of its
+ *     handed (personalEntry) — the ANDEEL Understanding entry. This layer draws none of it and writes none of its
  *     words. Above the composer it also shows the bounded context it is handed (discussion), and nothing else.
  *   - S7-02 (G1.1-R3 §B7): the upper chrome's END edge carries the one action it is handed (chromeEnd), after the
  *     depth control; an overlay layer carries what that action anchors (overlay), with no scrim; and a SELECTION MODE
@@ -53,7 +53,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
-import { QANDEEL_INITIALS, SPEAKER_BADGE_GAP, SpeakerBadge, speakerInitials } from '../attribution';
+import { ANDEEL_INITIALS, SPEAKER_BADGE_GAP, SpeakerBadge, speakerInitials } from '../attribution';
 import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationExchangeView } from '../runtime-entry';
 import { directedParagraphs, oppositeSide, readerDirection, readerSide, withDirectionMark, type PhysicalSide } from './bidi';
@@ -66,7 +66,7 @@ import { Glyph } from './visual/Glyph';
 import { useReduceMotion } from './visual/reduce-motion';
 import { typeStyle, usePalette, withAlpha, type ConversationPalette } from './visual/theme';
 
-export const CONVERSATION_SURFACE_TEST_ID = 'qandeel-conversation';
+export const CONVERSATION_SURFACE_TEST_ID = 'andeel-conversation';
 
 export interface SurfaceInsets {
   readonly top: number;
@@ -113,13 +113,13 @@ export interface ConversationSurfaceProps {
   /** Move screen-reader focus to the depth control once, when arriving from Analysis. */
   readonly focusDepthControl?: boolean;
   /**
-   * W1B-01: QANDEEL's opening line, supplied by the account owner. Presentation only — never a turn —
+   * W1B-01: ANDEEL's opening line, supplied by the account owner. Presentation only — never a turn —
    * and drawn only while the authoritative history is READ and EMPTY, so it can never sit above a
    * committed turn. This layer writes none of its words.
    */
   readonly opening?: ReactElement | null;
   /**
-   * W3-01 (E2E-D-01): open the one General Settings destination. Supplied only by the Personal QANDEEL
+   * W3-01 (E2E-D-01): open the one General Settings destination. Supplied only by the Personal ANDEEL
    * world; without it the Personal row is not drawn at all.
    */
   readonly onOpenSettings?: () => void;
@@ -204,7 +204,7 @@ export interface ConversationReplyCompanion {
   readonly text: string | null;
   readonly control: ReactElement | null;
   /**
-   * RECOVERY-01 Task 11 (PO, 2026-12-12): the reply is shown as its voice alone - the control is QANDEEL's reply, and its
+   * RECOVERY-01 Task 11 (PO, 2026-12-12): the reply is shown as its voice alone - the control is ANDEEL's reply, and its
    * words are not drawn (a failure still says so).
    */
   readonly controlOnly?: boolean;
@@ -217,7 +217,7 @@ export const CONVERSATION_HEADER_MIN_HEIGHT = HEADER_MIN_HEIGHT;
 /** P4-C1 S-B proof geometry: the Personal row beneath the upper chrome, one 44 pt target high. */
 const PERSONAL_ROW_HEIGHT = 44;
 /**
- * COSMOS-INT-01 Slice E D-3 (PO D-c, 2026-11-18): the most of the window Personal QANDEEL's own row may hold. Below it the
+ * COSMOS-INT-01 Slice E D-3 (PO D-c, 2026-11-18): the most of the window Personal ANDEEL's own row may hold. Below it the
  * row is exactly as accepted; past it (the largest text sizes on a small screen) the row scrolls its own entries, so the
  * thread keeps its room and no entry is lost. Font scaling is untouched (W1A-01).
  */
@@ -233,7 +233,7 @@ const REPLY_END_INSET = 48;
 export function replyWithoutWords(exchange: ConversationExchangeView): boolean {
   return exchange.reply !== null && exchange.deliveryState === 'FAILED' && exchange.reply.content.trim() === '';
 }
-/** COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum): the space above the reader's turn and above QANDEEL's, slightly tighter. */
+/** COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum): the space above the reader's turn and above ANDEEL's, slightly tighter. */
 const UTTERANCE_GAP = 22;
 const REPLY_GAP = 12;
 const BODY_LINE = typeStyle('body').lineHeight;
@@ -274,7 +274,7 @@ const slabStyle = (mine: PhysicalSide, contentWidth: number, palette: Conversati
     : { marginLeft: -THREAD_GUTTER, paddingLeft: THREAD_GUTTER, paddingRight: 14, borderTopRightRadius: 18, borderBottomRightRadius: 18 }),
 } as const);
 
-/** One turn's words after its speaker's badge: the reader's initials, or QANDEEL's `QA`. */
+/** One turn's words after its speaker's badge: the reader's initials, or ANDEEL's `QA`. */
 function Attributed({ who, readerName, testID, children }: {
   readonly who: 'READER' | 'QANDEEL';
   readonly readerName: string | null;
@@ -283,7 +283,7 @@ function Attributed({ who, readerName, testID, children }: {
 }) {
   return (
     <>
-      <SpeakerBadge initials={who === 'QANDEEL' ? QANDEEL_INITIALS : speakerInitials(readerName)} tone={who} lineHeight={BODY_LINE} testID={testID} />
+      <SpeakerBadge initials={who === 'QANDEEL' ? ANDEEL_INITIALS : speakerInitials(readerName)} tone={who} lineHeight={BODY_LINE} testID={testID} />
       <View style={{ flexShrink: 1 }}>{children}</View>
     </>
   );
@@ -319,7 +319,7 @@ function Paragraphs({ text, fallback, palette, role, ink }: {
   );
 }
 
-/** A status line on QANDEEL's side: the waiting line or the reply failure. */
+/** A status line on ANDEEL's side: the waiting line or the reply failure. */
 function StatusLine({ text, tone, side, palette, testID, language }: {
   readonly text: string;
   readonly tone: 'waiting' | 'failure';
@@ -377,7 +377,7 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
   const selectable = state !== null && state.mark !== 'NONE';
   return (
     <Pressable
-      testID={`qandeel-selectable-${id}`}
+      testID={`andeel-selectable-${id}`}
       accessible
       accessibilityRole={selectable ? 'checkbox' : undefined}
       accessibilityState={selectable ? { checked: state.mark === 'IN', disabled: !selection.interactive } : undefined}
@@ -398,7 +398,7 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
       ) : null}
       {selectable ? (
         <View
-          testID={`qandeel-selection-mark-${id}`}
+          testID={`andeel-selection-mark-${id}`}
           pointerEvents="none"
           style={{
             position: 'absolute', top: dotTop, width: SELECTION_MARK, height: SELECTION_MARK, borderRadius: SELECTION_MARK / 2, ...at(inset),
@@ -409,7 +409,7 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
       {children}
       {selectable && state.beneath !== undefined ? (
         <Text
-          testID={`qandeel-selection-beneath-${id}`}
+          testID={`andeel-selection-beneath-${id}`}
           style={{ ...typeStyle('metadata'), color: palette.tertiary, alignSelf: alignSelfFor(side), textAlign: textAlignFor(side), writingDirection: readerDirection(language), marginTop: 4 }}
         >
           {state.beneath}
@@ -417,7 +417,7 @@ function Selectable({ id, label, gap, side, selection, palette, language, childr
       ) : null}
       {selectable && (state.mark === 'IN' || pressed) ? (
         <View
-          testID={`qandeel-selection-tint-${id}`}
+          testID={`andeel-selection-tint-${id}`}
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: withAlpha(palette.pressedInk, palette.pressedPresence) }}
         />
@@ -447,7 +447,7 @@ function ProvisionalRow({ id, content, hint, copy, palette, language, contentWid
   const mine = readerSide(language);
   return (
     <View
-      testID={`qandeel-provisional-${id}`}
+      testID={`andeel-provisional-${id}`}
       accessible
       accessibilityLabel={copy.userTurnName(content)}
       accessibilityHint={hint}
@@ -463,7 +463,7 @@ function ProvisionalRow({ id, content, hint, copy, palette, language, contentWid
         marginTop: UTTERANCE_GAP,
       }}
     >
-      <Attributed who="READER" readerName={readerName} testID={`qandeel-speaker-${id}`}>
+      <Attributed who="READER" readerName={readerName} testID={`andeel-speaker-${id}`}>
         <Paragraphs text={content} fallback={readerDirection(language)} palette={palette} role="body" ink={palette.secondary} />
       </Attributed>
     </View>
@@ -499,23 +499,23 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
   // RECOVERY-01 Task 11: a reply shown as its voice alone (a failed one still says it failed).
   const controlOnly = companion?.controlOnly === true && companion.control !== null && exchange.replyState !== 'FAILED' && !failedWithoutWords;
   const companionControl = companion?.control ? (
-    <View testID={`qandeel-reply-companion-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(theirs), marginTop: 4 }}>{companion.control}</View>
+    <View testID={`andeel-reply-companion-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(theirs), marginTop: 4 }}>{companion.control}</View>
   ) : null;
   return (
     <View>
       {/* UTTERANCE — the reader's committed words, on the reader's own edge. */}
       {body !== null ? (
-        <View testID={`qandeel-utterance-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(mine), marginTop: UTTERANCE_GAP }}>
+        <View testID={`andeel-utterance-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(mine), marginTop: UTTERANCE_GAP }}>
           {body}
         </View>
       ) : (
       <View
-        testID={`qandeel-utterance-${exchange.userTurn.id}`}
+        testID={`andeel-utterance-${exchange.userTurn.id}`}
         accessible
         accessibilityLabel={copy.userTurnName(exchange.userTurn.content)}
         style={{ ...slabStyle(mine, contentWidth, palette), marginTop: UTTERANCE_GAP }}
       >
-        <Attributed who="READER" readerName={readerName} testID={`qandeel-speaker-${exchange.userTurn.id}`}>
+        <Attributed who="READER" readerName={readerName} testID={`andeel-speaker-${exchange.userTurn.id}`}>
           <Paragraphs text={exchange.userTurn.content} fallback={fallback} palette={palette} role="body" />
         </Attributed>
       </View>
@@ -523,43 +523,43 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
 
       {controlOnly ? (
         <View
-          testID={`qandeel-reply-control-${exchange.userTurn.id}`}
+          testID={`andeel-reply-control-${exchange.userTurn.id}`}
           style={{ alignSelf: alignSelfFor(theirs), marginTop: REPLY_GAP, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
         >
-          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-control-${exchange.userTurn.id}`}>
+          <Attributed who="QANDEEL" readerName={readerName} testID={`andeel-speaker-control-${exchange.userTurn.id}`}>
             {companion!.control}
           </Attributed>
         </View>
       ) : exchange.reply !== null && !failedWithoutWords ? (
-        // QANDEEL — open on the World, from the opposite edge. No surface of its own.
+        // ANDEEL — open on the World, from the opposite edge. No surface of its own.
         <View
-          testID={`qandeel-reply-${exchange.reply.id}`}
+          testID={`andeel-reply-${exchange.reply.id}`}
           accessible
           accessibilityLabel={copy.replyTurnName(exchange.reply.content)}
           style={{ alignSelf: alignSelfFor(theirs), marginTop: REPLY_GAP, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
         >
-          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-${exchange.reply.id}`}>
+          <Attributed who="QANDEEL" readerName={readerName} testID={`andeel-speaker-${exchange.reply.id}`}>
             <Paragraphs text={exchange.reply.content} fallback={fallback} palette={palette} role="body" />
           </Attributed>
         </View>
       ) : releasedText !== null ? (
         <View
-          testID={`qandeel-reply-released-${exchange.userTurn.id}`}
+          testID={`andeel-reply-released-${exchange.userTurn.id}`}
           accessible
           accessibilityLabel={copy.replyTurnName(releasedText)}
           style={{ alignSelf: alignSelfFor(theirs), marginTop: REPLY_GAP, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
         >
-          <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-released-${exchange.userTurn.id}`}>
+          <Attributed who="QANDEEL" readerName={readerName} testID={`andeel-speaker-released-${exchange.userTurn.id}`}>
             <Paragraphs text={releasedText} fallback={fallback} palette={palette} role="body" />
           </Attributed>
         </View>
       ) : exchange.replyState === 'FAILED' || failedWithoutWords ? (
-        <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`qandeel-reply-failed-${exchange.userTurn.id}`} />
+        <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`andeel-reply-failed-${exchange.userTurn.id}`} />
       ) : (
-        <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
+        <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`andeel-reply-pending-${exchange.userTurn.id}`} />
       )}
       {controlOnly ? null : companionControl}
-      {trailer === null ? null : <View testID={`qandeel-exchange-trailer-${exchange.userTurn.id}`} style={{ alignSelf: 'stretch', marginTop: 20 }}>{trailer}</View>}
+      {trailer === null ? null : <View testID={`andeel-exchange-trailer-${exchange.userTurn.id}`} style={{ alignSelf: 'stretch', marginTop: 20 }}>{trailer}</View>}
     </View>
   );
 }
@@ -580,10 +580,10 @@ function SelectingExchangeRow({ exchange, copy, palette, language, contentWidth,
     <View>
       <Selectable id={exchange.userTurn.id} label={copy.userTurnName(exchange.userTurn.content)} gap={UTTERANCE_GAP} side={mine} selection={selection} palette={palette} language={language}>
         <View
-          testID={`qandeel-utterance-${exchange.userTurn.id}`}
+          testID={`andeel-utterance-${exchange.userTurn.id}`}
           style={slabStyle(mine, contentWidth, palette)}
         >
-          <Attributed who="READER" readerName={readerName} testID={`qandeel-speaker-${exchange.userTurn.id}`}>
+          <Attributed who="READER" readerName={readerName} testID={`andeel-speaker-${exchange.userTurn.id}`}>
             <Paragraphs text={exchange.userTurn.content} fallback={fallback} palette={palette} role="body" />
           </Attributed>
         </View>
@@ -591,18 +591,18 @@ function SelectingExchangeRow({ exchange, copy, palette, language, contentWidth,
       {exchange.reply !== null && !replyWithoutWords(exchange) ? (
         <Selectable id={exchange.reply.id} label={copy.replyTurnName(exchange.reply.content)} gap={REPLY_GAP} side={theirs} selection={selection} palette={palette} language={language}>
           <View
-            testID={`qandeel-reply-${exchange.reply.id}`}
+            testID={`andeel-reply-${exchange.reply.id}`}
             style={{ alignSelf: alignSelfFor(theirs), maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
           >
-            <Attributed who="QANDEEL" readerName={readerName} testID={`qandeel-speaker-${exchange.reply.id}`}>
+            <Attributed who="QANDEEL" readerName={readerName} testID={`andeel-speaker-${exchange.reply.id}`}>
               <Paragraphs text={exchange.reply.content} fallback={fallback} palette={palette} role="body" />
             </Attributed>
           </View>
         </Selectable>
       ) : exchange.replyState === 'FAILED' || replyWithoutWords(exchange) ? (
-        <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`qandeel-reply-failed-${exchange.userTurn.id}`} />
+        <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`andeel-reply-failed-${exchange.userTurn.id}`} />
       ) : (
-        <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
+        <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`andeel-reply-pending-${exchange.userTurn.id}`} />
       )}
     </View>
   );
@@ -828,7 +828,7 @@ export function ConversationSurface({
     toEnd(!reduceMotion && !settling.current);
   }, [reduceMotion, state.history, pinToNewest]);
   // RECOVERY-01 Task 11 (Product Owner, device finding 2026-12-12): the reader had to scroll by hand to see the message
-  // they had just sent, and QANDEEL's reply to it. A NEW newest turn, and the arrival of the newest turn's reply, now take
+  // they had just sent, and ANDEEL's reply to it. A NEW newest turn, and the arrival of the newest turn's reply, now take
   // the list to the newest turn whatever the reader's place was: it is their own act (or the answer to it), not an older
   // page loading above. It is the opening's own follow again (placed, not animated, until the newest turn is on screen),
   // and the reader's drag still hands the place back; nothing moves while they are choosing messages.
@@ -843,7 +843,7 @@ export function ConversationSurface({
     pinToNewest(FOLLOW_PIN_MS);
   }, [newestKey, pinToNewest]);
   // RECOVERY-01 Task 11 (PO, device finding 2026-12-12): read from the middle of the thread, a message the reader sends
-  // (typed, or a voice note) took the list down only once QANDEEL had answered. The reader's own send now pins the list
+  // (typed, or a voice note) took the list down only once ANDEEL had answered. The reader's own send now pins the list
   // to the newest turn at once: a new provisional submission, a new one waiting in the outbox, or a new voice note.
   const ownKey = [state.submission?.key ?? '', state.outbox.length > 0 ? state.outbox[state.outbox.length - 1]!.key : '', followSignal ?? ''].join('|');
   const ownSeen = useRef<string | null>(null);
@@ -892,12 +892,12 @@ export function ConversationSurface({
   const issuedShown = submission !== null && state.exchanges.some((exchange) => exchange.userTurn.idempotencyKey === submission.key);
   const waitingLine =
     submission !== null && submission.phase === 'AWAITING' && !issuedShown ? (
-      <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID="qandeel-conversation-awaiting" />
+      <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID="andeel-conversation-awaiting" />
     ) : null;
   // The provisional words follow the committed thread in the order they will be answered: the issued ones, the waiting
   // line for their reply, then the ones still waiting their turn.
   const awaiting = pending === 0 ? null : (
-    <View testID="qandeel-conversation-provisional">
+    <View testID="andeel-conversation-provisional">
       {submission === null || issuedShown ? null : (
         <ProvisionalRow id={submission.key} content={submission.content} hint={submission.phase === 'AWAITING' ? copy.waitingForReply : copy.sendUnconfirmed}
           copy={copy} palette={palette} language={language} contentWidth={contentWidth} readerName={readerName} />
@@ -914,13 +914,13 @@ export function ConversationSurface({
     threadTail === null || selection !== null ? awaiting : (
       <View>
         {awaiting}
-        <View testID="qandeel-conversation-tail">{threadTail}</View>
+        <View testID="andeel-conversation-tail">{threadTail}</View>
       </View>
     );
 
   const historyFailure =
     state.history === 'UNAVAILABLE' ? (
-      <View testID="qandeel-conversation-history-unavailable" style={{ alignItems: 'center', paddingVertical: 24 }}>
+      <View testID="andeel-conversation-history-unavailable" style={{ alignItems: 'center', paddingVertical: 24 }}>
         <Text
           accessibilityLiveRegion="polite"
           accessibilityLanguage={language}
@@ -928,7 +928,7 @@ export function ConversationSurface({
         >
           {copy.historyUnavailable}
         </Text>
-        <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retryHistory} testID="qandeel-conversation-history-retry" style={{ marginTop: 8, paddingHorizontal: 12 }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retryHistory} testID="andeel-conversation-history-retry" style={{ marginTop: 8, paddingHorizontal: 12 }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.tryAgain}</Text>
         </Control>
       </View>
@@ -950,7 +950,7 @@ export function ConversationSurface({
       {selection !== null ? (
         // S7-02: while a selection mode is on, the upper chrome names the mode and offers nothing else (G1.1-R3 §B7).
         <View
-          testID="qandeel-selection-title"
+          testID="andeel-selection-title"
           style={{
             paddingTop: insets.top,
             paddingLeft: insets.left + 24,
@@ -977,7 +977,7 @@ export function ConversationSurface({
           flexDirection: chromeStart !== null && endSide === 'left' ? 'row-reverse' : 'row',
         }}
       >
-        {chromeStart === null ? null : <View testID="qandeel-chrome-start">{chromeStart}</View>}
+        {chromeStart === null ? null : <View testID="andeel-chrome-start">{chromeStart}</View>}
         {/* Slice E D-3 (PO D-c): the door may shrink and wrap its word, so it never leaves the screen at large text. */}
         <View style={{ flexDirection: endSide === 'right' ? 'row' : 'row-reverse', alignItems: 'center', flexShrink: 1 }}>
         <Control
@@ -985,7 +985,7 @@ export function ConversationSurface({
           language={language}
           accessibilityLabel={depthNameSuffix === null ? copy.doorName : copy.doorName + depthNameSuffix}
           onPress={onOpenAnalysis}
-          testID="qandeel-depth-to-analysis"
+          testID="andeel-depth-to-analysis"
           controlRef={(node) => {
             doorRef.current = node;
           }}
@@ -999,13 +999,13 @@ export function ConversationSurface({
           </View>
         </Control>
         {/* S7-02: the handed END-edge action stands outermost, after the depth control (G1.1-R3 §B7). */}
-        {chromeEnd === null ? null : <View testID="qandeel-chrome-end" style={endSide === 'right' ? { marginLeft: 4 } : { marginRight: 4 }}>{chromeEnd}</View>}
+        {chromeEnd === null ? null : <View testID="andeel-chrome-end" style={endSide === 'right' ? { marginLeft: 4 } : { marginRight: 4 }}>{chromeEnd}</View>}
         </View>
       </View>
       )}
 
       {/*
-        W3-01 — Personal QANDEEL's own row (P4-C1 S-B), directly beneath the upper chrome and on the World:
+        W3-01 — Personal ANDEEL's own row (P4-C1 S-B), directly beneath the upper chrome and on the World:
         no card and no surface of its own. The General Settings entry stands at the reader's END edge,
         icon-only in the rest ink, and carries its approved name.
       */}
@@ -1015,7 +1015,7 @@ export function ConversationSurface({
           bounces={false} showsVerticalScrollIndicator={personalRowScrolls} keyboardShouldPersistTaps="always"
           onContentSizeChange={(_w, h) => setPersonalRowContent((current) => (current === Math.ceil(h) ? current : Math.ceil(h)))}>
         <View
-          testID="qandeel-personal-row"
+          testID="andeel-personal-row"
           pointerEvents={selection === null ? 'auto' : 'none'}
           importantForAccessibility={selection === null ? 'auto' : 'no-hide-descendants'}
           accessibilityElementsHidden={selection !== null}
@@ -1033,7 +1033,7 @@ export function ConversationSurface({
           }}
         >
           {personalEntry === null ? null : (
-            <View testID="qandeel-personal-row-start" style={{ flex: 1, flexDirection: endSide === 'right' ? 'row' : 'row-reverse', flexWrap: personalSecondEntry === null ? 'nowrap' : 'wrap' }}>
+            <View testID="andeel-personal-row-start" style={{ flex: 1, flexDirection: endSide === 'right' ? 'row' : 'row-reverse', flexWrap: personalSecondEntry === null ? 'nowrap' : 'wrap' }}>
               {personalEntry}
               {personalSecondEntry ?? null}
             </View>
@@ -1043,7 +1043,7 @@ export function ConversationSurface({
             language={language}
             accessibilityLabel={copy.settingsName}
             onPress={onOpenSettings}
-            testID="qandeel-settings-entry"
+            testID="andeel-settings-entry"
             controlRef={(node) => {
               settingsRef.current = node;
             }}
@@ -1057,7 +1057,7 @@ export function ConversationSurface({
 
       <FlatList
         ref={list}
-        testID="qandeel-conversation-thread"
+        testID="andeel-conversation-thread"
         data={state.exchanges}
         keyExtractor={(exchange) => exchange.userTurn.id}
         renderItem={({ item }) => <ExchangeRow exchange={item} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
@@ -1069,7 +1069,7 @@ export function ConversationSurface({
           threadHead === null || selection !== null ? historyFailure : (
             <View>
               {historyFailure}
-              <View testID="qandeel-conversation-head">{threadHead}</View>
+              <View testID="andeel-conversation-head">{threadHead}</View>
             </View>
           )
         ) : null}
@@ -1096,13 +1096,13 @@ export function ConversationSurface({
         }}
       />
 
-      {selection !== null ? <View testID="qandeel-selection-bar">{selection.bar}</View> : null}
+      {selection !== null ? <View testID="andeel-selection-bar">{selection.bar}</View> : null}
 
       {selection !== null ? null : discussion}
 
       {selection === null && submission !== null && submission.phase === 'UNCONFIRMED' ? (
         <View
-          testID="qandeel-conversation-unconfirmed"
+          testID="andeel-conversation-unconfirmed"
           style={{
             paddingLeft: insets.left + 20,
             paddingRight: insets.right + 20,
@@ -1117,7 +1117,7 @@ export function ConversationSurface({
           >
             {copy.sendUnconfirmed}
           </Text>
-          <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retrySubmission} testID="qandeel-conversation-send-retry" style={{ paddingHorizontal: 12 }}>
+          <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retrySubmission} testID="andeel-conversation-send-retry" style={{ paddingHorizontal: 12 }}>
             <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.tryAgain}</Text>
           </Control>
         </View>
@@ -1126,7 +1126,7 @@ export function ConversationSurface({
       {/* A definitive refusal: the words (and any that waited behind them) are back in the composer, editable. No retry is offered. */}
       {selection === null && submission === null && state.refused ? (
         <View
-          testID="qandeel-conversation-refused"
+          testID="andeel-conversation-refused"
           style={{
             paddingLeft: insets.left + 20,
             paddingRight: insets.right + 20,
@@ -1147,14 +1147,14 @@ export function ConversationSurface({
       {/* FIELD — the composer. One lower line; Send at the END edge, present only with words to send. */}
       {selection !== null ? null : composerOverride !== null ? (
         <View
-          testID="qandeel-conversation-composer-override"
+          testID="andeel-conversation-composer-override"
           style={{ backgroundColor: palette.field, paddingTop: 10, paddingBottom: composerBottomInset + 10, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }}
         >
           {composerOverride}
         </View>
       ) : (
       <View
-        testID="qandeel-conversation-composer"
+        testID="andeel-conversation-composer"
         style={{
           backgroundColor: palette.field,
           paddingTop: 10,
@@ -1167,7 +1167,7 @@ export function ConversationSurface({
       >
         <View style={{ flex: 1, minHeight: MIN_TARGET, justifyContent: 'center', marginHorizontal: 6 }}>
           <TextInput
-            testID="qandeel-conversation-input"
+            testID="andeel-conversation-input"
             accessibilityLabel={copy.composerName}
             accessibilityLanguage={language}
             placeholder={copy.composerPlaceholder}
@@ -1199,18 +1199,18 @@ export function ConversationSurface({
           <View style={{ height: 1, backgroundColor: palette.tertiary }} />
         </View>
         {canSend ? (
-          <Control palette={palette} language={language} accessibilityLabel={copy.sendName} onPress={controller.send} testID="qandeel-conversation-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
+          <Control palette={palette} language={language} accessibilityLabel={copy.sendName} onPress={controller.send} testID="andeel-conversation-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
             <Glyph name="send" color={palette.primary} direction={fallback} />
           </Control>
         ) : pending === 0 && composerEnd !== null ? (
-          <View testID="qandeel-conversation-composer-end">{composerEnd}</View>
+          <View testID="andeel-conversation-composer-end">{composerEnd}</View>
         ) : null}
       </View>
       )}
 
       {/* S7-02: what the END-edge action anchors, over the surface; it takes no touch it does not draw (no scrim). */}
       {overlay === null ? null : (
-        <View testID="qandeel-conversation-overlay" pointerEvents="box-none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}>
+        <View testID="andeel-conversation-overlay" pointerEvents="box-none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}>
           {overlay}
         </View>
       )}

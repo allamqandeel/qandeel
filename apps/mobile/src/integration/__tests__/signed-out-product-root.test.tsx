@@ -106,11 +106,11 @@ describe('W2-01 — AUTH_ERROR is the approved unable-to-verify-session state: n
     await act(async () => {
       await settle();
     });
-    expect(view.getByTestId('qandeel-session-unverified')).toBeTruthy();
-    expect(view.getByTestId('qandeel-session-unverified-retry')).toBeTruthy();
+    expect(view.getByTestId('andeel-session-unverified')).toBeTruthy();
+    expect(view.getByTestId('andeel-session-unverified-retry')).toBeTruthy();
     expect(view.queryByTestId(RUNTIME_STATE_TEST_ID)).toBeNull();
     expect(view.queryByTestId(PRODUCT_SIGN_IN_GATEWAY_TEST_ID)).toBeNull();
-    expect(view.queryByTestId('qandeel-world-depth')).toBeNull();
+    expect(view.queryByTestId('andeel-world-depth')).toBeNull();
     await view.unmount();
     h.dispose();
   });
@@ -164,10 +164,10 @@ describe('T14-B8 — READY composes the world, and the unchanged Living Analysis
     await act(async () => {
       await settle();
     });
-    expect(view.getByTestId('qandeel-world-depth')).toBeTruthy();
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-world-depth')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
     await act(async () => {
-      await fireEvent.press(view.getByTestId('qandeel-depth-to-analysis'));
+      await fireEvent.press(view.getByTestId('andeel-depth-to-analysis'));
       await settle();
     });
     await composeAnalysis(view);
@@ -205,8 +205,8 @@ describe('T14-B9 — a successful sign-in hands control to the existing runtime,
     expect(h.phase().kind).toBe('READY');
     expect(view.queryByTestId(PRODUCT_SIGN_IN_GATEWAY_TEST_ID)).toBeNull();
     // W1A-01: the composed world lands in the Conversation of the Session the bootstrap acquired.
-    expect(view.getByTestId('qandeel-world-depth')).toBeTruthy();
-    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-world-depth')).toBeTruthy();
+    expect(view.getByTestId('andeel-conversation')).toBeTruthy();
 
     // And the Session was acquired by the existing bootstrap, exactly once — not by the gateway.
     expect(h.http.creates()).toHaveLength(1);

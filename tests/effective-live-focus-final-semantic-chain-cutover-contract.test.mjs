@@ -142,16 +142,16 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
   // The frozen semantic authorities this chain RUNS are untouched.
   for (const [file, blob] of [
     ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', '3a7874f5c20114f4c5a31c7af771857d58fd5e67' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the person's own USER units (already in its input) are passed to the topic-name reading, which drops a name naming a sensitive matter they do not state (repair code TOPIC_NAME_SENSITIVE_NOT_STATED); the prepared result unchanged (was bb24af11) */ /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */],
-    ['apps/api/src/thread-establishment/conversation-thread-establishment.service.ts', '105f5097dc10bcb8e717b2ac1db6aed6618c4015'],
-    ['apps/api/src/conversational-focus/conversation-focus-establishment.service.ts', '88455500c66585b8d40dd4077e185e669a398a89'],
+    ['apps/api/src/thread-establishment/conversation-thread-establishment.service.ts', 'bb509a74c524beb748754f2ae31b2ea70d123105'],
+    ['apps/api/src/conversational-focus/conversation-focus-establishment.service.ts', 'e608fab4bf30e7d7d3f4214ca3f88828cc784328'],
     ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', 'c48cef4ffef2c85c4a635f96feac50177e8449a5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 2a304432): one structural re-ask, an UNCERTAIN result and the PROVIDER_FREE mode (amendment R-1, R-2); then by its final decisions (D1, amendment R-12): the known relations among the focus candidates reach the same judgement and what one unit states is known to every later unit (was 01c2ecc0) */],
     ['apps/api/src/thread-lifecycle/thread-continuity-evaluator.service.ts', 'c6a0078cbb99a819b66d5da7fb1cf499286686e5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 023ad216): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */],
     ['apps/api/src/thread-lifecycle/thread-lifecycle-reducer.ts', 'a435a0746a20ca872dae3d623691837cfe05e2df'],
     ['apps/api/src/runtime-identity/uuid-v5.ts', '90d8f820a13f2b75f416448f881ebdbc8de12590'],
     ['apps/api/src/conversation-unit/conversation-unit.repository.ts', 'ceb86c3047067055c5a7b1b8699097f9e045a271'],
-    ['apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts', '6ddcaf4fcfdaa0c1c437cdad374a134e198b922e'],
+    ['apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts', '97d95e6a49c3e1b5166e7ed9105111d59ba2437d'],
     // The T-03B3 walk is exported for reuse (its body is unchanged); pinned as the T-03D baseline.
-    ['apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts', 'ba78fa69f4684b5819db1ffeed256c5bee99275d' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 4d9c55a5): an unusable Thread-layer proposal is held, never a refusal (amendment R-1); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations: the judgement's known topics come from the person's dossiers, and its understanding is recorded after the canonical commit (was a3b8dac6) */],
+    ['apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts', 'cf97f3f2e7fbf0bb7ed60d884e569b9818696383' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 4d9c55a5): an unusable Thread-layer proposal is held, never a refusal (amendment R-1); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations: the judgement's known topics come from the person's dossiers, and its understanding is recorded after the canonical commit (was a3b8dac6) */],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical to the T-03D baseline`);
   }
@@ -331,7 +331,7 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.ok(repository.includes("'server_defer_text_exchange_to_analysis_order_v1'"), 'the repository calls the 0210 deferral');
   assert.ok(repository.includes("'server_record_semantic_analysis_diagnostics_v1'"), 'the repository calls the 0210 diagnostics writer');
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (0210 §4 / §5; was: exactly seven): the eighth to tenth call sites
-  // record QANDEEL's understanding of a new topic in its own ledgers (amendment R-8 / R-9), and read the session's
+  // record ANDEEL's understanding of a new topic in its own ledgers (amendment R-8 / R-9), and read the session's
   // unanalysed written exchanges and a turn's content-free failure history (R-10). None commits a semantic chain.
   assert.ok(repository.includes("'server_record_thread_semantic_knowledge_v1'"), 'the repository calls the 0210 understanding writer');
   assert.ok(repository.includes("'server_read_unanalysed_written_exchanges_v1'"), 'the repository calls the 0210 unanalysed reader');
@@ -516,8 +516,8 @@ test('the wire is additive and closed: the LF reference identity and its effecti
   for (const path of ['apps/api/src/conversation-unit/temporal-delivery.repository.ts', 'apps/api/src/conversation/conversation-temporal.controller.ts', 'apps/api/src/conversation/conversation.types.ts',
     `${LF_DIR}/live-focus-wire.ts`, `${LF_DIR}/conversation-semantic-establishment.service.ts`, `${MOBILE_TEMPORAL_DIR}/temporal-wire.ts`, `${MOBILE_TEMPORAL_DIR}/temporal-api.ts`, `${MOBILE_TEMPORAL_DIR}/live-focus-sync.ts`, `${MOBILE_TEMPORAL_DIR}/index.ts`]) {
     const source = stripComments(read(path));
-    for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@qandeel\/runtime'/gmu)) assert.match(match[0], /import type|export type/u, `${path} imports @qandeel/runtime as a type`);
-    for (const match of source.matchAll(/^export\s+(type\s+)?\{[\s\S]*?\}\s+from\s+'@qandeel\/runtime'/gmu)) assert.match(match[0], /export type/u, `${path} re-exports @qandeel/runtime as types`);
+    for (const match of source.matchAll(/^(export\s+)?import(\s+type)?\s[^\n]*'@andeel\/runtime'/gmu)) assert.match(match[0], /import type|export type/u, `${path} imports @andeel/runtime as a type`);
+    for (const match of source.matchAll(/^export\s+(type\s+)?\{[\s\S]*?\}\s+from\s+'@andeel\/runtime'/gmu)) assert.match(match[0], /export type/u, `${path} re-exports @andeel/runtime as types`);
   }
   // The delivery is proven coherent before it leaves, and carries reference identity only.
   const delivery = service.slice(service.indexOf('private delivery('), service.indexOf('private async segment('));
@@ -543,7 +543,7 @@ test('the client ingests LF passively into the frozen T-02 kernel through the ON
     assert.equal(mobileLfSync.includes(forbidden), false, `the LF seam must not touch ${forbidden}`);
   }
   assert.doesNotMatch(stripComments(mobileLhSync), /LIVE_FOCUS_TRANSITION|liveFocus|LF/u, 'the LH seam never learned about LF');
-  assert.equal(gitBlobId(mobileLhSync), '77ec84982d9202c81152907ac6844af1d3e18883', 'the T-03A2 LH seam is byte-identical');
+  assert.equal(gitBlobId(mobileLhSync), '98b3b64833dc82e72fb7e097c3493861cf6c5f9e', 'the T-03A2 LH seam is byte-identical');
   for (const decoder of ['decodeLiveFocusWireValue', 'decodeLiveFocusTransitionEvent', 'decodeLiveFocusEventsPage', 'decodeLiveFocusEventsResponse']) {
     assert.match(mobileWire, new RegExp(`export function ${decoder}\\(`, 'u'));
     assert.ok(mobileIndex.includes(decoder), `${decoder} is exported`);
@@ -561,7 +561,7 @@ test('the client ingests LF passively into the frozen T-02 kernel through the ON
   }
   for (const [name, text] of [['temporal-wire.ts', mobileWire], ['temporal-api.ts', mobileApi], ['live-focus-sync.ts', read(`${MOBILE_TEMPORAL_DIR}/live-focus-sync.ts`)], ['index.ts', mobileIndex]]) {
     for (const specifier of [...stripComments(text).matchAll(/from\s+'([^']+)'/gu)].map((m) => m[1])) {
-      if (!specifier.startsWith('.')) assert.equal(specifier, '@qandeel/runtime', `${name} imports ${specifier}; only @qandeel/runtime and relative modules are allowed`);
+      if (!specifier.startsWith('.')) assert.equal(specifier, '@andeel/runtime', `${name} imports ${specifier}; only @andeel/runtime and relative modules are allowed`);
     }
   }
   // The T-02 kernel, the shell and the router root are byte-identical; nothing is mounted.

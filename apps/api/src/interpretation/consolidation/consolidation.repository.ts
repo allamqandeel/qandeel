@@ -170,7 +170,7 @@ export class ConsolidationRepository implements ConsolidationStore {
       if (cuId === null || unitText === null || sessionId === null || (value.speaker !== 'USER' && value.speaker !== 'ASSISTANT')) continue;
       // A TOPIC scope's units are, by the read's own definition, the units currently attributed to that topic.
       units.push({ cuId, speaker: value.speaker, text: unitText, sessionId, threadId: text(value.threadId) ?? (work.scopeKind === 'TOPIC' ? topic?.threadId ?? null : null),
-        // 0275: only the database's own explicit `true` makes a unit doubtful; QANDEEL's words are never "heard".
+        // 0275: only the database's own explicit `true` makes a unit doubtful; ANDEEL's words are never "heard".
         turnId: text(value.turnId), hearingDoubtful: value.speaker === 'USER' && value.hearingDoubtful === true });
     }
     const live = isRecord(scope.live) && text(scope.live.label) !== null

@@ -6,8 +6,8 @@ import { PublicSemanticService } from './public-semantic.service';
 /**
  * S5-03A — the semantic review of a READY_FOR_REVIEW Public Experience. Owner-only; identity is the verified token.
  *
- *   GET  /public/authoring/drafts/:experienceId/semantic              QANDEEL's understanding of the exact current version
- *   POST /public/authoring/drafts/:experienceId/semantic/proposal     ask QANDEEL to propose it { commandId }
+ *   GET  /public/authoring/drafts/:experienceId/semantic              ANDEEL's understanding of the exact current version
+ *   POST /public/authoring/drafts/:experienceId/semantic/proposal     ask ANDEEL to propose it { commandId }
  *   POST /public/authoring/drafts/:experienceId/semantic/accept       accept exactly the revision seen { commandId, interpretationId }
  *   POST /public/authoring/drafts/:experienceId/semantic/correction   correct the meaning { commandId, interpretationId, meaning,
  *                                                                     primaryThemes, secondaryThemes }

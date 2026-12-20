@@ -1,4 +1,4 @@
-// SHARED-VIS-01 — QANDEEL weaving the Shared World's semantic places: the frozen I-03 / I-04G chain, composed for ONE pass.
+// SHARED-VIS-01 — ANDEEL weaving the Shared World's semantic places: the frozen I-03 / I-04G chain, composed for ONE pass.
 //
 // A pass rides on one committed human message of the World. It produces zero to three places — each ONE QANDEEL_ANALYSIS
 // material with exact MATERIAL_DEPENDENCY sources, plus its stable World-local placement — and adds no authority of its
@@ -8,7 +8,7 @@
 //   1  EffectiveContext (I-03E)          exact World state + exact current audience; NO private candidate is offered
 //   2  what EVERY recipient may see       the frozen 0089 resolver for each human of that audience, intersected (CW2-02
 //                                         §15): hidden, deleted and partially visible material never reaches the reader;
-//                                         only HUMAN_TEXT is an eligible source (QANDEEL's own output is UNRESOLVED, 0119)
+//                                         only HUMAN_TEXT is an eligible source (ANDEEL's own output is UNRESOLVED, 0119)
 //   3  the reading                        the provider-neutral Shared interpreter (S8A-04 CP1: DeepSeek Flash), told who
 //                                         wrote each contribution by request-local speaker tokens from the author the
 //                                         frozen resolver holds, inside the AI-COST-01 scope of the verified sender
@@ -26,7 +26,7 @@
 // the ones the reply was given, those resting on the window and those of the window's people, at most 200 and 24 KB, only
 // what every current recipient may see — with their attribution in this reading's tokens, and answers whose each place is.
 //
-// A refusal at any step commits nothing and fabricates nothing; the human's message and QANDEEL's reply are already
+// A refusal at any step commits nothing and fabricates nothing; the human's message and ANDEEL's reply are already
 // committed and stay. Where the interpreter or the placer has no provider (wherever DeepSeek may not run, S8A-04 CP2 §7), the pass
 // returns before step 0: no lease, no read, no spend. No content, provider output or private context is logged, persisted or returned outside the canonical body.
 
@@ -35,7 +35,7 @@ import { SharedHumanAudienceResolverService } from '../audience/shared-human-aud
 import { SharedDeliveryAuthorityRevalidatorService } from '../delivery-authority/shared-delivery-authority-revalidator.service';
 import { SharedEffectiveContextService } from '../effective-context/shared-effective-context.service';
 import type { SharedWorldId } from '../kernel/world.types';
-import { bindSharedQandeelMaterialCommit } from './shared-qandeel-material-commit-binding';
+import { bindSharedAndeelMaterialCommit } from './shared-andeel-material-commit-binding';
 import { SharedPrivacyAuthorityDeliveryReadinessService } from '../source-disclosure/shared-privacy-authority-delivery-readiness.service';
 import { SupabaseServiceRoleApiService } from '../../conversation/supabase-service-role-api.service';
 import { runWithAiUsageAttribution, type AiUsageAttribution } from '../../ai-usage/ai-usage-attribution';
@@ -101,7 +101,7 @@ interface ContextPlace {
 
 interface VisibleMaterial {
   readonly materialId: string; readonly kind: string; readonly text: string | null; readonly establishedAt: string;
-  /** The author identity the frozen resolver holds for this material (null: QANDEEL). It never leaves this composition. */
+  /** The author identity the frozen resolver holds for this material (null: ANDEEL). It never leaves this composition. */
   readonly author: string | null;
 }
 
@@ -161,9 +161,9 @@ export class SharedSemanticPlaceService {
     // 2. What EVERY current recipient may see, in canonical order; the eligible sources are its human text.
     const visible = await this.visibleToEveryRecipient(worldId, envelope.audienceSnapshot.humans.map((human) => human.humanId));
     if (visible === null) return refused('HISTORY_UNRESOLVED');
-    // S8A-04 CP1: a person's text has its author and QANDEEL's material none; anything else is a history no reading can trust.
+    // S8A-04 CP1: a person's text has its author and ANDEEL's material none; anything else is a history no reading can trust.
     if (visible.some((material) => (material.kind === 'HUMAN_TEXT' && material.author === null)
-      || (material.kind.startsWith('QANDEEL_') && material.author !== null))) return refused('HISTORY_UNRESOLVED');
+      || (material.kind.startsWith('ANDEEL_') && material.author !== null))) return refused('HISTORY_UNRESOLVED');
     // The reading is the sender's AI-COST-01 work only when the resolver itself names them the author of the message it rides on.
     const payer = request.requesterUserId.toLowerCase();
     const trigger = visible.find((material) => material.materialId === request.humanMaterialId.toLowerCase());
@@ -252,7 +252,7 @@ export class SharedSemanticPlaceService {
 
       // 6. The commit inputs: QANDEEL_ANALYSIS over the exact sources it was read from; no reasoning dependency.
       const sourceIds = proposal.sourceRefs.map((ref) => eligible[ref - 1].materialId);
-      const binding = bindSharedQandeelMaterialCommit({
+      const binding = bindSharedAndeelMaterialCommit({
         targetWorldId: worldId, materialKind: 'QANDEEL_ANALYSIS', outputText: proposal.meaning,
         currentAudienceSnapshotRef: current.snapshot.snapshotRef, revalidation, readiness, materialSourceIds: sourceIds, reasoningSourceRefs: [],
       });

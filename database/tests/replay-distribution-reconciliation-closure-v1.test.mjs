@@ -12,7 +12,7 @@
 // source currency or Public visibility rule of its own; that private Replay
 // source loss invents no Public transition at all; that reconciliation appends
 // bounded evidence, takes the Replay lock FIRST and mutates nothing; that no
-// relation can record a delivery nobody performed or a recall QANDEEL cannot
+// relation can record a delivery nobody performed or a recall ANDEEL cannot
 // guarantee; and that the whole I-06D surface is additive over untouched
 // predecessors.
 //
@@ -35,7 +35,7 @@ const gitBlobId = (content) => {
   const bytes = Buffer.from(content, 'utf8');
   return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 };
-const PROBE_CHILD = 'QANDEEL_I06D_REPLAY_CLOSURE_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I06D_REPLAY_CLOSURE_FORWARD_SAFETY_CHILD';
 
 const MIGRATION_NAME = '0107_replay_distribution_current_eligibility_reconciliation_v1.sql';
 const PART_A_NAME = '0106_replay_post_finalization_source_availability_v1.sql';
@@ -336,7 +336,7 @@ test('every I-06D relation is append-only, sealed, and records no delivery or re
       assert.ok(!['json', 'jsonb', 'bytea'].includes(type), `${table}.${name} may not be an untyped payload column`);
       assert.doesNotMatch(name,
         /body|transcript|audio|content|payload|url|uri|path|object_key|bucket|storage|delivered|downloaded|sent_at|recipient|endpoint|recalled|destroyed|remote_file|external_copy|provenance|staleness|digest/u,
-        `QANDEEL performs no delivery and guarantees no recall of exported copies: ${table}.${name} may not exist`);
+        `ANDEEL performs no delivery and guarantees no recall of exported copies: ${table}.${name} may not exist`);
     }
   }
   assert.ok(!installedSql.includes('CREATE POLICY'), 'with zero policies anywhere');
@@ -502,7 +502,7 @@ const MIRRORED = ['.github', 'database', 'tests', 'package.json'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i06d-replay-');
+  const mirror = createHarnessMirror('andeel-i06d-replay-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;

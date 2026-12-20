@@ -5,7 +5,7 @@ import type { ClaimedItem, PlatformMessage, PushChannelId, PushLocale } from './
 /**
  * A3-02 — the bounded safe projection a platform notification may carry (I-08N-01 D14–D17, §10; P3 §10, §10.2).
  *
- * "Native outside, QANDEEL inside": QANDEEL owns only the WORDS it hands the platform, and it never relies on the device
+ * "Native outside, ANDEEL inside": ANDEEL owns only the WORDS it hands the platform, and it never relies on the device
  * to hide what its own level must not say. So the message itself is rendered at the level A3-01's `disclosureLevel`
  * returned — the lower of the reader's ceiling and the event's own projection, never raised by importance — and the
  * OS can only ever show less.
@@ -25,7 +25,7 @@ export const LOCK_SCREEN_COPY = Object.freeze({
   l0: { ar: 'إشعار جديد', en: 'New notification' },
   /** p3.generic.* — the L1 line per Lock Screen subject (D15). */
   generic: {
-    QANDEEL: { ar: 'رسالة من قنديل', en: 'A message from QANDEEL' },
+    QANDEEL: { ar: 'رسالة من أنديل', en: 'A message from ANDEEL' },
     SHARED: { ar: 'نشاط جديد في العالم المشترك', en: 'New activity in Shared World' },
     PUBLIC: { ar: 'نشاط جديد في العالم العام', en: 'New activity in the Public World' },
     DISCOVERY: { ar: 'جديد في العالم العام', en: 'Something new in the Public World' },
@@ -39,7 +39,7 @@ export const LOCK_SCREEN_COPY = Object.freeze({
    * product / World / capability names (p3.lockSubjects.*) for the rest.
    */
   title: {
-    QANDEEL: { ar: 'قنديل', en: 'QANDEEL' },
+    QANDEEL: { ar: 'أنديل', en: 'ANDEEL' },
     SHARED: { ar: 'العالم المشترك', en: 'Shared World' },
     PUBLIC: { ar: 'العالم العام', en: 'Public World' },
     DISCOVERY: { ar: 'العالم العام', en: 'Public World' },
@@ -56,7 +56,7 @@ export const LOCK_SCREEN_COPY = Object.freeze({
  * the channel id.
  */
 export const CHANNEL_OF_CATEGORY: Readonly<Record<ActivityCategory, PushChannelId>> = Object.freeze({
-  QANDEEL: 'category-qandeel', SHARED: 'category-shared', PUBLIC: 'category-public', INTRODUCTIONS: 'category-introductions',
+  QANDEEL: 'category-andeel', SHARED: 'category-shared', PUBLIC: 'category-public', INTRODUCTIONS: 'category-introductions',
   SYSTEM: 'category-system',
 });
 
@@ -74,7 +74,7 @@ export function ttlSecondsOf(item: Pick<ClaimedItem, 'expires_at' | 'last_occurr
 export function projectForPlatform(item: ClaimedItem, level: DisclosureLevel, locale: PushLocale, now: number): PlatformMessage {
   const subject = lockSubjectOf(item);
   const neutral = level === 'L0';
-  const channel: PushChannelId = neutral ? 'qandeel' : CHANNEL_OF_CATEGORY[item.category];
+  const channel: PushChannelId = neutral ? 'andeel' : CHANNEL_OF_CATEGORY[item.category];
   let title: string | null = null;
   let body: string;
   if (level === 'L0') {
@@ -93,6 +93,6 @@ export function projectForPlatform(item: ClaimedItem, level: DisclosureLevel, lo
   }
   return {
     level, title, body, androidChannel: channel, threadId: channel,
-    data: { qandeel: 'a3', item: item.id }, collapseId: item.id, ttlSeconds: ttlSecondsOf(item, now),
+    data: { andeel: 'a3', item: item.id }, collapseId: item.id, ttlSeconds: ttlSecondsOf(item, now),
   };
 }

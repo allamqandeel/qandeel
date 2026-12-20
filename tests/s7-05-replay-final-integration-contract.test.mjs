@@ -50,7 +50,7 @@ const D5_PROOFS = [
   ['composition', 'h.auth.signInWith({ ok: true, value: USER_2 });'],
   ['composition', "describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production composition'"],
   ['composition', 'server.withdrawSource();'],
-  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0): the draft
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0): the draft
   // revision is retired with the step-by-step commands, so the unconfirmed act proven here is the ONE open act. Previous
   // pin: an unconfirmed revision is retried with the SAME command id, Replay, expected revision and range. Now: an
   // unconfirmed open is retried with the SAME command id and exactly the same two ends (principle 5).
@@ -72,13 +72,13 @@ const UNCHANGED = [
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (packages/runtime/src/historical-projection.d.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the wire grows ADDITIVELY by `DisclosedHistoricalEvidence` (a Replay Reading's reliance AT TC, amendment H-2); every frozen field keeps its meaning. Previous pin: 3c5224d5.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): DisclosedThread.origin's comment names the second reason it may be null (a topic kept after its founding conversation was deleted, migration 0256); the type is unchanged. Previous pin 1ab5fa03.
-  ['packages/runtime/src/historical-projection.d.ts', 'f9c04a8acca16d1333b976bef1ac68147e7e3d055a8610b2a9e471f6369242c0'],
+  ['packages/runtime/src/historical-projection.d.ts', '00f8c0d650155e2020e47c110c50b8ccb6022676fd7cbd032da531954170ec95'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0256), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f50806ffc363027a1912bd613efea90b87e27d36129a8c53fede1a850096a8c0'],
+  ['apps/mobile/src/projection/historical-projection-wire.ts', '71af37d640e439b0cb0b5d5b6119e47304d8f3cbb52cbd5050cca40dc6d8c0d1'],
 ];
 
 const CANONICAL = "const CANONICAL_READING_SCOPE = /^CONVERSATION_SESSION:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;";
@@ -106,9 +106,9 @@ const shipped = () => ({
   entryCopy: read(ENTRY_COPY),
   compositeCopy: read(COMPOSITE_COPY),
   record: readIfPresent(RECORD) ?? '',
-  state: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-  map: readIfPresent('QANDEEL_PROJECT_MAP.md'),
-  roadmap: readIfPresent('QANDEEL_PRODUCT_ROADMAP.md'),
+  state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+  map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
+  roadmap: readIfPresent('ANDEEL_PRODUCT_ROADMAP.md'),
   pkg: read('package.json'),
   mobilePkg: read('apps/mobile/package.json'),
   selector: read('apps/mobile/scripts/select-s705-proof-entry.mjs'),
@@ -258,7 +258,7 @@ const PLANTED = [
   ['a record without its lifecycle', 'recordViolations', edit('record', '**Status:** ', '**State:** ')],
   ['a locator without the record', 'recordViolations', () => {
     const w = shipped();
-    return { ...w, map: (w.map ?? '').replaceAll('QANDEEL_S7_05_IMPLEMENTATION_RECORD_v1.md', 'QANDEEL_S7_05.md') };
+    return { ...w, map: (w.map ?? '').replaceAll('QANDEEL_S7_05_IMPLEMENTATION_RECORD_v1.md', 'ANDEEL_S7_05.md') };
   }],
   ['the Product entry replaced', 'proofViolations', edit('mobilePkg', '"main": "expo-router/entry"', '"main": "src/integration/__validation__/s705-proof-entry.tsx"')],
   ['an ungated selector', 'proofViolations', edit('selector', "process.env.S705_DEVICE_PROOF !== '1'", 'false')],

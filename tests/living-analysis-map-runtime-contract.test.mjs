@@ -205,11 +205,11 @@ test('the Map layer adds exactly one dependency, and no state, persistence or na
     for (const match of text.matchAll(/from\s+'([^']+)'/gu)) if (!match[1].startsWith('.')) specifiers.add(match[1]);
     assert.doesNotMatch(text, /require\(/u);
   }
-  assert.deepEqual([...specifiers].sort(), ['@qandeel/runtime', '@shopify/react-native-skia', 'react', 'react-native', 'react-native-gesture-handler']);
+  assert.deepEqual([...specifiers].sort(), ['@andeel/runtime', '@shopify/react-native-skia', 'react', 'react-native', 'react-native-gesture-handler']);
 
   // `expo-sqlite` left this denylist under T-12P §2.4 (authentication session store only). The
   // T-04 invariant is unaffected and still exactly proven by the import census above: the Map
-  // layer may import only @qandeel/runtime, Skia, react, react-native and Gesture Handler.
+  // layer may import only @andeel/runtime, Skia, react, react-native and Gesture Handler.
   for (const name of ['zustand', 'redux', '@reduxjs/toolkit', 'react-redux', 'immer', 'xstate', 'jotai', 'mobx', 'valtio', 'recoil', 'react-native-mmkv', '@react-native-async-storage/async-storage', 'expo-secure-store', 'react-native-svg', 'react-native-webview']) {
     const copies = Object.keys(lock.packages).filter((key) => key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`));
     assert.deepEqual(copies, [], `${name} must not be installed`);
@@ -481,13 +481,13 @@ test('no generated native project or dangerous mod entered the tree', async () =
   // manifest mod only; its two rule files ship in the local module's Android res/, no dangerous mod) and Expo's
   // first-party expo-audio with background recording and playback OFF and the approved C-12; the picker carries C-12
   // instead of `false`, which would strip the microphone from the whole app.
-  assert.deepEqual(appConfig.expo.plugins, ['expo-router', './plugins/with-qandeel-launch-identity', './plugins/with-qandeel-push', ['expo-notifications', { mode: 'production' }],
-    './plugins/with-qandeel-voice-backup',
+  assert.deepEqual(appConfig.expo.plugins, ['expo-router', './plugins/with-andeel-launch-identity', './plugins/with-andeel-push', ['expo-notifications', { mode: 'production' }],
+    './plugins/with-andeel-voice-backup',
     // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the native call's own plugin (typed manifest + Info.plist mods only, no dangerous
     // mod; pinned by tests/s8b-06-native-call-lifecycle-contract.test.mjs and the native Voice Note gate), before expo-audio.
-    './plugins/with-qandeel-voice-call',
-    ['expo-audio', { microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'QANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
+    './plugins/with-andeel-voice-call',
+    ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
   assert.equal(existsSync(new URL('apps/mobile/ios', root)), false);
   assert.equal(existsSync(new URL('apps/mobile/android', root)), false);
 });

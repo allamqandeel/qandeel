@@ -52,7 +52,7 @@ export class HypothesisService {
     }
     return reliance;
   }
-  /** INTEL-TM-01: the current Hypotheses QANDEEL may rely on. Every provider-facing reader uses this, never the raw list. */
+  /** INTEL-TM-01: the current Hypotheses ANDEEL may rely on. Every provider-facing reader uses this, never the raw list. */
   async listReliableActiveForUser(userId: string, token: string): Promise<HypothesisRecord[]> {
     const active = await this.listActiveForUser(userId, token);
     if (!Array.isArray(active)) return active;

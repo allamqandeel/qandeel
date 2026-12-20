@@ -9,7 +9,7 @@
  *
  * The Product Owner closed the S6-04 Product Copy Gate on 2026-10-15 (CG-1, CG-3 to CG-7 approved as proposed). M-03 (the
  * LANG-01 / G2.3 controlled amendment) is used verbatim. M-01 is kept exactly as approved but is NOT displayed in S6-04
- * (CG-2): a stored permitted conclusion alone does not prove QANDEEL's genuine understanding of both people, so its future
+ * (CG-2): a stored permitted conclusion alone does not prove ANDEEL's genuine understanding of both people, so its future
  * use is conditional on real Stage 8A evidence, and nothing replaces it with an unproven compatibility claim. M-02
  * («نقاط اتفاق كثيرة») is not used: no genuine permitted conclusion is presented before Mutual Match (CW2-06B-07 / -08).
  */
@@ -17,8 +17,8 @@ import type { ChromeLanguage } from '../orientation-chrome';
 
 /** LANG-01 / G2.3 controlled amendment §2.1 (M-01) and §2.3 (M-03), exact, approved by the Product Owner. M-01 is kept, not displayed (CG-2). */
 export const PROPOSALS_LANG01_APPROVED = Object.freeze({
-  M01: 'يرى قنديل، بناءً على فهمه لكلٍّ منكما، أن هناك شخصًا يستحق التعرّف إليه، وأن بينكما مساحة تستحق الاستكشاف معًا.',
-  M03: 'خصوصيتك محفوظة. لن تُعرض بياناتك وتحليلاتك الخاصة على الطرف الآخر، ولن يُشارَك منها شيء إلا باختيارك. وسيكون قنديل معك خطوة بخطوة، حرصًا على راحتك وطمأنينتك.',
+  M01: 'يرى أنديل، بناءً على فهمه لكلٍّ منكما، أن هناك شخصًا يستحق التعرّف إليه، وأن بينكما مساحة تستحق الاستكشاف معًا.',
+  M03: 'خصوصيتك محفوظة. لن تُعرض بياناتك وتحليلاتك الخاصة على الطرف الآخر، ولن يُشارَك منها شيء إلا باختيارك. وسيكون أنديل معك خطوة بخطوة، حرصًا على راحتك وطمأنينتك.',
 });
 
 export const PROPOSALS_COPY_GATE = {
@@ -41,7 +41,7 @@ const ROWS = {
   spaceTitle: { ar: 'مقترحات التعارف', en: 'Introduction proposals' }, // APPROVED (Product Owner, 2026-10-15)
   arrival: { ar: 'لديك مقترح تعارف خاص يمكنك مراجعته.', en: 'You have a private introduction proposal to review.' }, // APPROVED (Product Owner, 2026-10-15) — contract direction (Arabic as written)
   openSpace: { ar: 'عرض المقترحات', en: 'View proposals' }, // APPROVED (Product Owner, 2026-10-15)
-  spaceIntro: { ar: 'هذه مقترحات التعارف الخاصة التي قدّمها لك قنديل. لا يراها أحد غيرك.', en: 'These are the private introduction proposals QANDEEL has made to you. No one else sees them.' }, // APPROVED (Product Owner, 2026-10-15)
+  spaceIntro: { ar: 'هذه مقترحات التعارف الخاصة التي قدّمها لك أنديل. لا يراها أحد غيرك.', en: 'These are the private introduction proposals ANDEEL has made to you. No one else sees them.' }, // APPROVED (Product Owner, 2026-10-15)
   empty: { ar: 'لا توجد مقترحات لمراجعتها حاليًا.', en: 'There are no proposals to review right now.' }, // APPROVED (Product Owner, 2026-10-15) — contract direction (Arabic as written)
   loading: { ar: 'جارٍ عرض المقترحات…', en: 'Loading proposals…' }, // APPROVED (Product Owner, 2026-10-15)
   unavailable: { ar: 'تعذّر عرض المقترحات الآن.', en: "Proposals can't be shown right now." }, // APPROVED (Product Owner, 2026-10-15)
@@ -58,17 +58,17 @@ const ROWS = {
   MATCH_CONCLUDED: { ar: 'انتقل إلى مرحلة التعارف', en: 'Moved on to an introduction' }, // APPROVED (Product Owner, 2026-10-15)
   // The review
   reviewLead: { ar: 'يمكنك مراجعة المقترح واتخاذ قرارك على مهل.', en: 'Review the proposal and take your time to decide.' }, // APPROVED (Product Owner, 2026-10-15) — MSA replacement of the contract's colloquial line
-  qandeelRole: { ar: 'يقترح قنديل ولا يقرر عنك؛ القرار لك في كل خطوة.', en: 'QANDEEL suggests; it never decides for you. Every step is your choice.' }, // APPROVED (Product Owner, 2026-10-15)
-  privacy: { ar: PROPOSALS_LANG01_APPROVED.M03, en: "Your privacy is protected. Your private data and analysis won't be shown to the other person, and nothing is shared unless you choose. QANDEEL will be with you step by step, for your comfort and peace of mind." }, // APPROVED — LANG-01 M-03 (Arabic, verbatim); context and English approved (CG-3, CG-6)
+  andeelRole: { ar: 'يقترح أنديل ولا يقرر عنك؛ القرار لك في كل خطوة.', en: 'ANDEEL suggests; it never decides for you. Every step is your choice.' }, // APPROVED (Product Owner, 2026-10-15)
+  privacy: { ar: PROPOSALS_LANG01_APPROVED.M03, en: "Your privacy is protected. Your private data and analysis won't be shown to the other person, and nothing is shared unless you choose. ANDEEL will be with you step by step, for your comfort and peace of mind." }, // APPROVED — LANG-01 M-03 (Arabic, verbatim); context and English approved (CG-3, CG-6)
   // Forward approval (D5): permission for one independent private proposal to the other person, never a Mutual Match
   forwardTitle: { ar: 'ماذا يعني السماح؟', en: 'What does allowing mean?' }, // APPROVED (Product Owner, 2026-10-15)
-  forwardMeaning: { ar: 'إذا سمحت بذلك، يقدّم قنديل للطرف الآخر مقترحًا خاصًا ومستقلًا.', en: 'If you allow it, QANDEEL makes the other person a separate, private proposal.' }, // APPROVED (Product Owner, 2026-10-15)
+  forwardMeaning: { ar: 'إذا سمحت بذلك، يقدّم أنديل للطرف الآخر مقترحًا خاصًا ومستقلًا.', en: 'If you allow it, ANDEEL makes the other person a separate, private proposal.' }, // APPROVED (Product Owner, 2026-10-15)
   forwardNotYet: { ar: 'هذه الخطوة لا تبدأ التعارف الآن.', en: "This step doesn't start an introduction yet." }, // APPROVED (Product Owner, 2026-10-15) — contract direction (Arabic as written)
   forwardMutual: { ar: 'لا يبدأ التعارف إلا إذا وافق الطرفان.', en: 'An introduction begins only if you both agree.' }, // APPROVED (Product Owner, 2026-10-15)
   forwardWithdrawNote: { ar: 'يمكنك سحب موافقتك لاحقًا ما دام التعارف لم يبدأ.', en: "You can withdraw your approval later, as long as the introduction hasn't begun." }, // APPROVED (Product Owner, 2026-10-15)
   allowAction: { ar: 'السماح بتقديم المقترح', en: 'Allow the proposal' }, // APPROVED (Product Owner, 2026-10-15)
   confirmTitle: { ar: 'قبل التأكيد', en: 'Before you confirm' }, // APPROVED (Product Owner, 2026-10-15)
-  confirmAllow: { ar: 'أسمح لقنديل بتقديم مقترح خاص ومستقل للطرف الآخر', en: 'I allow QANDEEL to make the other person a separate, private proposal' }, // APPROVED (Product Owner, 2026-10-15) — contract direction (Arabic as written)
+  confirmAllow: { ar: 'أسمح لأنديل بتقديم مقترح خاص ومستقل للطرف الآخر', en: 'I allow ANDEEL to make the other person a separate, private proposal' }, // APPROVED (Product Owner, 2026-10-15) — contract direction (Arabic as written)
   // Decline (D6): no reason, no pressure
   declineAction: { ar: 'لا أرغب في متابعة هذا المقترح', en: "I don't want to continue with this proposal" }, // APPROVED (Product Owner, 2026-10-15) — contract direction (Arabic as written)
   confirmDeclineBody: { ar: 'سينتهي هذا المقترح، ولن يُطلب منك ذكر أي سبب.', en: "This proposal will end. You won't be asked for a reason." }, // APPROVED (Product Owner, 2026-10-15)

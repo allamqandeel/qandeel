@@ -3,7 +3,7 @@
 // It proves, against a fully migrated database:
 //   1. the boundary: the eight S4-02 definers are pinned SECURITY DEFINERs in `shared_private`; every exposed wrapper is
 //      SECURITY INVOKER; `authenticated` executes exactly the four human commands; `service_role` executes exactly the
-//      three QANDEEL reply-work commands and reaches no shared_private table and no human command; no application role
+//      three ANDEEL reply-work commands and reaches no shared_private table and no human command; no application role
 //      reaches the two work-bound tables or the internal policy; no public `commit_%` function joins the T-03D census; the frozen 0090 primitives and
 //      the 0089 resolver keep their pre-S4-02 ACL; the gate scope CHECK carries three scopes; no conversation scope is
 //      configured by a migration;
@@ -14,9 +14,9 @@
 //      with different text conflicts; another human's command conflicts; a non-member, an unknown World and a closed
 //      World answer one neutral UNAVAILABLE; the request is bounded;
 //   4. the Product-safe read: current members see exactly the frozen resolver's visible text material, newest first,
-//      cursored; attribution (self / other Name / QANDEEL) and deletability come from server truth; a non-member and a
+//      cursored; attribution (self / other Name / ANDEEL) and deletability come from server truth; a non-member and a
 //      former member read nothing; no hidden or deleted row, count or placeholder;
-//   5. the QANDEEL reply: committed by the server only, kind QANDEEL_OUTPUT, no human author; at most one reply per
+//   5. the ANDEEL reply: committed by the server only, kind QANDEEL_OUTPUT, no human author; at most one reply per
 //      human command (a second generation answers the first); evidence is re-checked by the frozen core — a wrong
 //      digest or a non-derived readiness is 22023, stale audience evidence (a leave; another World's evidence; a
 //      deleted source) is STALE; a reply needs a committed human command of this exact World; an authenticated client
@@ -27,9 +27,9 @@
 //      the lease is returned; a committed reply starts nothing again; the rolling 10-minute and 24-hour work-start budget
 //      refuse, roll and are pruned; refusals are never charged; a closed capability grants nothing; no client starts, ends
 //      or reads the work; a requester who left starts no new work, and a lease taken before a leave commits nothing;
-//   6. owner deletion: non-owner deletion and QANDEEL deletion are UNAVAILABLE; the owner deletes once; a retry is
+//   6. owner deletion: non-owner deletion and ANDEEL deletion are UNAVAILABLE; the owner deletes once; a retry is
 //      idempotent; the deleted body disappears from every reader's resolver; a deleted material cannot become a new
-//      source; the QANDEEL reply (an analytical derivative) stays; a closed World still permits it;
+//      source; the ANDEEL reply (an analytical derivative) stays; a closed World still permits it;
 //   7. concurrency on committed state: two identical sends commit one material; two replies for one human command
 //      commit one reply; concurrent begins across connections grant one lease (the second waits on the requester lock).
 //
@@ -112,11 +112,11 @@ const deleteOwn = async (commandId, worldId, materialId) =>
   (await rows('SELECT * FROM public.delete_own_shared_world_material_v1($1, $2, $3)', [commandId, worldId, materialId]))[0];
 const capability = async () => (await rows('SELECT * FROM public.read_shared_conversation_capability_v1()'))[0];
 const beginWork = async (humanCommandId, worldId, requester, on = client) =>
-  (await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester], on))[0];
+  (await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester], on))[0];
 const endWork = async (humanCommandId, leaseId, on = client) =>
-  (await rows('SELECT public.end_shared_qandeel_reply_work_v1($1, $2) AS returned', [humanCommandId, leaseId], on))[0].returned;
+  (await rows('SELECT public.end_shared_andeel_reply_work_v1($1, $2) AS returned', [humanCommandId, leaseId], on))[0].returned;
 const complete = async (leaseId, humanCommandId, worldId, body, e, sources = [], reasoning = [], on = client) =>
-  (await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  (await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [leaseId, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, sources, reasoning], on))[0];
 /**
@@ -163,15 +163,15 @@ async function bornWorld(inviter, target) {
   return worldId;
 }
 
-const SERVER_COMMANDS = ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1'];
+const SERVER_COMMANDS = ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1'];
 const HUMAN_COMMANDS = ['read_shared_conversation_capability_v1', 'list_own_shared_world_material_v1', 'send_shared_world_human_text_v1', 'delete_own_shared_world_material_v1'];
 const S402_DEFINERS = ['derive_shared_conversation_identity_v1', ...HUMAN_COMMANDS, ...SERVER_COMMANDS];
-const WORK_TABLES = ['shared_qandeel_reply_work_leases', 'shared_qandeel_reply_work_grants'];
+const WORK_TABLES = ['shared_andeel_reply_work_leases', 'shared_andeel_reply_work_grants'];
 const FROZEN_PRIMITIVES = [
   'public.commit_shared_world_human_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,integer)',
   'public.commit_shared_world_human_text_v1(uuid,uuid,uuid,uuid,text)',
   'public.commit_shared_world_human_voice_note_v1(uuid,uuid,uuid,uuid,text,text,integer)',
-  'public.commit_shared_world_qandeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])',
+  'public.commit_shared_world_andeel_material_v1(uuid,uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid[],text[])',
   'public.delete_shared_world_owned_material_v1(uuid,uuid,uuid,uuid)',
   'shared_private.set_shared_launch_capability_v1(text,text,text,text,text)',
   'shared_private.bind_shared_launch_gate_v1(text)',
@@ -198,7 +198,7 @@ async function verifyBoundary() {
     assert.ok((f.proconfig ?? []).includes('search_path=""'));
   }
 
-  stage = 'boundary: authenticated runs exactly the human commands; service_role exactly the three QANDEEL reply-work commands';
+  stage = 'boundary: authenticated runs exactly the human commands; service_role exactly the three ANDEEL reply-work commands';
   const executable = await rows(`SELECT r.rolname, n.nspname, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     CROSS JOIN (VALUES ('anon'), ('authenticated'), ('service_role'), ('public')) AS r(rolname)
     WHERE ((n.nspname = 'shared_private' AND p.proname = ANY($1::text[])) OR (n.nspname = 'public' AND p.proname = ANY($2::text[])))
@@ -211,9 +211,9 @@ async function verifyBoundary() {
     ...HUMAN_COMMANDS.map((proname) => key({ rolname: 'authenticated', nspname: 'shared_private', proname })),
     ...SERVER_COMMANDS.map((proname) => key({ rolname: 'service_role', nspname: 'public', proname })),
     ...SERVER_COMMANDS.map((proname) => key({ rolname: 'service_role', nspname: 'shared_private', proname })),
-  ].sort(), 'the human commands are the human\'s; the QANDEEL reply work is the server\'s; the identity derivation is nobody\'s');
+  ].sort(), 'the human commands are the human\'s; the ANDEEL reply work is the server\'s; the identity derivation is nobody\'s');
   for (const role of ['public', 'anon', 'authenticated', 'service_role']) {
-    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'shared_private.shared_qandeel_reply_work_policy_v1()', 'EXECUTE') AS allowed", [role]);
+    const [{ allowed }] = await rows("SELECT has_function_privilege($1, 'shared_private.shared_andeel_reply_work_policy_v1()', 'EXECUTE') AS allowed", [role]);
     assert.equal(allowed, false, `${role} must not execute the internal work policy`);
   }
   // The T-03D single-committing-authority census (verify-migration-0071) is untouched: S4-02 adds no public `commit_%`
@@ -412,7 +412,7 @@ async function verifyRead({ a, b, c }, worldId, otherWorldId, { firstMaterial, s
   await asOwner();
 }
 
-async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstCommand, firstMaterial }) {
+async function verifyAndeelReply({ a, b }, worldId, otherWorldId, { firstCommand, firstMaterial }) {
   stage = 'reply: the server commits exactly QANDEEL_OUTPUT with no human author, bound to the current audience';
   const body = 'أهلًا بكما. سمعت كلمتكما الأولى.';
   const evidence = evidenceFor(body, await audienceRef(worldId));
@@ -424,7 +424,7 @@ async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstComman
       (SELECT count(*)::int FROM public.shared_world_history_item_baseline_viewers v WHERE v.history_item_id = m.history_item_id) AS viewers,
       (SELECT count(*)::int FROM public.shared_world_history_item_required_approvers ra WHERE ra.history_item_id = m.history_item_id) AS approvers,
       (SELECT array_agg(d.dependency_kind) FROM public.shared_world_material_dependencies d WHERE d.target_material_id = m.id) AS provenance
-    FROM public.shared_world_materials m JOIN public.shared_world_qandeel_material_evidence ev ON ev.material_id = m.id WHERE m.id = $1`, [committed.material_id]);
+    FROM public.shared_world_materials m JOIN public.shared_world_andeel_material_evidence ev ON ev.material_id = m.id WHERE m.id = $1`, [committed.material_id]);
   assert.deepEqual(material, { material_kind: 'QANDEEL_OUTPUT', producer_kind: 'QANDEEL', author_user_id: null, readiness_state: 'READY_FOR_LATER_DELIVERY_GATES',
     output_digest: digest(body), viewers: 2, approvers: 0, provenance: ['INDEPENDENT_TARGET_TRUTH'] });
 
@@ -442,7 +442,7 @@ async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstComman
   const thread = await listMaterial(worldId);
   assert.deepEqual(thread.map((m) => [m.producer_kind, m.is_self, m.author_name, m.can_delete]).slice(0, 1), [['QANDEEL', false, null, false]]);
   await actAs('authenticated', b);
-  assert.deepEqual((await listMaterial(worldId))[0].can_delete, false, 'QANDEEL material is nobody\'s to delete');
+  assert.deepEqual((await listMaterial(worldId))[0].can_delete, false, 'ANDEEL material is nobody\'s to delete');
 
   stage = 'reply: a reply needs a committed human text command of this exact World';
   await asOwner();
@@ -483,7 +483,7 @@ async function verifyQandeelReply({ a, b }, worldId, otherWorldId, { firstComman
   const [{ replies }] = await rows(`SELECT count(*)::int AS replies FROM public.shared_world_materials WHERE world_id = $1 AND producer_kind = 'QANDEEL'`, [worldId]);
   assert.equal(replies, 1, 'no refused reply left a material behind');
 
-  stage = 'reply: a client cannot commit QANDEEL material';
+  stage = 'reply: a client cannot commit ANDEEL material';
   await actAs('authenticated', a);
   await rejected(() => reply(a, thirdCommand, worldId, 'reply three', good), ['42501']);
   await actAs('anon');
@@ -500,7 +500,7 @@ async function verifyWorkLease({ a, b }, worldId) {
     assert.equal((await send(command, worldId, text)).outcome, 'COMMITTED');
   }
   await asOwner();
-  const [{ grantsBefore }] = await rows('SELECT count(*)::int AS "grantsBefore" FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = $1', [a]);
+  const [{ grantsBefore }] = await rows('SELECT count(*)::int AS "grantsBefore" FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = $1', [a]);
   await actAs('service_role');
   const first = await beginWork(c1, worldId, a);
   assert.equal(first.work_outcome, 'GRANTED');
@@ -520,7 +520,7 @@ async function verifyWorkLease({ a, b }, worldId) {
 
   stage = 'work lease: an expired lease frees its slot by itself; a superseded lease commits and returns nothing';
   await asOwner();
-  await client.query(`UPDATE shared_private.shared_qandeel_reply_work_leases SET acquired_at = CURRENT_TIMESTAMP - interval '200 seconds',
+  await client.query(`UPDATE shared_private.shared_andeel_reply_work_leases SET acquired_at = CURRENT_TIMESTAMP - interval '200 seconds',
     expires_at = CURRENT_TIMESTAMP - interval '80 seconds' WHERE human_command_id = $1`, [c1]);
   await actAs('service_role');
   const renewed = await beginWork(c1, worldId, a);
@@ -537,29 +537,29 @@ async function verifyWorkLease({ a, b }, worldId) {
     'a committed reply starts no provider work again');
   assert.equal(await endWork(c3, third.work_lease_id), true);
   await asOwner();
-  const [{ live }] = await rows('SELECT count(*)::int AS live FROM shared_private.shared_qandeel_reply_work_leases WHERE requester_user_id = $1', [a]);
+  const [{ live }] = await rows('SELECT count(*)::int AS live FROM shared_private.shared_andeel_reply_work_leases WHERE requester_user_id = $1', [a]);
   assert.equal(live, 0, 'completing and returning leave no lease behind');
-  const [{ granted }] = await rows('SELECT count(*)::int AS granted FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = $1', [a]);
+  const [{ granted }] = await rows('SELECT count(*)::int AS granted FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = $1', [a]);
   assert.equal(granted, grantsBefore + 4, 'every GRANTED lease is charged exactly once; refusals are never charged');
 
   stage = 'work lease: the work-start budget — the rolling 10-minute and 24-hour windows';
-  await client.query(`INSERT INTO shared_private.shared_qandeel_reply_work_grants (requester_user_id, granted_at)
+  await client.query(`INSERT INTO shared_private.shared_andeel_reply_work_grants (requester_user_id, granted_at)
     SELECT $1, CURRENT_TIMESTAMP - interval '1 minute' FROM generate_series(1, 40 - $2::int)`, [a, granted]);
   await actAs('service_role');
   assert.equal((await beginWork(c4, worldId, a)).work_outcome, 'LIMITED', 'the 10-minute work-start budget is spent');
   await asOwner();
-  await client.query(`UPDATE shared_private.shared_qandeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '11 minutes' WHERE requester_user_id = $1`, [a]);
-  await client.query(`INSERT INTO shared_private.shared_qandeel_reply_work_grants (requester_user_id, granted_at)
+  await client.query(`UPDATE shared_private.shared_andeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '11 minutes' WHERE requester_user_id = $1`, [a]);
+  await client.query(`INSERT INTO shared_private.shared_andeel_reply_work_grants (requester_user_id, granted_at)
     SELECT $1, CURRENT_TIMESTAMP - interval '1 hour' FROM generate_series(1, 560)`, [a]);
   await actAs('service_role');
   assert.equal((await beginWork(c4, worldId, a)).work_outcome, 'LIMITED', 'the 24-hour work-start budget is spent');
   await asOwner();
-  await client.query(`UPDATE shared_private.shared_qandeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '25 hours' WHERE requester_user_id = $1`, [a]);
+  await client.query(`UPDATE shared_private.shared_andeel_reply_work_grants SET granted_at = CURRENT_TIMESTAMP - interval '25 hours' WHERE requester_user_id = $1`, [a]);
   await actAs('service_role');
   const after = await beginWork(c4, worldId, a);
   assert.equal(after.work_outcome, 'GRANTED', 'the windows roll: grants older than the longest window no longer count');
   await asOwner();
-  const [{ pruned }] = await rows(`SELECT count(*)::int AS pruned FROM shared_private.shared_qandeel_reply_work_grants
+  const [{ pruned }] = await rows(`SELECT count(*)::int AS pruned FROM shared_private.shared_andeel_reply_work_grants
     WHERE requester_user_id = $1 AND granted_at <= CURRENT_TIMESTAMP - interval '24 hours'`, [a]);
   assert.equal(pruned, 0, 'this requester\'s expired grants were pruned (bounded housekeeping)');
   await actAs('service_role');
@@ -573,23 +573,23 @@ async function verifyWorkLease({ a, b }, worldId) {
   await asOwner();
   await setGate('SHARED_CONVERSATION', 'ENABLED', 'SATISFIED');
 
-  stage = 'work lease: no client starts, ends or reads QANDEEL work';
+  stage = 'work lease: no client starts, ends or reads ANDEEL work';
   for (const [role, user] of [['authenticated', a], ['anon', null]]) {
     await actAs(role, user);
     await rejected(() => beginWork(c4, worldId, a), ['42501']);
     await rejected(() => endWork(c4, randomUUID()), ['42501']);
-    await rejected(() => rows('SELECT * FROM shared_private.shared_qandeel_reply_work_leases'), ['42501']);
-    await rejected(() => rows('SELECT * FROM shared_private.shared_qandeel_reply_work_grants'), ['42501']);
+    await rejected(() => rows('SELECT * FROM shared_private.shared_andeel_reply_work_leases'), ['42501']);
+    await rejected(() => rows('SELECT * FROM shared_private.shared_andeel_reply_work_grants'), ['42501']);
   }
   await actAs('service_role');
-  await rejected(() => rows('SELECT * FROM shared_private.shared_qandeel_reply_work_leases'), ['42501']);
+  await rejected(() => rows('SELECT * FROM shared_private.shared_andeel_reply_work_leases'), ['42501']);
   await asOwner();
   // Later stages start from a clean budget for this requester.
-  await client.query('DELETE FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = $1', [a]);
+  await client.query('DELETE FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = $1', [a]);
 }
 
 async function verifyDeletion({ a, b }, worldId, { firstMaterial, secondMaterial, replyMaterial, thirdCommand }) {
-  stage = 'deletion: non-owner deletion and QANDEEL deletion are one neutral UNAVAILABLE';
+  stage = 'deletion: non-owner deletion and ANDEEL deletion are one neutral UNAVAILABLE';
   await asOwner();
   const before = await materialCounts(worldId);
   await actAs('authenticated', b);
@@ -616,7 +616,7 @@ async function verifyDeletion({ a, b }, worldId, { firstMaterial, secondMaterial
   assert.deepEqual(item, { availability_state: 'DELETED_BY_OWNER', bodies: 0, events: 1 });
   assert.deepEqual(await materialCounts(worldId), { ...before, bodies: before.bodies - 1 }, 'only the body is gone; the envelope and history identity remain');
 
-  stage = 'deletion: the deleted body disappears from every reader\'s resolver; the QANDEEL reply (an analytical derivative) stays';
+  stage = 'deletion: the deleted body disappears from every reader\'s resolver; the ANDEEL reply (an analytical derivative) stays';
   for (const reader of [a, b]) {
     await actAs('authenticated', reader);
     const ids = (await listMaterial(worldId)).map((m) => m.material_id);
@@ -792,7 +792,7 @@ async function verifyConcurrency() {
     assert.deepEqual(await racing, { work_outcome: 'IN_PROGRESS', work_lease_id: null, reply_material_id: null });
     await two.query('COMMIT');
     await client.query('RESET ROLE');
-    const [{ leases }] = await rows('SELECT count(*)::int AS leases FROM shared_private.shared_qandeel_reply_work_leases WHERE human_command_id = $1', [leaseCommand]);
+    const [{ leases }] = await rows('SELECT count(*)::int AS leases FROM shared_private.shared_andeel_reply_work_leases WHERE human_command_id = $1', [leaseCommand]);
     assert.equal(leases, 1, 'one live lease, whichever instance asked');
   } catch (error) {
     failed = true;
@@ -810,7 +810,7 @@ async function verifyConcurrency() {
     await scoped('shared_world_material_deleted_events');
     await scoped('shared_world_material_commit_commands');
     await scoped('shared_world_material_historical_authority');
-    await scoped('shared_world_qandeel_material_evidence');
+    await scoped('shared_world_andeel_material_evidence');
     await scoped('shared_world_material_dependencies');
     await client.query('DELETE FROM public.shared_world_text_material_bodies WHERE material_id IN (SELECT id FROM public.shared_world_materials WHERE world_id = ANY($1::uuid[]))', [worldIds]);
     await scoped('shared_world_materials');
@@ -836,8 +836,8 @@ async function verifyConcurrency() {
       + (SELECT count(*) FROM public.shared_world_membership_episodes WHERE user_id = ANY($1::uuid[]))
       + (SELECT count(*) FROM public.shared_worlds WHERE id = ANY($2::uuid[]))
       + (SELECT count(*) FROM public.shared_world_materials WHERE world_id = ANY($2::uuid[]))
-      + (SELECT count(*) FROM shared_private.shared_qandeel_reply_work_leases WHERE requester_user_id = ANY($1::uuid[]))
-      + (SELECT count(*) FROM shared_private.shared_qandeel_reply_work_grants WHERE requester_user_id = ANY($1::uuid[])) AS residue`, [humans, worldIds]);
+      + (SELECT count(*) FROM shared_private.shared_andeel_reply_work_leases WHERE requester_user_id = ANY($1::uuid[]))
+      + (SELECT count(*) FROM shared_private.shared_andeel_reply_work_grants WHERE requester_user_id = ANY($1::uuid[])) AS residue`, [humans, worldIds]);
     assert.equal(Number(residue), 0, 'the committed fixtures are gone');
     const [{ gateRows }] = await rows('SELECT count(*)::int AS "gateRows" FROM shared_private.shared_launch_capability_states');
     assert.equal(gateRows, priorGateRows, 'the gate is restored');
@@ -862,7 +862,7 @@ async function main() {
       await verifyClosedGate(humans, worldId);
       const sent = await verifyHumanText(humans, worldId, otherWorldId);
       await verifyRead(humans, worldId, otherWorldId, sent);
-      const replied = await verifyQandeelReply(humans, worldId, otherWorldId, sent);
+      const replied = await verifyAndeelReply(humans, worldId, otherWorldId, sent);
       // In the other World, between its own two members, so the main World's reply counts stay exact.
       await verifyWorkLease({ a: humans.c, b: humans.d }, otherWorldId);
       await verifyDeletion(humans, worldId, { ...sent, ...replied });
@@ -871,7 +871,7 @@ async function main() {
       await client.query('ROLLBACK');
     }
     await verifyConcurrency();
-    console.log('Verified migration 0139: server-owned boundary, fail-closed conversation gate, idempotent human text, Product-safe read, one QANDEEL reply per human command with re-checked evidence under a durable work lease (one per command, in-flight bound, work-start budget, expiry), owner deletion, former membership, closure, concurrency.');
+    console.log('Verified migration 0139: server-owned boundary, fail-closed conversation gate, idempotent human text, Product-safe read, one ANDEEL reply per human command with re-checked evidence under a durable work lease (one per command, in-flight bound, work-start budget, expiry), owner deletion, former membership, closure, concurrency.');
   } finally {
     await client.end();
   }

@@ -20,7 +20,7 @@
 //       (person, kind, id) - subject_barred, in_deletion_closure, reading_barred, barred_ids, knowledge_item_barred (every
 //       item kind, every session), the lineage, the paused lineage, the unbarred item set, the paused item set, both filters.
 //       0255 (B-4): a Reading excluded as an unstated sensitive inference (barred by the old chain too, so identical), and a
-//       topic whose QANDEEL name is excluded: its topic-name item (whose text IS that name) is barred by the new bar only -
+//       topic whose ANDEEL name is excluded: its topic-name item (whose text IS that name) is barred by the new bar only -
 //       the REFERENCE is the old chain plus exactly that one declared rule, and the delta against the pure old chain is
 //       counted and must be exactly the excluded names' topic-name items. 0256 (DEC-14 K5): kept topics / Memories of an
 //       OPEN run barred (a Reading resting only on such a Memory is not: 0249 derives from FORGET marks, old and new
@@ -108,7 +108,7 @@ const EXPECTED_EDITED = [
   'cognition_private.knowledge_item_paused_lineage_v1(uuid,text,uuid)',
   'public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)',
   'public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)', 'public.server_cognition_read_filter_v1(uuid,text,uuid[])',
-  'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', 'qandeel_reply_intent_private.topic_names_v1(uuid)',
+  'public.server_cognition_suppression_filter_v1(uuid,text,uuid[])', 'andeel_reply_intent_private.topic_names_v1(uuid)',
   'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', 'cognition_private.reply_retrieval_responsibility_v1()', 'public.server_record_cognitive_failure_v1(uuid,jsonb)',
   'public.server_owed_cognitive_work_v1(uuid,text,integer)', 'cognition_private.record_held_evidence_owed_v1()',
   'cognition_private.readings_resting_on_barred_memories_v1(uuid)',
@@ -116,7 +116,7 @@ const EXPECTED_EDITED = [
 // The old chain re-derived beside the live one: the B-1 functions 0259 edits, and 0249's derived Readings (which call
 // subject_barred_v1, and whose Memory probe 0259 adds - reversed too), so the OLD chain is old end to end.
 const OLD_CHAIN = [...EXPECTED_EDITED.slice(0, 13), 'cognition_private.readings_resting_on_barred_memories_v1(uuid)'];
-const TOPIC_NAMES = 'qandeel_reply_intent_private.topic_names_v1(uuid)';
+const TOPIC_NAMES = 'andeel_reply_intent_private.topic_names_v1(uuid)';
 const nameOf = (sig) => sig.replace(/\(.*$/u, '').replace(/^[a-z_]+\./u, '');
 
 // ------------------------------------------------------------------------------------------------------------ the old bar
@@ -142,7 +142,7 @@ async function installOld() {
     if (fn === RESTING_0262 && topics0263) body = referenceTopics0263(body);
     assert.ok(!/barred_set_v1|barred_subjects_v1|owner_deletion_closure_v1|unbarred_knowledge_items_v1|knowledge_lineage_v1|paused_lineage_items_v1|ISR-01 \(0259/u.test(body),
       `${fn}: the re-derived body is the pre-0259 body`);
-    for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|qandeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
+    for (const n of names) body = body.replace(new RegExp(`\\b(?:cognition_private|public|andeel_reply_intent_private)\\.${n}\\(`, 'gu'), `${SCRATCH}.${n}(`);
     if (oracle === 'set' && MEMO_READERS.includes(fn)) {
       // The one hoist (QAN-BL-INTEL-27): this old body reads the person's derived Readings from the memo when the oracle
       // has filled it for that person, and calls the old function exactly as before when it has not.
@@ -152,7 +152,7 @@ async function installOld() {
     await q(body);
     if (fn === ITEM_BARRED) {
       // The pure old item bar, kept for the delta; the reference item bar = the old one plus exactly 0259's declared rule for
-      // a topic-name item of a QANDEEL name 0255 excluded (0243's text format 1 is that name). Nothing else differs.
+      // a topic-name item of an ANDEEL name 0255 excluded (0243's text format 1 is that name). Nothing else differs.
       await q(body.replace(`FUNCTION ${SCRATCH}.knowledge_item_barred_v1(`, `FUNCTION ${SCRATCH}.knowledge_item_barred_pure_v1(`));
       assert.equal(body.split(OLD_ITEM_BAR_END).length - 1, 1, 'the old item bar ends once');
       await q(body.replace(OLD_ITEM_BAR_END, `${OLD_ITEM_BAR_END}      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))\n`));
@@ -468,11 +468,11 @@ async function equivalence(users, ids, sessions) {
                                                          WHERE x.user_id = c.u AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = c.i))) name_rule_stray,
       (SELECT count(*) FROM ${SCRATCH}.cmp_reading c WHERE c.excluded) excluded_readings,
       (SELECT count(*) FROM u, LATERAL (
-         (SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n
+         (SELECT n.* FROM andeel_reply_intent_private.topic_names_v1(u) n
           EXCEPT ALL SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id))
          UNION ALL
          (SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)
-          EXCEPT ALL SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n)) d) topic_names_diff,
+          EXCEPT ALL SELECT n.* FROM andeel_reply_intent_private.topic_names_v1(u) n)) d) topic_names_diff,
       (SELECT count(*) FROM u, ${SCRATCH}.topic_names_v1(u) o WHERE ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)) topic_names_barred,
       (SELECT count(*) FROM ${SCRATCH}.cmp_subject c WHERE c.k = 'THREAD' AND c.live AND EXISTS (SELECT 1 FROM cognition_private.erasure_run_subjects s
          WHERE s.user_id = c.u AND s.id = c.i AND s.kind = 'THREAD_KEPT')) kept_barred,
@@ -532,11 +532,11 @@ async function equivalenceLegacy(users, ids, sessions) {
                                                        WHERE x.user_id = u AND x.subject_kind = 'THREAD_NAME' AND x.subject_id = i))) name_rule_stray,
       (SELECT count(*) FROM u, i WHERE cognition_private.sensitive_inference_excluded_v1(u, 'READING', i)) excluded_readings,
       (SELECT count(*) FROM u, LATERAL (
-         (SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n
+         (SELECT n.* FROM andeel_reply_intent_private.topic_names_v1(u) n
           EXCEPT ALL SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id))
          UNION ALL
          (SELECT o.* FROM ${SCRATCH}.topic_names_v1(u) o WHERE NOT ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)
-          EXCEPT ALL SELECT n.* FROM qandeel_reply_intent_private.topic_names_v1(u) n)) d) topic_names_diff,
+          EXCEPT ALL SELECT n.* FROM andeel_reply_intent_private.topic_names_v1(u) n)) d) topic_names_diff,
       (SELECT count(*) FROM u, ${SCRATCH}.topic_names_v1(u) o WHERE ${SCRATCH}.subject_barred_v1(u, 'THREAD', o.thread_id)) topic_names_barred,
       (SELECT count(*) FROM u, i WHERE cognition_private.subject_barred_v1(u, 'THREAD', i) AND EXISTS (SELECT 1 FROM cognition_private.erasure_run_subjects s
          WHERE s.user_id = u AND s.id = i AND s.kind = 'THREAD_KEPT')) kept_barred,
@@ -808,7 +808,7 @@ async function verifyBehaviour(report) {
     assert.deepEqual([await sb('THREAD', 'T7'), await sb('MEMORY', 'M7'), await barred('R19'), await sb('THREAD', 'T6'), await sb('MEMORY', 'M4')],
       [true, true, derived0262, false, false], 'open-run kept items barred (a Reading resting only on such a Memory too once 0262 is applied), closed-run kept items read');
     assert.ok(e.kept_barred >= 1 && e.topic_names_barred >= 3, `kept items and barred topic names exist: ${JSON.stringify(e)}`);
-    const named = new Set((await rows('SELECT thread_id FROM qandeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id));
+    const named = new Set((await rows('SELECT thread_id FROM andeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id));
     assert.deepEqual(['T1', 'T2', 'T3', 'T5', 'T6', 'T7'].map((n) => named.has(f.w[n])), [true, false, false, true, true, false],
       'the reply names no barred topic (T2 marked, T3 in a closure, T7 kept in an open run)');
     assert.equal((await one("SELECT cognition_private.subject_barred_v1($1, 'SESSION', $2) b", [f.u, f.w.S1])).b, false, 'a closure SESSION subject never bars');
@@ -832,7 +832,7 @@ async function verifyBehaviour(report) {
        WHERE s.run_id = $3 AND s.kind IN ('THREAD', 'READING', 'MEMORY', 'EMERGING_FOCUS')
       ON CONFLICT (user_id, subject_kind, subject_id) DO NOTHING`, [f.u, command, run]);
     assert.deepEqual(await verdicts(), [true, true, true], 'barred at the commit, through the marks');
-    const named = (await rows('SELECT thread_id FROM qandeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id);
+    const named = (await rows('SELECT thread_id FROM andeel_reply_intent_private.topic_names_v1($1)', [f.u])).map((r) => r.thread_id);
     assert.ok(!named.includes(f.w.T1), 'the reply no longer names the erased topic');
     assertEquivalent(await equivalence([f.u, f.v], f.ids, f.sessions), 'the erase-now marks');
   });
@@ -1033,7 +1033,7 @@ async function verifyBehaviour(report) {
     "AND r.state IN ('PENDING', 'EXPANDED')", "AND false");
   await control('X16 NEGATIVE CONTROL: the open-run condition (0256) dropped - a detached kept item would stay barred', 'cognition_private.owner_deletion_closure_v1(uuid)',
     "AND r.state IN ('PENDING', 'EXPANDED')", '');
-  await control("X17 NEGATIVE CONTROL: the reply's topic names without the bar", 'qandeel_reply_intent_private.topic_names_v1(uuid)',
+  await control("X17 NEGATIVE CONTROL: the reply's topic names without the bar", 'andeel_reply_intent_private.topic_names_v1(uuid)',
     "WHERE NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'THREAD' AND b.id = t.id)", 'WHERE true');
   await control("X18 NEGATIVE CONTROL: the derived Readings' Memory probe (0259) broken", 'cognition_private.readings_resting_on_barred_memories_v1(uuid)',
     'THEN substr(e, 8)::uuid END', 'THEN NULL::uuid END');

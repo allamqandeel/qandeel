@@ -49,8 +49,8 @@ import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-nati
 
 import { CHROME_FLOOR_POINTS, type ChromeComposition, type SupportComposition } from './plan';
 
-export const RESPONSIVE_CHROME_BAND_TEST_ID = 'qandeel-responsive-chrome-band';
-export const RESPONSIVE_CHROME_MEASURE_TEST_ID = 'qandeel-responsive-chrome-measure';
+export const RESPONSIVE_CHROME_BAND_TEST_ID = 'andeel-responsive-chrome-band';
+export const RESPONSIVE_CHROME_MEASURE_TEST_ID = 'andeel-responsive-chrome-measure';
 
 export interface ResponsiveChromeBandProps {
   readonly chrome: ChromeComposition;

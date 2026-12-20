@@ -1,6 +1,6 @@
 /**
  * ISR-01 (DEC-01) — the client for the cognitive-analysis consent routes (the consent screen and its management on the
- * «فهم قنديل» / QANDEEL Understanding surface).
+ * «فهم قنديل» / ANDEEL Understanding surface).
  *
  *   GET  /understanding/consent              — the person's state, the CURRENT installed text exactly as the catalogue
  *                                              holds it (null while none is installed), and whether to ask now
@@ -45,7 +45,7 @@ export interface CognitiveConsentView {
   readonly erasure: CognitiveErasure | null;
   /** A text is installed and the person has no decision on it and has not said "Not now" to it. */
   readonly askNow: boolean;
-  /** ISR-01 (0257, DEC-17): QANDEEL holds some understanding of the person now (the "delete everything" entry is offered). */
+  /** ISR-01 (0257, DEC-17): ANDEEL holds some understanding of the person now (the "delete everything" entry is offered). */
   readonly hasUnderstanding: boolean;
   readonly text: CognitiveConsentText | null;
 }

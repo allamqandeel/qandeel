@@ -56,7 +56,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   const s = server;
   const paths = prPaths(gate);
   for (const p of ['apps/api/src/voice/**', 'apps/api/src/live-analysis/**', 'apps/api/src/live-attention/**', 'database/migrations/**', 'packages/**',
-    'apps/mobile/src/call/**', 'apps/mobile/modules/qandeel-voice-call/**', SERVER, 'scripts/ios-targeted-gate/**', 'apps/mobile/.maestro/itg-*.yaml', GATE]) {
+    'apps/mobile/src/call/**', 'apps/mobile/modules/andeel-voice-call/**', SERVER, 'scripts/ios-targeted-gate/**', 'apps/mobile/.maestro/itg-*.yaml', GATE]) {
     if (!paths.includes(p)) out.push(`the targeted gate is not triggered by ${p}`);
   }
   const g = code(gate);
@@ -103,7 +103,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   // default level), the React Native subsystem, the warning apart from the log, and a status that counts the entries.
   if (!/^start_client_diagnostics$/mu.test(r) || !/log show --style compact --info --last "\$\{minutes\}m"/u.test(r) || !/^\s+collect_client_log$/mu.test(r)
     || !/client_snapshot "failure-\$1"/u.test(r)) out.push('the client-side diagnostics are missing');
-  if (!r.includes('--predicate \'process == "QANDEEL" OR subsystem == "com.facebook.react.log"\' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"')
+  if (!r.includes('--predicate \'process == "ANDEEL" OR subsystem == "com.facebook.react.log"\' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"')
     || !r.includes('printf \'exit %s\\nentries %s\\nwindow %sm\\n\' "$status" "${entries:-0}" "$minutes" > "$OUT/client/app-log.status"')) {
     out.push('the client log does not keep its warning apart and count its entries');
   }
@@ -116,7 +116,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   if (!/const stopTrace = followProofCallTrace\(\{/u.test(root ?? '') || !/stopTrace\(\);/u.test(root ?? '')) out.push('the call trace is not mounted in the proof root');
   if (!(trace ?? '').includes('${PROOF_CALL_COMMANDS_BASE}/proof/call/trace?seq=') || /console\./u.test(trace ?? '')) out.push('the call trace does not report to the loopback proof server only');
   // Run 45612961224: ITG-02's tap reached the app and nothing followed, with no client evidence. They start before ITG-01.
-  if (!/\nstart_client_diagnostics\nflow itg-call-launch\.yaml launch /u.test(r) || !/\( while :; do pid="\$\(pgrep -x QANDEEL \| head -n 1\)"/u.test(r)) {
+  if (!/\nstart_client_diagnostics\nflow itg-call-launch\.yaml launch /u.test(r) || !/\( while :; do pid="\$\(pgrep -x ANDEEL \| head -n 1\)"/u.test(r)) {
     out.push('the client-side diagnostics do not cover the run from ITG-01');
   }
   // The functional cases start and end the call by the proof root's call commands, never a touch (PO, 2026-11-25, the
@@ -129,7 +129,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
     if (!functional || /itg-call-tap\.yaml|tapOn/u.test(functional)) out.push('a functional case depends on a touch');
     if (!functional.includes('call_command start 02-command \\\n  || fail ITG-02 ')) out.push('ITG-02 does not start the call by the start command');
     if (!functional.includes('call_command end 04-command \\\n  || fail ITG-04 ')) out.push('ITG-04 does not end the call by the end command');
-    if (!functional.includes('flow itg-call-gone.yaml end -e ID=qandeel-call-rail:end -e STAY_ID=qandeel-depth-to-conversation')) out.push('ITG-04 does not see the call line go and the Analysis stay');
+    if (!functional.includes('flow itg-call-gone.yaml end -e ID=andeel-call-rail:end -e STAY_ID=andeel-depth-to-conversation')) out.push('ITG-04 does not see the call line go and the Analysis stay');
     if (!functional.includes('s.call.state === "ACTIVE"\' \\\n  || fail ITG-02')) out.push('ITG-02 does not require the server to hold the call ACTIVE');
     if (!r.includes('grep -q "\\"outcome\\":\\"$want\\"" "$OUT/host/$saved.jsonl"') || !r.includes('-X POST "$SERVER/proof/call?do=$op"')) {
       out.push("a call command does not wait for the app's own acknowledgement of executing it");
@@ -218,7 +218,7 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   }
   if (!/run: sudo mdutil -a -i off/u.test(g) || g.indexOf('sudo mdutil -a -i off') > g.indexOf('-configuration Release -sdk iphonesimulator')) out.push('Spotlight is not stopped before the build');
 
-  if (!/id: qandeel-call-entry/u.test(flows)) out.push('the launch flow does not wait for the production call entry');
+  if (!/id: andeel-call-entry/u.test(flows)) out.push('the launch flow does not wait for the production call entry');
   if (/hideKeyboard|retry:/u.test(code(flows))) out.push('a flow hides the keyboard or retries');
 
   // CALL-ATTR-01 CI R2 (run 45959082296): the launch flow's clearState reinstalled the app after the runner's grant, and
@@ -284,13 +284,13 @@ test('the iOS Targeted Gate, its flows and the World gate hold their scope', () 
 test('the flows tap controls the production call surfaces still carry', () => {
   const views = read('apps/mobile/src/call/CallViews.tsx');
   const rail = read('apps/mobile/src/iconography/CallRail.tsx');
-  assert.match(views, /export const CALL_ENTRY_TEST_ID = 'qandeel-call-entry';/u);
-  assert.match(rail, /export const CALL_RAIL_TEST_ID = 'qandeel-call-rail';/u);
+  assert.match(views, /export const CALL_ENTRY_TEST_ID = 'andeel-call-entry';/u);
+  assert.match(rail, /export const CALL_RAIL_TEST_ID = 'andeel-call-rail';/u);
   assert.match(rail, /testID=\{`\$\{CALL_RAIL_TEST_ID\}:end`\}/u);
-  assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="qandeel-depth-to-conversation"/u);
+  assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="andeel-depth-to-conversation"/u);
   const runner = read(RUNNER);
-  assert.match(runner, /-e ID=qandeel-call-entry -e WAIT_ID=qandeel-call-rail:end/u);
-  assert.match(runner, /-e ID=qandeel-depth-to-conversation -e WAIT_ID=qandeel-call-entry/u);
+  assert.match(runner, /-e ID=andeel-call-entry -e WAIT_ID=andeel-call-rail:end/u);
+  assert.match(runner, /-e ID=andeel-depth-to-conversation -e WAIT_ID=andeel-call-entry/u);
   assert.match(runner, /flow itg-call-gone\.yaml end /u);
 });
 
@@ -298,7 +298,7 @@ test("ITG-T9's flow reads the reply line's own testIDs and words, and the proof 
   const flow = read(T9_FLOW);
   const line = read('apps/mobile/src/reply-action/ReplyActionLine.tsx');
   const copy = read('apps/mobile/src/reply-action/copy.ts');
-  for (const id of ['qandeel-reply-action-in-call-', 'qandeel-reply-action-open-', 'qandeel-reply-preference-proposed-', 'qandeel-reply-preference-save-', 'qandeel-reply-preference-saved-']) {
+  for (const id of ['andeel-reply-action-in-call-', 'andeel-reply-action-open-', 'andeel-reply-preference-proposed-', 'andeel-reply-preference-save-', 'andeel-reply-preference-saved-']) {
     assert.ok(line.includes(`testID={\`${id}\${id}\`}`) || line.includes(`\`${id}\${id}\``), `the reply line draws ${id}`);
     assert.ok(flow.includes(`id: ${id}\${TURN}`), `the flow reads ${id}`);
   }
@@ -306,13 +306,13 @@ test("ITG-T9's flow reads the reply line's own testIDs and words, and the proof 
     assert.ok(copy.includes(`${key}: { id: '`) && copy.includes(`ar: '${words}'`), `${key} is «${words}» in the reply line's copy`);
     assert.ok(code(flow).includes(words), `the flow reads «${words}»`);
   }
-  assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="qandeel-depth-to-conversation"/u);
+  assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="andeel-depth-to-conversation"/u);
   assert.ok(!/clearState|retry:|hideKeyboard/u.test(code(flow)), 'the flow clears, retries or hides nothing');
   assert.match(code(flow), /assertTrue: \$\{PHASE == 'in-call' \|\| PHASE == 'after-end' \|\| PHASE == 'save'\}/u, 'an unknown phase fails instead of passing empty');
   // The marker the proof server writes is one the ONE parser reads: an action of a known kind and a well-shaped preference.
   const markup = read('apps/api/src/reply-intents/reply-intent-markup.ts');
   assert.match(markup, /const OPENERS = \['\[\[act:', '\[\[pref:'\] as const;/u);
-  assert.match(read('apps/api/src/capabilities/qandeel-capability-catalogue.ts'), /part: \{ kind: 'CHOICE', values: \['whole', 'recent', 'topic', 'choose'\], required: true \}/u);
+  assert.match(read('apps/api/src/capabilities/andeel-capability-catalogue.ts'), /part: \{ kind: 'CHOICE', values: \['whole', 'recent', 'topic', 'choose'\], required: true \}/u);
   assert.match(read('apps/api/src/interaction-preferences/interaction-preferences.types.ts'), /REPLY_LENGTH: \['DEFAULT', 'ALWAYS_BRIEF'\]/u);
 });
 
@@ -325,7 +325,7 @@ test('ITG-04 asserts the approved end (S8B-06 CP3 J3): the call line goes and th
   assert.ok(goes >= 0 && gone.indexOf('assertVisible:\n    id: ${STAY_ID}') > goes, 'the call line goes, then the Analysis is still there');
   const r = read(RUNNER);
   assert.match(r, /s\.call\.state === "ENDED" && s\.call\.end_reason === "USER_ENDED"/u, 'the server still must end the call USER_ENDED');
-  assert.match(r, /flow itg-call-tap\.yaml ut-1 -e ID=qandeel-depth-to-conversation -e WAIT_ID=qandeel-call-entry/u, 'the door back to the entry is a UI touch check');
+  assert.match(r, /flow itg-call-tap\.yaml ut-1 -e ID=andeel-depth-to-conversation -e WAIT_ID=andeel-call-entry/u, 'the door back to the entry is a UI touch check');
   assert.ok(!existsSync(new URL('../apps/mobile/.maestro/itg-call-end.yaml', import.meta.url)) && !existsSync(new URL('../scripts/ios-targeted-gate/touch-drop.mjs', import.meta.url)),
     'the touch-driven end flow and the touch-drop verifier are gone');
   assert.match(read('docs/e2e/QANDEEL_S8B_06_CALL_UI_LIVE_MAP_DEVICE_CLOSURE_RECORD_v1.md'), /the person's own End \(app, notification, system UI\) does not move them/u,
@@ -392,13 +392,13 @@ test('each refusal is real: planted regressions are caught', () => {
     ['the loss taken from elsewhere', plant('runner', 'if [ "$(losses)" -gt "$before" ]; then', 'if false; then')],
     ['the diagnostics dropped', plant('runner', '\nstart_client_diagnostics\n', '\n')],
     ['the diagnostics started late again', plant('runner', '\nstart_client_diagnostics\nflow itg-call-launch.yaml', '\nflow itg-call-launch.yaml')],
-    ['the pid read once', plant('runner', '( while :; do pid="$(pgrep -x QANDEEL | head -n 1)"', 'pid="$(pgrep -x QANDEEL | head -n 1)"; ( while :; do')],
+    ['the pid read once', plant('runner', '( while :; do pid="$(pgrep -x ANDEEL | head -n 1)"', 'pid="$(pgrep -x ANDEEL | head -n 1)"; ( while :; do')],
     ['the HTTP evidence dropped', plant('server', "evidence('http', {", 'void ({')],
     ['the HTTP evidence with its query', plant('server', "path: req.url.split('?')[0]", 'path: req.url')],
-    ['a functional case by touch again', plant('runner', 'call_command start 02-command \\', 'flow itg-call-tap.yaml connect -e ID=qandeel-call-entry -e WAIT_ID=qandeel-call-rail:end -e SHOT=02-in-call \\')],
+    ['a functional case by touch again', plant('runner', 'call_command start 02-command \\', 'flow itg-call-tap.yaml connect -e ID=andeel-call-entry -e WAIT_ID=andeel-call-rail:end -e SHOT=02-in-call \\')],
     ['the acknowledgement not awaited', plant('runner', 'grep -q "\\"outcome\\":\\"$want\\"" "$OUT/host/$saved.jsonl"', 'true')],
     ['a UI touch failure failing the job', plant('runner', 'ut UT-2 FAIL "a tap on the call entry did not draw', 'fail ITG-02 "a tap on the call entry did not draw')],
-    ['a UI touch check repeated', plant('runner', '  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 ', '  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 -e ID=qandeel-call-entry || FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 ')],
+    ['a UI touch check repeated', plant('runner', '  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 ', '  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 -e ID=andeel-call-entry || FLOW_SECONDS=120 flow itg-call-tap.yaml ut-2 ')],
     ['an unreached UI touch check made PASS', plant('runner', 'ut "$c" "NOT TESTED" "not reached', 'ut "$c" PASS "not reached')],
     ['the UI touch results hidden', plant('gate', 'cat "$RUNNER_TEMP/itg/ui-touch.tsv"', 'true')],
     ['the touch-drop recovery kept', plant('runner', '# ITG-02 — connect, by the start command', 'TAP_RECOVERED=""\n# ITG-02 — connect, by the start command')],
@@ -449,7 +449,7 @@ test('each refusal is real: planted regressions are caught', () => {
 // removal (the held row after the last one holding a mark) at the phone's own instant. These run the checker itself.
 test("ITG-09's cleanup check correlates the actual mark removal, and still refuses a kept mark or a premature drop", () => {
   const END = 1_000_000;
-  const mirror = createHarnessMirror('qandeel-itg09-cleanup-');
+  const mirror = createHarnessMirror('andeel-itg09-cleanup-');
   const checker = fileURLToPath(new URL(`../${CHECKS}`, import.meta.url));
   const row = (kind, phoneAt, seq, marks, stage, at = phoneAt + 80) => ({ at, kind: 'probe', row: kind, phoneAt, seq, marks, digest: kind === 'digest' ? `d${marks}` : null, stage });
   const held = [row('applied', END - 11_000, 9, 1, 'ACTIVE'), row('tick', END - 1_300, 9, 1, 'ACTIVE')];
@@ -496,7 +496,7 @@ test("ITG-09's cleanup check correlates the actual mark removal, and still refus
 // database's when the lane SENT, no later than the phone applied it, a frame at exactly that seq that leaves nothing open.
 test("ITG-09's cleanup accepts the database's own earlier removal only with the frame that made it, and still refuses every drop without one", () => {
   const END = 2_000_000;
-  const mirror = createHarnessMirror('qandeel-itg09-earlier-');
+  const mirror = createHarnessMirror('andeel-itg09-earlier-');
   const checker = fileURLToPath(new URL(`../${CHECKS}`, import.meta.url));
   const row = (kind, phoneAt, seq, marks, stage, at = phoneAt + 80) => ({ at, kind: 'probe', row: kind, phoneAt, seq, marks, digest: kind === 'digest' ? `d${marks}` : null, stage });
   const frame = (seq, sentAt, extra) => ({ at: sentAt, kind: 'attention-sent', epoch: 4, sentAt, seq, delivery: 'SENT', ...extra });

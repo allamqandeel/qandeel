@@ -1,4 +1,10 @@
-# Qandeel
+# ANDEEL — أنديل
+
+> Formerly QANDEEL — قنديل. The Product Owner renamed the project, product, application and AI personality on
+> 2026-12-19 ([record](docs/brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md)). The technical identity followed (FULL IDENTITY MIGRATION-01): app ID `com.andeel.mobile`, scheme `andeel://`,
+> `@andeel/*` packages, `ANDEEL_*` environment variables and headers, native modules, symbols and paths. What still
+> reads `QANDEEL` / `qandeel` is kept on purpose: historical records and file names, applied migrations, contract IDs,
+> persisted identity seeds and stored database values ([register](docs/brand/ANDEEL_TECHNICAL_IDENTIFIER_DECISION_REGISTER_v1.md)).
 
 This repository is the canonical codebase for the product. Engineering implements the frozen contracts and does not invent missing product logic.
 

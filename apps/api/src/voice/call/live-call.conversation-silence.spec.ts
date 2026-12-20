@@ -188,7 +188,7 @@ describe('ISR-01 DEC-02 — the live call ends after 5 minutes of real two-sided
     expect(ended(transport)).toBe(true);
   });
 
-  it('QANDEEL speaking a long reply (REPLY_AUDIO sent, PLAYOUT confirmed for 7 minutes) holds the clock; the silence counts from its end', async () => {
+  it('ANDEEL speaking a long reply (REPLY_AUDIO sent, PLAYOUT confirmed for 7 minutes) holds the clock; the silence counts from its end', async () => {
     const h = harness();
     const { connection, transport } = await activeCall(h);
     await idle(h, connection, MIN);

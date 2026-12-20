@@ -248,7 +248,7 @@ async function verifyRepresentability(report, humans) {
       await rejected(() => insertAct(act({ participant_user_id: one, participation_act: 'PAUSE',
         resulting_state: 'PAUSED', resulting_pause_reason: 'BECAUSE', activation_entry_channel: null })),
       ['23514'], /_pause_reason_check/u);
-      await rejected(() => insertAct(act({ participant_user_id: one, activation_entry_channel: 'QANDEEL_SUGGESTED' })),
+      await rejected(() => insertAct(act({ participant_user_id: one, activation_entry_channel: 'ANDEEL_SUGGESTED' })),
         ['23514'], /_entry_channel_check/u);
       assert.equal(ENTRY_CHANNELS.length, 2, 'S01 there are exactly two frozen entry channels');
     });

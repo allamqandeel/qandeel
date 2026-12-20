@@ -31,9 +31,9 @@ test('standardizes the repository on npm and the root lockfile', () => {
 });
 
 test('ignores PostgreSQL backup archives without hiding normal source files', () => {
-  assert.equal(isIgnored('qandeel-cert-test.dump'), true);
-  assert.equal(isIgnored('qandeel-cert-test.backup'), true);
-  assert.equal(isIgnored('qandeel-cert-test.ts'), false);
+  assert.equal(isIgnored('andeel-cert-test.dump'), true);
+  assert.equal(isIgnored('andeel-cert-test.backup'), true);
+  assert.equal(isIgnored('andeel-cert-test.ts'), false);
 });
 
 test('keeps verification commands explicit and non-destructive', () => {
@@ -93,8 +93,8 @@ test('keeps API CI aligned with the complete safe PostgreSQL 17 baseline', () =>
   // old 54318FA4...BF53AA0C at /gpg answers 403). Same strictness: one exact fingerprint, one exact URL.
   assert.equal(install.env.REDIS_KEY_FINGERPRINT, '7D18B3118601AE8E7164060C1DAFBC586C45B649', 'the Redis repository signing key');
   assert.equal(install.env.REDIS_KEY_URL, 'https://packages.redis.io/keys/deb', 'where Redis serves that key');
-  assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/qandeel-ci-pgdg\.asc/u);
-  assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/qandeel-ci-redis\.asc/u);
+  assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/andeel-ci-pgdg\.asc/u);
+  assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/andeel-ci-redis\.asc/u);
   assert.match(install.run, /"postgresql-17=\$PG_PACKAGE_VERSION"/u);
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216, a declared addition): pgvector from the same signed PGDG suite, at an exact version
   // checked after install like every other pin.

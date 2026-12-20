@@ -24,6 +24,7 @@ import {
 import { MAX_READING_RELATIONSHIPS_PER_CANDIDATE } from './hypothesis-reading-relationship.types';
 import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
 import { MAX_PROPOSED_READING_RETRIEVAL_KEYS, MAX_READING_RETRIEVAL_KEYS } from './reading-retrieval-keys.authority';
+import { normalizeReadingText } from './reading-text';
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000;
 
@@ -231,9 +232,11 @@ function parseResponse(value: unknown, request: HypothesisGenerationRequest): Hy
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
       Object.keys(envelope).length !== 1 || !('candidates' in envelope)) throw new Error();
     const proposals = (envelope as { candidates: unknown }).candidates;
-    if (!Array.isArray(proposals) || proposals.length > request.maxCandidateCount ||
-      proposals.some((proposal) => !validProposal(proposal, request))) throw new Error();
-    return proposals as HypothesisCandidateProposal[];
+    if (!Array.isArray(proposals) || proposals.length > request.maxCandidateCount) throw new Error();
+    // INTEL-31: the free text is stored without surrounding whitespace (reading-text.ts); every check runs on that text.
+    const normalized = proposals.map((proposal) => normalizeReadingText(proposal));
+    if (normalized.some((proposal) => !validProposal(proposal, request))) throw new Error();
+    return normalized as HypothesisCandidateProposal[];
   } catch {
     throw new HypothesisCandidateGeneratorError('INVALID_STRUCTURED_OUTPUT');
   }

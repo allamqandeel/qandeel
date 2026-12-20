@@ -43,7 +43,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
-import { VOICE_CONSENT_V3, grantableVoiceConsent } from './qandeel-voice-0188-anchor.mjs';
+import { VOICE_CONSENT_V3, grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS, substitutedStatement, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied, substitutedBody as substitutedBody0192 } from './live-call-0192-substitutions.mjs';
 import { intelRecoveryApplied } from './intel-recovery-0210-substitutions.mjs';

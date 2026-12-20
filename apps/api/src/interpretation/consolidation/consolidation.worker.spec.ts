@@ -242,7 +242,7 @@ describe('ConsolidationWorker: the writes of a TOPIC / ITEM / EPISODE row', () =
     expect(write.statement).toBeNull();
   });
 
-  it('9.3: a move to NO topic that cites only QANDEEL, or nothing, writes nothing', async () => {
+  it('9.3: a move to NO topic that cites only ANDEEL, or nothing, writes nothing', async () => {
     const scope: ConsolidationScope = { ...SCOPE, units: [...SCOPE.units, { cuId: 'cu-3', speaker: 'ASSISTANT', text: 'ده مالوش علاقة بالألماني', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false }] };
     for (const evidence of [[{ unit: 'U3', owner: 'STATED' as const }], []]) {
       const h = harness({ scope, answer: { verdict: null, topics: [], reattributions: [{ unit: 'U2', to: 'NONE', evidence }] } });

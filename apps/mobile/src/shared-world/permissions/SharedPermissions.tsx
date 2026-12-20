@@ -64,7 +64,7 @@ function Notice({ text, error, s }: { readonly text: string | null; readonly err
     if (text !== null) AccessibilityInfo.announceForAccessibility(text);
   }, [text]);
   return (
-    <View testID="qandeel-shared-permission-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
+    <View testID="andeel-shared-permission-notice" accessibilityLiveRegion="polite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END }}>
       {text === null ? null : (
         <Text style={{ ...typeStyle('supporting'), color: error ? s.palette.error : s.palette.secondary, paddingTop: 8, writingDirection: s.writing }}>{text}</Text>
       )}
@@ -81,22 +81,22 @@ function RequestCard({ request, data, world, busyKey, permissions, s, linesMaxHe
   const text = fillPermission(s.copy.request, { world, item: request.text, members: joinMembers(s.copy, data.members) });
   const busy = busyKey !== null;
   return (
-    <View testID="qandeel-shared-permission-request" accessible={false}
+    <View testID="andeel-shared-permission-request" accessible={false}
       style={{ marginStart: ROW_START - 8, marginEnd: ROW_END - 8, marginTop: 12, padding: 14, rowGap: 10, borderRadius: CARD_RADIUS,
         borderWidth: s.palette.markerThickness, borderColor: s.palette.field }}>
-      <ScrollView testID="qandeel-shared-permission-request-lines" scrollEnabled={linesMaxHeight !== undefined} persistentScrollbar
+      <ScrollView testID="andeel-shared-permission-request-lines" scrollEnabled={linesMaxHeight !== undefined} persistentScrollbar
         style={{ flexGrow: 0, maxHeight: linesMaxHeight }} contentContainerStyle={{ rowGap: 10 }}>
         {text.split('\n').map((line, index) => (
-          <Text key={index} testID={`qandeel-shared-permission-request-line-${index}`} accessibilityLanguage={s.language}
+          <Text key={index} testID={`andeel-shared-permission-request-line-${index}`} accessibilityLanguage={s.language}
             style={{ ...typeStyle(index === 0 ? 'body' : 'supporting'), color: index === 0 ? s.palette.primary : s.palette.secondary, writingDirection: s.writing }}>
             {line}
           </Text>
         ))}
       </ScrollView>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
-        <Button label={s.copy.allow} emphasis busy={busy} testID="qandeel-shared-permission-allow" s={s}
+        <Button label={s.copy.allow} emphasis busy={busy} testID="andeel-shared-permission-allow" s={s}
           onPress={() => { void permissions.answer(request.requestId, 'ALLOW'); }} />
-        <Button label={s.copy.decline} busy={busy} testID="qandeel-shared-permission-decline" s={s}
+        <Button label={s.copy.decline} busy={busy} testID="andeel-shared-permission-decline" s={s}
           onPress={() => { void permissions.answer(request.requestId, 'DECLINE'); }} />
       </View>
     </View>
@@ -129,7 +129,7 @@ export function SharedPermissionRequestCards({ permissions, worldId, world, lang
   const said = state.worldId === worldId ? noticeText(s.copy, state.notice, world) : null;
   if ((data === null || data.requests.length === 0) && said === null) return null;
   return (
-    <View testID="qandeel-shared-permission-requests" style={{ paddingBottom: 8, paddingLeft: insetLeft, paddingRight: insetRight }}>
+    <View testID="andeel-shared-permission-requests" style={{ paddingBottom: 8, paddingLeft: insetLeft, paddingRight: insetRight }}>
       {data === null || data.requests.length === 0 ? null : (
         <RequestCard key={data.requests[0].requestId} request={data.requests[0]} data={data} world={world} busyKey={state.busy}
           permissions={permissions} s={s} linesMaxHeight={Math.round(height * REQUEST_LINES_SHARE)} />
@@ -193,7 +193,7 @@ export function SharedPermissionsSection({ permissions, worldId, world, language
   if (data.requests.length + allowedRows + data.declined.length + data.ended.length === 0 && said === null) return null;
   const close = () => setConfirming(null);
   return (
-    <View testID="qandeel-shared-permissions">
+    <View testID="andeel-shared-permissions">
       <Text accessibilityRole="header" accessibilityLanguage={language}
         style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 22, paddingBottom: 6, writingDirection: s.writing }}>
         {s.copy.title}
@@ -205,27 +205,27 @@ export function SharedPermissionsSection({ permissions, worldId, world, language
 
       {/* CG-3 first: what waits for the owner since the audience grew — no longer in use, so not under «مسموح». */}
       {data.reconfirm.map((item) => (
-        <View key={`reconfirm-${item.itemId}`} testID="qandeel-shared-permission-reconfirm" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 6 }}>
+        <View key={`reconfirm-${item.itemId}`} testID="andeel-shared-permission-reconfirm" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 6 }}>
           <Text accessibilityLanguage={language} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: s.writing }}>
             {fillPermission(s.copy.reconfirm, { world, members: joinMembers(s.copy, item.newMembers), item: item.text })}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8, marginStart: -16 }}>
-            <Button label={s.copy.allowEveryone} emphasis busy={busy} testID="qandeel-shared-permission-allow-everyone" s={s} onPress={() => { void permissions.allow(item.itemId); }} />
-            <Button label={s.copy.stopUsing} busy={busy} testID="qandeel-shared-permission-stop" s={s} onPress={() => { void permissions.withdraw(item.itemId); }} />
+            <Button label={s.copy.allowEveryone} emphasis busy={busy} testID="andeel-shared-permission-allow-everyone" s={s} onPress={() => { void permissions.allow(item.itemId); }} />
+            <Button label={s.copy.stopUsing} busy={busy} testID="andeel-shared-permission-stop" s={s} onPress={() => { void permissions.withdraw(item.itemId); }} />
           </View>
         </View>
       ))}
 
       {data.allowed.length > 0 ? <SubHeading text={s.copy.allowedHeading} s={s} /> : null}
       {data.allowed.map((item) => (
-        <View key={`allowed-${item.itemId}`} testID="qandeel-shared-permission-allowed" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 4 }}>
+        <View key={`allowed-${item.itemId}`} testID="andeel-shared-permission-allowed" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 4 }}>
           <ItemText text={item.text} s={s} />
           {confirming?.kind === 'WITHDRAW' && confirming.itemId === item.itemId ? (
-            <Confirm explain={fillPermission(s.copy.withdrawExplain, { world })} confirm={s.copy.withdrawConfirm} busy={busy} testID="qandeel-shared-permission-withdraw-confirm" s={s}
+            <Confirm explain={fillPermission(s.copy.withdrawExplain, { world })} confirm={s.copy.withdrawConfirm} busy={busy} testID="andeel-shared-permission-withdraw-confirm" s={s}
               onCancel={close} onConfirm={() => { void permissions.withdraw(item.itemId).then((kind) => { if (kind !== null && kind !== 'UNAVAILABLE') close(); }); }} />
           ) : (
             <View style={{ marginStart: -16 }}>
-              <Button label={s.copy.withdraw} busy={busy} testID="qandeel-shared-permission-withdraw" s={s} onPress={() => setConfirming({ kind: 'WITHDRAW', itemId: item.itemId })} />
+              <Button label={s.copy.withdraw} busy={busy} testID="andeel-shared-permission-withdraw" s={s} onPress={() => setConfirming({ kind: 'WITHDRAW', itemId: item.itemId })} />
             </View>
           )}
         </View>
@@ -233,22 +233,22 @@ export function SharedPermissionsSection({ permissions, worldId, world, language
 
       {data.declined.length > 0 ? <SubHeading text={s.copy.declinedHeading} s={s} /> : null}
       {data.declined.map((item) => (
-        <View key={`declined-${item.itemId}`} testID="qandeel-shared-permission-declined" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 4 }}>
+        <View key={`declined-${item.itemId}`} testID="andeel-shared-permission-declined" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 4 }}>
           <ItemText text={item.text} s={s} />
           {confirming?.kind === 'ALLOW_NOW' && confirming.itemId === item.itemId ? (
             <Confirm explain={fillPermission(s.copy.allowNowExplain, { members: joinMembers(s.copy, data.members) })} confirm={s.copy.allowNowConfirm} busy={busy}
-              testID="qandeel-shared-permission-allow-now-confirm" s={s}
+              testID="andeel-shared-permission-allow-now-confirm" s={s}
               onCancel={close} onConfirm={() => { void permissions.allow(item.itemId).then((kind) => { if (kind === 'ALLOWED' || kind === 'REFUSED') close(); }); }} />
           ) : (
             <View style={{ marginStart: -16 }}>
-              <Button label={s.copy.allowNow} busy={busy} testID="qandeel-shared-permission-allow-now" s={s} onPress={() => setConfirming({ kind: 'ALLOW_NOW', itemId: item.itemId })} />
+              <Button label={s.copy.allowNow} busy={busy} testID="andeel-shared-permission-allow-now" s={s} onPress={() => setConfirming({ kind: 'ALLOW_NOW', itemId: item.itemId })} />
             </View>
           )}
         </View>
       ))}
 
       {data.ended.map((item, index) => (
-        <View key={`ended-${item.itemId}-${index}`} testID="qandeel-shared-permission-ended" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 2 }}>
+        <View key={`ended-${item.itemId}-${index}`} testID="andeel-shared-permission-ended" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingVertical: 6, rowGap: 2 }}>
           {item.text === null ? null : <Text accessibilityLanguage={language} style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: s.writing }}>{item.text}</Text>}
           <Text style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: s.writing }}>{endedText(s.copy, item.reason)}</Text>
         </View>

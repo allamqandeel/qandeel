@@ -13,7 +13,7 @@ APK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 OUT="$2"
 REPO="$(pwd)"
 FLOW="$REPO/apps/mobile/.maestro/w1a-01-proof.yaml"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 mkdir -p "$OUT"
 cd "$OUT" || exit 1
 

@@ -49,7 +49,7 @@
 //   future mistake of re-asking actor source ACCESS forever.
 //
 //   concurrency (committed fixtures, database-bounded waits): withdrawal versus
-//   a public write, source loss versus a Public QANDEEL write, and a projection
+//   a public write, source loss versus a Public ANDEEL write, and a projection
 //   rebuild that began BEFORE the disappearance and cannot commit a newly
 //   servable stale result after it.
 import assert from 'node:assert/strict';
@@ -73,7 +73,7 @@ const PUBLIC_SURFACES = [
   'public.resolve_public_experience_serving_v1(uuid, uuid)',
   'public.resolve_public_experience_semantic_placement_v1(uuid, uuid)',
   'public.resolve_public_discussion_v1(uuid, uuid)',
-  'public.resolve_public_qandeel_responses_v1(uuid, uuid)',
+  'public.resolve_public_andeel_responses_v1(uuid, uuid)',
   'public.resolve_public_experience_vitality_v1(uuid, uuid)',
   'public.search_public_experiences_v1(uuid, text)',
   'public.resolve_public_lens_v1(uuid, text)',
@@ -97,7 +97,7 @@ const PUBLIC_SURFACES = [
 /** Every write path that may only act on a canonically public target. */
 const PUBLIC_WRITERS = [
   'public.post_public_discussion_v1(uuid, uuid, uuid, uuid, text)',
-  'public.record_public_qandeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])',
+  'public.record_public_andeel_response_v1(uuid, uuid, uuid, uuid, text, uuid[])',
   'public.recompute_public_experience_vitality_v1(uuid)',
   'public.rebuild_public_experience_projection_v1(uuid)',
 ];
@@ -826,7 +826,7 @@ async function verifyConcurrency(c, seam) {
     assert.equal(await count(T.POSTS, 'experience_id = $1', [exA.experience]), 0, 'R01 nothing partial');
     console.log('0098 concurrency R01 pass');
 
-    // R02 SOURCE LOSS VERSUS A PUBLIC QANDEEL WRITE, in BOTH orderings.
+    // R02 SOURCE LOSS VERSUS A PUBLIC ANDEEL WRITE, in BOTH orderings.
     //
     // The frozen 0096 writer takes the Experience row FOR UPDATE and no Shared
     // lock - it consumes no source - while the frozen I-04G owner deletion

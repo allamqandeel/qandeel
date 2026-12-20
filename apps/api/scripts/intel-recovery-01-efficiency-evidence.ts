@@ -1,6 +1,6 @@
 // INTEL-RECOVERY-01 — before/after efficiency evidence (synthetic, free: no provider is called, no database is read).
 //
-// Measures what the change does to the requests QANDEEL would send, from the production request builders themselves:
+// Measures what the change does to the requests ANDEEL would send, from the production request builders themselves:
 //   1. P10 — the cacheable prefix of consecutive live-attention requests (the provider's context cache serves only the
 //      longest identical prefix). "Before" rebuilds v5's per-evaluation schema; "after" is the production builder.
 //   2. P1  — paid attempts spent on one deterministically rejected call item (before: retried every 300 s forever).

@@ -2,7 +2,7 @@
  * COSMOS-INT-01 Slice B — a Shared World's owner: the COSMOS stage over the PRODUCTION `SharedFieldController` the
  * Shared area created (SHARED-VIS-01), opened and will retire. Every act goes to that controller; every answer is read
  * back. A Shared place carries no category the client may show: its dye comes from its own identity and groups
- * nothing; members and QANDEEL are not drawn (D6). The focused place's served source count is its motes.
+ * nothing; members and ANDEEL are not drawn (D6). The focused place's served source count is its motes.
  */
 
 import type { ChromeLanguage } from '../../../orientation-chrome';

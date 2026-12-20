@@ -87,7 +87,7 @@ export function retryAfterMs(headers: unknown, now: number = Date.now()): number
 
 /**
  * The SDK's own documented default backoff for its first retry (openai-node `calculateDefaultRetryTimeoutMillis`: 0.5 s,
- * reduced by up to 25 % jitter), used only when the provider gave no Retry-After. QANDEEL keeps the SDK's retries at zero
+ * reduced by up to 25 % jitter), used only when the provider gave no Retry-After. ANDEEL keeps the SDK's retries at zero
  * (`maxRetries: 0`) so that every attempt is its own accounted ledger row; this is the same pause the SDK would take.
  */
 export function defaultFirstRetryDelayMs(random: () => number = Math.random): number {

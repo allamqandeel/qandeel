@@ -9,7 +9,7 @@
  *                                                 relations (S5-03C): the other endpoint of each ACTIVE relation the server
  *                                                 serves now — never a similarity
  *   GET  /public/authoring/drafts/:id/place       whether the reader's own Experience has its place (never where)
- *   POST /public/authoring/drafts/:id/place       { commandId } → ask QANDEEL to prepare it
+ *   POST /public/authoring/drafts/:id/place       { commandId } → ask ANDEEL to prepare it
  *
  * A transport and nothing else: no credential of its own, no viewer id, no audience, no visibility, no region, no rank, no
  * retry. A place travels as exact integer text and is decoded into an exact canonical world address — never a float. The
@@ -34,7 +34,7 @@ export const isPublicTopicSection = (value: unknown): value is PublicTopicSectio
 /**
  * One Experience in the field: its exact place, its reviewed meaning and its semantic region (never shown as text) —
  * and, for a topic its author wrote (S8A-05 CP1), its human title and section. A titled Experience is shown by its title,
- * never by QANDEEL's meaning; an untitled one (every one before 0179) keeps showing its meaning.
+ * never by ANDEEL's meaning; an untitled one (every one before 0179) keeps showing its meaning.
  */
 export interface PublicFieldEntry {
   readonly id: string;
@@ -58,7 +58,7 @@ export interface PublicFieldExperience {
   readonly publishedAt: string;
   /**
    * S5-04 (D7): the human discussion count of the served version, shown ONLY inside the Discussion entry. The Public
-   * QANDEEL response count is decoded and dropped: it is never a social metric. Neither moves anything in the field.
+   * ANDEEL response count is decoded and dropped: it is never a social metric. Neither moves anything in the field.
    */
   readonly discussionCount: number;
   /** The first page (at most 50) of the content. S8A-05 CP2: the rest is read page by page (`items`), never at once. */
@@ -75,7 +75,7 @@ export interface PublicFieldExperience {
 }
 /**
  * One item of an Experience's content, with its kind. S8A-05 CP2: an item of a topic made from a conversation or a
- * «فهم قنديل» item also carries the role its topic sealed — the author's own message, QANDEEL's reply, QANDEEL's
+ * «فهم قنديل» item also carries the role its topic sealed — the author's own message, ANDEEL's reply, ANDEEL's
  * understanding or the author's written words — its message ordinal, its emphasis and whether a gap precedes it.
  */
 export interface PublicFieldContentItem {
@@ -217,8 +217,8 @@ export class PublicFieldApiClient {
     const nearby = entriesOf(b.nearby, PUBLIC_NEARBY_MAX);
     const relations = relationsOf(b.relations);
     if (!entry || !publisher || !isTextList(e.primaryThemes) || !isTextList(e.secondaryThemes) || nearby === null
-      || !entryShapeOf(e, ['primaryThemes', 'secondaryThemes', 'publisher', 'publishedAt', 'discussionCount', 'qandeelResponseCount'])
-      || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !isCount(e.discussionCount) || !isCount(e.qandeelResponseCount) || !Array.isArray(b.content)
+      || !entryShapeOf(e, ['primaryThemes', 'secondaryThemes', 'publisher', 'publishedAt', 'discussionCount', 'andeelResponseCount'])
+      || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !isCount(e.discussionCount) || !isCount(e.andeelResponseCount) || !Array.isArray(b.content)
       || relations === null) return NO;
     const content = contentOf(b.content);
     if (content === null || content.length === 0) return NO;

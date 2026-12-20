@@ -308,7 +308,7 @@ describe('SharedDeliveryAuthorityRevalidatorService', () => {
       for (const value of [null, 'audience', [], { snapshotRef: 'r' }, { humans: [MOHAMED] }, { snapshotRef: '', humans: [MOHAMED] }, { snapshotRef: 'r', humans: [] }, { snapshotRef: 'r', humans: [MOHAMED], extra: 1 }]) {
         await refuses(tamper(ONE_ITEM(), (draft) => { draft.audienceSnapshot = value; }), 'audience shape');
       }
-      for (const bad of [{ kind: 'QANDEEL_SYSTEM' }, { kind: 'HUMAN' }, { kind: 'HUMAN', humanId: '' }, { kind: 'HUMAN', humanId: IDS.mohamed, role: 'owner' }]) {
+      for (const bad of [{ kind: 'ANDEEL_SYSTEM' }, { kind: 'HUMAN' }, { kind: 'HUMAN', humanId: '' }, { kind: 'HUMAN', humanId: IDS.mohamed, role: 'owner' }]) {
         await refuses(tamper(ONE_ITEM(), (draft) => { (draft.audienceSnapshot as Record<string, unknown>).humans = [bad, HADIR]; }), 'non-human member');
       }
     });
@@ -350,7 +350,7 @@ describe('SharedDeliveryAuthorityRevalidatorService', () => {
     });
 
     it('41.10 refuses a non-human source owner', async () => {
-      for (const owner of [{ kind: 'QANDEEL_SYSTEM' }, { kind: 'HUMAN', humanId: '  ' }, { kind: 'HUMAN', humanId: IDS.mohamed, extra: 1 }, null, IDS.mohamed]) {
+      for (const owner of [{ kind: 'ANDEEL_SYSTEM' }, { kind: 'HUMAN', humanId: '  ' }, { kind: 'HUMAN', humanId: IDS.mohamed, extra: 1 }, null, IDS.mohamed]) {
         await refuses(tamper(ONE_ITEM(), (draft) => {
           const source = (((draft.privateReasoningContexts as unknown[])[0]) as Record<string, unknown>).source as Record<string, unknown>;
           (source.originWorld as Record<string, unknown>).owner = owner;
@@ -611,7 +611,7 @@ describe('SharedDeliveryAuthorityRevalidatorService', () => {
         { state: 'RESOLVED', snapshot: { snapshotRef: 'r', humans: [] } },
         { state: 'RESOLVED', snapshot: { snapshotRef: 'r', humans: [MOHAMED, MOHAMED] } },
         { state: 'RESOLVED', snapshot: { snapshotRef: 'r', humans: [MOHAMED], extra: 1 } },
-        { state: 'RESOLVED', snapshot: { snapshotRef: 'r', humans: [{ kind: 'QANDEEL_SYSTEM' }] } },
+        { state: 'RESOLVED', snapshot: { snapshotRef: 'r', humans: [{ kind: 'ANDEEL_SYSTEM' }] } },
       ]) {
         const kit = harness({ envelope: ONE_ITEM(), audience });
         expectUnresolved(await kit.service.revalidate(ONE_ITEM(), OUTPUT), 'AUDIENCE_UNRESOLVED');
@@ -1199,7 +1199,7 @@ describe('SharedDeliveryAuthorityRevalidatorService', () => {
         for (const pattern of [
           /\b(?:INSERT|UPDATE|MERGE|TRUNCATE|SELECT|CREATE TABLE)\b/u,
           /persist|\bcommit\b|outbox|auditEvent|writeAudit|\.save\(|repository|CanonicalStore/iu,
-          /model-router|ModelRouter|intelligence-runtime|IntegratedContext|conversation|human-model|memoryContext|behavioralGuidance|openai|anthropic|@qandeel\/runtime/iu,
+          /model-router|ModelRouter|intelligence-runtime|IntegratedContext|conversation|human-model|memoryContext|behavioralGuidance|openai|anthropic|@andeel\/runtime/iu,
           /\bfetch\b|axios|XMLHttpRequest|\/rest\/v1\/|http[s]?:\/\//u,
           /SUPABASE|SERVICE_ROLE|accessToken|\bjwt\b|auth\.uid|apikey|Authorization/iu,
           // Spelled without any full table name: the frozen 0078 contract bans the
@@ -1224,7 +1224,7 @@ describe('SharedDeliveryAuthorityRevalidatorService', () => {
       // The frozen I-03E fingerprint helper is reused; no competing fingerprint of the envelope exists.
       expect(service).toContain('const recomputed = fingerprintSharedEffectiveContext({');
       expect(service).toContain("if (recomputed !== envelope.effectiveContextRef) return unresolved('MALFORMED_EFFECTIVE_CONTEXT');");
-      expect(service).not.toMatch(/QANDEEL_CWV2_SHARED_EFFECTIVE_CONTEXT/u);
+      expect(service).not.toMatch(/ANDEEL_CWV2_SHARED_EFFECTIVE_CONTEXT/u);
       // No new action, purpose, grant type, TTL or permission engine.
       for (const pattern of [/'REASON_FROM_PRIVATE_CONTEXT'|'SHARED_REASONING'/u, /\bTTL\b|expiresAt|expiry|ttlSeconds/iu, /\bcan[A-Z]\w*\(|\bmay[A-Z]\w*\(|isAuthorized|checkPermission|evaluatePolicy|PolicyEngine|PermissionEngine/u]) {
         expect(service).not.toMatch(pattern);

@@ -147,7 +147,7 @@ export async function validateBeforeRestart(credentials: ValidationCredentials):
     steps.push(
       step(
         'T12-04.1b',
-        'one QANDEEL conversation Session is acquired for this identity',
+        'one ANDEEL conversation Session is acquired for this identity',
         phase.kind === 'READY' ? 'PASS' : 'FAIL',
         describePhase(phase),
       ),

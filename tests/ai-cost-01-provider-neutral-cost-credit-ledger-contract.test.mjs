@@ -138,7 +138,7 @@ const FILES = {
   publicSemanticAdapter: 'apps/api/src/public-world/brain-public-semantic-interpreter.ts',
   publicSemanticConfig: 'apps/api/src/public-world/public-semantic-interpreter-provider.config.ts',
   publicSemanticModule: 'apps/api/src/public-world/public-semantic-interpreter-provider.ts',
-  // S8A-05 CP4 (2026-10-27, Controlled Amendment A-5(d)): the Public QANDEEL reply's one composition — the same DeepSeek
+  // S8A-05 CP4 (2026-10-27, Controlled Amendment A-5(d)): the Public ANDEEL reply's one composition — the same DeepSeek
   // router under its own family, PUBLIC_QANDEEL_REPLY (migration 0182).
   publicReplyModule: 'apps/api/src/public-world/public-reply-model-router.ts',
   // INTEL-LIVE-01 CP1 (2026-11-25, Product Owner Final Execution Authorization): the live call's provisional attention
@@ -212,12 +212,12 @@ const ADAPTER_CENSUS = [
   // source is present (a typed request's bytes are unchanged). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
   { key: 'intentAdapter', role: 'HYPOTHESIS_INTENT_EXTRACTION', family: 'HYPOTHESIS_INTENT_EXTRACTION', composition: 'intentModule', frozen: 'e7c313b323112100284667e4f003ad9ee76c3b51' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the adapter maps a consent refusal (the binding's NOT_COVERED, which sent nothing) to its own PROVIDER_NOT_COVERED code before the provider-failure mapping; prompt, schema, transport and cost unchanged (was 0d3010d6) */ /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the sensitive-inference formation rule appended to the instructions; transport and cost unchanged (was 91f8df6c) */ /* RE-ANCHORED by INTEL-RECOVERY-01 (was 0006109e, then 8b5d523b): reflective intent judged first by the model (amendment R-5) */ },
   { key: 'associationAdapter', role: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', family: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', composition: 'associationModule', frozen: '4490f31e07b63762a9cd524fd66c91740476530a' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the adapter maps a consent refusal (the binding's NOT_COVERED, which sent nothing) to its own PROVIDER_NOT_COVERED code before the provider-failure mapping; prompt, schema, transport and cost unchanged (was 25ba9159) */ /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the sensitive-inference formation rule appended to the instructions; transport and cost unchanged (was 314b4303) */ },
-  { key: 'candidateAdapter', role: 'HYPOTHESIS_CANDIDATE_GENERATION', family: 'HYPOTHESIS_CANDIDATE_GENERATION', composition: 'candidateModule', frozen: '5065a70f03f01b4b5d74d4fd703df2f04807adc6' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the adapter maps a consent refusal (the binding's NOT_COVERED, which sent nothing) to its own PROVIDER_NOT_COVERED code before the provider-failure mapping; prompt, schema, transport and cost unchanged (was ac7c8d6a) */ /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the sensitive-inference formation rule appended to the instructions; transport and cost unchanged (was 075b0297) */ /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; was faa63e42): the Reading Retrieval Keys are asked in this SAME call (the directive: "inside the existing generation call") - retrievalKeys in the schema, one instruction, a lenient structural check (the server keeps the lawful keys). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-10 Option R, 2026-12-04; was d1770991, then 2dc596f2): relatedReadingIds over the ids of the Readings the server marks relatable, the relation guidance appended only when one is shown (a request without one is byte-identical). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ },
+  { key: 'candidateAdapter', role: 'HYPOTHESIS_CANDIDATE_GENERATION', family: 'HYPOTHESIS_CANDIDATE_GENERATION', composition: 'candidateModule', frozen: '1b43f1b2262310ed331e97fc06616ee122130c93' /* RE-ANCHORED by QAN-BL-INTEL-31 (59424b03, integrated on PR #437, 2026-12-19; a declared re-anchor): each proposal is read through the one Reading text rule (reading-text.ts) before the unchanged validation; prompt, schema, transport and cost unchanged (was 5065a70f) */ /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the adapter maps a consent refusal (the binding's NOT_COVERED, which sent nothing) to its own PROVIDER_NOT_COVERED code before the provider-failure mapping; prompt, schema, transport and cost unchanged (was ac7c8d6a) */ /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-4, 2026-12-15; a declared re-anchor): the sensitive-inference formation rule appended to the instructions; transport and cost unchanged (was 075b0297) */ /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; was faa63e42): the Reading Retrieval Keys are asked in this SAME call (the directive: "inside the existing generation call") - retrievalKeys in the schema, one instruction, a lenient structural check (the server keeps the lawful keys). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-10 Option R, 2026-12-04; was d1770991, then 2dc596f2): relatedReadingIds over the ids of the Readings the server marks relatable, the relation guidance appended only when one is shown (a request without one is byte-identical). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ },
   // S8A-03 CP2 (2026-10-23): the background Personal Understanding capture, the QIR-005 v2 fourth provider effect.
   // S8A-03 Living Personal Memory (2026-10-23): re-pinned for the schema-v2 capture (current items, family statements,
   // restatements and endings; amendment §9.5.1). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
   // S8A-03 Open Understanding (2026-10-24, Product Owner decision; amendment §10): re-pinned for the schema-v3 capture
-  // (what QANDEEL already knows, the recent turns, person labels, forget / correct; no address form). Same call, same
+  // (what ANDEEL already knows, the recent turns, person labels, forget / correct; no address form). Same call, same
   // family, same accounting and SYNTHETIC_ONLY gate.
   // S8B-03 CP1 (2026-10-31, E5 / E6): re-pinned for the approved M-02 (a voice message, by band) and M-03 (a typed message)
   // texts and the source on the known items; same call, family, accounting and gate.
@@ -282,12 +282,12 @@ function listFiles(dir) {
 /** Every production provider transport is in the census, and each census entry is composed through accounting. */
 function censusViolations(world) {
   const out = [];
-  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the ONE selection of the reply router (the application router, the Public QANDEEL
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the ONE selection of the reply router (the application router, the Public ANDEEL
   // reply and the live call all select through replyRouterFor), each composed with the production accounting boundary.
   if (!/return replyRouterFor\(environment\)\.fromEnvironment\(telemetry, productionAiProviderCallAccounting\(\)\);/u.test(ts(world.routerModule))) {
     out.push('the production Model Router is not composed through the one selection with the accounting boundary');
   }
-  if (!/replyRouterFor\(environment\)\.forPublicQandeel\(undefined, productionAiProviderCallAccounting\(\)\)/u.test(ts(world.publicReplyModule))
+  if (!/replyRouterFor\(environment\)\.forPublicAndeel\(undefined, productionAiProviderCallAccounting\(\)\)/u.test(ts(world.publicReplyModule))
     || /createDeepSeekClient\(|createOpenAIClient\(|new OpenAI\(|\.fromEnvironment\(/u.test(ts(world.publicReplyModule))) out.push('PUBLIC_QANDEEL_REPLY is not accounted');
   if (!/replyRouterFor\(process\.env\)\.forLiveCall\(telemetry, productionAiProviderCallAccounting\(\), liveCallFetch\(\)\)/u.test(ts(world.liveCallRouter))) {
     out.push('the live call reply router is not composed through the one selection with the accounting boundary');
@@ -301,7 +301,7 @@ function censusViolations(world) {
   ];
   for (const [key, create, wrapCreate, wrapStream, label] of ROUTERS) {
     const router = ts(world[key]);
-    for (const [name, family, args] of [['fromEnvironment', 'CONVERSATION_REPLY', 'config'], ['forPublicQandeel', 'PUBLIC_QANDEEL_REPLY', 'config'], ['forLiveCall', 'CONVERSATION_REPLY', 'config, fetchImpl']]) {
+    for (const [name, family, args] of [['fromEnvironment', 'CONVERSATION_REPLY', 'config'], ['forPublicAndeel', 'PUBLIC_QANDEEL_REPLY', 'config'], ['forLiveCall', 'CONVERSATION_REPLY', 'config, fetchImpl']]) {
       const block = between(router, `static ${name}(`, '\n  }\n');
       const accounted = block.includes(`const client = ${create}(${args});`) && (block.match(new RegExp(`${create}\\(`, 'gu')) ?? []).length === 1
         && block.includes(`${wrapCreate}(client, '${family}', accounting)`) && block.includes(`${wrapStream}(client, '${family}', accounting)`)
@@ -309,7 +309,7 @@ function censusViolations(world) {
       if (!accounted) out.push(`the ${label} ${name} reply client is not accounted`);
     }
     if (!/static fromEnvironment\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(router)
-      || !/static forPublicQandeel\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(router)
+      || !/static forPublicAndeel\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(router)
       || !/static forLiveCall\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting, fetchImpl: typeof fetch\)/u.test(router)) out.push(`the ${label} router has an unaccounted factory`);
   }
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): the Reading embedder is
@@ -966,15 +966,15 @@ const PLANTED = [
   ['STRUCTURED: the OpenAI schema is not strict', 'structuredRequestViolations', () => plant('openaiClient', "strict: true } },\n    store: false,", "strict: false } },\n    store: false,")],
   ['STRUCTURED: an incomplete OpenAI answer is parsed as an answer', 'structuredRequestViolations', () => plant('openaiClient', "return response?.status === 'completed' && typeof content === 'string'", "return typeof content === 'string'")],
   ['census: the DeepSeek reply client is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'CONVERSATION_REPLY', accounting)", 'client')],
-  ['census: the Public QANDEEL reply is composed unaccounted (DeepSeek)', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
+  ['census: the Public ANDEEL reply is composed unaccounted (DeepSeek)', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
   // S8B-04 CP2: the streamed reply is accounted exactly as the created one, from the same one raw client.
   ['census: the streamed DeepSeek reply is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", 'client as never')],
   ['census: the DeepSeek reply router builds a second raw client', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", "accountedDeepSeekStreamingChatCompletions(createDeepSeekClient(config), 'CONVERSATION_REPLY', accounting)")],
   ['census: the OpenAI reply client is composed unaccounted', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'CONVERSATION_REPLY', accounting)", 'client')],
-  ['census: the Public QANDEEL reply is composed unaccounted (OpenAI)', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
+  ['census: the Public ANDEEL reply is composed unaccounted (OpenAI)', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
   ['census: the streamed OpenAI reply is composed unaccounted', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)", 'client as never')],
   ['census: the OpenAI reply router builds a second raw client', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)", "accountedOpenAIResponsesStream(createOpenAIClient(config), 'CONVERSATION_REPLY', accounting)")],
-  ['census: the Public reply composition drops its family', 'censusViolations', () => plant('publicReplyModule', 'replyRouterFor(environment).forPublicQandeel(undefined, productionAiProviderCallAccounting())', 'replyRouterFor(environment).fromEnvironment(undefined, productionAiProviderCallAccounting())')],
+  ['census: the Public reply composition drops its family', 'censusViolations', () => plant('publicReplyModule', 'replyRouterFor(environment).forPublicAndeel(undefined, productionAiProviderCallAccounting())', 'replyRouterFor(environment).fromEnvironment(undefined, productionAiProviderCallAccounting())')],
   ['census: a semantic binding is composed unaccounted', 'censusViolations', () => plant('conversationModule', 'brainFocusResolutionBinding(process.env, productionAiProviderCallAccounting())', 'brainFocusResolutionBinding(process.env, { track: (_intent, invoke) => invoke() } as never)')],
   ['ops: a failed operations scan is swallowed by a silent catch', 'operationsScanViolations', () => plant('worker', "} catch (error) {\n        this.signal(classifyOperationalFailure(error) === 'TRANSPORT' ? 'transport_failure' : 'integrity_failure');\n        return;\n      }", '} catch {\n        return;\n      }')],
   ['ops: a silent outer catch {} returns around the scan', 'operationsScanViolations', () => plant('worker', '    } finally {\n      this.running = false;', '    } catch {\n      // retried on the next cycle\n    } finally {\n      this.running = false;')],

@@ -21,7 +21,7 @@
  *
  * INTEL-LIVE-01 CP2 (the Android emulator evidence, B5′ / B6′), each OFF unless its variable is set: with
  * `PROOF_ATTENTION_SCENARIO=a|d` (and PROOF_ATTENTION=ON) the scripted recognizer answers each FINAL with the CP1 corpus scenario's USER
- * segments spoken since the previous FINAL (exactly the words spoken, whatever the endpointer split or a reconnect) and the fake evaluator is the corpus annotation's oracle (QANDEEL's annotated development on QANDEEL's
+ * segments spoken since the previous FINAL (exactly the words spoken, whatever the endpointer split or a reconnect) and the fake evaluator is the corpus annotation's oracle (ANDEEL's annotated development on ANDEEL's
  * first evidence), and `POST /proof/speak-scenario` speaks the scenario's USER turn as the stimulus, one segment at a
  * time with a 650 ms pause (the endpointer finalizes at 500 ms of silence and commits at 800 ms: each pause ends an
  * utterance, never the turn); with `PROOF_PROBE=ON` the proof app's attention probe reports its instants
@@ -147,7 +147,9 @@ export const PROOF_SESSION = 'a8060000-0000-4000-8000-000000000003';
 export const PROOF_BEARER = 's806cp3-proof-bearer';
 // RE-ANCHORED by RECOVERY-01 Task 11 (migration 0234): the current recording consent is VOICE_RECORDING_V4 (V3 is history).
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (migration 0261, 2026-12-15): the current recording consent is VOICE_RECORDING_V5 (V4 is history).
-const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V5';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (migration 0280, 2026-12-19, the Product Owner's D-1; declared): the current
+// recording consent is VOICE_RECORDING_V6, V5 with the brand rule alone applied (V5 is history; a V5 grant is asked again).
+const VOICE_CONSENT_CURRENT = 'VOICE_RECORDING_V6';
 const DEEPSEEK_ENV = { NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'synthetic-proof-not-a-key' } as NodeJS.ProcessEnv;
 const EVENTS = process.env.PROOF_EVENTS_FILE ?? null;
 
@@ -226,11 +228,11 @@ function scenarioOf(id: string | undefined): Scenario | null {
   return CORPUS.find((x) => x.id === id)!;
 }
 
-const qandeelToldFor = new WeakSet<Scenario>();
+const andeelToldFor = new WeakSet<Scenario>();
 /**
  * INTEL-LIVE-01 CP2: the annotation oracle of the CP1 corpus proof, live: exactly the scenario's annotation for the USER
- * evidence it is shown (by its text: the scripted recognizer's FINAL is the segment), and QANDEEL's annotated development
- * on QANDEEL's first evidence (the reply's words are the synthetic reply's, not the corpus's; a scenario with none, d, sets
+ * evidence it is shown (by its text: the scripted recognizer's FINAL is the segment), and ANDEEL's annotated development
+ * on ANDEEL's first evidence (the reply's words are the synthetic reply's, not the corpus's; a scenario with none, d, sets
  * CP1's proof subject there). It decides nothing.
  */
 function oracleOf(scenario: Scenario, input: AttentionEvaluationInput): AttentionEvaluationResult {
@@ -241,12 +243,12 @@ function oracleOf(scenario: Scenario, input: AttentionEvaluationInput): Attentio
       const seg = scenario.segments.find((x) => x.track === 'USER' && x.text === e.text);
       for (const d of seg?.devs ?? []) developments.push({ op: d.op, subjectKey: d.key, label: d.label, kind: d.kind, confidence: 'HIGH', threadRef: null, dependsOnSeq: e.seq });
     }
-  } else if (first && !qandeelToldFor.has(scenario)) {
-    qandeelToldFor.add(scenario);
+  } else if (first && !andeelToldFor.has(scenario)) {
+    andeelToldFor.add(scenario);
     for (const seg of scenario.segments.filter((x) => x.track === 'QANDEEL')) {
       for (const d of seg.devs) developments.push({ op: d.op, subjectKey: d.key, label: d.label, kind: d.kind, confidence: 'HIGH', threadRef: null, dependsOnSeq: first.seq });
     }
-    // A scenario with no QANDEEL annotation (d): CP1's proof subject, as the gate's evaluator always set it.
+    // A scenario with no ANDEEL annotation (d): CP1's proof subject, as the gate's evaluator always set it.
     if (developments.length === 0) developments.push({ op: 'SET', subjectKey: 'proof_qandeel_subject', label: 'موضوع اختباري', kind: 'TOPIC', confidence: 'HIGH', threadRef: null, dependsOnSeq: first.seq });
   }
   return developments.length === 0
@@ -288,9 +290,9 @@ function watchedSink(sink: LiveCallSpeechSink): LiveCallSpeechSink {
       const stream = sink.open({
         ...channel,
         accessToken: () => channel.accessToken(), latestCaptureMs: () => channel.latestCaptureMs(),
-        settleUserTrack: () => channel.settleUserTrack(), qandeelEndMs: () => channel.qandeelEndMs(),
-        qandeelSilence: (endMs) => channel.qandeelSilence(endMs), qandeelAppend: (packet, clockMs) => channel.qandeelAppend(packet, clockMs),
-        settleQandeelTrack: () => channel.settleQandeelTrack(), send: (message) => channel.send(message),
+        settleUserTrack: () => channel.settleUserTrack(), andeelEndMs: () => channel.andeelEndMs(),
+        andeelSilence: (endMs) => channel.andeelSilence(endMs), andeelAppend: (packet, clockMs) => channel.andeelAppend(packet, clockMs),
+        settleAndeelTrack: () => channel.settleAndeelTrack(), send: (message) => channel.send(message),
         // INTEL-LIVE-01 CP2: the connection's v3 disclosure, forwarded as it is (the lane reaches the phone through it).
         discloseAttention: channel.discloseAttention ? (disclosure) => {
           const at = Date.now();
@@ -1091,7 +1093,7 @@ async function main(): Promise<void> {
           r.preference_version AS "preferenceVersion",
           coalesce((SELECT jsonb_agg(jsonb_build_object('field', x.e ->> 'field', 'value', x.e ->> 'value', 'outcome', x.e ->> 'outcome') ORDER BY x.n)
                       FROM jsonb_array_elements(r.preference_outcomes) WITH ORDINALITY x(e, n)), '[]'::jsonb) AS preferences
-          FROM public.qandeel_reply_intents r LEFT JOIN public.conversation_call_turns ct ON ct.turn_id = r.source_turn_id
+          FROM public.andeel_reply_intents r LEFT JOIN public.conversation_call_turns ct ON ct.turn_id = r.source_turn_id
           WHERE r.user_id = $1 ORDER BY r.created_at, r.source_turn_id`, [PROOF_USER]);
       const record = (await sql(`SELECT reply_length AS "replyLength", reply_language AS "replyLanguage", humour, explanation_style AS "explanationStyle",
           version FROM public.interaction_preferences WHERE user_id = $1`, [PROOF_USER]))[0] ?? null;

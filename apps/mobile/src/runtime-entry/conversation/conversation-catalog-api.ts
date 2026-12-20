@@ -171,7 +171,7 @@ export class ConversationCatalogApiClient {
   }
 
   /**
-   * ISR-01 S1-D: delete one of the caller's own conversations, with what QANDEEL understood only from it
+   * ISR-01 S1-D: delete one of the caller's own conversations, with what ANDEEL understood only from it
    * (`POST /understanding/deletions/conversations/:conversationId`), by command.
    */
   async deleteConversation(sessionId: string, commandId: string): Promise<UnderstandingDeletionOutcome> {

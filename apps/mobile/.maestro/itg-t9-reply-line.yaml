@@ -9,7 +9,7 @@
 #   save       a tap on «حفظ»; «حُفظ في تفضيلات التعامل:» appears only with the server's answer, and «حفظ» goes
 # Every string and testID is the reply line's own (apps/mobile/src/reply-action/ReplyActionLine.tsx, copy.ts). It never
 # retries, clears no state and hides nothing. Input: PREFIX, PHASE, TURN (the exchange's USER turn id), SHOT.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - assertTrue: ${PHASE == 'in-call' || PHASE == 'after-end' || PHASE == 'save'}
 - runFlow:
@@ -20,51 +20,51 @@ appId: com.qandeel.mobile
       - runFlow:
           when:
             visible:
-              id: qandeel-depth-to-conversation
+              id: andeel-depth-to-conversation
           commands:
             - tapOn:
-                id: qandeel-depth-to-conversation
+                id: andeel-depth-to-conversation
       - extendedWaitUntil:
           visible:
-            id: qandeel-reply-action-in-call-${TURN}
+            id: andeel-reply-action-in-call-${TURN}
             text: ".*اختيار الجزء لإعادة العرض.*"
           timeout: 60000
       - assertNotVisible:
-          id: qandeel-reply-action-open-${TURN}
+          id: andeel-reply-action-open-${TURN}
       - assertNotVisible:
-          id: qandeel-reply-preference-save-${TURN}
+          id: andeel-reply-preference-save-${TURN}
 - runFlow:
     when:
       true: ${PHASE == 'after-end'}
     commands:
       - extendedWaitUntil:
           visible:
-            id: qandeel-reply-action-open-${TURN}
+            id: andeel-reply-action-open-${TURN}
             text: "اختيار الجزء لإعادة العرض"
           timeout: 60000
       - assertVisible:
-          id: qandeel-reply-preference-proposed-${TURN}
+          id: andeel-reply-preference-proposed-${TURN}
           text: "اقتراح لتفضيلات التعامل:.*"
       - assertVisible:
-          id: qandeel-reply-preference-save-${TURN}
+          id: andeel-reply-preference-save-${TURN}
           text: "حفظ"
       - assertNotVisible:
-          id: qandeel-reply-preference-saved-${TURN}
+          id: andeel-reply-preference-saved-${TURN}
       - assertNotVisible:
-          id: qandeel-reply-action-in-call-${TURN}
+          id: andeel-reply-action-in-call-${TURN}
 - runFlow:
     when:
       true: ${PHASE == 'save'}
     commands:
       - assertNotVisible:
-          id: qandeel-reply-preference-saved-${TURN}
+          id: andeel-reply-preference-saved-${TURN}
       - tapOn:
-          id: qandeel-reply-preference-save-${TURN}
+          id: andeel-reply-preference-save-${TURN}
       - extendedWaitUntil:
           visible:
-            id: qandeel-reply-preference-saved-${TURN}
+            id: andeel-reply-preference-saved-${TURN}
             text: "حُفظ في تفضيلات التعامل:.*"
           timeout: 30000
       - assertNotVisible:
-          id: qandeel-reply-preference-save-${TURN}
+          id: andeel-reply-preference-save-${TURN}
 - takeScreenshot: ${PREFIX}-${SHOT}

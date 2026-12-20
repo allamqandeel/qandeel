@@ -20,7 +20,7 @@
  *   2nd send — answered 503 with nothing committed, so reading finds no turn and the unconfirmed state
  *              shows; its "Try again" is the 3rd send, under the same key, which is then answered.
  */
-import type { HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { exchange, historyBody, submitBody } from '../../conversation/__fixtures__/conversation';
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';

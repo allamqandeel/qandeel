@@ -7,7 +7,7 @@
 // Types are imported as types only: this file stays free of React Native so the browser preview and the headless
 // rasteriser can load it.
 
-import type { DisclosedThreadRelation } from '@qandeel/runtime';
+import type { DisclosedThreadRelation } from '@andeel/runtime';
 import type { MapScene } from '../../map/projection/map-scene';
 import type { PublicFieldEntry, PublicTopicSection, SharedFieldEntry } from '../../runtime-entry';
 import { sceneWordsOf, type ReadingWordsCopy, type WordsDisclosure, type WordsLanguage } from './reading-words';

@@ -42,18 +42,18 @@ const require = createRequire(import.meta.url);
 const read = (file) => readFileSync(file, 'utf8');
 
 const RECORD_AUDIO = 'android.permission.RECORD_AUDIO';
-const BACKUP_EXCLUDED = ['qandeel-voice-drafts/', 'Audio/', 'SQLite/qandeel-voice-drafts.db'];
+const BACKUP_EXCLUDED = ['andeel-voice-drafts/', 'Audio/', 'SQLite/andeel-voice-drafts.db'];
 const PICKER_SOURCE = 'src/introductions/photo-source.ts';
 /** The local module that ships the two backup rule resources (Android merges a library's res/ into the app). */
-const BACKUP_MODULE = 'modules/qandeel-backup-exclusion';
+const BACKUP_MODULE = 'modules/andeel-backup-exclusion';
 const backupRules = (resource) => join(projectDir, BACKUP_MODULE, 'android/src/main/res/xml', `${resource}.xml`);
 /** S8B-06 CP2: the live call's declarations, the only foreground-service / background-audio surface the app may carry. */
 const CALL_FOREGROUND_PERMISSIONS = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_PHONE_CALL'];
-const CALL_SERVICE = 'expo.modules.qandeelvoicecall.CallForegroundService';
+const CALL_SERVICE = 'expo.modules.andeelvoicecall.CallForegroundService';
 const CALL_IOS_BACKGROUND_MODES = ['audio', 'voip'];
 /** Task 11: `voip` is declared for the OUTGOING CallKit call only. None of this may exist (comments are not code). */
 const MODULES_DIR = 'modules';
-const CALLKIT_SOURCE = 'modules/qandeel-voice-call/ios/Core/CallKitBackend.swift';
+const CALLKIT_SOURCE = 'modules/andeel-voice-call/ios/Core/CallKitBackend.swift';
 const VOIP_PUSH_CODE = /\bPushKit\b|\bPKPush[A-Za-z]*|\bpushRegistry\s*\(|reportNewIncomingCall|CXAnswerCallAction/u;
 const VOIP_PUSH_DEPENDENCIES = ['react-native-voip-push-notification', 'react-native-callkeep', 'expo-voip-push-token', '@config-plugins/react-native-callkeep'];
 const CAPTURE_SOURCE = 'src/voice-note/voice-note-capture.ts';
@@ -130,12 +130,12 @@ export function checkAndroid(androidRoot) {
   }
   if (services.length > 1) failures.push(`android: ${services.length} foreground services are declared`);
   const application = /<application\b[^>]*>/u.exec(manifest)?.[0] ?? '';
-  for (const [attribute, resource] of [['android:fullBackupContent', 'qandeel_backup_rules'], ['android:dataExtractionRules', 'qandeel_data_extraction_rules']]) {
+  for (const [attribute, resource] of [['android:fullBackupContent', 'andeel_backup_rules'], ['android:dataExtractionRules', 'andeel_data_extraction_rules']]) {
     if (!application.includes(`${attribute}="@xml/${resource}"`)) failures.push(`android: <application> does not carry ${attribute}="@xml/${resource}"`);
     const rules = backupRules(resource);
     const text = existsSync(rules) ? read(rules) : '';
     for (const path of BACKUP_EXCLUDED) {
-      const sections = resource === 'qandeel_backup_rules' ? 1 : 2;
+      const sections = resource === 'andeel_backup_rules' ? 1 : 2;
       const found = text.split(`<exclude domain="file" path="${path}" />`).length - 1;
       if (found !== sections) failures.push(`android: ${resource}.xml does not exclude ${path}`);
     }
@@ -149,9 +149,19 @@ export function checkAndroid(androidRoot) {
   return failures;
 }
 
+/**
+ * The generated iOS project's directory. It is named after expo.name (ANDEEL since the brand migration, 2026-12-19;
+ * ANDEEL before), so it is found, never assumed, as verify-launch-identity-native.mjs does.
+ */
+export function iosProjectDir(iosRoot) {
+  const projectName = readdirSync(iosRoot).find((name) => name.endsWith('.xcodeproj'))?.replace(/\.xcodeproj$/u, '');
+  return projectName ? join(iosRoot, projectName) : null;
+}
+
 export function checkIos(iosRoot, purpose) {
   const failures = [];
-  const project = join(iosRoot, 'QANDEEL');
+  const project = iosProjectDir(iosRoot);
+  if (!project) return ['ios: no .xcodeproj was generated'];
   const plistFile = join(project, 'Info.plist');
   if (!existsSync(plistFile)) return ['ios: Info.plist was not generated'];
   const plist = read(plistFile);
@@ -203,7 +213,7 @@ export function checkVoiceNoteForeground(captureSource, voiceNoteSources) {
     failures.push('voice-note: the capture no longer stops when the app leaves the foreground (C-17)');
   }
   for (const [file, text] of voiceNoteSources) {
-    if (/voice-call|qandeel-voice-call|QandeelVoiceCall/u.test(text)) failures.push(`voice-note: ${file} reaches the live call engine`);
+    if (/voice-call|andeel-voice-call|AndeelVoiceCall/u.test(text)) failures.push(`voice-note: ${file} reaches the live call engine`);
   }
   return failures;
 }
@@ -246,7 +256,7 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     { id: 'android-call-service-microphone-type', file: manifest, check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('android:foregroundServiceType="phoneCall"', 'android:foregroundServiceType="phoneCall|microphone"') },
     { id: 'android-call-service-exported', file: manifest, check: () => checkAndroid(androidRoot),
-      mutate: (text) => text.replace(/(android:name="expo\.modules\.qandeelvoicecall\.CallForegroundService" android:exported=)"false"/u, '$1"true"') },
+      mutate: (text) => text.replace(/(android:name="expo\.modules\.andeelvoicecall\.CallForegroundService" android:exported=)"false"/u, '$1"true"') },
     { id: 'android-second-foreground-service', file: manifest, check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('</application>', '<service android:name="com.example.Recorder" android:exported="false" android:foregroundServiceType="microphone"/>\n  </application>') },
     { id: 'voice-note-keeps-recording-in-background', file: join(projectDir, CAPTURE_SOURCE), check: () => sourceChecks(purpose),
@@ -260,25 +270,25 @@ function runPlantedDefects(androidRoot, iosRoot, purpose) {
     { id: 'voip-push-dependency', file: join(projectDir, 'package.json'), check: () => sourceChecks(purpose),
       mutate: (text) => text.replace('"dependencies": {', '"dependencies": {\n    "react-native-voip-push-notification": "3.3.3",') },
     { id: 'android-backup-unwired', file: manifest, check: () => checkAndroid(androidRoot),
-      mutate: (text) => text.replace(' android:dataExtractionRules="@xml/qandeel_data_extraction_rules"', '') },
-    { id: 'android-backup-rule-dropped', file: backupRules('qandeel_backup_rules'), check: () => checkAndroid(androidRoot),
+      mutate: (text) => text.replace(' android:dataExtractionRules="@xml/andeel_data_extraction_rules"', '') },
+    { id: 'android-backup-rule-dropped', file: backupRules('andeel_backup_rules'), check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('<exclude domain="file" path="Audio/" />', '') },
     { id: 'android-backup-module-unlinked', file: join(projectDir, BACKUP_MODULE, 'expo-module.config.json'), check: () => checkAndroid(androidRoot),
       mutate: (text) => text.replace('"platforms": ["apple", "android"]', '"platforms": ["apple"]') },
     ...(iosRoot === null ? [] : [
-      { id: 'ios-purpose-changed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-purpose-changed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>NSMicrophoneUsageDescription<\/key>\s*<string>)[^<]*/u, '$1Allow $(PRODUCT_NAME) to access your microphone') },
-      { id: 'ios-background-voip-removed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-voip-removed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)\s*<string>voip<\/string>/u, '$1') },
-      { id: 'ios-background-audio-removed', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-audio-removed', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)\s*<string>audio<\/string>/u, '$1') },
-      { id: 'ios-background-remote-notification', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-remote-notification', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>[\s\S]*?)(\s*<\/array>)/u, '$1\n      <string>remote-notification</string>$2') },
-      { id: 'ios-background-other-mode', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-other-mode', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/(<key>UIBackgroundModes<\/key>\s*<array>)/u, '$1\n      <string>fetch</string>') },
-      { id: 'ios-background-modes-twice', file: join(iosRoot, 'QANDEEL/Info.plist'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-background-modes-twice', file: join(iosProjectDir(iosRoot), 'Info.plist'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace('<dict>', '<dict>\n    <key>UIBackgroundModes</key>\n    <array><string>audio</string></array>') },
-      { id: 'ios-arabic-missing', file: join(iosRoot, 'QANDEEL/Supporting/ar.lproj/InfoPlist.strings'), check: () => checkIos(iosRoot, purpose),
+      { id: 'ios-arabic-missing', file: join(iosProjectDir(iosRoot), 'Supporting/ar.lproj/InfoPlist.strings'), check: () => checkIos(iosRoot, purpose),
         mutate: (text) => text.replace(/NSMicrophoneUsageDescription = .*;\n?/u, '') },
     ]),
   ];

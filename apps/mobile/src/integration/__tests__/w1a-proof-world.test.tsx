@@ -55,39 +55,39 @@ it.each(['en', 'ar'] as const)('%s: the proof world walks through every captured
   });
 
   // 01 — the conversation-so-far, including the committed turn whose reply failed.
-  expect(view.getByTestId('qandeel-conversation-thread')).toBeTruthy();
-  expect(view.queryAllByTestId(/^qandeel-utterance-/u)).toHaveLength(3);
-  expect(view.queryAllByTestId(/^qandeel-reply-failed-/u)).toHaveLength(1);
+  expect(view.getByTestId('andeel-conversation-thread')).toBeTruthy();
+  expect(view.queryAllByTestId(/^andeel-utterance-/u)).toHaveLength(3);
+  expect(view.queryAllByTestId(/^andeel-reply-failed-/u)).toHaveLength(1);
 
   // 02–04 — send-ready, then answered.
-  await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'fixture: first words');
-  expect(view.getByTestId('qandeel-conversation-send')).toBeTruthy();
-  await step(view, 'qandeel-conversation-send');
-  expect(view.queryAllByTestId(/^qandeel-utterance-/u)).toHaveLength(4);
-  expect(view.queryByTestId('qandeel-conversation-awaiting')).toBeNull();
+  await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'fixture: first words');
+  expect(view.getByTestId('andeel-conversation-send')).toBeTruthy();
+  await step(view, 'andeel-conversation-send');
+  expect(view.queryAllByTestId(/^andeel-utterance-/u)).toHaveLength(4);
+  expect(view.queryByTestId('andeel-conversation-awaiting')).toBeNull();
 
   // 05–06 — the scripted 503 is unconfirmed; Try again resolves it to ONE new exchange.
-  await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'fixture: second words');
-  await step(view, 'qandeel-conversation-send');
-  expect(view.getByTestId('qandeel-conversation-send-retry')).toBeTruthy();
-  await step(view, 'qandeel-conversation-send-retry');
-  expect(view.queryByTestId('qandeel-conversation-send-retry')).toBeNull();
-  expect(view.queryAllByTestId(/^qandeel-utterance-/u)).toHaveLength(5);
+  await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'fixture: second words');
+  await step(view, 'andeel-conversation-send');
+  expect(view.getByTestId('andeel-conversation-send-retry')).toBeTruthy();
+  await step(view, 'andeel-conversation-send-retry');
+  expect(view.queryByTestId('andeel-conversation-send-retry')).toBeNull();
+  expect(view.queryAllByTestId(/^andeel-utterance-/u)).toHaveLength(5);
 
   // 07–09 — Analysis and back, on the same runtime.
   const session = runtime.getPhase();
-  await step(view, 'qandeel-depth-to-analysis');
+  await step(view, 'andeel-depth-to-analysis');
   await resize(view, 412, 915, { insetTop: 104, insetBottom: 24 });
-  expect(view.getByTestId('qandeel-depth-to-conversation')).toBeTruthy();
+  expect(view.getByTestId('andeel-depth-to-conversation')).toBeTruthy();
   // COSMOS-INT-01 (D-2): the Analysis world is the COSMOS stage.
-  expect(view.getByTestId('qandeel-cosmos-world')).toBeTruthy();
-  await step(view, 'qandeel-depth-to-conversation');
+  expect(view.getByTestId('andeel-cosmos-world')).toBeTruthy();
+  await step(view, 'andeel-depth-to-conversation');
   // The returning Conversation's first layout, as the platform reports it (until it is drawn it takes no touch).
   await act(async () => {
-    fireEvent(view.getByTestId('qandeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 915 } } });
+    fireEvent(view.getByTestId('andeel-depth-conversation', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 915 } } });
     await settle();
   });
-  expect(view.getByTestId('qandeel-conversation-thread')).toBeTruthy();
+  expect(view.getByTestId('andeel-conversation-thread')).toBeTruthy();
   expect(runtime.getPhase()).toBe(session);
 
   view.unmount();

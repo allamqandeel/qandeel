@@ -21,7 +21,7 @@ APK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 OUT="$2"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 mkdir -p "$OUT"
 cd "$OUT" || exit 1
 
@@ -61,8 +61,8 @@ for line in dump.splitlines():
 if ime_top is None:
     print('KEYBOARD NOT FOUND: no visible type=ime insets source in dumpsys window'); sys.exit(1)
 print(f'keyboard top edge: y={ime_top}')
-ids = ('qandeel-create-account-name', 'qandeel-create-account-login-id', 'qandeel-create-account-email',
-       'qandeel-create-account-password', 'qandeel-create-account-submit')
+ids = ('andeel-create-account-name', 'andeel-create-account-login-id', 'andeel-create-account-email',
+       'andeel-create-account-password', 'andeel-create-account-submit')
 bounds = {}
 for node in ET.parse(hierarchy).iter('node'):
     rid = node.get('resource-id', '')
@@ -74,7 +74,7 @@ for node in ET.parse(hierarchy).iter('node'):
 # The create act was already proved reachable by Maestro's preceding scrollUntilVisible step; that drag
 # intentionally dismisses the keyboard. A clipped/off-screen node can appear in uiautomator with inverted
 # or zero-area bounds, so invalid rectangles must never be misreported as "above the keyboard".
-required = ('qandeel-create-account-password',)
+required = ('andeel-create-account-password',)
 ok = True
 for rid in ids:
     if rid not in bounds:
@@ -107,13 +107,13 @@ census() {
 import re, sys, xml.etree.ElementTree as ET
 strings = []
 for node in ET.parse(sys.argv[1]).iter('node'):
-    if not node.get('package', '').startswith('com.qandeel'):
+    if not node.get('package', '').startswith('com.andeel'):
         continue
     for attr in ('text', 'content-desc', 'hint'):
         value = (node.get(attr) or '').strip()
         if value:
             strings.append((node.get('resource-id', ''), attr, value))
-technical = re.compile(r'supabase|\botp\b|token|bearer|error|exception|undefined|\bnull\b|NaN|qandeel-|https?://|w1b-proof-reader|login_id|qandeel_name|runtime:|[0-9a-f]{8}-[0-9a-f]{4}-', re.I)
+technical = re.compile(r'supabase|\botp\b|token|bearer|error|exception|undefined|\bnull\b|NaN|andeel-|https?://|w1b-proof-reader|login_id|qandeel_name|runtime:|[0-9a-f]{8}-[0-9a-f]{4}-', re.I)
 ok = len(strings) > 3
 for rid, attr, value in strings:
     flagged = technical.search(value) and not value.endswith('@w1b-proof.invalid')
@@ -148,7 +148,7 @@ done
 adb shell settings put system font_scale 1.0
 adb shell cmd locale set-app-locales "$PKG" --locales en-US
 run en-journey w1b-01-journey.yaml
-census en-journey "QANDEEL: I'm with you"
+census en-journey "ANDEEL: I'm with you"
 adb shell am force-stop "$PKG"
 
 # The Arabic journey, default text size.

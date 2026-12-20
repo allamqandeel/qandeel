@@ -46,7 +46,7 @@ describe('the Layer-A row becomes typed knowledge (cases 1-9)', () => {
     rejects(projectionRow({ threads: [{ ...base, name: { text: null, source: 'USER_ALIAS' } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /text exactly when it has a source/u);
     rejects(projectionRow({ threads: [{ ...base, name: { text: 'x', source: 'NONE' } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /text exactly when it has a source/u);
     rejects(projectionRow({ threads: [{ ...base, name: { text: 'x', source: 'AI_TITLE' } }] }), 'HISTORICAL_PROJECTION_ROW_MALFORMED', /name.source/u);
-    // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic crosses as served; it is still a closed, coherent pair.
+    // INTEL-RECOVERY-01 (C1, 0210): ANDEEL's own name for a topic crosses as served; it is still a closed, coherent pair.
     expect(mapHistoricalProjectionRow(projectionRow({ threads: [{ ...base, name: { text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' } }] })).threads[0].name)
       .toEqual({ text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' });
     rejects(projectionRow({ threads: [{ ...base, name: { text: null, source: 'QANDEEL_NAME' } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /text exactly when it has a source/u);
@@ -158,7 +158,7 @@ describe('S7-01: the analytical families of one Replay moment are mapped by the 
     expect(() => mapHistoricalAnalyticalFamilies({ ...v1, readings: [{ ...reading, evidenceChange: 'NONE' }] }, 2)).toThrow(/unknown key evidenceChange/u);
   });
 
-  // COSMOS E-2 (migration 0200; PG-02 / INTEL-TM-01): a Reading's own words cross exactly when QANDEEL may rely on it.
+  // COSMOS E-2 (migration 0200; PG-02 / INTEL-TM-01): a Reading's own words cross exactly when ANDEEL may rely on it.
   describe('the served reliance of a Reading (0200)', () => {
     const [reading] = projectionRow().readings as Record<string, unknown>[];
     const [confidence] = projectionRow().confidences as Record<string, unknown>[];

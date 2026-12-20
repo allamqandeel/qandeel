@@ -1,4 +1,4 @@
-// S8A-05 CP2 — Public World «Publish from QANDEEL»: the real-PostgreSQL verifier for migration 0180.
+// S8A-05 CP2 — Public World «Publish from ANDEEL»: the real-PostgreSQL verifier for migration 0180.
 //
 // It proves, against a fully migrated database, with synthetic humans and synthetic conversations only:
 //   1. the boundary: every CP2 function is a pinned postgres-owned `public_compose_source_private` SECURITY DEFINER or a
@@ -7,17 +7,17 @@
 //      two relations are RLS-on, privilege-free and postgres-owned; the freeze seam still answers NOT_EVALUATED and is
 //      asked first; exactly five functions move a Public lifecycle; the declared limits are the recorded ones;
 //   2. the source (production posture, freeze CLOSED): a whole conversation, a contiguous range, separate whole
-//      messages, emphasized messages, with and without QANDEEL's replies, resolved by the server from references only;
+//      messages, emphasized messages, with and without ANDEEL's replies, resolved by the server from references only;
 //      every refusal of the closed list (not whole messages, not mine, missing, an invalid message, nothing selected,
 //      above the envelope; an Understanding item changed, under review, withheld or not current) answers with nothing
 //      written; the paged dry run gives each whole unit once, in true Session Position order, with its speaker, message,
 //      emphasis and honest gap; the preview reads every item for the deterministic warnings and asks for the one
-//      acknowledgement when QANDEEL material is included, bound to one draft revision; no other human reaches any of
+//      acknowledgement when ANDEEL material is included, bound to one draft revision; no other human reaches any of
 //      it; the closed freeze writes nothing; no Public Identity exists after any of it; Export My Data prints the source
-//      as a reference, never a copied text; a Shared QANDEEL output and a QANDEEL reply through the older path stay
+//      as a reference, never a copied text; a Shared ANDEEL output and an ANDEEL reply through the older path stay
 //      refused;
 //   3. the controlled path (the freeze seam replaced inside this rolled-back transaction, then restored byte for byte):
-//      the freeze seals exactly the previewed pages (A-3: the author's messages source content, QANDEEL's replies and the
+//      the freeze seals exactly the previewed pages (A-3: the author's messages source content, ANDEEL's replies and the
 //      Understanding summary analytical, the author the sole approver, the written text first); a retry answers the
 //      first result; a source missing, changed or above the envelope at freeze is refused with nothing written; the
 //      sealed order and presentation are immutable; published through the simulated CW2-08 seam a reader pages the
@@ -54,9 +54,9 @@ const COMMANDS = {
   read_public_topic_items_v1: 'uuid, integer',
 };
 const INTERNAL = ['reject_presentation_mutation_v1', 'reject_search_document_mutation_v1', 'envelope_units_v1',
-  'envelope_bytes_v1', 'page_size_v1', 'search_document_bytes_v1', 'interpreter_input_bytes_v1', 'qandeel_context_bytes_v1',
+  'envelope_bytes_v1', 'page_size_v1', 'search_document_bytes_v1', 'interpreter_input_bytes_v1', 'andeel_context_bytes_v1',
   'bounded_text_v1', 'understanding_state_v1', 'draft_source_items_v1', 'draft_source_outcome_v1', 'sourced_readiness_v1',
-  'prepare_sourced_package_v1', 'bounded_package_input_v1', 'interpreter_input_v1', 'qandeel_context_v1'];
+  'prepare_sourced_package_v1', 'bounded_package_input_v1', 'interpreter_input_v1', 'andeel_context_v1'];
 const UNREACHABLE = [
   `${SCHEMA}.prepare_sourced_package_v1(uuid, uuid, uuid, uuid, uuid, ${COMPOSE}.topic_drafts, text, integer)`,
   `${SCHEMA}.draft_source_items_v1(uuid, ${COMPOSE}.topic_drafts)`,
@@ -64,16 +64,16 @@ const UNREACHABLE = [
   `${SCHEMA}.understanding_state_v1(uuid, uuid, integer)`,
   `${SCHEMA}.bounded_package_input_v1(uuid, integer)`,
   `${SCHEMA}.interpreter_input_v1(uuid)`,
-  `${SCHEMA}.qandeel_context_v1(uuid)`,
+  `${SCHEMA}.andeel_context_v1(uuid)`,
 ];
 const RELATIONS = ['item_presentation', 'version_search_documents'];
 const WORLD = ['-4611686018427387904', '-4611686018427387904', '4611686018427387903', '4611686018427387903'];
 
 // ---- the owner commands, as the human's own application role
-const setConversation = async (uid, draft, revision, session, firstSp, lastSp, includeQandeel = true, excluded = [], emphasized = []) => {
+const setConversation = async (uid, draft, revision, session, firstSp, lastSp, includeAndeel = true, excluded = [], emphasized = []) => {
   await as(uid);
   return first('SELECT * FROM public.set_own_topic_conversation_source_v1($1, $2, $3, $4, $5, $6, $7::int[], $8::int[])',
-    [draft, revision, session, firstSp, lastSp, includeQandeel, excluded, emphasized]);
+    [draft, revision, session, firstSp, lastSp, includeAndeel, excluded, emphasized]);
 };
 const setUnderstanding = async (uid, draft, revision, hypothesis, version) => {
   await as(uid);
@@ -303,7 +303,7 @@ async function verifyBoundary() {
     && freezeBody.indexOf('resolve_topic_freeze_clearance_v1') < freezeBody.indexOf('draft_source_outcome_v1'),
   'B06 the freeze asks the seam before it locks, reads or resolves anything');
   const [limits] = await rows(`SELECT ${SCHEMA}.envelope_units_v1() u, ${SCHEMA}.envelope_bytes_v1() b, ${SCHEMA}.page_size_v1() p,
-    ${SCHEMA}.search_document_bytes_v1() s, ${SCHEMA}.interpreter_input_bytes_v1() i, ${SCHEMA}.qandeel_context_bytes_v1() c`);
+    ${SCHEMA}.search_document_bytes_v1() s, ${SCHEMA}.interpreter_input_bytes_v1() i, ${SCHEMA}.andeel_context_bytes_v1() c`);
   assert.deepEqual(limits, { u: 10000, b: 8388608, p: 50, s: 8192, i: 24576, c: 6144 }, 'B06 the declared limits');
   // B07 nothing CP2 owns reaches publication, the CW2-08 seam, placement or a semantic request.
   for (const b of await rows(`SELECT p.proname, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [SCHEMA])) {
@@ -325,7 +325,7 @@ async function verifySource(f) {
   const all = c.units;
   const firstOf = (message) => all.find((u) => u.message === message).sp;
 
-  // S01 the whole conversation with QANDEEL's replies: created from references only, every whole unit once, in order.
+  // S01 the whole conversation with ANDEEL's replies: created from references only, every whole unit once, in order.
   f.dc = randomUUID();
   assert.deepEqual(await setConversation(f.mohamed, f.dc, 0, c.session, 1, c.last), { outcome: 'CREATED', draft_revision: '1' }, 'S01 created');
   const [src] = await readSource(f.mohamed, f.dc);
@@ -355,21 +355,21 @@ async function verifySource(f) {
     [[c.session, 1, c.last, true, [2]], 'SELECTION_INVALID', 'an excluded position inside a message'],
     [[c.session, 1, c.last, true, [], [c.last + 5]], 'SELECTION_INVALID', 'an emphasized position outside the range'],
     [[c.session, 1, c.last, true, [...new Set(all.map((u) => firstOf(u.message)))]], 'NOTHING_SELECTED', 'every message left out'],
-    [[c.session, firstOf(2), firstOf(2), false], 'NOTHING_SELECTED', 'only a QANDEEL reply, without QANDEEL'],
+    [[c.session, firstOf(2), firstOf(2), false], 'NOTHING_SELECTED', 'only an ANDEEL reply, without ANDEEL'],
   ];
-  for (const [[session, a, b, qandeel = true, excluded = [], emphasized = []], outcome, why] of refusals) {
-    assert.deepEqual(await setConversation(f.mohamed, f.dc, 2, session, a, b, qandeel, excluded, emphasized), { outcome, draft_revision: '2' }, `S03 ${why}`);
+  for (const [[session, a, b, andeel = true, excluded = [], emphasized = []], outcome, why] of refusals) {
+    assert.deepEqual(await setConversation(f.mohamed, f.dc, 2, session, a, b, andeel, excluded, emphasized), { outcome, draft_revision: '2' }, `S03 ${why}`);
   }
   assert.equal((await readSource(f.mohamed, f.dc))[0].first_sp, firstOf(2), 'S03 a refused selection changed nothing');
   assert.equal((await setConversation(f.mohamed, randomUUID(), 0, c.session, 0, 3)).outcome, 'INVALID', 'S03 positions start at 1');
   assert.equal((await setConversation(f.mohamed, randomUUID(), 0, c.session, 1, c.last, true, Array.from({ length: 10001 }, (_, k) => k + 1))).outcome,
     'INVALID', 'S03 a list is bounded');
 
-  // S04 separate whole messages (everything else excluded) with QANDEEL's replies left out, and an emphasis: honest gaps.
+  // S04 separate whole messages (everything else excluded) with ANDEEL's replies left out, and an emphasis: honest gaps.
   const excluded = [firstOf(3)];
   const emphasized = [firstOf(5)];
   assert.deepEqual(await setConversation(f.mohamed, f.dc, 2, c.session, 1, c.last, false, [...excluded, excluded[0]], emphasized),
-    { outcome: 'SAVED', draft_revision: '3' }, 'S04 separate messages, without QANDEEL, one emphasized');
+    { outcome: 'SAVED', draft_revision: '3' }, 'S04 separate messages, without ANDEEL, one emphasized');
   assert.deepEqual((await readSource(f.mohamed, f.dc))[0].excluded_sps, excluded, 'S04 the list is stored once, sorted');
   const chosen = all.filter((u) => u.role === 'USER' && u.message !== 3);
   const picked = await itemsPage(f.mohamed, f.dc);
@@ -377,7 +377,7 @@ async function verifySource(f) {
     chosen.map((u) => [u.sp, 'YOUR_MESSAGE', u.message === 5]), 'S04 only my chosen messages, the emphasis on its message (every unit of it)');
   assert.deepEqual(picked.items.map((i) => i.gapBefore), chosen.map((u, k) => k > 0 && chosen[k - 1].sp !== u.sp - 1),
     'S04 a gap «…» exactly where something between two kept units was left out');
-  // S05 the preview: readiness in order, every item read for the warnings, the acknowledgement only for QANDEEL material.
+  // S05 the preview: readiness in order, every item read for the warnings, the acknowledgement only for ANDEEL material.
   let p = await preview(f.mohamed, f.dc);
   assert.equal(p.readiness, 'TITLE_TOO_SHORT', 'S05 a sourced draft still needs its title');
   assert.deepEqual(p.privacy_notes, ['CONTACT_NUMBER'], 'S05 the number inside one of my messages is noted');
@@ -387,8 +387,8 @@ async function verifySource(f) {
   assert.deepEqual([p.readiness, p.title, p.body, p.section_key], ['READY', f.titleC, '', 'family'], 'S05 my own words only: no acknowledgement asked');
   assert.deepEqual(await setConversation(f.mohamed, f.dc, 4, c.session, 1, c.last, true, [], emphasized), { outcome: 'SAVED', draft_revision: '5' });
   p = await preview(f.mohamed, f.dc);
-  assert.equal(p.readiness, 'ACKNOWLEDGEMENT_REQUIRED', 'S05 QANDEEL material: the one acknowledgement is asked');
-  assert.deepEqual(p.privacy_notes, ['CONTACT_NUMBER', 'EMAIL_ADDRESS', 'LINK'], 'S05 QANDEEL\'s replies are read for the warnings too');
+  assert.equal(p.readiness, 'ACKNOWLEDGEMENT_REQUIRED', 'S05 ANDEEL material: the one acknowledgement is asked');
+  assert.deepEqual(p.privacy_notes, ['CONTACT_NUMBER', 'EMAIL_ADDRESS', 'LINK'], 'S05 ANDEEL\'s replies are read for the warnings too');
   assert.deepEqual(await acknowledge(f.mohamed, f.dc, 4), { outcome: 'STALE', draft_revision: '5' }, 'S05 bound to the current revision');
   assert.deepEqual(await acknowledge(f.mohamed, f.dc, 5), { outcome: 'ACKNOWLEDGED', draft_revision: '5' }, 'S05 acknowledged');
   assert.deepEqual(await acknowledge(f.mohamed, f.dc, 5), { outcome: 'ACKNOWLEDGED', draft_revision: '5' }, 'S05 idempotent, not an edit');
@@ -429,7 +429,7 @@ async function verifySource(f) {
     assert.deepEqual(await setUnderstanding(f.mohamed, f.du, 1, h.id, version), { outcome, draft_revision: '1' }, `S07 ${outcome}`);
   }
   await save(f.mohamed, f.du, 1, f.titleU, '', 'inner_self');
-  assert.equal((await preview(f.mohamed, f.du)).readiness, 'ACKNOWLEDGEMENT_REQUIRED', 'S07 QANDEEL\'s understanding is QANDEEL material');
+  assert.equal((await preview(f.mohamed, f.du)).readiness, 'ACKNOWLEDGEMENT_REQUIRED', 'S07 ANDEEL\'s understanding is ANDEEL material');
   await asRole('postgres');
   await q('UPDATE public.hypotheses SET version = version + 1 WHERE id = $1', [f.shown.id]);
   assert.equal((await preview(f.mohamed, f.du)).readiness, 'UNDERSTANDING_CHANGED', 'S07 the item moved after it was chosen: re-derived, refused');
@@ -458,7 +458,7 @@ async function verifySource(f) {
   assert.ok(!printed.includes(f.shownStatement), 'S08 never a copied Understanding summary');
   assert.equal(x.publicTopicDrafts.find((d) => d.title === '').source, null, 'S08 a draft without a source prints none');
 
-  // S09 A-3 scope: a Shared QANDEEL output and a QANDEEL reply through the older path stay refused.
+  // S09 A-3 scope: a Shared ANDEEL output and an ANDEEL reply through the older path stay refused.
   assert.deepEqual(await footprint(f.mohamed), before, 'S09 choosing, previewing, acknowledging and the closed freeze provisioned nothing');
   await as(f.mohamed);
   const [{ experience_id: legacy }] = await rows('SELECT * FROM public.start_own_public_experience_draft_v1($1)', [randomUUID()]);
@@ -476,10 +476,10 @@ async function verifySource(f) {
       return `ERROR ${error.code}`;
     }
   };
-  // QANDEEL's Shared output in the shape the frozen I-04G core records it (an additional human requirement left
+  // ANDEEL's Shared output in the shape the frozen I-04G core records it (an additional human requirement left
   // unresolved, 0119) stays refused; CP2 adds no path that can name Shared material at all (B02).
-  assert.notEqual(await refusedLegacy([], [f.world], [f.unresolvedMaterial]), 'PREPARED', 'S09 a Shared QANDEEL analysis stays unpublishable');
-  assert.notEqual(await refusedLegacy([f.assistantUnit], [], []), 'PREPARED', 'S09 a QANDEEL reply is admitted only through the CP2 source');
+  assert.notEqual(await refusedLegacy([], [f.world], [f.unresolvedMaterial]), 'PREPARED', 'S09 a Shared ANDEEL analysis stays unpublishable');
+  assert.notEqual(await refusedLegacy([f.assistantUnit], [], []), 'PREPARED', 'S09 an ANDEEL reply is admitted only through the CP2 source');
   assert.deepEqual(await footprint(f.mohamed), started, 'S09 and the refused preparations wrote nothing');
 }
 
@@ -530,7 +530,7 @@ async function verifyControlled(f, cw208) {
     f.tcv = ex.v; f.tcm = ex.m;
     await asRole('postgres');
     const [authority] = await rt.deriveAuthority(f.tcm);
-    assert.deepEqual(authority.required_approvers, [f.mohamed], 'F01 the author alone approves QANDEEL material (A-3 4)');
+    assert.deepEqual(authority.required_approvers, [f.mohamed], 'F01 the author alone approves ANDEEL material (A-3 4)');
     const [doc] = await own(`SELECT document FROM ${SCHEMA}.version_search_documents WHERE experience_version_id = $1`, [f.tcv]);
     const emphasizedText = units.filter((u) => u.message === 5).map((u) => u.text);
     assert.equal(doc.document, [f.titleC, f.writtenC.trim(), ...emphasizedText].join('\n'),
@@ -570,7 +570,7 @@ async function verifyControlled(f, cw208) {
     const dm = randomUUID();
     await asRole('postgres');
     await q(`INSERT INTO ${COMPOSE}.topic_drafts (id, user_id, draft_revision, title, body, section_key, source_kind, source_session_id,
-        source_first_sp, source_last_sp, source_include_qandeel, source_excluded_sps, source_emphasized_sps)
+        source_first_sp, source_last_sp, source_include_andeel, source_excluded_sps, source_emphasized_sps)
       VALUES ($1, $2, 1, $3, '', 'family', 'CONVERSATION', $4, 1, $5, false, '{}', '{}')`, [dm, f.mohamed, f.titleC, f.chat.session, f.chat.last + 3]);
     assert.equal((await freeze(f.mohamed, dm, 1)).outcome, 'SOURCE_UNAVAILABLE', 'F04 a missing source: refused, never a partial topic');
     assert.deepEqual(await counts(), was, 'F04 nothing was written by any refused freeze');
@@ -582,7 +582,7 @@ async function verifyControlled(f, cw208) {
       'F05 the selection is refused when it is chosen');
     await asRole('postgres');
     await q(`INSERT INTO ${COMPOSE}.topic_drafts (id, user_id, draft_revision, title, body, section_key, source_kind, source_session_id,
-        source_first_sp, source_last_sp, source_include_qandeel, source_excluded_sps, source_emphasized_sps, source_acknowledged_revision)
+        source_first_sp, source_last_sp, source_include_andeel, source_excluded_sps, source_emphasized_sps, source_acknowledged_revision)
       VALUES ($1, $2, 1, $3, '', 'family', 'CONVERSATION', $4, 1, $5, true, '{}', '{}', 1)`, [dh, f.mohamed, f.titleC, huge.session, huge.last]);
     const tooLarge = await itemsPage(f.mohamed, dh);
     assert.deepEqual([tooLarge.outcome, tooLarge.item_count, tooLarge.items], ['TOO_LARGE', 10001, []], 'F05 the size is told, nothing is listed');
@@ -606,11 +606,11 @@ async function verifyControlled(f, cw208) {
     assert.deepEqual((await allPages((page) => itemsPage(f.mohamed, dl, page))).map((s) => s.items), preLong.map((s) => s.items), 'F06 sealed as previewed');
     const lm = (await experienceOf(pl.experience_id)).m;
     await asRole('postgres');
-    const [inputs] = await rows(`SELECT ${SCHEMA}.interpreter_input_v1($1) i, ${SCHEMA}.qandeel_context_v1($1) c`, [lm]);
+    const [inputs] = await rows(`SELECT ${SCHEMA}.interpreter_input_v1($1) i, ${SCHEMA}.andeel_context_v1($1) c`, [lm]);
     assert.ok(Buffer.byteLength(inputs.i) <= 24576 && Buffer.byteLength(inputs.c) <= 6144, 'F06 the inputs never exceed 24 KB / 6 KB');
     assert.ok(Buffer.byteLength(inputs.i) > 20000, 'F06 the interpreter budget is used, not wasted');
     assert.ok(inputs.i.startsWith(`TITLE: ${f.titleL}\nAUTHOR_TEXT: ${f.writtenL}`), 'F06 the title and the written text first');
-    assert.ok(inputs.i.includes('AUTHOR [EMPHASIZED]: رسالة 61 ') || inputs.i.includes('QANDEEL [EMPHASIZED]: رسالة 61 '), 'F06 then the emphasized message');
+    assert.ok(inputs.i.includes('AUTHOR [EMPHASIZED]: رسالة 61 ') || inputs.i.includes('ANDEEL [EMPHASIZED]: رسالة 61 '), 'F06 then the emphasized message');
     assert.ok(inputs.i.includes(': رسالة 1 ') && inputs.i.includes(': رسالة 120 '), 'F06 then the conversation from both ends');
     assert.ok(inputs.c.startsWith(`TITLE: ${f.titleL}\nAUTHOR_TEXT: `), 'F06 the @qandeel context keeps the same priority');
     const lines = inputs.i.split('\n').slice(1).map((l) => Number(/رسالة (\d+) /u.exec(l)?.[1] ?? 0)).filter(Boolean);
@@ -689,7 +689,7 @@ async function verifyControlled(f, cw208) {
     assert.equal((await readSource(f.mohamed, dd))[0].source_kind, 'CONVERSATION', 'F09 with its source reference');
     // The Understanding topic too: the summary remains only in the Understanding item.
     assert.equal(await discard(f.mohamed, f.tu), 'DISCARDED', 'F09 an Understanding topic is discarded');
-    assert.deepEqual(await censusOf(f.shownStatement2), ['public.hypotheses.statement'], 'F09 the summary only where QANDEEL keeps it');
+    assert.deepEqual(await censusOf(f.shownStatement2), ['public.hypotheses.statement'], 'F09 the summary only where ANDEEL keeps it');
     // F10 the guard still refuses an unproven erasure of a MY_WORLD item and its pointers.
     await asRole('postgres');
     await rejected(() => q(`UPDATE ${T.PROVENANCE} SET captured_source_digest = NULL, captured_digest_erased_at = now(),
@@ -712,7 +712,7 @@ async function verifyConcurrency() {
   await asRole('postgres');
   await q('INSERT INTO auth.users(id) VALUES ($1)', [human]);
   await q(`INSERT INTO ${COMPOSE}.topic_drafts (id, user_id, draft_revision, title, body, source_kind, source_session_id, source_first_sp,
-      source_last_sp, source_include_qandeel, source_excluded_sps, source_emphasized_sps)
+      source_last_sp, source_include_andeel, source_excluded_sps, source_emphasized_sps)
     VALUES ($1, $2, 1, '', '', 'CONVERSATION', $3, 1, 2, true, '{}', '{}')`, [draft, human, randomUUID()]);
   const second = new pg.Client({ connectionString: process.env.DATABASE_URL });
   try {
@@ -819,5 +819,5 @@ await runVerifier('0180', async (stage) => {
   }
   await asRole('postgres');
   assert.ok((await rt.functionPosture(FREEZE_SEAM)).prosrc.includes('NOT_EVALUATED'), 'L03 after rollback the freeze seam is closed');
-  console.log('Verified migration 0180: a topic is made from my own conversation (whole, a range, separate whole messages, emphasized, with or without QANDEEL\'s replies) or from a «فهم قنديل» item exactly as shown, from references the server resolves itself; every refusal of the closed list writes nothing; the paged preview is the sealed package; QANDEEL material needs one acknowledgement bound to the revision; the freeze stays closed in production and, in a controlled environment, seals every whole unit once in true order with the author its sole approver, refuses a changed, missing or oversized source with nothing written, serves readers the same pages, searches a bounded document and bounds the model inputs; a never-published discard erases every class of Public text, digest, pointer, title and search document, leaving the words only in the author\'s own conversation.');
+  console.log('Verified migration 0180: a topic is made from my own conversation (whole, a range, separate whole messages, emphasized, with or without ANDEEL\'s replies) or from a «فهم قنديل» item exactly as shown, from references the server resolves itself; every refusal of the closed list writes nothing; the paged preview is the sealed package; ANDEEL material needs one acknowledgement bound to the revision; the freeze stays closed in production and, in a controlled environment, seals every whole unit once in true order with the author its sole approver, refuses a changed, missing or oversized source with nothing written, serves readers the same pages, searches a bounded document and bounds the model inputs; a never-published discard erases every class of Public text, digest, pointer, title and search document, leaving the words only in the author\'s own conversation.');
 }, async () => { await rt.client.end().catch(() => undefined); });

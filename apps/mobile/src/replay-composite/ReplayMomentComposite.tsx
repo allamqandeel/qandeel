@@ -53,7 +53,7 @@ import { replayCompositeCopy } from './copy';
 import { discloseReplayMoment, hasOwnReading } from './projection-adapter';
 import { createReplayViewpointStore, replayHorizon } from './viewpoint-store';
 
-export const REPLAY_COMPOSITE_TEST_ID = 'qandeel-replay-composite';
+export const REPLAY_COMPOSITE_TEST_ID = 'andeel-replay-composite';
 
 export interface ReplayMomentCompositeProps {
   readonly controller: ReplayCompositeController;
@@ -132,12 +132,12 @@ export function ReplayMomentComposite({ controller, ordinal, language, insets, i
           chrome={(composition) => (
             <Band bottomInset={composition.bottomInset}>
               {state.status === 'LOADING' ? <Busy /> : state.status === 'FAILED'
-                ? <Refusal language={language} text={replayEntryCopy(language).failed} onRetry={() => controller.retry()} testID="qandeel-replay-failed" />
+                ? <Refusal language={language} text={replayEntryCopy(language).failed} onRetry={() => controller.retry()} testID="andeel-replay-failed" />
                 : state.status === 'REVOKED'
                   // Withdrawn while viewing: nothing from the earlier reads — no text, no Map, no reason, no layer — until a
                   // fresh, consistent pair of reads.
-                  ? <Refusal language={language} text={replayEntryCopy(language).notAvailable} onRetry={() => controller.retry()} testID="qandeel-replay-revoked" />
-                  : <Refusal language={language} text={replayEntryCopy(language).notAvailable} testID="qandeel-replay-not-available" />}
+                  ? <Refusal language={language} text={replayEntryCopy(language).notAvailable} onRetry={() => controller.retry()} testID="andeel-replay-revoked" />
+                  : <Refusal language={language} text={replayEntryCopy(language).notAvailable} testID="andeel-replay-not-available" />}
             </Band>
           )}
         />
@@ -228,7 +228,7 @@ function ReadyComposite({ controller, version, moments, ordinal, language, inset
         timeline={null}
         chrome={(composition) => (
           <Band bottomInset={composition.bottomInset}>
-            {moment === null ? <Refusal language={language} text={replayEntryCopy(language).notAvailable} testID="qandeel-replay-not-available" /> : (
+            {moment === null ? <Refusal language={language} text={replayEntryCopy(language).notAvailable} testID="andeel-replay-not-available" /> : (
               <MomentPanel controller={controller} store={store} version={version} moment={moment} count={moments.length} language={language} spoken={spoken}
                 controls={controls} room={bandCap === null ? null : bandCap - bandPadding(composition.bottomInset)}
                 analysis={analysis} drawn={context !== null && context.ok} refusedByAdapter={disclosed !== null && disclosed.status === 'REFUSED'} />
@@ -269,7 +269,7 @@ function MomentPanel({ controller, store, version, moment, count, language, spok
 
   if (controls === null) {
     return (
-      <View testID="qandeel-replay-moment" accessibilityLanguage={language} style={{ rowGap: MOMENT_GAP }}>
+      <View testID="andeel-replay-moment" accessibilityLanguage={language} style={{ rowGap: MOMENT_GAP }}>
         {/* Derived orientation: what the version is and where in it the reader is. Never the source. */}
         {position}
         {reading}
@@ -282,14 +282,14 @@ function MomentPanel({ controller, store, version, moment, count, language, spok
   const fixed = readingRoom(fontScale, spoken);
   const readingHeight = bound !== null && bound >= MIN_READING ? Math.min(fixed, bound) : fixed;
   return (
-    <View testID="qandeel-replay-moment" accessibilityLanguage={language} style={{ rowGap: CONTROLS_GAP }}>
+    <View testID="andeel-replay-moment" accessibilityLanguage={language} style={{ rowGap: CONTROLS_GAP }}>
       {/* Held in place: the player's instrument (its one timeline and status line). Under it, and only there, the
           moment's reading, in its fixed room, scrolling inside it when longer. */}
-      <View testID="qandeel-replay-moment-controls"
+      <View testID="andeel-replay-moment-controls"
         onLayout={(event: LayoutChangeEvent) => { const height = Math.ceil(event.nativeEvent.layout.height); setHeld((current) => (current === height ? current : height)); }}>
         {controls.instrument}
       </View>
-      <ScrollView ref={reader} testID="qandeel-replay-moment-reading" style={{ flexGrow: 0, height: readingHeight }}
+      <ScrollView ref={reader} testID="andeel-replay-moment-reading" style={{ flexGrow: 0, height: readingHeight }}
         contentContainerStyle={{ rowGap: MOMENT_GAP }} nestedScrollEnabled alwaysBounceVertical={false} accessibilityRole="none">
         {reading}
       </ScrollView>
@@ -321,7 +321,7 @@ function MomentReading({ controller, store, version, moment, language, analysis,
     <>
       {moment.omittedBefore > 0 ? (
         // PERCEPTIBLE_DISCONTINUITY_REQUIRED: the absence is named where it is, and nothing omitted is shown.
-        <View testID="qandeel-replay-gap" accessible accessibilityLabel={words.gap(entry.count(moment.omittedBefore))}
+        <View testID="andeel-replay-gap" accessible accessibilityLabel={words.gap(entry.count(moment.omittedBefore))}
           style={{ borderTopWidth: 1, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: palette.tertiary, paddingVertical: 6 }}>
           <Text style={derived('supporting')}>{words.gap(entry.count(moment.omittedBefore))}</Text>
         </View>
@@ -339,15 +339,15 @@ function MomentReading({ controller, store, version, moment, language, analysis,
           longer be read is shown by its words, and the reader is told they are not its original audio (the approved
           RA-03). Its voice is never replaced. */}
       {readable && moment.voiceUnavailable ? (
-        <Text testID="qandeel-replay-voice-unavailable" style={derived('supporting')}>{originalAudioText('RA-03', language)}</Text>
+        <Text testID="andeel-replay-voice-unavailable" style={derived('supporting')}>{originalAudioText('RA-03', language)}</Text>
       ) : null}
 
       {readable && !orientation ? <AnalysisState analysis={analysis} refusedByAdapter={refusedByAdapter} language={language} onRetry={() => controller.retry()} /> : null}
       {readable && orientation ? (
         <View style={{ rowGap: 4 }}>
-          <Text testID="qandeel-replay-temporal" style={derived('supporting')}>{temporalSentence(language, temporalLineModel(store).temporal)}</Text>
+          <Text testID="andeel-replay-temporal" style={derived('supporting')}>{temporalSentence(language, temporalLineModel(store).temporal)}</Text>
           {drawn ? (
-            <Text testID="qandeel-replay-spatial" style={derived('supporting')}>
+            <Text testID="andeel-replay-spatial" style={derived('supporting')}>
               {spatialSentence(language, { depth: viewpoint.camera.depth, atWorldViewpoint: !returnAvailability(viewpoint).worldReturnAvailable })}
             </Text>
           ) : null}
@@ -359,7 +359,7 @@ function MomentReading({ controller, store, version, moment, language, analysis,
 }
 
 function Position({ text, style }: { readonly text: string; readonly style: TextStyle }) {
-  return <Text testID="qandeel-replay-position" style={style}>{text}</Text>;
+  return <Text testID="andeel-replay-position" style={style}>{text}</Text>;
 }
 
 /** The historical message exactly as it was committed, with its source identity and role. */
@@ -371,12 +371,12 @@ function SourceMessage({ moment, text, language, palette }: {
   const name = moment.sourceRole === 'USER' ? turns.userTurnName(text) : turns.replyTurnName(text);
   const direction = paragraphDirection(text, readerDirection(language));
   return (
-    <View testID="qandeel-replay-source" accessible accessibilityLabel={name} accessibilityLiveRegion="polite"
+    <View testID="andeel-replay-source" accessible accessibilityLabel={name} accessibilityLiveRegion="polite"
       style={{ backgroundColor: palette.field, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 12, rowGap: 4 }}>
-      <Text testID="qandeel-replay-speaker" style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>{speaker}</Text>
+      <Text testID="andeel-replay-speaker" style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>{speaker}</Text>
       {/* The committed text, byte for byte: no truncation, no line limit, no rewrite, no inserted mark. Its own direction
           (first strong character) is the text's, and it is aligned to its own start. */}
-      <Text testID="qandeel-replay-text" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : 'left' }}>{text}</Text>
+      <Text testID="andeel-replay-text" style={{ ...typeStyle('body'), color: palette.primary, writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : 'left' }}>{text}</Text>
     </View>
   );
 }
@@ -395,15 +395,15 @@ function PresentedSource({ moment, text, presented, language, palette }: {
   const direction = text === null ? readerDirection(language) : paragraphDirection(text, readerDirection(language));
   return (
     <View style={{ rowGap: 6 }}>
-      <View testID="qandeel-replay-source" style={{ backgroundColor: palette.field, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 12, rowGap: 4 }}>
-        <Text testID="qandeel-replay-speaker" style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>{speaker}</Text>
+      <View testID="andeel-replay-source" style={{ backgroundColor: palette.field, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 12, rowGap: 4 }}>
+        <Text testID="andeel-replay-speaker" style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>{speaker}</Text>
         {presented.source ?? null}
       </View>
       {/* The DERIVED transcript only when the server gives one: none does today (F-2), and nothing stands in for it. */}
       {text === null ? null : (
-        <View testID="qandeel-replay-derived" accessible accessibilityLabel={`${presented.caption} ${text}`} style={{ rowGap: 2 }}>
-          <Text testID="qandeel-replay-derived-caption" style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>{presented.caption}</Text>
-          <Text testID="qandeel-replay-derived-text" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : 'left' }}>{text}</Text>
+        <View testID="andeel-replay-derived" accessible accessibilityLabel={`${presented.caption} ${text}`} style={{ rowGap: 2 }}>
+          <Text testID="andeel-replay-derived-caption" style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>{presented.caption}</Text>
+          <Text testID="andeel-replay-derived-text" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: direction, textAlign: direction === 'rtl' ? 'right' : 'left' }}>{text}</Text>
         </View>
       )}
       {presented.beneath}
@@ -419,11 +419,11 @@ function NotViewable({ version, language, palette }: { readonly version: ReplayH
   );
   const { viewing } = version;
   return (
-    <View testID="qandeel-replay-not-viewable" accessibilityLiveRegion="polite" style={{ rowGap: 6 }}>
-      {viewing.notViewableClass === null ? null : line('qandeel-replay-not-viewable-reason', words.notViewable(viewing.notViewableClass), palette.primary)}
-      {line('qandeel-replay-source-layer', viewing.sourceLayer === 'DEREFERENCEABLE' ? words.sourceLayerAvailable : words.sourceLayerUnavailable, palette.secondary)}
-      {line('qandeel-replay-analytical-layer', viewing.analyticalLayer === 'SEALED_HISTORICAL_EVIDENCE' ? words.analyticalLayerSealed : words.analyticalLayerIncomplete, palette.secondary)}
-      {line('qandeel-replay-no-analysis-without-text', words.noAnalysisWithoutText, palette.secondary)}
+    <View testID="andeel-replay-not-viewable" accessibilityLiveRegion="polite" style={{ rowGap: 6 }}>
+      {viewing.notViewableClass === null ? null : line('andeel-replay-not-viewable-reason', words.notViewable(viewing.notViewableClass), palette.primary)}
+      {line('andeel-replay-source-layer', viewing.sourceLayer === 'DEREFERENCEABLE' ? words.sourceLayerAvailable : words.sourceLayerUnavailable, palette.secondary)}
+      {line('andeel-replay-analytical-layer', viewing.analyticalLayer === 'SEALED_HISTORICAL_EVIDENCE' ? words.analyticalLayerSealed : words.analyticalLayerIncomplete, palette.secondary)}
+      {line('andeel-replay-no-analysis-without-text', words.noAnalysisWithoutText, palette.secondary)}
     </View>
   );
 }
@@ -437,13 +437,13 @@ function AnalysisState({ analysis, refusedByAdapter, language, onRetry }: {
   const entry = replayEntryCopy(language);
   if (analysis === null || analysis.status === 'LOADING') return <Busy />;
   if (analysis.status === 'AVAILABLE' && !refusedByAdapter) return null;
-  if (analysis.status === 'FAILED') return <Refusal language={language} text={words.analysisFailed} onRetry={onRetry} testID="qandeel-replay-analysis-failed" />;
+  if (analysis.status === 'FAILED') return <Refusal language={language} text={words.analysisFailed} onRetry={onRetry} testID="andeel-replay-analysis-failed" />;
   if (analysis.status === 'NOT_CURRENTLY_AVAILABLE') {
-    return <Refusal language={language} text={words.analysisNotCurrentlyAvailable} testID="qandeel-replay-analysis-not-currently-available" />;
+    return <Refusal language={language} text={words.analysisNotCurrentlyAvailable} testID="andeel-replay-analysis-not-currently-available" />;
   }
   // REPLAY-RECOVERY-01 (0209): no saved analysis at this moment - said with the APPROVED S7-03 row, and nothing drawn.
-  if (analysis.status === 'NOT_ANALYZED') return <Refusal language={language} text={words.analyticalLayerIncomplete} testID="qandeel-replay-analysis-not-analyzed" />;
-  return <Refusal language={language} text={entry.notAvailable} testID="qandeel-replay-analysis-not-available" />;
+  if (analysis.status === 'NOT_ANALYZED') return <Refusal language={language} text={words.analyticalLayerIncomplete} testID="andeel-replay-analysis-not-analyzed" />;
+  return <Refusal language={language} text={entry.notAvailable} testID="andeel-replay-analysis-not-available" />;
 }
 
 function Refusal({ language, text, onRetry, testID }: { readonly language: ChromeLanguage; readonly text: string; readonly onRetry?: () => void; readonly testID: string }) {
@@ -464,7 +464,7 @@ function Refusal({ language, text, onRetry, testID }: { readonly language: Chrom
 
 /** Reading, said only to assistive technology: there is no loading sentence. */
 function Busy() {
-  return <View testID="qandeel-replay-busy" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
+  return <View testID="andeel-replay-busy" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
 }
 
 /** The band's own vertical padding, above the moment and above the bottom safe area. */

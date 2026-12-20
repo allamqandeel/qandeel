@@ -35,7 +35,7 @@ export interface IntroductionsRequirementItem {
 export interface IntroductionsPriorItem {
   readonly memoryId: string;
   readonly itemClass: IntroductionsPriorClass;
-  /** The owner's own words, exactly as QANDEEL holds them. */
+  /** The owner's own words, exactly as ANDEEL holds them. */
   readonly words: string;
   readonly recency: 'CURRENT' | 'NEEDS_RECHECK';
 }

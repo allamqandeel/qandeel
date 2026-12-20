@@ -26,7 +26,7 @@ const USAGE = { input_tokens: 40, input_tokens_details: { cached_tokens: 10, cac
 
 const request = (path: 'FAST' | 'DEEP' = 'FAST', latencyBudgetMs = 3_000): ModelRouterRequest => ({
   task: 'CONVERSATIONAL_RESPONSE', path, complexity: path === 'FAST' ? 'LOW' : 'HIGH',
-  behavioralGuidance: `You are Qandeel. ${ECHO}`,
+  behavioralGuidance: `You are Andeel. ${ECHO}`,
   context: [
     { role: 'USER', content: 'first' },
     { role: 'ASSISTANT', content: 'second' },
@@ -306,7 +306,7 @@ describe('OpenAIModelRouter.stream (S8B-04 CP2 D-S2 on GPT-6 Luna)', () => {
 describe('S8B-05 CP2 the live call REALTIME router on GPT-6 Luna (VA-1 / VA-4)', () => {
   const ENV = { NODE_ENV: 'development', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', OPENAI_API_KEY: 'test-only' } as NodeJS.ProcessEnv;
   const liveRequest = (): ModelRouterRequest => ({
-    task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Qandeel.',
+    task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'You are Andeel.',
     context: [{ role: 'USER', content: 'مرحبا' }], locale: 'ar', modality: 'TEXT', latencyBudgetMs: 5_000, costBudget: 'LOW', safetyLevel: 'STANDARD',
   });
 

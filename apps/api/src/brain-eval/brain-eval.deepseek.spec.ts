@@ -3,7 +3,7 @@ import type { ModelRouter, ModelRouterRequest } from '../model-router/model-rout
 import { BehavioralResponsePolicyService } from '../conversation/behavioral-response-policy.service';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
-import { assemblePublicQandeelRequest } from '../public-world/public-qandeel-model-input';
+import { assemblePublicAndeelRequest } from '../public-world/public-andeel-model-input';
 import { assembleSharedConversationRequest } from '../shared-world/shared-conversation-model-input';
 import {
   createGuidanceComparisonArtifacts, deepSeekEvaluationRequest, labelShownAsA, PERSONAL_REPLY_LATENCY_BUDGET_MS, replyShape,
@@ -56,7 +56,7 @@ describe('S8A-02 — the extended Golden suite and the DeepSeek-only path of the
     const publicCase = supplement('fast-golden-public-neutral-msa');
     if (sharedCase.world?.kind !== 'SHARED' || publicCase.world?.kind !== 'PUBLIC') throw new Error('world cases missing');
     expect(deepSeekEvaluationRequest(sharedCase)).toEqual(assembleSharedConversationRequest(sharedCase.world.conversation));
-    expect(deepSeekEvaluationRequest(publicCase)).toEqual(assemblePublicQandeelRequest(publicCase.world.discussion));
+    expect(deepSeekEvaluationRequest(publicCase)).toEqual(assemblePublicAndeelRequest(publicCase.world.discussion));
     for (const testCase of [sharedCase, publicCase]) {
       const request = deepSeekEvaluationRequest(testCase);
       expect(request.locale).toBe('und');
@@ -127,15 +127,15 @@ describe('S8A-02 — the extended Golden suite and the DeepSeek-only path of the
       const map = labelMap.find((entry) => entry.caseId === review.caseId)!;
       expect(review.candidateA).toBe(`${map.A} reply`);
       expect(Object.keys(review.scores)).toEqual([...GOLDEN_CONVERSATION_RUBRIC]);
-      expect(review).toMatchObject({ unfitRegisterFail: { A: null, B: null }, explicitFailConditionMet: { A: null, B: null }, readsAsQandeel: { A: null, B: null } });
+      expect(review).toMatchObject({ unfitRegisterFail: { A: null, B: null }, explicitFailConditionMet: { A: null, B: null }, readsAsAndeel: { A: null, B: null } });
     }
     expect(new Set(labelMap.map((entry) => entry.A))).toEqual(new Set(['baseline', 'candidate']));
   });
 
   it('refuses a paid DeepSeek run without the switch, synthetic mode, the key, the guard, or with another provider present', () => {
-    const ok = { QANDEEL_ALLOW_PAID_EVAL: '1', NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'sk-synthetic' };
+    const ok = { ANDEEL_ALLOW_PAID_EVAL: '1', NODE_ENV: 'development', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'sk-synthetic' };
     expect(() => assertDeepSeekRunAllowed(ok, true)).not.toThrow();
-    expect(() => assertDeepSeekRunAllowed({ ...ok, QANDEEL_ALLOW_PAID_EVAL: undefined }, true)).toThrow('QANDEEL_ALLOW_PAID_EVAL');
+    expect(() => assertDeepSeekRunAllowed({ ...ok, ANDEEL_ALLOW_PAID_EVAL: undefined }, true)).toThrow('ANDEEL_ALLOW_PAID_EVAL');
     expect(() => assertDeepSeekRunAllowed({ ...ok, NODE_ENV: 'production' }, true)).toThrow('production');
     expect(() => assertDeepSeekRunAllowed({ ...ok, DEEPSEEK_QUALIFICATION_MODE: 'LIVE' }, true)).toThrow('SYNTHETIC_ONLY');
     expect(() => assertDeepSeekRunAllowed({ ...ok, DEEPSEEK_API_KEY: ' ' }, true)).toThrow('DEEPSEEK_API_KEY');

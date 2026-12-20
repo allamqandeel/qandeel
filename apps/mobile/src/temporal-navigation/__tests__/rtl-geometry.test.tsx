@@ -54,7 +54,7 @@ async function inRtl(block: () => Promise<void>): Promise<void> {
 }
 
 afterEach(() => {
-  delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+  delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
 });
 
 describe('FCR-03 — LTR parity', () => {
@@ -228,7 +228,7 @@ describe('FCR-03 — scroll and the rendered RTL surface', () => {
     const results: { readonly reduced: boolean; readonly cursor?: number; readonly committed?: number; readonly temporal: unknown }[] = [];
     await inRtl(async () => {
       for (const reduced of [false, true]) {
-        (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = reduced;
+        (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__ = reduced;
         const store = temporalTestStore({ liveHead: 8 });
         const preview = createTemporalPreviewController();
         const presentation = createPresentationController(trackOf('session-1', 8), VIEWPORT);
@@ -245,7 +245,7 @@ describe('FCR-03 — scroll and the rendered RTL surface', () => {
         await act(async () => {
           view.unmount();
         });
-        delete (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__;
+        delete (globalThis as { __ANDEEL_TEST_REDUCED_MOTION__?: boolean }).__ANDEEL_TEST_REDUCED_MOTION__;
       }
     });
     // The preview marker's leading edge rests on SP(5)'s mirrored centre; the committed one on SP(8)'s.

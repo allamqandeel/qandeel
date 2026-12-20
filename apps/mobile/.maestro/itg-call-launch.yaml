@@ -5,7 +5,7 @@
 # It clears no state (CALL-ATTR-01 CI R2): the runner's fresh install is the last reset, and Maestro's clearState
 # uninstalls and reinstalls the app, which drops the runner's microphone grant.
 # Input: PREFIX, SHOT.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp:
     stopApp: true
@@ -13,6 +13,6 @@ appId: com.qandeel.mobile
       microphone: allow
 - extendedWaitUntil:
     visible:
-      id: qandeel-call-entry
+      id: andeel-call-entry
     timeout: 180000
 - takeScreenshot: ${PREFIX}-${SHOT}

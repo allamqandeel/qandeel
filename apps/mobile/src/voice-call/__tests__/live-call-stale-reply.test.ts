@@ -336,22 +336,22 @@ describe('QAN-BL-VOICE-12 across a reconnection (§9)', () => {
     ]);
   });
 
-  it('a heard mark of a cut reply reported after the cut (marks arrive late) is sent truthfully but never makes QANDEEL audible again', async () => {
+  it('a heard mark of a cut reply reported after the cut (marks arrive late) is sent truthfully but never makes ANDEEL audible again', async () => {
     const h = await setup();
     const socket = h.sockets[0]!;
     h.send(1, 2, 0, 100);
     h.engine.play(10);
-    expect(h.session.isQandeelAudible).toBe(true);
+    expect(h.session.isAndeelAudible).toBe(true);
     socket.server(replyEnd(2, 100, 'INTERRUPTED'));
-    expect(h.session.isQandeelAudible).toBe(false);
+    expect(h.session.isAndeelAudible).toBe(false);
     h.engine.emit({ type: 'playout', callTurnIndex: 2, chunkSeq: 10, playedMs: 220, presentedFrame: 0, source: 'TIMESTAMP' });
-    expect(h.session.isQandeelAudible).toBe(false);
+    expect(h.session.isAndeelAudible).toBe(false);
     expect(socket.controls().filter((m) => m.type === 'BARGE_IN')).toHaveLength(0);
     // The next reply is audible as usual.
     socket.server(committed(3));
     h.send(1, 3, 0, 5);
     h.engine.play(2);
-    expect(h.session.isQandeelAudible).toBe(true);
+    expect(h.session.isAndeelAudible).toBe(true);
   });
 
   it('normal completion across a resume: no cut, no quiet line, heard marks reach the drain', async () => {

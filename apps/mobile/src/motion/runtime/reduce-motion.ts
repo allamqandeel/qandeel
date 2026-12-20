@@ -1,5 +1,5 @@
 /**
- * The ONE reader of the platform's Reduce Motion setting, honoured when it CHANGES while QANDEEL is open.
+ * The ONE reader of the platform's Reduce Motion setting, honoured when it CHANGES while ANDEEL is open.
  *
  * W3-MEGA-S (E2E-D-12) introduced this reader for the W1A / W3 surfaces. VPORT-02 (`QAN-BL-A11Y-01`) moved it here,
  * into the T-10 motion owner, unchanged in behaviour, so the presentation camera and the temporal motion binding read
@@ -9,7 +9,7 @@
  * Reanimated's `useReducedMotion` reports the setting as it was when the app started and never updates, so a reader
  * who turned Reduce Motion on mid-session kept the motion until a restart (F1R2 platform mapping §3, item 4). This
  * starts from that same launch value and then follows the platform's own `reduceMotionChanged` event. It is a reader
- * of the platform signal and nothing else: QANDEEL has no motion preference of its own (W3-PDG-01 §6).
+ * of the platform signal and nothing else: ANDEEL has no motion preference of its own (W3-PDG-01 §6).
  *
  * The value lives in ONE process-wide store, not in each component, and its one platform listener stays for the life
  * of the process: a surface mounted after a change (a new conversation surface, a new runtime generation, a remounted

@@ -214,13 +214,13 @@ describe('T11 — a geometry change during a travel moves the whole plane, and n
 
 describe('T11 — reduced motion, and the capability that survives it', () => {
   afterEach(() => {
-    (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = false;
+    (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = false;
   });
 
   it('T11-A66 — a reduced-motion reader gets the same acts, words and composition at every width', async () => {
     const answers: Record<string, unknown>[] = [];
     for (const reduced of [false, true]) {
-      (globalThis as Record<string, unknown>).__QANDEEL_TEST_REDUCED_MOTION__ = reduced;
+      (globalThis as Record<string, unknown>).__ANDEEL_TEST_REDUCED_MOTION__ = reduced;
       const world = reader();
       const preview = createTemporalPreviewController();
       const presentation = createPresentationController(trackOf('session-1', 6), 0);

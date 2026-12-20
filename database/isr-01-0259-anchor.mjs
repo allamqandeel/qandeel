@@ -4,9 +4,12 @@
 // definition 0259 edits, as a declared re-anchor (the pinned body plus exactly 0259's counted edits, nothing else).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 export const MIGRATION_0259 = '0259_intel_semantic_review_01_set_based_bar_v1.sql';
-const TEXT = readFileSync(new URL(`./migrations/${MIGRATION_0259}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+const TEXT = asLive(readFileSync(new URL(`./migrations/${MIGRATION_0259}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'));
 
 /** Whether 0259 is applied on the database `rows(sql)` reads. */
 export async function setBasedBar0259Applied(rows) {

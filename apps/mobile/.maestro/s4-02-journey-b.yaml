@@ -3,67 +3,67 @@
 # confirmation; a peer's later words appear only after the reader's explicit refresh (the proof root's foreground signal
 # is manual, so nothing refreshes by itself); a revoked membership refuses the send and nothing of the World stays.
 # Driven by scripts/phase-m/run-s401-proof-leg.sh, which passes PREFIX, PEER_NAME and PEER_LATER.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
-- openLink: "qandeel://s401-proof/conversation/seed"
+- openLink: "andeel://s401-proof/conversation/seed"
 - tapOn:
-    id: "qandeel-switcher-shared_world"
+    id: "andeel-switcher-shared_world"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-world-5401.*"
+      id: "andeel-shared-world-5401.*"
     timeout: 30000
 - tapOn:
-    id: "qandeel-shared-world-5401.*"
+    id: "andeel-shared-world-5401.*"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-thread"
+      id: "andeel-shared-thread"
     timeout: 30000
 - assertVisible:
     text: "${PEER_NAME}"
 - tapOn:
-    id: "qandeel-shared-material-human-.*"
+    id: "andeel-shared-material-human-.*"
 - assertNotVisible:
-    id: "qandeel-shared-delete"
+    id: "andeel-shared-delete"
 - takeScreenshot: ${PREFIX}-01-another-persons-words
 - tapOn:
-    id: "qandeel-shared-material-self-.*"
+    id: "andeel-shared-material-self-.*"
 - tapOn:
-    id: "qandeel-shared-delete"
+    id: "andeel-shared-delete"
 - assertVisible:
-    id: "qandeel-shared-delete-confirm"
+    id: "andeel-shared-delete-confirm"
 - takeScreenshot: ${PREFIX}-02-delete-confirmation
 - tapOn:
-    id: "qandeel-shared-delete-confirm-action"
+    id: "andeel-shared-delete-confirm-action"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-shared-material-self-.*"
+      id: "andeel-shared-material-self-.*"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-03-own-words-deleted
-- openLink: "qandeel://s401-proof/conversation/peer"
+- openLink: "andeel://s401-proof/conversation/peer"
 - assertNotVisible:
     text: ".*${PEER_LATER}"
 - tapOn:
-    id: "qandeel-shared-refresh"
+    id: "andeel-shared-refresh"
 - extendedWaitUntil:
     visible:
       text: ".*${PEER_LATER}"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-04-peer-after-refresh
-- openLink: "qandeel://s401-proof/world/revoke"
+- openLink: "andeel://s401-proof/world/revoke"
 - tapOn:
-    id: "qandeel-shared-input"
+    id: "andeel-shared-input"
 - inputText: "after revoke"
 - tapOn:
-    id: "qandeel-shared-send"
+    id: "andeel-shared-send"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-shared-world-unavailable"
+      id: "andeel-shared-world-unavailable"
     timeout: 30000
 - assertNotVisible:
-    id: "qandeel-shared-thread"
+    id: "andeel-shared-thread"
 - takeScreenshot: ${PREFIX}-05-revoked-fails-safe

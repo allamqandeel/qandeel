@@ -49,7 +49,7 @@ function transport(overrides: Partial<SharedWorldTransport> = {}): SharedWorldTr
     decline: jest.fn(async () => ({ kind: 'DECLINED' as const })),
     entry: jest.fn(async (worldId: string) => allow(worldId)),
     materials: jest.fn(async () => READ([MINE, THEIRS])),
-    send: jest.fn(async () => ({ kind: 'COMMITTED' as const, materialId: MINE.materialId, qandeel: 'COMMITTED' as const })),
+    send: jest.fn(async () => ({ kind: 'COMMITTED' as const, materialId: MINE.materialId, andeel: 'COMMITTED' as const })),
     deleteMaterial: jest.fn(async () => ({ kind: 'DELETED' as const })),
     ...overrides,
   };
@@ -93,8 +93,8 @@ describe('S4-02 Shared conversation controller', () => {
   });
 
   it('a lost send keeps ONE command for its retry; a confirmed one ends it; the words are confirmed only on commit', async () => {
-    const answers = [{ kind: 'UNAVAILABLE' as const }, { kind: 'COMMITTED' as const, materialId: MINE.materialId, qandeel: 'COMMITTED' as const },
-      { kind: 'COMMITTED' as const, materialId: MINE.materialId, qandeel: 'UNAVAILABLE' as const }];
+    const answers = [{ kind: 'UNAVAILABLE' as const }, { kind: 'COMMITTED' as const, materialId: MINE.materialId, andeel: 'COMMITTED' as const },
+      { kind: 'COMMITTED' as const, materialId: MINE.materialId, andeel: 'UNAVAILABLE' as const }];
     const seen: string[] = [];
     const t = transport({ send: jest.fn(async (_w: string, commandId: string) => { seen.push(commandId); return answers.shift()!; }) });
     let n = 0;
@@ -112,7 +112,7 @@ describe('S4-02 Shared conversation controller', () => {
   });
 
   it('refuses empty, unbounded or concurrent sends, and any send while sending is closed', async () => {
-    const pending = deferred<{ kind: 'COMMITTED'; materialId: string; qandeel: 'COMMITTED' }>();
+    const pending = deferred<{ kind: 'COMMITTED'; materialId: string; andeel: 'COMMITTED' }>();
     const t = transport({ send: jest.fn(() => pending.promise) });
     const c = createSharedWorldController({ transport: t, isCurrent: () => true });
     c.openWorld(A);
@@ -121,7 +121,7 @@ describe('S4-02 Shared conversation controller', () => {
     expect(await c.send('x'.repeat(20001))).toBe(false);
     const first = c.send('one');
     expect(await c.send('two')).toBe(false);
-    pending.resolve({ kind: 'COMMITTED', materialId: MINE.materialId, qandeel: 'COMMITTED' });
+    pending.resolve({ kind: 'COMMITTED', materialId: MINE.materialId, andeel: 'COMMITTED' });
     expect(await first).toBe(true);
     expect(t.send).toHaveBeenCalledTimes(1);
 
@@ -271,7 +271,7 @@ describe('S4-02 Shared conversation history paging', () => {
   });
 
   it('a reply another request is still producing (PENDING) is not reported as failed', async () => {
-    const t = transport({ send: jest.fn(async () => ({ kind: 'COMMITTED' as const, materialId: MINE.materialId, qandeel: 'PENDING' as const })) });
+    const t = transport({ send: jest.fn(async () => ({ kind: 'COMMITTED' as const, materialId: MINE.materialId, andeel: 'PENDING' as const })) });
     const c = createSharedWorldController({ transport: t, isCurrent: () => true });
     c.openWorld(A);
     await flush();

@@ -6,7 +6,7 @@
  *     Conversation's composer (D-05-07: writing stays available during a call). In normal operation it carries no state
  *     words; a line appears only for what is not normal — connecting (with the recording disclosure, CONNECTING only),
  *     reconnecting, held, and the 60-minute warnings. No speaking or listening indicator is drawn: the microphone's state
- *     and QANDEEL speaking are told to assistive technology only (one polite announcement, and the line's own value).
+ *     and ANDEEL speaking are told to assistive technology only (one polite announcement, and the line's own value).
  *   - **The notice:** why a call did not start or stopped (J3), in the Conversation, with Open settings for the microphone.
  *   - **The record (J7):** a finished call's centred, non-interactive mark, «مكالمة صوتية · m:ss» (· «وقفت»), after the
  *     call's last turn, or at its end's place in the thread for a call that left none. Its length and «وقفت» are the
@@ -27,10 +27,10 @@ import type { ConversationExchangeView, ConversationFinishedCallView } from '../
 import { liveCallScreenCopy, type LiveCallScreenCopy } from '../voice-call/live-call-copy';
 import { callIdOfKey, type CallOwner, type CallOwnerState, type CallRecord } from './call-owner';
 
-export const CALL_ENTRY_TEST_ID = 'qandeel-call-entry';
-export const CALL_LINE_TEST_ID = 'qandeel-call-line';
-export const CALL_NOTICE_TEST_ID = 'qandeel-call-notice';
-export const CALL_RECORD_TEST_ID = 'qandeel-call-record';
+export const CALL_ENTRY_TEST_ID = 'andeel-call-entry';
+export const CALL_LINE_TEST_ID = 'andeel-call-line';
+export const CALL_NOTICE_TEST_ID = 'andeel-call-notice';
+export const CALL_RECORD_TEST_ID = 'andeel-call-record';
 
 /** The call's live states: the line is drawn and the entry is not. */
 export function callIsLive(state: CallOwnerState): boolean {
@@ -218,7 +218,7 @@ export function CallRecordRow({ lengthMs, stopped, language }: { readonly length
 function InterruptedMark({ turnId, language }: { readonly turnId: string; readonly language: ChromeLanguage }) {
   const palette = usePalette();
   return (
-    <Text testID={`qandeel-call-interrupted-${turnId}`} accessibilityLanguage={language} style={{ ...typeStyle('metadata'), color: palette.tertiary }}>
+    <Text testID={`andeel-call-interrupted-${turnId}`} accessibilityLanguage={language} style={{ ...typeStyle('metadata'), color: palette.tertiary }}>
       {liveCallScreenCopy(language).interrupted}
     </Text>
   );

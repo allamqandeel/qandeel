@@ -65,7 +65,7 @@ export const MAX_CLARIFICATION_OPTIONS = 3;
 /**
  * The fully decided command a Conversation turn hands to the ONE atomic database command
  * (`server_finalize_memory_control_turn_v2`, migration 0152). Every id in it came from a canonical owner-scoped read,
- * never from the user's words or a provider. `reply` reports the requested outcome; `replyIfChanged` is what QANDEEL
+ * never from the user's words or a provider. `reply` reports the requested outcome; `replyIfChanged` is what ANDEEL
  * says instead when the database finds the target no longer qualifies under its row lock; `replyIfExisting` (a
  * remember or a correction) is what it says when the database finds the new fact already remembered
  * (ALREADY_REMEMBERED / CORRECTED_TO_EXISTING). `subject` is the subject screen's decisive answer for the new Memory;

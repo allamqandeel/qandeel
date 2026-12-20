@@ -15,6 +15,7 @@
 //     implementation SHA.
 // Each detector returns a list of violations; planted defects prove the detectors are not vacuous.
 import assert from 'node:assert/strict';
+import { rebrandHistoricalCopy, rebrandApproved } from './brand-identity-migration.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,14 +68,17 @@ const L1_SIGNATURE = "'public.personal_evidence_standing_v1(uuid,text,timestamp 
 const PO_D7 = '-- CTKL-01 0229 PO-D7';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
-const AR = Object.freeze({
+const AR_HISTORICAL = Object.freeze({
   REVIEW_PENDING: 'هذا الاستنتاج يحتاج إلى مراجعة بعد تغيير معلومات كان يعتمد عليها.',
   NO_REMAINING_SUPPORT: 'لا توجد حاليًا معلومات مؤهلة تدعم هذا الاستنتاج، ولذلك لن يعتمد عليه قنديل.',
 });
-const EN = Object.freeze({
+const EN_HISTORICAL = Object.freeze({
   REVIEW_PENDING: 'This conclusion needs review after a change to information it relied on.',
   NO_REMAINING_SUPPORT: "No eligible information currently supports this conclusion, so QANDEEL won't rely on it.",
 });
+
+const AR = rebrandApproved(AR_HISTORICAL); // ANDEEL brand migration (2026-12-19): the record keeps the historical wording
+const EN = rebrandApproved(EN_HISTORICAL);
 
 /** Every non-spec TypeScript file under apps/api/src, by path. */
 function apiSources() {
@@ -105,7 +109,7 @@ const shipped = Object.freeze({
   // L3; it is held to exactly that below.
   m0200: read(`${MIGRATIONS}/${M0200}`),
   // INTEL-RECOVERY-01 completion round (C1, amendment R-8): 0210 re-states 0200's projection with one declared name edit
-  // (QANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
+  // (ANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
   // else of L1 / L3; it is held to exactly what 0200 is held to below.
   m0210: read(`${MIGRATIONS}/${M0210}`),
   m0213: read(`${MIGRATIONS}/${M0213}`),
@@ -125,8 +129,8 @@ const shipped = Object.freeze({
   apiCi: read('.github/workflows/api-ci.yml'),
   record: read(RECORD),
   backlog: read('docs/qandeel-canonical-backlog-v1.md'),
-  currentState: readIfPresent('QANDEEL_CURRENT_STATE.md'),
-  projectMap: readIfPresent('QANDEEL_PROJECT_MAP.md'),
+  currentState: readIfPresent('ANDEEL_CURRENT_STATE.md'),
+  projectMap: readIfPresent('ANDEEL_PROJECT_MAP.md'),
 });
 const api = (world, file) => world.api[`apps/api/src/${file}`] ?? '';
 const code = (text) => text.replace(/--[^\n]*/gu, '');

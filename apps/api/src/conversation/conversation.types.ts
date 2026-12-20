@@ -1,4 +1,4 @@
-import type { ConversationTemporalDelivery } from '@qandeel/runtime';
+import type { ConversationTemporalDelivery } from '@andeel/runtime';
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 
 export type SessionStatus = 'ACTIVE' | 'IDLE' | 'CLOSED' | 'EXPIRED';
@@ -45,7 +45,7 @@ export interface ConversationThreadAlias {
 }
 
 /**
- * CROSS-TOPIC-KNOWLEDGE-LINKS-01 E-C (D-CTKL-03, migration 0213): what QANDEEL knows about ONE owned topic, as the database
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 E-C (D-CTKL-03, migration 0213): what ANDEEL knows about ONE owned topic, as the database
  * answers it in one read - the topic's present name and origin, the conversations it ran through, its established
  * relations, and its Readings with their appearances, lineage, evidence, contests, confidence and open gaps. The
  * database's own shape; the API neither adds to nor reorders it.
@@ -140,7 +140,7 @@ export interface ConversationExchange {
  * W1A-01 (E2E-B-04) — the authoritative conversation-so-far of one owned Session, as the mobile
  * Conversation surface reads it. It is raw Conversation history, never the Analysis projection.
  *
- * One exchange per COMMITTED user turn, oldest to newest. A user turn whose QANDEEL reply failed is
+ * One exchange per COMMITTED user turn, oldest to newest. A user turn whose ANDEEL reply failed is
  * kept with `replyState: 'FAILED'` — the committed words are never silently dropped — and a turn
  * still awaiting its reply is `PENDING`. A CANCELLED turn is not part of the conversation-so-far.
  */
@@ -159,7 +159,7 @@ export interface ConversationHistoryExchange {
   /** S8B-03: present only for a turn that came from a Voice Note; never a storage key or a confidence band. */
   voiceNote?: { recordingId: string; available: boolean; availableUntil: string | null; durationMs: number | null };
   /**
-   * RECOVERY-01 Task 11 (0234): present only for a Voice Note turn QANDEEL answered in its voice: the reply audio's id (its
+   * RECOVERY-01 Task 11 (0234): present only for a Voice Note turn ANDEEL answered in its voice: the reply audio's id (its
    * play route is the live reply's), its length, and whether it can be played now (kept with its note). Never a key.
    */
   voiceReply?: { replyId: string; durationMs: number | null; playable: boolean };

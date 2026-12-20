@@ -58,12 +58,12 @@ import {
   type TemporalAccessibilityActionName,
 } from './temporal-accessibility';
 
-export const TEMPORAL_NAVIGATOR_TEST_ID = 'qandeel-temporal-navigator';
+export const TEMPORAL_NAVIGATOR_TEST_ID = 'andeel-temporal-navigator';
 /** The one accessibility element that states temporal truth and carries the named actions. */
-export const TEMPORAL_SUMMARY_TEST_ID = 'qandeel-temporal-summary';
-export const TEMPORAL_EXACT_ENTRY_TEST_ID = 'qandeel-temporal-exact-entry';
-export const TEMPORAL_COMMIT_TEST_ID = 'qandeel-temporal-commit';
-export const TEMPORAL_LIVE_TEST_ID = 'qandeel-temporal-live';
+export const TEMPORAL_SUMMARY_TEST_ID = 'andeel-temporal-summary';
+export const TEMPORAL_EXACT_ENTRY_TEST_ID = 'andeel-temporal-exact-entry';
+export const TEMPORAL_COMMIT_TEST_ID = 'andeel-temporal-commit';
+export const TEMPORAL_LIVE_TEST_ID = 'andeel-temporal-live';
 
 export interface TemporalNavigatorProps {
   readonly store: CanonicalStore;

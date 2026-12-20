@@ -52,7 +52,7 @@ export function AnalysisReturnBar({ language, insets, onReturnToConversation, on
 
   return (
     <View
-      testID="qandeel-analysis-return-bar"
+      testID="andeel-analysis-return-bar"
       onLayout={(event: LayoutChangeEvent) => onHeight(event.nativeEvent.layout.height)}
       style={{
         backgroundColor: palette.world,
@@ -73,7 +73,7 @@ export function AnalysisReturnBar({ language, insets, onReturnToConversation, on
           language={language}
           accessibilityLabel={nameSuffix === null ? copy.backName : copy.backName + nameSuffix}
           onPress={onReturnToConversation}
-          testID="qandeel-depth-to-conversation"
+          testID="andeel-depth-to-conversation"
           controlRef={(node) => {
             controlRef.current = node;
           }}

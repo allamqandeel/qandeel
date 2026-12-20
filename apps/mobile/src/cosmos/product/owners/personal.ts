@@ -23,12 +23,12 @@
  *
  * INTEL-LIVE-01 CP2 (D-5): while a call runs, its provisional attention (the call owner's layer, from what the server
  * disclosed) is folded into every rung's scene as `attention`: a subject on one of the person's Threads names that body;
- * any other is an ember. The person's attention and QANDEEL's stay distinct subjects. No call, or an empty layer, leaves the
+ * any other is an ember. The person's attention and ANDEEL's stay distinct subjects. No call, or an empty layer, leaves the
  * scenes exactly as before.
  *
  * LIVE-KNOWLEDGE-MOTION-01 (WP-1): while the canonical state follows the Live Head without a break, the owner compares
  * each newly held open-head disclosure of that Live Head with what it last held (`./knowledge-motion`) and names the
- * marks whose knowledge QANDEEL has just committed — a topic established, a Reading added or revised in a topic, a
+ * marks whose knowledge ANDEEL has just committed — a topic established, a Reading added or revised in a topic, a
  * relation established, revised or withdrawn — as `motion` items on the snapshot, for the stage to resolve locally. A
  * mount, a pin, another Session, the app leaving the foreground or a failed live delivery breaks the presence, and the
  * next read is learned, never announced. The owner asks nothing more of the server, moves no camera and decides nothing
@@ -124,7 +124,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
   const report = (outcome: MapActionOutcome): boolean => { onOutcome?.(outcome); return outcome.outcome === 'APPLIED'; };
 
   /**
-   * LIVE-KNOWLEDGE-MOTION-01 (WP-1): the knowledge QANDEEL has just committed, as marks for the stage to resolve. The
+   * LIVE-KNOWLEDGE-MOTION-01 (WP-1): the knowledge ANDEEL has just committed, as marks for the stage to resolve. The
    * disclosures compared are the ones the ONE cache holds for the Live Head the canonical state follows (every depth, the
    * plain read, never an inspected one); nothing is fetched for this. The items are a bounded list, newest last.
    */

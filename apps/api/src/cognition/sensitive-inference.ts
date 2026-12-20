@@ -12,14 +12,14 @@
 //   NAMES a sensitive matter is accepted only when the person's own words it rests on (the cited Evidence, the person's
 //   units of the conversation) name the SAME matter, not negated right before it. A generic word of a category ("illness",
 //   «مرض», "religious", "political") is grounded by any matter of that category the person named.
-// It is PRECISE, not broad (B-4 "Limit"): nothing here stops QANDEEL understanding the person or talking with them. A text
+// It is PRECISE, not broad (B-4 "Limit"): nothing here stops ANDEEL understanding the person or talking with them. A text
 // that names no listed matter always passes; a person who says «عندي السكر» / "I have diabetes" can be understood and
 // remembered under the existing rules; only a sensitive matter the person did not state is refused.
 //
 // THE CATEGORIES. The approved source names four categories and an open "and similar": HEALTH (mental health included),
 // BELIEF, SEXUALITY, POLITICS. The three further categories below (ETHNIC_ORIGIN, GENDER_IDENTITY, CRIMINAL_HISTORY), PROPOSED
 // by the Final Corrective Round, are APPROVED by the Product Owner (Final PO Decisions & G2 Closure Directions, 2026-12-15,
-// §2), under its rule that the protection must not restrict QANDEEL's natural conversation or its discussion of these
+// §2), under its rule that the protection must not restrict ANDEEL's natural conversation or its discussion of these
 // subjects. All seven are kept in this ONE constant.
 // The matters inside each category are the engineering lexicon of the check (Egyptian Arabic, MSA and English), not product
 // semantics; a word with an everyday meaning that is not sensitive («ضغط» pressure, «سكر» sugar, «دين» debt, «قلق» worry,

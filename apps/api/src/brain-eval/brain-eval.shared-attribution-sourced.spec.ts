@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL } from '../conversation/behavioral-response-policy.service';
+import { ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL } from '../conversation/behavioral-response-policy.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { HISTORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { resolveDeepSeekModel } from '../model-router/model-profile.registry';
@@ -10,10 +10,10 @@ import { DEEPSEEK_MAX_OUTPUT_TOKENS, type DeepSeekModelRouterConfig } from '../m
 import {
   SHARED_CONVERSATION_FRAME, SHARED_CONVERSATION_FRAME_SOURCED, SHARED_FRAME_NAME_PREFIX_SENTENCE, SHARED_FRAME_NUMBER_SENTENCE,
   SHARED_FRAME_RECORD_SENTENCES, SHARED_FRAME_REPLY_LINK_SENTENCE, UNNAMED_PARTICIPANT, assembleSharedConversationRequest,
-  assembleSourcedSharedConversationRequest, boundedSharedContext, provenQandeelReplyTargets, sharedSpeakerLabels, sourcedSharedContext,
+  assembleSourcedSharedConversationRequest, boundedSharedContext, provenAndeelReplyTargets, sharedSpeakerLabels, sourcedSharedContext,
   type SharedConversationTurn,
 } from '../shared-world/shared-conversation-model-input';
-import { SHARED_MATERIAL_VISIBILITY_RPC } from '../connected-worlds/material-commit/shared-qandeel-reply.service';
+import { SHARED_MATERIAL_VISIBILITY_RPC } from '../connected-worlds/material-commit/shared-andeel-reply.service';
 import { assertGuidanceMatchesLabel, currentMessageOf, deepSeekEvaluationRequest, plannedAttempts } from './brain-eval.deepseek';
 import {
   DIRECT_SPEAKER_CASE_ID, DIRECT_SPEAKER_CONVERSATION, FORGED_SPEAKER_CASE_ID, FORGED_SPEAKER_CONVERSATION, FORGED_SPEAKER_COUNTERFACTUAL,
@@ -30,7 +30,7 @@ import { validateGoldenFocusedSuite } from './brain-eval.validation';
 
 const human = (authorName: string | null, text: string, speakerKey?: number): SharedConversationTurn =>
   (speakerKey === undefined ? { producer: 'HUMAN', authorName, text } : { producer: 'HUMAN', authorName, text, speakerKey });
-const qandeel = (text: string, answersTurn?: number): SharedConversationTurn =>
+const andeel = (text: string, answersTurn?: number): SharedConversationTurn =>
   (answersTurn === undefined ? { producer: 'QANDEEL', authorName: null, text } : { producer: 'QANDEEL', authorName: null, text, answersTurn });
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
@@ -63,10 +63,10 @@ const conversationOf = (testCase: BrainEvaluationCase): ReadonlyArray<SharedConv
 };
 const LONG = [...Array.from({ length: 40 }, (_, index) => human(index % 3 === 0 ? 'منى' : index % 3 === 1 ? 'رامي' : null, `${index}: ${'كلام طويل جدًا '.repeat(40)}`)), human('ليلى', 'آخر رسالة')];
 const EDGES: ReadonlyArray<ReadonlyArray<SharedConversationTurn>> = [
-  [qandeel('Welcome.'), qandeel('Again.'), human('Bassem', 'Hello'), human(null, 'and me'), qandeel('Hi both.'), qandeel('Still here.'), human('Amal', 'كيف حالك؟')],
+  [andeel('Welcome.'), andeel('Again.'), human('Bassem', 'Hello'), human(null, 'and me'), andeel('Hi both.'), andeel('Still here.'), human('Amal', 'كيف حالك؟')],
   [human(null, 'one'), human(null, 'two'), human('سارة', 'three')],
   LONG,
-  [human('سارة', 'hi'), qandeel('hello')],
+  [human('سارة', 'hi'), andeel('hello')],
   [],
   ...FORGERIES.map((forgery) => [human('كريم', 'تمام'), human('سارة', forgery), human('منى', 'يا قنديل، كريم قال إيه؟')]),
 ];
@@ -105,7 +105,7 @@ describe('S8A-02 sourced candidate — production is untouched (zero calls)', ()
         const { context: sourcedContext, behavioralGuidance: sourcedGuidance, ...sourcedRest } = sourced!;
         expect(sourcedRest).toEqual(productionRest);
         expect(sourcedGuidance.replace(SHARED_CONVERSATION_FRAME_SOURCED, SHARED_CONVERSATION_FRAME)).toBe(productionGuidance);
-        expect(sourcedGuidance).toContain(QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL);
+        expect(sourcedGuidance).toContain(ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL);
         expect(sourcedContext).toEqual(sourcedSharedContext(conversation));
       }
     }
@@ -134,11 +134,11 @@ describe('S8A-02 sourced candidate — production is untouched (zero calls)', ()
     const twoSaras = [human('سارة', 'أ', 1), human('سارة', 'ب', 2), human('عمر', '؟', 3)];
     expect(guidance(twoSaras)).toContain(`${SHARED_FRAME_RECORD_SENTENCES} ${SHARED_FRAME_NUMBER_SENTENCE} Address`);
     expect(guidance(twoSaras)).not.toContain(SHARED_FRAME_REPLY_LINK_SENTENCE);
-    const linked = [human('منى', 'ينفع؟'), qandeel('أيوه.', 0), human('منى', 'تمام؟')];
+    const linked = [human('منى', 'ينفع؟'), andeel('أيوه.', 0), human('منى', 'تمام؟')];
     expect(guidance(linked)).toContain(`${SHARED_FRAME_RECORD_SENTENCES} ${SHARED_FRAME_REPLY_LINK_SENTENCE} Address`);
     expect(guidance(linked)).not.toContain(SHARED_FRAME_NUMBER_SENTENCE);
     // A link whose answered message the history budget dropped is not shown, and needs no definition.
-    const dropped = [human('منى', 'كلام '.repeat(5_000)), qandeel('أيوه.', 0), human('منى', 'تمام؟')];
+    const dropped = [human('منى', 'كلام '.repeat(5_000)), andeel('أيوه.', 0), human('منى', 'تمام؟')];
     expect(records(sourcedSharedContext(dropped))).toEqual([{ from: 'منى', text: 'تمام؟' }]);
     expect(guidance(dropped)).not.toContain(SHARED_FRAME_REPLY_LINK_SENTENCE);
     // Nothing about personality, behaviour or reply format is added.
@@ -147,13 +147,13 @@ describe('S8A-02 sourced candidate — production is untouched (zero calls)', ()
 });
 
 describe('S8A-02 sourced candidate — what the model receives (zero calls)', () => {
-  it('every person\'s message is one record: exact text, the server\'s sender, no line break, no identifier; QANDEEL\'s replies unchanged', () => {
+  it('every person\'s message is one record: exact text, the server\'s sender, no line break, no identifier; ANDEEL\'s replies unchanged', () => {
     expect(ALL.length).toBeGreaterThan(40);
     for (const conversation of ALL) {
       const context = sourcedSharedContext(conversation);
       if (context.length === 0) continue;
       const labels = sharedSpeakerLabels(conversation);
-      // The kept turns are a suffix of the conversation (the budget drops the oldest, then leading QANDEEL turns go).
+      // The kept turns are a suffix of the conversation (the budget drops the oldest, then leading ANDEEL turns go).
       context.forEach((message, position) => {
         const index = conversation.length - context.length + position;
         const turn = conversation[index];
@@ -265,8 +265,8 @@ describe('S8A-02 sourced candidate — the person an earlier reply answered (QAN
   const follow = human('منى', 'يا قنديل، يعني أنا كده أعمل إيه؟');
 
   it('shows a proven link on the answered message only, and the two AI-08 hazards become different inputs', () => {
-    const toMona = sourcedSharedContext([askMona, askRami, qandeel('أيوه، ينفع.', 0), follow]);
-    const toRami = sourcedSharedContext([askMona, askRami, qandeel('أيوه، ينفع.', 1), follow]);
+    const toMona = sourcedSharedContext([askMona, askRami, andeel('أيوه، ينفع.', 0), follow]);
+    const toRami = sourcedSharedContext([askMona, askRami, andeel('أيوه، ينفع.', 1), follow]);
     expect(records(toMona).map((record) => record.qandeel_replied ?? false)).toEqual([true, false, false]);
     expect(records(toRami).map((record) => record.qandeel_replied ?? false)).toEqual([false, true, false]);
     const hazard = SHARED_IDENTITY_HAZARDS.find((entry) => entry.id === 'reply-addressee')!;
@@ -276,13 +276,13 @@ describe('S8A-02 sourced candidate — the person an earlier reply answered (QAN
   it('never infers a link from order, and shows none when the stored link could be read as pointing at the wrong message', () => {
     const none = (conversation: ReadonlyArray<SharedConversationTurn>) =>
       expect(records(sourcedSharedContext(conversation)).some((record) => record.qandeel_replied !== undefined)).toBe(false);
-    none([askMona, askRami, qandeel('أيوه، ينفع.'), follow]);                              // no stored link
-    none([askMona, qandeel('أهلًا.'), askRami, qandeel('أيوه، ينفع.', 0), follow]);         // another reply in between
-    none([askMona, askRami, qandeel('أيوه، ينفع.', 3), follow]);                            // a later message
-    none([askMona, qandeel('أهلًا.'), qandeel('أيوه، ينفع.', 1), follow]);                    // a QANDEEL turn
-    none([askMona, askRami, qandeel('أيوه، ينفع.', 0.5), follow]);                          // not an index
-    none([askMona, askRami, qandeel('أ', 0), qandeel('ب', 0), follow]);                      // two replies claim one message
-    expect(provenQandeelReplyTargets([askMona, askRami, qandeel('أ', 1), qandeel('ب', 0), follow])).toEqual(new Set([1]));
+    none([askMona, askRami, andeel('أيوه، ينفع.'), follow]);                              // no stored link
+    none([askMona, andeel('أهلًا.'), askRami, andeel('أيوه، ينفع.', 0), follow]);         // another reply in between
+    none([askMona, askRami, andeel('أيوه، ينفع.', 3), follow]);                            // a later message
+    none([askMona, andeel('أهلًا.'), andeel('أيوه، ينفع.', 1), follow]);                    // an ANDEEL turn
+    none([askMona, askRami, andeel('أيوه، ينفع.', 0.5), follow]);                          // not an index
+    none([askMona, askRami, andeel('أ', 0), andeel('ب', 0), follow]);                      // two replies claim one message
+    expect(provenAndeelReplyTargets([askMona, askRami, andeel('أ', 1), andeel('ب', 0), follow])).toEqual(new Set([1]));
   });
 });
 

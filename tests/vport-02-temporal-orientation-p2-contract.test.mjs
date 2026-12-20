@@ -86,7 +86,7 @@ test('no proof-only P2 implementation is runtime authority, and no new icon depe
   for (const path of production) {
     const text = code(path);
     // Provenance STRINGS in a generated header are fine; an import or require of the proof package is not.
-    assert.doesNotMatch(text, /(?:from\s+|require\()\s*'[^']*(?:p2-iconography|QANDEEL_P2-A|docs\/)/u, `${path} reads nothing from the proof package at runtime`);
+    assert.doesNotMatch(text, /(?:from\s+|require\()\s*'[^']*(?:p2-iconography|ANDEEL_P2-A|docs\/)/u, `${path} reads nothing from the proof package at runtime`);
     assert.doesNotMatch(text, /from 'react-native-svg'|hugeicons|lucide|react-native-webview/u, `${path} adopts no proof renderer or icon package`);
   }
   const mobile = JSON.parse(read('apps/mobile/package.json'));
@@ -172,12 +172,12 @@ test('the VPORT-01 Living Analysis World is byte-for-byte what VPORT-01 shipped'
   // non-anti-aliased clip); the nebula draws nothing until it is painted. Both goldens unchanged. Previous pin: WorldStrata
   // 366f7d15.
   for (const [path, blob] of [
-    ['apps/mobile/src/map/renderer/MapCanvas.tsx', 'a82f761fa4eaede3db08c55f25ceb7da7cff595e'],
+    ['apps/mobile/src/map/renderer/MapCanvas.tsx', '2fb3e02617776171afdc0c10f1ab2c0086007591'],
     // COSMOS-INT-01 D-1 CONTROLLED RE-ANCHOR (Product Owner, 2026-11-15: controlled authority port of MAP-CLOSE-01 CA-Z1 / CA-O1,
     // approved 2026-11-14): a pinch's step carries where the fingers were (CA-Z1), and MapSurface holds its anchor once the
     // reader has acted (CA-O1); no element, paint or prop of the world changes, so both goldens are unchanged. Previous pins:
     // MapSurface 680b2a42, WorldViewSurface aff512d9.
-    ['apps/mobile/src/map/renderer/MapSurface.tsx', '852ac1e21c4b3b192eaee97aaee10fba334ee59f'],
+    ['apps/mobile/src/map/renderer/MapSurface.tsx', '59a61bb375377c668e4668002ab2be2b4ce070a7'],
     ['apps/mobile/src/map/renderer/WorldViewSurface.tsx', 'dbeb313005977109aa0763b4ef281bcb6a13c029'],
     ['apps/mobile/src/map/renderer/WorldCanvas.tsx', 'e0ddba0057a6506cc5b68454a7a41b8f923bbb5f'],
     ['apps/mobile/src/map/renderer/useWorldSurface.ts', 'ed4f83bade4ffa4af906f54cadb644febc19eee8'],

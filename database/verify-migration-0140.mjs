@@ -19,7 +19,7 @@
 //      every list and a later approval is STALE; voluntary leave: LEFT, replay, foreign refusals, immediate loss of
 //      access;
 //   6. history widening: membership is not historical access; the candidates are exactly the human words the grantee
-//      cannot see whose authority is resolved, one bounded keyset page at a time; unresolved material (QANDEEL output) is
+//      cannot see whose authority is resolved, one bounded keyset page at a time; unresolved material (ANDEEL output) is
 //      never offered or packageable; the required approvers are the exact authors; each sees only their own words; the
 //      completing approval commits the grant and the grantee then sees exactly the granted words;
 //   6b. material authority survives membership: a former member's words are still offered; the former member — and only
@@ -240,13 +240,13 @@ async function addMember(worldId, newcomer, current, on = client) {
   await on.query('SET CONSTRAINTS ALL DEFERRED');
 }
 
-/** A QANDEEL reply to one committed human command, through the S4-02 server path under its work lease. */
-async function qandeelReply(requester, humanCommandId, worldId, body) {
+/** An ANDEEL reply to one committed human command, through the S4-02 server path under its work lease. */
+async function andeelReply(requester, humanCommandId, worldId, body) {
   const e = evidenceFor(body, await audienceRef(worldId));
   await actAs('service_role');
-  const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
+  const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [humanCommandId, worldId, requester]);
   assert.equal(work.work_outcome, 'GRANTED');
-  const [done] = await rows('SELECT * FROM public.complete_shared_world_qandeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+  const [done] = await rows('SELECT * FROM public.complete_shared_world_andeel_reply_v1($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
     [work.work_lease_id, humanCommandId, worldId, body, e.effectiveContextRef, e.outputDigest, e.sourceDisclosureGateRef, e.authorityRevalidationRef,
       e.readiness, e.audienceSnapshotRef, [], []]);
   assert.equal(done.outcome, 'MATERIAL_COMMITTED');
@@ -351,7 +351,7 @@ async function verifyBoundary() {
   const serverReach = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'shared_private' AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY 1`);
   assert.deepEqual(serverReach.map((r) => r.proname),
-    ['begin_shared_qandeel_reply_work_v1', 'complete_shared_world_qandeel_reply_v1', 'end_shared_qandeel_reply_work_v1']);
+    ['begin_shared_andeel_reply_work_v1', 'complete_shared_world_andeel_reply_v1', 'end_shared_andeel_reply_work_v1']);
 
   stage = 'boundary: the one S4-03 table is RLS-on, policy-free, unreachable and keeps no Shared ID';
   const [origins] = await rows(`SELECT c.relrowsecurity, (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)::int AS policies
@@ -594,7 +594,7 @@ async function verifyHistory(h, w) {
   await actAs('authenticated', h.q);
   const qCommand = randomUUID();
   const qWords = await send(qCommand, w.four, 'Words of Q before R joined');
-  const reply = await qandeelReply(h.q, qCommand, w.four, 'QANDEEL before R joined');
+  const reply = await andeelReply(h.q, qCommand, w.four, 'ANDEEL before R joined');
   await addMember(w.four, h.r, [h.p, h.q]);
   await actAs('authenticated', h.r);
   assert.deepEqual(await listMaterial(w.four), [], 'FROM_JOIN_FORWARD: nothing earlier is visible to the newcomer');
@@ -611,7 +611,7 @@ async function verifyHistory(h, w) {
   realBooleans(offered, ['is_self'], 'candidate');
   assert.deepEqual(offered.map((c) => [c.material_id, c.is_self, c.author_name]).sort(),
     [[pWords.material_id, true, 'Pia Seven'], [pAgain.material_id, true, 'Pia Seven'], [qWords.material_id, false, 'Qadir Eight']].sort());
-  assert.ok(!offered.some((c) => c.material_id === reply), 'QANDEEL output (UNRESOLVED) is never offered');
+  assert.ok(!offered.some((c) => c.material_id === reply), 'ANDEEL output (UNRESOLVED) is never offered');
   const page1 = await candidates(w.four, handleR, 2);
   const page2 = await candidates(w.four, handleR, 2, page1[1]);
   assert.equal(page1.length, 2);

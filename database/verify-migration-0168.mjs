@@ -38,6 +38,9 @@ import { CLEAN } from './matching-match-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
 import { liveCallTurnsApplied, substitutedBody as liveCallBody } from './live-call-0190-substitutions.mjs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const rt = createIntroductionRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole, rejected } = rt;
@@ -47,7 +50,7 @@ const READER = 'public.list_my_introduction_photo_renditions_v1()';
 const PREP = 'introductions_preparation_private';
 const S = 'matching_enrollment_private';
 const SHARING = 'introduction_sharing_private';
-const migrationText = (name) => readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+const migrationText = (name) => asLive(readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n'));
 const M0168 = migrationText('0168_personal_export_matching_introductions_v1.sql');
 const V = Object.freeze({ P: 'S6_07_CP4_FIXTURE_PARTICIPATION_V1', C: 'S6_07_CP4_FIXTURE_CONTEXT_V1', D: 'S6_07_CP4_FIXTURE_DISCLOSURE_V1' });
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;

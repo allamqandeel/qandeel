@@ -43,18 +43,18 @@ import { InteractionPreferencesService } from '../interaction-preferences/intera
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import type { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
 import { SPEECH_HINT_POLICY } from '../speech-rendering';
-import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
-import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { withAndeelSelfKnowledge } from '../capabilities/andeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/andeel-capability-catalogue';
 
 const SESSION = '00000000-0000-4000-8000-000000000401';
 const TURN = '00000000-0000-4000-8000-000000000402';
 const ASSISTANT = '00000000-0000-4000-8000-000000000403';
 
-// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
+// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by ANDEEL's
 // self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
 // knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before; TM-04 still follows the whole text guidance.
 const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
-  withQandeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
+  withAndeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
 
 describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   const turnOf = (content: string, id = TURN): ConversationTurn => ({

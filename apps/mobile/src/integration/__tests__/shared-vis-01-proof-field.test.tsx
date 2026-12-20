@@ -1,6 +1,6 @@
 /**
  * SHARED-VIS-01 — the Shared World's Living Analysis field on the PRODUCTION phase surface over the S4 proof world
- * (VALIDATION guard for the device proof `qandeel://s401-proof/shared-field/seed`).
+ * (VALIDATION guard for the device proof `andeel://s401-proof/shared-field/seed`).
  *
  * It proves, through the real runtime and the real Shared controllers, before any device runs it:
  *   - an ALLOWed World opens on its field; every served place is one the reader may see in full — a place resting on a
@@ -30,7 +30,7 @@ import { createInertVoiceNoteDevice } from '../../voice-note';
 jest.mock('expo-status-bar', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'qandeel-test-status-bar', statusStyle: style } as object) };
+  return { StatusBar: ({ style }: { style: string }) => createElement(View, { testID: 'andeel-test-status-bar', statusStyle: style } as object) };
 });
 
 const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
@@ -80,9 +80,9 @@ describe('SHARED-VIS-01 — the Shared World field over the S4 proof world', () 
     world.sharedField();
     const { view, app } = await proofApp(world);
     const storeBefore = app.store.getState();
-    await press(view, 'qandeel-switcher-shared_world');
+    await press(view, 'andeel-switcher-shared_world');
     await openWorld(view, pick(SHARED_VIS_WORLD_A.name, LANGUAGE));
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     const field = app.sharedWorld.field!;
     // RE-ANCHORED by COSMOS-INT-01 Slice D CP2 (PO, 2026-11-16, Contract v1.6 §19.15; validation only): the place's panel is
     // the content of the COSMOS Detail Sheet, in the STAGE, which the surface draws once it has measured its glass — so the
@@ -99,7 +99,7 @@ describe('SHARED-VIS-01 — the Shared World field over the S4 proof world', () 
     // The panel: the meaning, its themes and its exact sources with the conversation's attribution.
     const postponing = field.getState().entries.find((e) => e.meaning === pick(SHARED_VIS_WORLD_A.places[0].meaning, LANGUAGE))!;
     await act(async () => { field.focus(postponing.id); await settle(); });
-    expect(view.getByTestId('qandeel-shared-panel-meaning').props.children).toBe(postponing.meaning);
+    expect(view.getByTestId('andeel-shared-panel-meaning').props.children).toBe(postponing.meaning);
     const state = field.getState();
     expect(state.focus?.panel.status).toBe('SERVED');
     if (state.focus?.panel.status === 'SERVED') {
@@ -111,12 +111,12 @@ describe('SHARED-VIS-01 — the Shared World field over the S4 proof world', () 
     const focusedCamera = field.getState().camera;
 
     // D7: the conversation, then D4: the reader deletes their own line; every place read from it leaves the field.
-    await press(view, 'qandeel-shared-conversation-open');
-    expect(view.getByTestId('qandeel-shared-world')).toBeTruthy();
+    await press(view, 'andeel-shared-conversation-open');
+    expect(view.getByTestId('andeel-shared-world')).toBeTruthy();
     const own = app.sharedWorld.getState().thread.materials.find((m) => m.text === pick(SHARED_VIS_WORLD_A.lines[2].text, LANGUAGE))!;
     await act(async () => { await app.sharedWorld.deleteMaterial(own.materialId); await settle(); });
     await act(async () => { app.sharedWorld.closeConversation(); await settle(); });
-    expect(view.getByTestId('qandeel-shared-world-field')).toBeTruthy();
+    expect(view.getByTestId('andeel-shared-world-field')).toBeTruthy();
     const fear = pick(SHARED_VIS_WORLD_A.places[1].meaning, LANGUAGE);
     expect(field.getState().entries.map((e) => e.meaning)).not.toContain(fear);
     // The focused place was not read from the deleted line: the same World, the same camera, the same focus.
@@ -124,15 +124,15 @@ describe('SHARED-VIS-01 — the Shared World field over the S4 proof world', () 
 
     // World B: its own places, a fresh FAR camera, nothing of A.
     // The band's Back leaves the World for the Shared root (the panel's own Back releases a focus).
-    await press(view, 'qandeel-shared-back');
-    expect(view.getByTestId('qandeel-shared-root')).toBeTruthy();
+    await press(view, 'andeel-shared-back');
+    expect(view.getByTestId('andeel-shared-root')).toBeTruthy();
     await openWorld(view, pick(SHARED_VIS_WORLD_B.name, LANGUAGE));
     expect(field.getState()).toMatchObject({ focus: null, camera: { depth: 'FAR' } });
     expect(field.getState().entries.map((e) => e.meaning).sort()).toEqual(meanings(SHARED_VIS_WORLD_B).sort());
     expect(view.queryByText(postponing.meaning)).toBeNull();
 
     // Back to A: A's own anchor, restored after A's field was read again.
-    await press(view, 'qandeel-shared-back');
+    await press(view, 'andeel-shared-back');
     await openWorld(view, pick(SHARED_VIS_WORLD_A.name, LANGUAGE));
     expect(field.getState()).toMatchObject({ camera: focusedCamera, focus: { id: postponing.id } });
 

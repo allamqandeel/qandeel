@@ -57,7 +57,7 @@ export interface CosmosWorldSnapshot {
   /** The focused entity's explicit relations as the authority serves them at NEAR (S5-03C); empty elsewhere and for the Personal world. */
   readonly relations: readonly CosmosRelation[];
   /**
-   * LIVE-KNOWLEDGE-MOTION-01: the marks whose knowledge QANDEEL has just committed (Personal, live only), newest last; the
+   * LIVE-KNOWLEDGE-MOTION-01: the marks whose knowledge ANDEEL has just committed (Personal, live only), newest last; the
    * stage resolves each one once, locally. Absent or empty: nothing moves. It never changes what is drawn at rest.
    */
   readonly motion?: readonly KnowledgeMotionItem[];

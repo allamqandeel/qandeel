@@ -16,7 +16,7 @@
  *   chrome band            — what the field says about where the reader is: the focused place's panel (its meaning,
  *                            themes and exact sources), or the field's empty / unavailable state.
  *
- * Members and QANDEEL are not drawn as objects in the World (D6): they stay in the conversation, with their attribution,
+ * Members and ANDEEL are not drawn as objects in the World (D6): they stay in the conversation, with their attribution,
  * and in Manage World. Nothing here is a feed, a chat list or a ranking: no order of importance, no count, no line.
  *
  * COSMOS-INT-01 Slice D CP2 (Contract v1.5 §19, the PO's CP2 authorisation 2026-11-16): what the chrome band held — the
@@ -42,10 +42,10 @@ import type { SharedFieldPlace } from '../../runtime-entry';
 import { sharedFieldCopy, type SharedFieldCopy } from './field-copy';
 import type { SharedFieldController, SharedFieldPanelState, SharedFieldState } from './shared-field-controller';
 
-export const SHARED_FIELD_TEST_ID = 'qandeel-shared-field';
-export const SHARED_BAND_TEST_ID = 'qandeel-shared-band';
+export const SHARED_FIELD_TEST_ID = 'andeel-shared-field';
+export const SHARED_BAND_TEST_ID = 'andeel-shared-band';
 /** COSMOS-INT-01: the stage's own test id, the one the old field view's world carried. */
-export const SHARED_FIELD_WORLD_TEST_ID = 'qandeel-shared-field-world';
+export const SHARED_FIELD_WORLD_TEST_ID = 'andeel-shared-field-world';
 /** The band's height before its first measurement: the heading's and the controls' minimum rows. */
 const BAND_SEED_HEIGHT = 48 + MIN_TARGET + 6;
 
@@ -172,22 +172,22 @@ function SharedBand({ insets, onHeight, copy, language, title, onBack, onConvers
     <View testID={SHARED_BAND_TEST_ID} onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
       style={{ backgroundColor: palette.world, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: 6 }}>
       <View style={{ paddingHorizontal: 10, minHeight: 48, flexDirection: 'row', alignItems: 'center', columnGap: 2 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="qandeel-shared-back"
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="andeel-shared-back"
           style={{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' }}>
           <Glyph name="back" color={palette.restInk} direction={writing} />
         </Control>
         {/* Slice E D-3 (PO D-c): at enlarged sizes the title wraps to a second line before anything is cut. */}
-        <Text testID="qandeel-shared-title" accessibilityRole="header" accessibilityLanguage={language} numberOfLines={2}
+        <Text testID="andeel-shared-title" accessibilityRole="header" accessibilityLanguage={language} numberOfLines={2}
           style={{ ...typeStyle('statement'), color: palette.primary, flex: 1, paddingHorizontal: 2, writingDirection: writing }}>
           {title}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: 12 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.conversation} onPress={onConversation} testID="qandeel-shared-conversation-open"
+        <Control palette={palette} language={language} accessibilityLabel={copy.conversation} onPress={onConversation} testID="andeel-shared-conversation-open"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: palette.field }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.conversation}</Text>
         </Control>
-        <Control palette={palette} language={language} accessibilityLabel={copy.manageWorld} onPress={onManage} testID="qandeel-shared-manage-open"
+        <Control palette={palette} language={language} accessibilityLabel={copy.manageWorld} onPress={onManage} testID="andeel-shared-manage-open"
           style={{ minHeight: MIN_TARGET, paddingHorizontal: 12, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.manageWorld}</Text>
         </Control>
@@ -212,17 +212,17 @@ function FieldChrome({ controller, state, copy, language, bottomInset, onConvers
   } else if (state.status === 'UNAVAILABLE') {
     content = (
       <View style={{ alignItems: 'center', rowGap: 12, paddingTop: 12 }}>
-        <Text testID="qandeel-shared-field-unavailable" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', writingDirection: writing }}>
+        <Text testID="andeel-shared-field-unavailable" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', writingDirection: writing }}>
           {copy.fieldUnavailable}
         </Text>
-        <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.revalidate()} testID="qandeel-shared-field-retry">
+        <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.revalidate()} testID="andeel-shared-field-retry">
           <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.retry}</Text>
         </Control>
       </View>
     );
   } else if (state.status === 'READY' && state.entries.length === 0) {
     content = (
-      <Text testID="qandeel-shared-field-empty" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', paddingTop: 12, writingDirection: writing }}>
+      <Text testID="andeel-shared-field-empty" style={{ ...typeStyle('body'), color: palette.secondary, textAlign: 'center', paddingTop: 12, writingDirection: writing }}>
         {copy.empty}
       </Text>
     );
@@ -238,9 +238,9 @@ function Panel({ copy, palette, language, panel, onBack, onConversation }: {
 }) {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   return (
-    <View testID="qandeel-shared-panel" accessibilityLanguage={language} style={{ paddingBottom: 12 }}>
+    <View testID="andeel-shared-panel" accessibilityLanguage={language} style={{ paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="qandeel-shared-panel-back">
+        <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="andeel-shared-panel-back">
           <Text style={{ ...typeStyle('action'), color: palette.restInk, writingDirection: writing }}>{copy.back}</Text>
         </Control>
       </View>
@@ -251,7 +251,7 @@ function Panel({ copy, palette, language, panel, onBack, onConversation }: {
             {/* SD-2 / G-3: the World's existing Conversation act, the same word and the same `openConversation()` as the
                 band's. It opens the conversation as it is; no source opens its own place in it (QAN-BL-CW-08). */}
             <View style={{ flexDirection: 'row', paddingTop: 6 }}>
-              <Control palette={palette} language={language} accessibilityLabel={copy.conversation} onPress={onConversation} testID="qandeel-shared-panel-conversation"
+              <Control palette={palette} language={language} accessibilityLabel={copy.conversation} onPress={onConversation} testID="andeel-shared-panel-conversation"
                 style={{ minHeight: MIN_TARGET, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: palette.field }}>
                 <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.conversation}</Text>
               </Control>
@@ -260,7 +260,7 @@ function Panel({ copy, palette, language, panel, onBack, onConversation }: {
         ) : panel.status === 'LOADING' ? (
           <View accessible accessibilityState={{ busy: true }} style={{ minHeight: 48 }} />
         ) : (
-          <Text testID="qandeel-shared-panel-absent" accessibilityLiveRegion="polite" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
+          <Text testID="andeel-shared-panel-absent" accessibilityLiveRegion="polite" style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>
             {panel.status === 'ABSENT' ? copy.placeUnavailable : copy.fieldUnavailable}
           </Text>
         )}
@@ -277,7 +277,7 @@ function ServedPanel({ place, copy, palette, language }: {
   const separator = semanticListSeparator(language);
   return (
     <>
-      <Text testID="qandeel-shared-panel-meaning" accessibilityRole="header" style={text('statement', palette.primary)}>{place.entry.meaning}</Text>
+      <Text testID="andeel-shared-panel-meaning" accessibilityRole="header" style={text('statement', palette.primary)}>{place.entry.meaning}</Text>
       {place.primaryThemes.length > 0 ? (
         <View style={{ rowGap: 2 }}>
           <Text style={text('metadata', palette.tertiary)}>{copy.primaryHeading}</Text>
@@ -290,12 +290,12 @@ function ServedPanel({ place, copy, palette, language }: {
           <Text style={text('supporting', palette.secondary)}>{place.secondaryThemes.join(separator)}</Text>
         </View>
       ) : null}
-      <View testID="qandeel-shared-panel-sources" style={{ rowGap: 6 }}>
+      <View testID="andeel-shared-panel-sources" style={{ rowGap: 6 }}>
         <Text style={text('metadata', palette.tertiary)}>{copy.sourcesHeading}</Text>
         {place.sources.map((source) => {
-          const who = source.producer === 'SELF' ? copy.you : source.producer === 'QANDEEL' ? copy.qandeel : source.authorName ?? copy.someone;
+          const who = source.producer === 'SELF' ? copy.you : source.producer === 'QANDEEL' ? copy.andeel : source.authorName ?? copy.someone;
           return (
-            <View key={source.materialId} testID={`qandeel-shared-source-${source.materialId}`} accessible accessibilityLabel={`${who}: ${source.text}`}
+            <View key={source.materialId} testID={`andeel-shared-source-${source.materialId}`} accessible accessibilityLabel={`${who}: ${source.text}`}
               accessibilityLanguage={language} style={{ rowGap: 2 }}>
               <Text style={text('metadata', palette.secondary)}>{who}</Text>
               <Text style={text('body', palette.primary)}>{source.text}</Text>

@@ -1,5 +1,5 @@
 /**
- * INTEL-TM-01 (PG-02, migration 0151) — whether QANDEEL may rely on a Hypothesis after a Memory it was linked to was
+ * INTEL-TM-01 (PG-02, migration 0151) — whether ANDEEL may rely on a Hypothesis after a Memory it was linked to was
  * forgotten, disabled, corrected or lapsed.
  *
  * The database decides, from committed facts only (the linked Memory rows' standing and the immutable withdrawal
@@ -53,7 +53,7 @@ export function projectEvidenceReliance(
   return reliance;
 }
 
-/** The items QANDEEL may rely on, in their given order. */
+/** The items ANDEEL may rely on, in their given order. */
 export function reliableOnly<T extends { readonly id: string }>(items: readonly T[], reliance: ReadonlyMap<string, HypothesisEvidenceChange>): T[] {
   return items.filter(({ id }) => reliance.get(id) === 'NONE');
 }

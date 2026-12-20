@@ -25,7 +25,7 @@ APK="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 OUT="$2"
 REPO="$(pwd)"
 FLOWS="$REPO/apps/mobile/.maestro"
-PKG="com.qandeel.mobile"
+PKG="com.andeel.mobile"
 mkdir -p "$OUT"
 cd "$OUT" || exit 1
 

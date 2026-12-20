@@ -36,9 +36,9 @@ export interface ConversationCopy {
   readonly sendName: string;
   /** The reader's committed turn, read aloud. PO-approved in the W1A-01 gate. */
   readonly userTurnName: (text: string) => string;
-  /** QANDEEL's turn, read aloud. PO-approved in the W1A-01 gate. */
+  /** ANDEEL's turn, read aloud. PO-approved in the W1A-01 gate. */
   readonly replyTurnName: (text: string) => string;
-  /** While QANDEEL's reply is outstanding. PO-approved in the W1A-01 gate. */
+  /** While ANDEEL's reply is outstanding. PO-approved in the W1A-01 gate. */
   readonly waitingForReply: string;
   /** The client cannot confirm whether the submission was admitted. PO-approved (replacement wording). */
   readonly sendUnconfirmed: string;
@@ -49,7 +49,7 @@ export interface ConversationCopy {
   /** The conversation-so-far could not be read. PO-approved in the W1A-01 gate. */
   readonly historyUnavailable: string;
   /**
-   * W3-01 — the Personal-QANDEEL Settings entry's accessible name (the control is icon-only, P4-C1 S-B).
+   * W3-01 — the Personal-ANDEEL Settings entry's accessible name (the control is icon-only, P4-C1 S-B).
    * Frozen: «الإعدادات» / Settings (P4-C3 registry `settings`, CANON; I-08A4 §8 / §9).
    */
   readonly settingsName: string;
@@ -62,16 +62,16 @@ const AR: ConversationCopy = Object.freeze({
   doorLabel: 'تحليل المحادثة',
   doorName: 'تحليل المحادثة',
   tryAgain: 'إعادة المحاولة',
-  product: 'قنديل',
+  product: 'أنديل',
   composerPlaceholder: 'اكتب هنا', // REVISED — UI-POLISH-01 (Product Owner, 2026-11-16): «كلامك هنا» → «اكتب هنا»; English unchanged
-  composerName: 'رسالتك لقنديل',
+  composerName: 'رسالتك لأنديل',
   sendName: 'إرسال',
   userTurnName: (text: string) => `كلامك: ${text}`,
-  replyTurnName: (text: string) => `قنديل: ${text}`,
-  waitingForReply: 'في انتظار رد قنديل',
+  replyTurnName: (text: string) => `أنديل: ${text}`,
+  waitingForReply: 'في انتظار رد أنديل',
   sendUnconfirmed: 'تعذّر التأكد من إرسال الرسالة.',
   sendRefused: 'تعذّر إرسال الرسالة.',
-  replyFailed: 'تعذّر إكمال رد قنديل.',
+  replyFailed: 'تعذّر إكمال رد أنديل.',
   historyUnavailable: 'تعذّر تحميل المحادثة.',
   settingsName: 'الإعدادات',
 });
@@ -83,16 +83,16 @@ const EN: ConversationCopy = Object.freeze({
   doorLabel: 'Analysis',
   doorName: 'Analysis of this conversation',
   tryAgain: 'Try again',
-  product: 'QANDEEL',
+  product: 'ANDEEL',
   composerPlaceholder: 'Write here',
-  composerName: 'Your message to QANDEEL',
+  composerName: 'Your message to ANDEEL',
   sendName: 'Send',
   userTurnName: (text: string) => `You: ${text}`,
-  replyTurnName: (text: string) => `QANDEEL: ${text}`,
-  waitingForReply: "Waiting for QANDEEL's reply",
+  replyTurnName: (text: string) => `ANDEEL: ${text}`,
+  waitingForReply: "Waiting for ANDEEL's reply",
   sendUnconfirmed: "It couldn't be confirmed that the message was sent.",
   sendRefused: "The message wasn't sent.",
-  replyFailed: "QANDEEL's reply couldn't be completed.",
+  replyFailed: "ANDEEL's reply couldn't be completed.",
   historyUnavailable: "The conversation didn't load.",
   settingsName: 'Settings',
 });

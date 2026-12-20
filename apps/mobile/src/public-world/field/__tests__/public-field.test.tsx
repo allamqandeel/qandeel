@@ -75,7 +75,7 @@ const E3 = entry(3, -1_000_000n, -1_500_000n, 'hope.waiting');
 const served = (e: PublicFieldEntry, nearby: PublicFieldEntry[] = []): PublicFieldPanel => ({ kind: 'SERVED', experience: {
   entry: e, primaryThemes: ['fear'], secondaryThemes: ['work'], publisher: { mode: 'PSEUDONYM', label: 'nightlamp27' },
   publishedAt: '2026-10-07T10:00:00.000Z', discussionCount: 0, // S5-04 re-anchor (validation only): the panel's D7 fields
-  content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the public words' }, { ordinal: 2, kind: 'ANALYSIS', text: 'what QANDEEL read' }], nearby,
+  content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the public words' }, { ordinal: 2, kind: 'ANALYSIS', text: 'what ANDEEL read' }], nearby,
   // S5-03C (re-anchor): a served panel carries its explicit relations; these S5-03B fixtures hold none.
   relations: [],
 } });
@@ -515,14 +515,14 @@ describe('S5-03B R2 — every navigation asks again for everything on display: t
     const { view, field } = await mountArea('en', [], undefined, server.t as unknown as ReturnType<typeof fieldTransport>);
     await act(async () => { field.openSearch(); field.search('hope'); });
     await flush();
-    expect(view.getByTestId(`qandeel-public-search-result-${E3.id}`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-public-search-result-${E3.id}`)).toBeTruthy();
     server.stop(E3);
     await act(async () => { field.pan(SIZE.width / 3, 0); });
     // In flight: the held result is not on display.
-    expect(view.queryByTestId(`qandeel-public-search-result-${E3.id}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-public-search-result-${E3.id}`)).toBeNull();
     await flush();
-    expect(view.getByTestId(`qandeel-public-search-result-${E2.id}`)).toBeTruthy();
-    expect(view.queryByTestId(`qandeel-public-search-result-${E3.id}`)).toBeNull();
+    expect(view.getByTestId(`andeel-public-search-result-${E2.id}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-public-search-result-${E3.id}`)).toBeNull();
     // COSMOS-INT-01 (D-2): the stage draws exactly the entries the controller holds; a withdrawn one is not among them.
     expect(field.getState().entries.map((e) => e.id)).not.toContain(E3.id);
     await act(async () => { field.focus(E3.id); });
@@ -678,8 +678,8 @@ describe('COSMOS E-2 corrections, Slice D-2 (PO D-1 = Option K) — a read is au
 describe('S5-03B — the Public field surface', () => {
   it.each(['ar', 'en'] as const)('an empty World is shown as empty, with nothing standing in for it (%s)', async (language) => {
     const { view } = await mountArea(language, []);
-    expect(view.getByTestId('qandeel-public-field-empty').props.children).toBe(publicFieldCopy(language).empty);
-    expect(view.queryByTestId(/qandeel-public-mark/u, { includeHiddenElements: true })).toBeNull();
+    expect(view.getByTestId('andeel-public-field-empty').props.children).toBe(publicFieldCopy(language).empty);
+    expect(view.queryByTestId(/andeel-public-mark/u, { includeHiddenElements: true })).toBeNull();
   });
 
 
@@ -691,7 +691,7 @@ describe('S5-03B — the Public field surface', () => {
     const steps = view.getByTestId(STEP);
     expect(steps.props.accessibilityLabel.startsWith(publicFieldCopy('en').fieldLabel)).toBe(true);
     // Nothing of the retired field view: no second canvas, plane or surface of Public's own.
-    expect(view.queryAllByTestId(/^qandeel-public-field-(canvas|plane|surface)/u, { includeHiddenElements: true })).toHaveLength(0);
+    expect(view.queryAllByTestId(/^andeel-public-field-(canvas|plane|surface)/u, { includeHiddenElements: true })).toHaveLength(0);
     expect(skia(view, 'RuntimeShader')).toHaveLength(0);
   });
 
@@ -714,17 +714,17 @@ describe('S5-03B — the Public field surface', () => {
     // NEAR: the focused place is the controller's focus; its panel stands in the chrome band.
     expect(field.getState()).toMatchObject({ camera: { depth: 'NEAR' }, focus: { id: E1.id } });
     const copy = publicFieldCopy('en');
-    expect(view.getByTestId('qandeel-public-panel-meaning').props.children).toBe('meaning 1');
+    expect(view.getByTestId('andeel-public-panel-meaning').props.children).toBe('meaning 1');
     expect(view.getByText('Shared by nightlamp27')).toBeTruthy();
     expect(view.getByText(copy.primaryHeading)).toBeTruthy();
     expect(view.getByText(copy.analysisItem)).toBeTruthy();
     expect(view.getByText(copy.nearHeading)).toBeTruthy();
-    expect(view.getByTestId(`qandeel-public-nearby-${E2.id}`)).toBeTruthy();
+    expect(view.getByTestId(`andeel-public-nearby-${E2.id}`)).toBeTruthy();
     // No count, rank or popularity word (the stage's approved Overview chip is not a view count).
     expect(view.queryByText(/\bviews?\b|rank|popular|trending/iu)).toBeNull();
-    await fireEvent.press(view.getByTestId('qandeel-public-panel-back'));
+    await fireEvent.press(view.getByTestId('andeel-public-panel-back'));
     await flush();
-    expect(view.queryByTestId('qandeel-public-panel')).toBeNull();
+    expect(view.queryByTestId('andeel-public-panel')).toBeNull();
   });
 
 
@@ -758,7 +758,7 @@ describe('S5-03B — the Public field surface', () => {
     const spy = jest.spyOn(BackHandler, 'addEventListener');
     const { view, field } = await mountArea('ar', [E1, E2, E3]);
     expect(spy).not.toHaveBeenCalled();
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'focus');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'focus');
     await flush();
     expect(spy).toHaveBeenCalledTimes(1);
     expect(field.getState().search.open).toBe(true);
@@ -768,40 +768,40 @@ describe('S5-03B — the Public field surface', () => {
 
   it('search results are drawn in the same field and as a compact list — never a feed', async () => {
     const { view, field } = await mountArea('en', [E1, E2]);
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'focus');
-    await fireEvent.changeText(view.getByTestId('qandeel-public-search'), 'hope');
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'submitEditing');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'focus');
+    await fireEvent.changeText(view.getByTestId('andeel-public-search'), 'hope');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'submitEditing');
     await flush();
-    expect(view.getByTestId(`qandeel-public-search-result-${E3.id}`)).toBeTruthy();
-    await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${E3.id}`));
+    expect(view.getByTestId(`andeel-public-search-result-${E3.id}`)).toBeTruthy();
+    await fireEvent.press(view.getByTestId(`andeel-public-search-result-${E3.id}`));
     await flush();
     // The chosen result is the focused place of the same field (NEAR), and its panel opens.
     expect(field.getState()).toMatchObject({ camera: { depth: 'NEAR' }, focus: { id: E3.id } });
     expect(view.getByTestId(markOf(E3)).props.accessibilityLabel).toBe('meaning 3');
-    expect(view.getByTestId('qandeel-public-panel-meaning').props.children).toBe('meaning 3');
+    expect(view.getByTestId('andeel-public-panel-meaning').props.children).toBe('meaning 3');
   });
 
   it('a chosen result folds the list away from the panel; Back returns to it; closing the search leaves no query behind', async () => {
     const { view, field } = await mountArea('en', [E1, E2]);
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'focus');
-    await fireEvent.changeText(view.getByTestId('qandeel-public-search'), 'hope');
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'submitEditing');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'focus');
+    await fireEvent.changeText(view.getByTestId('andeel-public-search'), 'hope');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'submitEditing');
     await flush();
-    await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${E3.id}`));
+    await fireEvent.press(view.getByTestId(`andeel-public-search-result-${E3.id}`));
     await flush();
     // The panel is open and nothing covers it: the list is folded, the search itself is still open.
-    expect(view.getByTestId('qandeel-public-panel')).toBeTruthy();
-    expect(view.queryByTestId('qandeel-public-search-results')).toBeNull();
+    expect(view.getByTestId('andeel-public-panel')).toBeTruthy();
+    expect(view.queryByTestId('andeel-public-search-results')).toBeNull();
     expect(field.getState().search.open).toBe(true);
     // Back closes the panel and returns to the results; Back again closes the search, and its query with it.
     await act(async () => { field.back(); });
     await flush();
-    expect(view.getByTestId('qandeel-public-search-results')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-search-results')).toBeTruthy();
     await act(async () => { field.back(); });
     await flush();
-    expect(view.getByTestId('qandeel-public-search').props.value).toBe('');
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'focus');
-    expect(view.getByTestId('qandeel-public-search').props.value).toBe('');
+    expect(view.getByTestId('andeel-public-search').props.value).toBe('');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'focus');
+    expect(view.getByTestId('andeel-public-search').props.value).toBe('');
   });
 });
 
@@ -824,7 +824,7 @@ describe('S5-03B R2 — Public is analysed on the ONE Living Analysis surface', 
     expect(view.queryByTestId(/live|return/iu)).toBeNull();
     expect(within(view, RESPONSIVE_SUPPORT_BAND_TEST_ID, RESPONSIVE_CHROME_BAND_TEST_ID)).toBe(true);
     // The heading and the search stand in the top band, read first; the band is not in the world frame.
-    for (const id of ['qandeel-public-title', 'qandeel-public-search']) {
+    for (const id of ['andeel-public-title', 'andeel-public-search']) {
       expect(within(view, PUBLIC_BAND_TEST_ID, id)).toBe(true);
       expect(within(view, RESPONSIVE_MAP_FRAME_TEST_ID, id)).toBe(false);
     }
@@ -839,15 +839,15 @@ describe('S5-03B R2 — Public is analysed on the ONE Living Analysis surface', 
     const controller = createPublicWorldController({ transport: { entry: jest.fn(async () => ({ kind: 'ALLOW' as const })) }, isCurrent: () => true, authoring, field });
     const view = await render(<AppearanceProvider authority={appearance()}><PublicWorldArea controller={controller} language="en" insets={INSETS} /></AppearanceProvider>);
     for (let n = 0; n < 4; n += 1) await flush();
-    expect(within(view, PUBLIC_BAND_TEST_ID, 'qandeel-public-authoring-entry')).toBe(true);
-    await fireEvent.press(view.getByTestId('qandeel-public-authoring-entry'));
+    expect(within(view, PUBLIC_BAND_TEST_ID, 'andeel-public-authoring-entry')).toBe(true);
+    await fireEvent.press(view.getByTestId('andeel-public-authoring-entry'));
     await flush();
-    expect(view.getByTestId('qandeel-public-authoring-workspace')).toBeTruthy();
+    expect(view.getByTestId('andeel-public-authoring-workspace')).toBeTruthy();
     expect(view.queryByTestId(RESPONSIVE_SURFACE_TEST_ID)).toBeNull();
     await act(async () => { authoring.close(); });
     await flush();
     expect(view.getByTestId(RESPONSIVE_SURFACE_TEST_ID)).toBeTruthy();
-    expect(within(view, PUBLIC_BAND_TEST_ID, 'qandeel-public-title')).toBe(true);
+    expect(within(view, PUBLIC_BAND_TEST_ID, 'andeel-public-title')).toBe(true);
   });
 
   it('is the Analysis place: dark under a light reader preference', async () => {
@@ -871,7 +871,7 @@ describe('S5-03B R2 — Public is analysed on the ONE Living Analysis surface', 
     const { view, field } = await mountArea('en', [E1, E2, E3]);
     // COSMOS-INT-01 (Product Owner authorisation, 2026-11-15): the right zoom rail is preserved; the old controls are gone.
     expect(view.getByTestId(COSMOS_RAIL_TEST_ID)).toBeTruthy();
-    expect(view.queryByTestId(/qandeel-public-field-(closer|farther|whole)/u)).toBeNull();
+    expect(view.queryByTestId(/andeel-public-field-(closer|farther|whole)/u)).toBeNull();
     expect(view.queryByText(/^[+−○]$/u)).toBeNull();
     const steps = view.getByTestId(STEP);
     expect(steps.props.accessibilityLabel.startsWith(publicFieldCopy('en').fieldLabel)).toBe(true);
@@ -906,26 +906,26 @@ describe('S5-03B R2 — Public is analysed on the ONE Living Analysis surface', 
   // gives way to the results — the anchor the camera is drawn at is held (CA-O1), whatever the sheet's height.
   it('the panel, the results and the field state stand in the Detail Sheet — never inside the world frame', async () => {
     const { view, field, glass } = await mountArea('en', [E1, E2]);
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'focus');
-    await fireEvent.changeText(view.getByTestId('qandeel-public-search'), 'hope');
-    await fireEvent(view.getByTestId('qandeel-public-search'), 'submitEditing');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'focus');
+    await fireEvent.changeText(view.getByTestId('andeel-public-search'), 'hope');
+    await fireEvent(view.getByTestId('andeel-public-search'), 'submitEditing');
     await flush();
-    expect(within(view, COSMOS_SHEET_TEST_ID, 'qandeel-public-search-results')).toBe(true);
-    expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, 'qandeel-public-search-results')).toBe(false);
-    expect(within(view, RESPONSIVE_MAP_FRAME_TEST_ID, 'qandeel-public-search-results')).toBe(false);
-    await fireEvent.press(view.getByTestId(`qandeel-public-search-result-${E3.id}`));
+    expect(within(view, COSMOS_SHEET_TEST_ID, 'andeel-public-search-results')).toBe(true);
+    expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, 'andeel-public-search-results')).toBe(false);
+    expect(within(view, RESPONSIVE_MAP_FRAME_TEST_ID, 'andeel-public-search-results')).toBe(false);
+    await fireEvent.press(view.getByTestId(`andeel-public-search-result-${E3.id}`));
     await flush();
-    expect(within(view, COSMOS_SHEET_TEST_ID, 'qandeel-public-panel')).toBe(true);
-    expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, 'qandeel-public-panel')).toBe(false);
-    expect(within(view, RESPONSIVE_MAP_FRAME_TEST_ID, 'qandeel-public-panel')).toBe(false);
+    expect(within(view, COSMOS_SHEET_TEST_ID, 'andeel-public-panel')).toBe(true);
+    expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, 'andeel-public-panel')).toBe(false);
+    expect(within(view, RESPONSIVE_MAP_FRAME_TEST_ID, 'andeel-public-panel')).toBe(false);
     // The panel itself: nothing of it is a fixed share of the screen or floats.
-    const panel = view.getByTestId('qandeel-public-panel');
+    const panel = view.getByTestId('andeel-public-panel');
     expect(JSON.stringify(panel.props.style)).not.toMatch(/absolute|maxHeight/u);
     // The world stays where it is on screen when the panel gives way: the camera's anchor is held.
     const before = envelopeCenter(glass());
     await act(async () => { field.back(); });
     await flush();
-    expect(within(view, COSMOS_SHEET_TEST_ID, 'qandeel-public-search-results')).toBe(true);
+    expect(within(view, COSMOS_SHEET_TEST_ID, 'andeel-public-search-results')).toBe(true);
     expect(envelopeCenter(glass())).toEqual(before);
   });
 
@@ -1005,17 +1005,17 @@ describe('S5-03B — the place section', () => {
     await flush();
     return view;
   };
-  it.each(['ar', 'en'] as const)('asks QANDEEL, from meaning alone (%s)', async (language) => {
+  it.each(['ar', 'en'] as const)('asks ANDEEL, from meaning alone (%s)', async (language) => {
     const onPrepare = jest.fn();
     const view = await draw('NOT_PLACED', language, onPrepare);
     expect(view.getByText(publicFieldCopy(language).placeExplain)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('qandeel-public-place-ask'));
+    await fireEvent.press(view.getByTestId('andeel-public-place-ask'));
     expect(onPrepare).toHaveBeenCalledTimes(1);
   });
   it.each(['ar', 'en'] as const)('says the place is ready — never where, never published (%s)', async (language) => {
     const view = await draw('PLACED', language);
-    expect(view.getByTestId('qandeel-public-place-ready').props.children).toBe(publicFieldCopy(language).placeReady);
-    expect(view.queryByTestId('qandeel-public-place-ask')).toBeNull();
+    expect(view.getByTestId('andeel-public-place-ready').props.children).toBe(publicFieldCopy(language).placeReady);
+    expect(view.queryByTestId('andeel-public-place-ask')).toBeNull();
     expect(JSON.stringify(view.toJSON())).not.toMatch(/Published|[0-9]{6,}/u);
   });
   it('is not drawn before the understanding is ready', async () => {
@@ -1081,7 +1081,7 @@ describe('S5-03B — isolation and the Product Copy Gate', () => {
     expect(publicFieldCopy('en').searchLabel).toBe('Search for an experience, feeling, or meaning');
     expect(publicFieldCopy('en').placeReady).toBe('Its place has been set.');
     expect(publicFieldCopy('ar').back).toBe('رجوع');
-    expect(publicFieldCopy('en').analysisItem).toBe('QANDEEL analysis');
+    expect(publicFieldCopy('en').analysisItem).toBe('ANDEEL analysis');
   });
 
   // UI-POLISH-01 closure pass, Issue D (Product Owner, 2026-11-16): the compact field shows a shorter English placeholder;
@@ -1093,7 +1093,7 @@ describe('S5-03B — isolation and the Product Copy Gate', () => {
     const source = readFileSync(join(dir, 'field-copy.ts'), 'utf8');
     expect(source.split('البحث عن تجربة أو شعور أو معنى')).toHaveLength(2);
     const { view } = await mountArea(language, [E1]);
-    const search = view.getByTestId('qandeel-public-search');
+    const search = view.getByTestId('andeel-public-search');
     expect(search.props.placeholder).toBe(copy.searchPlaceholder);
     expect(search.props.accessibilityLabel).toBe(copy.searchLabel);
   });

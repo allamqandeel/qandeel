@@ -7,7 +7,7 @@
 // the S6-02 END boundary and fence (0155) and the CP2 / CP3 boundaries (0159 / 0160); it adds exactly ONE authenticated
 // STABLE reader that answers from the caller's OWN frozen entitlement before anything of the history is read, consults
 // no membership, and lets the frozen material resolver decide visibility; END and deletion stay the existing routes, with
-// no second END or deletion anywhere; nothing reaches a QANDEEL reply, weaving, analysis, Activity, Push, a gate, an
+// no second END or deletion anywhere; nothing reaches an ANDEEL reply, weaving, analysis, Activity, Push, a gate, an
 // account Name, a grant or Personal Context; mobile is untouched (CP5); and the proofs are wired into CI. Live behaviour
 // is proven by database/verify-migration-0161.mjs (real PostgreSQL) and
 // database/prove-0161-introduction-closed-history-postgrest.mjs (live PostgREST); this file proves structure.
@@ -89,7 +89,7 @@ test('2 — one authenticated-only STABLE reader: the caller\'s own frozen entit
   assert.match(statement, /m\.material_kind = 'HUMAN_TEXT' AND m\.author_user_id IS NOT NULL AND m\.text_body IS NOT NULL/u, 'human words only');
   assert.doesNotMatch(statement, /membership_episodes|ended_at IS NULL/u, 'no active membership is consulted');
   assert.doesNotMatch(statement, /FOR UPDATE|RAISE;|EXECUTE |40001|PT409/u, 'it locks nothing, re-raises nothing and runs no dynamic SQL');
-  assert.doesNotMatch(statement, /qandeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory|push/iu,
+  assert.doesNotMatch(statement, /andeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory|push/iu,
     'no reply, weaving, analysis, Activity, Push, gate, account Name, grant or Personal Context (R-1, R-7)');
 });
 

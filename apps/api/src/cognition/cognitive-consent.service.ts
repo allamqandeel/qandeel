@@ -46,7 +46,7 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 /**
  * INTEL-SEMANTIC-REVIEW-01 — the person's cognitive-analysis consent (contract §4.2–4.3; OD-1, OD-8; DEC-01). The state
  * (0235) with the CURRENT installed text and the person's "Not now" (0250), and the person's acts: the four of 0235, "Not
- * now" for the current version, and "delete everything QANDEEL understood about me, now" (0250 over 0237's consent
+ * now" for the current version, and "delete everything ANDEEL understood about me, now" (0250 over 0237's consent
  * erasure). Each act is idempotent per command, recorded in the database in the same transaction as the epoch that stops
  * in-flight work (approval annex §4). The response carries no epoch and no internal id. With an empty catalogue `text` is
  * null and `askNow` false: the transition state, in which no screen asks anything.
@@ -68,7 +68,7 @@ export class CognitiveConsentService {
       erasureDueAt: row.erase_due_at,
       erasure: row.erasure_state === null ? null : (ERASURE_OF_RUN[row.erasure_state] ?? null),
       askNow: row.ask_now === true,
-      /** ISR-01 (0257, DEC-17): QANDEEL holds some understanding of the person (the "delete everything" entry is offered). */
+      /** ISR-01 (0257, DEC-17): ANDEEL holds some understanding of the person (the "delete everything" entry is offered). */
       hasUnderstanding: row.understanding_held === true,
       text: textOf(row),
     };
@@ -108,7 +108,7 @@ export class CognitiveConsentService {
   }
 
   /**
-   * "Delete everything QANDEEL understood about me", now (OD-1; 0250): the withdrawal (use stops at its commit) and 0237's
+   * "Delete everything ANDEEL understood about me", now (OD-1; 0250): the withdrawal (use stops at its commit) and 0237's
    * consent erasure of it, begun in the same transaction. A person who never granted (0257, DEC-17): their existing
    * knowledge is barred at once and erased through 0237, with no withdrawal. ERASED | ERASING (the worker completes it) |
    * BLOCKED.

@@ -1,5 +1,5 @@
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's OpenAI Intelligence Adoption decision, 2026-12-04) - the ONE
-// provider-neutral seam of QANDEEL's structured brain functions.
+// provider-neutral seam of ANDEEL's structured brain functions.
 //
 // A structured function (CU segmentation, focus resolution, Thread establishment and continuity, hypothesis intent,
 // evidence association and Reading generation, Personal Understanding capture, the Shared and Public readings, the live

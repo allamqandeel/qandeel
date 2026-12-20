@@ -5,7 +5,7 @@
 //      wrappers are SECURITY INVOKER and executable by `authenticated` only; the derivation, the sync and the trigger
 //      function are nobody's; the server channel reaches nothing; no table is granted; no frozen I-05 consequential
 //      primitive (identity creation, label update, Draft, manifest, approval, review, publish, placement, discussion,
-//      Public QANDEEL, vitality, disappearance) became reachable by any application role; no new function reads sealed
+//      Public ANDEEL, vitality, disappearance) became reachable by any application role; no new function reads sealed
 //      provenance or accepts an account, ref, label, audience or authority parameter;
 //   2. entry: auth is required (anon cannot run it; no claims is 42501); the CURRENT registered policy governs it
 //      (REGISTERED_ONLY → ALLOW; a policy that admits nobody registered → UNAVAILABLE); the signed-out policy is still
@@ -67,7 +67,7 @@ const FROZEN_CONSEQUENTIAL = [
   'ensure_public_identity_v1', 'update_public_display_label_v1', 'create_public_experience_draft_v1',
   'prepare_public_experience_manifest_v1', 'approve_public_experience_manifest_v1', 'commit_public_experience_ready_for_review_v1',
   'withdraw_publication_approval_v1', 'publish_public_experience_v1', 'record_public_experience_semantic_placement_v1',
-  'post_public_discussion_v1', 'record_public_qandeel_response_v1', 'recompute_public_experience_vitality_v1',
+  'post_public_discussion_v1', 'record_public_andeel_response_v1', 'recompute_public_experience_vitality_v1',
   'rebuild_public_experience_projection_v1', 'apply_public_experience_disappearance_v1',
   'remove_public_experience_from_public_world_v1', 'reconcile_public_experience_disappearance_v1',
   'resolve_public_publication_prerequisites_v1', 'resolve_public_audience_admission_v1',
@@ -201,7 +201,7 @@ async function verifyEntry(h) {
   await actAs('authenticated', h.a);
   assert.equal(await entry(), 'ALLOW', 'a registered reader may enter under REGISTERED_ONLY');
   assert.deepEqual(Object.keys(await first('SELECT * FROM public.read_public_world_entry_v1()')), ['verdict'], 'nothing of the policy is returned');
-  // A reader whose account is not a QANDEEL account row (claims only) is not admitted: one neutral answer.
+  // A reader whose account is not an ANDEEL account row (claims only) is not admitted: one neutral answer.
   await actAs('authenticated', randomUUID());
   assert.equal(await entry(), 'UNAVAILABLE');
   // The verdict reads the policy NOW: a (fixture-only) policy that admits nobody registered closes it.

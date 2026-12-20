@@ -241,7 +241,7 @@ describe('S8B-02 CP2 — reads, deletion and export', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it('S8B-07 CP1-B V-17 (F-1 narrowed): a call\'s USER / QANDEEL track is 404 with no read at all; NOTE is unchanged', async () => {
+  it('S8B-07 CP1-B V-17 (F-1 narrowed): a call\'s USER / ANDEEL track is 404 with no read at all; NOTE is unchanged', async () => {
     const callKey = `voice-call/${randomUUID()}`;
     const calls = ['USER', 'QANDEEL'].map((track) => ({
       track, segment_index: 0, storage_key: callKey, content_type: 'audio/ogg', byte_size: '10', clock_start_ms: '0', clock_end_ms: '1000',
@@ -279,6 +279,7 @@ describe('S8B-02 CP2 — reads, deletion and export', () => {
   });
 
   it('the export manifest names files only; a file no longer listed is NO_LONGER_AVAILABLE', async () => {
+    // The export file name is the database's own (0185, kept by 0279: a data format, not an identifier).
     const fileName = 'qandeel-voice-note-20261030T100000123456Z.m4a';
     const listed = { recording_id: RECORDING, recording_kind: 'VOICE_NOTE', recorded_at: '2026-10-30T10:00:00.123456+00:00', retention_expires_at: '2099-11-29T10:00:00.123456+00:00',
       track: 'NOTE', segment_index: 0, content_type: 'audio/mp4', byte_size: '10', clock_start_ms: null, clock_end_ms: null, file_name: fileName };
@@ -306,7 +307,7 @@ describe('S8B-02 CP2 — the workers', () => {
 
   it('the retention and recovery workers are off under tests and when unconfigured', async () => {
     await withEnv(async () => {
-      Object.assign(process.env, { SUPABASE_URL: 'http://127.0.0.1:1', SUPABASE_SERVICE_ROLE_KEY: 'x', QANDEEL_MEDIA_S3_ENDPOINT: 'http://127.0.0.1:2', QANDEEL_MEDIA_S3_BUCKET: 'b' });
+      Object.assign(process.env, { SUPABASE_URL: 'http://127.0.0.1:1', SUPABASE_SERVICE_ROLE_KEY: 'x', ANDEEL_MEDIA_S3_ENDPOINT: 'http://127.0.0.1:2', ANDEEL_MEDIA_S3_BUCKET: 'b' });
       const repository = {} as VoiceMediaRepository;
       expect(new VoiceRetentionWorker(repository).enabled).toBe(false);
       expect(new VoiceRecordingRecoveryWorker(repository).enabled).toBe(false);

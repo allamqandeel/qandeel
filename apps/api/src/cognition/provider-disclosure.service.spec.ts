@@ -34,7 +34,8 @@ describe('ISR-01 AI-01: the provider-disclosure routes', () => {
   it('an installed text is served exactly as held, and only when each language matches its digest', async () => {
     const rows = [installedReply(), notInstalled('SHARED_WORLD'), notInstalled('PUBLIC_WORLD')];
     const view = await subject(rows).service.state(USER);
-    expect(view.disclosures[0]).toMatchObject({ state: 'NOT_ASKED', askNow: true, text: { version: 'PROVIDER_DISCLOSURE_REPLY_V1', providers: ['DEEPSEEK', 'OPENAI'] } });
+    // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0280, D-1; declared): the code's current REPLY text is V2, V1 under the brand rule alone.
+    expect(view.disclosures[0]).toMatchObject({ state: 'NOT_ASKED', askNow: true, text: { version: 'PROVIDER_DISCLOSURE_REPLY_V2', providers: ['DEEPSEEK', 'OPENAI'] } });
     const tampered = [installedReply({ text_en: 'altered' }), notInstalled('SHARED_WORLD'), notInstalled('PUBLIC_WORLD')];
     await expect(subject(tampered).service.state(USER)).rejects.toMatchObject({ status: 503 });
     await expect(subject([installedReply()]).service.state(USER)).rejects.toMatchObject({ status: 503 });

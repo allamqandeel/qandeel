@@ -26,7 +26,7 @@ const CHECKSUM_8 = 'checksum';
 const VALID_KEY = `${KEY_PREFIX}${RANDOM_22}_${CHECKSUM_8}`;
 
 const complete = {
-  qandeelApiBaseUrl: 'https://api.example.test/v1',
+  andeelApiBaseUrl: 'https://api.example.test/v1',
   supabaseUrl: 'https://project.supabase.example',
   supabasePublishableKey: VALID_KEY,
 };
@@ -50,10 +50,10 @@ test('a complete config is accepted and normalised', () => {
 });
 
 test('P01 — a missing API base URL fails closed', () => {
-  const result = readMobilePublicConfig({ ...complete, qandeelApiBaseUrl: undefined });
+  const result = readMobilePublicConfig({ ...complete, andeelApiBaseUrl: undefined });
   expect(result.ok).toBe(false);
   if (result.ok) throw new Error('unreachable');
-  expect(result.failure).toEqual({ kind: 'MISSING', keys: ['qandeelApiBaseUrl'] });
+  expect(result.failure).toEqual({ kind: 'MISSING', keys: ['andeelApiBaseUrl'] });
 });
 
 test('P02 — a missing Supabase URL fails closed', () => {
@@ -258,7 +258,7 @@ test('R1-04A — a JWT whose role claim cannot be read is refused', () => {
 });
 
 test('R1-04B — a cleartext origin is refused by the production reader', () => {
-  for (const key of ['qandeelApiBaseUrl', 'supabaseUrl'] as const) {
+  for (const key of ['andeelApiBaseUrl', 'supabaseUrl'] as const) {
     const result = readMobilePublicConfig({ ...complete, [key]: 'http://api.example.test/v1' });
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('unreachable');
@@ -269,18 +269,18 @@ test('R1-04B — a cleartext origin is refused by the production reader', () => 
 });
 
 test('R1-04B — even a loopback http origin is refused unless the seam is explicitly opened', () => {
-  const result = readMobilePublicConfig({ ...complete, qandeelApiBaseUrl: 'http://localhost:3000' });
+  const result = readMobilePublicConfig({ ...complete, andeelApiBaseUrl: 'http://localhost:3000' });
   expect(result.ok).toBe(false);
 });
 
 test('R1-04B — the development seam admits loopback only, never a remote host', () => {
   for (const loopback of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://api.localhost:3000']) {
-    const result = readMobilePublicConfig({ ...complete, qandeelApiBaseUrl: loopback }, { allowLoopbackHttp: true });
+    const result = readMobilePublicConfig({ ...complete, andeelApiBaseUrl: loopback }, { allowLoopbackHttp: true });
     expect(result.ok).toBe(true);
   }
   // The seam is a local-development affordance, not a way to make a remote cleartext origin valid.
   for (const remote of ['http://api.example.test/v1', 'http://10.0.0.5:3000', 'http://evil.localhost.example.test']) {
-    const result = readMobilePublicConfig({ ...complete, qandeelApiBaseUrl: remote }, { allowLoopbackHttp: true });
+    const result = readMobilePublicConfig({ ...complete, andeelApiBaseUrl: remote }, { allowLoopbackHttp: true });
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('unreachable');
     expect(result.failure.kind).toBe('MALFORMED');
@@ -295,17 +295,17 @@ test('R1-04B — https is accepted with or without the seam', () => {
 test('a URL that would corrupt a built path is refused', () => {
   // Both transports concatenate `${baseUrl}/conversation/...`, so a trailing slash silently
   // produces a double slash that nothing validates downstream.
-  const trailing = readMobilePublicConfig({ ...complete, qandeelApiBaseUrl: 'https://api.example.test/' });
+  const trailing = readMobilePublicConfig({ ...complete, andeelApiBaseUrl: 'https://api.example.test/' });
   expect(trailing.ok).toBe(false);
   if (trailing.ok) throw new Error('unreachable');
   expect(trailing.failure).toEqual({
     kind: 'MALFORMED',
-    key: 'qandeelApiBaseUrl',
+    key: 'andeelApiBaseUrl',
     detail: 'must not end with "/": the transports append their own path segments',
   });
 
   for (const bad of ['api.example.test', 'ftp://api.example.test', 'https://api.example.test?x=1']) {
-    const result = readMobilePublicConfig({ ...complete, qandeelApiBaseUrl: bad });
+    const result = readMobilePublicConfig({ ...complete, andeelApiBaseUrl: bad });
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('unreachable');
     expect(result.failure.kind).toBe('MALFORMED');

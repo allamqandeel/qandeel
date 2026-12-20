@@ -61,7 +61,7 @@
 import { createHash } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { CognitionKnowledgeDiscardedError } from '../cognition/cognition-discard';
-import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
+import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@andeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { assertForegroundProviderBudget, enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
@@ -471,7 +471,7 @@ export class ConversationSemanticEstablishmentService {
   }
 
   /**
-   * INTEL-RECOVERY-01: the written path. A failure whose cause is QANDEEL's own input or a context that kept moving is
+   * INTEL-RECOVERY-01: the written path. A failure whose cause is ANDEEL's own input or a context that kept moving is
    * not retried against the provider: the exchange is completed provider-free at once (kept whole, uncertain). An
    * outage or a paid provider failure stays a retryable unavailability, as before.
    */
@@ -538,7 +538,7 @@ export class ConversationSemanticEstablishmentService {
    * no timer, no periodic retry, and an unreachable provider costs nothing.
    *
    * D2 (the Product Owner's final decisions): an exchange STRANDED behind a later analysed one can no longer be analysed
-   * in its own historical place - that would be understanding it earlier than QANDEEL did. It is kept now, whole and
+   * in its own historical place - that would be understanding it earlier than ANDEEL did. It is kept now, whole and
    * uncertain, at the current semantic position, with no provider call (its words, its turns and their order are
    * untouched). Its knowledge is acquired when later conversation makes it relevant: the next judgement sees its units as
    * kept but not understood and may understand them from its own words, at its own position (prompt v3 / v4), with the
@@ -1412,7 +1412,7 @@ export class ConversationSemanticEstablishmentService {
 // S8B-05 CP3's integrity reader lives with the INTEL-RECOVERY-01 failure classes; the worker still imports it from here.
 export { establishmentIntegrityReason } from './semantic-failure-class';
 
-/** INTEL-RECOVERY-01: the rejection reasons that are about QANDEEL's own input, never about a provider or its answer. */
+/** INTEL-RECOVERY-01: the rejection reasons that are about ANDEEL's own input, never about a provider or its answer. */
 const INPUT_REJECTION_REASONS: ReadonlySet<string> = new Set([
   'SOURCE_TURN_NOT_COMMITTABLE', 'UNSUPPORTED_SOURCE_ROLE', 'UNSUPPORTED_SOURCE_MODALITY',
   'INVALID_EVALUATION_INPUT', 'FUTURE_CONTEXT_FORBIDDEN', 'PRIOR_GROUNDING_NOT_AVAILABLE', 'FOCUS_GROUNDING_REQUIRED',
@@ -1436,7 +1436,7 @@ function classifyEstablishmentFailure(error: unknown): never {
   // the completed turns, and never reinterpreted as NONE, DISTINCT_NEW,
   // NO_THREAD_ACTION or NO_ESTABLISHMENT.
   //
-  // INTEL-RECOVERY-01: a rejection of QANDEEL's OWN evaluation input is not the provider's: it is reported as
+  // INTEL-RECOVERY-01: a rejection of ANDEEL's OWN evaluation input is not the provider's: it is reported as
   // SEMANTIC_INPUT_REJECTED (class INTERNAL), so it is never retried as if the provider were down.
   if (error instanceof CommitmentRejectedError || error instanceof FocusEvaluationRejectedError
     || error instanceof ThreadEstablishmentRejectedError || error instanceof ThreadContinuityRejectedError) {

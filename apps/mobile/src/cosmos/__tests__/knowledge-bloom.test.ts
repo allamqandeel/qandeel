@@ -83,7 +83,7 @@ describe('candidates, leaders and the block', () => {
   });
   it('a question is laid directly beneath the person\'s words, in the same block; never without them', () => {
     const said = words('READING:r@b#said', 180, 300, W, { quote: true, text: 'From your words: “I keep checking on mum”', rank: 0 });
-    const asked = words('READING:r@b#asked', 180, 300, W, { lines: 3, after: 'READING:r@b#said', text: 'QANDEEL asked: How often does this happen?', rank: 0 });
+    const asked = words('READING:r@b#asked', 180, 300, W, { lines: 3, after: 'READING:r@b#said', text: 'ANDEEL asked: How often does this happen?', rank: 0 });
     const placed = place([asked, said], W, bloom());
     const [a, b] = [placed.find((l) => l.id === said.id)!, placed.find((l) => l.id === asked.id)!];
     expect(b.left).toBe(a.left);

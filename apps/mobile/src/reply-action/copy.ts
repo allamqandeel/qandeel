@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 — the ONE place the words of a prepared action beneath QANDEEL's reply are written.
+ * RECOVERY-01 Task 9 — the ONE place the words of a prepared action beneath ANDEEL's reply are written.
  *
  * Fixed Arabic is simplified Modern Standard Arabic and gender-considerate (LANG-01): where a second-person verb would
  * mark gender, the row uses a noun or a passive form instead. Each row names what opens, never how it was decided.
@@ -35,7 +35,7 @@ export const REPLY_ACTION_LABEL_ROWS = Object.freeze({
   OPEN_CONVERSATION: { id: 'MOB-T9-16', ar: 'فتح المحادثة', en: 'Open the conversation', status: 'PROPOSED', source: T9_1 },
   OPEN_MY_WORLD: { id: 'MOB-T9-02', ar: 'فتح عالمي', en: 'Open My World', status: 'PROPOSED', source: T9_1 },
   OPEN_TOPIC: { id: 'MOB-T9-17', ar: 'فتح الموضوع في عالمي', en: 'Open the topic in My World', status: 'PROPOSED', source: T9_1 },
-  OPEN_UNDERSTANDING: { id: 'MOB-T9-03', ar: 'فتح فهم قنديل', en: 'Open QANDEEL Understanding', status: 'PROPOSED', source: T9 },
+  OPEN_UNDERSTANDING: { id: 'MOB-T9-03', ar: 'فتح فهم أنديل', en: 'Open ANDEEL Understanding', status: 'PROPOSED', source: T9 },
   OPEN_REPLY_PREFERENCES: { id: 'MOB-T9-04', ar: 'فتح تفضيلات التعامل', en: 'Open Interaction Preferences', status: 'PROPOSED', source: T9 },
   OPEN_INTRODUCTIONS: { id: 'MOB-T9-05', ar: 'فتح التعارف', en: 'Open Introductions', status: 'PROPOSED', source: T9 },
   SHARED_WORLD_INVITE: { id: 'MOB-T9-06', ar: 'تجهيز عالم مشترك', en: 'Prepare a Shared World', status: 'PROPOSED', source: T9_1 },
@@ -57,11 +57,11 @@ export const REPLY_ACTION_COPY_ROWS = Object.freeze({
   preferenceStale: { id: 'MOB-T9-26', ar: 'لم يُحفظ: تغيّرت تفضيلات التعامل بعد هذا الاقتراح.', en: 'Not saved: Interaction Preferences changed after this suggestion.', status: 'PROPOSED', source: T9_2 },
   /** v1.2 (FIX-5): the reply tried to prepare something, and nothing was prepared. */
   notPrepared: { id: 'MOB-T9-27', ar: 'لم يُجهَّز شيء من هذا الرد.', en: 'Nothing was prepared from this reply.', status: 'PROPOSED', source: T9_2 },
-  draftNotice: { id: 'MOB-T9-12', ar: 'اقتراح من قنديل، يمكن تعديله قبل أي خطوة.', en: 'A suggestion from QANDEEL; it can be edited before any step.', status: 'PROPOSED', source: T9 },
+  draftNotice: { id: 'MOB-T9-12', ar: 'اقتراح من أنديل، يمكن تعديله قبل أي خطوة.', en: 'A suggestion from ANDEEL; it can be edited before any step.', status: 'PROPOSED', source: T9 },
   inviteSuggestionNote: {
     id: 'MOB-T9-13',
-    ar: 'اسم وغرض مقترحان من قنديل. لا يُرسلان مع الدعوة؛ يُحفظان هنا، وعند قبول الدعوة يُعرضان لاقتراحهما كإعدادات للعالم يتفق عليها أعضاؤه.',
-    en: "QANDEEL's suggested name and purpose. They aren't sent with the invitation; they're kept here, and once it's accepted they're offered to propose as the World's settings, for its members to agree on.",
+    ar: 'اسم وغرض مقترحان من أنديل. لا يُرسلان مع الدعوة؛ يُحفظان هنا، وعند قبول الدعوة يُعرضان لاقتراحهما كإعدادات للعالم يتفق عليها أعضاؤه.',
+    en: "ANDEEL's suggested name and purpose. They aren't sent with the invitation; they're kept here, and once it's accepted they're offered to propose as the World's settings, for its members to agree on.",
     status: 'PROPOSED', source: T9_1,
   },
   suggestedName: { id: 'MOB-T9-14', ar: 'الاسم المقترح', en: 'Suggested name', status: 'PROPOSED', source: T9 },
@@ -73,9 +73,9 @@ export const REPLY_ACTION_COPY_ROWS = Object.freeze({
   /** Beside an action the reader opened before. */
   openedBefore: { id: 'MOB-T9-20', ar: 'فُتح من قبل', en: 'Opened before', status: 'PROPOSED', source: T9_1 },
   /** A kept Shared World suggestion while its invitation waits. */
-  preparedWaiting: { id: 'MOB-T9-21', ar: 'اقتراح قنديل لعالم مشترك، محفوظ إلى أن تُقبل الدعوة.', en: "QANDEEL's suggestion for a Shared World, kept until the invitation is accepted.", status: 'PROPOSED', source: T9_1 },
+  preparedWaiting: { id: 'MOB-T9-21', ar: 'اقتراح أنديل لعالم مشترك، محفوظ إلى أن تُقبل الدعوة.', en: "ANDEEL's suggestion for a Shared World, kept until the invitation is accepted.", status: 'PROPOSED', source: T9_1 },
   /** In the World the invitation produced, to the inviter only. */
-  preparedReady: { id: 'MOB-T9-22', ar: 'لهذا العالم اسم وغرض اقترحهما قنديل، يمكن مراجعتهما ثم اقتراحهما على أعضائه.', en: 'QANDEEL suggested a name and purpose for this World; they can be reviewed, then proposed to its members.', status: 'PROPOSED', source: T9_1 },
+  preparedReady: { id: 'MOB-T9-22', ar: 'لهذا العالم اسم وغرض اقترحهما أنديل، يمكن مراجعتهما ثم اقتراحهما على أعضائه.', en: 'ANDEEL suggested a name and purpose for this World; they can be reviewed, then proposed to its members.', status: 'PROPOSED', source: T9_1 },
   reviewSuggestion: { id: 'MOB-T9-23', ar: 'مراجعة الاقتراح', en: 'Review the suggestion', status: 'PROPOSED', source: T9_1 },
   notAvailable: { id: 'S4-01', ar: 'هذا غير متاح الآن.', en: "This isn't available right now.", status: 'APPROVED', source: 'S4-01 Product Copy Gate' },
   failed: { id: 'S4-01', ar: 'تعذّر ذلك الآن.', en: "That didn't work right now.", status: 'APPROVED', source: 'S4-01 Product Copy Gate' },

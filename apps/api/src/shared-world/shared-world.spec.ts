@@ -17,16 +17,16 @@ const COMMAND = '55555555-5555-4555-8555-555555555555';
 const CANONICAL = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/u;
 
 function withKeys<T>(env: Record<string, string | undefined>, build: () => T): T {
-  const saved = { keys: process.env.QANDEEL_SHARED_ID_SEALING_KEYS, active: process.env.QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION };
-  process.env.QANDEEL_SHARED_ID_SEALING_KEYS = env.keys;
-  process.env.QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION = env.active;
-  if (env.keys === undefined) delete process.env.QANDEEL_SHARED_ID_SEALING_KEYS;
-  if (env.active === undefined) delete process.env.QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION;
+  const saved = { keys: process.env.ANDEEL_SHARED_ID_SEALING_KEYS, active: process.env.ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION };
+  process.env.ANDEEL_SHARED_ID_SEALING_KEYS = env.keys;
+  process.env.ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION = env.active;
+  if (env.keys === undefined) delete process.env.ANDEEL_SHARED_ID_SEALING_KEYS;
+  if (env.active === undefined) delete process.env.ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION;
   try {
     return build();
   } finally {
-    if (saved.keys === undefined) delete process.env.QANDEEL_SHARED_ID_SEALING_KEYS; else process.env.QANDEEL_SHARED_ID_SEALING_KEYS = saved.keys;
-    if (saved.active === undefined) delete process.env.QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION; else process.env.QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION = saved.active;
+    if (saved.keys === undefined) delete process.env.ANDEEL_SHARED_ID_SEALING_KEYS; else process.env.ANDEEL_SHARED_ID_SEALING_KEYS = saved.keys;
+    if (saved.active === undefined) delete process.env.ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION; else process.env.ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION = saved.active;
   }
 }
 const sealing = (active = '1') => withKeys({ keys: `1:${KEY_1},2:${KEY_2}`, active }, () => new SharedIdSealing());
@@ -118,10 +118,10 @@ describe('S4-01 Shared ID sealing', () => {
 
   it('fails closed on absent, malformed or partial key configuration', () => {
     expect(parseSealingKeys({})).toBeNull();
-    expect(parseSealingKeys({ QANDEEL_SHARED_ID_SEALING_KEYS: `1:${KEY_1}` })).toBeNull();
-    expect(parseSealingKeys({ QANDEEL_SHARED_ID_SEALING_KEYS: `1:${KEY_1}`, QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION: '2' })).toBeNull();
-    expect(parseSealingKeys({ QANDEEL_SHARED_ID_SEALING_KEYS: '1:short', QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION: '1' })).toBeNull();
-    expect(parseSealingKeys({ QANDEEL_SHARED_ID_SEALING_KEYS: `1:${KEY_1},1:${KEY_2}`, QANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION: '1' })).toBeNull();
+    expect(parseSealingKeys({ ANDEEL_SHARED_ID_SEALING_KEYS: `1:${KEY_1}` })).toBeNull();
+    expect(parseSealingKeys({ ANDEEL_SHARED_ID_SEALING_KEYS: `1:${KEY_1}`, ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION: '2' })).toBeNull();
+    expect(parseSealingKeys({ ANDEEL_SHARED_ID_SEALING_KEYS: '1:short', ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION: '1' })).toBeNull();
+    expect(parseSealingKeys({ ANDEEL_SHARED_ID_SEALING_KEYS: `1:${KEY_1},1:${KEY_2}`, ANDEEL_SHARED_ID_SEALING_ACTIVE_VERSION: '1' })).toBeNull();
     const none = withKeys({}, () => new SharedIdSealing());
     expect(none.available).toBe(false);
     expect(() => none.seal(USER, '1', drawSharedId())).toThrow('Shared ID sealing is not configured.');

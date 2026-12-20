@@ -5,7 +5,7 @@ import { clientAddressOf } from './client-address';
 import { censusClassOf } from './route-rate-limit.census';
 
 /**
- * PROD-SEC-01 (SEC-A) — QANDEEL's application-layer request rate limit.
+ * PROD-SEC-01 (SEC-A) — ANDEEL's application-layer request rate limit.
  *
  * ## What it is, and what it is not
  *
@@ -135,7 +135,7 @@ export function rateLimitTrackerOf(request: { readonly ip?: unknown }): string {
 export const RATE_LIMITED_BODY = Object.freeze({ outcome: 'RATE_LIMITED' });
 
 @Injectable()
-export class QandeelThrottlerGuard extends ThrottlerGuard {
+export class AndeelThrottlerGuard extends ThrottlerGuard {
   protected override async getTracker(request: Record<string, unknown>): Promise<string> {
     return rateLimitTrackerOf(request);
   }

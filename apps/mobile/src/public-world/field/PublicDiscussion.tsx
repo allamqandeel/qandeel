@@ -4,7 +4,7 @@
  * It is not a World, a feed or a DM: one Experience's discussion, opened from its panel at NEAR; Back (its own control or
  * the system Back) returns to the SAME panel in the SAME field. Reading order is the canonical one: each top-level post,
  * then its replies beneath it (one visible depth), each reply under its thread's root. Every human post is attributed to
- * its author's CURRENT Public Identity display only; a Public QANDEEL response is attributed to «قنديل» / QANDEEL in its
+ * its author's CURRENT Public Identity display only; a Public ANDEEL response is attributed to «قنديل» / ANDEEL in its
  * own visually distinct block with a text label (never colour alone), and is never shown as a human identity.
  *
  * S8A-05 CP4 (0182, A-5(a) / (b)): a post the topic's author wrote carries a text tag beside the author's display; a reply
@@ -25,7 +25,7 @@ import { fillDiscussionCopy, publicDiscussionCopy, type PublicDiscussionCopy } f
 import { publicAuthorshipCopy, type PublicAuthorshipCopy } from '../discussion-authorship-copy';
 import { PUBLIC_DISCUSSION_TEXT_MAX, type PublicDiscussionController } from './public-discussion-controller';
 
-export const PUBLIC_DISCUSSION_TEST_ID = 'qandeel-public-discussion';
+export const PUBLIC_DISCUSSION_TEST_ID = 'andeel-public-discussion';
 
 export interface PublicDiscussionProps {
   readonly controller: PublicDiscussionController;
@@ -79,11 +79,11 @@ export function PublicDiscussion({ controller, language, onBack, surface = 'card
       style={{ ...(surface === 'card' ? { backgroundColor: palette.field, borderRadius: 20 } : null), paddingBottom: 12, maxHeight: Math.round(screen.height * 0.72) }}>
       {header === 'own' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8, paddingHorizontal: 8, paddingTop: 6 }}>
-          <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="qandeel-public-discussion-back">
+          <Control palette={palette} language={language} accessibilityLabel={copy.back} onPress={onBack} testID="andeel-public-discussion-back">
             <Text style={style('action', palette.restInk)}>{copy.back}</Text>
           </Control>
           {/* In the Detail Sheet the heading is a section of the sheet, not a screen title (the PO's section role, 2026-11-16). */}
-          <Text testID="qandeel-public-discussion-heading" accessibilityRole="header" style={style(surface === 'sheet' ? 'section' : 'statement', palette.primary)}>{copy.discussion}</Text>
+          <Text testID="andeel-public-discussion-heading" accessibilityRole="header" style={style(surface === 'sheet' ? 'section' : 'statement', palette.primary)}>{copy.discussion}</Text>
         </View>
       ) : null}
       <ScrollView ref={scroll} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, rowGap: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
@@ -92,23 +92,23 @@ export function PublicDiscussion({ controller, language, onBack, surface = 'card
             <ActivityIndicator color={palette.secondary} />
           </View>
         ) : state.status === 'ABSENT' ? (
-          <Text testID="qandeel-public-discussion-absent" accessibilityLiveRegion="polite" style={style('body', palette.secondary)}>{copy.experienceUnavailable}</Text>
+          <Text testID="andeel-public-discussion-absent" accessibilityLiveRegion="polite" style={style('body', palette.secondary)}>{copy.experienceUnavailable}</Text>
         ) : state.status === 'UNAVAILABLE' ? (
           <View style={{ rowGap: 8, alignItems: 'flex-start' }}>
-            <Text testID="qandeel-public-discussion-unavailable" accessibilityLiveRegion="polite" style={style('body', palette.secondary)}>{copy.unavailable}</Text>
-            <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.refresh()} testID="qandeel-public-discussion-retry">
+            <Text testID="andeel-public-discussion-unavailable" accessibilityLiveRegion="polite" style={style('body', palette.secondary)}>{copy.unavailable}</Text>
+            <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={() => controller.refresh()} testID="andeel-public-discussion-retry">
               <Text style={style('action', palette.primary)}>{copy.retry}</Text>
             </Control>
           </View>
         ) : state.threads.length === 0 ? (
-          <Text testID="qandeel-public-discussion-empty" style={style('body', palette.secondary)}>{copy.noPosts}</Text>
+          <Text testID="andeel-public-discussion-empty" style={style('body', palette.secondary)}>{copy.noPosts}</Text>
         ) : (
           state.threads.map((group) => (
-            <View key={group.root.id} testID={`qandeel-public-thread-${group.root.id}`} style={{ rowGap: 8 }}
+            <View key={group.root.id} testID={`andeel-public-thread-${group.root.id}`} style={{ rowGap: 8 }}
               onLayout={(event) => { threadY.current.set(group.root.id, event.nativeEvent.layout.y); }}>
               <View onLayout={(event) => { postY.current.set(group.root.id, { root: group.root.id, y: event.nativeEvent.layout.y }); }}>
                 <PostRow post={group.root} copy={copy} authorship={authorship} palette={palette} language={language} author={authorOf(group.root)}
-                  canReply={state.canContribute} onReply={() => controller.replyTo(group.root)} onRetry={() => controller.retryQandeel(group.root.id)} />
+                  canReply={state.canContribute} onReply={() => controller.replyTo(group.root)} onRetry={() => controller.retryAndeel(group.root.id)} />
               </View>
               {group.replies.map((reply) => {
                 // Only a reply to another reply names its target: a reply to the thread's first post already sits beneath it.
@@ -119,7 +119,7 @@ export function PublicDiscussion({ controller, language, onBack, surface = 'card
                     onLayout={(event) => { postY.current.set(reply.id, { root: group.root.id, y: event.nativeEvent.layout.y }); }}>
                     <PostRow post={reply} copy={copy} authorship={authorship} palette={palette} language={language} author={authorOf(reply)}
                       inReplyTo={target === null ? null : { author: authorOf(target), text: target.text, onPress: () => showPost(target.id) }}
-                      canReply={state.canContribute} onReply={() => controller.replyTo(reply)} onRetry={() => controller.retryQandeel(reply.id)} />
+                      canReply={state.canContribute} onReply={() => controller.replyTo(reply)} onRetry={() => controller.retryAndeel(reply.id)} />
                   </View>
                 );
               })}
@@ -127,37 +127,37 @@ export function PublicDiscussion({ controller, language, onBack, surface = 'card
           ))
         )}
         {state.status === 'SERVED' && state.hasMore ? (
-          <Control palette={palette} language={language} accessibilityLabel={copy.morePosts} onPress={() => controller.loadMore()} testID="qandeel-public-discussion-more">
+          <Control palette={palette} language={language} accessibilityLabel={copy.morePosts} onPress={() => controller.loadMore()} testID="andeel-public-discussion-more">
             <Text style={style('action', palette.primary)}>{copy.morePosts}</Text>
           </Control>
         ) : null}
       </ScrollView>
       {state.status === 'SERVED' && state.canContribute ? (
-        <View testID="qandeel-public-composer" style={{ paddingHorizontal: 12, rowGap: 6 }}>
+        <View testID="andeel-public-composer" style={{ paddingHorizontal: 12, rowGap: 6 }}>
           {state.replyTo !== null ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
-              <Text testID="qandeel-public-replying-to" numberOfLines={1} style={{ ...style('metadata', palette.secondary), flex: 1 }}>
+              <Text testID="andeel-public-replying-to" numberOfLines={1} style={{ ...style('metadata', palette.secondary), flex: 1 }}>
                 {fillDiscussionCopy(copy.replyingTo, authorOf(state.replyTo))}
               </Text>
-              <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={() => controller.replyTo(null)} testID="qandeel-public-reply-cancel">
+              <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={() => controller.replyTo(null)} testID="andeel-public-reply-cancel">
                 <Text style={style('action', palette.restInk)}>{copy.cancel}</Text>
               </Control>
             </View>
           ) : null}
           <Text style={style('metadata', palette.tertiary)}>{copy.invokeHint}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', columnGap: 8 }}>
-            <TextInput testID="qandeel-public-composer-input" value={text} onChangeText={setText} multiline maxLength={PUBLIC_DISCUSSION_TEXT_MAX}
+            <TextInput testID="andeel-public-composer-input" value={text} onChangeText={setText} multiline maxLength={PUBLIC_DISCUSSION_TEXT_MAX}
               accessibilityLabel={copy.composerName} placeholder={copy.composerPlaceholder} placeholderTextColor={palette.tertiary}
               accessibilityLanguage={language} selectionColor={palette.primary} cursorColor={palette.primary}
               style={{ ...typeStyle('body'), flex: 1, minHeight: 44, maxHeight: 132, color: palette.primary, backgroundColor: palette.world,
                 borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, writingDirection: writing, textAlign: writing === 'rtl' ? 'right' : 'left' }} />
-            <Control palette={palette} language={language} accessibilityLabel={copy.send} onPress={send} testID="qandeel-public-composer-send"
+            <Control palette={palette} language={language} accessibilityLabel={copy.send} onPress={send} testID="andeel-public-composer-send"
               accessibilityState={{ busy: state.send === 'SENDING', disabled: text.trim().length === 0 }}>
               <Text style={style('action', text.trim().length === 0 ? palette.tertiary : palette.primary)}>{copy.send}</Text>
             </Control>
           </View>
           {state.send === 'UNCONFIRMED' || state.send === 'REFUSED' ? (
-            <Text testID="qandeel-public-send-failed" accessibilityLiveRegion="polite" style={style('supporting', palette.secondary)}>
+            <Text testID="andeel-public-send-failed" accessibilityLiveRegion="polite" style={style('supporting', palette.secondary)}>
               {state.send === 'UNCONFIRMED' ? copy.sendUnconfirmed : copy.sendRefused}
             </Text>
           ) : null}
@@ -176,9 +176,9 @@ function PostRow({ post, copy, authorship, palette, language, author, inReplyTo 
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const style = (role: 'body' | 'supporting' | 'metadata' | 'action', color: string) => ({ ...typeStyle(role), color, writingDirection: writing as 'rtl' | 'ltr' });
   return (
-    <View testID={`qandeel-public-post-${post.id}`} style={{ rowGap: 4 }}>
+    <View testID={`andeel-public-post-${post.id}`} style={{ rowGap: 4 }}>
       {inReplyTo !== null ? (
-        <Pressable testID={`qandeel-public-in-reply-to-${post.id}`} accessibilityRole="button" accessibilityLanguage={language}
+        <Pressable testID={`andeel-public-in-reply-to-${post.id}`} accessibilityRole="button" accessibilityLanguage={language}
           accessibilityLabel={fillDiscussionCopy(authorship.inReplyTo, inReplyTo.author)} onPress={inReplyTo.onPress}
           style={{ minHeight: 44, justifyContent: 'center', borderStartWidth: 2, borderColor: palette.tertiary, paddingStart: 8 }}>
           <Text style={style('metadata', palette.secondary)}>{fillDiscussionCopy(authorship.inReplyTo, inReplyTo.author)}</Text>
@@ -190,7 +190,7 @@ function PostRow({ post, copy, authorship, palette, language, author, inReplyTo 
         <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8, flexWrap: 'wrap' }}>
           <Text style={style('metadata', palette.tertiary)}>{author}</Text>
           {post.isOp ? (
-            <Text testID={`qandeel-public-op-${post.id}`} style={{ ...style('metadata', palette.secondary), borderWidth: 1, borderColor: palette.secondary,
+            <Text testID={`andeel-public-op-${post.id}`} style={{ ...style('metadata', palette.secondary), borderWidth: 1, borderColor: palette.secondary,
               borderRadius: 8, paddingHorizontal: 6 }}>{authorship.opTag}</Text>
           ) : null}
         </View>
@@ -198,25 +198,25 @@ function PostRow({ post, copy, authorship, palette, language, author, inReplyTo 
       </View>
       {canReply ? (
         <View style={{ flexDirection: 'row' }}>
-          <Pressable testID={`qandeel-public-reply-${post.id}`} accessibilityRole="button" accessibilityLabel={copy.reply} accessibilityLanguage={language}
+          <Pressable testID={`andeel-public-reply-${post.id}`} accessibilityRole="button" accessibilityLabel={copy.reply} accessibilityLanguage={language}
             onPress={onReply} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
             <Text style={style('action', palette.restInk)}>{copy.reply}</Text>
           </Pressable>
         </View>
       ) : null}
-      {post.qandeel.state === 'RESPONDED' ? (
-        <View testID={`qandeel-public-qandeel-${post.id}`} accessible accessibilityLabel={copy.qandeelSays(post.qandeel.text)} accessibilityLanguage={language}
+      {post.andeel.state === 'RESPONDED' ? (
+        <View testID={`andeel-public-andeel-${post.id}`} accessible accessibilityLabel={copy.andeelSays(post.andeel.text)} accessibilityLanguage={language}
           style={{ borderStartWidth: 2, borderColor: palette.secondary, paddingStart: 12, rowGap: 2 }}>
-          <Text style={style('metadata', palette.secondary)}>{copy.qandeel}</Text>
-          <Text style={style('body', palette.primary)}>{post.qandeel.text}</Text>
+          <Text style={style('metadata', palette.secondary)}>{copy.andeel}</Text>
+          <Text style={style('body', palette.primary)}>{post.andeel.text}</Text>
         </View>
-      ) : post.qandeel.state === 'PENDING' ? (
-        <Text testID={`qandeel-public-qandeel-pending-${post.id}`} accessibilityLiveRegion="polite" style={style('metadata', palette.secondary)}>{copy.qandeelPending}</Text>
-      ) : post.qandeel.state === 'UNAVAILABLE' ? (
+      ) : post.andeel.state === 'PENDING' ? (
+        <Text testID={`andeel-public-andeel-pending-${post.id}`} accessibilityLiveRegion="polite" style={style('metadata', palette.secondary)}>{copy.andeelPending}</Text>
+      ) : post.andeel.state === 'UNAVAILABLE' ? (
         <View style={{ rowGap: 2, alignItems: 'flex-start' }}>
-          <Text testID={`qandeel-public-qandeel-unavailable-${post.id}`} style={style('metadata', palette.secondary)}>{copy.qandeelUnavailable}</Text>
+          <Text testID={`andeel-public-andeel-unavailable-${post.id}`} style={style('metadata', palette.secondary)}>{copy.andeelUnavailable}</Text>
           {post.own ? (
-            <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={onRetry} testID={`qandeel-public-qandeel-retry-${post.id}`}>
+            <Control palette={palette} language={language} accessibilityLabel={copy.retry} onPress={onRetry} testID={`andeel-public-andeel-retry-${post.id}`}>
               <Text style={style('action', palette.primary)}>{copy.retry}</Text>
             </Control>
           ) : null}

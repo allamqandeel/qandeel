@@ -68,7 +68,7 @@ const ROWS = {
   deleteConfirm: { id: 'PD-31', ar: "حذف هذه المشاركة؟ ستُحذف من هذا التعارف ولن تظهر لـ{الاسم} بعد الآن. لا يشمل ذلك ما سبق أن رآه الطرف الآخر أو احتفظ به.", en: "Delete this? It will be deleted from this introduction and {name} won't see it anymore. This doesn't cover what they already saw or kept." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Delete confirmation (rev.1 correction)
   deletedShare: { id: 'PD-32', ar: "حُذفت هذه المشاركة. ويمكن مشاركتها من جديد في مشاركة جديدة.", en: "This was deleted. To share again, start a new share." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Retry of a deleted share (DELETED)
   successTitle: { id: 'PD-40', ar: "الاستمرار في عالم مشترك", en: "Continue as a Shared World" }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — SUCCESS card title (never shown before Stage 8A)
-  successBody: { id: 'PD-41', ar: "اقترح قنديل أن يستمر هذا التعارف عالمًا مشتركًا. لا يحدث ذلك إلا بموافقتكما معًا، ويمكنك سحب موافقتك قبل اكتماله.", en: "QANDEEL suggested continuing this introduction as a Shared World. It happens only if you both agree, and you can withdraw before it's complete." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — SUCCESS card body
+  successBody: { id: 'PD-41', ar: "اقترح أنديل أن يستمر هذا التعارف عالمًا مشتركًا. لا يحدث ذلك إلا بموافقتكما معًا، ويمكنك سحب موافقتك قبل اكتماله.", en: "ANDEEL suggested continuing this introduction as a Shared World. It happens only if you both agree, and you can withdraw before it's complete." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — SUCCESS card body
   successApprove: { id: 'PD-42', ar: "أوافق على الاستمرار", en: "I agree to continue" }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Approve
   successApproved: { id: 'PD-43', ar: "وافقت. يمكنك سحب موافقتك ما لم يكتمل الانتقال.", en: "You agreed. You can withdraw until it's complete." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Approved state
   successWithdraw: { id: 'PD-44', ar: "سحب موافقتي", en: "Withdraw my agreement" }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Withdraw
@@ -82,7 +82,7 @@ const ROWS = {
   pausedOff: { id: 'PD-54', ar: "التعارف متوقف باختيارك.", en: "Introductions are off, by your choice." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — OFF
   resume: { id: 'PD-55', ar: "استئناف التعارف", en: "Resume Introductions" }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Resume (RESUME)
   turnOn: { id: 'PD-56', ar: "تشغيل التعارف", en: "Turn on Introductions" }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Turn on (ACTIVATE)
-  resumeNote: { id: 'PD-57', ar: "لن يعود أي اقتراح سابق، وسيتحقق قنديل من إعدادك الحالي أولًا.", en: "No earlier suggestion comes back, and QANDEEL checks your current setup first." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Resume note
+  resumeNote: { id: 'PD-57', ar: "لن يعود أي اقتراح سابق، وسيتحقق أنديل من إعدادك الحالي أولًا.", en: "No earlier suggestion comes back, and ANDEEL checks your current setup first." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Resume note
   notEligible: { id: 'PD-58', ar: "يحتاج إعدادك إلى مراجعة قبل الاستئناف.", en: "Your setup needs a review before resuming." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — NOT_ELIGIBLE
   resumeUnavailable: { id: 'PD-59', ar: "الاستئناف غير متاح الآن.", en: "Resuming isn't available right now." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Gate closed
   resumed: { id: 'PD-60', ar: "استُؤنف التعارف.", en: "Introductions resumed." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Resumed
@@ -99,7 +99,7 @@ const ROWS = {
   settingsLead: { id: 'PD-80', ar: "هنا ما شاركته في كل تعارف، حتى بعد انتهائه أو استمراره عالمًا مشتركًا. يمكنك حذف أي مشاركة، والرجوع إلى اسمك الأول في أي وقت.", en: "Here is what you shared in each introduction, even after it ended or continued as a Shared World. You can delete anything you shared, and go back to your first name at any time." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Settings page lead (NEW)
   settingsEmpty: { id: 'PD-81', ar: "لا توجد مشاركات لك في أي تعارف.", en: "You haven't shared anything in any introduction." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Settings page empty (NEW)
   settingsWith: { id: 'PD-82', ar: "مع {الاسم}", en: "With {name}" }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — Settings page group heading per World (NEW)
-  photosPurpose: { id: 'PD-83', ar: "يستخدم قنديل الصورة المختارة فقط، لمشاركتها في تعارفك.", en: "QANDEEL uses only the photo you choose, to share it in your introduction." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — iOS Photos purpose string (NSPhotoLibraryUsageDescription)
+  photosPurpose: { id: 'PD-83', ar: "يستخدم أنديل الصورة المختارة فقط، لمشاركتها في تعارفك.", en: "ANDEEL uses only the photo you choose, to share it in your introduction." }, // APPROVED — S6-06 Copy Gate (Product Owner, 2026-10-17) — iOS Photos purpose string (NSPhotoLibraryUsageDescription)
 } satisfies Record<string, Row>;
 
 export type IntroductionSharingCopyKey = keyof typeof ROWS;

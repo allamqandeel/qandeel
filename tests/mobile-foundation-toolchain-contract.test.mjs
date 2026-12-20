@@ -107,7 +107,7 @@ const expectedDevDependencies = {
   // T-03A2: the repository-owned, TYPE-ONLY shared wire contract. It ships no
   // JavaScript and is imported only with `import type`, so it is a build-time
   // contract rather than a shipped runtime dependency of the app bundle.
-  '@qandeel/runtime': '*',
+  '@andeel/runtime': '*',
   '@testing-library/react-native': '^14.0.1',
   '@types/jest': '^29.5.14',
   '@types/react': '~19.2.2',
@@ -145,12 +145,12 @@ test('root toolchain baseline is Node >=22.13.0 on npm with one root lockfile', 
 });
 
 test('the mobile workspace joins the root workspace and the root lockfile only', () => {
-  assert.equal(mobilePackage.name, '@qandeel/mobile');
+  assert.equal(mobilePackage.name, '@andeel/mobile');
   assert.equal(mobilePackage.private, true);
   assert.equal(mobilePackage.main, 'expo-router/entry');
-  assert.equal(rootLock.packages['apps/mobile'].name, '@qandeel/mobile');
-  assert.equal(rootLock.packages['node_modules/@qandeel/mobile'].link, true);
-  assert.equal(rootLock.packages['node_modules/@qandeel/mobile'].resolved, 'apps/mobile');
+  assert.equal(rootLock.packages['apps/mobile'].name, '@andeel/mobile');
+  assert.equal(rootLock.packages['node_modules/@andeel/mobile'].link, true);
+  assert.equal(rootLock.packages['node_modules/@andeel/mobile'].resolved, 'apps/mobile');
   assert.equal(existsSync(new URL('apps/mobile/package-lock.json', root)), false);
   assert.equal(
     git(['ls-files', '--', 'apps/mobile/package-lock.json', 'apps/mobile/yarn.lock', 'apps/mobile/pnpm-lock.yaml', 'apps/mobile/bun.lock']).trim(),
@@ -182,11 +182,11 @@ test('one React, one React Native and one TypeScript (5.9 line) exist in the loc
 test('app config carries provisional technical identifiers only and no architecture toggle', () => {
   const { expo } = appConfig;
   // W2-02: the display name is no longer provisional; it is the frozen Product casing (P4-C2 §5).
-  assert.equal(expo.name, 'QANDEEL');
-  assert.equal(expo.slug, 'qandeel');
-  assert.equal(expo.scheme, 'qandeel');
-  assert.equal(expo.ios.bundleIdentifier, 'com.qandeel.mobile');
-  assert.equal(expo.android.package, 'com.qandeel.mobile');
+  assert.equal(expo.name, 'ANDEEL'); // the ANDEEL brand migration (2026-12-19); ANDEEL before
+  assert.equal(expo.slug, 'andeel');
+  assert.equal(expo.scheme, 'andeel');
+  assert.equal(expo.ios.bundleIdentifier, 'com.andeel.mobile');
+  assert.equal(expo.android.package, 'com.andeel.mobile');
   assert.deepEqual(expo.platforms, ['ios', 'android']);
   // A3-02 RE-ANCHOR: native Push adds exactly two plugins — its own typed manifest mod (no dangerous mod) and Expo's
   // first-party expo-notifications (iOS aps-environment). Nothing else may enter; the order is load-bearing (A3-02 record §5).
@@ -201,14 +201,14 @@ test('app config carries provisional technical identifiers only and no architect
   // MANAGE_OWN_CALLS on Android, UIBackgroundModes exactly audio + voip on iOS (Task 11 controlled amendment,
   // 2026-12-10: CallKit refuses an outgoing call on a device without voip; still no PushKit, no incoming call). It
   // precedes expo-audio, whose background switches stay OFF — the Voice Note never records in the background (C-17).
-  assert.deepEqual(expo.plugins, ['expo-router', './plugins/with-qandeel-launch-identity', './plugins/with-qandeel-push', ['expo-notifications', { mode: 'production' }],
-    './plugins/with-qandeel-voice-backup',
-    './plugins/with-qandeel-voice-call',
-    ['expo-audio', { microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'QANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
+  assert.deepEqual(expo.plugins, ['expo-router', './plugins/with-andeel-launch-identity', './plugins/with-andeel-push', ['expo-notifications', { mode: 'production' }],
+    './plugins/with-andeel-voice-backup',
+    './plugins/with-andeel-voice-call',
+    ['expo-audio', { microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings.", enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'ANDEEL uses only the photo you choose, to share it in your introduction.', cameraPermission: false, microphonePermission: "ANDEEL uses the microphone when recording voice messages and during calls. It isn't used to play recordings." }]]);
   assert.equal('newArchEnabled' in expo, false, 'New Architecture is structural on this SDK line; no toggle may be reintroduced');
   assert.equal('extra' in expo, false);
-  assert.match(bootSmoke, /^appId: com\.qandeel\.mobile$/mu);
+  assert.match(bootSmoke, /^appId: com\.andeel\.mobile$/mu);
 });
 
 test('the router root is the two-file technical container, not a product route tree', () => {
@@ -233,7 +233,7 @@ test('generated native output is never tracked, no Level-4 native mutation, no s
   assert.ok(tracked.length > 0, 'the mobile workspace must be tracked');
   // The one recorded Level-4 exception (apps/mobile/README.md, "W2-02 Level-4 exception"): the plugin that
   // installs the I-08B2.5 icon bytes and the launch resources. No other mobile file may use a dangerous mod.
-  const level4Exceptions = new Set(['apps/mobile/plugins/with-qandeel-launch-identity.js']);
+  const level4Exceptions = new Set(['apps/mobile/plugins/with-andeel-launch-identity.js']);
   for (const file of tracked) {
     const text = await read(file);
     if (!level4Exceptions.has(file)) assert.doesNotMatch(text, /withDangerousMod/u, `${file} uses a Level-4 dangerous mod`);
@@ -405,7 +405,7 @@ test('both native smoke jobs are gated by native_impact and keep their full cont
   // Android: Ubuntu, CNG and the Release APK on x86_64 in the producer; the API 36 google_apis
   // emulator and the boot smoke in the consumer.
   assert.match(androidBuild, /runs-on: ubuntu-latest/u);
-  assert.match(androidBuild, /run: npm run prebuild:android --workspace @qandeel\/mobile/u);
+  assert.match(androidBuild, /run: npm run prebuild:android --workspace @andeel\/mobile/u);
   assert.match(androidBuild, /assembleRelease -PreactNativeArchitectures=x86_64/u);
   assert.match(android, /runs-on: ubuntu-latest/u);
   assert.match(android, /api-level: 36/u);
@@ -416,7 +416,7 @@ test('both native smoke jobs are gated by native_impact and keep their full cont
   // producer; the install and the smoke in the consumer.
   assert.match(iosBuild, /runs-on: macos-26/u);
   assert.match(iosBuild, /Xcode_26\.6\.app/u);
-  assert.match(iosBuild, /run: npm run prebuild:ios --workspace @qandeel\/mobile/u);
+  assert.match(iosBuild, /run: npm run prebuild:ios --workspace @andeel\/mobile/u);
   assert.match(iosBuild, /run: pod install/u);
   assert.match(iosBuild, /-configuration Release -sdk iphonesimulator/u);
   assert.match(ios, /runs-on: macos-26/u);

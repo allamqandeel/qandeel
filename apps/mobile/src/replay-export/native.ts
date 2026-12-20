@@ -1,6 +1,6 @@
 /**
  * S8B-07 CP2-A.2 CP-β.2 — the Replay video export's native half, as the JS export engine sees it
- * (`modules/qandeel-replay-export`: Android's MediaCodec writer; CP-β.4, iOS's VideoToolbox / AVAssetWriter writer).
+ * (`modules/andeel-replay-export`: Android's MediaCodec writer; CP-β.4, iOS's VideoToolbox / AVAssetWriter writer).
  * `null` on any other platform, under Jest, and on any build where it is not linked: then no export is offered at all.
  *
  * THE PLATFORM BOUNDARY. Everything platform-specific lives behind this interface: the encoder and its own render
@@ -101,7 +101,7 @@ export type ReplayShareOutcome = 'HANDED' | 'COMPLETED' | 'CANCELLED' | 'NOT_DEL
 export interface ReplayDeliveryNative {
   /** The working copy's size and SHA-256 (read natively, off the JS thread); null when it is not deliverable. */
   workingCopy(path: string): Promise<{ readonly bytes: number; readonly sha256: string } | null>;
-  /** DOWNLOAD: Android MediaStore `Movies/QANDEEL` (API 29+, no permission); iOS Photos with add-only access. */
+  /** DOWNLOAD: Android MediaStore `Movies/ANDEEL` (API 29+, no permission); iOS Photos with add-only access. */
   saveToLibrary(path: string): Promise<ReplaySaveOutcome>;
   share(path: string): Promise<ReplayShareOutcome>;
   /** PUBLISH: the working copy as the reservation's one PUT; `status` 0 when cancelled or unreachable. */
@@ -115,9 +115,9 @@ export interface ReplayDeliveryNative {
 }
 
 export function loadReplayDeliveryNative(): ReplayDeliveryNative | null {
-  return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayDeliveryNative>('QandeelReplayExport') : null;
+  return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayDeliveryNative>('AndeelReplayExport') : null;
 }
 
 export function loadReplayExportNative(): ReplayExportNative | null {
-  return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayExportNative>('QandeelReplayExport') : null;
+  return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayExportNative>('AndeelReplayExport') : null;
 }

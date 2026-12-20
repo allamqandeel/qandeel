@@ -4,7 +4,7 @@
  * generation, the real account transport bound to the signed-in identity, the real identity controller and the real
  * General Settings.
  *
- * Stood in for: the network and the QANDEEL API, answered here exactly as the W3-MEGA-A account routes answer (the
+ * Stood in for: the network and the ANDEEL API, answered here exactly as the W3-MEGA-A account routes answer (the
  * database is proven by `database/verify-migration-0129.mjs`, the server boundary by `account-security.spec.ts`).
  */
 import { act, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
@@ -21,7 +21,7 @@ const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, inset
 const LANGUAGE = deviceProductLocale().language;
 const COPY = settingsCopy(LANGUAGE);
 // A3-01 re-anchor (validation only): «الإشعارات والنشاط» / Notifications & Activity is now a real group, placed where P1 §8.1
-// reserved it — after QANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
+// reserved it — after ANDEEL & Conversation. Every other group, and the absence of any placeholder, is unchanged.
 const NOTIFICATIONS = notificationsCopy(LANGUAGE).section;
 const LRI = String.fromCodePoint(0x2066);
 const PDI = String.fromCodePoint(0x2069);
@@ -85,36 +85,36 @@ describe('W3-MEGA-A — Account & Identity and Security & Sign-in, end to end', 
   it('reads nothing before Settings is shown; then the owner’s own identity, on the owner’s token, with no id in any URL', async () => {
     const { h, view } = await world();
     expect(h.http.matching('/account/identity')).toHaveLength(0);
-    await press(view, 'qandeel-settings-entry');
+    await press(view, 'andeel-settings-entry');
     const reads = h.http.matching('/account/identity');
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ method: 'GET', authorization: 'Bearer token-a' });
     expect(reads[0].url).not.toMatch(/alice|user/u);
 
-    const settings = within(view.getByTestId('qandeel-settings'));
+    const settings = within(view.getByTestId('andeel-settings'));
     expect(settings.getAllByRole('header').map((node) => node.props.children)).toEqual([
-      COPY.title, COPY.accountGroup, COPY.security.group, COPY.qandeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.supportGroup,
+      COPY.title, COPY.accountGroup, COPY.security.group, COPY.andeelGroup, NOTIFICATIONS, COPY.appearanceGroup, COPY.supportGroup,
     ]);
-    expect(view.getByTestId('qandeel-name-row-value').props.children).toBe('Noor Hassan');
-    expect(view.getByTestId('qandeel-login-id-row-value').props.children).toBe(`${LRI}noor.h${PDI}`);
-    expect(view.getByTestId('qandeel-email-row-value').props.children).toBe(`${LRI}noor@example.test${PDI}`);
+    expect(view.getByTestId('andeel-name-row-value').props.children).toBe('Noor Hassan');
+    expect(view.getByTestId('andeel-login-id-row-value').props.children).toBe(`${LRI}noor.h${PDI}`);
+    expect(view.getByTestId('andeel-email-row-value').props.children).toBe(`${LRI}noor@example.test${PDI}`);
   });
 
   it('changes the Name and the Login ID through the real controller; no body carries an account', async () => {
     const { h, view, account } = await world();
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-name-row');
-    await fireEvent.changeText(view.getByTestId('qandeel-name-change-name'), 'Noor A. Hassan');
-    await press(view, 'qandeel-name-change-confirm');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-name-row');
+    await fireEvent.changeText(view.getByTestId('andeel-name-change-name'), 'Noor A. Hassan');
+    await press(view, 'andeel-name-change-confirm');
     expect(account.name).toBe('Noor A. Hassan');
-    expect(view.getByTestId('qandeel-name-row-value').props.children).toBe('Noor A. Hassan');
+    expect(view.getByTestId('andeel-name-row-value').props.children).toBe('Noor A. Hassan');
 
-    await press(view, 'qandeel-login-id-row');
-    await fireEvent.changeText(view.getByTestId('qandeel-login-id-change-loginId'), 'Noor.New');
-    await fireEvent.changeText(view.getByTestId('qandeel-login-id-change-password'), 'pw');
-    await press(view, 'qandeel-login-id-change-confirm');
+    await press(view, 'andeel-login-id-row');
+    await fireEvent.changeText(view.getByTestId('andeel-login-id-change-loginId'), 'Noor.New');
+    await fireEvent.changeText(view.getByTestId('andeel-login-id-change-password'), 'pw');
+    await press(view, 'andeel-login-id-change-confirm');
     expect(account.loginId).toBe('noor.new');
-    expect(view.getByTestId('qandeel-login-id-row-value').props.children).toBe(`${LRI}noor.new${PDI}`);
+    expect(view.getByTestId('andeel-login-id-row-value').props.children).toBe(`${LRI}noor.new${PDI}`);
 
     for (const request of [...h.http.matching('/account/name/change'), ...h.http.matching('/account/login-id/change')]) {
       expect(request).toMatchObject({ method: 'POST', authorization: 'Bearer token-a' });
@@ -128,11 +128,11 @@ describe('W3-MEGA-A — Account & Identity and Security & Sign-in, end to end', 
   it('signs out other devices through the server, and this device stays signed in', async () => {
     const { h, view } = await world();
     const before = h.ready();
-    await press(view, 'qandeel-settings-entry');
-    await press(view, 'qandeel-sign-out-others');
+    await press(view, 'andeel-settings-entry');
+    await press(view, 'andeel-sign-out-others');
     expect(h.http.matching('/account/sessions/sign-out-others')).toHaveLength(1);
-    expect(view.getByTestId('qandeel-sign-out-others-notice').props.children.props.children).toBe(COPY.security.signedOutOthers);
+    expect(view.getByTestId('andeel-sign-out-others-notice').props.children.props.children).toBe(COPY.security.signedOutOthers);
     expect(h.ready()).toBe(before);
-    expect(view.getByTestId('qandeel-settings')).toBeTruthy();
+    expect(view.getByTestId('andeel-settings')).toBeTruthy();
   });
 });

@@ -25,7 +25,7 @@ import type {
   DisclosedThreadReadingAppearance,
   HistoricalProjectionUnavailableCode,
   HistoricalRevision,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 
 /**
  * `K(TC)`: everything ONE covered Session knows at ONE addressable Session

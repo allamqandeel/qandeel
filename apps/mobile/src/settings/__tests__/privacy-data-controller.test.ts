@@ -190,27 +190,27 @@ describe('the Privacy & Data controller', () => {
     await flush();
     const document = { format: 'qandeel.personal-data-export.v1' };
     const manifest = { format: 'qandeel.personal-data-export.photos.v1', files: [], notIncluded: [] };
-    const inline = [{ fileName: 'qandeel-photo-01-stage-1.jpg', bytes: 3, bytesBase64: '/9j/' }];
+    const inline = [{ fileName: 'andeel-photo-01-stage-1.jpg', bytes: 3, bytesBase64: '/9j/' }];
     const token = 'a'.repeat(64);
     h.answer({ kind: 'READY', availableUntil: READY.export.availableUntil, document,
-      photos: { manifest, fileNames: ['qandeel-photo-01-stage-1.jpg', 'qandeel-photo-01-stage-2.jpg'], inline, token } });
+      photos: { manifest, fileNames: ['andeel-photo-01-stage-1.jpg', 'andeel-photo-01-stage-2.jpg'], inline, token } });
     const result = await h.controller.downloadExport();
     if (result?.kind !== 'READY' || result.photos === null) throw new Error('expected photos');
     expect(result.photos.manifest).toBe(manifest);
     expect(result.photos.inline).toBe(inline);
-    const second = { fileName: 'qandeel-photo-01-stage-2.jpg', bytes: 3, bytesBase64: '/9j/' };
+    const second = { fileName: 'andeel-photo-01-stage-2.jpg', bytes: 3, bytesBase64: '/9j/' };
     h.answer({ kind: 'FILE', file: second });
-    await expect(result.photos.fetch('qandeel-photo-01-stage-2.jpg')).resolves.toEqual(second);
-    expect(h.transport.downloadExportPhoto).toHaveBeenLastCalledWith('qandeel-photo-01-stage-2.jpg', token, expect.any(Object));
+    await expect(result.photos.fetch('andeel-photo-01-stage-2.jpg')).resolves.toEqual(second);
+    expect(h.transport.downloadExportPhoto).toHaveBeenLastCalledWith('andeel-photo-01-stage-2.jpg', token, expect.any(Object));
     for (const answer of [{ kind: 'CHANGED' }, { kind: 'FAILED' }, { kind: 'NETWORK' }]) {
       h.answer(answer);
-      await expect(result.photos.fetch('qandeel-photo-01-stage-2.jpg')).resolves.toBeNull();
+      await expect(result.photos.fetch('andeel-photo-01-stage-2.jpg')).resolves.toBeNull();
     }
     (h.transport.downloadExportPhoto as jest.Mock).mockRejectedValueOnce(new Error('offline'));
-    await expect(result.photos.fetch('qandeel-photo-01-stage-2.jpg')).resolves.toBeNull();
+    await expect(result.photos.fetch('andeel-photo-01-stage-2.jpg')).resolves.toBeNull();
     const calls = (h.transport.downloadExportPhoto as jest.Mock).mock.calls.length;
     h.controller.retire();
-    await expect(result.photos.fetch('qandeel-photo-01-stage-2.jpg')).resolves.toBeNull();
+    await expect(result.photos.fetch('andeel-photo-01-stage-2.jpg')).resolves.toBeNull();
     expect((h.transport.downloadExportPhoto as jest.Mock).mock.calls.length).toBe(calls);
   });
 

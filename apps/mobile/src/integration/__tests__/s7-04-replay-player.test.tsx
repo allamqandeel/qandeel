@@ -46,7 +46,7 @@ const MOMENT_TEXTS = MOMENTS.map((moment) => moment.text);
 /** The retired S7-04 lifecycle routes: no request of the app ever names one again. */
 const RETIRED_ROUTES = ['/replay/drafts', '/revisions', '/preview', '/finalize', '/reopen'] as const;
 /** The retired player acts: none is drawn again. */
-const RETIRED_ACTS = ['qandeel-replay-player-preview', 'qandeel-replay-player-finalize', 'qandeel-replay-player-reopen', 'qandeel-replay-player-draft', 'qandeel-replay-save'] as const;
+const RETIRED_ACTS = ['andeel-replay-player-preview', 'andeel-replay-player-finalize', 'andeel-replay-player-reopen', 'andeel-replay-player-draft', 'andeel-replay-save'] as const;
 
 const HISTORY = [exchange('fixture: the first words'), exchange('fixture: the second words'), exchange('fixture: the third words')];
 const EVENTS = (sessionId: string) => [
@@ -108,8 +108,8 @@ const text = (view: RenderResult, id: string) => {
 
 /** Replay → the whole conversation, from the Conversation's entry, exactly as a reader does: one act, nothing saved. */
 async function openWhole(view: RenderResult): Promise<void> {
-  await press(view, 'qandeel-replay-entry');
-  await press(view, 'qandeel-replay-choose-whole');
+  await press(view, 'andeel-replay-entry');
+  await press(view, 'andeel-replay-choose-whole');
   await layOut(view);
 }
 
@@ -141,7 +141,7 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
   it('ONE act opens the captured finalized version over the Conversation; it plays, and returns to the Conversation exactly as it was', async () => {
     const { h, server, view } = await world();
     const runtime = h.ready();
-    await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'fixture: words not sent yet');
+    await fireEvent.changeText(view.getByTestId('andeel-conversation-input'), 'fixture: words not sent yet');
     const conversationBefore = runtime.conversation.getState();
     const storeBefore = runtime.store.getState();
     const generation = runtime.generation;
@@ -169,41 +169,41 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
     // It played at once (D-07: no second act): one of the opened moments is shown, in order.
     expect(played).toContain(true);
     expect(player.getState().open).toMatchObject({ replayId: PLAYER_IDS.opened });
-    expect(MOMENT_TEXTS).toContain(text(view, 'qandeel-replay-text'));
+    expect(MOMENT_TEXTS).toContain(text(view, 'andeel-replay-text'));
     for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
     // Nothing to say while it plays: no saved line, no draft line, no lifecycle sentence.
-    expect(view.queryByTestId('qandeel-replay-player-sentence')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-notice')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-player-sentence')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-notice')).toBeNull();
     // REPLAY-COSMOS-01: the passage's world is the Replay COSMOS stage; the pre-COSMOS renderer is not mounted.
     expect(view.getByTestId(REPLAY_COSMOS_TEST_ID)).toBeTruthy();
     expect(view.queryByTestId(MAP_SURFACE_TEST_ID)).toBeNull();
     // The Conversation is still mounted beneath, out of reach; the switcher is not over the passage.
-    expect(view.queryByTestId('qandeel-conversation-input')).toBeNull();
-    expect(view.getByTestId('qandeel-conversation-input', HIDDEN).props.value).toBe('fixture: words not sent yet');
-    expect(view.queryByTestId('qandeel-global-switcher')).toBeNull();
+    expect(view.queryByTestId('andeel-conversation-input')).toBeNull();
+    expect(view.getByTestId('andeel-conversation-input', HIDDEN).props.value).toBe('fixture: words not sent yet');
+    expect(view.queryByTestId('andeel-global-switcher')).toBeNull();
 
     // Paused by its own control (unless it already read to the end) and taken back to the first moment, so every step
     // below is the reader's alone.
-    if (player.getState().open?.playing === true) await press(view, 'qandeel-replay-play');
+    if (player.getState().open?.playing === true) await press(view, 'andeel-replay-play');
     expect(player.getState().open?.playing).toBe(false);
     await act(async () => {
       player.seek(1);
       await settle();
     });
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[0].text);
     // The Replay's ONE timeline (S8B-07 CP2-A.1); stepped until the next moment.
-    for (let i = 0; i < 60 && text(view, 'qandeel-replay-text') === MOMENTS[0].text; i += 1) {
-      await fireEvent(view.getByTestId('qandeel-replay-timeline-line'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    for (let i = 0; i < 60 && text(view, 'andeel-replay-text') === MOMENTS[0].text; i += 1) {
+      await fireEvent(view.getByTestId('andeel-replay-timeline-line'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
       await act(async () => {
         await settle();
       });
     }
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
+    expect(text(view, 'andeel-replay-text')).toBe(MOMENTS[1].text);
 
-    await press(view, 'qandeel-replay-player-back');
+    await press(view, 'andeel-replay-player-back');
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID)).toBeNull();
     // Returned exactly where the reader was: the unsent words, the conversation, the live store, the same generation.
-    expect(view.getByTestId('qandeel-conversation-input').props.value).toBe('fixture: words not sent yet');
+    expect(view.getByTestId('andeel-conversation-input').props.value).toBe('fixture: words not sent yet');
     expect(runtime.conversation.getState().exchanges).toBe(conversationBefore.exchanges);
     expect(runtime.store.getState()).toBe(storeBefore);
     expect(h.ready()).toBe(runtime);
@@ -223,24 +223,24 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
     const back = systemBack();
     const { h, server, view } = await world();
     const runtime = h.ready();
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await layOut(view);
     const storeBefore = runtime.store.getState();
-    expect(view.getByTestId('qandeel-replay-analysis-entry').props.accessibilityLabel).toBe(replayEntryCopy(LANGUAGE).replayName);
-    await press(view, 'qandeel-replay-analysis-entry');
+    expect(view.getByTestId('andeel-replay-analysis-entry').props.accessibilityLabel).toBe(replayEntryCopy(LANGUAGE).replayName);
+    await press(view, 'andeel-replay-analysis-entry');
     await layOut(view);
     expect(h.http.matching('/replay/open')).toHaveLength(1);
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
-    expect(MOMENT_TEXTS).toContain(text(view, 'qandeel-replay-text'));
-    expect(view.getByTestId('qandeel-replay-player-back').props.accessibilityLabel).toBe(conversationCopy(LANGUAGE).doorName);
+    expect(MOMENT_TEXTS).toContain(text(view, 'andeel-replay-text'));
+    expect(view.getByTestId('andeel-replay-player-back').props.accessibilityLabel).toBe(conversationCopy(LANGUAGE).doorName);
     for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
     // The Analysis beneath keeps its world and its camera; it is out of reach.
-    expect(view.queryByTestId('qandeel-depth-to-conversation')).toBeNull();
-    expect(view.getByTestId('qandeel-depth-to-conversation', HIDDEN)).toBeTruthy();
+    expect(view.queryByTestId('andeel-depth-to-conversation')).toBeNull();
+    expect(view.getByTestId('andeel-depth-to-conversation', HIDDEN)).toBeTruthy();
 
     await back.press();
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID)).toBeNull();
-    expect(view.getByTestId('qandeel-depth-to-conversation')).toBeTruthy();
+    expect(view.getByTestId('andeel-depth-to-conversation')).toBeTruthy();
     expect(runtime.store.getState()).toBe(storeBefore);
     noRetiredRequest(h);
     expect(server.uncaptured).toEqual([]);
@@ -262,10 +262,10 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
     });
     await layOut(view);
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(replayEntryCopy(LANGUAGE).notAvailable);
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    expect(text(view, 'andeel-replay-player-sentence')).toBe(replayEntryCopy(LANGUAGE).notAvailable);
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
     for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
-    await press(view, 'qandeel-replay-player-back');
+    await press(view, 'andeel-replay-player-back');
 
     server.readIs('readFinalized');
     await act(async () => {
@@ -273,7 +273,7 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
       await settle();
     });
     await layOut(view);
-    expect(text(view, 'qandeel-replay-text')).toBe((PLAYER_WIRE.scenes.preview.moments as { moments: { text: string }[] }).moments[0].text);
+    expect(text(view, 'andeel-replay-text')).toBe((PLAYER_WIRE.scenes.preview.moments as { moments: { text: string }[] }).moments[0].text);
     for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
     // Reading a Replay made before is a read: no command at all.
     expect(h.http.matching('/replay').filter((call) => call.method === 'POST')).toHaveLength(0);
@@ -290,8 +290,8 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
     h.http.on('/versions/', (call) => new Promise((resolve) => {
       held.push(async () => resolve(await served(server, call)));
     }));
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-whole');
+    await press(view, 'andeel-replay-entry');
+    await press(view, 'andeel-replay-choose-whole');
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
     expect(held.length).toBeGreaterThan(0);
     await act(async () => {
@@ -315,11 +315,11 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
 
   it('the gate ships closed: no Replay entry and no Analysis entry, and no Replay command is ever issued', async () => {
     const { h, view } = await world({ gate: false });
-    expect(view.queryByTestId('qandeel-replay-entry')).toBeNull();
-    await press(view, 'qandeel-depth-to-analysis');
+    expect(view.queryByTestId('andeel-replay-entry')).toBeNull();
+    await press(view, 'andeel-depth-to-analysis');
     await layOut(view);
-    expect(view.queryByTestId('qandeel-replay-analysis-entry')).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-analysis-entry-slot', HIDDEN)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-analysis-entry')).toBeNull();
+    expect(view.queryByTestId('andeel-replay-analysis-entry-slot', HIDDEN)).toBeNull();
     expect(h.http.matching('/replay/open')).toHaveLength(0);
     noRetiredRequest(h);
     expect(h.http.matching('/versions/')).toHaveLength(0);
@@ -341,7 +341,7 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
   it('A opens a Replay and signs out; B signs in: no passage, conversation or id of A appears, and no request of B names A', async () => {
     const { h, server, view } = await world();
     await openWhole(view);
-    expect(MOMENT_TEXTS).toContain(text(view, 'qandeel-replay-text'));
+    expect(MOMENT_TEXTS).toContain(text(view, 'andeel-replay-text'));
     expect(h.ready().bundle.sessionId).toBe(SESSION_A);
 
     // B's own world, routed by B's credential: a new Session with one committed exchange of its own (so B's Analysis
@@ -389,14 +389,14 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
     // B's own conversation is on screen; nothing of A, mounted or hidden: no passage, no notice, none of A's words.
     expect(view.getAllByText(HISTORY_B[0].userTurn.content, { exact: false }).length).toBeGreaterThan(0);
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID, HIDDEN)).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-notice', HIDDEN)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-notice', HIDDEN)).toBeNull();
     for (const exchangeOfA of HISTORY) expect(view.queryAllByText(exchangeOfA.userTurn.content, { ...HIDDEN, exact: false })).toHaveLength(0);
     for (const moment of MOMENTS) expect(view.queryAllByText(moment.text, { ...HIDDEN, exact: false })).toHaveLength(0);
 
     // B's Analysis: its Replay entry (the gate answers B open) opens B's own conversation, never A's.
-    await press(view, 'qandeel-depth-to-analysis');
+    await press(view, 'andeel-depth-to-analysis');
     await layOut(view);
-    await press(view, 'qandeel-replay-analysis-entry');
+    await press(view, 'andeel-replay-analysis-entry');
     await layOut(view);
     const opensOfB = h.http.calls.slice(signedOutAt).filter((call) => call.url.endsWith('/replay/open'));
     expect(opensOfB).toHaveLength(1);
@@ -444,9 +444,9 @@ describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production com
       await settle();
     });
     await layOut(view);
-    expect(text(view, 'qandeel-replay-text')).toBe(SOURCE_MOMENTS[0].text);
-    expect(view.queryByTestId('qandeel-replay-not-viewable')).toBeNull();
-    await press(view, 'qandeel-replay-player-back');
+    expect(text(view, 'andeel-replay-text')).toBe(SOURCE_MOMENTS[0].text);
+    expect(view.queryByTestId('andeel-replay-not-viewable')).toBeNull();
+    await press(view, 'andeel-replay-player-back');
 
     server.withdrawSource();
     await act(async () => {
@@ -458,17 +458,17 @@ describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production com
     await layOut(view);
 
     // The version read again is the captured withdrawn one: its reason and both layers, and nothing of the messages.
-    expect(view.getByTestId('qandeel-replay-not-viewable')).toBeTruthy();
-    expect(text(view, 'qandeel-replay-not-viewable-reason')).toBe(COMPOSITE_WORDS.notViewable('SOURCE_NOT_CURRENTLY_AVAILABLE'));
-    expect(text(view, 'qandeel-replay-source-layer')).toBe(COMPOSITE_WORDS.sourceLayerUnavailable);
-    expect(text(view, 'qandeel-replay-analytical-layer')).toBe(COMPOSITE_WORDS.analyticalLayerSealed);
-    expect(text(view, 'qandeel-replay-no-analysis-without-text')).toBe(COMPOSITE_WORDS.noAnalysisWithoutText);
-    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    expect(view.getByTestId('andeel-replay-not-viewable')).toBeTruthy();
+    expect(text(view, 'andeel-replay-not-viewable-reason')).toBe(COMPOSITE_WORDS.notViewable('SOURCE_NOT_CURRENTLY_AVAILABLE'));
+    expect(text(view, 'andeel-replay-source-layer')).toBe(COMPOSITE_WORDS.sourceLayerUnavailable);
+    expect(text(view, 'andeel-replay-analytical-layer')).toBe(COMPOSITE_WORDS.analyticalLayerSealed);
+    expect(text(view, 'andeel-replay-no-analysis-without-text')).toBe(COMPOSITE_WORDS.noAnalysisWithoutText);
+    expect(view.queryByTestId('andeel-replay-text')).toBeNull();
     for (const moment of SOURCE_MOMENTS) expect(view.queryAllByText(moment.text, { ...HIDDEN, exact: false })).toHaveLength(0);
     expect(view.queryByTestId(MAP_SURFACE_TEST_ID)).toBeNull();
     expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
     // Nothing is playable — no timeline is offered over a version that is not viewable — and no moment analysis is read.
-    expect(view.queryByTestId('qandeel-replay-timeline-line', HIDDEN)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-timeline-line', HIDDEN)).toBeNull();
     expect(h.ready().replayPlayer.transport().available).toBe(false);
     await act(async () => {
       await settle();

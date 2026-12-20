@@ -8,41 +8,41 @@
 #   2. «لا أوافق الآن» / "Not now" → the screen is gone at once and the Conversation is usable;
 #   3. relaunch → not asked again for the same version (the server holds the deferral).
 # Input: PREFIX (screenshot prefix), TITLE (the installed title in the interface language, from the approved file).
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-consent-screen"
+      id: "andeel-consent-screen"
     timeout: 120000
 - assertVisible:
-    id: "qandeel-consent-screen-text-title"
+    id: "andeel-consent-screen-text-title"
     text: ${TITLE}
 - assertVisible:
-    id: "qandeel-consent-screen-choice-accept"
+    id: "andeel-consent-screen-choice-accept"
 - assertVisible:
-    id: "qandeel-consent-screen-choice-decline"
+    id: "andeel-consent-screen-choice-decline"
 - takeScreenshot: ${PREFIX}-01-consent-screen
 - scrollUntilVisible:
     element:
-      id: "qandeel-consent-screen-text-paragraph-3"
+      id: "andeel-consent-screen-text-paragraph-3"
     direction: DOWN
 - takeScreenshot: ${PREFIX}-02-consent-screen-last-paragraph
 - tapOn:
-    id: "qandeel-consent-screen-choice-decline"
+    id: "andeel-consent-screen-choice-decline"
 - assertNotVisible:
-    id: "qandeel-consent-screen"
+    id: "andeel-consent-screen"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-03-not-now-conversation-usable
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-conversation-thread"
+      id: "andeel-conversation-thread"
     timeout: 120000
 - assertNotVisible:
-    id: "qandeel-consent-screen"
+    id: "andeel-consent-screen"
 - takeScreenshot: ${PREFIX}-04-relaunch-not-asked-again

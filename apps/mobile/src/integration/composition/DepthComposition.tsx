@@ -32,14 +32,14 @@
  *     nothing, writes no canonical state, pushes no route, builds no Session and persists nothing. It is
  *     reachable only from the Conversation depth: never from the Analysis.
  *
- * W3-MEGA-U — QANDEEL Understanding (P1 §11, P4-C1 U-A):
+ * W3-MEGA-U — ANDEEL Understanding (P1 §11, P4-C1 U-A):
  *
  *   - its entry stands on the same Personal row, at the reader's start edge, and opens the Understanding depth OVER
  *     the Conversation exactly as General Settings does: the Conversation stays mounted and out of reach, and Back
  *     (the control or Android's system Back) returns to exactly the same Personal state, in the same Session and
  *     runtime generation. It is not a route, a world, a Settings group or a Profile, and it is never reached from the
  *     Analysis;
- *   - "talk to QANDEEL about this" returns the reader to the Conversation carrying the item as a bounded context line
+ *   - "talk to ANDEEL about this" returns the reader to the Conversation carrying the item as a bounded context line
  *     above the composer. Nothing is written into the composer and nothing is sent.
  *
  * A3-01 — «النشاط» / Activity and in-app attention (P3 §3, §7, §8, §15):
@@ -52,14 +52,14 @@
  *   - the one ordinary Attention Strip is drawn only at the Conversation depth; inside the Analysis nothing ordinary is
  *     ever laid over the world, and leaving it re-evaluates current truth (at most one strip follows);
  *   - a Direct Entry (from a row, or the strip) is revalidated by the server first, and executed here only into a surface
- *     that exists: the Personal Conversation, QANDEEL Understanding, or General Settings.
+ *     that exists: the Personal Conversation, ANDEEL Understanding, or General Settings.
  *
  * A3-02 — native Push (QAN-BL-NOTIF-01):
  *
  *   - a notification tap (running, or the one that launched the app) is the SAME Direct Entry as the strip's: the item id
  *     goes to Activity's `open`, revalidated NOW for the account signed in NOW (D38), and is executed here exactly as the
  *     strip's is. An item that is not this account's answers nothing and goes nowhere — no substitute (D39);
- *   - QANDEEL's permission education is drawn here, over whatever non-Analysis surface asked for it, and hands over to
+ *   - ANDEEL's permission education is drawn here, over whatever non-Analysis surface asked for it, and hands over to
  *     the real OS prompt; it is never drawn at the Analysis depth.
  *
  * S4-01 — the first production Global Switcher and the Shared World area (I-08A4 §3–§6; CW2-07 §4–§7, §19–§21):
@@ -331,7 +331,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     setUnderstandingShown(false);
     setReturnedFromUnderstanding(true);
   }, []);
-  // After "talk to QANDEEL about this" the reader is back in the Conversation; the context line announces itself.
+  // After "talk to ANDEEL about this" the reader is back in the Conversation; the context line announces itself.
   const talkedAboutItem = useCallback(() => {
     setUnderstandingShown(false);
     setReturnedFromUnderstanding(false);
@@ -540,7 +540,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     void Promise.resolve().then(consume);
     return links.subscribe(consume);
   }, [links, enter, onSignOut]);
-  // S5-01 — a `qandeel://public` link waits here the same way, then enters through the SAME Public entry controller as the
+  // S5-01 — a `andeel://public` link waits here the same way, then enters through the SAME Public entry controller as the
   // switcher, ONCE: the area's mount (or, already in it, a fresh enter) resolves the entry verdict NOW. The link is never
   // authority, and nothing of the Personal world or the Shared area is touched.
   const publicLinks = runtime.publicLinks;
@@ -589,7 +589,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     // Cleared after the effect (as the Public link above is consumed), and only if no newer draft is waiting.
     void Promise.resolve().then(() => setPendingPublicDraft((current) => (current === pendingPublicDraft ? null : current)));
   }, [area, depth, pendingPublicDraft, publicWorld]);
-  // RECOVERY-01 Task 9 (WP-D) — what a reply of QANDEEL's prepared, opened by the reader's tap, through the existing
+  // RECOVERY-01 Task 9 (WP-D) — what a reply of ANDEEL's prepared, opened by the reader's tap, through the existing
   // surfaces only: the server re-checked it now and answered what to open; every invitation, draft, Replay or export keeps
   // its own confirmation there. A drafted name, purpose, title or text is only ever shown to edit; nothing is sent.
   const [inviteSuggestion, setInviteSuggestion] = useState<SharedInviteSuggestion | null>(null);
@@ -928,7 +928,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
           />
           {/* S8B-06 CP3 (P4-C3): the Analysis's call-line box, on the Dark family; the world is laid out above it. */}
           {callLive && callOwner !== null ? (
-            <View testID="qandeel-analysis-call-box" style={[styles.callBox, { paddingBottom: edges.bottom, paddingLeft: edges.left, paddingRight: edges.right }]} onLayout={(event) => setCallBoxHeight(event.nativeEvent.layout.height - edges.bottom)}>
+            <View testID="andeel-analysis-call-box" style={[styles.callBox, { paddingBottom: edges.bottom, paddingLeft: edges.left, paddingRight: edges.right }]} onLayout={(event) => setCallBoxHeight(event.nativeEvent.layout.height - edges.bottom)}>
               <CallLine owner={callOwner} language={locale.language} />
             </View>
           ) : null}
@@ -941,7 +941,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   // Welcome when it is owed. The depth pair itself is unchanged.
   return (
     <FirstUseGate account={runtime.account} language={locale.language} insets={edges}>
-      <View style={styles.fill} testID="qandeel-world-depth">
+      <View style={styles.fill} testID="andeel-world-depth">
         {/*
           G3 K18 — status-region legibility against the ground actually painted behind it. W3-01: the
           Conversation's ground is the reader's effective appearance, and the Analysis is the dark place
@@ -968,7 +968,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
           return (
             <Animated.View
               key={which}
-              testID={`qandeel-depth-${which.toLowerCase()}`}
+              testID={`andeel-depth-${which.toLowerCase()}`}
               style={[StyleSheet.absoluteFill, current && leaving !== null ? incomingStyle : null]}
               // The Analysis world reports its own composition instead (see `beginFade`).
               onLayout={current && leaving !== null && which === 'CONVERSATION' ? beginFade : undefined}

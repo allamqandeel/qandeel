@@ -21,7 +21,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { RecompositionPlan } from './plan';
 import { useResponsiveSurface, type ResponsiveSurfaceOptions } from './useResponsiveSurface';
 
-export const RESPONSIVE_SURFACE_TEST_ID = 'qandeel-responsive-surface';
+export const RESPONSIVE_SURFACE_TEST_ID = 'andeel-responsive-surface';
 
 export interface ResponsiveSurfaceProps extends ResponsiveSurfaceOptions {
   readonly children: (plan: RecompositionPlan) => ReactNode;

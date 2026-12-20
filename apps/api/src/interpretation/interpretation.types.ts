@@ -111,7 +111,7 @@ export interface InterpretationTopic {
 
 /** The provisional live reading of a call: a hint, never a fact. */
 /**
- * Stage 2 semantic completion (P-4 / P-5): what the person told QANDEEL BEFORE these units that is not a topic. An
+ * Stage 2 semantic completion (P-4 / P-5): what the person told ANDEEL BEFORE these units that is not a topic. An
  * OPEN_MATTER is a matter consolidation recognised in an open strand (of this conversation: `strandRef`; of an earlier
  * one: null); a MEMORY is something remembered about the person that the unified retrieval found for the item's words.
  * Context only: never a unit, never evidence, never an identity the model sees.

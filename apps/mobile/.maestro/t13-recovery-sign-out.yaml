@@ -1,10 +1,10 @@
 # T-13 recovery validation — sign out. The runtime retires; the record stays stored and unreachable.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "qandeel-t1204-validation-harness"
+      id: "andeel-t1204-validation-harness"
     timeout: 90000
 
 - tapOn:

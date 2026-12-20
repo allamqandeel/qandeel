@@ -232,8 +232,8 @@ function assertQuestionClosedLoopContract(world) {
   for (const forbidden of ['Id;', 'Id:', 'uuid', 'missingInformationCode', 'statement', 'score', 'epoch', 'session', 'turn']) {
     if (contextShape.includes(forbidden)) violated(`QuestionContextV1 never carries an internal identity: found ${forbidden}`);
   }
-  if (!world.questionContextTypes.includes("export const QUESTION_CONTEXT_SOURCE = 'QANDEEL_QUESTION_ENGINE';"))
-    violated('the QuestionContext source identity is exactly QANDEEL_QUESTION_ENGINE');
+  if (!world.questionContextTypes.includes("export const QUESTION_CONTEXT_SOURCE = 'ANDEEL_QUESTION_ENGINE';"))
+    violated('the QuestionContext source identity is exactly ANDEEL_QUESTION_ENGINE');
   if (!world.questionContextTypes.includes("export const FORMAL_QUESTION_TYPES = ['FACT_FINDING', 'VALIDATION', 'DISCRIMINATING'] as const;"))
     violated('the formal question taxonomy is exactly the three server-owned types');
   // The three fixed server-owned objectives, and the literal internal source
@@ -674,7 +674,7 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
       questionService: shipped.questionService.replace("if (gap.status !== 'OPEN') throw new BadRequestException('Information gap is not open.');", ''),
     }],
     ['the selection metric was removed', {
-      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.question.foreground_selection')", "createCounter('qandeel.question.freeform')"),
+      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.question.foreground_selection')", "createCounter('andeel.question.freeform')"),
     }],
     ['the selection outcome registry was widened', {
       telemetry: shipped.telemetry.replace(

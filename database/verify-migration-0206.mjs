@@ -95,7 +95,7 @@ async function noteRecording(user, session) {
            VALUES ($1, 'NOTE', 0, $2, 'STORED', 'audio/mp4', 2048, clock_timestamp(), clock_timestamp())`, [id, `voice-note/${randomUUID()}`]);
   return id;
 }
-/** A sealed call recording; `tracks` maps USER / QANDEEL to [a, b] stored segments. */
+/** A sealed call recording; `tracks` maps USER / ANDEEL to [a, b] stored segments. */
 async function callRecording(user, session, tracks) {
   const id = randomUUID();
   await owner();
@@ -531,7 +531,7 @@ async function verifyBehaviour(report) {
              OR (o.recording_id = $2 AND ((o.track = 'USER' AND o.segment_index IN (0, 2)) OR (o.track = 'QANDEEL' AND o.segment_index = 0)))`,
       [r.note, r.c1.recording, r.c2.recording])).map((x) => x.storage_key));
       assert.deepEqual(new Set(inputs.filter((x) => x.entry === 'SEGMENT').map((x) => x.storage_key)), expected,
-        'C-B4: only the segments that intersect an AUDIBLE span (USER [4000, 9000) and QANDEEL [30000, 40000) never named)');
+        'C-B4: only the segments that intersect an AUDIBLE span (USER [4000, 9000) and ANDEEL [30000, 40000) never named)');
       assert.deepEqual(await exportJob(job.id, randomUUID()), [], 'another lease reads nothing');
       const l = await threeRunReplay();
       const [pb] = await tm('SELECT * FROM public.server_request_transient_media_v1($1, $2, $3, $4)', [l.user, 'REPLAY_PLAYBACK', l.version, randomUUID()]);

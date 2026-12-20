@@ -3,7 +3,7 @@
 # The same emulator keyboard fault W1A-01 found (Android discards a commit made before the new input
 # session is bound) can leave a field empty. When the typed words are not on screen, refocus, let the
 # keyboard settle and type once more. FIELD and TEXT come from the caller.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - tapOn:
     id: ${FIELD}

@@ -38,7 +38,7 @@ export class ConversationController {
     return this.conversations.renameThread(userId, accessToken, threadId, body);
   }
 
-  // CTKL-01 E-C (D-CTKL-03): what QANDEEL knows about one owned Personal topic (migration 0213), one page of its Readings -
+  // CTKL-01 E-C (D-CTKL-03): what ANDEEL knows about one owned Personal topic (migration 0213), one page of its Readings -
   // by `offset` or by the `after` cursor (D-CTKL-14, migration 0219).
   @Get('threads/:threadId/knowledge')
   topicKnowledge(@Req() request: AuthenticatedRequest, @Param('threadId') threadId: string, @Query() query: Record<string, unknown>) {

@@ -1,7 +1,7 @@
 /**
  * W1A-01 — the client for the Conversation turn routes (E2E-B-03 write, E2E-B-04 read).
  *
- *   POST /conversation/sessions/:sessionId/turns   — admit one user turn and receive QANDEEL's reply
+ *   POST /conversation/sessions/:sessionId/turns   — admit one user turn and receive ANDEEL's reply
  *   GET  /conversation/sessions/:sessionId/turns   — the authoritative conversation-so-far, paged
  *
  * It is a transport and nothing else. It never holds a credential — every request goes through the
@@ -11,7 +11,7 @@
  *
  * ## The one ambiguity it refuses to hide
  *
- * The write admits the user turn BEFORE QANDEEL's reply is generated, in the same request. A request
+ * The write admits the user turn BEFORE ANDEEL's reply is generated, in the same request. A request
  * that did not return a readable answer — the network dropped, the server answered 5xx, or the body
  * could not be read — may or may not have committed the reader's words. That is `OUTCOME_UNKNOWN`,
  * and it is never reported as "not sent" or as "failed". Only the caller, holding the submission's
@@ -41,7 +41,7 @@ export interface ConversationReplyView {
 }
 
 /**
- * Where QANDEEL's reply to one committed user turn stands.
+ * Where ANDEEL's reply to one committed user turn stands.
  *
  *   COMPLETED — the reply exists and is authoritative.
  *   FAILED    — the committed turn terminated without a reply (the frozen FAILED state).
@@ -61,7 +61,7 @@ export interface ConversationVoiceNoteView {
 }
 
 /**
- * RECOVERY-01 Task 11 (0234): QANDEEL's spoken reply to the reader's voice note, kept with the note: its id (the live
+ * RECOVERY-01 Task 11 (0234): ANDEEL's spoken reply to the reader's voice note, kept with the note: its id (the live
  * reply's audio route), its length, and whether it can be played now. Never a storage key.
  */
 export interface ConversationVoiceReplyView {
@@ -76,7 +76,7 @@ export interface ConversationExchangeView {
   readonly reply: ConversationReplyView | null;
   /** S8B-03: present only for a turn that came from a Voice Note. */
   readonly voiceNote?: ConversationVoiceNoteView;
-  /** RECOVERY-01 Task 11: present only beside a voice note QANDEEL answered in its voice. */
+  /** RECOVERY-01 Task 11: present only beside a voice note ANDEEL answered in its voice. */
   readonly voiceReply?: ConversationVoiceReplyView;
   /**
    * S8B-06 CP3: present only for a reply spoken in a live call — how much of it was heard (S8B-05 CA-05-02). Only
@@ -84,7 +84,7 @@ export interface ConversationExchangeView {
    */
   readonly deliveryState?: ConversationCallDeliveryState;
   /**
-   * RECOVERY-01 Task 9: what QANDEEL's reply prepared for the reader (an action to open, standing preferences it saved),
+   * RECOVERY-01 Task 9: what ANDEEL's reply prepared for the reader (an action to open, standing preferences it saved),
    * as the server validated and recorded it — present only beside a reply that exists, additively. Never the reply's words.
    */
   readonly replyIntents?: ConversationReplyIntentsView;
@@ -185,7 +185,7 @@ export type ConversationAnalysisState = 'COMPLETED' | 'PENDING' | 'ABANDONED';
 const ANALYSIS_STATES: ReadonlySet<unknown> = new Set<ConversationAnalysisState>(['COMPLETED', 'PENDING', 'ABANDONED']);
 
 export type ConversationSubmitOutcome =
-  /** The server answered with the committed turn — and, when it exists, QANDEEL's reply. */
+  /** The server answered with the committed turn — and, when it exists, ANDEEL's reply. */
   | { readonly kind: 'ANSWERED'; readonly exchange: ConversationExchangeView; readonly analysis?: ConversationAnalysisState }
   /** Refused before admission (`4xx`, including `401`/`403`). Nothing was committed. */
   | { readonly kind: 'REFUSED'; readonly status: number }

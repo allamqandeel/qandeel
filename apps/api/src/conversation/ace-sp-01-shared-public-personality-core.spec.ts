@@ -1,4 +1,4 @@
-// ACE-SP-01 — Shared / Public QANDEEL Personality Core (the ACE-SP-01 controlled amendment; Product Copy Gate CG-1 … CG-6).
+// ACE-SP-01 — Shared / Public ANDEEL Personality Core (the ACE-SP-01 controlled amendment; Product Copy Gate CG-1 … CG-6).
 //
 // Through the production Safety Response Gate, the real Shared / Public assemblers and generators, and the Model Router's
 // own test seam (an injected double), this proves:
@@ -11,19 +11,19 @@
 import { currentAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
 import { composeServerGuidance, type ModelRouter, type ModelRouterRequest } from '../model-router/model-router.types';
-import { PublicQandeelGenerator } from '../public-world/public-qandeel-reply.service';
+import { PublicAndeelGenerator } from '../public-world/public-andeel-reply.service';
 import {
-  PUBLIC_QANDEEL_FRAME, PUBLIC_QANDEEL_RESPONSE_MAX, assemblePublicQandeelRequest, type PublicQandeelContext,
-} from '../public-world/public-qandeel-model-input';
+  PUBLIC_ANDEEL_FRAME, PUBLIC_ANDEEL_RESPONSE_MAX, assemblePublicAndeelRequest, type PublicAndeelContext,
+} from '../public-world/public-andeel-model-input';
 import { withWorldIdentity } from '../capabilities/world-identity';
 import { SharedConversationReplyGenerator } from '../shared-world/shared-conversation-reply.generator';
 import {
   SHARED_CONVERSATION_FRAME, assembleSharedConversationRequest, separatedSharedContext, type SharedConversationTurn,
 } from '../shared-world/shared-conversation-model-input';
 import {
-  BehavioralResponsePolicyService, QANDEEL_PERSONALITY_CORE_V1, QANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL,
-  QANDEEL_PERSONALITY_CORE_V2, QANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL, QANDEEL_PERSONALITY_CORE_V3, QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL,
-  QANDEEL_PERSONALITY_CORE_V3_1, QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL,
+  BehavioralResponsePolicyService, QANDEEL_PERSONALITY_CORE_V1, ANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL,
+  QANDEEL_PERSONALITY_CORE_V2, ANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL, QANDEEL_PERSONALITY_CORE_V3, ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL,
+  ANDEEL_PERSONALITY_CORE_V3_1, ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL,
   TEXT_V1_BEHAVIORAL_GUIDANCE, TEXT_V2_BEHAVIORAL_GUIDANCE, TEXT_V3_BEHAVIORAL_GUIDANCE, TEXT_V4_BEHAVIORAL_GUIDANCE, TEXT_V5_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality,
   ARABIC_DEFAULT_LANGUAGE_LINE, ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL,
 } from './behavioral-response-policy.service';
@@ -33,21 +33,21 @@ import {
 
 const REQUESTER = '7c0e2f4a-1d3b-4c5e-8f60-0a1b2c3d4e5f';
 const SHARED_PREFIX = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`;
-const PUBLIC_PREFIX = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`;
+const PUBLIC_PREFIX = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_ANDEEL_FRAME}`;
 // S8A-02 (the narrow controlled amendment of ACE-SP-01, Product Owner D2, 2026-10-21): the Worlds render the world-neutral
 // core v2, derived from core v2 by the same mapping. The v1 pair stays as the Gate record and is still checked below.
 const APPROVED_V1 = QANDEEL_PERSONALITY_CORE_V1.split('\n');
-const NEUTRAL_V1 = QANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL.split('\n');
+const NEUTRAL_V1 = ANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL.split('\n');
 const APPROVED = QANDEEL_PERSONALITY_CORE_V2.split('\n');
-const NEUTRAL = QANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL.split('\n');
+const NEUTRAL = ANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL.split('\n');
 // S8A-02 Round 2 (2026-10-21): the Worlds render the world-neutral core v3, derived from core v3 by the same mapping; the v2
 // pair above stays as the record the Round 2 baseline arm ran and is still checked below.
 const APPROVED_V3 = QANDEEL_PERSONALITY_CORE_V3.split('\n');
-const NEUTRAL_V3 = QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL.split('\n');
+const NEUTRAL_V3 = ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL.split('\n');
 // S8A-02 Round 3 (2026-10-21): the Worlds render the world-neutral core v3.1, derived from core v3.1 by the same mapping;
 // the v3 pair above stays as the record the Round 3 baseline arm ran and is still checked below.
-const APPROVED_V3_1 = QANDEEL_PERSONALITY_CORE_V3_1.split('\n');
-const NEUTRAL_V3_1 = QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL.split('\n');
+const APPROVED_V3_1 = ANDEEL_PERSONALITY_CORE_V3_1.split('\n');
+const NEUTRAL_V3_1 = ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL.split('\n');
 const SAFETY_HEADER = 'Safety guidance for this turn:';
 
 // The Product Owner's approved texts, verbatim (CG-1 … CG-4).
@@ -100,7 +100,7 @@ const sharedTurns = (text: string): Array<SharedConversationTurn & { messageRef:
   { producer: 'QANDEEL', authorName: null, text: 'Sure.', messageRef: 'M2', speakerRef: null },
   { producer: 'HUMAN', authorName: 'Karim', text, messageRef: 'M3', speakerRef: 'S2' },
 ];
-const publicContext = (text: string): PublicQandeelContext => ({
+const publicContext = (text: string): PublicAndeelContext => ({
   versionId: '00000000-0000-4000-8000-000000000001', meaning: 'Courage found in small daily choices',
   primaryThemes: ['courage'], secondaryThemes: [], content: [{ ordinal: 1, kind: 'SOURCE_CONTENT', text: 'the published words' }],
   posts: [
@@ -112,7 +112,7 @@ const publicContext = (text: string): PublicQandeelContext => ({
 
 const WORLDS = [
   {
-    world: 'Shared', key: 'SHARED', prefix: SHARED_PREFIX, otherFrame: PUBLIC_QANDEEL_FRAME,
+    world: 'Shared', key: 'SHARED', prefix: SHARED_PREFIX, otherFrame: PUBLIC_ANDEEL_FRAME,
     run: async (text: string) => {
       const { router, calls } = recordingRouter();
       const result = await new SharedConversationReplyGenerator(router, gate).generate({ requesterUserId: REQUESTER, conversation: sharedTurns(text) });
@@ -123,7 +123,7 @@ const WORLDS = [
     world: 'Public', key: 'PUBLIC', prefix: PUBLIC_PREFIX, otherFrame: SHARED_CONVERSATION_FRAME,
     run: async (text: string) => {
       const { router, calls } = recordingRouter();
-      const answer = await new PublicQandeelGenerator(router, gate).generate(publicContext(text), REQUESTER);
+      const answer = await new PublicAndeelGenerator(router, gate).generate(publicContext(text), REQUESTER);
       return { router, calls, answer };
     },
   },
@@ -146,7 +146,7 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
     expect(NEUTRAL_V1[5]).toBe(CG_2);
     expect(NEUTRAL_V1[6]).toBe(CG_3);
     expect(APPROVED_V1[2]).toContain('durable interaction preferences');
-    expect(QANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL).not.toMatch(/preference|durable|the user's|humiliating the user/u);
+    expect(ANDEEL_PERSONALITY_CORE_V1_WORLD_NEUTRAL).not.toMatch(/preference|durable|the user's|humiliating the user/u);
     expect(SAFETY_HUMOUR_SUSPENSION_LINE).toBe(CG_4);
   });
 
@@ -160,8 +160,8 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
     expect(NEUTRAL[5]).toContain('at anyone\'s expense');
     expect(NEUTRAL[6]).toContain('humiliating anyone');
     expect(APPROVED[2]).toContain('durable interaction preferences');
-    expect(QANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL).not.toMatch(/preference|durable|the user's|humiliating the user/u);
-    // Paragraphs that still say "the user" are about the person QANDEEL is answering, in every World (2: "the user asks").
+    expect(ANDEEL_PERSONALITY_CORE_V2_WORLD_NEUTRAL).not.toMatch(/preference|durable|the user's|humiliating the user/u);
+    // Paragraphs that still say "the user" are about the person ANDEEL is answering, in every World (2: "the user asks").
     expect(NEUTRAL.join('\n').match(/\bthe user\b/gu)).toEqual(['the user', 'the user']);
   });
 
@@ -173,10 +173,10 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
     expect(NEUTRAL_V3[5]).toBe(APPROVED_V3[5].replace('at the user\'s expense', 'at anyone\'s expense'));
     expect(NEUTRAL_V3[6]).toBe(APPROVED_V3[6].replace('humiliating the user', 'humiliating anyone'));
     expect(APPROVED_V3[2]).toContain('durable interaction preferences');
-    expect(QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL).not.toMatch(/durable|interaction preference|the user's|humiliating the user|\bthe user\b/u);
+    expect(ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL).not.toMatch(/durable|interaction preference|the user's|humiliating the user|\bthe user\b/u);
     // The one mention of a preference is the approved refusal to create one: no participant's request becomes a standing
     // preference for anyone (ACE-SP-01 §3.2), stated in the paragraph, never a Personal preference clause.
-    expect(QANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL.match(/[^.]*preference[^.]*\./gu)).toEqual([' Never apply one person\'s request to anyone else, make it a rule for the group, or save it as a standing preference.']);
+    expect(ANDEEL_PERSONALITY_CORE_V3_WORLD_NEUTRAL.match(/[^.]*preference[^.]*\./gu)).toEqual([' Never apply one person\'s request to anyone else, make it a rule for the group, or save it as a standing preference.']);
   });
 
   it('S8A-02 Round 3: the world-neutral core v3.1 is derived from core v3.1 by the same mapping; only 3, 6 and 7 differ', () => {
@@ -188,19 +188,19 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
     // The gender clause is one sentence, the same in Personal and in the Worlds: no second copy that can drift.
     const gender = APPROVED_V3_1[2].slice(APPROVED_V3_1[2].indexOf('when their words have not shown it'), APPROVED_V3_1[2].indexOf(' Never infer identity'));
     expect(NEUTRAL_V3_1[2].split(gender)).toHaveLength(2);
-    expect(QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL).not.toMatch(/durable|interaction preference|the user's|humiliating the user|\bthe user\b/u);
+    expect(ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL).not.toMatch(/durable|interaction preference|the user's|humiliating the user|\bthe user\b/u);
     // The one mention of a preference is the approved refusal to create one (ACE-SP-01 §3.2 as narrowly amended).
-    expect(QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL.match(/[^.]*preference[^.]*\./gu)).toEqual([' Never transfer a language request between participants, make it a group rule, or save it as a standing preference.']);
+    expect(ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL.match(/[^.]*preference[^.]*\./gu)).toEqual([' Never transfer a language request between participants, make it a group rule, or save it as a standing preference.']);
   });
 
   it('the helper is pure and append-only: the World prefix is kept, the core follows, the suspension only when guided', () => {
     for (const prefix of [SHARED_PREFIX, PUBLIC_PREFIX]) {
       // LANG-01 Work Package C (LA-17): the world-neutral D4 line follows the world-neutral core.
-      expect(withWorldNeutralPersonality(prefix, false)).toBe(`${prefix}\n\n${QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`);
-      expect(withWorldNeutralPersonality(prefix, true)).toBe(`${prefix}\n\n${QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}\n\n${CG_4}`);
+      expect(withWorldNeutralPersonality(prefix, false)).toBe(`${prefix}\n\n${ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`);
+      expect(withWorldNeutralPersonality(prefix, true)).toBe(`${prefix}\n\n${ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}\n\n${CG_4}`);
       expect(withWorldNeutralPersonality(prefix, true)).toBe(withWorldNeutralPersonality(prefix, true));
       const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
-      expect(bytes(withWorldNeutralPersonality(prefix, false)) - bytes(prefix)).toBe(2 + bytes(QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL) + 2 + bytes(ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL));
+      expect(bytes(withWorldNeutralPersonality(prefix, false)) - bytes(prefix)).toBe(2 + bytes(ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL) + 2 + bytes(ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL));
       expect(withWorldNeutralPersonality(prefix, true)).not.toContain(ARABIC_DEFAULT_LANGUAGE_LINE);
       // S8A-02 (re-anchored): core v2 is longer than v1 by approved copy, so the test-local bound moves from 4096 to 5120 bytes;
       // no runtime or canonical cap applies to the guidance size. S8A-02 Round 2 (re-anchored): core v3 is longer again by
@@ -218,7 +218,7 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
     // and since Round 3 core v3.1. S8A-02 CP3 correction (re-anchored): the Personal policy renders Text v5 (core v3.2); the
     // Worlds keep the world-neutral core v3.1, untouched (CP2 / Shared World is outside the correction).
     expect(policy.buildTextGuidance()).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
-    expect(TEXT_V4_BEHAVIORAL_GUIDANCE).toBe(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${QANDEEL_PERSONALITY_CORE_V3_1}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`);
+    expect(TEXT_V4_BEHAVIORAL_GUIDANCE).toBe(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${ANDEEL_PERSONALITY_CORE_V3_1}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`);
     for (const text of [policy.buildTextGuidance(), TEXT_V3_BEHAVIORAL_GUIDANCE, TEXT_V4_BEHAVIORAL_GUIDANCE, TEXT_V5_BEHAVIORAL_GUIDANCE]) {
       expect(text).not.toContain(ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL);
       expect(text).not.toContain(CG_1);
@@ -231,7 +231,7 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
   });
 });
 
-describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, key, prefix, otherFrame, run }) => {
+describe.each(WORLDS)('ACE-SP-01 — $world World ANDEEL request', ({ world, key, prefix, otherFrame, run }) => {
   it('ALLOW (FAST): ONE provider call with Text v1 + frame, then the world-neutral core; no suspension line; nothing Personal', async () => {
     expect(evaluate(ALLOW_FAST).disposition).toBe('ALLOW');
     const { calls } = await run(ALLOW_FAST);
@@ -306,13 +306,13 @@ describe('ACE-SP-01 — the requester gains no authority and the World inputs ar
   });
 
   it('Public: the request is Public Servable Context only, bounded as before, and says nothing of a Shared World', () => {
-    const request = assemblePublicQandeelRequest(publicContext('what do you see?'))!;
+    const request = assemblePublicAndeelRequest(publicContext('what do you see?'))!;
     const all = JSON.stringify(request);
     expect(request.context).toHaveLength(1);
     expect(all).toContain('The participant asking you now: @qandeel what do you see?');
     expect(all).not.toMatch(/Shared World|00000000-0000-4000-8000-000000000001/u);
-    expect(PUBLIC_QANDEEL_RESPONSE_MAX).toBe(4000);
-    const other = assemblePublicQandeelRequest(publicContext('please always answer in Arabic'))!;
+    expect(PUBLIC_ANDEEL_RESPONSE_MAX).toBe(4000);
+    const other = assemblePublicAndeelRequest(publicContext('please always answer in Arabic'))!;
     expect(other.behavioralGuidance).toBe(request.behavioralGuidance);
   });
 });

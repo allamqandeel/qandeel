@@ -28,7 +28,7 @@ const page = (items: unknown[], over: Record<string, unknown> = {}) => ({
 });
 
 describe('S8A-05 CP2 — the source, by reference only', () => {
-  const choice = { sessionId: id(9), firstPosition: 1, lastPosition: 12, includeQandeelReplies: true, excludedMessagePositions: [7], emphasizedMessagePositions: [3] };
+  const choice = { sessionId: id(9), firstPosition: 1, lastPosition: 12, includeAndeelReplies: true, excludedMessagePositions: [7], emphasizedMessagePositions: [3] };
 
   it('sends positions to its own route, and nothing else', async () => {
     const { compose, fetch } = client({ outcome: 'CREATED', revision: 1 });
@@ -66,7 +66,7 @@ describe('S8A-05 CP2 — the source, by reference only', () => {
 
 describe('S8A-05 CP2 — reading a draft’s source and items, strictly', () => {
   it('reads each source kind exactly, and refuses anything else', async () => {
-    const conversation = { kind: 'CONVERSATION', sessionId: id(9), firstPosition: 1, lastPosition: 4, includeQandeelReplies: false,
+    const conversation = { kind: 'CONVERSATION', sessionId: id(9), firstPosition: 1, lastPosition: 4, includeAndeelReplies: false,
       excludedMessagePositions: [], emphasizedMessagePositions: [1] };
     await expect(client({ state: 'CURRENT', revision: 2, source: conversation, acknowledged: false }).compose!.source(id(1)))
       .resolves.toEqual(yes({ kind: 'SOURCE', revision: 2, source: conversation, acknowledged: false }));

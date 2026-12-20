@@ -22,8 +22,9 @@ const policy = await read('apps/api/src/conversation/behavioral-response-policy.
 const locale = await read('apps/api/src/conversation/conversation-turn-locale.ts');
 const orchestrator = await read('apps/api/src/conversation/conversation-orchestrator.service.ts');
 const shared = await read('apps/api/src/shared-world/shared-conversation-model-input.ts');
-const publicInput = await read('apps/api/src/public-world/public-qandeel-model-input.ts');
+const publicInput = await read('apps/api/src/public-world/public-andeel-model-input.ts');
 const worldIdentity = await read('apps/api/src/capabilities/world-identity.ts');
+const brandIdentity = await read('apps/api/src/capabilities/brand-identity.ts');
 const evalTypes = await read('apps/api/src/brain-eval/brain-eval.types.ts');
 const suites = await read('apps/api/src/brain-eval/brain-eval.suites.ts');
 const golden = await read('apps/api/src/brain-eval/brain-eval.golden.suite.ts');
@@ -73,11 +74,11 @@ test('WP1: the ONE personality core is the approved Product Copy Gate wording, i
   // the file as the record the Round 2 baseline arm ran.
   // RE-ANCHORED by S8A-02 Round 3 (2026-10-21; Product Owner Round 3 decisions): Text v4 composes core v3.1, derived from
   // core v3; core v3 stays in the file as the record the Round 3 baseline arm ran.
-  assert.match(policy, /export const TEXT_V4_BEHAVIORAL_GUIDANCE = `\$\{TEXT_V1_BEHAVIORAL_GUIDANCE\}\\n\\n\$\{QANDEEL_PERSONALITY_CORE_V3_1\}\\n\\n\$\{ARABIC_DEFAULT_LANGUAGE_LINE\}`;/u);
+  assert.match(policy, /export const TEXT_V4_BEHAVIORAL_GUIDANCE = `\$\{TEXT_V1_BEHAVIORAL_GUIDANCE\}\\n\\n\$\{ANDEEL_PERSONALITY_CORE_V3_1\}\\n\\n\$\{ARABIC_DEFAULT_LANGUAGE_LINE\}`;/u);
   // RE-ANCHORED by S8A-02 CP3 correction (2026-10-22; Product Owner Final Integrated Correction): Personal guidance is Text v5 = Text v1
   // unchanged + core v3.2 + the same D4 line; Text v4 (core v3.1) stays in the file as the record CP3 Round 8 ran. The standing
   // preference block now LEADS the guidance, and the GUIDED Safety humour suspension stays last.
-  assert.match(policy, /export const TEXT_V5_BEHAVIORAL_GUIDANCE = `\$\{TEXT_V1_BEHAVIORAL_GUIDANCE\}\\n\\n\$\{QANDEEL_PERSONALITY_CORE_V3_2\}\\n\\n\$\{ARABIC_DEFAULT_LANGUAGE_LINE\}`;/u);
+  assert.match(policy, /export const TEXT_V5_BEHAVIORAL_GUIDANCE = `\$\{TEXT_V1_BEHAVIORAL_GUIDANCE\}\\n\\n\$\{ANDEEL_PERSONALITY_CORE_V3_2\}\\n\\n\$\{ARABIC_DEFAULT_LANGUAGE_LINE\}`;/u);
   assert.ok(policy.includes('    const guidance = block === undefined ? TEXT_V5_BEHAVIORAL_GUIDANCE : `${block}\\n\\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`;'));
 });
 
@@ -88,15 +89,15 @@ test('the frozen Text v1 lines are byte-identical and stay the unchanged prefix 
   const v1 = block(policy, 'TEXT_V1_BEHAVIORAL_GUIDANCE');
   for (const line of FROZEN_TEXT_V1) assert.ok(v1.includes(`'${line}'`), `frozen v1 line present: ${line.slice(0, 40)}`);
   assert.equal((v1.match(/^\s+'/gmu) ?? []).length, FROZEN_TEXT_V1.length);
-  for (const [name, source, frame] of [['Shared', shared, 'SHARED_CONVERSATION_FRAME'], ['Public', publicInput, 'PUBLIC_QANDEEL_FRAME']]) {
+  for (const [name, source, frame] of [['Shared', shared, 'SHARED_CONVERSATION_FRAME'], ['Public', publicInput, 'PUBLIC_ANDEEL_FRAME']]) {
     // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07; a
     // declared re-anchor): the one pure World helper is now withWorldIdentity, which composes withWorldNeutralPersonality
-    // FIRST (Text v1 + the frame stay the unchanged prefix) and then appends QANDEEL's universal identity and this World's
+    // FIRST (Text v1 + the frame stay the unchanged prefix) and then appends ANDEEL's universal identity and this World's
     // own role (pinned below and by capabilities/world-identity.spec.ts). Previously: withWorldNeutralPersonality directly.
     assert.match(source, /import \{ TEXT_V1_BEHAVIORAL_GUIDANCE \} from '\.\.\/conversation\/behavioral-response-policy\.service';/u, `${name} imports Text v1 from the policy`);
     assert.match(source, /import \{ withWorldIdentity \} from '\.\.\/capabilities\/world-identity';/u, `${name} imports the one World helper`);
     assert.ok(source.includes(`behavioralGuidance: withWorldIdentity(\`\${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\${${frame}}\`, '${name.toUpperCase()}', Boolean(safetyGuidance)),`), `${name} keeps Text v1 + its frame as the literal prefix`);
-    assert.doesNotMatch(source, /TEXT_V2_BEHAVIORAL_GUIDANCE|QANDEEL_PERSONALITY_CORE|BehavioralResponsePolicyService|interaction-preference|resolveConversationLocale/u, `${name} receives no Personal guidance, preference or locale authority`);
+    assert.doesNotMatch(source, /TEXT_V2_BEHAVIORAL_GUIDANCE|ANDEEL_PERSONALITY_CORE|BehavioralResponsePolicyService|interaction-preference|resolveConversationLocale/u, `${name} receives no Personal guidance, preference or locale authority`);
     assert.match(source, /locale: 'und',/u, `${name} keeps its frozen locale`);
   }
 });
@@ -104,13 +105,16 @@ test('the frozen Text v1 lines are byte-identical and stay the unchanged prefix 
 // RECOVERY-01 Task 9 v1.1 §9: the World helper keeps the world-neutral composition first, the suspension line last, and
 // imports nothing Personal (no self-knowledge, no capability catalogue, no preference, no Memory).
 test('the World identity helper keeps the world-neutral prefix first and imports nothing Personal (RECOVERY-01 Task 9 v1.1)', () => {
-  assert.ok(worldIdentity.includes('const guidance = `${withWorldNeutralPersonality(worldPrefix, false)}\\n\\n${QANDEEL_WORLD_IDENTITY_GUIDANCE}\\n\\n${ROLE[world]}`;'), 'the world-neutral composition first, then identity and role');
+  assert.ok(worldIdentity.includes('const guidance = `${withWorldNeutralPersonality(worldPrefix, false)}\\n\\n${ANDEEL_WORLD_IDENTITY_GUIDANCE}\\n\\n${ROLE[world]}`;'), 'the world-neutral composition first, then identity and role');
   assert.ok(worldIdentity.includes('return safetyGuided ? `${guidance}\\n\\n${SAFETY_HUMOUR_SUSPENSION_LINE}` : guidance;'), 'the suspension line last, only when guided');
   assert.deepEqual(worldIdentity.match(/^import .*$/gmu), [
     "import { withWorldNeutralPersonality } from '../conversation/behavioral-response-policy.service';",
     "import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';",
-  ], 'it imports the world-neutral helper and the suspension line only');
-  assert.doesNotMatch(worldIdentity, /qandeel-self-knowledge|qandeel-capability-catalogue|memory|Memory|await |process\.env|fetch\(/u, 'pure, and nothing Personal');
+    // ANDEEL brand migration (2026-12-19): the official name comes from the one canonical brand source.
+    "import { BRAND_CONTINUITY_GUIDANCE, BRAND_NAME_AR, BRAND_NAME_EN } from './brand-identity';",
+  ], 'it imports the world-neutral helper, the suspension line and the brand constants only');
+  assert.equal(brandIdentity.match(/^import .*$/gmu), null, 'the brand source is pure constants and imports nothing (nothing Personal)');
+  assert.doesNotMatch(worldIdentity, /andeel-self-knowledge|andeel-capability-catalogue|memory|Memory|await |process\.env|fetch\(/u, 'pure, and nothing Personal');
 });
 
 test('P3 / P5: no persona registry, tone engine, sentiment classifier, second prompt or extra provider call', () => {
@@ -141,7 +145,7 @@ test('WP3: Golden Conversations is a second named suite of the ONE brain-eval sy
   for (const [name, script] of Object.entries(packageJson.scripts)) {
     if (/eval:brain:run/u.test(name)) assert.match(script, /brain-eval\.ts run$/u, 'the paid run keeps its own explicit command and guard');
   }
-  assert.doesNotMatch(apiCi, /eval:brain:run|QANDEEL_ALLOW_PAID_EVAL/u, 'CI never runs a paid evaluation');
+  assert.doesNotMatch(apiCi, /eval:brain:run|ANDEEL_ALLOW_PAID_EVAL/u, 'CI never runs a paid evaluation');
 });
 
 test('BG-08 / BG-09: the record states its lifecycle and the backlog carries the admissions', () => {

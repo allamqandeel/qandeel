@@ -114,7 +114,7 @@ afterEach(async () => {
   await cleanup();
 });
 
-const TIMELINE = 'qandeel-replay-timeline-line';
+const TIMELINE = 'andeel-replay-timeline-line';
 const go = async (player: ReturnType<typeof createReplayPlayerController>, ordinal: number) => {
   await act(async () => { player.seek(ordinal); });
   await flush();
@@ -124,28 +124,28 @@ describe('S7-04 visual direction — CHROME_ONLY, the moment controls in the mea
   it('composes no Timeline: nothing in the temporal slot, and the chrome band is measured', async () => {
     const { view } = await mount('ar');
     expect(view.queryAllByTestId(RESPONSIVE_TIMELINE_ROW_TEST_ID)).toHaveLength(0);
-    expect(view.queryByTestId('qandeel-temporal-orientation-line')).toBeNull();
+    expect(view.queryByTestId('andeel-temporal-orientation-line')).toBeNull();
     // CHROME_ONLY is the only plan that measures its chrome.
     expect(typeof view.getByTestId(RESPONSIVE_CHROME_MEASURE_TEST_ID).props.onLayout).toBe('function');
   });
 
   it('the transport and its one timeline stand inside the moment’s band; no pace paragraph, position line or orientation sentences', async () => {
     const { view } = await mount('ar');
-    for (const id of ['qandeel-replay-moment-controls', 'qandeel-replay-transport', TIMELINE, 'qandeel-replay-text']) {
+    for (const id of ['andeel-replay-moment-controls', 'andeel-replay-transport', TIMELINE, 'andeel-replay-text']) {
       expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, id)).toBe(true);
     }
-    expect(within(view, 'qandeel-replay-moment-controls', 'qandeel-replay-transport')).toBe(true);
+    expect(within(view, 'andeel-replay-moment-controls', 'andeel-replay-transport')).toBe(true);
     // CP2-A.1 correction round: what the band no longer draws on the playing Replay.
-    for (const id of ['qandeel-replay-pacing', 'qandeel-replay-position', 'qandeel-replay-temporal', 'qandeel-replay-spatial', 'qandeel-replay-spine']) {
+    for (const id of ['andeel-replay-pacing', 'andeel-replay-position', 'andeel-replay-temporal', 'andeel-replay-spatial', 'andeel-replay-spine']) {
       expect(view.queryByTestId(id, ALL)).toBeNull();
     }
     // The transport's only words on screen are its time (elapsed / total).
-    const words = inside(view.getByTestId('qandeel-replay-transport')).queryAllByText(/./u, ALL).map((node) => node.props.children as string);
+    const words = inside(view.getByTestId('andeel-replay-transport')).queryAllByText(/./u, ALL).map((node) => node.props.children as string);
     expect(words).toHaveLength(1);
     expect(words[0]).toMatch(/^\d+:\d\d \/ \d+:\d\d$/u);
     // Read in order: the transport (play, the timeline), then the message.
-    expect(order(view, RESPONSIVE_CHROME_BAND_TEST_ID, ['qandeel-replay-transport', 'qandeel-replay-source']))
-      .toEqual(['qandeel-replay-transport', 'qandeel-replay-source']);
+    expect(order(view, RESPONSIVE_CHROME_BAND_TEST_ID, ['andeel-replay-transport', 'andeel-replay-source']))
+      .toEqual(['andeel-replay-transport', 'andeel-replay-source']);
   });
 
   it.each([
@@ -168,7 +168,7 @@ describe('S7-04 visual direction — CHROME_ONLY, the moment controls in the mea
     // of the moment stays mounted and reachable in the band's scroller — no sentence is removed or given a line limit.
     await measure(view, 4000);
     expect(style(view.getByTestId(RESPONSIVE_SUPPORT_BAND_TEST_ID)).height).toBe(cap);
-    for (const id of ['qandeel-replay-text', 'qandeel-replay-transport']) {
+    for (const id of ['andeel-replay-text', 'andeel-replay-transport']) {
       // Inside the band's scroller content (what the band measures), with no line limit.
       expect(within(view, RESPONSIVE_CHROME_MEASURE_TEST_ID, id)).toBe(true);
       expect(view.getByTestId(id).props.numberOfLines).toBeUndefined();
@@ -178,10 +178,10 @@ describe('S7-04 visual direction — CHROME_ONLY, the moment controls in the mea
   it('a long historical message is shown whole: every character, no line limit, in the measured band', async () => {
     const { view, server } = await mount('ar', { long: true });
     expect(server.uncaptured).toEqual([]);
-    const node = view.getByTestId('qandeel-replay-text');
+    const node = view.getByTestId('andeel-replay-text');
     expect(node.props.children).toBe(LONG);
     expect(node.props.numberOfLines).toBeUndefined();
-    expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, 'qandeel-replay-text')).toBe(true);
+    expect(within(view, RESPONSIVE_CHROME_BAND_TEST_ID, 'andeel-replay-text')).toBe(true);
   });
 });
 
@@ -192,7 +192,7 @@ describe('S7-04 review — the controls stay in place while a long message scrol
       fireEvent(view.getByTestId(REPLAY_COMPOSITE_TEST_ID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: windowSize.width, height: windowSize.height } } });
     });
     await act(async () => {
-      fireEvent(view.getByTestId('qandeel-replay-moment-controls'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: windowSize.width, height: held } } });
+      fireEvent(view.getByTestId('andeel-replay-moment-controls'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: windowSize.width, height: held } } });
     });
     await flush();
   };
@@ -204,21 +204,21 @@ describe('S7-04 review — the controls stay in place while a long message scrol
     const { view } = await mount(language, { fontScale, long: true });
     await settle(view, held);
     // The controls (play, the timeline and its status line) are NOT inside the scrolling reading; the message is.
-    for (const id of ['qandeel-replay-transport', 'qandeel-replay-play', TIMELINE, 'qandeel-replay-timeline-status']) {
-      expect(within(view, 'qandeel-replay-moment-controls', id)).toBe(true);
-      expect(within(view, 'qandeel-replay-moment-reading', id)).toBe(false);
+    for (const id of ['andeel-replay-transport', 'andeel-replay-play', TIMELINE, 'andeel-replay-timeline-status']) {
+      expect(within(view, 'andeel-replay-moment-controls', id)).toBe(true);
+      expect(within(view, 'andeel-replay-moment-reading', id)).toBe(false);
     }
-    for (const id of ['qandeel-replay-source', 'qandeel-replay-text']) {
-      expect(within(view, 'qandeel-replay-moment-reading', id)).toBe(true);
-      expect(within(view, 'qandeel-replay-moment-controls', id)).toBe(false);
+    for (const id of ['andeel-replay-source', 'andeel-replay-text']) {
+      expect(within(view, 'andeel-replay-moment-reading', id)).toBe(true);
+      expect(within(view, 'andeel-replay-moment-controls', id)).toBe(false);
     }
     // The long message is whole: every character, no line limit, scrolled inside its room.
-    expect(view.getByTestId('qandeel-replay-text').props.children).toBe(LONG);
-    expect(view.getByTestId('qandeel-replay-text').props.numberOfLines).toBeUndefined();
+    expect(view.getByTestId('andeel-replay-text').props.children).toBe(LONG);
+    expect(view.getByTestId('andeel-replay-text').props.numberOfLines).toBeUndefined();
     // The band's cap is T-11's own (the band's height when the chrome asks for more than it has).
     await measure(view, 4000);
     const cap = style(view.getByTestId(RESPONSIVE_SUPPORT_BAND_TEST_ID)).height as number;
-    const reading = view.getByTestId('qandeel-replay-moment-reading');
+    const reading = view.getByTestId('andeel-replay-moment-reading');
     const bound = Math.floor(cap - (10 + INSETS.bottom + 10) - held - 2) - 1;
     const room = style(reading).height as number;
     // F-4: the fixed room of one message card at this text size — or less, where the band cannot hold it.
@@ -253,13 +253,13 @@ describe('S7-04 review — the controls stay in place while a long message scrol
     const controls: unknown[] = [];
     for (const ordinal of [1, 2, 3, 4, 5, 6, 1]) {
       await go(player, ordinal);
-      rooms.push(style(view.getByTestId('qandeel-replay-moment-reading')).height);
-      controls.push(style(view.getByTestId('qandeel-replay-timeline-status')).height);
+      rooms.push(style(view.getByTestId('andeel-replay-moment-reading')).height);
+      controls.push(style(view.getByTestId('andeel-replay-timeline-status')).height);
     }
     expect(new Set(rooms).size).toBe(1);
     expect(typeof rooms[0]).toBe('number');
     expect(new Set(controls).size).toBe(1);
-    expect(style(view.getByTestId('qandeel-replay-moment-reading')).minHeight).toBeUndefined();
+    expect(style(view.getByTestId('andeel-replay-moment-reading')).minHeight).toBeUndefined();
   });
 
   it.each([1, 2] as const)('CP2-B (PO UI fixes, 2026-11-30), text × %d: a Replay read only by its own sound holds a speaker card and one pause frame — ONE room for every moment; one text moment keeps the message room', async (fontScale) => {
@@ -269,7 +269,7 @@ describe('S7-04 review — the controls stay in place while a long message scrol
       const seen: unknown[] = [];
       for (const ordinal of [1, 2, 3, 4, 5, 6, 1]) {
         await go(player, ordinal);
-        seen.push(style(view.getByTestId('qandeel-replay-moment-reading')).height);
+        seen.push(style(view.getByTestId('andeel-replay-moment-reading')).height);
       }
       await cleanup();
       return seen;
@@ -286,8 +286,8 @@ describe('S7-04 review — the controls stay in place while a long message scrol
   it('controls that alone need nearly the whole band keep the reading at its fixed room, and the band’s own scroller reaches all of it', async () => {
     const { view } = await mount('ar', { fontScale: 2, long: true });
     await settle(view, 2000);
-    expect(style(view.getByTestId('qandeel-replay-moment-reading')).height).toBe(readingRoom(2));
-    expect(within(view, RESPONSIVE_CHROME_MEASURE_TEST_ID, 'qandeel-replay-text')).toBe(true);
+    expect(style(view.getByTestId('andeel-replay-moment-reading')).height).toBe(readingRoom(2));
+    expect(within(view, RESPONSIVE_CHROME_MEASURE_TEST_ID, 'andeel-replay-text')).toBe(true);
   });
 
   it('the S7-03 composite without controls is composed exactly as before: no reading scroller, nothing measured', async () => {
@@ -299,13 +299,13 @@ describe('S7-04 review — the controls stay in place while a long message scrol
     await resize(view, 400, 800);
     await flush();
     expect(view.getByTestId(REPLAY_COMPOSITE_TEST_ID).props.onLayout).toBeUndefined();
-    expect(view.queryByTestId('qandeel-replay-moment-reading', ALL)).toBeNull();
-    expect(view.queryByTestId('qandeel-replay-moment-controls', ALL)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-moment-reading', ALL)).toBeNull();
+    expect(view.queryByTestId('andeel-replay-moment-controls', ALL)).toBeNull();
     // The moment's parts are the band's own children, in S7-03's order — its orientation sentences included.
-    expect(order(view, 'qandeel-replay-moment', ['qandeel-replay-position', 'qandeel-replay-source', 'qandeel-replay-temporal']))
-      .toEqual(['qandeel-replay-position', 'qandeel-replay-source', 'qandeel-replay-temporal']);
-    expect(view.getByTestId('qandeel-replay-spatial').props.children).toBe('المعروض الآن: العالم كله.');
-    expect(within(view, RESPONSIVE_CHROME_MEASURE_TEST_ID, 'qandeel-replay-text')).toBe(true);
+    expect(order(view, 'andeel-replay-moment', ['andeel-replay-position', 'andeel-replay-source', 'andeel-replay-temporal']))
+      .toEqual(['andeel-replay-position', 'andeel-replay-source', 'andeel-replay-temporal']);
+    expect(view.getByTestId('andeel-replay-spatial').props.children).toBe('المعروض الآن: العالم كله.');
+    expect(within(view, RESPONSIVE_CHROME_MEASURE_TEST_ID, 'andeel-replay-text')).toBe(true);
   });
 });
 
@@ -320,7 +320,7 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     return rtl ? WIDTH - logical : logical;
   };
   const tap = (x: number) => act(async () => {
-    fireGestureHandler(getByGestureTestId('qandeel-replay-timeline-tap'), [{ state: State.BEGAN, x }, { state: State.ACTIVE, x }, { state: State.END, x }]);
+    fireGestureHandler(getByGestureTestId('andeel-replay-timeline-tap'), [{ state: State.BEGAN, x }, { state: State.ACTIVE, x }, { state: State.END, x }]);
   });
   const total = (view: RenderResult) => (view.getByTestId(TIMELINE).props.accessibilityValue.max as number) * 1000;
 
@@ -328,19 +328,19 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     const { view } = await mount('ar');
     await lay(view);
     expect(view.queryAllByTestId(TIMELINE)).toHaveLength(1);
-    const thumb = style(view.getByTestId('qandeel-replay-timeline-thumb', ALL));
+    const thumb = style(view.getByTestId('andeel-replay-timeline-thumb', ALL));
     expect(thumb.width).toBe(12);
     expect(thumb.height).toBe(12);
     expect(thumb.borderRadius).toBe(6);
     // Vertically centred on the 44 pt line, as the track is.
-    const track = style(view.getByTestId('qandeel-replay-timeline-track', ALL));
+    const track = style(view.getByTestId('andeel-replay-timeline-track', ALL));
     expect((thumb.top as number) + 6).toBe((track.top as number) + (track.height as number) / 2);
     // Elapsed and remaining differ in ink and weight.
-    const elapsed = style(view.getByTestId('qandeel-replay-timeline-elapsed', ALL));
+    const elapsed = style(view.getByTestId('andeel-replay-timeline-elapsed', ALL));
     expect(elapsed.backgroundColor).not.toBe(track.backgroundColor);
     expect(track.opacity).toBeLessThan(1);
     expect(elapsed.right).toBe(REPLAY_TIMELINE_INSET);
-    expect(view.queryAllByTestId(/^qandeel-replay-timeline-mark-/u, ALL)).toHaveLength(5);
+    expect(view.queryAllByTestId(/^andeel-replay-timeline-mark-/u, ALL)).toHaveLength(5);
     for (const id of [TEMPORAL_LIVE_TERMINAL_TEST_ID, TEMPORAL_LIVE_EDGE_TEST_ID, TEMPORAL_TARGET_LAYER_TEST_ID]) expect(view.queryByTestId(id, ALL)).toBeNull();
   });
 
@@ -350,11 +350,11 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     const length = total(view);
     await tap(xOf(0.97, rtl));
     await flush();
-    expect(view.getByTestId('qandeel-replay-text').props.children).toBe(MOMENT_TEXTS[5]);
+    expect(view.getByTestId('andeel-replay-text').props.children).toBe(MOMENT_TEXTS[5]);
     expect(view.getByTestId(TIMELINE).props.accessibilityValue.now).toBeGreaterThanOrEqual(Math.floor((0.97 * length) / 1000) - 1);
     await tap(xOf(0.01, rtl));
     await flush();
-    expect(view.getByTestId('qandeel-replay-text').props.children).toBe(MOMENT_TEXTS[0]);
+    expect(view.getByTestId('andeel-replay-text').props.children).toBe(MOMENT_TEXTS[0]);
     expect(player.getState().open?.playing).toBe(false);
   });
 
@@ -363,22 +363,22 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     await lay(view);
     const x = xOf(0.5, false);
     await act(async () => {
-      fireGestureHandler(getByGestureTestId('qandeel-replay-timeline-drag'), [{ state: State.BEGAN, x }, { state: State.ACTIVE, x }, { state: State.CANCELLED, x }]);
+      fireGestureHandler(getByGestureTestId('andeel-replay-timeline-drag'), [{ state: State.BEGAN, x }, { state: State.ACTIVE, x }, { state: State.CANCELLED, x }]);
     });
     await flush();
-    expect(view.getByTestId('qandeel-replay-text').props.children).toBe(MOMENT_TEXTS[0]);
-    expect(style(view.getByTestId('qandeel-replay-timeline-thumb', ALL)).width).toBe(12);
+    expect(view.getByTestId('andeel-replay-text').props.children).toBe(MOMENT_TEXTS[0]);
+    expect(style(view.getByTestId('andeel-replay-timeline-thumb', ALL)).width).toBe(12);
     const to = xOf(0.99, false);
     await act(async () => {
-      fireGestureHandler(getByGestureTestId('qandeel-replay-timeline-drag'), [{ state: State.BEGAN, x: to }, { state: State.ACTIVE, x: to }, { state: State.END, x: to }]);
+      fireGestureHandler(getByGestureTestId('andeel-replay-timeline-drag'), [{ state: State.BEGAN, x: to }, { state: State.ACTIVE, x: to }, { state: State.END, x: to }]);
     });
     await flush();
-    expect(view.getByTestId('qandeel-replay-text').props.children).toBe(MOMENT_TEXTS[5]);
+    expect(view.getByTestId('andeel-replay-text').props.children).toBe(MOMENT_TEXTS[5]);
   });
 
   it('the time box keeps one width while the time runs, so the line never changes length', async () => {
     const { view, player } = await mount('en');
-    const box = () => style(view.getByTestId('qandeel-replay-timeline-time', ALL).parent!).width;
+    const box = () => style(view.getByTestId('andeel-replay-timeline-time', ALL).parent!).width;
     const before = box();
     await go(player, 6);
     expect(box()).toBe(before);
@@ -389,9 +389,9 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     const dots = (view: RenderResult) => nodes(view.toJSON()).filter((node) => /discontinuity/u.test(String((node.props as { testID?: string }).testID ?? '')));
     expect(dots(cut.view)).toHaveLength(0);
     await go(cut.player, 4);
-    const gap = cut.view.getByTestId('qandeel-replay-gap');
+    const gap = cut.view.getByTestId('andeel-replay-gap');
     expect(gap.props.accessibilityLabel).toBe(replayCompositeCopy('ar').gap(replayEntryCopy('ar').count(2)));
-    expect(within(cut.view, 'qandeel-replay-moment-reading', 'qandeel-replay-gap')).toBe(true);
+    expect(within(cut.view, 'andeel-replay-moment-reading', 'andeel-replay-gap')).toBe(true);
     expect(dots(cut.view)).toHaveLength(0);
   });
 
@@ -405,15 +405,15 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(() => 0);
     try {
       const { view, player } = await mount('ar');
-      const play = view.getByTestId('qandeel-replay-play');
+      const play = view.getByTestId('andeel-replay-play');
       expect(style(play).width).toBe(44);
       expect(style(play).minHeight).toBe(44);
-      expect(within(view, 'qandeel-replay-play', 'qandeel-glyph-play')).toBe(true);
+      expect(within(view, 'andeel-replay-play', 'andeel-glyph-play')).toBe(true);
       await act(async () => player.play());
       await flush();
-      expect(within(view, 'qandeel-replay-play', 'qandeel-glyph-pause')).toBe(true);
-      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
-      expect(style(view.getByTestId('qandeel-glyph-pause', ALL)).transform).toBeUndefined();
+      expect(within(view, 'andeel-replay-play', 'andeel-glyph-pause')).toBe(true);
+      expect(view.getByTestId('andeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
+      expect(style(view.getByTestId('andeel-glyph-pause', ALL)).transform).toBeUndefined();
     } finally {
       raf.mockRestore();
     }
@@ -437,7 +437,7 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
       expect(reduced.view.getByTestId(TIMELINE).props.accessibilityValue).toEqual(before);
       await tap(xOf(0.97, true));
       await flush();
-      expect(reduced.view.getByTestId('qandeel-replay-text').props.children).toBe(MOMENT_TEXTS[5]);
+      expect(reduced.view.getByTestId('andeel-replay-text').props.children).toBe(MOMENT_TEXTS[5]);
     } finally {
       resetReduceMotionForTests();
       jest.restoreAllMocks();

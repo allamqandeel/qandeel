@@ -27,7 +27,7 @@ export interface UnderstandingConfidenceFacts {
   /** An unresolved explicit disagreement by the reader (W3-MEGA-U U3, PG-01). */
   readonly contested: boolean;
   /**
-   * INTEL-TM-01 (PG-02): QANDEEL may not rely on it (its evidence change is not NONE). Its stored Confidence record says
+   * INTEL-TM-01 (PG-02): ANDEEL may not rely on it (its evidence change is not NONE). Its stored Confidence record says
    * nothing about the information that changed, so it is never a ground for CLEAR or TAKING_SHAPE.
    */
   readonly withheld: boolean;
@@ -74,7 +74,7 @@ function opaque(kind: 'item' | 'revision', parts: readonly (string | number)[]):
   // Domain-separated SHA-256 over the reader, the item and (for a revision) its exact version. Hypothesis ids are
   // random UUIDs, so a token is neither reversible nor guessable, and it is bound to its reader: another account can
   // compute nothing that resolves, because resolution only ever searches the caller's own items.
-  return createHash('sha256').update(`qandeel.understanding.${kind}.v1\n${parts.join('\n')}`).digest('base64url').slice(0, 22);
+  return createHash('sha256').update(`andeel.understanding.${kind}.v1\n${parts.join('\n')}`).digest('base64url').slice(0, 22);
 }
 
 export function understandingItemRef(userId: string, hypothesisId: string): string {
@@ -122,7 +122,7 @@ function auditSummaryFields(value: Record<string, unknown>): void {
     typeof value.underReview !== 'boolean') reject();
   // An item under review is never presented as anything but Mixed (P1 §11.4; P4-C3R `confMixed`).
   if (value.underReview === true && value.confidence !== 'MIXED') reject();
-  // INTEL-TM-01 (CC-2): a statement is shown exactly when QANDEEL may rely on it. A withheld item carries no statement
+  // INTEL-TM-01 (CC-2): a statement is shown exactly when ANDEEL may rely on it. A withheld item carries no statement
   // and is never presented as Clear or Taking shape.
   if (value.evidenceChange === 'NONE') {
     if (!text(value.summary)) reject();

@@ -154,7 +154,7 @@ async function verifyPersonal(f) {
   const before = await untouchedCounts();
   await actAs(f.mohamed);
   // P01 the owner creates a private Replay from OWNED committed text; P03 the
-  // delivered QANDEEL text is an original source event inside the owner's Replay.
+  // delivered ANDEEL text is an original source event inside the owner's Replay.
   const spec = fresh({ sourceClass: 'MY_WORLD', context: f.session, items: [f.assistantUnit, f.userUnit], coverage: 'FULL_SOURCE' });
   const [created] = await rt.createDraft(spec);
   assert.equal(created.outcome, 'REPLAY_DRAFT_CREATED');

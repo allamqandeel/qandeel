@@ -5,60 +5,60 @@
 # TOPIC_POINT, which the driver computes), open the Reading READING (its id), then: ask → the confirmation → Cancel sends
 # nothing → ask again → confirm → the Reading's row leaves the list.
 # Every testID is the app's own (TopicKnowledgeList.tsx, PeekDeleteAct.tsx). Input: PREFIX, TOPIC_POINT, READING.
-appId: com.qandeel.mobile
+appId: com.andeel.mobile
 ---
 - extendedWaitUntil:
     visible:
-      id: "qandeel-depth-to-analysis"
+      id: "andeel-depth-to-analysis"
     timeout: 60000
 - tapOn:
-    id: "qandeel-depth-to-analysis"
+    id: "andeel-depth-to-analysis"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-personal-world-mode:current"
+      id: "andeel-personal-world-mode:current"
     timeout: 30000
 - tapOn:
-    id: "qandeel-personal-world-mode:current"
+    id: "andeel-personal-world-mode:current"
 - tapOn:
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 1500
     point: "${TOPIC_POINT}"
 - extendedWaitUntil:
     visible:
-      id: "qandeel-personal-current-peek"
+      id: "andeel-personal-current-peek"
     timeout: 30000
 - scrollUntilVisible:
     element:
-      id: "qandeel-personal-current-peek:knowledge:reading:${READING}"
+      id: "andeel-personal-current-peek:knowledge:reading:${READING}"
     direction: DOWN
     timeout: 15000
 - tapOn:
-    id: "qandeel-personal-current-peek:knowledge:reading:${READING}"
+    id: "andeel-personal-current-peek:knowledge:reading:${READING}"
 - scrollUntilVisible:
     element:
-      id: "qandeel-personal-current-peek:knowledge:delete:${READING}:ask"
+      id: "andeel-personal-current-peek:knowledge:delete:${READING}:ask"
     direction: DOWN
     timeout: 10000
 - takeScreenshot: ${PREFIX}-01-reading-view
 # Cancel: nothing is sent and the Reading stays.
 - tapOn:
-    id: "qandeel-personal-current-peek:knowledge:delete:${READING}:ask"
+    id: "andeel-personal-current-peek:knowledge:delete:${READING}:ask"
 - assertVisible:
-    id: "qandeel-personal-current-peek:knowledge:delete:${READING}:explanation"
+    id: "andeel-personal-current-peek:knowledge:delete:${READING}:explanation"
 - takeScreenshot: ${PREFIX}-02-confirmation
 - tapOn:
-    id: "qandeel-personal-current-peek:knowledge:delete:${READING}:cancel"
+    id: "andeel-personal-current-peek:knowledge:delete:${READING}:cancel"
 - assertNotVisible:
-    id: "qandeel-personal-current-peek:knowledge:delete:${READING}:explanation"
+    id: "andeel-personal-current-peek:knowledge:delete:${READING}:explanation"
 - assertVisible:
-    id: "qandeel-personal-current-peek:knowledge:reading:${READING}"
+    id: "andeel-personal-current-peek:knowledge:reading:${READING}"
 # Confirm: the Reading leaves the list.
 - tapOn:
-    id: "qandeel-personal-current-peek:knowledge:delete:${READING}:ask"
+    id: "andeel-personal-current-peek:knowledge:delete:${READING}:ask"
 - tapOn:
-    id: "qandeel-personal-current-peek:knowledge:delete:${READING}:confirm"
+    id: "andeel-personal-current-peek:knowledge:delete:${READING}:confirm"
 - extendedWaitUntil:
     notVisible:
-      id: "qandeel-personal-current-peek:knowledge:reading:${READING}"
+      id: "andeel-personal-current-peek:knowledge:reading:${READING}"
     timeout: 30000
 - takeScreenshot: ${PREFIX}-03-reading-gone

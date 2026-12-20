@@ -80,10 +80,10 @@ export class DeepSeekModelRouter implements ModelRouter {
   }
 
   /**
-   * S8A-05 CP4 (Controlled Amendment A-5(d)): the Public QANDEEL reply — the same router, the same SYNTHETIC_ONLY gate and
+   * S8A-05 CP4 (Controlled Amendment A-5(d)): the Public ANDEEL reply — the same router, the same SYNTHETIC_ONLY gate and
    * the same accounting boundary, under its own family (migration 0182), paid by the human who invoked @qandeel.
    */
-  static forPublicQandeel(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): DeepSeekModelRouter {
+  static forPublicAndeel(telemetry: TelemetryService | undefined, accounting: AiProviderCallAccounting): DeepSeekModelRouter {
     const config = loadDeepSeekModelRouterConfig();
     const client = createDeepSeekClient(config);
     return new DeepSeekModelRouter(

@@ -10,7 +10,7 @@
  */
 import type {
   CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, ThreadNameSource, ThreadRelationKind, TopicConversation, TopicConversationsCursor, TopicConversationsPage,
-} from '@qandeel/runtime';
+} from '@andeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 import { decodeTopicKnowledgePage, TOPIC_KNOWLEDGE_PAGE_SIZE, topicKnowledgeQuery, type TopicKnowledgePage, type TopicKnowledgePageRequest } from './topic-knowledge-wire';
 import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
@@ -45,7 +45,7 @@ const THREAD_KEYS = ['id', 'home', 'name', 'origin'] as const;
 const WORLD_KEYS = ['asOf', 'threads', 'relations'] as const;
 const RELATION_KEYS = ['a', 'b', 'kind'] as const;
 const RELATION_KINDS: readonly ThreadRelationKind[] = ['PART_OF', 'CONTAINS', 'RELATED'];
-// INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set.
+// INTEL-RECOVERY-01 (C1, 0210): ANDEEL's own name for a topic joins the closed set.
 const NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'];
 const INTEGER_TEXT = /^-?(?:0|[1-9][0-9]*)$/u;
 
@@ -207,7 +207,7 @@ export class CurrentPersonalWorldApiClient {
   }
 
   /**
-   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C (amendment C-3; D-CTKL-14): one page of what QANDEEL knows now about one of the
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C (amendment C-3; D-CTKL-14): one page of what ANDEEL knows now about one of the
    * caller's own topics (`GET /conversation/threads/:threadId/knowledge`, 0213 / 0219), owner-scoped on the server (an
    * unowned or unknown topic answers 404, which is UNAVAILABLE here, never "nothing known"). The first page names no
    * position; a next page is asked by the cursor the previous page served, exactly, or - from a server that serves none -

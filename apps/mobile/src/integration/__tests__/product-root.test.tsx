@@ -18,7 +18,7 @@ describe('T12-A46 — the route renders the integrated Product root', () => {
     expect(view.getByTestId(PRODUCT_ROOT_TEST_ID)).toBeTruthy();
     // T-01's shell had its own identifier and its own words. Neither is anywhere in this tree — it is
     // replaced, not hidden behind the new root.
-    expect(view.queryByTestId('qandeel-foundation-shell')).toBeNull();
+    expect(view.queryByTestId('andeel-foundation-shell')).toBeNull();
     expect(JSON.stringify(view.toJSON())).not.toContain('T-01 foundation shell');
     view.unmount();
   });
@@ -35,7 +35,7 @@ describe('T12-A46 — the route renders the integrated Product root', () => {
     // Session, a viewpoint, a world or an act to look at.
     const tree = JSON.stringify(view.toJSON());
     expect(tree).toContain('runtime: CONFIG_REFUSED');
-    for (const surface of ['qandeel-map-surface', 'qandeel-orientation-chrome', 'qandeel-responsive-surface']) {
+    for (const surface of ['andeel-map-surface', 'andeel-orientation-chrome', 'andeel-responsive-surface']) {
       expect(view.queryByTestId(surface)).toBeNull();
     }
     for (const productWord of ['Moment', 'Thread', 'Reading', 'Following the conversation', 'Looking at the whole world']) {

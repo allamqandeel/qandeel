@@ -6,6 +6,9 @@
 // the statement written in 0183, and the live `prosrc` to equal that statement's body. Nothing here is generated at
 // deploy time; this module is the reviewable statement of the diff.
 import { readFileSync } from 'node:fs';
+// RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
+// (asLive: the 0279 name map once 0279 is applied, unchanged before), so it compares with the renamed live catalogue.
+import { asLive } from './andeel-identity-0279.mjs';
 
 const MIGRATIONS = new URL('./migrations/', import.meta.url);
 
@@ -201,7 +204,7 @@ export function extractStatement(sql, header) {
 
 // The 0183 statement for one substitution: the origin statement as CREATE OR REPLACE, each edit applied exactly once.
 export function substitutedStatement(substitution) {
-  const origin = readFileSync(new URL(substitution.origin, MIGRATIONS), 'utf8');
+  const origin = asLive(readFileSync(new URL(substitution.origin, MIGRATIONS), 'utf8'));
   let { statement } = extractStatement(origin, substitution.header);
   statement = statement.replace(/^CREATE (?:OR REPLACE )?FUNCTION /u, 'CREATE OR REPLACE FUNCTION ');
   for (const [from, to] of substitution.edits) {

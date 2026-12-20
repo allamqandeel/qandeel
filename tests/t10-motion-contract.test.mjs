@@ -128,7 +128,7 @@ test('every animation package is named inside the motion owner, and nowhere else
   }
   assert.deepEqual(
     [...mapSpecifiers].sort(),
-    ['@qandeel/runtime', '@shopify/react-native-skia', 'react', 'react-native', 'react-native-gesture-handler'],
+    ['@andeel/runtime', '@shopify/react-native-skia', 'react', 'react-native', 'react-native-gesture-handler'],
   );
 
   // No second animation library entered the tree under any name.
@@ -836,7 +836,7 @@ test('the app shell still mounts no world, and T-10 shipped no route', () => {
 
 test('T-10 is mobile-only: it ships no database artifact and reaches no backend', () => {
   assert.deepEqual(listFiles(motionAbsolute).filter((file) => file.endsWith('.sql')), [], 'the owner ships no database artifact');
-  for (const reach of ['database/', 'migrations/', 'supabase', 'postgres', 'SELECT ', 'INSERT ', 'apps/api', '@qandeel/api']) {
+  for (const reach of ['database/', 'migrations/', 'supabase', 'postgres', 'SELECT ', 'INSERT ', 'apps/api', '@andeel/api']) {
     assert.equal(motionText.includes(reach), false, `T-10 must not reach ${reach}`);
   }
 });
@@ -942,7 +942,7 @@ test('every duration token sits inside its frozen band', () => {
   // The entry scale is never zero and never near it.
   assert.match(tokens, /DISCLOSURE_ENTRY_SCALE = 0\.(8[89]|9[012])/u);
   // One curve, and it is an ease-out. `ease-in` delays the moment the reader is watching.
-  assert.match(tokens, /QANDEEL_EASE_OUT = Object\.freeze\(\[0\.23, 1, 0\.32, 1\] as const\)/u);
+  assert.match(tokens, /ANDEEL_EASE_OUT = Object\.freeze\(\[0\.23, 1, 0\.32, 1\] as const\)/u);
   assert.equal((motionText.match(/Easing\.bezier\(/gu) ?? []).length, 2, 'both bindings use the one curve');
   assert.equal(motionText.includes('Easing.in('), false, 'never ease-in on a UI surface');
 
@@ -1002,7 +1002,7 @@ test('the T-10 gate is registered at the root and in Mobile CI without a new nat
  * that reads nothing, so the scan is made to FAIL on a tree that carries the defect.
  */
 test('the scans really do refuse the things they claim to refuse', () => {
-  const mirror = createHarnessMirror('qandeel-t10-');
+  const mirror = createHarnessMirror('andeel-t10-');
   try {
     cpSync(motionAbsolute, join(mirror, 'motion'), { recursive: true });
     const scan = () => {

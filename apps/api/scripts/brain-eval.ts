@@ -39,7 +39,7 @@ async function deepSeekRun(suiteName: string | undefined, label: string | undefi
   if (!isDeepSeekEvaluationLabel(label) || !suite.labels.includes(label)) {
     throw new Error(`Usage: brain-eval.ts deepseek-run ${suite.name} ${suite.labels.join('|')}`);
   }
-  const guard = (globalThis as { __QANDEEL_DEEPSEEK_EVAL_GUARD__?: DeepSeekEvaluationGuard }).__QANDEEL_DEEPSEEK_EVAL_GUARD__;
+  const guard = (globalThis as { __ANDEEL_DEEPSEEK_EVAL_GUARD__?: DeepSeekEvaluationGuard }).__ANDEEL_DEEPSEEK_EVAL_GUARD__;
   assertDeepSeekRunAllowed(process.env, guard !== undefined);
   if (guard === undefined) return;
   // The suite fixes its round; a guard enforcing another round's caps (or a pre-Round 2 guard on a Round 2 suite) refuses.
@@ -97,7 +97,7 @@ async function deepSeekRun(suiteName: string | undefined, label: string | undefi
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, 'results.json'), JSON.stringify({
     suite: suite.name, label, round: suite.round, repeats: suite.repeats, dry: guard.dry, startedAt, finishedAt: new Date().toISOString(),
-    gitHead: process.env.QANDEEL_EVAL_GIT_HEAD ?? null,
+    gitHead: process.env.ANDEEL_EVAL_GIT_HEAD ?? null,
     stoppedEarly,
     transportBudgetMs: suite.transportBudgetMs ?? null,
     diagnosticOf: suite.diagnosticOf ?? null,
@@ -209,7 +209,7 @@ async function round2Compare(
   await Promise.all([mkdir(review, { recursive: true }), mkdir(unblinded, { recursive: true })]);
   await Promise.all([
     writeFile(join(review, 'blinded-packet.json'), JSON.stringify(packet, null, 2)),
-    writeFile(join(review, 'blinded-packet.md'), renderBlindPacketMarkdown(`QANDEEL — blinded review packet (${packet.length} items)`, packet)),
+    writeFile(join(review, 'blinded-packet.md'), renderBlindPacketMarkdown(`ANDEEL — blinded review packet (${packet.length} items)`, packet)),
     writeFile(join(review, 'review-form.json'), JSON.stringify(reviewForm(packet), null, 2)),
     writeFile(join(unblinded, 'label-map.json'), JSON.stringify({ suite: suiteName, comparison, ...labelMap }, null, 2)),
     writeFile(join(unblinded, 'measured-comparison.json'), JSON.stringify(measured, null, 2)),

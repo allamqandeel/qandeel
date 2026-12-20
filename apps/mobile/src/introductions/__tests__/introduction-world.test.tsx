@@ -8,6 +8,7 @@
  * The appearance is the REAL authority; the controllers are the REAL controllers over scripted transports.
  */
 import { readFileSync, readdirSync } from 'node:fs';
+import { rebrandHistoricalCopy } from '../../brand/rebrand-historical-copy';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { Keyboard, StyleSheet } from 'react-native';
@@ -52,7 +53,7 @@ const M2 = '56666666-6666-4666-8666-666666666662';
 const M3 = '56666666-6666-4666-8666-666666666663';
 const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
-const GATE = readFileSync(join(__dirname, '../../../../../docs/e2e/QANDEEL_S6_05_VISUAL_COPY_GATE_v1.md'), 'utf8');
+const GATE = rebrandHistoricalCopy(readFileSync(join(__dirname, '../../../../../docs/e2e/QANDEEL_S6_05_VISUAL_COPY_GATE_v1.md'), 'utf8')) /* ANDEEL brand migration: the historical gate, re-anchored */;
 
 const msg = (materialId: string, producer: 'SELF' | 'HUMAN', text: string, at: string): IntroductionMessage =>
   ({ materialId, producer, text, establishedAt: at, canDelete: producer === 'SELF' });
@@ -480,65 +481,65 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('the Introduction Worl
     const gate = later<IntroductionMessagesRead>();
     server.q.messages.push(gate.answer);
     const { view } = await worldView(language, server, preference);
-    expect(view.getByTestId('qandeel-introduction-loading')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-loading')).toBeTruthy();
     expect(words(view)).toEqual([shared.opening]);
     gate.release({ kind: 'UNAVAILABLE' });
     await flush();
-    expect(view.getByTestId('qandeel-introduction-unavailable')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-unavailable')).toBeTruthy();
     expect(words(view)).toEqual([shared.worldUnavailable, shared.retry]);
-    expect(view.queryByTestId('qandeel-introduction-end')).toBeNull();
+    expect(view.queryByTestId('andeel-introduction-end')).toBeNull();
   });
 
-  it('S6 / S7 / S9: ONE opening inside the 2px start-edge seam in the primary ink — the name, M-11, IW-22, IW-23 — and nothing of QANDEEL', async () => {
+  it('S6 / S7 / S9: ONE opening inside the 2px start-edge seam in the primary ink — the name, M-11, IW-22, IW-23 — and nothing of ANDEEL', async () => {
     const { view } = await worldView(language, worldsServer({ messages: [] }), preference);
-    const root = view.getByTestId('qandeel-introduction-world');
+    const root = view.getByTestId('andeel-introduction-world');
     expect(flat(root).direction).toBe(writing);
-    const opening = view.getByTestId('qandeel-introduction-opening');
+    const opening = view.getByTestId('andeel-introduction-opening');
     expect(flat(opening)).toMatchObject({ borderStartWidth: 2, borderStartColor: palette.selectedMarker });
     expect(palette.selectedMarker).toBe(palette.primary);
-    expect(view.getByTestId('qandeel-introduction-opening-title').props.children).toBe(title);
-    expect(view.getByTestId('qandeel-introduction-both-agreed').props.children).toBe(copy.bothAgreed);
-    expect(view.getByTestId('qandeel-introduction-welcome').props.children).toBe(copy.welcome);
-    expect(view.getByTestId('qandeel-introduction-note').props.children).toBe(copy.note);
-    // The welcome carries no «قنديل» label, and nothing is a QANDEEL message.
+    expect(view.getByTestId('andeel-introduction-opening-title').props.children).toBe(title);
+    expect(view.getByTestId('andeel-introduction-both-agreed').props.children).toBe(copy.bothAgreed);
+    expect(view.getByTestId('andeel-introduction-welcome').props.children).toBe(copy.welcome);
+    expect(view.getByTestId('andeel-introduction-note').props.children).toBe(copy.note);
+    // The welcome carries no «قنديل» label, and nothing is an ANDEEL message.
     expect(words(view)).not.toContain(shared.personalWorld);
-    expect(view.queryByTestId(/qandeel-shared-material-qandeel/u)).toBeNull();
+    expect(view.queryByTestId(/andeel-shared-material-andeel/u)).toBeNull();
     // Tools: back and END only (D4): no Manage World, members, field, refresh or add.
-    expect(view.getByTestId('qandeel-introduction-end').props.accessibilityLabel).toBe(copy.endAction);
-    for (const absent of ['qandeel-shared-manage-open', 'qandeel-shared-members', 'qandeel-shared-refresh', 'qandeel-shared-welcome', 'qandeel-shared-world-field']) {
+    expect(view.getByTestId('andeel-introduction-end').props.accessibilityLabel).toBe(copy.endAction);
+    for (const absent of ['andeel-shared-manage-open', 'andeel-shared-members', 'andeel-shared-refresh', 'andeel-shared-welcome', 'andeel-shared-world-field']) {
       expect(view.queryByTestId(absent)).toBeNull();
     }
-    expect(view.getByTestId('qandeel-shared-input').props.accessibilityLabel).toBe(copy.composerName);
-    expect(view.getByTestId('qandeel-shared-input').props.placeholder).toBe(conversation.composerPlaceholder);
-    expect(Number(flat(view.getByTestId('qandeel-introduction-end')).minHeight)).toBeGreaterThanOrEqual(44);
-    expect(Number(flat(view.getByTestId('qandeel-introduction-back')).width)).toBeGreaterThanOrEqual(44);
+    expect(view.getByTestId('andeel-shared-input').props.accessibilityLabel).toBe(copy.composerName);
+    expect(view.getByTestId('andeel-shared-input').props.placeholder).toBe(conversation.composerPlaceholder);
+    expect(Number(flat(view.getByTestId('andeel-introduction-end')).minHeight)).toBeGreaterThanOrEqual(44);
+    expect(Number(flat(view.getByTestId('andeel-introduction-back')).width)).toBeGreaterThanOrEqual(44);
   });
 
   it('IW-11b when the server vouches for no name; the other person\'s words carry only that first name', async () => {
     const { view } = await worldView(language, worldsServer({ worlds: [world({ otherFirstName: null })] }), preference);
-    expect(view.getByTestId('qandeel-introduction-opening-title').props.children).toBe(copy.titleNoName);
-    expect(view.getByTestId(`qandeel-shared-material-human-${M1}`).props.accessibilityLabel).toBe(`${shared.someone}: Hello there`);
+    expect(view.getByTestId('andeel-introduction-opening-title').props.children).toBe(copy.titleNoName);
+    expect(view.getByTestId(`andeel-shared-material-human-${M1}`).props.accessibilityLabel).toBe(`${shared.someone}: Hello there`);
     const named = await worldView(language, worldsServer(), preference);
-    expect(named.view.getAllByTestId(`qandeel-shared-material-human-${M1}`).at(-1)!.props.accessibilityLabel).toBe('Reem: Hello there');
+    expect(named.view.getAllByTestId(`andeel-shared-material-human-${M1}`).at(-1)!.props.accessibilityLabel).toBe('Reem: Hello there');
   });
 
   it('S15a: a failed send keeps the words unsent with «إعادة المحاولة» (the same id) and never says the Introduction ended', async () => {
     const server = worldsServer();
     server.q.send.push({ kind: 'OFFLINE' }, { kind: 'FAILED' });
     const { view } = await worldView(language, server, preference);
-    await fireEvent.changeText(view.getByTestId('qandeel-shared-input'), 'Cooking, a lot.');
-    await press(view, 'qandeel-shared-send');
-    expect(view.getByTestId('qandeel-introduction-pending-offline')).toBeTruthy();
-    expect(view.getByTestId('qandeel-introduction-send-failed').props.children).toBe(conversation.sendRefused);
-    expect(view.getByTestId('qandeel-introduction-offline').props.children).toBe(proposalsCopy(language).offline);
+    await fireEvent.changeText(view.getByTestId('andeel-shared-input'), 'Cooking, a lot.');
+    await press(view, 'andeel-shared-send');
+    expect(view.getByTestId('andeel-introduction-pending-offline')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-send-failed').props.children).toBe(conversation.sendRefused);
+    expect(view.getByTestId('andeel-introduction-offline').props.children).toBe(proposalsCopy(language).offline);
     expect(view.queryByText(copy.sendEnded)).toBeNull();
-    expect(view.getByTestId('qandeel-shared-input').props.value).toBe('');
-    await press(view, 'qandeel-introduction-send-retry');
+    expect(view.getByTestId('andeel-shared-input').props.value).toBe('');
+    await press(view, 'andeel-introduction-send-retry');
     expect(view.queryByText(copy.sendEnded)).toBeNull();
-    expect(view.queryByTestId('qandeel-introduction-closed-banner')).toBeNull();
-    await press(view, 'qandeel-introduction-send-retry');
+    expect(view.queryByTestId('andeel-introduction-closed-banner')).toBeNull();
+    await press(view, 'andeel-introduction-send-retry');
     expect(new Set(server.calls.send.map((s) => s.commandId)).size).toBe(1);
-    expect(view.queryByTestId(/qandeel-introduction-pending/u)).toBeNull();
+    expect(view.queryByTestId(/andeel-introduction-pending/u)).toBeNull();
   });
 
   it('S15b: on the server\'s ended answer — IW-35, the closed banner IW-31, and the composer and END are gone', async () => {
@@ -546,15 +547,15 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('the Introduction Worl
     server.q.send.push({ kind: 'ENDED' });
     const dismiss = jest.spyOn(Keyboard, 'dismiss');
     const { view } = await worldView(language, server, preference);
-    await fireEvent.changeText(view.getByTestId('qandeel-shared-input'), 'Cooking, a lot.');
-    await press(view, 'qandeel-shared-send');
-    expect(view.getByTestId('qandeel-introduction-send-ended').props.children).toBe(copy.sendEnded);
+    await fireEvent.changeText(view.getByTestId('andeel-shared-input'), 'Cooking, a lot.');
+    await press(view, 'andeel-shared-send');
+    expect(view.getByTestId('andeel-introduction-send-ended').props.children).toBe(copy.sendEnded);
     expect(dismiss).toHaveBeenCalled();
-    expect(view.getByTestId('qandeel-introduction-closed-banner')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-closed-banner')).toBeTruthy();
     expect(view.getByText(copy.closedBanner)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-input')).toBeNull();
-    expect(view.queryByTestId('qandeel-introduction-end')).toBeNull();
-    expect(view.getByTestId('qandeel-introduction-title').props.children).toBe(title);
+    expect(view.queryByTestId('andeel-shared-input')).toBeNull();
+    expect(view.queryByTestId('andeel-introduction-end')).toBeNull();
+    expect(view.getByTestId('andeel-introduction-title').props.children).toBe(title);
   });
 
   it('S10 / S11 / S12: END asks once, no reason, no red; running is IW-30; then the closed record with the reader\'s own words deletable', async () => {
@@ -562,39 +563,39 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('the Introduction Worl
     const ending = later<IntroductionEndResult>();
     server.q.end.push(ending.answer);
     const { view } = await worldView(language, server, preference);
-    await press(view, 'qandeel-introduction-end');
-    expect(view.getByTestId('qandeel-introduction-title').props.children).toBe(copy.endTitle);
+    await press(view, 'andeel-introduction-end');
+    expect(view.getByTestId('andeel-introduction-title').props.children).toBe(copy.endTitle);
     expect(words(view)).toEqual([copy.endTitle, copy.endStops, copy.endNoReason, copy.endNoResume, copy.endConfirm, shared.back]);
-    const confirm = view.getByTestId('qandeel-introduction-end-confirm');
+    const confirm = view.getByTestId('andeel-introduction-end-confirm');
     expect(JSON.stringify(flat(confirm))).not.toContain(palette.error);
     await fireEvent.press(confirm);
     await flush();
-    expect(view.getByTestId('qandeel-introduction-ending').props.children).toBe(copy.ending);
+    expect(view.getByTestId('andeel-introduction-ending').props.children).toBe(copy.ending);
     ending.release({ kind: 'ENDED' });
     await flush();
     await flush();
-    expect(view.getByTestId('qandeel-introduction-closed')).toBeTruthy();
+    expect(view.getByTestId('andeel-introduction-closed')).toBeTruthy();
     expect(view.getByText(copy.closedBanner)).toBeTruthy();
-    expect(view.queryByTestId('qandeel-shared-input')).toBeNull();
-    expect(view.queryByTestId('qandeel-introduction-opening')).toBeNull();
-    await press(view, `qandeel-shared-material-self-${M2}`);
-    await press(view, 'qandeel-shared-delete');
+    expect(view.queryByTestId('andeel-shared-input')).toBeNull();
+    expect(view.queryByTestId('andeel-introduction-opening')).toBeNull();
+    await press(view, `andeel-shared-material-self-${M2}`);
+    await press(view, 'andeel-shared-delete');
     server.setHistory({ kind: 'PAGE', messages: [HELLO], hasOlder: false });
-    await press(view, 'qandeel-shared-delete-confirm-action');
+    await press(view, 'andeel-shared-delete-confirm-action');
     expect(server.calls.del).toEqual([{ worldId: W1, materialId: M2, commandId: expect.any(String) }]);
-    expect(view.queryByTestId(`qandeel-shared-material-self-${M2}`)).toBeNull();
-    expect(view.queryByTestId(`qandeel-shared-material-human-${M1}`)).toBeTruthy();
+    expect(view.queryByTestId(`andeel-shared-material-self-${M2}`)).toBeNull();
+    expect(view.queryByTestId(`andeel-shared-material-human-${M1}`)).toBeTruthy();
   });
 
   it('ALREADY_SETTLED says IW-32; a failed END says «تعذّر ذلك الآن.» and offers «إعادة المحاولة» with the same id', async () => {
     const server = worldsServer();
     server.q.end.push({ kind: 'FAILED' }, { kind: 'ALREADY_SETTLED' });
     const { view } = await worldView(language, server, preference);
-    await press(view, 'qandeel-introduction-end');
-    await press(view, 'qandeel-introduction-end-confirm');
-    expect(view.getByTestId('qandeel-introduction-end-failed').props.children).toBe(shared.actionUnavailable);
+    await press(view, 'andeel-introduction-end');
+    await press(view, 'andeel-introduction-end-confirm');
+    expect(view.getByTestId('andeel-introduction-end-failed').props.children).toBe(shared.actionUnavailable);
     expect(view.getByText(shared.retry)).toBeTruthy();
-    await press(view, 'qandeel-introduction-end-confirm');
+    await press(view, 'andeel-introduction-end-confirm');
     expect(server.calls.end[0].commandId).toBe(server.calls.end[1].commandId);
     expect(view.getByText(copy.alreadyEnded)).toBeTruthy();
     expect(view.getByText(copy.closedBanner)).toBeTruthy();
@@ -602,11 +603,11 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('the Introduction Worl
 
   it('Back walks back one level: from the confirmation to the World, from the World to where it was opened', async () => {
     const { view, onBack } = await worldView(language, worldsServer(), preference);
-    await press(view, 'qandeel-introduction-end');
-    await press(view, 'qandeel-introduction-back');
-    expect(view.getByTestId('qandeel-introduction-active')).toBeTruthy();
+    await press(view, 'andeel-introduction-end');
+    await press(view, 'andeel-introduction-back');
+    expect(view.getByTestId('andeel-introduction-active')).toBeTruthy();
     expect(onBack).not.toHaveBeenCalled();
-    await press(view, 'qandeel-introduction-back');
+    await press(view, 'andeel-introduction-back');
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
@@ -644,14 +645,14 @@ describe.each([['ar'], ['en']] as const)('the second recipient\'s acceptance and
 
   it('S1: IW-01 only when the server offers ACCEPT; otherwise acceptNotYet stays (production while the gate is closed)', async () => {
     const offered = await proposals([proposal()]);
-    await press(offered.view, `qandeel-proposals-card-${PR1}`);
-    expect(offered.view.getByTestId('qandeel-proposals-accept').props.accessibilityLabel).toBe(copy.acceptAction);
-    expect(offered.view.queryByTestId('qandeel-proposals-accept-not-yet')).toBeNull();
+    await press(offered.view, `andeel-proposals-card-${PR1}`);
+    expect(offered.view.getByTestId('andeel-proposals-accept').props.accessibilityLabel).toBe(copy.acceptAction);
+    expect(offered.view.queryByTestId('andeel-proposals-accept-not-yet')).toBeNull();
     await cleanup();
     const closed = await proposals([proposal({ actions: ['DECLINE'] })]);
-    await press(closed.view, `qandeel-proposals-card-${PR1}`);
-    expect(closed.view.queryByTestId('qandeel-proposals-accept')).toBeNull();
-    expect(closed.view.getByTestId('qandeel-proposals-accept-not-yet').props.children).toBe(pc.acceptNotYet);
+    await press(closed.view, `andeel-proposals-card-${PR1}`);
+    expect(closed.view.queryByTestId('andeel-proposals-accept')).toBeNull();
+    expect(closed.view.getByTestId('andeel-proposals-accept-not-yet').props.children).toBe(pc.acceptNotYet);
     expect(words(closed.view).join(' ')).not.toContain(copy.acceptAction);
   });
 
@@ -659,35 +660,35 @@ describe.each([['ar'], ['en']] as const)('the second recipient\'s acceptance and
     const matched = { ...proposal(), status: 'MATCH_CONCLUDED' as const, actions: [] };
     const { view, accepts } = await proposals([proposal()], [{ kind: 'FAILED' }, { kind: 'ANSWERED', outcome: 'MATCHED', worldId: W1, proposal: matched }],
       worldsServer({ messages: [] }));
-    await press(view, `qandeel-proposals-card-${PR1}`);
-    await press(view, 'qandeel-proposals-accept');
-    expect(view.getByTestId('qandeel-proposals-heading').props.children).toBe(copy.acceptTitle);
+    await press(view, `andeel-proposals-card-${PR1}`);
+    await press(view, 'andeel-proposals-accept');
+    expect(view.getByTestId('andeel-proposals-heading').props.children).toBe(copy.acceptTitle);
     for (const [index, key] of (['acceptBegins', 'acceptNameOnly', 'acceptProtected', 'acceptEitherEnds'] as const).entries()) {
-      expect(view.getByTestId(`qandeel-proposals-accept-point-${index}`)).toBeTruthy();
+      expect(view.getByTestId(`andeel-proposals-accept-point-${index}`)).toBeTruthy();
       expect(view.getByText(copy[key])).toBeTruthy();
     }
     expect(view.getByText(copy.acceptConfirm)).toBeTruthy();
-    await press(view, 'qandeel-proposals-accept-confirm');
+    await press(view, 'andeel-proposals-accept-confirm');
     expect(view.getByText(pc.failed)).toBeTruthy();
-    await press(view, 'qandeel-proposals-accept-confirm');
+    await press(view, 'andeel-proposals-accept-confirm');
     expect(accepts).toEqual([{ proposalId: PR1, commandId: accepts[0].commandId, viewId: V1 }, { proposalId: PR1, commandId: accepts[0].commandId, viewId: V1 }]);
-    expect(view.getByTestId('qandeel-proposals-heading').props.children).toBe(copy.begunTitle);
-    expect(flat(view.getByTestId('qandeel-proposals-begun-seam'))).toMatchObject({ borderStartWidth: 2, borderStartColor: P.DARK.standard.selectedMarker });
-    expect(view.getByTestId('qandeel-proposals-begun-body').props.children).toBe(copy.begunBody);
-    await press(view, 'qandeel-proposals-enter-world');
-    expect(view.getByTestId('qandeel-introduction-opening')).toBeTruthy();
-    await press(view, 'qandeel-introduction-back');
-    expect(view.getByTestId('qandeel-proposals-status').props.children).toBe(pc.MATCH_CONCLUDED);
+    expect(view.getByTestId('andeel-proposals-heading').props.children).toBe(copy.begunTitle);
+    expect(flat(view.getByTestId('andeel-proposals-begun-seam'))).toMatchObject({ borderStartWidth: 2, borderStartColor: P.DARK.standard.selectedMarker });
+    expect(view.getByTestId('andeel-proposals-begun-body').props.children).toBe(copy.begunBody);
+    await press(view, 'andeel-proposals-enter-world');
+    expect(view.getByTestId('andeel-introduction-opening')).toBeTruthy();
+    await press(view, 'andeel-introduction-back');
+    expect(view.getByTestId('andeel-proposals-status').props.children).toBe(pc.MATCH_CONCLUDED);
   });
 
   it('a proposal that changed while it was reviewed decides nothing: CHANGED, UNAVAILABLE and NOT_AVAILABLE_NOW are said neutrally', async () => {
     for (const [outcome, line] of [['CHANGED', pc.changed], ['UNAVAILABLE', pc.unavailableBody], ['NOT_AVAILABLE_NOW', pc.notNow]] as const) {
       const { view } = await proposals([proposal()], [{ kind: 'ANSWERED', outcome, worldId: null, proposal: proposal({ actions: ['DECLINE'] }) }]);
-      await press(view, `qandeel-proposals-card-${PR1}`);
-      await press(view, 'qandeel-proposals-accept');
-      await press(view, 'qandeel-proposals-accept-confirm');
+      await press(view, `andeel-proposals-card-${PR1}`);
+      await press(view, 'andeel-proposals-accept');
+      await press(view, 'andeel-proposals-accept-confirm');
       expect(view.getByText(line)).toBeTruthy();
-      expect(view.queryByTestId('qandeel-proposals-begun')).toBeNull();
+      expect(view.queryByTestId('andeel-proposals-begun')).toBeNull();
       await cleanup();
     }
   });
@@ -695,14 +696,14 @@ describe.each([['ar'], ['en']] as const)('the second recipient\'s acceptance and
   it('S4: the first party — who never pressed the last agreement — finds the same World from MATCH_CONCLUDED (IW-06)', async () => {
     const concluded = proposal({ status: 'MATCH_CONCLUDED', actions: [] });
     const none = await proposals([concluded]);
-    expect(none.view.queryByTestId(`qandeel-proposals-enter-${PR1}`)).toBeNull();
+    expect(none.view.queryByTestId(`andeel-proposals-enter-${PR1}`)).toBeNull();
     await cleanup();
     const { view } = await proposals([concluded, proposal({ proposalId: PR2, status: 'NO_LONGER_AVAILABLE', actions: [] })], [], worldsServer());
     await flush();
-    expect(view.getByTestId(`qandeel-proposals-enter-${PR1}`).props.accessibilityLabel).toBe(copy.enter);
-    expect(view.queryByTestId(`qandeel-proposals-enter-${PR2}`)).toBeNull();
-    await press(view, `qandeel-proposals-enter-${PR1}`);
-    expect(view.getByTestId('qandeel-introduction-opening-title').props.children).toBe(copy.title.replace('{0}', 'Reem'));
+    expect(view.getByTestId(`andeel-proposals-enter-${PR1}`).props.accessibilityLabel).toBe(copy.enter);
+    expect(view.queryByTestId(`andeel-proposals-enter-${PR2}`)).toBeNull();
+    await press(view, `andeel-proposals-enter-${PR1}`);
+    expect(view.getByTestId('andeel-introduction-opening-title').props.children).toBe(copy.title.replace('{0}', 'Reem'));
   });
 });
 
@@ -738,10 +739,10 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('«العالم الم
     const server = worldsServer({ worlds: [world(), world({ worldId: W2, proposalId: PR2, state: 'ENDED', otherFirstName: null })] });
     const view = await area(controllerOf(server));
     expect(view.getByText(copy.sectionHeading)).toBeTruthy();
-    const live = view.getByTestId(`qandeel-introduction-card-${W1}`);
+    const live = view.getByTestId(`andeel-introduction-card-${W1}`);
     expect(flat(live)).toMatchObject({ borderStartWidth: 2, borderStartColor: palette.selectedMarker });
     expect(live.props.accessibilityLabel).toBe(`${copy.title.replace('{0}', 'Reem')}${language === 'ar' ? '، ' : ', '}${copy.cardSubtitle}`);
-    const ended = view.getByTestId(`qandeel-introduction-card-${W2}`);
+    const ended = view.getByTestId(`andeel-introduction-card-${W2}`);
     expect(ended.props.accessibilityLabel).toBe(`${copy.titleNoName}${language === 'ar' ? '، ' : ', '}${copy.endedStatus}`);
     expect(flat(ended).borderStartWidth).toBeUndefined();
     expect(view.getByText(sharedLifecycleCopy(language).endedHeading)).toBeTruthy();
@@ -752,23 +753,23 @@ describe.each([['ar', 'DARK'], ['en', 'LIGHT']] as const)('«العالم الم
 
   it('opening an Introduction draws its own surface — never the Shared World screen, its field or Manage World — and Back returns', async () => {
     const view = await area(controllerOf(worldsServer()));
-    await press(view, `qandeel-introduction-card-${W1}`);
-    expect(view.getByTestId('qandeel-introduction-opening')).toBeTruthy();
-    for (const absent of ['qandeel-shared-world', 'qandeel-shared-world-field', 'qandeel-shared-manage-open', 'qandeel-shared-members']) {
+    await press(view, `andeel-introduction-card-${W1}`);
+    expect(view.getByTestId('andeel-introduction-opening')).toBeTruthy();
+    for (const absent of ['andeel-shared-world', 'andeel-shared-world-field', 'andeel-shared-manage-open', 'andeel-shared-members']) {
       expect(view.queryByTestId(absent)).toBeNull();
     }
-    await press(view, 'qandeel-introduction-back');
-    expect(view.getByTestId(`qandeel-introduction-card-${W1}`)).toBeTruthy();
+    await press(view, 'andeel-introduction-back');
+    expect(view.getByTestId(`andeel-introduction-card-${W1}`)).toBeTruthy();
   });
 
   it('an ended Introduction opens its closed record (the history reader), never the live conversation', async () => {
     const server = worldsServer({ worlds: [world({ state: 'ENDED' })] });
     server.q.messages.push({ kind: 'ENDED' });
     const view = await area(controllerOf(server));
-    await press(view, `qandeel-introduction-card-${W1}`);
+    await press(view, `andeel-introduction-card-${W1}`);
     await flush();
     expect(view.getByText(copy.closedBanner)).toBeTruthy();
     expect(server.calls.history.length).toBeGreaterThan(0);
-    expect(view.queryByTestId('qandeel-shared-input')).toBeNull();
+    expect(view.queryByTestId('andeel-shared-input')).toBeNull();
   });
 });

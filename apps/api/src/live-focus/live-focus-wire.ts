@@ -5,7 +5,7 @@
 // effective. No label, name, Home, direction, relation count, confidence,
 // importance, committed text or same-SP sequence can pass through here.
 
-import type { LiveFocusTransitionWireEvent, LiveFocusWireValue } from '@qandeel/runtime';
+import type { LiveFocusTransitionWireEvent, LiveFocusWireValue } from '@andeel/runtime';
 import type { StoredLiveFocusTransition } from './conversation-semantic-runtime.types';
 import type { EffectiveLiveFocus } from './live-focus.types';
 

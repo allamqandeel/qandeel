@@ -112,7 +112,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/native-build
-          key: qandeel-native-android-x86_64-PROOF_VALIDATION-a3-activity-push-proof-v1-${{ steps.fingerprint.outputs.value }}
+          key: andeel-native-android-x86_64-PROOF_VALIDATION-a3-activity-push-proof-v1-${{ steps.fingerprint.outputs.value }}
       # Everything from here to the provenance gate is the BUILD, and it is skipped wholesale on a hit.
       - name: Setup Temurin JDK 17
         if: steps.native-build-cache.outputs.cache-hit != 'true'
@@ -131,7 +131,7 @@ jobs:
         run: |
           node apps/mobile/scripts/select-a301-proof-entry.mjs --apply
           echo "### A3 proof build — main: \`$(node -p "require('./apps/mobile/package.json').main")\`, commit \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
-      - {name: Generate the Android project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:android --workspace @qandeel/mobile}
+      - {name: Generate the Android project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:android --workspace @andeel/mobile}
       - name: Build the Release APK ONCE (x86_64 for the emulator)
         if: steps.native-build-cache.outputs.cache-hit != 'true'
         working-directory: apps/mobile/android
@@ -286,7 +286,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/native-build
-          key: qandeel-native-ios-simulator-iPhone-17-iOS-26-5-PROOF_VALIDATION-a3-activity-push-proof-v1-${{ steps.fingerprint.outputs.value }}
+          key: andeel-native-ios-simulator-iPhone-17-iOS-26-5-PROOF_VALIDATION-a3-activity-push-proof-v1-${{ steps.fingerprint.outputs.value }}
       - name: Confirm the build toolchain is Xcode 26.6
         if: steps.native-build-cache.outputs.cache-hit != 'true'
         run: xcodebuild -version | grep -x 'Xcode 26.6'
@@ -295,7 +295,7 @@ jobs:
         if: steps.native-build-cache.outputs.cache-hit != 'true'
         env: {A301_INAPP_PROOF: '1'}
         run: node apps/mobile/scripts/select-a301-proof-entry.mjs --apply
-      - {name: Generate the iOS project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:ios --workspace @qandeel/mobile}
+      - {name: Generate the iOS project (CNG), if: steps.native-build-cache.outputs.cache-hit != 'true', run: npm run prebuild:ios --workspace @andeel/mobile}
       - name: Install CocoaPods dependencies
         if: steps.native-build-cache.outputs.cache-hit != 'true'
         working-directory: apps/mobile/ios
@@ -314,10 +314,10 @@ jobs:
           mkdir -p "$out"
           app="$(find apps/mobile/ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
-          ditto -c -k --keepParent "$app" "$out/qandeel-ios-simulator.app.zip"
+          ditto -c -k --keepParent "$app" "$out/andeel-ios-simulator.app.zip"
           node scripts/phase-m/native-artifact-manifest.mjs \
             --platform ios --role PROOF_VALIDATION --recipe a3-activity-push-proof \
-            --artifact "$out/qandeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
+            --artifact "$out/andeel-ios-simulator.app.zip" --out "$out/native-artifact-manifest.json"
       - name: Verify the artifact provenance BEFORE it is published
         id: provenance
         env:
@@ -327,7 +327,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           node scripts/phase-m/verify-native-artifact-manifest.mjs \
             --manifest "$RUNNER_TEMP/native-build/native-artifact-manifest.json" \
-            --artifact "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" \
+            --artifact "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" \
             --mode "$MODE" --platform ios --role PROOF_VALIDATION \
             --recipe a3-activity-push-proof --commit "${{ github.sha }}" \
             | tee "$RUNNER_TEMP/provenance.txt"
@@ -391,14 +391,14 @@ jobs:
           set -o pipefail
           node scripts/phase-m/verify-native-artifact-manifest.mjs \
             --manifest "$RUNNER_TEMP/native-build/native-artifact-manifest.json" \
-            --artifact "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" \
+            --artifact "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" \
             --mode "$MODE" --platform ios --role PROOF_VALIDATION \
             --recipe a3-activity-push-proof --commit "${{ github.sha }}" \
             | tee "$RUNNER_TEMP/provenance.txt"
       - name: Unpack the verified app and boot the simulator
         run: |
           xcrun simctl boot "$IOS_SIM_UDID" || true
-          ditto -x -k "$RUNNER_TEMP/native-build/qandeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
+          ditto -x -k "$RUNNER_TEMP/native-build/andeel-ios-simulator.app.zip" "$RUNNER_TEMP/native-app"
           app="$(find "$RUNNER_TEMP/native-app" -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app"
           echo "IOS_APP=$app" >> "$GITHUB_ENV"

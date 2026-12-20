@@ -48,7 +48,7 @@ test('INTERIM never leaves the recognizer: only a FINAL is handed to the lane, a
   assert.equal((code(engine).match(/this\.attend\(/gu) ?? []).length, 1);
   assert.equal((code(engine).match(/evidence\('USER'/gu) ?? []).length, 2, 'attend and the held-evidence release');
   assert.doesNotMatch(code(engine).slice(code(engine).indexOf('private attend(')), /INTERIM/u);
-  // QANDEEL evidence is a whole piece the phone confirmed it played (its range ends at or before the heard mark).
+  // ANDEEL evidence is a whole piece the phone confirmed it played (its range ends at or before the heard mark).
   assert.match(reply, /if \(range\.endMs > this\.markMs\) return;/u);
 });
 

@@ -3,7 +3,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import type { RateLimitClass } from './rate-limit.policy';
 
 /**
- * PROD-SEC-01 (SEC-A) — the ONE route census: every HTTP route QANDEEL serves, as `METHOD /path`, and the rate class
+ * PROD-SEC-01 (SEC-A) — the ONE route census: every HTTP route ANDEEL serves, as `METHOD /path`, and the rate class
  * that bounds it. The classification lives here, keyed by the route itself, so the frozen controller sources stay
  * untouched, this boundary imports no controller (and so gains no path to any controller's behaviour), and the whole
  * policy reads as the API surface it governs.
@@ -59,7 +59,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'PATCH /conversation/sessions/:sessionId/title': 'CONVERSATION',
   // COSMOS E-2 corrections, Slice A (PO D-3 / D-4, 2026-11-20): the person's own name for a Personal topic.
   'PATCH /conversation/threads/:threadId/alias': 'CONVERSATION',
-  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (D-CTKL-03, E-C, 0213): what QANDEEL knows about one owned topic, one bounded read.
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (D-CTKL-03, E-C, 0213): what ANDEEL knows about one owned topic, one bounded read.
   'GET /conversation/threads/:threadId/knowledge': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/turns': 'CONVERSATION',
@@ -124,18 +124,18 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /interaction-preferences/legacy-review': 'AUTHENTICATED',
   'POST /interaction-preferences/legacy-review': 'AUTHENTICATED',
 
-  // QANDEEL's prepared actions (RECOVERY-01 Task 9, 0233): owner-only; opening answers what to open and executes nothing.
-  'POST /qandeel-actions/:sourceTurnId/open': 'AUTHENTICATED',
-  'POST /qandeel-actions/:sourceTurnId/dismiss': 'AUTHENTICATED',
+  // ANDEEL's prepared actions (RECOVERY-01 Task 9, 0233): owner-only; opening answers what to open and executes nothing.
+  'POST /andeel-actions/:sourceTurnId/open': 'AUTHENTICATED',
+  'POST /andeel-actions/:sourceTurnId/dismiss': 'AUTHENTICATED',
   // v1.1 (D-T9-1): the owner's kept Shared World preparation - kept with their own submitted invitation, listed, settled.
-  'POST /qandeel-actions/:sourceTurnId/prepared-world': 'AUTHENTICATED',
-  'GET /qandeel-actions/prepared-worlds': 'AUTHENTICATED',
-  'POST /qandeel-actions/:sourceTurnId/prepared-world/settle': 'AUTHENTICATED',
+  'POST /andeel-actions/:sourceTurnId/prepared-world': 'AUTHENTICATED',
+  'GET /andeel-actions/prepared-worlds': 'AUTHENTICATED',
+  'POST /andeel-actions/:sourceTurnId/prepared-world/settle': 'AUTHENTICATED',
   // v1.2 (FIX-1): the owner confirms or sets aside a reply's proposed preferences - nothing is saved without confirming.
-  'POST /qandeel-actions/:sourceTurnId/preferences/confirm': 'AUTHENTICATED',
-  'POST /qandeel-actions/:sourceTurnId/preferences/dismiss': 'AUTHENTICATED',
+  'POST /andeel-actions/:sourceTurnId/preferences/confirm': 'AUTHENTICATED',
+  'POST /andeel-actions/:sourceTurnId/preferences/dismiss': 'AUTHENTICATED',
 
-  // Introductions with QANDEEL - the owner's pre-enrollment preparation (S6-01). Owner-only; nothing enrolls.
+  // Introductions with ANDEEL - the owner's pre-enrollment preparation (S6-01). Owner-only; nothing enrolls.
   'GET /introductions/availability': 'AUTHENTICATED',
   'GET /introductions/preparation': 'AUTHENTICATED',
   'POST /introductions/preparation/commands': 'AUTHENTICATED',
@@ -203,7 +203,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /shared/invitations/:invitationId/accept': 'AUTHENTICATED',
   'POST /shared/invitations/:invitationId/decline': 'AUTHENTICATED',
   'GET /shared/worlds/:worldId': 'AUTHENTICATED',
-  // S4-02 — the Shared conversation. A message can start one provider generation (QANDEEL's reply), and no database work
+  // S4-02 — the Shared conversation. A message can start one provider generation (ANDEEL's reply), and no database work
   // lease bounds Shared generation (0131 is keyed on Personal turns), so the send is held to the strict class; reading and
   // the owner's own deletion are ordinary authenticated acts.
   // SHARED-VIS-01: the Shared World's Living Analysis geography (migration 0148), reads only.
@@ -262,14 +262,14 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /public/authoring/approvals': 'AUTHENTICATED',
   'POST /public/authoring/approvals/:manifestId/approve': 'AUTHENTICATED',
   'POST /public/authoring/approvals/:manifestId/withdraw': 'AUTHENTICATED',
-  // S5-03A — the semantic review. Asking QANDEEL to propose, or to check a correction, can reach the semantic interpreter
+  // S5-03A — the semantic review. Asking ANDEEL to propose, or to check a correction, can reach the semantic interpreter
   // (a provider call once Stage 8A binds one), so those two take the strict class beside the database's own per-version
   // work bound; reading and accepting are ordinary own acts. No new class.
   'GET /public/authoring/drafts/:experienceId/semantic': 'AUTHENTICATED',
   'POST /public/authoring/drafts/:experienceId/semantic/proposal': 'SECURITY_SENSITIVE',
   'POST /public/authoring/drafts/:experienceId/semantic/accept': 'AUTHENTICATED',
   'POST /public/authoring/drafts/:experienceId/semantic/correction': 'SECURITY_SENSITIVE',
-  // S5-03B — the stable Public location and the semantic field. Asking QANDEEL to prepare the place can reach the spatial
+  // S5-03B — the stable Public location and the semantic field. Asking ANDEEL to prepare the place can reach the spatial
   // placer (a provider call once Stage 8A binds one), so it takes the strict class; reading the preparation state and
   // viewing the field, search and panel are ordinary authenticated reads the database bounds itself. No new class.
   'GET /public/authoring/drafts/:experienceId/place': 'AUTHENTICATED',
@@ -288,11 +288,11 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /public/authoring/relations/:relationId/remove': 'AUTHENTICATED',
   // S5-04 — the dependent Public discussion. A post or reply is durable public state other humans read, and an @qandeel
   // post or a request for its one response can reach the Model Router (a provider call), so both take the strict class,
-  // as the Shared send does, beside the database's own per-human QANDEEL work bound; reading the discussion is an
+  // as the Shared send does, beside the database's own per-human ANDEEL work bound; reading the discussion is an
   // ordinary authenticated read the database bounds itself (100 per page). No new class.
   'GET /public/field/experiences/:experienceId/discussion': 'AUTHENTICATED',
   'POST /public/field/experiences/:experienceId/discussion': 'SECURITY_SENSITIVE',
-  'POST /public/field/experiences/:experienceId/discussion/:postId/qandeel': 'SECURITY_SENSITIVE',
+  'POST /public/field/experiences/:experienceId/discussion/:postId/andeel': 'SECURITY_SENSITIVE',
   // S8A-05 CP1 — «Write your topic» (0179). Saving, reading, previewing and deleting one's own private draft, changing a
   // topic's section and discarding a never-published topic are ordinary own acts the database bounds itself (50 drafts,
   // 100 / 5,000 characters). Preparing a draft for publication provisions the ONE Public Identity and creates durable
@@ -306,7 +306,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /public/compose/drafts/:draftId/prepare': 'SECURITY_SENSITIVE',
   'POST /public/compose/topics/:experienceId/discard': 'AUTHENTICATED',
   'POST /public/compose/topics/:experienceId/section': 'AUTHENTICATED',
-  // S8A-05 CP2 — «Publish from QANDEEL» (0180). Setting a draft's source resolves up to 10,000 whole committed units of
+  // S8A-05 CP2 — «Publish from ANDEEL» (0180). Setting a draft's source resolves up to 10,000 whole committed units of
   // the author's own conversation before anything is written, the heaviest work a draft command asks, so it takes the
   // strict class; reading the source and one page of 50 items, clearing the source and the one acknowledgement are
   // ordinary own acts the database bounds itself, and a reader's page of a served topic is an ordinary read. No new class.

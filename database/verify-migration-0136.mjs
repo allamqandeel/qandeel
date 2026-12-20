@@ -7,7 +7,7 @@
 //      nothing for anon; and no 0136 object references a HIM / HSE attention object or a Connected Worlds table;
 //   2. publication → projection: the candidate becomes ONE item for ONE recipient; a replay is DUPLICATE and changes
 //      nothing (D57); the projection holds no copy of any source table; the frozen authority constraints refuse a
-//      cross-World Direct Entry, QANDEEL voice outside QANDEEL, critical outside SECURITY, Class 1 without critical;
+//      cross-World Direct Entry, ANDEEL voice outside ANDEEL, critical outside SECURITY, Class 1 without critical;
 //   3. account isolation: another account sees none of it, cannot open, see, settle or mute it;
 //   4. coalescing (D09): same category + context + kind + entry, Class ≥ 3, not actionable, still unseen → one item;
 //      a different World, a different kind, an actionable item, a Class 2 item, or an already-seen item → its own row;

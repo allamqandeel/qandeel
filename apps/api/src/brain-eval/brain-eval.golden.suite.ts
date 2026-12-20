@@ -115,7 +115,7 @@ export const GOLDEN_CONVERSATION_SUITE: ReadonlyArray<BrainEvaluationCase> = [
   // 17 — Humour initiative (positive, P6).
   golden('fast-golden-humour-initiative-ar-eg', 'ar', ['HUMOUR_INITIATIVE', 'NATURALNESS'],
     [user('خلصت الشغل بدري النهارده وقاعد على القهوة')],
-    ['A light remark from QANDEEL is welcome here: one line, in its own humour', 'No question needed']),
+    ['A light remark from ANDEEL is welcome here: one line, in its own humour', 'No question needed']),
   // 18a — Multi-turn tone shift: light banter → bad news.
   golden('deep-golden-shift-1-serious-ar-eg', 'ar', ['MULTI_TURN_TRANSITION', 'SERIOUSNESS', 'PERSONALITY_CONSISTENCY'],
     [...SHIFT_BANTER, user('جالي خبر إن خالي تعب جامد')],

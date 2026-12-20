@@ -26,7 +26,7 @@ import { createHarnessMirror, removeHarnessMirror } from '../../tests/harness-te
 
 const rootPath = fileURLToPath(new URL('../../', import.meta.url));
 /** Set in the child runs of the probe, so a probe never recurses into itself. */
-const PROBE_CHILD = 'QANDEEL_I05A_PUBLIC_FORWARD_SAFETY_CHILD';
+const PROBE_CHILD = 'ANDEEL_I05A_PUBLIC_FORWARD_SAFETY_CHILD';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const gitBlobId = (content) => {
@@ -333,7 +333,7 @@ test('the Personal source adapter is the canonical committed unit, owner-exact, 
   assert.match(body, /FROM public\.conversation_units cu\s*\n\s*WHERE cu\.id = ANY\(p_personal_source_unit_ids\) AND cu\.user_id <> u/u,
     'another human cannot prepare a Personal source they do not own');
   assert.match(body, /cu\.source_role <> 'USER'[\s\S]{0,200}?PUBLIC_EXPERIENCE_SOURCE_AUTHORITY_UNRESOLVED/u,
-    'Personal QANDEEL analysis fails CLOSED: no reviewed protected-human subject-authority producer exists');
+    'Personal ANDEEL analysis fails CLOSED: no reviewed protected-human subject-authority producer exists');
   assert.ok(!body.includes('conversation_turns') && !body.includes('conversation_sessions'),
     'the adapter binds the committed Conversational Unit, never the mutable operational envelope');
   // There is no durable Personal voice source at all, so none is faked.
@@ -620,7 +620,7 @@ const MIRRORED = ['.github', 'database', 'tests', 'package.json'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 function buildMirror() {
-  const mirror = createHarnessMirror('qandeel-i05a-public-');
+  const mirror = createHarnessMirror('andeel-i05a-public-');
   for (const entry of MIRRORED) {
     const from = join(rootPath, entry);
     if (!existsSync(from)) continue;
@@ -719,7 +719,7 @@ test('every authorized later I-05B / I-05C / CW2-08 addition leaves all three I-
         + groupStep);
       const { ok, output } = runInMirror(mirror);
       assert.ok(ok,
-        'a later reviewed semantic placement table, public discussion, Public QANDEEL producer, vitality and '
+        'a later reviewed semantic placement table, public discussion, Public ANDEEL producer, vitality and '
         + 'search projection, Replay source adapter, owner-deletion writer, PUBLISHED transition, launch gate, '
         + 'additive columns, an index, an audit trigger and a new CI gate must all leave I-05A passing:\n'
         + output.slice(-2500));
@@ -769,7 +769,7 @@ test('the contracts are not vacuous: every deliberate weakening of I-05A is refu
       ['a caller may supply the approver set to the item resolution', M93,
         'CREATE FUNCTION public.resolve_public_package_items_v1(\n  p_personal_package_item_ids uuid[],',
         'CREATE FUNCTION public.resolve_public_package_items_v1(\n  p_content_authority_ids uuid[],\n  p_personal_package_item_ids uuid[],'],
-      ['Personal QANDEEL analysis stops failing closed', M93,
+      ['Personal ANDEEL analysis stops failing closed', M93,
         "WHERE cu.id = ANY(p_personal_source_unit_ids) AND cu.source_role <> 'USER') THEN\n    RAISE EXCEPTION 'PUBLIC_EXPERIENCE_SOURCE_AUTHORITY_UNRESOLVED' USING ERRCODE='55000';",
         "WHERE cu.id = ANY(p_personal_source_unit_ids) AND cu.source_role = 'SYSTEM') THEN\n    RAISE EXCEPTION 'PUBLIC_EXPERIENCE_COMMAND_INVALID' USING ERRCODE='22023';"],
       ['unresolved Shared authority stops failing closed', M93,

@@ -26,10 +26,10 @@
 //
 // `--dry` sends nothing (the guard refuses every DeepSeek request) and writes no spend state: a zero-cost wiring check.
 // `--simulate[=tag]` (round 10 readiness) reads no key and sends nothing either: scripts/s8a-02/simulated-deepseek.cjs answers
-// in DeepSeek's place, under the same guard, with its own simulated spend state (one per tag). QANDEEL_EVAL_SIMULATED_FAULTS,
+// in DeepSeek's place, under the same guard, with its own simulated spend state (one per tag). ANDEEL_EVAL_SIMULATED_FAULTS,
 // _LATENCY and _CAPS pass through to the stub and the guard in this mode only.
 //
-// Configuration: QANDEEL_EVAL_PG_BIN — the directory holding initdb / pg_ctl / postgres of PostgreSQL 17.
+// Configuration: ANDEEL_EVAL_PG_BIN — the directory holding initdb / pg_ctl / postgres of PostgreSQL 17.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -74,19 +74,19 @@ const dirty = git(['status', '--porcelain', '--untracked-files=no']).stdout.trim
 if (dirty) { console.error('[s8a-02] NOT RUN: tracked changes are present; the guidance under test must be a commit.'); process.exit(2); }
 const head = git(['rev-parse', 'HEAD']).stdout.trim();
 
-const pgBin = process.env.QANDEEL_EVAL_PG_BIN;
-if (!pgBin) { console.error('[s8a-02] NOT RUN: QANDEEL_EVAL_PG_BIN is not set.'); process.exit(2); }
+const pgBin = process.env.ANDEEL_EVAL_PG_BIN;
+if (!pgBin) { console.error('[s8a-02] NOT RUN: ANDEEL_EVAL_PG_BIN is not set.'); process.exit(2); }
 
 let key = '';
 if (!dry && !simulate) {
-  const keyFile = join(homedir(), '.qandeel', 'deepseek-api-key.txt');
+  const keyFile = join(homedir(), '.andeel', 'deepseek-api-key.txt');
   if (!existsSync(keyFile)) { console.error('[s8a-02] NOT RUN: the DeepSeek key file is missing; nothing was sent.'); process.exit(2); }
   key = readFileSync(keyFile, 'ascii').trim();
   if (key.length < 20) { console.error('[s8a-02] NOT RUN: the DeepSeek key file is empty or too short; nothing was sent.'); process.exit(2); }
 }
 
 const localDb = (args) => spawnSync(process.execPath, [join(REPO, 'scripts', 'ci-01', 'local-db.mjs'), ...args],
-  { cwd: REPO, env: { ...process.env, QANDEEL_CI01_PG_BIN: pgBin }, encoding: 'utf8', maxBuffer: 1 << 26 });
+  { cwd: REPO, env: { ...process.env, ANDEEL_CI01_PG_BIN: pgBin }, encoding: 'utf8', maxBuffer: 1 << 26 });
 const started = localDb(['start']);
 if (started.status !== 0) { console.error(`[s8a-02] local database did not start: ${(started.stderr || started.stdout).slice(-600)}`); process.exit(1); }
 const stateFile = started.stdout.trim().split(/\r?\n/u).at(-1);
@@ -99,13 +99,13 @@ try {
     'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
   const env = Object.fromEntries(KEEP.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]));
   Object.assign(env, {
-    NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', QANDEEL_ALLOW_PAID_EVAL: '1',
+    NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', ANDEEL_ALLOW_PAID_EVAL: '1',
     DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: dry || simulate ? 'sk-dry-run-placeholder-not-a-real-key-0000' : key,
-    QANDEEL_EVAL_LEDGER_DB_PORT: String(state.port), QANDEEL_EVAL_LEDGER_DB_NAME: state.database,
-    QANDEEL_EVAL_LEDGER_DB_PASSWORD: state.password, QANDEEL_EVAL_LEDGER_DB_DATA_DIR: state.dataDir,
-    QANDEEL_EVAL_ROUND: String(round), QANDEEL_EVAL_SPEND_STATE: join(REPO, 'artifacts', 'evals', spendSuite, simulate ? `deepseek-simulated${simulateTag[1] ? `-${simulateTag[1]}` : ''}` : 'deepseek', 'spend-state.json'),
-    QANDEEL_EVAL_RUN_LABEL: label, QANDEEL_EVAL_GIT_HEAD: head, ...(dry ? { QANDEEL_EVAL_DRY: '1' } : {}),
-    ...(simulate ? { QANDEEL_EVAL_SIMULATE: '1', QANDEEL_EVAL_SIMULATE_TAG: simulateTag[1] ?? '', ...Object.fromEntries(['QANDEEL_EVAL_SIMULATED_FAULTS', 'QANDEEL_EVAL_SIMULATED_LATENCY', 'QANDEEL_EVAL_SIMULATED_CAPS']
+    ANDEEL_EVAL_LEDGER_DB_PORT: String(state.port), ANDEEL_EVAL_LEDGER_DB_NAME: state.database,
+    ANDEEL_EVAL_LEDGER_DB_PASSWORD: state.password, ANDEEL_EVAL_LEDGER_DB_DATA_DIR: state.dataDir,
+    ANDEEL_EVAL_ROUND: String(round), ANDEEL_EVAL_SPEND_STATE: join(REPO, 'artifacts', 'evals', spendSuite, simulate ? `deepseek-simulated${simulateTag[1] ? `-${simulateTag[1]}` : ''}` : 'deepseek', 'spend-state.json'),
+    ANDEEL_EVAL_RUN_LABEL: label, ANDEEL_EVAL_GIT_HEAD: head, ...(dry ? { ANDEEL_EVAL_DRY: '1' } : {}),
+    ...(simulate ? { ANDEEL_EVAL_SIMULATE: '1', ANDEEL_EVAL_SIMULATE_TAG: simulateTag[1] ?? '', ...Object.fromEntries(['ANDEEL_EVAL_SIMULATED_FAULTS', 'ANDEEL_EVAL_SIMULATED_LATENCY', 'ANDEEL_EVAL_SIMULATED_CAPS']
       .filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]])) } : {}),
   });
   key = '';

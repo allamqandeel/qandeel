@@ -69,7 +69,7 @@ async function verifyCatalog() {
     assert.ok(!p.prosrc.includes('SET current_lifecycle') && !p.prosrc.includes('to_lifecycle') && !p.prosrc.includes('ABSENT_FROM_PUBLIC_WORLD'),
       `${fn} can move no lifecycle`);
     assert.doesNotMatch(p.prosrc,
-      /(INSERT INTO|UPDATE|DELETE FROM) public\.(public_experiences|public_experience_versions|public_experience_lifecycle_events|public_experience_publication_state|public_experience_controllers|public_experience_semantic_placements|public_discussion_posts|public_qandeel_responses|publication_package|publication_manifest|publication_approval|shared_world|conversation_|users|public_identities|public_identity_display_state)/u,
+      /(INSERT INTO|UPDATE|DELETE FROM) public\.(public_experiences|public_experience_versions|public_experience_lifecycle_events|public_experience_publication_state|public_experience_controllers|public_experience_semantic_placements|public_discussion_posts|public_andeel_responses|publication_package|publication_manifest|publication_approval|shared_world|conversation_|users|public_identities|public_identity_display_state)/u,
       `${fn} writes only its own derived family`);
     assert.ok(!p.prosrc.includes('publication_package_item_provenance') && !p.prosrc.includes('shared_world') && !p.prosrc.includes('conversation_unit'),
       `${fn} reads no sealed provenance and no source`);
@@ -358,7 +358,7 @@ async function verifyForwardSafety(f) {
              BEGIN PERFORM 1 FROM public.public_experiences e WHERE e.id = p_experience_id FOR SHARE;
                    PERFORM 1 FROM public.resolve_public_visibility_state_v1(p_experience_id) vs WHERE vs.visibility_state = 'PUBLICLY_VISIBLE';
                    PERFORM count(*) FROM public.public_discussion_posts dp WHERE dp.experience_id = p_experience_id;
-                   PERFORM count(*) FROM public.public_qandeel_responses r WHERE r.experience_id = p_experience_id;
+                   PERFORM count(*) FROM public.public_andeel_responses r WHERE r.experience_id = p_experience_id;
                    RETURN QUERY SELECT 'NOT_PUBLICLY_VISIBLE'::text, p_experience_id, NULL::uuid, NULL::bigint,
                                        NULL::integer, NULL::integer, NULL::timestamptz; END$fn$`);
     await assert.rejects(verifyCatalog(), refuses, 'a vitality recompute that counts a superseded version\'s activity as the visible version\'s is a regression');
@@ -442,7 +442,7 @@ await runVerifier('0097', async (stage) => {
     await actAs(f.stranger);
     await rt.post(randomUUID(), randomUUID(), f.experience, null, 'a second one');
     await actAs(null);
-    await rt.recordResponse(randomUUID(), randomUUID(), f.experience, post1, 'QANDEEL responds', [post1]);
+    await rt.recordResponse(randomUUID(), randomUUID(), f.experience, post1, 'ANDEEL responds', [post1]);
     await actAs(f.mohamed);
     const draft = randomUUID(); const dm = randomUUID(); const dv = randomUUID();
     await rt.createDraft(randomUUID(), draft);

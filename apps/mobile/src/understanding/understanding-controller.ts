@@ -1,13 +1,13 @@
 /**
- * W3-MEGA-U (E2E-D-14 / D-15) — the reader's «فهم قنديل» / QANDEEL Understanding, for ONE runtime generation.
+ * W3-MEGA-U (E2E-D-14 / D-15) — the reader's «فهم قنديل» / ANDEEL Understanding, for ONE runtime generation.
  *
  * It holds exactly what the server projected — the current items, one opened item's explanation, and the one item the
- * reader chose to talk to QANDEEL about — and nothing it has not been told. It owns no identity, no credential and no
+ * reader chose to talk to ANDEEL about — and nothing it has not been told. It owns no identity, no credential and no
  * persistence; the integration owner builds one per runtime generation over the Understanding transport bound to that
  * identity and retires it with the generation.
  *
  *   - Reads happen when the surface asks (it is opened, an item is opened, the reader asks again). Nothing polls.
- *   - "Talk to QANDEEL about this" is bound to the exact revision the reader is looking at. When the item changed in
+ *   - "Talk to ANDEEL about this" is bound to the exact revision the reader is looking at. When the item changed in
  *     the meantime nothing is recorded: the item is read again and the reader sees the current interpretation before
  *     choosing again. A choice is never silently moved onto a newer interpretation.
  *   - U3 — "I see it differently" (P1 §11.4, PG-01) is an EXPLICIT act on the discussed item, bound to the revision the
@@ -42,7 +42,7 @@ export interface UnderstandingDetailState {
   readonly view: UnderstandingDetailView | null;
 }
 
-/** The one item the reader chose to talk to QANDEEL about, as they were last shown it. */
+/** The one item the reader chose to talk to ANDEEL about, as they were last shown it. */
 export interface UnderstandingDiscussion {
   readonly ref: string;
   readonly revision: string;
@@ -75,7 +75,7 @@ export interface UnderstandingTransport {
 
 /**
  * What a talk request came to:
- *   OPENED   QANDEEL now knows which item the reader chose; return to the Conversation;
+ *   OPENED   ANDEEL now knows which item the reader chose; return to the Conversation;
  *   CHANGED  the item changed since it was shown — it was read again and nothing was recorded;
  *   GONE     it is no longer one of the reader's current items;
  *   FAILED   it is not known to have been recorded; the reader may ask again.
@@ -107,7 +107,7 @@ export interface UnderstandingController {
   refresh(): void;
   openItem(ref: string): void;
   closeItem(): void;
-  /** "Talk to QANDEEL about this" for the opened item. `null` when refused (nothing opened, or one in flight). */
+  /** "Talk to ANDEEL about this" for the opened item. `null` when refused (nothing opened, or one in flight). */
   talk(): Promise<UnderstandingTalkResult | null>;
   /** U3 — "I see it differently" for the discussed item. `null` when refused (nothing discussed, done, or in flight). */
   disagree(): Promise<UnderstandingDisagreementResult | null>;
@@ -216,7 +216,7 @@ export function createUnderstandingController({
       const detail = state.detail;
       if (!live() || talking || detail === null || detail.status !== 'READY' || detail.view === null) return null;
       const view = detail.view;
-      // INTEL-TM-01: an understanding QANDEEL no longer relies on is never brought into the Conversation.
+      // INTEL-TM-01: an understanding ANDEEL no longer relies on is never brought into the Conversation.
       if (view.evidenceChange !== 'NONE' || view.summary === null) return null;
       const summary = view.summary;
       talking = true;

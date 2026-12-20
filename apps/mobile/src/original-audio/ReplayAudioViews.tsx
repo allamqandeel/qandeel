@@ -36,7 +36,7 @@ import type { ReplayAudio } from './replay-audio';
 import type { ReplayAudioAnnouncement, ReplayAudioClock } from './replay-audio-clock';
 import type { TransientUnavailableReason } from './transient-media-api';
 
-export const REPLAY_AUDIO_TEST_ID = 'qandeel-replay-audio';
+export const REPLAY_AUDIO_TEST_ID = 'andeel-replay-audio';
 
 type Window = Extract<PresentationSpan, { kind: 'WINDOW' }>;
 

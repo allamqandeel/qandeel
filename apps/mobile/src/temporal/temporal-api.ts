@@ -16,7 +16,7 @@
  * payload that fails runtime validation throws instead of returning a partial
  * or invented value.
  */
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@andeel/runtime';
 import { decodeCommittedUnitsResponse, decodeLiveFocusEventsResponse, decodeSessionTemporalSnapshot, decodeSessionTemporalSnapshotV2, type WireRejectionReason } from './temporal-wire';
 
 /** The maximum catch-up page the server accepts. */

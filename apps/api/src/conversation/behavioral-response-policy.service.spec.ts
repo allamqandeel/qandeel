@@ -7,8 +7,8 @@ import {
   QANDEEL_PERSONALITY_CORE_V1,
   QANDEEL_PERSONALITY_CORE_V2,
   QANDEEL_PERSONALITY_CORE_V3,
-  QANDEEL_PERSONALITY_CORE_V3_1,
-  QANDEEL_PERSONALITY_CORE_V3_2,
+  ANDEEL_PERSONALITY_CORE_V3_1,
+  ANDEEL_PERSONALITY_CORE_V3_2,
   PERSONALITY_GENDER_CLAUSE_V3_1,
   PERSONALITY_GENDER_CLAUSE_V3_2,
   PERSONALITY_CONTEXT_SENTENCE_V3_2,
@@ -88,8 +88,8 @@ describe('BehavioralResponsePolicyService', () => {
     const [v2, v3] = [QANDEEL_PERSONALITY_CORE_V2.split('\n'), QANDEEL_PERSONALITY_CORE_V3.split('\n')];
     expect([v3[0], v3[7]]).toEqual([v2[0], v2[7]]);
     // S8A-02 Round 3 (re-anchored): Text v4 composes core v3.1 since the Round 3 decisions; core v3 above is the record.
-    expect(TEXT_V4_BEHAVIORAL_GUIDANCE).toBe(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${QANDEEL_PERSONALITY_CORE_V3_1}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`);
-    expect(TEXT_V4_BEHAVIORAL_GUIDANCE).toBe(TEXT_V3_BEHAVIORAL_GUIDANCE.replace(QANDEEL_PERSONALITY_CORE_V1, QANDEEL_PERSONALITY_CORE_V3_1));
+    expect(TEXT_V4_BEHAVIORAL_GUIDANCE).toBe(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${ANDEEL_PERSONALITY_CORE_V3_1}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`);
+    expect(TEXT_V4_BEHAVIORAL_GUIDANCE).toBe(TEXT_V3_BEHAVIORAL_GUIDANCE.replace(QANDEEL_PERSONALITY_CORE_V1, ANDEEL_PERSONALITY_CORE_V3_1));
     // S8A-02 Round 2 (re-anchored): core v3 is longer than v2 by approved copy, so the test-local bound moves from 4096 to 5120.
     expect(Buffer.byteLength(TEXT_V3_BEHAVIORAL_GUIDANCE.replace(QANDEEL_PERSONALITY_CORE_V1, QANDEEL_PERSONALITY_CORE_V3), 'utf8')).toBeLessThanOrEqual(5_120);
     // Still no register selector, persona name, emotion label or provider name.
@@ -98,7 +98,7 @@ describe('BehavioralResponsePolicyService', () => {
   });
 
   it('S8A-02 Round 3: core v3.1 is core v3 with the approved brevity sentence added to paragraph 2 and the gender clause of paragraph 3 replaced', () => {
-    const [v3, v31] = [QANDEEL_PERSONALITY_CORE_V3.split('\n'), QANDEEL_PERSONALITY_CORE_V3_1.split('\n')];
+    const [v3, v31] = [QANDEEL_PERSONALITY_CORE_V3.split('\n'), ANDEEL_PERSONALITY_CORE_V3_1.split('\n')];
     expect(v31).toHaveLength(8);
     for (const index of [0, 3, 4, 5, 6, 7]) expect(v31[index]).toBe(v3[index]);
     expect(v31[1]).toBe('Answer directly when the request is clear and keep everyday replies short. When the person asks for depth, or the question genuinely needs it and they have not asked for brevity, give the full substance rather than a clipped summary. When they have asked for brevity, keep to it even on a complex question: give your answer and the one or two points that matter most in a few sentences, never leaving out what is essential or what safety requires. Even a long answer should read as a conversation, not a report: lead with the answer or your view and explain in connected prose. Do not add headings, section titles or bold labels by default; use a short list or a side-by-side comparison only when it genuinely makes a complex answer easier to follow, or when the person asks for one.');
@@ -106,11 +106,11 @@ describe('BehavioralResponsePolicyService', () => {
     // Core v3.1 is longer than v3 by approved copy, so the test-local Personal bound moves from 5120 to 6144 bytes; no runtime or
     // canonical cap applies to the guidance size.
     expect(Buffer.byteLength(TEXT_V4_BEHAVIORAL_GUIDANCE, 'utf8')).toBeLessThanOrEqual(6_144);
-    expect(QANDEEL_PERSONALITY_CORE_V3_1).not.toMatch(/SERIOUS_REGISTER|LIGHT_REGISTER|PLAYFUL|tone:|mood|sentiment|the user feels|the user seems/iu);
+    expect(ANDEEL_PERSONALITY_CORE_V3_1).not.toMatch(/SERIOUS_REGISTER|LIGHT_REGISTER|PLAYFUL|tone:|mood|sentiment|the user feels|the user seems/iu);
   });
 
   it('S8A-02 CP3 correction: core v3.2 is core v3.1 with the gender clause of paragraph 3 replaced and one context sentence in paragraph 4', () => {
-    const [v31, v32] = [QANDEEL_PERSONALITY_CORE_V3_1.split('\n'), QANDEEL_PERSONALITY_CORE_V3_2.split('\n')];
+    const [v31, v32] = [ANDEEL_PERSONALITY_CORE_V3_1.split('\n'), ANDEEL_PERSONALITY_CORE_V3_2.split('\n')];
     expect(v32).toHaveLength(8);
     for (const index of [0, 1, 4, 5, 6, 7]) expect(v32[index]).toBe(v31[index]);
     expect(v32[2]).toBe(v31[2].replace(PERSONALITY_GENDER_CLAUSE_V3_1, PERSONALITY_GENDER_CLAUSE_V3_2));
@@ -128,10 +128,10 @@ describe('BehavioralResponsePolicyService', () => {
     // H15: not a rule against assuming; no single guess carries a whole reply when nothing settles the meaning.
     expect(PERSONALITY_CONTEXT_SENTENCE_V3_2).toContain('do not build the whole reply on one guess');
     expect(PERSONALITY_CONTEXT_SENTENCE_V3_2).toContain('Use what the earlier conversation already makes clear');
-    expect(TEXT_V5_BEHAVIORAL_GUIDANCE).toBe(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${QANDEEL_PERSONALITY_CORE_V3_2}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`);
+    expect(TEXT_V5_BEHAVIORAL_GUIDANCE).toBe(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${ANDEEL_PERSONALITY_CORE_V3_2}\n\n${ARABIC_DEFAULT_LANGUAGE_LINE}`);
     // The test-local Personal bound moves from 6144 to 7168 bytes for the added sentence; no runtime cap applies.
     expect(Buffer.byteLength(TEXT_V5_BEHAVIORAL_GUIDANCE, 'utf8')).toBeLessThanOrEqual(7_168);
-    expect(QANDEEL_PERSONALITY_CORE_V3_2).not.toMatch(/SERIOUS_REGISTER|LIGHT_REGISTER|PLAYFUL|tone:|mood|sentiment|the user feels|the user seems/iu);
+    expect(ANDEEL_PERSONALITY_CORE_V3_2).not.toMatch(/SERIOUS_REGISTER|LIGHT_REGISTER|PLAYFUL|tone:|mood|sentiment|the user feels|the user seems/iu);
     expect(TEXT_V5_BEHAVIORAL_GUIDANCE).not.toMatch(/Claude|Anthropic|OpenAI|GPT|Gemini|Kimi|DeepSeek/iu);
   });
 });

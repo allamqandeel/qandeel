@@ -80,7 +80,7 @@ import { UNRECORDED_AVAILABILITY, type ReplayCosmosMomentInput, type ReplayScope
 /** The in-app frame rate the timeline's causal frames are counted at (the video's own; the app redraws per display frame). */
 export const REPLAY_COSMOS_FPS = 30;
 /** Task 7: the Replay's "Guided view" chip (the shared chip, its Replay test id). */
-export const REPLAY_GUIDED_CAMERA_TEST_ID = 'qandeel-replay-guided-camera';
+export const REPLAY_GUIDED_CAMERA_TEST_ID = 'andeel-replay-guided-camera';
 
 const PLATES = {
   deep: require('../cosmos/assets/personal-deep.jpg') as number,

@@ -170,7 +170,7 @@ const ledgerOf = (session) => rows(`SELECT from_sp, from_event_sequence::text AS
 
 /**
  * World A: one Session, two calls, one text turn.
- *   SP1 USER c1 [1000, 3000) · SP2 QANDEEL c1 [3000, 6000) · SP3 USER c1 [20000, 24000) · SP4 text · SP5 USER c2 [1000, 4000)
+ *   SP1 USER c1 [1000, 3000) · SP2 ANDEEL c1 [3000, 6000) · SP3 USER c1 [20000, 24000) · SP4 text · SP5 USER c2 [1000, 4000)
  *   · SP6 the tail (so SP5 is sealed). One ledger row per SP: rN = (N-1, s) → (N, s).
  * The Replay selects SP1..SP5: run 1 = c1 [1000, 24000) (a held 14 s interval inside), the text item, run 2 = c2 [1000, 4000).
  */

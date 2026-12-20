@@ -25,7 +25,7 @@
  * copy, and nothing here is reachable from the Product route: this directory is outside the production import closure,
  * and the proof build selects it through one recorded change of the manifest's `main`.
  */
-import type { ConversationalUnitsCommittedWireEvent, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, HistoricalSemanticDepth } from '@andeel/runtime';
 
 import { exchange, historyBody } from '../../conversation/__fixtures__/conversation';
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';

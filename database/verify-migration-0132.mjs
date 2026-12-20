@@ -212,7 +212,7 @@ async function plantFaultableBuild(on) {
   await on.query('ALTER FUNCTION personal_data_private.build_personal_export_v1(uuid) RENAME TO build_personal_export_v1_verifier_original');
   await on.query(`CREATE FUNCTION personal_data_private.build_personal_export_v1(p_subject uuid) RETURNS jsonb
     LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
-    DECLARE v_state text := pg_catalog.current_setting('qandeel.verifier_export_fault', true);
+    DECLARE v_state text := pg_catalog.current_setting('andeel.verifier_export_fault', true);
     BEGIN
       IF v_state IS NOT NULL AND v_state <> '' THEN
         RAISE EXCEPTION USING ERRCODE = v_state, MESSAGE = '${SECRET} for ' || p_subject::text, DETAIL = '${SECRET} detail';
@@ -223,7 +223,7 @@ async function plantFaultableBuild(on) {
 
 async function prepareWith(on, state) {
   await asOwner(on);
-  await on.query("SELECT set_config('qandeel.verifier_export_fault', $1, true)", [state ?? '']);
+  await on.query("SELECT set_config('andeel.verifier_export_fault', $1, true)", [state ?? '']);
   // A failed attempt is backed off for one minute; the verifier lets the backoff pass instead of waiting it out.
   await on.query("UPDATE personal_data_private.data_exports SET lease_until = clock_timestamp() - interval '1 second' WHERE status = 'PREPARING' AND lease_until IS NOT NULL");
   await actAs('service_role', null, on);

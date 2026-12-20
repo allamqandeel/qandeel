@@ -24,6 +24,6 @@ describe('D-CTKL-05 the person\'s time zone at the edge', () => {
     expect(createTurn).toHaveBeenLastCalledWith('user-a', 'token-a', 'session-1', body, undefined);
     await controller.createTurn(request, 'session-1', body);
     expect(createTurn).toHaveBeenLastCalledWith('user-a', 'token-a', 'session-1', body, undefined);
-    expect(PERSON_TIME_ZONE_HEADER).toBe('x-qandeel-time-zone');
+    expect(PERSON_TIME_ZONE_HEADER).toBe('x-andeel-time-zone');
   });
 });

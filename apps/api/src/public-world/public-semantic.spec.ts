@@ -25,7 +25,7 @@ const PROPOSAL = {
   meaning: 'Fear for a family while work feels uncertain', primaryThemes: ['fear', 'family'], secondaryThemes: ['work'],
   explanation: 'The words keep returning to the people who depend on the speaker.', placementIntent: PROFILE,
 };
-const PACKAGE_TEXT = 'SOURCE: the exact committed human sentence\nANALYSIS: the analysis QANDEEL produced';
+const PACKAGE_TEXT = 'SOURCE: the exact committed human sentence\nANALYSIS: the analysis ANDEEL produced';
 const inputRows = (kind: 'PROPOSAL' | 'CORRECTION' = 'PROPOSAL', correction: Record<string, unknown> = {}) => [
   { work_kind: kind, package_text: PACKAGE_TEXT,
     correction_meaning: null, correction_primary_themes: null, correction_secondary_themes: null, ...correction },

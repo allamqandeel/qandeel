@@ -1,12 +1,12 @@
 /**
- * MAP-RECOVERY-01 M2 — the Personal map stays a living, usable world while QANDEEL keeps analysing (QRE-01 P13 C-4b, P14 (iii)).
+ * MAP-RECOVERY-01 M2 — the Personal map stays a living, usable world while ANDEEL keeps analysing (QRE-01 P13 C-4b, P14 (iii)).
  *
  * Over the PRODUCTION integration runtime, with a fixture server whose answers can be held back, so the window between a
  * live update and its replacement reads is observed exactly as a person meets it:
  *  - a Live Head advance moves the viewpoint (FOLLOW_LIVE: TC = LH) and every rung's read is new: the rungs keep drawing
  *    what they held until the new reads land — no blank world, no camera move, the inspected topic kept, a pinch centred;
  *  - a newer revision landing at one depth drops the open head of every other depth: each dropped rung is asked once more;
- *  - QANDEEL's analysis of the latest message (a Live Focus transition at the same Live Head) re-reads the open head, so a
+ *  - ANDEEL's analysis of the latest message (a Live Focus transition at the same Live Head) re-reads the open head, so a
  *    topic it has just established reaches the map without waiting for the next message;
  *  - and never hindsight: an earlier position never draws a later one's knowledge, and a refused read draws nothing.
  */
@@ -108,7 +108,7 @@ describe('MAP-RECOVERY-01 M2: a live update never blanks, moves or empties the m
     expect(before.held).toEqual([true, true, true, true, true]);
     expect(shownIds(owner)).toEqual(['THREAD:thread-a', 'THREAD:thread-b']);
 
-    // QANDEEL commits the next message and establishes a third topic there; its reads are held back.
+    // ANDEEL commits the next message and establishes a third topic there; its reads are held back.
     server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'السفر' });
     holdAnswers();
     advance(h, 7);
@@ -171,7 +171,7 @@ describe('MAP-RECOVERY-01 M2: a live update never blanks, moves or empties the m
     const { h, runtime, owner } = await live();
     const request = mapProjectionRequest(runtime.store.getState())!;
     const asked = reads(h).length;
-    // QANDEEL's analysis lands at the same Live Head (a new world version): one depth is re-read and evicts the rest.
+    // ANDEEL's analysis lands at the same Live Head (a new world version): one depth is re-read and evicts the rest.
     server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 6, name: 'السفر' });
     server.worldVersion = 2;
     holdAnswers();
@@ -216,7 +216,7 @@ describe('MAP-RECOVERY-01 M2: a live update never blanks, moves or empties the m
   });
 });
 
-describe('MAP-RECOVERY-01 M2/M3: QANDEEL\'s analysis of the latest message reaches the map at the same Live Head', () => {
+describe('MAP-RECOVERY-01 M2/M3: ANDEEL\'s analysis of the latest message reaches the map at the same Live Head', () => {
   const INSETS = { top: 44, bottom: 34, left: 0, right: 0 };
   async function mount() {
     const h = await harness({ liveHead: server.liveHead, projection });
@@ -235,7 +235,7 @@ describe('MAP-RECOVERY-01 M2/M3: QANDEEL\'s analysis of the latest message reach
     return entry.status === 'FETCHED' ? entry.value.world.threads.map((t) => t.id).sort() : null;
   };
 
-  it('a Live Focus transition at an unchanged Live Head re-reads the open head: the topic QANDEEL just established appears', async () => {
+  it('a Live Focus transition at an unchanged Live Head re-reads the open head: the topic ANDEEL just established appears', async () => {
     const { h } = await mount();
     expect(worldThreads(h)).toEqual(['thread-a', 'thread-b']);
     // The analysis of SP 6 establishes a topic AT the Live Head; the live driver delivers it as a Live Focus transition.

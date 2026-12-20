@@ -20,7 +20,7 @@ import type { SharedHumanAudienceResolverService } from '../audience/shared-huma
 import type { SharedPreModelWorldStateResolverService } from '../effective-context/shared-pre-model-world-state-resolver.service';
 import { digestReasoningContent } from '../effective-context/shared-effective-context.service';
 import { digestProviderOutput } from '../delivery-authority/shared-delivery-authority-revalidator.service';
-import { bindSharedQandeelMaterialCommit } from './shared-qandeel-material-commit-binding';
+import { bindSharedAndeelMaterialCommit } from './shared-andeel-material-commit-binding';
 import { SharedMemberKnowledgeLane, buildSharedDisclosureAuthorization } from '../member-knowledge/shared-member-knowledge-lane';
 import {
   SHARED_KNOWLEDGE_ITEM_RPC, sharedKnowledgeReasoningRef, type SharedDisclosureCheckRequest, type SharedDisclosureJudge, type SharedMemberKnowledgeItem,
@@ -370,7 +370,7 @@ describe('6 · the binding: gates and commit see exactly the rendered text (the 
     const readiness = await r.lane.readiness({ envelope: r.envelope, preparation: r.preparation, generatedText, checker, payer: PAYER });
     if (readiness.state !== 'READY_FOR_LATER_DELIVERY_GATES') throw new Error(readiness.state);
     const revalidation = await r.lane.revalidator.revalidate(r.envelope, readiness.text);
-    return { checker, readiness, binding: bindSharedQandeelMaterialCommit({
+    return { checker, readiness, binding: bindSharedAndeelMaterialCommit({
       targetWorldId: WORLD, materialKind: 'QANDEEL_OUTPUT', outputText: commitText(readiness.text), currentAudienceSnapshotRef: r.envelope.audienceSnapshot.snapshotRef,
       revalidation, readiness, materialSourceIds: [], reasoningSourceRefs: r.items.map((it) => sharedKnowledgeReasoningRef(it.reasoningGrantId)),
     }) };

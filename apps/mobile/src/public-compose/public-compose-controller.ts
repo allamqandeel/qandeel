@@ -19,11 +19,11 @@
  * words. Unsaved words live in memory only: nothing is stored on the device. The Personal world and the Shared area are
  * never read; nothing is logged.
  *
- * S8A-05 CP2 — «انشر من قنديل» / Publish from QANDEEL (`sources`, optional): a draft may take its material from the
+ * S8A-05 CP2 — «انشر من قنديل» / Publish from ANDEEL (`sources`, optional): a draft may take its material from the
  * reader's own conversation or from one «فهم قنديل» item, by REFERENCE only — this controller never holds, sends or copies
  * the conversation's words. A draft is created from a source (`createFromSource`) by the entry that chose it, then opened
  * here like any draft. Its preview reads the items the topic would contain one page of 50 at a time — speakers, emphasis
- * and gaps — the reader may emphasize or un-emphasize a whole message, and QANDEEL material asks the reader's ONE
+ * and gaps — the reader may emphasize or un-emphasize a whole message, and ANDEEL material asks the reader's ONE
  * acknowledgement for the exact revision previewed. Removing the material keeps the draft and its words.
  */
 import type {
@@ -112,7 +112,7 @@ export interface PublicComposeController {
   refresh(): void;
   newDraft(): void;
   /**
-   * RECOVERY-01 Task 9: a new private draft holding words a reply of QANDEEL's suggested, for the reader to review and edit.
+   * RECOVERY-01 Task 9: a new private draft holding words a reply of ANDEEL's suggested, for the reader to review and edit.
    * Nothing is saved until the reader edits or saves it (no autosave of words they did not write); leaving discards it.
    */
   newDraftWith(words: { readonly title: string; readonly text: string }): void;
@@ -533,7 +533,7 @@ export function createPublicComposeController({ transport, isCurrent, newId, for
         const shownDraft = state.draft as PublicComposeDraft;
         const answer = await call(() => sources.setConversationSource(draft.draftId, revisionNow(shownDraft), {
           sessionId: current.sessionId, firstPosition: current.firstPosition, lastPosition: current.lastPosition,
-          includeQandeelReplies: current.includeQandeelReplies, excludedMessagePositions: current.excludedMessagePositions, emphasizedMessagePositions: emphasized,
+          includeAndeelReplies: current.includeAndeelReplies, excludedMessagePositions: current.excludedMessagePositions, emphasizedMessagePositions: emphasized,
         }));
         if (answer.kind !== 'ANSWER') { publish({ notice: 'ACTION_UNAVAILABLE' }); return; }
         const { outcome, revision } = answer.value;

@@ -21,7 +21,7 @@ import { createIntegrationRuntime, type IntegrationRuntime } from '../runtime/in
 import { createW1AProofWorld } from './w1a-proof-world';
 
 /** Opening the proof through this link starts it signed out, on the Sign-in gateway (keyboard proof). */
-export const W1A_PROOF_SIGN_IN_LINK = 'qandeel://w1a-proof/sign-in';
+export const W1A_PROOF_SIGN_IN_LINK = 'andeel://w1a-proof/sign-in';
 
 function buildProofRuntime(signedIn: boolean): IntegrationRuntime {
   const world = createW1AProofWorld(deviceProductLanguage(), undefined, signedIn);

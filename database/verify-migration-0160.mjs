@@ -8,7 +8,7 @@
 //      proposal, ACTIVE and the other's handoff first name; nobody else finds anything; the Stage 4 list still does not
 //   C  reading: the two humans read each other's words, newest first, by keyset page; an empty page is one ACTIVE row;
 //      an outsider, an unknown World and an invalid request read nothing; only human words are messages
-//   D  sending: COMMITTED under the Stage 4 derivation function with Introduction-only namespaces; visible to exactly the two; no reply work, no QANDEEL material,
+//   D  sending: COMMITTED under the Stage 4 derivation function with Introduction-only namespaces; visible to exactly the two; no reply work, no ANDEEL material,
 //      no Activity source row, no grant moved; a retry is the same message; a reused command id is COMMAND_CONFLICT;
 //      outsiders and malformed requests change nothing; the S6-02 fence still refuses every Stage 4 path
 //   E  END and after: ENDED to the two humans only (list, read and send), never to anyone else; a retry of a message sent
@@ -116,7 +116,7 @@ async function footprint(world) {
     commands: await count('SELECT count(*) n FROM public.shared_world_material_commit_commands WHERE world_id = $1', [world]),
     materials: await count('SELECT count(*) n FROM public.shared_world_materials WHERE world_id = $1', [world]),
     items: await count('SELECT count(*) n FROM public.shared_world_history_items WHERE world_id = $1', [world]),
-    leases: await count('SELECT count(*) n FROM shared_private.shared_qandeel_reply_work_leases WHERE world_id = $1', [world]),
+    leases: await count('SELECT count(*) n FROM shared_private.shared_andeel_reply_work_leases WHERE world_id = $1', [world]),
   };
 }
 async function introduction(first, candidate) {
@@ -156,7 +156,7 @@ async function verifyPosture(report) {
       const src = (await rt.functionPosture(fn)).prosrc.replace(/--[^\n]*/gu, '');
       assert.match(src, /v_user uuid := \(SELECT auth\.uid\(\)\);/u, `A02 ${fn} derives the human from auth.uid()`);
       assert.match(src, /v_user IN \(r\.lower_user_id, r\.higher_user_id\)/u, `A02 ${fn} decides membership from the Introduction Record`);
-      assert.doesNotMatch(src, /qandeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory/iu,
+      assert.doesNotMatch(src, /andeel|semantic|analysis|activity|alert|launch_gate|_capability|public\.users|context_grant|personal|memory/iu,
         `A02 ${fn} reaches no reply, weaving, analysis, Activity, gate, account Name, grant or Personal Context`);
       assert.doesNotMatch(src, /INSERT\s+INTO|UPDATE\s+public|DELETE\s+FROM|EXECUTE\s|RAISE;|ISOLATION/iu, `A02 ${fn} writes nothing itself`);
     }
@@ -282,7 +282,7 @@ async function verifyBehaviour(report, H) {
       }
     });
 
-    await report.isolated('D01 COMMITTED under the Introduction-only derivation, visible to exactly the two; no reply, no QANDEEL, no Activity, no grant moved', async () => {
+    await report.isolated('D01 COMMITTED under the Introduction-only derivation, visible to exactly the two; no reply, no ANDEEL, no Activity, no grant moved', async () => {
       const f = await introduction(first, a);
       const grants = await count('SELECT count(*) n FROM public.matching_context_grants WHERE grantor_user_id = ANY($1::uuid[])', [[first, a]]);
       const sent = await sendOf(a, f.world, 'Hello Mona');
@@ -292,9 +292,9 @@ async function verifyBehaviour(report, H) {
       assert.deepEqual([material.world_id, material.material_kind, material.producer_kind, material.author_user_id, material.history_item_id],
         [f.world, 'HUMAN_TEXT', 'HUMAN', a, derive('INTRODUCTION_HUMAN_TEXT_HISTORY_ITEM', sent.command)], 'D01 one human text by the sender, in this World');
       assert.deepEqual((await rt.baselineViewersOf(material.history_item_id)).sort(), [first, a].sort(), 'D01 exactly the two humans see it');
-      assert.deepEqual(await footprint(f.world), { commands: 1, materials: 1, items: 1, leases: 0 }, 'D01 one message, and no QANDEEL reply work');
+      assert.deepEqual(await footprint(f.world), { commands: 1, materials: 1, items: 1, leases: 0 }, 'D01 one message, and no ANDEEL reply work');
       assert.equal(await count(`SELECT count(*) n FROM public.shared_world_materials WHERE world_id = $1 AND producer_kind = 'QANDEEL'`, [f.world]), 0,
-        'D01 no QANDEEL material: no reply, no weaving, no analysis');
+        'D01 no ANDEEL material: no reply, no weaving, no analysis');
       await asRole('service_role');
       assert.deepEqual(await rows('SELECT * FROM public.server_read_shared_activity_source_v1($1, $2)', ['HUMAN_TEXT', sent.material_id]), [],
         'D01 no Activity source row (R-7)');
@@ -342,8 +342,8 @@ async function verifyBehaviour(report, H) {
       assert.deepEqual(await rows('SELECT * FROM public.list_own_shared_world_material_v1($1, NULL, NULL, 50)', [f.world]), [], 'D04 the Stage 4 read is still empty');
       assert.equal((await rows('SELECT * FROM public.resolve_own_shared_world_entry_v1($1)', [f.world]))[0].outcome, 'UNAVAILABLE', 'D04 no Stage 4 entry');
       await asRole('service_role');
-      const [work] = await rows('SELECT * FROM public.begin_shared_qandeel_reply_work_v1($1, $2, $3)', [sent.command, f.world, first]);
-      assert.equal(work.work_outcome, 'UNAVAILABLE', 'D04 no QANDEEL reply work starts for an Introduction message');
+      const [work] = await rows('SELECT * FROM public.begin_shared_andeel_reply_work_v1($1, $2, $3)', [sent.command, f.world, first]);
+      assert.equal(work.work_outcome, 'UNAVAILABLE', 'D04 no ANDEEL reply work starts for an Introduction message');
       await owner();
       assert.deepEqual(await footprint(f.world), { commands: 1, materials: 1, items: 1, leases: 0 });
     });
@@ -399,7 +399,7 @@ async function verifyBehaviour(report, H) {
       const before = await footprint(f.world);
       const again = await sendOf(a, f.world, 'said during the Introduction', said.command);
       assert.deepEqual([again.outcome, again.material_id], ['COMMITTED', said.material_id], 'E03 a retry is still the Introduction message it was');
-      // The same command id through the Stage 4 send, which starts a QANDEEL reply, weaving and Activity on a COMMITTED
+      // The same command id through the Stage 4 send, which starts an ANDEEL reply, weaving and Activity on a COMMITTED
       // answer: the Introduction-only identities make it the core's command conflict, never a Stage 4 message.
       await as(a);
       await rejected(() => q('SELECT * FROM public.send_shared_world_human_text_v1($1, $2, $3)', [said.command, f.world, 'said during the Introduction']),

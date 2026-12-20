@@ -94,7 +94,7 @@ test('the grant row is exact-world, human-grantor, ACTIVE|REVOKED, and carries n
   assert.match(table, /FOREIGN KEY \(grantor_user_id\) REFERENCES public\.users \(id\) ON DELETE RESTRICT/u);
   assert.doesNotMatch(ddl, /target_type|target_kind|world_type|scope|purpose|action|source|permissions?|jsonb?\b|\btext\[\]|uuid\[\]/iu,
     'grant semantics are fixed by table identity: no generic or widenable column exists');
-  assert.doesNotMatch(table, /owner|admin|inviter|creator|initiator|privilege|system|qandeel/iu, 'no superior authority column and no system-actor column');
+  assert.doesNotMatch(table, /owner|admin|inviter|creator|initiator|privilege|system|andeel/iu, 'no superior authority column and no system-actor column');
   // Vocabulary is exactly ACTIVE / REVOKED.
   const status = executableSql.match(new RegExp(`CONSTRAINT ${GRANTS}_status_check\\s+CHECK \\(status IN \\(([^)]+)\\)\\)`, 'u'));
   assert.ok(status, 'status check exists as an IN-list');

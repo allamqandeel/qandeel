@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 // W3-01 — General Settings Foundation + Appearance + Sign Out (E2E-D-01, D-10, D-07; D-02 advances only).
 // Static contract.
@@ -53,9 +54,9 @@ const AUTHORITY = `${SRC}/appearance/appearance-authority.ts`;
 const STORAGE = `${SRC}/appearance/appearance-storage.ts`;
 const NATIVE = `${SRC}/appearance/native-appearance.ts`;
 const PORT = `${SRC}/runtime-entry/auth/supabase-auth-port.ts`;
-const MODULE_DIR = 'apps/mobile/modules/qandeel-app-appearance';
-const MODULE_KT = `${MODULE_DIR}/android/src/main/java/expo/modules/qandeelappappearance/QandeelAppAppearanceModule.kt`;
-const PLUGIN = 'apps/mobile/plugins/with-qandeel-launch-identity.js';
+const MODULE_DIR = 'apps/mobile/modules/andeel-app-appearance';
+const MODULE_KT = `${MODULE_DIR}/android/src/main/java/expo/modules/andeelappappearance/AndeelAppAppearanceModule.kt`;
+const PLUGIN = 'apps/mobile/plugins/with-andeel-launch-identity.js';
 const RECORD = 'docs/e2e/QANDEEL_W3_01_GENERAL_SETTINGS_APPEARANCE_SIGNOUT_IMPLEMENTATION_RECORD_v1.md';
 
 // ---------------------------------------------------------------------------------------------------------
@@ -69,7 +70,7 @@ test('S-B: the Settings entry is on the Personal row BENEATH the upper chrome, n
   assert.ok(header.length > 200, 'the upper chrome block was located');
   const chromeHasOnlyTheDoor = (text) => !/settings|Settings/u.test(text) && (text.match(/<Control\b/gu) ?? []).length === 1;
   guards('upper-chrome-has-no-settings', header, chromeHasOnlyTheDoor, '<Control accessibilityLabel={copy.settingsName} onPress={onOpenSettings}>');
-  const rowStart = surface.indexOf('testID="qandeel-personal-row"');
+  const rowStart = surface.indexOf('testID="andeel-personal-row"');
   const row = surface.slice(rowStart, surface.indexOf('<FlatList', rowStart));
   assert.match(row, /height: PERSONAL_ROW_HEIGHT/u);
   assert.match(row, /justifyContent: endSide === 'right' \? 'flex-end' : 'flex-start'/u, 'logical END of the reader’s line');
@@ -77,7 +78,7 @@ test('S-B: the Settings entry is on the Personal row BENEATH the upper chrome, n
   assert.match(row, /style=\{\{ width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center' \}\}/u, '44 × 44');
   assert.match(row, /<Glyph name="settings"/u, 'icon-only, P2’s own settings glyph');
   assert.match(surface, /const PERSONAL_ROW_HEIGHT = 44;/u);
-  assert.equal(surface.indexOf('testID="qandeel-personal-row"') > surface.indexOf('testID="qandeel-depth-to-analysis"'), true, 'the row follows the chrome');
+  assert.equal(surface.indexOf('testID="andeel-personal-row"') > surface.indexOf('testID="andeel-depth-to-analysis"'), true, 'the row follows the chrome');
   // The one approved name: «الإعدادات» / Settings.
   const copy = read(`${SRC}/conversation/copy.ts`);
   assert.match(copy, /settingsName: 'الإعدادات',/u);
@@ -91,8 +92,8 @@ test('Settings is not in the Analysis, and it is ONE destination with no extra r
   const depth = code(read(DEPTH));
   assert.match(depth, /settingsShown && depth === 'CONVERSATION' && onSignOut !== undefined \?/u, 'only over the Personal Conversation');
   assert.equal((depth.match(/<SettingsSurface\b/gu) ?? []).length, 1, 'one destination');
-  const onlyOneEntry = (text) => (text.match(/testID="qandeel-settings-entry"/gu) ?? []).length === 1;
-  guards('one-settings-entry', Object.values(productionCode).join('\n'), onlyOneEntry, 'testID="qandeel-settings-entry"');
+  const onlyOneEntry = (text) => (text.match(/testID="andeel-settings-entry"/gu) ?? []).length === 1;
+  guards('one-settings-entry', Object.values(productionCode).join('\n'), onlyOneEntry, 'testID="andeel-settings-entry"');
   // The one-Product-root model: the router root is still exactly two files; Settings pushes nothing.
   assert.deepEqual(readdirSync(new URL(`${SRC}/app`, root)).sort(), ['_layout.tsx', 'index.tsx']);
   const noNavigation = (text) => !/expo-router|router\.(push|navigate|replace)|useRouter|<Stack\b|<Modal\b/u.test(text);
@@ -105,8 +106,8 @@ test('Settings is not in the Analysis, and it is ONE destination with no extra r
 // ID. Every OTHER P4-C4 group name is still refused, and so is any placeholder; D-02 is still advanced, not closed.
 // Re-anchored by W3-MEGA-A (E2E-D-06): Security & Sign-in (`gSecurity`) is now a REAL group — Change password, Sign out
 // from other devices and the Email as recovery method (W3-PDG-01 §3). The permanent claims are kept: every group NOT
-// implemented (QANDEEL & Conversation, Privacy & Data, Plan & Usage) is still refused, as is any placeholder.
-// Re-anchored by W3-MEGA-S (E2E-D-11, D-16, D-17 Personal world): QANDEEL & Conversation (gQandeel, the Language row)
+// implemented (ANDEEL & Conversation, Privacy & Data, Plan & Usage) is still refused, as is any placeholder.
+// Re-anchored by W3-MEGA-S (E2E-D-11, D-16, D-17 Personal world): ANDEEL & Conversation (gAndeel, the Language row)
 // and Privacy & Data (gPrivacy, Export my data and Delete account) are now REAL groups, each in its approved text. The
 // permanent claims are kept: Plan & Usage, whose function does not exist, is still refused, as is any placeholder.
 test('exactly the functional groups that exist (W3-01’s two, W3-02’s Account & Identity, W3-MEGA-A’s Security & Sign-in) — no placeholder, no other group name — so D-02 is advanced, not closed', () => {
@@ -115,7 +116,7 @@ test('exactly the functional groups that exist (W3-01’s two, W3-02’s Account
   // P4-C4 §4's other group names, exactly as the pinned registry carries them.
   const registry = readJson('docs/design/p4-residual/QANDEEL_P4-C3_RESIDUAL_VISUAL_COPY_PROOF/data/COPY_REGISTRY.json');
   const rows = Array.isArray(registry) ? registry : registry.rows ?? Object.values(registry).find(Array.isArray);
-  const byKey = new Map(rows.map((row) => [row.k, row]));
+  const byKey = new Map(rows.map((row) => [row.k, { ...row, ar: rebrandHistoricalCopy(row.ar), en: rebrandHistoricalCopy(row.en) }])) /* ANDEEL brand migration: the historical registry, re-anchored */;
   for (const key of ['gAccount', 'gSecurity', 'gQandeel', 'gAppearance', 'gPrivacy', 'gSupport']) {
     assert.ok(copy.includes(`'${byKey.get(key).ar}'`) && copy.includes(`'${byKey.get(key).en}'`), `${key} is the approved text`);
   }
@@ -125,7 +126,7 @@ test('exactly the functional groups that exist (W3-01’s two, W3-02’s Account
   guards('no-other-group-or-placeholder', settings + copy, noOtherGroup, `const later = '${byKey.get('gPlan').ar}';`);
   // A3-01 re-anchor: «الإشعارات والنشاط» / Notifications & Activity is now a REAL group (P3 §12, placed where P1 §8.1 reserved
   // it), backed by a working page and migration 0136. The permanent claims stay: no placeholder, no Plan & Usage group.
-  assert.equal((settings.match(/<GroupHeading\b/gu) ?? []).length, 7, 'seven group headings: Account & Identity, Security & Sign-in, QANDEEL & Conversation, Notifications & Activity, Appearance & Accessibility, Privacy & Data, Support & About');
+  assert.equal((settings.match(/<GroupHeading\b/gu) ?? []).length, 7, 'seven group headings: Account & Identity, Security & Sign-in, ANDEEL & Conversation, Notifications & Activity, Appearance & Accessibility, Privacy & Data, Support & About');
   // The record must not claim the nine-group hierarchy closed.
   const record = read(RECORD);
   const overClaimsD02 = (text) => /E2E-D-02[^\n]*\b(CLOSED|COMPLETE)\b(?! — NOT)/u.test(text.replace(/NOT (?:CLOSED|COMPLETE)/gu, ''));
@@ -189,12 +190,12 @@ test('P1 §12 semantics are the authority’s: Dark default, System follows the 
 
 test('persistence is device-local, per identity, in its OWN database — no server, no migration', () => {
   const storage = code(read(STORAGE));
-  assert.match(storage, /export const APPEARANCE_DATABASE_NAME = 'qandeel-appearance\.db';/u);
+  assert.match(storage, /export const APPEARANCE_DATABASE_NAME = 'andeel-appearance\.db';/u);
   assert.match(storage, /import \{ SQLiteStorage \} from 'expo-sqlite\/kv-store';/u);
   assert.match(storage, /return `\$\{APPEARANCE_KEY_PREFIX\}\$\{userId\}`;/u, 'namespaced by identity');
-  assert.notEqual('qandeel-appearance.db', 'qandeel-auth-session.db');
-  assert.match(read(`${SRC}/runtime-entry/auth/auth-session-storage.ts`), /AUTH_SESSION_DATABASE_NAME = 'qandeel-auth-session\.db'/u);
-  assert.match(read(`${SRC}/recovery/store/product-recovery-store.ts`), /PRODUCT_RECOVERY_DATABASE_NAME = 'qandeel-product-recovery\.db'/u);
+  assert.notEqual('andeel-appearance.db', 'andeel-auth-session.db');
+  assert.match(read(`${SRC}/runtime-entry/auth/auth-session-storage.ts`), /AUTH_SESSION_DATABASE_NAME = 'andeel-auth-session\.db'/u);
+  assert.match(read(`${SRC}/recovery/store/product-recovery-store.ts`), /PRODUCT_RECOVERY_DATABASE_NAME = 'andeel-product-recovery\.db'/u);
   const noRemote = (text) => !/fetch\(|apiBaseUrl|supabase|console\./u.test(text);
   guards('appearance-is-local-and-silent', Object.entries(productionCode).filter(([file]) => file.startsWith(`${SRC}/appearance/`)).map(([, text]) => text).join('\n'), noRemote, 'console.log(preference);');
   // No database migration was added for it.
@@ -238,7 +239,7 @@ test('canonical Light/Dark: generated from F2 FINAL’s own resolver, current, D
 test('Android: a Level-3 local Expo module maps Dark / Light / System to the platform service’s app-level meaning', () => {
   assert.deepEqual(readJson(`${MODULE_DIR}/expo-module.config.json`), {
     platforms: ['android'],
-    android: { modules: ['expo.modules.qandeelappappearance.QandeelAppAppearanceModule'] },
+    android: { modules: ['expo.modules.andeelappappearance.AndeelAppAppearanceModule'] },
   });
   const kt = read(MODULE_KT);
   const mapping = (text) =>
@@ -254,21 +255,21 @@ test('Android: a Level-3 local Expo module maps Dark / Light / System to the pla
   assert.equal((code(plugin).match(/withDangerousMod\(config,/gu) ?? []).length, 2, 'the bounded W2-02 exception is not expanded');
   const noLaunchNightMode = (text) => !/setApplicationNightMode|MODE_NIGHT_|withMainApplication/u.test(code(text));
   guards('no-launch-night-mode', plugin, noLaunchNightMode, "config = withMainApplication(config, (m) => m); // setApplicationNightMode(MODE_NIGHT_YES)");
-  // A3-02 RE-ANCHOR: W3-01 added no plugin; A3-02 later added `with-qandeel-push.js` (typed manifest mods only, pinned by
+  // A3-02 RE-ANCHOR: W3-01 added no plugin; A3-02 later added `with-andeel-push.js` (typed manifest mods only, pinned by
   // the W2-02 and A3-02 contracts). No other plugin exists.
-  // S8B-03 RE-ANCHOR: `with-qandeel-voice-backup.js` (one typed manifest mod, pinned by the W2-02 contract and the S8B-03
+  // S8B-03 RE-ANCHOR: `with-andeel-voice-backup.js` (one typed manifest mod, pinned by the W2-02 contract and the S8B-03
   // native Voice Note gate) joins them.
-  // S8B-06 CP2 RE-ANCHOR: `with-qandeel-voice-call.js` (typed manifest + Info.plist mods only, pinned by the S8B-06 CP2
+  // S8B-06 CP2 RE-ANCHOR: `with-andeel-voice-call.js` (typed manifest + Info.plist mods only, pinned by the S8B-06 CP2
   // contract and the native Voice Note gate) joins them.
-  assert.deepEqual(listFiles('apps/mobile/plugins'), [PLUGIN, 'apps/mobile/plugins/with-qandeel-push.js', 'apps/mobile/plugins/with-qandeel-voice-backup.js', 'apps/mobile/plugins/with-qandeel-voice-call.js'], 'no other plugin');
+  assert.deepEqual(listFiles('apps/mobile/plugins'), [PLUGIN, 'apps/mobile/plugins/with-andeel-push.js', 'apps/mobile/plugins/with-andeel-voice-backup.js', 'apps/mobile/plugins/with-andeel-voice-call.js'], 'no other plugin');
 });
 
 test('iOS: the Launch Screen still follows the device (W2-02 unchanged); the root view is the World asset for its own appearance', () => {
   const plugin = require(join(rootPath, PLUGIN));
-  assert.deepEqual(plugin.internals.applyLaunchScreen({ UILaunchStoryboardName: 'x' }), { UILaunchScreen: { UIColorName: 'QandeelWorld' } });
+  assert.deepEqual(plugin.internals.applyLaunchScreen({ UILaunchStoryboardName: 'x' }), { UILaunchScreen: { UIColorName: 'AndeelWorld' } });
   assert.equal(readJson('apps/mobile/app.json').expo.ios.userInterfaceStyle, 'automatic');
   const once = plugin.internals.applyRootViewWorld('class D {\n  // Extension point for config-plugins\n}\n');
-  assert.match(once, /rootView\.backgroundColor = UIColor\(named: "QandeelWorld"\) \?\? UIColor\(red: 16\.0 \/ 255\.0/u);
+  assert.match(once, /rootView\.backgroundColor = UIColor\(named: "AndeelWorld"\) \?\? UIColor\(red: 16\.0 \/ 255\.0/u);
   assert.equal(plugin.internals.applyRootViewWorld(once), once, 're-application is byte-identical');
 });
 

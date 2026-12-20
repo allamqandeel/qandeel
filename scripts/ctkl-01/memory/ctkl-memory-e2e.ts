@@ -122,7 +122,7 @@ if (!['run', 'restart', 'degraded', 'assemble-luna', 'check-luna'].includes(STEP
 if (!OUT) throw new Error('--out=<dir> is required');
 // The disposable database's name prefix (default t6m_; a parallel stream names its own, e.g. --prefix=ocd_).
 const PREFIX = args.prefix ?? 't6m_';
-if (!/^[a-z][a-z0-9]*_$/u.test(PREFIX) || PREFIX.startsWith('qandeel')) throw new Error('--prefix must be a short lowercase prefix ending in _');
+if (!/^[a-z][a-z0-9]*_$/u.test(PREFIX) || PREFIX.startsWith('andeel')) throw new Error('--prefix must be a short lowercase prefix ending in _');
 if (STEP !== 'check-luna' && (!DB || !DB.startsWith(PREFIX) || !/^[a-z][a-z0-9]*_[a-z0-9_]+$/u.test(DB))) throw new Error(`--db must be a ${PREFIX} database`);
 mkdirSync(OUT, { recursive: true });
 const log = (line: string) => console.log(`[t6m memory] ${line}`);
@@ -541,7 +541,7 @@ async function run() {
     const dRows = D.map((m) => ({ status: m.status, ended: m.ended, subject: m.subject, content: m.content }));
     const dTurns = turns.filter((t) => t.person === state.people.D.user);
     const picked = dTurns.find((t) => t.text === '2');
-    checks.push({ name: '[12] PO-D3: the person picked the sentence (2) and QANDEEL corrected the atomic residence fact', ok: (picked?.reply ?? '').includes('«أنا ساكن في أسيوط.»') && !(picked?.reply ?? '').includes('أخويا'), detail: picked?.reply });
+    checks.push({ name: '[12] PO-D3: the person picked the sentence (2) and ANDEEL corrected the atomic residence fact', ok: (picked?.reply ?? '').includes('«أنا ساكن في أسيوط.»') && !(picked?.reply ?? '').includes('أخويا'), detail: picked?.reply });
     checks.push({ name: '[12] PO-D3: the atomic fact SUPERSEDED, the sentence settled SUPERSEDED, the new residence ACTIVE, no corrected copy of the sentence',
       ok: row('أنا ساكن في أسيوط.').every((m) => m.status === 'SUPERSEDED') && row('أنا ساكن في أسيوط.').length === 1
         && row('أنا ساكن في أسيوط وأخويا اسمه كريم.').length === 1 && row('أنا ساكن في أسيوط وأخويا اسمه كريم.').every((m) => m.status === 'SUPERSEDED')

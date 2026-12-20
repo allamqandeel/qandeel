@@ -1,7 +1,7 @@
 /**
  * T-12 §11 / §12 / `QAN-BL-T12-03` — the integrated Product root, and the app's only route output.
  *
- * > **QANDEEL navigation is canonical-state navigation, not a route stack.**
+ * > **ANDEEL navigation is canonical-state navigation, not a route stack.**
  *
  * This replaces T-01's technical `FoundationShell`. It is the only thing the router renders, and it
  * stays the only thing: World, Thread, Reading, Return, a Timeline position and an inspection depth
@@ -69,9 +69,9 @@ import { createIntegrationRuntime, type IntegrationPhase, type IntegrationRuntim
 import { DepthComposition } from './DepthComposition';
 
 /** The one stable identifier the release boot smoke asserts. Present in every phase. */
-export const PRODUCT_ROOT_TEST_ID = 'qandeel-product-root';
+export const PRODUCT_ROOT_TEST_ID = 'andeel-product-root';
 /** The technical pre-Product surface. Never a Product state, and never Product copy. */
-export const RUNTIME_STATE_TEST_ID = 'qandeel-runtime-state';
+export const RUNTIME_STATE_TEST_ID = 'andeel-runtime-state';
 
 /**
  * None, deliberately.
@@ -106,7 +106,7 @@ function RuntimeState({ phase }: { readonly phase: IntegrationPhase['kind'] }) {
       accessibilityRole="summary"
     >
       <Text accessibilityRole="header" style={styles.title}>
-        QANDEEL
+        ANDEEL
       </Text>
       <Text style={styles.phase}>{`runtime: ${phase}`}</Text>
     </View>

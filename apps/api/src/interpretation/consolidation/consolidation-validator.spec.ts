@@ -54,14 +54,14 @@ describe('validateConsolidation: topic entries', () => {
     expect(result.revisions.map((revision) => revision.kind)).toEqual(['NAME', 'GIST', 'RELATION']);
     expect(result.revisions[1]).toMatchObject({ kind: 'GIST', threadId: T_GERMAN, text: 'بيذاكر ألماني كل يوم عشان امتحان مارس.' });
     expect(result.revisions[2]).toMatchObject({ threadId: T_GERMAN, relatedThreadId: T_WORK, relation: 'RELATED' });
-    // QANDEEL's unit is never the person's statement, whatever owner the model wrote.
+    // ANDEEL's unit is never the person's statement, whatever owner the model wrote.
     expect(result.revisions[0].evidenceRefs).toEqual([
       { cuId: 'cu-1', speaker: 'USER', owner: 'STATED', sessionId: SESSION },
       { cuId: 'cu-2', speaker: 'ASSISTANT', owner: 'PROPOSED', sessionId: SESSION },
     ]);
   });
 
-  it('nothing rests only on QANDEEL\'s words, nor only on what is proposed, hypothetical or inferred', () => {
+  it('nothing rests only on ANDEEL\'s words, nor only on what is proposed, hypothetical or inferred', () => {
     const entry = (evidence: unknown) => proposal({ topics: [{ topic: 'T1', name: null, gist: 'السفر متوقف على الامتحان.', relations: [], evidence }] });
     expect(codes(validateConsolidation(entry([{ unit: 'U2', owner: 'CONFIRMED' }]), REQUEST))).toEqual(['RESTS_ON_QANDEEL_ONLY']);
     expect(codes(validateConsolidation(entry([{ unit: 'U4', owner: 'HYPOTHETICAL' }]), REQUEST))).toEqual(['RESTS_ON_UNOWNED_EVIDENCE']);
@@ -122,9 +122,9 @@ describe('validateConsolidation: reattributions', () => {
     ]);
   });
 
-  it('9.3: a move to NO topic rests on the person\'s own units only - never on QANDEEL\'s words, never on silence, never on what is unowned', () => {
+  it('9.3: a move to NO topic rests on the person\'s own units only - never on ANDEEL\'s words, never on silence, never on what is unowned', () => {
     const none = (evidence: unknown) => valid(validateConsolidation(proposal({ reattributions: [{ unit: 'U4', to: 'NONE', evidence }] }), REQUEST));
-    // QANDEEL's unit beside the person's: QANDEEL's is dropped from the evidence altogether, the person's alone carries it.
+    // ANDEEL's unit beside the person's: ANDEEL's is dropped from the evidence altogether, the person's alone carries it.
     expect(none([{ unit: 'U2', owner: 'STATED' }, { unit: 'U4', owner: 'STATED' }]).revisions).toEqual([
       { kind: 'REATTRIBUTION', cuId: 'cu-4', sessionId: SESSION, fromThreadId: T_GERMAN, threadId: null, evidenceRefs: [{ cuId: 'cu-4', speaker: 'USER', owner: 'STATED', sessionId: SESSION }] },
     ]);
@@ -195,7 +195,7 @@ describe('validateConsolidation: hearing (0275) - the interpretation\'s ownershi
     const result = valid(validateConsolidation(entry([{ unit: 'U1', owner: 'STATED' }]), heard('U1')));
     expect(result.revisions).toEqual([]);
     expect(result.rejections).toEqual([{ proposal: 'TOPIC', ref: 'T1', code: 'RESTS_ON_UNCERTAIN_HEARING' }]);
-    // QANDEEL's clearly "heard" words beside them change nothing: they never establish anything alone.
+    // ANDEEL's clearly "heard" words beside them change nothing: they never establish anything alone.
     expect(codes(validateConsolidation(entry([{ unit: 'U1', owner: 'STATED' }, { unit: 'U2', owner: 'STATED' }]), heard('U1')))).toEqual(['RESTS_ON_UNCERTAIN_HEARING']);
   });
 
@@ -256,7 +256,7 @@ describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)
     expect(result.rejections).toEqual([]);
   });
 
-  it('refuses a matter that rests on QANDEEL, on a unit of a known topic, on doubtful hearing alone, or on a unit another matter already tells', () => {
+  it('refuses a matter that rests on ANDEEL, on a unit of a known topic, on doubtful hearing alone, or on a unit another matter already tells', () => {
     const result = validateConsolidation(proposal({ openMatters: [
       matter('اقتراح معرض.', 'U2'), matter('الشغل.', 'U3'), matter('جواز أخته.', 'U4'), matter('ورشة.', 'U1'), matter('ورشة تاني.', 'U1'), matter('', 'U1'), 'x',
     ] }), OPEN_REQUEST);

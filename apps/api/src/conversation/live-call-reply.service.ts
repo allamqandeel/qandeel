@@ -21,7 +21,7 @@ import { SupabaseDataApiService } from './supabase-data-api.service';
 import { ConversationRepository } from './conversation.repository';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 import { estimateInputTokens } from '../model-router/input-token-estimate';
-import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { withAndeelSelfKnowledge } from '../capabilities/andeel-self-knowledge';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES } from '../reply-intents/reply-intents.service';
 import { CallCapabilityRead, type CallCapabilities } from './live-call-capability-read';
 import { actionAttempted } from '../reply-intents/reply-intents';
@@ -290,11 +290,11 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     mark('context_ready');
 
     const { messages, currentUserContent } = foldCallExchanges([...retrieval.exchanges, ...window.exchanges], request.content);
-    // RECOVERY-01 Task 9: QANDEEL's self-knowledge after the text guidance; a spoken call reply also learns that a prepared
+    // RECOVERY-01 Task 9: ANDEEL's self-knowledge after the text guidance; a spoken call reply also learns that a prepared
     // action waits in the conversation (ID-T9-06). A message typed during the call is answered as text (D-05-07).
     const { capabilities, source: capabilitySource } = await capabilitiesRead;
     mark('capabilities_ready');
-    const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
+    const textGuidance = withAndeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
       { capabilities: capabilities.states, topics: replyKnowledgeTopics(capabilities.topics, replyKnowledge), surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
     const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
     const hypothesis = gathered.hypothesis.state === 'AVAILABLE' ? gathered.hypothesis.value : undefined;

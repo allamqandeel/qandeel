@@ -19,7 +19,7 @@
  *
  * The release is deliberately silent. The committed `PAN` moves the canonical anchor by the
  * finger's own translation, so the rebase that follows it cancels the residual almost exactly: the
- * world HOLDS ITS PLACE where the reader put it. QANDEEL is not a slippy map. When the act does
+ * world HOLDS ITS PLACE where the reader put it. ANDEEL is not a slippy map. When the act does
  * NOT change canonical state — a refusal at the coordinate bound, a movement too small to be an
  * act — the presentation returns to the camera the reader is actually at, because nothing moved.
  *

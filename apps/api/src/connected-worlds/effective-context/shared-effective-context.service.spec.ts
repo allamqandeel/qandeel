@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { HumanPrincipal } from '../kernel/principal.types';
-import { QANDEEL_SYSTEM_ACTOR } from '../kernel/principal.types';
+import { ANDEEL_SYSTEM_ACTOR } from '../kernel/principal.types';
 import type { MyWorldRef, SharedWorldId } from '../kernel/world.types';
 import type { SharedWorldBirthRequest, SharedWorldLifecycle, SharedWorldPhase } from '../kernel/shared-world.types';
 import { attemptSharedWorldBirth } from '../kernel/world-invariants';
@@ -202,7 +202,7 @@ describe('SharedEffectiveContextService', () => {
         expect(await resolve(candidates)).toEqual({ state: 'UNRESOLVED', reason: 'AUDIENCE_UNRESOLVED' });
       }
       for (const malformed of [
-        undefined, null, {}, { state: 'RESOLVED' }, audienceOf([MOHAMED, HADIR], ''), audienceOf([], AUTHORITY_REF('x')), audienceOf([MOHAMED, MOHAMED], AUTHORITY_REF('d')), audienceOf([MOHAMED, QANDEEL_SYSTEM_ACTOR as never], AUTHORITY_REF('q')),
+        undefined, null, {}, { state: 'RESOLVED' }, audienceOf([MOHAMED, HADIR], ''), audienceOf([], AUTHORITY_REF('x')), audienceOf([MOHAMED, MOHAMED], AUTHORITY_REF('d')), audienceOf([MOHAMED, ANDEEL_SYSTEM_ACTOR as never], AUTHORITY_REF('q')),
         { ...audienceOf([MOHAMED, HADIR]), lifecycle: 'ACTIVE' }, { state: 'RESOLVED', snapshot: { snapshotRef: AUTHORITY_REF('s'), humans: [MOHAMED, HADIR], membershipEpisodeIds: [] } },
         { state: 'EMPTY' }, { state: 'EMPTY', snapshotRef: '' },
       ]) {
@@ -306,8 +306,8 @@ describe('SharedEffectiveContextService', () => {
       expect(worldState.resolveCurrent).not.toHaveBeenCalled();
     });
 
-    it('14. a non-human owner is rejected: QANDEEL, a blank human, a bare string or an owner with extra properties', async () => {
-      for (const owner of [QANDEEL_SYSTEM_ACTOR, human(''), human('   '), 'human-mohamed', { kind: 'HUMAN' }, { kind: 'SYSTEM', humanId: IDS.mohamed }, { ...MOHAMED, role: 'admin' }, null]) {
+    it('14. a non-human owner is rejected: ANDEEL, a blank human, a bare string or an owner with extra properties', async () => {
+      for (const owner of [ANDEEL_SYSTEM_ACTOR, human(''), human('   '), 'human-mohamed', { kind: 'HUMAN' }, { kind: 'SYSTEM', humanId: IDS.mohamed }, { ...MOHAMED, role: 'admin' }, null]) {
         expect(await resolve([withOrigin({ architectureClass: 'WORLD', worldType: 'MY_WORLD', owner })])).toEqual(malformed);
       }
     });
@@ -420,7 +420,7 @@ describe('SharedEffectiveContextService', () => {
       expect(grants.resolveCurrent).toHaveBeenCalledTimes(2);
       expect(grants.resolveCurrent).toHaveBeenCalledWith(WORLD, MOHAMED);
       expect(grants.resolveCurrent).toHaveBeenCalledWith(WORLD, HADIR);
-      // Each lookup names exactly the candidate owner as grantor: never QANDEEL, never a client-supplied claim.
+      // Each lookup names exactly the candidate owner as grantor: never ANDEEL, never a client-supplied claim.
       for (const [world, grantor] of grants.resolveCurrent.mock.calls) {
         expect(world).toBe(WORLD);
         expect(Object.keys(grantor).sort()).toEqual(['humanId', 'kind']);

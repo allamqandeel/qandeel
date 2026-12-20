@@ -14,7 +14,7 @@
 //             job; the attempt is settled as a failure
 //   P04       the gates are closed again and nothing of this run is stored
 //
-// It needs DATABASE_URL, POSTGREST_URL, POSTGREST_JWT_SECRET, the CI-only QANDEEL_MEDIA_S3_* values, RCLONE_DATA_DIR and a
+// It needs DATABASE_URL, POSTGREST_URL, POSTGREST_JWT_SECRET, the CI-only ANDEEL_MEDIA_S3_* values, RCLONE_DATA_DIR and a
 // built API. Every fixture is removed afterwards; the gates are restored exactly. The approved consent text
 // (VOICE_RECORDING_V1, installed by 0186; VOICE_RECORDING_V2 once 0187 is applied) is used as it is and never changed.
 import assert from 'node:assert/strict';
@@ -35,9 +35,9 @@ const postgrestUrl = (process.env.POSTGREST_URL ?? 'http://localhost:3001').repl
 const secret = process.env.POSTGREST_JWT_SECRET;
 const version = process.env.POSTGREST_VERSION ?? 'unspecified';
 const dataDir = process.env.RCLONE_DATA_DIR;
-const bucket = process.env.QANDEEL_MEDIA_S3_BUCKET;
+const bucket = process.env.ANDEEL_MEDIA_S3_BUCKET;
 for (const [name, value] of Object.entries({ DATABASE_URL: databaseUrl, POSTGREST_JWT_SECRET: secret, RCLONE_DATA_DIR: dataDir,
-  QANDEEL_MEDIA_S3_BUCKET: bucket, QANDEEL_MEDIA_S3_ENDPOINT: process.env.QANDEEL_MEDIA_S3_ENDPOINT })) {
+  ANDEEL_MEDIA_S3_BUCKET: bucket, ANDEEL_MEDIA_S3_ENDPOINT: process.env.ANDEEL_MEDIA_S3_ENDPOINT })) {
   if (!value) throw new Error(`${name} is required.`);
 }
 process.env.NODE_ENV = 'test';

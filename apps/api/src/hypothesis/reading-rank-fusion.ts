@@ -5,7 +5,7 @@ import { HYPOTHESIS_READING_DOORS, type HypothesisReadingContextRow, type Hypoth
 // topic continuity, evidence terms, the Reading's own terms, meaning); this module only fuses those ranks, by reciprocal
 // rank fusion (Cormack, Clarke and Buettcher, SIGIR 2009): a Reading's score is the sum, over the doors it came through,
 // of 1 / (k + its rank in that door), with the method's published constant k = 60 - a property of the method, not a value
-// tuned on QANDEEL's data. There are no door weights, no reserved share for any door, no similarity value (the database
+// tuned on ANDEEL's data. There are no door weights, no reserved share for any door, no similarity value (the database
 // never returns one) and no model judgement. Ties keep the database's order. The reasoning context then applies its own
 // unchanged priorities (the discussed item, then contested items, then this order) and its token budget (0215: the
 // related door - Option R, one hop - is a sixth door like the others).

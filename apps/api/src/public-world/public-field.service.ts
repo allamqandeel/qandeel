@@ -22,12 +22,12 @@ export type PublicFieldExperienceView =
     readonly experience: PublicFieldEntryView & {
       readonly primaryThemes: ReadonlyArray<string>; readonly secondaryThemes: ReadonlyArray<string>;
       readonly publisher: { readonly mode: 'PSEUDONYM' | 'REAL_NAME'; readonly label: string | null };
-      readonly publishedAt: string; readonly discussionCount: number; readonly qandeelResponseCount: number;
+      readonly publishedAt: string; readonly discussionCount: number; readonly andeelResponseCount: number;
     };
     /**
      * The first page (at most 50) of the Experience's content, each item with its 0145 kind. S8A-05 CP2: an item of a
      * topic made from a conversation or a «فهم قنديل» item also carries the role its topic sealed — the author's own
-     * message, QANDEEL's reply, QANDEEL's understanding or the author's written words — its message ordinal, its
+     * message, ANDEEL's reply, ANDEEL's understanding or the author's written words — its message ordinal, its
      * emphasis and whether a gap precedes it. The rest is read page by page (GET …/items?page=N), never all at once.
      */
     readonly content: ReadonlyArray<PublicFieldContentItemView>;
@@ -234,7 +234,7 @@ function servedOf(row: PublicFieldExperienceRow, content: readonly PublicTopicIt
     experience: {
       ...entry, primaryThemes: [...row.primary_themes], secondaryThemes: [...row.secondary_themes],
       publisher: { mode: row.publisher_label_mode, label: row.publisher_display_label }, publishedAt: row.published_at,
-      discussionCount: row.discussion_post_count, qandeelResponseCount: row.qandeel_response_count,
+      discussionCount: row.discussion_post_count, andeelResponseCount: row.qandeel_response_count,
     },
     content: first.items,
     contentPages: { itemCount: first.itemCount, pageCount: first.pageCount },

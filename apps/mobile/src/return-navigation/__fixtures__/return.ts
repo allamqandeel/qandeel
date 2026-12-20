@@ -10,7 +10,7 @@
  * History is never hand-assembled: every checkpoint in these tests was appended by a REAL act
  * through the real transaction boundary, which is the only way a Back chain proves anything.
  */
-import type { HistoricalDisclosure } from '@qandeel/runtime';
+import type { HistoricalDisclosure } from '@andeel/runtime';
 
 import {
   createCanonicalStore,

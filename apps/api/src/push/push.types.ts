@@ -56,7 +56,7 @@ export interface ClaimedAttempt {
 /** The bounded platform message for ONE device, rendered at ONE disclosure level. Never stored. */
 export interface PlatformMessage {
   readonly level: DisclosureLevel;
-  /** Null at L0 / L1: the OS frame names the app; QANDEEL adds nothing above its level. */
+  /** Null at L0 / L1: the OS frame names the app; ANDEEL adds nothing above its level. */
   readonly title: string | null;
   readonly body: string;
   /** Android: the channel the Product category maps to (L0 → the neutral channel, D15 / P3 §10.1). */
@@ -64,7 +64,7 @@ export interface PlatformMessage {
   /** iOS: groups by the same mapping; never a category with actions (no quick action exists, D42). */
   readonly threadId: PushChannelId;
   /** The ONLY data the message carries: an opaque marker and the item id. Never content, never an account. */
-  readonly data: { readonly qandeel: 'a3'; readonly item: string };
+  readonly data: { readonly andeel: 'a3'; readonly item: string };
   /** D57: the provider collapses repeats of the same intent (FCM tag / collapse key, APNs collapse id). */
   readonly collapseId: string;
   /** D59: seconds the provider may keep trying — never past the semantic window. */
@@ -73,10 +73,10 @@ export interface PlatformMessage {
 
 /**
  * Android channels / iOS thread groups, mapped FROM the Product categories (D52, P3 §10.2): the platform reflects Product
- * semantics and creates none. `qandeel` is the neutral channel every L0 message uses, so the channel itself never
+ * semantics and creates none. `andeel` is the neutral channel every L0 message uses, so the channel itself never
  * reveals more than L0 may (D15: Introductions must not even reveal that it is Introductions).
  */
-export const PUSH_CHANNELS = ['qandeel', 'category-qandeel', 'category-shared', 'category-public', 'category-introductions', 'category-system'] as const;
+export const PUSH_CHANNELS = ['andeel', 'category-andeel', 'category-shared', 'category-public', 'category-introductions', 'category-system'] as const;
 export type PushChannelId = (typeof PUSH_CHANNELS)[number];
 
 /** The content-free outcome classes of a transport call (APP-OPS-01: no id, token, text or provider body). */

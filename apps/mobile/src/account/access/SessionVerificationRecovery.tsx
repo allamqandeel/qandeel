@@ -23,7 +23,7 @@ import type { MobileAuthAuthority } from '../../runtime-entry';
 import { EntryAction, EntryFrame, EntryText, type EntryLocale } from '../entry/EntryParts';
 import { accountAccessCopy } from './copy';
 
-export const SESSION_UNVERIFIED_TEST_ID = 'qandeel-session-unverified';
+export const SESSION_UNVERIFIED_TEST_ID = 'andeel-session-unverified';
 
 export interface SessionVerificationRecoveryProps {
   readonly auth: MobileAuthAuthority;
@@ -65,11 +65,11 @@ export function SessionVerificationRecovery({ auth, locale }: SessionVerificatio
     <View testID={SESSION_UNVERIFIED_TEST_ID} style={{ flex: 1, backgroundColor: palette.world }}>
       <AppearanceStatusBar />
       {ready ? (
-        <EntryFrame locale={locale} testID="qandeel-session-unverified-frame">
+        <EntryFrame locale={locale} testID="andeel-session-unverified-frame">
           <View accessibilityLiveRegion="polite">
-            <EntryText text={copy.sessionUnverified} language={locale.language} tone="primary" testID="qandeel-session-unverified-message" />
+            <EntryText text={copy.sessionUnverified} language={locale.language} tone="primary" testID="andeel-session-unverified-message" />
           </View>
-          <EntryAction label={copy.tryAgain} onPress={onRetryPress} busy={busy} language={locale.language} testID="qandeel-session-unverified-retry" />
+          <EntryAction label={copy.tryAgain} onPress={onRetryPress} busy={busy} language={locale.language} testID="andeel-session-unverified-retry" />
         </EntryFrame>
       ) : null}
     </View>

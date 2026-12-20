@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { rebrandHistoricalCopy } from './brand-identity-migration.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (relative) => readFile(new URL(relative, root), 'utf8');
@@ -63,7 +64,7 @@ const record = await read(RECORD);
 const backlog = await read('docs/qandeel-canonical-backlog-v1.md');
 const authorityIndex = await read('docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md');
 // The root locators are not part of the forward-safety mirror, so they are checked when present.
-const locators = await Promise.all(['QANDEEL_CURRENT_STATE.md', 'QANDEEL_PROJECT_MAP.md']
+const locators = await Promise.all(['ANDEEL_CURRENT_STATE.md', 'ANDEEL_PROJECT_MAP.md']
   .filter((file) => existsSync(new URL(file, root))).map((file) => read(file)));
 const packageJson = JSON.parse(await read('package.json'));
 const apiCi = await read('.github/workflows/api-ci.yml');
@@ -197,7 +198,7 @@ test('LA-17 states the two D4 lines once each, and the language authorities are 
 
 test('nothing frozen was rewritten: provenance pins, byte-preserved proofs and the census status hold', async () => {
   const provenance = await read('docs/canonical-authority/final-product-experience/FINAL_PRODUCT_EXPERIENCE_SOURCE_PROVENANCE.sha256');
-  const [pinned] = provenance.split('\n').filter((line) => line.includes('QANDEEL_I-08A4_')).map((line) => line.split(/\s+/u)[0]);
+  const [pinned] = provenance.split('\n').filter((line) => line.includes('ANDEEL_I-08A4_')).map((line) => line.split(/\s+/u)[0]);
   assert.equal(sha256(await readBytes(I08A4)), pinned, 'I-08A4 matches its provenance pin');
   for (const [path, hash] of Object.entries(BYTE_PRESERVED)) assert.equal(sha256(await readBytes(path)), hash, `${path} is byte-preserved`);
   assert.match(census, /^\*\*Status:\*\* `PROPOSED — CENSUS AND DRAFT CONTROLLED COPY AMENDMENTS — NOT APPROVED — NOTHING IMPLEMENTED`\.$/mu,
@@ -238,7 +239,10 @@ test('Work Package B: every implemented unit is in each of its production source
   for (const item of implemented) {
     for (const location of item.locations) {
       const source = await read(location.path);
-      assert.ok(source.includes(surfaceForm(item, location, item.resolvedText)), `${item.id}: ${location.path} carries the approved text`);
+      // ANDEEL brand migration (2026-12-19): the approved text under the brand rule — or, for a database-versioned consent
+      // text the brand migration does not re-version (QAN-BL-BRAND-01), the approved text exactly.
+      const resolved = surfaceForm(item, location, item.resolvedText);
+      assert.ok(source.includes(rebrandHistoricalCopy(resolved)) || source.includes(resolved), `${item.id}: ${location.path} carries the approved text`);
       assert.ok(!source.includes(surfaceForm(item, location, item.original)), `${item.id}: ${location.path} no longer carries the superseded text`);
     }
   }
@@ -282,18 +286,18 @@ test('Work Package C: the D4 lines are the amendment bytes, appended after the c
   // lines and their position are unchanged. Text v4 = Text v1 + core v3 + the Personal D4 line.
   // RE-ANCHORED by S8A-02 Round 3 (2026-10-21; Product Owner Round 3 decisions): the cores v3.1 replace v3 in what is
   // rendered; the D4 lines and their position are unchanged. Text v4 = Text v1 + core v3.1 + the Personal D4 line.
-  assert.ok(policy.includes('export const TEXT_V4_BEHAVIORAL_GUIDANCE = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\\n${QANDEEL_PERSONALITY_CORE_V3_1}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE}`;'));
+  assert.ok(policy.includes('export const TEXT_V4_BEHAVIORAL_GUIDANCE = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\\n${ANDEEL_PERSONALITY_CORE_V3_1}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE}`;'));
   // RE-ANCHORED by S8A-02 CP3 correction (2026-10-22; Product Owner Final Integrated Correction): the Personal
   // core v3.2 replaces v3.1 in what is rendered (Text v5); the D4 lines and their position after the core are unchanged. The
   // standing preference block now LEADS the guidance, stating its precedence before the general guidance and the D4 line.
-  assert.ok(policy.includes('export const TEXT_V5_BEHAVIORAL_GUIDANCE = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\\n${QANDEEL_PERSONALITY_CORE_V3_2}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE}`;'));
+  assert.ok(policy.includes('export const TEXT_V5_BEHAVIORAL_GUIDANCE = `${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\\n${ANDEEL_PERSONALITY_CORE_V3_2}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE}`;'));
   assert.ok(policy.includes('    const guidance = block === undefined ? TEXT_V5_BEHAVIORAL_GUIDANCE : `${block}\\n\\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`;'),
     'the standing preference block leads, and still takes precedence over anything inferred');
   // Shared / Public: the World prefix, the world-neutral core, then the world D4 line; the humour suspension stays last.
-  assert.ok(policy.includes('  const guidance = `${worldPrefix}\\n\\n${QANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`;'));
+  assert.ok(policy.includes('  const guidance = `${worldPrefix}\\n\\n${ANDEEL_PERSONALITY_CORE_V3_1_WORLD_NEUTRAL}\\n\\n${ARABIC_DEFAULT_LANGUAGE_LINE_WORLD_NEUTRAL}`;'));
   assert.ok(policy.includes('  return safetyGuided ? `${guidance}\\n\\n${SAFETY_HUMOUR_SUSPENSION_LINE}` : guidance;'));
   // The Worlds still receive no Personal authority: their sources name neither the Personal line nor any preference.
-  for (const path of ['apps/api/src/shared-world/shared-conversation-model-input.ts', 'apps/api/src/public-world/public-qandeel-model-input.ts']) {
+  for (const path of ['apps/api/src/shared-world/shared-conversation-model-input.ts', 'apps/api/src/public-world/public-andeel-model-input.ts']) {
     const source = await read(path);
     assert.doesNotMatch(source, /ARABIC_DEFAULT_LANGUAGE_LINE|TEXT_V3_BEHAVIORAL_GUIDANCE|TEXT_V4_BEHAVIORAL_GUIDANCE|TEXT_V5_BEHAVIORAL_GUIDANCE|interaction-preference/u, `${path} reads nothing Personal`);
   }

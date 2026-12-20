@@ -21,7 +21,7 @@
 //       pinned and executable by no application role; the lifecycle gate is
 //       unconditional; the Introduction branch additionally requires a LIVE
 //       Introduction Record and exactly two humans; an unspelled World mode is
-//       still refused; the human core still derives auth.uid() and QANDEEL still
+//       still refused; the human core still derives auth.uid() and ANDEEL still
 //       derives no human; neither core deletes, mutates a World, an episode or a
 //       Record, writes a grant or entitlement, or consults Matching authority;
 //       both still lock the World row first; both typed human entry points still
@@ -69,9 +69,9 @@ const CONFLICT = ['23505'];
 const STALE = ['40001'];
 
 const HUMAN_CORE = 'public.commit_shared_world_human_material_v1';
-const QANDEEL_CORE = 'public.commit_shared_world_qandeel_material_v1';
+const ANDEEL_CORE = 'public.commit_shared_world_andeel_material_v1';
 const HUMAN_SIG = `${HUMAN_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, integer)`;
-const QANDEEL_SIG = `${QANDEEL_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])`;
+const ANDEEL_SIG = `${ANDEEL_CORE}(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], text[])`;
 const TEXT_ENTRY = 'public.commit_shared_world_human_text_v1';
 const VOICE_ENTRY = 'public.commit_shared_world_human_voice_note_v1';
 
@@ -94,7 +94,7 @@ const censusOf = async (pattern) => Number((await rows(
 async function verifyPosture() {
   await asRole('postgres');
 
-  for (const signature of [HUMAN_SIG, QANDEEL_SIG]) {
+  for (const signature of [HUMAN_SIG, ANDEEL_SIG]) {
     const [fn] = await rows(
       `SELECT pr.proowner::regrole::text owner, pr.prosecdef, pr.provolatile, pr.proconfig
          FROM pg_proc pr WHERE pr.oid = $1::regprocedure`, [signature]);
@@ -156,9 +156,9 @@ async function verifyPosture() {
 
   // THE ACTOR RULES ARE UNCHANGED IN BOTH DIRECTIONS.
   assert.match(await sourceOf(HUMAN_SIG), /auth\.uid\(\)/u, 'the human commit core still derives its human from auth.uid()');
-  assert.doesNotMatch(await sourceOf(QANDEEL_SIG), /auth\.uid/u,
+  assert.doesNotMatch(await sourceOf(ANDEEL_SIG), /auth\.uid/u,
     'the QANDEEL commit core derives no human: a system actor is never a consent or ownership principal, in either phase');
-  assert.match(await sourceOf(QANDEEL_SIG), /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
+  assert.match(await sourceOf(ANDEEL_SIG), /WHEN reasoning_edges > 0 THEN 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'/u,
     'and an unresolvable additional human requirement is still recorded as unresolved');
 
   // THE TYPED HUMAN ENTRY POINTS STILL DELEGATE AND GATE NOTHING, which is what
@@ -175,7 +175,7 @@ async function verifyPosture() {
   // ONE CANONICAL SHARED TRUTH MODEL. This is the load-bearing architectural
   // claim: the Introduction did not get a material system of its own.
   assert.equal(await censusOf('INSERT INTO public\\.shared_world_materials\\y'), 3,
-    'exactly three reviewed producers write a Shared material: the human core, the QANDEEL core and the one disclosure producer');
+    'exactly three reviewed producers write a Shared material: the human core, the ANDEEL core and the one disclosure producer');
   assert.equal(await censusOf('INSERT INTO public\\.shared_world_history_items\\y'), 3,
     'exactly three reviewed producers write a Shared history item, and they are the same three');
   const [{ n: disclosureProducers }] = await rows(
@@ -256,18 +256,18 @@ async function runMaterial(report, one, two, third) {
     assert.equal(resolved.text_body, null, 'M02 and a voice note never masquerades as text');
   });
 
-  await report.isolated('M03 QANDEEL commits under the EXISTING I-03 evidence envelope, and bad evidence is still refused', async () => {
+  await report.isolated('M03 ANDEEL commits under the EXISTING I-03 evidence envelope, and bad evidence is still refused', async () => {
     const f = await rt.bringToIntroduction(one, two);
-    // QANDEEL welcomes the pair. It is a SYSTEM actor: no session subject at all.
-    const welcome = await rt.commitQandeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
+    // ANDEEL welcomes the pair. It is a SYSTEM actor: no session subject at all.
+    const welcome = await rt.commitAndeel(f.world, 'a welcome that breaks the ice', { kind: 'QANDEEL_OUTPUT' });
     assert.equal(welcome.outcome, 'MATERIAL_COMMITTED');
     assert.equal(welcome.committed_material_kind, 'QANDEEL_OUTPUT');
     assert.equal(Number(welcome.audience_size), 2, 'M03 delivered to exactly the two humans');
     assert.equal((await rt.materialRow(welcome.material)).author_user_id, null,
-      'M03 and QANDEEL is recorded as a system actor with no human author');
+      'M03 and ANDEEL is recorded as a system actor with no human author');
 
     const said = await rt.commitText(f.world, f.lower, 'something safe to analyse');
-    const analysis = await rt.commitQandeel(f.world, 'a bounded safe observation about what you share', {
+    const analysis = await rt.commitAndeel(f.world, 'a bounded safe observation about what you share', {
       kind: 'QANDEEL_ANALYSIS', sources: [said.material],
     });
     assert.equal(analysis.outcome, 'MATERIAL_COMMITTED');
@@ -277,14 +277,14 @@ async function runMaterial(report, one, two, third) {
     // evidence rules that govern a Standard output govern this one.
     const stale = evidenceFor('an output for a different audience', 'stale',
       await rt.audienceSnapshotRef(f.world));
-    await rejected(() => rt.commitQandeel(f.world, 'a DIFFERENT body under the same evidence',
+    await rejected(() => rt.commitAndeel(f.world, 'a DIFFERENT body under the same evidence',
       { evidence: { ...stale, outputDigest: digestOutput('an output for a different audience') } }),
     INVALID, /SHARED_WORLD_MATERIAL_EVIDENCE_INVALID/u);
     const tampered = evidenceFor('an untampered body', 'tampered', await rt.audienceSnapshotRef(f.world));
-    await rejected(() => rt.commitQandeel(f.world, 'an untampered body',
+    await rejected(() => rt.commitAndeel(f.world, 'an untampered body',
       { evidence: { ...tampered, readiness: digestOutput('not the fingerprint') } }),
     INVALID, /SHARED_WORLD_MATERIAL_EVIDENCE_INVALID/u);
-    await rejected(() => rt.commitQandeel(f.world, 'an output proven for another World',
+    await rejected(() => rt.commitAndeel(f.world, 'an output proven for another World',
       { evidence: evidenceFor('an output proven for another World', 'foreign', `sha256:${'a'.repeat(64)}`) }),
     STALE, /SHARED_WORLD_MATERIAL_STALE/u);
   });
@@ -310,7 +310,7 @@ async function runMaterial(report, one, two, third) {
     const f = await rt.bringToIntroduction(one, two);
     const said = await rt.commitText(f.world, f.lower, 'before the disclosure');
     const disclosed = await rt.discloseAs(f.lower, f.world, 'FULL_NAME', { text: 'Sara Q', fieldKey: null });
-    const analysed = await rt.commitQandeel(f.world, 'after the disclosure', { kind: 'QANDEEL_ANALYSIS' });
+    const analysed = await rt.commitAndeel(f.world, 'after the disclosure', { kind: 'QANDEEL_ANALYSIS' });
 
     const items = await rt.visibleItems(f.world, f.higher);
     assert.equal(items.length, 3, 'M05 the counterpart sees all three in ONE history, not two separate ones');
@@ -328,7 +328,7 @@ async function runMaterial(report, one, two, third) {
   await report.isolated('M06 the author still owns their own Introduction material and can delete it', async () => {
     const f = await rt.bringToIntroduction(one, two);
     const said = await rt.commitText(f.world, f.lower, 'said, then withdrawn');
-    const analysis = await rt.commitQandeel(f.world, 'derived from what was said', { sources: [said.material] });
+    const analysis = await rt.commitAndeel(f.world, 'derived from what was said', { sources: [said.material] });
 
     // The counterpart is not the owner and cannot delete it.
     await actAs(f.higher);
@@ -342,7 +342,7 @@ async function runMaterial(report, one, two, third) {
     assert.equal(deleted.outcome, 'MATERIAL_DELETED', 'M06 the author deletes their own material, exactly as in a Standard World');
     assert.equal(Number(deleted.invalidated_targets), 1, 'M06 and the derivative is invalidated with it');
     // THE TWO STATES ARE DIFFERENT AND BOTH ARE FROZEN 0090 SEMANTICS: the
-    // owner's own item is DELETED_BY_OWNER, and the QANDEEL material that
+    // owner's own item is DELETED_BY_OWNER, and the ANDEEL material that
     // depended on it becomes UNAVAILABLE rather than being deleted - the source
     // is gone, the derivative's own history is not rewritten.
     assert.equal((await rt.itemRow(said.item)).availability_state, 'DELETED_BY_OWNER',
@@ -375,7 +375,7 @@ async function runMaterial(report, one, two, third) {
       await q('ALTER TABLE public.introduction_records ENABLE TRIGGER introduction_records_truth');
       await rejected(() => rt.commitText(f.world, f.lower, 'into an Introduction that is no longer live'),
         UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
-      await rejected(() => rt.commitQandeel(f.world, 'an analysis of a settled Introduction'),
+      await rejected(() => rt.commitAndeel(f.world, 'an analysis of a settled Introduction'),
         UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
     } finally {
       await q('ROLLBACK TO SAVEPOINT m07_record');
@@ -438,7 +438,7 @@ async function runTerminal(report, one, two) {
       UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
     await rejected(() => rt.commitVoice(f.world, f.higher, `introduction-audio/${randomUUID()}`),
       UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
-    await rejected(() => rt.commitQandeel(f.world, 'an analysis after closure'),
+    await rejected(() => rt.commitAndeel(f.world, 'an analysis after closure'),
       UNAVAILABLE, /SHARED_WORLD_MATERIAL_NOT_AVAILABLE/u);
   });
 
@@ -446,7 +446,7 @@ async function runTerminal(report, one, two) {
     const f = await rt.bringToIntroduction(one, two);
     const said = await rt.commitText(f.world, f.lower, 'said before it ended');
     const note = await rt.commitVoice(f.world, f.higher, `introduction-audio/${randomUUID()}`, null, 900);
-    const analysed = await rt.commitQandeel(f.world, 'observed before it ended', { kind: 'QANDEEL_OUTPUT' });
+    const analysed = await rt.commitAndeel(f.world, 'observed before it ended', { kind: 'QANDEEL_OUTPUT' });
     const expected = [said.item, note.item, analysed.item];
 
     // What each human could see WHILE the Introduction was live.
@@ -478,7 +478,7 @@ async function runTerminal(report, one, two) {
   await report.isolated('T03 SUCCESS: the SAME material continues into ACTIVE / STANDARD, uncopied', async () => {
     const f = await rt.bringToSuccessApproved(one, two);
     const said = await rt.commitText(f.world, f.lower, 'said during the Introduction');
-    const analysed = await rt.commitQandeel(f.world, 'observed during the Introduction', { kind: 'QANDEEL_ANALYSIS' });
+    const analysed = await rt.commitAndeel(f.world, 'observed during the Introduction', { kind: 'QANDEEL_ANALYSIS' });
     const before = await rows(
       `SELECT m.id, m.history_item_id, m.material_kind, m.established_at, m.author_user_id
          FROM ${D.MATERIALS} m WHERE m.world_id = $1 ORDER BY m.established_at`, [f.world]);
@@ -506,8 +506,8 @@ async function runTerminal(report, one, two) {
     const afterSuccess = await rt.commitText(f.world, f.higher, 'said after it became a Standard World');
     assert.equal(afterSuccess.outcome, 'MATERIAL_COMMITTED', 'T03 the Standard branch commits on the continued World');
     assert.equal(Number(afterSuccess.audience_size), 2, 'T03 with the same exact two-human audience');
-    const standardAnalysis = await rt.commitQandeel(f.world, 'observed after the transition');
-    assert.equal(standardAnalysis.outcome, 'MATERIAL_COMMITTED', 'T03 and so does QANDEEL');
+    const standardAnalysis = await rt.commitAndeel(f.world, 'observed after the transition');
+    assert.equal(standardAnalysis.outcome, 'MATERIAL_COMMITTED', 'T03 and so does ANDEEL');
     assert.deepEqual(await rt.visibleItems(f.world, f.lower),
       [said.item, analysed.item, afterSuccess.item, standardAnalysis.item],
       'T03 one continuous history spans the Introduction and the Standard World that grew out of it');
@@ -731,7 +731,7 @@ await runVerifier('0118', async (setStage) => {
   const [{ residue }] = await rows(
     `SELECT (SELECT count(*) FROM ${D.MATERIALS}) + (SELECT count(*) FROM ${D.ITEMS})
           + (SELECT count(*) FROM public.shared_world_material_commit_commands)
-          + (SELECT count(*) FROM public.shared_world_qandeel_material_evidence)
+          + (SELECT count(*) FROM public.shared_world_andeel_material_evidence)
           + (SELECT count(*) FROM ${D.ENTITLEMENTS})
           + (SELECT count(*) FROM public.users WHERE id = ANY($1::uuid[])) AS residue`, [humans]);
   assert.equal(Number(residue), 0,

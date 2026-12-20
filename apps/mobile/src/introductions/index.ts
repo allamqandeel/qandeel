@@ -1,5 +1,5 @@
 /**
- * S6-01 — the «التعارف مع قنديل» / Introductions with QANDEEL owner layer: its ONE public surface.
+ * S6-01 — the «التعارف مع قنديل» / Introductions with ANDEEL owner layer: its ONE public surface.
  *
  * A depth of Personal QANDEEL: the manual entry on the Personal row and the private preparation surface over the
  * Personal world. It owns no canonical state, no Session, no credential and no persistence: the integration owner

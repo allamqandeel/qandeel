@@ -204,7 +204,7 @@ async function populated(loginId, words) {
   return { user, session: s, hypothesis };
 }
 
-/** Every table (in every QANDEEL schema) that carries an account column, with the account's row count in it. */
+/** Every table (in every ANDEEL schema) that carries an account column, with the account's row count in it. */
 async function footprint(userId) {
   const columns = await rows(`SELECT c.table_schema, c.table_name, c.column_name FROM information_schema.columns c
       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
@@ -421,7 +421,7 @@ async function verifyExport(alice, bob) {
   await rejected(() => client.query('SELECT public.server_prepare_data_exports_v1(20)'), ['42501']);
   await rejected(() => client.query('SELECT personal_data_private.build_personal_export_v1($1)', [alice.user]), ['42501']);
   await asOwner();
-  // An interpretation QANDEEL formed but never admitted (CANDIDATE) is its own unshown reasoning, never exported.
+  // An interpretation ANDEEL formed but never admitted (CANDIDATE) is its own unshown reasoning, never exported.
   await client.query(
     `INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, assumptions)
      VALUES ($1, $2, 'alice unshown candidate.', 'BEHAVIORAL', 'WORK', 'verifier scope', 'SYSTEM_GENERATED', ARRAY['An internal assumption.'])`,

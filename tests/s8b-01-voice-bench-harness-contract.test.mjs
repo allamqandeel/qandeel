@@ -30,7 +30,7 @@ const dir = join(root, 'scripts', 's8b-01');
 const plan = JSON.parse(readFileSync(join(dir, 'bench-plan.json'), 'utf8'));
 // Every temporary folder comes from the shared harness lifecycle (QAN-INF-02) and is removed when the file ends.
 const mirrors = [];
-const harnessMirror = (name) => { const mirror = createHarnessMirror(`qandeel-s8b01-${name}-`); mirrors.push(mirror); return mirror; };
+const harnessMirror = (name) => { const mirror = createHarnessMirror(`andeel-s8b01-${name}-`); mirrors.push(mirror); return mirror; };
 after(() => { for (const mirror of mirrors) removeHarnessMirror(mirror); });
 const launch = (args, env = {}) => spawnSync(process.execPath, [join(dir, 'bench-launch.mjs'), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
 
