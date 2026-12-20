@@ -55,7 +55,12 @@
 --   relations      both ends among the released topics; the ledger's relations readable (unchanged)*.
 --   acts           readable revisions only (unchanged); threadIds minus withheld topics, cuIds minus withheld units (0285)*.
 --   actsThisEpisode  a count of decision records of this episode (no subject).
--- NOT CHANGED: the write fences (0236 / 0242 / 0283) - an act citing a withheld unit is still refused*; every grant*; the
+-- THE WRITE SIDE. 0283's historical_lineage_fence_v1 (the one point its three STEWARDSHIP fences share) added UNIT and
+-- SESSION for every cited unit but not the unit's strand: a STEWARDSHIP act citing a unit of a suppressed strand (as its
+-- item's source or a reference) was APPLIED. 0285 adds EMERGING_FOCUS (the unit result's emerging_focus_id) there, one
+-- counted edit; such an act is DISCARDED_SUPPRESSED with nothing written (F2*). STEWARDSHIP-scoped: no other writer calls it.
+-- NOT CHANGED: INTERPRETATION's current-epoch fences (0236 knowledge_write_fence_v1 / evidence_fence_v1, 0270
+-- evidence_statement_fence_v1), 0242's revision fence - an act citing a withheld unit is still refused*; every grant*; the
 -- topic vector read and writer (0284); any other reader. Nothing is activated; no provider is called.
 -- =====================================================================================================================
 
@@ -157,17 +162,39 @@ SELECT pg_temp.isr01_0285_edit('cognition_private.stewardship_topic_texts_v1(uui
   pg_temp.isr01_0285_withheld(),
   pg_temp.isr01_0285_gist()));
 
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3. THE STEWARDSHIP ACT'S LINEAGE FENCE (0283): a unit of a barred strand is barred lineage
+-- ---------------------------------------------------------------------------------------------------------------------
+-- cognition_private.historical_lineage_fence_v1 is the one point 0283's three STEWARDSHIP fences share (the item's source
+-- unit, each reference's unit, the statement's units); nothing else calls it. Every unit it is given already adds UNIT and
+-- its conversation (SESSION) as subjects; it now adds the unit's strand too (EMERGING_FOCUS: the emerging_focus_id of its
+-- unit result, as withheld_unit reads it), so a STEWARDSHIP act citing such a unit is refused DISCARD_SUPPRESSED by
+-- evidence_fence_v1's unchanged subject check (PT409 COGNITION_KNOWLEDGE_DISCARDED; the act writer answers
+-- DISCARDED_SUPPRESSED, nothing written). INTERPRETATION's fences (0236 knowledge_write_fence_v1, evidence_fence_v1, 0270's
+-- evidence_statement_fence_v1) are not touched.
+SELECT pg_temp.isr01_0285_edit('cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$      v_subjects := v_subjects || jsonb_build_object('kind', 'SESSION', 'id', v_unit.session);
+    END IF;$e$,
+    'to', $e$      v_subjects := v_subjects || jsonb_build_object('kind', 'SESSION', 'id', v_unit.session);
+      /* ISR-01 (0285): the unit's strand */
+      v_subjects := v_subjects || coalesce((SELECT jsonb_agg(jsonb_build_object('kind', 'EMERGING_FOCUS', 'id', wr.emerging_focus_id))
+                                              FROM public.conversation_thread_semantic_unit_results wr
+                                             WHERE wr.cu_id = v_unit.id AND wr.emerging_focus_id IS NOT NULL), '[]'::jsonb);
+    END IF;$e$)));
+
 DROP FUNCTION pg_temp.isr01_0285_edit(regprocedure, jsonb);
 DROP FUNCTION pg_temp.isr01_0285_withheld();
 DROP FUNCTION pg_temp.isr01_0285_gist();
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3. DEPLOY GUARD
+-- 4. DEPLOY GUARD
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE
   v_world text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.server_read_stewardship_world_v1(uuid,uuid,uuid)'::regprocedure);
   v_texts text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.stewardship_topic_texts_v1(uuid,uuid[])'::regprocedure);
+  v_fence text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)'::regprocedure);
   v_marker text;
 BEGIN
   FOREACH v_marker IN ARRAY ARRAY['ISR-01 (0285): what is withheld beyond the topics'' own bar', 'ISR-01 (0285): the units',
@@ -177,6 +204,22 @@ BEGIN
   END LOOP;
   IF strpos(v_texts, 'ISR-01 (0285): what is withheld beyond the topics'' own bar') = 0 OR strpos(v_texts, 'ISR-01 (0285): the gist') = 0 THEN
     RAISE EXCEPTION 'ISR-01 0285: the topic text helper lacks this migration''s edits';
+  END IF;
+  -- STEWARDSHIP's lineage fence carries the strand; it stays SECURITY DEFINER, VOLATILE and no application role's; the
+  -- current-epoch fences of every other writer carry nothing of this migration.
+  IF strpos(v_fence, 'ISR-01 (0285): the unit''s strand') = 0 OR strpos(v_fence, '''kind'', ''UNIT'', ''id'', v_unit.id') = 0 THEN
+    RAISE EXCEPTION 'ISR-01 0285: the stewardship lineage fence lacks this migration''s edit or lost its own';
+  END IF;
+  IF (SELECT NOT p.prosecdef OR p.provolatile <> 'v' FROM pg_proc p WHERE p.oid = 'cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)'::regprocedure)
+     OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
+                AND has_function_privilege(r.rolname, 'cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)'::regprocedure, 'EXECUTE')) THEN
+    RAISE EXCEPTION 'ISR-01 0285: the stewardship lineage fence changed its security, volatility or privileges';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid IN ('cognition_private.knowledge_write_fence_v1()'::regprocedure,
+                 'cognition_private.evidence_fence_v1(uuid,uuid[],uuid[],jsonb,boolean)'::regprocedure,
+                 'cognition_private.evidence_statement_fence_v1()'::regprocedure)
+                AND strpos(p.prosrc, 'ISR-01 (0285)') > 0) THEN
+    RAISE EXCEPTION 'ISR-01 0285: a current-epoch fence of another writer was edited';
   END IF;
   -- 0281's own bars are kept.
   IF strpos(v_world, $s$IF cognition_private.subject_barred_v1(p_user_id, 'SESSION', p_session_id) THEN RETURN NULL; END IF;$s$) = 0

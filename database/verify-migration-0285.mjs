@@ -24,8 +24,12 @@
 //   B8  WITHDRAW        (0283's lineage rule, PO finding F-1) a unit told before a withdrawal absent after the re-grant;
 //                       a unit told after the re-grant present
 //   F1  THE ACT FENCE (regression): a STEWARDSHIP act citing a suppressed unit is still DISCARDED_SUPPRESSED, nothing written
+//   F2  THE STRAND FENCE (0285 section 3): a STEWARDSHIP act citing a unit of a released, unbarred strand is APPLIED (positive
+//       control); once the strand is suppressed, an act citing that unit as its item's source, and one citing it as a reference,
+//       are each DISCARDED_SUPPRESSED with nothing written; an act citing a neighbour unit of the same conversation is APPLIED
 //   NC  NEGATIVE CONTROL: with 0285's predicates removed from the live world read and the helper (inside a rolled-back
 //       transaction) B1, B2 and B4 - B8 leak again - the rows above fail without the fix
+//   NC-F2  NEGATIVE CONTROL: with 0285's strand edit reverted in the live lineage fence (rolled back) F2 fails
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -41,6 +45,7 @@ const ACT = 'public.server_record_understanding_act_v1';
 const WORLD = 'public.server_read_stewardship_world_v1(uuid,uuid,uuid)';
 const TEXTS = 'cognition_private.stewardship_topic_texts_v1(uuid,uuid[])';
 const VECTORS = 'public.server_read_stewardship_topic_vectors_v1(uuid,uuid[],text,integer)';
+const FENCE = 'cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)';
 const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 async function server(sql, v = []) {
@@ -201,6 +206,27 @@ const released = (world, unit) => {
 };
 
 // ---------------------------------------------------------------------------------------------------------- scenarios
+/**
+ * F2's acts, a function of the world so that NC-F2 can run them again with the strand edit reverted: an act citing x4 while
+ * its strand F is unbarred; F suppressed; an act citing x4 as its item's source; one citing it only as a reference; one
+ * citing x1, a neighbour of the same conversation. Each outcome and how much of the act was written.
+ */
+async function strandFence(w) {
+  const count = async () => (await one(`SELECT (SELECT count(*) FROM cognition_private.evidence_items WHERE user_id = $1)::int
+      + (SELECT count(*) FROM cognition_private.understanding_revisions WHERE user_id = $1)::int AS n`, [w.u])).n;
+  const rename = async (name, evidence) => {
+    const before = await count();
+    const r = await act(w.u, { kind: 'RENAME', author: 'STEWARDSHIP', episodeId: (await episodeOf(w.u)).id, threadId: w.A.id, name,
+      basis: await basis(w.A.id), evidence });
+    return [r, (await count()) - before];
+  };
+  const [applied] = await rename('اسم أول', ev(w.A.id, w.x[4]));
+  assert.equal(await suppress(w.u, 'EMERGING_FOCUS', [w.F]), 'SUPPRESSED');
+  const [asSource, writtenBySource] = await rename('اسم ثان', ev(w.A.id, w.x[4]));
+  const [asReference, writtenByReference] = await rename('اسم ثالث', ev(w.A.id, w.x[0], { refs: [w.x[0], w.x[4]] }));
+  const [neighbour, writtenByNeighbour] = await rename('اسم رابع', ev(w.A.id, w.x[1]));
+  return { applied, asSource, writtenBySource, asReference, writtenByReference, neighbour, writtenByNeighbour };
+}
 // Each leak row is a function of (w, ep) so that NC can run it again with 0285's predicates removed.
 const LEAK_ROWS = {
   async B1(w, ep) {
@@ -377,6 +403,26 @@ async function main() {
     assert.equal(await count(), before, 'nothing of the act written');
   }));
 
+  await report.section('F2 the strand fence: an act citing a unit of an unbarred strand APPLIED; of a suppressed strand (source or reference) DISCARDED_SUPPRESSED, nothing written; a neighbour of the same conversation APPLIED', () => rolledBack(async () => {
+    const fence = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [FENCE])).s;
+    assert.equal(fence.split("/* ISR-01 (0285): the unit's strand */").length - 1, 1, 'the lineage fence carries the strand edit once');
+    for (const role of ['anon', 'authenticated', 'service_role']) {
+      assert.equal((await one("SELECT has_function_privilege($1, $2, 'EXECUTE') x", [role, FENCE])).x, false, `${role} ${FENCE}`);
+    }
+    for (const fn of ['cognition_private.knowledge_write_fence_v1()', 'cognition_private.evidence_fence_v1(uuid,uuid[],uuid[],jsonb,boolean)',
+      'cognition_private.evidence_statement_fence_v1()']) {
+      assert.ok(!(await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [fn])).s.includes('ISR-01 (0285)'), `${fn} untouched`);
+    }
+    const f = await strandFence(await world());
+    assert.equal(f.applied.outcome, 'APPLIED', `positive control: a unit of an unbarred strand may be cited ${JSON.stringify(f.applied)}`);
+    assert.deepEqual([f.asSource.outcome, f.asSource.reason_code], ['DISCARDED_SUPPRESSED', 'ACT_EVIDENCE_REFUSED'], `source: ${JSON.stringify(f.asSource)}`);
+    assert.equal(f.writtenBySource, 0, 'source: nothing of the act written');
+    assert.deepEqual([f.asReference.outcome, f.asReference.reason_code], ['DISCARDED_SUPPRESSED', 'ACT_EVIDENCE_REFUSED'], `reference: ${JSON.stringify(f.asReference)}`);
+    assert.equal(f.writtenByReference, 0, 'reference: nothing of the act written');
+    assert.equal(f.neighbour.outcome, 'APPLIED', `a neighbour unit of the same conversation is still accepted ${JSON.stringify(f.neighbour)}`);
+    assert.ok(f.writtenByNeighbour > 0, 'the neighbour act is written');
+  }));
+
   await report.section('NC negative control: without 0285’s predicates (live world read and helper, rolled back) B1, B2, B4 - B8 leak again', () => rolledBack(async () => {
     const strip = (def) => def.replace(/\n\s*AND NOT EXISTS \(SELECT 1 FROM withheld_\w+ \w+ WHERE \w+\.id = [\w.]+\) \/\* ISR-01 \(0285\): [^*]*\*\//gu, '');
     for (const fn of [WORLD, TEXTS]) {
@@ -395,6 +441,20 @@ async function main() {
       assert.ok(e instanceof assert.AssertionError, `${name} fails without 0285 (${e?.message ?? 'it passed'})`);
       console.log(`0285 NC ${name} fails without the fix: ${String(e.message).split('\n')[0]}`);
     }
+  }));
+
+  await report.section('NC-F2 negative control: with the strand edit reverted in the live lineage fence (rolled back) F2 fails', () => rolledBack(async () => {
+    const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [FENCE])).d;
+    const reverted = def.replace(/\n\s*\/\* ISR-01 \(0285\): the unit's strand \*\/\n[^;]*;/u, '');
+    assert.notEqual(reverted, def, 'the control removes the strand edit');
+    assert.doesNotMatch(reverted, /ISR-01 \(0285\)|EMERGING_FOCUS/u, 'nothing of the edit is left');
+    await q(reverted);
+    const f = await strandFence(await world());
+    assert.equal(f.applied.outcome, 'APPLIED', 'the positive control holds without the edit too');
+    assert.deepEqual([f.asSource.outcome, f.asReference.outcome], ['APPLIED', 'APPLIED'],
+      `without the edit the source citation and the reference citation of a suppressed strand's unit are each applied (${JSON.stringify([f.asSource, f.asReference])})`);
+    assert.ok(f.writtenBySource > 0 && f.writtenByReference > 0, 'and each written');
+    console.log('0285 NC F2 fails without the fix: the source act and the reference act are each APPLIED and written');
   }));
 
   const summary = report.print();
