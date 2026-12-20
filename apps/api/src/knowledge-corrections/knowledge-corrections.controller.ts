@@ -10,10 +10,12 @@ const PRIVATE_NO_STORE = 'no-store, private';
  * Behind the server flag ANDEEL_KNOWLEDGE_CORRECTIONS (off: every route is 404).
  *
  *   POST /understanding/corrections/topics/:threadId/merge        {commandId, intoThreadId}
- *   POST /understanding/corrections/topics/:threadId/split        {commandId, subjects: [{cuId} | {focusId}], name}
+ *   POST /understanding/corrections/topics/:threadId/split        {commandId, subjects: [{cuId} | {focusId}], name?}
+ *                                                                  (amendment 4: no name - the new topic is established unnamed)
  *   POST /understanding/corrections/topics/:threadId/not-a-topic  {commandId, moves?: [{cuId | focusId, toThreadId | null}]}
  *   POST /understanding/corrections/topics/:threadId/reinstate    {commandId}
  *   POST /understanding/corrections/units/move                    {commandId, subjects, toThreadId | null (= detach)}
+ *   GET  /understanding/corrections/topics/:threadId/parts        → {parts: [{cuId, text, clipped}]} (amendment 4; 409 NOT_ACTIVE)
  *   GET  /understanding/corrections/notes                         → {active, notes}
  *   POST /understanding/corrections/notes/:noteId/seen            → SEEN | ALREADY_SEEN
  *
@@ -59,6 +61,13 @@ export class KnowledgeCorrectionsController {
   @Header('Cache-Control', PRIVATE_NO_STORE)
   move(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     return this.corrections.correct(request.authenticatedUser.userId, null, CORRECTION_REQUESTS.move, body);
+  }
+
+  /** Stage 3 contract §7 amendment 4 (World correction controls): the topic's parts the person may split off or move. */
+  @Get('topics/:threadId/parts')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  parts(@Req() request: AuthenticatedRequest, @Param('threadId') threadId: string) {
+    return this.corrections.parts(request.authenticatedUser.userId, threadId);
   }
 
   @Get('notes')

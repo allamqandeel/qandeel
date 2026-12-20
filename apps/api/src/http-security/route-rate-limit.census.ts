@@ -106,6 +106,8 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /understanding/corrections/topics/:threadId/reinstate': 'AUTHENTICATED',
   'POST /understanding/corrections/units/move': 'AUTHENTICATED',
   'GET /understanding/corrections/notes': 'AUTHENTICATED',
+  // ISR-01 Stage 3 contract §7 amendment 4 (World correction controls, lane D): a topic's parts to split off or move.
+  'GET /understanding/corrections/topics/:threadId/parts': 'AUTHENTICATED',
   'POST /understanding/corrections/notes/:noteId/seen': 'AUTHENTICATED',
   // ISR-01 DEC-01 (0250): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
   'POST /understanding/consent/defer': 'AUTHENTICATED',

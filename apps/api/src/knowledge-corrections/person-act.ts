@@ -13,7 +13,8 @@ export interface CorrectionMove { readonly subject: CorrectionSubject; readonly 
 /** What the person asked, before the server adds the act id, the author and the basis. */
 export type PersonCorrection =
   | { readonly kind: 'MERGE'; readonly threadId: string; readonly intoThreadId: string }
-  | { readonly kind: 'SPLIT'; readonly fromThreadId: string; readonly subjects: readonly CorrectionSubject[]; readonly name: string }
+  /** amendment 4: `name` null - the person kept the matter apart without naming it; ANDEEL names it later (nameSource ANDEEL). */
+  | { readonly kind: 'SPLIT'; readonly fromThreadId: string; readonly subjects: readonly CorrectionSubject[]; readonly name: string | null }
   | { readonly kind: 'RETIRE'; readonly threadId: string; readonly moves: readonly CorrectionMove[] }
   | { readonly kind: 'REINSTATE'; readonly threadId: string }
   | { readonly kind: 'MOVE'; readonly subjects: readonly CorrectionSubject[]; readonly toThreadId: string }
@@ -47,7 +48,9 @@ export function personAct(actId: string, correction: PersonCorrection, basis: Re
   const common = { actId, author: 'PERSON', reasonCode, basis, ...(anchor ? { sessionId: anchor.sessionId, sourceCuId: anchor.sourceCuId } : {}) };
   switch (correction.kind) {
     case 'MERGE': return { ...common, kind: 'MERGE', threadId: correction.threadId, intoThreadId: correction.intoThreadId };
-    case 'SPLIT': return { ...common, kind: 'SPLIT', fromThreadId: correction.fromThreadId, subjects: correction.subjects, name: correction.name };
+    // amendment 4: an unnamed split is established unnamed (no NAME revision); the act writer takes it only as nameSource ANDEEL.
+    case 'SPLIT': return { ...common, kind: 'SPLIT', fromThreadId: correction.fromThreadId, subjects: correction.subjects,
+      ...(correction.name === null ? { nameSource: 'ANDEEL' } : { name: correction.name }) };
     case 'RETIRE': return { ...common, kind: 'RETIRE', threadId: correction.threadId,
       ...(correction.moves.length > 0 ? { moves: correction.moves.map((move) => ({ ...move.subject, toThreadId: move.toThreadId })) } : {}) };
     case 'REINSTATE': return { ...common, kind: 'REINSTATE', threadId: correction.threadId };
