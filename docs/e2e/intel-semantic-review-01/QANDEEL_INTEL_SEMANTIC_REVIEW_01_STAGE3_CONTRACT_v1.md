@@ -457,3 +457,37 @@ Work stops before the cap.
      copy. A1-C2 wrongful removals must be 0 on both. Also reported: asks, cost, NONE answers and repeat asks avoided by
      the memory.
    - Prompt `isr-01-stewardship-v3`.
+8. **2026-12-21: §3.4, the creation-time duplicate guard as built (prompt `isr-01-interpretation-v6`, interpretation
+   schema 2).** §3.4 was frozen but assigned to no lane. It is now built by the integration owner's lane H, under the
+   PO's binding A1-T3c ≤ 5 %.
+   - *Why the development duplicates arise.* On the pre-correction development replay (head 293ab561), 38 of 158 created
+     topics are duplicates (24.1 %):
+     - 28 are in the same conversation; 26 are in the same episode;
+     - the median gap is 0.7 min.
+     - In 37 of 38 the earlier topic was already shown to interpretation, named, and in 31 of 38 it ranked first by
+       nearness.
+     - The cause is not retrieval: the model splits one matter into its parts, steps, costs, feelings or later stages.
+     - 2 of 38 were established by consolidation, outside interpretation.
+   - *Marking.* Before each interpretation the server marks, deterministically, at most three of the topics shown as
+     possibly the same subject (`possiblySame`, refs only). A topic is near when any of these holds:
+     - it belongs to this conversation;
+     - it shares comparison terms with the item's person units and open-strand surfaces (the one Arabic normaliser);
+     - it was found by MEANING;
+     - its CURRENT 0284 vector lies within `cosineNear` (provisional 0.5) of the turn's existing query vector. No new
+       provider call is made.
+
+     Topics are ranked by number of signals, then shared terms, cosine, recency and request order. A topic the person
+     kept apart from one already marked is never marked beside it.
+   - *Establishing beside a marked topic.* A new topic established while any topic is marked must carry `differsFrom`
+     naming every marked topic, each with the person's own units of this subject's evidence. Otherwise it is refused:
+     - codes SUBJECT_DIFFERENCE_NOT_SHOWN or SUBJECT_DIFFERENCE_UNGROUNDED, content-free notes `INTERPRETATION_REJ_<code>`;
+     - the subject stays an open strand, its units keeping their readings.
+   - *The system never binds or merges into a candidate (CA-02).* Attaching is interpretation's own TOPIC or `sameAs`
+     answer.
+   - *Measured.* On the development set: created-topic duplicates A1-T3c (≤ 5 %) separately from projected ones, with
+     the §10.6 no-regression rule on A1-T1, T2, T6, A1-A1, K1 and K3. The guard's own counters (marks, refusals by code,
+     accepted differences, units placed on a marked topic) are reported per case.
+   - *Known limits.*
+     - The runtime supplies no per-item read of the person's kept-apart pairs; it needs a read, i.e. a migration.
+     - Consolidation's establishments are not guarded.
+     - `cosineNear` is provisional.
